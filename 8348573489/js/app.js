@@ -3305,15 +3305,17 @@ function applyOpen(target = pendingOpen, tries = 0) {
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') { pendingOpen = e.data.open || ''; applyOpen(); } });
 
+const INSTALL_VID = 'https://infinitum-chat.github.io/vids/installeren.html';   // uitlegvideo bij "Installeer Infinitum als app"
 function appItem(item) {
   const box = h('div', { class: 'app-card' });
   const tx = h('div', { class: 'tog-text' });
+  const vidBtn = () => h('button', { class: 'ghost sm app-vid', type: 'button', text: 'Bekijk de uitleg (video)', onclick: () => openIntro(INSTALL_VID, true, 'Uitleg: Infinitum installeren') });
   const ios = isIOS();
   if (isStandalone()) {
     tx.append(h('b', { text: 'Infinitum is geïnstalleerd' }), h('small', { text: 'Je gebruikt Infinitum als app op dit toestel.' }));
     box.append(tx);
   } else if (INST.ev) {
-    tx.append(h('b', { text: 'Installeer Infinitum als app' }), h('small', { text: 'Eigen icoon op je beginscherm, schermvullend en met pushmeldingen.' }));
+    tx.append(h('b', { text: 'Installeer Infinitum als app' }), h('small', { text: 'Eigen icoon op je beginscherm, schermvullend en met pushmeldingen.' }), vidBtn());
     box.append(tx, h('button', { class: 'glow sm', type: 'button', text: 'Installeren', onclick: async () => {
       const ev = INST.ev; if (!ev) return;
       ev.prompt(); try { await ev.userChoice; } catch {}
@@ -3324,7 +3326,8 @@ function appItem(item) {
       h('ol', { class: 'app-steps' },
         ios
           ? [h('li', {}, 'Open deze site in ', h('b', { text: 'Safari' }), '.'), h('li', {}, 'Tik op ', h('b', { text: 'Deel' }), ' (vierkantje met pijl).'), h('li', {}, 'Kies ', h('b', { text: 'Zet op beginscherm' }), ' en tik op Voeg toe.')]
-          : [h('li', {}, 'Open het menu van je browser (', h('b', { text: '⋮' }), ').'), h('li', {}, 'Kies ', h('b', { text: 'App installeren' }), ' of ', h('b', { text: 'Toevoegen aan startscherm' }), '.')]));
+          : [h('li', {}, 'Open het menu van je browser (', h('b', { text: '⋮' }), ').'), h('li', {}, 'Kies ', h('b', { text: 'App installeren' }), ' of ', h('b', { text: 'Toevoegen aan startscherm' }), '.')]),
+      vidBtn());
     box.append(tx);
   }
   return item('app installeren beginscherm download telefoon', true, box);
@@ -5893,14 +5896,14 @@ const INTRO = { shown: false, waiting: false };
 const introUrlOk = (u) => /^https:\/\/[^\s"'<>]{4,290}$/.test(String(u || ''));
 const introTag = (c) => `${c.url}#${Math.max(0, Math.floor(Number(c.rev) || 0))}`;
 const introSeen = () => { try { return localStorage.getItem(INTRO_KEY) || ''; } catch { return ''; } };
-function openIntro(url, preview) {
+function openIntro(url, preview, label = 'Welkomstvideo') {
   document.querySelector('.intro-wrap')?.remove();
   const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const frame = h('iframe', { class: 'intro-frame', src: url, title: 'Welkomstvideo', allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
+  const frame = h('iframe', { class: 'intro-frame', src: url, title: label, allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
   // Bij de echte welkomstvideo (geen voorbeeld) staat er geen knop van Infinitum bovenop; alleen in het voorbeeld (admin) blijft 'Sluiten'.
   const btn = preview ? h('button', { class: 'glow intro-close', type: 'button', text: 'Sluiten', onclick: close }) : null;
-  const wrap = h('div', { class: 'intro-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welkomstvideo' }, ...(btn ? [frame, btn] : [frame]));
+  const wrap = h('div', { class: 'intro-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, ...(btn ? [frame, btn] : [frame]));
   document.addEventListener('keydown', onKey);
   document.body.append(wrap);
   if (btn) btn.focus(); else frame.focus();

@@ -2393,3 +2393,5 @@ html[data-perf="1"] .toast, html[data-perf="1"] .mn-pop, html[data-perf="1"] .em
 /* achtergrond blijft gewoon zichtbaar; alleen de bewegende (Prime: Gouden Melkweg en Aarde) gebruiken een stilstaande kopie */
 html[data-perf="1"][data-bg="melkweg"] body, html[data-perf="1"][data-bg="melkweg"] body::after { background-image: url(assets/bg-melkweg-static.svg); }
 html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
+
+.app-card .app-vid { margin-top: 10px; }
