@@ -512,17 +512,8 @@ export function createLastfm(X) {
 
   /* ---------- de uitleg (video; vervangt de oude tekstuele handleiding) ---------- */
   const GUIDE_VID = 'https://infinitum-chat.github.io/vids/last.fm-koppelen.html';
-  function openGuide(back) {
-    const frame = h('iframe', { class: 'lfm-vid', src: GUIDE_VID, title: 'Uitleg: Last.fm koppelen', allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
-    openDialog(
-      h('h3', { text: 'Last.fm koppelen: uitleg' }),
-      frame,
-      h('div', { class: 'dlg-actions' },
-        back ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: back }) : null,
-        h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }),
-        !cfg().user ? h('button', { class: 'btn-ok', type: 'button', text: 'Last.fm koppelen', onclick: () => openSetup() }) : null));
-    dlg.classList.add('wide');
-  }
+  // schermvullend, net als de installatievideo; een open venster zit altijd boven alles, dus dat gaat eerst dicht en komt (bij "back") weer terug
+  function openGuide(back) { closeDialog(); X.openIntro(GUIDE_VID, false, 'Uitleg: Last.fm koppelen', back); }
 
   /* ---------- melding bij het eerste bezoek ---------- */
   const laterKey = () => 'infinitum-lfm-later-' + (S.me?.uid || '');

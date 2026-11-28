@@ -3309,7 +3309,7 @@ const INSTALL_VID = 'https://infinitum-chat.github.io/vids/installeren.html';   
 function appItem(item) {
   const box = h('div', { class: 'app-card' });
   const tx = h('div', { class: 'tog-text' });
-  const vidBtn = () => h('button', { class: 'ghost sm app-vid', type: 'button', text: 'Bekijk de uitleg (video)', onclick: () => openIntro(INSTALL_VID, true, 'Uitleg: Infinitum installeren') });
+  const vidBtn = () => h('button', { class: 'ghost sm app-vid', type: 'button', text: 'Bekijk de uitleg (video)', onclick: () => openIntro(INSTALL_VID, false, 'Uitleg: Infinitum installeren') });
   const ios = isIOS();
   if (isStandalone()) {
     tx.append(h('b', { text: 'Infinitum is geïnstalleerd' }), h('small', { text: 'Je gebruikt Infinitum als app op dit toestel.' }));
@@ -5896,12 +5896,21 @@ const INTRO = { shown: false, waiting: false };
 const introUrlOk = (u) => /^https:\/\/[^\s"'<>]{4,290}$/.test(String(u || ''));
 const introTag = (c) => `${c.url}#${Math.max(0, Math.floor(Number(c.rev) || 0))}`;
 const introSeen = () => { try { return localStorage.getItem(INTRO_KEY) || ''; } catch { return ''; } };
-function openIntro(url, preview, label = 'Welkomstvideo') {
+function openIntro(url, preview, label = 'Welkomstvideo', onClose) {
   document.querySelector('.intro-wrap')?.remove();
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; wrap.remove(); document.removeEventListener('keydown', onKey); if (onClose) { try { onClose(); } catch (e) { console.error(e); } } };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const frame = h('iframe', { class: 'intro-frame', src: url, title: label, allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
-  // Bij de echte welkomstvideo (geen voorbeeld) staat er geen knop van Infinitum bovenop; alleen in het voorbeeld (admin) blijft 'Sluiten'.
+  // Aan het einde van de video staat een knop "terug naar home" die BINNEN dit kader naar de homepagina navigeert (terwijl de adresbalk blijft staan).
+  // Zodra het kader naar iets anders navigeert dan de video, sluiten we het dus en zit je weer op de pagina waar je vandaan kwam.
+  let loads = 0;
+  const sameDoc = () => { try { return frame.contentWindow.location.href.split('#')[0] === new URL(url, location.href).href.split('#')[0]; } catch { return false; } };
+  frame.addEventListener('load', () => {
+    if (++loads === 1) { try { frame.contentWindow.addEventListener('pagehide', close); } catch {} return; }   // zelfde site: sluit al bij het wegnavigeren, nog voor de homepagina laadt
+    if (!sameDoc()) close();   // vangnet (ook voor een andere site)
+  });
+  // Bij de echte welkomstvideo en de uitlegvideo's staat er geen knop van Infinitum bovenop; alleen in het voorbeeld (admin) blijft 'Sluiten'.
   const btn = preview ? h('button', { class: 'glow intro-close', type: 'button', text: 'Sluiten', onclick: close }) : null;
   const wrap = h('div', { class: 'intro-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, ...(btn ? [frame, btn] : [frame]));
   document.addEventListener('keydown', onKey);
@@ -5999,6 +6008,7 @@ const CALLS = createCalls({
 const LFM = createLastfm({
   h, S, PROF, CFG, saveSet, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  openIntro: (...a) => openIntro(...a),
   presState: (u) => presState(u),
   invisible: () => activeManual() === 'invisible',
   rerender: () => { if (S.tab === 'settings') renderSettings(); }
