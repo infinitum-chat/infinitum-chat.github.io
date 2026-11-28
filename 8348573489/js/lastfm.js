@@ -442,11 +442,11 @@ export function createLastfm(X) {
       ? [h('button', { class: 'ghost sm', type: 'button', text: 'Naam wijzigen', onclick: () => openSetup() }),
          h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) { setState('off', ''); tick(); } } }),
          h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Handleiding', onclick: () => openGuide() })]
+         h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })]
       : [h('button', { class: 'btn-ok', type: 'button', text: 'Last.fm koppelen', onclick: () => openSetup() }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Handleiding', onclick: () => openGuide() })];
+         h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })];
     const items = [
-      item('muziek muziekstatus last.fm lastfm spotify apple music youtube koppelen handleiding scrobble', true,
+      item('muziek muziekstatus last.fm lastfm spotify apple music youtube koppelen uitleg video handleiding scrobble', true,
         h('p', { class: 'set-lbl', text: 'Muziekstatus' }),
         h('p', { class: 'hint', text: linked ? `Gekoppeld als ${cfg().user} (Last.fm).` : 'Laat zien naar welk nummer je luistert, net als bij Discord. Werkt met Spotify, Apple Music en YouTube (ook festivals en optredens) via Last.fm.' }),
         status, h('div', { class: 'lfm-acts' }, acts))
@@ -503,80 +503,20 @@ export function createLastfm(X) {
       h('p', { class: 'sub', text: 'Infinitum kijkt op Last.fm welk nummer je nu luistert en laat dat aan je vrienden zien. Last.fm krijgt de muziek door van Spotify, Apple Music of YouTube.' }),
       h('label', { class: 'field' }, h('span', { text: 'Last.fm-naam' }), inp),
       msg,
-      h('p', { class: 'hint', text: 'Nog geen Last.fm of weet je niet hoe het werkt? Bekijk de handleiding, dat kost een paar minuten.' }),
+      h('p', { class: 'hint', text: 'Nog geen Last.fm of weet je niet hoe het werkt? Bekijk de uitleg (video).' }),
       h('div', { class: 'dlg-actions' },
-        h('button', { class: 'ghost', type: 'button', text: 'Handleiding', onclick: () => openGuide(() => openSetup(fromPrompt)) }),
+        h('button', { class: 'ghost', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide(() => openSetup(fromPrompt)) }),
         h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }), go, fin));
     setTimeout(() => inp.focus(), 50);
   }
 
-  /* ---------- de handleiding ---------- */
+  /* ---------- de uitleg (video; vervangt de oude tekstuele handleiding) ---------- */
+  const GUIDE_VID = 'https://infinitum-chat.github.io/vids/last.fm-koppelen.html';
   function openGuide(back) {
-    const step = (n, title, ...body) => h('details', { class: 'lfm-step', open: n <= 1 },
-      h('summary', {}, h('span', { class: 'lfm-n', text: String(n) }), title), h('div', { class: 'lfm-body' }, ...body));
-    const li = (t) => h('li', {}, ...[].concat(t));   // tekst, of een lijstje van tekst en links
-    const ol = (...items) => h('ol', {}, items.map(li));
-    const ul = (...items) => h('ul', {}, items.map(li));
-    const lnk = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', text });
-    const p = (t) => h('p', { text: t });
-    const sub = (t) => h('h5', { text: t });
-    const guide = h('div', { class: 'lfm-guide' },
-      p('Zo werkt het: je muziekapp of browser (Spotify, Apple Music of YouTube) geeft door aan Last.fm wat je afspeelt. Infinitum kijkt daarna op Last.fm welk nummer je nu luistert en laat dat zien bij je naam, in je profiel en in de ledenlijst. Infinitum krijgt dus nooit toegang tot je Spotify- of Apple Music-account, alleen tot je Last.fm-naam. Kijk je muziekvideo\u2019s, festivals of optredens op YouTube? Dan werkt dat ook, via de extensie Web Scrobbler (zie stap 2).'),
-      step(1, 'Maak een Last.fm-account (gratis)',
-        ol('Ga naar last.fm en kies Sign up (aanmelden). Vul gebruikersnaam, e-mail en wachtwoord in.',
-          'Bevestig je e-mailadres via de mail die je krijgt.',
-          'Onthoud je gebruikersnaam. Je ziet hem in de link van je profiel: last.fm/user/JOUWNAAM.'),
-        p('Heb je al een Last.fm-account? Dan kun je deze stap overslaan.')),
-      step(2, 'Laat je muziekdienst aan Last.fm doorgeven wat je luistert',
-        sub('Spotify (het makkelijkst)'),
-        ol('Log in op last.fm op een computer of in je browser.',
-          'Ga naar Settings (Instellingen) en open Applications (Apps).',
-          'Klik naast Spotify Scrobbling op Connect en log in bij Spotify. Geef toestemming.',
-          'Klaar: Spotify geeft nu door wat je afspeelt, ook op je telefoon en andere apparaten.'),
-        p('Let op: in een privé-sessie van Spotify kan het zijn dat er niets wordt doorgegeven.'),
-        sub('Apple Music'),
-        p('Apple Music heeft geen eigen koppeling met Last.fm. Je hebt een extra programma of app nodig dat Last.fm laat weten wat je afspeelt. Kies wat bij jou past:'),
-        ul(['Windows (Apple Music-app): download Last.fm Scrobbler via de ', lnk('https://github.com/dagkan/lastfm-scrobbler/releases', 'releases-pagina op GitHub'), '. Download bij de nieuwste versie het .exe-bestand (niet het .dmg-bestand, want dat is voor de Mac), installeer het, zet het scrobbelen naar Last.fm aan en log in bij Last.fm. Laat het programma draaien terwijl je luistert.'],
-          ['macOS (Muziek-app): installeer ', lnk('https://apps.apple.com/us/app/scrobbles-for-last-fm/id1344679160?mt=12', 'Scrobbles for Last.fm'), ' uit de Mac App Store, open het en log in bij Last.fm. Laat het programma actief terwijl je luistert. De app kan geld kosten.'],
-          'iPhone of iPad: de officiële Last.fm-app werkt hier beperkt mee. Veel mensen gebruiken een app van een andere maker die automatisch doorgeeft, zoals Marvis Pro, Soor, Scrobbly of FastScrobbler. Zoek in de App Store op \u201cLast.fm scrobbler Apple Music\u201d. Sommige kosten geld en het aanbod verandert. Open de app en koppel je Apple Music en je Last.fm-account.',
-          'Android: Apple Music doorgeven is hier lastig en wisselt per app. Zoek in de Play Store naar een Last.fm-scrobbler die Apple Music ondersteunt, of gebruik de webspeler-methode hieronder of Spotify.'),
-        sub('Webspeler (muziek in je browser)'),
-        p('Luister of kijk je in de browser? Denk aan Apple Music op music.apple.com, Spotify Web Player, YouTube Music, SoundCloud, en ook gewone YouTube-video\u2019s met muziek, zoals festivals, optredens, livesets en clips van artiesten. Met deze gratis extensie geeft je browser door aan Last.fm wat je afspeelt, en dan staat het ook in Infinitum.'),
-        ol(['Installeer ', lnk('https://chromewebstore.google.com/detail/web-scrobbler/hhinaapppaileiechjoiifaancjggfjm', 'Web Scrobbler'), ' in Chrome (werkt ook in Edge en andere Chromium-browsers).'],
-          'Klik op het icoontje van de extensie en log in bij Last.fm. Geef toestemming.',
-          'Open je webspeler of een YouTube-video en start het afspelen. De extensie herkent artiest en titel en geeft het door. Zie je het icoontje niet, pin de extensie dan vast via het puzzelstuk-icoon in je browser.',
-          'Bij YouTube haalt de extensie artiest en titel uit de titel van de video. Klopt dat niet (bij een festival of optreden staat er vaak meer in de titel), klik dan op het icoontje van de extensie en pas artiest en titel aan voordat het wordt doorgegeven.')),
-      step(3, 'Zet je luistergeschiedenis op Last.fm niet op privé',
-        p('Dit vergeten is de meest voorkomende reden dat er niets verschijnt.'),
-        ol('Ga op last.fm naar Settings en open Privacy.',
-          'Zorg dat de optie om recent geluisterde nummers te verbergen (Hide recent listening information) UIT staat.',
-          'Klik op Save (opslaan).')),
-      step(4, 'Koppel Last.fm in Infinitum',
-        ol('Ga in Infinitum naar Instellingen en open Muziekstatus. Heb je de melding \u201cToon wat je luistert\u201d gezien, dan kun je daar op Koppelen klikken.',
-          'Klik op Last.fm koppelen. Typ je Last.fm-naam in, of plak de link naar je Last.fm-profiel.',
-          'Klik op Koppelen en testen. Staat er \u201cGekoppeld!\u201d, dan werkt het. Staat er een foutmelding, lees dan hieronder bij Problemen oplossen.')),
-      step(5, 'Testen',
-        ol('Start een nummer in Spotify of Apple Music, of een muziekvideo of optreden op YouTube (met Web Scrobbler aan).',
-          'Binnen ongeveer een minuut staat onder je naam links bovenaan het nummer en de artiest.',
-          'Je vrienden zien het in hun lijst met directe berichten, in de chatkop, in de ledenlijst van een server en in je profiel.')),
-      step(6, 'Wie ziet dit, en hoe zet ik het uit?',
-        ul('Je muziek is zichtbaar voor andere Infinitum-leden: vrienden, mensen in dezelfde server en wie je profiel opent.',
-          'Staat je status op Offline of Onzichtbaar, dan wordt je muziek niet getoond. Wil je dat het wel kan als je Offline staat of Infinitum dicht is? Zet dan in Instellingen, Muziekstatus, \u201cToon mijn muziek ook als ik offline ben\u201d aan (staat standaard uit). Infinitum kijkt dan zelf op Last.fm, ongeveer elke 2 minuten. Onzichtbaar blijft je muziek altijd verbergen.',
-          'Muziekbadge: zodra Infinitum minstens 1 nummer van je heeft geregistreerd, krijg je een Muziek-badge op je profiel. Klikken op die badge laat zien hoeveel uur en hoeveel nummers Infinitum van je heeft geregistreerd (alleen wat via Last.fm is doorgekomen, de tijd is bij benadering).',
-          'Uitzetten kan altijd: Instellingen, Muziekstatus, en zet Toon mijn muziek aan anderen uit. Of kies Ontkoppelen.',
-          'De melding om te koppelen kun je uitzetten met Niet meer tonen, of later weer aanzetten bij Instellingen, Muziekstatus.')),
-      step(7, 'Problemen oplossen',
-        ul('\u201cDeze naam bestaat niet op Last.fm\u201d: controleer de spelling, zonder @. Open last.fm/user/JOUWNAAM in je browser: komt je profiel, dan klopt de naam.',
-          '\u201cJe luistergeschiedenis is privé\u201d: doe stap 3.',
-          'Er verschijnt niets onder je naam: kijk op last.fm bij je profiel. Staat je nummer daar onder Recent Tracks met \u201cScrobbling now\u201d? Zo niet, dan ligt het aan stap 2 (de koppeling tussen Spotify of Apple Music en Last.fm), niet aan Infinitum. Bij sommige Apple Music-apps worden alleen nummers uit je bibliotheek doorgegeven; voeg het nummer dan eerst toe.',
-          'YouTube-video staat er niet of fout? Staat Web Scrobbler aan en ben je ingelogd bij Last.fm? Klik op het icoontje van de extensie: daar zie je wat hij herkent en kun je artiest en titel aanpassen. Lange video\u2019s zoals een hele livestream worden soms niet als nummer herkend.',
-          'Het nummer blijft nog even staan na een pauze: Last.fm zet \u201cspeelt nu\u201d pas weg als het nummer zou zijn afgelopen. Daarna verdwijnt het vanzelf.',
-          'Vrienden zien niets: ben je online? Bij Offline of Onzichtbaar wordt het verborgen. Het kan ook een minuut duren.',
-          '\u201cLast.fm is nog niet ingesteld\u201d: de beheerder van Infinitum moet de koppeling met Last.fm nog afmaken (zie README).'),
-        p('Spelletjes (zoals Minecraft) worden niet getoond; dit gaat alleen over muziek.')));
+    const frame = h('iframe', { class: 'lfm-vid', src: GUIDE_VID, title: 'Uitleg: Last.fm koppelen', allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
     openDialog(
-      h('h3', { text: 'Muziekstatus: handleiding' }),
-      guide,
+      h('h3', { text: 'Last.fm koppelen: uitleg' }),
+      frame,
       h('div', { class: 'dlg-actions' },
         back ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: back }) : null,
         h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }),

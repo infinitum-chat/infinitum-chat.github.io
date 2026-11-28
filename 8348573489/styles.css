@@ -2097,8 +2097,6 @@ html.has-pfs .main { z-index: 1000; }
 .lfm-now { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .lfm-now > span[hidden] { display: none; }
 .lfm-now .lfm-status { margin: 0; min-width: 0; }
-.lfm-body a { color: #a99bff; text-decoration: underline; text-underline-offset: 2px; }
-:root[data-theme="light"] .lfm-body a { color: #5b3fe0; }
 .lfm-status { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 .lfm-status.bad { color: #ff9aa8; }
 :root[data-theme="light"] .lfm-status.bad { color: #c0264a; }
@@ -2117,17 +2115,6 @@ html.has-pfs .main { z-index: 1000; }
 @media (max-width: 800px) { .lfm-card { right: 12px; left: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); } }
 
 /* handleiding */
-.lfm-guide { max-height: min(62vh, 560px); overflow: auto; padding-right: 4px; margin: 4px 0 10px; font-size: 14.5px; line-height: 1.5; }
-.lfm-guide > p { margin: 0 0 12px; color: var(--muted); }
-.lfm-step { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 10px; background: var(--soft, rgba(255, 255, 255, .04)); }
-.lfm-step > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; font-weight: 600; list-style: none; }
-.lfm-step > summary::-webkit-details-marker { display: none; }
-.lfm-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, var(--p), var(--k)); color: #fff; }
-.lfm-body { padding: 0 14px 12px 48px; }
-.lfm-body p { margin: 0 0 10px; color: var(--muted); }
-.lfm-body h5 { margin: 12px 0 6px; font-size: 14px; }
-.lfm-body ol, .lfm-body ul { margin: 0 0 10px; padding-left: 20px; }
-.lfm-body li { margin: 0 0 6px; }
 
 /* ---------- muzieknootje in gesprekken (v0.36) ----------
    Zwevend nootje op een stream (naast het label Scherp/Vloeiend) of 'inl' naast een naam. Pop-up met hoes, titel, artiest en links.
@@ -2395,3 +2382,4 @@ html[data-perf="1"][data-bg="melkweg"] body, html[data-perf="1"][data-bg="melkwe
 html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
 
 .app-card .app-vid { margin-top: 10px; }
+.lfm-vid { display: block; width: 100%; height: min(68vh, 520px); border: 0; border-radius: 10px; background: #05060d; margin: 4px 0 10px; }
