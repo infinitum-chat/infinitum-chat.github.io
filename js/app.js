@@ -101,6 +101,7 @@ function h(tag, props, ...kids) {
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const I = {
+  pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   quests: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'),
   shop: svg('<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
   leaderboard: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>'),
@@ -566,6 +567,13 @@ function startListeners() {
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     SPK.subs.forEach(f => f());
   }, () => {});
+  // Kaart-schakelaar: config/map { modOnly } (standaard true = alleen moderators; false = iedereen). Alleen PocketBase.
+  S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
+    MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    renderTabs();
+    if (S.tab === 'map' && !mapVisible()) setTab('dms');
+    MAP.subs.forEach(f => f());
+  }, () => {});
   // mijn eigen abonnementsaanvraag
   S.unsub.sub = onSnapshot(doc(db, 'subscriptions', uid), s => {
     SUB.mine = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null;
@@ -623,7 +631,7 @@ function teardown() {
   VOICE.stop();
   stopPresence();
   unsubChat();
-  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
@@ -638,7 +646,7 @@ function teardown() {
   Object.values(S.metaUnsub).forEach(u => u());
   Object.assign(S, { me: null, profile: null, friendships: [], meta: {}, metaUnsub: {}, servers: [], activeDm: null, activeServer: null, activeChannel: null, channels: {}, channelsFor: null, officialTried: false, started: false, tab: 'dms', metaSeen: {}, reqSeen: null, settingsSeeded: false });
   for (const k of Object.keys(PROF)) delete PROF[k];
-  SPK.last = 0;
+  SPK.last = 0; MAP.st = null; MAP.err = '';
   applyTier();   // favicon terug naar gewoon Infinitum
   $('#main').replaceChildren(); $('#sideList').replaceChildren(); $('#sideFoot').replaceChildren();
 }
@@ -647,13 +655,15 @@ function teardown() {
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
 
 // instellingen / admin / meldingen: op de telefoon eerst de zijbalk (categorieën) tonen, pas na een tik de inhoud
-function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks'].includes(t) ? 'list' : undefined); }
+function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms'; S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
 function renderTabs() {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
   // Sparks: moderators zien de tab altijd; andere gebruikers alleen als een moderator dat aanzet (Admin -> Sparks, config/sparks)
   const spk = document.querySelector('.tab[data-tab="sparks"]');
   if (spk) spk.hidden = !sparksVisible();
+  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: zelfde regel als Sparks (config/map)
+  if (mp) mp.hidden = !mapVisible();
   const n = S.me ? incoming().length : 0;
   const bd = $('#reqBadge'); bd.hidden = !n; bd.textContent = n;
   STK.paintBadge();
@@ -696,8 +706,8 @@ function renderSidebar(animate = false) {
     swapAnim(list, foot);
     return;
   }
-  if (S.tab === 'admin' || S.tab === 'inbox' || S.tab === 'sparks') {
-    $('#sideTitle').textContent = S.tab === 'admin' ? 'Admin' : S.tab === 'sparks' ? 'Sparks' : 'Meldingen';
+  if (S.tab === 'admin' || S.tab === 'inbox' || S.tab === 'sparks' || S.tab === 'map') {
+    $('#sideTitle').textContent = S.tab === 'admin' ? 'Admin' : S.tab === 'sparks' ? 'Sparks' : S.tab === 'map' ? 'Kaart' : 'Meldingen';
     const first = list.dataset.mode !== S.tab;
     list.dataset.mode = S.tab; sideSig = '';
     buildPageNav(list, foot);
@@ -780,6 +790,7 @@ function showMain(pageView) {
   const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
   if (S.tab === 'admin' && BADGES.length && !isAdmin()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
+  if (S.tab === 'map' && BADGES.length && !mapVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
@@ -787,6 +798,7 @@ function showMain(pageView) {
   if (S.tab === 'admin') { renderAdmin(); setView(keep()); return; }
   if (S.tab === 'inbox') { renderInbox(); setView(keep()); return; }
   if (S.tab === 'sparks') { renderSparks(); setView(keep()); return; }
+  if (S.tab === 'map') { renderMap(); setView(keep()); return; }
   const type = S.tab === 'dms' ? 'dm' : 'server';
   if (type === 'server' && !S.activeServer && S.servers.length && matchMedia('(min-width: 801px)').matches) {   // desktop: meteen de officiële (of eerste) server openen
     S.activeServer = (S.servers.find(x => x.official) || [...S.servers].sort((a, b) => a.name.localeCompare(b.name))[0]).id; renderSidebar();
@@ -4700,7 +4712,7 @@ function buildPlans() {
    Firestore -> notifications -> <id> { uid (ontvanger), type, title, text, by, byName, createdAt, read }
    Moderators maken ze aan bij een besluit of een profielwijziging; bij een aanvraag maakt de aanvrager er zelf een. */
 const INBOX = { list: [], ready: false };
-const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests' };
+const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
@@ -5104,6 +5116,7 @@ function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
   const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'reports' ? RPT.open.length : 0 }))
     : S.tab === 'sparks' ? SPARK_SECS.map(x => ({ ...x, badge: 0 }))
+    : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
   list.replaceChildren(...items.map(x => h('button', {
     class: 'item set-nav' + (NAV[S.tab] === x.id ? ' active' : ''), type: 'button',
@@ -5176,6 +5189,114 @@ function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub), sec.id === 'quests' ? buildQuests() : null));
   if (sec.id === 'quests') questsSync();
+}
+
+/* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
+   Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
+   De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
+   Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '' };
+const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const MAP_SECS = [
+  { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
+  { id: 'privacy', title: 'Privacy', d: 'Wat wordt bewaard en alles wissen', ic: I.lock, sub: 'Locatie is gevoelige informatie. Hier zie je wat Infinitum bewaart en wis je het met één klik.' }
+];
+async function mapLoad(force) {
+  if (BACKEND !== 'pocketbase' || !S.me || MAP.busy || (MAP.st && !force)) return;
+  MAP.busy = true;
+  try { MAP.st = await pbCall('/api/map-me', { action: 'get' }); MAP.err = ''; }
+  catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
+  MAP.busy = false; mapPaint();
+}
+async function mapAct(action) {
+  if (MAP.busy) return false;
+  MAP.busy = true; mapPaint();
+  let ok = false;
+  try { MAP.st = await pbCall('/api/map-me', { action }); MAP.err = ''; ok = true; }
+  catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
+  MAP.busy = false; mapPaint();
+  return ok;
+}
+let mapBox = null;
+function mapPaint() { if (mapBox && mapBox.isConnected) mapBox.replaceChildren(...mapBody()); }
+function mapBody() {
+  const sec = NAV.map;
+  const st = MAP.st;
+  if (BACKEND !== 'pocketbase') return [h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' })];
+  if (!st) return [h('p', { class: 'hint', text: MAP.err || 'Laden…' }), MAP.err ? h('button', { class: 'glow sm', type: 'button', text: 'Opnieuw proberen', onclick: () => mapLoad(true) }) : null];
+  if (sec === 'privacy') {
+    const stop = h('button', { class: 'glow sm danger', type: 'button', disabled: MAP.busy, text: 'Stop alles en wis mijn locatiegegevens', onclick: async () => {
+      if (!confirm('Kaart voor jou uitzetten en al je locatiegegevens wissen? Anderen zien je locatie dan niet meer. Je kunt later opnieuw toestemming geven.')) return;
+      if (await mapAct('stop')) toast('Kaart staat uit en je locatiegegevens zijn gewist.');
+    } });
+    return [
+      h('div', { class: 'panel map-pnl' },
+        h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
+        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige, en een oude positie verloopt vanzelf.' }),
+        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, en met wie je delen toestaat (komt in een volgende stap). Standaard deel je met niemand.' }),
+        h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
+      h('div', { class: 'panel map-pnl' },
+        h('b', { class: 'qst-t', text: 'Alles stoppen en wissen' }),
+        h('p', { class: 'cl-d', text: 'Dit wist je positie en je deellijst en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
+        stop)
+    ];
+  }
+  if (!st.open) return [h('p', { class: 'hint', text: 'Kaart is op dit moment niet beschikbaar.' })];
+  if (!st.enabled) {
+    const go = h('button', { class: 'glow', type: 'button', disabled: MAP.busy, text: 'Ik begrijp het en zet Kaart aan', onclick: () => mapAct('consent') });
+    return [h('div', { class: 'panel map-pnl map-intro' },
+      h('b', { class: 'qst-t', text: 'Eerst even uitleg' }),
+      h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
+      h('ul', { class: 'map-list' },
+        h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
+        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen als jij dat per persoon toestaat.' }),
+        h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
+        h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
+        h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
+      h('p', { class: 'hint', text: 'Een locatie is persoonsgegevens. Deel hem alleen met mensen die je vertrouwt.' }),
+      go)];
+  }
+  return [h('div', { class: 'panel map-pnl' },
+    h('b', { class: 'qst-t', text: 'Kaart staat aan voor jou' }),
+    h('p', { class: 'cl-d', text: 'Je deelt op dit moment met niemand. Je locatie delen en de kaart met vrienden komen in de volgende stappen.' }),
+    h('small', { class: 'qst-inv-n', text: 'Toestemming gegeven op ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }))];
+}
+function renderMap() {
+  const sec = MAP_SECS.find(x => x.id === NAV.map) || MAP_SECS[0];
+  mapBox = h('div', { class: 'map-pg' });
+  $('#main').replaceChildren(h('div', { class: 'pane mappg' }, pageHead(sec.title, sec.sub), mapBox));
+  mapPaint(); mapLoad(true);
+}
+
+// Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
+function buildMapAdmin() {
+  const box = h('div', { class: 'panel' });
+  let saving = false;
+  const paint = () => {
+    if (BACKEND !== 'pocketbase') { box.replaceChildren(h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' })); return; }
+    const everyone = MAP.modOnly === false;
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = everyone; cb.disabled = saving;
+    cb.addEventListener('change', async () => {
+      if (saving) return;
+      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
+      saving = true; paint();
+      try {
+        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
+        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
+      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+      saving = false; paint();
+    });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Kaart is nog in aanbouw. Standaard zien alleen moderators het tabblad. Staat het uit, dan werkt het ook niet aan de serverkant: er wordt dan geen locatie gedeeld, ontvangen of bewaard. Zet je het uit nadat het aan stond, dan worden alle posities van gewone gebruikers meteen gewist.' }),
+      h('label', { class: 'up-check rs-opt' }, cb,
+        h('span', { class: 'item-text' },
+          h('b', { text: 'Kaart tonen aan iedereen' }),
+          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad.' }))));
+  };
+  MAP.subs.add(paint);
+  paint();
+  return box;
 }
 
 /* =====================  Sparks (v0.37, stap 1: fundament)  =====================
@@ -6036,6 +6157,7 @@ const ADM_SECS = [
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: I.image, sub: 'Pas het aantal dagen van iemands streak aan of herstel een afgelopen streak (ook na 3 dagen). Daaronder kies je of streakrs van iedereen via Cloudinary (goede kwaliteit) of via ' + (BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore') + ' (lage kwaliteit) worden verstuurd.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
+  { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' }
 ];
@@ -6179,6 +6301,7 @@ function renderAdmin() {
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
     if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro') return;
+    if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
     if (sec.id === 'mod') { MODV.paint?.(); return; }
@@ -6199,6 +6322,7 @@ function renderAdmin() {
   else if (sec.id === 'reports') body.append(buildReportsPanel());
   else if (sec.id === 'streakr') body.append(STK.buildAdmin());
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
+  else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
