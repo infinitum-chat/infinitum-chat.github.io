@@ -587,6 +587,7 @@ function teardown() {
   stopPresence();
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
@@ -5211,6 +5212,7 @@ function buildQuests() {
     box.replaceChildren(...[
       h('div', { class: 'qst-sum' },
         h('span', {}, h('b', { text: '✦ ' + nlNum(d.balance) }), ' Sparks'),
+        Number.isFinite(d.streak) ? h('span', { class: 'qst-streak' }, h('b', { text: nlNum(d.streak) }), d.streak === 1 ? ' dag streak' : ' dagen streak') : null,
         h('span', {}, h('b', { text: nlNum(d.quests_completed) }), d.quests_completed === 1 ? ' quest voltooid' : ' quests voltooid')),
       !d.quests.length ? h('p', { class: 'hint', text: 'Er zijn nu geen quests. Kom later nog eens kijken.' }) : null,
       todo.length ? h('div', { class: 'qst-list' }, ...todo.map(card)) : null,
@@ -5240,6 +5242,7 @@ const SPK_EVERY = 10 * 60000;   // last_online_at hooguit elke 10 min bijwerken
 const sparksBalance = (d) => Math.max(0, Math.floor(Number(d?.sparks_balance) || 0));   // nooit onder 0
 async function sparksStart() {
   if (!S.me) return;
+  sparksOnline(); callQuestStart();
   const ref = doc(db, 'sparks', S.me.uid);
   try {
     SPK.last = Date.now();
@@ -5252,7 +5255,28 @@ function sparksSeen() {
   const now = Date.now();
   if (now - SPK.last < SPK_EVERY) return;
   SPK.last = now;
+  sparksOnline();
   updateDoc(doc(db, 'sparks', S.me.uid), { last_online_at: serverTimestamp() }).catch(() => {});
+}
+
+/* =====================  Sparks stap 4: streak en call-tijd voor quests (v1.0.37)  =====================
+   Alleen PocketBase-modus; de server telt (POST /api/sparks-online en /api/sparks-call, zie pb_hooks/lib/activity17.js) en de app meldt alleen.
+   - Online-streak: bij het opstarten en daarna hooguit elke 10 min (samen met last_online_at) melden we dat je online bent; de server telt per dag in Nederlandse tijd.
+   - Call-tijd: elke minuut dat je in een echt gesprek zit meldt de app dat 1 minuut. Een gesprek telt niet mee als
+       - je er (nog) alleen in zit: een DM-gesprek dat nog overgaat, of een spraakkanaal waar je met niemand verbonden bent;
+       - je geluid uit hebt staan (je hoort niemand);
+       - je gedempt bent én al een tijd niets op je pc hebt gedaan (AFK).
+     Praat je wel, dan ben je niet gedempt en telt het gewoon door, ook zonder toetsenbord of muis. Op de telefoon is "AFK" niet te zien; daar telt alleen het eerste en tweede. */
+const CALLQ = { timer: 0, every: 60000 };
+const sparksOnline = () => { if (BACKEND === 'pocketbase' && S.me) pbCall('/api/sparks-online', {}).catch(() => {}); };   // geen Sparks voor jou, of geen verbinding: dan telt het niet, zonder melding
+function callQuestActive() {
+  const a = VOICE.activity() || CALLS.activity();
+  if (!a || a.others < 1 || a.deaf) return false;
+  return !(a.muted && !IS_MOBILE && userIdle());
+}
+function callQuestStart() {
+  if (BACKEND !== 'pocketbase' || CALLQ.timer) return;
+  CALLQ.timer = setInterval(() => { if (S.me && callQuestActive()) pbCall('/api/sparks-call', {}).catch(() => {}); }, CALLQ.every);
 }
 
 /* =====================  Admin -> Sparks > Quests en Sparks > Events (v1.0.36, Sparks stap 3)  =====================
