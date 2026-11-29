@@ -5195,7 +5195,7 @@ function renderSparks() {
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
    De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
-const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '' };
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0 };
 const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
@@ -5208,14 +5208,33 @@ async function mapLoad(force) {
   catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
   MAP.busy = false; mapPaint();
 }
-async function mapAct(action) {
+async function mapAct(action, extra) {
   if (MAP.busy) return false;
   MAP.busy = true; mapPaint();
   let ok = false;
-  try { MAP.st = await pbCall('/api/map-me', { action }); MAP.err = ''; ok = true; }
+  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); MAP.err = ''; ok = true; }
   catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
   MAP.busy = false; mapPaint();
   return ok;
+}
+/* Stap 2: je eigen positie delen (handmatig). De browser vraagt zelf om toestemming; we sturen alleen lat, lng en nauwkeurigheid. De server zet de tijd en laat de positie na 2 uur verlopen. */
+const mapAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : Math.floor(m / 60) + ' uur geleden'; };
+const mapDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
+  : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
+  : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
+async function mapShare() {
+  if (MAP.busy || MAP.geo) return;
+  MAP.geoErr = '';
+  if (!navigator.geolocation || window.isSecureContext === false) { MAP.geoErr = 'Deze browser kan je locatie hier niet bepalen (daarvoor is een beveiligde https-verbinding nodig).'; mapPaint(); return; }
+  MAP.geo = true; mapPaint();
+  let pos = null;
+  try { pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })); }
+  catch (e) { MAP.geoErr = mapGeoErr(e); }
+  MAP.geo = false;
+  if (!pos) { mapPaint(); return; }
+  const c = pos.coords;
+  if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
 }
 let mapBox = null;
 function mapPaint() { if (mapBox && mapBox.isConnected) mapBox.replaceChildren(...mapBody()); }
@@ -5232,7 +5251,7 @@ function mapBody() {
     return [
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
-        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige, en een oude positie verloopt vanzelf.' }),
+        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
         h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, en met wie je delen toestaat (komt in een volgende stap). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
@@ -5256,16 +5275,33 @@ function mapBody() {
       h('p', { class: 'hint', text: 'Een locatie is persoonsgegevens. Deel hem alleen met mensen die je vertrouwt.' }),
       go)];
   }
-  return [h('div', { class: 'panel map-pnl' },
-    h('b', { class: 'qst-t', text: 'Kaart staat aan voor jou' }),
-    h('p', { class: 'cl-d', text: 'Je deelt op dit moment met niemand. Je locatie delen en de kaart met vrienden komen in de volgende stappen.' }),
-    h('small', { class: 'qst-inv-n', text: 'Toestemming gegeven op ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' }))];
+  const pos = st.position && st.position.expires_at > Date.now() ? st.position : null;
+  const busy = MAP.busy || MAP.geo;
+  const share = h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
+  const clear = pos ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Wis mijn positie', onclick: async () => { if (await mapAct('clear')) toast('Je positie is gewist.'); } }) : null;
+  const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return [h('div', { class: 'panel map-pnl map-me' },
+    h('b', { class: 'qst-t', text: 'Jouw locatie' }),
+    pos
+      ? h('div', { class: 'map-status' },
+          h('p', { class: 'cl-d' }, h('b', { text: 'Gedeeld · ' + mapAgo(pos.ts) })),
+          h('p', { class: 'cl-d', text: 'Nauwkeurigheid ongeveer ' + mapDist(pos.accuracy) + '. Verloopt om ' + time(pos.expires_at) + ', daarna wordt hij automatisch gewist.' }),
+          pos.accuracy > 1000 ? h('p', { class: 'hint', text: 'Dit is een grove schatting (waarschijnlijk via wifi of je netwerk). Probeer buiten of met GPS aan voor een betere.' }) : null)
+      : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
+    MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
+    h('div', { class: 'map-acts' }, share, clear),
+    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. Op dit moment ziet niemand je positie, ook je vrienden niet. Dat komt in een volgende stap, en dan bepaal jij per persoon wie je ziet.' }),
+    h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }))];
 }
 function renderMap() {
   const sec = MAP_SECS.find(x => x.id === NAV.map) || MAP_SECS[0];
   mapBox = h('div', { class: 'map-pg' });
   $('#main').replaceChildren(h('div', { class: 'pane mappg' }, pageHead(sec.title, sec.sub), mapBox));
   mapPaint(); mapLoad(true);
+  if (!MAP.tick) MAP.tick = setInterval(() => {   // "x min geleden" en het verlopen bijhouden zolang de pagina open staat
+    if (!mapBox || !mapBox.isConnected) { clearInterval(MAP.tick); MAP.tick = 0; return; }
+    if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint();
+  }, 30000);
 }
 
 // Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
