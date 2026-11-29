@@ -2289,6 +2289,21 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .cl-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .cl-top { display: flex; align-items: center; gap: 12px; } .cl-top .set-ic { width: 36px; height: 36px; }
 .cl-d { margin: 0; flex: 1; font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+/* ---------- Sparks -> Quests (v1.0.35) ---------- */
+.qst { display: flex; flex-direction: column; gap: 14px; max-width: 980px; }
+.qst-sum { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--muted); } .qst-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+.qst-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.qst-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qst-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.qst-tag { padding: 1px 8px; border-radius: 6px; background: var(--info-bg); color: var(--p); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.qst-rw { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qst-t { font-size: 16px; overflow-wrap: anywhere; } .qst-card .cl-d { flex: none; }
+.qst-bar i { background: linear-gradient(90deg, var(--p), var(--k)); }
+.qst-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .qst-foot small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qst-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ok); } .qst-ok svg { width: 15px; height: 15px; }
+.qst-card.done { opacity: .78; } .qst-card.done .qst-bar i { background: linear-gradient(90deg, var(--ok), #7be0a5); }
+.qst-h { margin: 8px 0 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .cl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cl-sel.inp { width: auto; min-width: 150px; margin: 0; padding: 8px 10px; font-size: 13px; }
 .cl-out { margin: 0; min-height: 17px; font-size: 12.5px; color: var(--muted); } .cl-out.ok { color: var(--ok); } .cl-out.err { color: var(--bad); }
@@ -2301,6 +2316,22 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
   .bar-row { grid-template-columns: minmax(0, 1fr) 54px 20px; row-gap: 4px; } .bar-t { grid-column: 1 / -1; grid-row: 2; } .bar-s { display: none; }
   .lg-panes { min-height: 360px; } .lg-ta.inp { min-height: 360px; }
 }
+
+/* ---------- Admin -> Sparks > Quests en Events (v1.0.36) ---------- */
+.spa { display: flex; flex-direction: column; gap: 14px; max-width: 980px; }
+.spa > .hint { margin: 0; }
+.spa-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.spa-form { padding: 16px; display: flex; flex-direction: column; gap: 10px; grid-column: 1 / -1; min-width: 0; }
+.spa-form .intro-lbl { margin: 0; } .spa-form .inp { margin: 0; } .spa-form .intro-acts { margin: 0; } .spa-form .rs-opt { margin: 0; }
+:root[data-theme="light"] .spa-form select.inp, :root[data-theme="light"] .spa-form input[type="datetime-local"] { color-scheme: light; color: var(--text); }   /* select.inp staat vast op color-scheme: dark; in het lichte thema zou de tekst dan wit op licht zijn */
+.spa-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.spa-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .spa-card .cl-d { flex: none; }
+.spa-card.off .qst-t, .spa-card.off .qst-foot { opacity: .6; }
+.spa-card .cl-act { margin-top: auto; }
+.spa-evs { display: flex; flex-direction: column; gap: 14px; }
+.spa-ev { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .spa-ev .cl-d { flex: none; }
+.spa-evq { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.spa-evq .qst-h { margin: 0; }
 
 /* ---------- Account wissen ---------- */
 dialog.du-dlg { width: min(680px, 96vw); }

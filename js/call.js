@@ -641,6 +641,8 @@ export function createCalls(X) {
       if (!on) { stopListen(); if (state.c) hangup('Bellen is door de beheerder uitgezet.'); }
       else if (state.started) startListen();
     },
-    inCall: () => !!state.c
+    inCall: () => !!state.c,
+    // Sparks stap 4: zit je nu echt in een gesprek? (alleen als het verbonden is; de ander zit er dan ook)
+    activity: () => (state.c && state.c.status === 'connected' ? { others: 1, muted: !!state.c.muted, deaf: false } : null)
   };
 }

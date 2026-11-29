@@ -974,6 +974,8 @@ export function createVoice(X) {
     join, leave, room, sideList, people, modMute, modKick,
     watch(list) { state.want = list || []; applyWatch(); },
     active: () => !!state.cur,
+    // Sparks stap 4: zit je nu echt in een spraakkanaal? `others` = met hoeveel anderen je daadwerkelijk verbonden bent
+    activity: () => { const c = state.cur; return c && c.status === 'connected' ? { others: [...c.peers.values()].filter(p => p.connected).length, muted: !!(c.muted || c.srvMuted), deaf: !!c.deaf } : null; },
     current: () => (state.cur ? { sid: state.cur.sid, cid: state.cur.cid } : null),
     setEnabled(on) { on = on !== false; if (on === state.enabled) return; state.enabled = on; if (!on && state.cur) leave('Spraakkanalen zijn door de beheerder uitgezet.'); },
     stop() { if (state.cur) leave(null, false); for (const w of state.watches.values()) w.unsub(); state.watches.clear(); state.roster.clear(); state.want = []; clearInterval(state.sweep); state.sweep = 0; state.room = null; }
