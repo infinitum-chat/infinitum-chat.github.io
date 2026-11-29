@@ -2417,3 +2417,8 @@ html[data-perf="1"][data-bg="melkweg"] body, html[data-perf="1"][data-bg="melkwe
 html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
 
 .app-card .app-vid { margin-top: 10px; }
+
+/* Kaart (v1.0.43, stap 1) */
+.mappg .map-pg { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.map-pnl { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .map-pnl .cl-d { flex: none; margin: 0; } .map-pnl > button { align-self: flex-start; }
+.map-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
