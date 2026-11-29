@@ -5353,7 +5353,9 @@ function callQuestStart() {
    dus alleen in PocketBase-modus. Elk antwoord van de server is de volledige lijst { quests, events }; het scherm tekent zich daaruit opnieuw.
    Events bestaan alleen als je ze hier maakt (er zit er niets standaard in). Een event heeft een naam, start, einde en een bonus: dubbele Sparks of eigen extra quests.
    Extra quests horen bij één event en staan in dat event; de gewone lijst bij Sparks > Quests toont alleen quests zonder event. */
-const SPA = { data: null, err: '', busy: false, paint: null, edit: null, evEdit: null };
+const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null };
+// v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
+const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
 const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal' };
 const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
@@ -5362,9 +5364,11 @@ const spaPb = () => BACKEND === 'pocketbase';
 const spaSparks = (n) => '✦ ' + nlNum(n) + (n === 1 ? ' Spark' : ' Sparks');
 
 async function spaLoad() {
-  if (!spaPb() || SPA.busy) return;
+  if (!spaPb() || SPA.busy || SPA.loading) return;
+  SPA.loading = true;
   try { SPA.data = await pbCall('/api/sparks-admin', { action: 'list' }); SPA.err = ''; }
   catch (e) { if (!SPA.data) SPA.err = e?.message || 'Laden mislukt.'; }
+  SPA.loading = false;
   SPA.paint?.();
 }
 // Eén wijziging naar de server. Bij succes: `after` (formulier sluiten) en het scherm opnieuw tekenen. Bij een fout blijft alles staan zoals het was, zodat niets wat je typte verloren gaat.
@@ -5440,7 +5444,7 @@ function buildSparksQuestsAdmin() {
       SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest', onclick: () => { SPA.edit = 'new'; paint(); } })),
       qs.length ? h('div', { class: 'qst-list' }, ...qs.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen quests.' })].filter(Boolean));
   };
-  SPA.paint = paint; paint(); spaLoad();
+  spaReg(paint); paint(); spaLoad();
   return box;
 }
 
@@ -5500,8 +5504,15 @@ function buildSparksEventsAdmin() {
       SPA.evEdit === 'new' ? spaEventForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw event', onclick: () => { SPA.evEdit = 'new'; paint(); } })),
       d.events.length ? h('div', { class: 'spa-evs' }, ...d.events.map(ev => spaEventCard(ev, d.quests.filter(q => q.event === ev.id)))) : h('p', { class: 'hint', text: 'Er zijn nog geen events.' })].filter(Boolean));
   };
-  SPA.paint = paint; paint(); spaLoad();
+  spaReg(paint); paint(); spaLoad();
   return box;
+}
+
+// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen)
+function buildSparksAllAdmin() {
+  SPA.paints = []; SPA.paint = null;
+  const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
+  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()));
 }
 
 // Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
@@ -5524,7 +5535,7 @@ function buildSparksInviteAdmin() {
       h('p', { class: 'hint', text: 'Iedereen heeft een persoonlijke uitnodigingslink (te vinden op Sparks -> Quests). Maakt een nieuw account via die link zijn account af, dan krijgt de uitnodiger dit aantal Sparks. Een nieuw account levert maar één keer iets op, nooit voor jezelf en alleen voor echt nieuwe accounts. Staat het op 0, dan krijgt niemand Sparks, maar de uitnodiging telt wel mee voor het aantal vrienden en voor quests van het type Uitnodigen.' }),
       h('div', { class: 'panel spa-form' }, spaField('Beloning per uitgenodigde vriend (Sparks)', amount), h('div', { class: 'intro-acts' }, go)));
   };
-  SPA.paint = paint; paint(); spaLoad();
+  spaReg(paint); paint(); spaLoad();
   return box;
 }
 
@@ -6024,10 +6035,7 @@ const ADM_SECS = [
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: I.image, sub: 'Pas het aantal dagen van iemands streak aan of herstel een afgelopen streak (ook na 3 dagen). Daaronder kies je of streakrs van iedereen via Cloudinary (goede kwaliteit) of via ' + (BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore') + ' (lage kwaliteit) worden verstuurd.' },
-  { id: 'sparks', title: 'Sparks', d: 'Wie het Sparks-tabblad ziet', ic: ADM_IC.spark, sub: 'Kies of het Sparks-tabblad voor alle gebruikers zichtbaar is, of alleen voor moderators.' },
-  { id: 'sparksq', title: 'Sparks > Quests', d: 'Quests aanmaken en beheren', ic: ADM_IC.spark, sub: 'Maak quests aan, pas ze aan, zet ze aan of uit en verwijder ze. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
-  { id: 'sparkse', title: 'Sparks > Events', d: 'Tijdelijke events met een bonus', ic: ADM_IC.spark, sub: 'Maak een tijdelijk event met een naam, een start en een einde en een bonus: dubbele Sparks of eigen extra quests.' },
-  { id: 'sparksi', title: 'Sparks > Uitnodigen', d: 'Beloning voor uitgenodigde vrienden', ic: ADM_IC.spark, sub: 'Stel in hoeveel Sparks iemand krijgt voor elke vriend die via zijn uitnodigingslink een account maakt. Elk nieuw account levert maar één keer iets op.' },
+  { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' }
 ];
@@ -6170,7 +6178,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'sparksq' || sec.id === 'sparkse' || sec.id === 'sparksi' || sec.id === 'intro') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
     if (sec.id === 'mod') { MODV.paint?.(); return; }
@@ -6190,10 +6198,7 @@ function renderAdmin() {
   else if (sec.id === 'mod') body.append(buildModPanel());
   else if (sec.id === 'reports') body.append(buildReportsPanel());
   else if (sec.id === 'streakr') body.append(STK.buildAdmin());
-  else if (sec.id === 'sparks') body.append(buildSparksAdmin());
-  else if (sec.id === 'sparksq') body.append(buildSparksQuestsAdmin());
-  else if (sec.id === 'sparkse') body.append(buildSparksEventsAdmin());
-  else if (sec.id === 'sparksi') body.append(buildSparksInviteAdmin());
+  else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 

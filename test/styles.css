@@ -2302,6 +2302,7 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .qst-bar i { background: linear-gradient(90deg, var(--p), var(--k)); }
 .qst-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .qst-foot small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .qst-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ok); } .qst-ok svg { width: 15px; height: 15px; }
+.spa-all { display: flex; flex-direction: column; gap: 26px; max-width: 980px; } .spa-part { display: flex; flex-direction: column; gap: 12px; } .spa-part .qst-h { margin: 0; }
 .qst-inv { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .qst-inv .cl-d { flex: none; margin: 0; }
 .qst-inv-row { display: flex; align-items: center; gap: 10px; } .qst-inv-row .inp { flex: 1; min-width: 0; margin: 0; font-size: 13px; } .qst-inv-row button { flex: none; }
 .qst-inv-n { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
