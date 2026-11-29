@@ -2317,6 +2317,22 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
   .lg-panes { min-height: 360px; } .lg-ta.inp { min-height: 360px; }
 }
 
+/* ---------- Admin -> Sparks > Quests en Events (v1.0.36) ---------- */
+.spa { display: flex; flex-direction: column; gap: 14px; max-width: 980px; }
+.spa > .hint { margin: 0; }
+.spa-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.spa-form { padding: 16px; display: flex; flex-direction: column; gap: 10px; grid-column: 1 / -1; min-width: 0; }
+.spa-form .intro-lbl { margin: 0; } .spa-form .inp { margin: 0; } .spa-form .intro-acts { margin: 0; } .spa-form .rs-opt { margin: 0; }
+:root[data-theme="light"] .spa-form select.inp, :root[data-theme="light"] .spa-form input[type="datetime-local"] { color-scheme: light; color: var(--text); }   /* select.inp staat vast op color-scheme: dark; in het lichte thema zou de tekst dan wit op licht zijn */
+.spa-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.spa-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .spa-card .cl-d { flex: none; }
+.spa-card.off .qst-t, .spa-card.off .qst-foot { opacity: .6; }
+.spa-card .cl-act { margin-top: auto; }
+.spa-evs { display: flex; flex-direction: column; gap: 14px; }
+.spa-ev { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .spa-ev .cl-d { flex: none; }
+.spa-evq { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.spa-evq .qst-h { margin: 0; }
+
 /* ---------- Account wissen ---------- */
 dialog.du-dlg { width: min(680px, 96vw); }
 .du { display: flex; flex-direction: column; gap: 14px; }
