@@ -4669,12 +4669,15 @@ function subscriberRow(u) {
       }
       openCtx(r.right - 200, r.bottom + 4, items);
     } });
-  return h('div', { class: 'row plan-req sub-row' },
+  // v1.0 pb49: compacte kaart, zodat er meerdere naast elkaar passen (zie .pp-grid in styles.css)
+  const isMod = BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid));
+  return h('div', { class: 'pp-card' },
     avatar(u.uid, u.username, 40, true),
-    h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: TIERS[cur].name + (BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid)) ? ' · moderator' : '') }),
-      h('span', { class: 'uid-line' }, h('code', { class: 'uid', text: u.uid }), copy,
-        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', text: 'in Firebase' }))),
-    h('div', { class: 'row-actions' }, moreBtn));
+    h('div', { class: 'pp-main' },
+      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }), isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
+      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy,
+        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', text: 'Firebase' }))),
+    moreBtn);
 }
 
 function buildPlans() {
@@ -6575,7 +6578,7 @@ function renderAdmin() {
     h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Open Firebase Console ↗' }),
     h('small', { text: 'Project chat-a5794 — hier beheer je gebruikers, database en instellingen.' }));
   const count = h('h4', { class: 'plans-sec' });
-  const list = h('div');
+  const list = h('div', { class: 'pp-grid' });
   const reqBox = h('div');
   let dirty = false;
 
