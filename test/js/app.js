@@ -6516,6 +6516,12 @@ function openResetDialog(u) {
 }
 
 async function resetProfile(u, { name, prof, text }) {
+  if (BACKEND === 'pocketbase') {   // PocketBase: de server doet het (zonder de schrijfregels van gewone gebruikers in de weg)
+    const r = await pbCall('/api/profile-reset', { uid: u.uid, name: !!name, prof: !!prof, text });
+    if (r && r.nid) pushPing({ type: 'inbox', nid: r.nid });
+    toast(`${u.username || 'Gebruiker'} is gereset.`);
+    return;
+  }
   const batch = writeBatch(db), upd = {}, did = [];
   if (prof) {
     Object.assign(upd, { avatar: '', banner: '', bio: '', links: [], status: '' });
