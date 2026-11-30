@@ -4678,7 +4678,7 @@ function subscriberRow(u) {
   return h('div', { class: 'pp-card' },
     avatar(u.uid, u.username, 40, true),
     h('div', { class: 'pp-main' },
-      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }), isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
+      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), cur !== 'free' ? h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }) : null, isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
       h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy)),
     moreBtn);
 }
