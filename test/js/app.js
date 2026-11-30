@@ -4849,7 +4849,12 @@ async function applyModAction(u, kind, { reasons, note, hours }) {
 async function openModDialog(u) {
   if (u.uid === S.me.uid || isModUid(u.uid)) { toast('Je kunt jezelf of een andere moderator niet modereren.'); return; }
   let st = null;
-  try { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; } catch (e) { toast(fbErr(e)); return; }
+  try {
+    // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
+    // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
+    try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === u.uid || d.data()?.uid === u.uid); st = m ? m.data() : null; } catch (_) {}
+    if (!st) { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; }
+  } catch (e) { toast(fbErr(e)); return; }
   const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
   const kinds = [
     { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
