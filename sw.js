@@ -1,5 +1,5 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v1.0-pb44';
+const VERSION = 'infinitum-v1.0-pb45';
 const SHELL = [
   './', 'index.html', 'upgrade.html', 'styles.css?v=1.0.19',
   'js/app.js?v=1.0.19', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.0.19', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.0.19', 'js/lastfm.js?v=1.0.19', 'js/call.js?v=1.0.19', 'js/pip.js?v=1.0.19', 'js/fs-idle.js?v=1.0.19', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.0.19', 'js/voice.js?v=1.0.19', 'js/volume.js?v=1.0.19', 'js/audio-fx.js?v=1.0.19', 'js/audio-settings.js?v=1.0.19', 'js/fx/gate-worklet.js?v=1.0.19', 'js/fx/rnnoise-worklet.js?v=1.0.19', 'js/fx/rnnoise.wasm?v=1.0.19', 'js/fx/rnnoise_simd.wasm?v=1.0.19', 'js/emoji.js?v=1.0.19', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (e) => {
   // eigen bestanden (pagina's, js, css): eerst netwerk, zodat updates direct binnenkomen; offline val je terug op de cache
   if (same) {
     e.respondWith(
-      fetch(req).then((res) => { if (res.ok) { const c = res.clone(); caches.open(VERSION).then((ch) => ch.put(req, c)); } return res; })
+      fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) { const c = res.clone(); caches.open(VERSION).then((ch) => ch.put(req, c)); } return res; })   // v1.0.45: 'no-cache' = altijd bij de server nagaan of er iets nieuws is, dus ook op een telefoon (zonder Ctrl+Shift+R) nooit een oude versie uit de HTTP-cache van de browser
         .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))
     );
     return;

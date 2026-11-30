@@ -646,7 +646,7 @@ function teardown() {
   Object.values(S.metaUnsub).forEach(u => u());
   Object.assign(S, { me: null, profile: null, friendships: [], meta: {}, metaUnsub: {}, servers: [], activeDm: null, activeServer: null, activeChannel: null, channels: {}, channelsFor: null, officialTried: false, started: false, tab: 'dms', metaSeen: {}, reqSeen: null, settingsSeeded: false });
   for (const k of Object.keys(PROF)) delete PROF[k];
-  SPK.last = 0; MAP.st = null; MAP.err = '';
+  SPK.last = 0; MAP.st = null; MAP.err = ''; MAP.ov = null; MAP.ovErr = ''; MAP.sel = ''; MAP.fitted = false;
   applyTier();   // favicon terug naar gewoon Infinitum
   $('#main').replaceChildren(); $('#sideList').replaceChildren(); $('#sideFoot').replaceChildren();
 }
@@ -792,13 +792,14 @@ function showMain(pageView) {
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'map' && BADGES.length && !mapVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
+  $('#app').toggleAttribute('data-map', S.tab === 'map');   // Kaart: de zijbalk links weg, de kaart krijgt de hele pagina
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
   if (S.tab === 'settings') { renderSettings(); setView(keep()); return; }
   if (S.tab === 'admin') { renderAdmin(); setView(keep()); return; }
   if (S.tab === 'inbox') { renderInbox(); setView(keep()); return; }
   if (S.tab === 'sparks') { renderSparks(); setView(keep()); return; }
-  if (S.tab === 'map') { renderMap(); setView(keep()); return; }
+  if (S.tab === 'map') { renderMap(); setView('main'); return; }
   const type = S.tab === 'dms' ? 'dm' : 'server';
   if (type === 'server' && !S.activeServer && S.servers.length && matchMedia('(min-width: 801px)').matches) {   // desktop: meteen de officiële (of eerste) server openen
     S.activeServer = (S.servers.find(x => x.official) || [...S.servers].sort((a, b) => a.name.localeCompare(b.name))[0]).id; renderSidebar();
@@ -5195,7 +5196,7 @@ function renderSparks() {
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
    De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
-const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0 };
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null };
 const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
@@ -5207,6 +5208,7 @@ async function mapLoad(force) {
   try { MAP.st = await pbCall('/api/map-me', { action: 'get' }); MAP.err = ''; }
   catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
   MAP.busy = false; mapPaint();
+  if (MAP.st && MAP.st.open && MAP.st.enabled) mapOvLoad();
 }
 async function mapAct(action, extra) {
   if (MAP.busy) return false;
@@ -5214,7 +5216,11 @@ async function mapAct(action, extra) {
   let ok = false;
   try { MAP.st = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); MAP.err = ''; ok = true; }
   catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
-  MAP.busy = false; mapPaint();
+  MAP.busy = false;
+  if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; }
+  if (ok && action === 'consent') MAP.panel = 'me';
+  mapPaint();
+  if (ok && action === 'consent') mapOvLoad();
   return ok;
 }
 /* Stap 2: je eigen positie delen (handmatig). De browser vraagt zelf om toestemming; we sturen alleen lat, lng en nauwkeurigheid. De server zet de tijd en laat de positie na 2 uur verlopen. */
@@ -5236,14 +5242,67 @@ async function mapShare() {
   const c = pos.coords;
   if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
 }
-let mapBox = null;
-function mapPaint() { if (mapBox && mapBox.isConnected) mapBox.replaceChildren(...mapBody()); }
-function mapBody() {
-  const sec = NAV.map;
+let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {};
+/* Kaart over de hele pagina: de kaart vult het hoofdvlak; links staat een balk met knopjes die elk een zijbalk (paneel) over de kaart uitklappen.
+   Eén paneel tegelijk; nog een keer op hetzelfde knopje (of op het kruisje, of Escape) klapt hem weer in. */
+const MAPI = {
+  friends: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),
+  fit: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
+};
+const MAP_PANELS = [
+  { id: 'friends', label: 'Vrienden', ic: MAPI.friends },
+  { id: 'me', label: 'Locatie', ic: I.pin },
+  { id: 'privacy', label: 'Privacy', ic: I.lock }
+];
+function mapToggle(id) { MAP.panel = !id || MAP.panel === id ? null : id; mapPaint(); }
+function mapPaint() {
+  if (!mapBox || !mapBox.isConnected) return;
+  const gate = mapGate();   // uitleg / laden / niet beschikbaar: dan staat de zijbalk altijd open en zijn de knopjes weg
+  const open = !!gate || !!MAP.panel;
+  mapBox.classList.toggle('gated', !!gate);
+  mapBox.toggleAttribute('data-panel', open);
+  for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  if (open) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
+    const sc = mapDrawer.scrollTop;
+    const title = gate ? 'Kaart' : MAP_PANELS.find(x => x.id === MAP.panel).label;
+    mapDrawer.replaceChildren(
+      h('div', { class: 'map-dr-hd' }, h('b', { text: title }), gate ? null : h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Sluiten', onclick: () => mapToggle(null) })),
+      ...(gate || mapPanelBody(MAP.panel)).filter(Boolean));
+    mapDrawer.scrollTop = sc;
+  }
+  mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;
+  const n = mapPoints().filter(x => !x.me).length;
+  const chip = gate ? '' : MAP.ovErr ? MAP.ovErr : !MAP.ov ? 'Je vrienden laden…' : n ? '' : 'Op dit moment deelt geen van je vrienden een positie met jou.';
+  mapChipEl.replaceChildren(...(chip ? [h('span', { class: 'panel map-chip', text: chip })] : []));
+  const card = gate ? null : mapSelCard();
+  mapCardEl.replaceChildren(...(card ? [card] : []));
+  mapMarkers();
+  if (MAP.focus) { const el = [...mapBox.querySelectorAll('input[data-allow]')].find(x => x.dataset.allow === MAP.focus); if (el) el.focus(); MAP.focus = ''; }
+}
+function mapGate() {
   const st = MAP.st;
   if (BACKEND !== 'pocketbase') return [h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' })];
   if (!st) return [h('p', { class: 'hint', text: MAP.err || 'Laden…' }), MAP.err ? h('button', { class: 'glow sm', type: 'button', text: 'Opnieuw proberen', onclick: () => mapLoad(true) }) : null];
-  if (sec === 'privacy') {
+  if (!st.open) return [h('p', { class: 'hint', text: 'Kaart is op dit moment niet beschikbaar.' })];
+  if (!st.enabled) {
+    const go = h('button', { class: 'glow', type: 'button', disabled: MAP.busy, text: 'Ik begrijp het en zet Kaart aan', onclick: () => mapAct('consent') });
+    return [h('div', { class: 'panel map-pnl map-intro' },
+      h('b', { class: 'qst-t', text: 'Eerst even uitleg' }),
+      h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
+      h('ul', { class: 'map-list' },
+        h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
+        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen als jij dat per persoon toestaat.' }),
+        h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
+        h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
+        h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
+      h('p', { class: 'hint', text: 'Een locatie is persoonsgegevens. Deel hem alleen met mensen die je vertrouwt.' }),
+      go)];
+  }
+  return null;
+}
+function mapPanelBody(id) {
+  const st = MAP.st;
+  if (id === 'privacy') {
     const stop = h('button', { class: 'glow sm danger', type: 'button', disabled: MAP.busy, text: 'Stop alles en wis mijn locatiegegevens', onclick: async () => {
       if (!confirm('Kaart voor jou uitzetten en al je locatiegegevens wissen? Anderen zien je locatie dan niet meer. Je kunt later opnieuw toestemming geven.')) return;
       if (await mapAct('stop')) toast('Kaart staat uit en je locatiegegevens zijn gewist.');
@@ -5260,27 +5319,17 @@ function mapBody() {
         stop)
     ];
   }
-  if (!st.open) return [h('p', { class: 'hint', text: 'Kaart is op dit moment niet beschikbaar.' })];
-  if (!st.enabled) {
-    const go = h('button', { class: 'glow', type: 'button', disabled: MAP.busy, text: 'Ik begrijp het en zet Kaart aan', onclick: () => mapAct('consent') });
-    return [h('div', { class: 'panel map-pnl map-intro' },
-      h('b', { class: 'qst-t', text: 'Eerst even uitleg' }),
-      h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
-      h('ul', { class: 'map-list' },
-        h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
-        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen als jij dat per persoon toestaat.' }),
-        h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
-        h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
-        h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
-      h('p', { class: 'hint', text: 'Een locatie is persoonsgegevens. Deel hem alleen met mensen die je vertrouwt.' }),
-      go)];
-  }
+  if (id === 'me') return [mapMePanel(st)];
+  return [mapFriendsPanel(st)];
+}
+function mapMePanel(st) {
   const pos = st.position && st.position.expires_at > Date.now() ? st.position : null;
   const busy = MAP.busy || MAP.geo;
   const share = h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
   const clear = pos ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Wis mijn positie', onclick: async () => { if (await mapAct('clear')) toast('Je positie is gewist.'); } }) : null;
   const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-  return [h('div', { class: 'panel map-pnl map-me' },
+  const nAllow = MAP.ov ? MAP.ov.friends.filter(f => f.allowed).length : 0;
+  return h('div', { class: 'panel map-pnl map-me' },
     h('b', { class: 'qst-t', text: 'Jouw locatie' }),
     pos
       ? h('div', { class: 'map-status' },
@@ -5290,17 +5339,201 @@ function mapBody() {
       : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
     h('div', { class: 'map-acts' }, share, clear),
-    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. Op dit moment ziet niemand je positie, ook je vrienden niet. Dat komt in een volgende stap, en dan bepaal jij per persoon wie je ziet.' }),
-    h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }))];
+    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies hieronder per vriend wie je positie mag zien.') }),
+    h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
+}
+
+/* Stap 3: kaart met vrienden. Een eigen, kleine kaartweergave (geen bibliotheek): OpenStreetMap-tegels, slepen, in- en uitzoomen (knoppen, scrollwiel, twee vingers) en markers met avatars.
+   Let op: de tegels komen van tile.openstreetmap.org, dus je browser maakt verbinding met OpenStreetMap (zie de bronvermelding op de kaart). */
+const mapName = (uid) => PROF[uid]?.username || ((S.friendships || []).find(f => f.users && f.users.includes(uid))?.names || {})[uid] || 'Vriend';
+function mapRouteUrl(lat, lng) {
+  const ua = navigator.userAgent || '', la = Number(lat).toFixed(5), ln = Number(lng).toFixed(5);
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return `https://maps.apple.com/?daddr=${la},${ln}&dirflg=d`;
+  if (/Android/.test(ua)) return `geo:0,0?q=${la},${ln}`;
+  return `https://www.openstreetmap.org/directions?to=${la}%2C${ln}`;
+}
+function mapSlippy() {
+  const T = 256, MINZ = 2, MAXZ = 18;
+  let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '';
+  const tiles = new Map(), ptrs = new Map();
+  const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' });
+  const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
+  const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
+    tilesEl, markEl,
+    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2))),
+    h('a', { class: 'smap-attr', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', text: '© OpenStreetMap-bijdragers' }));
+  const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
+  const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
+  const mPerPx = (la, zz) => 156543.03392 * Math.cos(la * Math.PI / 180) / 2 ** zz;
+  function render() {
+    w = el.clientWidth; ht = el.clientHeight;
+    if (!w || !ht) return;
+    if (pendingFit) { const pf = pendingFit; pendingFit = null; fit(pf); return; }
+    const c = proj(lat, lng, z), tlx = c.x - w / 2, tly = c.y - ht / 2, n = 2 ** z;
+    const x0 = Math.floor(tlx / T), x1 = Math.floor((tlx + w) / T), y0 = Math.max(0, Math.floor(tly / T)), y1 = Math.min(n - 1, Math.floor((tly + ht) / T));
+    const need = new Set();
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const key = `${z}/${((x % n) + n) % n}/${y}`, kk = key + '@' + x;
+      need.add(kk);
+      let im = tiles.get(kk);
+      if (!im) { im = h('img', { class: 'smap-tile', alt: '', draggable: 'false', decoding: 'async' }); im.src = `https://tile.openstreetmap.org/${key}.png`; tilesEl.append(im); tiles.set(kk, im); }
+      im.style.transform = `translate(${Math.round(x * T - tlx)}px,${Math.round(y * T - tly)}px)`;
+    }
+    for (const [k, im] of tiles) if (!need.has(k)) { im.remove(); tiles.delete(k); }
+    for (const m of markers) {
+      const p = proj(m.lat, m.lng, z), r = (m.accuracy || 0) / mPerPx(m.lat, z);
+      m.node.style.transform = `translate(${Math.round(p.x - tlx)}px,${Math.round(p.y - tly)}px)`;
+      m.acc.style.display = r > 24 ? '' : 'none';
+      if (r > 24) { const d = Math.min(2 * r, 4000); m.acc.style.width = m.acc.style.height = d + 'px'; }
+    }
+  }
+  function panBy(dx, dy) { const c = proj(lat, lng, z), n = T * 2 ** z, q = unproj(c.x - dx, Math.max(0, Math.min(n, c.y - dy)), z); lat = q.lat; lng = ((q.lng + 540) % 360) - 180; render(); }
+  function zoomAt(dz, px, py) {
+    const nz = Math.max(MINZ, Math.min(MAXZ, z + dz)); if (nz === z) return;
+    const c = proj(lat, lng, z), g = unproj(c.x - w / 2 + px, c.y - ht / 2 + py, z), q = proj(g.lat, g.lng, nz), u = unproj(q.x - px + w / 2, q.y - py + ht / 2, nz);
+    z = nz; lat = u.lat; lng = u.lng; render();
+  }
+  function panTo(la, ln) { lat = la; lng = ln; render(); }
+  function fit(pts) {
+    if (!w || !ht) { pendingFit = pts; return; }
+    if (!pts.length) { lat = 52.2; lng = 5.3; z = 7; render(); return; }
+    if (pts.length === 1) { lat = pts[0].lat; lng = pts[0].lng; z = 15; render(); return; }
+    for (let zz = MAXZ - 2; zz >= MINZ; zz--) {
+      const ps = pts.map(p => proj(p.lat, p.lng, zz)), xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+      const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+      if (bw <= w - 110 && bh <= ht - 110 || zz === MINZ) { const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, zz); z = zz; lat = u.lat; lng = u.lng; break; }
+    }
+    render();
+  }
+  function setMarkers(list, sel, pick) {
+    markEl.replaceChildren(); markers = []; onPick = pick; selId = sel || '';
+    for (const m of list) {
+      const acc = h('i', { class: 'smap-acc' });
+      const pin = m.me ? h('span', { class: 'smap-pin me', 'aria-label': 'Jij' }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
+      const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl', text: m.name }));
+      markEl.append(node); markers.push({ ...m, node, acc });
+    }
+    render();
+  }
+  const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const mid = () => { const [a, b] = [...ptrs.values()], r = el.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
+  let pinch0 = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr')) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  const onMove = e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (ptrs.size === 1) panBy(dx, dy);
+    else if (ptrs.size === 2 && pinch0) { const d = dist(); if (d / pinch0 > 1.5) { const m = mid(); zoomAt(1, m.x, m.y); pinch0 = d; } else if (d / pinch0 < 1 / 1.5) { const m = mid(); zoomAt(-1, m.x, m.y); pinch0 = d; } }
+  };
+  const onUp = e => { ptrs.delete(e.pointerId); pinch0 = ptrs.size === 2 ? dist() : 0; if (!ptrs.size) el.classList.remove('drag'); };
+  window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+  let lastWheel = 0;
+  el.addEventListener('wheel', e => { e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  el.addEventListener('keydown', e => {
+    const k = e.key, step = 80;
+    if (k === 'ArrowLeft') panBy(step, 0); else if (k === 'ArrowRight') panBy(-step, 0); else if (k === 'ArrowUp') panBy(0, step); else if (k === 'ArrowDown') panBy(0, -step);
+    else if (k === '+' || k === '=') zoomAt(1, w / 2, ht / 2); else if (k === '-') zoomAt(-1, w / 2, ht / 2); else return;
+    e.preventDefault();
+  });
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
+  if (ro) ro.observe(el);
+  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); };
+  return { el, setMarkers, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng, z, w, ht }), moved: () => moved };
+}
+function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
+function mapPoints() {
+  const st = MAP.st, now = Date.now(), pts = [];
+  const mine = st && st.position && st.position.expires_at > now ? st.position : null;
+  if (mine) pts.push({ id: S.me.uid, name: 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
+  for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) pts.push({ id: f.uid, name: mapName(f.uid), label: mapName(f.uid) + ', ' + mapAgo(f.position.ts), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts });
+  return pts;
+}
+function mapMarkers() {
+  const gm = MAP.gm; if (!gm || !gm.el.isConnected) return;
+  const pts = mapPoints();
+  gm.setMarkers(pts.map(p => ({ ...p, el: mapPin(p.id, p.name, 38) })), MAP.sel, mapSelect);
+  if (!MAP.fitted && (MAP.ov || (MAP.st && MAP.st.enabled && !MAP.ovBusy && MAP.ovErr))) { gm.fit(pts); MAP.fitted = true; }
+}
+function mapSelect(uid) {
+  MAP.sel = MAP.sel === uid ? '' : uid;
+  const p = MAP.sel && mapPoints().find(x => x.id === uid);
+  if (p && MAP.gm) MAP.gm.panTo(p.lat, p.lng);
+  if (MAP.sel && matchMedia('(max-width: 800px)').matches) MAP.panel = null;   // telefoon: zijbalk dicht, dan zie je de vriend op de kaart
+  mapPaint();
+}
+async function mapOvLoad() {
+  if (BACKEND !== 'pocketbase' || !MAP.st || !MAP.st.open || !MAP.st.enabled || MAP.ovBusy) return;
+  MAP.ovBusy = true;
+  try { MAP.ov = await pbCall('/api/map-me', { action: 'overview' }); MAP.ovErr = ''; loadProfiles(MAP.ov.friends.map(f => f.uid)); }
+  catch (e) { MAP.ovErr = e?.message || 'Je vrienden laden mislukte.'; }
+  MAP.ovBusy = false; mapPaint();
+}
+async function mapAllow(uid, on) {
+  const f = MAP.ov && MAP.ov.friends.find(x => x.uid === uid);
+  if (!f || MAP.allowBusy[uid]) return;
+  MAP.allowBusy[uid] = true; const old = f.allowed; f.allowed = on; MAP.focus = uid; mapPaint();
+  try { await pbCall('/api/map-me', { action: 'allow', uid, allowed: on }); toast(on ? `${mapName(uid)} mag je locatie nu zien.` : `${mapName(uid)} ziet je locatie niet meer.`); }
+  catch (e) { const g = MAP.ov && MAP.ov.friends.find(x => x.uid === uid); if (g) g.allowed = old; toast(e?.message || 'Dat lukte niet.'); }
+  delete MAP.allowBusy[uid]; MAP.focus = uid; mapPaint();
+}
+function mapSelCard() {
+  const sel = MAP.sel && mapPoints().find(x => x.id === MAP.sel && !x.me);
+  if (!sel) return null;
+  return h('div', { class: 'panel map-sel' },
+    avatar(sel.id, sel.name, 40, true, true),
+    h('div', { class: 'map-sel-t' }, h('b', { text: sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ongeveer ' + mapDist(sel.accuracy) })),
+    h('div', { class: 'map-acts' },
+      h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
+      (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
+      h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' })));
+}
+function mapFriendsPanel(st) {
+  const fr = MAP.ov ? MAP.ov.friends.slice() : [];
+  const now = Date.now();
+  fr.sort((a, b) => (b.position ? 1 : 0) - (a.position ? 1 : 0) || mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+  const rows = fr.map(f => {
+    const live = f.position && f.position.expires_at > now;
+    const cb = h('input', { type: 'checkbox', 'data-allow': f.uid, disabled: !!MAP.allowBusy[f.uid], 'aria-label': 'Laat ' + mapName(f.uid) + ' mijn locatie zien' });
+    cb.checked = !!f.allowed;
+    cb.addEventListener('change', () => mapAllow(f.uid, cb.checked));
+    return h('div', { class: 'map-fr' },
+      h('button', { class: 'map-fr-who', type: 'button', disabled: !live, onclick: () => mapSelect(f.uid) },
+        avatar(f.uid, mapName(f.uid), 36, true, true),
+        h('span', { class: 'map-fr-t' }, h('b', { text: mapName(f.uid) }),
+          h('small', { text: live ? mapAgo(f.position.ts) + ' · ongeveer ' + mapDist(f.position.accuracy) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
+      h('label', { class: 'up-check rs-opt map-fr-sw' }, cb, h('span', { class: 'item-text' }, h('small', { text: f.allowed ? 'Ziet jou' : 'Ziet jou niet' }))));
+  });
+  return h('div', { class: 'panel map-pnl' },
+    h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' }),
+    h('p', { class: 'cl-d', text: 'Alleen vrienden, en alleen degene die jij aanzet. Ze zien je positie alleen zolang je hem gedeeld hebt en hij niet verlopen is. Uitzetten werkt meteen.' }),
+    !MAP.ov ? h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' })
+      : !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
+      : h('div', { class: 'map-frs' }, rows));
 }
 function renderMap() {
-  const sec = MAP_SECS.find(x => x.id === NAV.map) || MAP_SECS[0];
-  mapBox = h('div', { class: 'map-pg' });
-  $('#main').replaceChildren(h('div', { class: 'pane mappg' }, pageHead(sec.title, sec.sub), mapBox));
+  if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
+  MAP.sel = ''; MAP.fitted = false; MAP.ovErr = ''; MAP.geoErr = '';
+  MAP.gm = mapSlippy();
+  mapRailBtns = {};
+  const rail = h('nav', { class: 'panel map-rail', 'aria-label': 'Kaartmenu' });
+  for (const pn of MAP_PANELS) {
+    const b = h('button', { class: 'map-rb', type: 'button', title: pn.label, 'aria-expanded': 'false', onclick: () => mapToggle(pn.id) },
+      h('span', { class: 'map-rb-ic', html: pn.ic }), h('span', { class: 'map-rb-t', text: pn.label }));
+    mapRailBtns[pn.id] = b; rail.append(b);
+  }
+  rail.append(h('span', { class: 'map-rail-sep', 'aria-hidden': 'true' }),
+    h('button', { class: 'map-rb', type: 'button', title: 'Alles in beeld', onclick: () => MAP.gm && MAP.gm.fit(mapPoints()) },
+      h('span', { class: 'map-rb-ic', html: MAPI.fit }), h('span', { class: 'map-rb-t', text: 'In beeld' })));
+  mapDrawer = h('aside', { class: 'panel map-drawer', 'aria-label': 'Kaart-zijbalk' });
+  mapChipEl = h('div', { class: 'map-chipwrap' });
+  mapCardEl = h('div', { class: 'map-cardwrap' });
+  mapBox = h('div', { class: 'pane mappg mapfull' }, h('div', { class: 'map-stage' }, MAP.gm.el), rail, mapChipEl, mapCardEl, mapDrawer);
+  mapBox.addEventListener('keydown', e => { if (e.key === 'Escape' && MAP.panel) { const id = MAP.panel; mapToggle(null); if (mapRailBtns[id]) mapRailBtns[id].focus(); } });
+  $('#main').replaceChildren(mapBox);
   mapPaint(); mapLoad(true);
   if (!MAP.tick) MAP.tick = setInterval(() => {   // "x min geleden" en het verlopen bijhouden zolang de pagina open staat
     if (!mapBox || !mapBox.isConnected) { clearInterval(MAP.tick); MAP.tick = 0; return; }
-    if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint();
+    if (MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); else if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint();
   }, 30000);
 }
 
@@ -6283,6 +6516,12 @@ function openResetDialog(u) {
 }
 
 async function resetProfile(u, { name, prof, text }) {
+  if (BACKEND === 'pocketbase') {   // PocketBase: de server doet het (zonder de schrijfregels van gewone gebruikers in de weg)
+    const r = await pbCall('/api/profile-reset', { uid: u.uid, name: !!name, prof: !!prof, text });
+    if (r && r.nid) pushPing({ type: 'inbox', nid: r.nid });
+    toast(`${u.username || 'Gebruiker'} is gereset.`);
+    return;
+  }
   const batch = writeBatch(db), upd = {}, did = [];
   if (prof) {
     Object.assign(upd, { avatar: '', banner: '', bio: '', links: [], status: '' });
