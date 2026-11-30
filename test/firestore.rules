@@ -309,7 +309,7 @@ service cloud.firestore {
 
     // ---------- moderatie (v0.12): waarschuwing -> time-out -> ban ----------
     // moderation/<uid>: de stand van die gebruiker. Jijzelf en admins lezen hem; alleen admins schrijven (nooit over zichzelf of een andere moderator).
-    // De trap is verplicht: een time-out kan pas na minstens 1 waarschuwing, een ban pas na minstens 1 time-out. "Opheffen" mag altijd.
+    // Geen verplichte trap: een waarschuwing, time-out of ban mag altijd (ook bij 0 waarschuwingen). "Opheffen" mag ook altijd.
     // Tijdens een time-out (timeoutAt + timeoutHours) of een ban kun je geen berichten sturen of vriendschapsverzoeken doen.
     // modLog/<id>: logboek voor admins (wie, wat en waarom). De gebruiker ziet nooit wie het deed: zijn melding is anoniem.
     function modRestricted() {
@@ -378,10 +378,10 @@ service cloud.firestore {
           && (
             (l.kind == 'warn' && !pb && d.warns == pw + 1 && d.timeouts == pt && d.banned == false && sameTimeout
                 && (l.reasons.size() > 0 || l.note.size() >= 5))
-            || (l.kind == 'timeout' && !pb && pw >= 1 && d.warns == pw && d.timeouts == pt + 1 && d.banned == false
+            || (l.kind == 'timeout' && !pb && d.warns == pw && d.timeouts == pt + 1 && d.banned == false
                 && d.timeoutAt == request.time && d.timeoutHours in [1, 6, 24, 72, 168]
                 && (l.reasons.size() > 0 || l.note.size() >= 5))
-            || (l.kind == 'ban' && !pb && pt >= 1 && d.warns == pw && d.timeouts == pt && d.banned == true && sameTimeout
+            || (l.kind == 'ban' && !pb && d.warns == pw && d.timeouts == pt && d.banned == true && sameTimeout
                 && (l.reasons.size() > 0 || l.note.size() >= 5))
             || (l.kind == 'lift' && d.warns == pw && d.timeouts == pt && d.banned == false && d.get('timeoutHours', 0) == 0
                 && d.get('timeoutAt', null) == prev.get('timeoutAt', null))

@@ -4744,7 +4744,7 @@ const notifDoc = (uid, type, title, text) => ({
    moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
    modLog/<id>       { uid, name, kind, reasons, note, hours, by, byName, at }                                           (alleen admins: wie, wat en waarom)
    De gebruiker krijgt een ANONIEME melding (mod_warning / mod_timeout / mod_ban / mod_lifted) in zijn meldingencentrum.
-   De trap is verplicht (ook in firestore.rules): time-out kan pas na een waarschuwing, ban pas na een time-out. */
+   Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
 const MOD = { me: null, timer: 0 };
 const MOD_REASONS = ['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
   'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Andere huisregels overtreden'];
@@ -4802,7 +4802,7 @@ function paintBan(on) {
   const box = h('div', { class: 'ban-in' },
     h('span', { class: 'ban-ic', html: I.x }),
     h('h2', { text: 'Je account is geblokkeerd' }),
-    h('p', { text: 'Een moderator heeft je account geblokkeerd omdat de huisregels meerdere keren zijn overtreden. Je kunt Infinitum niet meer gebruiken.' }),
+    h('p', { text: 'Een moderator heeft je account geblokkeerd omdat de huisregels zijn overtreden. Je kunt Infinitum niet meer gebruiken.' }),
     why ? h('p', { class: 'ban-why' }, h('b', { text: 'Reden: ' }), why) : null,
     h('button', { class: 'ghost', type: 'button', text: 'Uitloggen', onclick: () => $('#logoutBtn').click() }));
   if (!el) { el = h('div', { id: 'banScreen', class: 'ban-screen', role: 'alert' }); document.body.append(el); }
@@ -4831,8 +4831,8 @@ async function applyModAction(u, kind, { reasons, note, hours }) {
   const name = String(u.username || 'Onbekend').slice(0, 20);
   const body = modBody(reasons, note), label = (MOD_HOURS.find(x => x[0] === hours) || [0, ''])[1];
   const n = {
-    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan volgt een tijdelijke time-out.\n\n${body}`],
-    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan volgt een ban.\n\n${body}`],
+    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan kan een time-out of ban volgen.\n\n${body}`],
+    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan kan een ban volgen.\n\n${body}`],
     ban: ['mod_ban', 'Je account is geblokkeerd', `Je kunt Infinitum niet meer gebruiken.\n\n${body}`],
     lift: ['mod_lifted', 'Je beperking is opgeheven', 'Een moderator heeft je time-out of ban opgeheven. Houd je aan de huisregels.']
   }[kind];
@@ -4853,8 +4853,8 @@ async function openModDialog(u) {
   const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
   const kinds = [
     { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
-    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned && warns >= 1, why: 'Kan pas na minstens 1 waarschuwing.' },
-    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned && tos >= 1, why: 'Kan pas na minstens 1 time-out.' },
+    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
+    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' }
   ];
   let kind = st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn';
@@ -6420,7 +6420,7 @@ const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
   { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID: abonnement wijzigen, profiel resetten of een account met alle data wissen (⋮).' },
-  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag. Gaat het daarna weer mis, dan volgt een tijdelijke time-out en daarna een ban. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
+  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag, of geef direct een time-out of ban, ook als er nog geen waarschuwing is geweest. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
   { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
