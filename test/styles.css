@@ -2491,17 +2491,18 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
   .map-chipwrap, .map-cardwrap { left: 72px; }
 }
 
-/* v1.0 pb49: Admin -> Mensen als compacte kaarten, meerdere naast elkaar (op een telefoon één per rij, met normale lettergrootte) */
-.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; align-items: start; }
-.pp-grid > .hint { grid-column: 1 / -1; }
-.pp-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 8px 9px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .04); }
-.pp-card .avatar, .pp-card > :first-child { flex: none; }
-.pp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.pp-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pp-top b { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v1.0 pb50: Admin -> Mensen als kaarten die meegroeien met hun inhoud (niets wordt afgekapt); ze vullen samen elke rij, op een telefoon staat er één per rij */
+.pp-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.pp-grid > .hint { flex: 1 1 100%; }
+.pp-card { flex: 1 1 auto; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .04); }
+.pp-card > :first-child { flex: none; }
+.pp-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pp-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.pp-top b { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .pp-tier { flex: none; font-size: 11.5px; line-height: 1; padding: 3px 7px; border-radius: 999px; color: var(--muted); background: var(--soft, rgba(255, 255, 255, .06)); }
 .pp-tier.plus, .pp-tier.prime, .pp-tier.mod { color: var(--p); }
-.pp-id { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pp-id .uid { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
+.pp-id { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.pp-id .uid { white-space: nowrap; overflow-wrap: anywhere; word-break: normal; }
 .pp-id .uid-copy, .pp-id .uid-fb { flex: none; }
 .pp-card .more-btn { flex: none; }
+@media (max-width: 640px) { .pp-card { flex-basis: 100%; } }
