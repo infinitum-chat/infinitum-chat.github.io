@@ -2506,3 +2506,7 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .pp-id .uid-copy, .pp-id .uid-fb { flex: none; }
 .pp-card .more-btn { flex: none; }
 @media (max-width: 640px) { .pp-card { flex-basis: 100%; } }
+
+/* v1.0 pb51: PocketBase-logo naast de link (het logo is wit, dus op een donker vlak zodat het ook in het lichte thema zichtbaar is) */
+.pp-id .uid-fb { display: inline-flex; align-items: center; gap: 5px; }
+.pb-ic { width: 18px; height: 18px; padding: 3px; box-sizing: border-box; border-radius: 6px; background: #16161a; flex: none; }

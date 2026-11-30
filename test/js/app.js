@@ -1,5 +1,5 @@
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, signInWithRedirect, signOut,
@@ -33,9 +33,12 @@ const IS_MOBILE = (() => {
   // alleen als de hoofdaanwijzer een vinger is (een touch-laptop met muis/touchpad blijft een pc)
   return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 })();
-// Firebase Console van dit project (voor de Admin-pagina)
-const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/overview';
-const firestoreUserUrl = (uid) => `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
+// v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
+const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
+// PocketBase-beheer van dit project en het logo ervan (witte versie, wordt op een donker vlak getoond)
+const PB_ADMIN = () => String(PB_BASE || '').replace(/\/+$/, '');
+const PB_LOGO = () => PB_ADMIN() + '/_/images/logo_white.svg';
+const firestoreUserUrl = (uid) => PB_ADMIN() ? `${PB_ADMIN()}/_/#/collections?collection=users&recordId=${encodeURIComponent(uid)}` : `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
 document.querySelectorAll('.app-ver').forEach(el => { el.textContent = 'Infinitum ' + APP_VERSION; });
 
 initCookies();   // cookievenster (blokkeert de pagina tot er een keuze is gemaakt)
@@ -4676,7 +4679,8 @@ function subscriberRow(u) {
     h('div', { class: 'pp-main' },
       h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }), isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
       h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy,
-        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', text: 'Firebase' }))),
+        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', title: 'Openen in PocketBase', 'aria-label': 'Open ' + (u.username || 'gebruiker') + ' in PocketBase' },
+          PB_ADMIN() ? h('img', { class: 'pb-ic', src: PB_LOGO(), alt: '', width: 18, height: 18 }) : null, 'PocketBase'))),
     moreBtn);
 }
 
@@ -6575,8 +6579,8 @@ function renderAdmin() {
   const body = h('div', { class: 'adm-pane' });
   const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op gebruikersnaam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
   const fbBar = h('div', { class: 'fb-bar' },
-    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Open Firebase Console ↗' }),
-    h('small', { text: 'Project chat-a5794 — hier beheer je gebruikers, database en instellingen.' }));
+    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Firebase-inlogaccounts ↗' }),
+    h('small', { text: 'Hier beheer je de inlogaccounts. De gegevens zelf staan in PocketBase.' }));
   const count = h('h4', { class: 'plans-sec' });
   const list = h('div', { class: 'pp-grid' });
   const reqBox = h('div');
