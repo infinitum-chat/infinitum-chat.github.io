@@ -4507,7 +4507,8 @@ async function adminSetTier(u, tier, note, btns) {
     await batch.commit();
     pushPing({ type: 'inbox', nid: nref.id });
     toast(tier === 'free' ? `Abonnement van ${u.username || 'gebruiker'} is stopgezet.` : `${u.username || 'Gebruiker'} heeft nu ${TIERS[tier].name}.`);
-  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); }
+    return true;
+  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); return false; }
 }
 
 // admin-paneel: live lijst van alle mensen + recent beoordeelde aanvragen (alleen zolang het paneel openstaat)
@@ -4629,26 +4630,39 @@ function buildFeatureEditor(onDone) {
     h('div', { class: 'dlg-actions' }, cancel, save));
 }
 
-// admin: één abonnee beheren (ander abonnement kiezen of stopzetten, met optioneel bericht)
-function subscriberRow(u) {
-  const cur = tierKey(u);
-  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + (u.username || 'gebruiker') },
+// admin: abonnement van één gebruiker wijzigen (v1.0 pb48: staat nu in het ⋮-menu van Mensen, niet meer in de rij zelf)
+function openTierDialog(u) {
+  const cur = tierKey(u), shown = u.username || 'gebruiker';
+  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + shown },
     TIER_ORDER.map(t => h('option', { value: t, text: t === 'free' ? 'Gratis (stopzetten)' : TIERS[t].name })));
   sel.value = cur;
-  const note = h('input', { class: 'inp', maxlength: 200, autocomplete: 'off', placeholder: 'Bericht aan de gebruiker (optioneel) — bijv. waarom je het abonnement wijzigt' });
+  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Bericht aan de gebruiker (optioneel), bijvoorbeeld waarom je het abonnement wijzigt' });
+  const err = h('p', { class: 'err' });
   const go = h('button', { class: 'btn-ok', type: 'button', text: 'Toepassen' });
-  go.onclick = () => {
-    if (sel.value === cur) { toast('Kies eerst een ander abonnement.'); return; }
-    adminSetTier(u, sel.value, note.value, [go]);
+  go.onclick = async () => {
+    err.textContent = '';
+    if (sel.value === cur) { err.textContent = 'Kies eerst een ander abonnement.'; return; }
+    if (await adminSetTier(u, sel.value, note.value, [go])) closeDialog();
   };
+  openDialog(h('h3', { text: `Abonnement van ${shown}` }),
+    h('p', { class: 'sub', text: `Nu: ${TIERS[cur].name}. De gebruiker krijgt een melding met jouw bericht.` }),
+    h('label', { class: 'lbl', text: 'Nieuw abonnement' }), sel,
+    h('label', { class: 'lbl', text: 'Bericht (optioneel)' }), note, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+// admin: één abonnee in de lijst; alle acties zitten in het ⋮-menu
+function subscriberRow(u) {
+  const cur = tierKey(u);
   const copy = h('button', { class: 'uid-copy', type: 'button', html: I.copy, title: 'User-ID kopiëren', 'aria-label': 'User-ID van ' + (u.username || 'gebruiker') + ' kopiëren',
     onclick: async () => { try { await navigator.clipboard.writeText(u.uid); toast('User-ID gekopieerd.'); } catch { toast('User-ID: ' + u.uid); } } });
-  // ⋮-menu met de overige opties (profiel resetten, moderatie)
+  // ⋮-menu: abonnement wijzigen, profiel resetten, moderatie, account verwijderen
   const moreBtn = h('button', { class: 'icon-btn more-btn', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + (u.username || 'gebruiker'),
     onclick: e => {
       e.stopPropagation();
       const r = moreBtn.getBoundingClientRect();
-      const items = [{ icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
+      const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
+        { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
       if (!(u.uid === S.me.uid || isModUid(u.uid))) {
         items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
         items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
@@ -4660,8 +4674,7 @@ function subscriberRow(u) {
     h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: TIERS[cur].name + (BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid)) ? ' · moderator' : '') }),
       h('span', { class: 'uid-line' }, h('code', { class: 'uid', text: u.uid }), copy,
         h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', text: 'in Firebase' }))),
-    h('div', { class: 'row-actions' }, sel, go, moreBtn),
-    note);
+    h('div', { class: 'row-actions' }, moreBtn));
 }
 
 function buildPlans() {
@@ -6424,7 +6437,7 @@ function buildReportsPanel() {
 const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
-  { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID: abonnement wijzigen, profiel resetten of een account met alle data wissen (⋮).' },
+  { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
   { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag, of geef direct een time-out of ban, ook als er nog geen waarschuwing is geweest. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
   { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
