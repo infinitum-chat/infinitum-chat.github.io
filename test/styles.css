@@ -2424,3 +2424,32 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .map-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
 .map-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .map-status { display: flex; flex-direction: column; gap: 4px; }
 .map-err { margin: 0; color: #ff7a8a; font-size: 13.5px; }
+
+/* Kaart stap 3: kaartweergave, markers, vriendenlijst */
+.map-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.smap { position: relative; height: 340px; border-radius: 14px; overflow: hidden; background: #d9e3ea; touch-action: none; cursor: grab; outline-offset: 2px; user-select: none; -webkit-user-select: none; isolation: isolate; }
+.smap.drag { cursor: grabbing; }
+.smap-tiles, .smap-marks { position: absolute; inset: 0; }
+.smap-tile { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; user-select: none; }
+.smap-mk { position: absolute; left: 0; top: 0; will-change: transform; }
+.smap-mk.sel { z-index: 3; } .smap-mk.me { z-index: 2; }
+.smap-acc { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(80, 110, 255, .14); border: 1px solid rgba(80, 110, 255, .45); pointer-events: none; }
+.smap-pin { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer; }
+.smap-pin.me { border-color: #5a78ff; cursor: default; }
+.smap-mk.sel .smap-pin { border-color: #ff4fa8; box-shadow: 0 0 0 4px rgba(255, 79, 168, .35), 0 2px 8px rgba(0, 0, 0, .45); }
+.smap-pin .avatar { width: 38px; height: 38px; font-size: 16px; }
+.smap-lbl { position: absolute; left: 0; top: 26px; transform: translateX(-50%); max-width: 120px; padding: 1px 7px; border-radius: 9px; background: rgba(10, 12, 25, .86); color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.smap-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
+.smap-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .25); background: #fff; color: #111; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.smap-btn:hover { background: #f1f3f5; }
+.smap-attr { position: absolute; right: 0; bottom: 0; z-index: 5; padding: 2px 8px; background: rgba(255, 255, 255, .8); color: #333; font-size: 11px; text-decoration: none; border-top-left-radius: 8px; }
+.map-sel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.map-sel-t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 140px; } .map-sel-t small { opacity: .7; }
+.map-lnk { display: inline-flex; align-items: center; text-decoration: none; }
+.map-frs { display: flex; flex-direction: column; gap: 4px; }
+.map-fr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; border-radius: 12px; }
+.map-fr-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; text-align: left; background: none; border: 0; padding: 4px; color: inherit; cursor: pointer; border-radius: 10px; }
+.map-fr-who:disabled { cursor: default; opacity: 1; }
+.map-fr-t { display: flex; flex-direction: column; min-width: 0; } .map-fr-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .map-fr-t small { opacity: .7; }
+.map-fr-sw { flex: none; }
+@media (max-width: 800px) { .smap { height: 300px; } }
