@@ -1,0 +1,188 @@
+/* Infinitum voor Windows en Mac.
+   Dit is een eigen venster dat alleen de Infinitum-website opent (adres staat in app-config.json). De site zelf wordt
+   elke keer van het internet geladen, dus een nieuwe versie van de site is meteen ook in de app te zien. */
+const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const cfg = require('./app-config.json');
+
+const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
+const APP_ORIGIN = new URL(START_URL).origin;
+// Hier mag de app zelf naartoe (de site, en het inloggen met Google/Firebase). Alles anders opent in je gewone browser.
+const ALLOWED_HOSTS = new Set([new URL(START_URL).host, 'chat-a5794.firebaseapp.com', 'accounts.google.com', ...(cfg.extraAllowedHosts || [])]);
+const isAllowed = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && ALLOWED_HOSTS.has(x.host); } catch { return false; } };
+const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catch { return false; } };
+
+app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Windows
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+let win = null;
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+// Google weigert inloggen in een venster dat zich "Electron" noemt: we melden ons als gewone Chrome.
+function cleanUA() {
+  return app.userAgentFallback.replace(/\s*Electron\/[\d.]+/, '').replace(new RegExp('\\s*' + app.getName().replace(/[^\w]/g, '.') + '/[\\d.]+'), '');
+}
+
+// venstergrootte en -plek onthouden
+const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+function loadState() {
+  try {
+    const st = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+    const ok = screen.getAllDisplays().some((d) => { const a = d.workArea; return st.x < a.x + a.width - 50 && st.x + st.width > a.x + 50 && st.y < a.y + a.height - 50 && st.y + st.height > a.y; });
+    return ok ? st : {};
+  } catch { return {}; }
+}
+function saveState() {
+  if (!win || win.isDestroyed()) return;
+  try { fs.writeFileSync(stateFile(), JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch {}
+}
+
+function createWindow() {
+  const st = loadState();
+  win = new BrowserWindow({
+    width: st.width || 1280, height: st.height || 820, x: st.x, y: st.y, minWidth: 360, minHeight: 520, show: false, backgroundColor: '#050816',
+    title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true }
+  });
+  win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
+  win.on('close', saveState);
+  win.on('closed', () => { win = null; });
+
+  const wc = win.webContents;
+  // links: de site en het inloggen blijven in de app, de rest gaat naar je browser
+  wc.setWindowOpenHandler(({ url }) => {
+    if (isAllowed(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('will-navigate', (e, url) => {
+    if (isAllowed(url) || url.startsWith('file:')) return;
+    e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
+  // rechtermuisknop: kopiëren/plakken, spellingsuggesties, links en afbeeldingen (Electron toont zelf niets)
+  wc.on('context-menu', (_e, p) => {
+    const items = [];
+    if (p.misspelledWord && p.dictionarySuggestions?.length) {
+      for (const sug of p.dictionarySuggestions.slice(0, 5)) items.push({ label: sug, click: () => wc.replaceMisspelling(sug) });
+      items.push({ type: 'separator' });
+    }
+    if (p.linkURL && /^https?:\/\//i.test(p.linkURL)) items.push({ label: 'Link openen in browser', click: () => shell.openExternal(p.linkURL) }, { label: 'Linkadres kopiëren', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' });
+    if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Afbeelding kopiëren', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Afbeelding opslaan', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
+    if (p.isEditable) items.push({ label: 'Knippen', role: 'cut' }, { label: 'Kopiëren', role: 'copy' }, { label: 'Plakken', role: 'paste' }, { type: 'separator' }, { label: 'Alles selecteren', role: 'selectAll' });
+    else if (p.selectionText) items.push({ label: 'Kopiëren', role: 'copy' });
+    while (items.length && items[items.length - 1].type === 'separator') items.pop();
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
+  // sneltoetsen (op de Mac staan ze in het menu): vernieuwen, volledig scherm, zoomen
+  const reload = (force) => { if (wc.getURL().startsWith('file:')) win.loadURL(START_URL); else if (force) wc.reloadIgnoringCache(); else wc.reload(); };
+  wc.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown' || process.platform === 'darwin') return;
+    const k = String(i.key).toLowerCase(), c = i.control;
+    if (k === 'f5' || (c && k === 'r')) { reload(i.shift || c && k === 'f5'); e.preventDefault(); }
+    else if (k === 'f11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    else if (c && (k === '+' || k === '=')) { wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 5)); e.preventDefault(); }
+    else if (c && k === '-') { wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3)); e.preventDefault(); }
+    else if (c && k === '0') { wc.setZoomLevel(0); e.preventDefault(); }
+  });
+  wc.on('did-fail-load', (_e, code, _desc, url, isMain) => {
+    if (!isMain || code === -3) return;   // -3 = afgebroken door een nieuwe navigatie
+    if (isAppPage(url) || url === START_URL) win?.loadFile(path.join(__dirname, 'offline.html'));
+  });
+  win.loadURL(START_URL);
+}
+
+ipcMain.on('retry-load', () => { win?.loadURL(START_URL); });
+ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+
+// ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
+function setupPermissions() {
+  const ses = session.defaultSession;
+  ses.setUserAgent(cleanUA());
+  const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'pointerLock', 'mediaKeySystem']);
+  ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
+    const ok = OK.has(perm) && isAppPage(details?.requestingUrl || wc.getURL());
+    if (ok && perm === 'media') return cb(await ensureMacMedia(details?.mediaTypes || []));
+    cb(ok);
+  });
+  ses.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && isAppPage(origin || wc.getURL()));
+
+  // schermdelen: eigen keuzevenster (zonder dit opent Electron niets). Op Windows kan het geluid van het scherm mee.
+  ses.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
+      const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
+      const id = await pickSource(list);
+      const src = raw.find((s) => s.id === id);
+      if (!src) return callback({});
+      callback(process.platform === 'win32' && request.audioRequested ? { video: src, audio: 'loopback' } : { video: src });
+    } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
+  });
+}
+// macOS vraagt zelf toestemming voor microfoon/camera, maar alleen als de app er expliciet om vraagt
+async function ensureMacMedia(types) {
+  if (process.platform !== 'darwin') return true;
+  let ok = true;
+  for (const t of types) {
+    const kind = t === 'audio' ? 'microphone' : t === 'video' ? 'camera' : null;
+    if (!kind) continue;
+    const st = systemPreferences.getMediaAccessStatus(kind);
+    if (st === 'granted') continue;
+    if (st === 'not-determined') ok = (await systemPreferences.askForMediaAccess(kind)) && ok;
+    else ok = false;   // geweigerd: aanpassen kan in Systeeminstellingen -> Privacy
+  }
+  return ok;
+}
+function pickSource(list) {
+  return new Promise((resolve) => {
+    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, title: 'Wat wil je delen?', autoHideMenuBar: true, backgroundColor: '#0b1020',
+      webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; ipcMain.removeListener('picker-choice', onChoice); resolve(v); if (!p.isDestroyed()) p.close(); };
+    const onChoice = (e, id) => { if (e.sender === p.webContents) finish(id); };
+    ipcMain.on('picker-choice', onChoice);
+    p.on('closed', () => finish(null));
+    p.loadFile(path.join(__dirname, 'picker.html')).then(() => p.webContents.send('sources', list));
+  });
+}
+
+// ---- updates van de app zelf (de website werkt zichzelf al bij) ----
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+function checkUpdates() {
+  if (!app.isPackaged) return;
+  if (process.platform === 'win32') {
+    // Windows: automatisch downloaden en bij afsluiten installeren
+    try {
+      const { autoUpdater } = require('electron-updater');
+      autoUpdater.on('error', (e) => console.warn('Update:', e && e.message));
+      autoUpdater.on('update-downloaded', async (info) => {
+        const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Nu herstarten', 'Later'], defaultId: 0, cancelId: 1, title: 'Update klaar', message: 'Infinitum ' + info.version + ' is gedownload.', detail: 'Herstart de app om de update te gebruiken. Doe je dat niet, dan wordt hij geïnstalleerd zodra je de app afsluit.' });
+        if (response === 0) autoUpdater.quitAndInstall();
+      });
+      autoUpdater.checkForUpdates().catch(() => {});
+    } catch (e) { console.warn('Updates niet beschikbaar:', e.message); }
+  } else if (process.platform === 'darwin' && cfg.releasesRepo) {
+    // Mac: automatisch bijwerken kan alleen met een betaald Apple-certificaat; hier melden we alleen dat er een nieuwe .dmg is
+    (async () => {
+      try {
+        const r = await net.fetch('https://api.github.com/repos/' + cfg.releasesRepo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) return;
+        const j = await r.json();
+        const latest = String(j.tag_name || '').replace(/^desktop-v|^v/, '');
+        if (!latest || !newer(latest, app.getVersion())) return;
+        const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Downloaden', 'Later'], defaultId: 0, cancelId: 1, title: 'Nieuwe versie', message: 'Er is een nieuwe versie van Infinitum (' + latest + ').', detail: 'Download de nieuwe .dmg en sleep Infinitum opnieuw naar Programma\'s.' });
+        if (response === 0) shell.openExternal(j.html_url);
+      } catch (e) { console.warn('Updatecontrole:', e && e.message); }
+    })();
+  }
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+    { role: 'appMenu' }, { role: 'editMenu' }, { label: 'Beeld', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }, { role: 'windowMenu' }
+  ]) : null);
+  setupPermissions();
+  createWindow();
+  checkUpdates();
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
