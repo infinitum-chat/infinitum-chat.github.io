@@ -4666,6 +4666,7 @@ function subscriberRow(u) {
       const r = moreBtn.getBoundingClientRect();
       const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
         { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
+      if (PB_ADMIN()) items.push({ icon: `<img class="pb-ic" src="${PB_LOGO()}" alt="" width="18" height="18">`, label: 'Openen in PocketBase', run: () => window.open(firestoreUserUrl(u.uid), '_blank', 'noopener,noreferrer') });
       if (!(u.uid === S.me.uid || isModUid(u.uid))) {
         items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
         items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
@@ -4678,9 +4679,7 @@ function subscriberRow(u) {
     avatar(u.uid, u.username, 40, true),
     h('div', { class: 'pp-main' },
       h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }), isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
-      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy,
-        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', title: 'Openen in PocketBase', 'aria-label': 'Open ' + (u.username || 'gebruiker') + ' in PocketBase' },
-          PB_ADMIN() ? h('img', { class: 'pb-ic', src: PB_LOGO(), alt: '', width: 18, height: 18 }) : null, 'PocketBase'))),
+      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy)),
     moreBtn);
 }
 
