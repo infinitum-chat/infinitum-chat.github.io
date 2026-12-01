@@ -299,6 +299,9 @@ const PLANCFG = {};
 const SUB = { mine: null, pending: [] };
 let plansView = null;
 let adminView = null;
+/* v1.0.55: pincode voor het admin panel (alleen PocketBase). Alleen in het geheugen: een pagina verversen of uitloggen vergrendelt weer. */
+const PIN = { ok: false, isDefault: false, leftAt: 0 };
+const PIN_RELOCK_MS = 5 * 60 * 1000;   // 5 minuten weg uit Admin = weer vergrendeld
 const DEFAULT_FEATURES = [
   { id: 'd1', name: 'Berichten, vrienden en servers', free: true, plus: true, prime: true, order: 1 },
   { id: 'd2', name: 'Banner met eigen kleur', free: true, plus: true, prime: true, order: 2 },
@@ -423,6 +426,7 @@ window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
 });
 $('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
 $('#logoutBtn').addEventListener('click', async () => {
+  PIN.ok = false; PIN.leftAt = 0;
   if (setTimer) saveSetNow();
   await Promise.race([deviceLogout(), new Promise(r => setTimeout(r, 1500))]);   // dit apparaat uit je lijst   // wachtende instellingen eerst naar Firebase
   await Promise.race([pushDetach(), new Promise(r => setTimeout(r, 1500))]);   // geen meldingen van dit account meer op dit toestel
@@ -624,7 +628,7 @@ function syncChatMeta() {
           const f = accepted().find(x => x.id === id);
           notify('dm', f ? otherName(f) : 'Nieuw bericht', cur.lastText || '', () => {
             S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain();
-          }, 'dm:' + id);
+          }, 'dm:' + id, f ? { uid: otherId(f), name: otherName(f) } : null);
         }
       }
       S.metaSeen[id] = true;
@@ -802,6 +806,7 @@ function showMain(pageView) {
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'map' && BADGES.length && !mapVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
+  if (S.tab !== 'admin' && PIN.ok && !PIN.leftAt) PIN.leftAt = Date.now();   // pincode: terug naar Admin binnen 5 minuten = nog open
   $('#app').toggleAttribute('data-map', S.tab === 'map');   // Kaart: de zijbalk links weg, de kaart krijgt de hele pagina
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
@@ -968,8 +973,8 @@ function openChat(type, id) {
     if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !(isVisible() && document.hasFocus())) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {});
-        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {});
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
       }
     }
     primed = true;
@@ -3247,14 +3252,41 @@ function syncPcWatch() {
 const phoneQuiet = () => IS_MOBILE && CFG.notif.pcQuiet !== false && pcActive();
 
 // kind: 'dm' | 'server' | 'requests'. Bij "Niet storen" komt er niets binnen.
-function notify(kind, title, body, go, open = '') {
+// meldingsicoon: profielfoto van de afzender, anders een gekleurde vlak met zijn/haar letter (net als in de app), anders het logo.
+// Altijd met dezelfde afgeronde hoeken als de avatars in de app (.avatar: 30%).
+const NOTIF_LOGO = 'assets/icons/icon-192.png';
+async function notifIcon(from) {
+  try {
+    if (!from || !from.uid) return NOTIF_LOGO;
+    const N = 128, r = N * 0.3;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.beginPath(); g.moveTo(r, 0); g.arcTo(N, 0, N, N, r); g.arcTo(N, N, 0, N, r); g.arcTo(0, N, 0, 0, r); g.arcTo(0, 0, N, 0, r); g.closePath(); g.clip();
+    const pic = safeImg(PROF[from.uid]?.avatar);
+    if (pic) {
+      const img = new Image(); img.src = pic; await img.decode();
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, N, N);
+    } else {
+      if (!(from.uid in PROF)) loadProfiles([from.uid]);   // voor de volgende melding
+      const hu = hash(from.uid) % 360, gr = g.createLinearGradient(0, 0, N, N);
+      gr.addColorStop(0, `hsl(${hu} 80% 62%)`); gr.addColorStop(1, `hsl(${(hu + 70) % 360} 80% 52%)`);
+      g.fillStyle = gr; g.fillRect(0, 0, N, N);
+      g.fillStyle = '#fff'; g.font = '700 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(letterOf(from.name), N / 2, N / 2 + 3);
+    }
+    return c.toDataURL('image/png');
+  } catch { return NOTIF_LOGO; }
+}
+function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview ? body : 'Nieuw bericht';
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
-    const opts = { body: text, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
+    const opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
     (async () => {
+      opts.icon = await notifIcon(from);
       try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return; } } catch {}
       try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
     })();
@@ -3264,7 +3296,7 @@ function checkNewRequests() {
   if (!S.me) return;
   const inc = incoming();
   if (S.reqSeen) {
-    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), 'wil vrienden worden', () => setTab('friends'), 'requests');
+    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), 'wil vrienden worden', () => setTab('friends'), 'requests', { uid: otherId(f), name: otherName(f) });
   }
   S.reqSeen = new Set(inc.map(f => f.id));
 }
@@ -4367,8 +4399,8 @@ function syncSrvMsgs() {
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
         if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
-          if (mention) notify(alert ? 'channel' : 'mention', `${d.name || 'Iemand'} noemde je in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`);
-          else notify('channel', `${d.name || 'Iemand'} in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`);
+          if (mention) notify(alert ? 'channel' : 'mention', `${d.name || 'Iemand'} noemde je in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
+          else notify('channel', `${d.name || 'Iemand'} in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
         }
       }
       primed = true;
@@ -6459,7 +6491,8 @@ const ADM_SECS = [
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
-  { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' }
+  { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' },
+  { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. De standaard pincode is 123456: verander hem hier.' }
 ];
 const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };
 
@@ -6580,7 +6613,82 @@ async function resetProfile(u, { name, prof, text }) {
   toast(`${u.username || 'Gebruiker'} is gereset.`);
 }
 
+/* ---------- pincode voor Admin ---------- */
+const pinNeeded = () => BACKEND === 'pocketbase' && !!S.me;   // ook als de badges nog laden: wie geen moderator is, wordt toch uit Admin gestuurd
+function pinLockedNow() {
+  if (!pinNeeded()) return false;
+  if (PIN.ok && PIN.leftAt && Date.now() - PIN.leftAt > PIN_RELOCK_MS) { PIN.ok = false; }
+  PIN.leftAt = 0;
+  return !PIN.ok;
+}
+
+function renderPinGate() {
+  stopRptPanel();
+  adminView = null; syncSubsWatch();
+  const inp = h('input', { class: 'inp pin-inp', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 64, placeholder: 'Pincode', 'aria-label': 'Pincode' });
+  const err = h('p', { class: 'err pin-err', role: 'alert' });
+  const go = h('button', { class: 'glow wide', type: 'button' }, h('span', { html: I.lock }), 'Ontgrendelen');
+  const card = h('div', { class: 'pin-card panel' },
+    h('span', { class: 'pin-ic', html: I.lock }),
+    h('h3', { text: 'Admin is vergrendeld' }),
+    h('p', { class: 'sub', text: 'Vul je pincode in om verder te gaan.' }),
+    inp, err, go);
+  let busy = false;
+  const submit = async () => {
+    if (busy) return;
+    const pin = inp.value;
+    if (!pin) { inp.focus(); return; }
+    busy = true; go.disabled = true; err.textContent = '';
+    try {
+      const r = await pbCall('/api/mod-pin', { action: 'check', pin });
+      PIN.ok = true; PIN.isDefault = !!r.isDefault; PIN.leftAt = 0;
+      if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
+      renderSidebar(); renderAdmin();
+    } catch (e) {
+      busy = false; go.disabled = false;
+      err.textContent = fbErr(e);
+      inp.value = ''; inp.focus();
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    }
+  };
+  go.addEventListener('click', submit);
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
+  $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead('Admin', 'Vergrendeld'), h('div', { class: 'pin-wrap' }, card)));
+  setTimeout(() => inp.focus(), 60);
+}
+
+function buildPinPanel() {
+  const mk = (label, ac) => h('input', { class: 'inp', type: 'password', autocomplete: ac, autocapitalize: 'off', spellcheck: 'false', maxlength: 64, 'aria-label': label });
+  const o = mk('Oude pincode', 'off'), n1 = mk('Nieuwe pincode', 'new-password'), n2 = mk('Nieuwe pincode nogmaals', 'new-password');
+  const err = h('p', { class: 'err', role: 'alert' });
+  const go = h('button', { class: 'glow', type: 'button', text: 'Pincode wijzigen' });
+  const save = async () => {
+    err.textContent = '';
+    if (!o.value) { err.textContent = 'Vul je oude pincode in.'; o.focus(); return; }
+    if (n1.value.length < 6) { err.textContent = 'Een nieuwe pincode heeft minimaal 6 tekens.'; n1.focus(); return; }
+    if (n1.value !== n2.value) { err.textContent = 'De twee nieuwe pincodes komen niet overeen.'; n2.focus(); return; }
+    go.disabled = true;
+    try {
+      await pbCall('/api/mod-pin', { action: 'change', old: o.value, new1: n1.value, new2: n2.value });
+      PIN.isDefault = false; o.value = n1.value = n2.value = '';
+      toast('Je pincode is gewijzigd.');
+      renderAdmin();
+    } catch (e) { err.textContent = fbErr(e); }
+    go.disabled = false;
+  };
+  go.addEventListener('click', save);
+  for (const el of [o, n1, n2]) el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') save(); });
+  return h('div', { class: 'pin-form' },
+    PIN.isDefault ? h('div', { class: 'pin-warn' }, h('b', { text: 'Je gebruikt nog de standaardpincode.' }), h('small', { text: 'Iedereen kent 123456. Kies hieronder een eigen pincode van minimaal 6 tekens (cijfers, letters of tekens).' })) : null,
+    h('label', { class: 'lbl', text: 'Oude pincode' }), o,
+    h('label', { class: 'lbl', text: 'Nieuwe pincode (minimaal 6 tekens)' }), n1,
+    h('label', { class: 'lbl', text: 'Nieuwe pincode nogmaals' }), n2,
+    err, go,
+    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf als je uitlogt, de pagina ververst of je 5 minuten weg bent uit Admin.' }));
+}
+
 function renderAdmin() {
+  if (pinLockedNow()) { renderPinGate(); return; }
   const sec = ADM_SECS.find(x => x.id === NAV.admin) || ADM_SECS[0];
   const body = h('div', { class: 'adm-pane' });
   const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op gebruikersnaam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
@@ -6606,7 +6714,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'pin') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -6630,6 +6738,7 @@ function renderAdmin() {
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
+  else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
   if (sec.id !== 'reports') stopRptPanel();
