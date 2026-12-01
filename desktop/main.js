@@ -11,9 +11,13 @@ const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
 // Hier mag de app zelf naartoe (de site, en het inloggen met Google/Firebase). Alles anders opent in je gewone browser.
 const ALLOWED_HOSTS = new Set([new URL(START_URL).host, 'chat-a5794.firebaseapp.com', 'accounts.google.com', ...(cfg.extraAllowedHosts || [])]);
+// alleen deze (inlog)pagina's mogen een eigen venster in de app krijgen; alle andere nieuwe tabbladen/vensters openen in je browser
+const POPUP_HOSTS = new Set(['chat-a5794.firebaseapp.com', 'accounts.google.com']);
+const isPopupOk = (u) => { if (u === 'about:blank') return true; try { const x = new URL(u); return x.protocol === 'https:' && POPUP_HOSTS.has(x.host); } catch { return false; } };
 const isAllowed = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && ALLOWED_HOSTS.has(x.host); } catch { return false; } };
 const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catch { return false; } };
 
+app.commandLine.appendSwitch('enable-gpu-rasterization');   // vlotter tekenen
 app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Windows
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
@@ -69,7 +73,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: st.width || 1280, height: st.height || 820, x: st.x, y: st.y, minWidth: 360, minHeight: 520, show: false, backgroundColor: '#050816',
     title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, v8CacheOptions: 'bypassHeatCheck' }
   });
   win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = null; handleDeepLink(l); } });
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
@@ -77,9 +81,9 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 
   const wc = win.webContents;
-  // links: de site en het inloggen blijven in de app, de rest gaat naar je browser
+  // links in een nieuw tabblad/venster gaan naar je browser (behalve het Google/Firebase-inlogvenster)
   wc.setWindowOpenHandler(({ url }) => {
-    if (isAllowed(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    if (isPopupOk(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -125,6 +129,9 @@ ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
 function setupPermissions() {
   const ses = session.defaultSession;
+  // vooraf verbinding maken met de servers die de site meteen nodig heeft (scheelt wachttijd bij de eerste verzoeken)
+  for (const h of ALLOWED_HOSTS) { if (h !== 'accounts.google.com') { try { ses.preconnect({ url: 'https://' + h, numSockets: 2 }); } catch {} } }
+  for (const u of ['https://firestore.googleapis.com', 'https://identitytoolkit.googleapis.com', 'https://www.gstatic.com']) { try { ses.preconnect({ url: u, numSockets: 1 }); } catch {} }
   ses.setUserAgent(cleanUA());
   const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'pointerLock', 'mediaKeySystem']);
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {

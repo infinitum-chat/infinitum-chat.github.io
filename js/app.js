@@ -624,7 +624,7 @@ function syncChatMeta() {
           const f = accepted().find(x => x.id === id);
           notify('dm', f ? otherName(f) : 'Nieuw bericht', cur.lastText || '', () => {
             S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain();
-          }, 'dm:' + id);
+          }, 'dm:' + id, f ? { uid: otherId(f), name: otherName(f) } : null);
         }
       }
       S.metaSeen[id] = true;
@@ -968,8 +968,8 @@ function openChat(type, id) {
     if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !(isVisible() && document.hasFocus())) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {});
-        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {});
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
       }
     }
     primed = true;
@@ -3247,13 +3247,31 @@ function syncPcWatch() {
 const phoneQuiet = () => IS_MOBILE && CFG.notif.pcQuiet !== false && pcActive();
 
 // kind: 'dm' | 'server' | 'requests'. Bij "Niet storen" komt er niets binnen.
-function notify(kind, title, body, go, open = '') {
+// meldingsicoon: profielfoto van de afzender, anders een gekleurde cirkel met zijn/haar letter (net als in de app), anders het logo
+const NOTIF_LOGO = 'assets/icons/icon-192.png';
+function notifIcon(from) {
+  try {
+    if (!from || !from.uid) return NOTIF_LOGO;
+    const pic = safeImg(PROF[from.uid]?.avatar);
+    if (pic) return pic;
+    if (!(from.uid in PROF)) loadProfiles([from.uid]);   // voor de volgende melding
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), hu = hash(from.uid) % 360, gr = g.createLinearGradient(0, 0, 128, 128);
+    gr.addColorStop(0, `hsl(${hu} 80% 62%)`); gr.addColorStop(1, `hsl(${(hu + 70) % 360} 80% 52%)`);
+    g.beginPath(); g.arc(64, 64, 64, 0, Math.PI * 2); g.clip();
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#fff'; g.font = '700 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(letterOf(from.name), 64, 68);
+    return c.toDataURL('image/png');
+  } catch { return NOTIF_LOGO; }
+}
+function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview ? body : 'Nieuw bericht';
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
-    const opts = { body: text, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
+    const opts = { body: text, icon: notifIcon(from), badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
     (async () => {
       try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return; } } catch {}
       try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
@@ -3264,7 +3282,7 @@ function checkNewRequests() {
   if (!S.me) return;
   const inc = incoming();
   if (S.reqSeen) {
-    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), 'wil vrienden worden', () => setTab('friends'), 'requests');
+    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), 'wil vrienden worden', () => setTab('friends'), 'requests', { uid: otherId(f), name: otherName(f) });
   }
   S.reqSeen = new Set(inc.map(f => f.id));
 }
@@ -4367,8 +4385,8 @@ function syncSrvMsgs() {
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
         if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
-          if (mention) notify(alert ? 'channel' : 'mention', `${d.name || 'Iemand'} noemde je in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`);
-          else notify('channel', `${d.name || 'Iemand'} in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`);
+          if (mention) notify(alert ? 'channel' : 'mention', `${d.name || 'Iemand'} noemde je in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
+          else notify('channel', `${d.name || 'Iemand'} in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
         }
       }
       primed = true;
