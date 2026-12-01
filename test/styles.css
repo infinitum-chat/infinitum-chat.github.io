@@ -2100,6 +2100,11 @@ html.has-pfs .main { z-index: 1000; }
 .lfm-status { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 .lfm-status.bad { color: #ff9aa8; }
 :root[data-theme="light"] .lfm-status.bad { color: #c0264a; }
+.seg.seg3 { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.seg.seg3 button { font-size: 13.5px; padding: 9px 4px; }
+.lfm-msg + .hint div, .hint div + div { margin-top: 4px; }
+.hint a { color: #a99bff; }
+:root[data-theme="light"] .hint a { color: #5b3fe0; }
 .lfm-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .lfm-msg { min-height: 20px; margin: 4px 0 10px; font-size: 14px; color: var(--muted); }
 .lfm-msg.bad { color: #ff8aa0; }

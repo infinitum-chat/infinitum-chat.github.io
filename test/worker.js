@@ -578,11 +578,12 @@ async function sweepVoice(env) {
 const LFM_RE = /^[A-Za-z][A-Za-z0-9_-]{1,14}$/;
 const LFM_PLACEHOLDER = '2a96cbd8b46e442fc41c2b86b821562f';   // het standaard-sterretje van Last.fm: geen echte hoes
 const LFM_GRACE = 180;                                        // een nummer dat < 3 min geleden is gescrobbeld telt ook nog als "speelt nu" (sommige apps sturen geen "now playing")
-const LFM_ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net)\//;   // Last.fm-hoes, of (als Last.fm er geen heeft) Deezer of Apple/iTunes
+const LFM_ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\//;   // Last.fm-hoes, of (als Last.fm er geen heeft) Deezer of Apple/iTunes
 const LFM_LONG = 0;                                           // 0 = uit: alleen "Scrobbling now" (en de korte LFM_GRACE) telt als speelt nu; zet een getal (seconden) om een gescrobbeld lang nummer toch nog te tonen
 const LFM_NODUR = 600;                                        // kent Last.fm de lengte niet: 10 min na het begin nog tonen
 const durCache = new Map();                                   // "artiest|titel" -> lengte in seconden (0 = onbekend)
 async function trackSecs(env, artist, title) {
+  if (!env.LASTFM_KEY) return 0;
   const key = (artist + '|' + title).toLowerCase(), hit = durCache.get(key);
   if (hit !== undefined) return hit;
   const r = await fetchJson('https://ws.audioscrobbler.com/2.0/?method=track.getinfo&autocorrect=1&format=json&artist=' + encodeURIComponent(artist)
@@ -621,6 +622,7 @@ const okArt = (u) => typeof u === 'string' && u.length <= 300 && LFM_ART_OK.test
 
 // Bron 1: Last.fm track.getInfo (kent vaak het album, ook als de scrobbler dat niet meestuurde)
 async function artFromLastfm(env, artist, title) {
+  if (!env.LASTFM_KEY) return { art: '', note: 'geen key' };   // pb59: zonder Last.fm-key (ListenBrainz/Discord) slaan we deze bron over
   const r = await fetchJson('https://ws.audioscrobbler.com/2.0/?method=track.getinfo&autocorrect=1&format=json&artist=' + encodeURIComponent(artist)
     + '&track=' + encodeURIComponent(title) + '&api_key=' + encodeURIComponent(String(env.LASTFM_KEY).trim()));
   const art = r.j && r.j.track && r.j.track.album ? pickLfmImg(r.j.track.album.image) : '';
@@ -711,10 +713,94 @@ async function lfmNow(env, user) {
   lfmCache.set(ck, { exp: Date.now() + 20000, data });
   return { status: 200, data };
 }
+
+/* ---------- pb59: ListenBrainz en Discord (Lanyard) als bron ----------
+   De zuivere omzetting (fromLanyard, fromListenBrainz) is dezelfde code als in js/lastfm.js; tests/run-tests-music59.mjs controleert dat ze gelijk blijven.
+   ListenBrainz: GET https://api.listenbrainz.org/1/user/<naam>/playing-now (geen sleutel nodig).
+   Lanyard: GET https://api.lanyard.rest/v1/users/<id> (geen sleutel nodig); de app zelf gebruikt de WebSocket, dit is alleen voor "ook offline tonen". */
+/* @@music-src start */
+const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
+const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
+// Lanyard-gegevens van een gebruiker -> het nummer dat hij nu luistert, of null. Alleen muziek: Spotify, of een activiteit van het type 2 ("Luistert naar", bijv. Apple Music via een Rich Presence-app). Spelletjes (type 0), streams en video's tellen niet.
+function fromLanyard(d) {
+  if (!d || typeof d !== 'object') return null;
+  const sp = d.listening_to_spotify && d.spotify && typeof d.spotify === 'object' ? d.spotify : null;
+  if (sp && sp.song && sp.artist) {
+    const art = okArtUrl(sp.album_art_url) ? sp.album_art_url : '';
+    return { title: clTxt(sp.song, 120), artist: clTxt(String(sp.artist).replace(/;\s*/g, ', '), 120), art };
+  }
+  for (const a of Array.isArray(d.activities) ? d.activities : []) {
+    if (!a || typeof a !== 'object' || a.type !== 2) continue;
+    if (a.name === 'Spotify' || String(a.id || '').startsWith('spotify')) continue;   // Spotify is hierboven al bekeken
+    const title = clTxt(a.details, 120), artist = clTxt(String(a.state == null ? '' : a.state).replace(/^by\s+/i, ''), 120);
+    if (!title || !artist) continue;
+    let art = '';
+    const li = a.assets && typeof a.assets.large_image === 'string' ? a.assets.large_image : '';
+    const mx = /^mp:external\/[^/]+\/https\/(.+)$/.exec(li);   // een plaatje van elders: we gebruiken het adres zelf, maar alleen van onze toegestane hosts
+    if (mx && okArtUrl('https://' + mx[1])) art = 'https://' + mx[1];
+    else if (/^\d{5,25}$/.test(li) && /^\d{5,25}$/.test(String(a.application_id || ''))) { const u = 'https://cdn.discordapp.com/app-assets/' + a.application_id + '/' + li + '.png'; if (okArtUrl(u)) art = u; }
+    return { title, artist, art };
+  }
+  return null;
+}
+// ListenBrainz playing-now -> { title, artist } of null
+function fromListenBrainz(j) {
+  const l = j && j.payload && Array.isArray(j.payload.listens) ? j.payload.listens[0] : null;
+  const m = l && l.track_metadata;
+  if (!m) return null;
+  const title = clTxt(m.track_name, 120), artist = clTxt(m.artist_name, 120);
+  return title && artist ? { title, artist } : null;
+}
+/* @@music-src end */
+const LB_RE = /^[A-Za-z0-9_.\- ]{2,64}$/;
+const DC_RE = /^\d{17,20}$/;
+const lbCache = new Map(), dcCache = new Map();   // naam/ID -> { exp, data }
+async function withArt(env, m, live) {
+  let art = m.art && okArt(m.art) ? m.art : '', dbg = '';
+  if (!art) { const f = await findArt(env, m.artist, m.title).catch(() => ({ art: '', dbg: '' })); art = f.art; dbg = f.dbg; }
+  return { ok: true, playing: true, title: m.title, artist: m.artist, art: okArt(art) ? art : '', live, v: 3, dbg: art ? '' : dbg };
+}
+async function lbNow(env, user) {
+  if (!LB_RE.test(user)) return { status: 400, data: { ok: false, code: 'badname', reason: 'Dit is geen geldige ListenBrainz-naam (2 tot 64 tekens: letters, cijfers, spaties, _ . en -).' } };
+  const ck = user.toLowerCase(), hit = lbCache.get(ck);
+  if (hit && hit.exp > Date.now()) return { status: 200, data: hit.data };
+  const r = await fetchJson('https://api.listenbrainz.org/1/user/' + encodeURIComponent(user) + '/playing-now', 6000);
+  if (r.s === 404) return { status: 200, data: { ok: false, code: 'nouser', reason: 'Deze naam bestaat niet op ListenBrainz. Controleer de spelling.' } };
+  if (r.s === 'err' || r.s === 429 || (typeof r.s === 'number' && r.s >= 500)) return { status: 502, data: { ok: false, code: 'down', reason: 'ListenBrainz antwoordt niet. Probeer het later opnieuw.' } };
+  if (r.s !== 200 || !r.j) return { status: 502, data: { ok: false, code: 'error', reason: 'ListenBrainz gaf een onverwacht antwoord (' + r.s + ').' } };
+  const m = fromListenBrainz(r.j);
+  const data = m ? await withArt(env, m, true) : { ok: true, playing: false, v: 3 };
+  if (lbCache.size > 500) lbCache.clear();
+  lbCache.set(ck, { exp: Date.now() + 20000, data });
+  return { status: 200, data };
+}
+async function lanyardNow(env, id) {
+  if (!DC_RE.test(id)) return { status: 400, data: { ok: false, code: 'badname', reason: 'Dit is geen Discord-ID (17 tot 20 cijfers).' } };
+  const hit = dcCache.get(id);
+  if (hit && hit.exp > Date.now()) return { status: 200, data: hit.data };
+  const r = await fetchJson('https://api.lanyard.rest/v1/users/' + id, 6000);
+  if (r.s === 404 || (r.s === 200 && r.j && r.j.success === false)) return { status: 200, data: { ok: false, code: 'nolanyard', reason: 'Lanyard kent dit Discord-ID niet. Word lid van de Lanyard-server (discord.gg/lanyard).' } };
+  if (r.s !== 200 || !r.j || !r.j.data) return { status: 502, data: { ok: false, code: 'down', reason: 'Lanyard antwoordt niet. Probeer het later opnieuw.' } };
+  const m = fromLanyard(r.j.data);
+  const data = m ? await withArt(env, m, true) : { ok: true, playing: false, v: 3 };
+  if (dcCache.size > 500) dcCache.clear();
+  dcCache.set(id, { exp: Date.now() + 20000, data });
+  return { status: 200, data };
+}
+// kiest de bron van een gebruiker; `lfm` = settings.lastfm ({ src, user, lb, dc })
+const srcOfCfg = (lfm) => {
+  const o = lfm || {};
+  if (o.src === 'discord') return { src: 'discord', id: String(o.dc || ''), ok: DC_RE.test(String(o.dc || '')) };
+  if (o.src === 'listenbrainz') return { src: 'listenbrainz', id: String(o.lb || ''), ok: LB_RE.test(String(o.lb || '')) };
+  return { src: 'lastfm', id: String(o.user || ''), ok: LFM_RE.test(String(o.user || '')) };
+};
+const musicNow = (env, src, id) => src === 'discord' ? lanyardNow(env, id) : src === 'listenbrainz' ? lbNow(env, id) : lfmNow(env, id);
 async function lastfm(req, env, uid, cors) {
   let body; try { body = await req.json(); } catch { body = {}; }
   const user = String((body && body.user) || '').trim();
-  const r = await lfmNow(env, user);
+  const which = body && (body.src === 'listenbrainz' || body.src === 'discord') ? body.src : 'lastfm';
+  const r = await musicNow(env, which, user);
   return json(r.data, r.status, cors);
 }
 
@@ -775,7 +861,6 @@ async function putMusic(env, uid, ut, fields) {
 async function pollMusic(env, event) {
   const slot = Math.floor((event && event.scheduledTime ? event.scheduledTime : Date.now()) / 60000);
   if (slot % BG_EVERY_MIN !== 0) return 0;
-  if (!env.LASTFM_KEY) { console.log('[muziek] LASTFM_KEY ontbreekt in de Worker: er wordt niets gedaan'); return 0; }
   let rows;
   if (isPB(env)) {
     const q = await pbFetch(env, '/api/collections/settings/records?perPage=200&skipTotal=1&filter=' + encodeURIComponent('lastfm.bg = true'));
@@ -789,14 +874,15 @@ async function pollMusic(env, event) {
     rows = (await q.json()).filter(x => x.document).map(x => ({ uid: x.document.name.split('/').pop(), lfm: (fromFields(x.document.fields).lastfm) || {} }));
   }
   const all = rows
-    .filter(x => x.lfm.bg === true && x.lfm.show !== false && LFM_RE.test(String(x.lfm.user || ''))).sort((a, b) => a.uid < b.uid ? -1 : 1);
+    .map(x => ({ ...x, s: srcOfCfg(x.lfm) }))
+    .filter(x => x.lfm.bg === true && x.lfm.show !== false && x.s.ok && (x.s.src !== 'lastfm' || env.LASTFM_KEY)).sort((a, b) => a.uid < b.uid ? -1 : 1);
   console.log('[muziek] gevonden met schakelaar aan: ' + all.length);
   if (!all.length) return 0;
   const run = Math.floor(slot / BG_EVERY_MIN), take = Math.min(BG_MAX, all.length), start = (run * take) % all.length;
   const batch = Array.from({ length: take }, (_, i) => all[(start + i) % all.length]);
   const docs = await getDocsT(env, batch.flatMap(x => ['users/' + x.uid, 'presenceSettings/' + x.uid]));
   const now = Date.now(); let done = 0;
-  for (const { uid, lfm } of batch) {
+  for (const { uid, s: bron } of batch) {
     try {
       const u = docs['users/' + uid]; if (!u) { console.log('[muziek] ' + uid + ': profiel niet gevonden'); continue; }
       const ps = docs['presenceSettings/' + uid] && docs['presenceSettings/' + uid].d, act = u.d.activity && u.d.activity.k === 'music' ? u.d.activity : null;
@@ -807,10 +893,10 @@ async function pollMusic(env, event) {
         if (act) { await putMusic(env, uid, u.ut, stat ? { music: bumpMusic(stat, '', now, true) } : {}); done++; }
         continue;
       }
-      const res = await lfmNow(env, lfm.user);
-      console.log('[muziek] ' + uid + ' Last.fm: ' + (res.data.ok ? (res.data.playing ? 'speelt ' + res.data.title : 'speelt niets') : 'fout ' + res.data.code));
+      const res = await musicNow(env, bron.src, bron.id);
+      console.log('[muziek] ' + uid + ' ' + bron.src + ': ' + (res.data.ok ? (res.data.playing ? 'speelt ' + res.data.title : 'speelt niets') : 'fout ' + res.data.code));
       if (!res.data.ok) {   // privé, bestaat niet, sleutel of Last.fm even weg: bij een blijvende fout de oude status laten verlopen
-        if (act && ['nouser', 'private', 'badname'].includes(res.data.code)) { await putMusic(env, uid, u.ut, stat ? { music: bumpMusic(stat, '', now, true) } : {}); done++; }
+        if (act && ['nouser', 'private', 'badname', 'nolanyard'].includes(res.data.code)) { await putMusic(env, uid, u.ut, stat ? { music: bumpMusic(stat, '', now, true) } : {}); done++; }
         continue;
       }
       if (res.data.playing) {

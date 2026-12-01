@@ -65,7 +65,7 @@ service cloud.firestore {
       // (Firestore Database → users → document van de persoon → veld tier → waarde aanpassen).
       // Gebruikers kunnen het niet zelf verhogen of wijzigen; moderators/admins alleen via een besluit (zie hieronder).
       // v0.36 muziekstatus (Last.fm): `activity` = { k: 'music', t: titel, a: artiest, i: hoes (alleen Last.fm-afbeelding, optioneel), at: tijd in ms }.
-      // Je zet het alleen bij jezelf; het veld mag ook weer weg (deleteField). Een hoes mag alleen van Last.fm, Deezer (dzcdn.net) of Apple/iTunes (mzstatic.com) komen (geen eigen adressen).
+      // Je zet het alleen bij jezelf; het veld mag ook weer weg (deleteField). Een hoes mag alleen van Last.fm, Deezer (dzcdn.net), Apple/iTunes (mzstatic.com), Spotify (i.scdn.co) of een Discord-app (cdn.discordapp.com/app-assets) komen (geen eigen adressen).
       function activityOk() {
         let d = request.resource.data;
         return !d.keys().hasAny(['activity'])
@@ -76,7 +76,7 @@ service cloud.firestore {
               && d.activity.get('t', '') is string && d.activity.get('t', '').size() >= 1 && d.activity.get('t', '').size() <= 120
               && d.activity.get('a', '') is string && d.activity.get('a', '').size() >= 1 && d.activity.get('a', '').size() <= 120
               && d.activity.get('i', '') is string && d.activity.get('i', '').size() <= 300
-              && (d.activity.get('i', '') == '' || d.activity.get('i', '').matches('^https://(lastfm\\.freetls\\.fastly\\.net|is[0-9]-ssl\\.mzstatic\\.com|(e-)?cdns?-images\\.dzcdn\\.net)/[^ ()<>]+$'))
+              && (d.activity.get('i', '') == '' || d.activity.get('i', '').matches('^https://(lastfm\\.freetls\\.fastly\\.net|is[0-9]-ssl\\.mzstatic\\.com|(e-)?cdns?-images\\.dzcdn\\.net|i\\.scdn\\.co|cdn\\.discordapp\\.com/app-assets)/[^ ()<>]+$'))
               && d.activity.get('at', 0) is number);
       }
       // v0.36 muziekbadge: `music` = { n: aantal nummers, ms: luistertijd in ms, at: tijdstip tot waar geteld is (ms), lk: laatste nummer 'titel|artiest' }.
@@ -470,7 +470,12 @@ service cloud.firestore {
         // v0.36 muziekstatus: je Last.fm-naam (alleen jij leest die), of het tonen aan staat en of de koppelmelding mag verschijnen
         && (!request.resource.data.keys().hasAny(['lastfm'])
             || (request.resource.data.lastfm is map
-                && request.resource.data.lastfm.keys().hasOnly(['user', 'show', 'prompt', 'bg'])
+                && request.resource.data.lastfm.keys().hasOnly(['user', 'show', 'prompt', 'bg', 'src', 'dc', 'lb'])
+                && request.resource.data.lastfm.get('src', 'lastfm') in ['lastfm', 'discord', 'listenbrainz']
+                && request.resource.data.lastfm.get('dc', '') is string
+                && request.resource.data.lastfm.get('dc', '').matches('^([0-9]{17,20})?$')
+                && request.resource.data.lastfm.get('lb', '') is string
+                && request.resource.data.lastfm.get('lb', '').matches('^([A-Za-z0-9_. -]{2,64})?$')
                 && request.resource.data.lastfm.get('bg', false) is bool
                 && request.resource.data.lastfm.get('user', '') is string
                 && request.resource.data.lastfm.get('user', '').matches('^([A-Za-z][A-Za-z0-9_-]{1,14})?$')

@@ -1,4 +1,10 @@
-/* Infinitum: muziekstatus via Last.fm (v0.36).
+/* Infinitum: muziekstatus via Discord (Lanyard), ListenBrainz of Last.fm (v0.36; bronnen sinds pb59).
+   pb59: Last.fm geeft gratis accounts geen API-toegang meer. Daarom heeft elke gebruiker een bron (settings.lastfm.src):
+   - 'discord': Lanyard (wss://api.lanyard.rest/socket) meldt direct (binnen ~1 s) wat je op Discord luistert; alleen muziek (Spotify of een "luistert naar"-activiteit), geen spelletjes. Geen Worker nodig.
+   - 'listenbrainz': de Worker vraagt ListenBrainz (playing-now), net als vroeger bij Last.fm.
+   - 'lastfm': zoals voorheen (vereist een Last.fm-key met Pro bij de beheerder).
+   Daarna loopt alles hetzelfde: het resultaat komt in users/{uid}.activity en .music.
+   Oorspronkelijke uitleg (Last.fm):
    Hoe het werkt:
    - Spotify / Apple Music / YouTube (via de extensie Web Scrobbler) geven door wat je afspeelt aan Last.fm ("scrobbelen").
    - Deze app vraagt (via de Cloudflare Worker, POST /lastfm) elke ~45 s wat er NU bij jouw Last.fm-naam speelt.
@@ -18,20 +24,71 @@ const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
 const RETRY_ERR = 300000;    // bij een fout in de instellingen (naam/privé/key) pas na 5 min weer proberen
 const MISS_CLEAR = 2;        // pas wissen na 2 keer "speelt niets", zodat de pauze tussen twee nummers niet flikkert
 const LFM_NAME = /^[A-Za-z][A-Za-z0-9_-]{1,14}$/;
-const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net)\/[^\s"'()<>]{1,260}$/;   // Last.fm, of (als Last.fm geen hoes heeft) Deezer of Apple/iTunes
+const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // Last.fm, Deezer, Apple/iTunes, Spotify (i.scdn.co, via Discord) of een Discord-app-afbeelding
+const LANYARD_WS = 'wss://api.lanyard.rest/socket';
+const LANYARD_INVITE = 'https://discord.gg/lanyard';
+const DC_ID = /^\d{17,20}$/;
+const LB_NAME = /^[A-Za-z0-9_.\- ]{2,64}$/;
+const QUIET_CLEAR = 8000;    // Discord: pas wissen als er 8 s niets meer speelt (de pauze tussen twee nummers flikkert dan niet)
+const WATCH_EVERY = 20000;   // Discord: elke 20 s: Onzichtbaar controleren en het tijdstip verversen
+const SRC_NAME = { discord: 'Discord', listenbrainz: 'ListenBrainz', lastfm: 'Last.fm' };
+
+/* ---------- bronnen omzetten naar { title, artist, art } (zuiver; zelfde code staat in worker.js voor de achtergrond) ---------- */
+/* @@music-src start */
+const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
+const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
+// Lanyard-gegevens van een gebruiker -> het nummer dat hij nu luistert, of null. Alleen muziek: Spotify, of een activiteit van het type 2 ("Luistert naar", bijv. Apple Music via een Rich Presence-app). Spelletjes (type 0), streams en video's tellen niet.
+function fromLanyard(d) {
+  if (!d || typeof d !== 'object') return null;
+  const sp = d.listening_to_spotify && d.spotify && typeof d.spotify === 'object' ? d.spotify : null;
+  if (sp && sp.song && sp.artist) {
+    const art = okArtUrl(sp.album_art_url) ? sp.album_art_url : '';
+    return { title: clTxt(sp.song, 120), artist: clTxt(String(sp.artist).replace(/;\s*/g, ', '), 120), art };
+  }
+  for (const a of Array.isArray(d.activities) ? d.activities : []) {
+    if (!a || typeof a !== 'object' || a.type !== 2) continue;
+    if (a.name === 'Spotify' || String(a.id || '').startsWith('spotify')) continue;   // Spotify is hierboven al bekeken
+    const title = clTxt(a.details, 120), artist = clTxt(String(a.state == null ? '' : a.state).replace(/^by\s+/i, ''), 120);
+    if (!title || !artist) continue;
+    let art = '';
+    const li = a.assets && typeof a.assets.large_image === 'string' ? a.assets.large_image : '';
+    const mx = /^mp:external\/[^/]+\/https\/(.+)$/.exec(li);   // een plaatje van elders: we gebruiken het adres zelf, maar alleen van onze toegestane hosts
+    if (mx && okArtUrl('https://' + mx[1])) art = 'https://' + mx[1];
+    else if (/^\d{5,25}$/.test(li) && /^\d{5,25}$/.test(String(a.application_id || ''))) { const u = 'https://cdn.discordapp.com/app-assets/' + a.application_id + '/' + li + '.png'; if (okArtUrl(u)) art = u; }
+    return { title, artist, art };
+  }
+  return null;
+}
+// ListenBrainz playing-now -> { title, artist } of null
+function fromListenBrainz(j) {
+  const l = j && j.payload && Array.isArray(j.payload.listens) ? j.payload.listens[0] : null;
+  const m = l && l.track_metadata;
+  if (!m) return null;
+  const title = clTxt(m.track_name, 120), artist = clTxt(m.artist_name, 120);
+  return title && artist ? { title, artist } : null;
+}
+/* @@music-src end */
+export { fromLanyard, fromListenBrainz, ART_RE as ART_OK_RE, DC_ID, LB_NAME };
 const NOTE = '\u266A';
 const MUSIC_GAP = 300000;    // tussen twee metingen hooguit 5 min = nog dezelfde luistersessie (zelfde waarde in worker.js)
 const MUSIC_FLUSH = 60000;   // bij stoppen: hooguit zoveel luistertijd nog bijtellen
 
 export function createLastfm(X) {
   const { h, S, PROF, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg } = X;
-  const st = { timer: 0, busy: false, miss: 0, last: null, lastTick: 0, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0 };
+  const st = { timer: 0, busy: false, miss: 0, last: null, lastTick: 0, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
+    ws: null, wsGen: 0, wsTimer: 0, wsHb: 0, wsTry: 0, watch: 0, quietTimer: 0, raw: null, pres: null };
   const cfg = () => X.CFG.lastfm;
   const base = () => X.workerUrl();
-  const enabled = () => !!(S.me && cfg().user && cfg().show && base());
+  // pb59: de bron van deze gebruiker en zijn naam/ID daarbij
+  const src = () => (cfg().src === 'discord' || cfg().src === 'listenbrainz') ? cfg().src : 'lastfm';
+  const idOf = (s) => { s = s || src(); return s === 'discord' ? (cfg().dc || '') : s === 'listenbrainz' ? (cfg().lb || '') : (cfg().user || ''); };
+  const linked = () => !!idOf();
+  const srcName = () => SRC_NAME[src()];
+  const enabled = () => !!(S.me && linked() && cfg().show && (src() === 'discord' || base()));
 
   /* ---------- Worker aanroepen ---------- */
-  async function ask(user) {
+  async function ask(user, which) {
     const url = base();
     if (!url) return { ok: false, code: 'nourl', reason: 'De pushserver (Worker) is nog niet ingesteld: de beheerder moet PUSH_URL in js/firebase.js invullen.' };
     try {
@@ -39,7 +96,7 @@ export function createLastfm(X) {
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 9000);
       const r = await fetch(url + '/lastfm', {
         method: 'POST', headers: { Authorization: 'Bearer ' + idt, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user }), signal: ctl.signal
+        body: JSON.stringify(which && which !== 'lastfm' ? { user, src: which } : { user }), signal: ctl.signal
       });
       clearTimeout(to);
       const j = await r.json().catch(() => null);
@@ -49,6 +106,15 @@ export function createLastfm(X) {
     }
   }
   // naam of volledige profiel-link (https://www.last.fm/user/naam) -> alleen de naam
+  // ListenBrainz: naam of link (https://listenbrainz.org/user/naam/) -> alleen de naam
+  function cleanLb(v) {
+    let s = String(v || '').trim();
+    const m = s.match(/listenbrainz\.org\/(?:[a-z]{2}\/)?user\/([^/?#]+)/i);
+    if (m) { try { s = decodeURIComponent(m[1]); } catch { s = m[1]; } }
+    return s.replace(/^@/, '').trim();
+  }
+  // Discord: het ID (alleen cijfers). Een gebruikersnaam kan Lanyard niet opzoeken.
+  const cleanDc = (v) => String(v || '').trim().replace(/^<@!?(\d+)>$/, '$1');
   function cleanName(v) {
     let s = String(v || '').trim();
     const m = s.match(/last\.fm\/(?:[a-z]{2}\/)?user\/([^/?#\s]+)/i);
@@ -110,45 +176,132 @@ export function createLastfm(X) {
   }
   async function tick() {
     clearTimeout(st.timer);
-    if (!enabled()) { setState('off', ''); return; }
+    if (!enabled() || src() === 'discord') { if (!enabled()) setState('off', ''); return; }
     if (navigator.onLine === false) { schedule(); return; }
     if (X.invisible()) { await clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); schedule(); return; }
     if (st.busy) return;
     st.busy = true; st.lastTick = Date.now();
     let next = 0;
     try {
-      const j = await ask(cfg().user);
+      const j = await ask(idOf(), src());
       if (!enabled()) return;   // tussendoor ontkoppeld of uitgezet
       if (j.ok) {
         if (j.playing) { st.miss = 0; st.now = { t: j.title, a: j.artist, i: j.art && ART_OK.test(j.art) ? j.art : '', v: j.v || 1, dbg: String(j.dbg || '').slice(0, 120) }; setState('playing', ''); await publish(j); }
         else { st.now = null; setState('quiet', ''); if (++st.miss >= MISS_CLEAR) await clear(); }
       } else if (['nouser', 'private', 'badkey', 'nokey', 'badname', 'nourl'].includes(j.code)) {
-        st.now = null; setState(j.code, j.reason || ''); await clear(); next = RETRY_ERR;
+        st.now = null; st.raw = null; setState(j.code, j.reason || ''); await clear(); next = RETRY_ERR;
       } else {
-        setState('net', j.reason || 'Last.fm is even niet te bereiken. We proberen het straks opnieuw.');   // tijdelijk: status niet wissen
+        setState('net', j.reason || srcName() + ' is even niet te bereiken. We proberen het straks opnieuw.');   // tijdelijk: status niet wissen
       }
     } finally { st.busy = false; schedule(next); }
   }
+  /* ---------- Discord via Lanyard: live (WebSocket) ---------- */
+  // Lanyard stuurt bij elke wijziging in je Discord-status meteen een bericht (INIT_STATE bij het begin, daarna PRESENCE_UPDATE). Geen sleutel nodig.
+  const MSG_NOLANYARD = 'Lanyard kent dit Discord-ID nog niet. Word eenmalig lid van de Lanyard-server (' + LANYARD_INVITE + ') met je Discord-account; daarna werkt het vanzelf.';
+  function wsStop() {
+    st.wsGen++; clearTimeout(st.wsTimer); st.wsTimer = 0; clearInterval(st.wsHb); clearInterval(st.watch); st.watch = 0; clearTimeout(st.quietTimer); st.quietTimer = 0;
+    const w = st.ws; st.ws = null; st.pres = null;
+    if (w) { try { w.onopen = w.onmessage = w.onclose = w.onerror = null; w.close(); } catch { /* al dicht */ } }
+  }
+  function wsOpen() {
+    wsStop();
+    if (!enabled() || src() !== 'discord') return;
+    const gen = st.wsGen, id = cfg().dc;
+    let ws;
+    try { ws = new WebSocket(LANYARD_WS); } catch { setState('net', 'Geen verbinding met Lanyard. We proberen het straks opnieuw.'); return; }
+    st.ws = ws;
+    st.watch = setInterval(watchTick, WATCH_EVERY);
+    ws.onmessage = (ev) => {
+      if (gen !== st.wsGen) return;
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (!m || typeof m !== 'object') return;
+      if (m.op === 1) {   // Hello: aanmelden voor dit ID en de hartslag starten
+        const iv = Math.max(5000, Number(m.d && m.d.heartbeat_interval) || 30000);
+        try { ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: id } })); } catch { return; }
+        clearInterval(st.wsHb); st.wsHb = setInterval(() => { try { ws.send('{"op":3}'); } catch { /* sluit zo vanzelf */ } }, iv);
+      } else if (m.op === 0 && (m.t === 'INIT_STATE' || m.t === 'PRESENCE_UPDATE')) { st.wsTry = 0; onPresence(m.d); }
+    };
+    ws.onclose = () => {
+      if (gen !== st.wsGen) return;
+      st.ws = null; clearInterval(st.wsHb);
+      const wait = Math.min(60000, 2000 * 2 ** Math.min(st.wsTry++, 5));
+      if (st.state === 'playing' || st.state === 'quiet') setState('off', '');
+      st.wsTimer = setTimeout(wsOpen, wait);
+    };
+    ws.onerror = () => { /* onclose volgt */ };
+  }
+  function onPresence(d) {
+    if (!enabled() || src() !== 'discord') return;
+    if (!d || typeof d !== 'object' || !d.discord_user) {   // Lanyard volgt dit ID (nog) niet
+      st.pres = null; st.now = null; st.raw = null; setState('nolanyard', MSG_NOLANYARD); return;
+    }
+    st.pres = d;
+    applyPresence();
+  }
+  function applyPresence() {
+    const d = st.pres; if (!d) return;
+    if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
+    const m = fromLanyard(d);
+    if (m) {
+      clearTimeout(st.quietTimer); st.quietTimer = 0; st.miss = 0;
+      st.raw = { title: m.title, artist: m.artist, art: m.art };
+      st.now = { t: m.title, a: m.artist, i: m.art && ART_OK.test(m.art) ? m.art : '', v: 3, dbg: '' };
+      setState('playing', ''); publish(st.raw);
+    } else {
+      st.raw = null; st.now = null; setState('quiet', '');
+      if (!st.quietTimer) st.quietTimer = setTimeout(() => { st.quietTimer = 0; if (st.state === 'quiet') clear(); }, QUIET_CLEAR);
+    }
+  }
+  // elke 20 s: Onzichtbaar volgen, en het tijdstip van het huidige nummer verversen (publish doet dat hooguit elke 2,5 min)
+  function watchTick() {
+    if (!enabled() || src() !== 'discord' || !st.pres) return;
+    if (X.invisible()) { if (st.state !== 'hidden') applyPresence(); return; }
+    if (st.state === 'hidden') { applyPresence(); return; }
+    if (st.state === 'playing' && st.raw) publish(st.raw);
+  }
+  // test bij het koppelen: één keer verbinden en kijken wat Lanyard van dit ID weet
+  function lanyardProbe(id) {
+    return new Promise((resolve) => {
+      let done = false, ws, hb = 0;
+      const fin = (r) => { if (done) return; done = true; clearTimeout(to); clearInterval(hb); try { ws && ws.close(); } catch { /* al dicht */ } resolve(r); };
+      const to = setTimeout(() => fin({ ok: false, code: 'net', reason: 'Geen antwoord van Lanyard. Controleer je internet en probeer het zo nog eens.' }), 9000);
+      try { ws = new WebSocket(LANYARD_WS); } catch { fin({ ok: false, code: 'net', reason: 'Geen verbinding met Lanyard.' }); return; }
+      ws.onerror = () => fin({ ok: false, code: 'net', reason: 'Geen verbinding met Lanyard. Controleer je internet en probeer het zo nog eens.' });
+      ws.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.op === 1) { try { ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: id } })); } catch { /* onerror */ } hb = setInterval(() => { try { ws.send('{"op":3}'); } catch { /* weg */ } }, Math.max(5000, Number(m.d && m.d.heartbeat_interval) || 30000)); }
+        else if (m.op === 0 && m.t === 'INIT_STATE') {
+          const d = m.d;
+          if (!d || typeof d !== 'object' || !d.discord_user) { fin({ ok: false, code: 'nolanyard', reason: MSG_NOLANYARD }); return; }
+          const t = fromLanyard(d);
+          fin(t ? { ok: true, playing: true, title: t.title, artist: t.artist } : { ok: true, playing: false });
+        }
+      };
+    });
+  }
+
   function setState(s, msg) { st.state = s; st.msg = msg; paintStatus(); paintAll(); }
 
   // aanzetten/uitzetten nadat de instellingen zijn veranderd (koppelen, ontkoppelen, schakelaar)
   function refresh() {
-    clearTimeout(st.timer);
-    if (enabled()) { st.miss = 0; tick(); }
-    else { st.now = null; clear(); setState('off', ''); }
+    clearTimeout(st.timer); wsStop();
+    if (enabled()) { st.miss = 0; if (src() === 'discord') { st.now = null; setState('off', ''); wsOpen(); } else tick(); }
+    else { st.now = null; st.raw = null; clear(); setState('off', ''); }
   }
   function start() {
     stop();
-    if (enabled()) schedule(1500);
+    if (enabled()) { if (src() === 'discord') wsOpen(); else schedule(1500); }
     schedulePrompt();
   }
   function stop() {
-    clearTimeout(st.timer); clearTimeout(st.promptTimer);
+    wsStop(); clearTimeout(st.timer); clearTimeout(st.promptTimer);
     st.busy = false; st.last = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
     document.querySelector('.lfm-card')?.remove();
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !enabled() || Date.now() - st.lastTick < 20000) return;
+    if (document.hidden || !enabled()) return;
+    if (src() === 'discord') { if (!st.ws && !st.wsTimer) wsOpen(); watchTick(); return; }   // verbinding verbroken terwijl de pagina op de achtergrond stond: opnieuw
+    if (Date.now() - st.lastTick < 20000) return;
     tick();
   });
   // elke minuut: afgelopen (verlopen) muziek bij anderen weghalen zonder dat er een nieuw bericht binnenkomt
@@ -310,7 +463,7 @@ export function createLastfm(X) {
       h('div', { class: 'mus-stats' },
         h('div', { class: 'mus-s' }, h('b', { text: fmtTime(ms) }), h('small', { text: 'luistertijd' })),
         h('div', { class: 'mus-s' }, h('b', { text: fmtN(n) }), h('small', { text: n === 1 ? 'nummer' : 'nummers' }))),
-      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via Last.fm). De tijd is bij benadering.' })));
+      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). De tijd is bij benadering.' })));
   }
   function badge(uid, prof) {
     const m = prof && prof.music, n = Math.floor(Number(m && m.n)) || 0;
@@ -406,18 +559,18 @@ export function createLastfm(X) {
 
   /* ---------- instellingen: sectie "Muziekstatus" ---------- */
   function statusText() {
-    if (!cfg().user) return '';
-    if (!base()) return 'De pushserver is nog niet ingesteld (beheerder).';
+    if (!linked()) return '';
+    if (src() !== 'discord' && !base()) return 'De pushserver is nog niet ingesteld (beheerder).';
     if (!cfg().show) return 'Staat uit: anderen zien je muziek niet.';
     switch (st.state) {
       case 'playing': {
         if (!st.now) return '';
         const t = `Nu: ${st.now.t} \u2013 ${st.now.a}`;
-        if (st.now.i) return t;
+        if (st.now.i || src() === 'discord') return t;
         if (st.now.v < 3) return t + ' (geen hoes: de Worker is nog niet bijgewerkt, deploy de nieuwe worker.js)';
         return t + ' (geen hoes gevonden' + (st.now.dbg ? ' \u2013 ' + st.now.dbg : '') + ')';
       }
-      case 'quiet': return 'Er speelt nu niets op Last.fm.';
+      case 'quiet': return src() === 'discord' ? 'Je luistert nu naar niets op Discord (spelletjes en video\u2019s tellen niet mee).' : 'Er speelt nu niets op ' + srcName() + '.';
       case 'off': return 'Bezig met controleren\u2026';
       default: return st.msg || '';
     }
@@ -427,7 +580,7 @@ export function createLastfm(X) {
     if (box) { box.replaceChildren(); const on = st.state === 'playing' && st.now && cfg().show; box.hidden = !on; if (on) box.append(artEl(st.now.i, 'pf-art')); }
     const el = document.getElementById('lfmStatusLine');
     if (!el) return;
-    const t = statusText(), bad = ['nouser', 'private', 'badkey', 'nokey', 'badname', 'nourl', 'net'].includes(st.state);
+    const t = statusText(), bad = ['nouser', 'private', 'badkey', 'nokey', 'badname', 'nourl', 'net', 'nolanyard'].includes(st.state);
     el.textContent = t; el.classList.toggle('bad', bad); el.hidden = !t;
   }
   const toggle = (title, desc, checked, on) => {
@@ -436,29 +589,28 @@ export function createLastfm(X) {
     return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: desc })), cb, h('i'));
   };
   function settingsSec(sec, item) {
-    const linked = !!cfg().user;
+    const isLinked = linked();
     const status = h('div', { class: 'lfm-now' }, h('span', { id: 'lfmNowArt', hidden: true }), h('p', { class: 'lfm-status', id: 'lfmStatusLine' }));
-    const acts = linked
-      ? [h('button', { class: 'ghost sm', type: 'button', text: 'Naam wijzigen', onclick: () => openSetup() }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) { setState('off', ''); tick(); } } }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })]
-      : [h('button', { class: 'btn-ok', type: 'button', text: 'Last.fm koppelen', onclick: () => openSetup() }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })];
+    const guide = src() === 'lastfm' ? [h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })] : [];
+    const acts = isLinked
+      ? [h('button', { class: 'ghost sm', type: 'button', text: 'Wijzigen', onclick: () => openSetup() }),
+         h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) { if (src() === 'discord') refresh(); else { setState('off', ''); tick(); } } } }),
+         h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect }), ...guide]
+      : [h('button', { class: 'btn-ok', type: 'button', text: 'Muziek koppelen', onclick: () => openSetup() })];
     const items = [
-      item('muziek muziekstatus last.fm lastfm spotify apple music youtube koppelen uitleg video handleiding scrobble', true,
+      item('muziek muziekstatus discord lanyard listenbrainz last.fm lastfm spotify apple music youtube koppelen uitleg video handleiding scrobble', true,
         h('p', { class: 'set-lbl', text: 'Muziekstatus' }),
-        h('p', { class: 'hint', text: linked ? `Gekoppeld als ${cfg().user} (Last.fm).` : 'Laat zien naar welk nummer je luistert, net als bij Discord. Werkt met Spotify, Apple Music en YouTube (ook festivals en optredens) via Last.fm.' }),
+        h('p', { class: 'hint', text: isLinked ? `Gekoppeld via ${srcName()}${src() === 'discord' ? '' : ' als ' + idOf()}.` : 'Laat zien naar welk nummer je luistert, net als bij Discord. Kies Discord (Spotify, direct), ListenBrainz of Last.fm.' }),
         status, h('div', { class: 'lfm-acts' }, acts))
     ];
-    if (linked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy last.fm', false,
+    if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy last.fm discord listenbrainz', false,
       toggle('Toon mijn muziek aan anderen', 'Vrienden, serverleden en wie je profiel opent zien dan welk nummer je nu afspeelt. Uit = niemand ziet het. Staat je status op Offline of Onzichtbaar, dan zien anderen het ook niet.',
         cfg().show, (on) => { cfg().show = on; X.saveSet(); refresh(); })));
-    if (linked) items.push(item('muziek offline achtergrond dicht tonen last.fm', false,
-      toggle('Toon mijn muziek ook als ik offline ben', 'Standaard uit. Aan = anderen zien je muziek ook als je Offline staat of Infinitum dicht is: Infinitum kijkt dan zelf op Last.fm (ongeveer elke 2 minuten), je hoeft de app niet open te hebben. Onzichtbaar blijft je muziek verbergen. Werkt alleen als Toon mijn muziek aan anderen aan staat.',
+    if (isLinked) items.push(item('muziek offline achtergrond dicht tonen last.fm discord listenbrainz', false,
+      toggle('Toon mijn muziek ook als ik offline ben', 'Standaard uit. Aan = anderen zien je muziek ook als je Offline staat of Infinitum dicht is: Infinitum kijkt dan zelf bij ' + srcName() + ' (ongeveer elke 2 minuten), je hoeft de app niet open te hebben. Onzichtbaar blijft je muziek verbergen. Werkt alleen als Toon mijn muziek aan anderen aan staat.',
         !!cfg().bg, (on) => { cfg().bg = on; X.saveSet(); refresh(); })));
-    items.push(item('melding koppelen herinnering last.fm', false,
-      toggle('Melding om Last.fm te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
+    items.push(item('melding koppelen herinnering last.fm discord listenbrainz', false,
+      toggle('Melding om muziek te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
         cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));
     const el = sec('muziek', 'Muziekstatus', ...items);
     queueMicrotask(paintStatus);
@@ -466,46 +618,78 @@ export function createLastfm(X) {
   }
   function disconnect() {
     openDialog(
-      h('h3', { text: 'Last.fm ontkoppelen?' }),
+      h('h3', { text: srcName() + ' ontkoppelen?' }),
       h('p', { class: 'sub', text: 'Je muziek verdwijnt meteen uit je profiel. Je kunt later opnieuw koppelen.' }),
       h('div', { class: 'dlg-actions' },
         h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
         h('button', { class: 'btn-no', type: 'button', text: 'Ontkoppelen', onclick: () => {
-          cfg().user = ''; cfg().show = true; cfg().bg = false; X.saveSet(); closeDialog(); refresh(); X.rerender(); toast('Last.fm is ontkoppeld.');
+          const n = srcName();
+          cfg().user = ''; cfg().dc = ''; cfg().lb = ''; cfg().src = 'lastfm'; cfg().show = true; cfg().bg = false; X.saveSet(); closeDialog(); refresh(); X.rerender(); toast(n + ' is ontkoppeld.');
         } })));
   }
 
   /* ---------- koppelen ---------- */
   function openSetup(fromPrompt) {
-    const inp = h('input', { class: 'inp', maxlength: 120, placeholder: 'Je Last.fm-naam, bijv. kaasfan', value: cfg().user || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Last.fm-naam' });
+    let sel = linked() ? src() : 'discord';
+    const inp = h('input', { class: 'inp', maxlength: 120, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    const lbl = h('span'), info = h('p', { class: 'sub' }), hint = h('div', { class: 'hint' });
     const msg = h('p', { class: 'lfm-msg', role: 'status' });
     const go = h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen en testen' });
+    const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
+    const guideBtn = h('button', { class: 'ghost', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide(() => openSetup(fromPrompt)) });
+    const tabs = ['discord', 'listenbrainz', 'lastfm'].map(k => h('button', { type: 'button', 'data-k': k, text: SRC_NAME[k], onclick: () => pick(k) }));
+    const seg = h('div', { class: 'seg seg3', role: 'tablist' }, tabs);
+    function pick(k) {
+      sel = k; msg.className = 'lfm-msg'; msg.textContent = ''; go.hidden = false; fin.hidden = true;
+      tabs.forEach(t => { const on = t.dataset.k === k; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
+      inp.value = idOf(k);
+      guideBtn.hidden = k !== 'lastfm';
+      if (k === 'discord') {
+        lbl.textContent = 'Discord-ID (cijfers)'; inp.placeholder = 'bijv. 123456789012345678'; inp.setAttribute('aria-label', 'Discord-ID'); inp.inputMode = 'numeric';
+        info.textContent = 'Infinitum ziet via Lanyard direct wat je op Discord luistert (Spotify). Dat is sneller dan Last.fm. Alleen muziek wordt getoond, nooit spelletjes.';
+        hint.replaceChildren(
+          h('div', { text: '1. Discord: Instellingen > Geavanceerd > zet Ontwikkelaarsmodus aan.' }),
+          h('div', { text: '2. Klik met rechts op je eigen naam > Gebruikers-ID kopiëren, en plak het hierboven. (Een gebruikersnaam kan Lanyard niet opzoeken, het moet het ID zijn.)' }),
+          h('div', {}, '3. Word eenmalig lid van de Lanyard-server: ', h('a', { href: LANYARD_INVITE, target: '_blank', rel: 'noopener noreferrer', text: LANYARD_INVITE.replace('https://', '') }), '.'),
+          h('div', { text: '4. Koppel Spotify aan Discord (Instellingen > Verbindingen) en zet "Toon Spotify als je status" aan. Discord moet open staan (pc of telefoon).' }),
+          h('div', { text: 'Let op: iedereen die jouw ID kent kan via Lanyard zien wat je luistert. Stoppen kan door de Lanyard-server te verlaten.' }));
+      } else if (k === 'listenbrainz') {
+        lbl.textContent = 'ListenBrainz-naam'; inp.placeholder = 'Je ListenBrainz-naam of profiellink'; inp.setAttribute('aria-label', 'ListenBrainz-naam'); inp.inputMode = 'text';
+        info.textContent = 'Infinitum kijkt bij ListenBrainz (gratis, open) welk nummer je nu luistert. Nummers komen daar via Spotify, Web Scrobbler (YouTube, Apple Music, SoundCloud) of een andere scrobbler.';
+        hint.replaceChildren(h('div', {}, 'Nog geen account? Maak er gratis een op ', h('a', { href: 'https://listenbrainz.org', target: '_blank', rel: 'noopener noreferrer', text: 'listenbrainz.org' }), ' en zet in Web Scrobbler ListenBrainz aan. Je mag ook de link naar je profiel plakken.'));
+      } else {
+        lbl.textContent = 'Last.fm-naam'; inp.placeholder = 'Je Last.fm-naam, bijv. kaasfan'; inp.setAttribute('aria-label', 'Last.fm-naam'); inp.inputMode = 'text';
+        info.textContent = 'Infinitum kijkt op Last.fm welk nummer je nu luistert. Last.fm krijgt de muziek door van Spotify, Apple Music of YouTube. Let op: werkt alleen als de beheerder een Last.fm-key met Pro heeft.';
+        hint.replaceChildren(h('div', { text: 'Nog geen Last.fm of weet je niet hoe het werkt? Bekijk de uitleg (video).' }));
+      }
+    }
     const run = async () => {
-      const name = cleanName(inp.value);
+      let val = sel === 'discord' ? cleanDc(inp.value) : sel === 'listenbrainz' ? cleanLb(inp.value) : cleanName(inp.value);
       msg.className = 'lfm-msg'; msg.textContent = '';
-      if (!LFM_NAME.test(name)) { msg.classList.add('bad'); msg.textContent = 'Vul je Last.fm-naam in (2 tot 15 tekens: letters, cijfers, _ en -). Je mag ook de link naar je Last.fm-profiel plakken.'; return; }
-      go.disabled = true; go.textContent = 'Even kijken\u2026';
-      const j = await ask(name);
+      if (sel === 'discord' && !DC_ID.test(val)) { msg.classList.add('bad'); msg.textContent = 'Dit is geen Discord-ID. Het ID bestaat alleen uit cijfers (17 tot 20). Je gebruikersnaam werkt niet: zie de stappen hieronder.'; return; }
+      if (sel === 'listenbrainz' && !LB_NAME.test(val)) { msg.classList.add('bad'); msg.textContent = 'Vul je ListenBrainz-naam in (2 tot 64 tekens). Je mag ook de link naar je profiel plakken.'; return; }
+      if (sel === 'lastfm' && !LFM_NAME.test(val)) { msg.classList.add('bad'); msg.textContent = 'Vul je Last.fm-naam in (2 tot 15 tekens: letters, cijfers, _ en -). Je mag ook de link naar je Last.fm-profiel plakken.'; return; }
+      go.disabled = true; go.textContent = 'Even kijken…';
+      const j = sel === 'discord' ? await lanyardProbe(val) : await ask(val, sel);
       go.disabled = false; go.textContent = 'Koppelen en testen';
       if (!j.ok) { msg.classList.add('bad'); msg.textContent = j.reason || 'Dat is niet gelukt.'; return; }
-      cfg().user = name; cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
+      cfg().src = sel; if (sel === 'discord') cfg().dc = val; else if (sel === 'listenbrainz') cfg().lb = val; else cfg().user = val;
+      cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
       X.saveSet();
       msg.classList.add('good');
-      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} \u2013 ${j.artist}.` : 'Gekoppeld! Er speelt nu niets. Start een nummer in Spotify of Apple Music, of een muziekvideo op YouTube: binnen een minuut staat het onder je naam.';
+      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} – ${j.artist}.` : (sel === 'discord' ? 'Gekoppeld! Er speelt nu niets. Start een nummer in Spotify (met Discord open): het staat meteen onder je naam.' : 'Gekoppeld! Er speelt nu niets. Start een nummer: binnen een minuut staat het onder je naam.');
       go.hidden = true; fin.hidden = false; fin.focus();
       refresh(); X.rerender();
     };
-    const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
     go.addEventListener('click', run);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+    pick(sel);
     openDialog(
       h('h3', { text: 'Muziekstatus koppelen' }),
-      h('p', { class: 'sub', text: 'Infinitum kijkt op Last.fm welk nummer je nu luistert en laat dat aan je vrienden zien. Last.fm krijgt de muziek door van Spotify, Apple Music of YouTube.' }),
-      h('label', { class: 'field' }, h('span', { text: 'Last.fm-naam' }), inp),
-      msg,
-      h('p', { class: 'hint', text: 'Nog geen Last.fm of weet je niet hoe het werkt? Bekijk de uitleg (video).' }),
-      h('div', { class: 'dlg-actions' },
-        h('button', { class: 'ghost', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide(() => openSetup(fromPrompt)) }),
+      seg, info,
+      h('label', { class: 'field' }, lbl, inp),
+      msg, hint,
+      h('div', { class: 'dlg-actions' }, guideBtn,
         h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }), go, fin));
     setTimeout(() => inp.focus(), 50);
   }
@@ -525,14 +709,14 @@ export function createLastfm(X) {
   function maybePrompt() {
     if (!S.me || !base()) return;
     if (!st.settingsReady) { if (++st.promptTries < 8) st.promptTimer = setTimeout(maybePrompt, 4000); return; }   // wacht tot je instellingen binnen zijn
-    if (cfg().user || cfg().prompt === 'never') return;
+    if (linked() || cfg().prompt === 'never') return;
     try { if (sessionStorage.getItem(laterKey())) return; } catch {}
     // niet bovenop het cookievenster, een geopend venster of een gesprek
     if (document.querySelector('.cookie-wrap, .lfm-card') || dlg.open || document.fullscreenElement) { st.promptTimer = setTimeout(maybePrompt, 15000); return; }
     const gone = () => card.remove();
     const card = h('div', { class: 'lfm-card panel', role: 'dialog', 'aria-label': 'Muziekstatus koppelen' },
       h('div', { class: 'lfm-card-t' }, h('b', { text: 'Toon wat je luistert' }),
-        h('small', { text: 'Koppel Last.fm (werkt met Spotify, Apple Music en YouTube) en je vrienden zien wat je luistert.' })),
+        h('small', { text: 'Koppel Discord (Spotify, direct), ListenBrainz of Last.fm en je vrienden zien wat je luistert.' })),
       h('div', { class: 'lfm-card-a' },
         h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen', onclick: () => { gone(); openSetup(true); } }),
         h('button', { class: 'ghost sm', type: 'button', text: 'Later', onclick: () => { try { sessionStorage.setItem(laterKey(), '1'); } catch {} gone(); } }),

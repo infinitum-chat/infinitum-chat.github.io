@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.0.19';
 import { createStreakr } from './streakr.js?v=1.0.19';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.0.19';
+import { createLastfm } from './lastfm.js?v=1.0.20';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.0.19';
 import { createVoice, VIC } from './voice.js?v=1.0.19';
@@ -3120,7 +3120,7 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: 'lastfm', dc: '', lb: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -3138,6 +3138,9 @@ function mergeCfg(r) {
   if (typeof r.lastfm?.user === 'string' && /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(r.lastfm.user)) o.lastfm.user = r.lastfm.user;
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
+  if (r.lastfm?.src === 'discord' || r.lastfm?.src === 'listenbrainz') o.lastfm.src = r.lastfm.src;   // pb59: bron (Discord/Lanyard, ListenBrainz of Last.fm)
+  if (typeof r.lastfm?.dc === 'string' && /^\d{17,20}$/.test(r.lastfm.dc)) o.lastfm.dc = r.lastfm.dc;
+  if (typeof r.lastfm?.lb === 'string' && /^[A-Za-z0-9_.\- ]{2,64}$/.test(r.lastfm.lb)) o.lastfm.lb = r.lastfm.lb;
   if (typeof r.lastfm?.bg === 'boolean') o.lastfm.bg = r.lastfm.bg;   // v0.36: muziek ook tonen als ik offline ben (standaard uit)
   for (const k of Object.keys(o.notif)) if (typeof r.notif?.[k] === 'boolean') o.notif[k] = r.notif[k];
   return o;
@@ -3169,7 +3172,13 @@ function saveSetNow() {
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
-  if (CFG.lastfm.user || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) data.lastfm = { user: CFG.lastfm.user, show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: !!CFG.lastfm.bg };   // v0.36 (+ bg in v0.36)
+  if (CFG.lastfm.user || CFG.lastfm.dc || CFG.lastfm.lb || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) {
+    data.lastfm = { user: CFG.lastfm.user, show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: !!CFG.lastfm.bg };
+    // pb59: alleen meesturen als ze gebruikt worden (zo blijven oude beveiligingsregels werken voor wie Last.fm gebruikt)
+    if (CFG.lastfm.src !== 'lastfm') data.lastfm.src = CFG.lastfm.src;
+    if (CFG.lastfm.dc) data.lastfm.dc = CFG.lastfm.dc;
+    if (CFG.lastfm.lb) data.lastfm.lb = CFG.lastfm.lb;
+  }   // v0.36 (+ bg in v0.36)
   setDoc(doc(db, 'settings', S.me.uid), data).catch(e => toast(fbErr(e)));
 }
 // wijzigingen worden even gebundeld (bespaart schrijfacties op de gratis Firebase-versie)
@@ -3684,7 +3693,7 @@ function renderSettings() {
 const SET_SECS = [
   { id: 'weergave', title: 'Weergave', ic: I.palette, d: 'Thema, achtergrond en prestaties' },
   { id: 'profielen', title: 'Profielen', ic: I.user, d: 'Profielfoto in de zijbalk' },
-  { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Last.fm: Spotify, Apple Music en YouTube' },
+  { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Discord, ListenBrainz of Last.fm' },
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen' },
@@ -5290,6 +5299,7 @@ const mapAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60
 const mapDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
 const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
   : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
+  : e && e.code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
   : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
 async function mapShare() {
   if (MAP.busy || MAP.geo) return;
@@ -7004,7 +7014,7 @@ const CALLS = createCalls({
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : '')
 });
 
-/* =====================  Muziekstatus via Last.fm (v0.36)  ===================== */
+/* =====================  Muziekstatus via Discord (Lanyard), ListenBrainz of Last.fm (v0.36, bronnen pb59)  ===================== */
 const LFM = createLastfm({
   h, S, PROF, CFG, saveSet, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
