@@ -52,12 +52,16 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "Infinitum"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Infinitum-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Infinitum",
+      "shortcutName": "Infinitum"
     },
     "mac": {
       "target": [
@@ -72,7 +76,9 @@
       "icon": "build/icon.png",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Infinitum gebruikt je microfoon voor bellen en spraakkanalen.",
-        "NSCameraUsageDescription": "Infinitum gebruikt je camera voor videobellen."
+        "NSCameraUsageDescription": "Infinitum gebruikt je camera voor videobellen.",
+        "NSLocationUsageDescription": "Infinitum gebruikt je locatie om je op de kaart te laten zien.",
+        "NSLocationWhenInUseUsageDescription": "Infinitum gebruikt je locatie om je op de kaart te laten zien."
       },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
@@ -80,7 +86,8 @@
       "gatekeeperAssess": false
     },
     "dmg": {
-      "title": "Infinitum"
+      "title": "Infinitum",
+      "artifactName": "Infinitum-${version}.${ext}"
     },
     "protocols": [
       {

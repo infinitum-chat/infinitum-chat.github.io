@@ -44,6 +44,22 @@ function handleDeepLink(link) {
 }
 app.on('open-url', (e, link) => { e.preventDefault(); handleDeepLink(link); });   // macOS
 app.on('second-instance', (_e, argv) => { focusWin(); const l = (argv || []).find((a) => String(a).startsWith(PROTOCOL + '://')); if (l) handleDeepLink(l); });   // Windows/Linux
+// ongeveer-locatie via je IP-adres, voor als de ingebouwde locatiedienst van het systeem niets teruggeeft (komt vooral op Windows voor)
+ipcMain.handle('ip-location', async () => {
+  const sources = [
+    ['https://ipwho.is/', (j) => j && j.success !== false && { lat: Number(j.latitude), lon: Number(j.longitude) }],
+    ['https://get.geojs.io/v1/ip/geo.json', (j) => j && { lat: parseFloat(j.latitude), lon: parseFloat(j.longitude) }]
+  ];
+  for (const [url, pick] of sources) {
+    try {
+      const r = await net.fetch(url);
+      if (!r.ok) continue;
+      const p = pick(await r.json());
+      if (p && isFinite(p.lat) && isFinite(p.lon)) return p;
+    } catch {}
+  }
+  return null;
+});
 ipcMain.on('google-login', () => {
   loginState = crypto.randomBytes(16).toString('hex'); loginExpires = Date.now() + 10 * 60 * 1000;
   shell.openExternal(new URL('desktop-login.html?state=' + loginState, START_URL).href);
@@ -78,11 +94,17 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = null; handleDeepLink(l); } });
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
   win.on('close', saveState);
-  win.on('closed', () => { win = null; });
+  win.on('page-title-updated', (e) => e.preventDefault());   // altijd gewoon "Infinitum" in de titelbalk
+  win.on('closed', () => { win = null; for (const w of BrowserWindow.getAllWindows()) { try { w.close(); } catch {} } });
 
   const wc = win.webContents;
   // links in een nieuw tabblad/venster gaan naar je browser (behalve het Google/Firebase-inlogvenster)
-  wc.setWindowOpenHandler(({ url }) => {
+  wc.setWindowOpenHandler(({ url, frameName, features }) => {
+    // klein altijd-bovenaan venster (zoals Picture-in-Picture in Chrome) voor bellen: de site opent dit via een eigen venstertje met deze naam
+    if (frameName === 'infinitum-pip' && url === 'about:blank') {
+      const num = (k, d) => { const m = new RegExp('(?:^|,)\\s*' + k + '\\s*=\\s*(\\d+)').exec(features || ''); return m ? parseInt(m[1], 10) : d; };
+      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, alwaysOnTop: true, autoHideMenuBar: true, maximizable: false, fullscreenable: false, title: 'Infinitum', backgroundColor: '#0b1020', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+    }
     if (isPopupOk(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -133,7 +155,7 @@ function setupPermissions() {
   for (const h of ALLOWED_HOSTS) { if (h !== 'accounts.google.com') { try { ses.preconnect({ url: 'https://' + h, numSockets: 2 }); } catch {} } }
   for (const u of ['https://firestore.googleapis.com', 'https://identitytoolkit.googleapis.com', 'https://www.gstatic.com']) { try { ses.preconnect({ url: u, numSockets: 1 }); } catch {} }
   ses.setUserAgent(cleanUA());
-  const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'pointerLock', 'mediaKeySystem']);
+  const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'pointerLock', 'mediaKeySystem', 'geolocation']);
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
     const ok = OK.has(perm) && isAppPage(details?.requestingUrl || wc.getURL());
     if (ok && perm === 'media') return cb(await ensureMacMedia(details?.mediaTypes || []));
