@@ -2529,3 +2529,7 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .pin-warn { display: grid; gap: 4px; padding: 12px 14px; margin-bottom: 4px; border-radius: var(--rb); border: 1px solid rgba(255, 200, 87, .45); background: rgba(255, 200, 87, .1); }
 .pin-warn small { color: var(--muted); font-size: 13px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .pin-card.shake { animation: none; } }
+
+/* v1.0.56: pincodevelden als bolletjes zonder type=password (Chrome biedt dan niet aan ze op te slaan) */
+.pin-hide { -webkit-text-security: disc; text-security: disc; }
+.pin-hide::placeholder { -webkit-text-security: none; }

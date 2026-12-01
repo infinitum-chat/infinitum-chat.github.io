@@ -300,8 +300,7 @@ const SUB = { mine: null, pending: [] };
 let plansView = null;
 let adminView = null;
 /* v1.0.55: pincode voor het admin panel (alleen PocketBase). Alleen in het geheugen: een pagina verversen of uitloggen vergrendelt weer. */
-const PIN = { ok: false, isDefault: false, leftAt: 0 };
-const PIN_RELOCK_MS = 5 * 60 * 1000;   // 5 minuten weg uit Admin = weer vergrendeld
+const PIN = { ok: false, isDefault: false };   // wie Admin verlaat, moet de volgende keer weer zijn pincode invullen
 const DEFAULT_FEATURES = [
   { id: 'd1', name: 'Berichten, vrienden en servers', free: true, plus: true, prime: true, order: 1 },
   { id: 'd2', name: 'Banner met eigen kleur', free: true, plus: true, prime: true, order: 2 },
@@ -426,7 +425,7 @@ window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
 });
 $('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
 $('#logoutBtn').addEventListener('click', async () => {
-  PIN.ok = false; PIN.leftAt = 0;
+  PIN.ok = false;
   if (setTimer) saveSetNow();
   await Promise.race([deviceLogout(), new Promise(r => setTimeout(r, 1500))]);   // dit apparaat uit je lijst   // wachtende instellingen eerst naar Firebase
   await Promise.race([pushDetach(), new Promise(r => setTimeout(r, 1500))]);   // geen meldingen van dit account meer op dit toestel
@@ -806,7 +805,7 @@ function showMain(pageView) {
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'map' && BADGES.length && !mapVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
-  if (S.tab !== 'admin' && PIN.ok && !PIN.leftAt) PIN.leftAt = Date.now();   // pincode: terug naar Admin binnen 5 minuten = nog open
+  if (S.tab !== 'admin' && PIN.ok) PIN.ok = false;   // Admin verlaten = meteen weer vergrendeld
   $('#app').toggleAttribute('data-map', S.tab === 'map');   // Kaart: de zijbalk links weg, de kaart krijgt de hele pagina
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
@@ -6492,7 +6491,7 @@ const ADM_SECS = [
   { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' },
-  { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. De standaard pincode is 123456: verander hem hier.' }
+  { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
 ];
 const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };
 
@@ -6615,17 +6614,16 @@ async function resetProfile(u, { name, prof, text }) {
 
 /* ---------- pincode voor Admin ---------- */
 const pinNeeded = () => BACKEND === 'pocketbase' && !!S.me;   // ook als de badges nog laden: wie geen moderator is, wordt toch uit Admin gestuurd
-function pinLockedNow() {
-  if (!pinNeeded()) return false;
-  if (PIN.ok && PIN.leftAt && Date.now() - PIN.leftAt > PIN_RELOCK_MS) { PIN.ok = false; }
-  PIN.leftAt = 0;
-  return !PIN.ok;
-}
+const pinLockedNow = () => pinNeeded() && !PIN.ok;
+
+/* Een pincodeveld dat Chrome niet als wachtwoord ziet (dus geen "wachtwoord opslaan?" en geen invullen): gewoon een tekstveld
+   waarvan CSS de tekens als bolletjes toont. */
+const pinField = (label, extra) => h('input', Object.assign({ class: 'inp pin-hide', type: 'text', name: 'x' + Math.random().toString(36).slice(2, 8), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: 64, inputmode: 'text', 'aria-label': label, 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' }, extra || {}));
 
 function renderPinGate() {
   stopRptPanel();
   adminView = null; syncSubsWatch();
-  const inp = h('input', { class: 'inp pin-inp', type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 64, placeholder: 'Pincode', 'aria-label': 'Pincode' });
+  const inp = pinField('Pincode', { class: 'inp pin-hide pin-inp', placeholder: 'Pincode' });
   const err = h('p', { class: 'err pin-err', role: 'alert' });
   const go = h('button', { class: 'glow wide', type: 'button' }, h('span', { html: I.lock }), 'Ontgrendelen');
   const card = h('div', { class: 'pin-card panel' },
@@ -6641,7 +6639,7 @@ function renderPinGate() {
     busy = true; go.disabled = true; err.textContent = '';
     try {
       const r = await pbCall('/api/mod-pin', { action: 'check', pin });
-      PIN.ok = true; PIN.isDefault = !!r.isDefault; PIN.leftAt = 0;
+      PIN.ok = true; PIN.isDefault = !!r.isDefault;
       if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
       renderSidebar(); renderAdmin();
     } catch (e) {
@@ -6658,8 +6656,7 @@ function renderPinGate() {
 }
 
 function buildPinPanel() {
-  const mk = (label, ac) => h('input', { class: 'inp', type: 'password', autocomplete: ac, autocapitalize: 'off', spellcheck: 'false', maxlength: 64, 'aria-label': label });
-  const o = mk('Oude pincode', 'off'), n1 = mk('Nieuwe pincode', 'new-password'), n2 = mk('Nieuwe pincode nogmaals', 'new-password');
+  const o = pinField('Oude pincode'), n1 = pinField('Nieuwe pincode'), n2 = pinField('Nieuwe pincode nogmaals');
   const err = h('p', { class: 'err', role: 'alert' });
   const go = h('button', { class: 'glow', type: 'button', text: 'Pincode wijzigen' });
   const save = async () => {
@@ -6684,7 +6681,7 @@ function buildPinPanel() {
     h('label', { class: 'lbl', text: 'Nieuwe pincode (minimaal 6 tekens)' }), n1,
     h('label', { class: 'lbl', text: 'Nieuwe pincode nogmaals' }), n2,
     err, go,
-    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf als je uitlogt, de pagina ververst of je 5 minuten weg bent uit Admin.' }));
+    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf zodra je het verlaat, uitlogt of de pagina ververst: je vult je pincode elke keer opnieuw in.' }));
 }
 
 function renderAdmin() {
