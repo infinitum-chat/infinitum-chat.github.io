@@ -3247,21 +3247,29 @@ function syncPcWatch() {
 const phoneQuiet = () => IS_MOBILE && CFG.notif.pcQuiet !== false && pcActive();
 
 // kind: 'dm' | 'server' | 'requests'. Bij "Niet storen" komt er niets binnen.
-// meldingsicoon: profielfoto van de afzender, anders een gekleurde cirkel met zijn/haar letter (net als in de app), anders het logo
+// meldingsicoon: profielfoto van de afzender, anders een gekleurde vlak met zijn/haar letter (net als in de app), anders het logo.
+// Altijd met dezelfde afgeronde hoeken als de avatars in de app (.avatar: 30%).
 const NOTIF_LOGO = 'assets/icons/icon-192.png';
-function notifIcon(from) {
+async function notifIcon(from) {
   try {
     if (!from || !from.uid) return NOTIF_LOGO;
+    const N = 128, r = N * 0.3;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.beginPath(); g.moveTo(r, 0); g.arcTo(N, 0, N, N, r); g.arcTo(N, N, 0, N, r); g.arcTo(0, N, 0, 0, r); g.arcTo(0, 0, N, 0, r); g.closePath(); g.clip();
     const pic = safeImg(PROF[from.uid]?.avatar);
-    if (pic) return pic;
-    if (!(from.uid in PROF)) loadProfiles([from.uid]);   // voor de volgende melding
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'), hu = hash(from.uid) % 360, gr = g.createLinearGradient(0, 0, 128, 128);
-    gr.addColorStop(0, `hsl(${hu} 80% 62%)`); gr.addColorStop(1, `hsl(${(hu + 70) % 360} 80% 52%)`);
-    g.beginPath(); g.arc(64, 64, 64, 0, Math.PI * 2); g.clip();
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#fff'; g.font = '700 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(letterOf(from.name), 64, 68);
+    if (pic) {
+      const img = new Image(); img.src = pic; await img.decode();
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, N, N);
+    } else {
+      if (!(from.uid in PROF)) loadProfiles([from.uid]);   // voor de volgende melding
+      const hu = hash(from.uid) % 360, gr = g.createLinearGradient(0, 0, N, N);
+      gr.addColorStop(0, `hsl(${hu} 80% 62%)`); gr.addColorStop(1, `hsl(${(hu + 70) % 360} 80% 52%)`);
+      g.fillStyle = gr; g.fillRect(0, 0, N, N);
+      g.fillStyle = '#fff'; g.font = '700 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(letterOf(from.name), N / 2, N / 2 + 3);
+    }
     return c.toDataURL('image/png');
   } catch { return NOTIF_LOGO; }
 }
@@ -3271,8 +3279,9 @@ function notify(kind, title, body, go, open = '', from = null) {
   const text = CFG.notif.preview ? body : 'Nieuw bericht';
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
-    const opts = { body: text, icon: notifIcon(from), badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
+    const opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
     (async () => {
+      opts.icon = await notifIcon(from);
       try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return; } } catch {}
       try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
     })();
