@@ -112,8 +112,8 @@ export function createPB(env) {
     { pat: 'liveness', pb: 'liveness', ts: ['pcAt', 'phAt'] },
     { pat: 'presence', pb: 'presence', ts: ['lastSeen'], srv: ['lastSeen'] },
     { pat: 'config', pb: 'config', ts: ['updatedAt'], srv: ['updatedAt', 'by'],
-      from: (d, r) => { if (r.id === 'features' || r.id === 'plans' || r.id === 'sparks' || r.id === 'map' || r.id === 'intro') { const x = d.data && typeof d.data === 'object' ? d.data : {}; for (const k of Object.keys(d)) delete d[k]; Object.assign(d, x); } },
-      to: (b, S, fid) => { if (fid === 'features' || fid === 'plans' || fid === 'sparks' || fid === 'map' || fid === 'intro') { const x = Object.assign({}, b); for (const k of Object.keys(b)) delete b[k]; b.data = x; } } },
+      from: (d, r) => { if (r.id === 'features' || r.id === 'plans' || r.id === 'sparks' || r.id === 'map' || r.id === 'intro' || r.id === 'site') { const x = d.data && typeof d.data === 'object' ? d.data : {}; for (const k of Object.keys(d)) delete d[k]; Object.assign(d, x); } },
+      to: (b, S, fid) => { if (fid === 'features' || fid === 'plans' || fid === 'sparks' || fid === 'map' || fid === 'intro' || fid === 'site') { const x = Object.assign({}, b); for (const k of Object.keys(b)) delete b[k]; b.data = x; } } },
     { pat: 'features', pb: 'features' },
     { pat: 'badges', pb: 'badges' },
     { pat: 'legal', pb: 'legal', ts: ['updatedAt'], srv: ['updatedAt', 'by'] },
@@ -542,6 +542,10 @@ export function createPB(env) {
     if (ad.pb === 'config' && fid === 'intro') {   // Admin -> Video: ook via de server (alleen moderators)
       const r = await rawFetch('POST', '/api/intro-config', { enabled: data.enabled === true, url: String(data.url || ''), rev: Math.max(0, Math.floor(Number(data.rev) || 0)) });
       notify('config', 'update', Object.assign({ id: 'intro' }, r)); kick(); return;
+    }
+    if (ad.pb === 'config' && fid === 'site') {   // Admin -> Downloads (v1.0 pb59): links voor de homepage, ook via de server (alleen moderators)
+      const r = await rawFetch('POST', '/api/site-config', { windowsUrl: String(data.windowsUrl || ''), macUrl: String(data.macUrl || ''), version: String(data.version || '') });
+      notify('config', 'update', Object.assign({ id: 'site' }, r)); kick(); return;
     }
     if (ad.serverId) { await createRec(ad, S, fid, pbId, data, true); return; }   // de server kiest het id (meldingen, logboeken, reacties van moderators)
     const mode = ad.set || (ad.clientId ? 'create' : 'patch');

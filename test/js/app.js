@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=1.0.19';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
 import { createLastfm } from './lastfm.js?v=1.0.20';
 import './fs-idle.js?v=1.0.19';
-import { createCalls } from './call.js?v=1.0.19';
-import { createVoice, VIC } from './voice.js?v=1.0.19';
+import { createCalls } from './call.js?v=1.0.20';
+import { createVoice, VIC } from './voice.js?v=1.0.20';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -5301,6 +5301,7 @@ const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweiger
   : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
   : e && e.code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
   : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
+const mapIsWinPc = () => /Windows/i.test(navigator.userAgent) && !/Phone|Mobile|Tablet/i.test(navigator.userAgent);
 async function mapShare() {
   if (MAP.busy || MAP.geo) return;
   MAP.geoErr = '';
@@ -5312,6 +5313,8 @@ async function mapShare() {
   MAP.geo = false;
   if (!pos) { mapPaint(); return; }
   const c = pos.coords;
+  // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
+  if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = 'Dit apparaat ondersteunt locatie niet.'; mapPaint(); return; }
   if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
 }
 let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {};
@@ -6500,6 +6503,7 @@ const ADM_SECS = [
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
+  { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' },
   { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
 ];
@@ -6839,7 +6843,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'pin') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -6863,6 +6867,7 @@ function renderAdmin() {
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
+  else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
@@ -6979,6 +6984,47 @@ function buildIntroAdmin() {
   };
   paint();
   getDoc(doc(db, 'config', 'intro')).then(s => { if (s.exists()) { const d = s.data(); cur = { enabled: d.enabled === true, url: String(d.url || ''), rev: Math.max(0, Math.floor(Number(d.rev) || 0)) }; } loaded = true; paint(); })
+    .catch(() => { loaded = true; paint(); });
+  return box;
+}
+
+/* v1.0 pb59: Admin -> Downloads. Links die de homepage (index.html) voor de knoppen Windows en macOS gebruikt. Opslag: config/site { windowsUrl, macUrl, version } */
+function buildSiteAdmin() {
+  const box = h('div', { class: 'panel intro-adm' });
+  let cur = { windowsUrl: '', macUrl: '', version: '' }, saving = false, loaded = false;
+  const urlOk = (u) => u === '' || /^https:\/\/[^\s"'<>]{4,390}$/.test(u);
+  const save = async (next) => {
+    if (saving) return; saving = true; paint();
+    try {
+      await setDoc(doc(db, 'config', 'site'), { windowsUrl: next.windowsUrl, macUrl: next.macUrl, version: next.version, updatedAt: serverTimestamp(), by: S.me.uid });
+      cur = next; toast('Opgeslagen. De homepage gebruikt de nieuwe links meteen (of binnen een minuut).');
+    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+    saving = false; paint();
+  };
+  const paint = () => {
+    const mk = (label, key, ph) => {
+      const inp = h('input', { class: 'inp', type: 'url', maxlength: 400, placeholder: ph, autocomplete: 'off', 'aria-label': label }); inp.value = cur[key]; inp.disabled = saving || !loaded;
+      return { inp, row: h('label', { class: 'intro-lbl' }, h('small', { text: label }), inp) };
+    };
+    const win = mk('Link voor Windows', 'windowsUrl', 'https://… (leeg = Binnenkort beschikbaar)');
+    const mac = mk('Link voor macOS', 'macUrl', 'https://… (leeg = Binnenkort beschikbaar)');
+    const ver = h('input', { class: 'inp', type: 'text', maxlength: 40, placeholder: 'bijv. 1.0.0 (mag leeg)', autocomplete: 'off', 'aria-label': 'Versie van de desktopapp' }); ver.value = cur.version; ver.disabled = saving || !loaded;
+    const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', disabled: saving || !loaded });
+    go.onclick = () => {
+      const w = win.inp.value.trim(), m = mac.inp.value.trim();
+      if (!urlOk(w) || !urlOk(m)) { toast('Een link moet met https:// beginnen.'); return; }
+      save({ windowsUrl: w, macUrl: m, version: ver.value.trim().slice(0, 40) });
+    };
+    const open = h('a', { class: 'ghost', href: './', target: '_blank', rel: 'noopener', text: 'Homepage bekijken' });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Dit zijn de downloadknoppen op de homepage. Een gewone link naar het bestand werkt het best (bijv. de “Releases”-pagina van je GitHub-repo of een direct .exe/.dmg-bestand).' }),
+      win.row, mac.row,
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Versie (staat onder de knoppen)' }), ver),
+      h('div', { class: 'intro-acts' }, go, open),
+      h('p', { class: 'hint', text: 'Telefoon, tablet en Chromebook gebruiken de webversie (/web); daar is geen link voor nodig.' }));
+  };
+  paint();
+  getDoc(doc(db, 'config', 'site')).then(s => { if (s.exists()) { const d = s.data(); cur = { windowsUrl: String(d.windowsUrl || ''), macUrl: String(d.macUrl || ''), version: String(d.version || '') }; } loaded = true; paint(); })
     .catch(() => { loaded = true; paint(); });
   return box;
 }

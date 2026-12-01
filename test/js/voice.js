@@ -584,7 +584,7 @@ export function createVoice(X) {
       if (at && p.asender) { try { await p.asender.replaceTrack(at); } catch {} }
     }
     if (at) { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de anderen horen zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
-    if (!at) X.toast('Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
+    if (!at) X.toast(window.infinitumDesktop ? 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.' : 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
     await tuneShare(c);   // eerst echt instellen, dan pas melden welke modus er aanstaat
     pushState(c); paintCard(); emit();
   }

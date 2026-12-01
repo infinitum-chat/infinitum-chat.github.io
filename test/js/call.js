@@ -226,7 +226,7 @@ export function createCalls(X) {
     } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast('Scherm delen is niet gelukt.'); }
     const at = ms.getAudioTracks()[0];
     if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
-    if (!at) X.toast('Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
+    if (!at) X.toast(window.infinitumDesktop ? 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.' : 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
     else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf

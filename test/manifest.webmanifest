@@ -4,7 +4,7 @@
   "description": "Chat met vrienden en in servers.",
   "lang": "nl",
   "id": "/",
-  "start_url": "/?source=pwa",
+  "start_url": "/web?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
