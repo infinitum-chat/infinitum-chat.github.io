@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   platform: process.platform,
   retry: () => ipcRenderer.send('retry-load'),
   focus: () => ipcRenderer.send('focus-window'),
+  pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
   googleLogin: () => ipcRenderer.send('google-login'),
   onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c))
 });

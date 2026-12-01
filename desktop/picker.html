@@ -2,32 +2,72 @@
 <html lang="nl"><head><meta charset="utf-8"><title>Wat wil je delen?</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; padding: 18px; font: 14px system-ui, sans-serif; background: #0b1020; color: #eef; }
-  h1 { font-size: 18px; margin: 0 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-  button.src { text-align: left; background: #151b33; color: inherit; border: 1px solid #2a3158; border-radius: 12px; padding: 8px; cursor: pointer; }
-  button.src:hover, button.src:focus-visible { border-color: #8b7bff; outline: none; }
-  img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #050816; border-radius: 8px; display: block; }
-  span { display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .bar button { background: transparent; color: inherit; border: 1px solid #2a3158; border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+  :root { color-scheme: dark; --bg: #0b1020; --card: #141a33; --line: #262e55; --accent: #8b7bff; --muted: #a5abc9; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: #eef; }
+  header { padding: 18px 20px 6px; }
+  h1 { font-size: 19px; margin: 0; }
+  p.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main { flex: 1; overflow: auto; padding: 8px 20px 12px; }
+  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  button.src { text-align: left; background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 14px; padding: 8px; cursor: pointer; font: inherit; transition: border-color .12s, transform .12s, box-shadow .12s; }
+  button.src:hover, button.src:focus-visible { border-color: var(--accent); outline: none; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  button.src.sel { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(139,123,255,.45); }
+  img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #050816; border-radius: 9px; display: block; }
+  .nm { display: block; margin-top: 7px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  footer { border-top: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 14px; background: #0e1430; }
+  .audio { flex: 1; min-width: 0; }
+  .audio label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+  .audio input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .audio small { display: block; color: var(--muted); font-weight: 400; margin: 3px 0 0 25px; font-size: 12px; }
+  footer button { border-radius: 10px; padding: 9px 18px; cursor: pointer; font: inherit; border: 1px solid var(--line); background: transparent; color: inherit; }
+  footer button.go { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 700; }
+  footer button.go:disabled { opacity: .4; cursor: default; }
 </style></head>
 <body>
-  <h1>Wat wil je delen?</h1>
-  <div class="grid" id="grid"><p>Laden…</p></div>
-  <div class="bar"><button id="cancel" type="button">Annuleren</button></div>
+  <header>
+    <h1>Wat wil je delen?</h1>
+    <p class="sub">Kies een scherm of een venster en klik op Delen.</p>
+  </header>
+  <main id="main"><p>Laden…</p></main>
+  <footer>
+    <div class="audio" id="audioBox" hidden>
+      <label><input type="checkbox" id="audio"> Geluid van je computer delen</label>
+      <small>Let op: de ander hoort dan ook Infinitum zelf, dus zichzelf terug. Laat dit uit als je alleen beeld wilt delen.</small>
+    </div>
+    <span style="flex:1" id="spacer"></span>
+    <button id="cancel" type="button">Annuleren</button>
+    <button id="go" class="go" type="button" disabled>Delen</button>
+  </footer>
 <script>
-  const grid = document.getElementById('grid');
-  window.picker.onSources((list) => {
-    grid.replaceChildren(...list.map((s) => {
+  const main = document.getElementById('main'), go = document.getElementById('go'), audio = document.getElementById('audio');
+  let chosen = null;
+  const section = (title, items) => {
+    if (!items.length) return [];
+    const h = document.createElement('h2'); h.textContent = title;
+    const g = document.createElement('div'); g.className = 'grid';
+    g.append(...items.map((s) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'src';
       const im = document.createElement('img'); im.src = s.thumb; im.alt = '';
-      const sp = document.createElement('span'); sp.textContent = s.name;
-      b.append(im, sp); b.onclick = () => window.picker.choose(s.id); return b;
+      const sp = document.createElement('span'); sp.className = 'nm'; sp.textContent = s.name;
+      b.append(im, sp);
+      b.onclick = () => { chosen = s.id; document.querySelectorAll('button.src.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); go.disabled = false; };
+      b.ondblclick = () => finish();
+      return b;
     }));
-    if (!list.length) grid.textContent = 'Er is niets om te delen gevonden.';
+    return [h, g];
+  };
+  const finish = () => { if (chosen) window.picker.choose(chosen, audio.checked); };
+  window.picker.onSources(({ list, canAudio, audio: a }) => {
+    const screens = list.filter((s) => s.id.startsWith('screen:')), wins = list.filter((s) => !s.id.startsWith('screen:'));
+    main.replaceChildren(...section('Schermen', screens), ...section('Vensters', wins));
+    if (!list.length) main.textContent = 'Er is niets om te delen gevonden.';
+    document.getElementById('audioBox').hidden = !canAudio; audio.checked = !!a;
+    document.getElementById('spacer').hidden = !!canAudio;
   });
+  go.onclick = finish;
   document.getElementById('cancel').onclick = () => window.picker.choose(null);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') window.picker.choose(null); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') window.picker.choose(null); else if (e.key === 'Enter') finish(); });
 </script></body></html>

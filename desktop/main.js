@@ -87,7 +87,7 @@ function createWindow() {
     // klein altijd-bovenaan venster (zoals Picture-in-Picture in Chrome) voor bellen: de site opent dit via een eigen venstertje met deze naam
     if (frameName === 'infinitum-pip' && url === 'about:blank') {
       const num = (k, d) => { const m = new RegExp('(?:^|,)\\s*' + k + '\\s*=\\s*(\\d+)').exec(features || ''); return m ? parseInt(m[1], 10) : d; };
-      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, alwaysOnTop: true, autoHideMenuBar: true, maximizable: false, fullscreenable: false, title: 'Infinitum', backgroundColor: '#0b1020' } };   // webPreferences blijven die van het hoofdvenster, anders kan de pagina het venster niet bijwerken
+      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, minWidth: 300, minHeight: 120, alwaysOnTop: true, autoHideMenuBar: true, resizable: true, maximizable: true, fullscreenable: true, title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0b1020' } };   // webPreferences blijven die van het hoofdvenster, anders kan de pagina het venster niet bijwerken
     }
     if (isPopupOk(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -122,6 +122,19 @@ function createWindow() {
     else if (c && k === '-') { wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3)); e.preventDefault(); }
     else if (c && k === '0') { wc.setZoomLevel(0); e.preventDefault(); }
   });
+  // pop-outvenster (bellen/streams): kan echt volledig scherm; dan niet meer 'altijd bovenaan'
+  wc.on('did-create-window', (child, details) => {
+    if (details.frameName !== 'infinitum-pip') return;
+    pipWin = child;
+    child.setMenuBarVisibility(false);
+    child.on('enter-full-screen', () => child.setAlwaysOnTop(false));
+    child.on('leave-full-screen', () => {
+      child.setAlwaysOnTop(true);
+      // stond de pagina nog op "volledig scherm" (bv. na F11 of de knop van het systeem)? dan de knop op de pagina terugzetten
+      child.webContents.executeJavaScript("document.documentElement.classList.contains('has-pfs') && [...document.querySelectorAll('button')].find((b) => b.title === 'Volledig scherm sluiten')?.click()").catch(() => {});
+    });
+    child.on('closed', () => { if (pipWin === child) pipWin = null; });
+  });
   let shimCode = '';
   try { shimCode = fs.readFileSync(path.join(__dirname, 'shim.js'), 'utf8'); } catch (e) { console.warn('shim.js:', e.message); }
   wc.on('dom-ready', () => { if (shimCode && isAppPage(wc.getURL())) wc.executeJavaScript(shimCode).catch((e) => console.warn('shim:', e && e.message)); });
@@ -133,6 +146,8 @@ function createWindow() {
 }
 
 ipcMain.on('retry-load', () => { win?.loadURL(START_URL); });
+let pipWin = null;
+ipcMain.on('pip-fullscreen', (_e, on) => { if (pipWin && !pipWin.isDestroyed()) pipWin.setFullScreen(!!on); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
@@ -155,10 +170,12 @@ function setupPermissions() {
     try {
       const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
       const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
-      const id = await pickSource(list);
-      const src = raw.find((s) => s.id === id);
+      const canAudio = process.platform === 'win32' && !!request.audioRequested;
+      const pick = await pickSource(list, canAudio);
+      const src = pick && raw.find((s) => s.id === pick.id);
       if (!src) return callback({});
-      callback(process.platform === 'win32' && request.audioRequested ? { video: src, audio: 'loopback' } : { video: src });
+      lastShareAudio = !!pick.audio;
+      callback(canAudio && pick.audio ? { video: src, audio: 'loopback' } : { video: src });
     } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
   });
 }
@@ -185,16 +202,17 @@ async function ensureMacMedia(types) {
   }
   return ok;
 }
-function pickSource(list) {
+let lastShareAudio = false;
+function pickSource(list, canAudio) {
   return new Promise((resolve) => {
-    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, title: 'Wat wil je delen?', autoHideMenuBar: true, backgroundColor: '#0b1020',
+    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, title: 'Wat wil je delen?', autoHideMenuBar: true, backgroundColor: '#0b1020', icon: path.join(__dirname, 'build', 'icon.png'),
       webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
     let done = false;
     const finish = (v) => { if (done) return; done = true; ipcMain.removeListener('picker-choice', onChoice); resolve(v); if (!p.isDestroyed()) p.close(); };
-    const onChoice = (e, id) => { if (e.sender === p.webContents) finish(id); };
+    const onChoice = (e, id, audio) => { if (e.sender === p.webContents) finish(id ? { id, audio: !!audio } : null); };
     ipcMain.on('picker-choice', onChoice);
     p.on('closed', () => finish(null));
-    p.loadFile(path.join(__dirname, 'picker.html')).then(() => p.webContents.send('sources', list));
+    p.loadFile(path.join(__dirname, 'picker.html')).then(() => p.webContents.send('sources', { list, canAudio, audio: lastShareAudio }));
   });
 }
 

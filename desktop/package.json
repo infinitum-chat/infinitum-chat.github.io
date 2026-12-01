@@ -60,7 +60,7 @@
       "oneClick": true,
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Infinitum-Setup-${version}.${ext}",
+      "artifactName": "Infinitum-Setup.${ext}",
       "uninstallDisplayName": "Infinitum",
       "shortcutName": "Infinitum"
     },
@@ -88,7 +88,7 @@
     },
     "dmg": {
       "title": "Infinitum",
-      "artifactName": "Infinitum-${version}.${ext}"
+      "artifactName": "Infinitum.${ext}"
     },
     "protocols": [
       {

@@ -1,5 +1,5 @@
 {
-  "startUrl": "https://infinitum-chat.github.io/",
+  "startUrl": "https://infinitum-chat.github.io/web",
   "releasesRepo": "infinitum-chat/infinitum-chat.github.io",
   "extraAllowedHosts": [
     "infinitum-db.tail15ab2e.ts.net"

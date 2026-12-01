@@ -12,6 +12,13 @@
         const w = window.open('about:blank', 'infinitum-pip', 'popup=yes,width=' + Math.round(o.width || 380) + ',height=' + Math.round(o.height || 160));
         if (!w) throw new DOMException('Het venster kon niet geopend worden.', 'NotAllowedError');
         cur = w;
+        try { w.document.title = 'Infinitum'; } catch (e) {}
+        // de site zet in het pop-outvenster een "nep" volledig scherm (klasse has-pfs op <html>); in de app maken we daar echt volledig scherm van
+        try {
+          let was = false;
+          const sync = () => { const on = w.document.documentElement.classList.contains('has-pfs'); if (on !== was) { was = on; window.infinitumDesktop.pipFullscreen(on); } };
+          new MutationObserver(sync).observe(w.document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        } catch (e) {}
         w.addEventListener('pagehide', () => { if (cur === w) cur = null; });
         return w;
       };
