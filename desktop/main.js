@@ -4,6 +4,7 @@
 const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const cfg = require('./app-config.json');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
@@ -16,7 +17,33 @@ const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catc
 app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Windows
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+// ---- inloggen met Google via je gewone browser ----
+// De site opent desktop-login.html in je browser; daarna stuurt die een infinitum://-link terug naar de app met het inlogbewijs.
+const PROTOCOL = 'infinitum';
+if (process.defaultApp) { if (process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]); }
+else app.setAsDefaultProtocolClient(PROTOCOL);
+let loginState = null, loginExpires = 0, pendingLink = null;
+function focusWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function handleDeepLink(link) {
+  try {
+    const u = new URL(link);
+    if (u.protocol !== PROTOCOL + ':' || u.hostname !== 'auth') return;
+    if (!win || win.webContents.isLoading()) { pendingLink = link; return; }
+    const p = new URLSearchParams(u.hash.slice(1) || u.search.slice(1));
+    focusWin();
+    // de code moet bij de inlogpoging horen die deze app zelf net startte (voorkomt dat iemand anders je inlogt via een aangemaakte link)
+    if (!loginState || Date.now() > loginExpires || p.get('state') !== loginState) { win.webContents.send('google-credential', { error: 'Inloggen is verlopen of niet gestart vanuit deze app. Probeer het opnieuw.' }); return; }
+    loginState = null;
+    if (p.get('error')) win.webContents.send('google-credential', { error: p.get('error') });
+    else if (p.get('idToken')) win.webContents.send('google-credential', { idToken: p.get('idToken'), accessToken: p.get('accessToken') || undefined });
+  } catch (e) { console.warn('Deeplink:', e.message); }
+}
+app.on('open-url', (e, link) => { e.preventDefault(); handleDeepLink(link); });   // macOS
+app.on('second-instance', (_e, argv) => { focusWin(); const l = (argv || []).find((a) => String(a).startsWith(PROTOCOL + '://')); if (l) handleDeepLink(l); });   // Windows/Linux
+ipcMain.on('google-login', () => {
+  loginState = crypto.randomBytes(16).toString('hex'); loginExpires = Date.now() + 10 * 60 * 1000;
+  shell.openExternal(new URL('desktop-login.html?state=' + loginState, START_URL).href);
+});
 
 // Google weigert inloggen in een venster dat zich "Electron" noemt: we melden ons als gewone Chrome.
 function cleanUA() {
@@ -44,6 +71,7 @@ function createWindow() {
     title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true }
   });
+  win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = null; handleDeepLink(l); } });
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
   win.on('close', saveState);
   win.on('closed', () => { win = null; });
@@ -177,6 +205,7 @@ function checkUpdates() {
 }
 
 app.whenReady().then(() => {
+  { const l = process.argv.find((a) => String(a).startsWith(PROTOCOL + '://')); if (l) pendingLink = l; }
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { label: 'Beeld', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }, { role: 'windowMenu' }
   ]) : null);

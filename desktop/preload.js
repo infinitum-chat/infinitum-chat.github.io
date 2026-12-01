@@ -4,7 +4,9 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   isDesktop: true,
   platform: process.platform,
   retry: () => ipcRenderer.send('retry-load'),
-  focus: () => ipcRenderer.send('focus-window')
+  focus: () => ipcRenderer.send('focus-window'),
+  googleLogin: () => ipcRenderer.send('google-login'),
+  onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c))
 });
 
 // Firebase-pushmeldingen werken niet in Electron: we doen alsof PushManager niet bestaat, dan zegt de site netjes

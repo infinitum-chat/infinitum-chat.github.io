@@ -79,7 +79,15 @@
     },
     "dmg": {
       "title": "Infinitum"
-    }
+    },
+    "protocols": [
+      {
+        "name": "Infinitum",
+        "schemes": [
+          "infinitum"
+        ]
+      }
+    ]
   },
   "repository": "https://github.com/infinitum-chat/infinitum-chat.github.io"
 }
