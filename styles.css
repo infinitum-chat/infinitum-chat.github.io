@@ -2509,3 +2509,37 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 /* v1.0 pb51: PocketBase-logo naast de link (het logo is wit, dus op een donker vlak zodat het ook in het lichte thema zichtbaar is) */
 .pp-id .uid-fb { display: inline-flex; align-items: center; gap: 5px; }
 .pb-ic { width: 18px; height: 18px; padding: 3px; box-sizing: border-box; border-radius: 6px; background: #16161a; flex: none; }
+
+/* ---------- v1.0.55: pincode voor Admin ---------- */
+.pin-wrap { display: flex; justify-content: center; padding: 6vh 0 0; }
+.pin-card { width: min(380px, 100%); padding: 30px 26px 24px; text-align: center; animation: pop .3s ease both; }
+.pin-card h3 { margin: 14px 0 4px; font-size: 22px; }
+.pin-card .sub { margin: 0 0 18px; }
+.pin-ic { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; color: #fff;
+  background: linear-gradient(135deg, var(--p), var(--k)); box-shadow: 0 14px 34px -12px rgba(124, 92, 255, .8); }
+.pin-ic svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pin-inp { text-align: center; font-size: 20px; letter-spacing: .3em; }
+.pin-inp::placeholder { letter-spacing: normal; font-size: 15px; }
+.pin-err { margin: 10px 0 12px; }
+.pin-card.shake { animation: pinshake .4s ease; }
+@keyframes pinshake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.pin-form { max-width: 420px; margin-top: 8px; }
+.pin-form .inp { width: 100%; box-sizing: border-box; }
+.pin-form .hint { margin-top: 14px; padding: 0; }
+.pin-warn { display: grid; gap: 4px; padding: 12px 14px; margin-bottom: 4px; border-radius: var(--rb); border: 1px solid rgba(255, 200, 87, .45); background: rgba(255, 200, 87, .1); }
+.pin-warn small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .pin-card.shake { animation: none; } }
+
+/* v1.0.56: pincodevelden als bolletjes zonder type=password (Chrome biedt dan niet aan ze op te slaan) */
+.pin-hide { -webkit-text-security: disc; text-security: disc; }
+.pin-hide::placeholder { -webkit-text-security: none; }
+
+/* v1.0.57: vingerafdruk / gezicht */
+.pin-bio { margin-bottom: 4px; }
+.pin-bio[hidden], .pin-or[hidden] { display: none; }
+.pin-or { margin: 14px 0 10px; font-size: 13px; color: var(--muted); }
+.pin-bio-box { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pin-bio-box .inp { margin-bottom: 4px; }
+.pin-bio-box .glow svg { width: 18px; height: 18px; }
+.pin-on { margin: 6px 0 10px; font-size: 14px; color: #7ee6a8; }
+.pin-dev { max-width: none; }
