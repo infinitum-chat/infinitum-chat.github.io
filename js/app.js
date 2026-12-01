@@ -1,8 +1,8 @@
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signInWithPopup, signInWithRedirect, signOut,
+  signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
   sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup,
   updatePassword, verifyBeforeUpdateEmail, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
@@ -33,9 +33,12 @@ const IS_MOBILE = (() => {
   // alleen als de hoofdaanwijzer een vinger is (een touch-laptop met muis/touchpad blijft een pc)
   return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 })();
-// Firebase Console van dit project (voor de Admin-pagina)
-const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/overview';
-const firestoreUserUrl = (uid) => `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
+// v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
+const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
+// PocketBase-beheer van dit project en het logo ervan (witte versie, wordt op een donker vlak getoond)
+const PB_ADMIN = () => String(PB_BASE || '').replace(/\/+$/, '');
+const PB_LOGO = () => PB_ADMIN() + '/_/images/logo_white.svg';
+const firestoreUserUrl = (uid) => PB_ADMIN() ? `${PB_ADMIN()}/_/#/collections?collection=users&recordId=${encodeURIComponent(uid)}` : `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
 document.querySelectorAll('.app-ver').forEach(el => { el.textContent = 'Infinitum ' + APP_VERSION; });
 
 initCookies();   // cookievenster (blokkeert de pagina tot er een keuze is gemaakt)
@@ -402,6 +405,8 @@ $('#authForm').addEventListener('submit', async (e) => {
 $('#aGoogle').addEventListener('click', async () => {
   $('#aErr').textContent = '';
   if (mode === 'signup' && !$('#aAgree').checked) { $('#aErr').textContent = 'Ga akkoord met de voorwaarden om verder te gaan.'; return; }
+  // desktopapp: inloggen gebeurt in je gewone browser (de app krijgt het resultaat via een infinitum://-link terug)
+  if (window.infinitumDesktop?.googleLogin) { window.infinitumDesktop.googleLogin(); $('#aErr').textContent = 'Log in via je browser en kom daarna terug naar de app…'; return; }
   try { await signInWithPopup(auth, googleProvider); }
   catch (ex) {
     if (ex.code === 'auth/popup-blocked') {
@@ -410,6 +415,11 @@ $('#aGoogle').addEventListener('click', async () => {
     console.error(ex);
     $('#aErr').textContent = authErr(ex);
   }
+});
+window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
+  if (!c || c.error) { $('#aErr').textContent = (c && c.error) || 'Inloggen mislukt.'; return; }
+  try { await signInWithCredential(auth, GoogleAuthProvider.credential(c.idToken, c.accessToken)); }
+  catch (ex) { console.error(ex); $('#aErr').textContent = authErr(ex); }
 });
 $('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
 $('#logoutBtn').addEventListener('click', async () => {
@@ -4507,7 +4517,8 @@ async function adminSetTier(u, tier, note, btns) {
     await batch.commit();
     pushPing({ type: 'inbox', nid: nref.id });
     toast(tier === 'free' ? `Abonnement van ${u.username || 'gebruiker'} is stopgezet.` : `${u.username || 'Gebruiker'} heeft nu ${TIERS[tier].name}.`);
-  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); }
+    return true;
+  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); return false; }
 }
 
 // admin-paneel: live lijst van alle mensen + recent beoordeelde aanvragen (alleen zolang het paneel openstaat)
@@ -4629,39 +4640,54 @@ function buildFeatureEditor(onDone) {
     h('div', { class: 'dlg-actions' }, cancel, save));
 }
 
-// admin: één abonnee beheren (ander abonnement kiezen of stopzetten, met optioneel bericht)
-function subscriberRow(u) {
-  const cur = tierKey(u);
-  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + (u.username || 'gebruiker') },
+// admin: abonnement van één gebruiker wijzigen (v1.0 pb48: staat nu in het ⋮-menu van Mensen, niet meer in de rij zelf)
+function openTierDialog(u) {
+  const cur = tierKey(u), shown = u.username || 'gebruiker';
+  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + shown },
     TIER_ORDER.map(t => h('option', { value: t, text: t === 'free' ? 'Gratis (stopzetten)' : TIERS[t].name })));
   sel.value = cur;
-  const note = h('input', { class: 'inp', maxlength: 200, autocomplete: 'off', placeholder: 'Bericht aan de gebruiker (optioneel) — bijv. waarom je het abonnement wijzigt' });
+  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Bericht aan de gebruiker (optioneel), bijvoorbeeld waarom je het abonnement wijzigt' });
+  const err = h('p', { class: 'err' });
   const go = h('button', { class: 'btn-ok', type: 'button', text: 'Toepassen' });
-  go.onclick = () => {
-    if (sel.value === cur) { toast('Kies eerst een ander abonnement.'); return; }
-    adminSetTier(u, sel.value, note.value, [go]);
+  go.onclick = async () => {
+    err.textContent = '';
+    if (sel.value === cur) { err.textContent = 'Kies eerst een ander abonnement.'; return; }
+    if (await adminSetTier(u, sel.value, note.value, [go])) closeDialog();
   };
+  openDialog(h('h3', { text: `Abonnement van ${shown}` }),
+    h('p', { class: 'sub', text: `Nu: ${TIERS[cur].name}. De gebruiker krijgt een melding met jouw bericht.` }),
+    h('label', { class: 'lbl', text: 'Nieuw abonnement' }), sel,
+    h('label', { class: 'lbl', text: 'Bericht (optioneel)' }), note, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+// admin: één abonnee in de lijst; alle acties zitten in het ⋮-menu
+function subscriberRow(u) {
+  const cur = tierKey(u);
   const copy = h('button', { class: 'uid-copy', type: 'button', html: I.copy, title: 'User-ID kopiëren', 'aria-label': 'User-ID van ' + (u.username || 'gebruiker') + ' kopiëren',
     onclick: async () => { try { await navigator.clipboard.writeText(u.uid); toast('User-ID gekopieerd.'); } catch { toast('User-ID: ' + u.uid); } } });
-  // ⋮-menu met de overige opties (profiel resetten, moderatie)
+  // ⋮-menu: abonnement wijzigen, profiel resetten, moderatie, account verwijderen
   const moreBtn = h('button', { class: 'icon-btn more-btn', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + (u.username || 'gebruiker'),
     onclick: e => {
       e.stopPropagation();
       const r = moreBtn.getBoundingClientRect();
-      const items = [{ icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
+      const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
+        { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
+      if (PB_ADMIN()) items.push({ icon: `<img class="pb-ic" src="${PB_LOGO()}" alt="" width="18" height="18">`, label: 'Openen in PocketBase', run: () => window.open(firestoreUserUrl(u.uid), '_blank', 'noopener,noreferrer') });
       if (!(u.uid === S.me.uid || isModUid(u.uid))) {
         items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
         items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
       }
       openCtx(r.right - 200, r.bottom + 4, items);
     } });
-  return h('div', { class: 'row plan-req sub-row' },
+  // v1.0 pb49: compacte kaart, zodat er meerdere naast elkaar passen (zie .pp-grid in styles.css)
+  const isMod = BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid));
+  return h('div', { class: 'pp-card' },
     avatar(u.uid, u.username, 40, true),
-    h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: TIERS[cur].name + (BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid)) ? ' · moderator' : '') }),
-      h('span', { class: 'uid-line' }, h('code', { class: 'uid', text: u.uid }), copy,
-        h('a', { class: 'uid-fb', href: firestoreUserUrl(u.uid), target: '_blank', rel: 'noopener noreferrer', text: 'in Firebase' }))),
-    h('div', { class: 'row-actions' }, sel, go, moreBtn),
-    note);
+    h('div', { class: 'pp-main' },
+      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), cur !== 'free' ? h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }) : null, isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
+      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy)),
+    moreBtn);
 }
 
 function buildPlans() {
@@ -4744,7 +4770,7 @@ const notifDoc = (uid, type, title, text) => ({
    moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
    modLog/<id>       { uid, name, kind, reasons, note, hours, by, byName, at }                                           (alleen admins: wie, wat en waarom)
    De gebruiker krijgt een ANONIEME melding (mod_warning / mod_timeout / mod_ban / mod_lifted) in zijn meldingencentrum.
-   De trap is verplicht (ook in firestore.rules): time-out kan pas na een waarschuwing, ban pas na een time-out. */
+   Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
 const MOD = { me: null, timer: 0 };
 const MOD_REASONS = ['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
   'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Andere huisregels overtreden'];
@@ -4802,7 +4828,7 @@ function paintBan(on) {
   const box = h('div', { class: 'ban-in' },
     h('span', { class: 'ban-ic', html: I.x }),
     h('h2', { text: 'Je account is geblokkeerd' }),
-    h('p', { text: 'Een moderator heeft je account geblokkeerd omdat de huisregels meerdere keren zijn overtreden. Je kunt Infinitum niet meer gebruiken.' }),
+    h('p', { text: 'Een moderator heeft je account geblokkeerd omdat de huisregels zijn overtreden. Je kunt Infinitum niet meer gebruiken.' }),
     why ? h('p', { class: 'ban-why' }, h('b', { text: 'Reden: ' }), why) : null,
     h('button', { class: 'ghost', type: 'button', text: 'Uitloggen', onclick: () => $('#logoutBtn').click() }));
   if (!el) { el = h('div', { id: 'banScreen', class: 'ban-screen', role: 'alert' }); document.body.append(el); }
@@ -4831,8 +4857,8 @@ async function applyModAction(u, kind, { reasons, note, hours }) {
   const name = String(u.username || 'Onbekend').slice(0, 20);
   const body = modBody(reasons, note), label = (MOD_HOURS.find(x => x[0] === hours) || [0, ''])[1];
   const n = {
-    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan volgt een tijdelijke time-out.\n\n${body}`],
-    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan volgt een ban.\n\n${body}`],
+    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan kan een time-out of ban volgen.\n\n${body}`],
+    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan kan een ban volgen.\n\n${body}`],
     ban: ['mod_ban', 'Je account is geblokkeerd', `Je kunt Infinitum niet meer gebruiken.\n\n${body}`],
     lift: ['mod_lifted', 'Je beperking is opgeheven', 'Een moderator heeft je time-out of ban opgeheven. Houd je aan de huisregels.']
   }[kind];
@@ -4849,12 +4875,17 @@ async function applyModAction(u, kind, { reasons, note, hours }) {
 async function openModDialog(u) {
   if (u.uid === S.me.uid || isModUid(u.uid)) { toast('Je kunt jezelf of een andere moderator niet modereren.'); return; }
   let st = null;
-  try { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; } catch (e) { toast(fbErr(e)); return; }
+  try {
+    // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
+    // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
+    try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === u.uid || d.data()?.uid === u.uid); st = m ? m.data() : null; } catch (_) {}
+    if (!st) { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; }
+  } catch (e) { toast(fbErr(e)); return; }
   const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
   const kinds = [
     { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
-    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned && warns >= 1, why: 'Kan pas na minstens 1 waarschuwing.' },
-    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned && tos >= 1, why: 'Kan pas na minstens 1 time-out.' },
+    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
+    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' }
   ];
   let kind = st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn';
@@ -6419,8 +6450,8 @@ function buildReportsPanel() {
 const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
-  { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID: abonnement wijzigen, profiel resetten of een account met alle data wissen (⋮).' },
-  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag. Gaat het daarna weer mis, dan volgt een tijdelijke time-out en daarna een ban. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
+  { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
+  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag, of geef direct een time-out of ban, ook als er nog geen waarschuwing is geweest. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
   { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
@@ -6554,10 +6585,10 @@ function renderAdmin() {
   const body = h('div', { class: 'adm-pane' });
   const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op gebruikersnaam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
   const fbBar = h('div', { class: 'fb-bar' },
-    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Open Firebase Console ↗' }),
-    h('small', { text: 'Project chat-a5794 — hier beheer je gebruikers, database en instellingen.' }));
+    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Firebase-inlogaccounts ↗' }),
+    h('small', { text: 'Hier beheer je de inlogaccounts. De gegevens zelf staan in PocketBase.' }));
   const count = h('h4', { class: 'plans-sec' });
-  const list = h('div');
+  const list = h('div', { class: 'pp-grid' });
   const reqBox = h('div');
   let dirty = false;
 
