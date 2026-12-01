@@ -2,7 +2,7 @@ import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signInWithPopup, signInWithRedirect, signOut,
+  signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
   sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup,
   updatePassword, verifyBeforeUpdateEmail, deleteUser
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
@@ -405,6 +405,8 @@ $('#authForm').addEventListener('submit', async (e) => {
 $('#aGoogle').addEventListener('click', async () => {
   $('#aErr').textContent = '';
   if (mode === 'signup' && !$('#aAgree').checked) { $('#aErr').textContent = 'Ga akkoord met de voorwaarden om verder te gaan.'; return; }
+  // desktopapp: inloggen gebeurt in je gewone browser (de app krijgt het resultaat via een infinitum://-link terug)
+  if (window.infinitumDesktop?.googleLogin) { window.infinitumDesktop.googleLogin(); $('#aErr').textContent = 'Log in via je browser en kom daarna terug naar de app…'; return; }
   try { await signInWithPopup(auth, googleProvider); }
   catch (ex) {
     if (ex.code === 'auth/popup-blocked') {
@@ -413,6 +415,11 @@ $('#aGoogle').addEventListener('click', async () => {
     console.error(ex);
     $('#aErr').textContent = authErr(ex);
   }
+});
+window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
+  if (!c || c.error) { $('#aErr').textContent = (c && c.error) || 'Inloggen mislukt.'; return; }
+  try { await signInWithCredential(auth, GoogleAuthProvider.credential(c.idToken, c.accessToken)); }
+  catch (ex) { console.error(ex); $('#aErr').textContent = authErr(ex); }
 });
 $('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
 $('#logoutBtn').addEventListener('click', async () => {
