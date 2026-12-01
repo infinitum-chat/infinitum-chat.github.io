@@ -153,17 +153,26 @@ function setupPermissions() {
     } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
   });
 }
-// macOS vraagt zelf toestemming voor microfoon/camera, maar alleen als de app er expliciet om vraagt
+// macOS vraagt zelf toestemming voor microfoon/camera, maar alleen als de app er expliciet om vraagt.
+// Dezelfde vraag wordt maar één keer tegelijk gesteld (de site vraagt vaak microfoon en camera vlak achter elkaar).
+const macAsk = {}, macDeniedShown = {};
+const askMac = (kind) => (macAsk[kind] = macAsk[kind] || systemPreferences.askForMediaAccess(kind).catch(() => false).finally(() => { delete macAsk[kind]; }));
+function macDenied(kind) {
+  if (macDeniedShown[kind]) return;
+  macDeniedShown[kind] = true;
+  const nl = kind === 'microphone' ? 'microfoon' : 'camera';
+  dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Open Systeeminstellingen', 'Annuleren'], defaultId: 0, cancelId: 1, title: 'Geen toegang', message: 'Infinitum mag je ' + nl + ' niet gebruiken.', detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → ' + (kind === 'microphone' ? 'Microfoon' : 'Camera') + ' en start de app daarna opnieuw.' })
+    .then(({ response }) => { if (response === 0) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_' + (kind === 'microphone' ? 'Microphone' : 'Camera')); });
+}
 async function ensureMacMedia(types) {
   if (process.platform !== 'darwin') return true;
   let ok = true;
   for (const t of types) {
     const kind = t === 'audio' ? 'microphone' : t === 'video' ? 'camera' : null;
     if (!kind) continue;
-    const st = systemPreferences.getMediaAccessStatus(kind);
-    if (st === 'granted') continue;
-    if (st === 'not-determined') ok = (await systemPreferences.askForMediaAccess(kind)) && ok;
-    else ok = false;   // geweigerd: aanpassen kan in Systeeminstellingen -> Privacy
+    let st = systemPreferences.getMediaAccessStatus(kind);
+    if (st === 'not-determined') { await askMac(kind); st = systemPreferences.getMediaAccessStatus(kind); }
+    if (st !== 'granted') { ok = false; if (st === 'denied' || st === 'restricted') macDenied(kind); }
   }
   return ok;
 }

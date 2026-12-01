@@ -75,7 +75,9 @@
         "NSCameraUsageDescription": "Infinitum gebruikt je camera voor videobellen."
       },
       "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "dmg": {
       "title": "Infinitum"
@@ -87,7 +89,8 @@
           "infinitum"
         ]
       }
-    ]
+    ],
+    "afterSign": "build/adhoc-sign.js"
   },
   "repository": "https://github.com/infinitum-chat/infinitum-chat.github.io"
 }
