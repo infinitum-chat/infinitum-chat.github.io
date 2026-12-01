@@ -2533,3 +2533,13 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 /* v1.0.56: pincodevelden als bolletjes zonder type=password (Chrome biedt dan niet aan ze op te slaan) */
 .pin-hide { -webkit-text-security: disc; text-security: disc; }
 .pin-hide::placeholder { -webkit-text-security: none; }
+
+/* v1.0.57: vingerafdruk / gezicht */
+.pin-bio { margin-bottom: 4px; }
+.pin-bio[hidden], .pin-or[hidden] { display: none; }
+.pin-or { margin: 14px 0 10px; font-size: 13px; color: var(--muted); }
+.pin-bio-box { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pin-bio-box .inp { margin-bottom: 4px; }
+.pin-bio-box .glow svg { width: 18px; height: 18px; }
+.pin-on { margin: 6px 0 10px; font-size: 14px; color: #7ee6a8; }
+.pin-dev { max-width: none; }

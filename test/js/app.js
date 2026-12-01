@@ -6620,39 +6620,104 @@ const pinLockedNow = () => pinNeeded() && !PIN.ok;
    waarvan CSS de tekens als bolletjes toont. */
 const pinField = (label, extra) => h('input', Object.assign({ class: 'inp pin-hide', type: 'text', name: 'x' + Math.random().toString(36).slice(2, 8), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: 64, inputmode: 'text', 'aria-label': label, 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' }, extra || {}));
 
+/* ---------- vingerafdruk / gezicht (WebAuthn), per apparaat en per browser ----------
+   Aanzetten: de browser maakt een sleutel in Touch ID / Face ID / Windows Hello / vingerafdruk (met verplichte controle van jou), en dit apparaat
+   krijgt een eigen geheim. Op de server staat alleen een hash van dat geheim (modPins.devices); in de browser (localStorage, dus alleen dit apparaat
+   en deze browser) staan het geheim en de sleutel-id. Ontgrendelen: eerst vraagt de browser om je vingerafdruk/gezicht, daarna stuurt de app het geheim naar de server. */
+const BIO_IC = svg('<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>');
+const bioKey = () => 'infinitum.modbio.' + (S.me?.uid || '');
+function bioGet() { try { const j = JSON.parse(localStorage.getItem(bioKey()) || 'null'); return j && j.id && j.token && j.cred ? j : null; } catch (_) { return null; } }
+function bioSet(v) { try { if (v) localStorage.setItem(bioKey(), JSON.stringify(v)); else localStorage.removeItem(bioKey()); } catch (_) { /* opslag geblokkeerd: dan werkt het alleen niet */ } }
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+let bioAvail = null;
+async function bioSupported() {
+  if (bioAvail !== null) return bioAvail;
+  try { bioAvail = !!(window.isSecureContext && window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
+  catch (_) { bioAvail = false; }
+  return bioAvail;
+}
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'apparaat';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return br + ' op ' + os;
+}
+const bioCancelled = (e) => e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
+async function bioEnable(pin) {
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: 'Infinitum' },
+    user: { id: new TextEncoder().encode(S.me.uid).slice(0, 64), name: String(S.profile?.username || 'moderator'), displayName: String(S.profile?.username || 'Moderator') },
+    challenge: rnd(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+    timeout: 60000, attestation: 'none' } });
+  if (!cred) throw new Error('Er is geen vingerafdruk of gezicht ingesteld op dit apparaat.');
+  const token = b64u(rnd(32));
+  const r = await pbCall('/api/mod-pin', { action: 'device-add', pin, token, name: deviceLabel() });
+  bioSet({ id: r.id, token, cred: b64u(cred.rawId) });
+}
+async function bioUnlock() {
+  const b = bioGet(); if (!b) throw new Error('Vingerafdruk of gezicht staat niet aan op dit apparaat.');
+  await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64u(b.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  try { return await pbCall('/api/mod-pin', { action: 'device', id: b.id, token: b.token }); }
+  catch (e) { if (/niet meer geregistreerd/.test(String(e?.message))) bioSet(null); throw e; }
+}
+
 function renderPinGate() {
   stopRptPanel();
   adminView = null; syncSubsWatch();
   const inp = pinField('Pincode', { class: 'inp pin-hide pin-inp', placeholder: 'Pincode' });
   const err = h('p', { class: 'err pin-err', role: 'alert' });
   const go = h('button', { class: 'glow wide', type: 'button' }, h('span', { html: I.lock }), 'Ontgrendelen');
+  const bioBtn = h('button', { class: 'glow wide pin-bio', type: 'button', hidden: true }, h('span', { html: BIO_IC }), 'Vingerafdruk of gezicht');
+  const or = h('p', { class: 'pin-or', hidden: true, text: 'of met je pincode' });
   const card = h('div', { class: 'pin-card panel' },
     h('span', { class: 'pin-ic', html: I.lock }),
     h('h3', { text: 'Admin is vergrendeld' }),
     h('p', { class: 'sub', text: 'Vul je pincode in om verder te gaan.' }),
-    inp, err, go);
+    bioBtn, or, inp, err, go);
   let busy = false;
+  const finish = (r) => {
+    PIN.ok = true; PIN.isDefault = !!r.isDefault;
+    if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
+    renderSidebar(); renderAdmin();
+  };
+  const fail = (e) => {
+    busy = false; go.disabled = bioBtn.disabled = false;
+    err.textContent = fbErr(e);
+    if (!bioGet()) { bioBtn.hidden = true; or.hidden = true; }
+    inp.value = ''; inp.focus();
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+  };
   const submit = async () => {
     if (busy) return;
     const pin = inp.value;
     if (!pin) { inp.focus(); return; }
-    busy = true; go.disabled = true; err.textContent = '';
-    try {
-      const r = await pbCall('/api/mod-pin', { action: 'check', pin });
-      PIN.ok = true; PIN.isDefault = !!r.isDefault;
-      if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
-      renderSidebar(); renderAdmin();
-    } catch (e) {
-      busy = false; go.disabled = false;
-      err.textContent = fbErr(e);
-      inp.value = ''; inp.focus();
-      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
+    try { finish(await pbCall('/api/mod-pin', { action: 'check', pin })); } catch (e) { fail(e); }
+  };
+  const tryBio = async (quiet) => {
+    if (busy) return;
+    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
+    try { finish(await bioUnlock()); }
+    catch (e) {
+      if (bioCancelled(e)) { busy = false; go.disabled = bioBtn.disabled = false; if (!quiet) err.textContent = 'Geannuleerd. Probeer het opnieuw of gebruik je pincode.'; inp.focus(); return; }
+      fail(e);
     }
   };
   go.addEventListener('click', submit);
+  bioBtn.addEventListener('click', () => tryBio(false));
   inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
   $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead('Admin', 'Vergrendeld'), h('div', { class: 'pin-wrap' }, card)));
-  setTimeout(() => inp.focus(), 60);
+  if (bioGet()) {   // dit apparaat heeft vingerafdruk/gezicht aan: meteen vragen, en de pincode blijft eronder staan
+    bioSupported().then((yes) => {
+      if (!yes || !bioGet() || !card.isConnected) return;
+      bioBtn.hidden = or.hidden = false;
+      tryBio(true);
+    });
+  }
+  setTimeout(() => { if (!bioGet()) inp.focus(); }, 60);
 }
 
 function buildPinPanel() {
@@ -6668,20 +6733,73 @@ function buildPinPanel() {
     try {
       await pbCall('/api/mod-pin', { action: 'change', old: o.value, new1: n1.value, new2: n2.value });
       PIN.isDefault = false; o.value = n1.value = n2.value = '';
-      toast('Je pincode is gewijzigd.');
+      const hadBio = !!bioGet(); bioSet(null);   // de server zet alle apparaten uit bij een nieuwe pincode
+      toast(hadBio ? 'Je pincode is gewijzigd. Vingerafdruk of gezicht staat nu uit: zet het opnieuw aan.' : 'Je pincode is gewijzigd.');
       renderAdmin();
     } catch (e) { err.textContent = fbErr(e); }
     go.disabled = false;
   };
   go.addEventListener('click', save);
   for (const el of [o, n1, n2]) el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') save(); });
+
+  // vingerafdruk / gezicht: alleen tonen als dit apparaat het kan
+  const bioBox = h('div', { class: 'pin-bio-box' });
+  const paintBio = async () => {
+    const yes = await bioSupported();
+    let devices = [];
+    try { devices = (await pbCall('/api/mod-pin', { action: 'device-list' })).devices || []; } catch (_) { devices = null; }
+    const mine = bioGet();
+    if (mine && devices && !devices.some(d => d.id === mine.id)) { bioSet(null); }   // staat niet meer op de server
+    const on = !!bioGet();
+    if (!bioBox.isConnected && !bioBox.parentNode) return;
+    const err2 = h('p', { class: 'err', role: 'alert' });
+    const rows = [h('h4', { class: 'plans-sec', text: 'Vingerafdruk of gezicht' })];
+    if (!yes) {
+      rows.push(h('p', { class: 'hint', text: on ? 'Staat aan, maar dit apparaat of deze browser ondersteunt het nu niet. Gebruik je pincode.' : 'Dit apparaat of deze browser ondersteunt geen vingerafdruk of gezicht (Touch ID, Face ID, Windows Hello). Je pincode blijft werken.' }));
+    } else if (!on) {
+      const pin = pinField('Je pincode', { placeholder: 'Je pincode' });
+      const en = h('button', { class: 'glow', type: 'button' }, h('span', { html: BIO_IC }), 'Aanzetten op dit apparaat');
+      const doEnable = async () => {
+        err2.textContent = '';
+        if (!pin.value) { err2.textContent = 'Vul eerst je pincode in.'; pin.focus(); return; }
+        en.disabled = true;
+        try { await bioEnable(pin.value); toast('Vingerafdruk of gezicht staat aan op dit apparaat.'); paintBio(); }
+        catch (e) { err2.textContent = bioCancelled(e) ? 'Geannuleerd: er is niets aangezet.' : fbErr(e); en.disabled = false; }
+      };
+      en.addEventListener('click', doEnable);
+      pin.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') doEnable(); });
+      rows.push(h('p', { class: 'hint', text: 'Open Admin dan met je vingerafdruk of gezicht in plaats van je pincode. Dit geldt alleen voor dit apparaat en deze browser; je pincode blijft altijd werken.' }), pin, err2, en);
+    } else {
+      const off = h('button', { class: 'ghost', type: 'button', text: 'Uitzetten op dit apparaat' });
+      off.addEventListener('click', async () => {
+        off.disabled = true;
+        try { await pbCall('/api/mod-pin', { action: 'device-remove', id: bioGet().id }); bioSet(null); toast('Vingerafdruk of gezicht staat uit op dit apparaat.'); paintBio(); }
+        catch (e) { err2.textContent = fbErr(e); off.disabled = false; }
+      });
+      rows.push(h('p', { class: 'pin-on', text: 'Staat aan op dit apparaat.' }), err2, off);
+    }
+    if (devices && devices.length) {
+      rows.push(h('h4', { class: 'plans-sec', text: 'Apparaten met vingerafdruk of gezicht' }),
+        ...devices.map(d => h('div', { class: 'row pin-dev' },
+          h('span', { class: 'item-text' }, h('b', { text: d.name + (bioGet()?.id === d.id ? ' (dit apparaat)' : '') }), h('small', { text: 'Aangezet op ' + new Date(d.at).toLocaleDateString('nl-NL') })),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Uitzetten', onclick: async (ev) => {
+            ev.currentTarget.disabled = true;
+            try { await pbCall('/api/mod-pin', { action: 'device-remove', id: d.id }); if (bioGet()?.id === d.id) bioSet(null); paintBio(); }
+            catch (e) { toast(fbErr(e)); ev.currentTarget.disabled = false; }
+          } }))));
+    }
+    bioBox.replaceChildren(...rows);
+  };
+  setTimeout(paintBio, 0);
+
   return h('div', { class: 'pin-form' },
     PIN.isDefault ? h('div', { class: 'pin-warn' }, h('b', { text: 'Je gebruikt nog de standaardpincode.' }), h('small', { text: 'Iedereen kent 123456. Kies hieronder een eigen pincode van minimaal 6 tekens (cijfers, letters of tekens).' })) : null,
     h('label', { class: 'lbl', text: 'Oude pincode' }), o,
     h('label', { class: 'lbl', text: 'Nieuwe pincode (minimaal 6 tekens)' }), n1,
     h('label', { class: 'lbl', text: 'Nieuwe pincode nogmaals' }), n2,
     err, go,
-    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf zodra je het verlaat, uitlogt of de pagina ververst: je vult je pincode elke keer opnieuw in.' }));
+    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf zodra je het verlaat, uitlogt of de pagina ververst: je vult je pincode (of vingerafdruk) elke keer opnieuw in. Een nieuwe pincode zet vingerafdruk en gezicht op alle apparaten weer uit.' }),
+    bioBox);
 }
 
 function renderAdmin() {
