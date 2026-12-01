@@ -44,22 +44,6 @@ function handleDeepLink(link) {
 }
 app.on('open-url', (e, link) => { e.preventDefault(); handleDeepLink(link); });   // macOS
 app.on('second-instance', (_e, argv) => { focusWin(); const l = (argv || []).find((a) => String(a).startsWith(PROTOCOL + '://')); if (l) handleDeepLink(l); });   // Windows/Linux
-// ongeveer-locatie via je IP-adres, voor als de ingebouwde locatiedienst van het systeem niets teruggeeft (komt vooral op Windows voor)
-ipcMain.handle('ip-location', async () => {
-  const sources = [
-    ['https://ipwho.is/', (j) => j && j.success !== false && { lat: Number(j.latitude), lon: Number(j.longitude) }],
-    ['https://get.geojs.io/v1/ip/geo.json', (j) => j && { lat: parseFloat(j.latitude), lon: parseFloat(j.longitude) }]
-  ];
-  for (const [url, pick] of sources) {
-    try {
-      const r = await net.fetch(url);
-      if (!r.ok) continue;
-      const p = pick(await r.json());
-      if (p && isFinite(p.lat) && isFinite(p.lon)) return p;
-    } catch {}
-  }
-  return null;
-});
 ipcMain.on('google-login', () => {
   loginState = crypto.randomBytes(16).toString('hex'); loginExpires = Date.now() + 10 * 60 * 1000;
   shell.openExternal(new URL('desktop-login.html?state=' + loginState, START_URL).href);
@@ -103,7 +87,7 @@ function createWindow() {
     // klein altijd-bovenaan venster (zoals Picture-in-Picture in Chrome) voor bellen: de site opent dit via een eigen venstertje met deze naam
     if (frameName === 'infinitum-pip' && url === 'about:blank') {
       const num = (k, d) => { const m = new RegExp('(?:^|,)\\s*' + k + '\\s*=\\s*(\\d+)').exec(features || ''); return m ? parseInt(m[1], 10) : d; };
-      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, alwaysOnTop: true, autoHideMenuBar: true, maximizable: false, fullscreenable: false, title: 'Infinitum', backgroundColor: '#0b1020', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
+      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, alwaysOnTop: true, autoHideMenuBar: true, maximizable: false, fullscreenable: false, title: 'Infinitum', backgroundColor: '#0b1020' } };   // webPreferences blijven die van het hoofdvenster, anders kan de pagina het venster niet bijwerken
     }
     if (isPopupOk(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
@@ -138,6 +122,9 @@ function createWindow() {
     else if (c && k === '-') { wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3)); e.preventDefault(); }
     else if (c && k === '0') { wc.setZoomLevel(0); e.preventDefault(); }
   });
+  let shimCode = '';
+  try { shimCode = fs.readFileSync(path.join(__dirname, 'shim.js'), 'utf8'); } catch (e) { console.warn('shim.js:', e.message); }
+  wc.on('dom-ready', () => { if (shimCode && isAppPage(wc.getURL())) wc.executeJavaScript(shimCode).catch((e) => console.warn('shim:', e && e.message)); });
   wc.on('did-fail-load', (_e, code, _desc, url, isMain) => {
     if (!isMain || code === -3) return;   // -3 = afgebroken door een nieuwe navigatie
     if (isAppPage(url) || url === START_URL) win?.loadFile(path.join(__dirname, 'offline.html'));

@@ -5290,6 +5290,7 @@ const mapAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60
 const mapDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
 const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
   : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
+  : e && e.code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
   : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
 async function mapShare() {
   if (MAP.busy || MAP.geo) return;

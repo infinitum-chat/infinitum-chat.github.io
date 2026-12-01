@@ -2,7 +2,7 @@
   "name": "infinitum-desktop",
   "productName": "Infinitum",
   "version": "1.0.0",
-  "description": "Infinitum als app voor Windows en Mac: opent alleen de Infinitum-website.",
+  "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
   "license": "UNLICENSED",
@@ -32,7 +32,8 @@
       "offline.html",
       "app-config.json",
       "build/icon.png",
-      "build/entitlements.mac.plist"
+      "build/entitlements.mac.plist",
+      "shim.js"
     ],
     "directories": {
       "buildResources": "build"
