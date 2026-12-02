@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.0.19';
 import { createStreakr } from './streakr.js?v=1.0.19';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.0.21';
+import { createLastfm } from './lastfm.js?v=1.0.22';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.0.20';
 import { createVoice, VIC } from './voice.js?v=1.0.20';
@@ -508,6 +508,9 @@ function startListeners() {
     if (s.metadata.hasPendingWrites || setTimer) return;   // eigen wijziging die nog onderweg is
     const sd = s.data();
     const next = mergeCfg(sd);
+    // pb62: staat er in je account nog een oude muziekbron (Last.fm, Discord, ListenBrainz) of 'ook offline tonen'? Eenmalig opruimen.
+    const oldL = sd && sd.lastfm;
+    if (oldL && !S.lfmCleaned && (oldL.user || oldL.dc || oldL.lb || oldL.bg || (oldL.src && oldL.src !== 'desktop'))) { S.lfmCleaned = true; next.lastfm = { ...next.lastfm, user: '', bg: false }; setTimeout(saveSet, 0); }
     // account heeft nog geen prestatiekeuze (oudere versie)? Dan blijft de keuze van dit apparaat staan en gaat die naar je account
     if (!['auto', 'on', 'off'].includes(sd?.perf)) { next.perf = CFG.perf; if (CFG.perf !== 'auto' && !S.perfSeeded) { S.perfSeeded = true; saveSet(); } }
     // v1.0.19: spraak & geluid. Account heeft nog niets? Dan gaan de instellingen van dit apparaat (als die afwijken van de standaard) naar je account.
@@ -3120,7 +3123,7 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: 'lastfm', dc: '', lb: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -3134,14 +3137,10 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
-  // v0.36 muziekstatus (Last.fm): naam, tonen aan/uit en of de koppelmelding mag verschijnen
-  if (typeof r.lastfm?.user === 'string' && /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(r.lastfm.user)) o.lastfm.user = r.lastfm.user;
+  // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
-  if (r.lastfm?.src === 'discord' || r.lastfm?.src === 'listenbrainz' || r.lastfm?.src === 'desktop') o.lastfm.src = r.lastfm.src;   // pb59: bron (Discord/Lanyard, ListenBrainz of Last.fm)
-  if (typeof r.lastfm?.dc === 'string' && /^\d{17,20}$/.test(r.lastfm.dc)) o.lastfm.dc = r.lastfm.dc;
-  if (typeof r.lastfm?.lb === 'string' && /^[A-Za-z0-9_.\- ]{2,64}$/.test(r.lastfm.lb)) o.lastfm.lb = r.lastfm.lb;
-  if (typeof r.lastfm?.bg === 'boolean') o.lastfm.bg = r.lastfm.bg;   // v0.36: muziek ook tonen als ik offline ben (standaard uit)
+  if (r.lastfm?.src === 'desktop') o.lastfm.src = 'desktop';
   for (const k of Object.keys(o.notif)) if (typeof r.notif?.[k] === 'boolean') o.notif[k] = r.notif[k];
   return o;
 }
@@ -3172,13 +3171,9 @@ function saveSetNow() {
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
-  if (CFG.lastfm.user || CFG.lastfm.dc || CFG.lastfm.lb || CFG.lastfm.src === 'desktop' || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) {
-    data.lastfm = { user: CFG.lastfm.user, show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: !!CFG.lastfm.bg };
-    // pb59: alleen meesturen als ze gebruikt worden (zo blijven oude beveiligingsregels werken voor wie Last.fm gebruikt)
-    if (CFG.lastfm.src !== 'lastfm') data.lastfm.src = CFG.lastfm.src;
-    if (CFG.lastfm.dc) data.lastfm.dc = CFG.lastfm.dc;
-    if (CFG.lastfm.lb) data.lastfm.lb = CFG.lastfm.lb;
-  }   // v0.36 (+ bg in v0.36)
+  // pb62: altijd meesturen, ook als er niets (meer) gekoppeld is. Anders bleef bij Ontkoppelen de oude koppeling in je account staan en kwam die terug.
+  data.lastfm = { user: '', show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: false };
+  if (CFG.lastfm.src === 'desktop') data.lastfm.src = 'desktop';
   setDoc(doc(db, 'settings', S.me.uid), data).catch(e => toast(fbErr(e)));
 }
 // wijzigingen worden even gebundeld (bespaart schrijfacties op de gratis Firebase-versie)
@@ -3693,7 +3688,7 @@ function renderSettings() {
 const SET_SECS = [
   { id: 'weergave', title: 'Weergave', ic: I.palette, d: 'Thema, achtergrond en prestaties' },
   { id: 'profielen', title: 'Profielen', ic: I.user, d: 'Profielfoto in de zijbalk' },
-  { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Discord, ListenBrainz of Last.fm' },
+  { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Spotify of Apple Music via de desktopapp' },
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen' },

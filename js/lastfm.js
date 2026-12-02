@@ -1,78 +1,26 @@
-/* Infinitum: muziekstatus via Discord (Lanyard), ListenBrainz of Last.fm (v0.36; bronnen sinds pb59).
-   pb59: Last.fm geeft gratis accounts geen API-toegang meer. Daarom heeft elke gebruiker een bron (settings.lastfm.src):
-   - 'discord': Lanyard (wss://api.lanyard.rest/socket) meldt direct (binnen ~1 s) wat je op Discord luistert; alleen muziek (Spotify of een "luistert naar"-activiteit), geen spelletjes. Geen Worker nodig.
-   - 'listenbrainz': de Worker vraagt ListenBrainz (playing-now), net als vroeger bij Last.fm.
-   - 'lastfm': zoals voorheen (vereist een Last.fm-key met Pro bij de beheerder).
-   Daarna loopt alles hetzelfde: het resultaat komt in users/{uid}.activity en .music.
-   Oorspronkelijke uitleg (Last.fm):
+/* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
+   Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
    Hoe het werkt:
-   - Spotify / Apple Music / YouTube (via de extensie Web Scrobbler) geven door wat je afspeelt aan Last.fm ("scrobbelen").
-   - Deze app vraagt (via de Cloudflare Worker, POST /lastfm) elke ~45 s wat er NU bij jouw Last.fm-naam speelt.
-   - Verandert dat, dan zet de app het in je eigen profiel: users/{uid}.activity = { k:'music', t, a, i, at }.
-     Anderen lezen dat mee met het profiel dat de app al volgt (vrienden en serverleden), dus er zijn geen extra luisteraars nodig.
-   - Houdt de muziek op (of ga je offline), dan wordt het veld gewist; een veld ouder dan STALE telt bij kijkers niet meer mee.
-   - Je Last.fm-naam en keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { user, show, prompt }.
-   - v0.36: (1) staat "Toon mijn muziek ook als ik offline ben" aan (settings/{uid}.lastfm.bg), dan krijgt de status `bg: true` en toont iedereen hem ook als je
-       Offline staat of Infinitum dicht is; de Cloudflare Worker (Cron) houdt hem dan zelf bij (zie worker.js, pollMusic). Standaard uit.
-     (2) users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge.
-   Spelletjes (Minecraft e.d.) zitten er bewust niet in. */
+   - De Infinitum-desktopapp leest zelf uit wat Spotify of Apple Music speelt (nummer, pauze, positie) en meldt dat aan deze pagina.
+   - Verandert dat, dan zet de app het in je eigen profiel: users/{uid}.activity = { k:'music', t, a, i, at, d, p, pl }.
+     Anderen lezen dat mee met het profiel dat de app al volgt (vrienden en serverleden). Houdt de muziek op, dan wordt het veld gewist;
+     een veld ouder dan STALE telt bij kijkers niet meer mee.
+   - Je keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { src: 'desktop', show, prompt } (de naam van het veld is blijven staan).
+   - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge. */
 
-const POLL_VIS = 45000;      // pagina zichtbaar: elke 45 s vragen
-const POLL_HID = 90000;      // pagina op de achtergrond: elke 90 s (zuinig met het gratis Cloudflare-plan)
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
-const RETRY_ERR = 300000;    // bij een fout in de instellingen (naam/privé/key) pas na 5 min weer proberen
-const MISS_CLEAR = 2;        // pas wissen na 2 keer "speelt niets", zodat de pauze tussen twee nummers niet flikkert
-const LFM_NAME = /^[A-Za-z][A-Za-z0-9_-]{1,14}$/;
-const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // Last.fm, Deezer, Apple/iTunes, Spotify (i.scdn.co, via Discord) of een Discord-app-afbeelding
-const LANYARD_WS = 'wss://api.lanyard.rest/socket';
-const LANYARD_INVITE = 'https://discord.gg/lanyard';
-const DC_ID = /^\d{17,20}$/;
-const LB_NAME = /^[A-Za-z0-9_.\- ]{2,64}$/;
-const QUIET_CLEAR = 8000;    // Discord: pas wissen als er 8 s niets meer speelt (de pauze tussen twee nummers flikkert dan niet)
-const WATCH_EVERY = 20000;   // Discord: elke 20 s: Onzichtbaar controleren en het tijdstip verversen
-const SRC_NAME = { discord: 'Discord', listenbrainz: 'ListenBrainz', lastfm: 'Last.fm', desktop: 'Desktopapp' };
-const PAUSE_MAX = 900000;    // Desktopapp: pauze langer dan 15 min = status weg
-const SEEK_TOL = 3000;       // Desktopapp: zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
+const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // hoezen die we willen tonen (de desktopapp levert die van Apple/iTunes)
+const QUIET_CLEAR = 8000;    // pas wissen als er 8 s niets meer speelt (de pauze tussen twee nummers flikkert dan niet)
+const WATCH_EVERY = 20000;   // elke 20 s: Onzichtbaar controleren en het tijdstip verversen
+const PAUSE_MAX = 900000;    // pauze langer dan 15 min = status weg
+const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
+const DM_WAIT = 12000;       // pb62: de desktopapp moet binnen zoveel ms iets laten weten, anders melden we dat (op de Mac 20 s: macOS wacht op toestemming)
 const PAUSE = '\u23F8\uFE0E';
 
-/* ---------- bronnen omzetten naar { title, artist, art } (zuiver; zelfde code staat in worker.js voor de achtergrond) ---------- */
-/* @@music-src start */
 const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
 const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
-// Lanyard-gegevens van een gebruiker -> het nummer dat hij nu luistert, of null. Alleen muziek: Spotify, of een activiteit van het type 2 ("Luistert naar", bijv. Apple Music via een Rich Presence-app). Spelletjes (type 0), streams en video's tellen niet.
-function fromLanyard(d) {
-  if (!d || typeof d !== 'object') return null;
-  const sp = d.listening_to_spotify && d.spotify && typeof d.spotify === 'object' ? d.spotify : null;
-  if (sp && sp.song && sp.artist) {
-    const art = okArtUrl(sp.album_art_url) ? sp.album_art_url : '';
-    return { title: clTxt(sp.song, 120), artist: clTxt(String(sp.artist).replace(/;\s*/g, ', '), 120), art };
-  }
-  for (const a of Array.isArray(d.activities) ? d.activities : []) {
-    if (!a || typeof a !== 'object' || a.type !== 2) continue;
-    if (a.name === 'Spotify' || String(a.id || '').startsWith('spotify')) continue;   // Spotify is hierboven al bekeken
-    const title = clTxt(a.details, 120), artist = clTxt(String(a.state == null ? '' : a.state).replace(/^by\s+/i, ''), 120);
-    if (!title || !artist) continue;
-    let art = '';
-    const li = a.assets && typeof a.assets.large_image === 'string' ? a.assets.large_image : '';
-    const mx = /^mp:external\/[^/]+\/https\/(.+)$/.exec(li);   // een plaatje van elders: we gebruiken het adres zelf, maar alleen van onze toegestane hosts
-    if (mx && okArtUrl('https://' + mx[1])) art = 'https://' + mx[1];
-    else if (/^\d{5,25}$/.test(li) && /^\d{5,25}$/.test(String(a.application_id || ''))) { const u = 'https://cdn.discordapp.com/app-assets/' + a.application_id + '/' + li + '.png'; if (okArtUrl(u)) art = u; }
-    return { title, artist, art };
-  }
-  return null;
-}
-// ListenBrainz playing-now -> { title, artist } of null
-function fromListenBrainz(j) {
-  const l = j && j.payload && Array.isArray(j.payload.listens) ? j.payload.listens[0] : null;
-  const m = l && l.track_metadata;
-  if (!m) return null;
-  const title = clTxt(m.track_name, 120), artist = clTxt(m.artist_name, 120);
-  return title && artist ? { title, artist } : null;
-}
-/* @@music-src end */
-export { fromLanyard, fromListenBrainz, ART_RE as ART_OK_RE, DC_ID, LB_NAME };
 const NOTE = '\u266A';
 const MUSIC_GAP = 300000;    // tussen twee metingen hooguit 5 min = nog dezelfde luistersessie (zelfde waarde in worker.js)
 const MUSIC_FLUSH = 60000;   // bij stoppen: hooguit zoveel luistertijd nog bijtellen
@@ -82,54 +30,12 @@ function posNow(a, t) { const d = Number(a && a.d) || 0; if (!(d > 0)) return 0;
 
 export function createLastfm(X) {
   const { h, S, PROF, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg } = X;
-  const st = { timer: 0, busy: false, miss: 0, last: null, lastTick: 0, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
-    ws: null, wsGen: 0, wsTimer: 0, wsHb: 0, wsTry: 0, watch: 0, quietTimer: 0, raw: null, pres: null,
-    dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, pausedAt: 0 };
+  const st = { miss: 0, last: null, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
+    quietTimer: 0, raw: null, dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, dmGuard: 0, pausedAt: 0 };
   const cfg = () => X.CFG.lastfm;
-  const base = () => X.workerUrl();
-  // pb59: de bron van deze gebruiker en zijn naam/ID daarbij
-  const src = () => (cfg().src === 'discord' || cfg().src === 'listenbrainz' || cfg().src === 'desktop') ? cfg().src : 'lastfm';
-  const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || null;   // pb61: de desktopapp (Windows/Mac) kan Spotify en Apple Music zelf uitlezen
-  const live = () => src() === 'discord' || src() === 'desktop';   // geen Worker nodig
-  const idOf = (s) => { s = s || src(); return s === 'desktop' ? '1' : s === 'discord' ? (cfg().dc || '') : s === 'listenbrainz' ? (cfg().lb || '') : (cfg().user || ''); };
-  const linked = () => !!idOf();
-  const srcName = () => SRC_NAME[src()];
-  const enabled = () => !!(S.me && linked() && cfg().show && (live() || base()));
-
-  /* ---------- Worker aanroepen ---------- */
-  async function ask(user, which) {
-    const url = base();
-    if (!url) return { ok: false, code: 'nourl', reason: 'De pushserver (Worker) is nog niet ingesteld: de beheerder moet PUSH_URL in js/firebase.js invullen.' };
-    try {
-      const idt = await auth.currentUser.getIdToken();
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 9000);
-      const r = await fetch(url + '/lastfm', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + idt, 'Content-Type': 'application/json' },
-        body: JSON.stringify(which && which !== 'lastfm' ? { user, src: which } : { user }), signal: ctl.signal
-      });
-      clearTimeout(to);
-      const j = await r.json().catch(() => null);
-      return j || { ok: false, code: 'error', reason: 'Onverwacht antwoord van de pushserver (' + r.status + ').' };
-    } catch (e) {
-      return { ok: false, code: 'net', reason: 'Geen verbinding met de pushserver. Controleer je internet en of de Worker draait.' };
-    }
-  }
-  // naam of volledige profiel-link (https://www.last.fm/user/naam) -> alleen de naam
-  // ListenBrainz: naam of link (https://listenbrainz.org/user/naam/) -> alleen de naam
-  function cleanLb(v) {
-    let s = String(v || '').trim();
-    const m = s.match(/listenbrainz\.org\/(?:[a-z]{2}\/)?user\/([^/?#]+)/i);
-    if (m) { try { s = decodeURIComponent(m[1]); } catch { s = m[1]; } }
-    return s.replace(/^@/, '').trim();
-  }
-  // Discord: het ID (alleen cijfers). Een gebruikersnaam kan Lanyard niet opzoeken.
-  const cleanDc = (v) => String(v || '').trim().replace(/^<@!?(\d+)>$/, '$1');
-  function cleanName(v) {
-    let s = String(v || '').trim();
-    const m = s.match(/last\.fm\/(?:[a-z]{2}\/)?user\/([^/?#\s]+)/i);
-    if (m) s = decodeURIComponent(m[1]);
-    return s.replace(/^@/, '').trim();
-  }
+  const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || null;   // de desktopapp (Windows/Mac) leest Spotify en Apple Music zelf uit
+  const linked = () => cfg().src === 'desktop';
+  const enabled = () => !!(S.me && linked() && cfg().show);
 
   /* ---------- eigen status publiceren ---------- */
   const meRef = () => doc(db, 'users', S.me.uid);
@@ -185,49 +91,28 @@ export function createLastfm(X) {
     }
   }
 
-  /* ---------- de lus ---------- */
-  function schedule(ms) {
-    clearTimeout(st.timer);
-    st.timer = setTimeout(tick, ms || (document.hidden ? POLL_HID : POLL_VIS));
-  }
-  async function tick() {
-    clearTimeout(st.timer);
-    if (!enabled() || live()) { if (!enabled()) setState('off', ''); return; }
-    if (navigator.onLine === false) { schedule(); return; }
-    if (X.invisible()) { await clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); schedule(); return; }
-    if (st.busy) return;
-    st.busy = true; st.lastTick = Date.now();
-    let next = 0;
-    try {
-      const j = await ask(idOf(), src());
-      if (!enabled()) return;   // tussendoor ontkoppeld of uitgezet
-      if (j.ok) {
-        if (j.playing) { st.miss = 0; st.now = { t: j.title, a: j.artist, i: j.art && ART_OK.test(j.art) ? j.art : '', v: j.v || 1, dbg: String(j.dbg || '').slice(0, 120) }; setState('playing', ''); await publish(j); }
-        else { st.now = null; setState('quiet', ''); if (++st.miss >= MISS_CLEAR) await clear(); }
-      } else if (['nouser', 'private', 'badkey', 'nokey', 'badname', 'nourl'].includes(j.code)) {
-        st.now = null; st.raw = null; setState(j.code, j.reason || ''); await clear(); next = RETRY_ERR;
-      } else {
-        setState('net', j.reason || srcName() + ' is even niet te bereiken. We proberen het straks opnieuw.');   // tijdelijk: status niet wissen
-      }
-    } finally { st.busy = false; schedule(next); }
-  }
   /* ---------- Desktopapp: Spotify of Apple Music op deze computer (pb61) ---------- */
   // De Infinitum-desktopapp (Windows en Mac) leest zelf uit wat Spotify of Apple Music speelt, inclusief pauze en positie, en meldt dat hier.
   // Geen Worker, geen sleutel en geen account bij een derde nodig. Websites zoals YouTube tellen niet mee.
   const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger). Dit apparaat kan Spotify en Apple Music niet zelf uitlezen.';
   function dmStop() {
-    clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
+    clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
     const d = DM(); if (d) { try { d.stop(); } catch { /* app sluit af */ } }
   }
   function dmOpen() {
     dmStop();
-    if (!enabled() || src() !== 'desktop') return;
+    if (!enabled()) return;
     const d = DM();
     if (!d || !d.supported) { st.now = null; st.raw = null; setState('nodesktop', MSG_NODM); return; }
     if (!st.dmSub) { st.dmSub = true; d.onMessage(dmOnMsg); }
     setState('off', '');
     d.start();
     st.dmTimer = setInterval(dmWatch, WATCH_EVERY);
+    // pb62: komt er niets terug (script start niet, geen toestemming, oude app), dan niet eindeloos op "Bezig met controleren" blijven staan
+    st.dmGuard = setTimeout(() => {
+      st.dmGuard = 0;
+      if (st.state === 'off' && enabled()) setState('nomedia', 'De desktopapp meldt niets terug. Start Spotify of Apple Music (de app, niet de website) en klik op Nu controleren. Blijft het zo, sluit Infinitum dan helemaal af en open het opnieuw.');
+    }, /Mac/i.test(navigator.platform || '') ? DM_WAIT + 8000 : DM_WAIT);
   }
   function mediaRaw(md) {
     if (!md || typeof md !== 'object') return null;
@@ -238,13 +123,14 @@ export function createLastfm(X) {
   }
   function dmOnMsg(m) {
     if (!m || typeof m !== 'object') return;
+    clearTimeout(st.dmGuard); st.dmGuard = 0;   // pb62: de app laat iets weten, dus niet meer wachten
     const w = st.dmWait; if (w) { st.dmWait = null; w(m); }
-    if (!enabled() || src() !== 'desktop') return;
+    if (!enabled()) return;
     if (m.type === 'error') { st.raw = null; st.now = null; setState('nomedia', clTxt(m.reason, 300) || 'Spotify en Apple Music uitlezen lukt niet.'); return; }
     if (m.type === 'state') { st.dmMedia = m.media || null; applyMedia(st.dmMedia); }
   }
   function applyMedia(md) {
-    if (!enabled() || src() !== 'desktop') return;
+    if (!enabled()) return;
     if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
     const r = mediaRaw(md);
     if (r) {
@@ -260,7 +146,7 @@ export function createLastfm(X) {
   }
   // elke 20 s: Onzichtbaar volgen, te lange pauze opruimen en het tijdstip verversen (publish schrijft hooguit elke 2,5 min)
   function dmWatch() {
-    if (!enabled() || src() !== 'desktop') return;
+    if (!enabled()) return;
     if (X.invisible()) { if (st.state !== 'hidden') applyMedia(st.dmMedia); return; }
     if (st.state === 'hidden') { applyMedia(st.dmMedia); return; }
     if (st.state === 'playing' && st.raw) {
@@ -284,115 +170,27 @@ export function createLastfm(X) {
       d.start();
     });
   }
-  /* ---------- Discord via Lanyard: live (WebSocket) ---------- */
-  // Lanyard stuurt bij elke wijziging in je Discord-status meteen een bericht (INIT_STATE bij het begin, daarna PRESENCE_UPDATE). Geen sleutel nodig.
-  const MSG_NOLANYARD = 'Lanyard kent dit Discord-ID nog niet. Word eenmalig lid van de Lanyard-server (' + LANYARD_INVITE + ') met je Discord-account; daarna werkt het vanzelf.';
-  function wsStop() {
-    st.wsGen++; clearTimeout(st.wsTimer); st.wsTimer = 0; clearInterval(st.wsHb); clearInterval(st.watch); st.watch = 0; clearTimeout(st.quietTimer); st.quietTimer = 0;
-    const w = st.ws; st.ws = null; st.pres = null;
-    if (w) { try { w.onopen = w.onmessage = w.onclose = w.onerror = null; w.close(); } catch { /* al dicht */ } }
-  }
-  function wsOpen() {
-    wsStop();
-    if (!enabled() || src() !== 'discord') return;
-    const gen = st.wsGen, id = cfg().dc;
-    let ws;
-    try { ws = new WebSocket(LANYARD_WS); } catch { setState('net', 'Geen verbinding met Lanyard. We proberen het straks opnieuw.'); return; }
-    st.ws = ws;
-    st.watch = setInterval(watchTick, WATCH_EVERY);
-    ws.onmessage = (ev) => {
-      if (gen !== st.wsGen) return;
-      let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (!m || typeof m !== 'object') return;
-      if (m.op === 1) {   // Hello: aanmelden voor dit ID en de hartslag starten
-        const iv = Math.max(5000, Number(m.d && m.d.heartbeat_interval) || 30000);
-        try { ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: id } })); } catch { return; }
-        clearInterval(st.wsHb); st.wsHb = setInterval(() => { try { ws.send('{"op":3}'); } catch { /* sluit zo vanzelf */ } }, iv);
-      } else if (m.op === 0 && (m.t === 'INIT_STATE' || m.t === 'PRESENCE_UPDATE')) { st.wsTry = 0; onPresence(m.d); }
-    };
-    ws.onclose = () => {
-      if (gen !== st.wsGen) return;
-      st.ws = null; clearInterval(st.wsHb);
-      const wait = Math.min(60000, 2000 * 2 ** Math.min(st.wsTry++, 5));
-      if (st.state === 'playing' || st.state === 'quiet') setState('off', '');
-      st.wsTimer = setTimeout(wsOpen, wait);
-    };
-    ws.onerror = () => { /* onclose volgt */ };
-  }
-  function onPresence(d) {
-    if (!enabled() || src() !== 'discord') return;
-    if (!d || typeof d !== 'object' || !d.discord_user) {   // Lanyard volgt dit ID (nog) niet
-      st.pres = null; st.now = null; st.raw = null; setState('nolanyard', MSG_NOLANYARD); return;
-    }
-    st.pres = d;
-    applyPresence();
-  }
-  function applyPresence() {
-    const d = st.pres; if (!d) return;
-    if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
-    const m = fromLanyard(d);
-    if (m) {
-      clearTimeout(st.quietTimer); st.quietTimer = 0; st.miss = 0;
-      st.raw = { title: m.title, artist: m.artist, art: m.art };
-      st.now = { t: m.title, a: m.artist, i: m.art && ART_OK.test(m.art) ? m.art : '', v: 3, dbg: '' };
-      setState('playing', ''); publish(st.raw);
-    } else {
-      st.raw = null; st.now = null; setState('quiet', '');
-      if (!st.quietTimer) st.quietTimer = setTimeout(() => { st.quietTimer = 0; if (st.state === 'quiet') clear(); }, QUIET_CLEAR);
-    }
-  }
-  // elke 20 s: Onzichtbaar volgen, en het tijdstip van het huidige nummer verversen (publish doet dat hooguit elke 2,5 min)
-  function watchTick() {
-    if (!enabled() || src() !== 'discord' || !st.pres) return;
-    if (X.invisible()) { if (st.state !== 'hidden') applyPresence(); return; }
-    if (st.state === 'hidden') { applyPresence(); return; }
-    if (st.state === 'playing' && st.raw) publish(st.raw);
-  }
-  // test bij het koppelen: één keer verbinden en kijken wat Lanyard van dit ID weet
-  function lanyardProbe(id) {
-    return new Promise((resolve) => {
-      let done = false, ws, hb = 0;
-      const fin = (r) => { if (done) return; done = true; clearTimeout(to); clearInterval(hb); try { ws && ws.close(); } catch { /* al dicht */ } resolve(r); };
-      const to = setTimeout(() => fin({ ok: false, code: 'net', reason: 'Geen antwoord van Lanyard. Controleer je internet en probeer het zo nog eens.' }), 9000);
-      try { ws = new WebSocket(LANYARD_WS); } catch { fin({ ok: false, code: 'net', reason: 'Geen verbinding met Lanyard.' }); return; }
-      ws.onerror = () => fin({ ok: false, code: 'net', reason: 'Geen verbinding met Lanyard. Controleer je internet en probeer het zo nog eens.' });
-      ws.onmessage = (ev) => {
-        let m; try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.op === 1) { try { ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: id } })); } catch { /* onerror */ } hb = setInterval(() => { try { ws.send('{"op":3}'); } catch { /* weg */ } }, Math.max(5000, Number(m.d && m.d.heartbeat_interval) || 30000)); }
-        else if (m.op === 0 && m.t === 'INIT_STATE') {
-          const d = m.d;
-          if (!d || typeof d !== 'object' || !d.discord_user) { fin({ ok: false, code: 'nolanyard', reason: MSG_NOLANYARD }); return; }
-          const t = fromLanyard(d);
-          fin(t ? { ok: true, playing: true, title: t.title, artist: t.artist } : { ok: true, playing: false });
-        }
-      };
-    });
-  }
-
   function setState(s, msg) { st.state = s; st.msg = msg; paintStatus(); paintAll(); }
 
   // aanzetten/uitzetten nadat de instellingen zijn veranderd (koppelen, ontkoppelen, schakelaar)
   function refresh() {
-    clearTimeout(st.timer); wsStop(); dmStop();
-    if (enabled()) { st.miss = 0; if (src() === 'discord') { st.now = null; setState('off', ''); wsOpen(); } else if (src() === 'desktop') { st.now = null; dmOpen(); } else tick(); }
+    dmStop();
+    if (enabled()) { st.miss = 0; st.now = null; dmOpen(); }
     else { st.now = null; st.raw = null; clear(); setState('off', ''); }
   }
   function start() {
     stop();
-    if (enabled()) { if (src() === 'discord') wsOpen(); else if (src() === 'desktop') dmOpen(); else schedule(1500); }
+    if (enabled()) dmOpen();
     schedulePrompt();
   }
   function stop() {
-    wsStop(); dmStop(); clearTimeout(st.timer); clearTimeout(st.promptTimer);
-    st.busy = false; st.last = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
+    dmStop(); clearTimeout(st.promptTimer);
+    st.last = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
     document.querySelector('.lfm-card')?.remove();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !enabled()) return;
-    if (src() === 'discord') { if (!st.ws && !st.wsTimer) wsOpen(); watchTick(); return; }   // verbinding verbroken terwijl de pagina op de achtergrond stond: opnieuw
-    if (src() === 'desktop') { dmWatch(); return; }   // de desktopapp meldt zelf; alleen even controleren
-    if (Date.now() - st.lastTick < 20000) return;
-    tick();
+    dmWatch();   // de desktopapp meldt zelf; alleen even controleren
   });
   // elke minuut: afgelopen (verlopen) muziek bij anderen weghalen zonder dat er een nieuw bericht binnenkomt
   setInterval(() => { if (S.me) paintAll(); }, 60000);
@@ -436,10 +234,10 @@ export function createLastfm(X) {
     web: { n: 'Zoek op het web', svg: '<circle cx="12" cy="12" r="10.5" fill="#3b82f6"/><g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><ellipse cx="12" cy="12" rx="4.4" ry="10.5"/><path d="M1.8 9h20.4M1.8 15h20.4"/></g>' }
   };
   const svcIcon = (id) => h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + SVC[id].svg + '</svg>' });
-  // Last.fm geeft niet door WAAR je luistert. Vindt de Worker geen hoes bij titel + artiest (Last.fm, Deezer, iTunes), dan lijkt het
+  // Spotify en Apple Music geven niet door WAAR je luistert. Vindt de desktopapp geen hoes bij titel + artiest (iTunes), dan lijkt het
   // niet op een echt nummer uit een catalogus (festival, liveset, clip, SoundCloud-mix...): dan tonen we een web-icoon en zoeklinks.
   const isVideo = (a) => !a.i;
-  const WHY = 'Dit nummer is niet gevonden in een muziekdienst. Meestal komt dat doordat het via de browser-extensie Web Scrobbler wordt doorgegeven vanaf een website, zoals een YouTube-video, een liveset of een mix. Dan kennen we alleen de titel en artiest, en kunnen we alleen zoeken.';
+  const WHY = 'Voor dit nummer is geen hoes gevonden (bijvoorbeeld een lokaal bestand, een remix of een podcast). Dan kennen we alleen de titel en artiest, en kunnen we alleen zoeken.';
   // zoeklinks voor een nummer (we kennen alleen titel en artiest, dus zoeken we het op): [dienst, adres]
   function trackLinks(a) {
     const q = encodeURIComponent(a.a + ' ' + a.t);
@@ -668,17 +466,10 @@ export function createLastfm(X) {
   /* ---------- instellingen: sectie "Muziekstatus" ---------- */
   function statusText() {
     if (!linked()) return '';
-    if (!live() && !base()) return 'De pushserver is nog niet ingesteld (beheerder).';
     if (!cfg().show) return 'Staat uit: anderen zien je muziek niet.';
     switch (st.state) {
-      case 'playing': {
-        if (!st.now) return '';
-        const t = `Nu: ${st.now.t} \u2013 ${st.now.a}` + (st.now.pl === false ? ' (gepauzeerd)' : '');
-        if (st.now.i || live()) return t;
-        if (st.now.v < 3) return t + ' (geen hoes: de Worker is nog niet bijgewerkt, deploy de nieuwe worker.js)';
-        return t + ' (geen hoes gevonden' + (st.now.dbg ? ' \u2013 ' + st.now.dbg : '') + ')';
-      }
-      case 'quiet': return src() === 'desktop' ? 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).' : src() === 'discord' ? 'Je luistert nu naar niets op Discord (spelletjes en video\u2019s tellen niet mee).' : 'Er speelt nu niets op ' + srcName() + '.';
+      case 'playing': return st.now ? `Nu: ${st.now.t} \u2013 ${st.now.a}` + (st.now.pl === false ? ' (gepauzeerd)' : '') : '';
+      case 'quiet': return 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).';
       case 'off': return 'Bezig met controleren\u2026';
       default: return st.msg || '';
     }
@@ -688,7 +479,7 @@ export function createLastfm(X) {
     if (box) { box.replaceChildren(); const on = st.state === 'playing' && st.now && cfg().show; box.hidden = !on; if (on) box.append(artEl(st.now.i, 'pf-art')); }
     const el = document.getElementById('lfmStatusLine');
     if (!el) return;
-    const t = statusText(), bad = ['nouser', 'private', 'badkey', 'nokey', 'badname', 'nourl', 'net', 'nolanyard', 'nodesktop', 'nomedia'].includes(st.state);
+    const t = statusText(), bad = ['nodesktop', 'nomedia'].includes(st.state);
     el.textContent = t; el.classList.toggle('bad', bad); el.hidden = !t;
   }
   const toggle = (title, desc, checked, on) => {
@@ -699,25 +490,20 @@ export function createLastfm(X) {
   function settingsSec(sec, item) {
     const isLinked = linked();
     const status = h('div', { class: 'lfm-now' }, h('span', { id: 'lfmNowArt', hidden: true }), h('p', { class: 'lfm-status', id: 'lfmStatusLine' }));
-    const guide = src() === 'lastfm' ? [h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide() })] : [];
     const acts = isLinked
-      ? [h('button', { class: 'ghost sm', type: 'button', text: 'Wijzigen', onclick: () => openSetup() }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) { if (live()) refresh(); else { setState('off', ''); tick(); } } } }),
-         h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect }), ...guide]
+      ? [h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) refresh(); } }),
+         h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect })]
       : [h('button', { class: 'btn-ok', type: 'button', text: 'Muziek koppelen', onclick: () => openSetup() })];
     const items = [
-      item('muziek muziekstatus desktopapp desktop pauze spotify apple music discord lanyard listenbrainz last.fm lastfm spotify apple music youtube koppelen uitleg video handleiding scrobble', true,
+      item('muziek muziekstatus desktopapp desktop pauze spotify apple music koppelen', true,
         h('p', { class: 'set-lbl', text: 'Muziekstatus' }),
-        h('p', { class: 'hint', text: isLinked ? `Gekoppeld via ${srcName()}${live() ? '' : ' als ' + idOf()}.${src() === 'desktop' ? ' Je muziek staat er zolang de desktopapp open is.' : ''}` : 'Laat zien naar welk nummer je luistert, net als bij Discord. Kies Desktopapp (Spotify of Apple Music, met pauze en voortgang), Discord, ListenBrainz of Last.fm.' }),
+        h('p', { class: 'hint', text: isLinked ? 'Gekoppeld via de desktopapp. Je muziek staat er zolang de desktopapp open is.' : 'Laat zien naar welk nummer je luistert, net als bij Discord. Werkt met de Infinitum-desktopapp (Windows en Mac) en Spotify of Apple Music, met pauze en voortgang.' }),
         status, h('div', { class: 'lfm-acts' }, acts))
     ];
-    if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy last.fm discord listenbrainz', false,
+    if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy', false,
       toggle('Toon mijn muziek aan anderen', 'Vrienden, serverleden en wie je profiel opent zien dan welk nummer je nu afspeelt. Uit = niemand ziet het. Staat je status op Offline of Onzichtbaar, dan zien anderen het ook niet.',
         cfg().show, (on) => { cfg().show = on; X.saveSet(); refresh(); })));
-    if (isLinked && src() !== 'desktop') items.push(item('muziek offline achtergrond dicht tonen last.fm discord listenbrainz', false,
-      toggle('Toon mijn muziek ook als ik offline ben', 'Standaard uit. Aan = anderen zien je muziek ook als je Offline staat of Infinitum dicht is: Infinitum kijkt dan zelf bij ' + srcName() + ' (ongeveer elke 2 minuten), je hoeft de app niet open te hebben. Onzichtbaar blijft je muziek verbergen. Werkt alleen als Toon mijn muziek aan anderen aan staat.',
-        !!cfg().bg, (on) => { cfg().bg = on; X.saveSet(); refresh(); })));
-    items.push(item('melding koppelen herinnering last.fm discord listenbrainz', false,
+    items.push(item('melding koppelen herinnering', false,
       toggle('Melding om muziek te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
         cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));
     const el = sec('muziek', 'Muziekstatus', ...items);
@@ -726,98 +512,53 @@ export function createLastfm(X) {
   }
   function disconnect() {
     openDialog(
-      h('h3', { text: srcName() + ' ontkoppelen?' }),
+      h('h3', { text: 'Muziekstatus ontkoppelen?' }),
       h('p', { class: 'sub', text: 'Je muziek verdwijnt meteen uit je profiel. Je kunt later opnieuw koppelen.' }),
       h('div', { class: 'dlg-actions' },
         h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
         h('button', { class: 'btn-no', type: 'button', text: 'Ontkoppelen', onclick: () => {
-          const n = srcName();
-          cfg().user = ''; cfg().dc = ''; cfg().lb = ''; cfg().src = 'lastfm'; cfg().show = true; cfg().bg = false; X.saveSet(); closeDialog(); refresh(); X.rerender(); toast(n + ' is ontkoppeld.');
+          // pb62: src leeg + saveSetNow schrijft de lege keuze nu echt weg (voorheen bleef de oude koppeling in je account staan en kwam die terug)
+          cfg().user = ''; cfg().src = ''; cfg().show = true; cfg().bg = false;
+          dmStop(); st.now = null; st.raw = null; setState('off', '');
+          X.saveSet(); closeDialog(); refresh(); X.rerender(); toast('Muziekstatus is ontkoppeld.');
         } })));
   }
 
   /* ---------- koppelen ---------- */
-  function openSetup(fromPrompt) {
-    let sel = linked() ? src() : (DM() && DM().supported ? 'desktop' : 'discord');
-    const inp = h('input', { class: 'inp', maxlength: 120, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-    const lbl = h('span'), info = h('p', { class: 'sub' }), hint = h('div', { class: 'hint' });
+  function openSetup() {
+    const dmOk = !!(DM() && DM().supported);
+    const info = h('p', { class: 'sub', text: 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. Alleen de apps zelf, dus geen YouTube of andere websites. Geen account of sleutel nodig.' });
+    const hint = h('div', { class: 'hint' },
+      h('div', { text: dmOk ? '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' : 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger) en koppel het daar.' }),
+      h('div', { text: '2. Klik op Koppelen en testen en start een nummer.' }),
+      h('div', { text: 'Mac: macOS vraagt de eerste keer of Infinitum Spotify of Muziek mag besturen. Kies OK. Later aanpassen kan bij Systeeminstellingen > Privacy en beveiliging > Automatisering.' }),
+      h('div', { text: 'Voor de hoes zoekt de app de titel en artiest op bij Apple (iTunes). Verder verlaat er niets je computer, behalve wat je zelf deelt: titel, artiest en positie.' }),
+      h('div', { text: 'Je status staat er alleen zolang de desktopapp open is.' }));
     const msg = h('p', { class: 'lfm-msg', role: 'status' });
     const go = h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen en testen' });
     const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
-    const guideBtn = h('button', { class: 'ghost', type: 'button', text: 'Uitleg (video)', onclick: () => openGuide(() => openSetup(fromPrompt)) });
-    const tabs = ['desktop', 'discord', 'listenbrainz', 'lastfm'].map(k => h('button', { type: 'button', 'data-k': k, text: SRC_NAME[k], onclick: () => pick(k) }));
-    const seg = h('div', { class: 'seg seg4', role: 'tablist' }, tabs);
-    const field = h('label', { class: 'field' }, lbl, inp);
-    const dmOk = !!(DM() && DM().supported);
-    function pick(k) {
-      sel = k; msg.className = 'lfm-msg'; msg.textContent = ''; go.hidden = false; fin.hidden = true;
-      tabs.forEach(t => { const on = t.dataset.k === k; t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on)); });
-      inp.value = k === 'desktop' ? '' : idOf(k);
-      guideBtn.hidden = k !== 'lastfm';
-      field.hidden = k === 'desktop'; go.disabled = k === 'desktop' && !dmOk;
-      if (k === 'desktop') {
-        info.textContent = 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. Alleen de apps zelf, dus geen YouTube of andere websites. Geen account of sleutel nodig.';
-        hint.replaceChildren(
-          h('div', { text: dmOk ? '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' : 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger) en koppel het daar.' }),
-          h('div', { text: '2. Klik op Koppelen en testen en start een nummer.' }),
-          h('div', { text: 'Mac: macOS vraagt de eerste keer of Infinitum Spotify of Muziek mag besturen. Kies OK. Later aanpassen kan bij Systeeminstellingen > Privacy en beveiliging > Automatisering.' }),
-          h('div', { text: 'Voor de hoes zoekt de app de titel en artiest op bij Apple (iTunes). Verder verlaat er niets je computer, behalve wat je zelf deelt: titel, artiest en positie.' }),
-          h('div', { text: 'Je status staat er alleen zolang de desktopapp open is.' }));
-        if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de nieuwste Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac).'; }
-      } else if (k === 'discord') {
-        lbl.textContent = 'Discord-ID (cijfers)'; inp.placeholder = 'bijv. 123456789012345678'; inp.setAttribute('aria-label', 'Discord-ID'); inp.inputMode = 'numeric';
-        info.textContent = 'Infinitum ziet via Lanyard direct wat je op Discord luistert (Spotify). Dat is sneller dan Last.fm. Alleen muziek wordt getoond, nooit spelletjes.';
-        hint.replaceChildren(
-          h('div', { text: '1. Discord: Instellingen > Geavanceerd > zet Ontwikkelaarsmodus aan.' }),
-          h('div', { text: '2. Klik met rechts op je eigen naam > Gebruikers-ID kopiëren, en plak het hierboven. (Een gebruikersnaam kan Lanyard niet opzoeken, het moet het ID zijn.)' }),
-          h('div', {}, '3. Word eenmalig lid van de Lanyard-server: ', h('a', { href: LANYARD_INVITE, target: '_blank', rel: 'noopener noreferrer', text: LANYARD_INVITE.replace('https://', '') }), '.'),
-          h('div', { text: '4. Koppel Spotify aan Discord (Instellingen > Verbindingen) en zet "Toon Spotify als je status" aan. Discord moet open staan (pc of telefoon).' }),
-          h('div', { text: 'Let op: iedereen die jouw ID kent kan via Lanyard zien wat je luistert. Stoppen kan door de Lanyard-server te verlaten.' }));
-      } else if (k === 'listenbrainz') {
-        lbl.textContent = 'ListenBrainz-naam'; inp.placeholder = 'Je ListenBrainz-naam of profiellink'; inp.setAttribute('aria-label', 'ListenBrainz-naam'); inp.inputMode = 'text';
-        info.textContent = 'Infinitum kijkt bij ListenBrainz (gratis, open) welk nummer je nu luistert. Nummers komen daar via Spotify, Web Scrobbler (YouTube, Apple Music, SoundCloud) of een andere scrobbler.';
-        hint.replaceChildren(h('div', {}, 'Nog geen account? Maak er gratis een op ', h('a', { href: 'https://listenbrainz.org', target: '_blank', rel: 'noopener noreferrer', text: 'listenbrainz.org' }), ' en zet in Web Scrobbler ListenBrainz aan. Je mag ook de link naar je profiel plakken.'));
-      } else {
-        lbl.textContent = 'Last.fm-naam'; inp.placeholder = 'Je Last.fm-naam, bijv. kaasfan'; inp.setAttribute('aria-label', 'Last.fm-naam'); inp.inputMode = 'text';
-        info.textContent = 'Infinitum kijkt op Last.fm welk nummer je nu luistert. Last.fm krijgt de muziek door van Spotify, Apple Music of YouTube. Let op: werkt alleen als de beheerder een Last.fm-key met Pro heeft.';
-        hint.replaceChildren(h('div', { text: 'Nog geen Last.fm of weet je niet hoe het werkt? Bekijk de uitleg (video).' }));
-      }
-    }
+    go.disabled = !dmOk;
+    if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de nieuwste Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac).'; }
     const run = async () => {
-      let val = sel === 'desktop' ? '' : sel === 'discord' ? cleanDc(inp.value) : sel === 'listenbrainz' ? cleanLb(inp.value) : cleanName(inp.value);
       msg.className = 'lfm-msg'; msg.textContent = '';
-      if (sel === 'discord' && !DC_ID.test(val)) { msg.classList.add('bad'); msg.textContent = 'Dit is geen Discord-ID. Het ID bestaat alleen uit cijfers (17 tot 20). Je gebruikersnaam werkt niet: zie de stappen hieronder.'; return; }
-      if (sel === 'listenbrainz' && !LB_NAME.test(val)) { msg.classList.add('bad'); msg.textContent = 'Vul je ListenBrainz-naam in (2 tot 64 tekens). Je mag ook de link naar je profiel plakken.'; return; }
-      if (sel === 'lastfm' && !LFM_NAME.test(val)) { msg.classList.add('bad'); msg.textContent = 'Vul je Last.fm-naam in (2 tot 15 tekens: letters, cijfers, _ en -). Je mag ook de link naar je Last.fm-profiel plakken.'; return; }
-      go.disabled = true; go.textContent = 'Even kijken…';
-      const j = sel === 'desktop' ? await dmProbe() : sel === 'discord' ? await lanyardProbe(val) : await ask(val, sel);
+      go.disabled = true; go.textContent = 'Even kijken\u2026';
+      const j = await dmProbe();
       go.disabled = false; go.textContent = 'Koppelen en testen';
       if (!j.ok) { msg.classList.add('bad'); msg.textContent = j.reason || 'Dat is niet gelukt.'; return; }
-      cfg().src = sel; if (sel === 'discord') cfg().dc = val; else if (sel === 'listenbrainz') cfg().lb = val; else if (sel === 'lastfm') cfg().user = val;
-      cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
+      cfg().src = 'desktop'; cfg().user = ''; cfg().bg = false; cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
       X.saveSet();
       msg.classList.add('good');
-      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} – ${j.artist}.` : (sel === 'desktop' ? 'Gekoppeld! Er speelt nu niets in Spotify of Apple Music. Start een nummer: het staat meteen onder je naam.' : sel === 'discord' ? 'Gekoppeld! Er speelt nu niets. Start een nummer in Spotify (met Discord open): het staat meteen onder je naam.' : 'Gekoppeld! Er speelt nu niets. Start een nummer: binnen een minuut staat het onder je naam.');
+      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} \u2013 ${j.artist}.` : 'Gekoppeld! Er speelt nu niets in Spotify of Apple Music. Start een nummer: het staat meteen onder je naam.';
       go.hidden = true; fin.hidden = false; fin.focus();
       refresh(); X.rerender();
     };
     go.addEventListener('click', run);
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-    pick(sel);
     openDialog(
       h('h3', { text: 'Muziekstatus koppelen' }),
-      seg, info,
-      field,
-      msg, hint,
-      h('div', { class: 'dlg-actions' }, guideBtn,
+      info, msg, hint,
+      h('div', { class: 'dlg-actions' },
         h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }), go, fin));
-    setTimeout(() => inp.focus(), 50);
   }
-
-  /* ---------- de uitleg (video; vervangt de oude tekstuele handleiding) ---------- */
-  const GUIDE_VID = 'https://infinitum-chat.github.io/vids/last.fm-koppelen.html';
-  // schermvullend, net als de installatievideo; een open venster zit altijd boven alles, dus dat gaat eerst dicht en komt (bij "back") weer terug
-  function openGuide(back) { closeDialog(); X.openIntro(GUIDE_VID, false, 'Uitleg: Last.fm koppelen', back); }
 
   /* ---------- melding bij het eerste bezoek ---------- */
   const laterKey = () => 'infinitum-lfm-later-' + (S.me?.uid || '');
@@ -827,7 +568,7 @@ export function createLastfm(X) {
   }
   function settingsLoaded() { st.settingsReady = true; }
   function maybePrompt() {
-    if (!S.me || (!base() && !(DM() && DM().supported))) return;
+    if (!S.me || !(DM() && DM().supported)) return;
     if (!st.settingsReady) { if (++st.promptTries < 8) st.promptTimer = setTimeout(maybePrompt, 4000); return; }   // wacht tot je instellingen binnen zijn
     if (linked() || cfg().prompt === 'never') return;
     try { if (sessionStorage.getItem(laterKey())) return; } catch {}
@@ -836,9 +577,9 @@ export function createLastfm(X) {
     const gone = () => card.remove();
     const card = h('div', { class: 'lfm-card panel', role: 'dialog', 'aria-label': 'Muziekstatus koppelen' },
       h('div', { class: 'lfm-card-t' }, h('b', { text: 'Toon wat je luistert' }),
-        h('small', { text: 'Koppel de desktopapp, Discord (Spotify, direct), ListenBrainz of Last.fm en je vrienden zien wat je luistert.' })),
+        h('small', { text: 'Koppel Spotify of Apple Music via de desktopapp en je vrienden zien wat je luistert.' })),
       h('div', { class: 'lfm-card-a' },
-        h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen', onclick: () => { gone(); openSetup(true); } }),
+        h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen', onclick: () => { gone(); openSetup(); } }),
         h('button', { class: 'ghost sm', type: 'button', text: 'Later', onclick: () => { try { sessionStorage.setItem(laterKey(), '1'); } catch {} gone(); } }),
         h('button', { class: 'linkish', type: 'button', text: 'Niet meer tonen', onclick: () => {
           cfg().prompt = 'never'; X.saveSet(); gone();
@@ -847,5 +588,5 @@ export function createLastfm(X) {
     document.body.append(card);
   }
 
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openGuide, openSetup, cleanName };
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup };
 }
