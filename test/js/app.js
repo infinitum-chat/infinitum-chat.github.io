@@ -1,0 +1,7083 @@
+import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall } from './db.js?v=1.0.19';
+import {
+  onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
+  sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup,
+  updatePassword, verifyBeforeUpdateEmail, deleteUser
+} from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
+import {
+  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy,
+  limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
+} from './db.js?v=1.0.19';
+
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.0.19';
+import { createStreakr } from './streakr.js?v=1.0.19';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
+import { createLastfm } from './lastfm.js?v=1.0.21';
+import './fs-idle.js?v=1.0.19';
+import { createCalls } from './call.js?v=1.0.20';
+import { createVoice, VIC } from './voice.js?v=1.0.20';
+import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
+
+const APP_VERSION = 'v1.0';
+// telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
+const IS_MOBILE = (() => {
+  const ua = navigator.userAgent || '';
+  if (navigator.userAgentData?.mobile) return true;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;       // iPad in desktopmodus
+  if (matchMedia('(hover: none) and (pointer: coarse)').matches) return true;
+  // alleen als de hoofdaanwijzer een vinger is (een touch-laptop met muis/touchpad blijft een pc)
+  return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+})();
+// v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
+const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
+// PocketBase-beheer van dit project en het logo ervan (witte versie, wordt op een donker vlak getoond)
+const PB_ADMIN = () => String(PB_BASE || '').replace(/\/+$/, '');
+const PB_LOGO = () => PB_ADMIN() + '/_/images/logo_white.svg';
+const firestoreUserUrl = (uid) => PB_ADMIN() ? `${PB_ADMIN()}/_/#/collections?collection=users&recordId=${encodeURIComponent(uid)}` : `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
+document.querySelectorAll('.app-ver').forEach(el => { el.textContent = 'Infinitum ' + APP_VERSION; });
+
+initCookies();   // cookievenster (blokkeert de pagina tot er een keuze is gemaakt)
+
+/* =====================  webapp: service worker, schermhoogte, installeren  ===================== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker:', e)));
+}
+// echte zichtbare hoogte (ook als op de telefoon het toetsenbord omhoog komt)
+{
+  const vv = window.visualViewport;
+  // De app vult normaal gewoon het hele scherm (CSS). Alleen als het toetsenbord open is, krimpt hij mee met het zichtbare vak.
+  let base = 0;
+  const editing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  const fit = () => {
+    const r = document.documentElement, hgt = vv ? vv.height : innerHeight;
+    base = Math.max(base, hgt, innerHeight);
+    const kb = editing() && base - hgt > 120;
+    r.dataset.kb = kb ? '1' : '';
+    r.style.setProperty('--app-h', hgt + 'px');
+    r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) + 'px');
+    if (!kb && window.scrollY) window.scrollTo(0, 0);
+  };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => { base = 0; setTimeout(fit, 250); });
+  document.addEventListener('focusin', () => setTimeout(fit, 60));
+  document.addEventListener('focusout', () => { setTimeout(fit, 60); setTimeout(() => { if (!editing()) window.scrollTo(0, 0); fit(); }, 350); });
+  fit();
+  // niet in- of uitzoomen (iPhone: knijpen en dubbeltikken)
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
+const INST = { ev: null };
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INST.ev = e; if (typeof S !== 'undefined' && S.tab === 'settings') renderSettings(); });
+window.addEventListener('appinstalled', () => { INST.ev = null; if (typeof S !== 'undefined' && S.tab === 'settings') renderSettings(); });
+
+/* =====================  helpers  ===================== */
+const $ = (sel, root = document) => root.querySelector(sel);
+
+// Kleine DOM-bouwer. Tekst gaat altijd via textContent (geen XSS); `html` alleen voor eigen iconen.
+function h(tag, props, ...kids) {
+  if (props == null || typeof props !== 'object' || props.nodeType || Array.isArray(props)) {
+    kids.unshift(props); props = {};
+  }
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) {   // geneste lijsten (bijv. [kop, [schakelaars...]]) volledig platmaken, anders verschijnt "[object HTMLLabelElement]"
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+  quests: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'),
+  shop: svg('<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  leaderboard: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>'),
+  inventory: svg('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
+  shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
+  plusTilt: svg('<g transform="rotate(15 12 12)"><path d="M12 4v16M4 12h16"/></g>'),
+  diamond: svg('<path d="M6.5 3h11L22 9.2 12 21 2 9.2z"/><path d="M2 9.2h20M9.5 3 8 9.2 12 21l4-11.8L14.5 3"/>'),
+  reply: svg('<polyline points=\"9 17 4 12 9 7\"/><path d=\"M20 18v-2a4 4 0 0 0-4-4H4\"/>'),
+  pencil: svg('<path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/>'),
+  pin: svg('<path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>'),
+  download: svg('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>'),
+  zoomIn: svg('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>'),
+  zoomOut: svg('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/>'),
+  eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  send: '<svg viewBox="0 0 24 24"><path d="M3.2 11.4 20.4 3.3c.9-.4 1.7.5 1.3 1.3L13.6 21.8c-.4.9-1.7.8-1.9-.2l-1.6-6.5L3.5 13.3c-1-.2-1.2-1.5-.3-1.9z" fill="url(#gradSend)"/></svg>',
+  logout: svg('<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 8l4 4-4 4M20 12H9"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+  more: svg('<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  link: svg('<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.43"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.33-1.33"/>'),
+  moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  monitor: svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.5-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
+  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  upload: svg('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'),
+  lock: svg('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+  music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 9H3c0-1 3-2 3-9z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),
+  smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/>'),
+  up: svg('<path d="M6 15l6-6 6 6"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
+  fwd: svg('<polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'),
+  phone: svg('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+  hash: svg('<path d="M5 9h14M4 15h14M10 3 8 21M16 3l-2 18"/>'),
+  at: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'),
+  emoji: EMOJI_ICON.emoji,
+  image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
+  megaphone: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
+  crown: svg('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
+  flag: svg('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
+  ban: svg('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')
+};
+
+function hash(s) { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; }
+const PROF = {};   // uid -> profieldata (live voor vrienden, eenmalig opgehaald voor anderen)
+// alleen echte jpeg-data-urls of hex-kleuren komen ooit in CSS terecht
+const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const safeImg = (s) => (typeof s === 'string' && IMG_RE.test(s)) ? s : '';
+const safeBanner = (s) => (typeof s === 'string' && (HEX_RE.test(s) || IMG_RE.test(s))) ? s : '';
+const gradFor = (id) => { const hu = hash(id) % 360; return `linear-gradient(135deg,hsl(${hu} 80% 62%),hsl(${(hu + 70) % 360} 80% 52%))`; };
+const letterOf = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
+function paintAvatar(el) {
+  const pid = el.dataset.uid || el.dataset.pic;
+  const src = pid && safeImg(PROF[pid]?.avatar);
+  if (src) { el.style.background = `center / cover no-repeat url("${src}")`; el.textContent = ''; }
+  else { el.style.background = gradFor(el.dataset.gid); el.textContent = el.dataset.ch; }
+}
+// isUser = true: toont de profielfoto (als die er is) en opent bij klikken het profiel
+// plain = wel de profielfoto tonen, maar niet klikbaar (bijv. in een keuzelijst)
+function avatar(id, name, size = 40, isUser = false, plain = false) {
+  const el = h('span', { class: 'avatar', style: `--s:${size}px`, 'data-gid': id, 'data-ch': letterOf(name), 'data-uid': isUser && !plain ? id : null, 'data-pic': isUser ? id : null });
+  paintAvatar(el);
+  return el;
+}
+let avRaf = 0;
+function refreshAvatars() {
+  cancelAnimationFrame(avRaf);
+  avRaf = requestAnimationFrame(() => document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar));
+}
+function loadProfiles(uids) {
+  for (const u of new Set(uids)) {
+    if (!u || u in PROF) continue;
+    PROF[u] = null;
+    getDoc(doc(db, 'users', u)).then(s => { PROF[u] = s.exists() ? s.data() : null; onProfChange(u); }).catch(() => {});
+  }
+}
+
+// avatar met presence-bolletje; de kleur wordt live bijgewerkt door renderPresence()
+function dotted(uid, name, size = 40) {
+  const d = h('i', { class: 'dot', 'data-uid': uid });
+  setDot(d);
+  return h('span', { class: 'av-wrap', style: `--s:${size}px` }, avatar(uid, name, size, true), d);
+}
+
+const tf = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' });
+const df = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function dayLabel(d) {
+  const now = new Date();
+  if (dayKey(d) === dayKey(now)) return 'Vandaag';
+  if (dayKey(d) === dayKey(new Date(now - 864e5))) return 'Gisteren';
+  return df.format(d);
+}
+
+function toast(text) {
+  const t = h('div', { class: 'toast', text });
+  // v0.33: in volledig scherm ligt #toasts achter de stream; dan komt de melding in het fullscreen-element zelf
+  const fe = document.fullscreenElement || document.querySelector('.pfs');
+  if (fe) { t.classList.add('in-fs'); fe.append(t); } else $('#toasts').append(t);
+  setTimeout(() => t.remove(), 3800);
+}
+
+// onSnapshot met automatisch opnieuw proberen. Een tijdelijke fout (vlak na inloggen, even geen verbinding, regels die net
+// bijwerken) beëindigt een gewone luisteraar voorgoed; deze probeert het tot 3x opnieuw en meldt pas daarna iets.
+function watch(name, q, next) {
+  let stop = () => {}, dead = false;
+  const start = (n) => {
+    stop = onSnapshot(q, snap => { n = 0; next(snap); }, e => {
+      console.error(name, e);
+      if (dead) return;
+      if (n < 3) setTimeout(() => { if (!dead) start(n + 1); }, 1000 * (n + 1));
+      else toast(`${fbErr(e)} (${name})`);
+    });
+  };
+  start(0);
+  return () => { dead = true; stop(); };
+}
+
+function fbErr(e) {
+  if (e?.pb) return e.message;   // PocketBase: de server geeft zelf een Nederlandse uitleg
+  const c = e?.code || '';
+  if (c.includes('permission-denied')) return 'Firestore weigerde dit verzoek (permission-denied). Probeer het zo nog eens. Blijft dit gebeuren, controleer dan of de nieuwste firestore.rules zijn gepubliceerd.';
+  if (c.includes('not-found')) return 'Je Firestore-database bestaat nog niet (not-found). Maak hem aan in de Firebase Console: Build → Firestore Database → Database maken.';
+  if (c.includes('unavailable')) return 'Geen verbinding met Firebase.';
+  return (e?.message || 'Er ging iets mis.') + (c ? ` (${c})` : '');
+}
+function authErr(e) {
+  switch (e?.code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return 'Onjuiste e-mail of wachtwoord.';
+    case 'auth/email-already-in-use': return 'Dit e-mailadres is al in gebruik.';
+    case 'auth/weak-password': return 'Kies een wachtwoord van minimaal 6 tekens.';
+    case 'auth/invalid-email': return 'Dit e-mailadres klopt niet.';
+    case 'auth/too-many-requests': return 'Te veel pogingen. Probeer het later opnieuw.';
+    case 'auth/operation-not-allowed': return 'Deze inlogmethode staat nog uit in de Firebase Console (Authentication → Sign-in method).';
+    case 'auth/unauthorized-domain': return `Het domein "${location.hostname}" staat niet bij de toegestane domeinen. Open de site via localhost, of voeg dit domein toe in Firebase Console → Authentication → Instellingen → Geautoriseerde domeinen.`;
+    case 'auth/network-request-failed': return 'Netwerkfout — controleer je internetverbinding.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request': return '';
+    default: return fbErr(e);
+  }
+}
+
+/* =====================  tiers: Infinitum / Infinitum+ / Infinitum Prime  =====================
+   Het tier van iemand staat in het profiel: users/{uid}.tier = "plus" of "prime" (leeg = gewoon Infinitum).
+   Je zet het zelf per persoon in de Firebase Console; gebruikers kunnen het niet zelf wijzigen (zie firestore.rules). */
+const TIERS = {
+  free:  { name: 'Infinitum',       logo: 'assets/infinitum-logo.svg',       icon: 'assets/favicon.svg' },
+  plus:  { name: 'Infinitum+',      logo: 'assets/infinitum-logo-plus.svg',  icon: 'assets/favicon-plus.svg' },
+  prime: { name: 'Infinitum Prime', logo: 'assets/infinitum-logo-prime.svg', icon: 'assets/favicon-prime.svg' }
+};
+const tierKey = (p) => (p && (p.tier === 'plus' || p.tier === 'prime') ? p.tier : 'free');
+const myTier = () => TIERS[tierKey(S.profile)];
+// zet favicon + alle zichtbare tier-logo's op het tier van de ingelogde gebruiker
+function applyTier() {
+  const t = myTier();
+  const link = document.getElementById('favicon');
+  if (link && link.getAttribute('href') !== t.icon) link.setAttribute('href', t.icon);
+  document.querySelectorAll('img[data-tier-logo]').forEach(i => { if (i.getAttribute('src') !== t.logo) i.setAttribute('src', t.logo); });
+}
+
+/* =====================  state  ===================== */
+const S = {
+  me: null, profile: null, tab: 'dms',
+  friendships: [], meta: {}, metaUnsub: {},
+  servers: [], activeDm: null, activeServer: null, activeChannel: null, channels: {}, channelsFor: null,
+  chat: null, unsub: {}, pendingName: null, started: false,
+  metaSeen: {}, reqSeen: null, settingsSeeded: false
+};
+
+/* typ-indicator: staat aan tenzij config/features.typingIndicators op false staat */
+const TY = { enabled: true, ttl: 6000, every: 3000 };
+/* leesbewijzen: aan tenzij config/features.readReceipts op false staat EN jij ze niet zelf uitzet (Instellingen -> Privacy) */
+const RR = { enabled: true, every: 3000 };
+
+/* abonnementen: de functielijst staat in Firestore (collectie `features`), prijzen in config/plans */
+const FEATURES = [];
+/* v0.18: geblokkeerde gebruikers (blocks/<jij>_<ander>, alleen jij leest ze) */
+const BLK = { list: [], set: new Set(), ready: false };
+const isBlocked = (uid) => BLK.set.has(uid);
+const PLANCFG = {};
+const SUB = { mine: null, pending: [] };
+let plansView = null;
+let adminView = null;
+/* v1.0.55: pincode voor het admin panel (alleen PocketBase). Alleen in het geheugen: een pagina verversen of uitloggen vergrendelt weer. */
+const PIN = { ok: false, isDefault: false };   // wie Admin verlaat, moet de volgende keer weer zijn pincode invullen
+const DEFAULT_FEATURES = [
+  { id: 'd1', name: 'Berichten, vrienden en servers', free: true, plus: true, prime: true, order: 1 },
+  { id: 'd2', name: 'Banner met eigen kleur', free: true, plus: true, prime: true, order: 2 },
+  { id: 'd2b', name: 'Banner met eigen afbeelding', free: false, plus: true, prime: true, order: 3 },
+  { id: 'd3', name: 'Grotere bestanden versturen', free: false, plus: false, prime: true, order: 4 },
+  { id: 'd4', name: 'Exclusieve emoji en badges', free: false, plus: false, prime: true, order: 5 },
+  { id: 'd5', name: 'Streakr-foto’s 2x bekijken (gratis: 1x)', free: false, plus: true, prime: true, order: 6 },
+  { id: 'd5b', name: 'Streakr-foto’s 3x bekijken', free: false, plus: false, prime: true, order: 6.5 },
+  { id: 'd2d', name: 'Foto’s downloaden', free: false, plus: false, prime: true, order: 3.6 },
+  { id: 'd7', name: 'Bellen (spraakoproepen in DM’s)', free: false, plus: false, prime: true, order: 8 },
+  { id: 'd6', name: 'Streaks herstellen (3 herstellers, +1 bij 100, 300, 500… dagen)', free: false, plus: false, prime: true, order: 7 }
+];
+
+const pairId = (a, b) => [a, b].sort().join('_');
+const accepted = () => S.friendships.filter(f => f.status === 'accepted');
+const incoming = () => S.friendships.filter(f => f.status === 'pending' && f.requester !== S.me.uid);
+const outgoing = () => S.friendships.filter(f => f.status === 'pending' && f.requester === S.me.uid);
+const otherId = (f) => f.users.find(u => u !== S.me.uid);
+const otherName = (f) => PROF[otherId(f)]?.username || (f.names && f.names[otherId(f)]) || 'Onbekend';
+const dmInfo = (id) => { const f = accepted().find(x => x.id === id); return f ? { uid: otherId(f), name: otherName(f) } : null; };
+const serverInfo = (id) => S.servers.find(s => s.id === id) || null;
+const setView = (v) => { $('#app').dataset.view = v; };
+
+/* =====================  inloggen  ===================== */
+let mode = 'login';
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#authSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+  $('#userField').hidden = m !== 'signup';
+  $('#agreeField').hidden = m !== 'signup';
+  $('#aForgot').hidden = m === 'signup';
+  $('#aSubmit').textContent = m === 'signup' ? 'Account maken' : 'Inloggen';
+  $('#aPass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('#aErr').textContent = '';
+}
+$('#authSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+$('#logoutBtn').innerHTML = I.logout;
+
+/* =====================  Sparks stap 6: uitnodigen (v1.0.41)  =====================
+   Je persoonlijke link is  <adres van de app>?uitnodiging=<jouw gebruikers-id>  (te vinden op Sparks -> Quests).
+   Opent iemand die link, dan bewaren we de code in localStorage en halen we hem uit de adresbalk. Maakt die persoon daarna een account (of logt hij in met Google)
+   en is zijn profiel er, dan meldt de app dat aan de server (POST /api/sparks-invite). De server koppelt het nieuwe account aan jou en schrijft jou je Sparks bij
+   (pb_hooks/lib/invite19.js): één keer per nieuw account, niet voor jezelf, alleen voor echt nieuwe accounts. De app doet alleen de melding; hij bepaalt niets. */
+const INV_KEY = 'infinitum-invite', INV_RE = /^[A-Za-z0-9_-]{1,64}$/, INV = { busy: false };
+const inviteCode = () => { try { return localStorage.getItem(INV_KEY) || ''; } catch { return ''; } };
+const inviteDrop = () => { try { localStorage.removeItem(INV_KEY); } catch {} };
+(function inviteCapture() {
+  try {
+    const u = new URL(location.href), c = u.searchParams.get('uitnodiging');
+    if (c === null) return;
+    u.searchParams.delete('uitnodiging');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);   // de code staat niet meer in de adresbalk (de rest van het adres blijft)
+    if (INV_RE.test(c)) localStorage.setItem(INV_KEY, c);
+  } catch {}
+})();
+// Wie zonder account via een uitnodiging komt, ziet meteen "Account maken" in plaats van "Inloggen"
+const inviteShowSignup = () => { if (inviteCode()) setMode('signup'); };
+// Het (nieuwe) account aan de uitnodiger koppelen. Een definitief antwoord van de server (ook "niet geldig" of "niet nieuw") ruimt de code op; bij een netwerkfout proberen we het de volgende keer weer.
+async function inviteClaim() {
+  if (BACKEND !== 'pocketbase' || !S.me || INV.busy) return;
+  const code = inviteCode();
+  if (!code) return;
+  if (code === S.me.uid) { inviteDrop(); return; }   // je eigen link telt nooit
+  INV.busy = true;
+  try {
+    const r = await pbCall('/api/sparks-invite', { code });
+    if (r?.reason !== 'retry') inviteDrop();
+  } catch (e) {
+    if (e?.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) inviteDrop();
+  }
+  INV.busy = false;
+}
+
+$('#authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#aErr'), btn = $('#aSubmit');
+  err.textContent = '';
+  const email = $('#aMail').value.trim(), pass = $('#aPass').value;
+  if (!email || !pass) { err.textContent = 'Vul je e-mail en wachtwoord in.'; return; }
+  if (mode === 'signup' && !$('#aAgree').checked) { err.textContent = 'Ga akkoord met de voorwaarden om een account te maken.'; return; }
+  btn.disabled = true;
+  try {
+    if (mode === 'signup') {
+      const name = $('#aUser').value.trim();
+      if (!/^[A-Za-z0-9_.]{2,20}$/.test(name)) throw { code: 'x', message: 'Gebruikersnaam: 2–20 tekens, alleen letters, cijfers, _ en .' };
+      try {
+        const taken = await getDoc(doc(db, 'usernames', name.toLowerCase()));
+        if (taken.exists()) throw { code: 'x', message: 'Deze gebruikersnaam is al bezet.' };
+      } catch (pre) {
+        if (pre.code === 'x') throw pre;
+        console.warn('Gebruikersnaam-check overgeslagen:', pre); // Firestore-problemen worden hierna netjes gemeld
+      }
+      S.pendingName = { email: email.toLowerCase(), name };
+      await createUserWithEmailAndPassword(auth, email, pass);
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+  } catch (ex) {
+    S.pendingName = null;
+    err.textContent = ex.code === 'x' ? ex.message : authErr(ex);
+  } finally { btn.disabled = false; }
+});
+
+$('#aGoogle').addEventListener('click', async () => {
+  $('#aErr').textContent = '';
+  if (mode === 'signup' && !$('#aAgree').checked) { $('#aErr').textContent = 'Ga akkoord met de voorwaarden om verder te gaan.'; return; }
+  // desktopapp: inloggen gebeurt in je gewone browser (de app krijgt het resultaat via een infinitum://-link terug)
+  if (window.infinitumDesktop?.googleLogin) { window.infinitumDesktop.googleLogin(); $('#aErr').textContent = 'Log in via je browser en kom daarna terug naar de app…'; return; }
+  try { await signInWithPopup(auth, googleProvider); }
+  catch (ex) {
+    if (ex.code === 'auth/popup-blocked') {
+      try { await signInWithRedirect(auth, googleProvider); return; } catch (e2) { ex = e2; }
+    }
+    console.error(ex);
+    $('#aErr').textContent = authErr(ex);
+  }
+});
+window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
+  if (!c || c.error) { $('#aErr').textContent = (c && c.error) || 'Inloggen mislukt.'; return; }
+  try { await signInWithCredential(auth, GoogleAuthProvider.credential(c.idToken, c.accessToken)); }
+  catch (ex) { console.error(ex); $('#aErr').textContent = authErr(ex); }
+});
+$('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
+$('#logoutBtn').addEventListener('click', async () => {
+  PIN.ok = false;
+  if (setTimer) saveSetNow();
+  await Promise.race([deviceLogout(), new Promise(r => setTimeout(r, 1500))]);   // dit apparaat uit je lijst   // wachtende instellingen eerst naar Firebase
+  await Promise.race([pushDetach(), new Promise(r => setTimeout(r, 1500))]);   // geen meldingen van dit account meer op dit toestel
+  await Promise.race([presenceGoOffline(), new Promise(r => setTimeout(r, 1500))]); // meteen offline tonen
+  await Promise.race([LFM.clear(), new Promise(r => setTimeout(r, 1500))]);   // v0.36: muziekstatus meteen weg
+  signOut(auth);
+});
+
+// Maakt (atomair) profiel + unieke gebruikersnaam aan bij de eerste keer.
+async function ensureProfile(user) {
+  const ref = doc(db, 'users', user.uid);
+  if ((await getDoc(ref)).exists()) return;
+
+  const pend = S.pendingName && S.pendingName.email === (user.email || '').toLowerCase() ? S.pendingName.name : null;
+  let base = (pend || user.displayName || (user.email || 'user').split('@')[0] || 'user')
+    .replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16);
+  if (base.length < 2) base = 'user' + Math.floor(Math.random() * 90 + 10);
+
+  let name = base;
+  for (let i = 0; i < 8; i++) {
+    const lower = name.toLowerCase();
+    if ((await getDoc(doc(db, 'usernames', lower))).exists()) {
+      name = base.slice(0, 15) + Math.floor(Math.random() * 900 + 100);
+      continue;
+    }
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames', lower), { uid: user.uid });
+    batch.set(ref, { username: name, usernameLower: lower, status: '', tier: 'free', createdAt: serverTimestamp() });
+    await batch.commit(); // echte fouten (regels / database ontbreekt) komen hier naar boven
+    S.pendingName = null;
+    if (pend && name.toLowerCase() !== pend.toLowerCase()) toast(`"${pend}" was al bezet — je bent ${name} geworden.`);
+    return;
+  }
+  throw new Error('Kon geen vrije gebruikersnaam vinden.');
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    teardown();
+    pbLogout();
+    $('#app').hidden = true; $('#auth').hidden = false;
+    inviteShowSignup();   // v1.0.41
+    return;
+  }
+  if (S.started && S.me?.uid === user.uid) return;
+  S.me = user;
+  try { await pbLogin(user); await ensureProfile(user); }   // stap 9: bij ?backend=pocketbase eerst een PocketBase-sessie openen
+  catch (e) {
+    console.error(e);
+    $('#aErr').textContent = fbErr(e);
+    await signOut(auth);
+    return;
+  }
+  if (!(await deviceStart(user))) return;   // dit apparaat is op afstand uitgelogd
+  S.started = true;
+  startListeners();
+  LFM.start();
+  inviteClaim();   // v1.0.41: kwam dit account via een uitnodigingslink? Dan koppelt de server het nu (profiel is er al)
+  sparksStart();
+  $('#auth').hidden = true; $('#app').hidden = false;
+  setTab('dms');
+  pushRefresh();
+  applyOpen();
+});
+
+/* =====================  realtime  ===================== */
+function startListeners() {
+  const uid = S.me.uid;
+  S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { S.profile = s.data() || null; PROF[uid] = S.profile; applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
+    e => console.error(e));
+
+  // jouw instellingen (thema, meldingen, privacy): Firestore -> settings -> <jouw uid>
+  S.unsub.settings = onSnapshot(doc(db, 'settings', uid), s => {
+    LFM.settingsLoaded();
+    if (!s.exists()) {
+      // eerste keer: zet de huidige (lokale) instellingen in je account
+      if (!s.metadata.fromCache && !S.settingsSeeded) { S.settingsSeeded = true; saveSetNow(); }
+      return;
+    }
+    if (s.metadata.hasPendingWrites || setTimer) return;   // eigen wijziging die nog onderweg is
+    const sd = s.data();
+    const next = mergeCfg(sd);
+    // account heeft nog geen prestatiekeuze (oudere versie)? Dan blijft de keuze van dit apparaat staan en gaat die naar je account
+    if (!['auto', 'on', 'off'].includes(sd?.perf)) { next.perf = CFG.perf; if (CFG.perf !== 'auto' && !S.perfSeeded) { S.perfSeeded = true; saveSet(); } }
+    // v1.0.19: spraak & geluid. Account heeft nog niets? Dan gaan de instellingen van dit apparaat (als die afwijken van de standaard) naar je account.
+    if (!next.voicefx) {
+      if (!S.fxSeeded) { S.fxSeeded = true; if (fxHasLocal() && !fxIsDefault(loadFx())) { next.voicefx = syncFx(loadFx()); CFG.voicefx = next.voicefx; saveSet(); } }
+    } else if (JSON.stringify(next.voicefx) !== JSON.stringify(syncFx(loadFx()))) applyRemoteFx(next.voicefx);   // gewijzigd op een ander apparaat
+    if (JSON.stringify(next) === JSON.stringify(CFG)) return;
+    const lfmChanged = JSON.stringify(next.lastfm) !== JSON.stringify(CFG.lastfm);
+    Object.assign(CFG, next);
+    if (lfmChanged) LFM.refresh();   // op een ander apparaat gekoppeld/ontkoppeld
+    cacheLook(); applyAppearance(); applyPerf(); applyProfileClick(); syncReadWatch(); syncPcWatch(); renderSidebar();
+    if (S.tab === 'settings') renderSettings();
+  }, e => console.error(e));
+
+  S.unsub.friends = watch('vrienden', query(collection(db, 'friendships'), where('users', 'array-contains', uid)), snap => {
+    S.friendships = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    syncChatMeta(); syncUnread(); scheduleWatch(); checkNewRequests();
+    renderTabs(); scheduleSidebar();
+    if (S.tab === 'friends') renderFriendList();
+    if (S.tab === 'streakr') STK.fill();
+    if (S.tab === 'dms') {
+      if (S.activeDm && !dmInfo(S.activeDm)) { S.activeDm = null; showMain(); }
+    }
+  });
+
+  S.unsub.servers = watch('servers', query(collection(db, 'servers'), where('members', 'array-contains', uid)), snap => {
+    S.servers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    ensureOfficial(); syncChannels(); syncSrvUnread();
+    if (S.activeServer && !serverInfo(S.activeServer)) {
+      S.activeServer = null; S.activeChannel = null; syncChannels();
+      if (S.tab === 'servers') showMain();
+    } else if (S.chat?.type === 'server') srvChanged();
+    ssView?.render(); scheduleSidebar(); scheduleWatch(); refreshInvites();
+  });
+
+  // noodschakelaar: Firestore -> config -> features -> typingIndicators (true/false)
+  S.unsub.config = onSnapshot(doc(db, 'config', 'features'), s => {
+    TY.enabled = s.exists() ? s.data().typingIndicators !== false : true;
+    RR.enabled = s.exists() ? s.data().readReceipts !== false : true;
+    VOICE.setEnabled(s.exists() ? s.data().voice !== false : true);   // v0.20: noodschakelaar voor spraakkanalen (config/features.voice)
+    CALLS.setEnabled(s.exists() ? s.data().calls !== false : true);   // v0.19: noodschakelaar voor bellen
+    if (S.chat) { TY.enabled ? startTypingWatch() : stopTypingWatch(); renderTyping(); syncReadWatch(); }
+  }, () => { TY.enabled = false; RR.enabled = false; stopTypingWatch(); renderTyping(); syncReadWatch(); });
+
+  // alle badges (klein): Firestore -> badges -> <badge-id>
+  S.unsub.badges = onSnapshot(collection(db, 'badges'), snap => {
+    BADGES.length = 0;
+    snap.forEach(d => BADGES.push({ id: d.id, ...d.data() }));
+    syncModWatch(); syncRptWatch(); syncSubsWatch(); renderPremiumBadge(); renderTabs(); plansView?.render(); ensureOfficial(); syncSrvUnread(); if (S.chat?.type === 'server') srvChanged();
+    if (S.tab === 'settings') paintCredits();
+  }, () => {});
+
+  // functies per abonnement: Firestore -> features -> <id> { name, free, plus, prime, order }
+  S.unsub.features = onSnapshot(collection(db, 'features'), snap => {
+    FEATURES.length = 0;
+    snap.forEach(d => FEATURES.push({ id: d.id, ...d.data() }));
+    plansView?.render();
+  }, () => {});
+  // prijzen (optioneel): Firestore -> config -> plans -> plusPrice / primePrice
+  S.unsub.plans = onSnapshot(doc(db, 'config', 'plans'), s => {
+    for (const k of Object.keys(PLANCFG)) delete PLANCFG[k];
+    if (s.exists()) Object.assign(PLANCFG, s.data());
+    plansView?.render();
+  }, () => {});
+  introCheck();   // v1.0: welkomstvideo (als je hem nog niet zag); werkt de eerste keer ook zonder inloggen
+  // Sparks-schakelaar: config/sparks { modOnly } (standaard true = alleen moderators; false = iedereen)
+  S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
+    SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    renderTabs();
+    if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
+    SPK.subs.forEach(f => f());
+  }, () => {});
+  // Kaart-schakelaar: config/map { modOnly } (standaard true = alleen moderators; false = iedereen). Alleen PocketBase.
+  S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
+    MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    renderTabs();
+    if (S.tab === 'map' && !mapVisible()) setTab('dms');
+    MAP.subs.forEach(f => f());
+  }, () => {});
+  // mijn eigen abonnementsaanvraag
+  S.unsub.sub = onSnapshot(doc(db, 'subscriptions', uid), s => {
+    SUB.mine = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null;
+    plansView?.render();
+  }, () => {});
+
+  S.unsub.blocks = onSnapshot(query(collection(db, 'blocks'), where('blocker', '==', uid)), snap => {
+    BLK.list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    BLK.set = new Set(BLK.list.map(b => b.blocked)); BLK.ready = true;
+    if (S.tab === 'friends') renderFriendList();
+    if (S.chat?.type === 'server' && S.chat.byId) renderMessages(Object.values(S.chat.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
+  }, () => {});
+
+  STK.start();
+  CALLS.start();
+  startInbox(uid);
+  startModWatch(uid);
+  startSpamWatch(uid);
+  startPresence();
+  syncPcWatch();
+}
+
+function syncChatMeta() {
+  const ids = new Set(accepted().map(f => f.id));
+  for (const id of Object.keys(S.metaUnsub)) {
+    if (!ids.has(id)) { S.metaUnsub[id](); delete S.metaUnsub[id]; delete S.meta[id]; delete S.metaSeen[id]; }
+  }
+  for (const id of ids) {
+    if (S.metaUnsub[id]) continue;
+    S.metaUnsub[id] = onSnapshot(doc(db, 'chats', id), s => {
+      const prev = S.meta[id], cur = s.data() || null;
+      S.meta[id] = cur;
+      // nieuw bericht van de ander (niet bij het eerste laden, niet als je dat gesprek open hebt)
+      if (S.metaSeen[id] && cur && !s.metadata.hasPendingWrites && cur.lastUid && cur.lastUid !== S.me?.uid) {
+        const before = prev?.lastAt?.toMillis?.() || 0, now = cur.lastAt?.toMillis?.() || 0;
+        const open = S.tab === 'dms' && S.activeDm === id && isVisible();
+        if (now > before && !open) {
+          const f = accepted().find(x => x.id === id);
+          notify('dm', f ? otherName(f) : 'Nieuw bericht', cur.lastText || '', () => {
+            S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain();
+          }, 'dm:' + id, f ? { uid: otherId(f), name: otherName(f) } : null);
+        }
+      }
+      S.metaSeen[id] = true;
+      scheduleSidebar();
+    }, () => {});
+  }
+}
+
+function unsubChat() { $('#app').dataset.chat = ''; stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+function teardown() {
+  LFM.stop();
+  STK.stop();
+  CALLS.stop();
+  VOICE.stop();
+  stopPresence();
+  unsubChat();
+  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  clearInterval(CALLQ.timer); CALLQ.timer = 0;
+  SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
+  clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
+  deviceStop();
+  adminView = null; INBOX.list = []; INBOX.ready = false;
+  BADGES.length = 0; FEATURES.length = 0; SUB.mine = null; SUB.pending = []; SUBS.list = []; SUBS.ready = false;
+  resetPrivateCfg();
+  for (const k of Object.keys(PLANCFG)) delete PLANCFG[k];
+  PCQ.unsub?.(); PCQ.unsub = null; PCQ.data = null;
+  stopUnread(); stopAdminWatch(); renderPremiumBadge();
+  Object.values(S.metaUnsub).forEach(u => u());
+  Object.assign(S, { me: null, profile: null, friendships: [], meta: {}, metaUnsub: {}, servers: [], activeDm: null, activeServer: null, activeChannel: null, channels: {}, channelsFor: null, officialTried: false, started: false, tab: 'dms', metaSeen: {}, reqSeen: null, settingsSeeded: false });
+  for (const k of Object.keys(PROF)) delete PROF[k];
+  SPK.last = 0; MAP.st = null; MAP.err = ''; MAP.ov = null; MAP.ovErr = ''; MAP.sel = ''; MAP.fitted = false;
+  applyTier();   // favicon terug naar gewoon Infinitum
+  $('#main').replaceChildren(); $('#sideList').replaceChildren(); $('#sideFoot').replaceChildren();
+}
+
+/* =====================  tabs + zijbalk  ===================== */
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+
+// instellingen / admin / meldingen: op de telefoon eerst de zijbalk (categorieën) tonen, pas na een tik de inhoud
+function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms'; S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
+
+function renderTabs() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
+  // Sparks: moderators zien de tab altijd; andere gebruikers alleen als een moderator dat aanzet (Admin -> Sparks, config/sparks)
+  const spk = document.querySelector('.tab[data-tab="sparks"]');
+  if (spk) spk.hidden = !sparksVisible();
+  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: zelfde regel als Sparks (config/map)
+  if (mp) mp.hidden = !mapVisible();
+  const n = S.me ? incoming().length : 0;
+  const bd = $('#reqBadge'); bd.hidden = !n; bd.textContent = n;
+  STK.paintBadge();
+  $('#settingsBtn').classList.toggle('active', S.tab === 'settings');
+  $('#adminBtn')?.classList.toggle('active', S.tab === 'admin');
+  $('#inboxBtn')?.classList.toggle('active', S.tab === 'inbox');
+}
+
+function renderUserCard() {
+  const p = S.profile;
+  $('#meAvatar').replaceChildren(dotted(S.me.uid, p?.username, 46));
+  $('#meName').textContent = p?.username || '…';
+  const mt = $('.me-text');
+  if (mt && !mt.querySelector('.act')) mt.append(LFM.actEl(S.me.uid, 'me-act'));   // v0.36: eigen muziek onder je naam
+  LFM.paintAll();
+}
+
+let sideRaf = 0;
+function scheduleSidebar() { cancelAnimationFrame(sideRaf); sideRaf = requestAnimationFrame(() => renderSidebar()); }
+
+// zachte inschuif-animatie voor de zijbalk bij het wisselen van tabblad (de .swap-klasse gaat daarna weer weg)
+function swapAnim(...els) {
+  els.forEach(el => {
+    [...el.children].slice(0, 16).forEach((c, i) => c.style.setProperty('--i', i));
+    el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+    clearTimeout(el._swapT); el._swapT = setTimeout(() => el.classList.remove('swap'), 800);
+  });
+}
+
+let sideSig = '';
+function renderSidebar(animate = false) {
+  if (!S.me) return;
+  syncVoiceWatch();
+  const list = $('#sideList'), foot = $('#sideFoot');
+  if (S.tab === 'settings') {
+    $('#sideTitle').textContent = 'Instellingen';
+    if (list.dataset.mode === 'settings') return;   // niet opnieuw opbouwen: anders raak je de zoekbalk kwijt tijdens het typen
+    list.dataset.mode = 'settings'; sideSig = '';
+    buildSettingsNav(list, foot);
+    swapAnim(list, foot);
+    return;
+  }
+  if (S.tab === 'admin' || S.tab === 'inbox' || S.tab === 'sparks' || S.tab === 'map') {
+    $('#sideTitle').textContent = S.tab === 'admin' ? 'Admin' : S.tab === 'sparks' ? 'Sparks' : S.tab === 'map' ? 'Kaart' : 'Meldingen';
+    const first = list.dataset.mode !== S.tab;
+    list.dataset.mode = S.tab; sideSig = '';
+    buildPageNav(list, foot);
+    if (first) swapAnim(list, foot);
+    return;
+  }
+  const had = list.dataset.mode; delete list.dataset.mode;
+  // eerst "ernaast" opbouwen: is het resultaat identiek aan wat er al staat, dan laten we de zijbalk met rust (geen geflikker)
+  const nl = document.createElement('div'), nf = document.createElement('div');
+  fillSidebar(nl, nf);
+  const sig = S.tab + '\n' + nl.innerHTML + '\n' + nf.innerHTML;
+  if (sig === sideSig && !animate && !had) return;
+  sideSig = sig;
+  list.replaceChildren(...nl.childNodes); foot.replaceChildren(...nf.childNodes);
+  if (animate || had) swapAnim(list, foot);
+}
+
+/* --- chats vastpinnen (v0.14): max. 3 directe berichten bovenaan de lijst; opgeslagen in settings/{uid}.pins --- */
+const MAX_PINS = 3;
+const pinnedIds = () => (CFG.pins || []).filter(id => accepted().some(f => f.id === id)).slice(0, MAX_PINS);
+const isPinned = (id) => pinnedIds().includes(id);
+function togglePin(id) {
+  const cur = pinnedIds();
+  if (cur.includes(id)) CFG.pins = cur.filter(x => x !== id);
+  else {
+    if (cur.length >= MAX_PINS) { toast(`Je kunt maximaal ${MAX_PINS} chats vastpinnen. Maak er eerst een los.`); return; }
+    CFG.pins = [...cur, id];
+  }
+  saveSet(); renderSidebar();
+}
+// rechtermuisknop (pc) of lang indrukken (telefoon) op een chat in de lijst
+function pinMenu(item, f) {
+  const items = (x, y) => openCtx(x, y, [{ icon: I.pin, label: isPinned(f.id) ? 'Losmaken' : 'Vastpinnen', run: () => togglePin(f.id) }]);
+  item.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); items(e.clientX, e.clientY); });
+  let t = 0, start = null, fired = 0;
+  const cancel = () => { clearTimeout(t); t = 0; };
+  item.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const p = e.touches[0]; start = { x: p.clientX, y: p.clientY }; cancel();
+    t = setTimeout(() => { fired = Date.now(); navigator.vibrate?.(15); items(start.x, start.y); }, 450);
+  }, { passive: true });
+  item.addEventListener('touchmove', e => { const p = e.touches[0]; if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel(); }, { passive: true });
+  item.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+  item.addEventListener('touchcancel', cancel, { passive: true });
+}
+
+function fillSidebar(list, foot) {
+  if (S.tab === 'servers') { fillServerSidebar(list, foot); return; }
+
+  $('#sideTitle').textContent = 'Directe berichten';
+  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  const pins = pinnedIds();
+  const friends = [...accepted()].sort((a, b) => {
+    const pa = pins.indexOf(a.id), pb = pins.indexOf(b.id);
+    if (pa >= 0 || pb >= 0) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);   // vastgepind: bovenaan, in de volgorde van vastpinnen
+    return when(b) - when(a) || otherName(a).localeCompare(otherName(b));
+  });
+  if (!friends.length) list.append(h('p', { class: 'hint', text: 'Nog geen vrienden. Voeg iemand toe via het tabblad Friends.' }));
+  for (const f of friends) {
+    const m = S.meta[f.id], pinned = pins.includes(f.id);
+    const preview = m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';
+    const item = h('button', {
+      class: 'item' + (S.activeDm === f.id && S.tab === 'dms' ? ' active' : '') + (unreadOf(f.id) ? ' has-unread' : '') + (pinned ? ' pinned' : ''),
+      onclick: () => { S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
+    },
+      dotted(otherId(f), otherName(f), 42),
+      h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview }), LFM.actEl(otherId(f), 'item-act')),
+      STK.chip(f.id, otherId(f)),
+      unreadBadge(f.id),
+      h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
+        onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }));
+    pinMenu(item, f);
+    list.append(item);
+  }
+}
+
+/* =====================  hoofdvlak  ===================== */
+function showMain(pageView) {
+  unsubChat();
+  const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
+  if (S.tab === 'admin' && BADGES.length && !isAdmin()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
+  if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
+  if (S.tab === 'map' && BADGES.length && !mapVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
+  if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
+  if (S.tab !== 'admin' && PIN.ok) PIN.ok = false;   // Admin verlaten = meteen weer vergrendeld
+  $('#app').toggleAttribute('data-map', S.tab === 'map');   // Kaart: de zijbalk links weg, de kaart krijgt de hele pagina
+  if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
+  if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
+  if (S.tab === 'settings') { renderSettings(); setView(keep()); return; }
+  if (S.tab === 'admin') { renderAdmin(); setView(keep()); return; }
+  if (S.tab === 'inbox') { renderInbox(); setView(keep()); return; }
+  if (S.tab === 'sparks') { renderSparks(); setView(keep()); return; }
+  if (S.tab === 'map') { renderMap(); setView('main'); return; }
+  const type = S.tab === 'dms' ? 'dm' : 'server';
+  if (type === 'server' && !S.activeServer && S.servers.length && matchMedia('(min-width: 801px)').matches) {   // desktop: meteen de officiële (of eerste) server openen
+    S.activeServer = (S.servers.find(x => x.official) || [...S.servers].sort((a, b) => a.name.localeCompare(b.name))[0]).id; renderSidebar();
+  }
+  const id = type === 'dm' ? S.activeDm : S.activeServer;
+  if (type === 'server' && id && serverInfo(id)) {
+    syncChannels();
+    const ch = S.activeChannel && chanById(serverInfo(id), S.activeChannel);
+    if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch)) { openChat('server', id); setView('main'); return; }
+    S.activeChannel = null; renderEmpty('channel'); setView('list'); autoPickChannel(); return;
+  }
+  if (id && (type === 'dm' ? dmInfo(id) : serverInfo(id))) { openChat(type, id); setView('main'); }
+  else { renderEmpty(type); setView('list'); }
+}
+
+function renderEmpty(type) {
+  $('#main').replaceChildren(h('div', { class: 'empty' },
+    h('img', { src: myTier().logo, alt: myTier().name, 'data-tier-logo': true }),
+    h('h2', { text: type === 'dm' ? 'Kies een gesprek' : type === 'channel' ? 'Kies een kanaal' : 'Kies een server' }),
+    h('p', { text: type === 'dm' ? 'Selecteer een vriend links om te chatten.' : type === 'channel' ? 'Selecteer links een kanaal van deze server.' : 'Selecteer een server links, of maak er zelf een.' })));
+}
+
+function buildHead(type, id) {
+  const back = h('button', {
+    class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug',
+    onclick: () => { if (type === 'dm') S.activeDm = null; else S.activeChannel = null; renderSidebar(); showMain(); }
+  });
+  const head = h('div', { class: 'chat-head', id: 'chatHead' }, back);
+
+  if (type === 'dm') {
+    const i = dmInfo(id);
+    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openUserMenu(r.right - 190, r.bottom + 6, i.uid, i.name); } }));
+    getDoc(doc(db, 'users', i.uid)).then(s => {
+      const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
+    }).catch(() => {});
+  } else {
+    const s = serverInfo(id), ch = chanById(s, S.activeChannel) || { name: 'algemeen', type: 'text' };
+    head.append(...[
+      srvAvatar(s, 42),
+      h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: ch.type === 'announce' ? I.megaphone : I.hash }), ch.name),
+        h('small', { id: 'srvMeta', text: s.name + ' · ' + srvMetaText(s) })),
+      h('button', { class: 'ghost sm', type: 'button', onclick: openMembers, text: 'Leden' }),
+      s.official ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Uitnodigen', title: 'Vrienden uitnodigen', onclick: () => openInvite(s) }),
+      anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null,
+      s.official ? null : h('button', {
+        class: 'icon-btn', type: 'button', html: s.ownerId === S.me.uid ? I.trash : I.logout,
+        title: s.ownerId === S.me.uid ? 'Server verwijderen' : 'Server verlaten', 'aria-label': s.ownerId === S.me.uid ? 'Server verwijderen' : 'Server verlaten',
+        onclick: () => s.ownerId === S.me.uid ? deleteServer(s) : leaveServer(s)
+      })].filter(Boolean));   // geen null meegeven: append(null) zet de tekst "null" in de kop
+  }
+  return head;
+}
+
+/* --- v0.20: spraakkanaal (in plaats van een chat) --- */
+function openVoiceRoom(s, ch) {
+  const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; renderSidebar(); showMain(); } });
+  const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: VIC.speaker }), ch.name), h('small', { text: s.name + ' · spraakkanaal' })),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Uitnodigen', title: 'Vrienden uitnodigen voor dit spraakkanaal', onclick: () => openInvite(s, ch) }),
+    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
+  const body = VOICE.room(s, ch, { canJoin: canSend(s, ch), canMod: canMod(s, ch), canActOn: (uid) => canActOn(s, uid) });
+  $('#main').replaceChildren(head, body);
+}
+// welke spraakkanalen van de actieve server moet de zijbalk volgen (wie zit erin)?
+function syncVoiceWatch() {
+  const s = S.tab === 'servers' ? serverInfo(S.activeServer) : null;
+  VOICE.watch(s ? chanList(s).filter(c => c.type === 'voice' && canView(s, c)).map(c => ({ sid: s.id, cid: c.id })) : []);
+}
+
+function openChat(type, id) {
+  unsubChat();
+  const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, S.activeChannel);
+  $('#app').dataset.chat = '1';
+  S.chat = { type, id, cid: type === 'server' ? S.activeChannel : null, col, first: true, seen: {}, lastPing: 0, lastId: null, reads: {}, newest: null, markedId: null, lastRead: 0, lastMineAt: 0 };
+  const name = type === 'dm' ? dmInfo(id).name : serverInfo(id).name;
+  const chName = type === 'server' ? '#' + (chanById(serverInfo(id), S.activeChannel)?.name || 'algemeen') : '';
+
+  const ta = h('textarea', {
+    id: 'msgInput', name: 'chat-bericht', rows: 1, maxlength: 2000,
+    autocomplete: 'off', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': 'true',
+    placeholder: type === 'dm' ? `Bericht aan ${name}` : `Bericht in ${chName}`
+  });
+  ta.dataset.ph = ta.placeholder;
+  const emojiSug = attachEmojiSuggest(ta);   // :naam aanvullen en :naam: omzetten
+  const emojiBtn = h('button', { class: 'icon-btn attach emoji-btn', type: 'button', title: 'Emoji', 'aria-label': 'Emoji kiezen', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: I.emoji,
+    onmousedown: e => e.preventDefault(),   // het invoerveld houdt zijn cursor/selectie
+    onclick: () => { if (!ta.disabled) emojiPicker.toggle(); } });
+  const emojiPicker = createEmojiPicker({ ta, button: emojiBtn, touch: IS_MOBILE });
+  const doSend = async () => {
+    let text = ta.value.trim();
+    const c = S.chat;
+    if (!text || !c) return;
+    if (hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* emojilijst niet te laden: tekst blijft zoals getypt */ } }   // :sob: -> 😭 (ook bij geplakte tekst)
+    emojiPicker.close();
+    if (c.editing) {   // bericht bewerken: opslaan
+      const id = c.editing, old = c.byId?.[id];
+      cancelCompose();
+      if (old && old.text !== text) await editMessage(id, text);
+      return;
+    }
+    const reply = c.replyTo;
+    ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
+    try { await sendMessage(text, reply); }
+    catch (e) { ta.value = text; if (S.chat === c) { c.replyTo = reply; paintCompose(); } toast(fbErr(e)); }
+  };
+  ta.addEventListener('input', () => {
+    ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+    if (ta.value.trim()) pingTyping();
+    if (type === 'server') mentionSuggest(ta);
+  });
+  ta.addEventListener('paste', e => {   // een foto plakken (Ctrl+V)
+    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); openPhotoSend(f); }
+  });
+  ta.addEventListener('keydown', e => {
+    if (emojiSug.key(e)) return;
+    if (type === 'server' && mentionKey(e, ta)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const k = e.key.toLowerCase(), w = { b: '**', i: '*', u: '__' }[k];
+      if (w) { e.preventDefault(); wrapSel(ta, w); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); }
+    else if (e.key === 'Escape' && (S.chat?.editing || S.chat?.replyTo)) { e.preventDefault(); cancelCompose(); }
+  });
+
+  $('#main').replaceChildren(
+    buildHead(type, id),
+    h('div', { class: 'msgs', id: 'msgList' }),
+    h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
+    h('div', { class: 'cbar', id: 'cbar', hidden: true }),
+    h('div', { class: 'composer' },
+      h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image,
+        onclick: async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); } }),
+      emojiBtn,
+      h('div', { class: 'box' }, fmtBar(ta), ta, h('div', { class: 'mn-pop', id: 'mnPop', hidden: true }), emojiSug.el),
+      h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send, onclick: doSend }),
+      emojiPicker.el));
+
+  let primed = false;
+  const PAGE = 50;
+  const c0 = S.chat;
+  c0.limit = PAGE; c0.hasMore = false; c0.loadingMore = false;
+  const subscribe = (lim) => { S.unsub.chat?.(); S.unsub.chat = watch('berichten', query(col, orderBy('createdAt', 'desc'), limit(lim)), onMsgs, lim); };
+  // omhoog scrollen = oudere berichten bijladen (telkens PAGE erbij)
+  c0.more = () => {
+    if (S.chat !== c0 || !c0.hasMore || c0.loadingMore) return;
+    const list = $('#msgList'); if (!list) return;
+    c0.loadingMore = true; c0.anchor = { h: list.scrollHeight, t: list.scrollTop };
+    c0.limit += PAGE; subscribe(c0.limit);
+  };
+  const onMsgs = snap => {
+    if (S.chat !== c0) return;
+    // servermeldingen: alleen voor de server die open staat terwijl je tabblad op de achtergrond is
+    if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !(isVisible() && document.hasFocus())) {
+      for (const ch of snap.docChanges()) {
+        const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
+      }
+    }
+    primed = true;
+    const msgs = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse();
+    c0.hasMore = snap.docs.length >= c0.limit;
+    renderMessages(msgs);
+    if (type === 'server') { const k = [...new Set(msgs.map(m => m.uid))].sort().join(','); if (k !== c0.authKey) { c0.authKey = k; scheduleWatch(); } }
+  };
+  subscribe(c0.limit);
+  $('#msgList').addEventListener('scroll', e => {
+    const l = e.target;
+    c0.stick = l.scrollHeight - l.scrollTop - l.clientHeight < 140;   // onderaan = nieuwe foto's laten meescrollen; omhoog gescrold = niet storen
+    if (l.scrollTop < 120) c0.more?.();
+  }, { passive: true });
+
+  dropTarget($('#msgList'), openPhotoSend);   // foto naar het gesprek slepen
+  if (matchMedia('(min-width: 801px)').matches) ta.focus();
+  applyModLock();
+  if (type === 'server') applyComposerAccess();
+  scheduleWatch(); renderPresence();
+  startTypingWatch();
+  syncReadWatch();
+}
+
+/* =====================  leesbewijzen  ===================== */
+// Per gesprek: <chat of server>/reads/<uid> met { at } = het moment waarop jij voor het laatst alles las.
+// Eén schrijfactie per 3 s, alleen als er iets nieuws van een ander is en het tabblad open + actief is.
+// Een bericht is gelezen door iemand als diens `at` na het bericht ligt. Het oogje staat onder je laatste bericht.
+function startReadWatch() {
+  const c = S.chat;
+  if (!rrOn() || !c || c.readUnsub) return;
+  c.readsCol = collection(c.col.parent, 'reads');
+  c.readUnsub = onSnapshot(c.readsCol, snap => {
+    if (S.chat !== c) return;
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed') { delete c.reads[ch.doc.id]; continue; }
+      c.reads[ch.doc.id] = ch.doc.data({ serverTimestamps: 'estimate' }).at?.toMillis?.() || 0;
+    }
+    updateReceipt();
+  }, () => {});
+}
+
+function stopReadWatch() {
+  const c = S.chat;
+  if (!c) return;
+  clearTimeout(c.readT);
+  c.readUnsub?.(); c.readUnsub = null;
+  c.reads = {};
+}
+
+function syncReadWatch() {
+  if (!S.chat) return;
+  if (rrOn()) { startReadWatch(); markRead(); } else stopReadWatch();
+  updateReceipt();
+}
+
+function markRead() {
+  const c = S.chat;
+  if (!rrOn() || !c?.readsCol || !c.newest || c.newest.uid === S.me.uid || c.markedId === c.newest.id + ':' + c.newest.ver) return;
+  if (!isVisible() || !document.hasFocus() || activeManual() === 'invisible') return;
+  clearTimeout(c.readT);
+  const wait = c.lastRead + RR.every - Date.now();
+  if (wait > 0) { c.readT = setTimeout(markRead, wait); return; }
+  c.markedId = c.newest.id + ':' + c.newest.ver; c.lastRead = Date.now();
+  setDoc(doc(c.readsCol, S.me.uid), { at: serverTimestamp() }).catch(() => { if (S.chat === c) c.markedId = null; });
+}
+window.addEventListener('focus', () => markRead());
+document.addEventListener('visibilitychange', () => markRead());
+
+// Elke lezer krijgt zijn eigen plek: onder jouw laatste bericht dat hij/zij gelezen had (createdAt <= zijn `at`).
+// Stuur je iets nieuws, dan blijft het oogje dus staan tot die persoon het gesprek weer opent en doorleest.
+// In servers staan er meerdere oogjes onder elkaar: elk met het aantal mensen dat precies tot daar las.
+function updateReceipt() {
+  const c = S.chat;
+  if (!c) return;
+  document.querySelectorAll('#msgList .receipt').forEach(el => el.replaceChildren());
+  if (!rrOn() || !c.mine?.length) { reopenWho(); return; }
+  const allowed = new Set(c.type === 'dm' ? [dmInfo(c.id)?.uid] : (serverInfo(c.id)?.members || []));
+  const groups = new Map();   // bericht-id -> [uid, ...]
+  for (const [u, at] of Object.entries(c.reads)) {
+    if (u === S.me.uid || !allowed.has(u) || !at) continue;
+    let hit = null;
+    for (const m of c.mine) { if (m.ms <= at) hit = m; else break; }
+    if (!hit) continue;
+    if (!groups.has(hit.id)) groups.set(hit.id, []);
+    groups.get(hit.id).push(u);
+  }
+  for (const [id, users] of groups) {
+    const el = document.querySelector(`#msgList .receipt[data-mid="${CSS.escape(id)}"]`);
+    if (!el) continue;
+    const names = users.map(u => PROF[u]?.username).filter(Boolean).slice(0, 10).join(', ');
+    const rc = h('span', {
+      class: 'rcpt', title: c.type === 'server' ? null : (names ? 'Gelezen door ' + names : 'Gelezen'),
+      'aria-label': c.type === 'server' ? `Gelezen door ${users.length}` : 'Gelezen'
+    }, h('span', { class: 'rcpt-ic', html: I.eye }), c.type === 'server' ? h('b', { text: String(users.length) }) : null);
+    // v0.14: in servers klapt er een vakje uit met iedereen die het las (naam + profielfoto)
+    if (c.type === 'server') {
+      const ordered = [...users].sort((a, b) => (c.reads[b] || 0) - (c.reads[a] || 0));
+      bindWho(rc, 'r:' + id, () => ({ title: `Gelezen door ${ordered.length}`, ids: ordered }), true);
+      rc.classList.add('who-t');
+    }
+    el.append(rc);
+  }
+  reopenWho();
+}
+
+/* =====================  "wie?"-vakje (v0.14): gelezen door / reageerde met  =====================
+   Pc: muis erboven (of Tab) = vakje met namen + kleine profielfoto's. Telefoon: tik op het oogje, of houd een reactie ingedrukt. */
+let whoEl = null, whoKey = '', whoT = 0;
+function closeWho() { clearTimeout(whoT); whoEl?.remove(); whoEl = null; whoKey = ''; }
+function openWho(anchor) {
+  closeWho();
+  const { title, ids } = anchor._who();
+  loadProfiles(ids);
+  const rows = ids.map(u => {
+    const known = PROF[u]?.username || NAME[u] || (u === S.me.uid ? S.profile?.username : '');
+    const nm = h('span', { class: 'who-n', text: known || '…' });
+    const av = avatar(u, known || '?', 24, true, true);
+    if (!known) nameOf(u).then(n => { nm.textContent = n; av.dataset.ch = letterOf(n); paintAvatar(av); });
+    return h('div', { class: 'who-row' }, av, nm);
+  });
+  whoEl = h('div', { class: 'who', role: 'tooltip' }, h('div', { class: 'who-h', text: title }), h('div', { class: 'who-list' }, rows));
+  whoKey = anchor.dataset.who;
+  document.body.append(whoEl);
+  const r = anchor.getBoundingClientRect(), w = whoEl.getBoundingClientRect();
+  let top = r.top - w.height - 8; if (top < 8) top = Math.min(r.bottom + 8, innerHeight - w.height - 8);
+  whoEl.style.top = Math.max(8, top) + 'px';
+  whoEl.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w.width / 2, innerWidth - w.width - 8)) + 'px';
+  whoEl.addEventListener('mouseenter', () => clearTimeout(whoT));
+  whoEl.addEventListener('mouseleave', () => { whoT = setTimeout(closeWho, 160); });
+}
+// info() geeft { title, ids }. tapOpens: tikken opent/sluit het vakje (oogje); anders houd je lang ingedrukt (reactie: tikken wisselt je reactie)
+function bindWho(el, key, info, tapOpens = false) {
+  el.dataset.who = key; el._who = info;
+  if (tapOpens) { el.tabIndex = 0; el.setAttribute('role', 'button'); }
+  const hover = matchMedia('(hover: hover)');
+  el.addEventListener('mouseenter', () => { if (!hover.matches) return; clearTimeout(whoT); whoT = setTimeout(() => openWho(el), 120); });
+  el.addEventListener('mouseleave', () => { clearTimeout(whoT); whoT = setTimeout(closeWho, 160); });
+  el.addEventListener('focus', () => { if (tapOpens && whoKey !== key && el.matches(':focus-visible')) openWho(el); });   // alleen met het toetsenbord
+  el.addEventListener('blur', () => { if (tapOpens) closeWho(); });
+  if (tapOpens) el.addEventListener('click', e => { e.stopPropagation(); clearTimeout(whoT); if (whoKey === key) closeWho(); else openWho(el); });
+  else {
+    let t = 0, fired = 0;
+    el.addEventListener('touchstart', () => { clearTimeout(t); t = setTimeout(() => { fired = Date.now(); navigator.vibrate?.(15); openWho(el); }, 400); }, { passive: true });
+    for (const ev of ['touchmove', 'touchcancel']) el.addEventListener(ev, () => clearTimeout(t), { passive: true });
+    el.addEventListener('touchend', e => { clearTimeout(t); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+    el.addEventListener('contextmenu', e => { if (matchMedia('(hover: none)').matches) e.preventDefault(); });
+  }
+}
+// na elke herbouw van de berichtenlijst: het open vakje volgt zijn nieuwe element, of verdwijnt
+function reopenWho() {
+  if (!whoEl) return;
+  const el = whoKey && document.querySelector(`[data-who="${CSS.escape(whoKey)}"]`);
+  if (el?._who) openWho(el); else closeWho();
+}
+document.addEventListener('click', e => { if (whoEl && !whoEl.contains(e.target) && !e.target.closest?.('[data-who]')) closeWho(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWho(); });
+document.addEventListener('scroll', e => { if (whoEl && !whoEl.contains(e.target)) closeWho(); }, true);
+
+/* =====================  typ-indicator  ===================== */
+// Per gesprek: <chat of server>/typing/<uid> met { at }. Eén schrijfactie per 3 s zolang je typt,
+// niets bij stoppen of versturen (de indicator verloopt vanzelf na 6 s of zodra er een bericht komt).
+function pingTyping() {
+  const c = S.chat;
+  if (!TY.enabled || !c?.typingCol || activeManual() === 'invisible') return;
+  const now = Date.now();
+  if (now - c.lastPing < TY.every) return;
+  c.lastPing = now;
+  setDoc(doc(c.typingCol, S.me.uid), { at: serverTimestamp() }).catch(() => {});
+}
+
+function startTypingWatch() {
+  const c = S.chat;
+  if (!TY.enabled || !c || c.typingUnsub) return;
+  c.typingCol = collection(c.col.parent, 'typing');
+  let primed = false;
+  c.typingUnsub = onSnapshot(c.typingCol, snap => {
+    if (S.chat !== c) return;
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed' || ch.doc.id === S.me.uid || ch.doc.metadata.hasPendingWrites) continue;
+      const at = ch.doc.data({ serverTimestamps: 'estimate' }).at?.toMillis?.() || 0;
+      if (!primed && Date.now() - at > TY.ttl) continue;   // oud document bij het openen
+      c.seen[ch.doc.id] = Date.now();
+      loadProfiles([ch.doc.id]);
+    }
+    primed = true;
+    renderTyping();
+  }, () => {});
+}
+
+function stopTypingWatch() {
+  const c = S.chat;
+  if (!c) return;
+  c.typingUnsub?.(); c.typingUnsub = null;
+  c.seen = {};
+}
+
+function renderTyping() {
+  const el = $('#typingBar'), c = S.chat;
+  if (!el || !c) return;
+  clearTimeout(c.typeT);
+  const now = Date.now(), names = [];
+  let next = Infinity;
+  if (TY.enabled) {
+    for (const [u, t] of Object.entries(c.seen)) {
+      const left = t + TY.ttl - now;
+      if (left <= 0) { delete c.seen[u]; continue; }
+      next = Math.min(next, left);
+      names.push(PROF[u]?.username || 'Iemand');
+    }
+  }
+  if (!names.length) { el.replaceChildren(); return; }
+  const text = names.length === 1 ? `${names[0]} is aan het typen…`
+    : names.length === 2 ? `${names[0]} en ${names[1]} zijn aan het typen…`
+    : 'Meerdere mensen zijn aan het typen…';
+  el.replaceChildren(h('span', { class: 'tdots' }, h('i'), h('i'), h('i')), h('span', { text }));
+  c.typeT = setTimeout(renderTyping, next + 50);
+}
+
+/* Typen buiten de typbalk: de balk blijft met rust gelaten als je ernaast klikt,
+   maar zodra je begint te typen springt de cursor automatisch terug in de chatbalk.
+   Niet als je al in een ander invoerveld zit (status, zoeken, dialoog, enz.). */
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.isComposing) return;
+  const ta = $('#msgInput');
+  if (!S.chat || !ta || !ta.isConnected || $('#app').hidden) return;
+  if (document.activeElement === ta) return;
+  if (document.querySelector('dialog[open]')) return;
+
+  const a = document.activeElement;
+  if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+
+  const paste = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v';
+  const typing = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (!paste && !typing) return;
+  // spatie activeert een knop die focus heeft; die niet afpakken
+  if (e.key === ' ' && a && /^(BUTTON|A|SUMMARY)$/.test(a.tagName)) return;
+
+  ta.focus(); // geen preventDefault: het teken landt hierna vanzelf in de balk
+});
+
+function renderMessages(msgs) {
+  const list = $('#msgList'); if (!list || !S.chat) return;
+  const c = S.chat;
+  const nearBottom = c.first || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
+  const keepTop = list.scrollTop;
+  const lastNew = msgs[msgs.length - 1];
+  const sentByMe = !!lastNew && lastNew.uid === S.me.uid && c.lastId && lastNew.id !== c.lastId;   // net zelf verstuurd: altijd naar onder
+  const shown = c.shown || (c.shown = new Set());
+  loadProfiles(msgs.flatMap(m => [m.uid, ...(m.mentions?.users || [])]));
+  list.replaceChildren();
+  if (c.hasMore) list.append(h('p', { class: 'older', text: 'Oudere berichten laden…' }));
+  if (!msgs.length) list.append(h('p', { class: 'start', text: c.type === 'server' ? 'Dit is het begin van dit kanaal. Zeg hallo!' : 'Dit is het begin van jullie gesprek. Zeg hallo!' }));
+
+  const lastMine = [...msgs].reverse().find(x => x.uid === S.me.uid);
+  const srvOpen = c.type === 'server' ? serverInfo(c.id) : null, chOpen = srvOpen ? chanById(srvOpen, c.cid) : null;
+  const news = chOpen?.type === 'announce', showWho = news && chOpen.showAuthor !== false;
+  list.classList.toggle('news-list', !!news);
+  let prev = null;
+  for (const m of msgs) {
+    const d = m.createdAt?.toDate?.() || new Date();
+    const newDay = !prev || dayKey(prev.d) !== dayKey(d);
+    if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
+    const grouped = !news && !newDay && prev.uid === m.uid && d - prev.d < 5 * 60000;
+    const mine = m.uid === S.me.uid;
+    const srv = c.type === 'server' ? serverInfo(c.id) : null, pinged = !mine && srv && mentionsMe(srv, m);
+    const fresh = !c.first && !c.anchor && !shown.has(m.id) ? ' new' : '';
+    const uname = PROF[m.uid]?.username || m.name || 'Onbekend';
+    if (c.type === 'server' && !mine && isBlocked(m.uid) && !c.revealed?.has(m.id)) {   // v0.18: bericht van iemand die je blokkeerde
+      list.append(h('div', { class: 'blocked-row', 'data-bid': m.id }, h('span', { class: 'bl-ic', html: I.ban }), h('span', { text: 'Bericht van een geblokkeerde gebruiker' }),
+        h('button', { class: 'linkish', type: 'button', text: 'Toch tonen', onclick: () => { (c.revealed ||= new Set()).add(m.id); renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0))); } })));
+      prev = null; shown.add(m.id);
+      continue;
+    }
+    if (news) {
+      // nieuwskanaal: elk bericht groot en in het midden; de moderator bepaalt of je de afzender ziet
+      list.append(h('div', { class: `msg news${pinged ? ' mention-me mk-' + pinged : ''}${fresh}`, 'data-mid': m.id },
+        h('div', { class: 'news-card' },
+          showWho ? h('div', { class: 'news-who' }, avatar(m.uid, uname, 30, true), h('b', { text: uname, style: roleColorStyle(srv, m.uid) }), rankTag(srv, m.uid)) : null,
+          h('div', { class: 'bubble news-text' }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+          h('div', { class: 'news-foot' }, h('time', { text: tf.format(d) })),
+          h('div', { class: 'bwrap' },
+            h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
+              onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openPicker(m, r.left, r.bottom + 6); } }),
+            reactionsEl(m)),
+          mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
+      prev = { uid: m.uid, d };
+      shown.add(m.id);
+      continue;
+    }
+    const eo = !m.invite && !m.image ? emojiOnlyCount(m.text) : 0;
+    const media = (m.invite ? ' is-invite has-media' : m.image ? ' has-media' : '') + (eo ? (eo <= 3 ? ' emoji-only' : ' emoji-only emoji-many') : '');
+    list.append(h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}${pinged ? ' mention-me mk-' + pinged : ''}${fresh}`, 'data-mid': m.id, 'data-ts': d.getTime() },
+      !mine && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, uname, 34, true)),
+      h('div', { class: 'msg-body' },
+        !grouped && h('div', { class: 'meta' }, !mine && h('b', { text: uname, style: srv ? roleColorStyle(srv, m.uid) : null }), srv ? rankTag(srv, m.uid) : null, h('time', { text: tf.format(d) })),
+        h('div', { class: 'bwrap' },
+          h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+          h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
+            onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openPicker(m, r.left, r.bottom + 6); } }),
+          !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
+          reactionsEl(m)),
+        mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
+    prev = { uid: m.uid, d };
+    shown.add(m.id);
+  }
+  if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
+    list.scrollTop = c.anchor.t + (list.scrollHeight - c.anchor.h);
+    c.anchor = null; c.loadingMore = false;
+  } else if (nearBottom || sentByMe) {
+    const down = () => { list.scrollTop = list.scrollHeight; };
+    c.stick = true;
+    down(); requestAnimationFrame(down);
+    // foto's en andere late inhoud: nog even onderaan blijven terwijl de chat zijn definitieve hoogte krijgt
+    for (const ms of [120, 400, 1000]) setTimeout(() => { if (S.chat === c && c.stick) down(); }, ms);
+  } else list.scrollTop = keepTop;
+  c.first = false;
+
+  const last = msgs[msgs.length - 1];
+  S.chat.newest = last ? { id: last.id, uid: last.uid, ver: last.editedAt?.toMillis?.() || 0 } : null;
+  S.chat.lastMillis = last?.createdAt?.toMillis?.() || 0;
+  S.chat.lastMineAt = lastMine?.createdAt?.toMillis?.() || 0;
+  S.chat.byId = Object.fromEntries(msgs.map(x => [x.id, x]));
+  // oplopend. Alleen het allernieuwste bericht van het gesprek telt na een bewerking opnieuw (editedAt): dan gaat het oogje
+  // terug naar het vorige bericht tot de lezer het aangepaste bericht weer heeft gelezen.
+  S.chat.mine = msgs.filter(x => x.uid === S.me.uid).map(x => ({ id: x.id, ms: (x.id === last?.id && x.editedAt?.toMillis?.()) || x.createdAt?.toMillis?.() || Date.now() }));
+  markRead(); updateReceipt(); seenOpenDm(); seenOpenChan(); reopenWho();
+  if (c.type === 'dm') STK.decorateChat();   // streakrs tussen de berichten
+  if (last && last.id !== S.chat.lastId) {
+    if (S.chat.lastId && last.uid !== S.me.uid) delete S.chat.seen[last.uid];
+    S.chat.lastId = last.id;
+    renderTyping();
+  }
+}
+
+async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null) {
+  const c = target; if (!c) return;
+  const lock = modStatus(); if (lock) throw new Error(modLockText(lock));   // v0.12: time-out of ban (v0.18: ook spam-time-out)
+  const spam = spamCheck(text, c, extra, fwd);   // v0.18: spamdetectie
+  if (spam) { await spamTrip(spam); throw new Error(modLockText(modStatus() || { kind: 'spam', until: Date.now() + SPAM_MIN * 60000, reason: spam.reason })); }
+  const batch = writeBatch(db);
+  const data = { uid: S.me.uid, name: S.profile?.username || 'Onbekend', text, createdAt: serverTimestamp() };
+  if (c.type === 'server' && !fwd && !extra?.invite) { const mn = await parseMentions(serverInfo(c.id), text); if (mn) data.mentions = mn; }
+  if (fwd) data.fwd = true;
+  if (extra) Object.assign(data, extra);   // { invite } of { image }
+  if (reply) data.replyTo = { id: String(reply.id), uid: String(reply.uid), name: String(reply.name).slice(0, 20), text: String(reply.text).slice(0, 100), ...(reply.snap ? { snap: true } : {}) };   // snap: reactie op een streakr
+  const msgRef = doc(c.col);
+  batch.set(msgRef, data);
+  if (c.type === 'dm') {
+    batch.set(doc(db, 'chats', c.id), { lastText: (extra?.invite ? (extra.invite.cid ? '🔊 Uitnodiging spraakkanaal' : '✉️ Serveruitnodiging') : text).slice(0, 80), lastUid: S.me.uid, lastAt: serverTimestamp() }, { merge: true });
+  }
+  await batch.commit();
+  spamNote(text, c, extra, fwd);
+  pushPing(c.type === 'dm' ? { type: 'dm', chatId: c.id, mid: msgRef.id } : { type: 'server', sid: c.id, cid: c.cid || GENERAL, mid: msgRef.id });
+}
+
+/* =====================  berichtinhoud: opmaak, serveruitnodigingen en foto's  ===================== */
+const IMG_TEXT = '📷 Foto';          // tekst van een foto zonder bijschrift (voor meldingen en voorbeelden)
+const MAX_UP = 10 * 1024 * 1024;     // zelfde grens als in worker.js
+const MEDIA_BASE = PUSH_URL ? PUSH_URL.replace(/\/$/, '') + '/m/' : '';          // oude foto's (R2 via de Worker) blijven werken
+const CLD_BASE = CLOUDINARY_CLOUD ? 'https://res.cloudinary.com/' + CLOUDINARY_CLOUD + '/image/upload/' : '';
+const safeMedia = (u) => {
+  if (typeof u !== 'string') return '';
+  if (CLD_BASE && u.startsWith(CLD_BASE) && /^[A-Za-z0-9_\-./]+$/.test(u.slice(CLD_BASE.length)) && !u.includes('..')) return u;
+  if (MEDIA_BASE && u.startsWith(MEDIA_BASE) && /^[A-Za-z0-9_\-./]+$/.test(u.slice(MEDIA_BASE.length))) return u;
+  return '';
+};
+// in het gesprek tonen we een nette, snelle versie (max. 1280 px breed); "Origineel openen" geeft het volledige bestand
+const thumbUrl = (u) => (CLD_BASE && u.startsWith(CLD_BASE) && !/\.gif$/i.test(u)) ? CLD_BASE + 'c_limit,w_1280,f_auto,q_auto/' + u.slice(CLD_BASE.length) : u;
+
+// bericht met alleen emoji (max. 10, spaties mogen): geeft het aantal, anders 0
+const EMOJI_SEG = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
+const SEGMENTER = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function emojiOnlyCount(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 120 || !SEGMENTER) return 0;
+  let n = 0;
+  for (const { segment } of SEGMENTER.segment(t)) {
+    if (!segment.trim()) continue;
+    if (!EMOJI_SEG.test(segment)) return 0;
+    if (++n > 10) return 0;
+  }
+  return n;
+}
+function msgContent(m, srv) {
+  if (m.invite) return inviteCard(m.invite);
+  const out = [];
+  if (m.image) out.push(imageEl(m.image, m));
+  if (!(m.image && m.text === IMG_TEXT)) out.push(m.image ? h('div', { class: 'cap' }, richText(m.text, srv, m)) : richText(m.text, srv, m));
+  return out;
+}
+
+/* --- serveruitnodiging: een kaartje met servericoon, naam en een Join-knop --- */
+function inviteCard(iv) {
+  if (iv?.cid) return voiceInviteCard(iv);
+  const sid = String(iv?.sid || ''), name = String(iv?.name || 'Server');
+  const member = S.servers.some(x => x.id === sid);
+  const ic = safeImg(iv?.icon);
+  const av = ic ? h('span', { class: 'avatar', style: `--s:56px;background:center / cover no-repeat url("${ic}")` }) : avatar(sid, name, 56);
+  const btn = h('button', { class: member ? 'ghost sm' : 'glow sm', type: 'button', text: member ? 'Open server' : 'Join',
+    onclick: (e) => { e.stopPropagation(); joinServer(sid, e.currentTarget); } });
+  return h('div', { class: 'inv' },
+    h('small', { class: 'inv-lbl', text: 'Je bent uitgenodigd voor een server' }),
+    h('div', { class: 'inv-row' }, av, h('div', { class: 'inv-t' }, h('b', { text: name }), h('small', { text: member ? 'Je zit al in deze server' : 'Klik op Join om lid te worden' })), btn));
+}
+// v0.20: uitnodiging voor een spraakkanaal: kaartje met een Deelnemen-knop (eerst lid worden van de server als dat nog niet zo is)
+function voiceInviteCard(iv) {
+  const sid = String(iv.sid || ''), cid = String(iv.cid || ''), name = String(iv.name || 'Server'), cname = String(iv.cname || 'spraak');
+  const member = S.servers.some(x => x.id === sid);
+  const ic = safeImg(iv.icon);
+  const av = ic ? h('span', { class: 'avatar', style: `--s:56px;background:center / cover no-repeat url("${ic}")` }) : avatar(sid, name, 56);
+  const btn = h('button', { class: 'glow sm', type: 'button', text: 'Deelnemen',
+    onclick: async (e) => {
+      e.stopPropagation(); const b = e.currentTarget; b.disabled = true;
+      try {
+        if (!S.servers.some(x => x.id === sid)) await updateDoc(doc(db, 'servers', sid), { members: arrayUnion(S.me.uid) });
+        gotoVoice(sid, cid, true);
+      } catch (er) { toast(/permission|not-found/.test(er.code || '') ? 'Deze uitnodiging werkt niet meer.' : fbErr(er)); }
+      b.disabled = false;
+    } });
+  return h('div', { class: 'inv inv-voice' },
+    h('small', { class: 'inv-lbl', text: 'Uitnodiging voor een spraakkanaal' }),
+    h('div', { class: 'inv-row' }, av, h('div', { class: 'inv-t' }, h('b', { class: 'inv-vn' }, h('span', { class: 'inv-ic', html: VIC.speaker }), cname), h('small', { text: `in ${name}${member ? '' : ' · je wordt lid van de server'}` })), btn));
+}
+// naar een spraakkanaal (en eventueel meteen meedoen); wacht even tot de kanalenlijst binnen is
+function gotoVoice(sid, cid, autoJoin) {
+  closeDialog();
+  S.tab = 'servers'; S.activeServer = sid; S.activeChannel = cid; syncChannels();
+  renderTabs(); renderSidebar(true); showMain();
+  if (!autoJoin) return;
+  let tries = 0;
+  const go = () => {
+    const s = serverInfo(sid), ch = s && S.channels[sid] ? chanById(s, cid) : null;
+    if (ch && !ch.pending) {
+      if (ch.type !== 'voice') return toast('Dit is geen spraakkanaal meer.');
+      if (!canSend(s, ch)) return toast('Je mag in dit kanaal niet meedoen.');
+      showMain(); VOICE.join(sid, cid, { name: ch.name, sname: s.name, limit: ch.userLimit });
+    } else if (++tries < 25) setTimeout(go, 200);
+    else toast('Het spraakkanaal kon niet worden geopend.');
+  };
+  go();
+}
+function openServerById(sid) {
+  closeDialog();
+  S.tab = 'servers'; S.activeServer = sid; S.activeChannel = null; syncChannels();
+  renderTabs(); renderSidebar(true); showMain();
+}
+async function joinServer(sid, btn) {
+  if (!sid || sid.includes('/')) return;
+  if (S.servers.some(x => x.id === sid)) { openServerById(sid); return; }
+  if (btn) btn.disabled = true;
+  try {
+    await updateDoc(doc(db, 'servers', sid), { members: arrayUnion(S.me.uid) });
+    toast('Je zit nu in de server.');
+    openServerById(sid);
+  } catch (e) {
+    toast(/permission|not-found/.test(e.code || '') ? 'Deze uitnodiging werkt niet meer: de server bestaat niet meer.' : fbErr(e));
+    if (btn) btn.disabled = false;
+  }
+}
+// kaartjes bijwerken zodra je lid bent geworden of de serverlijst verandert
+function refreshInvites() {
+  const c = S.chat;
+  if (!c?.byId || !Object.values(c.byId).some(m => m.invite)) return;
+  renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
+}
+// de uitnodigingsknop in de serverkop: kies vrienden, ze krijgen een kaartje in hun DM
+function openInvite(s, vch = null) {
+  const rows = [], sent = new Set();
+  const list = h('div', { class: 'fwd-list' });
+  const paint = () => {
+    rows.length = 0;
+    for (const f of accepted()) {
+      const uid = otherId(f), n = otherName(f), inSrv = !vch && s.members.includes(uid), did = sent.has(f.id);
+      rows.push(h('div', { class: 'item' }, dotted(uid, n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: inSrv ? 'Zit al in de server' : vch && s.members.includes(uid) ? 'Vriend · zit in de server' : 'Vriend' })),
+        h('button', { class: did || inSrv ? 'ghost sm' : 'glow sm', type: 'button', disabled: inSrv || did, text: inSrv ? 'Lid' : did ? 'Verstuurd ✓' : 'Uitnodigen',
+          onclick: async () => {
+            try { await sendInvite(s, { type: 'dm', id: f.id, cid: null, col: collection(db, 'chats', f.id, 'messages') }, vch); sent.add(f.id); paint(); }
+            catch (e) { toast(fbErr(e)); }
+          } })));
+    }
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'hint', text: 'Je hebt nog geen vrienden om uit te nodigen. Voeg eerst vrienden toe bij Friends.' })]));
+  };
+  paint();
+  const here = S.chat?.type === 'server' && S.chat.id === s.id ? S.chat : null;
+  openDialog(h('h3', { text: vch ? `Uitnodigen voor 🔊 ${vch.name}` : `Uitnodigen voor ${s.name}` }),
+    h('p', { class: 'sub', text: vch ? 'Je vriend krijgt een melding en een uitnodigingskaartje in zijn DM’s en kan met één klik meedoen aan het spraakkanaal.' : 'Je vriend krijgt een uitnodigingskaartje met de naam en het icoon van de server en kan er met één klik op Join in.' }),
+    list,
+    h('div', { class: 'dlg-actions' },
+      !vch && here && canSend(s, chanById(s, here.cid) || {}) ? h('button', { class: 'ghost', type: 'button', text: 'Kaartje in dit kanaal plaatsen', onclick: async () => { try { await sendInvite(s, here); closeDialog(); } catch (e) { toast(fbErr(e)); } } }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
+}
+const sendInvite = (s, target, vch = null) => sendMessage(vch ? `${S.profile?.username || 'Iemand'} nodigt je uit voor spraakkanaal 🔊 ${vch.name} in ${s.name}` : 'Uitnodiging voor server ' + s.name, null, false, target,
+  { invite: { sid: s.id, name: s.name, ...(safeImg(s.icon) ? { icon: s.icon } : {}), ...(vch ? { cid: vch.id, cname: vch.name } : {}) } });
+
+/* --- foto's: altijd het originele bestand (scherp), opgeslagen bij Cloudinary, niet in Firestore --- */
+function imageEl(im, m = null) {
+  const src = safeMedia(im?.url);
+  if (!src) return h('i', { class: 'img-bad', text: 'Foto niet beschikbaar' });
+  const w = Math.round(+im.w) || 0, hh = Math.round(+im.h) || 0;
+  // v0.12: de plek van de foto is al bekend voor hij geladen is (anders groeit de chat nadat je naar onder was gescrold)
+  let box = null;
+  if (w > 0 && hh > 0) {
+    const sc = Math.min(1, 440 / w, 380 / hh);
+    box = `width:${Math.round(w * sc)}px;aspect-ratio:${w} / ${hh};height:auto`;
+  }
+  const img = h('img', { class: 'chat-img', src: thumbUrl(src), alt: 'Foto', loading: 'lazy', decoding: 'async', width: w > 0 ? w : null, height: hh > 0 ? hh : null, style: box,
+    onclick: (e) => { e.stopPropagation(); openLightbox(src, m); } });
+  // een foto die pas na het tekenen laadt duwt de berichten omhoog: stond je onderaan, blijf dan onderaan
+  const stick = () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && list.contains(img)) list.scrollTop = list.scrollHeight; };
+  img.addEventListener('load', stick); img.addEventListener('error', stick);
+  return img;
+}
+const hiRes = (src) => CLD_BASE && src.startsWith(CLD_BASE) && !/\.gif$/i.test(src) ? CLD_BASE + 'c_limit,w_2560,f_auto,q_auto/' + src.slice(CLD_BASE.length) : src;
+// Inzoomen, slepen en doorsturen kan voor iedereen; downloaden is er alleen met Infinitum Prime (knop in de viewer).
+function openLightbox(src, m = null) { openViewer(src, m); }
+// Cloudinary: fl_attachment laat de browser het originele bestand downloaden (zonder CORS-gedoe)
+async function downloadImage(src) {
+  const a = h('a', { rel: 'noopener', download: 'infinitum-foto' });
+  const click = () => { document.body.append(a); a.click(); a.remove(); };
+  if (CLD_BASE && src.startsWith(CLD_BASE)) { a.href = CLD_BASE + 'fl_attachment/' + src.slice(CLD_BASE.length); click(); return; }
+  try {
+    const r = await fetch(src); if (!r.ok) throw 0;
+    const b = await r.blob(), ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[b.type] || 'jpg';
+    a.href = URL.createObjectURL(b); a.download = 'infinitum-foto.' + ext; click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch { window.open(src, '_blank', 'noopener'); }
+}
+function openViewer(src, m) {
+  const MAXZ = 8;
+  const img = h('img', { class: 'lbx-img', src: hiRes(src), alt: 'Foto', draggable: 'false' });
+  const stage = h('div', { class: 'lbx-stage' }, img);
+  const label = h('span', { class: 'lbx-z', text: '100%' });
+  let z = 1, x = 0, y = 0;
+  const apply = () => {
+    // de foto mag niet helemaal uit beeld geschoven worden
+    const sw = stage.clientWidth, sh = stage.clientHeight, nw = img.naturalWidth || sw, nh = img.naturalHeight || sh;
+    const fit = Math.min(sw / nw, sh / nh), dw = nw * fit * z, dh = nh * fit * z;
+    const mx = Math.max(0, (dw - sw) / 2), my = Math.max(0, (dh - sh) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+    img.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    label.textContent = Math.round(z * 100) + '%';
+    stage.classList.toggle('zoomed', z > 1.01);
+  };
+  // zoom rond een punt (cx, cy = afstand tot het midden van het venster), zodat de plek onder je muis/vingers blijft staan
+  const zoomAt = (nz, cx = 0, cy = 0) => {
+    nz = Math.min(MAXZ, Math.max(1, nz));
+    const k = nz / z; x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz;
+    if (z === 1) { x = 0; y = 0; }
+    apply();
+  };
+  const rel = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+  stage.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = rel(e); zoomAt(z * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), cx, cy); }, { passive: false });
+  stage.addEventListener('dblclick', e => { const [cx, cy] = rel(e); z > 1.01 ? zoomAt(1) : zoomAt(2.5, cx, cy); });
+  // slepen (1 vinger/muis) en knijpen (2 vingers)
+  const ptrs = new Map(); let pinch = null;
+  stage.addEventListener('pointerdown', e => { stage.setPointerCapture?.(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) pinch = null; stage.classList.add('grabbing'); });
+  stage.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) { if (z > 1.01) { x += e.clientX - px; y += e.clientY - py; apply(); } return; }
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = stage.getBoundingClientRect();
+      const cx = (a[0] + b[0]) / 2 - r.left - r.width / 2, cy = (a[1] + b[1]) / 2 - r.top - r.height / 2;
+      if (pinch) { zoomAt(z * d / pinch.d, cx, cy); x += cx - pinch.cx; y += cy - pinch.cy; apply(); }
+      pinch = { d, cx, cy };
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = null; if (!ptrs.size) stage.classList.remove('grabbing'); };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  img.addEventListener('load', apply);
+
+  const btn = (ic, title, fn) => h('button', { class: 'icon-btn', type: 'button', html: ic, title, 'aria-label': title, onclick: fn });
+  const canFwd = !!m && !m.invite && !!m.id && !!S.chat;
+  const bar = h('div', { class: 'lbx-bar' },
+    btn(I.zoomOut, 'Uitzoomen (-)', () => zoomAt(z / 1.5)), label, btn(I.zoomIn, 'Inzoomen (+)', () => zoomAt(z * 1.5)),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Passend', onclick: () => zoomAt(1) }),
+    h('span', { class: 'grow' }),
+    btn(I.download, tierAtLeast('prime') ? 'Downloaden' : 'Downloaden (Prime)', () => tierAtLeast('prime') ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden')),
+    canFwd ? btn(I.fwd, 'Doorsturen', () => openForward(m)) : null,
+    h('button', { class: 'ghost sm', type: 'button', onclick: closeDialog, text: 'Sluiten' }));
+  openDialog(stage, bar);
+  dlg.classList.add('lightbox', 'lbx');
+  const key = (e) => {
+    if (e.target.closest?.('input, textarea')) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(z * 1.5); }
+    else if (e.key === '-') { e.preventDefault(); zoomAt(z / 1.5); }
+    else if (e.key === '0') { e.preventDefault(); zoomAt(1); }
+  };
+  dlg.addEventListener('keydown', key);
+  dlg.addEventListener('close', () => dlg.removeEventListener('keydown', key), { once: true });
+}
+async function prepareImage(file) {
+  let bmp = null;
+  try { bmp = await createImageBitmap(file); } catch {}
+  if (!bmp) throw new Error('Dit bestand kan ik niet als afbeelding lezen.');
+  const okType = /^image\/(jpeg|png|webp|gif)$/.test(file.type);
+  if (okType && file.size <= MAX_UP) { const r = { blob: file, type: file.type, w: bmp.width, h: bmp.height }; bmp.close?.(); return r; }
+  // te groot of een ander formaat (bijv. HEIC): omzetten naar JPEG met zo min mogelijk kwaliteitsverlies
+  let scale = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+  for (const q of [0.95, 0.9, 0.85, 0.8, 0.75]) {
+    const w = Math.max(1, Math.round(bmp.width * scale)), hh = Math.max(1, Math.round(bmp.height * scale));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+    cv.getContext('2d').drawImage(bmp, 0, 0, w, hh);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= MAX_UP) { bmp.close?.(); return { blob, type: 'image/jpeg', w, h: hh }; }
+    scale *= 0.85;
+  }
+  bmp.close?.();
+  throw new Error('Deze foto is te groot (max. 10 MB).');
+}
+async function uploadMedia(blob, type) {
+  if (!CLOUDINARY_CLOUD || !CLOUDINARY_PRESET) throw new Error('Foto’s versturen is nog niet ingesteld (CLOUDINARY_CLOUD en CLOUDINARY_PRESET in js/firebase.js).');
+  if (!auth.currentUser) throw new Error('Je bent niet ingelogd.');
+  const fd = new FormData();
+  fd.append('file', blob, 'foto.' + ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[type] || 'jpg'));
+  fd.append('upload_preset', CLOUDINARY_PRESET);
+  let r;
+  try { r = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(CLOUDINARY_CLOUD) + '/image/upload', { method: 'POST', body: fd }); }
+  catch { throw new Error('Geen verbinding met de uploadserver.'); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j?.secure_url) throw new Error(j?.error?.message ? 'Uploaden mislukt: ' + j.error.message : 'Uploaden mislukt.');
+  if (!safeMedia(j.secure_url)) throw new Error('De uploadserver gaf een onverwacht adres terug.');
+  return j.secure_url;
+}
+function openPhotoSend(file) {
+  const c = S.chat; if (!c) return;
+  if ($('#msgInput')?.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+  if (!/^image\//.test(file.type || '')) { toast('Kies een afbeelding (jpg, png, webp of gif).'); return; }
+  const url = URL.createObjectURL(file);
+  const cap = h('input', { class: 'inp', maxlength: 500, placeholder: 'Bijschrift (optioneel)' });
+  const err = h('p', { class: 'err' });
+  const send = h('button', { class: 'glow', type: 'button', text: 'Versturen' });
+  const close = () => { URL.revokeObjectURL(url); closeDialog(); };
+  const go = async () => {
+    send.disabled = true; send.textContent = 'Uploaden…'; err.textContent = '';
+    try {
+      const p = await prepareImage(file);
+      const link = await uploadMedia(p.blob, p.type);
+      const reply = c.replyTo; c.replyTo = null; paintCompose();
+      await sendMessage(cap.value.trim() || IMG_TEXT, reply, false, c, { image: { url: link, w: p.w, h: p.h } });
+      close();
+    } catch (e) { err.textContent = e.message || fbErr(e); send.disabled = false; send.textContent = 'Versturen'; }
+  };
+  send.onclick = go;
+  cap.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  openDialog(h('h3', { text: 'Foto versturen' }), h('img', { class: 'lb-prev', src: url, alt: 'Voorbeeld' }), cap, err,
+    h('p', { class: 'hint', text: 'De foto wordt in originele kwaliteit verstuurd.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: close, text: 'Annuleren' }), send));
+  cap.focus();
+}
+
+function openForward(m) {
+  const text = String(m.text || '');
+  // v0.14: foto's doorsturen (voor iedereen): alleen het adres wordt gekopieerd, het bestand zelf blijft één keer bij Cloudinary staan
+  const extra = m.image && safeMedia(m.image.url) ? { image: { url: m.image.url, w: Math.round(+m.image.w) || 0, h: Math.round(+m.image.h) || 0 } } : null;
+  const rows = [];
+  const send = async (type, id, name) => {
+    let cid = null;
+    if (type === 'server') { cid = sendableChannel(serverInfo(id)); if (!cid) { toast('Je mag in deze server nergens berichten sturen.'); return; } }
+    const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, cid);
+    try { await sendMessage(text, null, true, { type, id, cid, col }, extra); closeDialog(); toast('Doorgestuurd naar ' + name + '.'); }
+    catch (e) { toast(fbErr(e)); }
+  };
+  for (const f of accepted()) {
+    const n = otherName(f);
+    rows.push(h('button', { class: 'item', type: 'button', onclick: () => send('dm', f.id, n) },
+      dotted(otherId(f), n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: 'Direct bericht' }))));
+  }
+  for (const sv of [...S.servers].sort((a, b) => a.name.localeCompare(b.name))) {
+    rows.push(h('button', { class: 'item', type: 'button', onclick: () => send('server', sv.id, sv.name) },
+      avatar(sv.id, sv.name, 36), h('span', { class: 'item-text' }, h('b', { text: sv.name }), h('small', { text: 'Server' }))));
+  }
+  openDialog(
+    h('h3', { text: 'Bericht doorsturen' }),
+    extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
+    extra && text !== IMG_TEXT ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
+    h('div', { class: 'fwd-list' }, rows.length ? rows : h('p', { class: 'hint', text: 'Je hebt nog geen chats om naar door te sturen.' })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+}
+
+async function deleteMessage(id) {
+  try { await deleteDoc(doc(S.chat.col, id)); } catch (e) { toast(fbErr(e)); }
+}
+
+/* =====================  reageren, bewerken en het rechtermuisknop-menu  ===================== */
+// Reageren = een bericht citeren (opgeslagen als `replyTo` in het nieuwe bericht). Bewerken kan alleen bij je eigen berichten
+// (`text` + `editedAt`). Rechtermuisknop op een bericht: Reageren (alle berichten), Bewerken + Verwijderen (alleen van jou).
+const snippet = (t, n = 100) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+
+function paintCompose() {
+  const bar = $('#cbar'), c = S.chat;
+  if (!bar || !c) return;
+  const x = h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Annuleren', onclick: cancelCompose });
+  if (c.editing) {
+    bar.replaceChildren(h('span', { class: 'cbar-ic', html: I.pencil }),
+      h('span', { class: 'cbar-t' }, h('b', { text: 'Bericht bewerken' }), h('small', { text: 'Enter = opslaan · Esc = annuleren' })), x);
+  } else if (c.replyTo) {
+    bar.replaceChildren(h('span', { class: 'cbar-ic', html: I.reply }),
+      h('span', { class: 'cbar-t' }, h('b', { text: 'Reageren op ' + c.replyTo.name }), h('small', { text: c.replyTo.text })), x);
+  } else bar.replaceChildren();
+  bar.hidden = !(c.editing || c.replyTo);
+}
+function cancelCompose() {
+  const c = S.chat, ta = $('#msgInput');
+  if (!c) return;
+  if (c.editing && ta) { ta.value = ''; ta.style.height = 'auto'; }
+  c.editing = null; c.replyTo = null; paintCompose();
+}
+function startReply(m) {
+  const c = S.chat, ta = $('#msgInput');
+  if (!c || !m) return;
+  if (c.editing && ta) { ta.value = ''; ta.style.height = 'auto'; }
+  c.editing = null;
+  const name = m.uid === S.me.uid ? (S.profile?.username || m.name) : (PROF[m.uid]?.username || m.name);
+  c.replyTo = { id: m.id, uid: m.uid, name: String(name || 'Onbekend').slice(0, 20), text: snippet(m.text) };
+  paintCompose(); ta?.focus();
+}
+function startEdit(m) {
+  const c = S.chat, ta = $('#msgInput');
+  if (!c || !ta || !m || m.uid !== S.me.uid) return;
+  c.replyTo = null; c.editing = m.id;
+  ta.value = m.text; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+  paintCompose(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+async function editMessage(id, text) {
+  try { await updateDoc(doc(S.chat.col, id), { text, editedAt: serverTimestamp() }); }
+  catch (e) { toast(fbErr(e)); }
+}
+function quoteEl(r) {
+  if (r.snap) {   // reactie op een streakr: "Gereageerd op streakr", klik = naar het streakr-blokje in de chat
+    const who = r.uid === S.me?.uid ? 'Jouw streakr' : 'Streakr van ' + String(PROF[r.uid]?.username || r.name || 'Onbekend');
+    return h('button', { class: 'quote snap', type: 'button', title: 'Naar de streakr', onclick: () => STK.jumpToSnap(r.id) },
+      h('b', {}, h('img', { class: 'quote-fl', src: 'assets/streakr-flame.svg', alt: '' }), 'Gereageerd op streakr'), h('span', { class: 'quote-t', text: who }));
+  }
+  return h('button', { class: 'quote', type: 'button', title: 'Naar het originele bericht', onclick: () => jumpTo(r.id) },
+    h('b', { text: String(r.name || 'Onbekend') }), h('span', { class: 'quote-t', text: String(r.text || '') }));
+}
+function jumpTo(id) {
+  const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(String(id))}"]`);
+  if (!el) { toast('Dat bericht staat te ver terug om te tonen.'); return; }
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+let ctxEl = null;
+function closeCtx() { ctxEl?.remove(); ctxEl = null; }
+function openCtx(x, y, items) {
+  closeCtx();
+  ctxEl = h('div', { class: 'ctx', role: 'menu' }, items.map(it => h('button', {
+    class: 'ctx-i' + (it.danger ? ' danger' : ''), type: 'button', role: 'menuitem',
+    onclick: e => { e.stopPropagation(); closeCtx(); it.run(); }
+  }, h('span', { class: 'ctx-ic', html: it.icon }), it.label)));
+  document.body.append(ctxEl);
+  const r = ctxEl.getBoundingClientRect();
+  ctxEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  ctxEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  ctxEl.querySelector('button')?.focus();
+}
+document.addEventListener('click', closeCtx);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
+window.addEventListener('resize', closeCtx);
+document.addEventListener('scroll', closeCtx, true);
+function showMsgMenu(el, x, y) {
+  const m = S.chat?.byId?.[el.dataset.mid];
+  if (!m) return false;
+  const items = [
+    { icon: I.reply, label: 'Reageren', run: () => startReply(m) },
+    { icon: I.smile, label: 'Emoji reageren', run: () => openPicker(m, x, y) },
+    { icon: I.copy, label: 'Bericht kopiëren', run: () => copyText(m.text) },
+    { icon: I.fwd, label: 'Doorsturen', run: () => openForward(m) }
+  ];
+  if (m.invite) items.splice(2, 2);   // geen tekst om te kopiëren of door te sturen
+  else if (m.image) {
+    items.splice(2, 1);   // foto: niet kopiëren, wel doorsturen + downloaden (Infinitum+)
+    const prime = tierAtLeast('prime'), src = safeMedia(m.image.url);
+    items.find(i => i.label === 'Doorsturen').label = 'Foto doorsturen';
+    if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
+  }
+  if (m.uid === S.me.uid && !m.invite && !m.image) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
+  if (m.uid === S.me.uid || canModerateHere()) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => deleteMessage(m.id) });
+  if (m.uid !== S.me.uid) {   // v0.18: melden en blokkeren
+    items.push({ icon: I.flag, label: 'Bericht melden', danger: true, run: () => openReportMessage(m) });
+    if (S.chat.type === 'server') items.push({ icon: I.ban, label: isBlocked(m.uid) ? 'Deblokkeren' : 'Gebruiker blokkeren', danger: !isBlocked(m.uid), run: () => isBlocked(m.uid) ? unblockUser(m.uid) : confirmBlock(m.uid, PROF[m.uid]?.username || m.name) });
+  }
+  openCtx(x, y, items);
+  return true;
+}
+document.addEventListener('contextmenu', e => {
+  const el = e.target.closest?.('#msgList .msg');
+  if (!el || !S.chat) { closeCtx(); return; }
+  if (showMsgMenu(el, e.clientX, e.clientY)) e.preventDefault();
+});
+// telefoon: lang op een bericht drukken opent hetzelfde menu
+{
+  let t = 0, start = null, fired = 0;
+  const cancel = () => { clearTimeout(t); t = 0; };
+  document.addEventListener('touchstart', e => {
+    const el = e.target.closest?.('#msgList .msg');
+    if (!el || !S.chat || e.touches.length !== 1 || e.target.closest('button, a')) return;
+    const p = e.touches[0]; start = { x: p.clientX, y: p.clientY };
+    cancel();
+    t = setTimeout(() => { if (showMsgMenu(el, start.x, start.y)) { fired = Date.now(); navigator.vibrate?.(15); } }, 450);
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const p = e.touches[0];
+    if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel();
+  }, { passive: true });
+  document.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchcancel', cancel, { passive: true });
+}
+
+async function copyText(t) {
+  const text = String(t ?? '');
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = h('textarea', { style: 'position:fixed;opacity:0;top:0;left:0' }); ta.value = text;
+    document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  toast('Bericht gekopieerd.');
+}
+
+/* =====================  emoji-reacties  ===================== */
+// Opgeslagen op het berichtdocument: reactions = { [uid]: ['up','heart', ...] }. Tellen doet de client.
+const REACTS = { up: '👍', heart: '❤️', laugh: '😂', wow: '😮', sad: '😢', fire: '🔥', party: '🎉', eyes: '👀' };
+let pickEl = null;
+function closePicker() { pickEl?.remove(); pickEl = null; }
+document.addEventListener('click', e => { if (pickEl && !pickEl.contains(e.target)) closePicker(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+document.addEventListener('scroll', closePicker, true);
+function openPicker(m, x, y) {
+  closeCtx(); closePicker();
+  const mine = m.reactions?.[S.me.uid] || [];
+  pickEl = h('div', { class: 'rpick', role: 'menu' }, Object.entries(REACTS).map(([k, em]) => h('button', {
+    class: 'rpick-b' + (mine.includes(k) ? ' on' : ''), type: 'button', text: em, 'aria-label': 'Reageer met ' + em,
+    onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k); }
+  })));
+  document.body.append(pickEl);
+  const r = pickEl.getBoundingClientRect();
+  pickEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  pickEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+}
+async function toggleReaction(m, key) {
+  const c = S.chat, me = S.me.uid; if (!c || !REACTS[key]) return;
+  const cur = Array.isArray(m.reactions?.[me]) ? m.reactions[me] : [];
+  const next = cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key];
+  try { await updateDoc(doc(c.col, m.id), { [`reactions.${me}`]: next.length ? next : deleteField() }); }
+  catch (e) { toast(fbErr(e)); }
+}
+function reactionsEl(m) {
+  const counts = {};
+  for (const arr of Object.values(m.reactions || {})) if (Array.isArray(arr)) for (const k of arr) if (REACTS[k]) counts[k] = (counts[k] || 0) + 1;
+  const keys = Object.keys(REACTS).filter(k => counts[k]);
+  if (!keys.length) return null;
+  const mine = m.reactions?.[S.me.uid] || [];
+  return h('div', { class: 'reacts' }, keys.map(k => {
+    const b = h('button', {
+      class: 'react' + (mine.includes(k) ? ' on' : ''), type: 'button', 'aria-label': `${REACTS[k]} ${counts[k]}`,
+      onclick: () => toggleReaction(m, k)
+    }, h('span', { text: REACTS[k] }), counts[k] > 1 ? h('b', { text: String(counts[k]) }) : null);
+    // v0.14: muis erboven (of lang indrukken) = wie reageerde er met deze emoji
+    bindWho(b, `x:${m.id}:${k}`, () => ({
+      title: `${REACTS[k]}  ${counts[k]} ${counts[k] === 1 ? 'reactie' : 'reacties'}`,
+      ids: Object.entries(m.reactions || {}).filter(([, arr]) => Array.isArray(arr) && arr.includes(k)).map(([u]) => u)
+    }));
+    return b;
+  }));
+}
+
+/* =====================  vrienden  ===================== */
+async function addFriend(raw) {
+  const name = raw.trim();
+  if (!/^[A-Za-z0-9_.]{2,20}$/.test(name)) return { ok: false, text: 'Dat is geen geldige gebruikersnaam.' };
+  const lower = name.toLowerCase();
+  if (lower === S.profile?.usernameLower) return { ok: false, text: 'Jezelf toevoegen gaat helaas niet.' };
+  try {
+    const u = await getDoc(doc(db, 'usernames', lower));
+    if (!u.exists()) return { ok: false, text: 'Geen gebruiker gevonden met die naam.' };
+    const other = u.data().uid;
+    if (isBlocked(other)) return { ok: false, text: 'Je hebt deze persoon geblokkeerd. Deblokkeer hem of haar eerst (onderaan op deze pagina).' };
+    const prof = await getDoc(doc(db, 'users', other));
+    if (!prof.exists()) return { ok: false, text: 'Geen gebruiker gevonden met die naam.' };
+    const id = pairId(S.me.uid, other);
+    const ex = S.friendships.find(f => f.id === id);
+    if (ex?.status === 'accepted') return { ok: false, text: 'Jullie zijn al vrienden.' };
+    if (ex) return { ok: false, text: ex.requester === S.me.uid ? 'Je hebt al een verzoek gestuurd.' : 'Die persoon heeft jou al een verzoek gestuurd — kijk bij Requests.' };
+    const [a, b] = [S.me.uid, other].sort();
+    await setDoc(doc(db, 'friendships', id), {
+      users: [a, b], requester: S.me.uid, status: 'pending',
+      names: { [S.me.uid]: S.profile.username, [other]: prof.data().username },
+      createdAt: serverTimestamp()
+    });
+    pushPing({ type: 'friend', id });
+    return { ok: true, text: `Verzoek verstuurd naar ${prof.data().username}!` };
+  } catch (e) { return { ok: false, text: String(e?.code || '').includes('permission-denied') ? 'Dit verzoek kon niet worden verstuurd.' : fbErr(e) }; }   // v0.18: ook als de ander jou blokkeerde (dat zie je niet)
+}
+
+function renderFriends() {
+  const inp = h('input', { class: 'inp', id: 'addInp', maxlength: 20, placeholder: 'Gebruikersnaam toevoegen…', autocomplete: 'off' });
+  const msg = h('p', { class: 'note' });
+  const go = async () => {
+    msg.className = 'note'; msg.textContent = '';
+    const r = await addFriend(inp.value);
+    msg.textContent = r.text; msg.className = 'note ' + (r.ok ? 'ok' : 'bad');
+    if (r.ok) inp.value = '';
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  // v0.13: vrienden en verzoeken staan op één pagina (verzoeken verschijnen alleen als er iets openstaat)
+  $('#main').replaceChildren(h('div', { class: 'pane' },
+    h('h2', { text: 'Friends' }),
+    h('p', { class: 'sub', text: 'Voeg iemand toe met zijn of haar gebruikersnaam. Verzoeken die je krijgt of verstuurt staan hieronder.' }),
+    h('div', { class: 'addrow' }, inp, h('button', { class: 'glow', type: 'button', onclick: go, text: 'Verzoek sturen' })),
+    msg,
+    h('div', { id: 'reqIn' }), h('div', { id: 'reqOut' }),
+    h('h3', { class: 'sec', id: 'friendCount' }),
+    h('div', { id: 'friendList' }),
+    h('div', { id: 'blockList' })));
+  renderFriendList();
+}
+
+function renderFriendList() {
+  const box = $('#friendList'); if (!box) return;
+  renderRequestLists(); renderBlockList();
+  const fr = [...accepted()].sort((a, b) => otherName(a).localeCompare(otherName(b)));
+  $('#friendCount').textContent = `Alle vrienden — ${fr.length}`;
+  box.replaceChildren(...(fr.length ? fr.map(f => h('div', { class: 'row' },
+    dotted(otherId(f), otherName(f), 42),
+    h('span', { class: 'item-text' }, h('b', { text: otherName(f) })),
+    h('div', { class: 'row-actions' },
+      h('button', {
+        class: 'btn-ok', type: 'button', text: 'Bericht',
+        onclick: () => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); }
+      }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.flag, title: 'Melden', 'aria-label': 'Gebruiker melden', onclick: () => openReportUser(otherId(f), otherName(f)) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.ban, title: 'Blokkeren', 'aria-label': 'Gebruiker blokkeren', onclick: () => confirmBlock(otherId(f), otherName(f)) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Vriend verwijderen', onclick: () => removeFriend(f) })
+      ))) : [h('p', { class: 'hint', text: 'Nog geen vrienden — stuur hierboven een verzoek.' })]));
+}
+
+function renderRequestLists() {
+  const rin = $('#reqIn'), rout = $('#reqOut'); if (!rin || !rout) return;
+  const inc = incoming(), out = outgoing();
+  loadProfiles([...inc, ...out].map(otherId));
+  const section = (title, rows) => rows.length ? [h('h3', { class: 'sec', text: `${title} — ${rows.length}` }), ...rows] : [];
+
+  rin.replaceChildren(...section('Binnenkomende verzoeken', inc.map(f => h('div', { class: 'row' },
+    avatar(otherId(f), otherName(f), 42, true),
+    h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: 'wil vrienden worden' })),
+    h('div', { class: 'row-actions' },
+      h('button', {
+        class: 'btn-ok', type: 'button', text: 'Accepteren',
+        onclick: async () => { try { await updateDoc(doc(db, 'friendships', f.id), { status: 'accepted' }); toast(`Jij en ${otherName(f)} zijn nu vrienden!`); } catch (e) { toast(fbErr(e)); } }
+      }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.ban, title: 'Blokkeren', 'aria-label': 'Gebruiker blokkeren', onclick: () => confirmBlock(otherId(f), otherName(f)) }),
+      h('button', {
+        class: 'btn-no', type: 'button', text: 'Weigeren',
+        onclick: async () => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } }
+      }))))));
+
+  rout.replaceChildren(...section('Verstuurde verzoeken', out.map(f => h('div', { class: 'row' },
+    avatar(otherId(f), otherName(f), 42, true),
+    h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: 'wacht op antwoord' })),
+    h('div', { class: 'row-actions' },
+      h('button', {
+        class: 'btn-no', type: 'button', text: 'Annuleren',
+        onclick: async () => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } }
+      }))))));
+}
+
+/* =====================  servers 2.0: kanalen, rollen, rechten en mentions  =====================
+   Firestore:
+   servers/{sid}  { name, icon, ownerId, members[], official, roles{id:{name,color,perms[],pos}}, permIdx{perm:[roleId]}, mroles{uid:[roleId]} }
+     - `roles.everyone` is de rol die iedereen heeft; `permIdx` is een index (recht -> rollen) zodat de beveiligingsregels rechten kunnen controleren
+     - de officiële server heeft id `official`; beheerd door iedereen met de moderator-badge
+   servers/{sid}/channels/{cid}  { name, type: text|announce, pos, acl{view[],send[],manage[]} }   (acl-doelen: rol-id, 'u:<uid>' of 'everyone')
+   Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
+   Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
+const dlg = $('#dlg');
+const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'lightbox', 'lbx'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const closeDialog = () => { if (dlg.open) dlg.close(); };
+dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
+
+const OFFICIAL = 'official', GENERAL = 'general';
+const PERMS = [
+  ['admin', 'Beheerder', 'Alle rechten, ook in alle kanalen'],
+  ['manageServer', 'Server beheren', 'Naam en icoon van de server wijzigen'],
+  ['manageChannels', 'Kanalen beheren', 'Kanalen maken, hernoemen, ordenen, verwijderen en hun rechten instellen'],
+  ['manageRoles', 'Rollen beheren', 'Rollen maken, aanpassen, verwijderen en toewijzen'],
+  ['manageMessages', 'Berichten beheren', 'Berichten van anderen verwijderen'],
+  ['kick', 'Leden verwijderen', 'Leden uit de server zetten'],
+  ['mentionAll', '@everyone en rollen vermelden', 'Iedereen of een hele rol in één keer taggen']
+];
+const PERM_KEYS = PERMS.map(p => p[0]);
+const ACL_KEYS = ['view', 'send', 'manage'];
+const NAME_RE = /^[A-Za-z0-9_.\-]{1,20}$/;
+const COLORS = ['#7c5cff', '#ff62d3', '#38bdf8', '#34d399', '#ffc857', '#fb923c', '#f87171', '#a3a3a3'];
+
+const chanMsgCol = (sid, cid) => (!cid || cid === GENERAL) ? collection(db, 'servers', sid, 'messages') : collection(db, 'servers', sid, 'channels', cid, 'messages');
+const defaultRoles = () => ({
+  everyone: { name: 'everyone', color: '', perms: [], pos: 0 },
+  r_admin: { name: 'Beheerder', color: '#ff62d3', perms: PERM_KEYS.slice(), pos: 90 },
+  r_mod: { name: 'Moderator', color: '#38bdf8', perms: ['manageMessages', 'kick', 'mentionAll'], pos: 50 }
+});
+const buildIdx = (roles) => Object.fromEntries(PERM_KEYS.map(p => [p, Object.entries(roles).filter(([, r]) => (r.perms || []).includes(p)).map(([id]) => id)]));
+const rolesOf = (s) => ({ everyone: defaultRoles().everyone, ...(s.roles || {}) });
+
+/* --- rechten (dezelfde logica staat in firestore.rules; de regels zijn leidend) --- */
+const isSupUid = (s, uid) => s.official
+  ? BADGES.some(b => (b.id === 'moderator' || b.id === 'admin') && Array.isArray(b.users) && b.users.includes(uid))
+  : s.ownerId === uid;
+const srvSuper = (s) => !!s && isSupUid(s, S.me.uid);
+const heldRoles = (s, uid) => ((s.mroles && s.mroles[uid]) || []).filter(r => s.roles?.[r] && r !== 'everyone');
+const myRoleIds = (s, uid = S.me.uid) => [...heldRoles(s, uid), 'everyone'];
+const hasPerm = (s, p, uid = S.me.uid) => !!s && (isSupUid(s, uid) || myRoleIds(s, uid).some(r => (s.permIdx?.[p] || []).includes(r) || (s.permIdx?.admin || []).includes(r)));
+const anyManage = (s) => ['manageServer', 'manageChannels', 'manageRoles', 'kick'].some(p => hasPerm(s, p));
+const topPos = (s, uid) => isSupUid(s, uid) ? Infinity : Math.max(0, ...heldRoles(s, uid).map(r => s.roles[r].pos || 0));
+const topRole = (s, uid) => heldRoles(s, uid).map(r => s.roles[r]).sort((a, b) => (b.pos || 0) - (a.pos || 0))[0] || null;
+const safeColor = (c) => HEX_RE.test(c || '') ? c : '';
+const roleColorStyle = (s, uid) => { const c = safeColor(topRole(s, uid)?.color); return c ? `color:${c}` : null; };
+function rankOf(s, uid) {
+  if (isSupUid(s, uid)) return 'owner';
+  if (hasPerm(s, 'admin', uid)) return 'admin';
+  return ['manageServer', 'manageChannels', 'manageRoles', 'manageMessages', 'kick'].some(p => hasPerm(s, p, uid)) ? 'mod' : '';
+}
+const rankTag = (s, uid) => { const r = rankOf(s, uid); return r ? h('span', { class: 'rank rk-' + r, text: r === 'owner' ? (s.official ? 'Moderator' : 'Eigenaar') : r === 'admin' ? 'Beheerder' : 'Moderator' }) : null; };
+const canActOn = (s, uid) => uid !== S.me.uid && !isSupUid(s, uid) && (srvSuper(s) || topPos(s, uid) < topPos(s, S.me.uid));
+
+/* --- kanalen --- */
+function chanList(s) {
+  const list = [...(S.channels[s.id] || [])];
+  if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text', pos: -1, virtual: true });
+  return list.sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || String(a.name).localeCompare(String(b.name)));
+}
+function chanById(s, cid) {
+  if (!s || !cid) return null;
+  const c = chanList(s).find(x => x.id === cid);
+  if (c) return c;
+  return S.channels[s.id] === undefined && s.id === S.activeServer ? { id: cid, name: '…', type: 'text', pending: true } : null;   // kanalen nog niet geladen
+}
+const aclHit = (s, list) => Array.isArray(list) && list.some(t => t === 'everyone' || t === 'u:' + S.me.uid || myRoleIds(s).includes(t));
+const canView = (s, ch) => hasPerm(s, 'admin') || !ch.acl?.view || aclHit(s, ch.acl.view);
+const canSend = (s, ch) => hasPerm(s, 'admin') || (canView(s, ch) && (!ch.acl?.send || aclHit(s, ch.acl.send)));
+const canMod = (s, ch) => hasPerm(s, 'manageMessages') || aclHit(s, ch.acl?.manage);
+const sendableChannel = (s) => { const l = chanList(s).filter(c => canSend(s, c)); return (l.find(c => c.id === GENERAL) || l[0])?.id || null; };
+function canModerateHere() { const c = S.chat; if (c?.type !== 'server') return false; const s = serverInfo(c.id), ch = chanById(s, c.cid); return !!s && !!ch && canMod(s, ch); }
+
+function syncChannels() {
+  const sid = S.activeServer;
+  if (S.channelsFor === sid) return;
+  S.unsub.channels?.(); S.unsub.channels = null; S.channelsFor = sid;
+  if (!sid) return;
+  S.unsub.channels = watch('kanalen', collection(db, 'servers', sid, 'channels'), snap => {
+    S.channels[sid] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    chanChanged();
+  });
+}
+function chanChanged() {
+  const s = serverInfo(S.activeServer); scheduleSidebar(); syncVoiceWatch();
+  if (!s || S.tab !== 'servers') { ssView?.render(); return; }
+  if (S.activeChannel) {
+    const ch = chanById(s, S.activeChannel);
+    if (!ch || !canView(s, ch)) { S.activeChannel = null; showMain(); }
+    else if (S.chat?.type !== 'server' || S.chat.cid !== S.activeChannel) showMain();
+    else srvChanged();
+  } else autoPickChannel();
+  ssView?.render();
+}
+function autoPickChannel() {
+  const s = serverInfo(S.activeServer);
+  if (!s || S.activeChannel || S.tab !== 'servers' || S.channels[s.id] === undefined || !matchMedia('(min-width: 801px)').matches) return;
+  const ch = chanList(s).find(c => c.type !== 'voice' && canView(s, c));
+  if (ch) { S.activeChannel = ch.id; renderSidebar(); showMain(); }
+}
+// de serverdocument is veranderd (rollen, naam, leden): kop, invoer en rechten bijwerken
+function srvChanged() {
+  const c = S.chat; if (c?.type !== 'server') return;
+  const s = serverInfo(c.id); if (!s) return;
+  const ch = chanById(s, c.cid);
+  if (!ch || !canView(s, ch)) { S.activeChannel = null; showMain(); return; }
+  $('#chatHead')?.replaceWith(buildHead('server', c.id));
+  applyComposerAccess();
+  if (c.byId) renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
+  ssView?.render();
+}
+function applyComposerAccess() {
+  const c = S.chat; if (c?.type !== 'server') return;
+  const s = serverInfo(c.id), ch = chanById(s, c.cid), ta = $('#msgInput'); if (!s || !ch || !ta) return;
+  const lock = modStatus(), ok = canSend(s, ch) && !lock;
+  ta.disabled = !ok;
+  ta.placeholder = lock ? modLockText(lock) : ok ? `Bericht in #${ch.name}` : 'Je mag in dit kanaal geen berichten sturen.';
+  $('.composer')?.classList.toggle('locked', !ok);
+  const b = $('.composer .send'); if (b) b.disabled = !ok;
+}
+
+/* --- zijbalk --- */
+function srvAvatar(s, size = 40) {
+  const ic = safeImg(s.icon);
+  return ic ? h('span', { class: 'avatar', style: `--s:${size}px;background:center / cover no-repeat url("${ic}")` }) : avatar(s.id, s.name, size);
+}
+function selectServer(id) {
+  S.activeServer = id; S.activeChannel = null; syncChannels();
+  renderSidebar(); showMain();
+}
+function fillServerSidebar(list, foot) {
+  $('#sideTitle').textContent = 'Servers';
+  const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
+  if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Zelf een server maken kan met Infinitum+.' }));
+  else list.append(h('div', { class: 'srv-rail' }, servers.map(s => {
+    const u = srvUnreadInfo(s.id);
+    return h('button', {
+      class: 'srv-ic' + (S.activeServer === s.id ? ' active' : '') + (u.any ? ' has-unread' : ''), type: 'button', title: s.name,
+      'aria-label': s.name + (u.mentions ? `, ${u.mentions} vermelding${u.mentions === 1 ? '' : 'en'}` : u.any ? ', ongelezen berichten' : ''),
+      onclick: () => selectServer(s.id)
+    }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
+      u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
+  })));
+  const s = serverInfo(S.activeServer);
+  if (s) {
+    const n = s.members.length;
+    list.append(h('div', { class: 'srv-head' },
+      h('span', { class: 'item-text' }, h('b', { text: s.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'}${s.official ? ' · Officieel' : ''}` })),
+      anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
+    for (const ch of chanList(s)) {
+      if (!canView(s, ch)) continue;
+      const voice = ch.type === 'voice', un = voice ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : chanMentions(s.id, ch.id);
+      list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
+        'aria-label': ch.name + (mn ? `, ${mn} vermelding${mn === 1 ? '' : 'en'}` : un ? ', ongelezen' : ''),
+        onclick: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } },
+        h('span', { class: 'ch-ic', html: ch.type === 'announce' ? I.megaphone : ch.type === 'voice' ? VIC.speaker : I.hash }),
+        h('span', { class: 'item-text' }, h('b', { text: ch.name })),
+        ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
+        mn ? h('span', { class: 'unread', text: unreadText(mn) }) : null));
+      if (ch.type === 'voice') { const vl = VOICE.sideList(s.id, ch.id); if (vl) list.append(vl); }
+    }
+    if (hasPerm(s, 'manageChannels')) list.append(h('button', { class: 'ghost sm chan-add', type: 'button', html: I.plus + '<span>Kanaal maken</span>', onclick: () => openServerSettings('channels', { kind: 'chan', id: null }) }));
+  }
+  foot.append(
+    h('button', { class: 'glow', type: 'button', onclick: openCreateServer, html: I.plus + 'Server maken' + (tierAtLeast('plus') ? '' : ' <small class="plus-tag">Infinitum+</small>') }));
+}
+
+/* --- servers maken, joinen, verlaten, verwijderen + de officiële server --- */
+const newServerDoc = (name) => { const roles = defaultRoles(); return { name, ownerId: S.me.uid, members: [S.me.uid], createdAt: serverTimestamp(), roles, permIdx: buildIdx(roles), mroles: {} }; };
+function openCreateServer() {
+  if (!tierAtLeast('plus')) { askUpgrade('plus', 'Een eigen server maken'); return; }
+  const inp = h('input', { class: 'inp', maxlength: 30, placeholder: 'Naam van de server' });
+  const err = h('p', { class: 'err' });
+  const go = async () => {
+    const name = inp.value.trim();
+    if (!name) { err.textContent = 'Geef de server een naam.'; return; }
+    try {
+      const ref = await addDoc(collection(db, 'servers'), newServerDoc(name));
+      closeDialog(); S.activeServer = ref.id; S.activeChannel = null; syncChannels(); renderSidebar(); showMain();
+    } catch (e) { err.textContent = fbErr(e); }
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  openDialog(h('h3', { text: 'Server maken' }), h('p', { class: 'sub', text: 'Een eigen plek met kanalen en rollen. Je krijgt automatisch een kanaal #algemeen en de rollen Beheerder en Moderator.' }), inp, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Maken' })));
+  inp.focus();
+}
+async function leaveServer(s) {
+  if (s.official || !confirm(`Server "${s.name}" verlaten?`)) return;
+  try { await updateDoc(doc(db, 'servers', s.id), { members: arrayRemove(S.me.uid), [`mroles.${S.me.uid}`]: deleteField() }); }
+  catch (e) { toast(fbErr(e)); }
+}
+async function deleteServer(s) {
+  if (s.official || !confirm(`Server "${s.name}" voor iedereen verwijderen?`)) return;
+  try {
+    const batch = writeBatch(db);
+    for (const c of (S.channels[s.id] || [])) batch.delete(doc(db, 'servers', s.id, 'channels', c.id));
+    batch.delete(doc(db, 'servers', s.id));
+    await batch.commit(); closeDialog();
+  } catch (e) { toast(fbErr(e)); }
+}
+// Iedereen is automatisch lid van de officiële server. Bestaat hij nog niet, dan maakt de eerste moderator die inlogt hem aan.
+async function ensureOfficial() {
+  if (!S.me || S.servers.some(x => x.id === OFFICIAL) || S.officialTried === 'busy') return;
+  const prev = S.officialTried;
+  if (!prev) {
+    S.officialTried = 'busy';
+    try { await updateDoc(doc(db, 'servers', OFFICIAL), { members: arrayUnion(S.me.uid) }); S.officialTried = 'done'; return; }
+    catch (e) { S.officialTried = 'missing'; }
+  }
+  if (isAdmin() && BADGES.length && S.officialTried === 'missing') {
+    S.officialTried = 'busy';
+    try {
+      await setDoc(doc(db, 'servers', OFFICIAL), { ...newServerDoc('Infinitum'), official: true });
+      await setDoc(doc(db, 'servers', OFFICIAL, 'channels', 'nieuws'), { name: 'nieuws', type: 'announce', pos: 1, acl: { send: [] }, createdAt: serverTimestamp() });
+      S.officialTried = 'done';
+    } catch (e) { console.error('Officiële server aanmaken mislukt', e); S.officialTried = 'missing'; }
+  } else if (S.officialTried === 'missing') {
+    // bestaat de officiële server nog niet, dan niet elke minuut een (mislukte) schrijfactie doen: steeds langer wachten, max. 15 min
+    S.officialDelay = Math.min((S.officialDelay || 30000) * 2, 900000);
+    setTimeout(() => { if (S.me && S.officialTried === 'missing') { S.officialTried = false; ensureOfficial(); } }, S.officialDelay);
+  }
+}
+
+/* --- mentions --- */
+const MN_RE = /@([A-Za-z0-9_.\-]+)/g;
+// Alle @vermeldingen in een tekst. Een punt of streepje aan het eind hoort bij de zin ("Hoi @henk.") en niet bij de naam:
+// elke vermelding heeft daarom een lijst `cands` met de volledige en de ingekorte naam (langste eerst).
+// Een @ midden in een woord (bijv. een e-mailadres) telt niet.
+function mentionTokens(text) {
+  const out = [];
+  for (const x of String(text || '').matchAll(MN_RE)) {
+    if (x.index > 0 && /[A-Za-z0-9_.\-]/.test(text[x.index - 1])) continue;
+    const full = x[1], short = full.replace(/[.\-]+$/, '');
+    const cands = [full.toLowerCase()];
+    if (short && short !== full) cands.push(short.toLowerCase());
+    out.push({ start: x.index, cands, lens: [x[0].length, short ? short.length + 1 : 0] });
+  }
+  return out;
+}
+function mentionsMe(s, m) {
+  const mn = m?.mentions; if (!s || !mn) return '';
+  if (mn.users?.includes(S.me.uid)) return 'user';
+  if (mn.roles?.some(r => myRoleIds(s).includes(r))) return 'role';
+  return mn.everyone ? 'all' : '';
+}
+const roleIdByName = (s, l) => Object.keys(s.roles || {}).find(r => r !== 'everyone' && String(s.roles[r].name || '').toLowerCase() === l);
+function mentionPieces(s, mn, text) {
+  text = String(text || '');
+  if (!mn) return [text];
+  const users = {};
+  for (const u of mn.users || []) { const n = PROF[u]?.username || NAME[u]; if (n) users[n.toLowerCase()] = u; }
+  const out = []; let last = 0;
+  for (const t of mentionTokens(text)) {
+    if (t.start < last) continue;
+    let node = null, len = 0;
+    for (let i = 0; i < t.cands.length && !node; i++) {
+      const l = t.cands[i];
+      if (l === 'everyone' && mn.everyone) node = h('span', { class: 'mn mn-all', text: '@' + l });
+      else {
+        const rid = (mn.roles || []).find(r => s.roles?.[r] && String(s.roles[r].name || '').toLowerCase() === l);
+        if (rid) node = h('span', { class: 'mn mn-role', style: safeColor(s.roles[rid].color) ? `--rc:${s.roles[rid].color}` : null, text: '@' + l });
+        else if (users[l]) node = h('span', { class: 'mn mn-user' + (users[l] === S.me.uid ? ' me' : ''), text: '@' + l });
+      }
+      if (node) len = t.lens[i];
+    }
+    if (!node) continue;
+    // de tekst zoals de afzender hem typte (hoofdletters) tonen
+    node.textContent = text.slice(t.start, t.start + len);
+    if (t.start > last) out.push(text.slice(last, t.start));
+    out.push(node); last = t.start + len;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/* =====================  tekstopmaak (zoals Discord) + klikbare links  =====================
+   **dik**  *schuin* of _schuin_  __onderstreept__  ~~doorgestreept~~  `code`  ```codeblok```  ||spoiler||
+   # groot  ## middel  ### kleiner  (aan het begin van een regel)   -# klein   > citaat   - lijstje   \* = het teken zelf
+   Alles wordt als DOM-knopen opgebouwd (nooit als HTML), dus een bericht kan geen script of HTML bevatten. */
+const URL_RE = /^(?:https?:\/\/|www\.)[^\s<>]+/i;
+function cleanUrl(raw) {
+  let u = raw;
+  for (;;) {
+    if (/[.,;:!?'"\]}*_~]$/.test(u)) u = u.slice(0, -1);
+    else if (u.endsWith(')') && (u.match(/\(/g) || []).length < (u.match(/\)/g) || []).length) u = u.slice(0, -1);
+    else break;
+  }
+  return u;
+}
+function linkNode(raw) {
+  const href = /^www\./i.test(raw) ? 'https://' + raw : raw;
+  try { const u = new URL(href); if (u.protocol !== 'https:' && u.protocol !== 'http:') return null; } catch { return null; }
+  return h('a', { class: 'lnk', href, target: '_blank', rel: 'noopener noreferrer nofollow', text: raw, onclick: e => e.stopPropagation() });
+}
+const FMT = [['**', 'strong'], ['__', 'u'], ['~~', 's'], ['||', 'spoiler'], ['*', 'em'], ['_', 'em']];
+function findClose(str, d, from) {
+  let j = from;
+  while ((j = str.indexOf(d, j)) !== -1) {
+    if (j === from || /\s/.test(str[j - 1])) { j++; continue; }
+    if (d.length === 1 && (str[j + 1] === d || str[j - 1] === d)) { j++; continue; }
+    if (d.length === 2 && (d[0] === '*' || d[0] === '_')) while (str[j + 2] === d[0]) j++;   // ***x***: de laatste twee tekens sluiten
+    return j;
+  }
+  return -1;
+}
+const fmtNode = (kind, kids) => kind === 'spoiler'
+  ? h('span', { class: 'spoiler', title: 'Klik om te tonen', onclick: e => { e.stopPropagation(); e.currentTarget.classList.toggle('open'); } }, kids)
+  : h(kind, {}, kids);
+function inlineNodes(str, leaf) {
+  const out = []; let buf = '', i = 0;
+  const flush = () => { if (buf) { out.push(...leaf(buf)); buf = ''; } };
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === '\\' && i + 1 < str.length && /[\\`*_~|>#\-@.\[\]()!]/.test(str[i + 1])) { buf += str[i + 1]; i += 2; continue; }
+    if ((ch === 'h' || ch === 'H' || ch === 'w' || ch === 'W') && !/[A-Za-z0-9]/.test(str[i - 1] || '')) {
+      const m = str.slice(i).match(URL_RE);
+      if (m) { const raw = cleanUrl(m[0]), n = raw.length > 7 ? linkNode(raw) : null; if (n) { flush(); out.push(n); i += raw.length; continue; } }
+    }
+    if (ch === '`') {
+      const j = str.indexOf('`', i + 1);
+      if (j > i + 1) { flush(); out.push(h('code', { class: 'ic', text: str.slice(i + 1, j) })); i = j + 1; continue; }
+    }
+    let done = false;
+    for (const [d, kind] of FMT) {
+      if (!str.startsWith(d, i) || (d.length === 1 && str[i + 1] === d)) continue;
+      const from = i + d.length;
+      if (from >= str.length || /\s/.test(str[from])) continue;
+      const j = findClose(str, d, from);
+      if (j < 0) continue;
+      if (d === '_' && (/[A-Za-z0-9]/.test(str[i - 1] || '') || /[A-Za-z0-9]/.test(str[j + 1] || ''))) continue;   // snake_case blijft staan
+      flush(); out.push(fmtNode(kind, inlineNodes(str.slice(from, j), leaf)));
+      i = j + d.length; done = true; break;
+    }
+    if (done) continue;
+    buf += ch; i++;
+  }
+  flush();
+  return out;
+}
+function richText(text, s, m) {
+  const leaf = (str) => (s && m?.mentions) ? mentionPieces(s, m.mentions, str) : [str];
+  const lines = String(text || '').split('\n'), out = [];
+  let para = [];
+  const flushPara = () => { if (para.length) { out.push(...inlineNodes(para.join('\n'), leaf)); para = []; } };
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (ln.startsWith('```')) {
+      const code = []; let j = i + 1;
+      while (j < lines.length && !lines[j].startsWith('```')) code.push(lines[j++]);
+      flushPara(); out.push(h('pre', { class: 'cb' }, h('code', { text: code.join('\n') })));
+      i = j; continue;
+    }
+    let x;
+    if ((x = ln.match(/^(#{1,3}) +(\S.*)$/))) { flushPara(); out.push(h('div', { class: 'md-h md-h' + x[1].length }, inlineNodes(x[2], leaf))); continue; }
+    if ((x = ln.match(/^-# +(\S.*)$/))) { flushPara(); out.push(h('div', { class: 'md-sub' }, inlineNodes(x[1], leaf))); continue; }
+    if (/^> ?\S/.test(ln)) {
+      const q = [ln.replace(/^> ?/, '')];
+      while (i + 1 < lines.length && /^> ?\S/.test(lines[i + 1])) q.push(lines[++i].replace(/^> ?/, ''));
+      flushPara(); out.push(h('div', { class: 'md-q' }, inlineNodes(q.join('\n'), leaf))); continue;
+    }
+    if ((x = ln.match(/^[-*] +(\S.*)$/))) { flushPara(); out.push(h('div', { class: 'md-li' }, h('i', { text: '•' }), h('span', {}, inlineNodes(x[1], leaf)))); continue; }
+    para.push(ln);
+  }
+  flushPara();
+  return out;
+}
+// knoppen B / I / ... boven het invoerveld (zelfde als de Discord-tekens, handig op de telefoon)
+function wrapSel(ta, left, right = left) {
+  const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b);
+  ta.value = v.slice(0, a) + left + sel + right + v.slice(b);
+  ta.focus();
+  if (sel) ta.setSelectionRange(a + left.length, b + left.length); else ta.setSelectionRange(a + left.length, a + left.length);
+  ta.dispatchEvent(new Event('input'));
+}
+function prefixLine(ta, pre) {
+  const a = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', a - 1) + 1;
+  ta.value = v.slice(0, ls) + pre + v.slice(ls);
+  ta.focus(); ta.setSelectionRange(a + pre.length, a + pre.length);
+  ta.dispatchEvent(new Event('input'));
+}
+function fmtBar(ta) {
+  // focus en selectie moeten in het invoerveld blijven als je op een knop tikt/klikt
+  const keep = e => e.preventDefault();
+  const b = (label, title, run, cls = '') => h('button', { type: 'button', class: 'fmt-b ' + cls, title, 'aria-label': title, html: label, onmousedown: keep, onpointerdown: keep, onclick: run });
+  const bar = h('div', { class: 'fmt-bar', hidden: true, role: 'toolbar', 'aria-label': 'Tekst opmaken' },
+    b('B', 'Dik (Ctrl+B)', () => wrapSel(ta, '**'), 'f-b'), b('I', 'Schuin (Ctrl+I)', () => wrapSel(ta, '*'), 'f-i'),
+    b('U', 'Onderstreept (Ctrl+U)', () => wrapSel(ta, '__'), 'f-u'), b('S', 'Doorgestreept', () => wrapSel(ta, '~~'), 'f-s'),
+    b('Groot', 'Grote tekst', () => prefixLine(ta, '# '), 'f-big'), b('&lt;/&gt;', 'Code', () => wrapSel(ta, '`'), 'f-c'),
+    b('❝', 'Citaat', () => prefixLine(ta, '> ')));
+  // v0.12: de balk staat er niet meer altijd, maar verschijnt alleen als er tekst geselecteerd is (zweeft boven het veld: geen ruimteverlies op de telefoon)
+  const sync = () => { bar.hidden = !(document.activeElement === ta && !ta.disabled && ta.selectionEnd > ta.selectionStart); };
+  const onSel = () => { if (!bar.isConnected) { document.removeEventListener('selectionchange', onSel); return; } sync(); };
+  document.addEventListener('selectionchange', onSel);
+  for (const ev of ['select', 'keyup', 'mouseup', 'touchend', 'input', 'focus', 'blur']) ta.addEventListener(ev, () => setTimeout(sync, 0));
+  return bar;
+}
+const UNAME = new Map();   // gebruikersnaam (klein) -> uid, zodat dezelfde naam niet steeds opnieuw wordt opgezocht
+async function uidByName(s, l) {
+  for (const u of s.members) if ((PROF[u]?.username || NAME[u] || '').toLowerCase() === l) return u;
+  if (!/^[a-z0-9_.]{2,20}$/.test(l)) return null;   // zo'n gebruikersnaam kan niet bestaan: geen lees-actie nodig
+  let u = UNAME.get(l);
+  if (u === undefined) {
+    try { const d = await getDoc(doc(db, 'usernames', l)); u = d.exists() ? d.data().uid : null; UNAME.set(l, u); } catch { return null; }
+  }
+  return u && s.members.includes(u) ? u : null;
+}
+async function parseMentions(s, text) {
+  if (!s || !text.includes('@')) return null;
+  const mn = { everyone: false, roles: [], users: [] }, all = hasPerm(s, 'mentionAll');
+  const seen = new Set();
+  for (const t of mentionTokens(text).slice(0, 24)) {
+    for (const l of t.cands) {
+      if (seen.has(l)) break;
+      let hit = false;
+      if (l === 'everyone') { if (all) { mn.everyone = true; hit = true; } }
+      else {
+        const rid = all ? roleIdByName(s, l) : null;   // zonder het recht is `@rolnaam` gewone tekst (maar `@gebruikersnaam` werkt wel)
+        if (rid) { if (mn.roles.length < 10 && !mn.roles.includes(rid)) mn.roles.push(rid); hit = true; }
+        else {
+          const u = await uidByName(s, l);
+          if (u && u !== S.me.uid) { if (mn.users.length < 20 && !mn.users.includes(u)) mn.users.push(u); hit = true; }
+        }
+      }
+      if (hit) { seen.add(l); break; }
+    }
+  }
+  return mn.everyone || mn.roles.length || mn.users.length ? mn : null;
+}
+// automatisch aanvullen na een @
+function mentionSuggest(ta) {
+  const pop = $('#mnPop'), s = serverInfo(S.chat?.id); if (!pop || !s) return;
+  const m = ta.value.slice(0, ta.selectionStart).match(/(?:^|\s)@([A-Za-z0-9_.\-]*)$/);
+  if (!m) { pop.hidden = true; return; }
+  const q = m[1].toLowerCase(), items = [];
+  if (hasPerm(s, 'mentionAll')) {
+    if ('everyone'.startsWith(q)) items.push({ label: 'everyone', sub: 'Iedereen in deze server', cls: 'mn-all' });
+    for (const [id, r] of Object.entries(s.roles || {})) if (id !== 'everyone' && r.name.toLowerCase().startsWith(q)) items.push({ label: r.name, sub: 'Rol', cls: 'mn-role', color: safeColor(r.color) });
+  }
+  for (const u of s.members) {
+    if (items.length >= 8) break;
+    const n = PROF[u]?.username || NAME[u];
+    if (n && u !== S.me.uid && n.toLowerCase().startsWith(q)) items.push({ label: n, sub: 'Lid', cls: 'mn-user' });
+  }
+  if (!items.length) { pop.hidden = true; return; }
+  pop._items = items.slice(0, 8); pop._idx = 0; pop._start = ta.selectionStart - m[1].length - 1; pop._ta = ta;
+  paintPop(pop);
+}
+function paintPop(pop) {
+  pop.replaceChildren(...pop._items.map((it, i) => h('button', { type: 'button', class: 'mn-opt' + (i === pop._idx ? ' on' : ''),
+    onmousedown: (e) => { e.preventDefault(); pickMention(pop, i); } },
+    h('span', { class: 'mn ' + it.cls, style: it.color ? `--rc:${it.color}` : null, text: '@' + it.label }), h('small', { text: it.sub }))));
+  pop.hidden = false;
+}
+function pickMention(pop, i) {
+  const ta = pop._ta, it = pop._items[i]; if (!ta || !it) return;
+  const end = ta.selectionStart, ins = '@' + it.label + ' ';
+  ta.value = ta.value.slice(0, pop._start) + ins + ta.value.slice(end);
+  ta.selectionStart = ta.selectionEnd = pop._start + ins.length; pop.hidden = true; ta.focus();
+  ta.dispatchEvent(new Event('input'));
+}
+function mentionKey(e, ta) {
+  const pop = $('#mnPop'); if (!pop || pop.hidden || !pop._items) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { pop._idx = (pop._idx + (e.key === 'ArrowDown' ? 1 : pop._items.length - 1)) % pop._items.length; paintPop(pop); e.preventDefault(); return true; }
+  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(pop, pop._idx); return true; }
+  if (e.key === 'Escape') { pop.hidden = true; e.preventDefault(); return true; }
+  return false;
+}
+
+/* --- ledenlijst (voor iedereen) --- */
+async function openMembers() {
+  const c = S.chat; if (c?.type !== 'server') return;
+  const s0 = serverInfo(c.id); if (!s0) return;
+  const rank = { online: 0, dnd: 1, idle: 2, offline: 3 }, grp = { owner: 0, admin: 1, mod: 2, '': 3 };
+  const list = h('div', { class: 'mlist' });
+  const render = () => {
+    const s = serverInfo(c.id); if (!s) return;
+    const rows = s.members.slice(0, 200).map(u => ({ u, n: NAME[u] || PROF[u]?.username || (u === S.me.uid ? S.profile?.username : '') || '…', st: presState(u), g: rankOf(s, u) }))
+      .sort((a, b) => grp[a.g] - grp[b.g] || rank[a.st] - rank[b.st] || a.n.localeCompare(b.n));
+    list.replaceChildren(...rows.map(r => h('div', { class: 'row', style: 'cursor:pointer', onclick: () => { closeDialog(); openProfile(r.u); } },
+      dotted(r.u, r.n, 40),
+      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, r.u), text: r.n + (r.u === S.me.uid ? ' (jij)' : '') }), LFM.actEl(r.u, 'row-act')),
+      rankTag(s, r.u))));
+  };
+  membersView = { render };
+  openDialog(h('h3', { text: 'Leden' }), h('p', { class: 'sub', text: s0.name + (s0.members.length > 200 ? ` · eerste 200 van ${s0.members.length}` : '') }), list,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
+  render();
+  await Promise.all(s0.members.slice(0, 200).map(nameOf));
+  if (membersView) render();
+}
+
+/* --- serverinstellingen: overzicht, kanalen, rollen, leden --- */
+let ssView = null;
+const tgl = (label, sub, checked, on, disabled) => {
+  const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked; cb.disabled = !!disabled;
+  cb.addEventListener('change', () => on(cb.checked));
+  return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), sub ? h('small', { text: sub }) : null), cb, h('i'));
+};
+const roleChip = (s, rid) => { const r = s.roles?.[rid]; return r ? h('span', { class: 'rchip', style: safeColor(r.color) ? `--rc:${r.color}` : null, text: r.name }) : null; };
+
+function openServerSettings(tab, sub) {
+  const s = serverInfo(S.activeServer); if (!s || !anyManage(s)) return;
+  const tabs = ssTabs(s);
+  ssView = { sid: s.id, tab: tab && tabs.some(t => t[0] === tab) ? tab : tabs[0][0], sub: sub || null, q: '' };
+  ssView.render = () => renderSS();
+  openDialog(); dlg.classList.add('wide', 'srvset');
+  renderSS();
+}
+const ssTabs = (s) => [
+  hasPerm(s, 'manageServer') && ['overview', 'Overzicht'], hasPerm(s, 'manageChannels') && ['channels', 'Kanalen'],
+  hasPerm(s, 'manageRoles') && ['roles', 'Rollen'], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden']
+].filter(Boolean);
+function renderSS() {
+  if (!ssView) return;
+  const s = serverInfo(ssView.sid);
+  if (!s || !dlg.open) { ssView = null; return; }
+  const tabs = ssTabs(s);
+  if (!tabs.length) { closeDialog(); return; }
+  if (!tabs.some(t => t[0] === ssView.tab)) ssView.tab = tabs[0][0];
+  const body = ssView.sub ? (ssView.sub.kind === 'chan' ? ssChannelEditor(s, ssView.sub.id) : ssView.sub.kind === 'role' ? ssRoleEditor(s, ssView.sub.id) : ssMemberRoles(s, ssView.sub.id))
+    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers }[ssView.tab](s);
+  const sel = dlg.querySelector('.ss-body'), scroll = sel ? sel.scrollTop : 0;
+  const viewKey = ssView.tab + '|' + (ssView.sub ? ssView.sub.kind + ':' + ssView.sub.id : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
+  dlg.replaceChildren(h('div', { class: 'dlg-in' },
+    h('h3', { text: 'Serverinstellingen' }), h('p', { class: 'sub', text: s.name }),
+    ssView.sub ? null : h('div', { class: 'seg ss-seg', style: `grid-template-columns:repeat(${tabs.length},1fr)` }, tabs.map(([id, t]) => h('button', { type: 'button', class: id === ssView.tab ? 'active' : '', text: t, onclick: () => { ssView.tab = id; renderSS(); } }))),
+    h('div', { class: 'ss-body' }, body),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: ssView.sub ? 'Terug' : 'Sluiten', onclick: () => { if (ssView.sub) { ssView.sub = null; ssView.draft = null; renderSS(); } else closeDialog(); } }))));
+  const nb = dlg.querySelector('.ss-body'); if (nb && sameView) nb.scrollTop = scroll;   // ook in de kanaal- en roleditor niet naar boven springen
+}
+const upd = async (s, data, ok) => { try { await updateDoc(doc(db, 'servers', s.id), data); if (ok) toast(ok); return true; } catch (e) { toast(fbErr(e)); return false; } };
+
+function ssOverview(s) {
+  const name = h('input', { class: 'inp', maxlength: 30, value: s.name });
+  let icon = s.icon || '';
+  const prev = h('span', { class: 'ss-icon' });
+  const paint = () => prev.replaceChildren(srvAvatar({ ...s, icon }, 64));
+  paint();
+  const pick = async () => { const f = await pickFile(); if (!f) return; const r = await openCropper(f, 128, 128, { round: true, maxLen: 30000, title: 'Servericoon bijsnijden' }); if (r) { icon = r; paint(); } };
+  const save = h('button', { class: 'glow', type: 'button', text: 'Opslaan', onclick: async () => {
+    const n = name.value.trim(); if (!n) { toast('Geef de server een naam.'); return; }
+    await upd(s, { name: n, icon: icon || deleteField() }, 'Server opgeslagen.');
+  } });
+  return h('div', {}, h('span', { class: 'set-lbl', text: 'Naam en icoon' }),
+    h('div', { class: 'ss-row' }, prev, h('div', { class: 'ss-col' }, name, h('div', { class: 'ss-row' },
+      h('button', { class: 'ghost sm', type: 'button', text: 'Icoon kiezen', onclick: pick }), h('button', { class: 'ghost sm', type: 'button', text: 'Icoon wissen', onclick: () => { icon = ''; paint(); } })))),
+    h('div', { class: 'dlg-actions' }, save),
+    h('span', { class: 'set-lbl', text: 'Uitnodigen' }),
+    h('div', { class: 'ss-row' }, h('button', { class: 'glow sm', type: 'button', text: 'Vrienden uitnodigen', onclick: () => openInvite(s) })),
+    !s.official && s.ownerId === S.me.uid ? [h('span', { class: 'set-lbl', text: 'Gevaarlijk' }), h('button', { class: 'ghost sm danger', type: 'button', text: 'Server verwijderen', onclick: () => deleteServer(s) })] : null,
+    s.official ? h('p', { class: 'hint', text: 'Dit is de officiële server: alleen gebruikers met de moderatorbadge beheren hem, en iedereen is er automatisch lid van.' }) : null);
+}
+
+async function saveChannelOrder(s, order) {
+  try {
+    const batch = writeBatch(db);
+    order.forEach((c, i) => {
+      const ref = doc(db, 'servers', s.id, 'channels', c.id);
+      if (c.virtual) batch.set(ref, { name: c.name, type: c.type, pos: i, createdAt: serverTimestamp() });
+      else if (c.pos !== i) batch.update(ref, { pos: i });
+    });
+    await batch.commit();
+  } catch (e) { toast(fbErr(e)); }
+}
+function ssChannels(s) {
+  const list = chanList(s);
+  return h('div', {}, h('span', { class: 'set-lbl', text: 'Kanalen' }),
+    list.map((c, i) => h('div', { class: 'ss-item' },
+      h('span', { class: 'ch-ic', html: c.type === 'announce' ? I.megaphone : c.type === 'voice' ? VIC.speaker : I.hash }),
+      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
+      h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: i === 0, 'aria-label': 'Omhoog', onclick: () => { const o = [...list]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; saveChannelOrder(s, o); } }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: i === list.length - 1, 'aria-label': 'Omlaag', onclick: () => { const o = [...list]; [o[i + 1], o[i]] = [o[i], o[i + 1]]; saveChannelOrder(s, o); } }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'chan', id: c.id }; renderSS(); } }),
+      c.id === GENERAL ? null : h('button', { class: 'icon-btn', type: 'button', html: I.trash, 'aria-label': 'Verwijderen', onclick: async () => {
+        if (!confirm(`Kanaal #${c.name} verwijderen?`)) return;
+        try { await deleteDoc(doc(db, 'servers', s.id, 'channels', c.id)); } catch (e) { toast(fbErr(e)); }
+      } }))),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Kanaal maken', onclick: () => { ssView.sub = { kind: 'chan', id: null }; renderSS(); } })));
+}
+
+// naam -> rol of gebruiker (voor de kanaalrechten)
+async function resolveTarget(s, raw) {
+  const l = String(raw || '').trim().replace(/^@/, '').toLowerCase(); if (!l) return null;
+  if (l === 'everyone') return { id: 'everyone', label: '@everyone' };
+  const rid = Object.keys(s.roles || {}).find(r => r !== 'everyone' && s.roles[r].name.toLowerCase() === l);
+  if (rid) return { id: rid, label: '@' + s.roles[rid].name };
+  const u = await uidByName(s, l);
+  return u ? { id: 'u:' + u, label: '@' + (PROF[u]?.username || NAME[u] || l) } : null;
+}
+const targetLabel = (s, t) => t === 'everyone' ? '@everyone' : t.startsWith('u:') ? '@' + (PROF[t.slice(2)]?.username || NAME[t.slice(2)] || 'gebruiker') : s.roles?.[t] ? '@' + s.roles[t].name : '@(verwijderde rol)';
+
+function ssChannelEditor(s, cid) {
+  const cur = cid ? chanList(s).find(c => c.id === cid) : null;
+  const st = ssView.draft && ssView.draft.cid === cid ? ssView.draft : (ssView.draft = {
+    cid, name: cur?.name || '', type: cur?.type || 'text', showAuthor: cur?.showAuthor !== false, notifyAll: cur?.notifyAll === true, userLimit: cur?.userLimit || 8,
+    acl: { view: cur?.acl?.view ? [...cur.acl.view] : null, send: cur?.acl?.send ? [...cur.acl.send] : null, manage: cur?.acl?.manage ? [...cur.acl.manage] : null }
+  });
+  const name = h('input', { class: 'inp', maxlength: 30, value: st.name, placeholder: 'kanaalnaam', oninput: () => { st.name = name.value; } });
+  const type = h('select', { class: 'inp', onchange: () => { st.type = type.value; if (st.type === 'announce' && st.acl.send === null && !cur) st.acl.send = []; renderSS(); } },
+    h('option', { value: 'text', text: 'Tekstkanaal' }), h('option', { value: 'announce', text: 'Nieuwskanaal (grote berichten in het midden, alleen beheerders sturen)' }),
+    h('option', { value: 'voice', text: 'Spraakkanaal (praten met meerdere mensen, max. 8)' }));
+  type.value = st.type;
+  const roleOpts = Object.entries(s.roles || {}).filter(([id]) => id !== 'everyone').sort((x, y) => (y[1].pos || 0) - (x[1].pos || 0));
+  st.pend = st.pend || {};
+  const permBlock = (key, title, offText, onText) => {
+    const custom = st.acl[key] !== null, list = st.acl[key] || [];
+    const sel = h('select', { class: 'inp', onchange: () => { st.acl[key] = sel.value === 'custom' ? [] : null; renderSS(); } },
+      h('option', { value: 'all', text: offText }), h('option', { value: 'custom', text: onText }));
+    sel.value = custom ? 'custom' : 'all';
+    const add = h('input', { class: 'inp', value: st.pend[key] || '', placeholder: 'Los lid toevoegen: @gebruikersnaam + Enter', oninput: () => { st.pend[key] = add.value; }, onkeydown: async (e) => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const t = await resolveTarget(s, add.value);
+      if (!t || t.id === 'everyone') { toast('Geen lid of rol met die naam gevonden.'); return; }
+      if (!st.acl[key].includes(t.id)) st.acl[key].push(t.id);
+      st.pend[key] = ''; renderSS();
+    } });
+    const users = list.filter(t => t.startsWith('u:'));
+    return h('div', { class: 'ss-perm' }, h('b', { text: title }), sel,
+      custom ? [
+        roleOpts.length ? h('small', { class: 'hint', text: 'Kies de rollen:' }) : h('small', { class: 'hint', text: 'Er zijn nog geen rollen; maak ze bij het tabblad Rollen.' }),
+        roleOpts.map(([id, r]) => tgl(r.name, null, list.includes(id), (on) => { st.acl[key] = on ? [...new Set([...st.acl[key], id])] : st.acl[key].filter(x => x !== id); })),
+        users.length ? h('div', { class: 'ss-chips' }, users.map(t => h('span', { class: 'rchip' }, targetLabel(s, t), h('button', { type: 'button', class: 'rchip-x', 'aria-label': 'Verwijderen', text: '×', onclick: () => { st.acl[key] = st.acl[key].filter(x => x !== t); renderSS(); } })))) : null,
+        add] : null);
+  };
+  const save = h('button', { class: 'glow', type: 'button', text: cid ? 'Opslaan' : 'Maken', onclick: async () => {
+    const nm = st.name.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_\-äëïöüéèà]/g, '').slice(0, 30);
+    if (!nm) { toast('Geef het kanaal een naam (letters, cijfers, - of _).'); return; }
+    if (chanList(s).some(c => c.id !== cid && c.name === nm)) { toast('Die kanaalnaam bestaat al.'); return; }
+    for (const k of ['view', 'send', 'manage']) {   // tekst die nog niet met Enter was toegevoegd, alsnog meenemen
+      const raw = (st.pend[k] || '').trim();
+      if (raw && st.acl[k] !== null) {
+        const t = await resolveTarget(s, raw);
+        if (!t || t.id === 'everyone') { toast(`“${raw}” is geen lid of rol van deze server.`); return; }
+        if (!st.acl[k].includes(t.id)) st.acl[k].push(t.id);
+      }
+    }
+    if (st.acl.view !== null && !st.acl.view.length && !confirm('Er is geen enkele rol of lid gekozen die dit kanaal mag zien: alleen beheerders zien het dan. Doorgaan?')) return;
+    const acl = Object.fromEntries(Object.entries(st.acl).filter(([, v]) => v !== null));
+    const hasAcl = Object.keys(acl).length > 0;
+    const lim = Math.max(2, Math.min(8, Math.round(+st.userLimit) || 8));
+    const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll ? { notifyAll: true } : {});
+    try {
+      const col = collection(db, 'servers', s.id, 'channels');
+      if (!cid) await addDoc(col, { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: chanList(s).length + 1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
+      else if (cur.virtual) await setDoc(doc(col, cid), { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: -1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
+      else await updateDoc(doc(col, cid), { name: nm, type: st.type, notifyAll: st.type !== 'voice' && st.notifyAll ? true : deleteField(), showAuthor: st.type === 'announce' ? st.showAuthor : deleteField(), userLimit: st.type === 'voice' ? lim : deleteField(), acl: hasAcl ? acl : deleteField() });
+      ssView.draft = null; ssView.sub = null; renderSS(); toast('Kanaal opgeslagen.');
+    } catch (e) { toast(fbErr(e)); }
+  } });
+  return h('div', {}, h('span', { class: 'set-lbl', text: cid ? 'Kanaal bewerken' : 'Nieuw kanaal' }), name, type,
+    st.type === 'voice' ? [h('span', { class: 'set-lbl', text: 'Spraakkanaal' }),
+      h('label', { class: 'ss-perm' }, h('b', { text: 'Maximaal aantal deelnemers' }),
+        h('input', { class: 'inp', type: 'number', min: 2, max: 8, value: st.userLimit, oninput: (e) => { st.userLimit = e.target.value; } }),
+        h('small', { class: 'hint', text: 'Tussen 2 en 8: het geluid gaat rechtstreeks tussen de deelnemers, dus meer dan 8 is te zwaar voor de toestellen.' }))] : null,
+    st.type === 'announce' ? [h('span', { class: 'set-lbl', text: 'Nieuwskanaal' }),
+      tgl('Toon wie het bericht stuurde', 'Uit = lezers zien alleen het nieuws, zonder naam of foto van de afzender.', st.showAuthor, (on) => { st.showAuthor = on; })] : null,
+    st.type !== 'voice' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
+      tgl('Iedereen krijgt bij elk bericht een melding', 'Aan = iedereen die dit kanaal mag zien krijgt een melding bij elk nieuw bericht, ook zonder @vermelding en ook als diegene meldingen voor servers of vermeldingen uit heeft staan (alleen Niet storen blijft gelden).', st.notifyAll, (on) => { st.notifyAll = on; })] : null,
+    h('span', { class: 'set-lbl', text: 'Rechten in dit kanaal' }),
+    permBlock('view', 'Wie mag dit kanaal bekijken?', 'Alle leden', 'Alleen geselecteerde rollen/leden'),
+    st.type === 'voice'
+      ? permBlock('send', 'Wie mag deelnemen en praten?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden')
+      : permBlock('send', 'Wie mag berichten sturen?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden'),
+    st.type === 'voice'
+      ? permBlock('manage', 'Wie mag deelnemers dempen of uit het kanaal zetten?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden')
+      : permBlock('manage', 'Wie mag berichten beheren (verwijderen)?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden'),
+    h('div', { class: 'dlg-actions' }, save));
+}
+
+function ssRoles(s) {
+  const roles = rolesOf(s), me = topPos(s, S.me.uid);
+  const rows = Object.entries(roles).sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0));
+  const movable = rows.filter(([id, r]) => id !== 'everyone' && (srvSuper(s) || (r.pos || 0) < me));
+  const swap = async (id, dir) => {
+    const i = movable.findIndex(x => x[0] === id), j = i + dir; if (j < 0 || j >= movable.length) return;
+    await upd(s, { [`roles.${movable[i][0]}.pos`]: movable[j][1].pos, [`roles.${movable[j][0]}.pos`]: movable[i][1].pos });
+  };
+  return h('div', {}, h('span', { class: 'set-lbl', text: 'Rollen' }),
+    h('p', { class: 'hint', text: 'Hoger in de lijst = meer gezag. Je kunt alleen rollen beheren die lager staan dan jouw hoogste rol.' }),
+    rows.map(([id, r]) => {
+      const mv = movable.findIndex(x => x[0] === id), n = id === 'everyone' ? s.members.length : Object.values(s.mroles || {}).filter(a => a.includes(id)).length;
+      const editable = id === 'everyone' ? hasPerm(s, 'manageRoles') : (srvSuper(s) || (r.pos || 0) < me);
+      return h('div', { class: 'ss-item' },
+        h('span', { class: 'rdot', style: safeColor(r.color) ? `background:${r.color}` : null }),
+        h('span', { class: 'item-text' }, h('b', { text: id === 'everyone' ? '@everyone' : r.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'} · ${(r.perms || []).length} rechten` })),
+        id !== 'everyone' && mv >= 0 ? [h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: mv === 0, 'aria-label': 'Omhoog', onclick: () => swap(id, -1) }),
+          h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: mv === movable.length - 1, 'aria-label': 'Omlaag', onclick: () => swap(id, 1) })] : null,
+        editable ? h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'role', id }; renderSS(); } }) : null);
+    }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Rol maken', onclick: () => { ssView.sub = { kind: 'role', id: null }; renderSS(); } })));
+}
+function ssRoleEditor(s, rid) {
+  const roles = rolesOf(s), cur = rid ? roles[rid] : null, isEv = rid === 'everyone';
+  const st = ssView.draft && ssView.draft.rid === rid ? ssView.draft : (ssView.draft = { rid, name: cur?.name || '', color: safeColor(cur?.color) || COLORS[0], perms: [...(cur?.perms || [])] });
+  const iAmAdmin = hasPerm(s, 'admin');
+  const name = h('input', { class: 'inp', maxlength: 20, value: st.name, disabled: isEv, placeholder: 'rolnaam (zonder spaties)', oninput: () => { st.name = name.value; } });
+  const color = h('input', { type: 'color', value: st.color, class: 'ss-color', onchange: () => { st.color = color.value; renderSS(); } });
+  const save = h('button', { class: 'glow', type: 'button', text: rid ? 'Opslaan' : 'Maken', onclick: async () => {
+    const nm = st.name.trim();
+    if (!isEv && (!NAME_RE.test(nm) || ['everyone', 'here'].includes(nm.toLowerCase()))) { toast('Rolnaam: 1–20 tekens, letters/cijfers/_ . - (geen spaties), niet “everyone”.'); return; }
+    if (Object.entries(roles).some(([id, r]) => id !== rid && r.name.toLowerCase() === nm.toLowerCase())) { toast('Die rolnaam bestaat al.'); return; }
+    const id = rid || 'r_' + Math.random().toString(36).slice(2, 9);
+    if (!rid && Object.keys(roles).length >= 24) { toast('Maximaal 24 rollen per server.'); return; }
+    const role = { name: isEv ? 'everyone' : nm, color: isEv ? '' : st.color, perms: st.perms.filter(p => PERM_KEYS.includes(p)), pos: cur?.pos ?? 10 };
+    const data = {};
+    if (!rid) {
+      // een nieuwe rol komt onderaan; alle rollen krijgen een eigen volgnummer zodat omhoog/omlaag schuiven altijd werkt
+      // (vroeger kregen alle nieuwe rollen hetzelfde nummer en bleef schuiven zonder effect)
+      const order = Object.entries(roles).filter(([r]) => r !== 'everyone').sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0));
+      order.push([id, role]);
+      order.forEach(([r, x], i) => { const pos = (order.length - i) * 10; if (r === id) role.pos = pos; else if ((x.pos || 0) !== pos) data[`roles.${r}.pos`] = pos; });
+    }
+    const next = { ...roles, [id]: role };
+    data[`roles.${id}`] = role; data.permIdx = buildIdx(next);
+    if (await upd(s, data, 'Rol opgeslagen.')) { ssView.draft = null; ssView.sub = null; renderSS(); }
+  } });
+  const del = rid && !isEv ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Rol verwijderen', onclick: async () => {
+    if (!confirm(`Rol “${cur.name}” verwijderen? Leden raken deze rol kwijt.`)) return;
+    const next = { ...roles }; delete next[rid];
+    const data = { [`roles.${rid}`]: deleteField(), permIdx: buildIdx(next) };
+    for (const [u, a] of Object.entries(s.mroles || {})) if (a.includes(rid)) { const f = a.filter(x => x !== rid); data[`mroles.${u}`] = f.length ? f : deleteField(); }
+    if (await upd(s, data, 'Rol verwijderd.')) {
+      ssView.draft = null; ssView.sub = null; renderSS();
+      // de rol ook uit de kanaalrechten halen (anders blijft er een "verwijderde rol" staan); lukt dit niet (geen recht Kanalen beheren), dan is dat niet erg
+      const hit = (S.channels[s.id] || []).filter(c => ACL_KEYS.some(k => c.acl?.[k]?.includes(rid)));
+      if (hit.length) {
+        try {
+          const b = writeBatch(db);
+          for (const c of hit) b.update(doc(db, 'servers', s.id, 'channels', c.id), { acl: Object.fromEntries(ACL_KEYS.filter(k => Array.isArray(c.acl?.[k])).map(k => [k, c.acl[k].filter(x => x !== rid)])) });
+          await b.commit();
+        } catch (e) { console.warn('Kanaalrechten opschonen mislukt', e); }
+      }
+    }
+  } }) : null;
+  return h('div', {}, h('span', { class: 'set-lbl', text: isEv ? 'Rechten van iedereen' : rid ? 'Rol bewerken' : 'Nieuwe rol' }),
+    isEv ? h('p', { class: 'hint', text: '@everyone is iedereen in de server. Rechten die je hier aanzet, gelden voor alle leden.' }) : [name,
+      h('div', { class: 'ss-row' }, color, COLORS.map(c => h('button', { type: 'button', class: 'ss-sw' + (c === st.color ? ' on' : ''), style: `background:${c}`, 'aria-label': c, onclick: () => { st.color = c; renderSS(); } })))],
+    h('span', { class: 'set-lbl', text: 'Rechten' }),
+    PERMS.map(([k, t, d]) => tgl(t, d, st.perms.includes(k), (on) => { st.perms = on ? [...new Set([...st.perms, k])] : st.perms.filter(x => x !== k); },
+      k === 'admin' && !iAmAdmin ? true : false)),
+    k_note(iAmAdmin), h('div', { class: 'dlg-actions' }, del, save));
+}
+const k_note = (a) => a ? null : h('p', { class: 'hint', text: 'Alleen een beheerder kan het recht “Beheerder” aan een rol geven of weghalen.' });
+
+function ssMembers(s) {
+  const q = (ssView.q || '').toLowerCase();
+  const box = h('div', { class: 'mlist ss-mlist' });
+  const search = h('input', { class: 'inp', placeholder: 'Zoek een lid op naam…', value: ssView.q || '', oninput: () => { ssView.q = search.value; fillRows(); } });
+  const fillRows = async () => {
+    const qq = (ssView.q || '').trim().toLowerCase();
+    let uids = s.members.slice(0, 150);
+    if (qq) {
+      uids = s.members.filter(u => (PROF[u]?.username || NAME[u] || '').toLowerCase().includes(qq)).slice(0, 60);
+      if (!uids.length && qq.length >= 2) { const u = await uidByName(s, qq); if (u) uids = [u]; }
+    }
+    await Promise.all(uids.map(nameOf));
+    if (!box.isConnected && !box.parentNode) { /* dialoog is intussen vervangen */ }
+    box.replaceChildren(...(uids.length ? uids : []).map(u => {
+      const n = NAME[u] || PROF[u]?.username || '…', act = canActOn(s, u);
+      return h('div', { class: 'row ss-mrow' }, dotted(u, n, 38),
+        h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') }), h('span', { class: 'ss-chips' }, rankTag(s, u), heldRoles(s, u).map(r => roleChip(s, r)))),
+        (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? h('button', { class: 'ghost sm', type: 'button', text: 'Rollen', onclick: () => { ssView.sub = { kind: 'mroles', id: u }; renderSS(); } }) : null,
+        act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: async () => {
+          if (!confirm(`${n} uit de server zetten?`)) return;
+          await upd(s, { members: arrayRemove(u), [`mroles.${u}`]: deleteField() }, n + ' is uit de server gezet.');
+        } }) : null);
+    }));
+    if (!uids.length) box.replaceChildren(h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Geen leden.' }));
+  };
+  fillRows();
+  return h('div', {}, h('span', { class: 'set-lbl', text: `Leden (${s.members.length})` }), search, box,
+    s.members.length > 150 && !q ? h('p', { class: 'hint', text: 'De eerste 150 leden worden getoond; gebruik het zoekveld voor de rest.' }) : null);
+}
+function ssMemberRoles(s, uid) {
+  const n = NAME[uid] || PROF[uid]?.username || 'lid', mine = topPos(s, S.me.uid), iAmAdmin = hasPerm(s, 'admin');
+  const have = new Set(heldRoles(s, uid));
+  const avail = Object.entries(s.roles || {}).filter(([id, r]) => id !== 'everyone' && (srvSuper(s) || (r.pos || 0) < mine) && (iAmAdmin || !(r.perms || []).includes('admin')))
+    .sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0));
+  return h('div', {}, h('span', { class: 'set-lbl', text: 'Rollen van ' + n }),
+    avail.length ? avail.map(([id, r]) => tgl(r.name, (r.perms || []).length + ' rechten', have.has(id), async (on) => {
+      on ? have.add(id) : have.delete(id);
+      const list = [...have, ...heldRoles(s, uid).filter(x => !avail.some(a => a[0] === x))];
+      await upd(s, { [`mroles.${uid}`]: list.length ? [...new Set(list)] : deleteField() });
+    })) : h('p', { class: 'hint', text: 'Er zijn geen rollen die jij mag toewijzen.' }));
+}
+
+
+/* =====================  online / inactief / offline  =====================
+   - presence/{uid}          { state, lastSeen }   publiek leesbaar voor ingelogde gebruikers (per uid, niet opvraagbaar als lijst)
+   - presenceSettings/{uid}  { mode, until }       alleen jijzelf (handmatige status, until = 0 betekent voor altijd)
+   Schrijven gebeurt zuinig: alleen bij een echte statuswijziging (met minimale tussentijd) of als hartslag. */
+const HEARTBEAT = IS_MOBILE ? 60000 : 120000;   // pc: elke 2 min een hartslag; telefoon elke minuut (de pushserver slaat een push over zolang de app open staat: hartslag < 100 s oud)
+const MIN_GAP   = 20000;    // nooit vaker dan 1 write per 20 s (rules staan 15 s toe)
+const STALE     = 270000;   // geen hartslag in 4,5 min -> bij anderen offline
+const PEER_TTL  = 190000;   // andere tabbladen van jezelf (zelfde browser)
+// v0.14: op de pc tel je ook als "weg" zodra je 5 minuten niets doet (muis, toetsen, scrollen), ook al blijft het tabblad open staan.
+// Daardoor krijg je dan weer meldingen op je telefoon (de pushserver kijkt alleen of je pc 'online' is) en zien vrienden je als inactief.
+// Niet op de telefoon: daar blijft "app open" gelden, anders krijg je dubbele meldingen.
+const IDLE_AFTER = IS_MOBILE ? Infinity : 5 * 60000;
+const LABEL = { online: 'Online', idle: 'Inactief', dnd: 'Niet storen', offline: 'Offline' };
+const MODES = [
+  ['auto', 'Online', 'Automatisch: online als je de site bekijkt, inactief op de achtergrond'],
+  ['idle', 'Inactief', 'Je staat als inactief, ook als je de site bekijkt'],
+  ['dnd', 'Niet storen', 'Anderen zien dat je even niet gestoord wilt worden'],
+  ['invisible', 'Onzichtbaar', 'Je lijkt offline voor anderen']
+];
+const DURS = [[15, '15 minuten'], [60, '1 uur'], [480, '8 uur'], [1440, '24 uur'], [0, 'Voor altijd']];
+const MODE_KEYS = new Set(MODES.map(m => m[0]));
+
+const P = { data: {}, mob: {}, unsub: {} };   // presence van anderen: data = pc (presence/<uid>), mob = telefoon (presence/<uid>_m)
+const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijst)
+const pres = {
+  on: false, id: '', settings: { mode: 'auto', until: 0 }, peers: new Map(),
+  published: null, lastAt: 0, fails: 0, timer: 0, ping: 0, tick: 0, bc: null, unsubSet: null, lastInput: 0, lastVis: null
+};
+let membersView = null, watchT = 0;
+
+/* --- eigen handmatige status --- */
+function activeManual() {
+  const s = pres.settings;
+  if (!s || !MODE_KEYS.has(s.mode) || s.mode === 'auto') return null;
+  if (s.until && s.until <= Date.now()) return null;   // verlopen -> weer automatisch
+  return s.mode;
+}
+const manualState = () => { const m = activeManual(); return m === 'invisible' ? 'offline' : m; };
+const manualExpiry = () => (activeManual() && pres.settings.until) || 0;
+
+/* --- weergave --- */
+const RANK = { online: 0, dnd: 1, idle: 2, offline: 3 };
+function docState(p) {
+  if (!p || p.state === 'offline') return 'offline';
+  const ls = p.lastSeen?.toMillis?.();
+  if (ls && Date.now() - ls > STALE) return 'offline';
+  return p.state;
+}
+function presState(uid) {
+  if (uid === S.me?.uid) return manualState() || 'online';
+  const a = docState(P.data[uid]), b = docState(P.mob[uid]);
+  return RANK[b] < RANK[a] ? b : a;
+}
+// 'mobile' als de beste status van een telefoon komt (en niet van een pc)
+function presDevice(uid) {
+  if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : 'desktop';
+  return RANK[docState(P.mob[uid])] < RANK[docState(P.data[uid])] ? 'mobile' : 'desktop';
+}
+function setDot(d) {
+  const uid = d.dataset.uid, st = presState(uid);
+  d.className = 'dot s-' + st;
+  d.dataset.dev = st !== 'offline' && presDevice(uid) === 'mobile' ? 'mobile' : '';   // telefoon-icoontje i.p.v. bolletje
+}
+const sIcon = (st) => h('i', { class: 'sdot s-' + st });   // simpel gekleurd rondje
+function pbadge(uid) { const st = presState(uid); return h('span', { class: 'pbadge s-' + st, 'data-uid': uid, text: LABEL[st] }); }
+const ownLabel = () => activeManual() === 'invisible' ? 'Onzichtbaar' : LABEL[presState(S.me.uid)];
+const PRES_CAP = 40;   // zoveel leden van één server volg je live (status); daarboven geen aantal online (scheelt veel Firestore-lezingen)
+function srvMetaText(s) {
+  const n = s.members.length, base = `${n} ${n === 1 ? 'lid' : 'leden'}`;
+  return n > PRES_CAP ? base : `${base} · ${s.members.filter(u => presState(u) !== 'offline').length} online`;
+}
+function renderPresence() {
+  if (!S.me) return;
+  document.querySelectorAll('.dot[data-uid]').forEach(setDot);
+  for (const sel of ['.pbadge', '.plabel']) {
+    document.querySelectorAll(sel + '[data-uid]').forEach(el => {
+      const st = presState(el.dataset.uid);
+      el.className = sel.slice(1) + ' s-' + st; el.textContent = LABEL[st];
+    });
+  }
+  const pill = $('#statusBtn');
+  if (pill) {
+    pill.replaceChildren(sIcon(presState(S.me.uid)), ownLabel());
+    pill.title = statusSummary();
+  }
+  const c = S.chat;
+  if (c?.type === 'dm') {
+    const el = $('#peerStatus'), i = dmInfo(c.id);
+    if (el && i) {
+      const st = presState(i.uid);
+      el.replaceChildren(sIcon(st), [LABEL[st], el.dataset.st].filter(Boolean).join(' · '));
+    }
+  } else if (c?.type === 'server') {
+    const el = $('#srvMeta'), s = serverInfo(c.id);
+    if (el && s) el.textContent = srvMetaText(s);
+  }
+  membersView?.render();
+  LFM.paintAll();
+}
+
+/* --- presence van anderen volgen: vrienden + de leden van de server die je nu open hebt --- */
+function scheduleWatch() { clearTimeout(watchT); watchT = setTimeout(syncPresenceWatch, 0); }
+function syncPresenceWatch() {
+  if (!S.me) return;
+  const want = new Set(accepted().map(otherId));
+  if (S.chat?.type === 'server') {
+    const sv = serverInfo(S.chat.id);
+    if (sv) {
+      // Elk gevolgd lid kost 3 luisteraars (+ een lezing bij elke hartslag). Kleine server: iedereen. Grote server: alleen wie je nu
+      // ziet (schrijvers van de geladen berichten), aangevuld tot PRES_CAP.
+      if (sv.members.length <= PRES_CAP) sv.members.forEach(u => want.add(u));
+      else {
+        const pick = new Set(Object.values(S.chat.byId || {}).map(m => m.uid).filter(u => sv.members.includes(u)));
+        for (const u of sv.members) { if (pick.size >= PRES_CAP) break; pick.add(u); }
+        [...pick].slice(0, PRES_CAP).forEach(u => want.add(u));
+      }
+    }
+  }
+  want.delete(S.me.uid);
+  for (const u of Object.keys(P.unsub)) {
+    if (!want.has(u)) { P.unsub[u](); delete P.unsub[u]; delete P.data[u]; delete P.mob[u]; }
+  }
+  for (const u of want) {
+    if (P.unsub[u]) continue;
+    const offP = onSnapshot(doc(db, 'presence', u),
+      s => { P.data[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+    const offM = onSnapshot(doc(db, 'presence', u + '_m'),
+      s => { P.mob[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+    const offU = onSnapshot(doc(db, 'users', u),
+      s => { PROF[u] = s.exists() ? s.data() : null; onProfChange(u); }, () => {});
+    P.unsub[u] = () => { offP(); offM(); offU(); };
+  }
+  renderPresence();
+}
+
+/* --- eigen status publiceren (alleen de "leider"-tab schrijft, zodat meerdere tabs elkaar niet tegenwerken) --- */
+const isVisible = () => document.visibilityState === 'visible';
+const userIdle = () => Date.now() - pres.lastInput > IDLE_AFTER;
+const isActive = () => isVisible() && !userIdle();   // zichtbaar én recent iets gedaan
+function announce() { pres.bc?.postMessage({ id: pres.id, vis: isActive() }); }
+// invoer van de gebruiker: was je 'weg', dan meteen weer online
+let lastInputAt = 0;
+function onInput() {
+  const now = Date.now();
+  if (now - lastInputAt < 1000) return;   // niet op elke muisbeweging rekenen
+  lastInputAt = now;
+  const wasIdle = userIdle();
+  pres.lastInput = now;
+  if (wasIdle) { announce(); reconcile(); renderPresence(); liveActive(); }
+}
+const INPUT_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'focus'];
+function onPeer(e) {
+  const m = e.data;
+  if (!m?.id || m.id === pres.id) return;
+  if (m.bye) pres.peers.delete(m.id);
+  else {
+    const isNew = !pres.peers.has(m.id);
+    pres.peers.set(m.id, { vis: !!m.vis, t: Date.now() });
+    if (isNew) announce();
+  }
+  reconcile();
+}
+
+async function writeState(state) {
+  pres.published = state; pres.lastAt = Date.now();
+  try {
+    await setDoc(doc(db, 'presence', S.me.uid + (IS_MOBILE ? '_m' : '')), { state, lastSeen: serverTimestamp() });
+    pres.fails = 0;
+  } catch (e) {
+    console.error(e);
+    pres.published = null; pres.fails++;
+    if (pres.fails === 3) toast(fbErr(e));
+    reconcile();   // opnieuw proberen na de minimale tussentijd
+  }
+}
+
+function reconcile() {
+  clearTimeout(pres.timer);
+  if (!pres.on || !S.me) return;
+  const now = Date.now(), vis = isActive();
+  if (vis !== pres.lastVis) { pres.lastVis = vis; announce(); }
+  const live = [...pres.peers].filter(([, p]) => now - p.t < PEER_TTL);
+  const anyVis = vis || live.some(([, p]) => p.vis);
+  const pool = anyVis
+    ? [...(vis ? [pres.id] : []), ...live.filter(([, p]) => p.vis).map(([id]) => id)]
+    : [pres.id, ...live.map(([id]) => id)];
+  if (pool.sort()[0] !== pres.id) {                      // een andere tab regelt het schrijven
+    pres.published = null;
+    pres.timer = setTimeout(reconcile, 60000);
+    return;
+  }
+  const state = manualState() || (anyVis ? 'online' : 'idle');
+  const gap = pres.fails >= 3 ? HEARTBEAT : MIN_GAP;
+  let wait;
+  if (state !== pres.published) wait = pres.lastAt + gap - now;              // echte wijziging
+  else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
+  else wait = pres.lastAt + HEARTBEAT - now;                                  // hartslag
+  if (wait <= 0) { writeState(state); wait = state === 'offline' ? Infinity : HEARTBEAT; }
+  if (vis && IDLE_AFTER < Infinity) wait = Math.min(wait, pres.lastInput + IDLE_AFTER - now + 100);   // op dat moment word je 'inactief'
+  const exp = manualExpiry();
+  if (exp) wait = Math.min(wait, exp - now + 100);                            // handmatige status verloopt
+  if (wait < Infinity) pres.timer = setTimeout(reconcile, Math.max(wait, 500));
+}
+
+const onVis = () => { const wasIdle = userIdle(); if (isVisible()) pres.lastInput = Date.now(); announce(); reconcile(); renderPresence(); if (IS_MOBILE || wasIdle) liveActive(); else liveBeat(); };
+const onHide = () => pres.bc?.postMessage({ id: pres.id, bye: true });
+const onShow = (e) => { if (e.persisted) { pres.published = null; announce(); reconcile(); } };
+
+function startPresence() {
+  if (pres.on || !S.me) return;
+  Object.assign(pres, {
+    on: true, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    settings: { mode: 'auto', until: 0 }, peers: new Map(), published: null, lastAt: 0, fails: 0, lastInput: Date.now(), lastVis: null
+  });
+  if (IDLE_AFTER < Infinity) for (const ev of INPUT_EVENTS) window.addEventListener(ev, onInput, { passive: true, capture: true });
+  try { pres.bc = new BroadcastChannel('infinitum-presence-' + S.me.uid); pres.bc.onmessage = onPeer; }
+  catch { pres.bc = null; }
+  // pas schrijven nadat je instellingen binnen zijn (anders zou "onzichtbaar" even als online lekken)
+  pres.unsubSet = onSnapshot(doc(db, 'presenceSettings', S.me.uid),
+    s => { pres.settings = s.data() || { mode: 'auto', until: 0 }; renderPresence(); reconcile(); },
+    () => reconcile());
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('pagehide', onHide);
+  window.addEventListener('pageshow', onShow);
+  announce();
+  liveStart();
+  pres.ping = setInterval(announce, 60000);
+  pres.tick = setInterval(renderPresence, 30000);        // verlopen hartslagen -> offline tonen
+}
+
+function stopPresence() {
+  liveStop();
+  pres.on = false;
+  clearTimeout(pres.timer); clearInterval(pres.ping); clearInterval(pres.tick);
+  for (const ev of INPUT_EVENTS) window.removeEventListener(ev, onInput, { capture: true });
+  document.removeEventListener('visibilitychange', onVis);
+  window.removeEventListener('pagehide', onHide);
+  window.removeEventListener('pageshow', onShow);
+  onHide();
+  try { pres.bc?.close(); } catch {}
+  pres.bc = null; pres.peers = new Map();
+  pres.unsubSet?.(); pres.unsubSet = null;
+  clearTimeout(watchT);
+  for (const u of Object.keys(P.unsub)) { P.unsub[u](); delete P.unsub[u]; }
+  P.data = {}; P.mob = {};
+  for (const k of Object.keys(NAME)) delete NAME[k];
+  membersView = null;
+}
+
+/* =====================  zit je achter je pc of in de app? (v0.14)  =====================
+   Los van je status (online, onzichtbaar, niet storen...) schrijft elk toestel in liveness/<uid> een eigen hartslag.
+   De pushserver (worker.js / functions) stuurt géén melding naar je telefoon zolang je achter je pc zit (app open, laatste 5 min iets gedaan)
+   of zolang je in de app op je telefoon zit; dus ook niet als je op onzichtbaar/offline staat. Ga je van je pc af (5 min niets doen),
+   dan krijg je op je telefoon één melding met het aantal ongelezen berichten dat nog openstaat.
+   Een pc die uit gaat of in slaapstand komt kan dat niet melden: de hartslag verloopt dan na 4,5 min en meldingen komen weer gewoon binnen. */
+const LIVE = { on: false, last: 0, timer: 0, away: false, tm: 0 };
+const unreadTotal = () => {
+  let n = 0;
+  for (const x of Object.values(UNREAD.ids)) n += x?.size || 0;
+  for (const x of Object.values(SU.ids)) n += x?.size || 0;
+  return n;
+};
+function liveBeat(force = false) {
+  if (!LIVE.on || !S.me) return;
+  clearTimeout(LIVE.timer);
+  const now = Date.now(), gap = now - LIVE.last;
+  if (gap < 16000) { LIVE.timer = setTimeout(() => liveBeat(force), 16000 - gap + 200); return; }   // regels: max. 1 write per 15 s
+  LIVE.last = now;
+  const away = !IS_MOBILE && userIdle();
+  setDoc(doc(db, 'liveness', S.me.uid), IS_MOBILE ? { phAt: serverTimestamp(), phVis: isVisible() } : { pcAt: serverTimestamp(), pcAway: away }, { merge: true }).catch(() => {});
+  if (!away) sparksSeen();
+  if (!IS_MOBILE && away && !LIVE.away) {   // net van je pc af: één melding op je telefoon met wat er nog openstaat
+    LIVE.away = true;
+    const n = unreadTotal();
+    if (n > 0 && CFG.notif.pcQuiet !== false && manualState() !== 'dnd') pushPing({ type: 'digest', n });
+  }
+  // volgende hartslag, of het moment waarop je 'weg' bent
+  let wait = HEARTBEAT;
+  if (!IS_MOBILE && !away) wait = Math.min(wait, pres.lastInput + IDLE_AFTER - now + 500);
+  LIVE.timer = setTimeout(() => liveBeat(), Math.max(wait, 1000));
+}
+function liveActive() {   // aangeroepen bij invoer na een pauze en als het tabblad zichtbaar wordt
+  if (!LIVE.on) return;
+  LIVE.away = false;
+  liveBeat(true);
+}
+function liveStart() { LIVE.on = true; LIVE.away = false; LIVE.last = 0; liveBeat(true); }
+function liveStop() { LIVE.on = false; clearTimeout(LIVE.timer); LIVE.timer = 0; }
+
+async function presenceGoOffline() {
+  if (!pres.on || !S.me) return;
+  const uid = S.me.uid;
+  stopPresence();
+  try { await setDoc(doc(db, 'presence', uid + (IS_MOBILE ? '_m' : '')), { state: 'offline', lastSeen: serverTimestamp() }); } catch {}
+  try { await setDoc(doc(db, 'liveness', uid), IS_MOBILE ? { phAt: serverTimestamp(), phVis: false } : { pcAt: serverTimestamp(), pcAway: true }, { merge: true }); } catch {}
+  try { await updateDoc(doc(db, 'sparks', uid), { last_online_at: serverTimestamp() }); } catch {}
+}
+
+/* --- eigen status kiezen (klik op je avatar linksboven) --- */
+function statusSummary() {
+  const m = activeManual();
+  if (!m) return 'Nu: automatisch (online als je de site bekijkt, inactief op de achtergrond).';
+  const u = pres.settings.until, name = MODES.find(x => x[0] === m)[1];
+  if (!u) return `Nu: ${name}, voor altijd.`;
+  const d = new Date(u);
+  return `Nu: ${name} tot ${dayKey(d) === dayKey(new Date()) ? '' : 'morgen '}${tf.format(d)}.`;
+}
+
+function openStatusPicker() {
+  if (!S.me) return;
+  let sel = activeManual() || 'auto';
+  const list = h('div');
+  const select = h('select', { class: 'inp' }, ...DURS.map(([m, t]) => h('option', { value: m, text: t })));
+  select.value = '60';
+  const durRow = h('label', { class: 'field' }, h('span', { text: 'Hoelang?' }), select);
+  const err = h('p', { class: 'err' });
+  const render = () => {
+    list.replaceChildren(...MODES.map(([k, t, d]) => h('button', {
+      class: 'item' + (sel === k ? ' active' : ''), type: 'button', onclick: () => { sel = k; render(); }
+    },
+      sIcon(k === 'auto' ? 'online' : k === 'invisible' ? 'offline' : k),
+      h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })))));
+    durRow.hidden = sel === 'auto';
+  };
+  const go = async () => {
+    const mins = +select.value;
+    const until = sel === 'auto' || !mins ? 0 : Date.now() + mins * 60000;
+    try { await setDoc(doc(db, 'presenceSettings', S.me.uid), { mode: sel, until }); closeDialog(); }
+    catch (e) { err.textContent = fbErr(e); }
+  };
+  openDialog(
+    h('h3', { text: 'Jouw status' }),
+    h('p', { class: 'sub', text: statusSummary() }),
+    list, durRow, err,
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Opslaan' })));
+  render();
+}
+
+// status-knop onder je naam (linksboven)
+const statusBtn = h('button', { class: 'status-pill', id: 'statusBtn', type: 'button', onclick: openStatusPicker });
+$('#meName').after(statusBtn);
+
+/* --- ledenlijst van de open server --- */
+async function nameOf(uid) {
+  if (PROF[uid]?.username) return PROF[uid].username;
+  if (NAME[uid]) return NAME[uid];
+  if (uid === S.me.uid) return S.profile?.username || 'Jij';
+  const f = accepted().find(x => x.users.includes(uid));
+  if (f?.names?.[uid]) return (NAME[uid] = f.names[uid]);
+  try { const d = await getDoc(doc(db, 'users', uid)); return (NAME[uid] = d.data()?.username || 'Onbekend'); }
+  catch { return 'Onbekend'; }
+}
+
+dlg.addEventListener('close', () => { membersView = null; plansView = null; ssView = null; });
+
+/* =====================  instellingen, meldingen & profiel  =====================
+   Instellingen (thema, achtergrond, meldingen, privacy) staan in Firestore: settings/{uid}, dus op al je apparaten hetzelfde.
+   In localStorage staat alleen een kopie van thema + achtergrond, zodat de pagina niet even in het verkeerde thema flitst.
+   Profielgegevens (foto, banner, bio, links) staan in users/{uid}. */
+const SET_KEY = 'infinitum-settings';
+// tier: 'free' = voor iedereen, 'plus' = Infinitum+ (en Prime), 'prime' = alleen Infinitum Prime
+const BGS = [
+  { id: 'cosmos',  name: 'Kosmos',        file: 'hero-background.svg', tier: 'free' },
+  { id: 'aurora',  name: 'Aurora',        file: 'bg-aurora.svg',       tier: 'free' },
+  { id: 'sunset',  name: 'Zonsondergang', file: 'bg-sunset.svg',       tier: 'free' },
+  { id: 'ocean',   name: 'Oceaan',        file: 'bg-ocean.svg',        tier: 'free' },
+  { id: 'nevel',   name: 'Nevel',         file: 'bg-nevel.svg',        tier: 'plus' },
+  { id: 'neon',    name: 'Neon Stad',     file: 'bg-neon.svg',         tier: 'plus' },
+  { id: 'bergen',  name: 'Bergen',        file: 'bg-bergen.svg',       tier: 'plus' },
+  { id: 'kristal', name: 'Kristal',       file: 'bg-kristal.svg',      tier: 'plus' },
+  { id: 'melkweg', name: 'Gouden Melkweg', file: 'bg-melkweg.svg',     tier: 'prime' },
+  { id: 'aarde',   name: 'Aarde',          file: 'bg-aarde.svg',        tier: 'prime' }
+];
+const CUSTOM_BG = { id: 'custom', name: 'Eigen achtergrond', tier: 'plus' };   // eigen upload (Infinitum+), staat als afbeelding in settings/{uid}.customBg
+const CUSTOM_KEY = 'infinitum-custombg';   // lokale kopie, zodat je eigen achtergrond direct zichtbaar is
+const CUSTOM_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const CUSTOM_MAX = 260000;
+const validCustom = (s) => typeof s === 'string' && s.length <= CUSTOM_MAX && CUSTOM_RE.test(s);
+const TIER_RANK = { free: 0, plus: 1, prime: 2 };
+const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
+const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
+// mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
+const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: 'lastfm', dc: '', lb: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
+// bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
+function mergeCfg(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const o = cloneDef();
+  if (['dark', 'light', 'system'].includes(r.theme)) o.theme = r.theme;
+  if (validCustom(r.customBg)) o.customBg = r.customBg;
+  if (r.voicefx && typeof r.voicefx === 'object' && !Array.isArray(r.voicefx)) o.voicefx = syncFx(r.voicefx);   // v1.0.19 spraak & geluid (microfoon, ruisonderdrukking)
+  if (['auto', 'on', 'off'].includes(r.perf)) o.perf = r.perf;   // v1.0.13 prestatiemodus (lichte modus)
+  if (BGS.some(b => b.id === r.bg) || (r.bg === 'custom' && o.customBg)) o.bg = r.bg;
+  if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
+  if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
+  if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
+  // v0.36 muziekstatus (Last.fm): naam, tonen aan/uit en of de koppelmelding mag verschijnen
+  if (typeof r.lastfm?.user === 'string' && /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(r.lastfm.user)) o.lastfm.user = r.lastfm.user;
+  if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
+  if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
+  if (r.lastfm?.src === 'discord' || r.lastfm?.src === 'listenbrainz' || r.lastfm?.src === 'desktop') o.lastfm.src = r.lastfm.src;   // pb59: bron (Discord/Lanyard, ListenBrainz of Last.fm)
+  if (typeof r.lastfm?.dc === 'string' && /^\d{17,20}$/.test(r.lastfm.dc)) o.lastfm.dc = r.lastfm.dc;
+  if (typeof r.lastfm?.lb === 'string' && /^[A-Za-z0-9_.\- ]{2,64}$/.test(r.lastfm.lb)) o.lastfm.lb = r.lastfm.lb;
+  if (typeof r.lastfm?.bg === 'boolean') o.lastfm.bg = r.lastfm.bg;   // v0.36: muziek ook tonen als ik offline ben (standaard uit)
+  for (const k of Object.keys(o.notif)) if (typeof r.notif?.[k] === 'boolean') o.notif[k] = r.notif[k];
+  return o;
+}
+const CFG = (() => {
+  try {
+    const r = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
+    r.customBg = localStorage.getItem(CUSTOM_KEY) || '';
+    r.perf = localStorage.getItem('infinitum-perf') || 'auto';   // lokale kopie van de prestatiekeuze
+    return mergeCfg(r);
+  } catch { return cloneDef(); }
+})();
+function resetPrivateCfg() { const d = cloneDef(); CFG.profileClick = d.profileClick; CFG.privacy = d.privacy; CFG.notif = d.notif; CFG.lastfm = d.lastfm; CFG.voicefx = d.voicefx; }
+
+const cacheLook = () => {
+  try { localStorage.setItem(SET_KEY, JSON.stringify({ theme: CFG.theme, bg: CFG.bg })); } catch {}
+  try { CFG.perf === 'auto' ? localStorage.removeItem('infinitum-perf') : localStorage.setItem('infinitum-perf', CFG.perf); } catch {}   // index.html leest dit meteen bij het laden
+  try { CFG.customBg ? localStorage.setItem(CUSTOM_KEY, CFG.customBg) : localStorage.removeItem(CUSTOM_KEY); } catch {}
+};
+let setTimer = 0;
+function saveSetNow() {
+  clearTimeout(setTimer); setTimer = 0;
+  if (S.profile && !bgAllowed(CFG.bg)) CFG.bg = 'cosmos';   // abonnement weg? Dan terug naar een gratis achtergrond
+  cacheLook();
+  if (!S.me) return;
+  const data = {
+    theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
+    privacy: { readReceipts: CFG.privacy.readReceipts }, notif: { ...CFG.notif }
+  };
+  if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
+  if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
+  if (CFG.lastfm.user || CFG.lastfm.dc || CFG.lastfm.lb || CFG.lastfm.src === 'desktop' || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) {
+    data.lastfm = { user: CFG.lastfm.user, show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: !!CFG.lastfm.bg };
+    // pb59: alleen meesturen als ze gebruikt worden (zo blijven oude beveiligingsregels werken voor wie Last.fm gebruikt)
+    if (CFG.lastfm.src !== 'lastfm') data.lastfm.src = CFG.lastfm.src;
+    if (CFG.lastfm.dc) data.lastfm.dc = CFG.lastfm.dc;
+    if (CFG.lastfm.lb) data.lastfm.lb = CFG.lastfm.lb;
+  }   // v0.36 (+ bg in v0.36)
+  setDoc(doc(db, 'settings', S.me.uid), data).catch(e => toast(fbErr(e)));
+}
+// wijzigingen worden even gebundeld (bespaart schrijfacties op de gratis Firebase-versie)
+const saveSet = () => { cacheLook(); clearTimeout(setTimer); setTimer = setTimeout(saveSetNow, 700); };
+// v1.0.19: elke wijziging in Instellingen -> Spraak & geluid gaat (gebundeld) naar je account; de gekozen microfoon blijft op dit toestel
+onFx((fx) => { if (!S.me) return; const v = syncFx(fx); if (JSON.stringify(v) === JSON.stringify(CFG.voicefx)) return; CFG.voicefx = v; saveSet(); });
+
+// klik op een profielfoto in de zijbalk opent het profiel (instelbaar bij Instellingen -> Profielen)
+const rrOn = () => RR.enabled && CFG.privacy.readReceipts;
+const applyProfileClick = () => { document.documentElement.dataset.pfclick = CFG.profileClick ? '1' : ''; };
+applyProfileClick();
+
+const lightMq = matchMedia('(prefers-color-scheme: light)');
+function applyAppearance() {
+  const r = document.documentElement;
+  const theme = CFG.theme === 'system' ? (lightMq.matches ? 'light' : 'dark') : CFG.theme;
+  r.dataset.theme = theme;
+  let bg = bgAllowed(CFG.bg) && (CFG.bg !== 'custom' || CFG.customBg) ? CFG.bg : 'cosmos';
+  if (bg === 'custom') r.style.setProperty('--bg-custom', `url("${CFG.customBg}")`); else r.style.removeProperty('--bg-custom');
+  r.dataset.bg = bg;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#eef0ff' : '#050816');
+}
+lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
+
+/* --- prestatiemodus (v1.0.13) ---
+   De keuze (auto / aan / uit) staat in je account (settings/{uid}.perf) en dus op al je apparaten; een lokale kopie in localStorage
+   zorgt dat index.html hem meteen toepast. 'auto' beslist per apparaat: aan bij weinig geheugen/processorkernen,
+   databesparing of "minder beweging" in het systeem. Wil je op één apparaat altijd licht draaien, kies dan 'Aan'. */
+const perfPref = () => CFG.perf;
+function perfSlow() {
+  const cn = navigator.connection || {};
+  return !!cn.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    !!(navigator.deviceMemory && navigator.deviceMemory <= 4) || !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+}
+const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
+function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; }
+function setPerfPref(v) { CFG.perf = v; saveSet(); applyPerf(); }
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyPerf);
+applyPerf();
+
+$('#settingsBtn').innerHTML = I.gear;
+$('#settingsBtn').addEventListener('click', () => {
+  // in de instellingen? Dan terug naar waar je was (tabblad + open gesprek blijven bewaard)
+  if (S.tab === 'settings') setTab(S.prevTab && S.prevTab !== 'settings' ? S.prevTab : 'dms');
+  else { S.prevTab = S.tab; setTab('settings'); }
+});
+
+/* --- meldingen --- */
+let audioCtx;
+function beep() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    [[880, 0], [1175, .11]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + d);
+      g.gain.linearRampToValueAtTime(.12, t + d + .01);
+      g.gain.exponentialRampToValueAtTime(.001, t + d + .22);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t + d); o.stop(t + d + .25);
+    });
+  } catch {}
+}
+const canDesktop = () => 'Notification' in window && Notification.permission === 'granted';
+
+/* Zit je op de pc (online, recente hartslag in presence/<uid>)? Dan houdt de telefoon zich stil (instelbaar: Instellingen -> Meldingen).
+   De pushserver (worker.js / functions) doet hetzelfde voor pushmeldingen; dit stuk is voor meldingen die de app zelf toont. */
+const PCQ = { unsub: null, data: null };
+const pcActive = () => {
+  const d = PCQ.data, t = d?.pcAt?.toMillis?.() || 0;
+  return !!d && !d.pcAway && Date.now() - t < 270000;   // pc open en de laatste 5 min iets gedaan, ongeacht je status
+};
+function syncPcWatch() {
+  const want = !!S.me && IS_MOBILE && CFG.notif.pcQuiet !== false;
+  if (want && !PCQ.unsub) PCQ.unsub = onSnapshot(doc(db, 'liveness', S.me.uid), s => { PCQ.data = s.exists() ? s.data() : null; }, () => {});
+  else if (!want && PCQ.unsub) { PCQ.unsub(); PCQ.unsub = null; PCQ.data = null; }
+}
+const phoneQuiet = () => IS_MOBILE && CFG.notif.pcQuiet !== false && pcActive();
+
+// kind: 'dm' | 'server' | 'requests'. Bij "Niet storen" komt er niets binnen.
+// meldingsicoon: profielfoto van de afzender, anders een gekleurde vlak met zijn/haar letter (net als in de app), anders het logo.
+// Altijd met dezelfde afgeronde hoeken als de avatars in de app (.avatar: 30%).
+const NOTIF_LOGO = 'assets/icons/icon-192.png';
+async function notifIcon(from) {
+  try {
+    if (!from || !from.uid) return NOTIF_LOGO;
+    const N = 128, r = N * 0.3;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.beginPath(); g.moveTo(r, 0); g.arcTo(N, 0, N, N, r); g.arcTo(N, N, 0, N, r); g.arcTo(0, N, 0, 0, r); g.arcTo(0, 0, N, 0, r); g.closePath(); g.clip();
+    const pic = safeImg(PROF[from.uid]?.avatar);
+    if (pic) {
+      const img = new Image(); img.src = pic; await img.decode();
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, N, N);
+    } else {
+      if (!(from.uid in PROF)) loadProfiles([from.uid]);   // voor de volgende melding
+      const hu = hash(from.uid) % 360, gr = g.createLinearGradient(0, 0, N, N);
+      gr.addColorStop(0, `hsl(${hu} 80% 62%)`); gr.addColorStop(1, `hsl(${(hu + 70) % 360} 80% 52%)`);
+      g.fillStyle = gr; g.fillRect(0, 0, N, N);
+      g.fillStyle = '#fff'; g.font = '700 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(letterOf(from.name), N / 2, N / 2 + 3);
+    }
+    return c.toDataURL('image/png');
+  } catch { return NOTIF_LOGO; }
+}
+function notify(kind, title, body, go, open = '', from = null) {
+  if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
+  if (CFG.notif.sound) beep();
+  const text = CFG.notif.preview ? body : 'Nieuw bericht';
+  if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
+  if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
+    const opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
+    (async () => {
+      opts.icon = await notifIcon(from);
+      try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return; } } catch {}
+      try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
+    })();
+  }
+}
+function checkNewRequests() {
+  if (!S.me) return;
+  const inc = incoming();
+  if (S.reqSeen) {
+    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), 'wil vrienden worden', () => setTab('friends'), 'requests', { uid: otherId(f), name: otherName(f) });
+  }
+  S.reqSeen = new Set(inc.map(f => f.id));
+}
+async function showSwNotification(title, body, open = '', tag = 'infinitum-test') {
+  const reg = await navigator.serviceWorker?.ready;
+  if (!reg?.showNotification) throw new Error('Geen service worker');
+  await reg.showNotification(title, { body, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png', tag, data: { open } });
+}
+async function testNotify() {
+  if (CFG.notif.sound) beep();
+  if (!canDesktop()) { toast('Zo zien je meldingen eruit. (Zet bureaubladmeldingen of pushmeldingen aan om ook echte meldingen te krijgen.)'); return; }
+  try { await showSwNotification(myTier().name, 'Zo zien je meldingen eruit.'); }
+  catch (e) { console.warn(e); try { new Notification(myTier().name, { body: 'Zo zien je meldingen eruit.', icon: myTier().icon }); } catch { toast('Melding tonen mislukt.'); } }
+}
+const permText = () => !('Notification' in window) ? 'Je browser ondersteunt geen bureaubladmeldingen.'
+  : Notification.permission === 'denied' ? 'Meldingen zijn geblokkeerd in je browser. Sta ze toe via het slotje naast de adresbalk.'
+  : Notification.permission === 'granted' ? 'De browser geeft toestemming voor bureaubladmeldingen.'
+  : 'De browser vraagt toestemming zodra je bureaubladmeldingen aanzet.';
+
+/* --- webapp installeren + pushmeldingen (ook als de app dicht is of je telefoon op slot zit) ---
+   Per toestel: een FCM-token in Firestore -> pushTokens/<token> { uid, ua, updatedAt }. De Cloud Function (map functions/)
+   stuurt daar een bericht naartoe bij een nieuw bericht, vriendschapsverzoek of melding. */
+
+// Vraagt de push-dienst (Cloudflare Worker) een melding te sturen. Mislukt dit, dan merkt de gebruiker er niets van.
+async function pushPing(payload) {
+  if (!PUSH_URL || !auth.currentUser) return null;
+  try {
+    const idt = await auth.currentUser.getIdToken();
+    const r = await fetch(PUSH_URL.replace(/\/$/, '') + '/notify', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idt },
+      body: JSON.stringify(BACKEND === 'pocketbase' ? { ...payload, backend: 'pocketbase' } : payload)   // stap 10: de Worker leest dan PocketBase
+    });
+    return await r.json().catch(() => null);
+  } catch (e) { console.warn('Pushmelding aanvragen mislukt:', e); return null; }
+}
+const PUSH_FLAG = 'infinitum-push';
+const PUSH = { token: '', busy: false };
+const pushReady = () => !!VAPID_KEY;
+
+async function pushRegister() {
+  const reg = await navigator.serviceWorker.ready;
+  const token = await getToken(getMessaging(fbApp), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  if (!token) throw new Error('Geen pushtoken ontvangen.');
+  await setDoc(doc(db, 'pushTokens', token), { uid: S.me.uid, ua: navigator.userAgent.slice(0, 120), updatedAt: serverTimestamp() });
+  PUSH.token = token;
+  try { localStorage.setItem(PUSH_FLAG, token); } catch {}
+  return token;
+}
+async function pushEnable() {
+  if (!pushReady()) throw new Error('Pushmeldingen zijn nog niet ingesteld (VAPID-sleutel ontbreekt in js/firebase.js).');
+  if (!(await pushSupported())) throw new Error(isIOS() && !isStandalone()
+    ? 'Op iPhone/iPad werken pushmeldingen alleen als je Infinitum eerst op je beginscherm zet (Deel → Zet op beginscherm).'
+    : 'Deze browser ondersteunt geen pushmeldingen.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Toestemming geweigerd. Sta meldingen toe in de instellingen van je browser of telefoon.');
+  await pushRegister();
+  CFG.notif.desktop = true; saveSet();
+}
+async function pushDisable() {
+  const token = PUSH.token || localStorage.getItem(PUSH_FLAG) || '';
+  try { if (token) await deleteDoc(doc(db, 'pushTokens', token)); } catch {}
+  try { await deleteToken(getMessaging(fbApp)); } catch {}
+  PUSH.token = ''; try { localStorage.removeItem(PUSH_FLAG); } catch {}
+}
+// bij uitloggen: dit toestel koppelt los van dit account (token blijft bestaan voor de volgende login)
+async function pushDetach() {
+  const token = PUSH.token || localStorage.getItem(PUSH_FLAG) || '';
+  if (!token || !S.me) return;
+  try { await deleteDoc(doc(db, 'pushTokens', token)); } catch {}
+}
+// bij elke start: token vernieuwen en aan het huidige account koppelen
+async function pushRefresh() {
+  try {
+    if (!pushReady() || !localStorage.getItem(PUSH_FLAG) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!(await pushSupported())) return;
+    await pushRegister();
+  } catch (e) { console.warn('Push vernieuwen mislukt:', e); }
+}
+
+// naar een gesprek e.d. springen vanuit een melding ("dm:<id>", "server:<id>", "inbox", "requests", "admin")
+let pendingOpen = (() => {
+  try { const q = new URLSearchParams(location.search).get('open'); if (q) { history.replaceState(null, '', location.pathname); return q; } } catch {}
+  return '';
+})();
+function applyOpen(target = pendingOpen, tries = 0) {
+  if (!target || !S.me) return;
+  pendingOpen = '';
+  const [kind, id, cid] = String(target).split(':');
+  if (kind === 'dm' || kind === 'server') {
+    const ready = kind === 'dm' ? !!dmInfo(id) : !!serverInfo(id);
+    if (!ready) { if (tries < 12) setTimeout(() => applyOpen(target, tries + 1), 400); return; }
+    if (kind === 'dm') S.activeDm = id; else { S.activeServer = id; S.activeChannel = cid || null; }
+    S.tab = kind === 'dm' ? 'dms' : 'servers'; renderTabs(); renderSidebar(true); showMain();
+  } else if (kind === 'inbox') { goPage('inbox'); setView('main'); }
+  else if (kind === 'requests') setTab('friends');
+  else if (kind === 'streakr') setTab('streakr');
+  else if (kind === 'admin') { goPage('admin', 'requests'); setView('main'); }
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') { pendingOpen = e.data.open || ''; applyOpen(); } });
+
+const INSTALL_VID = 'https://infinitum-chat.github.io/vids/installeren.html';   // uitlegvideo bij "Installeer Infinitum als app"
+function appItem(item) {
+  const box = h('div', { class: 'app-card' });
+  const tx = h('div', { class: 'tog-text' });
+  const vidBtn = () => h('button', { class: 'ghost sm app-vid', type: 'button', text: 'Bekijk de uitleg (video)', onclick: () => openIntro(INSTALL_VID, false, 'Uitleg: Infinitum installeren') });
+  const ios = isIOS();
+  if (isStandalone()) {
+    tx.append(h('b', { text: 'Infinitum is geïnstalleerd' }), h('small', { text: 'Je gebruikt Infinitum als app op dit toestel.' }));
+    box.append(tx);
+  } else if (INST.ev) {
+    tx.append(h('b', { text: 'Installeer Infinitum als app' }), h('small', { text: 'Eigen icoon op je beginscherm, schermvullend en met pushmeldingen.' }), vidBtn());
+    box.append(tx, h('button', { class: 'glow sm', type: 'button', text: 'Installeren', onclick: async () => {
+      const ev = INST.ev; if (!ev) return;
+      ev.prompt(); try { await ev.userChoice; } catch {}
+      INST.ev = null; renderSettings();
+    } }));
+  } else {
+    tx.append(h('b', { text: 'Installeer Infinitum als app' }), h('small', { text: 'Eigen icoon op je beginscherm, schermvullend en met pushmeldingen.' }),
+      h('ol', { class: 'app-steps' },
+        ios
+          ? [h('li', {}, 'Open deze site in ', h('b', { text: 'Safari' }), '.'), h('li', {}, 'Tik op ', h('b', { text: 'Deel' }), ' (vierkantje met pijl).'), h('li', {}, 'Kies ', h('b', { text: 'Zet op beginscherm' }), ' en tik op Voeg toe.')]
+          : [h('li', {}, 'Open het menu van je browser (', h('b', { text: '⋮' }), ').'), h('li', {}, 'Kies ', h('b', { text: 'App installeren' }), ' of ', h('b', { text: 'Toevoegen aan startscherm' }), '.')]),
+      vidBtn());
+    box.append(tx);
+  }
+  return item('app installeren beginscherm download telefoon', true, box);
+}
+
+function pushItem(item, permNote) {
+  const cb = h('input', { type: 'checkbox' });
+  const small = h('small', { text: 'Krijg een melding bij nieuwe berichten, ook als Infinitum dicht is of je scherm op slot zit. Geldt alleen voor dit toestel.' });
+  const note = h('p', { class: 'perm-note' });
+  const on = !!localStorage.getItem(PUSH_FLAG) && 'Notification' in window && Notification.permission === 'granted';
+  cb.checked = on;
+  if (!pushReady()) note.textContent = 'Nog niet ingesteld: de beheerder moet eerst de VAPID-sleutel in js/firebase.js plakken (zie README).';
+  else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie hierboven).';
+  cb.addEventListener('change', async () => {
+    if (PUSH.busy) { cb.checked = !cb.checked; return; }
+    PUSH.busy = true; cb.disabled = true; note.textContent = '';
+    try {
+      if (cb.checked) { await pushEnable(); note.textContent = 'Pushmeldingen staan aan op dit toestel.'; }
+      else { await pushDisable(); note.textContent = 'Pushmeldingen staan uit op dit toestel.'; }
+    } catch (e) { cb.checked = !cb.checked; note.textContent = e?.message || 'Er ging iets mis.'; }
+    finally { PUSH.busy = false; cb.disabled = false; }
+  });
+  const row = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Pushmeldingen op dit toestel' }), small), cb, h('i'));
+  const test = h('button', { class: 'ghost sm', type: 'button', text: 'Testpush via de server sturen', onclick: async () => {
+    if (!PUSH.token && !localStorage.getItem(PUSH_FLAG)) { note.textContent = 'Zet eerst pushmeldingen aan.'; return; }
+    if (!PUSH_URL) { note.textContent = 'De pushserver is nog niet ingesteld: de beheerder moet PUSH_URL in js/firebase.js invullen.'; return; }
+    note.textContent = 'Bezig…';
+    const r = await pushPing({ type: 'test' });
+    if (!r) note.textContent = 'Geen antwoord van de pushserver. Controleer PUSH_URL en of de Worker draait.';
+    else if (!r.ok) note.textContent = 'Niet verstuurd: ' + (r.reason || 'onbekende reden');
+    else note.textContent = `Testpush onderweg naar ${r.tokens} toestel${r.tokens === 1 ? '' : 'len'}: je krijgt hem binnen een paar seconden. Sluit de app of vergrendel je scherm voor de echte test.`;
+  } });
+  return item('push meldingen notificaties telefoon achtergrond app test', false, row, note, test);
+}
+
+/* --- achtergronden: popup met meer, upgrade-vraag en eigen upload --- */
+function askUpgrade(tier, what) {
+  const t = TIERS[tier];
+  openDialog(
+    h('h3', { text: `${t.name} nodig` }),
+    h('p', { class: 'sub', text: `${what} is er voor leden met ${t.name}. Bekijk de abonnementen of vraag gratis een upgrade aan.` }),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
+      h('button', { class: 'glow', type: 'button', onclick: () => openPlans(), text: 'Bekijk abonnementen' })));
+}
+
+async function pickCustomBg(after) {
+  if (!tierAtLeast('plus')) { askUpgrade('plus', 'Een eigen achtergrond uploaden'); return; }
+  const file = await pickFile();
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('Kies een afbeelding (jpg, png, webp of gif).'); return; }
+  const s = await openCropper(file, 1280, 720, { maxLen: 240000, title: 'Achtergrond bijsnijden' });
+  if (!s) return;
+  CFG.customBg = s; CFG.bg = 'custom';
+  saveSet(); applyAppearance(); after?.();
+  toast('Je eigen achtergrond staat aan.');
+}
+
+function openBgPicker(after) {
+  const tiles = [];
+  const paint = () => tiles.forEach(([b, el]) => el.classList.toggle('active', CFG.bg === b.id));
+  const tile = (b) => {
+    const ok = tierAtLeast(b.tier);
+    const el = h('button', {
+      class: 'bg-opt bgp-tile' + (b.tier === 'prime' ? ' prime' : '') + (ok ? '' : ' locked'),
+      type: 'button', title: b.name, 'aria-label': b.name + (ok ? '' : ' (vergrendeld)'),
+      onclick: () => {
+        if (!bgAllowed(b.id)) { askUpgrade(b.tier, `De achtergrond "${b.name}"`); return; }
+        CFG.bg = b.id; saveSet(); applyAppearance(); paint(); after?.();
+      }
+    },
+      h('span', { class: 'bg-thumb', style: `background-image:url(assets/${b.file})` }, ok ? null : h('span', { class: 'bg-lock', html: I.lock })),
+      h('span', { class: 'bg-name' }, b.name));
+    tiles.push([b, el]);
+    return el;
+  };
+  const group = (tier, text, list, cls = '') => h('section', { class: 'bgp-group' },
+    h('p', { class: 'bgp-head' }, h('img', { src: TIERS[tier].icon, alt: '' }), h('span', { text }),
+      tierAtLeast(tier) ? null : h('span', { class: 'tier-chip', text: 'Vergrendeld' })),
+    h('div', { class: 'bg-grid bgp-grid ' + cls }, list.map(tile)));
+  openDialog(
+    h('h3', { text: 'Meer achtergronden' }),
+    h('p', { class: 'sub', text: 'Kies een ingebouwde achtergrond. Vergrendelde achtergronden horen bij een abonnement.' }),
+    group('plus', 'Infinitum+', BGS.filter(b => b.tier === 'plus')),
+    group('prime', 'Infinitum Prime', BGS.filter(b => b.tier === 'prime'), 'one'),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
+  dlg.classList.add('wide', 'bgs');
+  paint();
+}
+
+/* --- instellingenpagina --- */
+function renderSettings() {
+  const THEMES = [['dark', 'Donker', I.moon], ['light', 'Licht', I.sun], ['system', 'Systeem', I.monitor]];
+  const mark = () => {
+    themeBtns.forEach((el, i) => el.classList.toggle('active', THEMES[i][0] === CFG.theme));
+    paintBgs();
+  };
+  const themeBtns = THEMES.map(([k, t, ic]) => h('button', {
+    class: 'opt', type: 'button',
+    onclick: () => { CFG.theme = k; saveSet(); applyAppearance(); mark(); }
+  }, h('span', { class: 'opt-ic', html: ic }), t));
+
+  // prestaties (v1.0.13): bewaard in je account
+  const PERFS = [['auto', 'Automatisch'], ['on', 'Aan'], ['off', 'Uit']];
+  const perfNote = h('p', { class: 'hint' });
+  const markPerf = () => {
+    perfBtns.forEach((el, i) => el.classList.toggle('active', PERFS[i][0] === perfPref()));
+    perfNote.textContent = perfPref() === 'auto'
+      ? (perfSlow() ? 'Je apparaat lijkt wat trager: de lichte modus staat nu automatisch aan.' : 'Je apparaat lijkt snel genoeg: alle animaties staan aan.')
+      : perfPref() === 'on' ? 'Lichte modus aan: geen animaties, geen wazige vlakken en een stilstaande achtergrond.' : 'Lichte modus uit: alle animaties en effecten staan aan.';
+  };
+  const perfBtns = PERFS.map(([k, t]) => h('button', { class: 'opt', type: 'button', onclick: () => { setPerfPref(k); markPerf(); } }, t));
+  markPerf();
+
+  // de gratis achtergronden (+ je eigen upload, als je die hebt), met daaronder "meer" en "uploaden"
+  const bgGrid = h('div', { class: 'bg-grid' });
+  const bgActs = h('div', { class: 'bg-acts' });
+  const bgNote = h('p', { class: 'hint bg-note' });
+  const pick = (id) => { CFG.bg = id; saveSet(); applyAppearance(); mark(); };
+  function paintBgs() {
+    const list = BGS.filter(b => b.tier === 'free');
+    if (CFG.customBg) list.push(CUSTOM_BG);
+    bgGrid.replaceChildren(...list.map(b => h('button', {
+      class: 'bg-opt' + (CFG.bg === b.id ? ' active' : ''), type: 'button', title: b.name,
+      onclick: () => (bgAllowed(b.id) ? pick(b.id) : askUpgrade(b.tier, 'Je eigen achtergrond'))
+    }, h('span', { class: 'bg-thumb', style: b.id === 'custom' ? `background-image:url("${CFG.customBg}")` : `background-image:url(assets/${b.file})` }),
+       h('span', { class: 'bg-name', text: b.name }))));
+    const cur = bgInfo(CFG.bg);
+    bgNote.hidden = !cur || cur.tier === 'free' || cur.id === 'custom';
+    if (!bgNote.hidden) bgNote.textContent = `Gekozen: ${cur.name} (${TIERS[cur.tier].name})`;
+    bgActs.replaceChildren(
+      h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => openBgPicker(mark) },
+        h('span', { class: 'ic', html: I.palette }), 'Meer achtergronden'),
+      h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => pickCustomBg(mark) },
+        h('span', { class: 'ic', html: I.upload }), 'Eigen achtergrond uploaden',
+        h('span', { class: 'tier-chip', text: 'Plus' })),
+      CFG.customBg ? h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => {
+        CFG.customBg = ''; if (CFG.bg === 'custom') CFG.bg = 'cosmos';
+        saveSet(); applyAppearance(); mark();
+      } }, h('span', { class: 'ic', html: I.trash }), 'Eigen achtergrond verwijderen') : null);
+  }
+  paintBgs();
+
+  const permNote = h('p', { class: 'perm-note', text: permText() });
+  const tog = (key, title, desc, onChange) => {
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = !!CFG.notif[key];
+    cb.addEventListener('change', async () => {
+      if (onChange && !(await onChange(cb.checked))) { cb.checked = !cb.checked; return; }
+      CFG.notif[key] = cb.checked; saveSet();
+    });
+    return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: desc })), cb, h('i'));
+  };
+  const askDesktop = async (on) => {
+    if (!on) return true;
+    if (!('Notification' in window)) { permNote.textContent = permText(); return false; }
+    let p = Notification.permission;
+    if (p === 'default') { try { p = await Notification.requestPermission(); } catch {} }
+    permNote.textContent = permText();
+    return p === 'granted';
+  };
+
+  const profTog = (() => {
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = !!CFG.profileClick;
+    cb.addEventListener('change', () => { CFG.profileClick = cb.checked; saveSet(); applyProfileClick(); });
+    return h('label', { class: 'tog' },
+      h('span', { class: 'tog-text' },
+        h('b', { text: 'Profiel openen via de zijbalk' }),
+        h('small', { text: 'Klik op de profielfoto van een vriend in de lijst links om meteen zijn of haar profiel te openen. Uit = de foto opent gewoon het gesprek.' })),
+      cb, h('i'));
+  })();
+
+  const rrTog = (() => {
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = !!CFG.privacy.readReceipts;
+    cb.addEventListener('change', () => { CFG.privacy.readReceipts = cb.checked; saveSet(); syncReadWatch(); });
+    return h('label', { class: 'tog' },
+      h('span', { class: 'tog-text' },
+        h('b', { text: 'Leesbewijzen' }),
+        h('small', { text: 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.' })),
+      cb, h('i'));
+  })();
+
+  // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
+  const item = (keys, wide, ...kids) => {
+    const el = h('div', { class: 'set-item' + (wide ? ' wide' : '') }, ...kids);
+    el.dataset.q = (keys + ' ' + el.textContent).toLowerCase();
+    return el;
+  };
+  const sec = (id, title, ...items) => {
+    const el = h('section', { class: 'set-card set-sec', id: 'set-' + id, 'data-sec': id }, h('h3', { text: title }), h('div', { class: 'set-items' }, ...items));
+    el.dataset.q = title.toLowerCase();
+    return el;
+  };
+  const dnd = h('div', {}, permNote,
+    h('button', { class: 'ghost sm', type: 'button', onclick: testNotify, text: 'Testmelding sturen' }),
+    h('p', { class: 'perm-note', text: 'Staat je status op "Niet storen", dan krijg je geen meldingen.' }));
+
+  const keep = document.querySelector('.pane.settings')?.scrollTop || 0;
+  const empty = h('p', { class: 'hint', id: 'setEmpty', text: 'Niets gevonden. Probeer een ander woord.' });
+  empty.hidden = true;
+  const pane = h('div', { class: 'pane settings' },
+    h('div', { class: 'set-head' },
+      h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => setView('list') }),
+      h('div', {},
+        h('h2', { text: 'Instellingen' }),
+        h('p', { class: 'sub', text: 'Deze instellingen worden bij je account bewaard en gelden op al je apparaten.' }))),
+    empty,
+    sec('weergave', 'Weergave',
+      item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns)),
+      item('achtergrond eigen upload plus prime meer ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs),
+      item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
+        h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
+        h('div', { class: 'opts' }, perfBtns),
+        perfNote,
+        h('p', { class: 'hint', text: 'Wordt bij je account bewaard en geldt op al je apparaten (Automatisch kiest per apparaat). Zet animaties en wazige vlakken uit en laat de bewegende Prime-achtergronden stilstaan, zodat de site soepeler loopt.' }))),
+    sec('profielen', 'Profielen',
+      item('profiel foto zijbalk', false, profTog),
+      item('profiel foto banner bio links tip', false, h('p', { class: 'hint', text: 'Tip: klik op je profielfoto linksboven om je foto, banner, bio en links aan te passen.' }))),
+    LFM.settingsSec(sec, item),
+    sec('account', 'Account', ...accountItems(item)),
+    sec('apparaten', 'Apparaten', item('apparaten sessies ingelogd uitloggen telefoon pc', true, devicesBox())),
+    sec('privacy', 'Privacy',
+      item('privacy leesbewijzen oogje gelezen', false, rrTog)),
+    sec('meldingen', 'Meldingen',
+      item('', false, tog('desktop', 'Bureaubladmeldingen', 'Een melding van je browser als de site op de achtergrond staat.', askDesktop)),
+      item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
+      item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
+      item('', false, tog('mention', 'Vermeldingen', 'Een melding als iemand jou, een rol van jou of @everyone tagt.')),
+      item('', false, tog('requests', 'Verzoeken', 'Een melding bij een vriendschapsverzoek, een abonnementsaanvraag (moderators) en als jouw aanvraag is beoordeeld.')),
+      item('', false, tog('sound', 'Geluid', 'Een kort geluidje bij elke melding.')),
+      item('', false, tog('preview', 'Berichttekst tonen', 'Uit = je ziet alleen dat er een bericht is, niet wat erin staat.')),
+      item('pc computer telefoon push stil', false, tog('pcQuiet', 'Geen meldingen op telefoon als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je op je telefoon geen meldingen, ook niet als je op onzichtbaar of offline staat. Ga je van je pc af (5 minuten niets doen), dan krijg je op je telefoon één melding met hoeveel berichten je nog open hebt staan, en daarna komen nieuwe berichten gewoon binnen.', async (on) => { CFG.notif.pcQuiet = on; syncPcWatch(); return true; })),
+      item('testmelding toestemming niet storen', true, dnd)),
+    sec('spraak', 'Spraak & geluid',
+      item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h))),
+    sec('app', 'App & pushmeldingen', appItem(item), pushItem(item, permNote)),
+    sec('juridisch', 'Voorwaarden en privacy',
+      item('algemene voorwaarden privacybeleid huisregels cookies juridisch', true,
+        h('div', { class: 'set-legal' }, LEGAL_DOCS.map(d => h('a', { href: '#', 'data-legal': d.id, text: d.title })),
+          h('a', { href: '#', text: 'Cookie-keuze wijzigen', onclick: (e) => { e.preventDefault(); try { localStorage.removeItem('infinitum-cookies'); } catch {} initCookies(); } })))),
+    sec('credits', 'Credits',
+      Object.assign(item('credits moderators admins team beheer', true,
+        h('p', { class: 'sub', text: 'Deze moderators houden Infinitum in goede banen: ze beoordelen abonnementsaanvragen en beheren de community.' }),
+        h('div', { class: 'credit-list', id: 'creditsList' })), {})));
+  $('#main').replaceChildren(pane);
+  pane.addEventListener('scroll', () => {
+    const secs = [...pane.querySelectorAll('.set-sec:not([hidden])')];
+    if (!secs.length) return;
+    const top = pane.getBoundingClientRect().top;
+    let cur = secs[0].dataset.sec;
+    for (const x of secs) if (x.getBoundingClientRect().top - top <= 70) cur = x.dataset.sec;
+    if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 4) cur = secs[secs.length - 1].dataset.sec;
+    if (cur !== SET_UI.active) { SET_UI.active = cur; markNav(); }
+  }, { passive: true });
+  pane.scrollTop = keep;
+  mark(); paintCredits(); filterSettings(); markNav();
+}
+
+/* --- instellingen: zijbalk (categorieën + zoeken + credits) --- */
+const SET_SECS = [
+  { id: 'weergave', title: 'Weergave', ic: I.palette, d: 'Thema, achtergrond en prestaties' },
+  { id: 'profielen', title: 'Profielen', ic: I.user, d: 'Profielfoto in de zijbalk' },
+  { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Discord, ListenBrainz of Last.fm' },
+  { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
+  { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
+  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen' },
+  { id: 'meldingen', title: 'Meldingen', ic: I.bell, d: 'Geluid, bureaublad en servers' },
+  { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
+  { id: 'app', title: 'App', ic: I.phone, d: 'Installeren en pushmeldingen' },
+  { id: 'juridisch', title: 'Voorwaarden', ic: I.lock, d: 'Voorwaarden, privacy en cookies' }
+];
+const SET_UI = { q: '', active: 'weergave' };
+
+function markNav() {
+  document.querySelectorAll('.set-nav, .set-credits').forEach(b => b.classList.toggle('active', b.dataset.sec === SET_UI.active));
+}
+
+// zoeken: toont alleen de blokjes die passen; een categorie waarvan de titel past blijft helemaal zichtbaar
+function filterSettings() {
+  const pane = document.querySelector('.pane.settings');
+  if (!pane) return;
+  const q = SET_UI.q.trim().toLowerCase();
+  const hit = {};
+  let any = false;
+  pane.querySelectorAll('.set-sec').forEach(x => {
+    const titleHit = !q || x.dataset.q.includes(q);
+    let shown = 0;
+    x.querySelectorAll('.set-item').forEach(it => { const ok = titleHit || it.dataset.q.includes(q); it.hidden = !ok; if (ok) shown++; });
+    x.hidden = !shown;
+    hit[x.dataset.sec] = shown > 0;
+    if (shown) any = true;
+  });
+  const em = $('#setEmpty'); if (em) em.hidden = any;
+  document.querySelectorAll('.set-nav, .set-credits').forEach(b => b.classList.toggle('dim', !hit[b.dataset.sec]));
+}
+
+function goSection(id) {
+  const pane0 = document.querySelector('.pane.settings');
+  if (!pane0) renderSettings();
+  setView('main');
+  const pane = document.querySelector('.pane.settings'), x = document.getElementById('set-' + id);
+  if (!pane || !x) return;
+  if (x.hidden) {   // zit weggefilterd door de zoekbalk: zoekopdracht wissen
+    SET_UI.q = ''; const inp = document.querySelector('.set-search'); if (inp) inp.value = '';
+    filterSettings();
+  }
+  SET_UI.active = id; markNav();
+  pane.scrollTo({ top: pane.scrollTop + x.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12, behavior: 'smooth' });
+}
+
+function buildSettingsNav(list, foot) {
+  const search = h('input', { class: 'inp set-search', type: 'search', placeholder: 'Zoeken in instellingen…', autocomplete: 'off', 'aria-label': 'Zoeken in instellingen' });
+  search.value = SET_UI.q;
+  search.addEventListener('input', () => { SET_UI.q = search.value; filterSettings(); });
+  list.replaceChildren(search, ...SET_SECS.map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
+    h('span', { class: 'set-ic', html: c.ic }),
+    h('span', { class: 'item-text' }, h('b', { text: c.title }), h('small', { text: c.d })))));
+  foot.replaceChildren(h('button', { class: 'ghost set-credits', type: 'button', 'data-sec': 'credits', text: 'Credits', onclick: () => goSection('credits') }));
+  markNav();
+}
+
+// credits: de moderators (= admins), live uit de badges
+const creditUids = () => [...new Set(BADGES.filter(b => b.id === 'moderator' || b.id === 'admin').flatMap(b => Array.isArray(b.users) ? b.users : []))];
+function paintCredits() {
+  const box = $('#creditsList');
+  if (!box || !S.me) return;
+  const ids = creditUids();
+  loadProfiles(ids.filter(u => u !== S.me.uid));
+  if (!ids.length) { box.replaceChildren(h('p', { class: 'hint', text: 'Er zijn nog geen moderators ingesteld.' })); return; }
+  box.replaceChildren(...ids.map(u => {
+    const p = u === S.me.uid ? S.profile : PROF[u];
+    const name = p?.username || '…';
+    return h('div', { class: 'credit' }, avatar(u, name, 44, true),
+      h('span', { class: 'item-text' }, h('b', { text: name }), h('small', { text: 'Moderator' })));
+  }));
+}
+
+/* --- links als knop (link-icoon + favicon + naam) --- */
+const BRAND = {
+  youtube: 'YouTube', youtu: 'YouTube', github: 'GitHub', instagram: 'Instagram', tiktok: 'TikTok', twitter: 'X', x: 'X',
+  twitch: 'Twitch', discord: 'Discord', spotify: 'Spotify', linkedin: 'LinkedIn', reddit: 'Reddit', facebook: 'Facebook',
+  steam: 'Steam', steampowered: 'Steam', soundcloud: 'SoundCloud', pinterest: 'Pinterest', snapchat: 'Snapchat',
+  telegram: 'Telegram', whatsapp: 'WhatsApp', paypal: 'PayPal', patreon: 'Patreon', kick: 'Kick', roblox: 'Roblox',
+  bsky: 'Bluesky', bluesky: 'Bluesky'
+};
+function parseLink(raw) {
+  let s = String(raw || '').trim();
+  if (!s || /\s/.test(s)) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return null;
+  const host = u.hostname.replace(/^www\./, '').toLowerCase();
+  const parts = host.split('.');
+  let base = parts[parts.length - 2];
+  if (parts.length > 2 && parts[parts.length - 1].length === 2 && ['co', 'com', 'org', 'net', 'gov', 'ac'].includes(base)) base = parts[parts.length - 3];
+  const name = BRAND[base] || (base[0].toUpperCase() + base.slice(1));
+  return { href: u.href, host, name };
+}
+function linkChip(l, onRemove) {
+  const info = parseLink(l);   // altijd opnieuw controleren: alleen http(s)-links worden ooit een <a>
+  if (!info) return null;
+  const inner = [
+    h('span', { class: 'lk', html: I.link }),
+    h('img', {
+      class: 'fav', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
+      onerror: e => e.target.remove(),
+      src: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(info.host)}&sz=64`
+    }),
+    h('span', { text: info.name })
+  ];
+  if (!onRemove) return h('a', { class: 'linkbtn', href: info.href, target: '_blank', rel: 'noopener noreferrer nofollow', title: info.href }, ...inner);
+  // in de profiel-editor: de link zelf is klikbaar (opent in een nieuw tabblad), het kruisje verwijdert hem
+  return h('span', { class: 'linkbtn editable' },
+    h('a', { class: 'lb-open', href: info.href, target: '_blank', rel: 'noopener noreferrer nofollow', title: 'Openen: ' + info.href }, ...inner),
+    h('button', { class: 'lk-x', type: 'button', html: I.x, 'aria-label': 'Link verwijderen', onclick: onRemove }));
+}
+
+/* --- reageren op profielwijzigingen van anderen (naam/foto) --- */
+function onProfChange(u) {
+  refreshAvatars(); scheduleSidebar(); LFM.paintAll();
+  if (S.tab === 'settings') paintCredits();
+  if (S.tab === 'friends') renderFriendList();
+  if (S.chat?.type === 'dm' && dmInfo(S.chat.id)?.uid === u) {
+    const old = $('#chatHead');
+    if (old) { old.replaceWith(buildHead('dm', S.chat.id)); renderPresence(); }
+  }
+}
+
+/* --- afbeeldingen: kiezen, slepen-en-neerzetten, bijsnijden (slepen + zoomen) --- */
+// `tier` (optioneel): het abonnement van de eigenaar. Een bannerafbeelding is een Infinitum+-functie; zonder Plus/Prime tonen we alleen kleuren.
+const imgBg = (src, id, tier) => {
+  const b = safeBanner(src);
+  if (HEX_RE.test(b)) return b;
+  if (b && tier && tier === 'free') return gradFor(id);
+  return b ? `center / cover no-repeat url("${b}")` : gradFor(id);
+};
+function paintBig(el, src, id, name) {
+  const s = safeImg(src);
+  el.style.background = s ? `center / cover no-repeat url("${s}")` : gradFor(id);
+  el.textContent = s ? '' : letterOf(name);
+}
+function pickFile() {
+  return new Promise(res => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => res(inp.files[0] || null);
+    inp.addEventListener('cancel', () => res(null));
+    inp.click();
+  });
+}
+function dropTarget(el, onFile) {
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  el.addEventListener('dragover', e => { stop(e); el.classList.add('drop'); });
+  el.addEventListener('dragleave', e => { stop(e); el.classList.remove('drop'); });
+  el.addEventListener('drop', e => {
+    stop(e); el.classList.remove('drop');
+    const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/'));
+    if (f) onFile(f); else toast('Sleep een afbeelding (jpg, png, webp of gif).');
+  });
+}
+
+// Toont de afbeelding in een vak ter grootte van het resultaat: sleep om te verplaatsen, zoom met schuifbalk of muiswiel.
+async function openCropper(file, outW, outH, { round = false, maxLen = 140000, title = '' } = {}) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch { toast('Die afbeelding kon niet worden geladen.'); return null; }
+
+  return new Promise(resolve => {
+    const VW = Math.max(160, Math.min(round ? 280 : 460, window.innerWidth - 100));
+    const VH = Math.round(VW * outH / outW);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cv = h('canvas', { class: 'crop-cv' + (round ? ' round' : '') });
+    cv.width = VW * dpr; cv.height = VH * dpr; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
+    const ctx = cv.getContext('2d');
+
+    const base = Math.max(VW / bmp.width, VH / bmp.height);   // minimale schaal: de afbeelding vult het vak
+    let zoom = 1, ox = (VW - bmp.width * base) / 2, oy = (VH - bmp.height * base) / 2;
+    const slider = h('input', { type: 'range', min: 1, max: 4, step: .01, value: 1, 'aria-label': 'Zoom' });
+    const clamp = () => {
+      ox = Math.min(0, Math.max(VW - bmp.width * base * zoom, ox));
+      oy = Math.min(0, Math.max(VH - bmp.height * base * zoom, oy));
+    };
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0b1030'; ctx.fillRect(0, 0, VW, VH);
+      ctx.drawImage(bmp, ox, oy, bmp.width * base * zoom, bmp.height * base * zoom);
+    };
+    const setZoom = (z, cx = VW / 2, cy = VH / 2) => {
+      z = Math.min(4, Math.max(1, z));
+      const k = z / zoom;
+      ox = cx - (cx - ox) * k; oy = cy - (cy - oy) * k; zoom = z;
+      clamp(); slider.value = z; draw();
+    };
+    slider.addEventListener('input', () => setZoom(+slider.value));
+
+    let drag = null;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox, oy }; });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return;
+      ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y;
+      clamp(); draw();
+    });
+    const end = () => { drag = null; };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = cv.getBoundingClientRect();
+      setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    // het resultaat is precies wat je in het vak ziet
+    const render = () => {
+      const o = document.createElement('canvas'); o.width = outW; o.height = outH;
+      const c = o.getContext('2d'), k = outW / VW;
+      c.fillStyle = '#0b1030'; c.fillRect(0, 0, outW, outH);
+      c.drawImage(bmp, ox * k, oy * k, bmp.width * base * zoom * k, bmp.height * base * zoom * k);
+      for (const q of [.88, .75, .6, .45, .3]) {
+        const s = o.toDataURL('image/jpeg', q);
+        if (s.length <= maxLen) return s;
+      }
+      return null;
+    };
+
+    const dl = document.createElement('dialog');
+    dl.className = 'crop-dlg';
+    const done = (v) => { if (dl.open) dl.close(); dl.remove(); bmp.close?.(); resolve(v); };
+    dl.addEventListener('cancel', e => { e.preventDefault(); done(null); });
+    dl.append(h('div', { class: 'dlg-in' },
+      h('h3', { text: title || (round ? 'Profielfoto bijsnijden' : 'Banner bijsnijden') }),
+      h('p', { class: 'sub', text: 'Sleep de afbeelding om hem te verplaatsen en zoom met de schuifbalk of het muiswiel.' }),
+      h('div', { class: 'crop-stage' }, cv),
+      h('label', { class: 'crop-zl' }, h('span', { text: 'Zoom' }), slider),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: () => done(null) }),
+        h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => {
+          const s = render();
+          if (!s) { toast('Die afbeelding is te groot. Probeer een kleinere.'); return; }
+          done(s);
+        } }))));
+    document.body.append(dl);
+    dl.showModal();
+    draw();
+  });
+}
+
+/* --- eigen profiel bewerken (klik op je profielfoto) --- */
+/* --- badges ---
+   Definities staan in Firestore (collectie `badges`). Een badge met auto = 'memberSince' toont de dag waarop het account is gemaakt
+   (users/{uid}.createdAt). De badges `plus` en `prime` (id, of veld auto = 'plus' / 'prime') zijn automatisch: ze staan er zolang het tier van
+   die persoon plus / prime is en verdwijnen vanzelf als het tier weggaat. Alle andere badges tonen we als de uid in het veld `users` (array) staat. */
+const BADGES = [];
+const BADGE_ICONS = ['shield', 'calendar', 'star', 'diamond', 'plusTilt'];
+// v1.0.14: vaste volgorde + eigen SVG-icoon voor de basisbadges, ook als in de collectie `badges` een emoji of een andere naam/volgorde staat.
+// Volgorde: Lid sinds, Moderator, Plus, Prime, daarna de rest (op hun eigen `order`).
+const BADGE_FIXED = {
+  memberSince: { order: 1, icon: 'calendar' },
+  moderator: { order: 2, icon: 'shield' },
+  admin: { order: 2, icon: 'shield' },
+  plus: { order: 3, icon: 'plusTilt' },
+  prime: { order: 4, icon: 'diamond', name: 'Prime', description: 'Heeft Prime' }
+};
+const badgeFix = (b) => { const f = BADGE_FIXED[b.auto] || BADGE_FIXED[b.id]; return f ? { ...b, ...f } : b; };
+const dateFmt = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+// v1.0: de drie automatische badges werken ook als hun definitie niet in de database staat (bijv. niet meegekomen naar PocketBase).
+// Staat er wel een definitie in `badges`, dan wint die (naam, kleur, icoon, volgorde).
+const AUTO_BADGES = [
+  { id: 'memberSince', auto: 'memberSince', name: 'Lid sinds', description: 'De dag waarop dit account is gemaakt', color: '#4aa8ff', icon: 'calendar', order: 90 },
+  { id: 'plus', auto: 'plus', name: 'Infinitum+', description: 'Heeft Infinitum+', color: '#f5b942', icon: 'plusTilt', order: 91 },
+  { id: 'prime', auto: 'prime', name: 'Prime', description: 'Heeft Prime', color: '#b07cff', icon: 'diamond', order: 92 }
+];
+const badgeDefs = () => [...BADGES, ...AUTO_BADGES.filter(d => !BADGES.some(b => b.id === d.id || b.auto === d.auto))];
+function badgeChips(uid, prof) {
+  const out = [];
+  const list = badgeDefs().map(badgeFix).sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99) || String(a.name).localeCompare(String(b.name)));
+  for (const b of list) {
+    let extra = '';
+    const tierAuto = ['plus', 'prime'].includes(b.auto) ? b.auto : ['plus', 'prime'].includes(b.id) ? b.id : '';
+    if (tierAuto) {
+      if (tierKey(prof) !== tierAuto) continue;
+    } else if (b.auto === 'memberSince') {
+      const t = prof?.createdAt?.toDate?.();
+      if (!t) continue;
+      extra = dateFmt.format(t);
+    } else if (!(Array.isArray(b.users) && b.users.includes(uid))) continue;
+    const color = HEX_RE.test(b.color) ? b.color : '#7c5cff';
+    const ic = BADGE_ICONS.includes(b.icon)
+      ? h('span', { class: 'bd-ic', html: I[b.icon] })
+      : h('span', { class: 'bd-ic', text: String(b.icon || '★').slice(0, 4) });
+    out.push(h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
+      ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null));
+  }
+  const mus = LFM.badge(uid, prof);   // v0.36: muziekbadge (vanaf 1 nummer dat Infinitum registreerde); klikken toont uren en nummers
+  if (mus) out.push(mus);
+  const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
+  if (stk) out.push(stk);
+  return out;
+}
+
+function openProfileEditor() {
+  const p = S.profile || {}, uid = S.me.uid, name = p.username || '?';
+  const d = {
+    avatar: safeImg(p.avatar), banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
+    links: (p.links || []).filter(l => parseLink(l))
+  };
+  const myBadges = badgeChips(uid, p);
+  const lockedUntil = (p.usernameChangedAt?.toMillis?.() || 0) + 7 * 864e5;
+  const locked = lockedUntil > Date.now();
+  const err = h('p', { class: 'err' });
+
+  // Bannerafbeelding = Infinitum+ (en Prime). Gratis kun je alleen een kleur kiezen.
+  const plus = tierAtLeast('plus');
+  const needPlus = () => toast('Een bannerafbeelding is er voor Infinitum+. Gratis kun je een kleur kiezen.');
+  const setBanner = async (file) => {
+    if (!tierAtLeast('plus')) { needPlus(); return; }
+    const s = await openCropper(file, 720, 240, { maxLen: 140000 }); if (s) { d.banner = s; paint(); }
+  };
+  const setAvatar = async (file) => { const s = await openCropper(file, 160, 160, { round: true, maxLen: 38000 }); if (s) { d.avatar = s; paint(); } };
+  const choose = (fn) => async () => { const f = await pickFile(); if (f) fn(f); };
+
+  const banner = h('button', { class: 'pf-banner', type: 'button', title: plus ? 'Klik of sleep een afbeelding' : 'Klik om een bannerkleur te kiezen',
+    onclick: () => { if (plus) choose(setBanner)(); else color.click(); } },
+    h('span', { class: 'pf-cta', text: plus ? 'Klik of sleep een afbeelding' : 'Klik om een kleur te kiezen' }));
+  dropTarget(banner, setBanner);
+  const av = h('span', { class: 'avatar big', style: '--s:88px' });
+  const avBtn = h('button', { class: 'pf-av', type: 'button', title: 'Klik of sleep een afbeelding', onclick: choose(setAvatar) },
+    av, h('span', { class: 'pf-cta', text: 'Wijzig' }));
+  dropTarget(avBtn, setAvatar);
+
+  const rmAv = h('button', { class: 'ghost sm', type: 'button', text: 'Foto verwijderen', onclick: () => { d.avatar = ''; paint(); } });
+  const rmBanner = h('button', { class: 'ghost sm', type: 'button', text: 'Banner leegmaken', onclick: () => { d.banner = ''; paint(); } });
+
+  // bannerkleur
+  const color = h('input', { type: 'color', class: 'pf-color', title: 'Kies een kleur', 'aria-label': 'Bannerkleur' });
+  color.value = HEX_RE.test(d.banner) ? d.banner : '#7c5cff';
+  const useColor = (c) => { color.value = c; d.banner = c; paint(); };
+  color.addEventListener('input', () => useColor(color.value));
+  const swatches = ['#7c5cff', '#ff62d3', '#ffc857', '#38bdf8', '#43d17a', '#ff4d5e', '#1b1f3b'].map(c =>
+    h('button', { class: 'sw', type: 'button', title: c, 'aria-label': 'Kleur ' + c, style: `background:${c}`, onclick: () => useColor(c) }));
+
+  const paint = () => {
+    banner.style.background = imgBg(d.banner, uid + 'b', tierKey(S.profile));
+    paintBig(av, d.avatar, uid, name);
+    rmAv.hidden = !d.avatar; rmBanner.hidden = !d.banner;
+  };
+
+  const nameInp = h('input', { class: 'inp', maxlength: 20, autocomplete: 'off', spellcheck: 'false' });
+  nameInp.value = name; nameInp.disabled = locked;
+  const nameNote = h('small', {
+    class: 'count left',
+    text: locked ? `Je kunt je naam weer wijzigen vanaf ${df.format(new Date(lockedUntil))}.` : 'Je kunt je gebruikersnaam één keer per week wijzigen.'
+  });
+  const statusInp = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off', placeholder: 'Wat ben je aan het doen?' });
+  statusInp.value = d.status;
+
+  const ta = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: 'Vertel iets over jezelf…' });
+  ta.value = d.bio;
+  const cnt = h('small', { class: 'count' });
+  const upd = () => { cnt.textContent = `${ta.value.length}/200`; };
+  ta.addEventListener('input', upd); upd();
+
+  const chips = h('div', { class: 'chips' });
+  const renderLinks = () => chips.replaceChildren(...d.links.map((l, i) => linkChip(l, () => { d.links.splice(i, 1); renderLinks(); })));
+  const linkInp = h('input', { class: 'inp', maxlength: 200, autocomplete: 'off', placeholder: 'https://youtube.com/@jouwkanaal' });
+  const note = h('p', { class: 'note' });
+  const addLink = () => {
+    note.className = 'note'; note.textContent = '';
+    const bad = (t) => { note.textContent = t; note.className = 'note bad'; };
+    const info = parseLink(linkInp.value);
+    if (!info || info.href.length > 200) return bad('Dat is geen geldige link.');
+    if (d.links.length >= 6) return bad('Je kunt maximaal 6 links toevoegen.');
+    if (d.links.includes(info.href)) return bad('Deze link staat er al.');
+    d.links.push(info.href); linkInp.value = ''; renderLinks();
+  };
+  linkInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } });
+
+  const save = h('button', { class: 'glow', type: 'button', text: 'Opslaan' });
+  save.onclick = async () => {
+    err.textContent = '';
+    const newName = nameInp.value.trim();
+    const rename = !locked && newName !== name;
+    if (rename) {
+      if (!/^[A-Za-z0-9_.]{2,20}$/.test(newName)) { err.textContent = 'Gebruikersnaam: 2–20 tekens, alleen letters, cijfers, _ en .'; return; }
+      if (!confirm(`Je wordt "${newName}". Daarna kun je je naam een week lang niet meer wijzigen. Doorgaan?`)) return;
+    }
+    save.disabled = true;
+    try {
+      const batch = writeBatch(db);
+      const upd = { status: statusInp.value.trim().slice(0, 40), bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
+      if (rename) {
+        const oldL = p.usernameLower || name.toLowerCase(), lower = newName.toLowerCase();
+        if (lower !== oldL) {
+          if ((await getDoc(doc(db, 'usernames', lower))).exists()) { err.textContent = 'Deze gebruikersnaam is al bezet.'; return; }
+          batch.delete(doc(db, 'usernames', oldL));
+          batch.set(doc(db, 'usernames', lower), { uid });
+        }
+        Object.assign(upd, { username: newName, usernameLower: lower, usernameChangedAt: serverTimestamp() });
+      }
+      batch.update(doc(db, 'users', uid), upd);
+      await batch.commit();
+      closeDialog(); toast(rename ? `Je heet nu ${newName}.` : 'Profiel opgeslagen.');
+    } catch (e) { err.textContent = fbErr(e); }
+    finally { save.disabled = false; }
+  };
+
+  openDialog(
+    h('h3', { text: 'Jouw profiel' }),
+    banner,
+    h('div', { class: 'pf-row' }, avBtn, h('div', { class: 'pf-rm' }, rmAv)),
+    h('div', { class: 'pf-bar' },
+      h('button', { class: 'ghost sm' + (plus ? '' : ' locked'), type: 'button', onclick: plus ? choose(setBanner) : needPlus },
+        h('span', { text: 'Bannerafbeelding kiezen' }), plus ? null : h('span', { class: 'tier-chip', text: 'Plus' })),
+      h('label', { class: 'pf-colorl' }, plus ? 'of kleur' : 'Kleur', color),
+      swatches, rmBanner),
+    plus ? null : h('p', { class: 'hint pf-plus' }, 'Met Infinitum+ gebruik je ook een afbeelding als banner. ',
+      h('button', { class: 'linkish', type: 'button', text: 'Bekijk Infinitum+', onclick: () => openPlans() })),
+    myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, myBadges)) : null,
+    LFM.profileBlock(uid, p),
+    h('label', { class: 'lbl', text: 'Gebruikersnaam' }), nameInp, nameNote,
+    h('label', { class: 'lbl', text: 'Status' }), statusInp,
+    h('label', { class: 'lbl', text: 'Bio' }), ta, cnt,
+    h('div', { class: 'pf-links' },
+      h('h4', { text: 'Links' }),
+      h('p', { class: 'sub', text: 'Plak een link naar een andere site. Hij verschijnt in je profiel als knop met het logo van de site.' }),
+      h('div', { class: 'addrow' }, linkInp, h('button', { class: 'ghost', type: 'button', onclick: addLink, text: 'Toevoegen' })),
+      note, chips),
+    err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), save));
+  dlg.classList.add('wide');
+  paint(); renderLinks();
+}
+
+/* --- profiel van een ander bekijken --- */
+async function openProfile(uid) {
+  await STK.loadTop().catch(() => {});
+  const mine = uid === S.me.uid;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
+  let d = PROF[uid];
+  try { const s = await getDoc(doc(db, 'users', uid)); if (s.exists()) d = s.data(); } catch {}
+  if (!d) { toast('Profiel niet gevonden.'); return; }
+  const f = accepted().find(x => otherId(x) === uid), st = presState(uid);
+  const links = (d.links || []).map(l => linkChip(l)).filter(Boolean);
+  const badges = badgeChips(uid, d);
+  const av = h('span', { class: 'avatar big', style: '--s:88px' });
+  paintBig(av, d.avatar, uid, d.username);
+  openDialog(
+    h('div', { class: 'pf-banner view', style: 'background:' + imgBg(d.banner, uid + 'b', tierKey(d)) }),
+    h('div', { class: 'pf-row' }, av,
+      mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
+    h('h3', { text: d.username }),
+    h('p', { class: 'pf-state' }, sIcon(st), [LABEL[st], d.status].filter(Boolean).join(' · ')),
+    d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
+    LFM.profileBlock(uid, d),
+    badges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
+    links.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
+    mine ? h('p', { class: 'hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
+    h('div', { class: 'dlg-actions' },
+      f && !mine ? h('button', { class: 'btn-ok', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
+    mine ? null : h('div', { class: 'pf-more' },   // v0.18
+      f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
+      isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
+      h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) })));
+  dlg.classList.add('wide');
+}
+
+// klik op een profielfoto (niet die in knoppen/dialogen) opent het profiel
+document.addEventListener('click', e => {
+  const a = e.target.closest('.avatar[data-uid]');
+  if (!a || !S.me || a.closest('.item, dialog, .sidebar > .me')) return;
+  openProfile(a.dataset.uid);
+});
+
+// de kaart linksboven (foto + naam) opent je eigen profiel zoals anderen het zien; met het potloodje daar ga je naar bewerken (v0.36)
+document.querySelector('.sidebar > .me')?.addEventListener('click', e => {
+  if (!S.me || e.target.closest('button')) return;
+  openProfile(S.me.uid);
+});
+
+// zijbalk (DM-lijst): foto aanklikken opent het profiel i.p.v. het gesprek, tenzij uitgezet in de instellingen
+document.addEventListener('click', e => {
+  if (!CFG.profileClick || !S.me) return;
+  const a = e.target.closest('#sideList .item .avatar[data-uid]');
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  openProfile(a.dataset.uid);
+}, true);
+
+/* =====================  ongelezen berichten (rode teller bij DM's)  =====================
+   Per vriend luisteren we naar de (max. 10) berichten van na het laatste moment dat je dat gesprek las.
+   Dat moment bewaren we per apparaat in localStorage, dus het werkt ook als je leesbewijzen uit hebt staan. */
+const UNREAD = { on: false, unsub: {}, ids: {} };
+let LR = {};
+const lrKey = () => 'infinitum-lastread-' + S.me.uid;
+const saveLR = () => { try { localStorage.setItem(lrKey(), JSON.stringify(LR)); } catch {} };
+// v0.16: "gelezen tot" ook in de cloud (readState/<uid>), zodat wat je op het ene apparaat las op de andere niet ongelezen blijft
+const LRC = { unsub: null, dirty: new Set(), timer: 0 };
+const lrCloudKey = (k) => k.replace(/\//g, '|');
+const lrLocalKey = (k) => k.replace(/\|/g, '/');
+function cloudLR(key) {
+  if (!S.me || !key || key[0] === '_') return;
+  LRC.dirty.add(key);
+  clearTimeout(LRC.timer);
+  LRC.timer = setTimeout(flushLR, 2500);
+}
+function flushLR() {
+  if (!S.me || !LRC.dirty.size) return;
+  const r = {};
+  for (const k of LRC.dirty) if (LR[k]) r[lrCloudKey(k)] = LR[k];
+  LRC.dirty.clear();
+  if (Object.keys(r).length) setDoc(doc(db, 'readState', S.me.uid), { r }, { merge: true }).catch(() => {});
+}
+function applyRemoteLR(r) {
+  let changed = false;
+  for (const [ck, v] of Object.entries(r || {})) {
+    if (typeof v !== 'number') continue;
+    const k = lrLocalKey(ck);
+    if (v <= (LR[k] || 0)) continue;
+    LR[k] = v; changed = true;
+    const dm = UNREAD.ids[k];
+    if (dm) for (const [mid, t] of [...dm]) if (t <= v) dm.delete(mid);
+    const sm = SU.ids[k];
+    if (sm) for (const [mid, x] of [...sm]) if (x.t <= v) sm.delete(mid);
+  }
+  if (changed) { saveLR(); renderUnread(); }
+}
+function startLRCloud() {
+  if (LRC.unsub || !S.me) return;
+  LRC.unsub = onSnapshot(doc(db, 'readState', S.me.uid), s => { if (s.exists()) applyRemoteLR(s.data().r); }, () => {});
+  // wat dit apparaat al wist (bijv. offline gelezen) ook naar de cloud
+  for (const k of Object.keys(LR)) if (k[0] !== '_') LRC.dirty.add(k);
+  if (LRC.dirty.size) { clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, 4000); }
+}
+function stopLRCloud() { flushLR(); LRC.unsub?.(); LRC.unsub = null; clearTimeout(LRC.timer); LRC.dirty.clear(); }
+const lastReadOf = (id) => Math.max(LR[id] || 0, LR._since || 0);
+const unreadOf = (id) => UNREAD.ids[id]?.size || 0;
+const unreadText = (n) => (n > 9 ? '9+' : String(n));
+function unreadBadge(id) {
+  const n = unreadOf(id);
+  return n ? h('span', { class: 'unread', 'aria-label': `${n} ongelezen`, text: unreadText(n) }) : null;
+}
+function renderUnread() {
+  const total = Object.values(UNREAD.ids).reduce((a, m) => a + m.size, 0);
+  const bd = $('#dmBadge');
+  if (bd) { bd.hidden = !total; bd.textContent = unreadText(total); }
+  // servers: alleen vermeldingen krijgen een teller (net als Discord); gewoon ongelezen is een wit randje
+  const mentions = totalMentions(), sb = $('#srvBadge');
+  if (sb) { sb.hidden = !mentions; sb.textContent = unreadText(mentions); }
+  const all = total + mentions;
+  document.title = all ? `(${unreadText(all)}) Infinitum` : 'Infinitum';
+  scheduleSidebar();
+}
+const isOpenDm = (id) => S.tab === 'dms' && S.activeDm === id && S.chat?.type === 'dm' && S.chat.id === id && isVisible() && document.hasFocus();
+function markSeen(id) {
+  const m = UNREAD.ids[id];
+  const t = Math.max(S.chat?.id === id ? (S.chat.lastMillis || 0) : 0, ...(m ? [...m.values()] : [0]));
+  const had = m?.size;
+  if (t > (LR[id] || 0)) { LR[id] = t; saveLR(); cloudLR(id); }
+  if (m) m.clear();
+  if (had) renderUnread();
+}
+function seenOpenDm() { const c = S.chat; if (c?.type === 'dm' && isOpenDm(c.id)) markSeen(c.id); }
+window.addEventListener('focus', seenOpenDm);
+document.addEventListener('visibilitychange', seenOpenDm);
+
+function loadLR() {
+  if (UNREAD.on) return;
+  UNREAD.on = true;
+  try { LR = JSON.parse(localStorage.getItem(lrKey()) || '{}') || {}; } catch { LR = {}; }
+  if (!LR._since) { LR._since = Date.now(); saveLR(); }   // oude berichten van voor het eerste gebruik tellen niet mee
+  startLRCloud();
+}
+
+function syncUnread() {
+  if (!S.me) return;
+  loadLR();
+  const ids = new Set(accepted().map(f => f.id));
+  for (const id of Object.keys(UNREAD.unsub)) {
+    if (!ids.has(id)) { UNREAD.unsub[id](); delete UNREAD.unsub[id]; delete UNREAD.ids[id]; }
+  }
+  for (const id of ids) {
+    if (UNREAD.unsub[id]) continue;
+    UNREAD.ids[id] = new Map();
+    const q = query(collection(db, 'chats', id, 'messages'),
+      where('createdAt', '>', Timestamp.fromMillis(lastReadOf(id))), orderBy('createdAt', 'desc'), limit(10));
+    UNREAD.unsub[id] = onSnapshot(q, snap => {
+      const m = UNREAD.ids[id]; if (!m) return;
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') { m.delete(ch.doc.id); continue; }
+        const d = ch.doc.data({ serverTimestamps: 'estimate' });
+        if (d.uid === S.me?.uid) continue;
+        const t = d.createdAt?.toMillis?.() || Date.now();
+        if (t > lastReadOf(id)) m.set(ch.doc.id, t);
+      }
+      if (isOpenDm(id)) markSeen(id); else renderUnread();
+    }, () => {});
+  }
+  renderUnread();
+}
+function stopUnread() {
+  for (const u of Object.values(UNREAD.unsub)) u();
+  stopLRCloud();
+  UNREAD.unsub = {}; UNREAD.ids = {}; UNREAD.on = false;
+  stopSrvUnread();
+  LR = {};
+  renderUnread();
+}
+
+/* =====================  ongelezen in servers (Discord-stijl)  =====================
+   - Kanaal met nieuwe berichten (van anderen) die je nog niet zag: wit randje aan de zijkant van het kanaal; de server in de balk krijgt ook een randje.
+   - Berichten waarin jij (of je rol, of @everyone) genoemd wordt: een rode teller op het tabblad Servers, op de server en op het kanaal waar het vandaan komt.
+     Dit staat dus niet meer in het meldingencentrum (de bel).
+   Net als bij DM's luisteren we per kanaal naar de (max. 20) berichten van na het laatste moment dat je dat kanaal las; dat moment staat per apparaat
+   in localStorage. Alleen kanalen die je mag zien worden gevolgd. */
+const SU = { chUnsub: {}, ch: {}, msgUnsub: {}, ids: {}, since: 0 };
+// v0.34 kanaalmeldingen: kanaal-instelling `notifyAll` (Serverinstellingen -> Kanalen -> kanaal bewerken): iedereen krijgt bij elk bericht een melding
+const chanAlert = (sid, cid) => !!SU.ch[sid]?.find(c => c.id === cid)?.notifyAll;
+const SU_MAX = 60;       // maximaal zoveel kanalen tegelijk volgen (houdt het aantal Firestore-luisteraars beperkt)
+const SU_LIMIT = 20;
+const chKey = (sid, cid) => sid + '/' + (cid || GENERAL);
+const lastReadChan = (key) => Math.max(LR[key] || 0, LR._ssince || 0);
+const chanUnread = (sid, cid) => SU.ids[chKey(sid, cid)]?.size || 0;
+const chanMentions = (sid, cid) => { let n = 0; for (const x of SU.ids[chKey(sid, cid)]?.values() || []) if (x.m) n++; return n; };
+function srvUnreadInfo(sid) {
+  let any = false, mentions = 0;
+  for (const [k, m] of Object.entries(SU.ids)) {
+    if (!k.startsWith(sid + '/') || !m.size) continue;
+    any = true;
+    for (const x of m.values()) if (x.m) mentions++;
+  }
+  return { any, mentions };
+}
+function totalMentions() {
+  let n = 0;
+  for (const m of Object.values(SU.ids)) for (const x of m.values()) if (x.m) n++;
+  return n;
+}
+const isOpenChan = (sid, cid) => {
+  const c = S.chat;
+  return S.tab === 'servers' && S.activeServer === sid && c?.type === 'server' && c.id === sid && chKey(sid, c.cid) === chKey(sid, cid) && isVisible() && document.hasFocus();
+};
+function markSeenChan(sid, cid) {
+  const key = chKey(sid, cid), m = SU.ids[key], c = S.chat;
+  const open = c?.type === 'server' && c.id === sid && chKey(sid, c.cid) === key;
+  const t = Math.max(open ? (c.lastMillis || 0) : 0, ...(m ? [...m.values()].map(x => x.t) : [0]));
+  const had = m?.size;
+  if (t > (LR[key] || 0)) { LR[key] = t; saveLR(); cloudLR(key); }
+  if (m) m.clear();
+  if (had) renderUnread();
+}
+function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); }
+window.addEventListener('focus', seenOpenChan);
+document.addEventListener('visibilitychange', seenOpenChan);
+
+function dropServerUnread(sid) {
+  SU.chUnsub[sid]?.(); delete SU.chUnsub[sid]; delete SU.ch[sid];
+  for (const k of Object.keys(SU.msgUnsub)) if (k.startsWith(sid + '/')) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; }
+}
+function stopSrvUnread() {
+  for (const u of Object.values(SU.chUnsub)) u();
+  for (const u of Object.values(SU.msgUnsub)) u();
+  SU.chUnsub = {}; SU.ch = {}; SU.msgUnsub = {}; SU.ids = {};
+}
+
+// welke servers en kanalen volgen we? (kanalenlijst per server + een luisteraar per kanaal dat je mag zien)
+function syncSrvUnread() {
+  if (!S.me) return;
+  loadLR();
+  if (!LR._ssince) { LR._ssince = Date.now(); saveLR(); }   // berichten van voor deze versie tellen niet mee
+  const sids = new Set(S.servers.map(s => s.id));
+  for (const sid of Object.keys(SU.chUnsub)) if (!sids.has(sid)) dropServerUnread(sid);
+  for (const sid of sids) {
+    if (SU.chUnsub[sid]) continue;
+    SU.chUnsub[sid] = onSnapshot(collection(db, 'servers', sid, 'channels'), snap => {
+      SU.ch[sid] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      syncSrvMsgs();
+    }, () => { SU.ch[sid] = []; syncSrvMsgs(); });
+  }
+  syncSrvMsgs();
+}
+
+function syncSrvMsgs() {
+  if (!S.me) return;
+  const want = new Map();
+  for (const s of S.servers) {
+    if (SU.ch[s.id] === undefined) continue;   // kanalen nog niet binnen
+    const list = [...SU.ch[s.id]];
+    if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text' });
+    for (const ch of list) {
+      if (want.size >= SU_MAX) break;
+      if (ch.type !== 'voice' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
+    }
+  }
+  let changed = false;
+  for (const k of Object.keys(SU.msgUnsub)) {
+    if (!want.has(k)) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; changed = true; }
+  }
+  for (const [key, { sid, cid }] of want) {
+    if (SU.msgUnsub[key]) continue;
+    SU.ids[key] = new Map();
+    let primed = false;
+    const q = query(chanMsgCol(sid, cid), where('createdAt', '>', Timestamp.fromMillis(lastReadChan(key))), orderBy('createdAt', 'desc'), limit(SU_LIMIT));
+    SU.msgUnsub[key] = onSnapshot(q, snap => {
+      const m = SU.ids[key]; if (!m) return;
+      const s = serverInfo(sid);
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') { m.delete(ch.doc.id); continue; }
+        if (ch.doc.metadata.hasPendingWrites) continue;   // jouw eigen bericht dat nog onderweg is
+        const d = ch.doc.data({ serverTimestamps: 'estimate' });
+        if (d.uid === S.me?.uid) continue;
+        const t = d.createdAt?.toMillis?.() || Date.now();
+        if (t <= lastReadChan(key)) continue;
+        const mention = !!(s && mentionsMe(s, d)), alert = chanAlert(sid, cid);   // alert = kanaalmelding van een admin: telt voor iedereen als melding
+        const isNew = !m.has(ch.doc.id);
+        m.set(ch.doc.id, { t, m: mention || alert });
+        // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
+        if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
+          const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
+          if (mention) notify(alert ? 'channel' : 'mention', `${d.name || 'Iemand'} noemde je in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
+          else notify('channel', `${d.name || 'Iemand'} in ${s?.name || 'een server'} #${chName}`, d.text || '', () => applyOpen(`server:${sid}:${cid}`), `server:${sid}:${cid}`, { uid: d.uid, name: d.name });
+        }
+      }
+      primed = true;
+      if (isOpenChan(sid, cid)) markSeenChan(sid, cid); else renderUnread();
+    }, () => {});
+    changed = true;
+  }
+  if (changed) renderUnread();
+}
+
+/* =====================  abonnementen: Infinitum / Infinitum+ / Infinitum Prime  =====================
+   - Functies per versie: Firestore -> features -> <id> { name, free, plus, prime, order }  (true = vinkje, false = kruis, tekst = die tekst)
+   - Prijzen (optioneel): Firestore -> config -> plans { plusPrice, primePrice }
+   - Aanvragen: Firestore -> subscriptions -> <uid> { username, tier, status: pending | approved | rejected, ... }
+   - Moderators = de uid's in het veld `users` van het badge-document met id `moderator`.
+   - Admins = dezelfde uid's als de moderators (badge-document `moderator`): beoordelen, abonnees beheren, de tabel aanpassen, eigen aanvraag goedkeuren.
+   - Besluiten (goedkeuren, afwijzen, direct wijzigen) komen in subscriptions/<uid> te staan, met een optioneel bericht in `note`. */
+const TIER_ORDER = ['free', 'plus', 'prime'];
+const hasBadgeUser = (id) => !!S.me && BADGES.some(b => b.id === id && Array.isArray(b.users) && b.users.includes(S.me.uid));
+const isAdmin = () => hasBadgeUser('moderator') || hasBadgeUser('admin');   // de moderator-badge is de admin-badge
+const isMod = isAdmin;
+const othersPending = () => SUB.pending.filter(r => r.uid !== S.me?.uid);   // niemand beoordeelt zijn eigen aanvraag
+/* v0.12: elke moderator stemt 1x (goedkeuren of afwijzen). 2 stemmen dezelfde kant = besluit; 1-1 = de 3e moderator beslist.
+   Stemmen: subscriptions/<uid>.votes { <modUid>: { v: 'approve'|'reject', byName, at, note } } + tellers yes / no.
+   Oude aanvragen met `step1` tellen als 1 goedkeuring. */
+const subVotes = (r) => {
+  const out = { ...(r?.votes || {}) };
+  if (r?.step1?.by && !out[r.step1.by]) out[r.step1.by] = { v: 'approve', byName: r.step1.byName, at: r.step1.at, note: r.step1.note || '' };
+  return out;
+};
+const subTally = (r) => {
+  const v = Object.values(subVotes(r));
+  return { yes: v.filter(x => x.v === 'approve').length, no: v.filter(x => x.v === 'reject').length, total: v.length };
+};
+const hasVoted = (r, uid = S.me?.uid) => !!uid && !!subVotes(r)[uid];
+// aanvragen waar JIJ nog iets mee moet: niet van jezelf, en niet als jij al gestemd hebt
+const needsMe = () => othersPending().filter(r => !hasVoted(r));
+
+function renderPremiumBadge() {
+  const btn = $('#adminBtn'), mod = !!S.me && isMod();
+  if (btn) {
+    btn.hidden = !mod;
+    const n = mod ? needsMe().length + RPT.open.length : 0, el = $('#admBadge');
+    el.hidden = !n; el.textContent = unreadText(n);
+  }
+  const ib = $('#inboxBadge');
+  if (ib) { const u = S.me ? unreadInbox() : 0; ib.hidden = !u; ib.textContent = unreadText(u); }
+  if (S.tab === 'admin' || S.tab === 'inbox') scheduleSidebar();
+}
+
+// melding: toast als je kijkt, anders een bureaubladmelding
+function inform(title, text, go = openPlans) {
+  if (manualState() === 'dnd') return;
+  if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
+  notify('requests', title, text, go);
+}
+
+// moderators luisteren naar alle openstaande aanvragen
+function syncModWatch() {
+  const want = isMod();
+  if (want && !S.unsub.mods) {
+    let primed = false;
+    S.unsub.mods = onSnapshot(query(collection(db, 'subscriptions'), where('status', '==', 'pending')), snap => {
+      SUB.pending = snap.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
+      if (primed) {
+        for (const ch of snap.docChanges()) {
+          if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites || ch.doc.id === S.me?.uid) continue;
+          const d = ch.doc.data();
+          inform(d.username || 'Iemand', `vraagt ${TIERS[d.tier]?.name || 'een abonnement'} aan — bekijk het formulier bij Admin.`, () => goPage('admin', 'requests'));
+        }
+      }
+      primed = true;
+      renderPremiumBadge(); adminView?.render(); plansView?.render();
+    }, () => {});
+  } else if (!want && S.unsub.mods) {
+    S.unsub.mods(); S.unsub.mods = null; SUB.pending = [];
+    renderPremiumBadge(); adminView?.render(); plansView?.render();
+  }
+}
+
+async function requestTier(tier) {
+  if (!S.me || tierKey(S.profile) === tier || !TIERS[tier] || tier === 'free') return;
+  try {
+    await setDoc(doc(db, 'subscriptions', S.me.uid), { username: S.profile?.username || 'Onbekend', tier, status: 'pending', requestedAt: serverTimestamp() });
+    pushPing({ type: 'sub' });
+    toast(`Aanvraag voor ${TIERS[tier].name} verstuurd. Een moderator keurt hem binnenkort goed.`);
+  } catch (e) { toast(fbErr(e)); }
+}
+async function cancelRequest() {
+  try { await deleteDoc(doc(db, 'subscriptions', S.me.uid)); toast('Aanvraag geannuleerd.'); }
+  catch (e) { toast(fbErr(e)); }
+}
+async function decideRequest(r, ok, btns, note) {
+  const msg = String(note || '').trim().slice(0, 200);
+  if (r.uid === S.me?.uid) { toast('Je kunt je eigen aanvraag niet beoordelen.'); return; }
+  if (hasVoted(r)) { toast('Jij hebt al gestemd op deze aanvraag.'); return; }
+  if (!ok && msg.length < 5) { toast('Schrijf bij een afwijzing een korte reden voor de gebruiker (minimaal 5 tekens).'); return; }
+  const t = subTally(r);
+  const yes = t.yes + (ok ? 1 : 0), no = t.no + (ok ? 0 : 1);
+  const decided = yes >= 2 || no >= 2;                 // 2 stemmen dezelfde kant = besluit (bij 1-1 beslist deze 3e stem)
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const batch = writeBatch(db);
+    const nref = doc(collection(db, 'notifications'));
+    const tname = TIERS[r.tier]?.name;
+    const me = String(S.profile?.username || 'Moderator').slice(0, 20);
+    const vote = { v: ok ? 'approve' : 'reject', byName: me, at: serverTimestamp(), note: msg };
+    const upd = { ['votes.' + S.me.uid]: vote, yes, no };   // puntpad: alleen jouw eigen stem wordt toegevoegd, de rest blijft ongemoeid
+    if (decided) {
+      Object.assign(upd, { status: yes >= 2 ? 'approved' : 'rejected', decidedBy: S.me.uid, decidedAt: serverTimestamp(), note: msg });
+      batch.update(doc(db, 'subscriptions', r.uid), upd);
+      if (yes >= 2) batch.update(doc(db, 'users', r.uid), { tier: r.tier });
+      batch.set(nref, notifDoc(r.uid, yes >= 2 ? 'sub_approved' : 'sub_rejected',
+        yes >= 2 ? `${tname} is geactiveerd` : `Je aanvraag voor ${tname} is afgewezen`,
+        msg || (yes >= 2 ? 'Twee moderators hebben je aanvraag goedgekeurd. Veel plezier!' : 'Twee moderators hebben je aanvraag afgewezen. Je kunt over 7 dagen opnieuw aanvragen.')));
+    } else {
+      batch.update(doc(db, 'subscriptions', r.uid), upd);
+      // tussenstand: bewust neutraal, zonder te zeggen wie wat stemde
+      const left = 2 - (t.total + 1);
+      batch.set(nref, notifDoc(r.uid, 'sub_progress', `Je aanvraag voor ${tname} is bekeken door ${t.total + 1} moderator${t.total + 1 === 1 ? '' : 's'}`,
+        left > 0 ? 'Er is nog een tweede beoordeling nodig. Je krijgt een melding zodra er een besluit is.' : 'Een volgende moderator beslist. Je krijgt een melding zodra er een besluit is.'));
+    }
+    await batch.commit();
+    pushPing({ type: 'inbox', nid: nref.id });
+    const who = r.username || 'gebruiker';
+    toast(decided ? (yes >= 2 ? `${who} heeft nu ${tname}.` : `Aanvraag van ${who} afgewezen.`)
+      : t.total + 1 >= 2 ? `Stem opgeslagen voor ${who}. Het staat 1-1: een derde moderator beslist.` : `Stem opgeslagen voor ${who}. Er is nog een tweede stem nodig.`);
+  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); }
+}
+
+// admin: het abonnement van iemand direct wijzigen of stopzetten (tier = 'free'), met een optioneel bericht
+async function adminSetTier(u, tier, note, btns) {
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'subscriptions', u.uid), {
+      username: String(u.username || 'Onbekend').slice(0, 20), tier, status: 'approved',
+      decidedBy: S.me.uid, decidedAt: serverTimestamp(), note: String(note || '').trim().slice(0, 200)
+    });
+    batch.update(doc(db, 'users', u.uid), { tier });
+    const msg = String(note || '').trim().slice(0, 200);
+    const nref = doc(collection(db, 'notifications'));
+    batch.set(nref, notifDoc(u.uid, 'sub_changed',
+      tier === 'free' ? 'Je abonnement is stopgezet' : `Je hebt nu ${TIERS[tier].name}`,
+      msg || (tier === 'free' ? 'Een moderator heeft je abonnement stopgezet.' : 'Een moderator heeft je abonnement gewijzigd.')));
+    await batch.commit();
+    pushPing({ type: 'inbox', nid: nref.id });
+    toast(tier === 'free' ? `Abonnement van ${u.username || 'gebruiker'} is stopgezet.` : `${u.username || 'Gebruiker'} heeft nu ${TIERS[tier].name}.`);
+    return true;
+  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); return false; }
+}
+
+// admin-paneel: live lijst van alle mensen + recent beoordeelde aanvragen (alleen zolang het paneel openstaat)
+const SUBS = { list: [], ready: false };
+const UPG = { done: [], ready: false };
+function stopAdminWatch() {
+  S.unsub.subs?.(); S.unsub.subs = null; SUBS.list = []; SUBS.ready = false;
+  S.unsub.upg?.(); S.unsub.upg = null; UPG.done = []; UPG.ready = false;
+  S.unsub.modp?.(); S.unsub.modp = null; S.unsub.modlog?.(); S.unsub.modlog = null; MODV.list = []; MODV.log = []; MODV.paint = null;
+  stopRptPanel();
+}
+function syncSubsWatch() {
+  const want = !!adminView && !!S.me && isAdmin();
+  if (!want) { if (S.unsub.subs || S.unsub.upg) stopAdminWatch(); return; }
+  if (!S.unsub.subs) {
+    S.unsub.subs = onSnapshot(query(collection(db, 'users'), orderBy('usernameLower'), limit(500)), snap => {
+      SUBS.list = snap.docs.map(d => { PROF[d.id] = d.data(); return { uid: d.id, ...d.data() }; });
+      SUBS.ready = true;
+      refreshAvatars(); adminView?.render();
+    }, e => toast(fbErr(e)));
+  }
+  if (!S.unsub.upg) {
+    S.unsub.upg = onSnapshot(query(collection(db, 'subscriptions'), where('status', 'in', ['approved', 'rejected']), limit(40)), snap => {
+      UPG.done = snap.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).filter(r => r.requestedAt);
+      UPG.ready = true; adminView?.render();
+    }, e => toast(fbErr(e)));
+  }
+}
+
+function featureCell(v, cur) {
+  const c = cur ? ' cur' : '';
+  if (v === true) return h('div', { class: 'pg-c yes' + c, html: I.check, role: 'img', 'aria-label': 'Inbegrepen' });
+  if (typeof v === 'string' && v.trim()) return h('div', { class: 'pg-c txt' + c, text: v.trim().slice(0, 30) });
+  return h('div', { class: 'pg-c no' + c, html: I.x, role: 'img', 'aria-label': 'Niet inbegrepen' });
+}
+
+function planAction(t, mine, sub) {
+  if (mine === t) return h('span', { class: 'pg-tag ok', text: 'Jouw abonnement' });
+  if (t === 'free') return null;
+  if (sub?.status === 'pending' && sub.tier === t) {
+    return h('div', { class: 'pg-pend' }, h('span', { class: 'pg-tag', text: 'In behandeling' }),
+      h('button', { class: 'linkish', type: 'button', text: 'Annuleren', onclick: cancelRequest }));
+  }
+  const again = sub?.status === 'rejected' && sub.tier === t;
+  return h('button', { class: 'glow sm', type: 'button', text: again ? 'Opnieuw aanvragen' : 'Aanvragen', onclick: () => { location.href = 'upgrade.html?tier=' + t; } });
+}
+
+const featSort = (a, b) => (Number.isFinite(+a.order) ? +a.order : 999) - (Number.isFinite(+b.order) ? +b.order : 999) || String(a.name).localeCompare(String(b.name));
+const featureRows = () => [...(FEATURES.length ? FEATURES : DEFAULT_FEATURES)].filter(f => f && f.name).sort(featSort);
+
+// admin: de tabel "welke functie zit in welk abonnement" aanpassen (Firestore -> features)
+function buildFeatureEditor(onDone) {
+  const seeded = !FEATURES.length;   // nog niets in Firestore: dan slaan we alle standaardrijen op
+  const rows = featureRows().map(f => ({ id: f.id, orig: f, name: String(f.name), free: f.free, plus: f.plus, prime: f.prime }));
+  const gone = [];
+  const list = h('div', { class: 'fe-list' });
+  const err = h('p', { class: 'err' });
+  const mode = (v) => v === true ? 'yes' : (typeof v === 'string' && v.trim() ? 'txt' : 'no');
+  const norm = (v) => v === true ? true : (typeof v === 'string' && v.trim() ? v.trim().slice(0, 30) : false);
+
+  const cell = (r, t) => {
+    const sel = h('select', { class: 'inp fe-sel', 'aria-label': TIERS[t].name },
+      h('option', { value: 'yes', text: 'Ja' }), h('option', { value: 'no', text: 'Nee' }), h('option', { value: 'txt', text: 'Tekst' }));
+    const txt = h('input', { class: 'inp fe-txt', maxlength: 30, placeholder: 'bijv. 10 MB', autocomplete: 'off' });
+    sel.value = mode(r[t]); txt.value = typeof r[t] === 'string' ? r[t] : '';
+    const sync = () => { txt.hidden = sel.value !== 'txt'; r[t] = sel.value === 'yes' ? true : sel.value === 'no' ? false : txt.value; };
+    sel.addEventListener('change', sync); txt.addEventListener('input', sync); sync();
+    return h('div', { class: 'fe-cell' }, h('small', { text: TIERS[t].name }), sel, txt);
+  };
+
+  const paint = () => {
+    list.replaceChildren(...rows.map((r, i) => {
+      const nm = h('input', { class: 'inp fe-name', maxlength: 60, autocomplete: 'off', placeholder: 'Naam van de functie' });
+      nm.value = r.name; nm.addEventListener('input', () => { r.name = nm.value; });
+      const move = (d) => () => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; paint(); };
+      return h('div', { class: 'fe-row' },
+        h('div', { class: 'fe-top' }, nm,
+          h('button', { class: 'ghost sm', type: 'button', html: I.up, title: 'Omhoog', 'aria-label': 'Omhoog', disabled: i === 0, onclick: move(-1) }),
+          h('button', { class: 'ghost sm', type: 'button', html: I.down, title: 'Omlaag', 'aria-label': 'Omlaag', disabled: i === rows.length - 1, onclick: move(1) }),
+          h('button', { class: 'btn-no', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Functie verwijderen',
+            onclick: () => { const [x] = rows.splice(i, 1); if (x.id) gone.push(x.id); paint(); } })),
+        h('div', { class: 'fe-cells' }, TIER_ORDER.map(t => cell(r, t))));
+    }));
+  };
+
+  const close = () => onDone?.();
+  const add = h('button', { class: 'ghost sm', type: 'button', text: '+ Functie toevoegen', onclick: () => {
+    rows.push({ id: null, orig: null, name: '', free: false, plus: false, prime: false }); paint();
+    list.lastElementChild?.querySelector('.fe-name')?.focus();
+  } });
+  const cancel = h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: close });
+  const save = h('button', { class: 'glow', type: 'button', text: 'Tabel opslaan' });
+  save.onclick = async () => {
+    err.textContent = '';
+    if (rows.some(r => !r.name.trim())) { err.textContent = 'Elke functie heeft een naam nodig.'; return; }
+    save.disabled = true;
+    try {
+      const ops = [];
+      rows.forEach((r, i) => {
+        const data = { name: r.name.trim().slice(0, 60), order: i + 1, free: norm(r.free), plus: norm(r.plus), prime: norm(r.prime) };
+        const o = r.orig;
+        const same = !seeded && o && o.name === data.name && +o.order === data.order && norm(o.free) === data.free && norm(o.plus) === data.plus && norm(o.prime) === data.prime;
+        if (same) return;
+        ops.push(setDoc(doc(db, 'features', r.id || doc(collection(db, 'features')).id), data));
+      });
+      for (const id of gone) ops.push(deleteDoc(doc(db, 'features', id)));
+      await Promise.all(ops);
+      toast('Tabel opgeslagen.');
+      close();
+    } catch (e) { err.textContent = fbErr(e); }
+    finally { save.disabled = false; }
+  };
+
+  paint();
+  return h('div', { class: 'fe' },
+    h('h4', { class: 'plans-sec', text: 'Tabel bewerken' }),
+    h('p', { class: 'hint', text: 'Kies per versie of de functie erbij zit (Ja), niet erbij zit (Nee) of een eigen tekst heeft. Met de pijltjes verander je de volgorde.' }),
+    list, add, err,
+    h('div', { class: 'dlg-actions' }, cancel, save));
+}
+
+// admin: abonnement van één gebruiker wijzigen (v1.0 pb48: staat nu in het ⋮-menu van Mensen, niet meer in de rij zelf)
+function openTierDialog(u) {
+  const cur = tierKey(u), shown = u.username || 'gebruiker';
+  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + shown },
+    TIER_ORDER.map(t => h('option', { value: t, text: t === 'free' ? 'Gratis (stopzetten)' : TIERS[t].name })));
+  sel.value = cur;
+  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Bericht aan de gebruiker (optioneel), bijvoorbeeld waarom je het abonnement wijzigt' });
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-ok', type: 'button', text: 'Toepassen' });
+  go.onclick = async () => {
+    err.textContent = '';
+    if (sel.value === cur) { err.textContent = 'Kies eerst een ander abonnement.'; return; }
+    if (await adminSetTier(u, sel.value, note.value, [go])) closeDialog();
+  };
+  openDialog(h('h3', { text: `Abonnement van ${shown}` }),
+    h('p', { class: 'sub', text: `Nu: ${TIERS[cur].name}. De gebruiker krijgt een melding met jouw bericht.` }),
+    h('label', { class: 'lbl', text: 'Nieuw abonnement' }), sel,
+    h('label', { class: 'lbl', text: 'Bericht (optioneel)' }), note, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+// admin: één abonnee in de lijst; alle acties zitten in het ⋮-menu
+function subscriberRow(u) {
+  const cur = tierKey(u);
+  const copy = h('button', { class: 'uid-copy', type: 'button', html: I.copy, title: 'User-ID kopiëren', 'aria-label': 'User-ID van ' + (u.username || 'gebruiker') + ' kopiëren',
+    onclick: async () => { try { await navigator.clipboard.writeText(u.uid); toast('User-ID gekopieerd.'); } catch { toast('User-ID: ' + u.uid); } } });
+  // ⋮-menu: abonnement wijzigen, profiel resetten, moderatie, account verwijderen
+  const moreBtn = h('button', { class: 'icon-btn more-btn', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + (u.username || 'gebruiker'),
+    onclick: e => {
+      e.stopPropagation();
+      const r = moreBtn.getBoundingClientRect();
+      const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
+        { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
+      if (PB_ADMIN()) items.push({ icon: `<img class="pb-ic" src="${PB_LOGO()}" alt="" width="18" height="18">`, label: 'Openen in PocketBase', run: () => window.open(firestoreUserUrl(u.uid), '_blank', 'noopener,noreferrer') });
+      if (!(u.uid === S.me.uid || isModUid(u.uid))) {
+        items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
+        items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
+      }
+      openCtx(r.right - 200, r.bottom + 4, items);
+    } });
+  // v1.0 pb49: compacte kaart, zodat er meerdere naast elkaar passen (zie .pp-grid in styles.css)
+  const isMod = BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid));
+  return h('div', { class: 'pp-card' },
+    avatar(u.uid, u.username, 40, true),
+    h('div', { class: 'pp-main' },
+      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), cur !== 'free' ? h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }) : null, isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
+      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy)),
+    moreBtn);
+}
+
+function buildPlans() {
+  const mine = tierKey(S.profile), sub = SUB.mine, out = [];
+
+  // status voor de gebruiker zelf
+  const subName = sub ? (TIERS[sub.tier]?.name || 'abonnement') : '';
+  let st;
+  if (sub?.status === 'pending') {
+    const t = subTally(sub);
+    st = ['pend', t.yes === 1 && t.no === 1
+      ? `Je aanvraag voor ${subName} is door 2 moderators bekeken en de stand is gelijk. Een derde moderator beslist.`
+      : t.total
+        ? `Je aanvraag voor ${subName} is door ${t.total} moderator${t.total === 1 ? '' : 's'} bekeken. Er is nog een tweede beoordeling nodig.`
+        : `Je aanvraag voor ${subName} is verstuurd. Moderators gaan hem beoordelen.`];
+  }
+  else if (sub?.status === 'rejected' && mine !== sub.tier) st = ['bad', `Je aanvraag voor ${subName} is afgewezen. Je kunt hem opnieuw aanvragen.`];
+  else if (sub?.status === 'approved' && sub.tier === 'free' && mine === 'free') st = ['info', 'Je abonnement is stopgezet. Je gebruikt nu het gratis Infinitum.'];
+  else if (mine !== 'free') st = ['ok', `Je hebt ${TIERS[mine].name}. Je abonnement is geactiveerd.`];
+  else st = ['info', 'Je gebruikt nu het gratis Infinitum. Je abonnement is nog niet geactiveerd.'];
+  const showNote = sub && sub.status !== 'pending' && sub.note && (sub.status === 'approved' ? sub.tier === mine : mine !== sub.tier);
+  out.push(h('p', { class: 'plan-status ' + st[0] }, st[1], showNote ? h('span', { class: 'plan-note', text: 'Bericht van de moderator: ' + sub.note }) : null));
+
+  // vergelijking
+  {
+    const rows = featureRows();
+    const grid = h('div', { class: 'plan-grid' }, h('div', { class: 'pg-h pg-corner' }));
+    for (const t of TIER_ORDER) {
+      grid.append(h('div', { class: 'pg-h' + (mine === t ? ' cur' : '') },
+        h('img', { class: 'pg-ic', src: TIERS[t].icon, alt: '' }),
+        h('b', { text: TIERS[t].name }),
+        h('small', { text: t === 'free' ? 'Gratis' : String(PLANCFG[t + 'Price'] || '') })));
+    }
+    for (const f of rows) {
+      grid.append(h('div', { class: 'pg-f', text: String(f.name) }));
+      for (const t of TIER_ORDER) grid.append(featureCell(f[t], mine === t));
+    }
+    grid.append(h('div', { class: 'pg-a pg-corner' }));
+    for (const t of TIER_ORDER) grid.append(h('div', { class: 'pg-a' + (mine === t ? ' cur' : '') }, planAction(t, mine, sub)));
+    out.push(h('div', { class: 'plan-scroll' }, grid));
+  }
+
+  out.push(h('p', { class: 'plan-how', text: 'Zo werkt het: klik bij een versie op Aanvragen en vul het formulier in. Moderators stemmen over je aanvraag. Bij twee keer goedkeuren wordt je abonnement geactiveerd, bij twee keer afwijzen niet. Staat het 1-1, dan beslist een derde moderator. De voortgang zie je op de aanvraagpagina.' }));
+
+  return out;
+}
+
+/* =====================  meldingen (inbox), voor iedereen  =====================
+   Firestore -> notifications -> <id> { uid (ontvanger), type, title, text, by, byName, createdAt, read }
+   Moderators maken ze aan bij een besluit of een profielwijziging; bij een aanvraag maakt de aanvrager er zelf een. */
+const INBOX = { list: [], ready: false };
+const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
+const PAGES = ['settings', 'admin', 'inbox'];
+const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
+const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag };
+const NT_FILTERS = [
+  { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
+  { id: 'unread', title: 'Ongelezen', d: 'Nog niet gelezen', ic: I.eye },
+  { id: 'sub', title: 'Abonnement', d: 'Aanvragen en besluiten', ic: I.star },
+  { id: 'profile', title: 'Profiel', d: 'Wijzigingen door een moderator', ic: I.user },
+  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en meldingen', ic: I.shield }
+];
+// v0.37 Sparks: menu in de zijbalk (voorlopig lege pagina's met een titel)
+const SPARK_SECS = [
+  { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
+  { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: '' },
+  { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: '' },
+  { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: '' }
+];
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result'));
+
+const notifDoc = (uid, type, title, text) => ({
+  uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
+  by: S.me.uid, byName: String(S.profile?.username || 'Moderator').slice(0, 20), createdAt: serverTimestamp(), read: false
+});
+
+
+/* =====================  moderatie (v0.12): waarschuwing -> time-out -> ban  =====================
+   moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
+   modLog/<id>       { uid, name, kind, reasons, note, hours, by, byName, at }                                           (alleen admins: wie, wat en waarom)
+   De gebruiker krijgt een ANONIEME melding (mod_warning / mod_timeout / mod_ban / mod_lifted) in zijn meldingencentrum.
+   Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
+const MOD = { me: null, timer: 0 };
+const MOD_REASONS = ['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
+  'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Andere huisregels overtreden'];
+const MOD_HOURS = [[1, '1 uur'], [6, '6 uur'], [24, '24 uur'], [72, '3 dagen'], [168, '7 dagen']];
+const timeoutEnd = (m) => { const t = m?.timeoutAt?.toMillis?.() || 0; return t && m.timeoutHours > 0 ? t + m.timeoutHours * 36e5 : 0; };
+// { kind: 'ban' } | { kind: 'timeout', until } | null
+function modStatus(m) {
+  if (m === undefined) return modStatus(MOD.me) || spamStatus();   // v0.18: zonder argument telt ook een automatische spam-time-out mee
+  if (!m) return null;
+  if (m.banned) return { kind: 'ban' };
+  const end = timeoutEnd(m);
+  return end > Date.now() ? { kind: 'timeout', until: end } : null;
+}
+const modWhen = (ms) => { const d = new Date(ms); return `${dayLabel(d)} ${tf.format(d)}`; };
+const modLockText = (st) => st.kind === 'ban' ? 'Je account is geblokkeerd.'
+  : st.kind === 'spam' ? `Time-out wegens spam tot ${tf.format(new Date(st.until))}. ${st.reason || ''}`.trim()
+  : `Je hebt een time-out tot ${modWhen(st.until)}. Je kunt nu geen berichten sturen.`;
+const isModUid = (uid) => BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(uid));
+
+function startModWatch(uid) {
+  MOD.me = null;
+  S.unsub.mod = onSnapshot(doc(db, 'moderation', uid), s => {
+    MOD.me = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null;
+    applyModState();
+  }, () => {});
+}
+function applyModState() {
+  clearTimeout(MOD.timer);
+  const st = modStatus();
+  if (st?.kind === 'timeout' || st?.kind === 'spam') {   // time-out loopt af: invoer weer vrijgeven
+    const spam = st.kind === 'spam';
+    MOD.timer = setTimeout(() => { applyModState(); if (spam && !modStatus()) toast('Je time-out wegens spam is voorbij. Je kunt weer berichten sturen.'); }, Math.min(st.until - Date.now() + 500, 2 ** 31 - 1));
+  }
+  paintBan(st?.kind === 'ban');
+  applyModLock();
+}
+// berichtenveld vergrendelen tijdens een time-out (of ban); daarna weer vrijgeven
+function applyModLock() {
+  const ta = $('#msgInput'); if (!ta || !S.chat) return;
+  if (S.chat.type === 'server') { applyComposerAccess(); return; }
+  const lock = modStatus();
+  ta.disabled = !!lock;
+  ta.placeholder = lock ? modLockText(lock) : (ta.dataset.ph || ta.placeholder);
+  $('.composer')?.classList.toggle('locked', !!lock);
+  const b = $('.composer .send'); if (b) b.disabled = !!lock;
+}
+// ban: de app is niet meer te gebruiken; de reden staat erbij en uitloggen kan
+function paintBan(on) {
+  let el = $('#banScreen');
+  const app = $('#app');
+  if (!on) { el?.remove(); if (app) app.inert = false; return; }
+  const last = MOD.me?.last || {}, why = [Array.isArray(last.reasons) && last.reasons.length ? last.reasons.join(', ') : '', last.note || ''].filter(Boolean).join(' — ');
+  closeDialog();
+  if (app) app.inert = true;
+  const box = h('div', { class: 'ban-in' },
+    h('span', { class: 'ban-ic', html: I.x }),
+    h('h2', { text: 'Je account is geblokkeerd' }),
+    h('p', { text: 'Een moderator heeft je account geblokkeerd omdat de huisregels zijn overtreden. Je kunt Infinitum niet meer gebruiken.' }),
+    why ? h('p', { class: 'ban-why' }, h('b', { text: 'Reden: ' }), why) : null,
+    h('button', { class: 'ghost', type: 'button', text: 'Uitloggen', onclick: () => $('#logoutBtn').click() }));
+  if (!el) { el = h('div', { id: 'banScreen', class: 'ban-screen', role: 'alert' }); document.body.append(el); }
+  el.replaceChildren(box);
+}
+
+// de anonieme melding: afzender is altijd "Moderatie", nooit de moderator zelf
+const modNotifDoc = (uid, type, title, text) => ({
+  uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
+  by: 'moderation', byName: 'Moderator', createdAt: serverTimestamp(), read: false
+});
+const modBody = (reasons, note) => [reasons.length ? 'Reden: ' + reasons.join(', ') + '.' : '', note ? (reasons.length ? 'Toelichting: ' : 'Reden: ') + note : ''].filter(Boolean).join('\n');
+
+async function applyModAction(u, kind, { reasons, note, hours }) {
+  const ref = doc(db, 'moderation', u.uid);
+  const prevSnap = await getDoc(ref), prev = prevSnap.exists() ? prevSnap.data() : {};
+  const warns = prev.warns || 0, tos = prev.timeouts || 0;
+  const data = { warns: warns + (kind === 'warn' ? 1 : 0), timeouts: tos + (kind === 'timeout' ? 1 : 0), banned: kind === 'ban', updatedAt: serverTimestamp(),
+    last: { kind, reasons, note, at: serverTimestamp() } };
+  if (kind === 'timeout') { data.timeoutAt = serverTimestamp(); data.timeoutHours = hours; }
+  else {
+    if (prev.timeoutAt) data.timeoutAt = prev.timeoutAt;
+    data.timeoutHours = kind === 'lift' ? 0 : (prev.timeoutHours || 0);
+    if (!prev.timeoutAt && !data.timeoutHours) delete data.timeoutHours;
+  }
+  const name = String(u.username || 'Onbekend').slice(0, 20);
+  const body = modBody(reasons, note), label = (MOD_HOURS.find(x => x[0] === hours) || [0, ''])[1];
+  const n = {
+    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan kan een time-out of ban volgen.\n\n${body}`],
+    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan kan een ban volgen.\n\n${body}`],
+    ban: ['mod_ban', 'Je account is geblokkeerd', `Je kunt Infinitum niet meer gebruiken.\n\n${body}`],
+    lift: ['mod_lifted', 'Je beperking is opgeheven', 'Een moderator heeft je time-out of ban opgeheven. Houd je aan de huisregels.']
+  }[kind];
+  const batch = writeBatch(db), nref = doc(collection(db, 'notifications'));
+  batch.set(ref, data);
+  batch.set(doc(collection(db, 'modLog')), { uid: u.uid, name, kind, reasons, note, hours: kind === 'timeout' ? hours : 0,
+    by: S.me.uid, byName: String(S.profile?.username || 'Moderator').slice(0, 20), at: serverTimestamp() });
+  batch.set(nref, modNotifDoc(u.uid, n[0], n[1], n[2]));
+  await batch.commit();
+  pushPing({ type: 'inbox', nid: nref.id });
+  toast({ warn: `${name} is anoniem gewaarschuwd.`, timeout: `${name} heeft een time-out van ${label}.`, ban: `${name} is geband.`, lift: `De beperking van ${name} is opgeheven.` }[kind]);
+}
+
+async function openModDialog(u) {
+  if (u.uid === S.me.uid || isModUid(u.uid)) { toast('Je kunt jezelf of een andere moderator niet modereren.'); return; }
+  let st = null;
+  try {
+    // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
+    // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
+    try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === u.uid || d.data()?.uid === u.uid); st = m ? m.data() : null; } catch (_) {}
+    if (!st) { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; }
+  } catch (e) { toast(fbErr(e)); return; }
+  const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
+  const kinds = [
+    { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
+    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
+    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
+    { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' }
+  ];
+  let kind = st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn';
+  const radios = kinds.map(k => {
+    const r = h('input', { type: 'radio', name: 'modkind', value: k.id, disabled: !k.ok });
+    r.checked = k.id === kind;
+    r.addEventListener('change', () => { kind = k.id; sync(); });
+    return h('label', { class: 'up-check rs-opt' + (k.ok ? '' : ' off'), title: k.ok ? '' : k.why }, r,
+      h('span', { class: 'item-text' }, h('b', { text: k.t }), h('small', { text: k.ok ? k.d : k.why })));
+  });
+  const boxes = MOD_REASONS.map(t => { const cb = h('input', { type: 'checkbox', value: t }); return h('label', { class: 'up-check' }, cb, h('span', { text: t })); });
+  const hoursSel = h('select', { class: 'inp', 'aria-label': 'Duur van de time-out' }, MOD_HOURS.map(([v, l]) => h('option', { value: String(v), text: l })));
+  hoursSel.value = '24';
+  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Extra toelichting aan de gebruiker (optioneel als je een reden aanvinkt)' });
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-ok', type: 'button' });
+  const reasonBox = h('div', {}, h('label', { class: 'lbl', text: 'Reden (vink aan wat past)' }), h('div', { class: 'mod-reasons' }, boxes), h('label', { class: 'lbl', text: 'Toelichting' }), note);
+  const hoursBox = h('div', {}, h('label', { class: 'lbl', text: 'Duur van de time-out' }), hoursSel);
+  const sync = () => {
+    reasonBox.hidden = kind === 'lift'; hoursBox.hidden = kind !== 'timeout';
+    go.textContent = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen' }[kind];
+    go.className = kind === 'ban' ? 'btn-no' : 'btn-ok';
+  };
+  go.onclick = async () => {
+    err.textContent = '';
+    const reasons = boxes.map(l => l.firstChild).filter(c => c.checked).map(c => c.value), txt = note.value.trim().slice(0, 200);
+    if (kind !== 'lift' && !reasons.length && txt.length < 5) { err.textContent = 'Vink minstens één reden aan of schrijf een toelichting (minimaal 5 tekens).'; return; }
+    if (kind === 'ban' && !confirm(`${u.username || 'Deze gebruiker'} echt bannen? Het account is daarna geblokkeerd.`)) return;
+    go.disabled = true;
+    try { await applyModAction(u, kind, { reasons: kind === 'lift' ? [] : reasons, note: kind === 'lift' ? '' : txt, hours: +hoursSel.value }); closeDialog(); }
+    catch (e) { err.textContent = fbErr(e); go.disabled = false; }
+  };
+  sync();
+  const status = st?.banned ? 'Geband' : cur ? `Time-out tot ${modWhen(cur.until)}` : 'Geen beperking';
+  openDialog(
+    h('h3', { text: `${u.username || 'Gebruiker'} modereren` }),
+    h('p', { class: 'sub', text: `${status} · ${warns} waarschuwing${warns === 1 ? '' : 'en'} · ${tos} time-out${tos === 1 ? '' : 's'}. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed.` }),
+    ...radios, reasonBox, hoursBox, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+// Admin -> Moderatie: wie heeft een stand, zoeken, en het logboek
+const MODV = { list: [], log: [], ready: false, paint: null };
+function buildModPanel() {
+  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker om te waarschuwen…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
+  const hits = h('div'), listEl = h('div'), logEl = h('div');
+  const nameOf = (uid) => SUBS.list.find(u => u.uid === uid)?.username || PROF[uid]?.username || 'Onbekend';
+  const KIND = { warn: 'waarschuwing', timeout: 'time-out', ban: 'ban', lift: 'opgeheven' };
+  const row = (u, sub) => h('div', { class: 'row plan-req sub-row' }, avatar(u.uid, u.username, 36, true),
+    h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: sub })),
+    h('div', { class: 'row-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Modereren', onclick: () => openModDialog(u) })));
+  const paint = () => {
+    const q = find.value.trim().toLowerCase();
+    const found = q.length < 2 ? [] : SUBS.list.filter(u => u.uid !== S.me.uid && !isModUid(u.uid) && (String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))).slice(0, 8);
+    hits.replaceChildren(...found.map(u => row(u, TIERS[tierKey(u)].name)),
+      ...(q.length >= 2 && !found.length ? [h('p', { class: 'hint', text: SUBS.ready ? 'Niemand gevonden.' : 'Laden…' })] : []));
+    const lst = [...MODV.list].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+    listEl.replaceChildren(h('h4', { class: 'plans-sec', text: `Mensen met een moderatiestand — ${lst.length}` }),
+      ...(!lst.length ? [h('p', { class: 'hint', text: 'Nog niemand gewaarschuwd.' })] : lst.map(m => {
+        const st = modStatus(m), w = m.warns || 0, t = m.timeouts || 0;
+        return row({ uid: m.uid, username: nameOf(m.uid) }, `${m.banned ? 'Geband' : st ? 'Time-out tot ' + modWhen(st.until) : 'Geen beperking'} · ${w} waarschuwing${w === 1 ? '' : 'en'} · ${t} time-out${t === 1 ? '' : 's'}`);
+      })));
+    logEl.replaceChildren(h('h4', { class: 'plans-sec', text: 'Logboek (alleen zichtbaar voor moderators)' }),
+      ...(!MODV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !MODV.log.length ? [h('p', { class: 'hint', text: 'Nog geen acties.' })]
+        : MODV.log.map(l => h('div', { class: 'row upg-done' },
+          h('span', { class: 'item-text' },
+            h('b', { text: `${l.name || 'Onbekend'} — ${KIND[l.kind] || l.kind}${l.kind === 'timeout' ? ` (${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]})` : ''}` }),
+            h('small', { text: `door ${l.byName || 'moderator'} · ${fmtWhen(l.at)}${l.reasons?.length ? ' · ' + l.reasons.join(', ') : ''}${l.note ? ' · ' + l.note : ''}` }))))));
+  };
+  find.addEventListener('input', paint);
+  MODV.paint = paint;
+  S.unsub.modp?.(); S.unsub.modlog?.(); MODV.ready = false;
+  S.unsub.modp = onSnapshot(collection(db, 'moderation'), snap => { MODV.list = snap.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); paint(); }, e => toast(fbErr(e)));
+  S.unsub.modlog = onSnapshot(query(collection(db, 'modLog'), orderBy('at', 'desc'), limit(40)), snap => {
+    MODV.log = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); MODV.ready = true; paint();
+  }, e => toast(fbErr(e)));
+  paint();
+  return h('div', {}, find, hits, listEl, logEl, buildSpamPanel());
+}
+
+/* =====================  spamdetectie (v0.18): automatische time-out van 2 minuten  =====================
+   Detectie gebeurt in de app (sendMessage). Bij spam krijgt de gebruiker 2 minuten time-out, met uitleg waarom, en komt er een
+   regel in het spam-logboek voor moderators (Admin -> Moderatie) met wie, wat, wanneer en de exacte berichten.
+   spamLocks/<uid>  { at, minutes, rule, reason, name }                      (jijzelf + admins lezen; jij schrijft, alleen als de vorige afgelopen is; admins mogen opheffen)
+   spamLog/<id>     { uid, name, rule, reason, msgs: [{ text, where, at, sent }], minutes, at }   (alleen admins lezen; jij maakt hem aan samen met de lock)
+   Tijdens de time-out weigert firestore.rules ook echt nieuwe berichten (spamLocked()). Moderators zijn uitgezonderd van detectie.
+   Drempels aanpassen: SPAM_RULES hieronder (n berichten binnen ms milliseconden). De duur (SPAM_MIN) staat ook in firestore.rules. */
+const SPAM_MIN = 2;
+const SPAM_RULES = {
+  flood:     { name: 'Te veel berichten achter elkaar', n: 6, ms: 8000 },
+  herhaling: { name: 'Hetzelfde bericht herhaald', n: 4, ms: 30000 },
+  links:     { name: 'Veel berichten met links', n: 5, ms: 60000 }
+};
+const SPAM = { me: null, hist: [], localUntil: 0, committed: false };
+const SPAM_LINK = /https?:\/\/|www\.|discord\.gg\//i;
+const spamNorm = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+function spamStatus() {
+  const d = SPAM.me, at = d?.at?.toMillis?.() || 0;
+  const end = Math.max(SPAM.localUntil, at ? at + (d.minutes || SPAM_MIN) * 60000 : 0);
+  if (end <= Date.now()) return null;
+  return { kind: 'spam', until: end, reason: d?.reason || SPAM.reason || '' };
+}
+function startSpamWatch(uid) {
+  SPAM.me = null; SPAM.localUntil = 0; SPAM.committed = false; SPAM.hist = [];
+  S.unsub.spam = onSnapshot(doc(db, 'spamLocks', uid), s => {
+    SPAM.me = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null;
+    if (!SPAM.me && SPAM.committed) { SPAM.localUntil = 0; SPAM.committed = false; }   // een moderator heeft de time-out opgeheven
+    applyModState();
+  }, () => {});
+}
+function spamWhere(c) {
+  try {
+    if (c.type === 'dm') return 'DM met ' + (dmInfo(c.id)?.name || 'onbekend');
+    const s = serverInfo(c.id);
+    return `${s?.name || 'Server'} › #${chanById(s, c.cid)?.name || 'algemeen'}`;
+  } catch { return 'Onbekend gesprek'; }
+}
+const spamLabel = (text, extra) => String(extra?.image ? `[foto] ${text}` : extra?.invite ? '[serveruitnodiging]' : text).slice(0, 300);
+const spamEntry = (text, c, extra, fwd, t = Date.now()) => ({ t, key: (extra || fwd) ? '' : spamNorm(text), link: SPAM_LINK.test(String(text)), where: spamWhere(c), text: spamLabel(text, extra) });
+
+// onthoud een verstuurd bericht (alleen de laatste minuut)
+function spamNote(text, c, extra, fwd) {
+  const now = Date.now();
+  SPAM.hist = SPAM.hist.filter(x => now - x.t < 60000);
+  SPAM.hist.push(spamEntry(text, c, extra, fwd, now));
+}
+// null = in orde; anders { rule, reason, msgs } (msgs = de berichten die samen de spam vormen, het nieuwe bericht laatst)
+function spamCheck(text, c, extra, fwd) {
+  if (isModUid(S.me.uid)) return null;
+  const now = Date.now();
+  SPAM.hist = SPAM.hist.filter(x => now - x.t < 60000);
+  const cur = spamEntry(text, c, extra, fwd, now), all = [...SPAM.hist, cur];
+  const within = (ms) => all.filter(x => now - x.t <= ms);
+  let rule = null, set = [];
+  const fl = within(SPAM_RULES.flood.ms);
+  if (fl.length >= SPAM_RULES.flood.n) { rule = 'flood'; set = fl; }
+  if (!rule && cur.key.length >= 3) {
+    const rp = within(SPAM_RULES.herhaling.ms).filter(x => x.key === cur.key);
+    if (rp.length >= SPAM_RULES.herhaling.n) { rule = 'herhaling'; set = rp; }
+  }
+  if (!rule && cur.link) {
+    const lk = within(SPAM_RULES.links.ms).filter(x => x.link);
+    if (lk.length >= SPAM_RULES.links.n) { rule = 'links'; set = lk; }
+  }
+  if (!rule) return null;
+  const n = set.length, secs = Math.max(1, Math.round((now - set[0].t) / 1000));
+  const reason = ({
+    flood: `Je stuurde ${n} berichten in ${secs} seconden.`,
+    herhaling: `Je stuurde hetzelfde bericht ${n} keer in ${secs} seconden.`,
+    links: `Je stuurde ${n} berichten met een link in ${secs} seconden.`
+  })[rule];
+  return { rule, reason, msgs: set.slice(-12).map(x => ({ text: x.text, where: x.where, at: x.t, sent: x !== cur })) };
+}
+async function spamTrip(hit) {
+  const me = S.me.uid, name = String(S.profile?.username || 'Onbekend').slice(0, 20);
+  SPAM.localUntil = Date.now() + SPAM_MIN * 60000; SPAM.reason = hit.reason; SPAM.hist = [];
+  applyModState();
+  spamDialog(hit);
+  try {   // lock + logboekregel samen (de regels controleren dat ze bij elkaar horen)
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'spamLocks', me), { at: serverTimestamp(), minutes: SPAM_MIN, rule: hit.rule, reason: hit.reason, name });
+    batch.set(doc(collection(db, 'spamLog')), { uid: me, name, rule: hit.rule, reason: hit.reason, msgs: hit.msgs, minutes: SPAM_MIN, at: serverTimestamp() });
+    await batch.commit();
+    SPAM.committed = true;
+  } catch (e) { console.error('Spam-time-out niet opgeslagen (is de nieuwste firestore.rules gepubliceerd?):', e); }   // lokaal geldt de time-out toch
+}
+function spamDialog(hit) {
+  const until = Date.now() + SPAM_MIN * 60000;
+  openDialog(
+    h('h3', { text: `Time-out van ${SPAM_MIN} minuten: spam gedetecteerd` }),
+    h('p', { class: 'sub', text: 'Infinitum zag automatisch dat je mogelijk spamt, dus je kunt even geen berichten sturen. Zo blijft het gesprek prettig voor iedereen.' }),
+    h('div', { class: 'spam-why' },
+      h('p', {}, h('b', { text: 'Waarom: ' }), `${SPAM_RULES[hit.rule].name}. ${hit.reason}`),
+      h('p', {}, h('b', { text: 'Je kunt weer typen om: ' }), tf.format(new Date(until)))),
+    h('p', { class: 'hint', text: 'Moderators kunnen in hun logboek zien dat dit gebeurde en welke berichten daarvoor zorgden. Gaat het goed, dan hoef je niets te doen.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: 'Begrepen', onclick: closeDialog })));
+}
+
+// Admin -> Moderatie: spam-logboek (wie, wat, wanneer + de exacte berichten) en actieve time-outs
+const SPAMV = { log: [], locks: {}, ready: false, paint: null };
+function buildSpamPanel() {
+  const box = h('div');
+  const paint = () => {
+    const live = (l) => { const k = SPAMV.locks[l.uid], a = k?.at?.toMillis?.(), b = l.at?.toMillis?.(); return !!(k && a && a === b && a + (k.minutes || SPAM_MIN) * 60000 > Date.now()); };
+    box.replaceChildren(
+      h('h4', { class: 'plans-sec', text: 'Automatische spamdetectie — logboek (alleen zichtbaar voor moderators)' }),
+      h('p', { class: 'hint', text: `Wie meer dan een paar berichten te snel, steeds hetzelfde of vooral links stuurt, krijgt automatisch ${SPAM_MIN} minuten time-out. Hier staat wie, wat, wanneer en welke berichten precies.` }),
+      ...(!SPAMV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !SPAMV.log.length ? [h('p', { class: 'hint', text: 'Nog geen spam gedetecteerd.' })]
+        : SPAMV.log.map(l => {
+          const msgs = Array.isArray(l.msgs) ? l.msgs : [];
+          const lift = live(l) ? h('button', { class: 'ghost sm', type: 'button', text: 'Time-out opheffen', onclick: async (e) => {
+            e.currentTarget.disabled = true;
+            try { await deleteDoc(doc(db, 'spamLocks', l.uid)); toast(`Spam-time-out van ${l.name || 'gebruiker'} opgeheven.`); } catch (er) { toast(fbErr(er)); e.currentTarget.disabled = false; }
+          } }) : null;
+          return h('div', { class: 'row upg-done spam-row' },
+            h('span', { class: 'item-text' },
+              h('b', { text: `${l.name || 'Onbekend'} — spam, ${l.minutes || SPAM_MIN} min time-out${live(l) ? ' (loopt nog)' : ''}` }),
+              h('small', { text: `${fmtWhen(l.at)} · ${(SPAM_RULES[l.rule] || {}).name || l.rule} · ${l.reason || ''} · user-ID ${l.uid}` }),
+              h('details', { class: 'spam-msgs' },
+                h('summary', { text: `${msgs.length} bericht${msgs.length === 1 ? '' : 'en'} bekijken` }),
+                ...msgs.map(m => h('div', { class: 'spam-msg' },
+                  h('small', { text: `${modWhen(+m.at || 0)} · ${m.where || ''}${m.sent === false ? ' · NIET verstuurd (geblokkeerd)' : ''}` }),
+                  h('p', { text: String(m.text || '') }))))),
+            lift ? h('div', { class: 'row-actions' }, lift) : null);
+        })));
+  };
+  SPAMV.paint = paint; SPAMV.ready = false;
+  S.unsub.spamlog?.(); S.unsub.spamlocks?.();
+  S.unsub.spamlog = onSnapshot(query(collection(db, 'spamLog'), orderBy('at', 'desc'), limit(40)), snap => {
+    SPAMV.log = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); SPAMV.ready = true; paint();
+  }, e => toast(fbErr(e)));
+  S.unsub.spamlocks = onSnapshot(collection(db, 'spamLocks'), snap => {
+    SPAMV.locks = Object.fromEntries(snap.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' })])); paint();
+  }, () => {});
+  paint();
+  return box;
+}
+
+function startInbox(uid) {
+  let primed = false;
+  S.unsub.inbox = onSnapshot(query(collection(db, 'notifications'), where('uid', '==', uid), limit(200)), snap => {
+    // Vermeldingen staan niet meer in het meldingencentrum: die krijgen een teller bij Servers → server → kanaal (zie syncSrvMsgs).
+    // Oude vermeldingsmeldingen (en die van een oudere Worker) ruimen we stilletjes op.
+    const old = snap.docs.filter(d => d.data().type === 'mention');
+    if (old.length) {
+      const b = writeBatch(db); old.slice(0, 400).forEach(d => b.delete(d.ref));
+      b.commit().catch(() => {});
+    }
+    INBOX.list = snap.docs.filter(d => d.data().type !== 'mention').map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    INBOX.ready = true;
+    if (primed) {
+      for (const ch of snap.docChanges()) {
+        if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
+        const d = ch.doc.data();
+        if (d.type !== 'sub_request' && d.type !== 'mention') inform(d.title || 'Melding', d.text || '', () => goPage('inbox'));
+      }
+    }
+    primed = true;
+    renderPremiumBadge();
+    if (S.tab === 'inbox') inboxRender();
+  }, e => console.error(e));
+}
+
+// pagina's (Admin, Meldingen) werken net als de instellingen: terug naar waar je was met dezelfde knop
+function goPage(tab, sec) {
+  if (sec) NAV[tab] = sec;
+  if (S.tab === tab) { renderSidebar(); showMain(); return; }
+  S.prevTab = PAGES.includes(S.tab) ? (PAGES.includes(S.prevTab) || !S.prevTab ? 'dms' : S.prevTab) : S.tab;
+  setTab(tab);
+}
+function togglePage(tab) {
+  if (S.tab === tab) setTab(S.prevTab && !PAGES.includes(S.prevTab) ? S.prevTab : 'dms');
+  else goPage(tab);
+}
+
+// gedeelde zijbalk voor Admin en Meldingen
+function buildPageNav(list, foot) {
+  const admin = S.tab === 'admin';
+  const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'reports' ? RPT.open.length : 0 }))
+    : S.tab === 'sparks' ? SPARK_SECS.map(x => ({ ...x, badge: 0 }))
+    : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
+    : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
+  list.replaceChildren(...items.map(x => h('button', {
+    class: 'item set-nav' + (NAV[S.tab] === x.id ? ' active' : ''), type: 'button',
+    onclick: () => { NAV[S.tab] = x.id; renderSidebar(); showMain('main'); }
+  },
+    h('span', { class: 'set-ic', html: x.ic }),
+    h('span', { class: 'item-text' }, h('b', { text: x.title }), h('small', { text: x.d })),
+    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge) }) : null)));
+  foot.replaceChildren();
+}
+
+const pageHead = (title, sub) => h('div', { class: 'set-head' },
+  h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => setView('list') }),
+  h('div', {}, h('h2', { text: title }), h('p', { class: 'sub', text: sub })));
+
+async function ntMark(list) {
+  const todo = list.filter(n => !n.read).slice(0, 400);
+  if (!todo.length) return;
+  try { const b = writeBatch(db); todo.forEach(n => b.update(doc(db, 'notifications', n.id), { read: true })); await b.commit(); }
+  catch (e) { toast(fbErr(e)); }
+}
+async function ntDelete(list) {
+  try { const b = writeBatch(db); list.slice(0, 400).forEach(n => b.delete(doc(db, 'notifications', n.id))); await b.commit(); }
+  catch (e) { toast(fbErr(e)); }
+}
+
+function inboxRender() {
+  const box = $('#ntList'); if (!box) return;
+  const f = NAV.inbox, rows = INBOX.list.filter(n => ntMatch(n, f));
+  const bar = $('#ntBar');
+  if (bar) bar.replaceChildren(
+    h('button', { class: 'ghost sm', type: 'button', text: 'Alles als gelezen', disabled: !rows.some(n => !n.read), onclick: () => ntMark(rows) }),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Alles wissen', disabled: !rows.length, onclick: () => { if (confirm(`${rows.length} melding${rows.length === 1 ? '' : 'en'} wissen?`)) ntDelete(rows); } }));
+  if (!INBOX.ready) { box.replaceChildren(h('p', { class: 'hint', text: 'Laden…' })); return; }
+  if (!rows.length) { box.replaceChildren(h('p', { class: 'hint', text: f === 'unread' ? 'Je hebt alles gelezen. 🎉' : 'Hier staan nog geen meldingen.' })); return; }
+  const out = []; let day = '';
+  for (const n of rows) {
+    const d = n.createdAt?.toDate?.() || new Date();
+    const dk = dayKey(d);
+    if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
+    const from = n.type === 'sub_request' ? 'Jij' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    out.push(h('div', {
+      class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); } }
+    },
+      h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
+      h('div', { class: 'nt-text' },
+        h('b', { text: n.title || 'Melding' }),
+        n.text ? h('p', { text: n.text }) : null,
+        h('small', { text: `${from} · ${tf.format(d)}` })),
+      h('button', {
+        class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Melding verwijderen',
+        onclick: (e) => { e.stopPropagation(); deleteDoc(doc(db, 'notifications', n.id)).catch(err => toast(fbErr(err))); }
+      })));
+  }
+  box.replaceChildren(...out);
+}
+
+function renderInbox() {
+  const f = NT_FILTERS.find(x => x.id === NAV.inbox) || NT_FILTERS[0];
+  $('#main').replaceChildren(h('div', { class: 'pane inboxpg' },
+    pageHead('Meldingen', 'Alles wat moderators en abonnementen naar jou sturen, zodat je het kunt terugzien. ' + f.d + '.'),
+    h('div', { class: 'nt-bar', id: 'ntBar' }),
+    h('div', { id: 'ntList' })));
+  inboxRender();
+}
+
+function renderSparks() {
+  const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
+  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub), sec.id === 'quests' ? buildQuests() : null));
+  if (sec.id === 'quests') questsSync();
+}
+
+/* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
+   Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
+   De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
+   Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null };
+const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const MAP_SECS = [
+  { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
+  { id: 'privacy', title: 'Privacy', d: 'Wat wordt bewaard en alles wissen', ic: I.lock, sub: 'Locatie is gevoelige informatie. Hier zie je wat Infinitum bewaart en wis je het met één klik.' }
+];
+async function mapLoad(force) {
+  if (BACKEND !== 'pocketbase' || !S.me || MAP.busy || (MAP.st && !force)) return;
+  MAP.busy = true;
+  try { MAP.st = await pbCall('/api/map-me', { action: 'get' }); MAP.err = ''; }
+  catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
+  MAP.busy = false; mapPaint();
+  if (MAP.st && MAP.st.open && MAP.st.enabled) mapOvLoad();
+}
+async function mapAct(action, extra) {
+  if (MAP.busy) return false;
+  MAP.busy = true; mapPaint();
+  let ok = false;
+  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); MAP.err = ''; ok = true; }
+  catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
+  MAP.busy = false;
+  if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; }
+  if (ok && action === 'consent') MAP.panel = 'me';
+  mapPaint();
+  if (ok && action === 'consent') mapOvLoad();
+  return ok;
+}
+/* Stap 2: je eigen positie delen (handmatig). De browser vraagt zelf om toestemming; we sturen alleen lat, lng en nauwkeurigheid. De server zet de tijd en laat de positie na 2 uur verlopen. */
+const mapAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : Math.floor(m / 60) + ' uur geleden'; };
+const mapDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
+  : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
+  : e && e.code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
+  : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
+const mapIsWinPc = () => /Windows/i.test(navigator.userAgent) && !/Phone|Mobile|Tablet/i.test(navigator.userAgent);
+async function mapShare() {
+  if (MAP.busy || MAP.geo) return;
+  MAP.geoErr = '';
+  if (!navigator.geolocation || window.isSecureContext === false) { MAP.geoErr = 'Deze browser kan je locatie hier niet bepalen (daarvoor is een beveiligde https-verbinding nodig).'; mapPaint(); return; }
+  MAP.geo = true; mapPaint();
+  let pos = null;
+  try { pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })); }
+  catch (e) { MAP.geoErr = mapGeoErr(e); }
+  MAP.geo = false;
+  if (!pos) { mapPaint(); return; }
+  const c = pos.coords;
+  // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
+  if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = 'Dit apparaat ondersteunt locatie niet.'; mapPaint(); return; }
+  if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
+}
+let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {};
+/* Kaart over de hele pagina: de kaart vult het hoofdvlak; links staat een balk met knopjes die elk een zijbalk (paneel) over de kaart uitklappen.
+   Eén paneel tegelijk; nog een keer op hetzelfde knopje (of op het kruisje, of Escape) klapt hem weer in. */
+const MAPI = {
+  friends: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),
+  fit: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
+};
+const MAP_PANELS = [
+  { id: 'friends', label: 'Vrienden', ic: MAPI.friends },
+  { id: 'me', label: 'Locatie', ic: I.pin },
+  { id: 'privacy', label: 'Privacy', ic: I.lock }
+];
+function mapToggle(id) { MAP.panel = !id || MAP.panel === id ? null : id; mapPaint(); }
+function mapPaint() {
+  if (!mapBox || !mapBox.isConnected) return;
+  const gate = mapGate();   // uitleg / laden / niet beschikbaar: dan staat de zijbalk altijd open en zijn de knopjes weg
+  const open = !!gate || !!MAP.panel;
+  mapBox.classList.toggle('gated', !!gate);
+  mapBox.toggleAttribute('data-panel', open);
+  for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  if (open) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
+    const sc = mapDrawer.scrollTop;
+    const title = gate ? 'Kaart' : MAP_PANELS.find(x => x.id === MAP.panel).label;
+    mapDrawer.replaceChildren(
+      h('div', { class: 'map-dr-hd' }, h('b', { text: title }), gate ? null : h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Sluiten', onclick: () => mapToggle(null) })),
+      ...(gate || mapPanelBody(MAP.panel)).filter(Boolean));
+    mapDrawer.scrollTop = sc;
+  }
+  mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;
+  const n = mapPoints().filter(x => !x.me).length;
+  const chip = gate ? '' : MAP.ovErr ? MAP.ovErr : !MAP.ov ? 'Je vrienden laden…' : n ? '' : 'Op dit moment deelt geen van je vrienden een positie met jou.';
+  mapChipEl.replaceChildren(...(chip ? [h('span', { class: 'panel map-chip', text: chip })] : []));
+  const card = gate ? null : mapSelCard();
+  mapCardEl.replaceChildren(...(card ? [card] : []));
+  mapMarkers();
+  if (MAP.focus) { const el = [...mapBox.querySelectorAll('input[data-allow]')].find(x => x.dataset.allow === MAP.focus); if (el) el.focus(); MAP.focus = ''; }
+}
+function mapGate() {
+  const st = MAP.st;
+  if (BACKEND !== 'pocketbase') return [h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' })];
+  if (!st) return [h('p', { class: 'hint', text: MAP.err || 'Laden…' }), MAP.err ? h('button', { class: 'glow sm', type: 'button', text: 'Opnieuw proberen', onclick: () => mapLoad(true) }) : null];
+  if (!st.open) return [h('p', { class: 'hint', text: 'Kaart is op dit moment niet beschikbaar.' })];
+  if (!st.enabled) {
+    const go = h('button', { class: 'glow', type: 'button', disabled: MAP.busy, text: 'Ik begrijp het en zet Kaart aan', onclick: () => mapAct('consent') });
+    return [h('div', { class: 'panel map-pnl map-intro' },
+      h('b', { class: 'qst-t', text: 'Eerst even uitleg' }),
+      h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
+      h('ul', { class: 'map-list' },
+        h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
+        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen als jij dat per persoon toestaat.' }),
+        h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
+        h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
+        h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
+      h('p', { class: 'hint', text: 'Een locatie is persoonsgegevens. Deel hem alleen met mensen die je vertrouwt.' }),
+      go)];
+  }
+  return null;
+}
+function mapPanelBody(id) {
+  const st = MAP.st;
+  if (id === 'privacy') {
+    const stop = h('button', { class: 'glow sm danger', type: 'button', disabled: MAP.busy, text: 'Stop alles en wis mijn locatiegegevens', onclick: async () => {
+      if (!confirm('Kaart voor jou uitzetten en al je locatiegegevens wissen? Anderen zien je locatie dan niet meer. Je kunt later opnieuw toestemming geven.')) return;
+      if (await mapAct('stop')) toast('Kaart staat uit en je locatiegegevens zijn gewist.');
+    } });
+    return [
+      h('div', { class: 'panel map-pnl' },
+        h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
+        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
+        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, en met wie je delen toestaat (komt in een volgende stap). Standaard deel je met niemand.' }),
+        h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
+      h('div', { class: 'panel map-pnl' },
+        h('b', { class: 'qst-t', text: 'Alles stoppen en wissen' }),
+        h('p', { class: 'cl-d', text: 'Dit wist je positie en je deellijst en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
+        stop)
+    ];
+  }
+  if (id === 'me') return [mapMePanel(st)];
+  return [mapFriendsPanel(st)];
+}
+function mapMePanel(st) {
+  const pos = st.position && st.position.expires_at > Date.now() ? st.position : null;
+  const busy = MAP.busy || MAP.geo;
+  const share = h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
+  const clear = pos ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Wis mijn positie', onclick: async () => { if (await mapAct('clear')) toast('Je positie is gewist.'); } }) : null;
+  const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const nAllow = MAP.ov ? MAP.ov.friends.filter(f => f.allowed).length : 0;
+  return h('div', { class: 'panel map-pnl map-me' },
+    h('b', { class: 'qst-t', text: 'Jouw locatie' }),
+    pos
+      ? h('div', { class: 'map-status' },
+          h('p', { class: 'cl-d' }, h('b', { text: 'Gedeeld · ' + mapAgo(pos.ts) })),
+          h('p', { class: 'cl-d', text: 'Nauwkeurigheid ongeveer ' + mapDist(pos.accuracy) + '. Verloopt om ' + time(pos.expires_at) + ', daarna wordt hij automatisch gewist.' }),
+          pos.accuracy > 1000 ? h('p', { class: 'hint', text: 'Dit is een grove schatting (waarschijnlijk via wifi of je netwerk). Probeer buiten of met GPS aan voor een betere.' }) : null)
+      : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
+    MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
+    h('div', { class: 'map-acts' }, share, clear),
+    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies hieronder per vriend wie je positie mag zien.') }),
+    h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
+}
+
+/* Stap 3: kaart met vrienden. Een eigen, kleine kaartweergave (geen bibliotheek): OpenStreetMap-tegels, slepen, in- en uitzoomen (knoppen, scrollwiel, twee vingers) en markers met avatars.
+   Let op: de tegels komen van tile.openstreetmap.org, dus je browser maakt verbinding met OpenStreetMap (zie de bronvermelding op de kaart). */
+const mapName = (uid) => PROF[uid]?.username || ((S.friendships || []).find(f => f.users && f.users.includes(uid))?.names || {})[uid] || 'Vriend';
+function mapRouteUrl(lat, lng) {
+  const ua = navigator.userAgent || '', la = Number(lat).toFixed(5), ln = Number(lng).toFixed(5);
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return `https://maps.apple.com/?daddr=${la},${ln}&dirflg=d`;
+  if (/Android/.test(ua)) return `geo:0,0?q=${la},${ln}`;
+  return `https://www.openstreetmap.org/directions?to=${la}%2C${ln}`;
+}
+function mapSlippy() {
+  const T = 256, MINZ = 2, MAXZ = 18;
+  let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '';
+  const tiles = new Map(), ptrs = new Map();
+  const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' });
+  const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
+  const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
+    tilesEl, markEl,
+    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2))),
+    h('a', { class: 'smap-attr', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', text: '© OpenStreetMap-bijdragers' }));
+  const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
+  const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
+  const mPerPx = (la, zz) => 156543.03392 * Math.cos(la * Math.PI / 180) / 2 ** zz;
+  function render() {
+    w = el.clientWidth; ht = el.clientHeight;
+    if (!w || !ht) return;
+    if (pendingFit) { const pf = pendingFit; pendingFit = null; fit(pf); return; }
+    const c = proj(lat, lng, z), tlx = c.x - w / 2, tly = c.y - ht / 2, n = 2 ** z;
+    const x0 = Math.floor(tlx / T), x1 = Math.floor((tlx + w) / T), y0 = Math.max(0, Math.floor(tly / T)), y1 = Math.min(n - 1, Math.floor((tly + ht) / T));
+    const need = new Set();
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const key = `${z}/${((x % n) + n) % n}/${y}`, kk = key + '@' + x;
+      need.add(kk);
+      let im = tiles.get(kk);
+      if (!im) { im = h('img', { class: 'smap-tile', alt: '', draggable: 'false', decoding: 'async' }); im.src = `https://tile.openstreetmap.org/${key}.png`; tilesEl.append(im); tiles.set(kk, im); }
+      im.style.transform = `translate(${Math.round(x * T - tlx)}px,${Math.round(y * T - tly)}px)`;
+    }
+    for (const [k, im] of tiles) if (!need.has(k)) { im.remove(); tiles.delete(k); }
+    for (const m of markers) {
+      const p = proj(m.lat, m.lng, z), r = (m.accuracy || 0) / mPerPx(m.lat, z);
+      m.node.style.transform = `translate(${Math.round(p.x - tlx)}px,${Math.round(p.y - tly)}px)`;
+      m.acc.style.display = r > 24 ? '' : 'none';
+      if (r > 24) { const d = Math.min(2 * r, 4000); m.acc.style.width = m.acc.style.height = d + 'px'; }
+    }
+  }
+  function panBy(dx, dy) { const c = proj(lat, lng, z), n = T * 2 ** z, q = unproj(c.x - dx, Math.max(0, Math.min(n, c.y - dy)), z); lat = q.lat; lng = ((q.lng + 540) % 360) - 180; render(); }
+  function zoomAt(dz, px, py) {
+    const nz = Math.max(MINZ, Math.min(MAXZ, z + dz)); if (nz === z) return;
+    const c = proj(lat, lng, z), g = unproj(c.x - w / 2 + px, c.y - ht / 2 + py, z), q = proj(g.lat, g.lng, nz), u = unproj(q.x - px + w / 2, q.y - py + ht / 2, nz);
+    z = nz; lat = u.lat; lng = u.lng; render();
+  }
+  function panTo(la, ln) { lat = la; lng = ln; render(); }
+  function fit(pts) {
+    if (!w || !ht) { pendingFit = pts; return; }
+    if (!pts.length) { lat = 52.2; lng = 5.3; z = 7; render(); return; }
+    if (pts.length === 1) { lat = pts[0].lat; lng = pts[0].lng; z = 15; render(); return; }
+    for (let zz = MAXZ - 2; zz >= MINZ; zz--) {
+      const ps = pts.map(p => proj(p.lat, p.lng, zz)), xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+      const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+      if (bw <= w - 110 && bh <= ht - 110 || zz === MINZ) { const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, zz); z = zz; lat = u.lat; lng = u.lng; break; }
+    }
+    render();
+  }
+  function setMarkers(list, sel, pick) {
+    markEl.replaceChildren(); markers = []; onPick = pick; selId = sel || '';
+    for (const m of list) {
+      const acc = h('i', { class: 'smap-acc' });
+      const pin = m.me ? h('span', { class: 'smap-pin me', 'aria-label': 'Jij' }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
+      const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl', text: m.name }));
+      markEl.append(node); markers.push({ ...m, node, acc });
+    }
+    render();
+  }
+  const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const mid = () => { const [a, b] = [...ptrs.values()], r = el.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
+  let pinch0 = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr')) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  const onMove = e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (ptrs.size === 1) panBy(dx, dy);
+    else if (ptrs.size === 2 && pinch0) { const d = dist(); if (d / pinch0 > 1.5) { const m = mid(); zoomAt(1, m.x, m.y); pinch0 = d; } else if (d / pinch0 < 1 / 1.5) { const m = mid(); zoomAt(-1, m.x, m.y); pinch0 = d; } }
+  };
+  const onUp = e => { ptrs.delete(e.pointerId); pinch0 = ptrs.size === 2 ? dist() : 0; if (!ptrs.size) el.classList.remove('drag'); };
+  window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+  let lastWheel = 0;
+  el.addEventListener('wheel', e => { e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  el.addEventListener('keydown', e => {
+    const k = e.key, step = 80;
+    if (k === 'ArrowLeft') panBy(step, 0); else if (k === 'ArrowRight') panBy(-step, 0); else if (k === 'ArrowUp') panBy(0, step); else if (k === 'ArrowDown') panBy(0, -step);
+    else if (k === '+' || k === '=') zoomAt(1, w / 2, ht / 2); else if (k === '-') zoomAt(-1, w / 2, ht / 2); else return;
+    e.preventDefault();
+  });
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
+  if (ro) ro.observe(el);
+  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); };
+  return { el, setMarkers, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng, z, w, ht }), moved: () => moved };
+}
+function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
+function mapPoints() {
+  const st = MAP.st, now = Date.now(), pts = [];
+  const mine = st && st.position && st.position.expires_at > now ? st.position : null;
+  if (mine) pts.push({ id: S.me.uid, name: 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
+  for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) pts.push({ id: f.uid, name: mapName(f.uid), label: mapName(f.uid) + ', ' + mapAgo(f.position.ts), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts });
+  return pts;
+}
+function mapMarkers() {
+  const gm = MAP.gm; if (!gm || !gm.el.isConnected) return;
+  const pts = mapPoints();
+  gm.setMarkers(pts.map(p => ({ ...p, el: mapPin(p.id, p.name, 38) })), MAP.sel, mapSelect);
+  if (!MAP.fitted && (MAP.ov || (MAP.st && MAP.st.enabled && !MAP.ovBusy && MAP.ovErr))) { gm.fit(pts); MAP.fitted = true; }
+}
+function mapSelect(uid) {
+  MAP.sel = MAP.sel === uid ? '' : uid;
+  const p = MAP.sel && mapPoints().find(x => x.id === uid);
+  if (p && MAP.gm) MAP.gm.panTo(p.lat, p.lng);
+  if (MAP.sel && matchMedia('(max-width: 800px)').matches) MAP.panel = null;   // telefoon: zijbalk dicht, dan zie je de vriend op de kaart
+  mapPaint();
+}
+async function mapOvLoad() {
+  if (BACKEND !== 'pocketbase' || !MAP.st || !MAP.st.open || !MAP.st.enabled || MAP.ovBusy) return;
+  MAP.ovBusy = true;
+  try { MAP.ov = await pbCall('/api/map-me', { action: 'overview' }); MAP.ovErr = ''; loadProfiles(MAP.ov.friends.map(f => f.uid)); }
+  catch (e) { MAP.ovErr = e?.message || 'Je vrienden laden mislukte.'; }
+  MAP.ovBusy = false; mapPaint();
+}
+async function mapAllow(uid, on) {
+  const f = MAP.ov && MAP.ov.friends.find(x => x.uid === uid);
+  if (!f || MAP.allowBusy[uid]) return;
+  MAP.allowBusy[uid] = true; const old = f.allowed; f.allowed = on; MAP.focus = uid; mapPaint();
+  try { await pbCall('/api/map-me', { action: 'allow', uid, allowed: on }); toast(on ? `${mapName(uid)} mag je locatie nu zien.` : `${mapName(uid)} ziet je locatie niet meer.`); }
+  catch (e) { const g = MAP.ov && MAP.ov.friends.find(x => x.uid === uid); if (g) g.allowed = old; toast(e?.message || 'Dat lukte niet.'); }
+  delete MAP.allowBusy[uid]; MAP.focus = uid; mapPaint();
+}
+function mapSelCard() {
+  const sel = MAP.sel && mapPoints().find(x => x.id === MAP.sel && !x.me);
+  if (!sel) return null;
+  return h('div', { class: 'panel map-sel' },
+    avatar(sel.id, sel.name, 40, true, true),
+    h('div', { class: 'map-sel-t' }, h('b', { text: sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ongeveer ' + mapDist(sel.accuracy) })),
+    h('div', { class: 'map-acts' },
+      h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
+      (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
+      h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' })));
+}
+function mapFriendsPanel(st) {
+  const fr = MAP.ov ? MAP.ov.friends.slice() : [];
+  const now = Date.now();
+  fr.sort((a, b) => (b.position ? 1 : 0) - (a.position ? 1 : 0) || mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+  const rows = fr.map(f => {
+    const live = f.position && f.position.expires_at > now;
+    const cb = h('input', { type: 'checkbox', 'data-allow': f.uid, disabled: !!MAP.allowBusy[f.uid], 'aria-label': 'Laat ' + mapName(f.uid) + ' mijn locatie zien' });
+    cb.checked = !!f.allowed;
+    cb.addEventListener('change', () => mapAllow(f.uid, cb.checked));
+    return h('div', { class: 'map-fr' },
+      h('button', { class: 'map-fr-who', type: 'button', disabled: !live, onclick: () => mapSelect(f.uid) },
+        avatar(f.uid, mapName(f.uid), 36, true, true),
+        h('span', { class: 'map-fr-t' }, h('b', { text: mapName(f.uid) }),
+          h('small', { text: live ? mapAgo(f.position.ts) + ' · ongeveer ' + mapDist(f.position.accuracy) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
+      h('label', { class: 'up-check rs-opt map-fr-sw' }, cb, h('span', { class: 'item-text' }, h('small', { text: f.allowed ? 'Ziet jou' : 'Ziet jou niet' }))));
+  });
+  return h('div', { class: 'panel map-pnl' },
+    h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' }),
+    h('p', { class: 'cl-d', text: 'Alleen vrienden, en alleen degene die jij aanzet. Ze zien je positie alleen zolang je hem gedeeld hebt en hij niet verlopen is. Uitzetten werkt meteen.' }),
+    !MAP.ov ? h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' })
+      : !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
+      : h('div', { class: 'map-frs' }, rows));
+}
+function renderMap() {
+  if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
+  MAP.sel = ''; MAP.fitted = false; MAP.ovErr = ''; MAP.geoErr = '';
+  MAP.gm = mapSlippy();
+  mapRailBtns = {};
+  const rail = h('nav', { class: 'panel map-rail', 'aria-label': 'Kaartmenu' });
+  for (const pn of MAP_PANELS) {
+    const b = h('button', { class: 'map-rb', type: 'button', title: pn.label, 'aria-expanded': 'false', onclick: () => mapToggle(pn.id) },
+      h('span', { class: 'map-rb-ic', html: pn.ic }), h('span', { class: 'map-rb-t', text: pn.label }));
+    mapRailBtns[pn.id] = b; rail.append(b);
+  }
+  rail.append(h('span', { class: 'map-rail-sep', 'aria-hidden': 'true' }),
+    h('button', { class: 'map-rb', type: 'button', title: 'Alles in beeld', onclick: () => MAP.gm && MAP.gm.fit(mapPoints()) },
+      h('span', { class: 'map-rb-ic', html: MAPI.fit }), h('span', { class: 'map-rb-t', text: 'In beeld' })));
+  mapDrawer = h('aside', { class: 'panel map-drawer', 'aria-label': 'Kaart-zijbalk' });
+  mapChipEl = h('div', { class: 'map-chipwrap' });
+  mapCardEl = h('div', { class: 'map-cardwrap' });
+  mapBox = h('div', { class: 'pane mappg mapfull' }, h('div', { class: 'map-stage' }, MAP.gm.el), rail, mapChipEl, mapCardEl, mapDrawer);
+  mapBox.addEventListener('keydown', e => { if (e.key === 'Escape' && MAP.panel) { const id = MAP.panel; mapToggle(null); if (mapRailBtns[id]) mapRailBtns[id].focus(); } });
+  $('#main').replaceChildren(mapBox);
+  mapPaint(); mapLoad(true);
+  if (!MAP.tick) MAP.tick = setInterval(() => {   // "x min geleden" en het verlopen bijhouden zolang de pagina open staat
+    if (!mapBox || !mapBox.isConnected) { clearInterval(MAP.tick); MAP.tick = 0; return; }
+    if (MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); else if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint();
+  }, 30000);
+}
+
+// Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
+function buildMapAdmin() {
+  const box = h('div', { class: 'panel' });
+  let saving = false;
+  const paint = () => {
+    if (BACKEND !== 'pocketbase') { box.replaceChildren(h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' })); return; }
+    const everyone = MAP.modOnly === false;
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = everyone; cb.disabled = saving;
+    cb.addEventListener('change', async () => {
+      if (saving) return;
+      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
+      saving = true; paint();
+      try {
+        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
+        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
+      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+      saving = false; paint();
+    });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Kaart is nog in aanbouw. Standaard zien alleen moderators het tabblad. Staat het uit, dan werkt het ook niet aan de serverkant: er wordt dan geen locatie gedeeld, ontvangen of bewaard. Zet je het uit nadat het aan stond, dan worden alle posities van gewone gebruikers meteen gewist.' }),
+      h('label', { class: 'up-check rs-opt' }, cb,
+        h('span', { class: 'item-text' },
+          h('b', { text: 'Kaart tonen aan iedereen' }),
+          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad.' }))));
+  };
+  MAP.subs.add(paint);
+  paint();
+  return box;
+}
+
+/* =====================  Sparks (v0.37, stap 1: fundament)  =====================
+   Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
+   Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
+   Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
+const SPK = { last: 0, modOnly: true, subs: new Set() };
+const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+
+// Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
+function buildSparksAdmin() {
+  const box = h('div', { class: 'panel' });
+  let saving = false;
+  const paint = () => {
+    const everyone = SPK.modOnly === false;
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = everyone; cb.disabled = saving;
+    cb.addEventListener('change', async () => {
+      if (saving) return;
+      saving = true; paint();
+      try {
+        await setDoc(doc(db, 'config', 'sparks'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
+        toast(cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.');
+      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+      saving = false; paint();
+    });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
+      h('label', { class: 'up-check rs-opt' }, cb,
+        h('span', { class: 'item-text' },
+          h('b', { text: 'Sparks tonen aan iedereen' }),
+          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' }))));
+  };
+  SPK.subs.add(paint);
+  paint();
+  return box;
+}
+/* =====================  Quests (v1.0.35, Sparks stap 2)  =====================
+   De quests staan in PocketBase (collectie `quests`: title, description, type, target, reward, active) en zijn voor iedereen hetzelfde.
+   De server (POST /api/quests-sync) telt jouw voortgang, rondt voltooide quests af (Sparks bijschrijven, quests_completed +1; elke quest maar één keer per gebruiker)
+   en geeft de actieve quests terug. Daarom zit dit alleen in PocketBase-modus; de app zelf schrijft hier niets. */
+const QST = { data: null, err: '', busy: false, at: 0, timer: 0 };
+const QST_EVERY = 30000;   // zolang de pagina openstaat elke 30 s opnieuw tellen
+// per type: label op het kaartje en de eenheid achter de voortgang
+const QST_TYPES = {
+  call_time: { label: 'Bellen', unit: 'min bellen' }, streak: { label: 'Streak', unit: 'dagen streak' }, music_time: { label: 'Muziek', unit: 'min muziek' },
+  new_artists: { label: 'Artiesten', unit: 'nieuwe artiesten' }, tracks_listened: { label: 'Nummers', unit: 'nummers' }, invites: { label: 'Uitnodigen', unit: 'uitnodigingen' }
+};
+const nlNum = (n) => Number(n).toLocaleString('nl-NL');
+
+/* Sparks stap 6: je persoonlijke uitnodigingslink (adres van de app + ?uitnodiging=<jouw gebruikers-id>) met een kopieerknop en het aantal vrienden dat je uitnodigde.
+   Het blok wordt één keer gebouwd en bij elke verversing (elke 30 s) alleen bijgewerkt, zodat je niet je selectie in het linkveld kwijtraakt. */
+const inviteLink = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('uitnodiging', S.me.uid); return u.toString(); };
+async function inviteCopy(link, input) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(link); ok = true; }
+  catch { try { input.focus(); input.select(); ok = document.execCommand('copy'); } catch {} }
+  if (!ok) { try { input.focus(); input.select(); } catch {} }
+  toast(ok ? 'Link gekopieerd.' : 'Kopiëren lukte niet: kopieer de link uit het veld.');
+}
+function buildInviteBox() {
+  const link = inviteLink();
+  const input = h('input', { class: 'inp', type: 'text', readonly: true, value: link, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Jouw uitnodigingslink' });
+  input.addEventListener('focus', () => input.select());
+  const copy = h('button', { class: 'glow sm', type: 'button', text: 'Kopieer', onclick: () => inviteCopy(link, input) });
+  const intro = h('p', { class: 'cl-d' }), count = h('small', { class: 'qst-inv-n' });
+  const update = (d) => {
+    const r = Math.max(0, Math.floor(Number(d?.invite_reward) || 0));
+    intro.textContent = r > 0
+      ? 'Deel je persoonlijke link. Voor elke vriend die via jouw link een account maakt, krijg je ✦ ' + nlNum(r) + (r === 1 ? ' Spark' : ' Sparks') + '.'
+      : 'Deel je persoonlijke link met vrienden die nog geen account hebben.';
+    const n = Number(d?.invited);
+    count.hidden = !Number.isFinite(n);
+    if (Number.isFinite(n)) count.textContent = nlNum(n) + ' uitgenodigde ' + (n === 1 ? 'vriend' : 'vrienden');
+  };
+  const el = h('div', { class: 'panel qst-inv' }, h('b', { class: 'qst-t', text: 'Nodig vrienden uit' }), intro, h('div', { class: 'qst-inv-row' }, input, copy), count);
+  return { el, update };
+}
+
+function buildQuests() {
+  const box = h('div', { class: 'qst' });
+  const inv = S.me ? buildInviteBox() : null;
+  const paint = () => {
+    const d = QST.data;
+    if (BACKEND !== 'pocketbase') return box.replaceChildren(h('p', { class: 'hint', text: 'Quests werken alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: QST.err || 'Quests laden…' }));
+    const todo = d.quests.filter(q => !q.done), fin = d.quests.filter(q => q.done);
+    const card = (q) => {
+      const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
+      const pct = q.done ? 100 : Math.min(100, Math.floor(q.progress / q.target * 100));
+      return h('div', { class: 'panel qst-card' + (q.done ? ' done' : '') },
+        h('div', { class: 'qst-top' },
+          h('span', { class: 'qst-tag', text: t.label }),
+          h('span', { class: 'qst-rw', title: 'Beloning', text: '✦ ' + nlNum(q.reward) + (q.reward === 1 ? ' Spark' : ' Sparks') })),
+        h('b', { class: 'qst-t', text: q.title }),
+        q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
+        h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(q.target), 'aria-valuenow': String(q.done ? q.target : q.progress) }, h('i', { style: 'width:' + pct + '%' })),
+        h('div', { class: 'qst-foot' },
+          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + t.unit }),
+          q.done ? h('span', { class: 'qst-ok', html: I.check + '<span>Voltooid</span>' }) : h('small', { text: pct + '%' })));
+    };
+    box.replaceChildren(...[
+      h('div', { class: 'qst-sum' },
+        h('span', {}, h('b', { text: '✦ ' + nlNum(d.balance) }), ' Sparks'),
+        Number.isFinite(d.streak) ? h('span', { class: 'qst-streak' }, h('b', { text: nlNum(d.streak) }), d.streak === 1 ? ' dag streak' : ' dagen streak') : null,
+        h('span', {}, h('b', { text: nlNum(d.quests_completed) }), d.quests_completed === 1 ? ' quest voltooid' : ' quests voltooid')),
+      inv ? (inv.update(d), inv.el) : null,
+      !d.quests.length ? h('p', { class: 'hint', text: 'Er zijn nu geen quests. Kom later nog eens kijken.' }) : null,
+      todo.length ? h('div', { class: 'qst-list' }, ...todo.map(card)) : null,
+      fin.length ? h('h3', { class: 'qst-h', text: 'Voltooid' }) : null,
+      fin.length ? h('div', { class: 'qst-list' }, ...fin.map(card)) : null].filter(Boolean));   // (replaceChildren zet null om in de tekst "null")
+  };
+  QST.paint = paint;
+  paint();
+  return box;
+}
+const questsOpen = () => S.me && S.tab === 'sparks' && NAV.sparks === 'quests';
+async function questsSync() {
+  if (BACKEND !== 'pocketbase' || !S.me || QST.busy) return;
+  if (!QST.timer) QST.timer = setInterval(() => { if (!questsOpen()) { clearInterval(QST.timer); QST.timer = 0; } else if (!document.hidden) questsSync(); }, QST_EVERY);
+  if (Date.now() - QST.at < 4000) return;   // niet vaker dan om de paar seconden (bijv. bij heen en weer klikken)
+  QST.busy = true; const me = S.me.uid;
+  try {
+    const r = await pbCall('/api/quests-sync', {});
+    if (!S.me || S.me.uid !== me) return;
+    QST.data = r; QST.err = ''; QST.at = Date.now();
+    for (const c of r.completed || []) toast('Quest voltooid: ' + c.title + ' · +' + nlNum(c.reward) + (c.reward === 1 ? ' Spark' : ' Sparks'));
+  } catch (e) { if (!QST.data) QST.err = e?.message || 'Quests laden mislukt.'; }
+  QST.busy = false;
+  if (questsOpen()) QST.paint?.();
+}
+const SPK_EVERY = 10 * 60000;   // last_online_at hooguit elke 10 min bijwerken
+const sparksBalance = (d) => Math.max(0, Math.floor(Number(d?.sparks_balance) || 0));   // nooit onder 0
+async function sparksStart() {
+  if (!S.me) return;
+  sparksOnline(); callQuestStart();
+  const ref = doc(db, 'sparks', S.me.uid);
+  try {
+    SPK.last = Date.now();
+    if ((await getDoc(ref)).exists()) await updateDoc(ref, { last_online_at: serverTimestamp() });
+    else await setDoc(ref, { sparks_balance: 0, quests_completed: 0, last_online_at: serverTimestamp() });
+  } catch (e) { console.error('Sparks:', e); }
+}
+function sparksSeen() {
+  if (!S.me) return;
+  const now = Date.now();
+  if (now - SPK.last < SPK_EVERY) return;
+  SPK.last = now;
+  sparksOnline();
+  updateDoc(doc(db, 'sparks', S.me.uid), { last_online_at: serverTimestamp() }).catch(() => {});
+}
+
+/* =====================  Sparks stap 4: streak en call-tijd voor quests (v1.0.37)  =====================
+   Alleen PocketBase-modus; de server telt (POST /api/sparks-online en /api/sparks-call, zie pb_hooks/lib/activity17.js) en de app meldt alleen.
+   - Online-streak: bij het opstarten en daarna hooguit elke 10 min (samen met last_online_at) melden we dat je online bent; de server telt per dag in Nederlandse tijd.
+   - Call-tijd: elke minuut dat je in een echt gesprek zit meldt de app dat 1 minuut. Een gesprek telt niet mee als
+       - je er (nog) alleen in zit: een DM-gesprek dat nog overgaat, of een spraakkanaal waar je met niemand verbonden bent;
+       - je geluid uit hebt staan (je hoort niemand);
+       - je gedempt bent én al een tijd niets op je pc hebt gedaan (AFK).
+     Praat je wel, dan ben je niet gedempt en telt het gewoon door, ook zonder toetsenbord of muis. Op de telefoon is "AFK" niet te zien; daar telt alleen het eerste en tweede. */
+const CALLQ = { timer: 0, every: 60000 };
+const sparksOnline = () => { if (BACKEND === 'pocketbase' && S.me) pbCall('/api/sparks-online', {}).catch(() => {}); };   // geen Sparks voor jou, of geen verbinding: dan telt het niet, zonder melding
+function callQuestActive() {
+  const a = VOICE.activity() || CALLS.activity();
+  if (!a || a.others < 1 || a.deaf) return false;
+  return !(a.muted && !IS_MOBILE && userIdle());
+}
+function callQuestStart() {
+  if (BACKEND !== 'pocketbase' || CALLQ.timer) return;
+  CALLQ.timer = setInterval(() => { if (S.me && callQuestActive()) pbCall('/api/sparks-call', {}).catch(() => {}); }, CALLQ.every);
+}
+
+/* =====================  Admin -> Sparks > Quests en Sparks > Events (v1.0.36, Sparks stap 3)  =====================
+   Moderators maken hier quests en events aan, bewerken ze, zetten ze aan of uit en verwijderen ze. Alles gaat via de server (POST /api/sparks-admin, alleen moderators),
+   dus alleen in PocketBase-modus. Elk antwoord van de server is de volledige lijst { quests, events }; het scherm tekent zich daaruit opnieuw.
+   Events bestaan alleen als je ze hier maakt (er zit er niets standaard in). Een event heeft een naam, start, einde en een bonus: dubbele Sparks of eigen extra quests.
+   Extra quests horen bij één event en staan in dat event; de gewone lijst bij Sparks > Quests toont alleen quests zonder event. */
+const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null };
+// v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
+const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
+const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal' };
+const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
+const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
+const spaLocal = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+const spaPb = () => BACKEND === 'pocketbase';
+const spaSparks = (n) => '✦ ' + nlNum(n) + (n === 1 ? ' Spark' : ' Sparks');
+
+async function spaLoad() {
+  if (!spaPb() || SPA.busy || SPA.loading) return;
+  SPA.loading = true;
+  try { SPA.data = await pbCall('/api/sparks-admin', { action: 'list' }); SPA.err = ''; }
+  catch (e) { if (!SPA.data) SPA.err = e?.message || 'Laden mislukt.'; }
+  SPA.loading = false;
+  SPA.paint?.();
+}
+// Eén wijziging naar de server. Bij succes: `after` (formulier sluiten) en het scherm opnieuw tekenen. Bij een fout blijft alles staan zoals het was, zodat niets wat je typte verloren gaat.
+async function spaSave(body, msg, after) {
+  if (SPA.busy) return false;
+  SPA.busy = true;
+  try {
+    SPA.data = await pbCall('/api/sparks-admin', body); SPA.err = '';
+    SPA.busy = false; after?.(); SPA.paint?.(); if (msg) toast(msg);
+    return true;
+  } catch (e) { SPA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return false; }
+}
+const spaField = (label, input) => h('label', { class: 'intro-lbl' }, h('small', { text: label }), input);
+const spaNote = (err) => h('p', { class: 'hint', text: spaPb() ? (err || 'Laden…') : 'Dit werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' });
+
+// formulier voor een nieuwe (q = null) of bestaande quest; evId = het event waar een nieuwe extra quest bij hoort ('' = gewone quest)
+function spaQuestForm(q, evId) {
+  const title = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Zeven dagen op rij', autocomplete: 'off', 'aria-label': 'Titel' }); title.value = q?.title || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = q?.description || '';
+  const type = h('select', { class: 'inp', 'aria-label': 'Type' }, ...Object.keys(QST_TYPES).map(k => h('option', { value: k, text: QST_TYPES[k].label })));
+  type.value = q?.type || 'streak';
+  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = q ? String(q.target) : '';
+  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = q ? String(q.reward) : '';
+  const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
+  type.addEventListener('change', onType); onType();
+  const on = h('input', { type: 'checkbox' }); on.checked = !!q?.active;
+  const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.paint?.(); } });
+  go.onclick = async () => {
+    const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
+    if (!t) { toast('Geef de quest een titel.'); return; }
+    if (target.value === '' || !Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
+    if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+    go.disabled = cancel.disabled = true;
+    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined) },
+      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; });
+    if (!ok) go.disabled = cancel.disabled = false;
+  };
+  return h('div', { class: 'panel spa-form' },
+    spaField('Titel', title), spaField('Omschrijving', desc),
+    h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Aan' }), h('small', { text: 'Uit: de quest bestaat wel, maar niemand ziet hem.' }))),
+    h('div', { class: 'intro-acts' }, go, cancel));
+}
+
+function spaQuestCard(q) {
+  if (SPA.edit === q.id) return spaQuestForm(q, q.event);
+  const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
+  const tog = h('button', { class: 'ghost sm', type: 'button', text: q.active ? 'Zet uit' : 'Zet aan',
+    onclick: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') });
+  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.edit = q.id; SPA.paint?.(); } });
+  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => {
+    if (!confirm(`Quest “${q.title}” verwijderen? Al verdiende Sparks blijven bij de gebruikers staan.`)) return;
+    spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.');
+  } });
+  return h('div', { class: 'panel spa-card' + (q.active ? '' : ' off') },
+    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' })),
+    h('b', { class: 'qst-t', text: q.title }),
+    q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })),
+    h('div', { class: 'cl-act' }, tog, edit, del));
+}
+
+function buildSparksQuestsAdmin() {
+  const box = h('div', { class: 'spa' });
+  SPA.edit = null; SPA.evEdit = null;
+  const paint = () => {
+    const d = SPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
+    const qs = d.quests.filter(q => !q.event);
+    box.replaceChildren(...[
+      h('p', { class: 'hint', text: 'Quests zijn voor iedereen hetzelfde. Een nieuwe quest staat standaard uit: zet hem aan als hij klaar is. Verwijder je een quest, dan blijven al verdiende Sparks bij de gebruikers staan.' }),
+      SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest', onclick: () => { SPA.edit = 'new'; paint(); } })),
+      qs.length ? h('div', { class: 'qst-list' }, ...qs.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen quests.' })].filter(Boolean));
+  };
+  spaReg(paint); paint(); spaLoad();
+  return box;
+}
+
+function spaEventForm(ev) {
+  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Winterfeest', autocomplete: 'off', 'aria-label': 'Naam van het event' }); name.value = ev?.name || '';
+  const t0 = new Date(); t0.setMinutes(0, 0, 0); t0.setHours(t0.getHours() + 1);
+  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(ev ? ev.start : t0.getTime());
+  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(ev ? ev.end : t0.getTime() + 7 * 864e5);
+  const bonus = h('select', { class: 'inp', 'aria-label': 'Bonus' }, ...Object.keys(SPA_BONUS).map(k => h('option', { value: k, text: SPA_BONUS[k] })));
+  bonus.value = ev?.bonus || 'double_sparks';
+  const go = h('button', { class: 'glow sm', type: 'button', text: ev ? 'Opslaan' : 'Event aanmaken' });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.evEdit = null; SPA.paint?.(); } });
+  go.onclick = async () => {
+    const n = name.value.trim(), a = new Date(start.value).getTime(), b = new Date(end.value).getTime();
+    if (!n) { toast('Geef het event een naam.'); return; }
+    if (!isFinite(a) || !isFinite(b)) { toast('Vul een start en een einde in.'); return; }
+    if (b <= a) { toast('Het einde moet na de start liggen.'); return; }
+    go.disabled = cancel.disabled = true;
+    const ok = await spaSave({ action: 'event-save', id: ev?.id, name: n, start: a, end: b, bonus: bonus.value }, ev ? 'Event opgeslagen.' : 'Event aangemaakt.', () => { SPA.evEdit = null; });
+    if (!ok) go.disabled = cancel.disabled = false;
+  };
+  return h('div', { class: 'panel spa-form' },
+    spaField('Naam', name),
+    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde', end), spaField('Bonus', bonus)),
+    h('div', { class: 'intro-acts' }, go, cancel));
+}
+
+function spaEventCard(ev, quests) {
+  if (SPA.evEdit === ev.id) return spaEventForm(ev);
+  const now = Date.now(), st = now < ev.start ? ['Gepland', 'warn'] : now < ev.end ? ['Bezig', 'ok'] : ['Afgelopen', ''];
+  const extra = ev.bonus === 'extra_quests';
+  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.evEdit = ev.id; SPA.paint?.(); } });
+  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => {
+    if (!confirm(`Event “${ev.name}” verwijderen?` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.')) return;
+    spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.');
+  } });
+  return h('div', { class: 'panel spa-ev' },
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
+    h('p', { class: 'cl-d', text: spaWhen(ev.start) + ' tot ' + spaWhen(ev.end) }),
+    h('div', {}, h('span', { class: 'qst-tag', text: SPA_BONUS[ev.bonus] || ev.bonus })),
+    extra ? h('div', { class: 'spa-evq' },
+      h('h4', { class: 'qst-h', text: 'Extra quests' }),
+      quests.length ? h('div', { class: 'qst-list' }, ...quests.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Dit event heeft nog geen extra quests.' }),
+      SPA.edit === 'new:' + ev.id ? spaQuestForm(null, ev.id)
+        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null,
+    h('div', { class: 'cl-act' }, edit, del));
+}
+
+function buildSparksEventsAdmin() {
+  const box = h('div', { class: 'spa' });
+  SPA.edit = null; SPA.evEdit = null;
+  const paint = () => {
+    const d = SPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
+    box.replaceChildren(...[
+      h('p', { class: 'hint', text: 'Een event is tijdelijk: het heeft een start, een einde en een bonus. Events bestaan alleen als je ze hier aanmaakt. Let op: de bonus gaat pas gelden in de volgende stap; tot dan worden events alleen bewaard.' }),
+      SPA.evEdit === 'new' ? spaEventForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw event', onclick: () => { SPA.evEdit = 'new'; paint(); } })),
+      d.events.length ? h('div', { class: 'spa-evs' }, ...d.events.map(ev => spaEventCard(ev, d.quests.filter(q => q.event === ev.id)))) : h('p', { class: 'hint', text: 'Er zijn nog geen events.' })].filter(Boolean));
+  };
+  spaReg(paint); paint(); spaLoad();
+  return box;
+}
+
+// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen)
+function buildSparksAllAdmin() {
+  SPA.paints = []; SPA.paint = null;
+  const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
+  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()));
+}
+
+// Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
+function buildSparksInviteAdmin() {
+  const box = h('div', { class: 'spa' });
+  SPA.edit = null; SPA.evEdit = null;
+  const paint = () => {
+    const d = SPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
+    const amount = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning per uitgenodigde vriend in Sparks' }); amount.value = String(Math.max(0, Math.floor(Number(d.inviteReward) || 0)));
+    const go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan' });
+    go.onclick = async () => {
+      const n = Number(amount.value);
+      if (amount.value === '' || !Number.isInteger(n) || n < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+      go.disabled = true;
+      const ok = await spaSave({ action: 'invite-reward', reward: n }, 'Beloning opgeslagen.');
+      if (!ok) go.disabled = false;
+    };
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Iedereen heeft een persoonlijke uitnodigingslink (te vinden op Sparks -> Quests). Maakt een nieuw account via die link zijn account af, dan krijgt de uitnodiger dit aantal Sparks. Een nieuw account levert maar één keer iets op, nooit voor jezelf en alleen voor echt nieuwe accounts. Staat het op 0, dan krijgt niemand Sparks, maar de uitnodiging telt wel mee voor het aantal vrienden en voor quests van het type Uitnodigen.' }),
+      h('div', { class: 'panel spa-form' }, spaField('Beloning per uitgenodigde vriend (Sparks)', amount), h('div', { class: 'intro-acts' }, go)));
+  };
+  spaReg(paint); paint(); spaLoad();
+  return box;
+}
+
+/* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
+   Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }
+   "Uitloggen" op een ander apparaat zet revoked = true; dat apparaat luistert naar zijn eigen document en logt zichzelf uit
+   (meteen als het online is, anders zodra de app weer opent). Legal: legal/{terms|privacy|rules} { text, updatedAt, by }. */
+const DEV = { id: null, unsub: null, timer: null, list: [], loaded: false, retry: false, err: '' };
+const deviceId = () => {
+  try {
+    let id = localStorage.getItem('infinitum-device');
+    if (!/^[A-Za-z0-9-]{16,64}$/.test(id || '')) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 14) + 'xxxx'); localStorage.setItem('infinitum-device', id); }
+    return id;
+  } catch { return 'tmp-' + Math.random().toString(36).slice(2, 18).padEnd(16, 'x'); }
+};
+function deviceName() {
+  const u = navigator.userAgent;
+  const br = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
+  const os = /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X|Macintosh/.test(u) ? 'macOS' : /Linux|CrOS/.test(u) ? 'Linux' : 'onbekend systeem';
+  return `${br} op ${os}${isStandalone() ? ' (app)' : ''}`.slice(0, 60);
+}
+const devRef = (uid, id) => doc(db, 'sessions', uid, 'devices', id);
+
+async function deviceStart(user) {
+  DEV.id = deviceId();
+  const ref = devRef(user.uid, DEV.id);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists() && snap.data().revoked) {
+      await deleteDoc(ref).catch(() => {});
+      await signOut(auth);
+      $('#aErr').textContent = 'Je bent op dit apparaat uitgelogd vanaf een ander apparaat.';
+      return false;
+    }
+    await setDoc(ref, { name: deviceName(), createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(), lastActive: serverTimestamp(), revoked: false });
+  } catch (e) { console.warn('Apparaatlijst:', e); return true; }   // een fout hier mag inloggen nooit blokkeren
+  DEV.unsub = onSnapshot(ref, s => { if (s.exists() && s.data().revoked) deviceKicked(); }, () => {});
+  DEV.timer = setInterval(() => updateDoc(ref, { lastActive: serverTimestamp() }).catch(() => {}), 30 * 60 * 1000);
+  return true;
+}
+function deviceStop() { DEV.loaded = false; DEV.retry = false; DEV.err = ''; DEV.unsub?.(); DEV.unsub = null; clearInterval(DEV.timer); DEV.timer = null; }
+async function deviceLogout() {
+  const uid = S.me?.uid; deviceStop();
+  if (uid && DEV.id) { try { await deleteDoc(devRef(uid, DEV.id)); } catch {} }
+}
+async function deviceKicked() {
+  const uid = S.me?.uid; deviceStop();
+  if (uid) { try { await deleteDoc(devRef(uid, DEV.id)); } catch {} }
+  await signOut(auth);
+  $('#aErr').textContent = 'Je bent op dit apparaat uitgelogd vanaf een ander apparaat.';
+}
+
+function devicesBox() {
+  const box = h('div', { class: 'dev-list' });
+  const uid = S.me.uid;
+  const paint = () => {
+    if (!box.isConnected && box.dataset.ok) return;
+    box.dataset.ok = '1';
+    const list = [...DEV.list].sort((a, b) => (b.lastActive?.toMillis?.() || 0) - (a.lastActive?.toMillis?.() || 0));
+    const others = list.filter(d => d.id !== DEV.id && !d.revoked);
+    const rows = list.map(d => {
+      const me = d.id === DEV.id, last = d.lastActive?.toDate?.();
+      const btn = me ? h('span', { class: 'dev-now', text: 'Dit apparaat' })
+        : d.revoked ? h('button', { class: 'ghost sm', type: 'button', text: 'Verwijderen', onclick: () => deleteDoc(devRef(uid, d.id)).catch(e => toast(fbErr(e))) })
+        : h('button', { class: 'ghost sm', type: 'button', text: 'Uitloggen', onclick: (ev) => { ev.target.disabled = true; updateDoc(devRef(uid, d.id), { revoked: true }).catch(e => { toast(fbErr(e)); ev.target.disabled = false; }); } });
+      return h('div', { class: 'dev-row' },
+        h('span', { class: 'dev-ic', html: /Android|iOS/.test(d.name || '') ? I.phone : I.monitor }),
+        h('span', { class: 'item-text' }, h('b', { text: d.name || 'Onbekend apparaat' }),
+          h('small', { text: d.revoked ? 'Uitloggen aangevraagd; gebeurt zodra het apparaat online is' : (last ? 'Laatst actief: ' + dayLabel(last) + ' ' + tf.format(last) : 'Zojuist') })),
+        btn);
+    });
+    box.replaceChildren(...(rows.length ? rows : [h('p', { class: 'hint', text: DEV.err || (DEV.loaded ? 'Dit apparaat wordt aangemeld…' : 'Laden…') })]),
+      ...(others.length ? [h('button', { class: 'ghost sm', type: 'button', text: 'Alle andere apparaten uitloggen', onclick: async () => {
+        try { const b = writeBatch(db); others.forEach(d => b.update(devRef(uid, d.id), { revoked: true })); await b.commit(); } catch (e) { toast(fbErr(e)); }
+      } })] : []),
+      h('p', { class: 'hint', text: 'Een apparaat dat je uitlogt, wordt uitgelogd zodra het online is of de app opent. Denk je dat iemand anders bij je account kan? Wijzig dan ook je wachtwoord.' }));
+  };
+  S.unsub.devs?.();
+  S.unsub.devs = onSnapshot(collection(db, 'sessions', uid, 'devices'), snap => {
+    DEV.list = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); DEV.loaded = true; paint();
+    // dit apparaat staat er nog niet in (bijv. de aanmelding bij het inloggen mislukte): nu alsnog aanmelden, en een echte fout tonen
+    if (!snap.metadata.hasPendingWrites && !DEV.list.some(d => d.id === DEV.id) && !DEV.retry) {
+      DEV.retry = true;
+      setDoc(devRef(uid, DEV.id || deviceId()), { name: deviceName(), createdAt: serverTimestamp(), lastActive: serverTimestamp(), revoked: false })
+        .catch(e => { DEV.err = 'Dit apparaat kon niet worden aangemeld: ' + fbErr(e); paint(); });
+    }
+  }, e => box.replaceChildren(h('p', { class: 'hint', text: fbErr(e) })));
+  return box;
+}
+
+/* --- account vergeten (Firebase stuurt zelf de mail; jij hebt geen eigen mailserver nodig) --- */
+function openForgot(prefill) {
+  const mail = h('input', { class: 'inp', type: 'email', autocomplete: 'email', placeholder: 'jij@voorbeeld.nl', value: prefill || '' });
+  const msg = h('p', { class: 'acc-note' }), go = h('button', { class: 'glow', type: 'button', text: 'Stuur herstelmail' });
+  go.onclick = async () => {
+    const e = mail.value.trim();
+    if (!e) { msg.textContent = 'Vul je e-mailadres in.'; return; }
+    go.disabled = true; msg.className = 'acc-note';
+    try { await sendPasswordResetEmail(auth, e); }
+    catch (ex) { if (ex.code !== 'auth/user-not-found') { msg.textContent = authErr(ex) || 'Versturen mislukt.'; go.disabled = false; return; } }
+    msg.className = 'acc-ok';
+    msg.textContent = 'Als dit adres bij een account hoort, is er een mail met een herstellink onderweg. Kijk ook in je spam.';
+    go.disabled = false;
+  };
+  openDialog(h('h3', { text: 'Account of wachtwoord vergeten' }),
+    h('p', { class: 'sub', text: 'Vul het e-mailadres van je account in. Je krijgt een link waarmee je een nieuw wachtwoord kiest. Log je in met Google, dan kun je je wachtwoord via Google herstellen.' }),
+    h('div', { class: 'acc-form' }, mail, msg),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }), go));
+}
+
+/* --- account: e-mail, wachtwoord, verwijderen --- */
+const hasPassword = () => !!auth.currentUser?.providerData.some(p => p.providerId === 'password');
+async function reauth(pass) {
+  const u = auth.currentUser;
+  if (hasPassword()) {
+    if (!pass) throw { code: 'x', message: 'Vul je huidige wachtwoord in.' };
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pass));
+  } else await reauthenticateWithPopup(u, googleProvider);
+}
+const accErr = (ex) => ex?.code === 'x' ? ex.message : ex?.code === 'auth/requires-recent-login' ? 'Log opnieuw in en probeer het nog eens.' : authErr(ex) || 'Er ging iets mis.';
+
+function accountItems(item) {
+  const u = auth.currentUser, pw = hasPassword();
+  const out = [];
+  const field = (ph, type = 'password', ac = 'off') => h('input', { class: 'inp', type, placeholder: ph, autocomplete: ac, maxlength: 128 });
+  const form = (msg, btn, ...inputs) => h('div', { class: 'acc-form' }, ...inputs, msg, btn);
+  if (!pw) {
+    out.push(item('account e-mail wachtwoord google', true, h('p', { class: 'set-lbl', text: 'Inloggen met Google' }),
+      h('p', { class: 'acc-note', text: `Je logt in met Google (${u?.email || ''}). Je e-mailadres en wachtwoord beheer je in je Google-account.` })));
+  } else {
+    const nm = field('Nieuw e-mailadres', 'email', 'email'), cp = field('Huidig wachtwoord', 'password', 'current-password');
+    const m1 = h('p', { class: 'acc-note', text: `Nu: ${u.email}` }), b1 = h('button', { class: 'ghost', type: 'button', text: 'E-mailadres wijzigen' });
+    b1.onclick = async () => {
+      m1.className = 'acc-note'; b1.disabled = true;
+      try {
+        const e = nm.value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) throw { code: 'x', message: 'Dit e-mailadres klopt niet.' };
+        await reauth(cp.value); await verifyBeforeUpdateEmail(auth.currentUser, e);
+        m1.className = 'acc-ok'; m1.textContent = `We hebben een bevestigingsmail naar ${e} gestuurd. Klik op de link erin; daarna log je in met het nieuwe adres.`; nm.value = cp.value = '';
+      } catch (ex) { m1.textContent = accErr(ex); } finally { b1.disabled = false; }
+    };
+    out.push(item('account e-mail wijzigen', false, h('p', { class: 'set-lbl', text: 'E-mailadres' }), form(m1, b1, nm, cp)));
+
+    const c2 = field('Huidig wachtwoord', 'password', 'current-password'), n2 = field('Nieuw wachtwoord (minimaal 6 tekens)', 'password', 'new-password'), r2 = field('Herhaal nieuw wachtwoord', 'password', 'new-password');
+    const m2 = h('p', { class: 'acc-note' }), b2 = h('button', { class: 'ghost', type: 'button', text: 'Wachtwoord wijzigen' });
+    b2.onclick = async () => {
+      m2.className = 'acc-note'; b2.disabled = true;
+      try {
+        if (n2.value.length < 6) throw { code: 'x', message: 'Kies een wachtwoord van minimaal 6 tekens.' };
+        if (n2.value !== r2.value) throw { code: 'x', message: 'De twee nieuwe wachtwoorden zijn niet gelijk.' };
+        await reauth(c2.value); await updatePassword(auth.currentUser, n2.value);
+        m2.className = 'acc-ok'; m2.textContent = 'Je wachtwoord is gewijzigd.'; c2.value = n2.value = r2.value = '';
+      } catch (ex) { m2.textContent = accErr(ex); } finally { b2.disabled = false; }
+    };
+    out.push(item('account wachtwoord wijzigen', false, h('p', { class: 'set-lbl', text: 'Wachtwoord' }), form(m2, b2, c2, n2, r2)));
+  }
+  const del = h('button', { class: 'btn-danger', type: 'button', text: 'Account verwijderen', onclick: openDeleteAccount });
+  const el = item('account verwijderen opzeggen', true, h('p', { class: 'set-lbl', text: 'Account verwijderen' }),
+    h('p', { class: 'acc-note', text: 'Verwijdert je profiel, vriendschappen, berichten en servers die jij hebt gemaakt. Dit kan niet ongedaan worden gemaakt.' }), del);
+  el.classList.add('acc-danger');
+  out.push(el);
+  return out;
+}
+
+function openDeleteAccount() {
+  const name = S.profile?.username || '';
+  const conf = h('input', { class: 'inp', autocomplete: 'off', placeholder: `Typ "${name}" om te bevestigen` });
+  const pass = hasPassword() ? h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', placeholder: 'Je wachtwoord' }) : null;
+  const err = h('p', { class: 'err' }), go = h('button', { class: 'btn-danger', type: 'button', text: 'Definitief verwijderen' });
+  go.onclick = async () => {
+    err.textContent = '';
+    if (conf.value.trim().toLowerCase() !== name.toLowerCase()) { err.textContent = 'Typ je gebruikersnaam precies zoals hij er staat.'; return; }
+    go.disabled = true;
+    try { await deleteAccount(pass?.value || ''); closeDialog(); }
+    catch (ex) { err.textContent = accErr(ex); go.disabled = false; }
+  };
+  openDialog(h('h3', { text: 'Account verwijderen?' }),
+    h('p', { class: 'sub', text: 'Dit is definitief. Je profiel, vriendschappen, berichten en je eigen servers worden verwijderd.' }),
+    h('div', { class: 'acc-form' }, conf, pass, err),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+async function deleteAccount(pass) {
+  const user = auth.currentUser, uid = user.uid;
+  const lower = S.profile?.usernameLower || String(S.profile?.username || '').toLowerCase();
+  await reauth(pass);                     // verplicht: Firebase wil een recente login voor het verwijderen
+  try { await presenceGoOffline(); } catch {}
+  teardown();                             // luisteraars stoppen, anders schrijven ze nog naar je (bijna verwijderde) account
+  if (BACKEND === 'pocketbase') {         // stap 10: de server ruimt alles in één keer op (profiel, naam, instellingen, berichten, vriendschappen, servers)
+    const res = await pbDeleteAccount();
+    if (res && res.failed && res.failed.length) console.warn('Verwijderen: niet alles gelukt', res.failed);
+  } else {
+    const gone = [doc(db, 'users', uid), doc(db, 'settings', uid), doc(db, 'presenceSettings', uid), doc(db, 'presence', uid), doc(db, 'presence', uid + '_m'), devRef(uid, DEV.id || deviceId())];
+    if (lower) gone.unshift(doc(db, 'usernames', lower));
+    for (const r of gone) { try { await deleteDoc(r); } catch (e) { console.warn('Verwijderen', r.path, e); } }
+  }
+  await deleteUser(user);                 // Firestore: de Cloud Function ruimt daarna de rest op (berichten, vriendschappen, servers)
+  toast('Je account is verwijderd.');
+}
+
+/* --- admin: voorwaarden bewerken zit in js/admin-tools.js (ADMT.buildLegalEditor) --- */
+
+/* =====================  blokkeren en melden (v0.18)  =====================
+   blocks/<jouw uid>_<hun uid>  { blocker, blocked, blockedName, createdAt }   (alleen jij leest ze; de ander merkt niets)
+     Blokkeren verwijdert de vriendschap (en dus de DM-chat), de ander kan je geen verzoek meer sturen (firestore.rules) en berichten
+     van een geblokkeerde in servers worden verborgen (met "Toch tonen"). Deblokkeren: onderaan bij Friends.
+   reports/<m_<melder>_<bericht> | u_<melder>_<gebruiker>>  { type: message|user, reporterUid, reporterName, targetUid, targetName, reasons[], note,
+     ctx{ kind, mid, chatId|sid+sname+cid+cname, text, img, at, before[{n,t}] }, status: open|review|done,
+     + door moderators: plan, planBy, reviewBy, noteCount, outcome, outcomeNote, handledBy, handledByName, handledAt, updatedAt }
+   reports/<id>/notes/<id>  { by, byName, text, plan, createdAt }   (reacties van moderators onderling, alleen admins)
+   Alleen moderators lezen meldingen. De gemelde ziet nooit wie meldde; de melder krijgt een anonieme melding bij het besluit. */
+const REPORT_REASONS = ['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
+  'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Iets anders'];
+const RPT_PLANS = { investigate: 'Ik ga dit onderzoeken', watch: 'In de gaten houden', delete: 'Bericht verwijderen', warn: 'De persoon waarschuwen',
+  timeout: 'Time-out geven', ban: 'Ban geven', none: 'Geen actie nodig' };
+const RPT_OUTCOMES = { action: 'Er is actie ondernomen', none: 'Geen overtreding gevonden', evidence: 'Onvoldoende bewijs', dup: 'Al eerder afgehandeld' };
+const RPT_STATUS = { open: 'Open', review: 'In behandeling', done: 'Afgehandeld' };
+const RPT = { open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false };
+
+async function blockUser(uid, name) {
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'blocks', S.me.uid + '_' + uid), { blocker: S.me.uid, blocked: uid, blockedName: String(name || 'Onbekend').slice(0, 20), createdAt: serverTimestamp() });
+    const fr = S.friendships.find(f => f.id === pairId(S.me.uid, uid));
+    if (fr) batch.delete(doc(db, 'friendships', fr.id));   // vriend, of open verzoek, weg
+    await batch.commit();
+    if (fr) { try { STK.onUnfriend(fr.id); } catch {} }
+    toast(`${name || 'Gebruiker'} is geblokkeerd.`);
+    return true;
+  } catch (e) { toast(fbErr(e)); return false; }
+}
+async function unblockUser(uid) {
+  try { await deleteDoc(doc(db, 'blocks', S.me.uid + '_' + uid)); toast('Deblokkeerd. Jullie zijn geen vrienden meer; stuur zo nodig een nieuw verzoek.'); }
+  catch (e) { toast(fbErr(e)); }
+}
+function confirmBlock(uid, name) {
+  if (!uid || uid === S.me.uid) return;
+  const n = String(name || 'Deze gebruiker');
+  const go = h('button', { class: 'btn-no', type: 'button', text: 'Blokkeren' });
+  go.onclick = async () => { go.disabled = true; if (await blockUser(uid, n)) closeDialog(); else go.disabled = false; };
+  openDialog(h('h3', { text: `${n} blokkeren?` }),
+    h('p', { class: 'sub', text: 'Jullie zijn dan geen vrienden meer en ' + n + ' kan je geen vriendschapsverzoek of berichten meer sturen. In servers worden berichten van deze persoon voor jou verborgen. De ander krijgt hier geen melding van. Je kunt dit altijd ongedaan maken onder Friends.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+function removeFriend(f) {
+  const n = otherName(f);
+  const go = h('button', { class: 'btn-no', type: 'button', text: 'Verwijderen' });
+  go.onclick = async () => {
+    go.disabled = true;
+    try { await deleteDoc(doc(db, 'friendships', f.id)); STK.onUnfriend(f.id); closeDialog(); toast(`${n} is geen vriend meer.`); }
+    catch (e) { toast(fbErr(e)); go.disabled = false; }
+  };
+  openDialog(h('h3', { text: `${n} verwijderen als vriend?` }),
+    h('p', { class: 'sub', text: 'De chat verdwijnt voor jullie allebei. Je kunt later opnieuw een verzoek sturen. Wil je niet meer lastiggevallen worden, kies dan Blokkeren.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+// menu bij een persoon (chatkop): profiel, verwijderen, blokkeren, melden
+function openUserMenu(x, y, uid, name) {
+  const f = accepted().find(a => otherId(a) === uid);
+  openCtx(Math.max(8, x), y, [
+    { icon: I.user, label: 'Profiel bekijken', run: () => openProfile(uid) },
+    f ? { icon: I.trash, label: 'Vriend verwijderen', danger: true, run: () => removeFriend(f) } : null,
+    isBlocked(uid) ? { icon: I.ban, label: 'Deblokkeren', run: () => unblockUser(uid) } : { icon: I.ban, label: 'Blokkeren', danger: true, run: () => confirmBlock(uid, name) },
+    { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }
+  ].filter(Boolean));
+}
+function renderBlockList() {
+  const box = $('#blockList'); if (!box) return;
+  if (!BLK.list.length) { box.replaceChildren(); return; }
+  box.replaceChildren(h('h3', { class: 'sec', text: `Geblokkeerd — ${BLK.list.length}` }),
+    ...BLK.list.map(b => h('div', { class: 'row' }, avatar(b.blocked, PROF[b.blocked]?.username || b.blockedName, 42, true),
+      h('span', { class: 'item-text' }, h('b', { text: PROF[b.blocked]?.username || b.blockedName || 'Onbekend' }), h('small', { text: 'geblokkeerd' })),
+      h('div', { class: 'row-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Deblokkeren', onclick: () => unblockUser(b.blocked) })))));
+  loadProfiles(BLK.list.map(b => b.blocked));
+}
+
+// --- melden ---
+function msgCtx(m) {
+  const c = S.chat, list = Object.values(c.byId || {}).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+  const i = list.findIndex(x => x.id === m.id);
+  const before = list.slice(Math.max(0, i - 3), Math.max(0, i)).map(x => ({ n: String(PROF[x.uid]?.username || x.name || 'Onbekend').slice(0, 20), t: snippet(x.invite ? '✉️ Serveruitnodiging' : x.text, 200) }));
+  const ctx = { kind: c.type, mid: String(m.id), text: String(m.invite ? '✉️ Serveruitnodiging' : m.text || '').slice(0, 500), img: m.image ? (safeMedia(m.image.url) || '').slice(0, 500) : '', at: m.createdAt?.toMillis?.() || Date.now(), before };
+  if (c.type === 'dm') ctx.chatId = String(c.id);
+  else { const s = serverInfo(c.id); ctx.sid = String(c.id); ctx.sname = String(s?.name || '').slice(0, 40); ctx.cid = String(c.cid || GENERAL); ctx.cname = String(chanById(s, c.cid)?.name || 'algemeen').slice(0, 40); }
+  return ctx;
+}
+function openReportMessage(m) {
+  const name = String(PROF[m.uid]?.username || m.name || 'Onbekend').slice(0, 20);
+  openReportDialog({ type: 'message', uid: m.uid, name, ctx: msgCtx(m) });
+}
+const openReportUser = (uid, name) => openReportDialog({ type: 'user', uid, name: String(name || 'Onbekend').slice(0, 20) });
+
+function openReportDialog({ type, uid, name, ctx }) {
+  if (!uid || uid === S.me.uid) return;
+  const boxes = REPORT_REASONS.map(t => { const cb = h('input', { type: 'checkbox', value: t }); return h('label', { class: 'up-check' }, cb, h('span', { text: t })); });
+  const note = h('textarea', { class: 'inp', rows: 3, maxlength: 300, placeholder: 'Wat is er gebeurd? (optioneel, maar helpt de moderators)' });
+  const blockCb = h('input', { type: 'checkbox' }); blockCb.checked = false;
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-no', type: 'button', text: 'Melden' });
+  boxes.forEach(l => l.firstChild.addEventListener('change', () => { if (boxes.filter(b => b.firstChild.checked).length > 3) { l.firstChild.checked = false; err.textContent = 'Kies maximaal 3 redenen.'; } else err.textContent = ''; }));
+  go.onclick = async () => {
+    err.textContent = '';
+    const reasons = boxes.map(l => l.firstChild).filter(c => c.checked).map(c => c.value);
+    if (!reasons.length) { err.textContent = 'Kies minstens één reden.'; return; }
+    go.disabled = true;
+    try {
+      const id = type === 'message' ? `m_${S.me.uid}_${ctx.mid}` : `u_${S.me.uid}_${uid}`;
+      const data = { type, reporterUid: S.me.uid, reporterName: String(S.profile?.username || 'Onbekend').slice(0, 20), targetUid: uid, targetName: name,
+        reasons, note: note.value.trim().slice(0, 300), status: 'open', createdAt: serverTimestamp() };
+      if (type === 'message') data.ctx = ctx;
+      await setDoc(doc(db, 'reports', id), data);
+      if (blockCb.checked) await blockUser(uid, name);
+      closeDialog();
+      toast('Bedankt, je melding is verstuurd naar de moderators. De gemelde persoon ziet niet dat jij dit was.');
+    } catch (e) {
+      err.textContent = String(e?.code || '').includes('permission-denied') ? 'Dit kon niet worden verstuurd. Heb je dit al gemeld? Dan kijken de moderators er al naar.' : fbErr(e);
+      go.disabled = false;
+    }
+  };
+  const quote = type === 'message' ? h('div', { class: 'rpt-quote' }, h('small', { text: `Bericht van ${name}` }), h('p', { text: ctx.img && ctx.text === IMG_TEXT ? '📷 Foto' : snippet(ctx.text, 240) })) : null;
+  openDialog(h('h3', { text: type === 'message' ? 'Bericht melden' : `${name} melden` }),
+    h('p', { class: 'sub', text: 'Alleen moderators zien je melding. De gemelde persoon hoort nooit dat jij het was.' + (type === 'message' ? ' Het bericht en de berichten ervoor worden meegestuurd, zodat moderators kunnen zien wat er speelde.' : '') }),
+    quote, h('label', { class: 'lbl', text: 'Reden (maximaal 3)' }), h('div', { class: 'mod-reasons' }, boxes),
+    h('label', { class: 'lbl', text: 'Toelichting' }), note,
+    h('label', { class: 'up-check' }, blockCb, h('span', { text: `${name} ook blokkeren` })), err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+// --- moderators: luisteren naar openstaande meldingen (alleen voor moderators, zoals bij aanvragen) ---
+function syncRptWatch() {
+  const want = isMod();
+  if (want && !S.unsub.rpt) {
+    let primed = false;
+    S.unsub.rpt = onSnapshot(query(collection(db, 'reports'), where('status', 'in', ['open', 'review']), limit(100)), snap => {
+      RPT.open = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
+      if (primed) for (const ch of snap.docChanges()) {
+        if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
+        const d = ch.doc.data();
+        inform('Nieuwe melding', `${d.reporterName || 'Iemand'} meldde ${d.type === 'message' ? 'een bericht van' : ''} ${d.targetName || 'een gebruiker'} — bekijk het bij Admin.`, () => goPage('admin', 'reports'));
+      }
+      primed = true;
+      renderPremiumBadge(); adminView?.render();
+    }, () => {});
+  } else if (!want && S.unsub.rpt) {
+    S.unsub.rpt(); S.unsub.rpt = null; RPT.open = []; renderPremiumBadge(); adminView?.render();
+  }
+}
+function rptNotes(id, on) {
+  if (on && !RPT.noteUnsub[id]) {
+    RPT.noteUnsub[id] = onSnapshot(query(collection(db, 'reports', id, 'notes'), orderBy('createdAt')), snap => {
+      RPT.notes[id] = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); RPT.paint?.();
+    }, e => toast(fbErr(e)));
+  } else if (!on && RPT.noteUnsub[id]) { RPT.noteUnsub[id](); delete RPT.noteUnsub[id]; delete RPT.notes[id]; }
+}
+function stopRptPanel() {
+  S.unsub.rptdone?.(); S.unsub.rptdone = null; RPT.done = []; RPT.doneReady = false; RPT.paint = null;
+  for (const id of Object.keys(RPT.noteUnsub)) rptNotes(id, false);
+}
+
+async function rptUpdate(r, upd, note) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'reports', r.id), { ...upd, updatedAt: serverTimestamp() });
+  if (note) batch.set(doc(collection(db, 'reports', r.id, 'notes')), { by: S.me.uid, byName: String(S.profile?.username || 'Moderator').slice(0, 20), text: note.text, plan: note.plan || '', createdAt: serverTimestamp() });
+  await batch.commit();
+}
+const myName = () => String(S.profile?.username || 'Moderator').slice(0, 20);
+async function rptReact(r, plan, text) {
+  const upd = { noteCount: (r.noteCount || 0) + 1 };
+  if (plan) { upd.plan = plan; upd.planBy = myName(); }
+  if (r.status === 'open') { upd.status = 'review'; upd.reviewBy = myName(); }
+  await rptUpdate(r, upd, { text, plan });
+}
+async function rptDeleteMessage(r) {
+  const c = r.ctx || {};
+  if (!confirm('Dit bericht uit de officiële server verwijderen?')) return;
+  try {
+    await deleteDoc(doc(chanMsgCol(c.sid, c.cid), c.mid));
+    await rptReact(r, 'delete', 'Het bericht is verwijderd.');
+    toast('Bericht verwijderd.');
+  } catch (e) { toast(fbErr(e)); }
+}
+function openFinishDialog(r) {
+  let outcome = 'action';
+  const radios = Object.entries(RPT_OUTCOMES).map(([k, t]) => {
+    const rd = h('input', { type: 'radio', name: 'rptout', value: k }); rd.checked = k === outcome; rd.addEventListener('change', () => { outcome = k; });
+    return h('label', { class: 'up-check rs-opt' }, rd, h('span', { class: 'item-text' }, h('b', { text: t })));
+  });
+  const msg = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: 'Bericht aan de melder (optioneel)' });
+  const notify = h('input', { type: 'checkbox' }); notify.checked = true;
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-ok', type: 'button', text: 'Afronden' });
+  go.onclick = async () => {
+    go.disabled = true; err.textContent = '';
+    try {
+      const text = msg.value.trim().slice(0, 200);
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'reports', r.id), { status: 'done', outcome, outcomeNote: text, handledBy: S.me.uid, handledByName: myName(), handledAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      let nref = null;
+      if (notify.checked && r.reporterUid) {
+        nref = doc(collection(db, 'notifications'));
+        batch.set(nref, modNotifDoc(r.reporterUid, 'report_result', 'Je melding is behandeld',
+          `Bedankt voor je melding over ${r.targetName || 'een gebruiker'}. ${RPT_OUTCOMES[outcome]}.${text ? '\n\n' + text : ''}`));
+      }
+      await batch.commit();
+      if (nref) pushPing({ type: 'inbox', nid: nref.id });
+      closeDialog(); toast('Melding afgerond.');
+    } catch (e) { err.textContent = fbErr(e); go.disabled = false; }
+  };
+  openDialog(h('h3', { text: 'Melding afronden' }),
+    h('p', { class: 'sub', text: `Melding over ${r.targetName || 'een gebruiker'}, gemeld door ${r.reporterName || 'onbekend'}. De melder krijgt een anonieme melding (zonder jouw naam).` }),
+    ...radios, h('label', { class: 'lbl', text: 'Bericht aan de melder' }), msg,
+    h('label', { class: 'up-check' }, notify, h('span', { text: 'Stuur de melder een melding' })), err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+function rptCard(r) {
+  const c = r.ctx || {}, open = RPT.expanded.has(r.id), notes = RPT.notes[r.id] || [];
+  const done = r.status === 'done';
+  const where = c.kind === 'dm' ? 'Direct bericht' : c.kind === 'server' ? `Server ${c.sname || ''} · #${c.cname || 'algemeen'}` : '';
+  const ev = r.type === 'message' ? h('div', { class: 'rpt-ev' },
+    h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
+    ...(Array.isArray(c.before) ? c.before : []).map(b => h('p', { class: 'rpt-before' }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || ''))),
+    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && c.text === IMG_TEXT ? '📷 Foto' : String(c.text || '')),
+    c.img && safeMedia(c.img) ? h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' }) : null,
+    c.kind === 'dm' ? h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' }) : null) : null;
+  const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: 'Reageer voor de andere moderators…' });
+  const sel = h('select', { class: 'inp', 'aria-label': 'Wat ga je doen?' }, h('option', { value: '', text: 'Alleen reageren (geen plan)' }), ...Object.entries(RPT_PLANS).map(([k, t]) => h('option', { value: k, text: 'Plan: ' + t })));
+  const send = h('button', { class: 'ghost sm', type: 'button', text: 'Reageren' });
+  send.onclick = async () => {
+    const text = ta.value.trim();
+    if (text.length < 3) { toast('Schrijf een korte reactie (minimaal 3 tekens).'); return; }
+    send.disabled = true;
+    try { await rptReact(r, sel.value, text); ta.value = ''; } catch (e) { toast(fbErr(e)); }
+    send.disabled = false;
+  };
+  const acts = [];
+  if (!done) {
+    if (r.status === 'open') acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'In behandeling nemen', onclick: () => rptUpdate(r, { status: 'review', reviewBy: myName() }).catch(e => toast(fbErr(e))) }));
+    acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'Modereren…', onclick: () => openModDialog({ uid: r.targetUid, username: r.targetName }) }));
+    if (r.type === 'message' && c.kind === 'server' && c.sid === OFFICIAL) acts.push(h('button', { class: 'btn-no sm', type: 'button', text: 'Bericht verwijderen', onclick: () => rptDeleteMessage(r) }));
+    acts.push(h('button', { class: 'btn-ok sm', type: 'button', text: 'Afronden…', onclick: () => openFinishDialog(r) }));
+  } else acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'Heropenen', onclick: () => rptUpdate(r, { status: 'open', handledAt: deleteField(), handledBy: deleteField(), handledByName: deleteField(), outcome: deleteField(), outcomeNote: deleteField() }).catch(e => toast(fbErr(e))) }));
+  return h('div', { class: 'upg-card rpt-card' },
+    h('div', { class: 'upg-top' },
+      avatar(r.targetUid, r.targetName, 44, true),
+      h('span', { class: 'item-text' },
+        h('b', { text: (r.type === 'message' ? 'Bericht van ' : 'Gebruiker ') + (r.targetName || 'Onbekend') }),
+        h('small', { text: `Gemeld door ${r.reporterName || 'onbekend'} · ${fmtWhen(r.createdAt)} · user-ID ${r.targetUid}` })),
+      h('span', { class: 'rpt-st ' + r.status, text: RPT_STATUS[r.status] || r.status })),
+    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
+    r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null,
+    ev,
+    r.plan || r.reviewBy || done ? h('p', { class: 'rpt-plan' },
+      done ? `Afgehandeld door ${r.handledByName || 'moderator'}: ${RPT_OUTCOMES[r.outcome] || ''}${r.outcomeNote ? ' — ' + r.outcomeNote : ''}`
+        : [r.reviewBy ? `In behandeling bij ${r.reviewBy}. ` : '', r.plan ? `Plan (${r.planBy || 'moderator'}): ${RPT_PLANS[r.plan] || r.plan}` : ''].join('')) : null,
+    h('div', { class: 'rpt-acts' }, ...acts),
+    h('button', { class: 'linkish', type: 'button', text: open ? 'Reacties verbergen' : `Reacties van moderators${r.noteCount ? ` (${r.noteCount})` : ''}`,
+      onclick: () => { if (open) { RPT.expanded.delete(r.id); rptNotes(r.id, false); } else { RPT.expanded.add(r.id); rptNotes(r.id, true); } RPT.paint?.(true); } }),
+    open ? h('div', { class: 'rpt-notes' },
+      ...(!notes.length ? [h('p', { class: 'hint', text: r.noteCount ? 'Laden…' : 'Nog geen reacties.' })] : notes.map(n => h('div', { class: 'rpt-note' },
+        h('b', { text: n.byName || 'Moderator' }), h('small', { text: ` · ${fmtWhen(n.createdAt)}` }), n.plan ? h('span', { class: 'upg-chip', text: 'Plan: ' + (RPT_PLANS[n.plan] || n.plan) }) : null, h('p', { text: n.text })))),
+      done ? null : h('div', { class: 'rpt-reply' }, ta, sel, send)) : null);
+}
+
+function buildReportsPanel() {
+  const box = h('div');
+  const inField = () => box.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  const paint = (force) => {
+    if (!force && inField()) { RPT.dirty = true; return; }   // niet opnieuw tekenen terwijl een moderator typt
+    RPT.dirty = false;
+    const open = [...RPT.open].sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+    const done = [...RPT.done].sort((a, b) => (b.handledAt?.toMillis?.() || 0) - (a.handledAt?.toMillis?.() || 0));
+    box.replaceChildren(h('h4', { class: 'plans-sec', text: `Openstaande meldingen — ${open.length}` }),
+      ...(open.length ? open.map(rptCard) : [h('p', { class: 'hint', text: 'Er zijn geen openstaande meldingen.' })]),
+      h('h4', { class: 'plans-sec', text: 'Recent afgehandeld' }),
+      ...(!RPT.doneReady ? [h('p', { class: 'hint', text: 'Laden…' })] : !done.length ? [h('p', { class: 'hint', text: 'Nog niets afgehandeld.' })] : done.map(rptCard)));
+    refreshAvatars();
+  };
+  box.addEventListener('focusout', () => setTimeout(() => { if (RPT.dirty && !inField()) paint(); }, 0));
+  RPT.paint = paint;
+  for (const id of RPT.expanded) rptNotes(id, true);
+  S.unsub.rptdone?.();
+  S.unsub.rptdone = onSnapshot(query(collection(db, 'reports'), orderBy('handledAt', 'desc'), limit(30)), snap => {
+    RPT.done = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).filter(r => r.status === 'done'); RPT.doneReady = true; paint();
+  }, e => toast(fbErr(e)));
+  paint();
+  return box;
+}
+
+/* =====================  Admin-pagina (knop "Admin", alleen voor moderators)  =====================
+   Zijbalk: Aanvragen (formulieren van upgrade.html beoordelen), Mensen (beheren + profiel resetten), Tabel (functies per versie). */
+const ADM_SECS = [
+  { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
+  { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
+  { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
+  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag, of geef direct een time-out of ban, ook als er nog geen waarschuwing is geweest. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
+  { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
+  { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
+  { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
+  { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: I.image, sub: 'Pas het aantal dagen van iemands streak aan of herstel een afgelopen streak (ook na 3 dagen). Daaronder kies je of streakrs van iedereen via Cloudinary (goede kwaliteit) of via ' + (BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore') + ' (lage kwaliteit) worden verstuurd.' },
+  { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
+  { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
+  { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
+  { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
+  { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' },
+  { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
+];
+const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };
+
+const UPG_PURPOSE = { server: 'Eigen servers beheren en uitbreiden', style: 'Profiel en achtergrond persoonlijker maken', try: 'De extra functies uitproberen', support: 'Infinitum steunen en helpen verbeteren', other: 'Iets anders (zie opmerking)' };
+function upgCard(r) {
+  const f = r.form || null, prof = PROF[r.uid];
+  const since = prof?.createdAt?.toDate?.();
+  const cur = TIERS[tierKey(prof)]?.name;
+  const field = (label, value) => value ? h('div', { class: 'upg-f' }, h('small', { text: label }), h('p', { text: value })) : null;
+  const tally = subTally(r), votes = Object.values(subVotes(r)), voted = hasVoted(r), tie = tally.yes === 1 && tally.no === 1;
+  const ok = h('button', { class: 'btn-ok', type: 'button', text: tie ? 'Goedkeuren (jij beslist)' : tally.yes === 1 ? 'Definitief goedkeuren (2/2)' : 'Goedkeuren' });
+  const no = h('button', { class: 'btn-no', type: 'button', text: tie ? 'Afwijzen (jij beslist)' : tally.no === 1 ? 'Definitief afwijzen (2/2)' : 'Afwijzen' });
+  const note = h('input', { class: 'inp', maxlength: 200, autocomplete: 'off', placeholder: 'Reactie aan de gebruiker (verplicht bij afwijzen)' });
+  ok.onclick = () => decideRequest(r, true, [ok, no], note.value);
+  no.onclick = () => decideRequest(r, false, [ok, no], note.value);
+  const feats = Array.isArray(f?.features) ? f.features.filter(x => typeof x === 'string').slice(0, 12) : [];
+  return h('div', { class: 'upg-card' },
+    h('div', { class: 'upg-top' },
+      avatar(r.uid, r.username, 44, true),
+      h('span', { class: 'item-text' },
+        h('b', { text: (r.username || 'Onbekend') + (r.uid === S.me.uid ? ' (jij)' : '') }),
+        h('small', { text: [cur ? `nu ${cur}` : '', since ? `account sinds ${dateFmt.format(since)}` : '', fmtWhen(r.requestedAt)].filter(Boolean).join(' · ') })),
+      h('span', { class: 'upg-tier t-' + r.tier, text: TIERS[r.tier]?.name || 'Abonnement' })),
+    f ? h('div', { class: 'upg-form' },
+      field('Waar wil de gebruiker het vooral voor gebruiken?', UPG_PURPOSE[f.purpose]),
+      field('Waarom wil de gebruiker upgraden?', f.reason),
+      feats.length ? h('div', { class: 'upg-f' }, h('small', { text: 'Wil vooral gebruiken' }), h('div', { class: 'chips' }, feats.map(x => h('span', { class: 'upg-chip', text: x })))) : null,
+      field('Opmerking', f.extra))
+      : h('p', { class: 'hint', text: 'Bij deze aanvraag is geen formulier ingevuld.' }),
+    h('div', { class: 'upg-votes' },
+      h('p', { class: 'hint', text: tie ? 'Gelijke stand (1-1): een derde moderator beslist.' : !tally.total ? 'Nog door niemand beoordeeld. Twee stemmen dezelfde kant op beslissen.' : `Stand: ${tally.yes} voor · ${tally.no} tegen. Twee stemmen dezelfde kant op beslissen.` }),
+      votes.length ? h('ul', { class: 'upg-vlist' }, votes.map(x => h('li', { class: x.v === 'approve' ? 'yes' : 'no' },
+        h('b', { text: x.byName || 'Moderator' }), ` ${x.v === 'approve' ? 'keurde goed' : 'wees af'}`, x.note ? h('small', { text: ` — ${x.note}` }) : null))) : null),
+    voted
+      ? h('p', { class: 'hint', text: 'Jij hebt al gestemd. ' + (tally.total >= 2 && !tie ? '' : 'Een andere moderator moet deze aanvraag nu beoordelen.') })
+      : h('div', { class: 'upg-act' }, note, ok, no));
+}
+
+function buildRequests() {
+  const out = [];
+  const pend = othersPending().sort((a, b) => (a.requestedAt?.toMillis?.() || 0) - (b.requestedAt?.toMillis?.() || 0));
+  loadProfiles(pend.map(r => r.uid));
+  out.push(h('h4', { class: 'plans-sec', text: `Openstaande aanvragen — ${pend.length}` }));
+  if (!pend.length) out.push(h('p', { class: 'hint', text: 'Er zijn geen openstaande aanvragen.' }));
+  pend.forEach(r => out.push(upgCard(r)));
+
+  const done = [...UPG.done].sort((a, b) => (b.decidedAt?.toMillis?.() || 0) - (a.decidedAt?.toMillis?.() || 0));
+  out.push(h('h4', { class: 'plans-sec', text: 'Recent beoordeeld' }));
+  if (!UPG.ready) out.push(h('p', { class: 'hint', text: 'Laden…' }));
+  else if (!done.length) out.push(h('p', { class: 'hint', text: 'Nog niets beoordeeld.' }));
+  for (const r of done) {
+    out.push(h('div', { class: 'row upg-done' },
+      avatar(r.uid, r.username, 36, true),
+      h('span', { class: 'item-text' },
+        h('b', { text: r.username || 'Onbekend' }),
+        h('small', { text: `${TIERS[r.tier]?.name || ''} · ${fmtWhen(r.decidedAt)}` + (r.note ? ` · ${r.note}` : '') })),
+      h('span', { class: 'upg-st ' + r.status, text: r.status === 'approved' ? 'Goedgekeurd' : 'Afgewezen' })));
+  }
+  return out;
+}
+
+// profiel en/of gebruikersnaam van iemand resetten, met een verplichte reactie die de gebruiker als melding krijgt
+function openResetDialog(u) {
+  const label = (cb, t, d) => h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+  const cbName = h('input', { type: 'checkbox' }), cbProf = h('input', { type: 'checkbox' });
+  const msg = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: 'Reactie aan de gebruiker, bijv. waarom je dit doet (verplicht)' });
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-ok', type: 'button', text: 'Resetten' });
+  go.onclick = async () => {
+    err.textContent = '';
+    const text = msg.value.trim();
+    if (!cbName.checked && !cbProf.checked) { err.textContent = 'Kies wat je wilt resetten.'; return; }
+    if (text.length < 5) { err.textContent = 'Schrijf een korte reactie voor de gebruiker (minimaal 5 tekens).'; return; }
+    go.disabled = true;
+    try { await resetProfile(u, { name: cbName.checked, prof: cbProf.checked, text }); closeDialog(); }
+    catch (e) { err.textContent = fbErr(e); go.disabled = false; }
+  };
+  openDialog(
+    h('h3', { text: `${u.username || 'Gebruiker'} resetten` }),
+    h('p', { class: 'sub', text: 'De gebruiker krijgt hiervan een melding met jouw reactie.' }),
+    label(cbName, 'Gebruikersnaam', 'Wordt vervangen door een automatische naam (gebruiker1234). De gebruiker kan zelf later weer een naam kiezen.'),
+    label(cbProf, 'Profiel', 'Wist profielfoto, banner, bio, links en status.'),
+    h('label', { class: 'lbl', text: 'Reactie' }), msg, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+
+async function resetProfile(u, { name, prof, text }) {
+  if (BACKEND === 'pocketbase') {   // PocketBase: de server doet het (zonder de schrijfregels van gewone gebruikers in de weg)
+    const r = await pbCall('/api/profile-reset', { uid: u.uid, name: !!name, prof: !!prof, text });
+    if (r && r.nid) pushPing({ type: 'inbox', nid: r.nid });
+    toast(`${u.username || 'Gebruiker'} is gereset.`);
+    return;
+  }
+  const batch = writeBatch(db), upd = {}, did = [];
+  if (prof) {
+    Object.assign(upd, { avatar: '', banner: '', bio: '', links: [], status: '' });
+    did.push('je profielfoto, banner, bio, links en status zijn gewist');
+  }
+  if (name) {
+    let nn = '';
+    for (let i = 0; i < 8 && !nn; i++) {
+      const cand = 'gebruiker' + (1000 + Math.floor(Math.random() * 9000));
+      if (!(await getDoc(doc(db, 'usernames', cand))).exists()) nn = cand;
+    }
+    if (!nn) throw new Error('Kon geen vrije gebruikersnaam vinden. Probeer het nog eens.');
+    const old = u.usernameLower || String(u.username || '').toLowerCase();
+    if (old) batch.delete(doc(db, 'usernames', old));
+    batch.set(doc(db, 'usernames', nn), { uid: u.uid });
+    Object.assign(upd, { username: nn, usernameLower: nn });
+    did.push(`je gebruikersnaam is nu ${nn}`);
+  }
+  batch.update(doc(db, 'users', u.uid), upd);
+  const nref = doc(collection(db, 'notifications'));
+  batch.set(nref, notifDoc(u.uid, 'profile_reset', 'Je profiel is aangepast door een moderator',
+    `${text}\n\nWat er is aangepast: ${did.join('; ')}.`));
+  await batch.commit();
+  pushPing({ type: 'inbox', nid: nref.id });
+  toast(`${u.username || 'Gebruiker'} is gereset.`);
+}
+
+/* ---------- pincode voor Admin ---------- */
+const pinNeeded = () => BACKEND === 'pocketbase' && !!S.me;   // ook als de badges nog laden: wie geen moderator is, wordt toch uit Admin gestuurd
+const pinLockedNow = () => pinNeeded() && !PIN.ok;
+
+/* Een pincodeveld dat Chrome niet als wachtwoord ziet (dus geen "wachtwoord opslaan?" en geen invullen): gewoon een tekstveld
+   waarvan CSS de tekens als bolletjes toont. */
+const pinField = (label, extra) => h('input', Object.assign({ class: 'inp pin-hide', type: 'text', name: 'x' + Math.random().toString(36).slice(2, 8), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: 64, inputmode: 'text', 'aria-label': label, 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' }, extra || {}));
+
+/* ---------- vingerafdruk / gezicht (WebAuthn), per apparaat en per browser ----------
+   Aanzetten: de browser maakt een sleutel in Touch ID / Face ID / Windows Hello / vingerafdruk (met verplichte controle van jou), en dit apparaat
+   krijgt een eigen geheim. Op de server staat alleen een hash van dat geheim (modPins.devices); in de browser (localStorage, dus alleen dit apparaat
+   en deze browser) staan het geheim en de sleutel-id. Ontgrendelen: eerst vraagt de browser om je vingerafdruk/gezicht, daarna stuurt de app het geheim naar de server. */
+const BIO_IC = svg('<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>');
+const bioKey = () => 'infinitum.modbio.' + (S.me?.uid || '');
+function bioGet() { try { const j = JSON.parse(localStorage.getItem(bioKey()) || 'null'); return j && j.id && j.token && j.cred ? j : null; } catch (_) { return null; } }
+function bioSet(v) { try { if (v) localStorage.setItem(bioKey(), JSON.stringify(v)); else localStorage.removeItem(bioKey()); } catch (_) { /* opslag geblokkeerd: dan werkt het alleen niet */ } }
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+let bioAvail = null;
+async function bioSupported() {
+  if (bioAvail !== null) return bioAvail;
+  try { bioAvail = !!(window.isSecureContext && window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
+  catch (_) { bioAvail = false; }
+  return bioAvail;
+}
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'apparaat';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return br + ' op ' + os;
+}
+const bioCancelled = (e) => e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
+async function bioEnable(pin) {
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: 'Infinitum' },
+    user: { id: new TextEncoder().encode(S.me.uid).slice(0, 64), name: String(S.profile?.username || 'moderator'), displayName: String(S.profile?.username || 'Moderator') },
+    challenge: rnd(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+    timeout: 60000, attestation: 'none' } });
+  if (!cred) throw new Error('Er is geen vingerafdruk of gezicht ingesteld op dit apparaat.');
+  const token = b64u(rnd(32));
+  const r = await pbCall('/api/mod-pin', { action: 'device-add', pin, token, name: deviceLabel() });
+  bioSet({ id: r.id, token, cred: b64u(cred.rawId) });
+}
+async function bioUnlock() {
+  const b = bioGet(); if (!b) throw new Error('Vingerafdruk of gezicht staat niet aan op dit apparaat.');
+  await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64u(b.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  try { return await pbCall('/api/mod-pin', { action: 'device', id: b.id, token: b.token }); }
+  catch (e) { if (/niet meer geregistreerd/.test(String(e?.message))) bioSet(null); throw e; }
+}
+
+function renderPinGate() {
+  stopRptPanel();
+  adminView = null; syncSubsWatch();
+  const inp = pinField('Pincode', { class: 'inp pin-hide pin-inp', placeholder: 'Pincode' });
+  const err = h('p', { class: 'err pin-err', role: 'alert' });
+  const go = h('button', { class: 'glow wide', type: 'button' }, h('span', { html: I.lock }), 'Ontgrendelen');
+  const bioBtn = h('button', { class: 'glow wide pin-bio', type: 'button', hidden: true }, h('span', { html: BIO_IC }), 'Vingerafdruk of gezicht');
+  const or = h('p', { class: 'pin-or', hidden: true, text: 'of met je pincode' });
+  const card = h('div', { class: 'pin-card panel' },
+    h('span', { class: 'pin-ic', html: I.lock }),
+    h('h3', { text: 'Admin is vergrendeld' }),
+    h('p', { class: 'sub', text: 'Vul je pincode in om verder te gaan.' }),
+    bioBtn, or, inp, err, go);
+  let busy = false;
+  const finish = (r) => {
+    PIN.ok = true; PIN.isDefault = !!r.isDefault;
+    if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
+    renderSidebar(); renderAdmin();
+  };
+  const fail = (e) => {
+    busy = false; go.disabled = bioBtn.disabled = false;
+    err.textContent = fbErr(e);
+    if (!bioGet()) { bioBtn.hidden = true; or.hidden = true; }
+    inp.value = ''; inp.focus();
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+  };
+  const submit = async () => {
+    if (busy) return;
+    const pin = inp.value;
+    if (!pin) { inp.focus(); return; }
+    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
+    try { finish(await pbCall('/api/mod-pin', { action: 'check', pin })); } catch (e) { fail(e); }
+  };
+  const tryBio = async (quiet) => {
+    if (busy) return;
+    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
+    try { finish(await bioUnlock()); }
+    catch (e) {
+      if (bioCancelled(e)) { busy = false; go.disabled = bioBtn.disabled = false; if (!quiet) err.textContent = 'Geannuleerd. Probeer het opnieuw of gebruik je pincode.'; inp.focus(); return; }
+      fail(e);
+    }
+  };
+  go.addEventListener('click', submit);
+  bioBtn.addEventListener('click', () => tryBio(false));
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
+  $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead('Admin', 'Vergrendeld'), h('div', { class: 'pin-wrap' }, card)));
+  if (bioGet()) {   // dit apparaat heeft vingerafdruk/gezicht aan: meteen vragen, en de pincode blijft eronder staan
+    bioSupported().then((yes) => {
+      if (!yes || !bioGet() || !card.isConnected) return;
+      bioBtn.hidden = or.hidden = false;
+      tryBio(true);
+    });
+  }
+  setTimeout(() => { if (!bioGet()) inp.focus(); }, 60);
+}
+
+function buildPinPanel() {
+  const o = pinField('Oude pincode'), n1 = pinField('Nieuwe pincode'), n2 = pinField('Nieuwe pincode nogmaals');
+  const err = h('p', { class: 'err', role: 'alert' });
+  const go = h('button', { class: 'glow', type: 'button', text: 'Pincode wijzigen' });
+  const save = async () => {
+    err.textContent = '';
+    if (!o.value) { err.textContent = 'Vul je oude pincode in.'; o.focus(); return; }
+    if (n1.value.length < 6) { err.textContent = 'Een nieuwe pincode heeft minimaal 6 tekens.'; n1.focus(); return; }
+    if (n1.value !== n2.value) { err.textContent = 'De twee nieuwe pincodes komen niet overeen.'; n2.focus(); return; }
+    go.disabled = true;
+    try {
+      await pbCall('/api/mod-pin', { action: 'change', old: o.value, new1: n1.value, new2: n2.value });
+      PIN.isDefault = false; o.value = n1.value = n2.value = '';
+      const hadBio = !!bioGet(); bioSet(null);   // de server zet alle apparaten uit bij een nieuwe pincode
+      toast(hadBio ? 'Je pincode is gewijzigd. Vingerafdruk of gezicht staat nu uit: zet het opnieuw aan.' : 'Je pincode is gewijzigd.');
+      renderAdmin();
+    } catch (e) { err.textContent = fbErr(e); }
+    go.disabled = false;
+  };
+  go.addEventListener('click', save);
+  for (const el of [o, n1, n2]) el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') save(); });
+
+  // vingerafdruk / gezicht: alleen tonen als dit apparaat het kan
+  const bioBox = h('div', { class: 'pin-bio-box' });
+  const paintBio = async () => {
+    const yes = await bioSupported();
+    let devices = [];
+    try { devices = (await pbCall('/api/mod-pin', { action: 'device-list' })).devices || []; } catch (_) { devices = null; }
+    const mine = bioGet();
+    if (mine && devices && !devices.some(d => d.id === mine.id)) { bioSet(null); }   // staat niet meer op de server
+    const on = !!bioGet();
+    if (!bioBox.isConnected && !bioBox.parentNode) return;
+    const err2 = h('p', { class: 'err', role: 'alert' });
+    const rows = [h('h4', { class: 'plans-sec', text: 'Vingerafdruk of gezicht' })];
+    if (!yes) {
+      rows.push(h('p', { class: 'hint', text: on ? 'Staat aan, maar dit apparaat of deze browser ondersteunt het nu niet. Gebruik je pincode.' : 'Dit apparaat of deze browser ondersteunt geen vingerafdruk of gezicht (Touch ID, Face ID, Windows Hello). Je pincode blijft werken.' }));
+    } else if (!on) {
+      const pin = pinField('Je pincode', { placeholder: 'Je pincode' });
+      const en = h('button', { class: 'glow', type: 'button' }, h('span', { html: BIO_IC }), 'Aanzetten op dit apparaat');
+      const doEnable = async () => {
+        err2.textContent = '';
+        if (!pin.value) { err2.textContent = 'Vul eerst je pincode in.'; pin.focus(); return; }
+        en.disabled = true;
+        try { await bioEnable(pin.value); toast('Vingerafdruk of gezicht staat aan op dit apparaat.'); paintBio(); }
+        catch (e) { err2.textContent = bioCancelled(e) ? 'Geannuleerd: er is niets aangezet.' : fbErr(e); en.disabled = false; }
+      };
+      en.addEventListener('click', doEnable);
+      pin.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') doEnable(); });
+      rows.push(h('p', { class: 'hint', text: 'Open Admin dan met je vingerafdruk of gezicht in plaats van je pincode. Dit geldt alleen voor dit apparaat en deze browser; je pincode blijft altijd werken.' }), pin, err2, en);
+    } else {
+      const off = h('button', { class: 'ghost', type: 'button', text: 'Uitzetten op dit apparaat' });
+      off.addEventListener('click', async () => {
+        off.disabled = true;
+        try { await pbCall('/api/mod-pin', { action: 'device-remove', id: bioGet().id }); bioSet(null); toast('Vingerafdruk of gezicht staat uit op dit apparaat.'); paintBio(); }
+        catch (e) { err2.textContent = fbErr(e); off.disabled = false; }
+      });
+      rows.push(h('p', { class: 'pin-on', text: 'Staat aan op dit apparaat.' }), err2, off);
+    }
+    if (devices && devices.length) {
+      rows.push(h('h4', { class: 'plans-sec', text: 'Apparaten met vingerafdruk of gezicht' }),
+        ...devices.map(d => h('div', { class: 'row pin-dev' },
+          h('span', { class: 'item-text' }, h('b', { text: d.name + (bioGet()?.id === d.id ? ' (dit apparaat)' : '') }), h('small', { text: 'Aangezet op ' + new Date(d.at).toLocaleDateString('nl-NL') })),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Uitzetten', onclick: async (ev) => {
+            ev.currentTarget.disabled = true;
+            try { await pbCall('/api/mod-pin', { action: 'device-remove', id: d.id }); if (bioGet()?.id === d.id) bioSet(null); paintBio(); }
+            catch (e) { toast(fbErr(e)); ev.currentTarget.disabled = false; }
+          } }))));
+    }
+    bioBox.replaceChildren(...rows);
+  };
+  setTimeout(paintBio, 0);
+
+  return h('div', { class: 'pin-form' },
+    PIN.isDefault ? h('div', { class: 'pin-warn' }, h('b', { text: 'Je gebruikt nog de standaardpincode.' }), h('small', { text: 'Iedereen kent 123456. Kies hieronder een eigen pincode van minimaal 6 tekens (cijfers, letters of tekens).' })) : null,
+    h('label', { class: 'lbl', text: 'Oude pincode' }), o,
+    h('label', { class: 'lbl', text: 'Nieuwe pincode (minimaal 6 tekens)' }), n1,
+    h('label', { class: 'lbl', text: 'Nieuwe pincode nogmaals' }), n2,
+    err, go,
+    h('p', { class: 'hint', text: 'Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf zodra je het verlaat, uitlogt of de pagina ververst: je vult je pincode (of vingerafdruk) elke keer opnieuw in. Een nieuwe pincode zet vingerafdruk en gezicht op alle apparaten weer uit.' }),
+    bioBox);
+}
+
+function renderAdmin() {
+  if (pinLockedNow()) { renderPinGate(); return; }
+  const sec = ADM_SECS.find(x => x.id === NAV.admin) || ADM_SECS[0];
+  const body = h('div', { class: 'adm-pane' });
+  const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op gebruikersnaam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
+  const fbBar = h('div', { class: 'fb-bar' },
+    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: 'Firebase-inlogaccounts ↗' }),
+    h('small', { text: 'Hier beheer je de inlogaccounts. De gegevens zelf staan in PocketBase.' }));
+  const count = h('h4', { class: 'plans-sec' });
+  const list = h('div', { class: 'pp-grid' });
+  const reqBox = h('div');
+  let dirty = false;
+
+  const paintPeople = () => {
+    const q = search.value.trim().toLowerCase();
+    const rows = SUBS.list.filter(u => !q || String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))
+      .sort((a, b) => TIER_ORDER.indexOf(tierKey(b)) - TIER_ORDER.indexOf(tierKey(a)) || String(a.username).localeCompare(String(b.username)));
+    count.textContent = `Mensen — ${rows.length}${q ? ' gevonden' : ''}`;
+    if (!SUBS.ready) list.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
+    else if (!rows.length) list.replaceChildren(h('p', { class: 'hint', text: 'Niemand gevonden.' }));
+    else list.replaceChildren(...rows.slice(0, 100).map(subscriberRow),
+      ...(rows.length > 100 ? [h('p', { class: 'hint', text: 'De eerste 100 worden getoond. Gebruik het zoekveld om iemand te vinden.' })] : []));
+  };
+  search.addEventListener('input', paintPeople);
+
+  const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  const render = () => {
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin') return;
+    if (sec.id === 'map') return;
+    if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
+    if (sec.id === 'overview') { ADMT.paintOverview(); return; }
+    if (sec.id === 'mod') { MODV.paint?.(); return; }
+    if (sec.id === 'reports') { RPT.paint?.(); return; }
+    if (inField()) { dirty = true; return; }   // niet opnieuw tekenen terwijl een moderator typt
+    dirty = false;
+    if (sec.id === 'requests') reqBox.replaceChildren(...buildRequests());
+    else paintPeople();
+  };
+  body.addEventListener('focusout', () => setTimeout(() => { if (dirty && !inField()) render(); }, 0));
+
+  if (sec.id === 'requests') body.append(reqBox);
+  else if (sec.id === 'people') body.append(fbBar, search, count, list);
+  else if (sec.id === 'legal') body.append(ADMT.buildLegalEditor());
+  else if (sec.id === 'overview') body.append(ADMT.buildOverview((id) => { NAV.admin = id; renderSidebar(); showMain('main'); }));
+  else if (sec.id === 'storage') body.append(ADMT.buildStorage());
+  else if (sec.id === 'mod') body.append(buildModPanel());
+  else if (sec.id === 'reports') body.append(buildReportsPanel());
+  else if (sec.id === 'streakr') body.append(STK.buildAdmin());
+  else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
+  else if (sec.id === 'map') body.append(buildMapAdmin());
+  else if (sec.id === 'intro') body.append(buildIntroAdmin());
+  else if (sec.id === 'site') body.append(buildSiteAdmin());
+  else if (sec.id === 'pin') body.append(buildPinPanel());
+  else body.append(buildFeatureEditor(() => renderAdmin()));
+
+  if (sec.id !== 'reports') stopRptPanel();
+  adminView = { render };
+  $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead(sec.title, sec.sub), body));
+  syncSubsWatch();
+  render();
+}
+
+$('#adminBtn').addEventListener('click', () => togglePage('admin'));
+$('#inboxBtn').innerHTML = I.bell + '<span class="bell-t">Meldingen</span><span class="unread" id="inboxBadge" hidden></span>';
+$('#inboxBtn').addEventListener('click', () => togglePage('inbox'));
+
+function openPlans() {
+  if (!S.me) return;
+  const body = h('div');
+  // niet opnieuw tekenen terwijl iemand in een invoerveld typt (anders raakt de tekst kwijt als er live data binnenkomt)
+  const inField = () => body.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  plansView = {
+    editing: false, editor: null, dirty: false,
+    render() { if (inField()) { this.dirty = true; return; } this.dirty = false; body.replaceChildren(...buildPlans()); }
+  };
+  body.addEventListener('focusout', () => setTimeout(() => { if (plansView?.dirty && !inField()) plansView.render(); }, 0));
+  openDialog(
+    h('h3', { text: 'Infinitum Upgrade' }),
+    h('p', { class: 'sub', text: 'Vergelijk de versies en vraag een abonnement aan via een kort formulier.' }),
+    body,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
+  dlg.classList.add('plans');
+  plansView.render();
+  syncSubsWatch();
+}
+$('#premiumBtn').addEventListener('click', openPlans);
+
+/* =====================  Welkomstvideo (v1.0)  =====================
+   config/intro = { enabled, url, rev }. Is hij aan en heb je (url + rev) nog niet gezien, dan krijg je de video één keer te zien.
+   Nieuwe link of "Opnieuw tonen" (rev + 1) in Admin -> Video: iedereen ziet hem weer. Wat je zag staat in localStorage (per browser). */
+const INTRO_KEY = 'infinitum-intro-seen';
+const INTRO = { shown: false, waiting: false };
+const introUrlOk = (u) => /^https:\/\/[^\s"'<>]{4,290}$/.test(String(u || ''));
+const introTag = (c) => `${c.url}#${Math.max(0, Math.floor(Number(c.rev) || 0))}`;
+const introSeen = () => { try { return localStorage.getItem(INTRO_KEY) || ''; } catch { return ''; } };
+function openIntro(url, preview, label = 'Welkomstvideo', onClose) {
+  document.querySelector('.intro-wrap')?.remove();
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; wrap.remove(); document.removeEventListener('keydown', onKey); if (onClose) { try { onClose(); } catch (e) { console.error(e); } } };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const frame = h('iframe', { class: 'intro-frame', src: url, title: label, allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '', referrerpolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin allow-popups allow-presentation' });
+  // Aan het einde van de video staat een knop "terug naar home" die BINNEN dit kader naar de homepagina navigeert (terwijl de adresbalk blijft staan).
+  // Zodra het kader naar iets anders navigeert dan de video, sluiten we het dus en zit je weer op de pagina waar je vandaan kwam.
+  let loads = 0;
+  const sameDoc = () => { try { return frame.contentWindow.location.href.split('#')[0] === new URL(url, location.href).href.split('#')[0]; } catch { return false; } };
+  frame.addEventListener('load', () => {
+    if (++loads === 1) { try { frame.contentWindow.addEventListener('pagehide', close); } catch {} return; }   // zelfde site: sluit al bij het wegnavigeren, nog voor de homepagina laadt
+    if (!sameDoc()) close();   // vangnet (ook voor een andere site)
+  });
+  // Bij de echte welkomstvideo en de uitlegvideo's staat er geen knop van Infinitum bovenop; alleen in het voorbeeld (admin) blijft 'Sluiten'.
+  const btn = preview ? h('button', { class: 'glow intro-close', type: 'button', text: 'Sluiten', onclick: close }) : null;
+  const wrap = h('div', { class: 'intro-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, ...(btn ? [frame, btn] : [frame]));
+  document.addEventListener('keydown', onKey);
+  document.body.append(wrap);
+  if (btn) btn.focus(); else frame.focus();
+}
+async function introCheck() {
+  if (INTRO.shown || INTRO.waiting) return;
+  let c = null;
+  try { const s = await getDoc(doc(db, 'config', 'intro')); c = s.exists() ? s.data() : null; } catch { return; }   // niet leesbaar zonder inloggen? Dan na het inloggen opnieuw
+  if (!c || c.enabled !== true || !introUrlOk(c.url) || introSeen() === introTag(c)) return;
+  INTRO.waiting = true;
+  const go = () => {   // eerst het cookievenster afhandelen
+    if (document.querySelector('.cookie-wrap')) { setTimeout(go, 700); return; }
+    INTRO.waiting = false; INTRO.shown = true;
+    try { localStorage.setItem(INTRO_KEY, introTag(c)); } catch {}
+    openIntro(c.url, false);
+  };
+  go();
+}
+function buildIntroAdmin() {
+  const box = h('div', { class: 'panel intro-adm' });
+  let cur = { enabled: false, url: '', rev: 0 }, saving = false, loaded = false;
+  const save = async (next, msg) => {
+    if (saving) return; saving = true; paint();
+    try {
+      await setDoc(doc(db, 'config', 'intro'), { enabled: next.enabled, url: next.url, rev: next.rev, updatedAt: serverTimestamp(), by: S.me.uid });
+      cur = next; toast(msg);
+    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+    saving = false; paint();
+  };
+  const paint = () => {
+    const cb = h('input', { type: 'checkbox' }); cb.checked = cur.enabled; cb.disabled = saving || !loaded;
+    const url = h('input', { class: 'inp', type: 'url', maxlength: 290, placeholder: 'https://… (leeg laten = geen video)', autocomplete: 'off', 'aria-label': 'Link naar de video' }); url.value = cur.url; url.disabled = saving || !loaded;
+    const sub = h('small');
+    const subText = () => { sub.textContent = !url.value.trim() ? 'Geen link ingevuld: niemand krijgt een video te zien.' : cb.checked ? 'Aan (na opslaan): iedereen die hem nog niet zag, krijgt hem te zien.' : 'Uit: niemand krijgt de video te zien.'; };
+    cb.addEventListener('change', subText); url.addEventListener('input', subText); subText();
+    const bad = (u) => u !== '' && !introUrlOk(u);
+    const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', disabled: saving || !loaded });
+    go.onclick = () => {
+      const u = url.value.trim();
+      if (bad(u)) { toast('De link moet met https:// beginnen.'); return; }
+      // Geen link = geen video: dan staat hij ook uit, en niemand krijgt iets te zien.
+      const on = cb.checked && u !== '';
+      save({ enabled: on, url: u, rev: cur.rev }, !u ? 'Opgeslagen. Geen link: niemand krijgt een video.' : u !== cur.url && on ? 'Opgeslagen. Nieuwe link: iedereen ziet de video opnieuw.' : 'Opgeslagen.');
+    };
+    const prev = h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { const u = url.value.trim(); if (!introUrlOk(u)) { toast('Vul eerst een geldige https-link in.'); return; } openIntro(u, true); } });
+    const again = h('button', { class: 'ghost', type: 'button', text: 'Opnieuw tonen aan iedereen', disabled: saving || !loaded || !cur.enabled || !introUrlOk(cur.url),
+      title: 'Iedereen die de video al zag, krijgt hem nog een keer', onclick: () => save({ ...cur, rev: cur.rev + 1 }, 'Klaar: iedereen ziet de video opnieuw.') });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Wie voor het eerst op Infinitum komt, ziet deze video één keer. Verander je de link, dan zien ook mensen die de vorige al zagen de nieuwe. Laat je de link leeg, dan krijgt niemand een video.' }),
+      h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Video tonen aan nieuwe bezoekers' }), sub)),
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Link' }), url),
+      h('div', { class: 'intro-acts' }, go, prev, again),
+      h('p', { class: 'hint', text: 'Wat iemand al zag, wordt per browser onthouden. Wist iemand zijn browsergegevens, dan ziet hij de video weer.' }));
+  };
+  paint();
+  getDoc(doc(db, 'config', 'intro')).then(s => { if (s.exists()) { const d = s.data(); cur = { enabled: d.enabled === true, url: String(d.url || ''), rev: Math.max(0, Math.floor(Number(d.rev) || 0)) }; } loaded = true; paint(); })
+    .catch(() => { loaded = true; paint(); });
+  return box;
+}
+
+/* v1.0 pb59: Admin -> Downloads. Links die de homepage (index.html) voor de knoppen Windows en macOS gebruikt. Opslag: config/site { windowsUrl, macUrl, version } */
+function buildSiteAdmin() {
+  const box = h('div', { class: 'panel intro-adm' });
+  let cur = { windowsUrl: '', macUrl: '', version: '' }, saving = false, loaded = false;
+  const urlOk = (u) => u === '' || /^https:\/\/[^\s"'<>]{4,390}$/.test(u);
+  const save = async (next) => {
+    if (saving) return; saving = true; paint();
+    try {
+      await setDoc(doc(db, 'config', 'site'), { windowsUrl: next.windowsUrl, macUrl: next.macUrl, version: next.version, updatedAt: serverTimestamp(), by: S.me.uid });
+      cur = next; toast('Opgeslagen. De homepage gebruikt de nieuwe links meteen (of binnen een minuut).');
+    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+    saving = false; paint();
+  };
+  const paint = () => {
+    const mk = (label, key, ph) => {
+      const inp = h('input', { class: 'inp', type: 'url', maxlength: 400, placeholder: ph, autocomplete: 'off', 'aria-label': label }); inp.value = cur[key]; inp.disabled = saving || !loaded;
+      return { inp, row: h('label', { class: 'intro-lbl' }, h('small', { text: label }), inp) };
+    };
+    const win = mk('Link voor Windows', 'windowsUrl', 'https://… (leeg = Binnenkort beschikbaar)');
+    const mac = mk('Link voor macOS', 'macUrl', 'https://… (leeg = Binnenkort beschikbaar)');
+    const ver = h('input', { class: 'inp', type: 'text', maxlength: 40, placeholder: 'bijv. 1.0.0 (mag leeg)', autocomplete: 'off', 'aria-label': 'Versie van de desktopapp' }); ver.value = cur.version; ver.disabled = saving || !loaded;
+    const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', disabled: saving || !loaded });
+    go.onclick = () => {
+      const w = win.inp.value.trim(), m = mac.inp.value.trim();
+      if (!urlOk(w) || !urlOk(m)) { toast('Een link moet met https:// beginnen.'); return; }
+      save({ windowsUrl: w, macUrl: m, version: ver.value.trim().slice(0, 40) });
+    };
+    const open = h('a', { class: 'ghost', href: './', target: '_blank', rel: 'noopener', text: 'Homepage bekijken' });
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Dit zijn de downloadknoppen op de homepage. Een gewone link naar het bestand werkt het best (bijv. de “Releases”-pagina van je GitHub-repo of een direct .exe/.dmg-bestand).' }),
+      win.row, mac.row,
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Versie (staat onder de knoppen)' }), ver),
+      h('div', { class: 'intro-acts' }, go, open),
+      h('p', { class: 'hint', text: 'Telefoon, tablet en Chromebook gebruiken de webversie (/web); daar is geen link voor nodig.' }));
+  };
+  paint();
+  getDoc(doc(db, 'config', 'site')).then(s => { if (s.exists()) { const d = s.data(); cur = { windowsUrl: String(d.windowsUrl || ''), macUrl: String(d.macUrl || ''), version: String(d.version || '') }; } loaded = true; paint(); })
+    .catch(() => { loaded = true; paint(); });
+  return box;
+}
+
+applyAppearance();
+setMode('login');
+introCheck();
+
+/* =====================  Admin-schermen (v0.37)  ===================== */
+const ADMT = createAdminTools({
+  h, I, S, db, auth, toast, fbErr, avatar, fmtWhen, SUBS, RPT, needsMe,
+  modCount: () => creditUids().length,
+  LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, renderLegalText, doc, setDoc, serverTimestamp,
+  openDialog, closeDialog, dlg,
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  afterWipe: (uid) => { delete PROF[uid]; adminView?.render(); }
+});
+
+/* =====================  Bellen (v0.19)  ===================== */
+const VOICE = createVoice({
+  h, S, auth, avatar, toast, fbErr, tierAtLeast, askUpgrade,
+  musicBadge: (uid, extra) => LFM.callBadge(uid, extra),   // v0.36
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  inCall: () => CALLS.inCall(),
+  onChange: () => scheduleSidebar(),
+  goTo: (sid, cid) => gotoVoice(sid, cid, false)
+});
+const CALLS = createCalls({
+  inVoice: () => VOICE.active(),
+  musicBadge: (uid, extra) => LFM.callBadge(uid, extra),   // v0.36
+  h, $, S, auth, avatar, toast, tierAtLeast, askUpgrade, pushPing, fbErr,
+  isBlocked, isDnd: () => manualState() === 'dnd',
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : '')
+});
+
+/* =====================  Muziekstatus via Discord (Lanyard), ListenBrainz of Last.fm (v0.36, bronnen pb59)  ===================== */
+const LFM = createLastfm({
+  h, S, PROF, CFG, saveSet, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg,
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  openIntro: (...a) => openIntro(...a),
+  presState: (u) => presState(u),
+  invisible: () => activeManual() === 'invisible',
+  rerender: () => { if (S.tab === 'settings') renderSettings(); }
+});
+
+/* =====================  Streakr (v0.13)  ===================== */
+const STK = createStreakr({
+  h, $, S, PROF, avatar, dotted, toast, loadProfiles, watch, fbErr, notify, pushPing,
+  accepted, otherId, otherName, tierAtLeast, askUpgrade, openDialog, closeDialog,
+  safeMedia, CLD_BASE, uploadMedia, modStatus, modLockText,
+  dmInfo, sendDm: (fid, text, reply) => sendMessage(text, reply || null, false, { type: 'dm', id: fid, col: collection(db, 'chats', fid, 'messages') }),
+  isMobile: IS_MOBILE, cloudOn: !!(CLOUDINARY_CLOUD && CLOUDINARY_PRESET),
+  setTab: (t) => setTab(t), scheduleSidebar: () => scheduleSidebar(),
+  adminUsers: () => SUBS.list,   // v0.1: Admin -> Streakr: mensen zoeken
+  goDm: (id) => { S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
+});
