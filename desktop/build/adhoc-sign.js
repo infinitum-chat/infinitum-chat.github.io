@@ -7,7 +7,7 @@ exports.default = async function adhocSign(context) {
   if (context.electronPlatformName !== 'darwin') return;
   const app = path.join(context.appOutDir, context.packager.appInfo.productFilename + '.app');
   try {
-    execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', '--entitlements', path.join(__dirname, 'entitlements.mac.plist'), app], { stdio: 'inherit' });
     execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' });
     console.log('Ad-hoc handtekening gezet en gecontroleerd:', app);
   } catch (e) { console.warn('Ad-hoc ondertekenen mislukt:', e.message); }

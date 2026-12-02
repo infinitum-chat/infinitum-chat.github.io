@@ -60,12 +60,12 @@ const MAC_APPS = [
     'tell application "Spotify"', 'try',
     'set st to (player state as text)', 'if st is "stopped" then return ""',
     'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
-    'on error', 'return ""', 'end try', 'end tell'] },
+    'on error errMsg number errNum', 'return "ERR" & tab & (errNum as text)', 'end try', 'end tell'] },
   { name: 'Music', app: 'apple-music', script: [
     'tell application "Music"', 'try',
     'set st to (player state as text)', 'if st is "stopped" then return ""',
     'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
-    'on error', 'return ""', 'end try', 'end tell'] }
+    'on error errMsg number errNum', 'return "ERR" & tab & (errNum as text)', 'end try', 'end tell'] }
 ];
 
 /* ---------- zuivere onderdelen (getest in tests/run-tests-desktop-media61.mjs) ---------- */
@@ -246,6 +246,8 @@ function create(opts) {
           if (/-1743|not authori[sz]ed|niet bevoegd/i.test(r.errOut + ' ' + (r.err.message || ''))) fail('denied', 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').');
           continue;
         }
+        if (/^ERR\t-1743/.test(r.out)) { fail('denied', 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').'); continue; }
+        if (/^ERR\t/.test(r.out)) continue;   // bijv. -1728/-1700: er is op dit moment geen nummer geladen
         good();
         const m = parseMacOut(r.out, a.app);
         if (m) found.push(m);
