@@ -1,5 +1,6 @@
 /* Infinitum desktop: leest wat er in Spotify of Apple Music speelt (pb61).
-   Alleen deze twee diensten, dus geen browser, geen YouTube en geen andere spelers.
+   Spotify en Apple Music komen van het systeem zelf. YouTube komt alleen van de Infinitum-extensie in Chrome/Edge (pb67): die stuurt het
+   naar een poortje dat alleen op deze computer (127.0.0.1) luistert, zodat de website niet open hoeft te staan. Geen andere spelers of websites.
    - Windows: de mediabediening van het systeem (SMTC). Een klein PowerShell-script vraagt elke 1,5 s de sessies op en kijkt
      alleen naar sessies van Spotify, Apple Music of iTunes. Andere programma's worden niet eens uitgelezen.
    - Mac: AppleScript (osascript) naar de apps Spotify en Muziek, maar alleen als die al draaien. macOS vraagt de eerste keer om toestemming.
@@ -11,6 +12,10 @@ const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+const EXT_PORT = 47654;        // pb67: poortje voor de extensie, alleen op 127.0.0.1
+const EXT_STALE_MS = 45000;    // geen bericht van de extensie in 45 s = de YouTube-status is weg
+const YT_URL = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;
+const YT_ART = /^https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/mqdefault\.jpg$/;
 const POLL_WIN_MS = 1500;
 const POLL_MAC_MS = 2000;
 const SEEK_MS = 2500;          // zoveel afwijking van de verwachte positie = er is gesprongen
@@ -58,14 +63,14 @@ const PS_SCRIPT = [
 const MAC_APPS = [
   { name: 'Spotify', app: 'spotify', script: [
     'tell application "Spotify"', 'try',
-    'set st to (player state as text)', 'if st is "stopped" then return ""',
-    'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
-    'on error', 'return ""', 'end try', 'end tell'] },
+    'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
+    'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] },
   { name: 'Music', app: 'apple-music', script: [
     'tell application "Music"', 'try',
-    'set st to (player state as text)', 'if st is "stopped" then return ""',
-    'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
-    'on error', 'return ""', 'end try', 'end tell'] }
+    'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
+    'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] }
 ];
 
 /* ---------- zuivere onderdelen (getest in tests/run-tests-desktop-media61.mjs) ---------- */
@@ -124,6 +129,21 @@ function pickBest(list) {
   return list.find((x) => x.playing) || list[0];
 }
 
+// pb67: wat de extensie meldt, streng gecontroleerd. Alleen YouTube, alleen een echt kijkadres en een echte hoes.
+function parseExt(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+  const app = b.app === 'youtube-music' ? 'youtube-music' : b.app === 'youtube' ? 'youtube' : null;
+  if (!app) return null;
+  const title = clean(b.title, 120), artist = clean(b.artist, 120);
+  if (!title || !artist || isAd(title)) return null;
+  if (typeof b.url !== 'string' || !YT_URL.test(b.url)) return null;
+  const dur = clamp(Math.floor(Number(b.dur) || 0), 0, 86400000);
+  let pos = Math.max(0, Math.floor(Number(b.pos) || 0)); if (dur > 0) pos = clamp(pos, 0, dur);
+  const m = { app, title, artist, playing: b.playing !== false, pos, dur, url: b.url };
+  if (typeof b.art === 'string' && YT_ART.test(b.art)) m.art = b.art;
+  return m;
+}
+
 const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 // hoes zoeken via iTunes Search; alleen een resultaat dat echt op titel en artiest lijkt
 function pickArt(results, title, artist) {
@@ -157,7 +177,7 @@ async function lookupArt(title, artist, fetchImpl) {
 function createEmitter(send, opts) {
   const o = opts || {}, now = o.now || Date.now, art = o.lookupArt || lookupArt;
   let last = null, inited = false; const cache = new Map();
-  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist;
+  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist + '|' + (s.url || '');
   function feed(s) {
     if (!s) { if (last || !inited) { last = null; inited = true; send({ type: 'state', media: null }); } return; }
     inited = true;
@@ -165,11 +185,13 @@ function createEmitter(send, opts) {
     const expected = last && last.key === key ? (last.playing ? last.pos + (t - last.ts) : last.pos) : 0;
     const changed = !last || last.key !== key || last.playing !== s.playing || last.dur !== s.dur || Math.abs(s.pos - expected) > SEEK_MS;
     if (!changed) return;
-    const cached = cache.get(s.title + '|' + s.artist);
+    const noArt = s.app === 'youtube' || s.app === 'youtube-music';   // YouTube heeft zijn eigen hoes
+    const cached = noArt ? '' : cache.get(s.title + '|' + s.artist);
     last = { key, playing: s.playing, pos: s.pos, ts: t, dur: s.dur };
-    const m = { app: s.app, title: s.title, artist: s.artist, playing: s.playing, pos: s.pos, dur: s.dur, ts: t, art: cached || '' };
+    const m = { app: s.app, title: s.title, artist: s.artist, playing: s.playing, pos: s.pos, dur: s.dur, ts: t, art: cached || s.art || '' };
+    if (s.url) m.url = s.url;
     send({ type: 'state', media: m });
-    if (cached === undefined) {
+    if (cached === undefined && !noArt) {
       cache.set(s.title + '|' + s.artist, '');
       Promise.resolve(art(s.title, s.artist)).then((u) => {
         if (cache.size > 200) cache.clear();
@@ -188,6 +210,44 @@ function create(opts) {
   const supported = platform === 'win32' || platform === 'darwin';
   let on = false, child = null, timer = null, restarts = 0, errSent = '';
   const em = createEmitter((m) => send(m), { lookupArt: opts.lookupArt });
+  // pb67: twee bronnen: het systeem (Spotify/Apple Music) en de extensie (YouTube). Spelend gaat voor pauze; bij gelijk gaat het systeem voor.
+  let osBest = null, ext = null, extTimer = null, srv = null;
+  const nowF = opts.now || Date.now;
+  function refresh() {
+    const list = [];
+    if (osBest) list.push(osBest);
+    if (ext && nowF() - ext.at < EXT_STALE_MS) list.push(ext.m);
+    em.feed(pickBest(list));
+  }
+  const feedOs = (s) => { osBest = s || null; refresh(); };
+  function ingest(body) {   // wat de extensie meldt (of null = niets meer)
+    if (body === null) { ext = null; refresh(); return true; }
+    const m = parseExt(body); if (!m) return false;
+    ext = { m, at: nowF() }; refresh(); return true;
+  }
+  function startBridge() {
+    if (srv || opts.noServer) return;
+    const http = opts.http || require('http');
+    srv = http.createServer((req, res) => {
+      const bad = (c) => { res.statusCode = c; res.end(); };
+      const origin = req.headers.origin;
+      if (origin && !/^(chrome|moz)-extension:\/\//.test(origin)) return bad(403);   // een gewone website mag dit nooit
+      if (req.method !== 'POST' || req.url !== '/media' || req.headers['x-infinitum-ext'] !== '1') return bad(404);
+      let n = 0, buf = '';
+      req.setEncoding('utf8');
+      req.on('data', (d) => { n += d.length; if (n > 4096) { bad(413); req.destroy(); } else buf += d; });
+      req.on('end', () => {
+        if (res.writableEnded) return;
+        let j; try { j = JSON.parse(buf); } catch { return bad(400); }
+        if (j && j.media === null) { ingest(null); return bad(204); }
+        return bad(ingest(j && j.media) ? 204 : 400);
+      });
+    });
+    srv.on('error', () => { srv = null; });   // poort bezet: dan werkt alleen de koppeling via de website
+    srv.listen(EXT_PORT, '127.0.0.1');
+    extTimer = setInterval(() => { if (ext && nowF() - ext.at >= EXT_STALE_MS) { ext = null; refresh(); } }, 5000);
+  }
+  function stopBridge() { if (srv) { try { srv.close(); } catch { /* al dicht */ } srv = null; } clearInterval(extTimer); extTimer = null; ext = null; }
   const fail = (code, reason) => { if (errSent === code) return; errSent = code; send({ type: 'error', code, reason }); };
   const good = () => { errSent = ''; restarts = 0; };
 
@@ -211,20 +271,28 @@ function create(opts) {
         if (r.error) { fail('init', 'Windows gaf geen toegang tot de mediabediening (' + r.error.msg + ').'); continue; }
         if (!r.list) continue;
         gotAny = true; good();
-        em.feed(pickBest(r.list));
+        feedOs(pickBest(r.list));
       }
     });
     const gone = () => {
       if (child !== p) return;
       child = null;
       if (!on) return;
-      em.feed(null);
+      feedOs(null);
       if (!gotAny && ++restarts >= 3) { fail('init', 'Het uitlezen van Spotify en Apple Music start niet op deze pc.'); return; }
       timer = setTimeout(() => { timer = null; if (on && !child) startWin(); }, restarts ? 5000 : 2000);
     };
     p.on('exit', gone); p.on('error', () => { fail('init', 'PowerShell kon niet gestart worden.'); gone(); });
   }
 
+  // logbestand (alleen Mac): <gebruikersmap van de app>/media-log.txt, blijft klein
+  const logFile = path.join(dir, 'media-log.txt'); let logN = 0;
+  function log(line) {
+    try {
+      if (logN++ % 200 === 0) { try { if (fs.statSync(logFile).size > 60000) fs.writeFileSync(logFile, ''); } catch { /* nog geen bestand */ } }
+      fs.appendFileSync(logFile, new Date().toISOString() + ' ' + line + '\n');
+    } catch { /* geen log is geen ramp */ }
+  }
   let macBusy = false;
   function pgrep(name) { return new Promise((res) => execF('/usr/bin/pgrep', ['-x', name], { timeout: 3000 }, (err) => res(!err))); }
   function runScript(lines) {
@@ -242,34 +310,46 @@ function create(opts) {
         if (!on) return;
         if (!(await pgrep(a.name))) continue;
         const r = await runScript(a.script);
+        log(a.name + ' | err=' + (r.err ? (r.err.code || r.err.message) : '-') + ' | stderr=' + r.errOut.trim().slice(0, 200) + ' | out=' + r.out.trim().slice(0, 200));
+        const DENIED = 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').';
+        const blob = r.errOut + ' ' + (r.err ? r.err.message || '' : '') + ' ' + r.out;
+        if (/-1743|not authori[sz]ed|niet bevoegd/i.test(blob)) { fail('denied', DENIED); continue; }
+        if (/-1744|would require user consent/i.test(blob)) { fail('consent', 'macOS wil eerst toestemming vragen maar kon de vraag niet laten zien (fout -1744, bij ' + a.name + '). Sluit Infinitum af, zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering, of draai in Terminal: tccutil reset AppleEvents nl.infinitum.desktop en start Infinitum opnieuw.'); continue; }
         if (r.err) {
-          if (/-1743|not authori[sz]ed|niet bevoegd/i.test(r.errOut + ' ' + (r.err.message || ''))) fail('denied', 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').');
+          if (r.err.killed || r.err.signal) { fail('timeout', 'macOS gaf geen antwoord van ' + a.name + ' (wacht mogelijk op een toestemmingsvenster dat niet zichtbaar is).'); continue; }
+          fail('osa', 'Uitlezen van ' + a.name + ' mislukt: ' + (r.errOut.trim().slice(0, 160) || String(r.err.message || r.err.code).slice(0, 160)));
+          continue;
+        }
+        const errM = /^ERR\t(-?\d+)/.exec(r.out);
+        if (errM) {
+          // -1728 / -1700 / -600: er is op dit moment geen nummer geladen of de app sluit net af: geen echte fout
+          if (['-1728', '-1700', '-600', '-609'].indexOf(errM[1]) < 0) fail('osa', 'Uitlezen van ' + a.name + ' gaf fout ' + errM[1] + '.');
           continue;
         }
         good();
         const m = parseMacOut(r.out, a.app);
         if (m) found.push(m);
       }
-      if (on) em.feed(pickBest(found));
+      if (on) feedOs(pickBest(found));
     } finally { macBusy = false; }
   }
 
   return {
-    supported,
+    supported, ingest,
     start() {
       if (!supported) { fail('unsupported', 'Dit besturingssysteem wordt niet ondersteund (alleen Windows en Mac).'); return; }
-      em.reset(); errSent = '';
+      em.reset(); errSent = ''; startBridge();
       if (on) { if (platform === 'darwin') macTick(); return; }   // al actief (pagina is vernieuwd): meteen opnieuw doorgeven
       on = true; restarts = 0;
       if (platform === 'win32') startWin();
       else { macTick(); timer = setInterval(macTick, POLL_MAC_MS); }
     },
     stop() {
-      on = false; clearTimeout(timer); clearInterval(timer); timer = null;
+      on = false; stopBridge(); osBest = null; clearTimeout(timer); clearInterval(timer); timer = null;
       if (child) { try { child.kill(); } catch { /* al weg */ } child = null; }
       em.reset();
     }
   };
 }
 
-module.exports = { create, createEmitter, parseWinLine, parseMacOut, pickBest, pickArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS };
+module.exports = { create, createEmitter, parseExt, EXT_PORT, parseWinLine, parseMacOut, pickBest, pickArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS };

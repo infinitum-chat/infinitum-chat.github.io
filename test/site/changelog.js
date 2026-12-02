@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.1', title: 'Infinitum 1.1', items: [
+    { tag: 'nieuw', t: 'Infinitum-extensie voor Chrome, Edge en Brave: toon wat je afspeelt op Spotify, Apple Music en YouTube, ook in de browser.' },
+    { tag: 'nieuw', t: 'Handleiding op de site, met uitleg over de desktopapp, de extensie en de muziekstatus.' },
+    { tag: 'verbeterd', t: 'Instellingen > Muziekstatus: extensie downloaden, installatiestappen en of de extensie gevonden is, alles op één plek.' },
+    { tag: 'verbeterd', t: 'Muziekstatus laat pauze en voortgang zien, en klikken op een YouTube-nummer opent die video.' }
+  ] },
   { v: 'v1.0', title: 'Infinitum 1.0', items: [
     { tag: 'nieuw', t: 'Nieuwe homepage met downloads voor Windows en macOS. De webversie staat nu op /web.' },
     { tag: 'nieuw', t: 'Streaks kun je 3 dagen lang herstellen, ook als je er een dag naast zat.' },

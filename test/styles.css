@@ -2556,3 +2556,9 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .pin-bio-box .glow svg { width: 18px; height: 18px; }
 .pin-on { margin: 6px 0 10px; font-size: 14px; color: #7ee6a8; }
 .pin-dev { max-width: none; }
+
+/* v1.1: koppelingen als knop in Instellingen > Muziekstatus, en genummerde stappen */
+a.btn-ok, a.ghost { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+a.btn-ok { padding: 9px 14px; }
+.lfm-steps { margin: 10px 0 0; padding-left: 28px; }
+.lfm-steps li + li { margin-top: 4px; }

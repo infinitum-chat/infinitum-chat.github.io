@@ -1,7 +1,7 @@
 /* Infinitum voor Windows en Mac.
    Dit is een eigen venster dat alleen de Infinitum-website opent (adres staat in app-config.json). De site zelf wordt
    elke keer van het internet geladen, dus een nieuwe versie van de site is meteen ook in de app te zien. */
-const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen } = require('electron');
+const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -22,13 +22,14 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');   // vlotter tekenen
 app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Windows
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
+let quitting = false, tray = null;   // pb67: sluit je het venster, dan draait Infinitum door op de achtergrond (icoontje bij het klokje / in de menubar)
 // ---- inloggen met Google via je gewone browser ----
 // De site opent desktop-login.html in je browser; daarna stuurt die een infinitum://-link terug naar de app met het inlogbewijs.
 const PROTOCOL = 'infinitum';
 if (process.defaultApp) { if (process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]); }
 else app.setAsDefaultProtocolClient(PROTOCOL);
 let loginState = null, loginExpires = 0, pendingLink = null;
-function focusWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function focusWin() { if (!win || win.isDestroyed()) { if (app.isReady()) createWindow(); return; } if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function handleDeepLink(link) {
   try {
     const u = new URL(link);
@@ -74,11 +75,14 @@ function createWindow() {
   win = new BrowserWindow({
     width: st.width || 1280, height: st.height || 820, x: st.x, y: st.y, minWidth: 360, minHeight: 520, show: false, backgroundColor: '#050816',
     title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, v8CacheOptions: 'bypassHeatCheck' }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, v8CacheOptions: 'bypassHeatCheck', backgroundThrottling: false }
   });
   win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = null; handleDeepLink(l); } });
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
-  win.on('close', saveState);
+  win.on('close', (e) => {
+    saveState();
+    if (!quitting) { e.preventDefault(); win.hide(); }   // niet afsluiten: verbergen, zodat meldingen en muziekstatus blijven werken
+  });
   win.on('page-title-updated', (e) => e.preventDefault());   // altijd gewoon "Infinitum" in de titelbalk
   win.on('closed', () => { win = null; for (const w of BrowserWindow.getAllWindows()) { try { w.close(); } catch {} } });
 
@@ -158,7 +162,7 @@ ipcMain.on('media-start', (e) => {
   mediaCtl.start();
 });
 ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
-app.on('before-quit', () => { if (mediaCtl) mediaCtl.stop(); });
+app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
@@ -265,7 +269,28 @@ app.whenReady().then(() => {
   ]) : null);
   setupPermissions();
   createWindow();
+  createTray();
   checkUpdates();
-  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+  app.on('activate', () => { focusWin(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin' && quitting) app.quit(); });
+
+// ---- icoontje op de achtergrond (pb67) ----
+// Windows: bij het klokje (onder het pijltje ^), in kleur. Mac: in de menubar als "template"-plaatje (alleen vorm; macOS maakt het wit in een donkere
+// menubar en zwart in een lichte, zodat het altijd leesbaar is). Klikken opent het venster, rechtsklik geeft het menu.
+function createTray() {
+  if (tray) return;
+  try {
+    let img;
+    if (process.platform === 'darwin') { img = nativeImage.createFromPath(path.join(__dirname, 'build', 'trayTemplate.png')); img.setTemplateImage(true); }
+    else img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 32, height: 32 });
+    tray = new Tray(img);
+    tray.setToolTip('Infinitum draait op de achtergrond');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Infinitum openen', click: () => focusWin() },
+      { type: 'separator' },
+      { label: 'Infinitum afsluiten', click: () => { quitting = true; app.quit(); } }
+    ]));
+    if (process.platform !== 'darwin') tray.on('click', () => focusWin());
+  } catch (e) { console.warn('Icoon op de achtergrond mislukt:', e && e.message); tray = null; quitting = true; }   // geen icoontje = niet verbergen, anders kom je er niet meer bij
+}

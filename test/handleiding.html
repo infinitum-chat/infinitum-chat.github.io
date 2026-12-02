@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050816">
+  <meta name="color-scheme" content="dark">
+  <title>Handleiding · Infinitum</title>
+  <meta name="description" content="Handleiding voor Infinitum: de webapp, de desktopapp, de muziekstatus en de browserextensie voor Chrome, Edge en Brave.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site/landing.css?v=1">
+  <style>
+    .hd { padding:48px 0 90px; }
+    .hd h1 { font-size:clamp(30px,4vw,44px); margin:0 0 10px; }
+    .hd .intro { color:#c3c7ea; margin:0 0 24px; font-size:18px; }
+    .toc { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
+    .toc a { text-decoration:none; border:1px solid var(--line); background:rgba(255,255,255,.06); border-radius:999px; padding:9px 18px; font-weight:700; }
+    .toc a:hover { background:rgba(255,255,255,.13); }
+    .sec { padding:30px 34px; margin-bottom:22px; scroll-margin-top:84px; }
+    .sec h2 { font-size:26px; margin:0 0 6px; }
+    .sec h3 { font-size:18px; margin:24px 0 6px; }
+    .sec p, .sec li { color:#d2d5f3; }
+    .sec p { margin:8px 0; }
+    .sec ol, .sec ul { margin:8px 0; padding-left:24px; } .sec li { margin:6px 0; }
+    .sec a { color:#c9bcff; }
+    .sec code { background:rgba(255,255,255,.09); border-radius:6px; padding:2px 7px; font-size:.92em; word-break:break-word; }
+    .tip, .warn { border-radius:12px; padding:12px 16px; margin:14px 0; font-size:15px; }
+    .tip { background:rgba(56,189,248,.1); border:1px solid rgba(56,189,248,.35); }
+    .warn { background:rgba(255,200,87,.1); border:1px solid rgba(255,200,87,.4); }
+    .dlrow { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 4px; align-items:center; }
+    .dlrow .glow { color:#0b0f1f; }
+    .ver { color:var(--muted); font-size:14px; }
+    table.t { width:100%; border-collapse:collapse; margin:12px 0; font-size:15px; }
+    table.t th, table.t td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; color:#d2d5f3; }
+    table.t th { color:var(--text); }
+    @media (max-width:560px) { .sec { padding:22px 20px; } }
+  </style>
+</head>
+<body>
+  <header class="nav scrolled"><div class="wrap nav-in">
+    <a class="brand" href="/"><img src="assets/infinitum-logo.svg" alt="Infinitum"></a>
+    <nav class="nav-links" style="display:flex"><a href="/">Homepage</a></nav>
+    <a class="glow sm" href="/web" style="margin-left:auto">Open Infinitum</a>
+  </div></header>
+
+  <main class="wrap narrow hd">
+    <h1>Handleiding</h1>
+    <p class="intro">Alles om Infinitum aan de praat te krijgen: de app, de muziekstatus en de browserextensie.</p>
+    <nav class="toc" aria-label="Onderdelen">
+      <a href="#start">Aan de slag</a>
+      <a href="#muziek">Muziekstatus</a>
+      <a href="#extensie">Extensie</a>
+      <a href="#problemen">Lukt het niet?</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+
+    <section class="sec panel" id="start">
+      <h2>Aan de slag</h2>
+      <p>Infinitum werkt op drie manieren. Je account en je vrienden zijn overal hetzelfde.</p>
+      <table class="t">
+        <tr><th>Webapp</th><td>Open <a href="/web">infinitum-chat.github.io/web</a> in je browser. Niets te installeren. Op een telefoon kun je hem op je beginscherm zetten (iPhone: Safari, Deel, Zet op beginscherm. Android: Chrome, menu ⋮, App installeren).</td></tr>
+        <tr><th>Desktopapp</th><td>Voor Windows en macOS, te downloaden op de <a href="/#download">homepage</a>. Blijft draaien op de achtergrond bij het klokje (Windows) of in de menubalk (Mac). Alleen de desktopapp kan de losse Spotify- en Apple Music-apps uitlezen.</td></tr>
+        <tr><th>Extensie</th><td>Een klein hulpje voor Chrome, Edge en Brave. Het laat Infinitum zien wat je in de browser afspeelt op Spotify, Apple Music en YouTube. Zie <a href="#extensie">Extensie</a>.</td></tr>
+      </table>
+      <div class="tip">Staat er bij het installeren van de desktopapp een waarschuwing? Windows: kies <b>Meer informatie</b> en dan <b>Toch uitvoeren</b>. Mac: klik met de rechtermuisknop op de app en kies <b>Open</b>.</div>
+    </section>
+
+    <section class="sec panel" id="muziek">
+      <h2>Muziekstatus</h2>
+      <p>Met de muziekstatus zien je vrienden welk nummer je afspeelt, of het op pauze staat en hoe ver je bent. Net als bij Discord. Het staat onder je naam en in je profielkaart.</p>
+      <h3>Koppelen</h3>
+      <ol>
+        <li>Open Infinitum en ga naar <b>Instellingen</b> en dan <b>Muziekstatus</b>.</li>
+        <li>Klik op <b>Muziek koppelen</b>.</li>
+        <li>Start een nummer en klik op <b>Koppelen en testen</b>.</li>
+      </ol>
+      <p>Welke route je neemt, hangt af van waar je luistert:</p>
+      <table class="t">
+        <tr><th>Wat je luistert</th><th>Wat je nodig hebt</th></tr>
+        <tr><td>Spotify of Apple Music als losse app</td><td>De desktopapp (Windows of Mac)</td></tr>
+        <tr><td>Spotify, Apple Music of YouTube in de browser</td><td>De extensie (Chrome, Edge of Brave)</td></tr>
+        <tr><td>YouTube terwijl je de desktopapp gebruikt</td><td>De extensie én de desktopapp (versie 1.1.5 of nieuwer). De Infinitum-website hoeft dan niet open te staan.</td></tr>
+      </table>
+      <div class="warn"><b>Mac:</b> de eerste keer vraagt macOS of Infinitum Spotify of Muziek mag besturen. Kies <b>OK</b>. Per ongeluk geweigerd? Zet het aan bij Systeeminstellingen, Privacy en beveiliging, Automatisering.</div>
+      <h3>Instellingen</h3>
+      <ul>
+        <li><b>Toon mijn muziek aan anderen</b>: zet je dit uit, dan ziet niemand wat je luistert.</li>
+        <li>Staat je status op <b>Offline</b> of <b>Onzichtbaar</b>, dan zien anderen je muziek ook niet.</li>
+        <li><b>Nu controleren</b> leest opnieuw uit wat er speelt. <b>Ontkoppelen</b> haalt je muziek meteen weg.</li>
+        <li>Je status verdwijnt vanzelf als er langer dan een kwartier pauze is of er niets meer speelt.</li>
+      </ul>
+    </section>
+
+    <section class="sec panel" id="extensie">
+      <h2>De browserextensie</h2>
+      <p>De extensie werkt in Chrome, Edge, Brave en andere Chromium-browsers. Firefox en Safari worden niet ondersteund. Hij staat nog niet in een webwinkel, dus je laadt hem zelf in. Dat duurt een paar minuten.</p>
+      <div class="dlrow">
+        <a class="glow" href="https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extentie/Infinitum-extensie.zip" rel="noopener">Extensie downloaden (zip)</a>
+        <span class="ver">Altijd de nieuwste versie.</span>
+      </div>
+
+      <h3>Installeren</h3>
+      <ol>
+        <li><b>Download</b> het zipbestand met de knop hierboven.</li>
+        <li><b>Pak het uit</b>: rechtermuisknop op het zipbestand en kies <b>Alles uitpakken</b> (Mac: dubbelklik). Je krijgt een map met onder andere <code>manifest.json</code> erin.</li>
+        <li><b>Zet de map op een vaste plek</b>, bijvoorbeeld in Documenten. Verwijder of verplaats hem later niet, want dan stopt de extensie.</li>
+        <li>Open <code>chrome://extensions</code> in de adresbalk (Edge: <code>edge://extensions</code>, Brave: <code>brave://extensions</code>).</li>
+        <li>Zet rechtsboven <b>Ontwikkelaarsmodus</b> aan.</li>
+        <li>Klik op <b>Uitgepakte extensie laden</b> en kies de uitgepakte map, dus de map waar <code>manifest.json</code> direct in staat.</li>
+        <li>Klik in de werkbalk op de puzzelstukjes en maak <b>Infinitum muziekstatus</b> vast met de punaise, zodat je het icoon altijd ziet.</li>
+      </ol>
+      <div class="tip">Chrome kan een melding tonen over extensies in ontwikkelaarsmodus. Dat is normaal bij een extensie die je zelf laadt. Sluit de melding gewoon.</div>
+
+      <h3>Koppelen</h3>
+      <ol>
+        <li>Open Infinitum in de browser en vernieuw de pagina met <b>Ctrl+Shift+R</b> (Mac: Cmd+Shift+R).</li>
+        <li>Open <code>open.spotify.com</code>, <code>music.apple.com</code> of YouTube in een ander tabblad en start een nummer.</li>
+        <li>Ga in Infinitum naar <b>Instellingen</b>, <b>Muziekstatus</b> en klik op <b>Muziek koppelen</b>, daarna op <b>Koppelen en testen</b>.</li>
+      </ol>
+      <p>Onder Instellingen, Muziekstatus, staat ook een kaart <b>Browserextensie</b> met de downloadknop en de installatiestappen. Daar zie je ook of Infinitum de extensie gevonden heeft.</p>
+
+      <h3>Wat hij wel en niet doet</h3>
+      <ul>
+        <li>Leest alleen op <code>open.spotify.com</code>, <code>music.apple.com</code>, <code>youtube.com</code> en <code>music.youtube.com</code>.</li>
+        <li><b>YouTube</b>: alleen video’s in de categorie Muziek, “- Topic”- en VEVO-kanalen, en YouTube Music. Games, vlogs, shorts en advertenties tellen niet mee.</li>
+        <li>Klik op het extensie-icoon voor een mini-venster met wat er nu speelt, pauze en de tijd.</li>
+        <li>Je status staat er alleen zolang een tabblad met de muziek open staat.</li>
+      </ul>
+
+      <h3>Updaten</h3>
+      <ol>
+        <li>Download het nieuwe zipbestand en pak het uit.</li>
+        <li>Zet de bestanden in dezelfde map als de oude versie (overschrijven), of kies een nieuwe map en verwijder de oude extensie eerst.</li>
+        <li>Klik bij <code>chrome://extensions</code> bij <b>Infinitum muziekstatus</b> op het <b>vernieuw-icoon</b> ⟳ en vernieuw daarna Infinitum.</li>
+      </ol>
+
+      <h3>Verwijderen</h3>
+      <p>Ga naar <code>chrome://extensions</code>, klik bij <b>Infinitum muziekstatus</b> op <b>Verwijderen</b> en daarna in Infinitum op <b>Ontkoppelen</b>.</p>
+    </section>
+
+    <section class="sec panel" id="problemen">
+      <h2>Lukt het niet?</h2>
+      <div class="faq">
+        <details><summary>Infinitum zegt dat de extensie niet gevonden is</summary>
+          <p>Vernieuw de Infinitum-pagina met Ctrl+Shift+R. Controleer bij <code>chrome://extensions</code> of <b>Infinitum muziekstatus</b> aan staat en geen fout toont. Gebruik je Infinitum als geïnstalleerde app in een eigen venster? Dan werkt de extensie meestal ook, maar probeer het anders eens in een gewoon tabblad.</p></details>
+        <details><summary>“Uitgepakte extensie laden” geeft een fout over manifest.json</summary>
+          <p>Je hebt waarschijnlijk de verkeerde map gekozen of het zipbestand niet uitgepakt. Kies de map waar <code>manifest.json</code> direct in staat, niet een map daarboven of het zipbestand zelf.</p></details>
+        <details><summary>Hij zegt “Er speelt niets af”, maar mijn muziek speelt wel</summary>
+          <p>Ververs het tabblad met de muziek (F5) en start het nummer opnieuw. Check dat het echt in Chrome, Edge of Brave speelt, en niet in de losse Spotify-app: die lees je uit met de desktopapp. Bij YouTube moet de video in de categorie Muziek staan.</p></details>
+        <details><summary>Mijn status verdwijnt als ik het tabblad sluit</summary>
+          <p>Dat klopt. Met de extensie staat je status er zolang een tabblad met Spotify, Apple Music of YouTube open staat. Wil je dat de muziek ook zonder open tabblad meetelt, gebruik dan de desktopapp met de losse Spotify- of Apple Music-app.</p></details>
+        <details><summary>De hoes van het nummer ontbreekt</summary>
+          <p>Voor de hoes zoekt Infinitum de titel en artiest op bij Apple (iTunes). Niet elk nummer wordt gevonden. Bij YouTube komt de hoes van de video zelf.</p></details>
+        <details><summary>De extensie meldt YouTube niet aan de desktopapp</summary>
+          <p>Controleer dat de desktopapp (versie 1.1.5 of nieuwer) draait en dat de muziekstatus daarin aan staat. De extensie praat alleen met de app op dezelfde computer, en alleen als Chrome of Edge open is met een YouTube-tabblad.</p></details>
+        <details><summary>Spotify-link of Apple Music-link werkt niet bij het klikken</summary>
+          <p>Alleen YouTube-nummers hebben een directe link. Bij Spotify en Apple Music is dat bewust niet zo, omdat die links niet betrouwbaar zijn.</p></details>
+        <details><summary>Voor de technische mensen</summary>
+          <p>Open op het muziektabblad de Console (F12) en typ <code>__infinitumDebug()</code>. Dat toont wat de extensie ziet. Stuur dit mee als je hulp vraagt in #support.</p></details>
+      </div>
+    </section>
+
+    <section class="sec panel" id="privacy">
+      <h2>Privacy van de muziekstatus</h2>
+      <ul>
+        <li>De extensie en de desktopapp geven alleen <b>titel, artiest, hoes, link en positie</b> door, en alleen aan Infinitum.</li>
+        <li>Er gaat niets naar derde partijen, behalve de zoekopdracht naar de hoes bij Apple (iTunes Search) met titel en artiest.</li>
+        <li>De extensie leest geen andere websites, geen wachtwoorden en geen browsergeschiedenis.</li>
+        <li>Je bepaalt zelf wie het ziet: zet <b>Toon mijn muziek aan anderen</b> uit of koppel de muziek los. Zie ook het <a href="legal.html#privacy">privacybeleid</a>.</li>
+      </ul>
+      <p class="muted">Vragen? Stel ze in #support op de officiële Infinitum-server.</p>
+    </section>
+  </main>
+
+  <footer class="foot"><div class="wrap foot-bot" style="margin-top:0;border:0;padding-top:0"><span>© <span id="yr"></span> Infinitum</span><a href="/">Terug naar de homepage</a></div></footer>
+  <script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
+</body>
+</html>
