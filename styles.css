@@ -2465,6 +2465,20 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .map-fr-who:disabled { cursor: default; opacity: 1; }
 .map-fr-t { display: flex; flex-direction: column; min-width: 0; } .map-fr-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .map-fr-t small { opacity: .7; }
 .map-fr-sw { flex: none; }
+/* Kaart stap 4: met wie delen (vier opties, lijsten) */
+.map-modes { display: flex; flex-direction: column; gap: 4px; }
+.map-mode { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; cursor: pointer; min-width: 0; }
+.map-mode:hover { background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.map-mode.on { border-color: var(--line); background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.map-mode > input { margin-top: 3px; flex: none; }
+.map-mode .item-text b { white-space: normal; }
+.map-mode .item-text small { white-space: normal; overflow: visible; text-overflow: clip; }
+.map-sum { font-weight: 600; }
+.map-people, .map-lists, .map-ed { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.map-ls { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.map-ls:last-child { border-bottom: 0; }
+.map-ed-m { align-items: center; padding: 4px 6px; }
+.map-ed .inp { margin: 0; width: 100%; box-sizing: border-box; }
 @media (max-width: 800px) { .smap { height: 300px; } }
 
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak, links een balk met knopjes die zijbalken over de kaart uitklappen */

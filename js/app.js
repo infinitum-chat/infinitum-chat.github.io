@@ -5262,7 +5262,7 @@ function renderSparks() {
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
    De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
-const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null };
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '' };
 const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
@@ -5283,7 +5283,7 @@ async function mapAct(action, extra) {
   try { MAP.st = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); MAP.err = ''; ok = true; }
   catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
   MAP.busy = false;
-  if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; }
+  if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; MAP.edit = null; }
   if (ok && action === 'consent') MAP.panel = 'me';
   mapPaint();
   if (ok && action === 'consent') mapOvLoad();
@@ -5320,7 +5320,7 @@ const MAPI = {
   fit: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
 };
 const MAP_PANELS = [
-  { id: 'friends', label: 'Vrienden', ic: MAPI.friends },
+  { id: 'friends', label: 'Delen', ic: MAPI.friends },
   { id: 'me', label: 'Locatie', ic: I.pin },
   { id: 'privacy', label: 'Privacy', ic: I.lock }
 ];
@@ -5334,11 +5334,15 @@ function mapPaint() {
   for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
   if (open) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
     const sc = mapDrawer.scrollTop;
+    const ae = document.activeElement, fk = MAP.focusFk || (ae && mapDrawer.contains(ae) && ae.dataset ? ae.dataset.fk || '' : '');   // een veld in de zijbalk houdt de focus (en wat je typte) bij een verversing
+    const fsel = ae && ae.dataset && ae.dataset.fk === fk && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
+    MAP.focusFk = '';
     const title = gate ? 'Kaart' : MAP_PANELS.find(x => x.id === MAP.panel).label;
     mapDrawer.replaceChildren(
       h('div', { class: 'map-dr-hd' }, h('b', { text: title }), gate ? null : h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Sluiten', onclick: () => mapToggle(null) })),
       ...(gate || mapPanelBody(MAP.panel)).filter(Boolean));
     mapDrawer.scrollTop = sc;
+    if (fk) { const el = [...mapDrawer.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk); if (el && !el.disabled) { el.focus({ preventScroll: true }); if (fsel && el.setSelectionRange) el.setSelectionRange(fsel[0], fsel[1]); } }
   }
   mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;
   const n = mapPoints().filter(x => !x.me).length;
@@ -5361,7 +5365,7 @@ function mapGate() {
       h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
       h('ul', { class: 'map-list' },
         h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
-        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen als jij dat per persoon toestaat.' }),
+        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen de vrienden die jij kiest: per persoon, via een lijst of al je vrienden. Of niemand (spookmodus).' }),
         h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
         h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
         h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
@@ -5381,11 +5385,11 @@ function mapPanelBody(id) {
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
         h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
-        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, en met wie je delen toestaat (komt in een volgende stap). Standaard deel je met niemand.' }),
+        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en je lijsten met de vrienden die erop staan. Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Alles stoppen en wissen' }),
-        h('p', { class: 'cl-d', text: 'Dit wist je positie en je deellijst en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
+        h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes en je lijsten en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
         stop)
     ];
   }
@@ -5398,7 +5402,7 @@ function mapMePanel(st) {
   const share = h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
   const clear = pos ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Wis mijn positie', onclick: async () => { if (await mapAct('clear')) toast('Je positie is gewist.'); } }) : null;
   const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-  const nAllow = MAP.ov ? MAP.ov.friends.filter(f => f.allowed).length : 0;
+  const nAllow = MAP.ov ? MAP.ov.friends.filter(mapSees).length : 0;
   return h('div', { class: 'panel map-pnl map-me' },
     h('b', { class: 'qst-t', text: 'Jouw locatie' }),
     pos
@@ -5409,7 +5413,7 @@ function mapMePanel(st) {
       : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
     h('div', { class: 'map-acts' }, share, clear),
-    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies hieronder per vriend wie je positie mag zien.') }),
+    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies bij Delen wie je positie mag zien.') }),
     h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
 }
 
@@ -5557,10 +5561,101 @@ function mapSelCard() {
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
       h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' })));
 }
-function mapFriendsPanel(st) {
-  const fr = MAP.ov ? MAP.ov.friends.slice() : [];
-  const now = Date.now();
-  fr.sort((a, b) => (b.position ? 1 : 0) - (a.position ? 1 : 0) || mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+/* Stap 4 (blok 1 en 2): met wie delen. Vier opties (iedereen, een lijst, bepaalde mensen, niemand = spookmodus) en eigen deellijsten.
+   De server beslist wie je ziet (zie lib/map20.js); hier staat alleen het scherm. Standaard is "Bepaalde mensen" zonder iemand aangezet, dus niemand ziet iets. */
+const MAP_MODES = [
+  { id: 'everyone', t: 'Al mijn vrienden', d: 'Iedereen met wie je bevriend bent, ook vrienden die je later toevoegt.' },
+  { id: 'list', t: 'Een lijst', d: 'Alleen vrienden op de lijsten die jij aanzet, zoals Beste vrienden of Familie.' },
+  { id: 'people', t: 'Bepaalde mensen', d: 'Alleen de vrienden die jij hieronder per persoon aanzet.' },
+  { id: 'nobody', t: 'Niemand (spookmodus)', d: 'Niemand ziet je positie. Jij ziet vrienden die hun positie met jou delen nog wel.' }
+];
+const MAP_PRESETS = ['Beste vrienden', 'Familie'];
+const mapMode = () => (MAP.ov && MAP.ov.audience && MAP.ov.audience.mode) || (MAP.st && MAP.st.mode) || 'people';
+/* Ziet deze vriend jouw positie volgens de gekozen modus? (voor het scherm; de server doet de echte controle) */
+function mapSees(f) {
+  const a = MAP.ov && MAP.ov.audience; if (!a) return !!f.allowed;
+  return a.mode === 'everyone' ? true : a.mode === 'nobody' ? false : a.mode === 'list' ? a.lists.some(l => l.active && l.members.includes(f.uid)) : !!f.allowed;
+}
+async function mapAud(action, extra) {   // een keuze over met wie je deelt naar de server; geeft het antwoord terug (of null bij een fout)
+  if (MAP.audBusy) return null;
+  MAP.audBusy = true; mapPaint();
+  let res = null;
+  try { res = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  MAP.audBusy = false;
+  if (res && Array.isArray(res.lists) && MAP.ov) { MAP.ov.audience = { mode: res.mode, lists: res.lists }; if (MAP.st) MAP.st.mode = res.mode; }
+  mapPaint();
+  if (res) mapOvLoad();   // opnieuw ophalen wie jou ziet en wiens positie je ziet
+  return res;
+}
+async function mapSetMode(mode) {
+  if (MAP.audBusy || mode === mapMode()) return;
+  if (mode === 'everyone') {
+    const n = MAP.ov ? MAP.ov.friends.length : 0;
+    if (!confirm((n ? `Al je ${n} vrienden` : 'Al je vrienden') + ' kunnen je positie zien zolang je hem deelt, ook vrienden die je later toevoegt. Doorgaan?')) { mapPaint(); return; }
+  }
+  const res = await mapAud('mode', { mode });
+  if (res) { MAP.edit = null; toast(mode === 'nobody' ? 'Spookmodus aan: niemand ziet je positie.' : 'Je deelt nu met: ' + MAP_MODES.find(m => m.id === mode).t.toLowerCase() + '.'); }
+}
+function mapEditList(l, preset) {
+  MAP.edit = l ? { id: l.id, name: l.name, members: new Set(l.members), active: l.active } : { id: null, name: preset || '', members: new Set(), active: true };
+  MAP.focusFk = 'ed-name'; mapPaint();
+}
+const mapFriendRows = () => (MAP.ov ? MAP.ov.friends.slice() : []).sort((a, b) => (b.position ? 1 : 0) - (a.position ? 1 : 0) || mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+function mapListEditor(aud) {
+  const E = MAP.edit, fr = mapFriendRows().sort((a, b) => mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+  const name = h('input', { class: 'inp', type: 'text', maxlength: 30, value: E.name, placeholder: 'Naam van de lijst', autocomplete: 'off', 'aria-label': 'Naam van de lijst', 'data-fk': 'ed-name' });
+  name.addEventListener('input', () => { E.name = name.value; });
+  const act = h('input', { type: 'checkbox', 'data-fk': 'ed-active' }); act.checked = !!E.active; act.addEventListener('change', () => { E.active = act.checked; });
+  const rows = fr.map(f => {
+    const cb = h('input', { type: 'checkbox', 'data-fk': 'ed-m-' + f.uid, 'aria-label': mapName(f.uid) + ' op de lijst' }); cb.checked = E.members.has(f.uid);
+    cb.addEventListener('change', () => { cb.checked ? E.members.add(f.uid) : E.members.delete(f.uid); });
+    return h('label', { class: 'map-mode map-ed-m' }, cb, avatar(f.uid, mapName(f.uid), 28, true, true), h('span', { class: 'item-text' }, h('b', { text: mapName(f.uid) })));
+  });
+  return h('div', { class: 'map-ed' },
+    h('b', { text: E.id ? 'Lijst bewerken' : 'Nieuwe lijst' }),
+    name,
+    h('label', { class: 'map-mode' }, act, h('span', { class: 'item-text' }, h('b', { text: 'Deze lijst mag mijn locatie zien' }), h('small', { text: 'Uit: de lijst bestaat, maar niemand erop ziet je positie.' }))),
+    h('small', { class: 'qst-inv-n', text: 'Wie staat op deze lijst?' }),
+    rows.length ? h('div', { class: 'map-frs' }, rows) : h('p', { class: 'hint', text: 'Je hebt nog geen vrienden om op een lijst te zetten.' }),
+    h('div', { class: 'map-acts' },
+      h('button', { class: 'glow sm', type: 'button', disabled: MAP.audBusy, text: 'Opslaan', onclick: async () => {
+        if (!E.name.trim()) { toast('Geef de lijst een naam.'); MAP.focusFk = 'ed-name'; mapPaint(); return; }
+        const res = await mapAud('list-save', { id: E.id || undefined, name: E.name, members: [...E.members], active: E.active });
+        if (res) { MAP.edit = null; mapPaint(); toast('Lijst "' + res.saved.name + '" opgeslagen.'); }
+      } }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { MAP.edit = null; mapPaint(); } })));
+}
+function mapListSection(aud) {
+  if (MAP.edit) return mapListEditor(aud);
+  const lists = aud.lists;
+  const rows = lists.map(l => {
+    const cb = h('input', { type: 'checkbox', disabled: MAP.audBusy, 'data-fk': 'la-' + l.id, 'aria-label': 'Laat de lijst ' + l.name + ' mijn locatie zien' }); cb.checked = !!l.active;
+    cb.addEventListener('change', () => mapAud('list-active', { id: l.id, active: cb.checked }));
+    const n = l.members.length;
+    return h('div', { class: 'map-ls' },
+      h('label', { class: 'map-mode map-ls-main' }, cb, h('span', { class: 'item-text' }, h('b', { text: l.name }), h('small', { text: (n === 1 ? '1 vriend' : n + ' vrienden') + (l.active ? ' · mag je positie zien' : ' · staat uit') }))),
+      h('div', { class: 'map-acts' },
+        h('button', { class: 'ghost sm', type: 'button', disabled: MAP.audBusy, text: 'Bewerk', 'aria-label': 'Lijst ' + l.name + ' bewerken', onclick: () => mapEditList(l) }),
+        h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.audBusy, text: 'Wis', 'aria-label': 'Lijst ' + l.name + ' wissen', onclick: async () => {
+          if (!confirm('De lijst "' + l.name + '" wissen? De vrienden zelf blijven gewoon je vrienden.')) return;
+          if (await mapAud('list-delete', { id: l.id })) toast('Lijst gewist.');
+        } })));
+  });
+  const full = lists.length >= 10;
+  const presets = MAP_PRESETS.filter(n => !lists.some(l => l.name.toLowerCase() === n.toLowerCase()));
+  const anyOn = lists.some(l => l.active && l.members.length);
+  return h('div', { class: 'map-lists' },
+    h('b', { text: 'Jouw lijsten' }),
+    rows.length ? h('div', { class: 'map-frs' }, rows) : h('p', { class: 'hint', text: 'Je hebt nog geen lijsten. Maak er een en kies wie erop staat.' }),
+    !anyOn ? h('p', { class: 'hint', text: 'Zolang geen enkele aangezette lijst iemand bevat, ziet niemand je positie.' }) : null,
+    full ? h('p', { class: 'hint', text: 'Je hebt het maximum van 10 lijsten bereikt.' })
+      : h('div', { class: 'map-acts' },
+          h('button', { class: 'glow sm', type: 'button', disabled: MAP.audBusy, text: 'Nieuwe lijst', onclick: () => mapEditList(null) }),
+          ...presets.map(n => h('button', { class: 'ghost sm', type: 'button', disabled: MAP.audBusy, text: '+ ' + n, onclick: () => mapEditList(null, n) }))));
+}
+function mapPeopleSection() {
+  const fr = mapFriendRows(), now = Date.now();
   const rows = fr.map(f => {
     const live = f.position && f.position.expires_at > now;
     const cb = h('input', { type: 'checkbox', 'data-allow': f.uid, disabled: !!MAP.allowBusy[f.uid], 'aria-label': 'Laat ' + mapName(f.uid) + ' mijn locatie zien' });
@@ -5573,12 +5668,29 @@ function mapFriendsPanel(st) {
           h('small', { text: live ? mapAgo(f.position.ts) + ' · ongeveer ' + mapDist(f.position.accuracy) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
       h('label', { class: 'up-check rs-opt map-fr-sw' }, cb, h('span', { class: 'item-text' }, h('small', { text: f.allowed ? 'Ziet jou' : 'Ziet jou niet' }))));
   });
-  return h('div', { class: 'panel map-pnl' },
-    h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' }),
-    h('p', { class: 'cl-d', text: 'Alleen vrienden, en alleen degene die jij aanzet. Ze zien je positie alleen zolang je hem gedeeld hebt en hij niet verlopen is. Uitzetten werkt meteen.' }),
-    !MAP.ov ? h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' })
-      : !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
-      : h('div', { class: 'map-frs' }, rows));
+  return !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
+    : h('div', { class: 'map-people' }, h('b', { text: 'Per persoon' }), h('div', { class: 'map-frs' }, rows));
+}
+function mapFriendsPanel(st) {
+  const head = h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' });
+  if (!MAP.ov) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' }));
+  const aud = MAP.ov.audience || { mode: 'people', lists: [] }, mode = aud.mode, fr = MAP.ov.friends;
+  const radios = MAP_MODES.map(m => {
+    const r = h('input', { type: 'radio', name: 'map-mode', value: m.id, disabled: MAP.audBusy, 'data-fk': 'mode-' + m.id });
+    r.checked = mode === m.id;
+    r.addEventListener('change', () => mapSetMode(m.id));
+    return h('label', { class: 'map-mode' + (mode === m.id ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: m.t }), h('small', { text: m.d })));
+  });
+  const n = fr.filter(mapSees).length;
+  const sum = !fr.length ? '' : mode === 'nobody' ? 'Spookmodus: niemand ziet je positie.' : n ? (n === 1 ? '1 van je ' + fr.length + ' vrienden' : n + ' van je ' + fr.length + ' vrienden') + ' kan je positie zien zolang je hem deelt.' : 'Op dit moment ziet niemand je positie.';
+  const body = mode === 'list' ? mapListSection(aud) : mode === 'people' ? mapPeopleSection()
+    : mode === 'everyone' ? h('p', { class: 'hint', text: 'Al je vrienden zien je positie, ook nieuwe vrienden. Wil je dat niet meer, kies dan een andere optie hierboven.' })
+    : h('p', { class: 'hint', text: 'Je positie is voor niemand zichtbaar. Je lijsten en aangezette personen blijven bewaard en werken weer als je een andere optie kiest.' });
+  return h('div', { class: 'panel map-pnl' }, head,
+    h('p', { class: 'cl-d', text: 'Alleen vrienden kunnen je positie zien, en alleen zolang je hem gedeeld hebt en hij niet verlopen is. Een wijziging werkt meteen.' }),
+    h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Met wie deel je je locatie' }, radios),
+    sum ? h('p', { class: 'cl-d map-sum', text: sum }) : null,
+    body);
 }
 function renderMap() {
   if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
