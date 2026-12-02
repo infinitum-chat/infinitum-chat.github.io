@@ -489,7 +489,11 @@ export function createLastfm(X) {
     if (!linked()) return '';
     if (!cfg().show) return 'Staat uit: anderen zien je muziek niet.';
     switch (st.state) {
-      case 'playing': return st.now ? `Nu: ${st.now.t} \u2013 ${st.now.a}` + (st.now.pl === false ? ' (gepauzeerd)' : '') : '';
+      case 'playing': {
+        if (!st.now) return '';
+        const r = st.raw, secs = r && r.d > 0 ? Math.floor(Math.min(r.d, r.p + (r.pl ? Math.max(0, Date.now() - r.ts) : 0)) / 1000) : -1;   // pb63: seconden in het nummer
+        return `${st.now.pl === false ? 'Gepauzeerd' : 'Nu'}: ${st.now.t} \u2013 ${st.now.a}` + (secs >= 0 ? ` (${secs} s van ${Math.floor(r.d / 1000)} s)` : '');
+      }
       case 'quiet': return 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).';
       case 'off': return 'Bezig met controleren\u2026';
       default: return st.msg || '';
@@ -502,6 +506,9 @@ export function createLastfm(X) {
     if (!el) return;
     const t = statusText(), bad = ['nodesktop', 'nomedia'].includes(st.state);
     el.textContent = t; el.classList.toggle('bad', bad); el.hidden = !t;
+    if (st.state === 'playing' && !st.statusTick) {   // pb63: de seconden lopen mee zolang de instellingen open staan
+      st.statusTick = setInterval(() => { const l = document.getElementById('lfmStatusLine'); if (!l || st.state !== 'playing') { clearInterval(st.statusTick); st.statusTick = 0; return; } const t2 = statusText(); if (l.textContent !== t2) l.textContent = t2; }, 1000);
+    }
   }
   const toggle = (title, desc, checked, on) => {
     const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked;
