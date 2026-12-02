@@ -5,7 +5,8 @@ const SITE = 'https://infinitum-chat.github.io/*';
 const STALE_MS = 45000;
 const ART_OK = /^https:\/\/is\d-ssl\.mzstatic\.com\/[^\s"'()<>]{1,260}$/;
 const YT_ART = /^https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/mqdefault\.jpg$/;
-const LINK_OK = /^https:\/\/(?:open\.spotify\.com\/(?:track|episode)\/[A-Za-z0-9]{10,40}|music\.apple\.com\/[^\s()<>]{1,250}|(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11})$/;
+const LINK_OK = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;   // alleen echte YouTube-links
+const DESKTOP = 'http://127.0.0.1:47654/media';   // de Infinitum-desktopapp op deze computer (luistert alleen lokaal)
 const artCache = new Map();
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -39,7 +40,7 @@ function sane(m) {
   const app = ['spotify', 'youtube', 'youtube-music'].includes(m.app) ? m.app : 'apple-music';
   const dur = Math.max(0, Math.min(Math.floor(Number(m.dur) || 0), 86400000));
   let pos = Math.max(0, Math.floor(Number(m.pos) || 0)); if (dur > 0) pos = Math.min(pos, dur);
-  const url = typeof m.url === 'string' && LINK_OK.test(m.url) ? m.url : '', yArt = typeof m.art === 'string' && YT_ART.test(m.art) ? m.art : '';
+  const url = app.startsWith('youtube') && typeof m.url === 'string' && LINK_OK.test(m.url) ? m.url : '', yArt = typeof m.art === 'string' && YT_ART.test(m.art) ? m.art : '';
   return { app, title, artist, playing: m.playing !== false, pos, dur, ts: Date.now(), art: app.startsWith('youtube') ? yArt : '', url };
 }
 const loadSt = async () => { try { return (await chrome.storage.session.get('st')).st || {}; } catch (e) { return {}; } };
@@ -52,8 +53,23 @@ function best(st) {
   list.sort((a, b) => (Number(b.media.playing) - Number(a.media.playing)) || (b.at - a.at));
   return list[0].media;
 }
+// YouTube ook naar de desktopapp (als die draait), zodat de Infinitum-website in Chrome niet open hoeft te staan. Alleen YouTube, alleen lokaal.
+let lastPush = '';
+async function pushDesktop(st) {
+  const now = Date.now();
+  const list = Object.values(st).filter((x) => x && x.media && x.media.app.startsWith('youtube') && now - x.at < STALE_MS);
+  list.sort((a, b) => (Number(b.media.playing) - Number(a.media.playing)) || (b.at - a.at));
+  const media = list.length ? list[0].media : null;
+  if (!media && !lastPush) return;   // niets te melden en de app weet al van niets
+  try {
+    await fetch(DESKTOP, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Infinitum-Ext': '1' }, body: JSON.stringify({ media }), signal: AbortSignal.timeout(1500) });
+    lastPush = media ? 'x' : '';
+  } catch (e) { lastPush = media ? 'x' : ''; /* desktopapp draait niet: prima */ }
+}
 async function broadcast(st) {
-  const media = best(st || await loadSt());
+  st = st || await loadSt();
+  pushDesktop(st);
+  const media = best(st);
   let tabs = []; try { tabs = await chrome.tabs.query({ url: SITE }); } catch (e) { return; }
   for (const t of tabs) { try { chrome.tabs.sendMessage(t.id, { infinitumExt: 'state', media }, () => void chrome.runtime.lastError); } catch (e) { /* tab weg */ } }
 }
@@ -71,15 +87,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const key = m.title + '|' + m.artist, cached = artCache.get(key);
         if (m.app.startsWith('youtube')) { /* hoes en link komen al van YouTube zelf */ }
         else {
-          if (cached) { m.art = cached.art; if (!m.url && m.app === 'apple-music') m.url = cached.url; }
+          if (cached) m.art = cached.art;
           if (cached === undefined) {
             artCache.set(key, { art: '', url: '' });
             lookupArt(m.title, m.artist).then(async (f) => {
               if (artCache.size > 200) artCache.clear();
               artCache.set(key, f);
-              if (!f.art && !f.url) return;
+              if (!f.art) return;
               const s2 = await loadSt(), e = s2[tabId];
-              if (e && e.media && e.media.title + '|' + e.media.artist === key) { if (f.art) e.media.art = f.art; if (!e.media.url && m.app === 'apple-music') e.media.url = f.url; await saveSt(s2); broadcast(s2); }
+              if (e && e.media && e.media.title + '|' + e.media.artist === key) { e.media.art = f.art; await saveSt(s2); broadcast(s2); }
             });
           }
         }

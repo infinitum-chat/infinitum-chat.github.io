@@ -20,8 +20,8 @@ const PAUSE = '\u23F8\uFE0E';
 
 const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
-// pb66: directe link naar het nummer (door de extensie of desktopapp doorgegeven). Alleen deze adressen, zelfde lijst als in firestore.rules.
-const LINK_RE = /^https:\/\/(?:open\.spotify\.com\/(?:track|episode)\/[A-Za-z0-9]{10,40}|music\.apple\.com\/[^\s()<>]{1,250}|(?:www|music)\.youtube\.com\/(?:watch\?v=[A-Za-z0-9_-]{11}|results\?search_query=[^\s()<>]{1,200}))$/;
+// pb66/67: directe link naar de YouTube-video (door de extensie doorgegeven). Alleen dit adres, zelfde controle als in firestore.rules.
+const LINK_RE = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;   // alleen echte YouTube-links (Spotify en Apple Music geven geen betrouwbare link)
 const okLink = (u) => typeof u === 'string' && u.length <= 300 && LINK_RE.test(u);
 const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
 const NOTE = '\u266A';
@@ -119,7 +119,7 @@ export function createLastfm(X) {
 
   /* ---------- Desktopapp: Spotify of Apple Music op deze computer (pb61) ---------- */
   // De Infinitum-desktopapp (Windows en Mac) leest zelf uit wat Spotify of Apple Music speelt, inclusief pauze en positie, en meldt dat hier.
-  // Geen Worker, geen sleutel en geen account bij een derde nodig. YouTube telt mee via de extensie, of in de desktopapp (Windows) als het YouTube-tabblad actief is.
+  // Geen Worker, geen sleutel en geen account bij een derde nodig. YouTube telt mee via de extensie.
   const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger) of van de Infinitum-browserextensie (Chrome of Edge). Dit apparaat heeft geen van beide.';
   function dmStop() {
     clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
@@ -565,7 +565,7 @@ export function createLastfm(X) {
     const ext = viaExt();
     const info = h('p', { class: 'sub', text: ext
       ? 'De Infinitum-extensie ziet wat Spotify of Apple Music in deze browser speelt (open.spotify.com, music.apple.com, youtube.com en music.youtube.com), ook of het op pauze staat en waar je in het nummer bent. Andere websites en de losse apps tellen niet mee. Geen account of sleutel nodig.'
-      : 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. Ook YouTube (Windows: het tabblad moet actief zijn; met de extensie maakt dat niet uit). Andere websites tellen niet mee. Geen account of sleutel nodig.' });
+      : 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. YouTube kan er ook bij als je de Infinitum-extensie in Chrome of Edge hebt: die praat met de desktopapp, ook als de website niet open staat. Andere websites tellen niet mee. Geen account of sleutel nodig.' });
     const hint = h('div', { class: 'hint' },
       h('div', { text: !dmOk ? 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger), of installeer de Infinitum-extensie in Chrome of Edge en vernieuw deze pagina.'
         : ext ? '1. Open open.spotify.com of music.apple.com in een ander tabblad en start een nummer.' : '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' }),

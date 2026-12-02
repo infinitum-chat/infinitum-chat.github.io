@@ -1,5 +1,5 @@
 /* Infinitum-extensie: draait op open.spotify.com, music.apple.com, youtube.com en music.youtube.com, in de pagina zelf (zodat navigator.mediaSession leesbaar is).
-   Leest alleen wat de speler zelf aan de browser meldt: titel, artiest, spelen/pauze, positie, duur en de link naar het nummer.
+   Op YouTube alleen muziekvideo's (categorie Muziek). Leest alleen wat de speler zelf aan de browser meldt: titel, artiest, spelen/pauze, positie, duur en de link naar het nummer.
    Geeft dat met postMessage door aan relay.js. Alleen bij een verandering, plus een teken van leven elke 10 seconden. */
 (function () {
   'use strict';
@@ -29,17 +29,23 @@
     }
     return paused;
   }
-  // directe link naar het nummer of de video (alleen als die echt te vinden is; anders weglaten)
+  // directe link: alleen voor YouTube (Spotify en Apple Music geven geen betrouwbare link)
   function ytId() { try { const u = new URL(location.href); const v = u.searchParams.get('v'); if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v; const m = /^\/shorts\/([A-Za-z0-9_-]{11})/.exec(u.pathname); return m ? m[1] : ''; } catch (e) { return ''; } }
-  function spotifyUrl() {
-    const a = document.querySelector('[data-testid="context-item-link"][href*="/track/"], [data-testid="now-playing-widget"] a[href*="/track/"], [data-testid="now-playing-widget"] a[href*="/episode/"]');
-    const m = a && /\/(track|episode)\/([A-Za-z0-9]{10,40})/.exec(a.getAttribute('href') || '');
-    return m ? 'https://open.spotify.com/' + m[1] + '/' + m[2] : '';
+  // Alleen muziek: op youtube.com telt een video pas mee als YouTube hem zelf in de categorie "Muziek" heeft (of het kanaal "- Topic"/VEVO is).
+  // Games, vlogs, nieuws enz. dus niet. Kan de categorie niet gelezen worden, dan telt de video niet mee. music.youtube.com is altijd muziek.
+  function ytCategory(id) {
+    try {
+      const p = document.getElementById('movie_player');
+      const pr = p && typeof p.getPlayerResponse === 'function' ? p.getPlayerResponse() : null;
+      if (!pr || !pr.videoDetails || pr.videoDetails.videoId !== id) return null;   // nog niet (of nog de vorige video)
+      const mf = pr.microformat && pr.microformat.playerMicroformatRenderer;
+      return { cat: mf && mf.category ? String(mf.category) : '', author: String(pr.videoDetails.author || '') };
+    } catch (e) { return null; }
   }
-  function appleUrl() {
-    const a = document.querySelector('a[href*="music.apple.com"][href*="/song/"], a[href*="/song/"]');
-    const m = a && /^(?:https:\/\/music\.apple\.com)?(\/[a-z]{2}\/song\/[^\s?#"'()<>]+)/.exec(a.getAttribute('href') || '');
-    return m ? 'https://music.apple.com' + m[1] : '';
+  function isMusicVideo(id, artist) {
+    if (APP === 'youtube-music') return true;
+    const c = ytCategory(id); if (!c) return false;
+    return /^music$/i.test(c.cat) || / - Topic$/i.test(c.author || artist) || /vevo$/i.test(c.author || artist);
   }
   function channelName() { const n = document.querySelector('ytd-video-owner-renderer #channel-name a, #owner #channel-name a, ytd-channel-name a'); return n ? n.textContent : ''; }
   function read() {
@@ -47,7 +53,7 @@
     if (!ms || !ms.metadata) return null;
     let title = clean(ms.metadata.title, 120), artist = clean(ms.metadata.artist, 120);
     if (isYT) {   // YouTube: alleen een echte kijkpagina (geen voorbeeldfilmpjes op de startpagina), en geen advertenties
-      if (APP === 'youtube' && !/^\/(watch|shorts)/.test(location.pathname)) return null;
+      if (APP === 'youtube' && !/^\/watch/.test(location.pathname)) return null;
       if (document.querySelector('#movie_player.ad-showing, .ad-showing')) return null;
       if (!artist) artist = clean(channelName(), 120) || 'YouTube';
     }
@@ -62,14 +68,13 @@
     else return null;
     const dur = el && isFinite(el.duration) && el.duration > 0 ? Math.floor(el.duration * 1000) : 0, pos = el ? Math.floor(el.currentTime * 1000) : 0;
     let url = '', art = '';
-    if (isYT) { const id = ytId(); if (!id) return null; url = 'https://' + (APP === 'youtube-music' ? 'music' : 'www') + '.youtube.com/watch?v=' + id; art = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
-    else if (APP === 'spotify') url = spotifyUrl(); else url = appleUrl();
+    if (isYT) { const id = ytId(); if (!id || !isMusicVideo(id, artist)) return null; url = 'https://' + (APP === 'youtube-music' ? 'music' : 'www') + '.youtube.com/watch?v=' + id; art = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
     return { app: APP, url, art, title, artist, playing, pos: Math.max(0, Math.min(pos, dur || pos)), dur: Math.max(0, dur) };
   }
   // handig om te controleren: typ in de Console van het muziektabblad  __infinitumDebug()
   window.__infinitumDebug = () => {
     const ms = navigator.mediaSession, el = mediaEl();
-    return { app: APP, playbackState: ms && ms.playbackState, title: ms && ms.metadata ? ms.metadata.title : null, artist: ms && ms.metadata ? ms.metadata.artist : null,
+    return { ytCategorie: isYT ? ytCategory(ytId()) : null, app: APP, playbackState: ms && ms.playbackState, title: ms && ms.metadata ? ms.metadata.title : null, artist: ms && ms.metadata ? ms.metadata.artist : null,
       elementen: allMedia(document, [], 0).map((m) => ({ tag: m.tagName, paused: m.paused, ended: m.ended, ready: m.readyState, dur: m.duration, t: m.currentTime, muted: m.muted })), spelendElement: !!el, gelezen: (function () { try { return read(); } catch (e) { return String(e); } })() };
   };
   function send(media) {

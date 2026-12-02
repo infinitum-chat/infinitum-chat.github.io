@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Infinitum muziekstatus",
-  "version": "1.0.4",
-  "description": "Laat Infinitum zien welk nummer of welke video je afspeelt op Spotify, Apple Music of YouTube. Alleen titel, artiest, hoes, link en positie, en alleen naar Infinitum.",
+  "version": "1.0.6",
+  "description": "Laat Infinitum zien welk nummer of welke video je afspeelt op Spotify, Apple Music of YouTube (alleen muziekvideo's). YouTube gaat ook naar de Infinitum-desktopapp op deze computer. Alleen titel, artiest, hoes, link en positie, en alleen naar Infinitum.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
@@ -14,7 +14,8 @@
   ],
   "host_permissions": [
     "https://infinitum-chat.github.io/*",
-    "https://itunes.apple.com/*"
+    "https://itunes.apple.com/*",
+    "http://127.0.0.1:47654/*"
   ],
   "action": {
     "default_popup": "popup.html",

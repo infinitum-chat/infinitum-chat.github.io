@@ -1,8 +1,8 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v1.0-pb66';
+const VERSION = 'infinitum-v1.0-pb67';
 const SHELL = [
   './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css', 'site/landing.js', 'site/changelog.js', 'site/site.json', 'styles.css?v=1.0.25',
-  'js/app.js?v=1.0.30', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.0.19', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.0.19', 'js/lastfm.js?v=1.0.26', 'js/call.js?v=1.0.20', 'js/pip.js?v=1.0.19', 'js/fs-idle.js?v=1.0.19', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.0.19', 'js/voice.js?v=1.0.20', 'js/volume.js?v=1.0.19', 'js/audio-fx.js?v=1.0.19', 'js/audio-settings.js?v=1.0.19', 'js/fx/gate-worklet.js?v=1.0.19', 'js/fx/rnnoise-worklet.js?v=1.0.19', 'js/fx/rnnoise.wasm?v=1.0.19', 'js/fx/rnnoise_simd.wasm?v=1.0.19', 'js/emoji.js?v=1.0.19', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',
+  'js/app.js?v=1.0.31', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.0.19', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.0.19', 'js/lastfm.js?v=1.0.27', 'js/call.js?v=1.0.20', 'js/pip.js?v=1.0.19', 'js/fs-idle.js?v=1.0.19', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.0.19', 'js/voice.js?v=1.0.20', 'js/volume.js?v=1.0.19', 'js/audio-fx.js?v=1.0.19', 'js/audio-settings.js?v=1.0.19', 'js/fx/gate-worklet.js?v=1.0.19', 'js/fx/rnnoise-worklet.js?v=1.0.19', 'js/fx/rnnoise.wasm?v=1.0.19', 'js/fx/rnnoise_simd.wasm?v=1.0.19', 'js/emoji.js?v=1.0.19', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',
   'manifest.webmanifest',
   'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg',
   'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg', 'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg',
