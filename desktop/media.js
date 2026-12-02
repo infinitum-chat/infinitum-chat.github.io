@@ -58,14 +58,14 @@ const PS_SCRIPT = [
 const MAC_APPS = [
   { name: 'Spotify', app: 'spotify', script: [
     'tell application "Spotify"', 'try',
-    'set st to (player state as text)', 'if st is "stopped" then return ""',
-    'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
-    'on error errMsg number errNum', 'return "ERR" & tab & (errNum as text)', 'end try', 'end tell'] },
+    'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
+    'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] },
   { name: 'Music', app: 'apple-music', script: [
     'tell application "Music"', 'try',
-    'set st to (player state as text)', 'if st is "stopped" then return ""',
-    'return st & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
-    'on error errMsg number errNum', 'return "ERR" & tab & (errNum as text)', 'end try', 'end tell'] }
+    'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
+    'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] }
 ];
 
 /* ---------- zuivere onderdelen (getest in tests/run-tests-desktop-media61.mjs) ---------- */
