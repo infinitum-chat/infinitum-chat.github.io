@@ -71,7 +71,7 @@ export function createLastfm(X) {
       });
     } catch (e) {
       st.last = null; console.error(e);
-      if (!st.warned) { st.warned = true; toast('Muziekstatus opslaan lukt niet. Heeft de beheerder de nieuwe firestore.rules al gedeployed? ' + fbErr(e)); }
+      if (!st.warned) { st.warned = true; toast('Muziekstatus opslaan lukt niet. ' + fbErr(e)); }
     }
   }
   async function clear() {
