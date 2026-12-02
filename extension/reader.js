@@ -9,8 +9,17 @@
   const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   let last = null, lastSent = 0;
 
+  // alle audio/video-elementen, ook in open shadow-DOM's (Apple Music gebruikt webcomponenten)
+  function allMedia(root, out, depth) {
+    if (!root || depth > 6) return out;
+    try {
+      root.querySelectorAll('audio, video').forEach((m) => out.push(m));
+      root.querySelectorAll('*').forEach((n) => { if (n.shadowRoot) allMedia(n.shadowRoot, out, depth + 1); });
+    } catch (e) { /* ga door */ }
+    return out;
+  }
   function mediaEl() {
-    const els = document.querySelectorAll('audio, video');
+    const els = allMedia(document, [], 0);
     for (const m of els) { if (isFinite(m.duration) && m.duration > 0 && (!m.paused || m.currentTime > 0)) return m; }
     return null;
   }
@@ -19,12 +28,23 @@
     if (!ms || !ms.metadata) return null;
     const title = clean(ms.metadata.title, 120), artist = clean(ms.metadata.artist, 120);
     if (!title || !artist || /^advertisement$/i.test(title)) return null;
-    const state = ms.playbackState;
-    if (state !== 'playing' && state !== 'paused') return null;
     const el = mediaEl();
+    const state = ms.playbackState;
+    // Spotify meldt 'playing'/'paused'. Apple Music laat het op 'none' staan: dan gaat het om het audio-element zelf.
+    let playing;
+    if (state === 'playing') playing = true;
+    else if (state === 'paused') playing = false;
+    else if (el) playing = !el.paused && !el.ended;
+    else return null;
     const dur = el ? Math.floor(el.duration * 1000) : 0, pos = el ? Math.floor(el.currentTime * 1000) : 0;
-    return { app: APP, title, artist, playing: state === 'playing', pos: Math.max(0, Math.min(pos, dur || pos)), dur: Math.max(0, dur) };
+    return { app: APP, title, artist, playing, pos: Math.max(0, Math.min(pos, dur || pos)), dur: Math.max(0, dur) };
   }
+  // handig om te controleren: typ in de Console van het muziektabblad  __infinitumDebug()
+  window.__infinitumDebug = () => {
+    const ms = navigator.mediaSession, el = mediaEl();
+    return { app: APP, playbackState: ms && ms.playbackState, title: ms && ms.metadata ? ms.metadata.title : null, artist: ms && ms.metadata ? ms.metadata.artist : null,
+      mediaElementen: allMedia(document, [], 0).length, spelendElement: !!el, gelezen: (function () { try { return read(); } catch (e) { return String(e); } })() };
+  };
   function send(media) {
     lastSent = Date.now();
     window.postMessage({ infinitumExt: 'media', media }, location.origin);
