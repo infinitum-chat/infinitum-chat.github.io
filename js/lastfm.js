@@ -28,12 +28,33 @@ const MUSIC_FLUSH = 60000;   // bij stoppen: hooguit zoveel luistertijd nog bijt
 // pb61: positie in het nummer nu, uit wat er in het profiel staat (p op tijdstip at; bij pauze staat de balk stil)
 function posNow(a, t) { const d = Number(a && a.d) || 0; if (!(d > 0)) return 0; return Math.min(d, Math.max(0, (Number(a.p) || 0) + (a.pl === false ? 0 : Math.max(0, t - (Number(a.at) || 0))))); }
 
+/* Browserextensie (Chrome/Edge): leest wat Spotify of Apple Music in de browser speelt (open.spotify.com, music.apple.com) en geeft dat aan deze pagina.
+   Zelfde berichten als de desktopapp: { type: 'state', media } en { type: 'error', reason }. Alleen op dezelfde pagina (postMessage), niets gaat via een server. */
+const EXT = (() => {
+  const subs = []; let on = false;
+  const handler = (e) => {
+    if (e.source !== window || e.origin !== location.origin) return;
+    const d = e.data;
+    if (!d || d.infinitumExt !== 'to-page' || !d.msg || typeof d.msg !== 'object') return;
+    subs.forEach((cb) => { try { cb(d.msg); } catch { /* de site had een fout */ } });
+  };
+  const toBridge = (cmd) => window.postMessage({ infinitumExt: 'to-bridge', cmd }, location.origin);
+  return {
+    supported: true,
+    start() { if (!on) { on = true; window.addEventListener('message', handler); } toBridge('start'); },
+    stop() { toBridge('stop'); },
+    onMessage(cb) { subs.push(cb); }
+  };
+})();
+const extPresent = () => { try { return document.documentElement.dataset.infinitumExt === '1'; } catch { return false; } };
+
 export function createLastfm(X) {
   const { h, S, PROF, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg } = X;
   const st = { miss: 0, last: null, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
     quietTimer: 0, raw: null, dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, dmGuard: 0, pausedAt: 0 };
   const cfg = () => X.CFG.lastfm;
-  const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || null;   // de desktopapp (Windows/Mac) leest Spotify en Apple Music zelf uit
+  const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || (extPresent() ? EXT : null);   // de desktopapp (Windows/Mac) leest Spotify en Apple Music zelf uit; in de browser doet de Infinitum-extensie dat voor open.spotify.com en music.apple.com
+  const viaExt = () => !window.infinitumDesktop && extPresent();
   const linked = () => cfg().src === 'desktop';
   const enabled = () => !!(S.me && linked() && cfg().show);
 
@@ -94,7 +115,7 @@ export function createLastfm(X) {
   /* ---------- Desktopapp: Spotify of Apple Music op deze computer (pb61) ---------- */
   // De Infinitum-desktopapp (Windows en Mac) leest zelf uit wat Spotify of Apple Music speelt, inclusief pauze en positie, en meldt dat hier.
   // Geen Worker, geen sleutel en geen account bij een derde nodig. Websites zoals YouTube tellen niet mee.
-  const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger). Dit apparaat kan Spotify en Apple Music niet zelf uitlezen.';
+  const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger) of van de Infinitum-browserextensie (Chrome of Edge). Dit apparaat heeft geen van beide.';
   function dmStop() {
     clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
     const d = DM(); if (d) { try { d.stop(); } catch { /* app sluit af */ } }
@@ -112,7 +133,7 @@ export function createLastfm(X) {
     st.dmGuard = setTimeout(() => {
       st.dmGuard = 0;
       if (st.state === 'off' && enabled()) setState('nomedia', 'De desktopapp meldt niets terug. Start Spotify of Apple Music (de app, niet de website) en klik op Nu controleren. Blijft het zo, sluit Infinitum dan helemaal af en open het opnieuw.');
-    }, /Mac/i.test(navigator.platform || '') ? DM_WAIT + 8000 : DM_WAIT);
+    }, /Mac/i.test(navigator.platform || '') && !viaExt() ? DM_WAIT + 8000 : DM_WAIT);
   }
   function mediaRaw(md) {
     if (!md || typeof md !== 'object') return null;
@@ -158,11 +179,11 @@ export function createLastfm(X) {
   function dmProbe() {
     return new Promise((resolve) => {
       const d = DM();
-      if (!d || !d.supported) { resolve({ ok: false, code: 'nodesktop', reason: 'Dit werkt alleen in de nieuwste Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac). Open Infinitum in die app en koppel het daar.' }); return; }
+      if (!d || !d.supported) { resolve({ ok: false, code: 'nodesktop', reason: 'Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome of Edge. Installeer een van beide en koppel het daar.' }); return; }
       if (!st.dmSub) { st.dmSub = true; d.onMessage(dmOnMsg); }
       let done = false;
       const fin = (r) => { if (done) return; done = true; clearTimeout(to); st.dmWait = null; resolve(r); };
-      const to = setTimeout(() => fin({ ok: true, playing: false }), /Mac/i.test(navigator.platform || '') ? 15000 : 9000);   // op de Mac wacht macOS eerst op jouw toestemming
+      const to = setTimeout(() => fin({ ok: true, playing: false }), /Mac/i.test(navigator.platform || '') && !viaExt() ? 15000 : 9000);   // op de Mac wacht macOS eerst op jouw toestemming
       st.dmWait = (m) => {
         if (m.type === 'error') fin({ ok: false, code: 'nomedia', reason: clTxt(m.reason, 300) || 'Spotify en Apple Music uitlezen lukt niet.' });
         else { const r = mediaRaw(m.media); fin(r ? { ok: true, playing: r.pl, title: r.title, artist: r.artist } : { ok: true, playing: false }); }
@@ -527,18 +548,22 @@ export function createLastfm(X) {
   /* ---------- koppelen ---------- */
   function openSetup() {
     const dmOk = !!(DM() && DM().supported);
-    const info = h('p', { class: 'sub', text: 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. Alleen de apps zelf, dus geen YouTube of andere websites. Geen account of sleutel nodig.' });
+    const ext = viaExt();
+    const info = h('p', { class: 'sub', text: ext
+      ? 'De Infinitum-extensie ziet wat Spotify of Apple Music in deze browser speelt (open.spotify.com en music.apple.com), ook of het op pauze staat en waar je in het nummer bent. Andere websites en de losse apps tellen niet mee. Geen account of sleutel nodig.'
+      : 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. Alleen de apps zelf, dus geen YouTube of andere websites. Geen account of sleutel nodig.' });
     const hint = h('div', { class: 'hint' },
-      h('div', { text: dmOk ? '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' : 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger) en koppel het daar.' }),
+      h('div', { text: !dmOk ? 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger), of installeer de Infinitum-extensie in Chrome of Edge en vernieuw deze pagina.'
+        : ext ? '1. Open open.spotify.com of music.apple.com in een ander tabblad en start een nummer.' : '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' }),
       h('div', { text: '2. Klik op Koppelen en testen en start een nummer.' }),
-      h('div', { text: 'Mac: macOS vraagt de eerste keer of Infinitum Spotify of Muziek mag besturen. Kies OK. Later aanpassen kan bij Systeeminstellingen > Privacy en beveiliging > Automatisering.' }),
-      h('div', { text: 'Voor de hoes zoekt de app de titel en artiest op bij Apple (iTunes). Verder verlaat er niets je computer, behalve wat je zelf deelt: titel, artiest en positie.' }),
-      h('div', { text: 'Je status staat er alleen zolang de desktopapp open is.' }));
+      ext ? null : h('div', { text: 'Mac: macOS vraagt de eerste keer of Infinitum Spotify of Muziek mag besturen. Kies OK. Later aanpassen kan bij Systeeminstellingen > Privacy en beveiliging > Automatisering.' }),
+      h('div', { text: ext ? 'De extensie geeft alleen titel, artiest, hoes en positie door, en alleen aan Infinitum. Voor de hoes zoekt hij de titel en artiest op bij Apple (iTunes).' : 'Voor de hoes zoekt de app de titel en artiest op bij Apple (iTunes). Verder verlaat er niets je computer, behalve wat je zelf deelt: titel, artiest en positie.' }),
+      h('div', { text: ext ? 'Je status staat er alleen zolang een tabblad met Spotify of Apple Music open staat.' : 'Je status staat er alleen zolang de desktopapp open is.' }));
     const msg = h('p', { class: 'lfm-msg', role: 'status' });
     const go = h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen en testen' });
     const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
     go.disabled = !dmOk;
-    if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de nieuwste Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac).'; }
+    if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome of Edge.'; }
     const run = async () => {
       msg.className = 'lfm-msg'; msg.textContent = '';
       go.disabled = true; go.textContent = 'Even kijken\u2026';
@@ -548,7 +573,7 @@ export function createLastfm(X) {
       cfg().src = 'desktop'; cfg().user = ''; cfg().bg = false; cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
       X.saveSet();
       msg.classList.add('good');
-      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} \u2013 ${j.artist}.` : 'Gekoppeld! Er speelt nu niets in Spotify of Apple Music. Start een nummer: het staat meteen onder je naam.';
+      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} \u2013 ${j.artist}.` : 'Gekoppeld! Er speelt nu niets in Spotify of Apple Music' + (ext ? ' in deze browser' : '') + '. Start een nummer: het staat meteen onder je naam.';
       go.hidden = true; fin.hidden = false; fin.focus();
       refresh(); X.rerender();
     };
