@@ -11,7 +11,7 @@
     clearInterval(iv); w.replaceChildren();
     if (!media) { w.append(el('div', { className: 'none', textContent: 'Er speelt niets op open.spotify.com of music.apple.com in deze browser.' })); return; }
     const img = el('img', { alt: '' }); if (media.art) img.src = media.art; else img.style.visibility = 'hidden';
-    w.append(el('div', { className: 'row' }, img, el('div', { className: 't' }, el('b', { textContent: media.title, title: media.title }), el('small', { textContent: media.artist }))));
+    w.append(el('div', { className: 'row' }, img, el('div', { className: 't' }, (media.url ? el('a', { href: media.url, target: '_blank', rel: 'noopener noreferrer', style: 'color:inherit;font-weight:700', textContent: media.title, title: 'Open dit nummer' }) : el('b', { textContent: media.title, title: media.title })), el('small', { textContent: media.artist }))));
     const st = el('div', { className: 'st ' + (media.playing ? 'g' : 'p') });
     const fill = el('i'), bar = el('div', { className: 'bar' }, fill), t1 = el('span'), t2 = el('span', { textContent: media.dur ? clock(media.dur) : '' });
     w.append(st, bar, el('div', { className: 'tm' }, t1, t2));

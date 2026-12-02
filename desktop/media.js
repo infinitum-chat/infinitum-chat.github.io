@@ -1,7 +1,10 @@
 /* Infinitum desktop: leest wat er in Spotify of Apple Music speelt (pb61).
-   Alleen deze twee diensten, dus geen browser, geen YouTube en geen andere spelers.
+   Spotify, Apple Music en YouTube (pb66). Andere programma's en andere websites worden niet doorgegeven.
    - Windows: de mediabediening van het systeem (SMTC). Een klein PowerShell-script vraagt elke 1,5 s de sessies op en kijkt
-     alleen naar sessies van Spotify, Apple Music of iTunes. Andere programma's worden niet eens uitgelezen.
+     alleen naar sessies van Spotify, Apple Music of iTunes. Voor YouTube kijkt het ook naar de mediasessie van een browser (Chrome, Edge, Firefox,
+     Brave, Opera, Vivaldi), maar die telt alleen mee als in een browservenster een tabblad met " - YouTube" in de titel staat en die titel bij het nummer past
+     (dus het tabblad moet het actieve tabblad van zijn venster zijn). Browsersessies van andere sites worden weggegooid, ook hier al.
+     Windows geeft geen link door: bij YouTube maken we daarom een zoeklink op titel + kanaal.
    - Mac: AppleScript (osascript) naar de apps Spotify en Muziek, maar alleen als die al draaien. macOS vraagt de eerste keer om toestemming.
    Wat eruit komt: { app, title, artist, playing, pos (ms), dur (ms), ts (tijdstip van meting), art }.
    De site (js/lastfm.js) zet dat in het profiel. Hier wordt niets opgeslagen of verstuurd, behalve de hoes: die zoeken we met titel en
@@ -15,7 +18,8 @@ const POLL_WIN_MS = 1500;
 const POLL_MAC_MS = 2000;
 const SEEK_MS = 2500;          // zoveel afwijking van de verwachte positie = er is gesprongen
 const ART_OK = /^https:\/\/is\d-ssl\.mzstatic\.com\/[^\s"'()<>]{1,260}$/;
-const WIN_APP = /spotify|applemusic|itunes/i;   // SourceAppUserModelId van Spotify, Apple Music (Windows-app) en iTunes
+const WIN_APP = /spotify|applemusic|itunes/i;
+const WIN_BROWSER = /chrome|msedge|firefox|brave|opera|vivaldi/i;   // pb66: alleen voor YouTube, zie hierboven   // SourceAppUserModelId van Spotify, Apple Music (Windows-app) en iTunes
 
 /* ---------- Windows: PowerShell-script ---------- */
 const PS_SCRIPT = [
@@ -33,22 +37,27 @@ const PS_SCRIPT = [
   '  Write-Output (\'{"err":"init","msg":\' + (ConvertTo-Json -InputObject ([string]$_.Exception.Message) -Compress) + \'}\')',
   '  exit 2',
   '}',
+  'try {',
+  "  Add-Type -TypeDefinition 'using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices; public class InfW { delegate bool EP(IntPtr h, IntPtr l); [DllImport(\"user32.dll\")] static extern bool EnumWindows(EP f, IntPtr l); [DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport(\"user32.dll\")] static extern bool IsWindowVisible(IntPtr h); public static List<string> Yt() { var r = new List<string>(); EnumWindows((h, l) => { if (IsWindowVisible(h)) { var s = new StringBuilder(400); GetWindowText(h, s, 400); var t = s.ToString(); if (t.IndexOf(\" - YouTube\", StringComparison.OrdinalIgnoreCase) >= 0) r.Add(t); } return true; }, IntPtr.Zero); return r; } }'",
+  '  $haveW = $true',
+  '} catch { $haveW = $false }',
   'while ($true) {',
-  '  $out = @()',
+  '  $out = @(); $yt = @()',
   '  try {',
   '    foreach ($s in $mgr.GetSessions()) {',
   '      $id = [string]$s.SourceAppUserModelId',
-  "      if ($id -notmatch '(?i)spotify|applemusic|itunes') { continue }",
+  "      if ($id -notmatch '(?i)spotify|applemusic|itunes|chrome|msedge|firefox|brave|opera|vivaldi') { continue }",
   '      $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])',
   '      if ($null -eq $p) { continue }',
   '      $i = $s.GetPlaybackInfo()',
+  "      if ($id -match '(?i)chrome|msedge|firefox|brave|opera|vivaldi') { if ($haveW -and $yt.Count -eq 0) { try { $yt = @([InfW]::Yt()) } catch { } } }",
   '      $tl = $s.GetTimelineProperties()',
   '      $age = 0',
   '      try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { }',
   '      $out += [pscustomobject]@{ app = $id; title = [string]$p.Title; artist = [string]$p.Artist; status = [string]$i.PlaybackStatus; pos = [int64]$tl.Position.TotalMilliseconds; dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds; age = $age }',
   '    }',
   '  } catch { }',
-  "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + '}')",
+  "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + ',\"yt\":' + (ConvertTo-Json -InputObject @($yt) -Compress) + '}')",
   '  Start-Sleep -Milliseconds 1500',
   '}',
   ''
@@ -59,7 +68,8 @@ const MAC_APPS = [
   { name: 'Spotify', app: 'spotify', script: [
     'tell application "Spotify"', 'try',
     'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
-    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
+    'set xUrl to ""', 'try', 'set xUrl to (spotify url of current track)', 'end try',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text) & tab & xUrl',
     'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] },
   { name: 'Music', app: 'apple-music', script: [
     'tell application "Music"', 'try',
@@ -78,6 +88,25 @@ function appKind(id) {
   return s.includes('spotify') ? 'spotify' : 'apple-music';
 }
 
+// pb66: een browsersessie telt alleen als een YouTube-venstertitel de titel van de sessie bevat. Anders (Netflix, een andere site...) weg.
+function browserYt(s, yt) {
+  const status = String(s.status || ''), playing = status === 'Playing', paused = status === 'Paused';
+  if (!playing && !paused) return null;
+  const title = clean(s.title, 120); if (!title || isAd(title)) return null;
+  const nt = norm(title); if (nt.length < 2) return null;
+  const hit = yt.find((w) => norm(w).includes(nt)); if (!hit) return null;
+  const music = /youtube\s*music/i.test(hit);
+  const artist = clean(String(s.artist || '').replace(/ - Topic$/i, ''), 120) || 'YouTube';
+  const dur = Math.max(0, Math.floor(Number(s.dur) || 0));
+  let pos = Math.max(0, Math.floor(Number(s.pos) || 0));
+  const age = Number(s.age);
+  if (playing && Number.isFinite(age) && age > 0 && age < 6 * 3600000) pos += age;
+  if (dur > 0) pos = clamp(pos, 0, dur);
+  const q = encodeURIComponent((artist === 'YouTube' || norm(title).includes(norm(artist)) ? '' : artist + ' ') + title).slice(0, 200);
+  const url = 'https://' + (music ? 'music' : 'www') + '.youtube.com/results?search_query=' + q;
+  return { app: music ? 'youtube-music' : 'youtube', title, artist, playing, pos: Math.floor(pos), dur, url };
+}
+
 // Windows: antwoord van het script (een JSON-regel) -> lijst met kandidaten
 function parseWinLine(line) {
   let j; try { j = JSON.parse(line); } catch { return { error: null, list: null }; }
@@ -85,7 +114,9 @@ function parseWinLine(line) {
   if (j.err) return { error: { code: j.err, msg: clean(j.msg, 200) }, list: null };
   const arr = Array.isArray(j.sessions) ? j.sessions : (j.sessions && typeof j.sessions === 'object' ? [j.sessions] : []);
   const list = [];
+  const yt = (Array.isArray(j.yt) ? j.yt : []).map((x) => String(x || '')).filter((x) => /youtube/i.test(x));
   for (const s of arr) {
+    if (s && WIN_BROWSER.test(String(s.app || '')) && !WIN_APP.test(String(s.app || ''))) { const b = browserYt(s, yt); if (b) list.push(b); continue; }
     if (!s || !WIN_APP.test(String(s.app || ''))) continue;
     const status = String(s.status || '');
     const playing = status === 'Playing', paused = status === 'Paused';
@@ -115,7 +146,10 @@ function parseMacOut(text, app) {
   const dur = Math.max(0, Math.floor(Number(f[4]) || 0));
   let pos = Math.max(0, Math.floor(Number(f[3]) || 0));
   if (dur > 0) pos = clamp(pos, 0, dur);
-  return { app, title, artist, playing, pos, dur };
+  const m = /^spotify:(track|episode):([A-Za-z0-9]{10,40})$/.exec(String(f[5] || '').trim());   // pb66: Spotify geeft de link door
+  const out = { app, title, artist, playing, pos, dur };
+  if (m) out.url = 'https://open.spotify.com/' + m[1] + '/' + m[2];
+  return out;
 }
 
 // meerdere spelers tegelijk: wie speelt wint (eerste in de lijst), anders de eerste die op pauze staat
@@ -157,7 +191,7 @@ async function lookupArt(title, artist, fetchImpl) {
 function createEmitter(send, opts) {
   const o = opts || {}, now = o.now || Date.now, art = o.lookupArt || lookupArt;
   let last = null, inited = false; const cache = new Map();
-  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist;
+  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist + '|' + (s.url || '');
   function feed(s) {
     if (!s) { if (last || !inited) { last = null; inited = true; send({ type: 'state', media: null }); } return; }
     inited = true;
@@ -165,11 +199,13 @@ function createEmitter(send, opts) {
     const expected = last && last.key === key ? (last.playing ? last.pos + (t - last.ts) : last.pos) : 0;
     const changed = !last || last.key !== key || last.playing !== s.playing || last.dur !== s.dur || Math.abs(s.pos - expected) > SEEK_MS;
     if (!changed) return;
-    const cached = cache.get(s.title + '|' + s.artist);
+    const noArt = s.app === 'youtube' || s.app === 'youtube-music';   // YouTube heeft geen iTunes-hoes
+    const cached = noArt ? '' : cache.get(s.title + '|' + s.artist);
     last = { key, playing: s.playing, pos: s.pos, ts: t, dur: s.dur };
     const m = { app: s.app, title: s.title, artist: s.artist, playing: s.playing, pos: s.pos, dur: s.dur, ts: t, art: cached || '' };
+    if (s.url) m.url = s.url;
     send({ type: 'state', media: m });
-    if (cached === undefined) {
+    if (cached === undefined && !noArt) {
       cache.set(s.title + '|' + s.artist, '');
       Promise.resolve(art(s.title, s.artist)).then((u) => {
         if (cache.size > 200) cache.clear();
