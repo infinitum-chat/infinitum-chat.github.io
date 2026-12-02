@@ -588,6 +588,7 @@ function startListeners() {
     MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
     renderTabs();
     if (S.tab === 'map' && !mapVisible()) setTab('dms');
+    mapRefInit();   // stap 5: automatisch verversen starten (of stoppen als Kaart dicht is)
     MAP.subs.forEach(f => f());
   }, () => {});
   // mijn eigen abonnementsaanvraag
@@ -662,6 +663,7 @@ function teardown() {
   Object.values(S.metaUnsub).forEach(u => u());
   Object.assign(S, { me: null, profile: null, friendships: [], meta: {}, metaUnsub: {}, servers: [], activeDm: null, activeServer: null, activeChannel: null, channels: {}, channelsFor: null, officialTried: false, started: false, tab: 'dms', metaSeen: {}, reqSeen: null, settingsSeeded: false });
   for (const k of Object.keys(PROF)) delete PROF[k];
+  clearInterval(MAPR.timer); MAPR.timer = 0; MAPR.last = 0; MAPR.fails = 0; MAPR.busy = false;
   SPK.last = 0; MAP.st = null; MAP.err = ''; MAP.ov = null; MAP.ovErr = ''; MAP.sel = ''; MAP.fitted = false;
   applyTier();   // favicon terug naar gewoon Infinitum
   $('#main').replaceChildren(); $('#sideList').replaceChildren(); $('#sideFoot').replaceChildren();
@@ -5271,7 +5273,7 @@ const MAP_SECS = [
 async function mapLoad(force) {
   if (BACKEND !== 'pocketbase' || !S.me || MAP.busy || (MAP.st && !force)) return;
   MAP.busy = true;
-  try { MAP.st = await pbCall('/api/map-me', { action: 'get' }); MAP.err = ''; }
+  try { MAP.st = await pbCall('/api/map-me', { action: 'get', dev: deviceId() }); MAP.err = ''; }
   catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
   MAP.busy = false; mapPaint();
   if (MAP.st && MAP.st.open && MAP.st.enabled) mapOvLoad();
@@ -5280,11 +5282,12 @@ async function mapAct(action, extra) {
   if (MAP.busy) return false;
   MAP.busy = true; mapPaint();
   let ok = false;
-  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); MAP.err = ''; ok = true; }
+  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action, dev: deviceId() }, extra || {})); MAP.err = ''; ok = true; }
   catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
   MAP.busy = false;
   if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; MAP.edit = null; }
   if (ok && action === 'consent') MAP.panel = 'me';
+  if (ok && (action === 'stop' || action === 'clear')) { mapRefSave({ every: 0, open: false }); mapRefArm(); }   // positie gewist of alles gestopt: dan stopt ook het automatisch verversen (de server doet dat voor al je apparaten)
   mapPaint();
   if (ok && action === 'consent') mapOvLoad();
   return ok;
@@ -5312,6 +5315,9 @@ async function mapShare() {
   if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = 'Dit apparaat ondersteunt locatie niet.'; mapPaint(); return; }
   if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
 }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
+window.addEventListener('pageshow', e => { if (e.persisted) mapRefTick(true); });
+window.addEventListener('online', () => mapRefTick(false));
 let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {};
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak; links staat een balk met knopjes die elk een zijbalk (paneel) over de kaart uitklappen.
    Eén paneel tegelijk; nog een keer op hetzelfde knopje (of op het kruisje, of Escape) klapt hem weer in. */
@@ -5385,15 +5391,15 @@ function mapPanelBody(id) {
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
         h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
-        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en je lijsten met de vrienden die erop staan. Standaard deel je met niemand.' }),
+        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Alles stoppen en wissen' }),
-        h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes en je lijsten en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
+        h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes, je lijsten en het automatisch verversen en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
         stop)
     ];
   }
-  if (id === 'me') return [mapMePanel(st)];
+  if (id === 'me') return [mapMePanel(st), mapRefBox(st)];
   return [mapFriendsPanel(st)];
 }
 function mapMePanel(st) {
@@ -5415,6 +5421,132 @@ function mapMePanel(st) {
     h('div', { class: 'map-acts' }, share, clear),
     h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies bij Delen wie je positie mag zien.') }),
     h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
+}
+
+/* Stap 5: verversen (zelf kiezen). Je kiest per apparaat hoe vaak je positie vanzelf wordt bijgewerkt: handmatig, of elke 5, 15, 30 of 60 minuten, en/of meteen als je Infinitum opent.
+   - Dit werkt alleen zolang Infinitum open staat (een web-app mag niet op de achtergrond je locatie doorgeven). Op een telefoon alleen als de app zichtbaar is.
+   - Telefoon: dit kan altijd. Computer: alleen op een apparaat dat je locatie echt kan bepalen (meestal een laptop met wifi of gps). Geeft de computer alleen een grove gok via het netwerk (meer dan 2 km ernaast) of lukt het niet, dan zetten we het daar uit.
+   - Automatisch verversen begint nooit vanzelf: je zet het zelf aan (dan vraagt de browser om toestemming en testen we meteen of het apparaat werkt). De server onthoudt per apparaat-id dat je het aanzette,
+     neemt automatische posities alleen van die apparaten aan en begrenst ze tot eens per minuut. Wis je je positie of stop je alles, dan stopt het automatisch verversen overal.
+   - De keuze staat in localStorage (per apparaat en per account); de server kent alleen het willekeurige apparaat-id. */
+const MAP_EVERY = [0, 5, 15, 30, 60];
+const MAPR = { busy: false, last: 0, fails: 0, timer: 0, mem: {} };
+const mapIsPhone = () => { const ua = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); };
+const mapRefKey = () => 'infinitum-map-refresh-' + (S.me ? S.me.uid : '');
+function mapRefCfg() {
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(mapRefKey()) || 'null'); } catch {}
+  if (!c || typeof c !== 'object') c = MAPR.mem[mapRefKey()] || {};
+  return { every: MAP_EVERY.includes(c.every) ? c.every : 0, open: c.open === true, works: c.works === true ? true : c.works === false ? false : null };
+}
+function mapRefSave(patch) {
+  const c = Object.assign(mapRefCfg(), patch);
+  MAPR.mem[mapRefKey()] = c;   // als opslag geblokkeerd is, blijft de keuze in elk geval zolang deze pagina open staat
+  try { localStorage.setItem(mapRefKey(), JSON.stringify(c)); } catch {}
+  return c;
+}
+const mapRefOn = (c) => !!c && (c.every > 0 || c.open === true);
+const mapRefOkHere = (c) => mapIsPhone() || (c || mapRefCfg()).works !== false;   // computers die geen echte locatie geven doen niet mee
+const mapRefWanted = () => { if (!S.me || !mapVisible()) return false; const c = mapRefCfg(); return mapRefOn(c) && mapRefOkHere(c); };
+const mapGetFix = (maxAge) => new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: maxAge || 0 }));
+const MAP_NOWORK = 'Dit apparaat bepaalt je locatie niet nauwkeurig genoeg (het is waarschijnlijk een computer zonder gps of wifi-locatie). Automatisch verversen werkt hier daarom niet; op een laptop of telefoon wel. Handmatig delen kan nog.';
+function mapRefArm() {   // de klok zetten (of stoppen) die elke 30 seconden kijkt of het tijd is voor een verversing
+  clearInterval(MAPR.timer); MAPR.timer = 0;
+  if (!mapRefWanted()) return;
+  MAPR.timer = setInterval(() => mapRefTick(false), 30000);
+}
+async function mapRefOff(msg) {   // automatisch verversen op dit apparaat uit, ook op de server
+  mapRefSave({ every: 0, open: false }); mapRefArm();
+  try { MAP.st = await pbCall('/api/map-me', { action: 'auto', dev: deviceId(), on: false }); } catch {}
+  if (msg) toast(msg);
+  mapPaint();
+}
+async function mapRefInit() {   // na het inloggen en als de Kaart-schakelaar verandert
+  mapRefArm();
+  if (mapRefWanted()) mapRefTick(true);
+}
+async function mapRefTick(onOpen) {
+  if (MAPR.busy || MAP.busy || MAP.geo || !mapRefWanted() || !navigator.onLine) return;
+  if (mapIsPhone() && document.visibilityState !== 'visible') return;   // een telefoon bepaalt zijn locatie alleen als de app zichtbaar is
+  const now = Date.now();
+  if (MAPR.last && now - MAPR.last < 45000) return;   // niet vaker dan eens per 45 seconden proberen (scheelt accu; de server begrenst ook)
+  if (!MAP.st) { await mapLoad(); if (!MAP.st || !mapRefWanted()) return; }
+  if (!MAP.st.open || !MAP.st.enabled || !MAP.st.auto) { mapRefSave({ every: 0, open: false }); mapRefArm(); mapPaint(); return; }   // de server weet er niet (meer) van: ergens gewist of gestopt
+  const c = mapRefCfg(), ref = Math.max(MAPR.last, MAP.st.position ? MAP.st.position.ts : 0);
+  const due = c.every > 0 && (!MAP.st.position || now - ref >= c.every * 60000);
+  if (!(onOpen && c.open) && !due) return;
+  await mapRefRun();
+}
+async function mapRefRun() {
+  MAPR.busy = true; MAPR.last = Date.now();
+  const phone = mapIsPhone();
+  let pos = null, err = null;
+  try { pos = await mapGetFix(30000); } catch (e) { err = e; }   // een meting van de laatste 30 seconden mag hergebruikt worden
+  if (!pos) {
+    MAPR.fails++;
+    if (err && err.code === 1) await mapRefOff('Toegang tot je locatie is geweigerd. Automatisch verversen is uitgezet.');
+    else if (!phone && err && err.code === 2 && MAPR.fails >= 2) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat kan je locatie niet bepalen. Automatisch verversen is hier uitgezet.'); }
+    MAPR.busy = false; return;   // anders: stil, de volgende keer opnieuw
+  }
+  MAPR.fails = 0;
+  const c = pos.coords;
+  if (!phone && c.accuracy > 2000) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat geeft alleen een grove locatie. Automatisch verversen is hier uitgezet.'); MAPR.busy = false; return; }
+  if (!phone) mapRefSave({ works: true });
+  try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; }
+  catch (e) { if (e && e.status === 403) await mapRefOff(null); /* niet (meer) toegestaan: uit en stil; andere fouten (geen verbinding): stil, volgende keer opnieuw */ }
+  MAPR.busy = false;
+  if (mapBox && mapBox.isConnected) { mapPaint(); if (MAP.st && MAP.st.enabled) mapOvLoad(); }
+}
+/* Een keuze in het scherm: aanzetten test eerst of dit apparaat echt een locatie kan geven, vraagt de browser om toestemming, meldt het apparaat aan bij de server en deelt meteen een eerste positie. */
+async function mapRefSet(patch) {
+  if (MAP.busy || MAP.geo || MAPR.busy) { mapPaint(); return false; }
+  const old = mapRefCfg(), nw = Object.assign({}, old, patch), was = mapRefOn(old), isOn = mapRefOn(nw);
+  MAP.geoErr = '';
+  if (isOn && !was) {
+    if (!navigator.geolocation || window.isSecureContext === false) { MAP.geoErr = 'Deze browser kan je locatie hier niet bepalen (daarvoor is een beveiligde https-verbinding nodig).'; mapPaint(); return false; }
+    MAP.geo = true; mapPaint();
+    let pos = null, err = null;
+    try { pos = await mapGetFix(0); } catch (e) { err = e; MAP.geoErr = mapGeoErr(e); }
+    MAP.geo = false;
+    if (!pos) { if (!mapIsPhone() && err && err.code === 2) mapRefSave({ works: false }); mapPaint(); return false; }
+    if (!mapIsPhone()) {
+      if (pos.coords.accuracy > 2000) { mapRefSave({ works: false }); MAP.geoErr = MAP_NOWORK; mapPaint(); return false; }
+      nw.works = true;
+    }
+    if (!(await mapAct('auto', { on: true }))) { mapPaint(); return false; }
+    mapRefSave(nw); MAPR.last = Date.now(); mapRefArm();
+    try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }); } catch (e) { toast(e?.message || 'Je locatie delen lukte niet.'); }
+    toast('Automatisch verversen staat aan.'); mapPaint(); if (MAP.st && MAP.st.enabled) mapOvLoad();
+    return true;
+  }
+  if (!isOn && was) { if (!(await mapAct('auto', { on: false }))) return false; mapRefSave(nw); mapRefArm(); toast('Automatisch verversen staat uit.'); mapPaint(); return true; }
+  mapRefSave(nw); mapRefArm(); mapPaint(); return true;
+}
+function mapRefBox(st) {
+  const c = mapRefCfg(), phone = mapIsPhone(), blocked = !phone && c.works === false, busy = MAP.busy || MAP.geo || MAPR.busy;
+  const every = MAP_EVERY.map(m => {
+    const r = h('input', { type: 'radio', name: 'map-every', value: String(m), disabled: busy || (blocked && m > 0), 'data-fk': 'ref-every-' + m });
+    r.checked = c.every === m;
+    r.addEventListener('change', () => mapRefSet({ every: m }));
+    return h('label', { class: 'map-mode' + (c.every === m ? ' on' : '') }, r, h('span', { class: 'item-text' },
+      h('b', { text: m === 0 ? 'Handmatig' : 'Elke ' + m + ' minuten' }),
+      m === 0 ? h('small', { text: 'Alleen als je zelf op de knop drukt.' }) : null));
+  });
+  const ob = h('input', { type: 'checkbox', disabled: busy || blocked, 'data-fk': 'ref-open' }); ob.checked = c.open;
+  ob.addEventListener('change', () => mapRefSet({ open: ob.checked }));
+  const on = mapRefOn(c) && !!(st && st.auto);
+  const parts = [c.every > 0 ? 'elke ' + c.every + ' minuten' : '', c.open ? 'meteen bij openen' : ''].filter(Boolean);
+  return h('div', { class: 'panel map-pnl map-ref' },
+    h('b', { class: 'qst-t', text: 'Verversen' }),
+    h('p', { class: 'cl-d', text: on ? 'Aan op dit apparaat: ' + parts.join(' en ') + '.' : 'Automatisch verversen staat uit op dit apparaat.' }),
+    h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Hoe vaak wordt je positie bijgewerkt' }, every),
+    h('label', { class: 'map-mode map-ref-open' + (c.open ? ' on' : '') }, ob, h('span', { class: 'item-text' },
+      h('b', { text: 'Meteen verversen als ik Infinitum open' }),
+      h('small', { text: 'Elke keer dat je ' + (phone ? 'de app' : 'Infinitum') + ' opent of ernaar terugkeert.' }))),
+    blocked ? h('p', { class: 'map-err', role: 'alert', text: MAP_NOWORK }) : null,
+    blocked ? h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Opnieuw testen', onclick: () => { mapRefSave({ works: null }); mapPaint(); } })) : null,
+    !phone && !blocked ? h('p', { class: 'hint', text: 'Op een computer werkt dit alleen als hij je locatie echt kan bepalen, meestal een laptop met wifi of gps. Dat testen we meteen als je het aanzet.' }) : null,
+    h('p', { class: 'hint', text: (phone ? 'Dit werkt alleen als de app open en zichtbaar is: is het scherm uit of de app dicht, dan wordt er niets bijgewerkt. ' : 'Dit werkt alleen zolang Infinitum open staat en je online bent. ') + 'Je positie blijft 2 uur staan en wordt bij elke verversing vervangen. De server neemt hooguit eens per minuut een nieuwe positie aan. Je positie wissen of alles stoppen zet het automatisch verversen overal uit.' }));
 }
 
 /* Stap 3: kaart met vrienden. Een eigen, kleine kaartweergave (geen bibliotheek): OpenStreetMap-tegels, slepen, in- en uitzoomen (knoppen, scrollwiel, twee vingers) en markers met avatars.
