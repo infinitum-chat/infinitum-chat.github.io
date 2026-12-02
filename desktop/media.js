@@ -225,6 +225,14 @@ function create(opts) {
     p.on('exit', gone); p.on('error', () => { fail('init', 'PowerShell kon niet gestart worden.'); gone(); });
   }
 
+  // logbestand (alleen Mac): <gebruikersmap van de app>/media-log.txt, blijft klein
+  const logFile = path.join(dir, 'media-log.txt'); let logN = 0;
+  function log(line) {
+    try {
+      if (logN++ % 200 === 0) { try { if (fs.statSync(logFile).size > 60000) fs.writeFileSync(logFile, ''); } catch { /* nog geen bestand */ } }
+      fs.appendFileSync(logFile, new Date().toISOString() + ' ' + line + '\n');
+    } catch { /* geen log is geen ramp */ }
+  }
   let macBusy = false;
   function pgrep(name) { return new Promise((res) => execF('/usr/bin/pgrep', ['-x', name], { timeout: 3000 }, (err) => res(!err))); }
   function runScript(lines) {
@@ -242,12 +250,22 @@ function create(opts) {
         if (!on) return;
         if (!(await pgrep(a.name))) continue;
         const r = await runScript(a.script);
+        log(a.name + ' | err=' + (r.err ? (r.err.code || r.err.message) : '-') + ' | stderr=' + r.errOut.trim().slice(0, 200) + ' | out=' + r.out.trim().slice(0, 200));
+        const DENIED = 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').';
+        const blob = r.errOut + ' ' + (r.err ? r.err.message || '' : '') + ' ' + r.out;
+        if (/-1743|not authori[sz]ed|niet bevoegd/i.test(blob)) { fail('denied', DENIED); continue; }
+        if (/-1744|would require user consent/i.test(blob)) { fail('consent', 'macOS wil eerst toestemming vragen maar kon de vraag niet laten zien (fout -1744, bij ' + a.name + '). Sluit Infinitum af, zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering, of draai in Terminal: tccutil reset AppleEvents nl.infinitum.desktop en start Infinitum opnieuw.'); continue; }
         if (r.err) {
-          if (/-1743|not authori[sz]ed|niet bevoegd/i.test(r.errOut + ' ' + (r.err.message || ''))) fail('denied', 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').');
+          if (r.err.killed || r.err.signal) { fail('timeout', 'macOS gaf geen antwoord van ' + a.name + ' (wacht mogelijk op een toestemmingsvenster dat niet zichtbaar is).'); continue; }
+          fail('osa', 'Uitlezen van ' + a.name + ' mislukt: ' + (r.errOut.trim().slice(0, 160) || String(r.err.message || r.err.code).slice(0, 160)));
           continue;
         }
-        if (/^ERR\t-1743/.test(r.out)) { fail('denied', 'macOS heeft geen toestemming gegeven. Zet Infinitum aan bij Systeeminstellingen > Privacy en beveiliging > Automatisering (bij ' + a.name + ').'); continue; }
-        if (/^ERR\t/.test(r.out)) continue;   // bijv. -1728/-1700: er is op dit moment geen nummer geladen
+        const errM = /^ERR\t(-?\d+)/.exec(r.out);
+        if (errM) {
+          // -1728 / -1700 / -600: er is op dit moment geen nummer geladen of de app sluit net af: geen echte fout
+          if (['-1728', '-1700', '-600', '-609'].indexOf(errM[1]) < 0) fail('osa', 'Uitlezen van ' + a.name + ' gaf fout ' + errM[1] + '.');
+          continue;
+        }
         good();
         const m = parseMacOut(r.out, a.app);
         if (m) found.push(m);
