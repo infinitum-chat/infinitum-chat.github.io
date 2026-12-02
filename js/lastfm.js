@@ -392,7 +392,7 @@ export function createLastfm(X) {
   }
   // het nummer als kaartje: hoes, titel, artiest en drie puntjes. Klikken ergens op het kaartje opent het menuutje.
   // pb61: balk met positie en duur (alleen als de Desktopapp die doorgeeft). Loopt elke seconde mee; bij pauze staat hij stil.
-  const fmtClock = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const fmtClock = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), z = String(s % 60).padStart(2, '0'); return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + z : m + ':' + z; };   // pb68: 1:46:41 bij uren
   function progEl(a, uid) {
     if (!(Number(a.d) > 0)) return null;
     const fill = h('i'), t1 = h('span', { text: '0:00' }), t2 = h('span', { text: fmtClock(a.d) });
@@ -498,8 +498,8 @@ export function createLastfm(X) {
     switch (st.state) {
       case 'playing': {
         if (!st.now) return '';
-        const r = st.raw, secs = r && r.d > 0 ? Math.floor(Math.min(r.d, r.p + (r.pl ? Math.max(0, Date.now() - r.ts) : 0)) / 1000) : -1;   // pb63: seconden in het nummer
-        return `${st.now.pl === false ? 'Gepauzeerd' : 'Nu'}: ${st.now.t} \u2013 ${st.now.a}` + (secs >= 0 ? ` (${secs} s van ${Math.floor(r.d / 1000)} s)` : '');
+        const r = st.raw, secs = r && r.d > 0 ? Math.min(r.d, r.p + (r.pl ? Math.max(0, Date.now() - r.ts) : 0)) : -1;   // pb63: positie in het nummer
+        return `${st.now.pl === false ? 'Gepauzeerd' : 'Nu'}: ${st.now.t} \u2013 ${st.now.a}` + (secs >= 0 ? ` (${fmtClock(secs)} / ${fmtClock(r.d)})` : '');
       }
       case 'quiet': return 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).';
       case 'off': return 'Bezig met controleren\u2026';
