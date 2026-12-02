@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.0.19';
 import { createStreakr } from './streakr.js?v=1.0.19';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.0.20';
+import { createLastfm } from './lastfm.js?v=1.0.21';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.0.20';
 import { createVoice, VIC } from './voice.js?v=1.0.20';
@@ -3138,7 +3138,7 @@ function mergeCfg(r) {
   if (typeof r.lastfm?.user === 'string' && /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(r.lastfm.user)) o.lastfm.user = r.lastfm.user;
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
-  if (r.lastfm?.src === 'discord' || r.lastfm?.src === 'listenbrainz') o.lastfm.src = r.lastfm.src;   // pb59: bron (Discord/Lanyard, ListenBrainz of Last.fm)
+  if (r.lastfm?.src === 'discord' || r.lastfm?.src === 'listenbrainz' || r.lastfm?.src === 'desktop') o.lastfm.src = r.lastfm.src;   // pb59: bron (Discord/Lanyard, ListenBrainz of Last.fm)
   if (typeof r.lastfm?.dc === 'string' && /^\d{17,20}$/.test(r.lastfm.dc)) o.lastfm.dc = r.lastfm.dc;
   if (typeof r.lastfm?.lb === 'string' && /^[A-Za-z0-9_.\- ]{2,64}$/.test(r.lastfm.lb)) o.lastfm.lb = r.lastfm.lb;
   if (typeof r.lastfm?.bg === 'boolean') o.lastfm.bg = r.lastfm.bg;   // v0.36: muziek ook tonen als ik offline ben (standaard uit)
@@ -3172,7 +3172,7 @@ function saveSetNow() {
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
-  if (CFG.lastfm.user || CFG.lastfm.dc || CFG.lastfm.lb || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) {
+  if (CFG.lastfm.user || CFG.lastfm.dc || CFG.lastfm.lb || CFG.lastfm.src === 'desktop' || CFG.lastfm.prompt === 'never' || !CFG.lastfm.show || CFG.lastfm.bg) {
     data.lastfm = { user: CFG.lastfm.user, show: CFG.lastfm.show, prompt: CFG.lastfm.prompt, bg: !!CFG.lastfm.bg };
     // pb59: alleen meesturen als ze gebruikt worden (zo blijven oude beveiligingsregels werken voor wie Last.fm gebruikt)
     if (CFG.lastfm.src !== 'lastfm') data.lastfm.src = CFG.lastfm.src;

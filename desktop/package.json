@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -33,6 +33,7 @@
       "app-config.json",
       "build/icon.png",
       "build/entitlements.mac.plist",
+      "media.js",
       "shim.js"
     ],
     "directories": {
@@ -79,7 +80,8 @@
         "NSMicrophoneUsageDescription": "Infinitum gebruikt je microfoon voor bellen en spraakkanalen.",
         "NSCameraUsageDescription": "Infinitum gebruikt je camera voor videobellen.",
         "NSLocationUsageDescription": "Infinitum gebruikt je locatie om je op de kaart te laten zien.",
-        "NSLocationWhenInUseUsageDescription": "Infinitum gebruikt je locatie om je op de kaart te laten zien."
+        "NSLocationWhenInUseUsageDescription": "Infinitum gebruikt je locatie om je op de kaart te laten zien.",
+        "NSAppleEventsUsageDescription": "Infinitum leest welk nummer er in Spotify of Apple Music speelt, zodat je vrienden dat kunnen zien."
       },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",

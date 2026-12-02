@@ -2102,6 +2102,14 @@ html.has-pfs .main { z-index: 1000; }
 :root[data-theme="light"] .lfm-status.bad { color: #c0264a; }
 .seg.seg3 { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
 .seg.seg3 button { font-size: 13.5px; padding: 9px 4px; }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); margin-bottom: 12px; }
+.seg.seg4 button { font-size: 12.5px; padding: 9px 2px; }
+/* pb61: voortgangsbalk van het nummer (Desktopapp) */
+.pf-prog { margin-top: 6px; }
+.pf-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.pf-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: #a99bff; transition: width .9s linear; }
+.pf-prog.paused .pf-bar i { background: var(--muted, #8b93a7); transition: none; }
+.pf-times { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lfm-msg + .hint div, .hint div + div { margin-top: 4px; }
 .hint a { color: #a99bff; }
 :root[data-theme="light"] .hint a { color: #5b3fe0; }

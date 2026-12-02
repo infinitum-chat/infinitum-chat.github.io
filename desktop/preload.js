@@ -7,7 +7,14 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   focus: () => ipcRenderer.send('focus-window'),
   pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
   googleLogin: () => ipcRenderer.send('google-login'),
-  onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c))
+  onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c)),
+  // muziekstatus (pb61): Spotify en Apple Music, alleen Windows en Mac. Pas als de site start() aanroept wordt er iets uitgelezen.
+  media: {
+    supported: process.platform === 'win32' || process.platform === 'darwin',
+    start: () => ipcRenderer.send('media-start'),
+    stop: () => ipcRenderer.send('media-stop'),
+    onMessage: (cb) => { ipcRenderer.on('media-msg', (_e, m) => { try { cb(m); } catch (e) { /* de site had een fout, de app gaat door */ } }); }
+  }
 });
 
 // Firebase-pushmeldingen werken niet in Electron: we doen alsof PushManager niet bestaat, dan zegt de site netjes

@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const cfg = require('./app-config.json');
+const mediaLib = require('./media.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -148,6 +149,16 @@ function createWindow() {
 ipcMain.on('retry-load', () => { win?.loadURL(START_URL); });
 let pipWin = null;
 ipcMain.on('pip-fullscreen', (_e, on) => { if (pipWin && !pipWin.isDestroyed()) pipWin.setFullScreen(!!on); });
+// ---- muziekstatus (pb61): Spotify en Apple Music uitlezen, alleen als de site erom vraagt en alleen voor de Infinitum-pagina ----
+let mediaCtl = null;
+const mediaOk = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents && isAppPage(e.sender.getURL());
+ipcMain.on('media-start', (e) => {
+  if (!mediaOk(e)) return;
+  if (!mediaCtl) mediaCtl = mediaLib.create({ platform: process.platform, dir: app.getPath('userData'), send: (m) => { if (win && !win.isDestroyed()) win.webContents.send('media-msg', m); } });
+  mediaCtl.start();
+});
+ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
+app.on('before-quit', () => { if (mediaCtl) mediaCtl.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
