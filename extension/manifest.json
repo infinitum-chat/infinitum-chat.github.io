@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Infinitum muziekstatus",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Laat Infinitum zien welk nummer je afspeelt op open.spotify.com of music.apple.com. Alleen titel, artiest, hoes en positie, en alleen naar Infinitum.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage", "alarms"],

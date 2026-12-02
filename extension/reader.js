@@ -18,10 +18,15 @@
     } catch (e) { /* ga door */ }
     return out;
   }
+  // het element dat nu echt speelt (duur mag onbekend zijn); anders een gepauzeerd element waar al in gespeeld is
   function mediaEl() {
     const els = allMedia(document, [], 0);
-    for (const m of els) { if (isFinite(m.duration) && m.duration > 0 && (!m.paused || m.currentTime > 0)) return m; }
-    return null;
+    let paused = null;
+    for (const m of els) {
+      if (!m.paused && !m.ended && m.readyState > 0) return m;
+      if (m.paused && m.currentTime > 0 && !paused) paused = m;
+    }
+    return paused;
   }
   function read() {
     const ms = navigator.mediaSession;
@@ -36,14 +41,14 @@
     else if (state === 'paused') playing = false;
     else if (el) playing = !el.paused && !el.ended;
     else return null;
-    const dur = el ? Math.floor(el.duration * 1000) : 0, pos = el ? Math.floor(el.currentTime * 1000) : 0;
+    const dur = el && isFinite(el.duration) && el.duration > 0 ? Math.floor(el.duration * 1000) : 0, pos = el ? Math.floor(el.currentTime * 1000) : 0;
     return { app: APP, title, artist, playing, pos: Math.max(0, Math.min(pos, dur || pos)), dur: Math.max(0, dur) };
   }
   // handig om te controleren: typ in de Console van het muziektabblad  __infinitumDebug()
   window.__infinitumDebug = () => {
     const ms = navigator.mediaSession, el = mediaEl();
     return { app: APP, playbackState: ms && ms.playbackState, title: ms && ms.metadata ? ms.metadata.title : null, artist: ms && ms.metadata ? ms.metadata.artist : null,
-      mediaElementen: allMedia(document, [], 0).length, spelendElement: !!el, gelezen: (function () { try { return read(); } catch (e) { return String(e); } })() };
+      elementen: allMedia(document, [], 0).map((m) => ({ tag: m.tagName, paused: m.paused, ended: m.ended, ready: m.readyState, dur: m.duration, t: m.currentTime, muted: m.muted })), spelendElement: !!el, gelezen: (function () { try { return read(); } catch (e) { return String(e); } })() };
   };
   function send(media) {
     lastSent = Date.now();
