@@ -2611,3 +2611,15 @@ a.btn-ok, a.ghost { display: inline-flex; align-items: center; justify-content: 
 a.btn-ok { padding: 9px 14px; }
 .lfm-steps { margin: 10px 0 0; padding-left: 28px; }
 .lfm-steps li + li { margin-top: 4px; }
+
+/* Kaart stap 7: aankomst- en vertrekmeldingen (paneel Meldingen) */
+.map-h4 { margin: 16px 0 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; opacity: .75; }
+.map-w { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.map-w .item-text { flex: 1 1 150px; min-width: 0; }
+.map-w .item-text b, .map-w .item-text small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.map-w .map-acts { flex: 0 0 auto; margin: 0; }
+.map-wreq .map-pr-def { align-items: center; }
+.map-rb { position: relative; }
+.map-rb-n { position: absolute; top: 3px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; pointer-events: none; }
+.map-rb-n[hidden] { display: none; }
+.map-rail { max-height: calc(100% - 20px); overflow-y: auto; scrollbar-width: none; }

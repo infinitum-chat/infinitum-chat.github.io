@@ -3656,7 +3656,7 @@ function renderSettings() {
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
       item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
       item('', false, tog('mention', 'Vermeldingen', 'Een melding als iemand jou, een rol van jou of @everyone tagt.')),
-      item('', false, tog('requests', 'Verzoeken', 'Een melding bij een vriendschapsverzoek, een abonnementsaanvraag (moderators) en als jouw aanvraag is beoordeeld.')),
+      item('', false, tog('requests', 'Verzoeken', 'Een melding bij een vriendschapsverzoek, een abonnementsaanvraag (moderators), als jouw aanvraag is beoordeeld, en bij Kaart: aankomst en vertrek van vrienden die je volgt.')),
       item('', false, tog('sound', 'Geluid', 'Een kort geluidje bij elke melding.')),
       item('', false, tog('preview', 'Berichttekst tonen', 'Uit = je ziet alleen dat er een bericht is, niet wat erin staat.')),
       item('pc computer telefoon push stil', false, tog('pcQuiet', 'Geen meldingen op telefoon als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je op je telefoon geen meldingen, ook niet als je op onzichtbaar of offline staat. Ga je van je pc af (5 minuten niets doen), dan krijg je op je telefoon één melding met hoeveel berichten je nog open hebt staan, en daarna komen nieuwe berichten gewoon binnen.', async (on) => { CFG.notif.pcQuiet = on; syncPcWatch(); return true; })),
@@ -4780,7 +4780,8 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
+const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
   { id: 'unread', title: 'Ongelezen', d: 'Nog niet gelezen', ic: I.eye },
@@ -5159,7 +5160,8 @@ function startInbox(uid) {
       for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
-        if (d.type !== 'sub_request' && d.type !== 'mention') inform(d.title || 'Melding', d.text || '', () => goPage('inbox'));
+        if (d.type !== 'sub_request' && d.type !== 'mention') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : goPage('inbox')));
+        if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
     primed = true;
@@ -5226,11 +5228,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -5248,7 +5250,7 @@ function inboxRender() {
 function renderInbox() {
   const f = NT_FILTERS.find(x => x.id === NAV.inbox) || NT_FILTERS[0];
   $('#main').replaceChildren(h('div', { class: 'pane inboxpg' },
-    pageHead('Meldingen', 'Alles wat moderators en abonnementen naar jou sturen, zodat je het kunt terugzien. ' + f.d + '.'),
+    pageHead('Meldingen', 'Alles wat moderators, abonnementen en Kaart naar jou sturen, zodat je het kunt terugzien. ' + f.d + '.'),
     h('div', { class: 'nt-bar', id: 'ntBar' }),
     h('div', { id: 'ntList' })));
   inboxRender();
@@ -5264,7 +5266,7 @@ function renderSparks() {
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
    De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
-const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '', pausing: false, stopGen: 0, plEdit: null, plBusy: false, plGeo: false, plErr: '', pick: false };
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '', pausing: false, stopGen: 0, plEdit: null, plBusy: false, plGeo: false, plErr: '', pick: false, wBusy: false, wFriend: '', wPlace: '' };
 const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
@@ -5282,7 +5284,7 @@ async function mapAct(action, extra) {
   if (MAP.busy) return false;
   MAP.busy = true; mapPaint();
   let ok = false;
-  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action, dev: deviceId() }, extra || {})); MAP.err = ''; ok = true; }
+  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action, dev: deviceId() }, extra || {})); MAP.err = ''; ok = true; mapPushIds(MAP.st && MAP.st.notify); }
   catch (e) { MAP.err = e?.message || 'Dat lukte niet.'; toast(MAP.err); }
   MAP.busy = false;
   if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; MAP.edit = null; MAP.plEdit = null; MAP.pick = false; }
@@ -5351,6 +5353,7 @@ const MAP_PANELS = [
   { id: 'friends', label: 'Delen', ic: MAPI.friends },
   { id: 'me', label: 'Locatie', ic: I.pin },
   { id: 'places', label: 'Plaatsen', ic: MAPI.places },
+  { id: 'alerts', label: 'Meldingen', ic: I.bell },
   { id: 'privacy', label: 'Privacy', ic: I.lock }
 ];
 /* pb75: typ je in een tekstveld in de zijbalk (naam van een plaats of lijst), dan bouwt een verversing op de achtergrond (posities van vrienden,
@@ -5368,6 +5371,7 @@ function mapPaint(bg) {
   mapBox.classList.toggle('gated', !!gate);
   mapBox.toggleAttribute('data-panel', open);
   for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  { const nb = mapRailBtns.alerts && mapRailBtns.alerts.querySelector('.map-rb-n'), nr = gate ? 0 : mapWatchReqs().length; if (nb) { nb.textContent = nr ? String(Math.min(nr, 99)) : ''; nb.hidden = !nr; mapRailBtns.alerts.title = nr ? 'Meldingen: ' + nr + (nr === 1 ? ' verzoek' : ' verzoeken') + ' aan jou' : 'Meldingen'; } }
   mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;   // eerst open (niet meer inert), anders kan een veld erin de focus niet krijgen
   if (open && !hold) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
     const sc = mapDrawer.scrollTop;
@@ -5426,16 +5430,18 @@ function mapPanelBody(id) {
         h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
         h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en hoe precies (exact, ongeveer of alleen de stad), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je plaatsen (naam, midden en straal) staan ook op de server, want daar wordt bepaald of je bij een plaats bent. Alleen jij ziet ze. Deel je een plaats, dan krijgt een vriend alleen de naam, alleen als je daar nu bent en alleen als hij je exact ziet. De plek en de straal krijgt hij nooit.' }),
+        h('p', { class: 'cl-d', text: 'Aankomst- en vertrekmeldingen: we bewaren wie welke plaats van wie volgt (of het vroeg), en per gevolgde plaats alleen of je er bij de laatste melding was en wanneer. Geen geschiedenis van waar je was. De meldingen zelf komen in de meldingen (de bel) van de volger.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Snel stoppen, of alles stoppen en wissen' }),
         h('p', { class: 'cl-d', text: '"Stop alles nu" (onder Delen en in de balk links) wist alleen je positie, zet automatisch verversen uit en zet spookmodus aan. Je toestemming, lijsten, plaatsen en keuzes blijven staan.' }),
-        h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes, je lijsten, je plaatsen en het automatisch verversen en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
+        h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes, je lijsten, je plaatsen, wat je volgt en wie jou volgt, en het automatisch verversen en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
         stop)
     ];
   }
   if (id === 'me') return [mapMePanel(st), mapRefBox(st)];
   if (id === 'places') return [mapPlacesPanel()];
+  if (id === 'alerts') return [mapAlertsPanel()];
   return [mapFriendsPanel(st)];
 }
 function mapMePanel(st) {
@@ -5531,7 +5537,7 @@ async function mapRefRun() {
   const c = pos.coords;
   if (!phone && c.accuracy > 2000) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat geeft alleen een grove locatie. Automatisch verversen is hier uitgezet.'); MAPR.busy = false; return; }
   if (!phone) mapRefSave({ works: true });
-  try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; }
+  try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; mapPushIds(MAP.st && MAP.st.notify); }
   catch (e) { if (e && e.status === 403) await mapRefOff(null); /* niet (meer) toegestaan: uit en stil; andere fouten (geen verbinding): stil, volgende keer opnieuw */ }
   MAPR.busy = false;
   if (mapBox && mapBox.isConnected) { mapPaint(true); if (MAP.st && MAP.st.enabled) mapOvLoad(); }
@@ -5760,6 +5766,7 @@ function mapSelCard() {
     h('div', { class: 'map-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
+      mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapPaint(); } }) : null,
       sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
 }
 /* Stap 4 (blok 1 en 2): met wie delen. Vier opties (iedereen, een lijst, bepaalde mensen, niemand = spookmodus) en eigen deellijsten.
@@ -6053,6 +6060,8 @@ function mapPickCard() {
       h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => mapPickDone(false) })));
 }
 async function mapPlaceShare(pl, on) {
+  const nf = mapFollowersOf(pl.id).length;
+  if (!on && nf && !confirm(nf === 1 ? 'Er volgt iemand deze plaats. Die krijgt dan geen meldingen meer, en moet het opnieuw vragen als je de naam later weer deelt. Doorgaan?' : nf + ' mensen volgen deze plaats. Zij krijgen dan geen meldingen meer, en moeten het opnieuw vragen als je de naam later weer deelt. Doorgaan?')) { mapPaint(); return; }
   if (on && !confirm('Vrienden die je exact zien, zien dan "bij ' + pl.name + '" als je daar bent. De plek zelf en de straal zien ze niet. Doorgaan?')) { mapPaint(); return; }
   const res = await mapPlaceAct('place-share', { id: pl.id, shared: on });
   if (res) toast(on ? 'De naam "' + pl.name + '" wordt nu gedeeld met vrienden die je exact zien.' : '"' + pl.name + '" is weer privé.');
@@ -6098,13 +6107,13 @@ function mapPlacesPanel() {
     const cb = h('input', { type: 'checkbox', disabled: MAP.plBusy, 'data-fk': 'ps-' + pl.id, 'aria-label': 'Deel de naam ' + pl.name + ' met vrienden die je exact zien' }); cb.checked = !!pl.shared;
     cb.addEventListener('change', () => mapPlaceShare(pl, cb.checked));
     return h('div', { class: 'map-ls map-pl' },
-      h('div', { class: 'item-text' }, h('b', { text: pl.name + (here && here.id === pl.id ? ' · je bent hier' : '') }), h('small', { text: 'Straal ' + mapDist(pl.radius) + ' · ' + (pl.shared ? 'naam gedeeld' : 'privé') })),
+      h('div', { class: 'item-text' }, h('b', { text: pl.name + (here && here.id === pl.id ? ' · je bent hier' : '') }), h('small', { text: 'Straal ' + mapDist(pl.radius) + ' · ' + (pl.shared ? 'naam gedeeld' : 'privé') + (mapFollowersOf(pl.id).length ? ' · ' + mapFollowersOf(pl.id).length + (mapFollowersOf(pl.id).length === 1 ? ' volger' : ' volgers') : '') })),
       h('label', { class: 'map-mode map-pl-sh' }, cb, h('span', { class: 'item-text' }, h('small', { text: 'Naam delen met vrienden die je exact zien' }))),
       h('div', { class: 'map-acts' },
         h('button', { class: 'ghost sm', type: 'button', text: 'Toon', 'aria-label': 'Toon ' + pl.name + ' op de kaart', onclick: () => mapShowPlace(pl) }),
         h('button', { class: 'ghost sm', type: 'button', disabled: MAP.plBusy, text: 'Bewerk', 'aria-label': pl.name + ' bewerken', onclick: () => mapEditPlace(pl) }),
         h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.plBusy, text: 'Wis', 'aria-label': pl.name + ' wissen', onclick: async () => {
-          if (!confirm('De plaats "' + pl.name + '" wissen?')) return;
+          if (!confirm('De plaats "' + pl.name + '" wissen?' + (mapFollowersOf(pl.id).length ? ' Wie hem volgt, krijgt dan geen meldingen meer.' : ''))) return;
           if (await mapPlaceAct('place-delete', { id: pl.id })) toast('Plaats gewist.');
         } })));
   });
@@ -6119,6 +6128,103 @@ function mapPlacesPanel() {
           ...presets.map(n => h('button', { class: 'ghost sm', type: 'button', disabled: MAP.plBusy, text: '+ ' + n, onclick: () => mapEditPlace(null, n) }))),
     h('p', { class: 'hint', text: 'Plaatsen zijn privé: alleen jij ziet ze. Deel je de naam, dan zien alleen vrienden die je exact zien "bij Thuis", en alleen als je daar nu bent. Wie je ongeveer of alleen de stad ziet, krijgt de naam niet: dat zou preciezer zijn dan je koos.' }));
 }
+/* Stap 7: aankomst- en vertrekmeldingen. "Meld me als Sam bij Thuis aankomt of vertrekt."
+   - Jij vraagt het, Sam staat het toe (of niet). Sam ziet altijd wie hem volgt en bij welke plaats, en jullie kunnen het allebei stoppen.
+   - Je kiest uit de plaatsen die Sam deelt, en alleen als Sam jou exact laat zien. Je krijgt alleen de NAAM, nooit de plek.
+   - De server beslist wanneer iemand aankomt of vertrekt (met een marge op de rand en minstens 10 minuten tussen twee meldingen) en maakt de melding.
+     De app van wie zich verplaatst vraagt daarna de Worker om de push (type inbox, de bestaande pushlaag); zie lib/map20.js. */
+const mapWatches = () => (MAP.ov && MAP.ov.watches) || null;
+const mapWatchReqs = () => { const w = mapWatches(); return w ? w.followers.filter(x => x.status === 'pending') : []; };
+const mapFollowersOf = (pid) => { const w = mapWatches(); return w ? w.followers.filter(x => x.status === 'active' && x.place && x.place.id === pid) : []; };
+const mapWatchable = (uid) => { const f = MAP.ov && MAP.ov.friends.find(x => x.uid === uid); return f && Array.isArray(f.watchable) ? f.watchable.filter(n => typeof n === 'string') : []; };
+function mapPushIds(ids) { if (Array.isArray(ids)) for (const nid of ids.slice(0, 20)) if (typeof nid === 'string' && nid) pushPing({ type: 'inbox', nid }); }
+async function mapWatchAct(action, extra) {   // een keuze over volgen naar de server; geeft het antwoord terug (of null bij een fout)
+  if (MAP.wBusy) return null;
+  MAP.wBusy = true; mapPaint();
+  let res = null;
+  try { res = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  MAP.wBusy = false;
+  if (res && Array.isArray(res.following) && MAP.ov) MAP.ov.watches = { following: res.following, followers: res.followers, gap_ms: res.gap_ms, max: res.max };
+  if (res && res.nid) mapPushIds([res.nid]);
+  mapPaint();
+  if (res) mapOvLoad();
+  return res;
+}
+function mapOpenAlerts() {   // vanuit een melding (de bel of een melding in de app) naar Kaart -> Meldingen
+  if (!mapVisible()) { goPage('inbox'); return; }
+  MAP.panel = 'alerts';
+  if (S.tab === 'map') mapPaint(); else setTab('map');
+}
+const MAP_WHY = { hidden: 'krijgt nu niets: met wie je deelt laat hem je positie niet zien', prec: 'krijgt nu niets: hij ziet je niet exact', off: 'krijgt nu niets: Kaart staat bij hem uit', 'owner-off': 'krijgt nu niets: Kaart staat bij jou uit', unshared: 'krijgt nu niets: je deelt de naam van deze plaats niet', friend: 'krijgt nu niets: jullie zijn geen vrienden meer' };
+const mapDay = (ms) => new Date(ms).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function mapAlertsPanel() {
+  const head = h('b', { class: 'qst-t', text: 'Aankomst en vertrek' });
+  if (!MAP.ov) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' }));
+  const w = mapWatches();
+  if (!w) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'map-err', role: 'alert', text: 'De server kent deze meldingen nog niet. Werk eerst PocketBase bij (zie de LEESMIJ).' }));   // nieuwe site, oude server
+  const busy = MAP.wBusy, reqs = w.followers.filter(x => x.status === 'pending'), fol = w.followers.filter(x => x.status === 'active');
+  const row = (uid, title, sub, ...btns) => h('div', { class: 'map-ls map-w' },
+    avatar(uid, mapName(uid), 32, true, true),
+    h('div', { class: 'item-text' }, h('b', { text: title }), h('small', { text: sub })),
+    h('div', { class: 'map-acts' }, ...btns));
+  const btn = (text, cls, onclick, label) => h('button', { class: cls + ' sm', type: 'button', disabled: busy, text, 'aria-label': label || text, onclick });
+  const out = [head, h('p', { class: 'cl-d', text: 'Krijg een melding als een vriend bij een van zijn plaatsen aankomt of vertrekt. Dat kan alleen als die vriend het goed vindt, en hij ziet altijd dat jij het volgt. Andersom zie je hieronder wie jou volgt.' })];
+
+  if (reqs.length) out.push(h('h4', { class: 'map-h4', text: 'Verzoeken aan jou' }), h('div', { class: 'map-frs' }, reqs.map(x => row(x.uid, mapName(x.uid), 'wil een melding als je bij ' + x.place.name + ' aankomt of vertrekt',
+    btn('Toestaan', 'glow', async () => {
+      if (!confirm(mapName(x.uid) + ' krijgt dan een melding als je bij ' + x.place.name + ' aankomt of vertrekt, zolang hij je exact mag zien. Hij ziet nooit waar ' + x.place.name + ' ligt. Je kunt het altijd stoppen. Toestaan?')) return;
+      if (await mapWatchAct('watch-answer', { id: x.id, accept: true })) toast(mapName(x.uid) + ' volgt nu ' + x.place.name + '.');
+    }, mapName(x.uid) + ' toestaan'),
+    btn('Weigeren', 'ghost', async () => { if (await mapWatchAct('watch-answer', { id: x.id, accept: false })) toast('Geweigerd. ' + mapName(x.uid) + ' kan het pas over 24 uur opnieuw vragen.'); }, mapName(x.uid) + ' weigeren')))));
+
+  out.push(h('h4', { class: 'map-h4', text: 'Wie jou volgt' }));
+  out.push(fol.length ? h('div', { class: 'map-frs' }, fol.map(x => row(x.uid, mapName(x.uid) + ' · ' + x.place.name, x.live ? 'krijgt een melding bij aankomst en vertrek' : (MAP_WHY[x.why] || 'krijgt nu niets'),
+    btn('Stoppen', 'ghost danger', async () => {
+      if (!confirm(mapName(x.uid) + ' krijgt dan geen meldingen meer over ' + x.place.name + '. Hij kan het pas over 24 uur opnieuw vragen. Stoppen?')) return;
+      if (await mapWatchAct('watch-stop', { id: x.id })) toast(mapName(x.uid) + ' volgt ' + x.place.name + ' niet meer.');
+    }, mapName(x.uid) + ' laten stoppen met volgen van ' + x.place.name))))
+    : h('p', { class: 'hint', text: 'Niemand volgt jou.' }));
+
+  out.push(h('h4', { class: 'map-h4', text: 'Jij volgt' }));
+  const now = Date.now();
+  out.push(w.following.length ? h('div', { class: 'map-frs' }, w.following.map(x => {
+    const nm = mapName(x.uid);
+    const sub = x.status === 'pending' ? 'gevraagd, wacht op ' + nm
+      : x.status === 'active' ? (x.live ? 'je krijgt een melding bij aankomst en vertrek' : 'even niets: ' + nm + ' laat je nu niet exact zien waar hij is')
+      : 'niet toegestaan' + (x.retry_at > now ? ' · opnieuw vragen kan vanaf ' + mapDay(x.retry_at) : '');
+    const lbl = x.status === 'pending' ? 'Intrekken' : x.status === 'active' ? 'Stoppen' : 'Weghalen';
+    return row(x.uid, nm + ' · ' + x.place, sub, btn(lbl, 'ghost', async () => {
+      if (x.status === 'active' && !confirm('Geen meldingen meer over ' + nm + ' bij ' + x.place + '?')) return;
+      if (await mapWatchAct('watch-stop', { id: x.id })) toast(x.status === 'active' ? 'Je volgt ' + nm + ' bij ' + x.place + ' niet meer.' : x.status === 'pending' ? 'Verzoek ingetrokken.' : 'Weggehaald.');
+    }, lbl + ': ' + nm + ' bij ' + x.place));
+  })) : h('p', { class: 'hint', text: 'Je volgt nog niemand.' }));
+
+  // een melding vragen: kies een vriend en een van zijn gedeelde plaatsen (die je nog niet volgt of vroeg)
+  const taken = (uid) => w.following.filter(x => x.uid === uid).map(x => x.place);
+  const cands = MAP.ov.friends.map(f => ({ uid: f.uid, places: mapWatchable(f.uid).filter(n => !taken(f.uid).includes(n)) })).filter(f => f.places.length)
+    .sort((a, b) => mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+  out.push(h('h4', { class: 'map-h4', text: 'Een melding vragen' }));
+  if (!cands.length) out.push(h('p', { class: 'hint', text: 'Je kunt nu niemand iets vragen. Dat kan als een vriend de naam van een plaats deelt (bij Plaatsen) en jou exact laat zien waar hij is.' }));
+  else {
+    if (!cands.some(c => c.uid === MAP.wFriend)) MAP.wFriend = cands[0].uid;
+    const cur = cands.find(c => c.uid === MAP.wFriend);
+    if (!cur.places.includes(MAP.wPlace)) MAP.wPlace = cur.places[0];
+    const fsel = mapPrecSelect('w-friend', 'Vriend', MAP.wFriend, cands.map(c => ({ v: c.uid, t: mapName(c.uid) })), v => { MAP.wFriend = v; MAP.wPlace = ''; MAP.focusFk = 'w-friend'; mapPaint(); });
+    const psel = mapPrecSelect('w-place', 'Plaats', MAP.wPlace, cur.places.map(n => ({ v: n, t: n })), v => { MAP.wPlace = v; });
+    const nm = mapName(cur.uid);
+    out.push(h('div', { class: 'map-ed map-wreq' },
+      h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Wie' })), fsel),
+      h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Bij welke plaats' })), psel),
+      h('div', { class: 'map-acts' }, h('button', { class: 'glow sm', type: 'button', disabled: busy, 'data-fk': 'w-ask', text: 'Vraag het aan ' + nm, onclick: async () => {
+        const place = MAP.wPlace || psel.value;
+        if (await mapWatchAct('watch-request', { uid: cur.uid, place })) toast('Gevraagd. ' + nm + ' krijgt een melding en kiest zelf of het goed is.');
+      } })),
+      h('p', { class: 'hint', text: nm + ' ziet dat jij dit vraagt, en later ook dat jij het volgt.' })));
+  }
+  out.push(h('p', { class: 'hint', text: 'Een melding komt alleen als Infinitum bij je vriend open staat en zijn locatie bijwerkt: een web-app kan je locatie niet op de achtergrond doorgeven. Tussen twee meldingen over dezelfde plaats zit minstens ' + Math.round((w.gap_ms || 600000) / 60000) + ' minuten, zodat het niet heen en weer gaat op de rand. Pushmeldingen hiervan krijg je als "Verzoeken" aan staat bij Instellingen → Meldingen.' }));
+  return h('div', { class: 'panel map-pnl' }, ...out);
+}
 function renderMap() {
   if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
   MAP.sel = ''; MAP.fitted = false; MAP.ovErr = ''; MAP.geoErr = ''; MAP.pick = false; MAP.plErr = '';
@@ -6127,7 +6233,8 @@ function renderMap() {
   const rail = h('nav', { class: 'panel map-rail', 'aria-label': 'Kaartmenu' });
   for (const pn of MAP_PANELS) {
     const b = h('button', { class: 'map-rb', type: 'button', title: pn.label, 'aria-expanded': 'false', onclick: () => mapToggle(pn.id) },
-      h('span', { class: 'map-rb-ic', html: pn.ic }), h('span', { class: 'map-rb-t', text: pn.label }));
+      h('span', { class: 'map-rb-ic', html: pn.ic }), h('span', { class: 'map-rb-t', text: pn.label }),
+      pn.id === 'alerts' ? h('span', { class: 'map-rb-n', hidden: true }) : null);
     mapRailBtns[pn.id] = b; rail.append(b);
   }
   rail.append(h('span', { class: 'map-rail-sep', 'aria-hidden': 'true' }),
