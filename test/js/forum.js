@@ -5,12 +5,15 @@
 
    Lezen: servers/<sid>/channels/<cid>/posts (+ /<post>/comments) via pb.js (collecties forumPosts en forumComments, zelfde leesregel als
    kanaalberichten). Schrijven: alleen POST /api/forum (pb_hooks/lib/forum23.js op de server).
-   Wat "nieuw" is onthoudt dit apparaat (localStorage inf-fo-seen-<uid>): per kanaal sinds wanneer je kijkt, en per post tot wanneer je hem las. */
+   Wat "nieuw" is onthoudt dit apparaat (localStorage inf-fo-seen-<uid>): per kanaal sinds wanneer je kijkt, en per post tot wanneer je hem las.
+   v1.2.1: reacties op een post die je maakte of waarop je reageerde komen als melding (notifications, type forum). Die tellen mee bij Servers
+   (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
+   rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;
   const me = () => S.me?.uid || '';
-  const FO = { view: null };
+  const FO = { view: null, notes: [] };
   const STATUS = [['', 'Geen status'], ['gepland', 'Gepland'], ['bezig', 'Mee bezig'], ['klaar', 'Klaar'], ['afgewezen', 'Afgewezen']];
   const statusName = (st) => (STATUS.find(x => x[0] === st) || ['', ''])[1];
   const SORTS = [['new', 'Nieuw'], ['active', 'Actief'], ['top', 'Populair']];
@@ -53,8 +56,77 @@ export function createForum(D) {
     try { r = await pbCall('/api/forum', body); }
     catch (e) { toast(fbErr(e)); throw e; }
     // pushmelding voor de maker van de post (app dicht): de server maakte een melding, de Worker verstuurt de push
-    if (Array.isArray(r?.nids)) for (const nid of r.nids.slice(0, 5)) if (typeof nid === 'string' && nid) D.pushPing?.({ type: 'inbox', nid });
+    if (Array.isArray(r?.nids)) for (const nid of r.nids.slice(0, 25)) if (typeof nid === 'string' && nid) D.pushPing?.({ type: 'inbox', nid });
     return r;
+  }
+
+  /* ---------- meldingen (reacties op posts die je volgt) ---------- */
+  // notes = [{ id, sid, cid, pid }] uit notifications (type forum); de app geeft ze door met setNotes
+  const notesOf = (sid, cid, pid) => FO.notes.filter(n => (!sid || n.sid === sid) && (!cid || n.cid === cid) && (!pid || n.pid === pid));
+  const viewing = (sid, cid, pid) => { const v = FO.view; return !!v && v.sid === sid && v.cid === cid && v.sel === pid && !!v.el?.isConnected && (D.isVisible ? D.isVisible() : true); };
+  function clearSeenNotes() {
+    const v = FO.view; if (!v || !v.sel || v.sel === 'new' || !(D.isVisible ? D.isVisible() : true)) return;
+    const ids = notesOf(v.sid, v.cid, v.sel).map(n => n.id);
+    if (!ids.length) return;
+    FO.notes = FO.notes.filter(n => !ids.includes(n.id));
+    D.clearNotes?.(ids); D.onChange?.();
+  }
+  function setNotes(list) {
+    FO.notes = (list || []).filter(n => n && n.sid && n.cid && n.pid);
+    clearSeenNotes();
+    if (FO.view && !FO.view.sel) paint();
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => clearSeenNotes());
+
+  /* ---------- rechtermuisknopmenu (ook dubbelklikken via app.js en lang drukken op de telefoon) ---------- */
+  const MENUS = new WeakMap();
+  function menuFor(el, fn) { MENUS.set(el, fn); el.dataset.foMenu = '1'; return el; }
+  function bindMenus(el) {
+    el.addEventListener('contextmenu', (e) => {
+      const t = e.target.closest?.('[data-fo-menu]');
+      if (!t || !el.contains(t) || e.target.closest('input, textarea, select')) return;
+      const items = MENUS.get(t)?.();
+      if (!items?.length) return;
+      e.preventDefault(); e.stopPropagation();
+      D.openCtx?.(e.clientX, e.clientY, items);
+    });
+    let timer = 0, start = null, fired = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    el.addEventListener('touchstart', (e) => {
+      const t = e.target.closest?.('[data-fo-menu]');
+      if (!t || e.touches.length !== 1 || e.target.closest('button, a, input, textarea, select')) return;
+      const p = e.touches[0]; start = { x: p.clientX, y: p.clientY }; cancel();
+      timer = setTimeout(() => { const items = MENUS.get(t)?.(); if (items?.length) { D.openCtx?.(start.x, start.y, items); fired = Date.now(); navigator.vibrate?.(15); } }, 450);
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => { const p = e.touches[0]; if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel(); }, { passive: true });
+    el.addEventListener('touchend', (e) => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchcancel', cancel, { passive: true });
+  }
+  const copy = (t) => { if (D.copyText) D.copyText(t); else navigator.clipboard?.writeText(String(t || '')); toast('Gekopieerd.'); };
+  async function delPost(v, p) {
+    if (!confirm(`Post "${p.title}" verwijderen?\nDe reacties verdwijnen ook.`)) return;
+    v.deleting = p.id;
+    try { await call({ action: 'delete', id: p.id }); toast('Post verwijderd.'); if (FO.view === v && v.sel === p.id) { select(null); paint(); } } catch { v.deleting = ''; }
+  }
+  function postMenu(v, p, inList) {
+    const mod = canMod(v), mine = p.uid === me(), items = [];
+    if (inList) items.push({ icon: I.comment, label: 'Openen', run: () => { select(p.id); paint(); } });
+    items.push({ icon: I.copy, label: 'Tekst kopiëren', run: () => copy(p.title + '\n\n' + (p.text || '')) });
+    if (mod) items.push({ icon: I.tack, label: p.pinned ? 'Losmaken' : 'Vastzetten', run: () => call({ action: 'pin', id: p.id }).catch(() => {}) });
+    if (mine || mod) items.push({ icon: I.trash, label: 'Post verwijderen', danger: true, run: () => delPost(v, p) });
+    return items;
+  }
+  function commentMenu(v, p, m) {
+    const mod = canMod(v), items = [];
+    if (canPost(v) && m.uid !== me()) items.push({ icon: I.reply, label: 'Antwoorden', run: () => {
+      const ta = v.el.querySelector('.composer textarea'); if (!ta) return;
+      const tag = '@' + (m.name || 'iemand') + ' ';
+      if (!ta.value.startsWith(tag)) ta.value = tag + ta.value;
+      ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    } });
+    items.push({ icon: I.copy, label: 'Bericht kopiëren', run: () => copy(m.text) });
+    if (m.uid === me() || mod) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => { if (confirm('Deze reactie verwijderen?')) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } });
+    return items;
   }
 
   /* ---------- openen en sluiten ---------- */
@@ -65,6 +137,7 @@ export function createForum(D) {
   function open(s, ch, opts = {}) {
     close();
     const el = h('div', { class: 'fo' });
+    bindMenus(el);
     let sort = 'new'; try { sort = localStorage.getItem('inf-fo-sort') || 'new'; } catch {}
     const v = FO.view = { sid: s.id, cid: ch.id, s, ch, el, posts: new Map(), primed: false, err: '', sel: null, sort, q: '', draft: {}, comments: [], cPrimed: false };
     v.unsub = onSnapshot(query(collection(db, 'servers', s.id, 'channels', ch.id, 'posts'), limit(300)), snap => {
@@ -142,21 +215,22 @@ export function createForum(D) {
     const bar = h('div', { class: 'fo-bar' }, search, sorts, newBtn);
     const list = sorted(v);
     const cards = list.map(p => {
-      const fresh = isNew(v, p) && p.uid !== me();
+      const fresh = isNew(v, p) && p.uid !== me(), nn = notesOf(v.sid, v.cid, p.id).length;
       const go = () => { select(p.id); paint(); };
       const ex = String(p.text || '').replace(/\s+/g, ' ').slice(0, 220);
-      return h('article', { class: 'fo-card' + (p.pinned ? ' pinned' : '') + (fresh ? ' new' : ''), tabindex: 0, role: 'link', 'aria-label': p.title,
+      return menuFor(h('article', { class: 'fo-card' + (p.pinned ? ' pinned' : '') + (fresh ? ' new' : ''), tabindex: 0, role: 'link', 'aria-label': p.title,
         onclick: go, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); go(); } } },
         h('div', { class: 'fo-card-main' },
           h('div', { class: 'fo-card-top' },
             p.pinned ? h('span', { class: 'fo-pin', html: I.tack, title: 'Vastgezet', 'aria-label': 'Vastgezet' }) : null,
             statusChip(p),
             h('h3', { text: p.title || 'Post' }),
-            fresh ? h('i', { class: 'fo-dot', 'aria-label': 'nieuw' }) : null),
+            nn ? h('span', { class: 'fo-badge', text: String(nn), title: `${nn} nieuwe ${nn === 1 ? 'reactie' : 'reacties'}`, 'aria-label': `${nn} nieuwe ${nn === 1 ? 'reactie' : 'reacties'}` })
+              : fresh ? h('i', { class: 'fo-dot', 'aria-label': 'nieuw' }) : null),
           ex ? h('p', { class: 'fo-ex', text: ex }) : null,
           h('div', { class: 'fo-meta' }, avatar(p.uid, p.name || '?', 20, true), h('b', { text: p.name || 'Iemand' }), h('span', { text: '· ' + ago(p.createdAt) }))),
         h('div', { class: 'fo-card-acts' }, voteBar(v, p),
-          h('span', { class: 'fo-cm', title: `${p.comments || 0} reacties`, 'aria-label': `${p.comments || 0} reacties` }, h('span', { class: 'fo-vic', html: I.comment }), h('b', { text: String(p.comments || 0) }))));
+          h('span', { class: 'fo-cm', title: `${p.comments || 0} reacties`, 'aria-label': `${p.comments || 0} reacties` }, h('span', { class: 'fo-vic', html: I.comment }), h('b', { text: String(p.comments || 0) })))), () => postMenu(v, p, true));
     });
     const empty = !v.primed ? h('p', { class: 'fo-none', text: 'Laden…' })
       : v.err ? h('div', { class: 'empty fo-empty' }, h('span', { class: 'fo-big', html: I.bulb }), h('h2', { text: 'Dit kanaal kon niet laden' }), h('p', { text: v.err }))
@@ -203,28 +277,20 @@ export function createForum(D) {
         v.primed ? h('button', { type: 'button', class: 'ghost', text: 'Terug naar de posts', onclick: () => { select(null); paint(); } }) : null));
       return;
     }
-    markSeen(v, p);
+    markSeen(v, p); clearSeenNotes();
     const mod = canMod(v), mine = p.uid === me();
     const back = h('button', { type: 'button', class: 'icon-btn', html: I.back, 'aria-label': 'Terug naar de posts', onclick: () => { select(null); paint(); } });
-    const del = mine || mod ? h('button', { type: 'button', class: 'icon-btn', html: I.trash, title: 'Post verwijderen', 'aria-label': 'Post verwijderen',
-      onclick: async () => {
-        if (!confirm(`Post "${p.title}" verwijderen?\nDe reacties verdwijnen ook.`)) return;
-        v.deleting = p.id;
-        try { await call({ action: 'delete', id: p.id }); toast('Post verwijderd.'); if (FO.view === v) { select(null); paint(); } } catch { v.deleting = ''; }
-      } }) : null;
     const st = mod ? h('select', { class: 'inp fo-stsel', 'aria-label': 'Status', title: 'Status (alleen het team)',
       onchange: (e) => call({ action: 'status', id: p.id, status: e.target.value }).catch(() => { e.target.value = p.status || ''; }) },
       ...STATUS.map(([id, t]) => h('option', { value: id, text: t, selected: (p.status || '') === id }))) : null;
-    const pin = mod ? h('button', { type: 'button', class: 'icon-btn' + (p.pinned ? ' on' : ''), html: I.tack, title: p.pinned ? 'Losmaken' : 'Vastzetten (bovenaan)', 'aria-label': p.pinned ? 'Losmaken' : 'Vastzetten',
-      'aria-pressed': String(!!p.pinned), onclick: () => call({ action: 'pin', id: p.id }).catch(() => {}) }) : null;
-    const head = h('div', { class: 'fo-th' }, back, h('div', { class: 'grow' }, h('h3', { text: p.title || 'Post' })), h('div', { class: 'fo-th-acts' }, st, pin, del));
+    const head = h('div', { class: 'fo-th' }, back, h('div', { class: 'grow' }, h('h3', { text: p.title || 'Post' })), h('div', { class: 'fo-th-acts' }, st));
 
     // de post zelf, met duimpjes; daaronder de reacties in dezelfde chatwolken als de gewone chat
-    const body = h('div', { class: 'fo-op' },
+    const body = menuFor(h('div', { class: 'fo-op' },
       h('div', { class: 'fo-op-who' }, avatar(p.uid, p.name || '?', 38, true),
         h('div', {}, h('b', { text: p.name || 'Iemand' }), h('small', { text: ago(p.createdAt) + (p.pinned ? ' · vastgezet' : '') })), statusChip(p)),
       h('div', { class: 'fo-op-text' }, ...rich(p.text)),
-      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` })));
+      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }))), () => postMenu(v, p, false));
     const list = h('div', { class: 'fo-thread msgs', role: 'log', 'aria-live': 'polite' }, body);
     if (!v.cPrimed) list.append(h('p', { class: 'fo-none', text: 'Reacties laden…' }));
     else if (!v.comments.length) list.append(h('p', { class: 'fo-none', text: mine ? 'Nog geen reacties op je post.' : `Nog geen reacties. Stel een vraag aan ${p.name || 'de maker'} of laat weten wat je ervan vindt.` }));
@@ -234,13 +300,11 @@ export function createForum(D) {
       const d = new Date(m.at || Date.now()), own = m.uid === me(), op = m.uid === p.uid;
       const newDay = !pm || dk(pm.d) !== dk(d), grouped = !newDay && pm.uid === m.uid && d - pm.d < 5 * 60000;
       if (newDay) list.append(h('div', { class: 'day', text: D.dayLabel(d) }));
-      const rm = own || mod ? h('button', { type: 'button', class: 'icon-btn del', html: I.trash, title: 'Reactie verwijderen', 'aria-label': 'Reactie verwijderen',
-        onclick: () => { if (confirm('Deze reactie verwijderen?')) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } }) : null;
-      list.append(h('div', { class: `msg ${own ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}`, 'data-fcid': m.id },
+      list.append(menuFor(h('div', { class: `msg ${own ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}`, 'data-fcid': m.id },
         !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
         h('div', { class: 'msg-body' },
           !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), op ? h('span', { class: 'fo-op-tag', text: 'maker' }) : null, h('time', { text: D.tf.format(d) })),
-          h('div', { class: 'bwrap' }, h('div', { class: 'bubble' }, ...rich(m.text)), rm))));
+          h('div', { class: 'bwrap' }, h('div', { class: 'bubble' }, ...rich(m.text))))), () => commentMenu(v, p, m)));
       pm = { uid: m.uid, d };
     }
     let comp = null;
@@ -264,7 +328,10 @@ export function createForum(D) {
   }
 
   return {
-    open, close,
+    open, close, setNotes,
+    unread: (sid, cid) => notesOf(sid, cid).length,
+    unreadAll: () => FO.notes.length,
+    viewing,
     isOpen: (sid, cid) => !!FO.view && FO.view.sid === sid && FO.view.cid === cid && !!FO.view.el?.isConnected,
     // van buitenaf (melding): een post openen in het scherm dat al open staat
     show: (id) => { if (!FO.view) return; select(id && id !== 'new' ? id : null); if (id === 'new') FO.view.sel = 'new'; paint(); },

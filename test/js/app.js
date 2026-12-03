@@ -19,12 +19,12 @@ import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
 import { createTickets } from './tickets.js?v=1.2.6';
-import { createForum } from './forum.js?v=1.2.6';
+import { createForum } from './forum.js?v=1.2.7';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
 
-const APP_VERSION = 'v1.2';
+const APP_VERSION = 'v1.2.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -2182,9 +2182,9 @@ function fillServerSidebar(list, foot) {
       anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
     for (const ch of chanList(s)) {
       if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice || fo ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
-        'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
+        'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
         onclick: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } },
         h('span', { class: 'ch-ic', html: chIcon(ch) }),
         h('span', { class: 'item-text' }, h('b', { text: ch.name })),
@@ -4462,7 +4462,7 @@ const lastReadChan = (key) => Math.max(LR[key] || 0, LR._ssince || 0);
 const chanUnread = (sid, cid) => SU.ids[chKey(sid, cid)]?.size || 0;
 const chanMentions = (sid, cid) => { let n = 0; for (const x of SU.ids[chKey(sid, cid)]?.values() || []) if (x.m) n++; return n; };
 function srvUnreadInfo(sid) {
-  let any = false, mentions = TICKETS.unread(sid);
+  let any = false, mentions = TICKETS.unread(sid) + FORUM.unread(sid);
   for (const [k, m] of Object.entries(SU.ids)) {
     if (!k.startsWith(sid + '/') || !m.size) continue;
     any = true;
@@ -4471,7 +4471,7 @@ function srvUnreadInfo(sid) {
   return { any, mentions };
 }
 function totalMentions() {
-  let n = TICKETS.unreadAll();
+  let n = TICKETS.unreadAll() + FORUM.unreadAll();
   for (const m of Object.values(SU.ids)) for (const x of m.values()) if (x.m) n++;
   return n;
 }
@@ -4990,7 +4990,7 @@ const INBOX = { list: [], ready: false };
 const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
-const NT_ICON = { forum: I.comment, sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
+const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
   mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
@@ -5360,19 +5360,23 @@ function startInbox(uid) {
     // Vermeldingen staan niet meer in het meldingencentrum: die krijgen een teller bij Servers → server → kanaal (zie syncSrvMsgs).
     // Oude vermeldingsmeldingen (en die van een oudere Worker) ruimen we stilletjes op.
     // v1.2: meldingen van tickets (type 'ticket') zijn alleen voor de pushmelding; die hebben hun eigen tellers. Na 2 minuten (de Worker heeft ze dan gelezen) weg.
-    const old = snap.docs.filter(d => { const x = d.data(); return x.type === 'mention' || (x.type === 'ticket' && Date.now() - (x.createdAt?.toMillis?.() || 0) > 120000); });
+    // v1.2.1: meldingen van het ideeënkanaal (type 'forum') tellen mee bij Servers (zie FORUM.setNotes) en verdwijnen als je de post opent; na 30 dagen ruimen we ze op.
+    const old = snap.docs.filter(d => { const x = d.data(), age = Date.now() - (x.createdAt?.toMillis?.() || Date.now()); return x.type === 'mention' || (x.type === 'ticket' && age > 120000) || (x.type === 'forum' && age > 30 * 864e5); });
     if (old.length) {
       const b = writeBatch(db); old.slice(0, 400).forEach(d => b.delete(d.ref));
       b.commit().catch(() => {});
     }
-    INBOX.list = snap.docs.filter(d => d.data().type !== 'mention' && d.data().type !== 'ticket').map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+    FORUM.setNotes(snap.docs.filter(d => d.data().type === 'forum' && !old.includes(d)).map(d => { const [, sid, cid, pid] = String(d.data().open || '').split(':'); return { id: d.id, sid, cid, pid }; }));
+    renderUnread(); scheduleSidebar();
+    INBOX.list = snap.docs.filter(d => !['mention', 'ticket', 'forum'].includes(d.data().type)).map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
       .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     INBOX.ready = true;
     if (primed) {
       for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : d.type === 'forum' && d.open ? applyOpen(d.open) : goPage('inbox')));
+        if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -5440,11 +5444,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' || n.type === 'forum' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || n.type === 'forum') && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || n.type === 'forum') && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -8088,7 +8092,9 @@ function buildSiteAdmin() {
 /* =====================  Support-tickets (v1.2)  ===================== */
 const FORUM = createForum({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
-  canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch)
+  canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText,
+  clearNotes: (ids) => { for (const id of ids) deleteDoc(doc(db, 'notifications', id)).catch(() => {}); },
+  onChange: () => { renderUnread(); scheduleSidebar(); }
 });
 const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,

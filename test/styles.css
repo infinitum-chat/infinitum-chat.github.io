@@ -2780,3 +2780,5 @@ a.btn-ok { padding: 9px 14px; }
 .fo-newbtn, .fo-empty .btn-ok { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fo-newbtn span, .fo-empty .btn-ok span { display: inline-flex; }
 .fo-newbtn svg, .fo-empty .btn-ok svg { width: 16px; height: 16px; }
+/* v1.2.1: aantal nieuwe reacties op een post die je volgt (telt ook mee bij Servers) */
+.fo-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--k, #ff62d3); color: #fff; font-size: 12px; font-weight: 800; }
