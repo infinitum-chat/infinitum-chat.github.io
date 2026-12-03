@@ -2467,6 +2467,8 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .smap-thm { position: absolute; right: 54px; top: 10px; z-index: 6; width: min(240px, calc(100% - 70px)); display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #fff; color: #111; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
 .smap-thm[hidden] { display: none; }
 .smap-thm-btn { font-size: 18px; }
+.smap[data-map-theme="sat"] { background: #1c2a22; }
+.smap-tile.smap-ov { z-index: 1; }   /* Satelliet: plaatsnamen boven de luchtfoto */
 .smap-thm-h { font-size: 12px; padding: 2px 6px 4px; opacity: .7; }
 .smap-thm-o { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 9px; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .smap-thm-o:hover { background: #f1f3f5; }

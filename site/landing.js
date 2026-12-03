@@ -20,10 +20,15 @@ async function loadConfig() {
     try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return clean(await r.json()); }
     finally { clearTimeout(t); }
   };
-  try { const c = await get(PB_URL + '/api/site-info', 4500); try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} return c; } catch {}
-  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c) return clean(c); } catch {}
-  try { return await get('site/site.json', 4000); } catch {}
-  return clean({});
+  let c = null;
+  try { c = await get(PB_URL + '/api/site-info', 4500); try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} } catch {}
+  if (!c) { try { const x = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (x) c = clean(x); } catch {} }
+  // v1.1.10: site/site.json is de reserve, per link. Geeft de server (nog) geen link voor Windows of macOS, of is hij niet bereikbaar,
+  // dan gebruiken we die uit site.json (de vaste GitHub-links naar de nieuwste release). Een link uit Admin -> Downloads gaat altijd voor.
+  let fb = clean({});
+  if (!c || !c.windowsUrl || !c.macUrl) { try { fb = await get('site/site.json', 4000); } catch {} }
+  c = c || clean({});
+  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version };
 }
 
 const LABEL = { windows: 'Download voor Windows', mac: 'Download voor macOS' };
