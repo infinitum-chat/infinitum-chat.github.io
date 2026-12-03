@@ -5615,6 +5615,19 @@ function mapRouteUrl(lat, lng) {
   if (/Android/.test(ua)) return `geo:0,0?q=${la},${ln}`;
   return `https://www.openstreetmap.org/directions?to=${la}%2C${ln}`;
 }
+/* Stap 12: kaartthema's. Dezelfde OpenStreetMap-tegels, met een ander kleurfilter (geen extra kaartdienst, dus geen nieuwe verbindingen).
+   De keuze geldt per apparaat (localStorage). "Automatisch" volgt het thema van Infinitum: donker thema = donkere kaart. */
+const MAP_THEMES = [
+  { id: 'std', t: 'Standaard', d: 'De gewone OpenStreetMap-kaart.' },
+  { id: 'auto', t: 'Automatisch', d: 'Donker als Infinitum donker is, anders standaard.' },
+  { id: 'dark', t: 'Donker', d: 'Rustig voor je ogen, vooral \'s avonds.' },
+  { id: 'gray', t: 'Grijs', d: 'Zonder kleuren, zodat je vrienden opvallen.' },
+  { id: 'soft', t: 'Zacht', d: 'Lichte, gedempte kleuren.' }
+];
+const MAP_THEME_KEY = 'inf-map-theme';
+const mapThemeGet = () => { try { const v = localStorage.getItem(MAP_THEME_KEY); return MAP_THEMES.some(x => x.id === v) ? v : 'std'; } catch { return MAP.themeMem || 'std'; } };
+const mapThemeSet = (v) => { MAP.themeMem = v; try { localStorage.setItem(MAP_THEME_KEY, v); } catch {} };
+const mapThemeEff = (v) => v === 'auto' ? (document.documentElement.dataset.theme === 'light' ? 'std' : 'dark') : v;   // het thema dat echt getoond wordt
 function mapSlippy() {
   const T = 256, MINZ = 2, MAXZ = 18;
   let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0;
@@ -5622,9 +5635,20 @@ function mapSlippy() {
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
   const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
+  // stap 12: knop en keuzelijstje voor het kaartthema
+  const themeMenu = h('div', { class: 'smap-thm', hidden: true, role: 'radiogroup', 'aria-label': 'Kaartthema' });
+  const paintTheme = () => {
+    const cur = mapThemeGet();
+    el.dataset.mapTheme = mapThemeEff(cur);
+    themeMenu.replaceChildren(h('b', { class: 'smap-thm-h', text: 'Kaartthema' }), ...MAP_THEMES.map(x => h('button', { type: 'button', role: 'radio', 'aria-checked': String(x.id === cur), class: 'smap-thm-o' + (x.id === cur ? ' on' : ''),
+      onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))));
+  };
+  const themeBtn = mkBtn('◐', 'Kaartthema kiezen', () => { themeMenu.hidden = !themeMenu.hidden; if (!themeMenu.hidden) paintTheme(); });
+  themeBtn.setAttribute('aria-haspopup', 'true');
   const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
     tilesEl, placeEl, markEl, pickEl,
-    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2))),
+    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2)), themeBtn),
+    themeMenu,
     h('a', { class: 'smap-attr', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', text: '© OpenStreetMap-bijdragers' }));
   const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
   const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
@@ -5701,7 +5725,7 @@ function mapSlippy() {
   const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const mid = () => { const [a, b] = [...ptrs.values()], r = el.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
   let pinch0 = 0;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr')) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
   const onMove = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
@@ -5720,7 +5744,12 @@ function mapSlippy() {
   });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
   if (ro) ro.observe(el);
-  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); };
+  // stap 12: thema meteen toepassen; bij "Automatisch" meeveranderen als je het thema van Infinitum wisselt. Escape sluit het keuzelijstje.
+  paintTheme();
+  const themeObs = new MutationObserver(() => { if (mapThemeGet() === 'auto') el.dataset.mapTheme = mapThemeEff('auto'); });
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  themeMenu.addEventListener('keydown', e => { if (e.key === 'Escape') { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } });
+  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); };
   return { el, setMarkers, setPlaces, setPick, setView, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: ((lng + 540) % 360) - 180, z, w, ht }), moved: () => moved };
 }
 function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
