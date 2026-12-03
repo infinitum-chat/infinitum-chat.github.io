@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.1.8",
+  "version": "1.1.9",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -14,7 +14,8 @@
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "koffi": "^2.9.0"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -37,7 +38,8 @@
       "build/entitlements.mac.plist",
       "media.js",
       "shim.js",
-      "updates.js"
+      "updates.js",
+      "mac-location.js"
     ],
     "directories": {
       "buildResources": "build"
@@ -95,6 +97,7 @@
       },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
+      "x64ArchFiles": "**/node_modules/koffi/**",
       "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
