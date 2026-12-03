@@ -170,6 +170,8 @@ ipcMain.on('media-start', (e) => {
 ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
 // 1.1.7: de locatie-instellingen van het systeem openen (de site toont die knop als locatie niet lukt)
 const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' };
+// 1.1.10: positie op de Mac rechtstreeks van CoreLocation (zie mac-location.js); alleen voor de Infinitum-site
+ipcMain.handle('mac-location-get', (e, opts) => (process.platform === 'darwin' && mediaOk(e) ? macLocation.getPosition(opts) : { ok: false, code: 2, message: 'niet beschikbaar' }));
 ipcMain.on('open-location-settings', (e) => { const u = LOCATION_SETTINGS[process.platform]; if (mediaOk(e) && u) shell.openExternal(u).catch(() => {}); });
 app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
