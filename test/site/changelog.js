@@ -1,6 +1,13 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.2.1', title: 'Infinitum 1.2.1', items: [
+    { tag: 'nieuw', t: 'Ideeënkanaal: plaats een post met je idee, stem met duim omhoog of omlaag en reageer of stel een vraag aan de maker.' },
+    { tag: 'nieuw', t: 'Leesbewijzen in supporttickets.' },
+    { tag: 'verbeterd', t: 'Reacties op posts die je maakte of waarop je reageerde, zie je bij Servers, net als @vermeldingen.' },
+    { tag: 'verbeterd', t: 'Tickets en het ideeënkanaal hebben dezelfde chatwolken en typbalk als de gewone chat, met een rechtermuisknopmenu.' },
+    { tag: 'verbeterd', t: 'Op de homepage staat Openen in plaats van Downloaden als je de desktopapp al hebt.' }
+  ] },
   { v: 'v1.2', title: 'Infinitum 1.2', items: [
     { tag: 'nieuw', t: 'Kaart: deel je locatie met vrienden, maak eigen plaatsen en krijg een melding als een vriend aankomt.' },
     { tag: 'nieuw', t: 'Kaartthema\'s, waaronder een satellietkaart.' },
