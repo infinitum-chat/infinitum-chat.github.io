@@ -1,6 +1,15 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.2', title: 'Infinitum 1.2', items: [
+    { tag: 'nieuw', t: 'Kaart: deel je locatie met vrienden, maak eigen plaatsen en krijg een melding als een vriend aankomt.' },
+    { tag: 'nieuw', t: 'Kaartthema\'s, waaronder een satellietkaart.' },
+    { tag: 'nieuw', t: 'Sparks-quests voor de Kaart: aankomen bij een plaats en plaatsen aanmaken.' },
+    { tag: 'nieuw', t: 'Dubbelklikken opent overal hetzelfde menu als de rechtermuisknop.' },
+    { tag: 'verbeterd', t: 'Werd je genoemd (@) terwijl je offline was? Dan krijg je daar nu een melding van zodra je terug bent.' },
+    { tag: 'verbeterd', t: 'De Mac-app vraagt nu zelf om je locatie en vindt die ook.' },
+    { tag: 'fix', t: 'De downloadknoppen op de homepage werken weer.' }
+  ] },
   { v: 'v1.1', title: 'Infinitum 1.1', items: [
     { tag: 'nieuw', t: 'Infinitum-extensie voor Chrome, Edge en Brave: toon wat je afspeelt op Spotify, Apple Music en YouTube, ook in de browser.' },
     { tag: 'nieuw', t: 'Handleiding op de site, met uitleg over de desktopapp, de extensie en de muziekstatus.' },
