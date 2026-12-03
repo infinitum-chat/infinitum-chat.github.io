@@ -166,13 +166,19 @@ export function createVoice(X) {
   }
   // pb31: wacht tot de verbindingsgegevens van dit toestel klaar zijn. Met TURN (wantRelay) wachten we na GATHER_MS nog tot er een relay-kandidaat is
   // (max. GATHER_MAX_MS): een aanbod zonder die route werkt op strenge netwerken (mobiel internet) niet, en dat gaf de "soms lukt het niet".
+  // pb74: niet meer altijd 3,5 s wachten: klaar zodra de nodige routes er zijn (met TURN een relay-route, zonder een route via STUN) en er 0,4 s niets nieuws bijkwam.
   const gathered = (pc, wantRelay) => new Promise(res => {
     if (pc.iceGatheringState === 'complete') return res();
-    const t0 = Date.now(); let iv = 0;
+    const t0 = Date.now(); let iv = 0, lastN = -1, lastAt = t0;
     const done = () => { clearInterval(iv); pc.removeEventListener('icegatheringstatechange', on); res(); };
     const on = () => { if (pc.iceGatheringState === 'complete') done(); };
-    const hasRelay = () => / typ relay/.test((pc.localDescription && pc.localDescription.sdp) || '');
-    iv = setInterval(() => { const el = Date.now() - t0; if (pc.iceGatheringState === 'complete' || (el >= GATHER_MS && (!wantRelay || hasRelay())) || el >= GATHER_MAX_MS) done(); }, 150);
+    iv = setInterval(() => {
+      const now = Date.now(), el = now - t0, sdp = (pc.localDescription && pc.localDescription.sdp) || '';
+      const n = (sdp.match(/a=candidate:/g) || []).length;
+      if (n !== lastN) { lastN = n; lastAt = now; }
+      const enough = wantRelay ? / typ relay/.test(sdp) : / typ srflx/.test(sdp);
+      if (pc.iceGatheringState === 'complete' || (enough && now - lastAt >= 400) || el >= (wantRelay ? GATHER_MAX_MS : GATHER_MS)) done();
+    }, 100);
     pc.addEventListener('icegatheringstatechange', on);
   });
   // v0.28: de microfoon komt uit audio-fx.js (ruisonderdrukking, gevoeligheid, volume; instelbaar bij Instellingen -> Spraak & geluid)

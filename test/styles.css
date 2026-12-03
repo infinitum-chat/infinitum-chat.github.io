@@ -2437,6 +2437,10 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .map-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
 .map-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .map-status { display: flex; flex-direction: column; gap: 4px; }
 .map-err { margin: 0; color: #ff7a8a; font-size: 13.5px; }
+/* stap 10: Admin -> Kaart, gebruiksinzicht */
+.mapa-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; margin: 0; font-size: 14px; }
+.mapa-dl dt { opacity: .8; min-width: 0; } .mapa-dl dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.mapa-pg { display: flex; flex-direction: column; gap: 14px; max-width: 760px; } .mapa-pg .map-err[hidden] { display: none; }
 
 /* Kaart stap 3: kaartweergave, markers, vriendenlijst */
 .map-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -2455,6 +2459,30 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .smap-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
 .smap-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .25); background: #fff; color: #111; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 .smap-btn:hover { background: #f1f3f5; }
+/* stap 12: kaartthema's (alleen een kleurfilter op de tegels; markers en plaatsen blijven zoals ze zijn) */
+.smap[data-map-theme="dark"] .smap-tiles { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7); }
+.smap[data-map-theme="dark"] { background: #1b2027; }
+.smap[data-map-theme="gray"] .smap-tiles { filter: grayscale(1) contrast(.95) brightness(1.03); }
+.smap[data-map-theme="soft"] .smap-tiles { filter: saturate(.55) brightness(1.06) contrast(.92); }
+.smap-thm { position: absolute; right: 54px; top: 10px; z-index: 6; width: min(240px, calc(100% - 70px)); display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #fff; color: #111; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.smap-thm[hidden] { display: none; }
+.smap-thm-btn { font-size: 18px; }
+.smap[data-map-theme="sat"] { background: #1c2a22; }
+.smap-tile.smap-ov { z-index: 1; }   /* Satelliet: plaatsnamen boven de luchtfoto */
+.smap-thm-h { font-size: 12px; padding: 2px 6px 4px; opacity: .7; }
+.smap-thm-o { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border: 1px solid transparent; border-radius: 9px; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.smap-thm-o:hover { background: #f1f3f5; }
+.smap-thm-o.on { border-color: #5a78ff; background: rgba(90, 120, 255, .08); }
+.smap-thm-o span { font-size: 13.5px; font-weight: 600; } .smap-thm-o small { font-size: 11.5px; opacity: .7; }
+/* v1.2: het themamenu past op kleine schermen: niet hoger dan de kaart, en dan scrollen (ook met je vinger) */
+.smap-thm { max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; box-sizing: border-box; }
+.smap-thm-o { flex-shrink: 0; }
+/* v1.2: Infinitum op donker = donkere knoppen en een donker menu op de kaart */
+:root:not([data-theme="light"]) .smap-btn { background: #1f2430; color: #e9ecf5; border-color: rgba(255, 255, 255, .14); box-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
+:root:not([data-theme="light"]) .smap-btn:hover { background: #2a3040; }
+:root:not([data-theme="light"]) .smap-thm { background: #1a1f2a; color: #e9ecf5; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
+:root:not([data-theme="light"]) .smap-thm-o:hover { background: rgba(255, 255, 255, .07); }
+:root:not([data-theme="light"]) .smap-thm-o.on { border-color: #7b93ff; background: rgba(123, 147, 255, .14); }
 .smap-attr { position: absolute; right: 0; bottom: 0; z-index: 5; padding: 2px 8px; background: rgba(255, 255, 255, .8); color: #333; font-size: 11px; text-decoration: none; border-top-left-radius: 8px; }
 .map-sel { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .map-sel-t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 140px; } .map-sel-t small { opacity: .7; }
@@ -2465,6 +2493,55 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .map-fr-who:disabled { cursor: default; opacity: 1; }
 .map-fr-t { display: flex; flex-direction: column; min-width: 0; } .map-fr-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .map-fr-t small { opacity: .7; }
 .map-fr-sw { flex: none; }
+/* Kaart stap 4: met wie delen (vier opties, lijsten) */
+.map-modes { display: flex; flex-direction: column; gap: 4px; }
+.map-mode { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; cursor: pointer; min-width: 0; }
+.map-mode:hover { background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.map-mode.on { border-color: var(--line); background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.map-mode > input { margin-top: 3px; flex: none; }
+.map-mode .item-text b { white-space: normal; }
+.map-mode .item-text small { white-space: normal; overflow: visible; text-overflow: clip; }
+.map-sum { font-weight: 600; }
+.map-people, .map-lists, .map-ed { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.map-ls { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.map-ls:last-child { border-bottom: 0; }
+.map-ed-m { align-items: center; padding: 4px 6px; }
+.map-ed .inp { margin: 0; width: 100%; box-sizing: border-box; }
+/* Kaart stap 4 (rest): nauwkeurigheid per persoon en "Stop alles nu" */
+.map-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 10px; padding: 10px 12px; border: 1px solid rgba(255, 77, 94, .35); border-radius: 12px; background: rgba(255, 77, 94, .06); }
+.map-stop small { opacity: .75; }
+.map-prec { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.map-pr-def { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.map-pr-def .item-text { flex: 1 1 140px; min-width: 0; } .map-pr-def .item-text small { display: block; opacity: .7; white-space: normal; }
+select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding: 8px 10px; font-size: 13px; flex: 0 1 190px; }
+.map-ls > select.map-psel { flex: none; width: 100%; max-width: none; }
+.map-pr-row .map-fr-who { cursor: default; }
+:root[data-theme="light"] select.map-psel { color-scheme: light; color: var(--text); }
+.map-rb-stop { color: #ff7b8e; }
+.map-rb-stop:hover { background: rgba(255, 77, 94, .18); color: #ff8aa0; }
+.map-rb-stop:disabled { opacity: .55; cursor: default; }
+:root[data-theme="light"] .map-rb-stop { color: #c4243c; } :root[data-theme="light"] .map-rb-stop:hover { color: #a81c32; }
+:root[data-theme="light"] .map-stop { border-color: rgba(196, 36, 60, .35); background: rgba(196, 36, 60, .06); }
+/* Kaart stap 6: plaatsen (je eigen plaatsen als cirkel op je kaart, het richtkruis om een plek te kiezen) */
+.smap-places { position: absolute; inset: 0; pointer-events: none; }
+.smap-pl { position: absolute; left: 0; top: 0; will-change: transform; }
+.smap-pl-c { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(255, 138, 30, .95); background: rgba(255, 160, 60, .13); box-sizing: border-box; }
+.smap-pl-l { position: absolute; left: 0; top: 0; max-width: 140px; padding: 1px 7px; border-radius: 9px; background: rgba(150, 70, 0, .9); color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smap-pl.draft .smap-pl-c { border-style: solid; border-color: #ff4fa8; background: rgba(255, 79, 168, .14); }
+.smap-pl.draft .smap-pl-l { background: rgba(170, 20, 100, .92); }
+.smap-pick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.smap-pick[hidden] { display: none; }
+.smap-pick-r { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ff4fa8; background: rgba(255, 79, 168, .14); box-sizing: border-box; }
+.smap-pick-x::before, .smap-pick-x::after { content: ""; position: absolute; left: 0; top: 0; background: #ff4fa8; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); }
+.smap-pick-x::before { width: 30px; height: 2px; transform: translate(-50%, -50%); }
+.smap-pick-x::after { width: 2px; height: 30px; transform: translate(-50%, -50%); }
+.smap.picking { cursor: move; }
+.map-pick { border-color: rgba(255, 79, 168, .55); }
+.map-pl { gap: 4px; }
+.map-pl > .item-text b { white-space: normal; } .map-pl > .item-text small { display: block; opacity: .7; white-space: normal; }
+.map-pl-sh { align-self: stretch; align-items: center; padding: 4px 6px; }
+.map-pl-sh > input { margin-top: 0; }
+.map-ed select.map-psel { flex: 0 0 auto; width: auto; }
 @media (max-width: 800px) { .smap { height: 300px; } }
 
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak, links een balk met knopjes die zijbalken over de kaart uitklappen */
@@ -2562,3 +2639,70 @@ a.btn-ok, a.ghost { display: inline-flex; align-items: center; justify-content: 
 a.btn-ok { padding: 9px 14px; }
 .lfm-steps { margin: 10px 0 0; padding-left: 28px; }
 .lfm-steps li + li { margin-top: 4px; }
+
+/* Kaart stap 7: aankomst- en vertrekmeldingen (paneel Meldingen) */
+.map-h4 { margin: 16px 0 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; opacity: .75; }
+.map-w { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.map-w .item-text { flex: 1 1 150px; min-width: 0; }
+.map-w .item-text b, .map-w .item-text small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.map-w .map-acts { flex: 0 0 auto; margin: 0; }
+.map-wreq .map-pr-def { align-items: center; }
+.map-rb { position: relative; }
+.map-rb-n { position: absolute; top: 3px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; pointer-events: none; }
+.map-rb-n[hidden] { display: none; }
+.map-rail { max-height: calc(100% - 20px); overflow-y: auto; scrollbar-width: none; }
+
+/* ---------- v1.2: support-tickets (ticketkanaal) ---------- */
+.tk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(230px, 300px) 1fr; }
+.tk-side { min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.tk-intro { padding: 14px; border: 1px solid var(--line); border-radius: var(--rb); background: rgba(124, 92, 255, .08); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.tk-intro p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.tk-intro .btn-ok span { display: inline-flex; vertical-align: -3px; }
+.tk-intro .btn-ok svg { width: 16px; height: 16px; }
+.tk-group { display: flex; flex-direction: column; gap: 6px; }
+.tk-gh { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 0 4px; }
+.tk-item { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 11px; border: 1px solid transparent; background: rgba(127, 127, 127, .07); color: inherit; font: inherit; cursor: pointer; }
+.tk-item:hover { background: rgba(127, 127, 127, .13); }
+.tk-item.on { border-color: var(--p); background: rgba(124, 92, 255, .14); }
+.tk-item-top { display: flex; align-items: center; gap: 8px; }
+.tk-item-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-item small { color: var(--muted); font-size: 12px; }
+.tk-last { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-item.new b { color: var(--text); }
+.tk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); flex-shrink: 0; }
+.tk-none { color: var(--muted); font-size: 13.5px; margin: 0; padding: 0 4px; }
+.tk-main { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.tk-empty { display: flex; flex-direction: column; align-items: center; }
+.tk-big svg { width: 54px; height: 54px; opacity: .6; }
+.tk-th { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tk-th h3 { margin: 0; font-size: 16.5px; overflow-wrap: anywhere; }
+.tk-th small { color: var(--muted); }
+.tk-th .grow { flex: 1; min-width: 160px; }
+.tk-back { display: none; }
+.tk-th-acts { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.tk-thread { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tk-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tk-msg { display: flex; gap: 10px; align-items: flex-start; max-width: 720px; }
+.tk-msg.own { align-self: flex-end; flex-direction: row-reverse; }
+.tk-bub { padding: 9px 12px; border-radius: 14px; background: rgba(127, 127, 127, .1); min-width: 0; }
+.tk-msg.own .tk-bub { background: rgba(124, 92, 255, .18); }
+.tk-meta { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.tk-meta small { color: var(--muted); font-size: 11.5px; }
+.tk-team { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; background: rgba(56, 189, 248, .18); color: var(--c); }
+.tk-txt { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.tk-compose { display: flex; gap: 8px; align-items: flex-end; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.tk-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 160px; }
+.tk-send svg { width: 20px; height: 20px; }
+.tk-new { padding: 0 0 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.tk-new > :not(.tk-th) { margin-left: 16px; margin-right: 16px; max-width: 640px; }
+.tk-new textarea { resize: vertical; }
+.tk-acts { display: flex; justify-content: flex-end; }
+@media (max-width: 800px) {
+  .tk { grid-template-columns: 1fr; }
+  .tk-side { border-right: 0; }
+  .tk.has-sel .tk-side { display: none; }
+  .tk:not(.has-sel) .tk-main { display: none; }
+  .tk-back { display: inline-flex; }
+  .tk-th .grow { min-width: 0; flex: 1 1 0; }
+  .tk-th-acts { width: 100%; justify-content: flex-start; padding-left: 48px; }
+}

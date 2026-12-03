@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="nl">
 <head>
+  <meta name="robots" content="noindex, nofollow">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#050816">
@@ -14,7 +15,7 @@
   <title>Infinitum</title>
   <script>
     /* de app staat op /web (zonder schuine streep: dan kloppen alle relatieve paden zoals assets/ en js/) */
-    if (location.pathname === '/web/') location.replace('/web' + location.search + location.hash);
+    if (/\/web\/$/.test(location.pathname)) location.replace(location.pathname.replace(/\/$/, '') + location.search + location.hash);   // test: werkt ook onder /test/web/
   </script>
   <script>
     /* thema + achtergrond meteen toepassen (voorkomt een flits bij het laden) */
@@ -34,8 +35,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1.1.0">
-  <script type="module" src="js/app.js?v=1.1.0"></script>
+  <link rel="stylesheet" href="styles.css?v=1.2.3">
+  <script type="module" src="js/app.js?v=1.2.4"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->

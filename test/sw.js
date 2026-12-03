@@ -1,8 +1,8 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v1.1-pb69';
+const VERSION = 'infinitum-test-v1.2-pb84';   // testversie (/test): eigen cachenaam
 const SHELL = [
-  './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css', 'site/landing.js', 'site/changelog.js?v=2', 'handleiding.html', 'site/site.json', 'styles.css?v=1.1.0',
-  'js/app.js?v=1.1.0', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.0.19', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.0.19', 'js/lastfm.js?v=1.1.0', 'js/call.js?v=1.0.20', 'js/pip.js?v=1.0.19', 'js/fs-idle.js?v=1.0.19', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.0.19', 'js/voice.js?v=1.0.20', 'js/volume.js?v=1.0.19', 'js/audio-fx.js?v=1.0.19', 'js/audio-settings.js?v=1.0.19', 'js/fx/gate-worklet.js?v=1.0.19', 'js/fx/rnnoise-worklet.js?v=1.0.19', 'js/fx/rnnoise.wasm?v=1.0.19', 'js/fx/rnnoise_simd.wasm?v=1.0.19', 'js/emoji.js?v=1.0.19', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',
+  './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css', 'site/landing.js', 'site/changelog.js?v=5', 'handleiding.html', 'site/site.json', 'styles.css?v=1.2.3',
+  'js/app.js?v=1.2.4', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.2.3', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.0.19', 'js/lastfm.js?v=1.1.2', 'js/call.js?v=1.1.7', 'js/pip.js?v=1.0.19', 'js/fs-idle.js?v=1.0.19', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.0.19', 'js/voice.js?v=1.1.7', 'js/tickets.js?v=1.2.3', 'js/volume.js?v=1.0.19', 'js/audio-fx.js?v=1.0.19', 'js/audio-settings.js?v=1.0.19', 'js/fx/gate-worklet.js?v=1.0.19', 'js/fx/rnnoise-worklet.js?v=1.0.19', 'js/fx/rnnoise.wasm?v=1.0.19', 'js/fx/rnnoise_simd.wasm?v=1.0.19', 'js/emoji.js?v=1.0.19', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',
   'manifest.webmanifest',
   'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg',
   'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg', 'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
   if (same) {
     e.respondWith(
       fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) { const c = res.clone(); caches.open(VERSION).then((ch) => ch.put(req, c)); } return res; })   // v1.0.45: 'no-cache' = altijd bij de server nagaan of er iets nieuws is, dus ook op een telefoon (zonder Ctrl+Shift+R) nooit een oude versie uit de HTTP-cache van de browser
-        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match(/^\/web(\.html)?$/.test(url.pathname) ? 'web.html' : 'index.html') : undefined)))
+        .catch(() => caches.match(req).then((r) => r || (req.mode === 'navigate' ? caches.match(/\/web(\.html)?$/.test(url.pathname) ? 'web.html' : 'index.html') : undefined)))
     );
     return;
   }
