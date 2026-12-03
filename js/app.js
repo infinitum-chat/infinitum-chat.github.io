@@ -5275,7 +5275,7 @@ async function mapLoad(force) {
   MAP.busy = true;
   try { MAP.st = await pbCall('/api/map-me', { action: 'get', dev: deviceId() }); MAP.err = ''; }
   catch (e) { MAP.err = e?.message || 'Laden mislukt.'; }
-  MAP.busy = false; mapPaint();
+  MAP.busy = false; mapPaint(true);
   if (MAP.st && MAP.st.open && MAP.st.enabled) mapOvLoad();
 }
 async function mapAct(action, extra) {
@@ -5353,17 +5353,23 @@ const MAP_PANELS = [
   { id: 'places', label: 'Plaatsen', ic: MAPI.places },
   { id: 'privacy', label: 'Privacy', ic: I.lock }
 ];
+/* pb75: typ je in een tekstveld in de zijbalk (naam van een plaats of lijst), dan bouwt een verversing op de achtergrond (posities van vrienden,
+   elke 30 s) de zijbalk NIET opnieuw op. Anders werd het veld waarin je typt vervangen: op een telefoon klapte het toetsenbord dan weg of knipperde het.
+   De verversing wordt ingehaald zodra je het veld verlaat. De kaart zelf (markers) wordt wel meteen bijgewerkt. */
+const mapTyping = () => { const a = document.activeElement; return !!a && !!mapDrawer && mapDrawer.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|email|url|tel|number|)$/i.test(a.getAttribute('type') || ''))); };
 function mapToggle(id) { MAP.pick = false; MAP.panel = !id || MAP.panel === id ? null : id; mapPaint(); }
-function mapPaint() {
+function mapPaint(bg) {
   if (!mapBox || !mapBox.isConnected) return;
   const gate = mapGate();   // uitleg / laden / niet beschikbaar: dan staat de zijbalk altijd open en zijn de knopjes weg
   if (gate) MAP.pick = false;
   const open = !!gate || !!MAP.panel;
+  const hold = bg === true && open && !gate && mapTyping();   // pb75: achtergrondverversing tijdens het typen: zijbalk laten staan (zie mapTyping)
+  MAP.dirty = hold;
   mapBox.classList.toggle('gated', !!gate);
   mapBox.toggleAttribute('data-panel', open);
   for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
   mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;   // eerst open (niet meer inert), anders kan een veld erin de focus niet krijgen
-  if (open) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
+  if (open && !hold) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
     const sc = mapDrawer.scrollTop;
     const ae = document.activeElement, fk = MAP.focusFk || (ae && mapDrawer.contains(ae) && ae.dataset ? ae.dataset.fk || '' : '');   // een veld in de zijbalk houdt de focus (en wat je typte) bij een verversing
     const fsel = ae && ae.dataset && ae.dataset.fk === fk && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
@@ -5528,7 +5534,7 @@ async function mapRefRun() {
   try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; }
   catch (e) { if (e && e.status === 403) await mapRefOff(null); /* niet (meer) toegestaan: uit en stil; andere fouten (geen verbinding): stil, volgende keer opnieuw */ }
   MAPR.busy = false;
-  if (mapBox && mapBox.isConnected) { mapPaint(); if (MAP.st && MAP.st.enabled) mapOvLoad(); }
+  if (mapBox && mapBox.isConnected) { mapPaint(true); if (MAP.st && MAP.st.enabled) mapOvLoad(); }
 }
 /* Een keuze in het scherm: aanzetten test eerst of dit apparaat echt een locatie kan geven, vraagt de browser om toestemming, meldt het apparaat aan bij de server en deelt meteen een eerste positie. */
 async function mapRefSet(patch) {
@@ -5735,7 +5741,7 @@ async function mapOvLoad() {
   MAP.ovBusy = true;
   try { MAP.ov = await pbCall('/api/map-me', { action: 'overview' }); MAP.ovErr = ''; loadProfiles(MAP.ov.friends.map(f => f.uid)); }
   catch (e) { MAP.ovErr = e?.message || 'Je vrienden laden mislukte.'; }
-  MAP.ovBusy = false; mapPaint();
+  MAP.ovBusy = false; mapPaint(true);
 }
 async function mapAllow(uid, on) {
   const f = MAP.ov && MAP.ov.friends.find(x => x.uid === uid);
@@ -6131,6 +6137,7 @@ function renderMap() {
     h('span', { class: 'map-rb-ic', html: MAPI.stop }), h('span', { class: 'map-rb-t', text: 'Stop' }));
   rail.append(mapStopBtn);
   mapDrawer = h('aside', { class: 'panel map-drawer', 'aria-label': 'Kaart-zijbalk' });
+  mapDrawer.addEventListener('focusout', () => setTimeout(() => { if (MAP.dirty && !mapTyping()) mapPaint(); }, 0));   // pb75: een uitgestelde verversing inhalen
   mapChipEl = h('div', { class: 'map-chipwrap' });
   mapCardEl = h('div', { class: 'map-cardwrap' });
   mapBox = h('div', { class: 'pane mappg mapfull' }, h('div', { class: 'map-stage' }, MAP.gm.el), rail, mapChipEl, mapCardEl, mapDrawer);
@@ -6139,7 +6146,7 @@ function renderMap() {
   mapPaint(); mapLoad(true);
   if (!MAP.tick) MAP.tick = setInterval(() => {   // "x min geleden" en het verlopen bijhouden zolang de pagina open staat
     if (!mapBox || !mapBox.isConnected) { clearInterval(MAP.tick); MAP.tick = 0; return; }
-    if (MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); else if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint();
+    if (MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); else if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint(true);
   }, 30000);
 }
 
