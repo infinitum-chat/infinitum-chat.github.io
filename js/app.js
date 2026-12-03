@@ -586,6 +586,7 @@ function startListeners() {
   // Kaart-schakelaar: config/map { modOnly } (standaard true = alleen moderators; false = iedereen). Alleen PocketBase.
   S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
     MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    MAP.cfg = s.exists() ? s.data() : {};   // stap 10: ook de limieten (ttlH, minEvery) uit Admin -> Kaart
     renderTabs();
     if (S.tab === 'map' && !mapVisible()) setTab('dms');
     mapRefInit();   // stap 5: automatisch verversen starten (of stoppen als Kaart dicht is)
@@ -5428,7 +5429,7 @@ function mapPanelBody(id) {
     return [
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
-        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
+        h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na ' + mapHours(mapTtlH()) + ' automatisch gewist.' }),
         h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en hoe precies (exact, ongeveer of alleen de stad), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je plaatsen (naam, midden en straal) staan ook op de server, want daar wordt bepaald of je bij een plaats bent. Alleen jij ziet ze. Deel je een plaats, dan krijgt een vriend alleen de naam, alleen als je daar nu bent en alleen als hij je exact ziet. De plek en de straal krijgt hij nooit.' }),
         h('p', { class: 'cl-d', text: 'Extra\'s (standaard uit): staat Batterij aan, dan bewaren we bij je laatste positie het batterijniveau (afgerond op 5%) en of je oplaadt. Staan Onderweg of Stil sinds aan, dan alleen of je bij de laatste meting onderweg was en sinds wanneer je stilstaat, geen eerdere posities. Het verdwijnt met je positie.' }),
@@ -5477,6 +5478,9 @@ function mapMePanel(st) {
      neemt automatische posities alleen van die apparaten aan en begrenst ze tot eens per minuut. Wis je je positie of stop je alles, dan stopt het automatisch verversen overal.
    - De keuze staat in localStorage (per apparaat en per account); de server kent alleen het willekeurige apparaat-id. */
 const MAP_EVERY = [0, 5, 15, 30, 60];
+// stap 10: de limieten uit Admin -> Kaart (de server stuurt ze mee in je status; anders uit config/map)
+const mapTtlH = () => { const t = MAP.st && MAP.st.ttl_ms; return t > 0 ? Math.max(1, Math.round(t / 3600000)) : mapCfgLim().ttlH; };
+const mapMinEvery = () => { const m = MAP.st && MAP.st.min_every_min; return MAP_MIN_EVERY.includes(m) ? m : mapCfgLim().minEvery; };
 const MAPR = { busy: false, last: 0, fails: 0, timer: 0, mem: {} };
 const mapIsPhone = () => { const ua = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); };
 const mapRefKey = () => 'infinitum-map-refresh-' + (S.me ? S.me.uid : '');
@@ -5523,7 +5527,7 @@ async function mapRefTick(onOpen) {
   if (!MAP.st) { await mapLoad(); if (!MAP.st || !mapRefWanted()) return; }
   if (!MAP.st.open || !MAP.st.enabled || !MAP.st.auto) { mapRefSave({ every: 0, open: false }); mapRefArm(); mapPaint(); return; }   // de server weet er niet (meer) van: ergens gewist of gestopt
   const c = mapRefCfg(), ref = Math.max(MAPR.last, MAP.st.position ? MAP.st.position.ts : 0);
-  const due = c.every > 0 && (!MAP.st.position || now - ref >= c.every * 60000);
+  const due = c.every > 0 && (!MAP.st.position || now - ref >= Math.max(c.every, mapMinEvery()) * 60000);   // stap 10: nooit vaker dan Admin -> Kaart toestaat
   if (!(onOpen && c.open) && !due) return;
   await mapRefRun();
 }
@@ -5581,12 +5585,13 @@ async function mapRefSet(patch) {
 function mapRefBox(st) {
   const c = mapRefCfg(), phone = mapIsPhone(), blocked = !mapLocOk() && c.works === false, busy = MAP.busy || MAP.geo || MAPR.busy;
   const every = MAP_EVERY.map(m => {
-    const r = h('input', { type: 'radio', name: 'map-every', value: String(m), disabled: busy || (blocked && m > 0), 'data-fk': 'ref-every-' + m });
+    const tooFast = m > 0 && m < mapMinEvery();   // stap 10: sneller dan Admin -> Kaart toestaat
+    const r = h('input', { type: 'radio', name: 'map-every', value: String(m), disabled: busy || (blocked && m > 0) || tooFast, 'data-fk': 'ref-every-' + m });
     r.checked = c.every === m;
     r.addEventListener('change', () => mapRefSet({ every: m }));
     return h('label', { class: 'map-mode' + (c.every === m ? ' on' : '') }, r, h('span', { class: 'item-text' },
       h('b', { text: m === 0 ? 'Handmatig' : 'Elke ' + m + ' minuten' }),
-      m === 0 ? h('small', { text: 'Alleen als je zelf op de knop drukt.' }) : null));
+      m === 0 ? h('small', { text: 'Alleen als je zelf op de knop drukt.' }) : tooFast ? h('small', { text: 'Niet beschikbaar: hooguit elke ' + mapMins(mapMinEvery()) + '.' }) : null));
   });
   const ob = h('input', { type: 'checkbox', disabled: busy || blocked, 'data-fk': 'ref-open' }); ob.checked = c.open;
   ob.addEventListener('change', () => mapRefSet({ open: ob.checked }));
@@ -5603,7 +5608,7 @@ function mapRefBox(st) {
     blocked ? mapDeskFix() : null,
     blocked ? h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Opnieuw testen', onclick: () => { mapRefSave({ works: null }); mapPaint(); } })) : null,
     !phone && !blocked ? h('p', { class: 'hint', text: 'Op een computer werkt dit alleen als hij je locatie echt kan bepalen, meestal een laptop met wifi of gps. Dat testen we meteen als je het aanzet.' }) : null,
-    h('p', { class: 'hint', text: (phone ? 'Dit werkt alleen als de app open en zichtbaar is: is het scherm uit of de app dicht, dan wordt er niets bijgewerkt. ' : 'Dit werkt alleen zolang Infinitum open staat en je online bent. ') + 'Je positie blijft 2 uur staan en wordt bij elke verversing vervangen. De server neemt hooguit eens per minuut een nieuwe positie aan. Je positie wissen of alles stoppen zet het automatisch verversen overal uit.' }));
+    h('p', { class: 'hint', text: (phone ? 'Dit werkt alleen als de app open en zichtbaar is: is het scherm uit of de app dicht, dan wordt er niets bijgewerkt. ' : 'Dit werkt alleen zolang Infinitum open staat en je online bent. ') + 'Je positie blijft ' + mapHours(mapTtlH()) + ' staan en wordt bij elke verversing vervangen. De server neemt hooguit eens per ' + (mapMinEvery() === 1 ? 'minuut' : mapMins(mapMinEvery())) + ' een nieuwe positie aan. Je positie wissen of alles stoppen zet het automatisch verversen overal uit.' }));
 }
 
 /* Stap 3: kaart met vrienden. Een eigen, kleine kaartweergave (geen bibliotheek): OpenStreetMap-tegels, slepen, in- en uitzoomen (knoppen, scrollwiel, twee vingers) en markers met avatars.
@@ -5615,6 +5620,19 @@ function mapRouteUrl(lat, lng) {
   if (/Android/.test(ua)) return `geo:0,0?q=${la},${ln}`;
   return `https://www.openstreetmap.org/directions?to=${la}%2C${ln}`;
 }
+/* Stap 12: kaartthema's. Dezelfde OpenStreetMap-tegels, met een ander kleurfilter (geen extra kaartdienst, dus geen nieuwe verbindingen).
+   De keuze geldt per apparaat (localStorage). "Automatisch" volgt het thema van Infinitum: donker thema = donkere kaart. */
+const MAP_THEMES = [
+  { id: 'std', t: 'Standaard', d: 'De gewone OpenStreetMap-kaart.' },
+  { id: 'auto', t: 'Automatisch', d: 'Donker als Infinitum donker is, anders standaard.' },
+  { id: 'dark', t: 'Donker', d: 'Rustig voor je ogen, vooral \'s avonds.' },
+  { id: 'gray', t: 'Grijs', d: 'Zonder kleuren, zodat je vrienden opvallen.' },
+  { id: 'soft', t: 'Zacht', d: 'Lichte, gedempte kleuren.' }
+];
+const MAP_THEME_KEY = 'inf-map-theme';
+const mapThemeGet = () => { try { const v = localStorage.getItem(MAP_THEME_KEY); return MAP_THEMES.some(x => x.id === v) ? v : 'std'; } catch { return MAP.themeMem || 'std'; } };
+const mapThemeSet = (v) => { MAP.themeMem = v; try { localStorage.setItem(MAP_THEME_KEY, v); } catch {} };
+const mapThemeEff = (v) => v === 'auto' ? (document.documentElement.dataset.theme === 'light' ? 'std' : 'dark') : v;   // het thema dat echt getoond wordt
 function mapSlippy() {
   const T = 256, MINZ = 2, MAXZ = 18;
   let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0;
@@ -5622,9 +5640,20 @@ function mapSlippy() {
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
   const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
+  // stap 12: knop en keuzelijstje voor het kaartthema
+  const themeMenu = h('div', { class: 'smap-thm', hidden: true, role: 'menu', 'aria-label': 'Kaartthema' });
+  const paintTheme = () => {
+    const cur = mapThemeGet();
+    el.dataset.mapTheme = mapThemeEff(cur);
+    themeMenu.replaceChildren(h('b', { class: 'smap-thm-h', text: 'Kaartthema' }), ...MAP_THEMES.map(x => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x.id === cur), class: 'smap-thm-o' + (x.id === cur ? ' on' : ''),
+      onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))));
+  };
+  const themeBtn = mkBtn('◐', 'Kaartthema kiezen', () => { themeMenu.hidden = !themeMenu.hidden; if (!themeMenu.hidden) paintTheme(); });
+  themeBtn.setAttribute('aria-haspopup', 'true'); themeBtn.classList.add('smap-thm-btn');
   const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
     tilesEl, placeEl, markEl, pickEl,
-    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2))),
+    h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2)), themeBtn),
+    themeMenu,
     h('a', { class: 'smap-attr', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', text: '© OpenStreetMap-bijdragers' }));
   const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
   const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
@@ -5701,7 +5730,7 @@ function mapSlippy() {
   const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const mid = () => { const [a, b] = [...ptrs.values()], r = el.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
   let pinch0 = 0;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr')) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
   const onMove = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
@@ -5720,7 +5749,12 @@ function mapSlippy() {
   });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
   if (ro) ro.observe(el);
-  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); };
+  // stap 12: thema meteen toepassen; bij "Automatisch" meeveranderen als je het thema van Infinitum wisselt. Escape sluit het keuzelijstje.
+  paintTheme();
+  const themeObs = new MutationObserver(() => { if (mapThemeGet() === 'auto') el.dataset.mapTheme = mapThemeEff('auto'); });
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape' && !themeMenu.hidden) { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } }, true);   // ook als de focus op de knop staat
+  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); };
   return { el, setMarkers, setPlaces, setPick, setView, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: ((lng + 540) % 360) - 180, z, w, ht }), moved: () => moved };
 }
 function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
@@ -6329,7 +6363,7 @@ function renderMap() {
 }
 
 // Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
-function buildMapAdmin() {
+function buildMapSwitch() {
   const box = h('div', { class: 'panel' });
   let saving = false;
   const paint = () => {
@@ -6357,6 +6391,81 @@ function buildMapAdmin() {
   MAP.subs.add(paint);
   paint();
   return box;
+}
+
+/* Stap 10: Admin -> Kaart. Naast de schakelaar: limieten (bewaartijd en minimale verversing), gebruiksinzicht (alleen aantallen) en "Wis alle posities".
+   Alles via POST /api/map-admin (alleen moderators); de server controleert de waarden zelf ook. */
+const MAP_TTL_H = [1, 2, 3, 4, 6, 8, 12, 24];
+const MAP_MIN_EVERY = [1, 5, 15, 30, 60];
+const MAPA = { stats: null, err: '', busy: false };
+const mapCfgLim = () => {
+  const c = MAP.cfg || {};
+  return { ttlH: Number.isInteger(c.ttlH) && c.ttlH >= 1 && c.ttlH <= 24 ? c.ttlH : 2, minEvery: MAP_MIN_EVERY.includes(c.minEvery) ? c.minEvery : 1 };
+};
+const mapHours = (n) => n === 1 ? '1 uur' : n + ' uur';
+const mapMins = (n) => n === 1 ? '1 minuut' : n + ' minuten';
+function buildMapAdmin() {
+  if (BACKEND !== 'pocketbase') return buildMapSwitch();
+  const limBox = h('div', { class: 'panel map-pnl' }), statBox = h('div', { class: 'panel map-pnl' }), wipeBox = h('div', { class: 'panel map-pnl' });
+  const call = async (body) => {
+    MAPA.busy = true; MAPA.err = ''; paint();
+    let r = null;
+    try { r = await pbCall('/api/map-admin', body); if (r && r.stats) MAPA.stats = r.stats; else if (r && body.action === 'stats') MAPA.stats = r; }
+    catch (e) { MAPA.err = e?.message || 'Dat lukte niet.'; }
+    MAPA.busy = false; paint();
+    return r;
+  };
+  const paintLimits = () => {
+    const cur = mapCfgLim();
+    const ttl = h('select', { class: 'inp', 'aria-label': 'Bewaartijd', disabled: MAPA.busy }, ...MAP_TTL_H.map(n => h('option', { value: String(n), text: mapHours(n) + (n === 2 ? ' (standaard)' : '') })));
+    ttl.value = String(MAP_TTL_H.includes(cur.ttlH) ? cur.ttlH : 2);
+    if (!MAP_TTL_H.includes(cur.ttlH)) ttl.append(h('option', { value: String(cur.ttlH), text: mapHours(cur.ttlH) }));
+    ttl.value = String(cur.ttlH);
+    const ev = h('select', { class: 'inp', 'aria-label': 'Minimale verversing', disabled: MAPA.busy }, ...MAP_MIN_EVERY.map(n => h('option', { value: String(n), text: n === 1 ? 'Geen extra grens (eens per minuut, standaard)' : 'Hooguit elke ' + mapMins(n) })));
+    ev.value = String(cur.minEvery);
+    const save = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', disabled: MAPA.busy, onclick: async () => {
+      const ttlH = Number(ttl.value), minEvery = Number(ev.value);
+      if (ttlH < cur.ttlH && !confirm('Bewaartijd korter maken naar ' + mapHours(ttlH) + '? Posities die al langer staan, verdwijnen dan meteen.')) return;
+      const r = await call({ action: 'limits', ttlH, minEvery });
+      if (r && r.data) { MAP.cfg = Object.assign({}, MAP.cfg, r.data); toast('Limieten opgeslagen.' + (r.purged ? ' ' + r.purged + (r.purged === 1 ? ' positie is' : ' posities zijn') + ' meteen verlopen.' : '')); paint(); }
+    } });
+    limBox.replaceChildren(
+      h('b', { class: 'qst-t', text: 'Limieten' }),
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Bewaartijd: hoe lang een gedeelde positie blijft staan (1 tot 24 uur)' }), ttl),
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Minimale verversing: hoe vaak automatisch verversen hooguit mag' }), ev),
+      h('p', { class: 'hint', text: 'Gebruikers zien snellere keuzes dan niet meer, en de server slaat te snelle automatische posities over. Handmatig delen blijft gewoon werken. Een kortere bewaartijd geldt meteen, ook voor posities die er al staan.' }),
+      h('div', { class: 'map-acts' }, save));
+  };
+  const paintStats = () => {
+    const st = MAPA.stats, n = (x) => nlNum(x || 0);
+    const rows = st ? [
+      ['Kaart aan (toestemming gegeven)', n(st.users_on)], ['Delen nu een positie', n(st.sharing_now)], ['Deelden in het afgelopen uur', n(st.shared_last_hour)],
+      ['Automatisch verversen', n(st.auto_users) + ' mensen, ' + n(st.auto_devices) + ' apparaten'],
+      ['Delen met', 'bepaalde mensen ' + n(st.modes?.people) + ' · alle vrienden ' + n(st.modes?.everyone) + ' · lijst ' + n(st.modes?.list) + ' · niemand ' + n(st.modes?.nobody)],
+      ['Toegestane vrienden (totaal)', n(st.allowed)], ['Deellijsten', n(st.lists)], ['Plaatsen', n(st.places)],
+      ['Aankomst-/vertrekmeldingen', n(st.watches_active) + ' actief, ' + n(st.watches_pending) + ' gevraagd']
+    ] : [];
+    statBox.replaceChildren(
+      h('div', { class: 'map-hd' }, h('b', { class: 'qst-t', text: 'Gebruik' }), h('button', { class: 'ghost sm', type: 'button', text: MAPA.busy ? 'Bezig…' : (st ? 'Vernieuwen' : 'Laden'), disabled: MAPA.busy, onclick: () => call({ action: 'stats' }) })),
+      st ? h('dl', { class: 'mapa-dl' }, ...rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])) : h('p', { class: 'hint', text: 'Alleen aantallen: nooit wie of waar.' }),
+      st ? h('small', { class: 'hint', text: 'Bijgewerkt om ' + tf.format(new Date(st.at || Date.now())) + '. Alleen aantallen: nooit wie of waar.' }) : null);
+  };
+  const paintWipe = () => {
+    wipeBox.replaceChildren(
+      h('b', { class: 'qst-t', text: 'Alle posities wissen' }),
+      h('p', { class: 'cl-d', text: 'Wist de positie van iedereen (ook van moderators) en zet automatisch verversen overal uit, zodat posities niet meteen terugkomen. Toestemming, deellijsten, plaatsen en meldingen blijven staan. Handig bij een probleem.' }),
+      h('div', { class: 'map-acts' }, h('button', { class: 'glow sm danger', type: 'button', text: 'Wis alle posities', disabled: MAPA.busy, onclick: async () => {
+        if (!confirm('Echt de positie van iedereen wissen? Dit kan niet ongedaan worden gemaakt.')) return;
+        const r = await call({ action: 'wipe-positions' });
+        if (r) toast((r.wiped === 1 ? '1 positie' : nlNum(r.wiped || 0) + ' posities') + ' gewist' + (r.auto_off ? '; automatisch verversen staat bij ' + nlNum(r.auto_off) + (r.auto_off === 1 ? ' persoon' : ' mensen') + ' uit.' : '.'));
+      } })));
+  };
+  const errEl = h('p', { class: 'map-err', role: 'alert' });
+  const paint = () => { paintLimits(); paintStats(); paintWipe(); errEl.textContent = MAPA.err; errEl.hidden = !MAPA.err; };
+  MAP.subs.add(paintLimits);
+  paint();
+  if (!MAPA.stats && !MAPA.busy) call({ action: 'stats' });
+  return h('div', { class: 'mapa-pg' }, buildMapSwitch(), errEl, limBox, statBox, wipeBox);
 }
 
 /* =====================  Sparks (v0.37, stap 1: fundament)  =====================
@@ -6403,7 +6512,9 @@ const QST_EVERY = 30000;   // zolang de pagina openstaat elke 30 s opnieuw telle
 // per type: label op het kaartje en de eenheid achter de voortgang
 const QST_TYPES = {
   call_time: { label: 'Bellen', unit: 'min bellen' }, streak: { label: 'Streak', unit: 'dagen streak' }, music_time: { label: 'Muziek', unit: 'min muziek' },
-  new_artists: { label: 'Artiesten', unit: 'nieuwe artiesten' }, tracks_listened: { label: 'Nummers', unit: 'nummers' }, invites: { label: 'Uitnodigen', unit: 'uitnodigingen' }
+  new_artists: { label: 'Artiesten', unit: 'nieuwe artiesten' }, tracks_listened: { label: 'Nummers', unit: 'nummers' }, invites: { label: 'Uitnodigen', unit: 'uitnodigingen' },
+  // Kaart stap 12: de server telt alleen hoe vaak, niet waar
+  place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' }
 };
 const nlNum = (n) => Number(n).toLocaleString('nl-NL');
 
@@ -6537,7 +6648,7 @@ function callQuestStart() {
 const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null };
 // v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
 const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
-const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal' };
+const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal' };
 const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
 const spaLocal = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
