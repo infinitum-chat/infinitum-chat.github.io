@@ -18,7 +18,7 @@ import { createLastfm } from './lastfm.js?v=1.1.2';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
-import { createTickets } from './tickets.js?v=1.2.3';
+import { createTickets } from './tickets.js?v=1.2.5';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -8018,7 +8018,7 @@ function buildSiteAdmin() {
 /* =====================  Support-tickets (v1.2)  ===================== */
 const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
-  hasPerm, serverInfo, chanById, isVisible,
+  hasPerm, serverInfo, chanById, isVisible, rrOn,
   enabled: () => BACKEND === 'pocketbase',
   onChange: () => { renderUnread(); scheduleSidebar(); },
   goTo: (sid, cid, tid) => goTicket(sid, cid, tid)

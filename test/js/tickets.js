@@ -140,6 +140,37 @@ export function createTickets(D) {
     paintThread(false);
   }
 
+  /* ---------- leesbewijzen ----------
+     De server bewaart per ticket wie het wanneer las (`reads`, { uid: { at, n } }). Het oogje staat onder je laatste bericht,
+     zoals in de gewone chat. Staan leesbewijzen uit (Instellingen -> Privacy, of uit voor iedereen), dan sturen en tonen we niets. */
+  const rrOn = () => D.rrOn ? !!D.rrOn() : true;
+  const readsOf = (t) => { const r = t?.reads; if (r && typeof r === 'object') return r; try { const j = JSON.parse(r || '{}'); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
+  function receipt(t, m) {
+    if (!rrOn()) return null;
+    const r = readsOf(t), who = Object.entries(r).filter(([u, x]) => u !== me() && x && typeof x.at === 'number' && x.at >= (m.at || 0));
+    if (!who.length) return null;
+    const names = who.sort((a, b) => b[1].at - a[1].at).map(([, x]) => x.n || 'iemand').slice(0, 10).join(', ');
+    return h('div', { class: 'receipt' }, h('span', {
+      class: 'rcpt', title: 'Gelezen door ' + names, 'aria-label': who.length > 1 ? `Gelezen door ${who.length}: ${names}` : 'Gelezen door ' + names
+    }, h('span', { class: 'rcpt-ic', html: I.eye }), who.length > 1 ? h('b', { text: String(who.length) }) : null));
+  }
+  // laten weten dat jij het ticket gelezen hebt: alleen als het open staat, het tabblad zichtbaar is en er iets nieuws van een ander is
+  let readBusy = false;
+  function markRead() {
+    const v = TK.view; if (!rrOn() || readBusy || !v?.el?.isConnected || !v.sel || v.sel === 'new') return;
+    if (typeof document !== 'undefined' && (document.hidden || (document.hasFocus && !document.hasFocus()))) return;
+    const t = TK.all.get(v.sel); if (!t) return;
+    const last = [...(v.msgs || [])].reverse().find(m => m.uid !== me());
+    const mine = readsOf(t)[me()]?.at || 0;
+    if (!last || (last.at || 0) <= mine) return;
+    readBusy = true;
+    D.pbCall('/api/ticket', { action: 'read', id: t.id }).catch(() => {}).finally(() => { setTimeout(() => { readBusy = false; }, 1600); });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', () => markRead());
+    document.addEventListener('visibilitychange', () => markRead());
+  }
+
   function paintThread(scroll) {
     const v = TK.view; if (!v?.mainEl) return;
     const s = D.serverInfo(v.sid); if (!s) return;
@@ -189,15 +220,23 @@ export function createTickets(D) {
       h('div', { class: 'grow' }, h('h3', { text: t.subject || 'Ticket' }),
         h('small', { text: (mineT ? 'Jouw ticket' : 'Van ' + (t.openerName || 'iemand')) + ' · geopend ' + fmt(t.createdAt) + (t.handlerName ? ' · ' + t.handlerName + ' helpt' : '') })),
       h('div', { class: 'tk-th-acts' }, claim, close));
-    const list = h('div', { class: 'tk-msgs', role: 'log', 'aria-live': 'polite' },
-      ...v.msgs.map(m => {
-        const own = m.uid === me(), team = m.uid !== t.opener;
-        return h('div', { class: 'tk-msg' + (own ? ' own' : '') },
-          avatar(m.uid, m.name || '?', 30, true),
-          h('div', { class: 'tk-bub' },
-            h('div', { class: 'tk-meta' }, h('b', { text: m.name || 'Iemand' }), team ? h('span', { class: 'tk-team', text: 'team' }) : null, h('small', { text: fmt(m.at) })),
-            h('div', { class: 'tk-txt', text: m.text || '' })));
-      }));
+    const list = h('div', { class: 'tk-msgs msgs', role: 'log', 'aria-live': 'polite' });
+    // dezelfde chatwolken als de gewone chat: eigen berichten rechts in de kleurverloop-wolk, de rest links doorzichtig; groeperen per 5 min
+    const dk = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    const lastMine = [...v.msgs].reverse().find(m => m.uid === me());
+    let pm = null;
+    for (const m of v.msgs) {
+      const d = new Date(m.at || Date.now()), own = m.uid === me(), team = m.uid !== t.opener;
+      const newDay = !pm || dk(pm.d) !== dk(d), grouped = !newDay && pm.uid === m.uid && d - pm.d < 5 * 60000;
+      if (newDay) list.append(h('div', { class: 'day', text: D.dayLabel(d) }));
+      list.append(h('div', { class: `msg ${own ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}`, 'data-tmid': m.id },
+        !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
+        h('div', { class: 'msg-body' },
+          !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), team ? h('span', { class: 'tk-team', text: 'team' }) : null, h('time', { text: D.tf.format(d) })),
+          h('div', { class: 'bwrap' }, h('div', { class: 'bubble', text: m.text || '' })),
+          own && m === lastMine ? receipt(t, m) : null)));
+      pm = { uid: m.uid, d };
+    }
     const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 2000, placeholder: mineT ? 'Schrijf een bericht aan het team…' : `Antwoord aan ${t.openerName || 'de opener'}…`,
       onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } },
       oninput: () => { v.draft['m:' + t.id] = ta.value; } });
@@ -218,6 +257,7 @@ export function createTickets(D) {
     v.mainEl.replaceChildren(h('div', { class: 'tk-thread' }, head, list, form));
     if (scroll || atEnd) list.scrollTop = list.scrollHeight;
     if (hadFocus) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    markRead();
   }
 
   return {
