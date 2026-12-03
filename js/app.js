@@ -2205,8 +2205,30 @@ function mentionTokens(text) {
   }
   return out;
 }
+// v1.2: kwam een bericht binnen zonder `mentions` (bijv. omdat de server dat veld niet bewaart), dan zag niemand dat hij genoemd was:
+// geen teller, geen melding, geen markering. Dan lezen we de vermeldingen uit de tekst zelf, met dezelfde regels als bij versturen:
+// @gebruikersnaam van een lid, en @everyone / @rol alleen als de afzender het recht `mentionAll` heeft.
+function textMentions(s, m) {
+  const text = String(m?.text || '');
+  if (!s || !text.includes('@')) return null;
+  const mn = { everyone: false, roles: [], users: [] }, all = !!m.uid && hasPerm(s, 'mentionAll', m.uid);
+  const byName = {};
+  for (const u of s.members || []) { const n = PROF[u]?.username || NAME[u]; if (n) byName[String(n).toLowerCase()] = u; }
+  if (S.me && S.profile?.username) byName[String(S.profile.username).toLowerCase()] = S.me.uid;   // jezelf altijd herkennen, ook als de ledenlijst nog laadt
+  for (const t of mentionTokens(text).slice(0, 24)) {
+    for (const l of t.cands) {
+      if (l === 'everyone') { if (all) { mn.everyone = true; break; } continue; }
+      const rid = all ? roleIdByName(s, l) : null;
+      if (rid) { if (!mn.roles.includes(rid)) mn.roles.push(rid); break; }
+      const u = byName[l];
+      if (u && u !== m.uid) { if (!mn.users.includes(u)) mn.users.push(u); break; }
+    }
+  }
+  return mn.everyone || mn.roles.length || mn.users.length ? mn : null;
+}
+const msgMentions = (s, m) => (m?.mentions && typeof m.mentions === 'object') ? m.mentions : textMentions(s, m);
 function mentionsMe(s, m) {
-  const mn = m?.mentions; if (!s || !mn) return '';
+  const mn = msgMentions(s, m); if (!s || !mn) return '';
   if (mn.users?.includes(S.me.uid)) return 'user';
   if (mn.roles?.some(r => myRoleIds(s).includes(r))) return 'role';
   return mn.everyone ? 'all' : '';
@@ -2306,7 +2328,8 @@ function inlineNodes(str, leaf) {
   return out;
 }
 function richText(text, s, m) {
-  const leaf = (str) => (s && m?.mentions) ? mentionPieces(s, m.mentions, str) : [str];
+  const mn = s ? msgMentions(s, m) : null;
+  const leaf = (str) => mn ? mentionPieces(s, mn, str) : [str];
   const lines = String(text || '').split('\n'), out = [];
   let para = [];
   const flushPara = () => { if (para.length) { out.push(...inlineNodes(para.join('\n'), leaf)); para = []; } };
@@ -5829,7 +5852,8 @@ function mapSlippy() {
   const onUp = e => { ptrs.delete(e.pointerId); pinch0 = ptrs.size === 2 ? dist() : 0; if (!ptrs.size) el.classList.remove('drag'); };
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   let lastWheel = 0;
-  el.addEventListener('wheel', e => { e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  el.addEventListener('wheel', e => { if (e.target.closest('.smap-thm')) return;   // in het themamenu gewoon scrollen
+    e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   el.addEventListener('keydown', e => {
     const k = e.key, step = 80;
     if (k === 'ArrowLeft') panBy(step, 0); else if (k === 'ArrowRight') panBy(-step, 0); else if (k === 'ArrowUp') panBy(0, step); else if (k === 'ArrowDown') panBy(0, -step);
