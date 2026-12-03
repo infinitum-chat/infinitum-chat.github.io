@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const cfg = require('./app-config.json');
 const mediaLib = require('./media.js');
+const macLocation = require('./mac-location.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -184,6 +185,8 @@ function setupPermissions() {
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
     const ok = OK.has(perm) && isAppPage(details?.requestingUrl || wc.getURL());
     if (ok && perm === 'media') return cb(await ensureMacMedia(details?.mediaTypes || []));
+    // 1.1.9: op de Mac eerst macOS zelf om toestemming vragen (Electron doet dat niet); null = niet beschikbaar, dan gewoon toestaan
+    if (ok && perm === 'geolocation' && process.platform === 'darwin') { const r = await macLocation.request().catch(() => null); return cb(r !== false); }
     cb(ok);
   });
   ses.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && isAppPage(origin || wc.getURL()));
