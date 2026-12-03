@@ -5336,7 +5336,7 @@ async function mapShare() {
   const c = pos.coords;
   // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
   if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = MAP_COARSE(c.accuracy); mapPaint(); return; }
-  if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
+  if (await mapAct('share', Object.assign({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }, await mapExtraBody(c)))) toast('Je locatie is gedeeld.');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
 window.addEventListener('pageshow', e => { if (e.persisted) mapRefTick(true); });
@@ -5431,6 +5431,7 @@ function mapPanelBody(id) {
         h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
         h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en hoe precies (exact, ongeveer of alleen de stad), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je plaatsen (naam, midden en straal) staan ook op de server, want daar wordt bepaald of je bij een plaats bent. Alleen jij ziet ze. Deel je een plaats, dan krijgt een vriend alleen de naam, alleen als je daar nu bent en alleen als hij je exact ziet. De plek en de straal krijgt hij nooit.' }),
+        h('p', { class: 'cl-d', text: 'Extra\'s (standaard uit): staat Batterij aan, dan bewaren we bij je laatste positie het batterijniveau (afgerond op 5%) en of je oplaadt. Staan Onderweg of Stil sinds aan, dan alleen of je bij de laatste meting onderweg was en sinds wanneer je stilstaat, geen eerdere posities. Het verdwijnt met je positie.' }),
         h('p', { class: 'cl-d', text: 'Aankomst- en vertrekmeldingen: we bewaren wie welke plaats van wie volgt (of het vroeg), en per gevolgde plaats alleen of je er bij de laatste melding was en wanneer. Geen geschiedenis van waar je was. De meldingen zelf komen in de meldingen (de bel) van de volger.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
@@ -5440,7 +5441,7 @@ function mapPanelBody(id) {
         stop)
     ];
   }
-  if (id === 'me') return [mapMePanel(st), mapRefBox(st)];
+  if (id === 'me') return [mapMePanel(st), mapRefBox(st), mapExtrasBox(st)];
   if (id === 'places') return [mapPlacesPanel()];
   if (id === 'alerts') return [mapAlertsPanel()];
   return [mapFriendsPanel(st)];
@@ -5459,6 +5460,7 @@ function mapMePanel(st) {
           h('p', { class: 'cl-d' }, h('b', { text: 'Gedeeld · ' + mapAgo(pos.ts) + (mapHere() ? ' · bij ' + mapHere().name : '') })),
           mapHere() ? h('p', { class: 'cl-d', text: mapHere().shared ? 'Je bent bij ' + mapHere().name + '. Vrienden die je exact zien, zien "bij ' + mapHere().name + '".' : 'Je bent bij ' + mapHere().name + '. Deze plaats is privé: vrienden zien alleen je positie, niet de naam.' }) : null,
           h('p', { class: 'cl-d', text: 'Nauwkeurigheid ongeveer ' + mapDist(pos.accuracy) + '. Verloopt om ' + time(pos.expires_at) + ', daarna wordt hij automatisch gewist.' }),
+          mapExtraText(pos.extras) ? h('p', { class: 'cl-d', text: 'Vrienden zien ook: ' + mapExtraText(pos.extras) + '.' }) : null,
           pos.accuracy > 1000 ? h('p', { class: 'hint', text: 'Dit is een grove schatting (waarschijnlijk via wifi of je netwerk). Probeer buiten of met GPS aan voor een betere.' }) : null)
       : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
@@ -5544,7 +5546,7 @@ async function mapRefRun() {
     mapRefSave({ works: false }); await mapRefOff('Dit apparaat geeft alleen een grove locatie. Automatisch verversen is hier uitgezet.'); MAPR.busy = false; return;
   }
   if (!phone) mapRefSave({ works: true });
-  try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; mapPushIds(MAP.st && MAP.st.notify); }
+  try { MAP.st = await pbCall('/api/map-me', Object.assign({ action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }, await mapExtraBody(c))); MAP.err = ''; mapPushIds(MAP.st && MAP.st.notify); }
   catch (e) { if (e && e.status === 403) await mapRefOff(null); /* niet (meer) toegestaan: uit en stil; andere fouten (geen verbinding): stil, volgende keer opnieuw */ }
   MAPR.busy = false;
   if (mapBox && mapBox.isConnected) { mapPaint(true); if (MAP.st && MAP.st.enabled) mapOvLoad(); }
@@ -5569,7 +5571,7 @@ async function mapRefSet(patch) {
     }
     if (!(await mapAct('auto', { on: true }))) { mapPaint(); return false; }
     mapRefSave(nw); MAPR.last = Date.now(); mapRefArm();
-    try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }); } catch (e) { toast(e?.message || 'Je locatie delen lukte niet.'); }
+    try { MAP.st = await pbCall('/api/map-me', Object.assign({ action: 'share', src: 'auto', dev: deviceId(), lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }, await mapExtraBody(pos.coords))); } catch (e) { toast(e?.message || 'Je locatie delen lukte niet.'); }
     toast('Automatisch verversen staat aan.'); mapPaint(); if (MAP.st && MAP.st.enabled) mapOvLoad();
     return true;
   }
@@ -5729,7 +5731,8 @@ function mapPoints() {
   if (mine) pts.push({ id: S.me.uid, name: hereP ? 'Jij · ' + hereP.name : 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
   for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) {
     const plc = typeof f.position.place === 'string' && f.position.place ? f.position.place : '';   // stap 6: de naam van een gedeelde plaats waar de vriend nu is
-    pts.push({ id: f.uid, name: mapName(f.uid) + (plc ? ' · ' + plc : ''), who: mapName(f.uid), place: plc, label: mapName(f.uid) + ', ' + (plc ? 'bij ' + plc + ', ' : '') + mapAgo(f.position.ts) + (f.position.precision && f.position.precision !== 'exact' ? ' (grove positie)' : ''), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts, prec: f.position.precision || 'exact' });
+    const xt = mapExtraText(f.position.extras);   // stap 8: batterij, onderweg, stil sinds (alleen wat de vriend aanzette)
+    pts.push({ id: f.uid, name: mapName(f.uid) + (plc ? ' · ' + plc : ''), who: mapName(f.uid), place: plc, xt, label: mapName(f.uid) + ', ' + (plc ? 'bij ' + plc + ', ' : '') + mapAgo(f.position.ts) + (f.position.precision && f.position.precision !== 'exact' ? ' (grove positie)' : '') + (xt ? ', ' + xt : ''), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts, prec: f.position.precision || 'exact' });
   }
   return pts;
 }
@@ -5769,12 +5772,73 @@ function mapSelCard() {
   if (!sel) return null;
   return h('div', { class: 'panel map-sel' },
     avatar(sel.id, sel.who || sel.name, 40, true, true),
-    h('div', { class: 'map-sel-t' }, h('b', { text: sel.who || sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ' + (sel.place ? 'bij ' + sel.place : mapPosNote(sel.prec, sel.accuracy)) })),
+    h('div', { class: 'map-sel-t' }, h('b', { text: sel.who || sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ' + (sel.place ? 'bij ' + sel.place : mapPosNote(sel.prec, sel.accuracy)) + (sel.xt ? ' · ' + sel.xt : '') })),
     h('div', { class: 'map-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
       mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapPaint(); } }) : null,
       sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
+}
+/* Stap 8: extra's bij je positie, elk apart aan/uit en standaard uit: batterij, "onderweg" en "stil sinds…".
+   - Wie ze ziet, verandert niet: alleen vrienden die je positie al zien. De server geeft alleen de extra's door die jij aanzette (zie lib/map20.js).
+   - Batterij: de app stuurt het niveau alleen mee als Batterij aan staat (navigator.getBattery; iPhone en Safari hebben dat niet).
+   - Onderweg en stil sinds bepaalt de server uit je vorige en je nieuwe meting; de app stuurt hooguit de snelheid die de gps zelf meldt mee. */
+const MAP_EXTRAS = [
+  { id: 'battery', t: 'Batterij', d: 'Vrienden zien hoe vol je batterij is (afgerond op 5%) en of je oplaadt.' },
+  { id: 'moving', t: 'Onderweg', d: 'Vrienden zien "onderweg" als je tussen twee metingen duidelijk verplaatst bent (sneller dan wandelen) of als je gps dat meldt.' },
+  { id: 'still', t: 'Stil sinds…', d: 'Vrienden zien bijvoorbeeld "stil sinds 14:05" als je minstens 10 minuten op dezelfde plek bent.' }
+];
+const mapBatteryOk = () => typeof navigator.getBattery === 'function';
+async function mapExtraBody(coords) {   // wat er bij het delen extra mee gaat: alleen wat aan staat
+  const ex = (MAP.st && MAP.st.extras) || {}, o = {};
+  if (ex.battery && mapBatteryOk()) {
+    try {
+      const b = await Promise.race([navigator.getBattery(), new Promise(r => setTimeout(() => r(null), 1500))]);
+      if (b && typeof b.level === 'number' && isFinite(b.level)) { o.battery = b.level; o.charging = !!b.charging; }
+    } catch (e) { /* geen batterij: dan niets */ }
+  }
+  if ((ex.moving || ex.still) && coords && typeof coords.speed === 'number' && isFinite(coords.speed) && coords.speed >= 0) o.speed = coords.speed;
+  return o;
+}
+function mapStillTime(ms) {
+  const d = new Date(ms), now = new Date(), t = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return t;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  return (d.toDateString() === y.toDateString() ? 'gisteren ' : d.toLocaleDateString('nl-NL', { weekday: 'short' }) + ' ') + t;
+}
+function mapExtraText(x) {   // "batterij 55% (laadt op) · stil sinds 14:05" of ''
+  if (!x || typeof x !== 'object') return '';
+  const out = [];
+  if (typeof x.battery === 'number' && x.battery >= 0 && x.battery <= 100) out.push('batterij ' + Math.round(x.battery) + '%' + (x.charging ? ' (laadt op)' : ''));
+  if (x.moving === true) out.push('onderweg');
+  else if (typeof x.still_since === 'number' && x.still_since > 0) out.push('stil sinds ' + mapStillTime(x.still_since));
+  return out.join(' · ');
+}
+async function mapExtrasSet(id, on) {
+  if (MAP.exBusy) return;
+  MAP.exBusy = true; MAP.focusFk = 'ex-' + id; mapPaint();
+  try {
+    const r = await pbCall('/api/map-me', { action: 'extras', [id]: on });
+    if (MAP.st && r && r.extras) MAP.st.extras = r.extras;
+    const t = MAP_EXTRAS.find(x => x.id === id).t;
+    toast(on ? t + ' staat aan: vrienden die je positie zien, zien dit bij je volgende positie.' : t + ' staat uit: niemand ziet dit meer.');
+  } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  MAP.exBusy = false; MAP.focusFk = 'ex-' + id; mapPaint();
+  if (MAP.st && MAP.st.enabled) mapOvLoad();
+}
+function mapExtrasBox(st) {
+  const head = h('b', { class: 'qst-t', text: "Extra's bij je positie" });
+  if (!st || !st.extras) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'map-err', role: 'alert', text: "De server kent deze extra's nog niet. Werk eerst PocketBase bij (zie de LEESMIJ)." }));   // nieuwe site, oude server
+  const rows = MAP_EXTRAS.map(x => {
+    const cb = h('input', { type: 'checkbox', disabled: !!MAP.exBusy, 'data-fk': 'ex-' + x.id }); cb.checked = st.extras[x.id] === true;
+    cb.addEventListener('change', () => mapExtrasSet(x.id, cb.checked));
+    const note = x.id === 'battery' && !mapBatteryOk() ? ' Deze browser geeft je batterij niet door (iPhone en Safari doen dat niet): dan zien vrienden niets.' : '';
+    return h('label', { class: 'map-mode' + (cb.checked ? ' on' : '') }, cb, h('span', { class: 'item-text' }, h('b', { text: x.t }), h('small', { text: x.d + note })));
+  });
+  return h('div', { class: 'panel map-pnl' }, head,
+    h('p', { class: 'cl-d', text: 'Elk apart aan of uit, standaard uit. Alleen vrienden die je positie al zien, zien dit, en alleen bij een positie die je deelt.' }),
+    h('div', { class: 'map-modes' }, rows),
+    h('p', { class: 'hint', text: 'Onderweg en stil sinds werken het best met automatisch verversen (hierboven): ze worden bepaald door je laatste twee metingen. Zet je iets uit, dan ziet niemand het meer, meteen.' }));
 }
 /* Stap 4 (blok 1 en 2): met wie delen. Vier opties (iedereen, een lijst, bepaalde mensen, niemand = spookmodus) en eigen deellijsten.
    De server beslist wie je ziet (zie lib/map20.js); hier staat alleen het scherm. Standaard is "Bepaalde mensen" zonder iemand aangezet, dus niemand ziet iets. */
@@ -5881,7 +5945,7 @@ function mapPeopleSection() {
       h('button', { class: 'map-fr-who', type: 'button', disabled: !live, onclick: () => mapSelect(f.uid) },
         avatar(f.uid, mapName(f.uid), 36, true, true),
         h('span', { class: 'map-fr-t' }, h('b', { text: mapName(f.uid) }),
-          h('small', { text: live ? mapAgo(f.position.ts) + ' · ' + (typeof f.position.place === 'string' && f.position.place ? 'bij ' + f.position.place : mapPosNote(f.position.precision, f.position.accuracy)) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
+          h('small', { text: live ? mapAgo(f.position.ts) + ' · ' + (typeof f.position.place === 'string' && f.position.place ? 'bij ' + f.position.place : mapPosNote(f.position.precision, f.position.accuracy)) + (mapExtraText(f.position.extras) ? ' · ' + mapExtraText(f.position.extras) : '') : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
       h('label', { class: 'up-check rs-opt map-fr-sw' }, cb, h('span', { class: 'item-text' }, h('small', { text: f.allowed ? 'Ziet jou' : 'Ziet jou niet' }))));
   });
   return !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
