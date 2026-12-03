@@ -4192,10 +4192,11 @@ document.addEventListener('click', e => {
    Dat moment bewaren we per apparaat in localStorage, dus het werkt ook als je leesbewijzen uit hebt staan. */
 const UNREAD = { on: false, unsub: {}, ids: {} };
 let LR = {};
+const NEW_DEVICE_BACK = 7 * 864e5;   // v1.2: zo ver kijkt een nieuw apparaat terug naar ongelezen berichten en vermeldingen
 const lrKey = () => 'infinitum-lastread-' + S.me.uid;
 const saveLR = () => { try { localStorage.setItem(lrKey(), JSON.stringify(LR)); } catch {} };
 // v0.16: "gelezen tot" ook in de cloud (readState/<uid>), zodat wat je op het ene apparaat las op de andere niet ongelezen blijft
-const LRC = { unsub: null, dirty: new Set(), timer: 0 };
+const LRC = { unsub: null, dirty: new Set(), timer: 0, ready: false };
 const lrCloudKey = (k) => k.replace(/\//g, '|');
 const lrLocalKey = (k) => k.replace(/\|/g, '/');
 function cloudLR(key) {
@@ -4227,7 +4228,8 @@ function applyRemoteLR(r) {
 }
 function startLRCloud() {
   if (LRC.unsub || !S.me) return;
-  LRC.unsub = onSnapshot(doc(db, 'readState', S.me.uid), s => { if (s.exists()) applyRemoteLR(s.data().r); }, () => {});
+  LRC.ready = false;
+  LRC.unsub = onSnapshot(doc(db, 'readState', S.me.uid), s => { if (s.exists()) applyRemoteLR(s.data().r); LRC.ready = true; }, () => { LRC.ready = true; });
   // wat dit apparaat al wist (bijv. offline gelezen) ook naar de cloud
   for (const k of Object.keys(LR)) if (k[0] !== '_') LRC.dirty.add(k);
   if (LRC.dirty.size) { clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, 4000); }
@@ -4268,7 +4270,9 @@ function loadLR() {
   if (UNREAD.on) return;
   UNREAD.on = true;
   try { LR = JSON.parse(localStorage.getItem(lrKey()) || '{}') || {}; } catch { LR = {}; }
-  if (!LR._since) { LR._since = Date.now(); saveLR(); }   // oude berichten van voor het eerste gebruik tellen niet mee
+  // v1.2: op een apparaat waar je nog nooit was ingelogd telde alles van vóór het inloggen niet mee: wie je noemde of een bericht stuurde
+  // terwijl je weg was, zag je dan nooit. Nu kijken we 7 dagen terug; wat je op een ander apparaat al las, komt via readState (cloud) en blijft gelezen.
+  if (!LR._since) { LR._since = Date.now() - NEW_DEVICE_BACK; saveLR(); }
   startLRCloud();
 }
 
@@ -4367,7 +4371,7 @@ function stopSrvUnread() {
 function syncSrvUnread() {
   if (!S.me) return;
   loadLR();
-  if (!LR._ssince) { LR._ssince = Date.now(); saveLR(); }   // berichten van voor deze versie tellen niet mee
+  if (!LR._ssince) { LR._ssince = Date.now() - NEW_DEVICE_BACK; saveLR(); }   // nieuw apparaat: 7 dagen terug (zie loadLR)
   const sids = new Set(S.servers.map(s => s.id));
   for (const sid of Object.keys(SU.chUnsub)) if (!sids.has(sid)) dropServerUnread(sid);
   for (const sid of sids) {
@@ -4384,7 +4388,7 @@ function syncSrvUnread() {
    Bij het eerste laden van een kanaal kwam er geen melding, dus wie je noemde terwijl je weg was, zag je pas aan het bolletje.
    Nu verzamelen we bij het eerste laden de ongelezen vermeldingen die we nog niet gemeld hadden en melden ze één keer.
    Welke al gemeld zijn, staat per account in localStorage (zodat je bij elke herstart niet dezelfde melding krijgt). */
-const MISSED = { list: [], t: 0, wait: null };
+const MISSED = { list: [], t: 0, wait: null, tries: 0 };
 const mentKey = () => 'inf-ment-seen-' + (S.me?.uid || '');
 function mentSeen() {
   try { return new Set(JSON.parse(localStorage.getItem(mentKey()) || '[]')); } catch { return new Set(); }
@@ -4402,6 +4406,9 @@ function queueMissed(x) {
   MISSED.t = setTimeout(announceMissed, 1500);   // even wachten tot alle kanalen binnen zijn: dan één melding in plaats van tien
 }
 function announceMissed() {
+  // eerst weten wat je op andere apparaten al gelezen hebt (readState), anders melden we iets dat je al zag
+  if (!LRC.ready && MISSED.tries++ < 8) { clearTimeout(MISSED.t); MISSED.t = setTimeout(announceMissed, 1000); return; }
+  MISSED.tries = 0;
   const seen = mentSeen();
   const list = MISSED.list.filter(x => !seen.has(x.id) && x.t > lastReadChan(chKey(x.sid, x.cid)) && !isOpenChan(x.sid, x.cid));
   if (!list.length) { MISSED.list = []; return; }
