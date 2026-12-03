@@ -2479,6 +2479,21 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .map-ls:last-child { border-bottom: 0; }
 .map-ed-m { align-items: center; padding: 4px 6px; }
 .map-ed .inp { margin: 0; width: 100%; box-sizing: border-box; }
+/* Kaart stap 4 (rest): nauwkeurigheid per persoon en "Stop alles nu" */
+.map-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 10px; padding: 10px 12px; border: 1px solid rgba(255, 77, 94, .35); border-radius: 12px; background: rgba(255, 77, 94, .06); }
+.map-stop small { opacity: .75; }
+.map-prec { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.map-pr-def { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.map-pr-def .item-text { flex: 1 1 140px; min-width: 0; } .map-pr-def .item-text small { display: block; opacity: .7; white-space: normal; }
+select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding: 8px 10px; font-size: 13px; flex: 0 1 190px; }
+.map-ls > select.map-psel { flex: none; width: 100%; max-width: none; }
+.map-pr-row .map-fr-who { cursor: default; }
+:root[data-theme="light"] select.map-psel { color-scheme: light; color: var(--text); }
+.map-rb-stop { color: #ff7b8e; }
+.map-rb-stop:hover { background: rgba(255, 77, 94, .18); color: #ff8aa0; }
+.map-rb-stop:disabled { opacity: .55; cursor: default; }
+:root[data-theme="light"] .map-rb-stop { color: #c4243c; } :root[data-theme="light"] .map-rb-stop:hover { color: #a81c32; }
+:root[data-theme="light"] .map-stop { border-color: rgba(196, 36, 60, .35); background: rgba(196, 36, 60, .06); }
 @media (max-width: 800px) { .smap { height: 300px; } }
 
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak, links een balk met knopjes die zijbalken over de kaart uitklappen */

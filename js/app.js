@@ -5264,7 +5264,7 @@ function renderSparks() {
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
    De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
-const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '' };
+const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '', pausing: false, stopGen: 0 };
 const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
@@ -5304,12 +5304,13 @@ async function mapShare() {
   if (MAP.busy || MAP.geo) return;
   MAP.geoErr = '';
   if (!navigator.geolocation || window.isSecureContext === false) { MAP.geoErr = 'Deze browser kan je locatie hier niet bepalen (daarvoor is een beveiligde https-verbinding nodig).'; mapPaint(); return; }
+  const gen = MAP.stopGen;
   MAP.geo = true; mapPaint();
   let pos = null;
   try { pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })); }
   catch (e) { MAP.geoErr = mapGeoErr(e); }
   MAP.geo = false;
-  if (!pos) { mapPaint(); return; }
+  if (!pos || gen !== MAP.stopGen) { mapPaint(); return; }   // "Stop alles nu" ingedrukt terwijl de locatie werd bepaald: dan delen we niets meer
   const c = pos.coords;
   // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
   if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = 'Dit apparaat ondersteunt locatie niet.'; mapPaint(); return; }
@@ -5318,12 +5319,13 @@ async function mapShare() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
 window.addEventListener('pageshow', e => { if (e.persisted) mapRefTick(true); });
 window.addEventListener('online', () => mapRefTick(false));
-let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {};
+let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {}, mapStopBtn = null;
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak; links staat een balk met knopjes die elk een zijbalk (paneel) over de kaart uitklappen.
    Eén paneel tegelijk; nog een keer op hetzelfde knopje (of op het kruisje, of Escape) klapt hem weer in. */
 const MAPI = {
   friends: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),
-  fit: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
+  fit: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  stop: svg('<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/>')
 };
 const MAP_PANELS = [
   { id: 'friends', label: 'Delen', ic: MAPI.friends },
@@ -5354,6 +5356,7 @@ function mapPaint() {
   const n = mapPoints().filter(x => !x.me).length;
   const chip = gate ? '' : MAP.ovErr ? MAP.ovErr : !MAP.ov ? 'Je vrienden laden…' : n ? '' : 'Op dit moment deelt geen van je vrienden een positie met jou.';
   mapChipEl.replaceChildren(...(chip ? [h('span', { class: 'panel map-chip', text: chip })] : []));
+  if (mapStopBtn) mapStopBtn.disabled = MAP.pausing;
   const card = gate ? null : mapSelCard();
   mapCardEl.replaceChildren(...(card ? [card] : []));
   mapMarkers();
@@ -5371,7 +5374,8 @@ function mapGate() {
       h('p', { class: 'cl-d', text: 'Met Kaart kun je je locatie delen met vrienden, en zie jij waar zij zijn als zij dat willen.' }),
       h('ul', { class: 'map-list' },
         h('li', { text: 'Niets wordt gedeeld totdat jij dat zelf doet. Delen staat standaard uit.' }),
-        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen de vrienden die jij kiest: per persoon, via een lijst of al je vrienden. Of niemand (spookmodus).' }),
+        h('li', { text: 'Alleen vrienden kunnen je locatie zien, en alleen de vrienden die jij kiest: per persoon, via een lijst of al je vrienden. Of niemand (spookmodus). Per persoon kies je ook hoe precies: exact, ongeveer of alleen de stad.' }),
+        h('li', { text: 'Met "Stop alles nu" stop je in één tik: je positie wordt gewist en niemand ziet je.' }),
         h('li', { text: 'We bewaren alleen je laatste positie, geen geschiedenis. Hij verloopt vanzelf.' }),
         h('li', { text: 'Je kunt altijd stoppen en alles wissen, onder Privacy.' }),
         h('li', { text: 'Het kan niet op de achtergrond: een locatie wordt alleen bijgewerkt als Infinitum open staat.' })),
@@ -5391,10 +5395,11 @@ function mapPanelBody(id) {
       h('div', { class: 'panel map-pnl' },
         h('b', { class: 'qst-t', text: 'Wat Infinitum bewaart' }),
         h('p', { class: 'cl-d', text: 'Alleen je laatste positie, met hoe nauwkeurig die is en wanneer hij gemeten is. Er is geen geschiedenis: een nieuwe positie vervangt de vorige. Een positie wordt na 2 uur automatisch gewist.' }),
-        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
+        h('p', { class: 'cl-d', text: 'Verder bewaren we of je toestemming gaf, met wie je deelt (per persoon, via een lijst of alle vrienden, of niemand) en hoe precies (exact, ongeveer of alleen de stad), je lijsten met de vrienden die erop staan en op welke apparaten je automatisch verversen aanzette (alleen een willekeurig apparaat-id, geen naam). Standaard deel je met niemand.' }),
         h('p', { class: 'cl-d', text: 'Je locatie wordt niet getoond aan mensen die geen vriend van je zijn, ook niet aan mensen uit dezelfde server.' })),
       h('div', { class: 'panel map-pnl' },
-        h('b', { class: 'qst-t', text: 'Alles stoppen en wissen' }),
+        h('b', { class: 'qst-t', text: 'Snel stoppen, of alles stoppen en wissen' }),
+        h('p', { class: 'cl-d', text: '"Stop alles nu" (onder Delen en in de balk links) wist alleen je positie, zet automatisch verversen uit en zet spookmodus aan. Je toestemming, lijsten en keuzes blijven staan.' }),
         h('p', { class: 'cl-d', text: 'Dit wist je positie, je deelkeuzes, je lijsten en het automatisch verversen en zet Kaart voor jou uit. Je account en je andere gegevens blijven zoals ze zijn. Wis je je account, dan wordt dit ook gewist.' }),
         stop)
     ];
@@ -5479,9 +5484,10 @@ async function mapRefTick(onOpen) {
 }
 async function mapRefRun() {
   MAPR.busy = true; MAPR.last = Date.now();
-  const phone = mapIsPhone();
+  const phone = mapIsPhone(), gen = MAP.stopGen;
   let pos = null, err = null;
   try { pos = await mapGetFix(30000); } catch (e) { err = e; }   // een meting van de laatste 30 seconden mag hergebruikt worden
+  if (gen !== MAP.stopGen) { MAPR.busy = false; return; }   // "Stop alles nu" ingedrukt: niets meer sturen
   if (!pos) {
     MAPR.fails++;
     if (err && err.code === 1) await mapRefOff('Toegang tot je locatie is geweigerd. Automatisch verversen is uitgezet.');
@@ -5504,10 +5510,12 @@ async function mapRefSet(patch) {
   MAP.geoErr = '';
   if (isOn && !was) {
     if (!navigator.geolocation || window.isSecureContext === false) { MAP.geoErr = 'Deze browser kan je locatie hier niet bepalen (daarvoor is een beveiligde https-verbinding nodig).'; mapPaint(); return false; }
+    const gen = MAP.stopGen;
     MAP.geo = true; mapPaint();
     let pos = null, err = null;
     try { pos = await mapGetFix(0); } catch (e) { err = e; MAP.geoErr = mapGeoErr(e); }
     MAP.geo = false;
+    if (gen !== MAP.stopGen) { mapPaint(); return false; }   // "Stop alles nu" ingedrukt: niet alsnog aanzetten
     if (!pos) { if (!mapIsPhone() && err && err.code === 2) mapRefSave({ works: false }); mapPaint(); return false; }
     if (!mapIsPhone()) {
       if (pos.coords.accuracy > 2000) { mapRefSave({ works: false }); MAP.geoErr = MAP_NOWORK; mapPaint(); return false; }
@@ -5651,7 +5659,7 @@ function mapPoints() {
   const st = MAP.st, now = Date.now(), pts = [];
   const mine = st && st.position && st.position.expires_at > now ? st.position : null;
   if (mine) pts.push({ id: S.me.uid, name: 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
-  for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) pts.push({ id: f.uid, name: mapName(f.uid), label: mapName(f.uid) + ', ' + mapAgo(f.position.ts), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts });
+  for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) pts.push({ id: f.uid, name: mapName(f.uid), label: mapName(f.uid) + ', ' + mapAgo(f.position.ts) + (f.position.precision && f.position.precision !== 'exact' ? ' (grove positie)' : ''), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts, prec: f.position.precision || 'exact' });
   return pts;
 }
 function mapMarkers() {
@@ -5687,11 +5695,11 @@ function mapSelCard() {
   if (!sel) return null;
   return h('div', { class: 'panel map-sel' },
     avatar(sel.id, sel.name, 40, true, true),
-    h('div', { class: 'map-sel-t' }, h('b', { text: sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ongeveer ' + mapDist(sel.accuracy) })),
+    h('div', { class: 'map-sel-t' }, h('b', { text: sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ' + mapPosNote(sel.prec, sel.accuracy) })),
     h('div', { class: 'map-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
-      h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' })));
+      sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
 }
 /* Stap 4 (blok 1 en 2): met wie delen. Vier opties (iedereen, een lijst, bepaalde mensen, niemand = spookmodus) en eigen deellijsten.
    De server beslist wie je ziet (zie lib/map20.js); hier staat alleen het scherm. Standaard is "Bepaalde mensen" zonder iemand aangezet, dus niemand ziet iets. */
@@ -5715,7 +5723,7 @@ async function mapAud(action, extra) {   // een keuze over met wie je deelt naar
   try { res = await pbCall('/api/map-me', Object.assign({ action }, extra || {})); }
   catch (e) { toast(e?.message || 'Dat lukte niet.'); }
   MAP.audBusy = false;
-  if (res && Array.isArray(res.lists) && MAP.ov) { MAP.ov.audience = { mode: res.mode, lists: res.lists }; if (MAP.st) MAP.st.mode = res.mode; }
+  if (res && Array.isArray(res.lists) && MAP.ov) { MAP.ov.audience = { mode: res.mode, lists: res.lists, precision_default: res.precision_default || 'exact', precs: res.precs || {} }; if (MAP.st) MAP.st.mode = res.mode; }
   mapPaint();
   if (res) mapOvLoad();   // opnieuw ophalen wie jou ziet en wiens positie je ziet
   return res;
@@ -5767,6 +5775,7 @@ function mapListSection(aud) {
     const n = l.members.length;
     return h('div', { class: 'map-ls' },
       h('label', { class: 'map-mode map-ls-main' }, cb, h('span', { class: 'item-text' }, h('b', { text: l.name }), h('small', { text: (n === 1 ? '1 vriend' : n + ' vrienden') + (l.active ? ' · mag je positie zien' : ' · staat uit') }))),
+      n ? mapPrecSelect('lp-' + l.id, 'Hoe precies de leden van ' + l.name + ' je zien', '', [{ v: '', t: 'Nauwkeurigheid voor de leden…' }, { v: 'default', t: 'Standaard (' + mapPrecShort(mapPrecDef()) + ')' }, ...MAP_PRECS.map(x => ({ v: x.id, t: x.t }))], v => mapSetPrecList(l, v)) : null,
       h('div', { class: 'map-acts' },
         h('button', { class: 'ghost sm', type: 'button', disabled: MAP.audBusy, text: 'Bewerk', 'aria-label': 'Lijst ' + l.name + ' bewerken', onclick: () => mapEditList(l) }),
         h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.audBusy, text: 'Wis', 'aria-label': 'Lijst ' + l.name + ' wissen', onclick: async () => {
@@ -5797,11 +5806,91 @@ function mapPeopleSection() {
       h('button', { class: 'map-fr-who', type: 'button', disabled: !live, onclick: () => mapSelect(f.uid) },
         avatar(f.uid, mapName(f.uid), 36, true, true),
         h('span', { class: 'map-fr-t' }, h('b', { text: mapName(f.uid) }),
-          h('small', { text: live ? mapAgo(f.position.ts) + ' · ongeveer ' + mapDist(f.position.accuracy) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
+          h('small', { text: live ? mapAgo(f.position.ts) + ' · ' + mapPosNote(f.position.precision, f.position.accuracy) : f.shares_me ? 'Deelt nu geen positie' : 'Deelt niet met jou' }))),
       h('label', { class: 'up-check rs-opt map-fr-sw' }, cb, h('span', { class: 'item-text' }, h('small', { text: f.allowed ? 'Ziet jou' : 'Ziet jou niet' }))));
   });
   return !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
     : h('div', { class: 'map-people' }, h('b', { text: 'Per persoon' }), h('div', { class: 'map-frs' }, rows));
+}
+/* Stap 4 (rest): nauwkeurigheid per persoon en "Stop alles nu".
+   Hoe precies een vriend je ziet: exact, ongeveer (~1 km) of alleen de stad (~10 km). Per persoon, per lijst in één keer, of als standaard voor iedereen zonder eigen keuze.
+   De SERVER maakt de positie grover voordat hij naar de vriend gaat (zie lib/map20.js): de exacte plek wordt nooit verstuurd naar iemand met een grovere keuze. Hier staat alleen het scherm.
+   "Stop alles nu" is de noodknop: positie wissen, automatisch verversen uit en spookmodus aan. Toestemming, lijsten en keuzes blijven bewaard. */
+const MAP_PRECS = [
+  { id: 'exact', t: 'Exact', s: 'exact', d: 'Precies waar je bent.' },
+  { id: 'approx', t: 'Ongeveer (~1 km)', s: 'ongeveer', d: 'Een gebied van ongeveer 1 km: niet je straat of huis.' },
+  { id: 'city', t: 'Alleen de stad (~10 km)', s: 'alleen de stad', d: 'Een groot gebied van ongeveer 10 km.' }
+];
+const mapAudInfo = () => (MAP.ov && MAP.ov.audience) || { mode: 'people', lists: [], precision_default: 'exact', precs: {} };
+const mapPrecDef = () => { const d = mapAudInfo().precision_default; return d === undefined ? 'exact' : MAP_PRECS.some(x => x.id === d) ? d : 'city'; };   // een server zonder deze stap geeft alles exact; een onbekende waarde telt als de grofste (zoals op de server)
+const mapPrecOwn = uid => { const p = mapAudInfo().precs || {}; return Object.prototype.hasOwnProperty.call(p, uid) ? p[uid] : null; };
+const mapPrecOf = uid => mapPrecOwn(uid) || mapPrecDef();
+const mapPrecShort = id => (MAP_PRECS.find(x => x.id === id) || MAP_PRECS[2]).s;
+const mapPosNote = (prec, acc) => prec === 'approx' ? 'ongeveer-positie (~1 km)' : prec === 'city' ? 'alleen de stad (~10 km)' : 'ongeveer ' + mapDist(acc);
+function mapPrecSelect(fk, label, value, opts, onPick) {
+  const sel = h('select', { class: 'inp map-psel', 'data-fk': fk, 'aria-label': label },   // niet uitgeschakeld tijdens het opslaan: dan blijft de focus (toetsenbord) staan; een tweede keuze tijdens het opslaan wordt door mapAud genegeerd
+    ...opts.map(o => h('option', { value: o.v, text: o.t })));
+  sel.value = value;
+  sel.addEventListener('change', () => onPick(sel.value, sel));
+  return sel;
+}
+async function mapSetPrec(uid, v) {
+  if (v === (mapPrecOwn(uid) || 'default')) return;   // niets veranderd
+  const res = await mapAud('prec', { uid, precision: v });
+  if (res) toast(mapName(uid) + ' ziet je nu ' + (v === 'default' ? 'volgens de standaard (' + mapPrecShort(mapPrecDef()) + ')' : mapPrecShort(v)) + '.');
+}
+async function mapSetPrecDef(v) {
+  if (v === mapPrecDef()) return;
+  if (v === 'exact' && !confirm('Alle vrienden zonder eigen keuze zien je dan exact. Doorgaan?')) { mapPaint(); return; }
+  const res = await mapAud('prec-default', { precision: v });
+  if (res) toast('Standaard: vrienden zonder eigen keuze zien je ' + mapPrecShort(v) + '.');
+}
+async function mapSetPrecList(l, v) {
+  if (!v) return;
+  const n = l.members.length;
+  if (v === 'exact' && !confirm('De ' + (n === 1 ? 'vriend' : n + ' vrienden') + ' op de lijst "' + l.name + '" zien je dan exact. Doorgaan?')) { mapPaint(); return; }
+  const res = await mapAud('prec-list', { id: l.id, precision: v });
+  if (res) toast((res.applied === 1 ? '1 vriend' : res.applied + ' vrienden') + ' van "' + l.name + '": ' + (v === 'default' ? 'volgens de standaard' : mapPrecShort(v)) + '.');
+}
+/* Het blok "Hoe precies": de standaard en per persoon wie je nu ziet. */
+function mapPrecSection() {
+  if (mapAudInfo().precision_default === undefined) return h('div', { class: 'map-prec' }, h('b', { text: 'Hoe precies' }), h('p', { class: 'map-err', role: 'alert', text: 'De server kent nog geen nauwkeurigheid per persoon: vrienden zien je nu exact. Werk eerst PocketBase bij (zie de LEESMIJ).' }));   // nieuwe site, oude server
+  const aud = mapAudInfo(), fr = mapFriendRows().filter(mapSees).sort((a, b) => mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+  const def = mapPrecDef();
+  const rows = fr.map(f => {
+    const own = mapPrecOwn(f.uid);
+    const sel = mapPrecSelect('pr-' + f.uid, 'Hoe precies ' + mapName(f.uid) + ' je ziet', own || 'default',
+      [{ v: 'default', t: 'Standaard (' + mapPrecShort(def) + ')' }, ...MAP_PRECS.map(x => ({ v: x.id, t: x.t }))], v => mapSetPrec(f.uid, v));
+    return h('div', { class: 'map-fr map-pr-row' },
+      h('div', { class: 'map-fr-who' }, avatar(f.uid, mapName(f.uid), 32, true, true), h('span', { class: 'map-fr-t' }, h('b', { text: mapName(f.uid) }), h('small', { text: 'Ziet je ' + mapPrecShort(mapPrecOf(f.uid)) }))),
+      sel);
+  });
+  return h('div', { class: 'map-prec' },
+    h('b', { text: 'Hoe precies' }),
+    h('p', { class: 'cl-d', text: 'Kies hoe precies een vriend je ziet. Bij ongeveer of alleen de stad krijgt hij een groter gebied te zien; je exacte plek wordt dan niet eens naar hem gestuurd.' }),
+    h('div', { class: 'map-pr-def' },
+      h('div', { class: 'item-text' }, h('b', { text: 'Standaard voor al je vrienden' }), h('small', { text: MAP_PRECS.find(x => x.id === def).d })),
+      mapPrecSelect('pr-def', 'Standaard nauwkeurigheid voor al je vrienden', def, MAP_PRECS.map(x => ({ v: x.id, t: x.t })), mapSetPrecDef)),
+    rows.length ? h('div', { class: 'map-frs' }, h('small', { class: 'qst-inv-n', text: 'Per persoon (alleen vrienden die je nu zien)' }), ...rows)
+      : h('p', { class: 'hint', text: 'Zodra iemand je positie mag zien, kun je hier voor hem een eigen nauwkeurigheid kiezen.' }));
+}
+/* "Stop alles nu": werkt altijd, ook als er iets anders bezig is. Eerst lokaal stoppen (ook zonder verbinding), dan de server. */
+async function mapPause() {
+  if (MAP.pausing) return;
+  MAP.pausing = true; MAP.stopGen++;
+  mapRefSave({ every: 0, open: false }); mapRefArm();   // lokaal meteen uit, ook als de server niet bereikbaar is
+  mapPaint();
+  let res = null;
+  try { res = await pbCall('/api/map-me', { action: 'pause', dev: deviceId() }); }
+  catch (e) { toast((e?.message || 'Dat lukte niet.') + ' Druk nog een keer op "Stop alles nu".'); }
+  MAP.pausing = false;
+  if (res) {
+    MAP.st = res; MAP.err = ''; MAP.sel = ''; MAP.edit = null;
+    if (MAP.ov) { MAP.ov.me = null; if (MAP.ov.audience) MAP.ov.audience.mode = 'nobody'; }
+    toast('Gestopt. Je positie is gewist en niemand ziet je. Kies bij Delen later weer met wie je wilt delen.');
+  }
+  mapPaint();
+  if (res) mapOvLoad();
 }
 function mapFriendsPanel(st) {
   const head = h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' });
@@ -5820,9 +5909,13 @@ function mapFriendsPanel(st) {
     : h('p', { class: 'hint', text: 'Je positie is voor niemand zichtbaar. Je lijsten en aangezette personen blijven bewaard en werken weer als je een andere optie kiest.' });
   return h('div', { class: 'panel map-pnl' }, head,
     h('p', { class: 'cl-d', text: 'Alleen vrienden kunnen je positie zien, en alleen zolang je hem gedeeld hebt en hij niet verlopen is. Een wijziging werkt meteen.' }),
+    h('div', { class: 'map-stop' },
+      h('button', { class: 'glow sm danger', type: 'button', disabled: MAP.pausing, 'data-fk': 'stop-now', text: MAP.pausing ? 'Bezig met stoppen…' : 'Stop alles nu', onclick: mapPause }),
+      h('small', { text: 'Wist je positie, zet automatisch verversen uit en zet spookmodus aan. Je lijsten en keuzes blijven bewaard.' })),
     h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Met wie deel je je locatie' }, radios),
     sum ? h('p', { class: 'cl-d map-sum', text: sum }) : null,
-    body);
+    body,
+    mode === 'nobody' || !fr.length ? null : mapPrecSection());
 }
 function renderMap() {
   if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
@@ -5838,6 +5931,9 @@ function renderMap() {
   rail.append(h('span', { class: 'map-rail-sep', 'aria-hidden': 'true' }),
     h('button', { class: 'map-rb', type: 'button', title: 'Alles in beeld', onclick: () => MAP.gm && MAP.gm.fit(mapPoints()) },
       h('span', { class: 'map-rb-ic', html: MAPI.fit }), h('span', { class: 'map-rb-t', text: 'In beeld' })));
+  mapStopBtn = h('button', { class: 'map-rb map-rb-stop', type: 'button', title: 'Stop alles nu: je positie wissen en niemand laten zien', 'aria-label': 'Stop alles nu', onclick: mapPause },
+    h('span', { class: 'map-rb-ic', html: MAPI.stop }), h('span', { class: 'map-rb-t', text: 'Stop' }));
+  rail.append(mapStopBtn);
   mapDrawer = h('aside', { class: 'panel map-drawer', 'aria-label': 'Kaart-zijbalk' });
   mapChipEl = h('div', { class: 'map-chipwrap' });
   mapCardEl = h('div', { class: 'map-cardwrap' });
