@@ -5,6 +5,7 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Kaart: deel je locatie met vrienden, maak eigen plaatsen en krijg een melding als een vriend aankomt.' },
     { tag: 'nieuw', t: 'Kaartthema\'s, waaronder een satellietkaart.' },
     { tag: 'nieuw', t: 'Sparks-quests voor de Kaart: aankomen bij een plaats en plaatsen aanmaken.' },
+    { tag: 'nieuw', t: 'Supporttickets: stel privé een vraag aan het team, ook vanaf de homepage. Elke server kan een eigen ticketkanaal maken.' },
     { tag: 'nieuw', t: 'Dubbelklikken opent overal hetzelfde menu als de rechtermuisknop.' },
     { tag: 'verbeterd', t: 'Werd je genoemd (@) terwijl je offline was? Dan krijg je daar nu een melding van zodra je terug bent.' },
     { tag: 'verbeterd', t: 'De Mac-app vraagt nu zelf om je locatie en vindt die ook.' },
