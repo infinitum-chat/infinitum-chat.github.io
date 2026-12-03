@@ -22,7 +22,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
 
-const APP_VERSION = 'v1.1';
+const APP_VERSION = 'v1.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -1767,6 +1767,18 @@ function showMsgMenu(el, x, y) {
   openCtx(x, y, items);
   return true;
 }
+// v1.2: dubbelklikken opent hetzelfde menu als de rechtermuisknop, overal waar een rechtermuisknopmenu is.
+// We sturen een nagemaakt 'contextmenu'-event naar hetzelfde element; opent er een menu (preventDefault), dan halen we de tekstselectie weg.
+// Niet in invoervelden (woord selecteren) en niet waar dubbelklikken al iets doet (inzoomen op foto's/kaart, video, streaks).
+document.addEventListener('dblclick', e => {
+  if (e.button !== 0 || e.defaultPrevented) return;
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .lbx-stage, .stk-stage, .smap, .leaflet-container, video, canvas, iframe, .ctx')) return;
+  const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 2, buttons: 2, view: window });
+  t.dispatchEvent(ev);
+  if (ev.defaultPrevented) { e.preventDefault(); try { getSelection()?.removeAllRanges(); } catch {} }
+});
 document.addEventListener('contextmenu', e => {
   const el = e.target.closest?.('#msgList .msg');
   if (!el || !S.chat) { closeCtx(); return; }
@@ -4368,6 +4380,54 @@ function syncSrvUnread() {
   syncSrvMsgs();
 }
 
+/* v1.2: vermeldingen die je miste terwijl je offline was (of de app dicht had).
+   Bij het eerste laden van een kanaal kwam er geen melding, dus wie je noemde terwijl je weg was, zag je pas aan het bolletje.
+   Nu verzamelen we bij het eerste laden de ongelezen vermeldingen die we nog niet gemeld hadden en melden ze één keer.
+   Welke al gemeld zijn, staat per account in localStorage (zodat je bij elke herstart niet dezelfde melding krijgt). */
+const MISSED = { list: [], t: 0, wait: null };
+const mentKey = () => 'inf-ment-seen-' + (S.me?.uid || '');
+function mentSeen() {
+  try { return new Set(JSON.parse(localStorage.getItem(mentKey()) || '[]')); } catch { return new Set(); }
+}
+function mentMark(ids) {
+  if (!S.me || !ids.length) return;
+  const seen = [...mentSeen()].filter(x => !ids.includes(x));
+  seen.push(...ids);
+  try { localStorage.setItem(mentKey(), JSON.stringify(seen.slice(-300))); } catch {}
+}
+function queueMissed(x) {
+  if (MISSED.list.some(y => y.id === x.id)) return;
+  MISSED.list.push(x);
+  clearTimeout(MISSED.t);
+  MISSED.t = setTimeout(announceMissed, 1500);   // even wachten tot alle kanalen binnen zijn: dan één melding in plaats van tien
+}
+function announceMissed() {
+  const seen = mentSeen();
+  const list = MISSED.list.filter(x => !seen.has(x.id) && x.t > lastReadChan(chKey(x.sid, x.cid)) && !isOpenChan(x.sid, x.cid));
+  if (!list.length) { MISSED.list = []; return; }
+  // kijk je niet en kunnen er geen bureaubladmeldingen komen? Dan wachten tot je terug bent, anders zie je de melding nooit
+  const canShow = (isVisible() && document.hasFocus()) || (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push'));
+  if (!canShow) {
+    if (!MISSED.wait) {
+      MISSED.wait = () => { if (isVisible() && document.hasFocus()) { removeEventListener('focus', MISSED.wait); document.removeEventListener('visibilitychange', MISSED.wait); MISSED.wait = null; setTimeout(announceMissed, 400); } };
+      addEventListener('focus', MISSED.wait); document.addEventListener('visibilitychange', MISSED.wait);
+    }
+    return;
+  }
+  MISSED.list = [];
+  mentMark(list.map(x => x.id));
+  if (!CFG.notif.mention || manualState() === 'dnd') return;
+  list.sort((a, b) => b.t - a.t);
+  const x = list[0], open = `server:${x.sid}:${x.cid}`, go = () => applyOpen(open);
+  if (list.length === 1) {
+    notify('mention', `${x.name || 'Iemand'} noemde je in ${x.srv} #${x.ch} terwijl je weg was`, x.text || '', go, open, { uid: x.uid, name: x.name });
+  } else {
+    const who = [...new Set(list.map(y => y.name || 'Iemand'))];
+    const names = who.length <= 3 ? who.join(', ') : `${who.slice(0, 2).join(', ')} en ${who.length - 2} anderen`;
+    notify('mention', `Je bent ${list.length} keer genoemd terwijl je weg was`, `Door ${names}. Laatste in ${x.srv} #${x.ch}: ${x.text || ''}`, go, open, { uid: x.uid, name: x.name });
+  }
+}
+
 function syncSrvMsgs() {
   if (!S.me) return;
   const want = new Map();
@@ -4402,6 +4462,11 @@ function syncSrvMsgs() {
         const mention = !!(s && mentionsMe(s, d)), alert = chanAlert(sid, cid);   // alert = kanaalmelding van een admin: telt voor iedereen als melding
         const isNew = !m.has(ch.doc.id);
         m.set(ch.doc.id, { t, m: mention || alert });
+        // eerste keer laden: een vermelding van terwijl je weg was (nog niet gemeld) komt in de rij voor één samenvattende melding
+        if (!primed && mention && !isOpenChan(sid, cid)) {
+          queueMissed({ id: ch.doc.id, sid, cid, t, uid: d.uid, name: d.name, text: d.text || '', srv: s?.name || 'een server', ch: (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen' });
+        }
+        if (primed && isNew && mention) mentMark([ch.doc.id]);   // live gemeld: niet nog een keer bij de volgende start
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
         if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
