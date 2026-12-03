@@ -237,26 +237,19 @@ export function createTickets(D) {
           own && m === lastMine ? receipt(t, m) : null)));
       pm = { uid: m.uid, d };
     }
-    const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 2000, placeholder: mineT ? 'Schrijf een bericht aan het team…' : `Antwoord aan ${t.openerName || 'de opener'}…`,
-      onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } },
-      oninput: () => { v.draft['m:' + t.id] = ta.value; } });
-    ta.value = v.draft['m:' + t.id] || '';
-    const send = h('button', { type: 'submit', class: 'icon-btn tk-send', html: I.send, 'aria-label': 'Versturen' });
-    const form = h('form', { class: 'tk-compose', onsubmit: async (e) => {
-      e.preventDefault();
-      const text = ta.value.trim(); if (!text) return;
-      // meteen leegmaken: het antwoord van de server tekent het scherm opnieuw (nieuw invoerveld); mislukt het, dan komt de tekst terug
-      delete v.draft['m:' + t.id]; ta.value = ''; send.disabled = true;
-      const box = () => v.mainEl?.querySelector('.tk-compose textarea') || ta;
-      try { await call({ action: 'send', id: t.id, text }); }
-      catch { v.draft['m:' + t.id] = text; if (!box().value) box().value = text; }
-      send.disabled = false; box().focus();
-    } }, ta, send);
+    // dezelfde typbalk als in de gewone chat; het concept blijft bewaard als het scherm opnieuw tekent (nieuw bericht binnen)
+    const comp = D.miniComposer({
+      placeholder: mineT ? 'Schrijf een bericht aan het team…' : `Antwoord aan ${t.openerName || 'de opener'}…`,
+      value: v.draft['m:' + t.id] || '',
+      onInput: (val) => { if (val) v.draft['m:' + t.id] = val; else delete v.draft['m:' + t.id]; },
+      onSend: (text) => call({ action: 'send', id: t.id, text })
+    });
+    const form = comp.el; form.classList.add('tk-compose');
     const hadFocus = document.activeElement?.closest?.('.tk-compose');
     const prev = v.mainEl.querySelector('.tk-msgs'), atEnd = !prev || prev.scrollHeight - prev.scrollTop - prev.clientHeight < 80;
     v.mainEl.replaceChildren(h('div', { class: 'tk-thread' }, head, list, form));
     if (scroll || atEnd) list.scrollTop = list.scrollHeight;
-    if (hadFocus) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    if (hadFocus) comp.focus();
     markRead();
   }
 

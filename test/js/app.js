@@ -18,7 +18,8 @@ import { createLastfm } from './lastfm.js?v=1.1.2';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
-import { createTickets } from './tickets.js?v=1.2.5';
+import { createTickets } from './tickets.js?v=1.2.6';
+import { createForum } from './forum.js?v=1.2.6';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -151,6 +152,12 @@ const I = {
   emoji: EMOJI_ICON.emoji,
   image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
   ticket: svg('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v2M13 11v2M13 16v2"/>'),
+  // v1.2 ideeënkanaal
+  bulb: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>'),
+  thumbUp: svg('<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3z"/><path d="M7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/>'),
+  thumbDown: svg('<path d="M7 14V3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3z"/><path d="M7 14l4 7a2 2 0 0 0 3-2l-1-5h6a2 2 0 0 0 2-2.3l-1.4-7A2 2 0 0 0 17.6 3H7"/>'),
+  comment: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/>'),
+  tack: svg('<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>'),
   megaphone: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
   crown: svg('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
   flag: svg('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
@@ -830,9 +837,10 @@ function showMain(pageView) {
   if (type === 'server' && id && serverInfo(id)) {
     syncChannels();
     const ch = S.activeChannel && chanById(serverInfo(id), S.activeChannel);
-    if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); TICKETS.close(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
-    if (ch && canView(serverInfo(id), ch) && ch.type === 'tickets') { unsubChat(); openTicketRoom(serverInfo(id), ch); setView('main'); return; }
-    if (ch && canView(serverInfo(id), ch)) { TICKETS.close(); openChat('server', id); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); TICKETS.close(); FORUM.close(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch) && ch.type === 'tickets') { unsubChat(); FORUM.close(); openTicketRoom(serverInfo(id), ch); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch) && ch.type === 'forum') { unsubChat(); TICKETS.close(); openForumRoom(serverInfo(id), ch); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch)) { TICKETS.close(); FORUM.close(); openChat('server', id); setView('main'); return; }
     S.activeChannel = null; renderEmpty('channel'); setView('list'); autoPickChannel(); return;
   }
   if (id && (type === 'dm' ? dmInfo(id) : serverInfo(id))) { openChat(type, id); setView('main'); }
@@ -905,6 +913,24 @@ function goTicket(sid, cid, tid, tries = 0) {
   if (!serverInfo(sid)) { if (tries < 12) setTimeout(() => goTicket(sid, cid, tid, tries + 1), 400); return; }
   TK_PENDING = tid || '';
   if (S.tab === 'servers' && S.activeServer === sid && S.activeChannel === cid && TICKETS.isOpen(sid, cid)) { TK_PENDING = ''; TICKETS.show(tid || null); return; }
+  S.activeServer = sid; S.activeChannel = cid; S.tab = 'servers'; renderTabs(); renderSidebar(true); showMain();
+}
+/* --- v1.2 pb87: ideeënkanaal (kanaalsoort forum, zie js/forum.js) --- */
+let FO_PENDING = '';   // na een melding: welke post we openen zodra het kanaal er staat
+function openForumRoom(s, ch) {
+  const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; FORUM.close(); renderSidebar(); showMain(); } });
+  const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.bulb }), ch.name), h('small', { text: s.name + ' · posts' })),
+    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
+  const p = FO_PENDING; FO_PENDING = '';
+  if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Ideeënkanalen werken alleen met de nieuwe database' }))); return; }
+  $('#main').replaceChildren(head, FORUM.open(s, ch, { post: p || null }));
+}
+function goForum(sid, cid, pid, tries = 0) {
+  if (!S.me) return;
+  if (!serverInfo(sid)) { if (tries < 12) setTimeout(() => goForum(sid, cid, pid, tries + 1), 400); return; }
+  FO_PENDING = pid || '';
+  if (S.tab === 'servers' && S.activeServer === sid && S.activeChannel === cid && FORUM.isOpen(sid, cid)) { FO_PENDING = ''; FORUM.show(pid || null); return; }
   S.activeServer = sid; S.activeChannel = cid; S.tab = 'servers'; renderTabs(); renderSidebar(true); showMain();
 }
 /* v1.2: de homepage (knop Support) opent web.html#support: naar het ticketkanaal van de officiële server, met het formulier voor een nieuw ticket. */
@@ -2057,7 +2083,7 @@ const canActOn = (s, uid) => uid !== S.me.uid && !isSupUid(s, uid) && (srvSuper(
 
 /* --- kanalen --- */
 // v1.2: icoon van een kanaal (tickets = support-tickets)
-const chIcon = (c) => c.type === 'announce' ? I.megaphone : c.type === 'voice' ? VIC.speaker : c.type === 'tickets' ? I.ticket : I.hash;
+const chIcon = (c) => c.type === 'announce' ? I.megaphone : c.type === 'voice' ? VIC.speaker : c.type === 'tickets' ? I.ticket : c.type === 'forum' ? I.bulb : I.hash;
 function chanList(s) {
   const list = [...(S.channels[s.id] || [])];
   if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text', pos: -1, virtual: true });
@@ -2093,6 +2119,7 @@ function chanChanged() {
     const ch = chanById(s, S.activeChannel);
     if (!ch || !canView(s, ch)) { S.activeChannel = null; showMain(); }
     else if (ch.type === 'tickets') { if (!TICKETS.isOpen(s.id, ch.id)) showMain(); }
+    else if (ch.type === 'forum') { if (!FORUM.isOpen(s.id, ch.id)) showMain(); }
     else if (S.chat?.type !== 'server' || S.chat.cid !== S.activeChannel) showMain();
     else srvChanged();
   } else autoPickChannel();
@@ -2101,7 +2128,7 @@ function chanChanged() {
 function autoPickChannel() {
   const s = serverInfo(S.activeServer);
   if (!s || S.activeChannel || S.tab !== 'servers' || S.channels[s.id] === undefined || !matchMedia('(min-width: 801px)').matches) return;
-  const ch = chanList(s).find(c => c.type !== 'voice' && c.type !== 'tickets' && canView(s, c)) || chanList(s).find(c => c.type === 'tickets' && canView(s, c));
+  const ch = chanList(s).find(c => c.type !== 'voice' && c.type !== 'tickets' && c.type !== 'forum' && canView(s, c)) || chanList(s).find(c => (c.type === 'forum' || c.type === 'tickets') && canView(s, c));
   if (ch) { S.activeChannel = ch.id; renderSidebar(); showMain(); }
 }
 // de serverdocument is veranderd (rollen, naam, leden): kop, invoer en rechten bijwerken
@@ -2155,7 +2182,7 @@ function fillServerSidebar(list, foot) {
       anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
     for (const ch of chanList(s)) {
       if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', un = voice || tix ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice || fo ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
         'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
         onclick: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } },
@@ -2407,6 +2434,45 @@ function prefixLine(ta, pre) {
   ta.focus(); ta.setSelectionRange(a + pre.length, a + pre.length);
   ta.dispatchEvent(new Event('input'));
 }
+/* v1.2: dezelfde typbalk als in de gewone chat (emoji-knop, opmaak bij selecteren, :naam-aanvullen, ronde verstuurknop), voor tickets en het ideeënkanaal.
+   Zonder foto's en @vermeldingen. onSend(tekst) geeft een promise; het veld wordt meteen leeg en de tekst komt terug als het mislukt. */
+function miniComposer({ placeholder = '', value = '', max = 2000, onInput, onSend, label = 'Versturen' } = {}) {
+  const ta = h('textarea', { rows: 1, maxlength: max, autocomplete: 'off', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': 'true', placeholder, 'aria-label': placeholder || 'Bericht' });
+  ta.value = value || '';
+  ta.dataset.ph = placeholder;
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; };
+  const emojiSug = attachEmojiSuggest(ta);
+  const emojiBtn = h('button', { class: 'icon-btn attach emoji-btn', type: 'button', title: 'Emoji', 'aria-label': 'Emoji kiezen', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: I.emoji,
+    onmousedown: e => e.preventDefault(), onclick: () => { if (!ta.disabled) picker.toggle(); } });
+  const picker = createEmojiPicker({ ta, button: emojiBtn, touch: IS_MOBILE });
+  let busy = false;
+  const send = h('button', { class: 'glow send', type: 'button', title: label, 'aria-label': label, html: I.send });
+  const go = async () => {
+    const typed = ta.value.trim();
+    if (!typed || busy) return;
+    busy = true; ta.value = ''; grow(); onInput?.('');
+    let text = typed;
+    if (hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* tekst blijft zoals getypt */ } }   // :sob: -> 😭
+    try { await onSend(text); }
+    catch { if (!ta.value) { ta.value = typed; grow(); onInput?.(typed); } }
+    busy = false;
+    if (ta.isConnected) ta.focus();
+  };
+  send.onclick = go;
+  ta.addEventListener('input', () => { grow(); onInput?.(ta.value); });
+  ta.addEventListener('keydown', e => {
+    if (emojiSug.key(e)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const w = { b: '**', i: '*', u: '__' }[e.key.toLowerCase()];
+      if (w) { e.preventDefault(); wrapSel(ta, w); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
+  });
+  const el = h('div', { class: 'composer mini' }, emojiBtn, h('div', { class: 'box' }, fmtBar(ta), ta, emojiSug.el), send, picker.el);
+  if (ta.value) setTimeout(grow, 0);
+  return { el, ta, focus: () => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } };
+}
+
 function fmtBar(ta) {
   // focus en selectie moeten in het invoerveld blijven als je op een knop tikt/klikt
   const keep = e => e.preventDefault();
@@ -2596,7 +2662,7 @@ function ssChannels(s) {
   return h('div', {}, h('span', { class: 'set-lbl', text: 'Kanalen' }),
     list.map((c, i) => h('div', { class: 'ss-item' },
       h('span', { class: 'ch-ic', html: chIcon(c) }),
-      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : c.type === 'tickets' ? 'Ticketkanaal (support)' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
+      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : c.type === 'tickets' ? 'Ticketkanaal (support)' : c.type === 'forum' ? 'Ideeënkanaal (posts)' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
       h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: i === 0, 'aria-label': 'Omhoog', onclick: () => { const o = [...list]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; saveChannelOrder(s, o); } }),
       h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: i === list.length - 1, 'aria-label': 'Omlaag', onclick: () => { const o = [...list]; [o[i + 1], o[i]] = [o[i], o[i + 1]]; saveChannelOrder(s, o); } }),
       h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'chan', id: c.id }; renderSS(); } }),
@@ -2628,7 +2694,8 @@ function ssChannelEditor(s, cid) {
   const type = h('select', { class: 'inp', onchange: () => { st.type = type.value; if (st.type === 'announce' && st.acl.send === null && !cur) st.acl.send = []; renderSS(); } },
     h('option', { value: 'text', text: 'Tekstkanaal' }), h('option', { value: 'announce', text: 'Nieuwskanaal (grote berichten in het midden, alleen beheerders sturen)' }),
     h('option', { value: 'voice', text: 'Spraakkanaal (praten met meerdere mensen, max. 8)' }),
-    h('option', { value: 'tickets', text: 'Ticketkanaal (support: leden stellen privé een vraag aan het team)' }));
+    h('option', { value: 'tickets', text: 'Ticketkanaal (support: leden stellen privé een vraag aan het team)' }),
+    h('option', { value: 'forum', text: 'Ideeënkanaal (posts met duimpjes en reacties, zoals een forum)' }));
   type.value = st.type;
   const roleOpts = Object.entries(s.roles || {}).filter(([id]) => id !== 'everyone').sort((x, y) => (y[1].pos || 0) - (x[1].pos || 0));
   st.pend = st.pend || {};
@@ -2668,12 +2735,12 @@ function ssChannelEditor(s, cid) {
     const acl = Object.fromEntries(Object.entries(st.acl).filter(([, v]) => v !== null));
     const hasAcl = Object.keys(acl).length > 0;
     const lim = Math.max(2, Math.min(8, Math.round(+st.userLimit) || 8));
-    const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll && st.type !== 'tickets' ? { notifyAll: true } : {});
+    const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll && st.type !== 'tickets' && st.type !== 'forum' ? { notifyAll: true } : {});
     try {
       const col = collection(db, 'servers', s.id, 'channels');
       if (!cid) await addDoc(col, { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: chanList(s).length + 1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
       else if (cur.virtual) await setDoc(doc(col, cid), { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: -1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
-      else await updateDoc(doc(col, cid), { name: nm, type: st.type, notifyAll: st.type !== 'voice' && st.type !== 'tickets' && st.notifyAll ? true : deleteField(), showAuthor: st.type === 'announce' ? st.showAuthor : deleteField(), userLimit: st.type === 'voice' ? lim : deleteField(), acl: hasAcl ? acl : deleteField() });
+      else await updateDoc(doc(col, cid), { name: nm, type: st.type, notifyAll: st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' && st.notifyAll ? true : deleteField(), showAuthor: st.type === 'announce' ? st.showAuthor : deleteField(), userLimit: st.type === 'voice' ? lim : deleteField(), acl: hasAcl ? acl : deleteField() });
       ssView.draft = null; ssView.sub = null; renderSS(); toast('Kanaal opgeslagen.');
     } catch (e) { toast(fbErr(e)); }
   } });
@@ -2686,7 +2753,9 @@ function ssChannelEditor(s, cid) {
       tgl('Toon wie het bericht stuurde', 'Uit = lezers zien alleen het nieuws, zonder naam of foto van de afzender.', st.showAuthor, (on) => { st.showAuthor = on; })] : null,
     st.type === 'tickets' ? [h('span', { class: 'set-lbl', text: 'Ticketkanaal' }),
       h('p', { class: 'hint', text: 'Leden openen hier een ticket met hun vraag. Alleen de opener en het team zien een ticket. Het team = de eigenaar en iedereen met een rol die "Beheerder" of "Berichten beheren" heeft. Is de vraag opgelost, dan handelt de opener of het team het ticket af: het gesprek wordt dan verwijderd. "Wie mag dit kanaal bekijken?" bepaalt wie tickets kan openen.' })] : null,
-    st.type !== 'voice' && st.type !== 'tickets' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
+    st.type === 'forum' ? [h('span', { class: 'set-lbl', text: 'Ideeënkanaal' }),
+      h('p', { class: 'hint', text: 'Leden plaatsen hier een post (titel + tekst), bijvoorbeeld een idee. Iedereen die het kanaal ziet kan duimpje omhoog of omlaag geven en eronder reageren. Wie berichten mag sturen (zie Rechten hieronder) mag posten en reageren. Het team (Berichten beheren) kan een status zetten, vastzetten en verwijderen.' })] : null,
+    st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
       tgl('Iedereen krijgt bij elk bericht een melding', 'Aan = iedereen die dit kanaal mag zien krijgt een melding bij elk nieuw bericht, ook zonder @vermelding en ook als diegene meldingen voor servers of vermeldingen uit heeft staan (alleen Niet storen blijft gelden).', st.notifyAll, (on) => { st.notifyAll = on; })] : null,
     h('span', { class: 'set-lbl', text: 'Rechten in dit kanaal' }),
     permBlock('view', 'Wie mag dit kanaal bekijken?', 'Alle leden', 'Alleen geselecteerde rollen/leden'),
@@ -3469,6 +3538,7 @@ function applyOpen(target = pendingOpen, tries = 0) {
   pendingOpen = '';
   const [kind, id, cid, tid] = String(target).split(':');
   if (kind === 'ticket') { goTicket(id, cid, tid, tries); return; }
+  if (kind === 'forum') { goForum(id, cid, tid, tries); return; }
   if (kind === 'dm' || kind === 'server') {
     const ready = kind === 'dm' ? !!dmInfo(id) : !!serverInfo(id);
     if (!ready) { if (tries < 12) setTimeout(() => applyOpen(target, tries + 1), 400); return; }
@@ -4427,7 +4497,7 @@ function dropServerUnread(sid) {
   for (const k of Object.keys(SU.msgUnsub)) if (k.startsWith(sid + '/')) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; }
 }
 function stopSrvUnread() {
-  TICKETS.stop();
+  TICKETS.stop(); FORUM.close();
   for (const u of Object.values(SU.chUnsub)) u();
   for (const u of Object.values(SU.msgUnsub)) u();
   SU.chUnsub = {}; SU.ch = {}; SU.msgUnsub = {}; SU.ids = {};
@@ -4511,7 +4581,7 @@ function syncSrvMsgs() {
     if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text' });
     for (const ch of list) {
       if (want.size >= SU_MAX) break;
-      if (ch.type !== 'voice' && ch.type !== 'tickets' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
+      if (ch.type !== 'voice' && ch.type !== 'tickets' && ch.type !== 'forum' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
     }
   }
   let changed = false;
@@ -4920,7 +4990,7 @@ const INBOX = { list: [], ready: false };
 const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
-const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
+const NT_ICON = { forum: I.comment, sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
   mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
@@ -5302,7 +5372,7 @@ function startInbox(uid) {
       for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : d.type === 'forum' && d.open ? applyOpen(d.open) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -5370,11 +5440,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' || n.type === 'forum' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || n.type === 'forum') && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || n.type === 'forum') && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -8016,9 +8086,13 @@ function buildSiteAdmin() {
 }
 
 /* =====================  Support-tickets (v1.2)  ===================== */
+const FORUM = createForum({
+  h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
+  canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch)
+});
 const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
-  hasPerm, serverInfo, chanById, isVisible, rrOn,
+  hasPerm, serverInfo, chanById, isVisible, rrOn, miniComposer, rich: (t) => richText(t),
   enabled: () => BACKEND === 'pocketbase',
   onChange: () => { renderUnread(); scheduleSidebar(); },
   goTo: (sid, cid, tid) => goTicket(sid, cid, tid)
