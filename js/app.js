@@ -5627,8 +5627,18 @@ const MAP_THEMES = [
   { id: 'auto', t: 'Automatisch', d: 'Donker als Infinitum donker is, anders standaard.' },
   { id: 'dark', t: 'Donker', d: 'Rustig voor je ogen, vooral \'s avonds.' },
   { id: 'gray', t: 'Grijs', d: 'Zonder kleuren, zodat je vrienden opvallen.' },
-  { id: 'soft', t: 'Zacht', d: 'Lichte, gedempte kleuren.' }
+  { id: 'soft', t: 'Zacht', d: 'Lichte, gedempte kleuren.' },
+  { id: 'sat', t: 'Satelliet', d: 'Luchtfoto\'s met plaatsnamen, van Esri (je browser maakt dan verbinding met Esri).' }
 ];
+/* Tegelbronnen. Alleen Satelliet gebruikt een andere dienst: luchtfoto's van Esri (World Imagery) met daarover de plaatsnamen en grenzen (World Boundaries and Places).
+   Let op: Esri gebruikt de volgorde z/y/x in het adres. De bronvermelding op de kaart wisselt mee. */
+const MAP_ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const MAP_SRC = {
+  osm: { tile: (k) => `https://tile.openstreetmap.org/${k.z}/${k.x}/${k.y}.png`, attr: '© OpenStreetMap-bijdragers', href: 'https://www.openstreetmap.org/copyright' },
+  sat: { tile: (k) => `${MAP_ESRI}World_Imagery/MapServer/tile/${k.z}/${k.y}/${k.x}`, over: (k) => `${MAP_ESRI}Reference/World_Boundaries_and_Places/MapServer/tile/${k.z}/${k.y}/${k.x}`,
+    attr: 'Luchtfoto\'s © Esri, Maxar, Earthstar Geographics', href: 'https://www.esri.com/en-us/legal/terms/full-master-agreement' }
+};
+const mapSrcOf = (theme) => MAP_SRC[theme === 'sat' ? 'sat' : 'osm'];
 const MAP_THEME_KEY = 'inf-map-theme';
 const mapThemeGet = () => { try { const v = localStorage.getItem(MAP_THEME_KEY); return MAP_THEMES.some(x => x.id === v) ? v : 'std'; } catch { return MAP.themeMem || 'std'; } };
 const mapThemeSet = (v) => { MAP.themeMem = v; try { localStorage.setItem(MAP_THEME_KEY, v); } catch {} };
@@ -5640,11 +5650,15 @@ function mapSlippy() {
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
   const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
+  let src = mapSrcOf(mapThemeEff(mapThemeGet()));   // stap 12: welke tegeldienst (OpenStreetMap of, bij Satelliet, Esri)
+  const attrEl = h('a', { class: 'smap-attr', href: src.href, target: '_blank', rel: 'noopener noreferrer', text: src.attr });
   // stap 12: knop en keuzelijstje voor het kaartthema
   const themeMenu = h('div', { class: 'smap-thm', hidden: true, role: 'menu', 'aria-label': 'Kaartthema' });
   const paintTheme = () => {
     const cur = mapThemeGet();
     el.dataset.mapTheme = mapThemeEff(cur);
+    const nsrc = mapSrcOf(mapThemeEff(cur));
+    if (nsrc !== src) { src = nsrc; attrEl.href = src.href; attrEl.textContent = src.attr; for (const im of tiles.values()) im.remove(); tiles.clear(); render(); }   // andere dienst: alle tegels opnieuw
     themeMenu.replaceChildren(h('b', { class: 'smap-thm-h', text: 'Kaartthema' }), ...MAP_THEMES.map(x => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x.id === cur), class: 'smap-thm-o' + (x.id === cur ? ' on' : ''),
       onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))));
   };
@@ -5654,7 +5668,7 @@ function mapSlippy() {
     tilesEl, placeEl, markEl, pickEl,
     h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2)), themeBtn),
     themeMenu,
-    h('a', { class: 'smap-attr', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', text: '© OpenStreetMap-bijdragers' }));
+    attrEl);
   const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
   const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
   const mPerPx = (la, zz) => 156543.03392 * Math.cos(la * Math.PI / 180) / 2 ** zz;
@@ -5666,11 +5680,14 @@ function mapSlippy() {
     const x0 = Math.floor(tlx / T), x1 = Math.floor((tlx + w) / T), y0 = Math.max(0, Math.floor(tly / T)), y1 = Math.min(n - 1, Math.floor((tly + ht) / T));
     const need = new Set();
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const key = `${z}/${((x % n) + n) % n}/${y}`, kk = key + '@' + x;
-      need.add(kk);
-      let im = tiles.get(kk);
-      if (!im) { im = h('img', { class: 'smap-tile', alt: '', draggable: 'false', decoding: 'async' }); im.src = `https://tile.openstreetmap.org/${key}.png`; tilesEl.append(im); tiles.set(kk, im); }
-      im.style.transform = `translate(${Math.round(x * T - tlx)}px,${Math.round(y * T - tly)}px)`;
+      const tk = { z, x: ((x % n) + n) % n, y }, kk = `${z}/${tk.x}/${y}@${x}`;
+      const tr = `translate(${Math.round(x * T - tlx)}px,${Math.round(y * T - tly)}px)`;
+      for (const [k2, url, cls] of [[kk, src.tile, 'smap-tile'], src.over ? [kk + '+', src.over, 'smap-tile smap-ov'] : null].filter(Boolean)) {   // Satelliet: plaatsnamen erover
+        need.add(k2);
+        let im = tiles.get(k2);
+        if (!im) { im = h('img', { class: cls, alt: '', draggable: 'false', decoding: 'async' }); im.src = url(tk); tilesEl.append(im); tiles.set(k2, im); }
+        im.style.transform = tr;
+      }
     }
     for (const [k, im] of tiles) if (!need.has(k)) { im.remove(); tiles.delete(k); }
     for (const m of markers) {
