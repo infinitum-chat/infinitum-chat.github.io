@@ -24,8 +24,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="site/landing.css?v=1">
-  <script type="module" src="site/landing.js?v=3"></script>
+  <link rel="stylesheet" href="site/landing.css?v=2">
+  <script type="module" src="site/landing.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#main">Naar de inhoud</a>
@@ -181,11 +181,13 @@
             <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.6l8-1.1v7H3zM12 4.4L21 3v8.5h-9zM3 12.5h8v7l-8-1.1zM12 12.5h9V21l-9-1.3z"/></svg></div>
             <h3>Windows</h3><p>Voor Windows 10 en 11.</p>
             <a class="glow wide" id="dlWin" href="#download" aria-disabled="true">Binnenkort beschikbaar</a>
+            <button type="button" class="dl-alt" id="altWin" hidden></button>
           </div>
           <div class="dl-card panel" data-os="mac">
             <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></div>
             <h3>macOS</h3><p>Voor Mac met Apple Silicon of Intel.</p>
             <a class="glow wide" id="dlMac" href="#download" aria-disabled="true">Binnenkort beschikbaar</a>
+            <button type="button" class="dl-alt" id="altMac" hidden></button>
           </div>
           <div class="dl-card panel feature" data-os="web">
             <div class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
@@ -224,8 +226,8 @@
           <details><summary>Ik wil mijn account verwijderen</summary><p>Dat kan zelf: Instellingen, Account, Account verwijderen. Het verwijderen is definitief.</p></details>
         </div>
         <div class="help panel reveal">
-          <div><h3>Er niet uitgekomen?</h3><p>Open Infinitum, ga naar de officiële Infinitum-server en stel je vraag in het kanaal <b>#support</b>. Een moderator helpt je verder.</p></div>
-          <a class="glow" href="/web">Open Infinitum</a>
+          <div><h3>Er niet uitgekomen?</h3><p>Open een supportticket. Je komt meteen in de officiële Infinitum-server uit, waar je je vraag stelt. Alleen jij en ons team zien je ticket, en een moderator helpt je verder.</p></div>
+          <a class="glow sup-btn" href="/web#support" id="supportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/></svg>Open een ticket</a>
         </div>
       </div>
     </section>
@@ -244,7 +246,7 @@
     <div class="wrap foot-in">
       <div class="foot-brand"><img src="assets/infinitum-logo.svg" alt="Infinitum"><p>Praat, deel en lach samen.</p></div>
       <div class="foot-col"><h4>Product</h4><a href="#download">Downloaden</a><a href="/web">Webapp</a><a href="#changelog">Changelog</a><a href="handleiding.html">Handleiding</a></div>
-      <div class="foot-col"><h4>Support</h4><a href="#support">Veelgestelde vragen</a><a href="#download">Hoe installeer je het?</a><a href="handleiding.html#extensie">Handleiding extensie</a><a href="/web">Hulp in #support</a></div>
+      <div class="foot-col"><h4>Support</h4><a href="/web#support">Ticket openen</a><a href="#support">Veelgestelde vragen</a><a href="#download">Hoe installeer je het?</a><a href="handleiding.html#extensie">Handleiding extensie</a><a href="/web">Hulp in #support</a></div>
       <div class="foot-col"><h4>Juridisch</h4><a href="legal.html#terms">Algemene voorwaarden</a><a href="legal.html#privacy">Privacybeleid</a><a href="legal.html#rules">Huisregels</a></div>
     </div>
     <div class="wrap foot-bot"><span>© <span id="yr">2026</span> Infinitum</span><span class="muted">Deze website gebruikt geen tracking- of advertentiecookies.</span></div>

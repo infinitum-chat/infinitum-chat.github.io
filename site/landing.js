@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=4';
+import { CHANGELOG } from './changelog.js?v=6';
 
 document.documentElement.classList.add('js');
 const $ = (id) => document.getElementById(id);
@@ -32,25 +32,87 @@ async function loadConfig() {
 }
 
 const LABEL = { windows: 'Download voor Windows', mac: 'Download voor macOS' };
+const OPEN_LABEL = 'Openen';
+
+/* ---------- desktopapp al geïnstalleerd? ----------
+   Een website kan niet zien welke apps er op je computer staan. Daarom onthoudt deze browser het (localStorage 'inf-desktop-app'):
+   - als je hier de desktopapp downloadt;
+   - als je in de desktopapp met Google inlogt (dat gebeurt in je gewone browser, via desktop-login.html);
+   - als "Openen" lukte.
+   Openen gaat via de link infinitum://open, die de desktopapp (ook versie 1.1.10) bij installatie aanmeldt. Gebeurt er na 2 s niets
+   (het venster blijft actief), dan staat de app er waarschijnlijk niet op: dan vergeten we het en komt "Installeren" terug. */
+const APP_KEY = 'inf-desktop-app';
+const appOs = () => { try { const x = JSON.parse(localStorage.getItem(APP_KEY) || 'null'); return x && (x.os === 'windows' || x.os === 'mac') ? x.os : ''; } catch { return ''; } };
+const rememberApp = (os) => { try { localStorage.setItem(APP_KEY, JSON.stringify({ os, at: Date.now() })); } catch {} };
+const forgetApp = () => { try { localStorage.removeItem(APP_KEY); } catch {} };
+let CFG = clean({});
+
+function openApp(os, msgAfter) {
+  let left = false;
+  const gone = () => { left = true; };
+  window.addEventListener('blur', gone, { once: true });
+  document.addEventListener('visibilitychange', gone, { once: true });
+  location.href = 'infinitum://open';
+  setTimeout(() => {
+    window.removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone);
+    if (left) { rememberApp(os); applyConfig(CFG); return; }
+    forgetApp(); applyConfig(CFG);
+    showMsg(msgAfter, 'Infinitum lijkt niet geïnstalleerd op deze computer. Download de app hierboven, of gebruik de webapp.');
+  }, 2000);
+}
+function showMsg(after, text) {
+  if (!after) return;
+  let m = after.parentElement.querySelector('.dl-msg');
+  if (!m) { m = document.createElement('p'); m.className = 'dl-msg'; m.setAttribute('role', 'status'); after.after(m); }
+  m.textContent = text;
+  setTimeout(() => m.remove(), 9000);
+}
+
 function setBtn(a, url, label) {
+  a.onclick = null;
   if (url) { a.href = url; a.removeAttribute('aria-disabled'); a.textContent = label; a.setAttribute('rel', 'noopener'); }
   else { a.setAttribute('href', '#download'); a.setAttribute('aria-disabled', 'true'); a.textContent = 'Binnenkort beschikbaar'; }
 }
+// de knop van een desktop-kaart: "Openen" als de app er (waarschijnlijk) staat, anders downloaden; het linkje eronder is het andere
+function setDesk(os, a, alt, url) {
+  const have = appOs() === os && OS === os;
+  setBtn(a, url, LABEL[os]);
+  alt.hidden = true; alt.onclick = null;
+  if (!url) return;
+  if (have) {
+    a.textContent = OPEN_LABEL; a.href = 'infinitum://open'; a.removeAttribute('rel');
+    a.onclick = (e) => { e.preventDefault(); openApp(os, alt); };
+    alt.textContent = 'Opnieuw downloaden'; alt.hidden = false;
+    alt.onclick = () => { location.href = url; };
+  } else {
+    a.onclick = () => { if (OS === os) rememberApp(os); };
+    if (OS === os) { alt.textContent = 'Al geïnstalleerd? Openen'; alt.hidden = false; alt.onclick = () => openApp(os, alt); }
+  }
+}
 function applyConfig(c) {
-  setBtn($('dlWin'), c.windowsUrl, LABEL.windows);
-  setBtn($('dlMac'), c.macUrl, LABEL.mac);
+  CFG = c;
+  setDesk('windows', $('dlWin'), $('altWin'), c.windowsUrl);
+  setDesk('mac', $('dlMac'), $('altMac'), c.macUrl);
   const ver = $('dlVer');
   if (c.version && (c.windowsUrl || c.macUrl)) { ver.textContent = 'Desktopapp versie ' + c.version; ver.hidden = false; }
-  // hoofdknop bovenaan: de download voor dit apparaat, anders de webapp
+  // hoofdknop bovenaan: de desktopapp openen als die er staat, anders de download voor dit apparaat, anders de webapp
   const p = $('heroPrimary'), pt = $('heroPrimaryT'), note = $('heroNote');
-  p.querySelector('svg').style.display = (OS === 'windows' ? c.windowsUrl : OS === 'mac' ? c.macUrl : '') ? '' : 'none';
   const mine = OS === 'windows' ? c.windowsUrl : OS === 'mac' ? c.macUrl : '';
-  if (mine) { p.href = mine; pt.textContent = LABEL[OS]; note.textContent = 'Of gebruik Infinitum in je browser, op je telefoon of op een Chromebook.'; }
+  p.onclick = null;
+  p.querySelector('svg').style.display = mine && appOs() !== OS ? '' : 'none';
+  if (mine && appOs() === OS) {
+    p.href = 'infinitum://open'; pt.textContent = 'Open Infinitum';
+    p.onclick = (e) => { e.preventDefault(); openApp(OS, note); };
+    note.textContent = 'Je hebt de desktopapp. Of gebruik Infinitum in je browser.';
+  }
+  else if (mine) { p.href = mine; pt.textContent = LABEL[OS]; p.onclick = () => rememberApp(OS); note.textContent = 'Of gebruik Infinitum in je browser, op je telefoon of op een Chromebook.'; }
   else if (OS === 'windows' || OS === 'mac') { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = 'De desktopapp komt binnenkort. Tot dan kun je Infinitum gewoon in je browser gebruiken.'; }
   else { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = 'Werkt direct in je browser. Zet hem op je beginscherm voor het app-gevoel.'; }
   const mark = { windows: 'windows', mac: 'mac' }[OS] || 'web';
   document.querySelector('.dl-card[data-os="' + mark + '"]')?.classList.add('hl');
 }
+// in een ander tabblad gedownload of ingelogd: meteen bijwerken
+window.addEventListener('storage', (e) => { if (e.key === APP_KEY) applyConfig(CFG); });
 applyConfig(clean({}));
 loadConfig().then(applyConfig);
 
