@@ -2494,6 +2494,26 @@ select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding
 .map-rb-stop:disabled { opacity: .55; cursor: default; }
 :root[data-theme="light"] .map-rb-stop { color: #c4243c; } :root[data-theme="light"] .map-rb-stop:hover { color: #a81c32; }
 :root[data-theme="light"] .map-stop { border-color: rgba(196, 36, 60, .35); background: rgba(196, 36, 60, .06); }
+/* Kaart stap 6: plaatsen (je eigen plaatsen als cirkel op je kaart, het richtkruis om een plek te kiezen) */
+.smap-places { position: absolute; inset: 0; pointer-events: none; }
+.smap-pl { position: absolute; left: 0; top: 0; will-change: transform; }
+.smap-pl-c { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(255, 138, 30, .95); background: rgba(255, 160, 60, .13); box-sizing: border-box; }
+.smap-pl-l { position: absolute; left: 0; top: 0; max-width: 140px; padding: 1px 7px; border-radius: 9px; background: rgba(150, 70, 0, .9); color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.smap-pl.draft .smap-pl-c { border-style: solid; border-color: #ff4fa8; background: rgba(255, 79, 168, .14); }
+.smap-pl.draft .smap-pl-l { background: rgba(170, 20, 100, .92); }
+.smap-pick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.smap-pick[hidden] { display: none; }
+.smap-pick-r { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ff4fa8; background: rgba(255, 79, 168, .14); box-sizing: border-box; }
+.smap-pick-x::before, .smap-pick-x::after { content: ""; position: absolute; left: 0; top: 0; background: #ff4fa8; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); }
+.smap-pick-x::before { width: 30px; height: 2px; transform: translate(-50%, -50%); }
+.smap-pick-x::after { width: 2px; height: 30px; transform: translate(-50%, -50%); }
+.smap.picking { cursor: move; }
+.map-pick { border-color: rgba(255, 79, 168, .55); }
+.map-pl { gap: 4px; }
+.map-pl > .item-text b { white-space: normal; } .map-pl > .item-text small { display: block; opacity: .7; white-space: normal; }
+.map-pl-sh { align-self: stretch; align-items: center; padding: 4px 6px; }
+.map-pl-sh > input { margin-top: 0; }
+.map-ed select.map-psel { flex: 0 0 auto; width: auto; }
 @media (max-width: 800px) { .smap { height: 300px; } }
 
 /* Kaart over de hele pagina: de kaart vult het hoofdvlak, links een balk met knopjes die zijbalken over de kaart uitklappen */
