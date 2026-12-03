@@ -26,6 +26,10 @@
   <button id="go" type="button">Inloggen met Google</button>
   <a id="back" class="btn" hidden>Terug naar de app</a>
 </main>
+<script>
+  /* v1.2: deze pagina opent alleen vanuit de desktopapp. De homepage toont dan "Openen" in plaats van "Downloaden" (site/landing.js, inf-desktop-app). */
+  try { const ua = navigator.userAgent || '', os = /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : ''; if (os) localStorage.setItem('inf-desktop-app', JSON.stringify({ os, at: Date.now() })); } catch (e) {}
+</script>
 <script type="module">
 import { auth, googleProvider } from './js/firebase.js?v=1.0.19';
 import { signInWithPopup, GoogleAuthProvider, setPersistence, inMemoryPersistence, signOut } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
