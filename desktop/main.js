@@ -19,6 +19,11 @@ const isAllowed = (u) => { try { const x = new URL(u); return x.protocol === 'ht
 const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catch { return false; } };
 
 app.commandLine.appendSwitch('enable-gpu-rasterization');   // vlotter tekenen
+// 1.1.7: locatie via de locatiedienst van het systeem zelf. Zonder dit gebruikt Electron de locatiedienst van Google, en die werkt in Electron
+// niet (er is een Google-sleutel voor nodig die alleen Chrome heeft): dan kwam er nooit een locatie. Windows: Windows-locatie (wifi, gps);
+// Mac: Core Location (Locatievoorzieningen). Er wordt geen gok via het IP-adres gedaan; een pc zonder wifi geeft dus meestal geen locatie.
+const GEO_FEATURE = process.platform === 'win32' ? 'WinrtGeolocationImplementation' : process.platform === 'darwin' ? 'MacCoreLocationBackend' : '';
+if (GEO_FEATURE) app.commandLine.appendSwitch('enable-features', GEO_FEATURE);
 app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Windows
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
@@ -162,6 +167,9 @@ ipcMain.on('media-start', (e) => {
   mediaCtl.start();
 });
 ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
+// 1.1.7: de locatie-instellingen van het systeem openen (de site toont die knop als locatie niet lukt)
+const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' };
+ipcMain.on('open-location-settings', (e) => { const u = LOCATION_SETTINGS[process.platform]; if (mediaOk(e) && u) shell.openExternal(u).catch(() => {}); });
 app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 

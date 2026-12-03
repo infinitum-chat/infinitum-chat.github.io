@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=1.0.19';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
 import { createLastfm } from './lastfm.js?v=1.1.2';
 import './fs-idle.js?v=1.0.19';
-import { createCalls } from './call.js?v=1.0.20';
-import { createVoice, VIC } from './voice.js?v=1.0.20';
+import { createCalls } from './call.js?v=1.1.7';
+import { createVoice, VIC } from './voice.js?v=1.1.7';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -5295,11 +5295,30 @@ async function mapAct(action, extra) {
 /* Stap 2: je eigen positie delen (handmatig). De browser vraagt zelf om toestemming; we sturen alleen lat, lng en nauwkeurigheid. De server zet de tijd en laat de positie na 2 uur verlopen. */
 const mapAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : Math.floor(m / 60) + ' uur geleden'; };
 const mapDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
-const mapGeoErr = (e) => e && e.code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
-  : e && e.code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
-  : e && e.code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
-  : e && e.code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
+/* pb74: in de desktopapp (Windows en Mac) komt de locatie van het systeem zelf. Gaat het mis, dan zeggen we waar je het aanzet, met een knop erheen.
+   De desktopapp 1.1.7 zet de locatiedienst van het systeem aan; oudere versies konden op Windows nooit een locatie bepalen. */
+const mapDesk = () => { const d = window.infinitumDesktop; return d && d.isDesktop ? (d.platform === 'darwin' ? 'mac' : d.platform === 'win32' ? 'win' : 'other') : ''; };
+const mapDeskOld = () => !!mapDesk() && mapDesk() !== 'other' && typeof window.infinitumDesktop.openLocationSettings !== 'function';
+const MAP_DESK_WHERE = { mac: 'Systeeminstellingen > Privacy en beveiliging > Locatievoorzieningen', win: 'Instellingen > Privacy en beveiliging > Locatie' };
+function mapGeoErr(e) {
+  const code = e && e.code, dk = mapDesk();
+  if (dk === 'mac' || dk === 'win') {
+    const old = mapDeskOld() ? ' Werk ook de desktopapp bij (versie 1.1.7 of nieuwer): oudere versies kunnen je locatie niet bepalen.' : '';
+    if (code === 1) return (dk === 'mac' ? 'Je Mac geeft je locatie niet aan Infinitum. Zet Locatievoorzieningen aan, en Infinitum in de lijst daaronder (' + MAP_DESK_WHERE.mac + ').'
+      : 'Windows geeft je locatie niet aan Infinitum. Zet bij ' + MAP_DESK_WHERE.win + ' zowel "Locatievoorzieningen" als "Desktop-apps toegang geven tot je locatie" aan.') + ' Probeer het daarna opnieuw.' + old;
+    return (dk === 'mac' ? 'Je Mac kon je locatie niet bepalen. Zet wifi aan en controleer Locatievoorzieningen (' + MAP_DESK_WHERE.mac + ').'
+      : 'Windows kon je locatie niet bepalen. Zet wifi aan en controleer de locatie-instellingen (' + MAP_DESK_WHERE.win + '). Een pc zonder wifi kan zijn locatie meestal niet bepalen.') + old;
+  }
+  return code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
+    : code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
+    : code === 2 && window.infinitumDesktop ? 'Dit apparaat ondersteunt locatie niet in de app.'
+    : code === 2 ? 'Je locatie is nu niet beschikbaar. Controleer of locatie aan staat op je apparaat.' : 'Je locatie bepalen lukte niet.';
+}
+// knop "Open locatie-instellingen" (alleen in de desktopapp 1.1.7+ op Windows en Mac), onder een foutmelding over locatie
+const mapDeskFix = () => (window.infinitumDesktop && typeof window.infinitumDesktop.openLocationSettings === 'function')
+  ? h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Open locatie-instellingen', onclick: () => { try { window.infinitumDesktop.openLocationSettings(); } catch {} } })) : null;
 const mapIsWinPc = () => /Windows/i.test(navigator.userAgent) && !/Phone|Mobile|Tablet/i.test(navigator.userAgent);
+const MAP_COARSE = (acc) => 'Je computer gaf alleen een grove schatting (ongeveer ' + mapDist(acc) + ' ernaast). Zet wifi aan' + (mapDesk() ? ' en controleer de locatie-instellingen (' + (MAP_DESK_WHERE[mapDesk()] || '') + ')' : '') + ' en probeer het opnieuw. Een pc zonder wifi kan zijn locatie meestal niet bepalen.';
 async function mapShare() {
   if (MAP.busy || MAP.geo) return;
   MAP.geoErr = '';
@@ -5313,7 +5332,7 @@ async function mapShare() {
   if (!pos || gen !== MAP.stopGen) { mapPaint(); return; }   // "Stop alles nu" ingedrukt terwijl de locatie werd bepaald: dan delen we niets meer
   const c = pos.coords;
   // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
-  if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = 'Dit apparaat ondersteunt locatie niet.'; mapPaint(); return; }
+  if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = MAP_COARSE(c.accuracy); mapPaint(); return; }
   if (await mapAct('share', { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy })) toast('Je locatie is gedeeld.');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
@@ -5430,6 +5449,7 @@ function mapMePanel(st) {
           pos.accuracy > 1000 ? h('p', { class: 'hint', text: 'Dit is een grove schatting (waarschijnlijk via wifi of je netwerk). Probeer buiten of met GPS aan voor een betere.' }) : null)
       : h('p', { class: 'cl-d', text: 'Je deelt op dit moment geen positie.' }),
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
+    MAP.geoErr ? mapDeskFix() : null,
     h('div', { class: 'map-acts' }, share, clear),
     h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies bij Delen wie je positie mag zien.') }),
     h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
@@ -5559,6 +5579,7 @@ function mapRefBox(st) {
       h('b', { text: 'Meteen verversen als ik Infinitum open' }),
       h('small', { text: 'Elke keer dat je ' + (phone ? 'de app' : 'Infinitum') + ' opent of ernaar terugkeert.' }))),
     blocked ? h('p', { class: 'map-err', role: 'alert', text: MAP_NOWORK }) : null,
+    blocked ? mapDeskFix() : null,
     blocked ? h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Opnieuw testen', onclick: () => { mapRefSave({ works: null }); mapPaint(); } })) : null,
     !phone && !blocked ? h('p', { class: 'hint', text: 'Op een computer werkt dit alleen als hij je locatie echt kan bepalen, meestal een laptop met wifi of gps. Dat testen we meteen als je het aanzet.' }) : null,
     h('p', { class: 'hint', text: (phone ? 'Dit werkt alleen als de app open en zichtbaar is: is het scherm uit of de app dicht, dan wordt er niets bijgewerkt. ' : 'Dit werkt alleen zolang Infinitum open staat en je online bent. ') + 'Je positie blijft 2 uur staan en wordt bij elke verversing vervangen. De server neemt hooguit eens per minuut een nieuwe positie aan. Je positie wissen of alles stoppen zet het automatisch verversen overal uit.' }));
@@ -6050,6 +6071,7 @@ function mapPlaceEditor() {
     h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Straal' }), h('small', { text: 'Binnen deze afstand van het midden ben je "bij ' + (E.name.trim() || 'de plaats') + '".' })), rad),
     h('label', { class: 'map-mode' }, sh, h('span', { class: 'item-text' }, h('b', { text: 'Deel de naam met vrienden die je exact zien' }), h('small', { text: 'Uit: alleen jij ziet deze plaats. Aan: zij zien "bij ' + (E.name.trim() || 'deze plaats') + '" als je daar bent, niet de plek of de straal.' }))),
     MAP.plErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.plErr }) : null,
+    MAP.plErr ? mapDeskFix() : null,
     h('div', { class: 'map-acts' },
       h('button', { class: 'glow sm', type: 'button', disabled: busy, 'data-fk': 'pl-save', text: 'Opslaan', onclick: async () => {
         if (!E.name.trim()) { toast('Geef de plaats een naam.'); MAP.focusFk = 'pl-name'; mapPaint(); return; }

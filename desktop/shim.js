@@ -27,14 +27,16 @@
     }
   } catch (e) { console.warn('Pop-out:', e); }
 
-  // 2. Locatie: gebruikt de locatiedienst van het systeem. Kan het apparaat dat niet (geen locatieservice), dan een duidelijke
-  //    "niet beschikbaar"-fout (code 2) in plaats van een lange wachttijd. Er wordt nooit een gok via het IP-adres gedaan.
+  // 2. Locatie: gebruikt de locatiedienst van het systeem (main.js zet die aan). Kan het apparaat dat niet (geen locatieservice), dan een duidelijke
+  //    "niet beschikbaar"-fout (code 2). Er wordt nooit een gok via het IP-adres gedaan.
+  //    1.1.7: hooguit 20 s wachten (was 8 s). Een Mac vraagt de eerste keer om toestemming, en de eerste meting via wifi kan even duren;
+  //    met 8 s kwam de fout soms al terwijl de toestemmingsvraag nog open stond.
   try {
     const geo = navigator.geolocation;
     if (geo && !geo.__infinitum) {
       const origGet = geo.getCurrentPosition.bind(geo), origWatch = geo.watchPosition.bind(geo);
       const wrap = (orig) => (ok, err, opts) => {
-        const o2 = Object.assign({}, opts || {}); o2.timeout = Math.min(o2.timeout || 8000, 8000);
+        const o2 = Object.assign({}, opts || {}); o2.timeout = Math.min(o2.timeout || 20000, 20000);
         return orig(ok, (e) => {
           if (!err) return;
           if (e && e.code === 3) err({ code: 2, message: 'Locatie is niet beschikbaar op dit apparaat.', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });

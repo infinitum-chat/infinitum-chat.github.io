@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   focus: () => ipcRenderer.send('focus-window'),
   pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
   googleLogin: () => ipcRenderer.send('google-login'),
+  // 1.1.7: locatie-instellingen van Windows of macOS openen (alleen daar)
+  openLocationSettings: process.platform === 'win32' || process.platform === 'darwin' ? () => ipcRenderer.send('open-location-settings') : undefined,
   onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c)),
   // muziekstatus (pb61): Spotify en Apple Music, alleen Windows en Mac. Pas als de site start() aanroept wordt er iets uitgelezen.
   media: {
