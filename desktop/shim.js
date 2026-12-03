@@ -29,22 +29,33 @@
 
   // 2. Locatie: gebruikt de locatiedienst van het systeem (main.js zet die aan). Kan het apparaat dat niet (geen locatieservice), dan een duidelijke
   //    "niet beschikbaar"-fout (code 2). Er wordt nooit een gok via het IP-adres gedaan.
-  //    1.1.7: hooguit 20 s wachten (was 8 s). Een Mac vraagt de eerste keer om toestemming, en de eerste meting via wifi kan even duren;
-  //    met 8 s kwam de fout soms al terwijl de toestemmingsvraag nog open stond.
+  //    1.1.8: macOS meldt "locatie onbekend" (kCLErrorLocationUnknown) vaak meteen, terwijl hij een paar seconden later wel een locatie heeft
+  //    (Apple: de dienst "blijft proberen"). Chromium geeft die eerste fout direct door; Safari wacht. Daarom proberen we het binnen de tijd
+  //    opnieuw (elke 1,5 s, hooguit 25 s). Alleen "geweigerd" (code 1) geven we meteen door. De echte foutmelding gaat mee, voor de uitleg op de site.
   try {
     const geo = navigator.geolocation;
     if (geo && !geo.__infinitum) {
       const origGet = geo.getCurrentPosition.bind(geo), origWatch = geo.watchPosition.bind(geo);
-      const wrap = (orig) => (ok, err, opts) => {
-        const o2 = Object.assign({}, opts || {}); o2.timeout = Math.min(o2.timeout || 20000, 20000);
-        return orig(ok, (e) => {
-          if (!err) return;
-          if (e && e.code === 3) err({ code: 2, message: 'Locatie is niet beschikbaar op dit apparaat.', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
-          else err(e);
-        }, o2);
+      const LIMIT = 25000, PAUSE = 1500;
+      const fail = (e, tries) => ({ code: 2, message: 'Locatie is niet beschikbaar op dit apparaat.' + (e && e.message ? ' (' + String(e.message).slice(0, 160) + (tries > 1 ? '; ' + tries + ' pogingen' : '') + ')' : ''), PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+      geo.getCurrentPosition = (ok, err, opts) => {
+        const o = Object.assign({}, opts || {});
+        const end = Date.now() + Math.min(o.timeout || LIMIT, LIMIT);
+        let tries = 0;
+        const attempt = () => {
+          tries++;
+          origGet((p) => { if (ok) ok(p); }, (e) => {
+            if (e && e.code === 1) { if (err) err(e); return; }
+            if (end - Date.now() > PAUSE + 1000) { setTimeout(attempt, PAUSE); return; }
+            if (err) err(fail(e, tries));
+          }, Object.assign({}, o, { timeout: Math.max(1000, end - Date.now()) }));
+        };
+        attempt();
       };
-      geo.getCurrentPosition = wrap(origGet);
-      geo.watchPosition = wrap(origWatch);
+      geo.watchPosition = (ok, err, opts) => {
+        const o2 = Object.assign({}, opts || {}); o2.timeout = Math.min(o2.timeout || 20000, 20000);
+        return origWatch(ok, (e) => { if (!err) return; if (e && e.code === 3) err(fail(e, 1)); else err(e); }, o2);
+      };
       geo.__infinitum = true;
     }
   } catch (e) { console.warn('Locatie:', e); }

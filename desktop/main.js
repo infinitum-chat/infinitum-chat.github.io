@@ -1,7 +1,7 @@
 /* Infinitum voor Windows en Mac.
    Dit is een eigen venster dat alleen de Infinitum-website opent (adres staat in app-config.json). De site zelf wordt
    elke keer van het internet geladen, dus een nieuwe versie van de site is meteen ook in de app te zien. */
-const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, session, shell, ipcMain, desktopCapturer, Menu, systemPreferences, dialog, net, clipboard, screen, Tray, nativeImage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -191,6 +191,7 @@ function setupPermissions() {
   // schermdelen: eigen keuzevenster (zonder dit opent Electron niets). Op Windows kan het geluid van het scherm mee.
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
+      if (process.platform === 'darwin' && !(await macScreenOk())) return callback({});
       const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
       const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
       const canAudio = process.platform === 'win32' && !!request.audioRequested;
@@ -225,6 +226,21 @@ async function ensureMacMedia(types) {
   }
   return ok;
 }
+// 1.1.8: schermdelen op de Mac. Zonder toestemming voor Schermopname geeft macOS alleen je bureaubladachtergrond (geen vensters, een "leeg" scherm):
+// dan lijkt het of delen werkt maar zien anderen niets. macOS geeft een nieuwe toestemming bovendien pas door na een herstart van de app.
+// Daarom eerst kijken, en anders uitleggen wat er moet gebeuren, met een knop naar de instellingen en een knop om te herstarten.
+async function macScreenOk() {
+  let st = 'unknown';
+  try { st = systemPreferences.getMediaAccessStatus('screen'); } catch {}
+  if (st === 'granted') return true;
+  if (st === 'not-determined') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch {} }   // laat macOS de vraag stellen en zet Infinitum in de lijst
+  const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Open Systeeminstellingen', 'Infinitum herstarten', 'Annuleren'], defaultId: 0, cancelId: 2, title: 'Toestemming voor schermdelen',
+    message: 'Infinitum mag je scherm nog niet delen.',
+    detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → Schermopname. Start Infinitum daarna opnieuw: macOS geeft de toestemming pas na een herstart door.\n\nStaat Infinitum daar al aan? Haal hem dan weg met de knop − (of zet hem uit en weer aan) en herstart Infinitum. Na een nieuwe versie van de app herkende macOS een oude toestemming soms niet meer.' });
+  if (response === 0) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
+  if (response === 1) { quitting = true; if (mediaCtl) mediaCtl.stop(); app.relaunch(); app.exit(0); }
+  return false;
+}
 let lastShareAudio = false;
 function pickSource(list, canAudio) {
   return new Promise((resolve) => {
@@ -240,40 +256,29 @@ function pickSource(list, canAudio) {
 }
 
 // ---- updates van de app zelf (de website werkt zichzelf al bij) ----
-const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+// 1.1.8: zie updates.js. Windows en Mac krijgen een melding als er een nieuwe versie is en werken zichzelf bij; je hoeft niets te verwijderen.
+const updLog = (m) => { console.log(m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), '[' + new Date().toISOString() + '] ' + m + '\n'); } catch {} };
+let updater = null;
 function checkUpdates() {
-  if (!app.isPackaged) return;
-  if (process.platform === 'win32') {
-    // Windows: automatisch downloaden en bij afsluiten installeren
-    try {
-      const { autoUpdater } = require('electron-updater');
-      autoUpdater.on('error', (e) => console.warn('Update:', e && e.message));
-      autoUpdater.on('update-downloaded', async (info) => {
-        const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Nu herstarten', 'Later'], defaultId: 0, cancelId: 1, title: 'Update klaar', message: 'Infinitum ' + info.version + ' is gedownload.', detail: 'Herstart de app om de update te gebruiken. Doe je dat niet, dan wordt hij geïnstalleerd zodra je de app afsluit.' });
-        if (response === 0) autoUpdater.quitAndInstall();
-      });
-      autoUpdater.checkForUpdates().catch(() => {});
-    } catch (e) { console.warn('Updates niet beschikbaar:', e.message); }
-  } else if (process.platform === 'darwin' && cfg.releasesRepo) {
-    // Mac: automatisch bijwerken kan alleen met een betaald Apple-certificaat; hier melden we alleen dat er een nieuwe .dmg is
-    (async () => {
-      try {
-        const r = await net.fetch('https://api.github.com/repos/' + cfg.releasesRepo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
-        if (!r.ok) return;
-        const j = await r.json();
-        const latest = String(j.tag_name || '').replace(/^desktop-v|^v/, '');
-        if (!latest || !newer(latest, app.getVersion())) return;
-        const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Downloaden', 'Later'], defaultId: 0, cancelId: 1, title: 'Nieuwe versie', message: 'Er is een nieuwe versie van Infinitum (' + latest + ').', detail: 'Download de nieuwe .dmg en sleep Infinitum opnieuw naar Programma\'s.' });
-        if (response === 0) shell.openExternal(j.html_url);
-      } catch (e) { console.warn('Updatecontrole:', e && e.message); }
-    })();
-  }
+  if (updater) return;
+  const { execFile, spawn } = require('child_process');
+  updater = require('./updates.js').create({
+    app, dialog, shell, net, Notification, platform: process.platform, repo: cfg.releasesRepo, log: updLog,
+    getWin: () => (win && !win.isDestroyed() ? win : null),
+    execFile: (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 4 * 1024 * 1024 }, (e, stdout, stderr) => (e ? rej(Object.assign(e, { stdout, stderr })) : res({ stdout: String(stdout), stderr: String(stderr) })))),
+    spawnDetached: (cmd, args) => { const c = spawn(cmd, args, { detached: true, stdio: 'ignore' }); c.unref(); },
+    beforeQuit: () => { quitting = true; if (mediaCtl) mediaCtl.stop(); },
+    onChange: () => updateTrayMenu()
+  });
+  updater.start();
+  updateTrayMenu();
 }
 
 app.whenReady().then(() => {
   { const l = process.argv.find((a) => String(a).startsWith(PROTOCOL + '://')); if (l) pendingLink = l; }
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
-    { role: 'appMenu' }, { role: 'editMenu' }, { label: 'Beeld', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }, { role: 'windowMenu' }
+    { role: 'appMenu' }, { role: 'editMenu' }, { label: 'Beeld', submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }, { role: 'windowMenu' },
+    { role: 'help', label: 'Help', submenu: [{ label: 'Controleren op updates…', click: () => updater && updater.check(true) }] }
   ]) : null);
   setupPermissions();
   createWindow();
@@ -284,6 +289,20 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && quitting) app.quit(); });
 
 // ---- icoontje op de achtergrond (pb67) ----
+// 1.1.8: met "Controleren op updates…" (of "Bijwerken naar …" als er een klaarstaat), zie updates.js
+function updateTrayMenu() {
+  if (!tray) return;
+  try {
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Infinitum openen', click: () => focusWin() },
+      { type: 'separator' },
+      ...(updater ? updater.menuItems() : []),
+      { label: 'Versie ' + app.getVersion(), enabled: false },
+      { type: 'separator' },
+      { label: 'Infinitum afsluiten', click: () => { quitting = true; app.quit(); } }
+    ]));
+  } catch (e) { console.warn('Menu bij het icoontje:', e && e.message); }
+}
 // Windows: bij het klokje (onder het pijltje ^), in kleur. Mac: in de menubar als "template"-plaatje (alleen vorm; macOS maakt het wit in een donkere
 // menubar en zwart in een lichte, zodat het altijd leesbaar is). Klikken opent het venster, rechtsklik geeft het menu.
 function createTray() {
@@ -294,11 +313,7 @@ function createTray() {
     else img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 32, height: 32 });
     tray = new Tray(img);
     tray.setToolTip('Infinitum draait op de achtergrond');
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Infinitum openen', click: () => focusWin() },
-      { type: 'separator' },
-      { label: 'Infinitum afsluiten', click: () => { quitting = true; app.quit(); } }
-    ]));
+    updateTrayMenu();
     if (process.platform !== 'darwin') tray.on('click', () => focusWin());
   } catch (e) { console.warn('Icoon op de achtergrond mislukt:', e && e.message); tray = null; quitting = true; }   // geen icoontje = niet verbergen, anders kom je er niet meer bij
 }

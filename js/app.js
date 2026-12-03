@@ -5308,8 +5308,9 @@ function mapGeoErr(e) {
     const old = mapDeskOld() ? ' Werk ook de desktopapp bij (versie 1.1.7 of nieuwer): oudere versies kunnen je locatie niet bepalen.' : '';
     if (code === 1) return (dk === 'mac' ? 'Je Mac geeft je locatie niet aan Infinitum. Zet Locatievoorzieningen aan, en Infinitum in de lijst daaronder (' + MAP_DESK_WHERE.mac + ').'
       : 'Windows geeft je locatie niet aan Infinitum. Zet bij ' + MAP_DESK_WHERE.win + ' zowel "Locatievoorzieningen" als "Desktop-apps toegang geven tot je locatie" aan.') + ' Probeer het daarna opnieuw.' + old;
-    return (dk === 'mac' ? 'Je Mac kon je locatie niet bepalen. Zet wifi aan en controleer Locatievoorzieningen (' + MAP_DESK_WHERE.mac + ').'
-      : 'Windows kon je locatie niet bepalen. Zet wifi aan en controleer de locatie-instellingen (' + MAP_DESK_WHERE.win + '). Een pc zonder wifi kan zijn locatie meestal niet bepalen.') + old;
+    const tech = e && e.message && /\(/.test(e.message) ? ' Technisch: ' + String(e.message).replace(/^[^(]*\(/, '').replace(/\)\s*$/, '').slice(0, 160) : '';   // 1.1.8: de echte fout van het systeem (voor als je het doorgeeft)
+    return (dk === 'mac' ? 'Je Mac kon je locatie niet bepalen. Zet wifi aan, en zet Infinitum aan bij Locatievoorzieningen (' + MAP_DESK_WHERE.mac + '). Staat hij daar al aan? Zet hem uit en weer aan en start Infinitum opnieuw: na een update van de app herkende macOS een oude toestemming soms niet (vanaf versie 1.1.8 blijft die bewaard).'
+      : 'Windows kon je locatie niet bepalen. Zet wifi aan en controleer de locatie-instellingen (' + MAP_DESK_WHERE.win + '). Een pc zonder wifi kan zijn locatie meestal niet bepalen.') + old + tech;
   }
   return code === 1 ? 'Toegang tot je locatie is geweigerd. Sta het toe in je browser (het slotje naast het adres) en probeer het opnieuw.'
     : code === 3 ? 'Je locatie bepalen duurde te lang. Probeer het opnieuw, liefst buiten of met wifi aan.'
@@ -5490,7 +5491,10 @@ function mapRefSave(patch) {
   return c;
 }
 const mapRefOn = (c) => !!c && (c.every > 0 || c.open === true);
-const mapRefOkHere = (c) => mapIsPhone() || (c || mapRefCfg()).works !== false;   // computers die geen echte locatie geven doen niet mee
+// 1.1.8: een Mac (in de desktopapp) telt als apparaat dat zijn locatie kan bepalen (wifi-locatie via Locatievoorzieningen), net als een telefoon.
+// Mislukt het daar, dan is dat meestal een toestemming of een tijdelijke fout, niet "geen locatie": we zetten het dan nooit blijvend uit.
+const mapLocOk = () => mapIsPhone() || mapDesk() === 'mac';
+const mapRefOkHere = (c) => mapLocOk() || (c || mapRefCfg()).works !== false;   // computers die geen echte locatie geven doen niet mee
 const mapRefWanted = () => { if (!S.me || !mapVisible()) return false; const c = mapRefCfg(); return mapRefOn(c) && mapRefOkHere(c); };
 const mapGetFix = (maxAge) => new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: maxAge || 0 }));
 const MAP_NOWORK = 'Dit apparaat bepaalt je locatie niet nauwkeurig genoeg (het is waarschijnlijk een computer zonder gps of wifi-locatie). Automatisch verversen werkt hier daarom niet; op een laptop of telefoon wel. Handmatig delen kan nog.';
@@ -5530,12 +5534,15 @@ async function mapRefRun() {
   if (!pos) {
     MAPR.fails++;
     if (err && err.code === 1) await mapRefOff('Toegang tot je locatie is geweigerd. Automatisch verversen is uitgezet.');
-    else if (!phone && err && err.code === 2 && MAPR.fails >= 2) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat kan je locatie niet bepalen. Automatisch verversen is hier uitgezet.'); }
+    else if (!mapLocOk() && err && err.code === 2 && MAPR.fails >= 2) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat kan je locatie niet bepalen. Automatisch verversen is hier uitgezet.'); }
     MAPR.busy = false; return;   // anders: stil, de volgende keer opnieuw
   }
   MAPR.fails = 0;
   const c = pos.coords;
-  if (!phone && c.accuracy > 2000) { mapRefSave({ works: false }); await mapRefOff('Dit apparaat geeft alleen een grove locatie. Automatisch verversen is hier uitgezet.'); MAPR.busy = false; return; }
+  if (!phone && c.accuracy > 2000) {
+    if (mapLocOk()) { MAPR.busy = false; return; }   // Mac: deze grove meting niet delen, de volgende keer opnieuw
+    mapRefSave({ works: false }); await mapRefOff('Dit apparaat geeft alleen een grove locatie. Automatisch verversen is hier uitgezet.'); MAPR.busy = false; return;
+  }
   if (!phone) mapRefSave({ works: true });
   try { MAP.st = await pbCall('/api/map-me', { action: 'share', src: 'auto', dev: deviceId(), lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }); MAP.err = ''; mapPushIds(MAP.st && MAP.st.notify); }
   catch (e) { if (e && e.status === 403) await mapRefOff(null); /* niet (meer) toegestaan: uit en stil; andere fouten (geen verbinding): stil, volgende keer opnieuw */ }
@@ -5555,9 +5562,9 @@ async function mapRefSet(patch) {
     try { pos = await mapGetFix(0); } catch (e) { err = e; MAP.geoErr = mapGeoErr(e); }
     MAP.geo = false;
     if (gen !== MAP.stopGen) { mapPaint(); return false; }   // "Stop alles nu" ingedrukt: niet alsnog aanzetten
-    if (!pos) { if (!mapIsPhone() && err && err.code === 2) mapRefSave({ works: false }); mapPaint(); return false; }
+    if (!pos) { if (!mapLocOk() && err && err.code === 2) mapRefSave({ works: false }); mapPaint(); return false; }
     if (!mapIsPhone()) {
-      if (pos.coords.accuracy > 2000) { mapRefSave({ works: false }); MAP.geoErr = MAP_NOWORK; mapPaint(); return false; }
+      if (pos.coords.accuracy > 2000) { if (mapLocOk()) { MAP.geoErr = MAP_COARSE(pos.coords.accuracy); mapPaint(); return false; } mapRefSave({ works: false }); MAP.geoErr = MAP_NOWORK; mapPaint(); return false; }
       nw.works = true;
     }
     if (!(await mapAct('auto', { on: true }))) { mapPaint(); return false; }
@@ -5570,7 +5577,7 @@ async function mapRefSet(patch) {
   mapRefSave(nw); mapRefArm(); mapPaint(); return true;
 }
 function mapRefBox(st) {
-  const c = mapRefCfg(), phone = mapIsPhone(), blocked = !phone && c.works === false, busy = MAP.busy || MAP.geo || MAPR.busy;
+  const c = mapRefCfg(), phone = mapIsPhone(), blocked = !mapLocOk() && c.works === false, busy = MAP.busy || MAP.geo || MAPR.busy;
   const every = MAP_EVERY.map(m => {
     const r = h('input', { type: 'radio', name: 'map-every', value: String(m), disabled: busy || (blocked && m > 0), 'data-fk': 'ref-every-' + m });
     r.checked = c.every === m;

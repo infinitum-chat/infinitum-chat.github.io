@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -36,7 +36,8 @@
       "build/trayTemplate@2x.png",
       "build/entitlements.mac.plist",
       "media.js",
-      "shim.js"
+      "shim.js",
+      "updates.js"
     ],
     "directories": {
       "buildResources": "build"
@@ -74,8 +75,15 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ],
+      "artifactName": "Infinitum-mac.${ext}",
       "category": "public.app-category.social-networking",
       "icon": "build/icon.png",
       "extendInfo": {
