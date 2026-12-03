@@ -17,14 +17,19 @@ import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.0.19';
 import { openMic } from './audio-fx.js?v=1.0.19';
 import {
-  collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp
+  collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
 
 const RING_MS = 45000;          // zo lang gaat het over voordat het "geen gehoor" is
 const STALE_MS = 90000;         // een oproep die ouder is dan dit negeren we (kan ook door een afwijkende klok komen)
-const GATHER_MS = 3500;         // maximaal zo lang wachten op de verbindingsgegevens van dit toestel
+const GATHER_MS = 3500;         // zonder TURN: maximaal zo lang wachten op de verbindingsgegevens van dit toestel
 const GATHER_MAX_MS = 6000;     // pb31: met TURN wachten we (tot hier) op een relay-kandidaat, anders mist het aanbod de route via de server
-const LOST_MS = 9000;           // verbinding weg? zo lang proberen we te herstellen
+const GATHER_QUIET_MS = 400;    // pb74: zijn de nodige routes er en komt er zo lang niets nieuws bij, dan sturen we meteen (niet meer altijd 3,5 s wachten)
+const LOST_MS = 15000;          // verbinding weg zonder herstelmogelijkheid (Firestore): zo lang wachten of hij vanzelf terugkomt (was 9 s)
+const LOST_MAX_MS = 45000;      // pb74: verbinding weg met herstel (PocketBase): zo lang blijven we proberen voordat we ophangen
+const RESTART_AFTER_MS = 3000;  // pb74: zo lang "onderbroken" voordat de beller de verbinding opnieuw opbouwt (bij "mislukt" meteen)
+const RESTART_EVERY_MS = 7000;  // pb74: lukt het niet, dan zo vaak opnieuw proberen
+const ICE_CACHE_MS = 20 * 60000;   // pb74: TURN-gegevens zo lang bewaren (ze zijn uren geldig): scheelt bij elke oproep een aanvraag bij de Worker
 const FALLBACK_ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];   // gratis STUN; zonder TURN kan het op sommige netwerken niet lukken
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -79,9 +84,17 @@ export function createCalls(X) {
   }
 
   /* ---------- ICE (STUN/TURN) ophalen bij de Worker ---------- */
+  let iceCache = null, icePending = null;   // pb74: { list, at }: de laatste goede TURN-gegevens
   async function iceServers(callId) {
     const base = X.workerUrl();
     if (!base) return { list: FALLBACK_ICE, relay: false };
+    if (iceCache && Date.now() - iceCache.at < ICE_CACHE_MS) return { list: iceCache.list, relay: true };
+    if (!callId && icePending) return icePending;   // al onderweg (vooraf opgehaald): daarop wachten in plaats van nog een aanvraag
+    const p = fetchIce(base, callId);
+    if (!callId) { icePending = p; p.finally(() => { if (icePending === p) icePending = null; }); }
+    return p;
+  }
+  async function fetchIce(base, callId) {
     try {
       const idt = await X.auth.currentUser.getIdToken();
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
@@ -91,20 +104,27 @@ export function createCalls(X) {
       clearTimeout(to);
       const j = await r.json().catch(() => null);
       const list = j && j.ok && Array.isArray(j.iceServers) && j.iceServers.length ? j.iceServers : null;
-      if (list) return { list, relay: true };
+      if (list) { iceCache = { list, at: Date.now() }; return { list, relay: true }; }
       console.warn('Geen TURN-gegevens van de Worker:', j && j.reason);
     } catch (e) { console.warn('TURN ophalen mislukt:', e); }
     return { list: FALLBACK_ICE, relay: false };
   }
 
-  // pb31: zie voice.js: met TURN wachten we na GATHER_MS nog tot er een relay-kandidaat is (max. GATHER_MAX_MS)
+  // Wachten tot de verbindingsgegevens van dit toestel klaar genoeg zijn (we sturen ze in één keer, zie boven).
+  // pb74: niet meer altijd 3,5 s wachten. Klaar zodra: alles verzameld is, of de nodige routes er zijn (met TURN: een relay-route; zonder: een route via STUN)
+  // en er GATHER_QUIET_MS niets nieuws bijkwam. Hooguit GATHER_MAX_MS (met TURN) of GATHER_MS (zonder).
   const gathered = (pc, wantRelay) => new Promise(res => {
     if (pc.iceGatheringState === 'complete') return res();
-    const t0 = Date.now(); let iv = 0;
+    const t0 = Date.now(); let iv = 0, lastN = -1, lastAt = t0;
     const done = () => { clearInterval(iv); pc.removeEventListener('icegatheringstatechange', on); res(); };
     const on = () => { if (pc.iceGatheringState === 'complete') done(); };
-    const hasRelay = () => / typ relay/.test((pc.localDescription && pc.localDescription.sdp) || '');
-    iv = setInterval(() => { const el = Date.now() - t0; if (pc.iceGatheringState === 'complete' || (el >= GATHER_MS && (!wantRelay || hasRelay())) || el >= GATHER_MAX_MS) done(); }, 150);
+    iv = setInterval(() => {
+      const now = Date.now(), el = now - t0, sdp = (pc.localDescription && pc.localDescription.sdp) || '';
+      const n = (sdp.match(/a=candidate:/g) || []).length;
+      if (n !== lastN) { lastN = n; lastAt = now; }
+      const enough = wantRelay ? / typ relay/.test(sdp) : / typ srflx/.test(sdp);
+      if (pc.iceGatheringState === 'complete' || (enough && now - lastAt >= GATHER_QUIET_MS) || el >= (wantRelay ? GATHER_MAX_MS : GATHER_MS)) done();
+    }, 100);
     pc.addEventListener('icegatheringstatechange', on);
   });
 
@@ -158,13 +178,87 @@ export function createCalls(X) {
       watchSpeaking(c, ms);   // groen randje om de avatar als de ander praat
     };
     pc.onconnectionstatechange = () => {
-      if (c !== state.c) return;
+      if (c !== state.c || c.pc !== pc) return;
       const s = pc.connectionState;
-      if (s === 'connected') { clearTimeout(c.lostT); if (!c.t0) { c.t0 = Date.now(); c.tick = setInterval(paintTime, 1000); } setStatus('connected'); }
-      else if (s === 'disconnected') { setStatus('lost'); clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && pc.connectionState !== 'connected') over(c, 'De verbinding is verbroken.'); }, LOST_MS); }
-      else if (s === 'failed') over(c, c.relay ? 'De verbinding is mislukt.' : 'De verbinding is mislukt. Waarschijnlijk staat de TURN-server nog niet goed ingesteld (zie README).');
+      if (s === 'connected') {
+        clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); c.lostAt = 0; c.pollT = 0;
+        if (!c.t0) { c.t0 = Date.now(); c.tick = setInterval(paintTime, 1000); }
+        else if (c.status === 'lost') console.info('[Infinitum] bellen: verbinding hersteld');
+        setStatus('connected');
+      } else if (s === 'disconnected' || s === 'failed') lost(c, s);
     };
     return pc;
+  }
+
+  /* ---------- pb74: verbinding kwijt? herstellen in plaats van ophangen ----------
+     Een verbinding valt vaak even weg: wifi die wisselt, van wifi naar 4G, een laptop die even slaapt. Vroeger hingen we na 9 s op, en bij "mislukt" meteen.
+     Nu bouwt de BELLER de verbinding opnieuw op (ICE-herstart): een nieuw aanbod met nieuwe routes, via de server (POST /api/call-ice, alleen PocketBase),
+     en de ontvanger antwoordt op dezelfde manier. Het gesprek zelf (geluid, scherm delen, datakanalen) blijft gewoon staan.
+     Alleen de beller start een herstel; zo kunnen de twee kanten nooit tegelijk een aanbod doen. Lukt het binnen LOST_MAX_MS niet, dan hangen we op.
+     Zonder PocketBase (Firestore) kan dit niet (de regels laten geen extra gegevens toe): dan wachten we LOST_MS of hij vanzelf terugkomt. */
+  const ufragOf = (sdp) => (/a=ice-ufrag:(\S+)/.exec(sdp || '') || [])[1] || '';   // hoort bij precies één gesprek: zo herkennen we oude herstelgegevens van een vorig gesprek
+  const canRestart = (c) => BACKEND === 'pocketbase' && !!c.k && !!c.t0;   // alleen een gesprek dat al eens verbonden was
+  function lost(c, s) {
+    if (!canRestart(c)) {
+      if (s === 'failed') return over(c, c.t0 ? 'De verbinding is verbroken.' : c.relay ? 'De verbinding is mislukt.' : 'De verbinding is mislukt. Waarschijnlijk staat de TURN-server nog niet goed ingesteld (zie README).');
+      setStatus('lost');
+      if (!c.lostAt) { c.lostAt = Date.now(); clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc.connectionState !== 'connected') over(c, 'De verbinding is verbroken.'); }, LOST_MS); }
+      return;
+    }
+    setStatus('lost');
+    if (!c.lostAt) {
+      c.lostAt = Date.now();
+      console.info('[Infinitum] bellen: verbinding ' + (s === 'failed' ? 'mislukt' : 'onderbroken') + ', herstellen…');
+      clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc.connectionState !== 'connected') over(c, 'De verbinding is verbroken en kon niet worden hersteld.'); }, LOST_MAX_MS);
+      clearInterval(c.pollT); c.pollT = setInterval(() => recheck(c), 3000);   // vangnet: de realtime-verbinding kan door dezelfde storing even weg zijn
+    }
+    if (c.role === 'caller' && !c.restarting) { clearTimeout(c.rT); c.rT = setTimeout(() => iceRestart(c), s === 'failed' ? 0 : RESTART_AFTER_MS); }
+  }
+  async function iceRestart(c) {
+    if (c !== state.c || c.role !== 'caller' || c.restarting || c.pc.connectionState === 'connected') return;
+    c.restarting = true;
+    const pc = c.pc, n = (c.iceN || 0) + 1; c.iceN = n;
+    try {
+      if (pc.signalingState !== 'stable') { try { await pc.setLocalDescription({ type: 'rollback' }); } catch {} }   // een vorige poging kreeg geen antwoord
+      await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
+      await gathered(pc, c.relay);
+      if (c !== state.c || c.iceN !== n) return;
+      await pbCall('/api/call-ice', { id: c.id, k: c.k, n, kind: 'offer', sdp: pc.localDescription.sdp });
+      console.info('[Infinitum] bellen: nieuw aanbod verstuurd (herstelpoging ' + n + ')');
+    } catch (e) { console.warn('[Infinitum] bellen: herstelpoging ' + n + ' mislukt:', e && e.message || e); }
+    finally { c.restarting = false; }
+    if (c === state.c && c.pc.connectionState !== 'connected') { clearTimeout(c.rT); c.rT = setTimeout(() => iceRestart(c), RESTART_EVERY_MS); }
+  }
+  // de ontvanger: een nieuw aanbod van de beller beantwoorden
+  async function answerRestart(c, ice) {
+    if (c.answering) { c.pendingIce = ice; return; }
+    c.answering = true; c.iceN = ice.n;
+    try {
+      const pc = c.pc;
+      await pc.setRemoteDescription({ type: 'offer', sdp: ice.offer.sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc, c.relay);
+      if (c !== state.c) return;
+      await pbCall('/api/call-ice', { id: c.id, k: c.k, n: ice.n, kind: 'answer', sdp: pc.localDescription.sdp });
+      console.info('[Infinitum] bellen: herstelpoging ' + ice.n + ' beantwoord');
+    } catch (e) { console.warn('[Infinitum] bellen: herstel beantwoorden mislukt:', e && e.message || e); c.iceN = ice.n - 1; }   // de volgende melding (of het vangnet) probeert het opnieuw
+    finally { c.answering = false; }
+    const p = c.pendingIce; c.pendingIce = null;
+    if (p && c === state.c && p.n > c.iceN) answerRestart(c, p);
+  }
+  // herstelgegevens in het oproepdocument verwerken (beide kanten; via realtime of via het vangnet)
+  async function onIce(c, ice) {
+    if (!ice || typeof ice !== 'object' || ice.k !== c.k || !c.pc || typeof ice.n !== 'number') return;
+    if (c.role === 'callee') { if (ice.offer && ice.offer.sdp && ice.n > (c.iceN || 0)) answerRestart(c, ice); return; }
+    if (ice.answer && ice.answer.sdp && ice.n === c.iceN && c.appliedN !== ice.n && c.pc.signalingState === 'have-local-offer') {
+      c.appliedN = ice.n;
+      try { await c.pc.setRemoteDescription({ type: 'answer', sdp: ice.answer.sdp }); console.info('[Infinitum] bellen: antwoord op herstelpoging ' + ice.n + ' ontvangen'); }
+      catch (e) { console.warn('[Infinitum] bellen: antwoord op herstel kon niet worden gebruikt:', e && e.message || e); }
+    }
+  }
+  async function recheck(c) {   // vangnet: zelf het oproepdocument ophalen zolang de verbinding weg is
+    if (c !== state.c) return clearInterval(c.pollT);
+    try { const s = await getDoc(doc(db, 'calls', c.id)); if (c !== state.c) return; const d = s.data(); if (!d) return over(c, 'Het gesprek is beëindigd.'); if (d.status === 'ended') return over(c, 'Het gesprek is beëindigd.'); onIce(c, d.ice); } catch {}
   }
 
   /* ---------- scherm delen ---------- */
@@ -470,7 +564,7 @@ export function createCalls(X) {
     const c = state.c; state.c = null;
     stopTone(); clearTimeout(ringTimer);
     if (c) {
-      clearInterval(c.tick); clearTimeout(c.lostT); stopSpeaking(c);
+      clearInterval(c.tick); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); stopSpeaking(c);
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
@@ -505,19 +599,22 @@ export function createCalls(X) {
     document.body.append(c.audio);
     paintCard();
     try {
+      const icep = iceServers('');   // pb74: TURN-gegevens en microfoon tegelijk (was na elkaar)
+      icep.catch(() => {});
       c.stream = await mic(c);
       if (state.c !== c) return drop(c);
-      const ice = await iceServers(''); c.relay = ice.relay;
+      const ice = await icep; c.relay = ice.relay;
       if (state.c !== c) return drop(c);
       const pc = makePc(c, ice.list);
       await pc.setLocalDescription(await pc.createOffer());
       await gathered(pc, c.relay);
       if (state.c !== c) return drop(c);
       const offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
-      await setDoc(doc(db, 'calls', me), {
+      c.k = ufragOf(offer.sdp);
+      await setDoc(doc(db, 'calls', me), Object.assign({
         caller: me, callee: peerUid, callerName: String(S.profile?.username || S.me.displayName || 'Iemand').slice(0, 20),
         chatId, status: 'ringing', createdAt: serverTimestamp(), offer
-      });
+      }, BACKEND === 'pocketbase' ? { ice: null } : {}));   // pb74: herstelgegevens van een vorig gesprek weg (Firestore kent dit veld niet)
       if (state.c !== c) { deleteDoc(doc(db, 'calls', me)).catch(() => {}); return; }
       setStatus('ringing'); startTone('out');
       X.pushPing({ type: 'call', callId: me });   // gesloten app? dan gaat het toestel van de ander toch over
@@ -528,7 +625,8 @@ export function createCalls(X) {
         if (d.status === 'accepted' && d.answer && !c.answered) {
           c.answered = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting');
           try { await c.pc.setRemoteDescription(d.answer); } catch (e) { hangup('Verbinden mislukt: ' + (e.message || e)); }
-        } else if (d.status === 'declined') end(`${peerName} heeft de oproep geweigerd.`);
+        } else if (d.status === 'accepted' && c.answered) onIce(c, d.ice);
+        else if (d.status === 'declined') end(`${peerName} heeft de oproep geweigerd.`);
         else if (d.status === 'busy') end(`${peerName} is bezet of wil niet gestoord worden.`);
         else if (d.status === 'ended') end('Het gesprek is beëindigd.');
       }, () => {});
@@ -556,6 +654,8 @@ export function createCalls(X) {
     if (X.isDnd() || X.isBlocked(d.caller)) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
     const c = state.c = { role: 'callee', id, peer: { uid: d.caller, name: d.callerName || 'Iemand' }, chatId: d.chatId, offer: d.offer, status: 'incoming', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
     document.body.append(c.audio);
+    c.k = ufragOf(d.offer && d.offer.sdp);
+    c.icep = iceServers(id); c.icep.catch(() => {});   // pb74: TURN-gegevens alvast ophalen terwijl het overgaat (scheelt wachten na het opnemen)
     paintCard(); startTone('in');
     ringTimer = setTimeout(() => { if (state.c === c && c.status === 'incoming') finish(); }, RING_MS);
     c.unsub = onSnapshot(doc(db, 'calls', id), s => {   // de beller stopt, of iemand anders (ander toestel van jou) neemt op
@@ -563,7 +663,8 @@ export function createCalls(X) {
       const x = s.data();
       if (!x) return finish(c.status === 'incoming' ? `Gemiste oproep van ${c.peer.name}.` : 'Het gesprek is beëindigd.');
       if (c.status === 'incoming' && x.status !== 'ringing' && !c.accepting) return finish();
-      if (x.status === 'ended') finish('Het gesprek is beëindigd.');
+      if (x.status === 'ended') return finish('Het gesprek is beëindigd.');
+      if (x.status === 'accepted' && c.pc && c.status !== 'incoming') onIce(c, x.ice);
     }, () => {});
   }
 
@@ -571,9 +672,10 @@ export function createCalls(X) {
     const c = state.c; if (!c || c.role !== 'callee' || c.status !== 'incoming' || c.accepting) return;
     c.accepting = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting'); paintCard();
     try {
+      const icep = c.icep || iceServers(c.id);
       c.stream = await mic(c);
       if (state.c !== c) return drop(c);
-      const ice = await iceServers(c.id); c.relay = ice.relay;
+      const ice = await icep; c.relay = ice.relay;
       if (state.c !== c) return drop(c);
       const pc = makePc(c, ice.list);
       await pc.setRemoteDescription(c.offer);
@@ -625,6 +727,7 @@ export function createCalls(X) {
       onclick: () => startCall(peerUid, peerName, chatId)
     });
     b.hidden = !state.enabled; buttons.add(b);
+    if (state.enabled && X.tierAtLeast('prime')) setTimeout(() => { iceServers('').catch(() => {}); }, 1500);   // pb74: TURN-gegevens alvast klaarzetten (hooguit eens per 20 min een aanvraag)
     for (const x of buttons) if (!x.isConnected && x !== b) buttons.delete(x);
     return b;
   }

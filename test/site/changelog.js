@@ -1,9 +1,20 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.2', title: 'Infinitum 1.2', items: [
+    { tag: 'nieuw', t: 'Kaart: deel je locatie met vrienden, maak eigen plaatsen en krijg een melding als een vriend aankomt.' },
+    { tag: 'nieuw', t: 'Kaartthema\'s, waaronder een satellietkaart.' },
+    { tag: 'nieuw', t: 'Sparks-quests voor de Kaart: aankomen bij een plaats en plaatsen aanmaken.' },
+    { tag: 'nieuw', t: 'Supporttickets: stel privé een vraag aan het team, ook vanaf de homepage. Elke server kan een eigen ticketkanaal maken.' },
+    { tag: 'nieuw', t: 'Dubbelklikken opent overal hetzelfde menu als de rechtermuisknop.' },
+    { tag: 'verbeterd', t: 'Werd je genoemd (@) terwijl je offline was? Dan krijg je daar nu een melding van zodra je terug bent.' },
+    { tag: 'verbeterd', t: 'De Mac-app vraagt nu zelf om je locatie en vindt die ook.' },
+    { tag: 'fix', t: 'De downloadknoppen op de homepage werken weer.' }
+  ] },
   { v: 'v1.1', title: 'Infinitum 1.1', items: [
     { tag: 'nieuw', t: 'Infinitum-extensie voor Chrome, Edge en Brave: toon wat je afspeelt op Spotify, Apple Music en YouTube, ook in de browser.' },
     { tag: 'nieuw', t: 'Handleiding op de site, met uitleg over de desktopapp, de extensie en de muziekstatus.' },
+    { tag: 'verbeterd', t: 'Een nummer telt voor je muziekbadge en quests pas mee als je er minstens de helft van hebt geluisterd.' },
     { tag: 'verbeterd', t: 'Instellingen > Muziekstatus: extensie downloaden, installatiestappen en of de extensie gevonden is, alles op één plek.' },
     { tag: 'verbeterd', t: 'Muziekstatus laat pauze en voortgang zien, en klikken op een YouTube-nummer opent die video.' }
   ] },

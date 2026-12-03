@@ -63,8 +63,12 @@ export function createTickets(D) {
   const unreadAll = () => { let n = 0; for (const t of TK.all.values()) if (unreadT(t)) n++; return n; };
 
   async function call(body) {
-    try { return await pbCall('/api/ticket', body); }
+    let r;
+    try { r = await pbCall('/api/ticket', body); }
     catch (e) { toast(fbErr(e)); throw e; }
+    // pushmeldingen (app dicht): de server maakte per ontvanger een melding, de Worker verstuurt de push
+    if (Array.isArray(r?.nids)) for (const nid of r.nids.slice(0, 25)) if (typeof nid === 'string' && nid) D.pushPing?.({ type: 'inbox', nid });
+    return r;
   }
   // wie net team werd ziet de bestaande tickets pas nadat de server de toegang opnieuw uitrekent: één keer per server per sessie
   function sync(s) {

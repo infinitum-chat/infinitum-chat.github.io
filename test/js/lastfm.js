@@ -6,7 +6,8 @@
      Anderen lezen dat mee met het profiel dat de app al volgt (vrienden en serverleden). Houdt de muziek op, dan wordt het veld gewist;
      een veld ouder dan STALE telt bij kijkers niet meer mee.
    - Je keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { src: 'desktop', show, prompt } (de naam van het veld is blijven staan).
-   - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge. */
+   - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge.
+     v1.1: een nummer telt pas mee (n, lk) als je er minstens de helft van hebt geluisterd (echte luistertijd, zonder pauze). De luistertijd (ms) loopt wel gewoon door. */
 
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
@@ -18,8 +19,8 @@ const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er i
 const DM_WAIT = 12000;       // pb62: de desktopapp moet binnen zoveel ms iets laten weten, anders melden we dat (op de Mac 20 s: macOS wacht op toestemming)
 const PAUSE = '\u23F8\uFE0E';
 // v1.1: de Infinitum-extensie (Chrome/Edge/Brave) en de handleiding op de site
-const EXT_URL = 'https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extentie/Infinitum-extensie.zip';
-const HELP_URL = '/handleiding.html';
+const EXT_URL = 'https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extensie/Infinitum-extensie.zip';
+const HELP_URL = 'handleiding.html';
 const HELP_EXT = HELP_URL + '#extensie';
 
 const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -30,6 +31,9 @@ const okLink = (u) => typeof u === 'string' && u.length <= 300 && LINK_RE.test(u
 const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
 const NOTE = '\u266A';
 const MUSIC_GAP = 300000;    // tussen twee metingen hooguit 5 min = nog dezelfde luistersessie (zelfde waarde in worker.js)
+const COUNT_AT = 0.5;        // v1.1: een nummer telt pas mee (badge, quests) als je er minstens de helft van hebt geluisterd
+const COUNT_FALLBACK = 60000;   // geeft de bron geen duur door, dan telt een nummer na 1 min echt luisteren
+const LISTEN_CAP = 30000;    // per meting hooguit 30 s luistertijd bijtellen (de app meldt minstens elke 20 s)
 const MUSIC_FLUSH = 60000;   // bij stoppen: hooguit zoveel luistertijd nog bijtellen
 
 // pb61: positie in het nummer nu, uit wat er in het profiel staat (p op tijdstip at; bij pauze staat de balk stil)
@@ -69,14 +73,16 @@ export function createLastfm(X) {
   const meRef = () => doc(db, 'users', S.me.uid);
   // luisterstatistiek (muziekbadge): n = nummers, ms = luistertijd, at = tot wanneer geteld is, lk = laatste nummer. Zelfde rekenwijze als bumpMusic in worker.js
   // en binnen wat firestore.rules toestaan (er kan nooit meer tijd bij dan er echt voorbij is gegaan). `stop`: de muziek is net gestopt.
-  function bump(m, key, now, stop) {
+  // v1.1: `inc` = dit nummer is voor minstens de helft beluisterd en telt nu mee (n + 1, lk = dit nummer). Zonder `inc` loopt alleen de luistertijd door.
+  function bump(m, key, now, stop, inc) {
     const o = m && typeof m === 'object' ? m : {};
     const n = Math.floor(Number(o.n)) || 0, ms = Math.floor(Number(o.ms)) || 0, at = Math.floor(Number(o.at)) || 0, gap = now - at, lk = String(o.lk || '');
     const cont = at > 0 && gap >= 0 && gap <= MUSIC_GAP;
     if (stop) return cont ? { n, ms: ms + Math.min(gap, MUSIC_FLUSH), at: now, lk } : { n, ms, at, lk };
-    return { n: n + (!cont || lk !== key ? 1 : 0), ms: ms + (cont ? Math.min(gap, MUSIC_GAP) : 0), at: now, lk: key };
+    const add = !!inc && (!cont || lk !== key);
+    return { n: n + (add ? 1 : 0), ms: ms + (cont ? Math.min(gap, MUSIC_GAP) : 0), at: now, lk: add ? key : lk };
   }
-  async function publish(j) {
+  async function publish(j, force) {
     const a = { k: 'music', t: String(j.title).slice(0, 120), a: String(j.artist).slice(0, 120), at: Date.now() };
     if (j.art && ART_OK.test(j.art)) a.i = j.art;
     if (j.u && okLink(j.u) && !st.noU) a.u = j.u;   // pb66: direct naar het nummer
@@ -87,7 +93,7 @@ export function createLastfm(X) {
     const mine = S.profile?.activity, ref = st.last || mine;
     const same = ref && ref.t === a.t && ref.a === a.a && (ref.i || '') === (a.i || '') && !!ref.bg === !!a.bg
       && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
-    if (same && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
+    if (same && !force && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
     st.last = a;
     try {
       // in een transactie: de Worker (achtergrond) en andere apparaten schrijven dezelfde statistiek, zo tellen we nooit dubbel
@@ -95,18 +101,31 @@ export function createLastfm(X) {
         const snap = await tx.get(meRef()), m0 = snap.exists() ? snap.data().music : null, key = a.t + '|' + a.a, upd = { activity: a };
         if (a.pl === false) { if (!(ref && ref.pl === false) && m0 && typeof m0 === 'object') upd.music = bump(m0, '', a.at, true); }   // pauze: de luistertijd tot nu bijtellen, daarna telt de pauze niet mee
         else if (ref && ref.pl === false && m0 && typeof m0 === 'object' && String(m0.lk || '') === key) upd.music = { n: Math.floor(Number(m0.n)) || 0, ms: Math.floor(Number(m0.ms)) || 0, at: a.at, lk: key };   // verder na pauze: zelfde nummer, de pauze telt niet mee
-        else upd.music = bump(m0, key, a.at, false);
+        else upd.music = bump(m0, key, a.at, false, !!force);
+        if (force) {   // v1.1: de helft is gehaald; ook als de muziek net op pauze is gezet telt het nummer nu mee
+          const mm = upd.music || bump(m0, key, a.at, false, false), cur = String(mm.lk || '') === key;
+          upd.music = cur ? mm : { n: mm.n + 1, ms: mm.ms, at: mm.at, lk: key };
+        }
         tx.update(meRef(), upd);
       });
     } catch (e) {
-      st.last = null; console.error(e);
+      st.last = null; console.error(e); if (force && st.cnt) st.cnt.done = false;   // niet gelukt: de volgende meting probeert het nog een keer
       if (a.u && !st.noU) { st.noU = true; return publish(j); }   // oude firestore.rules kennen het veld `u` nog niet: dan zonder link opslaan
       if (!st.warned) { st.warned = true; toast('Muziekstatus opslaan lukt niet. ' + fbErr(e)); }
     }
   }
+  // v1.1: hoe lang is er echt naar dit nummer geluisterd? Pauze en terugspoelen/doorspoelen tellen niet mee. Geeft true op het moment dat de helft is gehaald (eenmalig per nummer).
+  function listen(r, now) {
+    const key = r.title + '|' + r.artist;
+    let c = st.cnt;
+    if (!c || c.key !== key) c = st.cnt = { key, ms: 0, last: now, pl: r.pl, done: false };
+    else { if (c.pl) c.ms += Math.min(Math.max(0, now - c.last), LISTEN_CAP); c.last = now; c.pl = r.pl; }
+    if (c.done || c.ms < (r.d > 0 ? r.d * COUNT_AT : COUNT_FALLBACK)) return false;
+    c.done = true; return true;
+  }
   async function clear() {
     const had = st.last || S.profile?.activity;
-    st.last = null; st.miss = 0;
+    st.last = null; st.miss = 0; st.cnt = null;
     if (!S.me || !had) return;
     try {
       await runTransaction(db, async (tx) => {
@@ -168,7 +187,7 @@ export function createLastfm(X) {
       if (r.pl) st.pausedAt = 0; else if (!st.pausedAt || (st.raw && st.raw.pl)) st.pausedAt = Date.now();
       st.raw = r;
       st.now = { t: r.title, a: r.artist, i: r.art, v: 3, dbg: '', pl: r.pl };
-      setState('playing', ''); publish(r);
+      setState('playing', ''); publish(r, listen(r, Date.now()));
     } else {
       st.raw = null; st.now = null; st.pausedAt = 0; setState('quiet', '');
       if (!st.quietTimer) st.quietTimer = setTimeout(() => { st.quietTimer = 0; if (st.state === 'quiet') clear(); }, QUIET_CLEAR);
@@ -181,7 +200,7 @@ export function createLastfm(X) {
     if (st.state === 'hidden') { applyMedia(st.dmMedia); return; }
     if (st.state === 'playing' && st.raw) {
       if (!st.raw.pl && st.pausedAt && Date.now() - st.pausedAt > PAUSE_MAX) { st.raw = null; st.now = null; st.dmMedia = null; st.pausedAt = 0; setState('quiet', ''); clear(); return; }
-      publish(st.raw);
+      publish(st.raw, listen(st.raw, Date.now()));
     }
   }
   // test bij het koppelen: de app even laten kijken of Spotify of Apple Music iets meldt
@@ -215,7 +234,7 @@ export function createLastfm(X) {
   }
   function stop() {
     dmStop(); clearTimeout(st.promptTimer);
-    st.last = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
+    st.last = null; st.cnt = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
     document.querySelector('.lfm-card')?.remove();
   }
   document.addEventListener('visibilitychange', () => {
@@ -383,7 +402,7 @@ export function createLastfm(X) {
       h('div', { class: 'mus-stats' },
         h('div', { class: 'mus-s' }, h('b', { text: fmtTime(ms) }), h('small', { text: 'luistertijd' })),
         h('div', { class: 'mus-s' }, h('b', { text: fmtN(n) }), h('small', { text: n === 1 ? 'nummer' : 'nummers' }))),
-      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). De tijd is bij benadering.' })));
+      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). Een nummer telt mee als je er minstens de helft van hebt geluisterd. De tijd is bij benadering.' })));
   }
   function badge(uid, prof) {
     const m = prof && prof.music, n = Math.floor(Number(m && m.n)) || 0;
@@ -559,7 +578,7 @@ export function createLastfm(X) {
         h('li', { text: 'Klik op Uitgepakte extensie laden en kies de uitgepakte map (met manifest.json erin).' }),
         h('li', { text: 'Vernieuw Infinitum (Ctrl+Shift+R), start een nummer en klik op Muziek koppelen.' })),
       h('div', { class: 'lfm-acts' },
-        h('a', { class: 'btn-ok', href: EXT_URL, rel: 'noopener', text: 'Extensie downloaden (zip)' }),
+        h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Extensie downloaden (zip)' }),
         h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Hele handleiding' }))));
     items.push(item('melding koppelen herinnering', false,
       toggle('Melding om muziek te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
@@ -602,7 +621,7 @@ export function createLastfm(X) {
     go.disabled = !dmOk;
     if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome, Edge of Brave.'; }
     const dl = dmOk ? null : h('div', { class: 'lfm-acts' },
-      h('a', { class: 'btn-ok', href: EXT_URL, rel: 'noopener', text: 'Extensie downloaden' }),
+      h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Extensie downloaden' }),
       h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Uitleg bij het installeren' }));
     const run = async () => {
       msg.className = 'lfm-msg'; msg.textContent = '';

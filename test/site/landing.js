@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=2';
+import { CHANGELOG } from './changelog.js?v=5';
 
 document.documentElement.classList.add('js');
 const $ = (id) => document.getElementById(id);
@@ -20,10 +20,15 @@ async function loadConfig() {
     try { const r = await fetch(url, { signal: ctl.signal, cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return clean(await r.json()); }
     finally { clearTimeout(t); }
   };
-  try { const c = await get(PB_URL + '/api/site-info', 4500); try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} return c; } catch {}
-  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c) return clean(c); } catch {}
-  try { return await get('site/site.json', 4000); } catch {}
-  return clean({});
+  let c = null;
+  try { c = await get(PB_URL + '/api/site-info', 4500); try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} } catch {}
+  if (!c) { try { const x = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (x) c = clean(x); } catch {} }
+  // v1.1.10: site/site.json is de reserve, per link. Geeft de server (nog) geen link voor Windows of macOS, of is hij niet bereikbaar,
+  // dan gebruiken we die uit site.json (de vaste GitHub-links naar de nieuwste release). Een link uit Admin -> Downloads gaat altijd voor.
+  let fb = clean({});
+  if (!c || !c.windowsUrl || !c.macUrl) { try { fb = await get('site/site.json', 4000); } catch {} }
+  c = c || clean({});
+  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version };
 }
 
 const LABEL = { windows: 'Download voor Windows', mac: 'Download voor macOS' };
@@ -41,8 +46,8 @@ function applyConfig(c) {
   p.querySelector('svg').style.display = (OS === 'windows' ? c.windowsUrl : OS === 'mac' ? c.macUrl : '') ? '' : 'none';
   const mine = OS === 'windows' ? c.windowsUrl : OS === 'mac' ? c.macUrl : '';
   if (mine) { p.href = mine; pt.textContent = LABEL[OS]; note.textContent = 'Of gebruik Infinitum in je browser, op je telefoon of op een Chromebook.'; }
-  else if (OS === 'windows' || OS === 'mac') { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = 'De desktopapp komt binnenkort. Tot dan kun je Infinitum gewoon in je browser gebruiken.'; }
-  else { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = 'Werkt direct in je browser. Zet hem op je beginscherm voor het app-gevoel.'; }
+  else if (OS === 'windows' || OS === 'mac') { p.href = 'web'; pt.textContent = 'Open Infinitum'; note.textContent = 'De desktopapp komt binnenkort. Tot dan kun je Infinitum gewoon in je browser gebruiken.'; }
+  else { p.href = 'web'; pt.textContent = 'Open Infinitum'; note.textContent = 'Werkt direct in je browser. Zet hem op je beginscherm voor het app-gevoel.'; }
   const mark = { windows: 'windows', mac: 'mac' }[OS] || 'web';
   document.querySelector('.dl-card[data-os="' + mark + '"]')?.classList.add('hl');
 }
@@ -51,11 +56,11 @@ loadConfig().then(applyConfig);
 
 /* ---------- installatiestappen ---------- */
 const HOW = [
-  { id: 'windows', t: 'Windows', steps: ['Klik hierboven op <b>Download voor Windows</b> en open het gedownloade bestand.', 'Volg de stappen van het installatieprogramma. Toont Windows een waarschuwing, kies dan <b>Meer informatie</b> en daarna <b>Toch uitvoeren</b>.', 'Open Infinitum via het startmenu en log in of maak een account.'], tip: 'Liever niets installeren? Gebruik de <a href="/web">webapp</a> in je browser.' },
-  { id: 'mac', t: 'macOS', steps: ['Klik hierboven op <b>Download voor macOS</b> en open het gedownloade bestand.', 'Sleep Infinitum naar de map <b>Programma’s</b>.', 'Open Infinitum. Staat er een waarschuwing, klik dan met de rechtermuisknop op de app en kies <b>Open</b>.', 'Log in of maak een account.'], tip: 'Liever niets installeren? Gebruik de <a href="/web">webapp</a> in je browser.' },
-  { id: 'ios', t: 'iPhone en iPad', steps: ['Open <b>Safari</b> en ga naar <a href="/web">deze pagina</a>.', 'Tik op <b>Deel</b> (het vierkantje met de pijl) en kies <b>Zet op beginscherm</b>.', 'Open Infinitum vanaf je beginscherm en log in.'], tip: 'Pushmeldingen werken op iPhone alleen als je Infinitum zo op je beginscherm hebt gezet (iOS 16.4 of nieuwer).' },
-  { id: 'android', t: 'Android', steps: ['Open <b>Chrome</b> en ga naar <a href="/web">deze pagina</a>.', 'Log in en ga naar <b>Instellingen</b>, daarna <b>App &amp; pushmeldingen</b> en kies <b>Installeren</b>. Of tik op ⋮ en kies <b>App installeren</b>.', 'Open Infinitum vanaf je beginscherm.'], tip: 'Zet daarna ook de pushmeldingen aan, dan mis je niets.' },
-  { id: 'chromeos', t: 'Chromebook en overig', steps: ['Open <b>Chrome</b> (of Edge) en ga naar <a href="/web">deze pagina</a>.', 'Klik rechts in de adresbalk op het <b>installeer-icoon</b>, of open het menu ⋮ en kies <b>Infinitum installeren</b>.', 'Infinitum opent nu in een eigen venster, net als een gewone app.'], tip: 'Je kunt Infinitum ook gewoon in een tabblad laten staan.' }
+  { id: 'windows', t: 'Windows', steps: ['Klik hierboven op <b>Download voor Windows</b> en open het gedownloade bestand.', 'Volg de stappen van het installatieprogramma. Toont Windows een waarschuwing, kies dan <b>Meer informatie</b> en daarna <b>Toch uitvoeren</b>.', 'Open Infinitum via het startmenu en log in of maak een account.'], tip: 'Liever niets installeren? Gebruik de <a href="web">webapp</a> in je browser.' },
+  { id: 'mac', t: 'macOS', steps: ['Klik hierboven op <b>Download voor macOS</b> en open het gedownloade bestand.', 'Sleep Infinitum naar de map <b>Programma’s</b>.', 'Open Infinitum. Staat er een waarschuwing, klik dan met de rechtermuisknop op de app en kies <b>Open</b>.', 'Log in of maak een account.'], tip: 'Liever niets installeren? Gebruik de <a href="web">webapp</a> in je browser.' },
+  { id: 'ios', t: 'iPhone en iPad', steps: ['Open <b>Safari</b> en ga naar <a href="web">deze pagina</a>.', 'Tik op <b>Deel</b> (het vierkantje met de pijl) en kies <b>Zet op beginscherm</b>.', 'Open Infinitum vanaf je beginscherm en log in.'], tip: 'Pushmeldingen werken op iPhone alleen als je Infinitum zo op je beginscherm hebt gezet (iOS 16.4 of nieuwer).' },
+  { id: 'android', t: 'Android', steps: ['Open <b>Chrome</b> en ga naar <a href="web">deze pagina</a>.', 'Log in en ga naar <b>Instellingen</b>, daarna <b>App &amp; pushmeldingen</b> en kies <b>Installeren</b>. Of tik op ⋮ en kies <b>App installeren</b>.', 'Open Infinitum vanaf je beginscherm.'], tip: 'Zet daarna ook de pushmeldingen aan, dan mis je niets.' },
+  { id: 'chromeos', t: 'Chromebook en overig', steps: ['Open <b>Chrome</b> (of Edge) en ga naar <a href="web">deze pagina</a>.', 'Klik rechts in de adresbalk op het <b>installeer-icoon</b>, of open het menu ⋮ en kies <b>Infinitum installeren</b>.', 'Infinitum opent nu in een eigen venster, net als een gewone app.'], tip: 'Je kunt Infinitum ook gewoon in een tabblad laten staan.' }
 ];
 const tabs = $('howTabs'), body = $('howBody');
 function showHow(id) {

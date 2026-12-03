@@ -18,7 +18,6 @@ import { createLastfm } from './lastfm.js?v=1.1.2';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
-import { createTickets } from './tickets.js?v=1.2.3';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -150,7 +149,6 @@ const I = {
   at: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'),
   emoji: EMOJI_ICON.emoji,
   image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
-  ticket: svg('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v2M13 11v2M13 16v2"/>'),
   megaphone: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
   crown: svg('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
   flag: svg('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
@@ -830,9 +828,8 @@ function showMain(pageView) {
   if (type === 'server' && id && serverInfo(id)) {
     syncChannels();
     const ch = S.activeChannel && chanById(serverInfo(id), S.activeChannel);
-    if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); TICKETS.close(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
-    if (ch && canView(serverInfo(id), ch) && ch.type === 'tickets') { unsubChat(); openTicketRoom(serverInfo(id), ch); setView('main'); return; }
-    if (ch && canView(serverInfo(id), ch)) { TICKETS.close(); openChat('server', id); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
+    if (ch && canView(serverInfo(id), ch)) { openChat('server', id); setView('main'); return; }
     S.activeChannel = null; renderEmpty('channel'); setView('list'); autoPickChannel(); return;
   }
   if (id && (type === 'dm' ? dmInfo(id) : serverInfo(id))) { openChat(type, id); setView('main'); }
@@ -888,38 +885,6 @@ function openVoiceRoom(s, ch) {
   const body = VOICE.room(s, ch, { canJoin: canSend(s, ch), canMod: canMod(s, ch), canActOn: (uid) => canActOn(s, uid) });
   $('#main').replaceChildren(head, body);
 }
-/* --- v1.2: ticketkanaal (support-tickets, zie js/tickets.js) --- */
-let TK_PENDING = '';   // na een melding of de homepage: welk ticket ('new' = formulier) we openen zodra het kanaal er staat
-function openTicketRoom(s, ch) {
-  const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; TICKETS.close(); renderSidebar(); showMain(); } });
-  const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.ticket }), ch.name), h('small', { text: s.name + ' · tickets' })),
-    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
-  const p = TK_PENDING; TK_PENDING = '';
-  if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Tickets werken alleen met de nieuwe database' }))); return; }
-  $('#main').replaceChildren(head, TICKETS.open(s, ch, { ticket: p && p !== 'new' ? p : null, compose: p === 'new' }));
-}
-// naar een ticketkanaal gaan (en een ticket of het formulier openen)
-function goTicket(sid, cid, tid, tries = 0) {
-  if (!S.me) return;
-  if (!serverInfo(sid)) { if (tries < 12) setTimeout(() => goTicket(sid, cid, tid, tries + 1), 400); return; }
-  TK_PENDING = tid || '';
-  if (S.tab === 'servers' && S.activeServer === sid && S.activeChannel === cid && TICKETS.isOpen(sid, cid)) { TK_PENDING = ''; TICKETS.show(tid || null); return; }
-  S.activeServer = sid; S.activeChannel = cid; S.tab = 'servers'; renderTabs(); renderSidebar(true); showMain();
-}
-/* v1.2: de homepage (knop Support) opent web.html#support: naar het ticketkanaal van de officiële server, met het formulier voor een nieuw ticket. */
-let SUPPORT_WANT = /^#support$/i.test(location.hash) || (() => { try { return sessionStorage.getItem('inf-support') === '1'; } catch { return false; } })();
-if (/^#support$/i.test(location.hash)) { try { sessionStorage.setItem('inf-support', '1'); history.replaceState(null, '', location.pathname + location.search); } catch {} }
-function maybeSupport() {
-  if (!SUPPORT_WANT || !S.me) return;
-  const s = serverInfo(OFFICIAL), list = SU.ch[OFFICIAL];
-  if (!s || list === undefined) return;   // nog niet geladen
-  SUPPORT_WANT = false; try { sessionStorage.removeItem('inf-support'); } catch {}
-  const ch = list.find(c => c.type === 'tickets' && canView(s, c));
-  if (!ch) { toast('Er is nog geen supportkanaal. Stel je vraag in de officiële server.'); applyOpen(`server:${OFFICIAL}`); return; }
-  goTicket(OFFICIAL, ch.id, 'new');
-}
-
 // welke spraakkanalen van de actieve server moet de zijbalk volgen (wie zit erin)?
 function syncVoiceWatch() {
   const s = S.tab === 'servers' ? serverInfo(S.activeServer) : null;
@@ -2056,8 +2021,6 @@ const rankTag = (s, uid) => { const r = rankOf(s, uid); return r ? h('span', { c
 const canActOn = (s, uid) => uid !== S.me.uid && !isSupUid(s, uid) && (srvSuper(s) || topPos(s, uid) < topPos(s, S.me.uid));
 
 /* --- kanalen --- */
-// v1.2: icoon van een kanaal (tickets = support-tickets)
-const chIcon = (c) => c.type === 'announce' ? I.megaphone : c.type === 'voice' ? VIC.speaker : c.type === 'tickets' ? I.ticket : I.hash;
 function chanList(s) {
   const list = [...(S.channels[s.id] || [])];
   if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text', pos: -1, virtual: true });
@@ -2092,7 +2055,6 @@ function chanChanged() {
   if (S.activeChannel) {
     const ch = chanById(s, S.activeChannel);
     if (!ch || !canView(s, ch)) { S.activeChannel = null; showMain(); }
-    else if (ch.type === 'tickets') { if (!TICKETS.isOpen(s.id, ch.id)) showMain(); }
     else if (S.chat?.type !== 'server' || S.chat.cid !== S.activeChannel) showMain();
     else srvChanged();
   } else autoPickChannel();
@@ -2101,7 +2063,7 @@ function chanChanged() {
 function autoPickChannel() {
   const s = serverInfo(S.activeServer);
   if (!s || S.activeChannel || S.tab !== 'servers' || S.channels[s.id] === undefined || !matchMedia('(min-width: 801px)').matches) return;
-  const ch = chanList(s).find(c => c.type !== 'voice' && c.type !== 'tickets' && canView(s, c)) || chanList(s).find(c => c.type === 'tickets' && canView(s, c));
+  const ch = chanList(s).find(c => c.type !== 'voice' && canView(s, c));
   if (ch) { S.activeChannel = ch.id; renderSidebar(); showMain(); }
 }
 // de serverdocument is veranderd (rollen, naam, leden): kop, invoer en rechten bijwerken
@@ -2155,11 +2117,11 @@ function fillServerSidebar(list, foot) {
       anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
     for (const ch of chanList(s)) {
       if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', un = voice || tix ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+      const voice = ch.type === 'voice', un = voice ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
-        'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
+        'aria-label': ch.name + (mn ? `, ${mn} vermelding${mn === 1 ? '' : 'en'}` : un ? ', ongelezen' : ''),
         onclick: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } },
-        h('span', { class: 'ch-ic', html: chIcon(ch) }),
+        h('span', { class: 'ch-ic', html: ch.type === 'announce' ? I.megaphone : ch.type === 'voice' ? VIC.speaker : I.hash }),
         h('span', { class: 'item-text' }, h('b', { text: ch.name })),
         ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
         mn ? h('span', { class: 'unread', text: unreadText(mn) }) : null));
@@ -2595,8 +2557,8 @@ function ssChannels(s) {
   const list = chanList(s);
   return h('div', {}, h('span', { class: 'set-lbl', text: 'Kanalen' }),
     list.map((c, i) => h('div', { class: 'ss-item' },
-      h('span', { class: 'ch-ic', html: chIcon(c) }),
-      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : c.type === 'tickets' ? 'Ticketkanaal (support)' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
+      h('span', { class: 'ch-ic', html: c.type === 'announce' ? I.megaphone : c.type === 'voice' ? VIC.speaker : I.hash }),
+      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
       h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: i === 0, 'aria-label': 'Omhoog', onclick: () => { const o = [...list]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; saveChannelOrder(s, o); } }),
       h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: i === list.length - 1, 'aria-label': 'Omlaag', onclick: () => { const o = [...list]; [o[i + 1], o[i]] = [o[i], o[i + 1]]; saveChannelOrder(s, o); } }),
       h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'chan', id: c.id }; renderSS(); } }),
@@ -2627,8 +2589,7 @@ function ssChannelEditor(s, cid) {
   const name = h('input', { class: 'inp', maxlength: 30, value: st.name, placeholder: 'kanaalnaam', oninput: () => { st.name = name.value; } });
   const type = h('select', { class: 'inp', onchange: () => { st.type = type.value; if (st.type === 'announce' && st.acl.send === null && !cur) st.acl.send = []; renderSS(); } },
     h('option', { value: 'text', text: 'Tekstkanaal' }), h('option', { value: 'announce', text: 'Nieuwskanaal (grote berichten in het midden, alleen beheerders sturen)' }),
-    h('option', { value: 'voice', text: 'Spraakkanaal (praten met meerdere mensen, max. 8)' }),
-    h('option', { value: 'tickets', text: 'Ticketkanaal (support: leden stellen privé een vraag aan het team)' }));
+    h('option', { value: 'voice', text: 'Spraakkanaal (praten met meerdere mensen, max. 8)' }));
   type.value = st.type;
   const roleOpts = Object.entries(s.roles || {}).filter(([id]) => id !== 'everyone').sort((x, y) => (y[1].pos || 0) - (x[1].pos || 0));
   st.pend = st.pend || {};
@@ -2668,7 +2629,7 @@ function ssChannelEditor(s, cid) {
     const acl = Object.fromEntries(Object.entries(st.acl).filter(([, v]) => v !== null));
     const hasAcl = Object.keys(acl).length > 0;
     const lim = Math.max(2, Math.min(8, Math.round(+st.userLimit) || 8));
-    const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll && st.type !== 'tickets' ? { notifyAll: true } : {});
+    const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll ? { notifyAll: true } : {});
     try {
       const col = collection(db, 'servers', s.id, 'channels');
       if (!cid) await addDoc(col, { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: chanList(s).length + 1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
@@ -2684,9 +2645,7 @@ function ssChannelEditor(s, cid) {
         h('small', { class: 'hint', text: 'Tussen 2 en 8: het geluid gaat rechtstreeks tussen de deelnemers, dus meer dan 8 is te zwaar voor de toestellen.' }))] : null,
     st.type === 'announce' ? [h('span', { class: 'set-lbl', text: 'Nieuwskanaal' }),
       tgl('Toon wie het bericht stuurde', 'Uit = lezers zien alleen het nieuws, zonder naam of foto van de afzender.', st.showAuthor, (on) => { st.showAuthor = on; })] : null,
-    st.type === 'tickets' ? [h('span', { class: 'set-lbl', text: 'Ticketkanaal' }),
-      h('p', { class: 'hint', text: 'Leden openen hier een ticket met hun vraag. Alleen de opener en het team zien een ticket. Het team = de eigenaar en iedereen met een rol die "Beheerder" of "Berichten beheren" heeft. Is de vraag opgelost, dan handelt de opener of het team het ticket af: het gesprek wordt dan verwijderd. "Wie mag dit kanaal bekijken?" bepaalt wie tickets kan openen.' })] : null,
-    st.type !== 'voice' && st.type !== 'tickets' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
+    st.type !== 'voice' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
       tgl('Iedereen krijgt bij elk bericht een melding', 'Aan = iedereen die dit kanaal mag zien krijgt een melding bij elk nieuw bericht, ook zonder @vermelding en ook als diegene meldingen voor servers of vermeldingen uit heeft staan (alleen Niet storen blijft gelden).', st.notifyAll, (on) => { st.notifyAll = on; })] : null,
     h('span', { class: 'set-lbl', text: 'Rechten in dit kanaal' }),
     permBlock('view', 'Wie mag dit kanaal bekijken?', 'Alle leden', 'Alleen geselecteerde rollen/leden'),
@@ -3467,8 +3426,7 @@ let pendingOpen = (() => {
 function applyOpen(target = pendingOpen, tries = 0) {
   if (!target || !S.me) return;
   pendingOpen = '';
-  const [kind, id, cid, tid] = String(target).split(':');
-  if (kind === 'ticket') { goTicket(id, cid, tid, tries); return; }
+  const [kind, id, cid] = String(target).split(':');
   if (kind === 'dm' || kind === 'server') {
     const ready = kind === 'dm' ? !!dmInfo(id) : !!serverInfo(id);
     if (!ready) { if (tries < 12) setTimeout(() => applyOpen(target, tries + 1), 400); return; }
@@ -4392,7 +4350,7 @@ const lastReadChan = (key) => Math.max(LR[key] || 0, LR._ssince || 0);
 const chanUnread = (sid, cid) => SU.ids[chKey(sid, cid)]?.size || 0;
 const chanMentions = (sid, cid) => { let n = 0; for (const x of SU.ids[chKey(sid, cid)]?.values() || []) if (x.m) n++; return n; };
 function srvUnreadInfo(sid) {
-  let any = false, mentions = TICKETS.unread(sid);
+  let any = false, mentions = 0;
   for (const [k, m] of Object.entries(SU.ids)) {
     if (!k.startsWith(sid + '/') || !m.size) continue;
     any = true;
@@ -4401,7 +4359,7 @@ function srvUnreadInfo(sid) {
   return { any, mentions };
 }
 function totalMentions() {
-  let n = TICKETS.unreadAll();
+  let n = 0;
   for (const m of Object.values(SU.ids)) for (const x of m.values()) if (x.m) n++;
   return n;
 }
@@ -4427,7 +4385,6 @@ function dropServerUnread(sid) {
   for (const k of Object.keys(SU.msgUnsub)) if (k.startsWith(sid + '/')) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; }
 }
 function stopSrvUnread() {
-  TICKETS.stop();
   for (const u of Object.values(SU.chUnsub)) u();
   for (const u of Object.values(SU.msgUnsub)) u();
   SU.chUnsub = {}; SU.ch = {}; SU.msgUnsub = {}; SU.ids = {};
@@ -4438,7 +4395,6 @@ function syncSrvUnread() {
   if (!S.me) return;
   loadLR();
   if (!LR._ssince) { LR._ssince = Date.now() - NEW_DEVICE_BACK; saveLR(); }   // nieuw apparaat: 7 dagen terug (zie loadLR)
-  TICKETS.start();
   const sids = new Set(S.servers.map(s => s.id));
   for (const sid of Object.keys(SU.chUnsub)) if (!sids.has(sid)) dropServerUnread(sid);
   for (const sid of sids) {
@@ -4511,7 +4467,7 @@ function syncSrvMsgs() {
     if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text' });
     for (const ch of list) {
       if (want.size >= SU_MAX) break;
-      if (ch.type !== 'voice' && ch.type !== 'tickets' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
+      if (ch.type !== 'voice' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
     }
   }
   let changed = false;
@@ -4554,7 +4510,6 @@ function syncSrvMsgs() {
     changed = true;
   }
   if (changed) renderUnread();
-  maybeSupport();
 }
 
 /* =====================  abonnementen: Infinitum / Infinitum+ / Infinitum Prime  =====================
@@ -8013,15 +7968,6 @@ function buildSiteAdmin() {
     .catch(() => { loaded = true; paint(); });
   return box;
 }
-
-/* =====================  Support-tickets (v1.2)  ===================== */
-const TICKETS = createTickets({
-  h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
-  hasPerm, serverInfo, chanById, isVisible,
-  enabled: () => BACKEND === 'pocketbase',
-  onChange: () => { renderUnread(); scheduleSidebar(); },
-  goTo: (sid, cid, tid) => goTicket(sid, cid, tid)
-});
 
 applyAppearance();
 setMode('login');

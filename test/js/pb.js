@@ -142,6 +142,9 @@ export function createPB(env) {
     { pat: 'servers/*/channels', pb: 'channels', scope: (S) => ({ server: S[1] }), idOf: (S, fid) => S[1] + '_' + fid, fid: (r) => r.cid, ts: ['createdAt'], srv: ['createdAt'], json: ['acl'],
       delDefault: { notifyAll: false, showAuthor: true, userLimit: 0 }, body: (S, fid) => ({ cid: fid }),
       from: (d) => { delete d.viewAll; delete d.readKeys; delete d.server; delete d.cid; } },
+    // v1.2 pb83: support-tickets. Alleen lezen (wie in `access` staat); schrijven gaat via POST /api/ticket.
+    { pat: 'tickets', pb: 'tickets' },
+    { pat: 'tickets/*/messages', pb: 'ticketMessages', scope: (S) => ({ ticket: S[1] }) },
     msgAd('servers/*/messages', chanScope, { pb: 'channelMessages', clientId: true, from: (d) => { delete d.server; delete d.chan; } }),
     msgAd('servers/*/channels/*/messages', chanScope, { pb: 'channelMessages', clientId: true, from: (d) => { delete d.server; delete d.chan; } }),
     Object.assign(stateAd('servers/*/typing', 'channelTyping', chanScope, 'chan'), { from: (d) => { delete d.server; delete d.chan; } }),
