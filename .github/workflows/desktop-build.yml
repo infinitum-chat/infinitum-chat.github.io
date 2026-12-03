@@ -47,6 +47,7 @@ jobs:
           path: |
             desktop/dist/*.exe
             desktop/dist/*.dmg
+            desktop/dist/*.zip
             desktop/dist/*.blockmap
             desktop/dist/latest*.yml
 
