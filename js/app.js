@@ -5236,7 +5236,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -5248,9 +5248,9 @@ const NT_FILTERS = [
 // v0.37 Sparks: menu in de zijbalk (voorlopig lege pagina's met een titel)
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
-  { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: '' },
+  { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: '' },
-  { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: '' }
+  { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
 const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result'));
 
@@ -5264,6 +5264,8 @@ const notifDoc = (uid, type, title, text) => ({
    moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
    modLog/<id>       { uid, name, kind, reasons, note, hours, by, byName, at }                                           (alleen admins: wie, wat en waarom)
    De gebruiker krijgt een ANONIEME melding (mod_warning / mod_timeout / mod_ban / mod_lifted) in zijn meldingencentrum.
+   v1.3.4 (Sparks stap 8): ook "Sparks afhalen" als straf. Dat doet de server (POST /api/sparks-penalty): het saldo komt nooit onder 0, en wie, bij wie, hoeveel, reden
+   en wanneer staan in modLog (kind 'sparks', met sparks = echt afgehaald en asked = ingevuld). De gebruiker krijgt de anonieme melding mod_sparks. Alleen PocketBase.
    Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
 const MOD = { me: null, timer: 0 };
 const MOD_REASONS = ['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
@@ -5380,7 +5382,8 @@ async function openModDialog(u) {
     { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
     { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
-    { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' }
+    { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' },
+    { id: 'sparks', t: 'Sparks afhalen', d: 'Straf met een reden; het saldo komt nooit onder 0.', ok: spaPb(), why: 'Dit werkt alleen met PocketBase.' }
   ];
   let kind = st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn';
   const radios = kinds.map(k => {
@@ -5398,16 +5401,40 @@ async function openModDialog(u) {
   const go = h('button', { class: 'btn-ok', type: 'button' });
   const reasonBox = h('div', {}, h('label', { class: 'lbl', text: 'Reden (vink aan wat past)' }), h('div', { class: 'mod-reasons' }, boxes), h('label', { class: 'lbl', text: 'Toelichting' }), note);
   const hoursBox = h('div', {}, h('label', { class: 'lbl', text: 'Duur van de time-out' }), hoursSel);
+  // Sparks stap 8: hoeveel Sparks eraf; het huidige saldo wordt opgehaald zodra je deze optie kiest
+  const amount = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', placeholder: 'Bijv. 50', 'aria-label': 'Aantal Sparks om af te halen' });
+  const balHint = h('small', { class: 'hint mod-spk-bal' });
+  let bal = null, balAsked = false;
+  const sparksBox = h('div', {}, h('label', { class: 'lbl', text: 'Aantal Sparks' }), amount, balHint);
+  const paintBal = () => { balHint.textContent = bal == null ? 'Saldo ophalen…' : 'Huidig saldo: ' + spaSparks(bal) + '.' + (bal ? ' Vul je meer in, dan gaat het saldo naar 0.' : ' Er is niets af te halen.'); };
+  const loadBal = async () => {
+    if (balAsked) return; balAsked = true; paintBal();
+    try { bal = (await pbCall('/api/sparks-penalty', { action: 'balance', uid: u.uid })).balance; paintBal(); }
+    catch (e) { balHint.textContent = e?.message || 'Saldo ophalen mislukt.'; }
+  };
   const sync = () => {
-    reasonBox.hidden = kind === 'lift'; hoursBox.hidden = kind !== 'timeout';
-    go.textContent = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen' }[kind];
-    go.className = kind === 'ban' ? 'btn-no' : 'btn-ok';
+    reasonBox.hidden = kind === 'lift'; hoursBox.hidden = kind !== 'timeout'; sparksBox.hidden = kind !== 'sparks';
+    if (kind === 'sparks') loadBal();
+    go.textContent = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen', sparks: 'Sparks afhalen' }[kind];
+    go.className = kind === 'ban' || kind === 'sparks' ? 'btn-no' : 'btn-ok';
   };
   go.onclick = async () => {
     err.textContent = '';
     const reasons = boxes.map(l => l.firstChild).filter(c => c.checked).map(c => c.value), txt = note.value.trim().slice(0, 200);
     if (kind !== 'lift' && !reasons.length && txt.length < 5) { err.textContent = 'Vink minstens één reden aan of schrijf een toelichting (minimaal 5 tekens).'; return; }
     if (kind === 'ban' && !confirm(`${u.username || 'Deze gebruiker'} echt bannen? Het account is daarna geblokkeerd.`)) return;
+    if (kind === 'sparks') {
+      const n = Number(amount.value);
+      if (amount.value === '' || !Number.isInteger(n) || n < 1) { err.textContent = 'Vul een geheel aantal Sparks in (minimaal 1).'; return; }
+      if (bal === 0) { err.textContent = 'Deze gebruiker heeft geen Sparks.'; return; }
+      go.disabled = true;
+      try {
+        const r = await pbCall('/api/sparks-penalty', { action: 'take', uid: u.uid, amount: n, reasons, note: txt });
+        closeDialog();
+        toast(`${u.username || 'Gebruiker'}: ${spaSparks(r.taken).replace('✦ ', '−✦ ')} afgehaald. Saldo nu ${spaSparks(r.balance)}.`);
+      } catch (e) { err.textContent = e?.message || 'Sparks afhalen mislukt.'; go.disabled = false; }
+      return;
+    }
     go.disabled = true;
     try { await applyModAction(u, kind, { reasons: kind === 'lift' ? [] : reasons, note: kind === 'lift' ? '' : txt, hours: +hoursSel.value }); closeDialog(); }
     catch (e) { err.textContent = fbErr(e); go.disabled = false; }
@@ -5417,7 +5444,7 @@ async function openModDialog(u) {
   openDialog(
     h('h3', { text: `${u.username || 'Gebruiker'} modereren` }),
     h('p', { class: 'sub', text: `${status} · ${warns} waarschuwing${warns === 1 ? '' : 'en'} · ${tos} time-out${tos === 1 ? '' : 's'}. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed.` }),
-    ...radios, reasonBox, hoursBox, err,
+    ...radios, sparksBox, reasonBox, hoursBox, err,
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
 }
 
@@ -5427,7 +5454,9 @@ function buildModPanel() {
   const find = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker om te waarschuwen…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
   const hits = h('div'), listEl = h('div'), logEl = h('div');
   const nameOf = (uid) => SUBS.list.find(u => u.uid === uid)?.username || PROF[uid]?.username || 'Onbekend';
-  const KIND = { warn: 'waarschuwing', timeout: 'time-out', ban: 'ban', lift: 'opgeheven' };
+  const KIND = { warn: 'waarschuwing', timeout: 'time-out', ban: 'ban', lift: 'opgeheven', sparks: 'Sparks afgehaald' };
+  // Sparks stap 8: hoeveel er echt af ging (en wat er gevraagd werd, als het saldo lager was)
+  const spk = (l) => l.kind !== 'sparks' ? '' : ` (${spaSparks(Number(l.sparks) || 0).replace('✦ ', '−✦ ')}${Number(l.asked) > Number(l.sparks) ? ', gevraagd ' + nlNum(Number(l.asked)) : ''})`;
   const row = (u, sub) => h('div', { class: 'row plan-req sub-row' }, avatar(u.uid, u.username, 36, true),
     h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: sub })),
     h('div', { class: 'row-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Modereren', onclick: () => openModDialog(u) })));
@@ -5446,7 +5475,7 @@ function buildModPanel() {
       ...(!MODV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !MODV.log.length ? [h('p', { class: 'hint', text: 'Nog geen acties.' })]
         : MODV.log.map(l => h('div', { class: 'row upg-done' },
           h('span', { class: 'item-text' },
-            h('b', { text: `${l.name || 'Onbekend'} — ${KIND[l.kind] || l.kind}${l.kind === 'timeout' ? ` (${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]})` : ''}` }),
+            h('b', { text: `${l.name || 'Onbekend'} — ${KIND[l.kind] || l.kind}${l.kind === 'timeout' ? ` (${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]})` : ''}${spk(l)}` }),
             h('small', { text: `door ${l.byName || 'moderator'} · ${fmtWhen(l.at)}${l.reasons?.length ? ' · ' + l.reasons.join(', ') : ''}${l.note ? ' · ' + l.note : ''}` }))))));
   };
   find.addEventListener('input', paint);
@@ -5719,7 +5748,9 @@ function renderInbox() {
 
 function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
-  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub), sec.id === 'quests' ? buildQuests() : null));
+  SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
+  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : null));
   if (sec.id === 'quests') questsSync();
 }
 
@@ -7278,11 +7309,11 @@ function buildSparksEventsAdmin() {
   return box;
 }
 
-// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit)
+// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
 function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null;
   const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
-  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()), part('Inactiviteit', buildSparksDecayAdmin()));
+  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()), part('Inactiviteit', buildSparksDecayAdmin()), part('Shop', buildSparksShopAdmin()));
 }
 
 // Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
@@ -7368,6 +7399,297 @@ function buildSparksDecayAdmin() {
         : h('p', { class: 'hint', text: 'Nog niets: er is nog niemand een week weggebleven.' }));
   };
   spaReg(paint); paint(); spaLoad();
+  return box;
+}
+
+/* =====================  Shop en inventory (v1.3.4, Sparks stap 9)  =====================
+   Alles is cosmetisch. De items staan in PocketBase (collectie `shopItems`) en worden beheerd in Admin -> Sparks > Shop; er zitten standaard geen items in.
+   Kopen, uitrusten en afleggen doet de server (POST /api/shop): de Sparks gaan eraf via de centrale Sparks-functie, het saldo komt nooit onder 0,
+   en per categorie kan er maar één item uitgerust zijn. De categorieën zijn voor nu een lege structuur: wat een item echt doet (de "effect-data")
+   bouwen we in de volgende stappen, één categorie per keer. Alleen PocketBase. */
+// zeldzaamheid, van laag naar hoog (Sparkling is het hoogst); elke heeft een eigen kleur (styles.css: .rar-<id>)
+const RARITY = [
+  { id: 'common', t: 'Common' }, { id: 'uncommon', t: 'Uncommon' }, { id: 'rare', t: 'Rare' }, { id: 'epic', t: 'Epic' },
+  { id: 'mythic', t: 'Mythic' }, { id: 'legendary', t: 'Legendary' }, { id: 'sparkling', t: 'Sparkling' }
+];
+const rarRank = (id) => Math.max(0, RARITY.findIndex(r => r.id === id));
+const rarName = (id) => (RARITY.find(r => r.id === id) || RARITY[0]).t;
+const SHOP_CATS = [
+  { id: 'profile_theme', t: "Profielthema's", ic: I.user },
+  { id: 'site_theme', t: 'Website-kleurenschema’s', ic: I.palette },
+  { id: 'profile_border', t: 'Profielranden', ic: I.crown },
+  { id: 'sparks_badge', t: 'Sparks-badge', ic: I.star },
+  { id: 'chat_bubble', t: 'Chatwolk-achtergrond', ic: I.comment },
+  { id: 'music_skin', t: 'Muziekstatus-skins', ic: I.music },
+  { id: 'sidebar_anim', t: 'Sidebar-animaties', ic: I.monitor }
+];
+const shopCat = (id) => SHOP_CATS.find(c => c.id === id) || { id, t: id, ic: I.inventory };
+const SHOP = { data: null, err: '', busy: false, loading: false, cat: 'all', sort: 'rarity', paints: new Set() };
+const shopPaint = () => SHOP.paints.forEach(f => f());
+const shopOwned = (id) => SHOP.data?.owned?.find(x => x.id === id) || null;
+
+async function shopLoad() {
+  if (!spaPb() || !S.me || SHOP.loading) return;
+  SHOP.loading = true;
+  try { shopSet(await pbCall('/api/shop', { action: 'list' })); SHOP.err = ''; }
+  catch (e) { SHOP.err = e?.status === 404 ? 'De shop staat nog niet op de server (server-update Sparks stap 9 nodig).' : (e?.message || 'De shop laden mislukt.'); }
+  SHOP.loading = false;
+  shopPaint();
+}
+function shopSet(d) {
+  if (!Array.isArray(d?.items) || !Array.isArray(d?.owned)) throw new Error('De shop staat nog niet op de server (server-update Sparks stap 9 nodig).');
+  SHOP.data = d;
+  if (QST.data && Number.isFinite(d?.balance)) QST.data.balance = d.balance;   // het saldo bij Quests loopt mee
+}
+// kopen, uitrusten of afleggen; het antwoord is de hele nieuwe stand (items, inventory, saldo)
+async function shopAct(action, item) {
+  if (SHOP.busy) return null;
+  SHOP.busy = true; shopPaint();
+  let r = null;
+  try { r = await pbCall('/api/shop', { action, item }); shopSet(r); }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  SHOP.busy = false; shopPaint();
+  return r;
+}
+
+// het plaatje van een item, of (zonder plaatje) het icoon van de categorie in de kleur van de zeldzaamheid
+function shopArt(it, big) {
+  const url = safeMedia(it.image || '');
+  const icon = () => h('span', { class: 'shop-art-ic', html: shopCat(it.category).ic });
+  if (!url) return h('div', { class: 'shop-art' + (big ? ' big' : '') }, icon());
+  const img = h('img', { src: big ? url : thumbUrl(url), alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.replaceWith(icon()));   // plaatje weg of kapot: dan het icoon
+  return h('div', { class: 'shop-art' + (big ? ' big' : '') }, img);
+}
+const rarTag = (id) => h('span', { class: 'rar-tag', text: rarName(id) });
+const shopPrice = (n) => n === 0 ? 'Gratis' : spaSparks(n);
+
+// waarom je iets (niet) kunt kopen: { can, text }
+function shopBuyState(it) {
+  const bal = SHOP.data?.balance || 0;
+  if (shopOwned(it.id)) return { can: false, owned: true, text: 'In bezit' };
+  if (bal < it.price) return { can: false, text: 'Te weinig Sparks', why: 'Je komt ' + spaSparks(it.price - bal) + ' tekort.' };
+  return { can: true, text: it.price === 0 ? 'Gratis nemen' : 'Kopen' };
+}
+async function shopBuy(it, after) {
+  const r = await shopAct('buy', it.id);
+  if (!r) return false;
+  toast('Gekocht: ' + it.name + '. Je vindt het in je inventory.');
+  after?.();
+  return true;
+}
+
+// voorbeeld van één item (groot), met de koopknop
+function openShopPreview(it) {
+  const st = shopBuyState(it), bal = SHOP.data?.balance || 0;
+  const go = h('button', { class: 'glow', type: 'button', text: st.can ? st.text + (it.price ? ' voor ' + spaSparks(it.price) : '') : st.text, disabled: !st.can || SHOP.busy });
+  go.onclick = async () => { go.disabled = true; if (!await shopBuy(it, closeDialog)) go.disabled = false; };
+  openDialog(
+    h('div', { class: 'shop-pv rar-' + it.rarity },
+      shopArt(it, true),
+      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), h('span', { class: 'shop-cat', text: shopCat(it.category).t })),
+      h('h3', { text: it.name }),
+      it.description ? h('p', { class: 'sub', text: it.description }) : null,
+      h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }),
+        h('small', { text: st.owned ? ' · Dit item zit al in je inventory.' : st.can ? ' · Saldo daarna: ' + spaSparks(bal - it.price) : ' · ' + st.why })),
+      h('p', { class: 'hint', text: 'Alles in de shop is cosmetisch: het geeft geen voordeel in de app. Wat dit item doet, komt er in een volgende update bij; je kunt het nu al kopen en uitrusten.' })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: st.can ? 'Annuleren' : 'Sluiten' }), go));
+}
+
+function shopCard(it) {
+  const st = shopBuyState(it);
+  const buy = h('button', { class: (st.can ? 'glow' : 'ghost') + ' sm', type: 'button', text: st.text, disabled: !st.can || SHOP.busy, title: st.why || '' });
+  buy.onclick = (ev) => { ev.stopPropagation(); openShopPreview(it); };
+  return h('div', { class: 'panel shop-card rar-' + it.rarity + (st.owned ? ' owned' : ''), role: 'button', tabindex: '0', 'aria-label': it.name + ', ' + rarName(it.rarity) + ', ' + shopPrice(it.price),
+    onclick: () => openShopPreview(it), onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openShopPreview(it); } } },
+    shopArt(it),
+    h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
+    h('b', { class: 'qst-t', text: it.name }),
+    h('div', { class: 'shop-foot' }, st.owned ? h('span', { class: 'qst-ok', html: I.check + '<span>In bezit</span>' }) : st.why ? h('small', { class: 'shop-short', text: st.why }) : h('span'), buy));
+}
+// knopjes per categorie (Alles + de 7), met het aantal items
+function shopCatBar(list, onPick) {
+  const n = (id) => list.filter(x => id === 'all' || x.category === id).length;
+  return h('div', { class: 'shop-cats', role: 'tablist', 'aria-label': 'Categorie' }, ...[{ id: 'all', t: 'Alles' }, ...SHOP_CATS].map(c =>
+    h('button', { class: 'shop-chip' + (SHOP.cat === c.id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(SHOP.cat === c.id), onclick: () => { SHOP.cat = c.id; onPick(); } },
+      c.t, h('span', { class: 'shop-n', text: String(n(c.id)) }))));
+}
+const shopBalance = () => h('div', { class: 'qst-sum' }, h('span', {}, h('b', { text: '✦ ' + nlNum(SHOP.data?.balance || 0) }), ' Sparks'),
+  h('span', {}, h('b', { text: nlNum(SHOP.data?.owned?.length || 0) }), (SHOP.data?.owned?.length === 1 ? ' item' : ' items') + ' in je inventory'));
+
+function buildShop() {
+  const box = h('div', { class: 'qst shop' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'De shop werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
+    const d = SHOP.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SHOP.err || 'Shop laden…' }));
+    const cats = SHOP.cat === 'all' ? SHOP_CATS : SHOP_CATS.filter(c => c.id === SHOP.cat);
+    const secs = cats.map(c => {
+      const items = d.items.filter(x => x.category === c.id);
+      if (!items.length && SHOP.cat === 'all') return null;
+      return h('section', { class: 'shop-sec' },
+        h('h3', { class: 'qst-h shop-h' }, h('span', { class: 'shop-h-ic', html: c.ic }), c.t),
+        items.length ? h('div', { class: 'shop-grid' }, ...items.map(shopCard)) : h('p', { class: 'hint', text: 'In deze categorie zijn nog geen items. Kom later nog eens kijken.' }));
+    }).filter(Boolean);
+    box.replaceChildren(...[shopBalance(), shopCatBar(d.items, paint),
+      !d.items.length ? h('p', { class: 'hint', text: 'De shop is nog leeg. Binnenkort komen hier de eerste items.' }) : null,
+      ...secs].filter(Boolean));
+  };
+  SHOP.paints.add(paint);
+  paint(); shopLoad();
+  return box;
+}
+
+// Inventory: al je items; uitrusten of afleggen; sorteren op zeldzaamheid, naam of categorie
+const INV_SORTS = [['rarity', 'Zeldzaamheid (hoog → laag)'], ['rarity-up', 'Zeldzaamheid (laag → hoog)'], ['name', 'Naam (A → Z)'], ['category', 'Categorie'], ['new', 'Laatst gekocht']];
+function invSorted(list) {
+  const byName = (a, b) => a.name.localeCompare(b.name, 'nl', { sensitivity: 'base' });
+  const cat = (x) => SHOP_CATS.findIndex(c => c.id === x.category);
+  const f = {
+    rarity: (a, b) => rarRank(b.rarity) - rarRank(a.rarity) || byName(a, b),
+    'rarity-up': (a, b) => rarRank(a.rarity) - rarRank(b.rarity) || byName(a, b),
+    name: byName,
+    category: (a, b) => cat(a) - cat(b) || rarRank(b.rarity) - rarRank(a.rarity) || byName(a, b),
+    new: (a, b) => (b.boughtAt || 0) - (a.boughtAt || 0) || byName(a, b)
+  }[SHOP.sort] || byName;
+  return [...list].sort(f);
+}
+function invCard(it) {
+  const btn = h('button', { class: (it.equipped ? 'ghost' : 'glow') + ' sm', type: 'button', text: it.equipped ? 'Afleggen' : 'Uitrusten', disabled: SHOP.busy });
+  btn.onclick = async () => {
+    const r = await shopAct(it.equipped ? 'unequip' : 'equip', it.id);
+    if (r) toast(it.equipped ? it.name + ' afgelegd.' : it.name + ' uitgerust.');
+  };
+  return h('div', { class: 'panel shop-card inv-card rar-' + it.rarity + (it.equipped ? ' equipped' : '') },
+    shopArt(it),
+    h('div', { class: 'qst-top' }, rarTag(it.rarity), it.equipped ? h('span', { class: 'lg-chip ok', text: 'Uitgerust' }) : null),
+    h('b', { class: 'qst-t', text: it.name }),
+    h('small', { class: 'shop-cat', text: shopCat(it.category).t }),
+    h('div', { class: 'shop-foot' }, h('small', { class: 'shop-short', text: it.boughtAt ? 'Gekocht ' + dayLabel(new Date(it.boughtAt)).toLowerCase() : '' }), btn));
+}
+function buildInventory() {
+  const box = h('div', { class: 'qst shop' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Je inventory werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
+    const d = SHOP.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SHOP.err || 'Inventory laden…' }));
+    const sort = h('select', { class: 'inp shop-sort', 'aria-label': 'Sorteren' }, ...INV_SORTS.map(([v, t]) => h('option', { value: v, text: t })));
+    sort.value = SHOP.sort;
+    sort.onchange = () => { SHOP.sort = sort.value; paint(); };
+    const list = invSorted(d.owned.filter(x => SHOP.cat === 'all' || x.category === SHOP.cat));
+    const toShop = h('button', { class: 'glow sm', type: 'button', text: 'Naar de shop', onclick: () => { NAV.sparks = 'shop'; renderSidebar(); showMain('main'); } });
+    box.replaceChildren(...[shopBalance(),
+      !d.owned.length ? h('div', { class: 'panel shop-empty' }, h('p', { class: 'hint', text: 'Je hebt nog geen items. Koop er een in de shop met je Sparks.' }), toShop) : null,
+      d.owned.length ? h('div', { class: 'shop-tools' }, shopCatBar(d.owned, paint), h('label', { class: 'shop-sortl' }, h('small', { text: 'Sorteren op' }), sort)) : null,
+      d.owned.length && !list.length ? h('p', { class: 'hint', text: 'Je hebt nog geen items in deze categorie.' }) : null,
+      list.length ? h('div', { class: 'shop-grid' }, ...list.map(invCard)) : null,
+      d.owned.length ? h('p', { class: 'hint', text: 'Per categorie kun je één item tegelijk uitrusten. Wat de items doen, komt er per categorie bij in de volgende updates.' }) : null].filter(Boolean));
+  };
+  SHOP.paints.add(paint);
+  paint(); shopLoad();
+  return box;
+}
+
+/* Admin -> Sparks > Shop: items maken, bewerken, aan/uit zetten en verwijderen (POST /api/shop-admin, alleen moderators).
+   Een item verwijderen kan alleen zolang niemand het heeft; anders zet je het uit (wie het kocht houdt het). */
+const SHPA = { data: null, err: '', busy: false, loading: false, edit: null, paint: null };
+async function shpaLoad() {
+  if (!spaPb() || SHPA.loading || SHPA.busy) return;
+  SHPA.loading = true;
+  try { const r = await pbCall('/api/shop-admin', { action: 'list' }); if (!Array.isArray(r?.items)) throw new Error('De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.'); SHPA.data = r; SHPA.err = ''; }
+  catch (e) { if (!SHPA.data) SHPA.err = e?.status === 404 ? 'De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.' : (e?.message || 'Laden mislukt.'); }
+  SHPA.loading = false;
+  SHPA.paint?.();
+}
+async function shpaSave(body, msg, after) {
+  if (SHPA.busy) return false;
+  SHPA.busy = true;
+  try { const r = await pbCall('/api/shop-admin', body); if (!Array.isArray(r?.items)) throw new Error('Onverwacht antwoord van de server.'); SHPA.data = r; SHPA.busy = false; after?.(); SHPA.paint?.(); if (msg) toast(msg); SHOP.data = null; return true; }   // de shop zelf laadt opnieuw als je hem opent
+  catch (e) { SHPA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return false; }
+}
+function shpaForm(it) {
+  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Gouden rand', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = it?.name || '';
+  const cat = h('select', { class: 'inp', 'aria-label': 'Categorie' }, ...SHOP_CATS.map(c => h('option', { value: c.id, text: c.t }))); cat.value = it?.category || SHOP_CATS[0].id;
+  const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.map(r => h('option', { value: r.id, text: r.t }))); rar.value = it?.rarity || 'common';
+  const price = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs in Sparks' }); price.value = it ? String(it.price) : '';
+  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = it?.description || '';
+  const data = h('textarea', { class: 'inp mono shpa-data', rows: 4, spellcheck: 'false', placeholder: '{ }', 'aria-label': 'Effect-data (JSON)' });
+  data.value = it && it.data && Object.keys(it.data).length ? JSON.stringify(it.data, null, 2) : '';
+  const on = h('input', { type: 'checkbox' }); on.checked = it ? !!it.active : false;
+  // afbeelding/preview: uploaden zoals een foto in de chat (Cloudinary); het adres gaat naar de server
+  let image = it?.image || '';
+  const prev = h('div', { class: 'shpa-prev' });
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const up = h('button', { class: 'ghost sm', type: 'button', text: 'Afbeelding kiezen', onclick: () => file.click() });
+  const rm = h('button', { class: 'ghost sm', type: 'button', text: 'Weghalen', onclick: () => { image = ''; paintPrev(); } });
+  const paintPrev = () => {
+    prev.className = 'shpa-prev rar-' + rar.value;
+    prev.replaceChildren(shopArt({ image, category: cat.value }));
+    rm.hidden = !image; up.textContent = image ? 'Andere afbeelding' : 'Afbeelding kiezen';
+  };
+  rar.onchange = paintPrev; cat.onchange = paintPrev;
+  file.onchange = async () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    if (!/^image\//.test(f.type || '')) { toast('Kies een afbeelding (jpg, png, webp of gif).'); return; }
+    up.disabled = true; up.textContent = 'Uploaden…';
+    try { const p = await prepareImage(f); image = await uploadMedia(p.blob, p.type); }
+    catch (e) { toast(e?.message || 'Uploaden mislukt.'); }
+    up.disabled = false; paintPrev();
+  };
+  paintPrev();
+  const go = h('button', { class: 'glow sm', type: 'button', text: it ? 'Opslaan' : 'Item aanmaken' });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SHPA.edit = null; SHPA.paint?.(); } });
+  go.onclick = async () => {
+    const n = name.value.trim(), pr = Number(price.value);
+    if (!n) { toast('Geef het item een naam.'); return; }
+    if (price.value === '' || !Number.isInteger(pr) || pr < 0) { toast('De prijs is een geheel getal vanaf 0.'); return; }
+    let eff = {};
+    if (data.value.trim()) {
+      try { eff = JSON.parse(data.value); } catch { toast('Effect-data is geen geldige JSON.'); return; }
+      if (!eff || typeof eff !== 'object' || Array.isArray(eff)) { toast('Effect-data moet een JSON-object zijn, bijv. { "kleur": "#ff00aa" }.'); return; }
+    }
+    go.disabled = cancel.disabled = true;
+    const ok = await shpaSave({ action: 'save', id: it?.id, name: n, category: cat.value, price: pr, rarity: rar.value, image, description: desc.value.trim(), data: eff, active: on.checked },
+      it ? 'Item opgeslagen.' : 'Item aangemaakt.', () => { SHPA.edit = null; });
+    if (!ok) go.disabled = cancel.disabled = false;
+  };
+  return h('div', { class: 'panel spa-form shpa-form' },
+    h('div', { class: 'shpa-top' }, h('div', { class: 'shpa-img' }, prev, h('div', { class: 'spa-acts' }, up, rm), file),
+      h('div', { class: 'shpa-main' }, spaField('Naam', name), h('div', { class: 'spa-row' }, spaField('Categorie', cat), spaField('Zeldzaamheid', rar), spaField('Prijs (Sparks)', price)))),
+    spaField('Omschrijving', desc),
+    spaField('Effect-data (JSON, voor de volgende stappen; mag leeg)', data),
+    h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
+    h('div', { class: 'intro-acts' }, go, cancel));
+}
+function shpaCard(it) {
+  if (SHPA.edit === it.id) return shpaForm(it);
+  const tog = h('button', { class: 'ghost sm', type: 'button', text: it.active ? 'Zet uit' : 'Zet aan',
+    onclick: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') });
+  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SHPA.edit = it.id; SHPA.paint?.(); } });
+  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', disabled: it.owners > 0, title: it.owners ? 'Iemand heeft dit item al: zet het uit in plaats van het te verwijderen.' : '',
+    onclick: () => { if (confirm(`Item “${it.name}” verwijderen?`)) shpaSave({ action: 'delete', id: it.id }, 'Item verwijderd.'); } });
+  return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
+    shopArt(it),
+    h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
+    h('b', { class: 'qst-t', text: it.name }),
+    h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
+    h('div', { class: 'cl-act' }, tog, edit, del));
+}
+function buildSparksShopAdmin() {
+  const box = h('div', { class: 'spa' });
+  SHPA.edit = null;
+  const paint = () => {
+    const d = SHPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
+    box.replaceChildren(...[
+      h('p', { class: 'hint', text: 'Items voor de shop. Alles is cosmetisch. Er zitten standaard geen items in. Een nieuw item staat standaard uit: zet het aan als het klaar is. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst). De effect-data is voor de volgende stappen, waarin we de categorieën één voor één bouwen.' }),
+      SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } })),
+      !d.items.length ? h('p', { class: 'hint', text: 'Er zijn nog geen items.' }) : null,
+      ...SHOP_CATS.map(c => { const list = d.items.filter(x => x.category === c.id); return list.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + list.length }), h('div', { class: 'shop-grid' }, ...list.map(shpaCard))) : null; })].filter(Boolean));
+  };
+  SHPA.paint = paint;
+  paint(); shpaLoad();
   return box;
 }
 
