@@ -77,11 +77,7 @@ UI_SCALE.apply();
     r.style.setProperty('--app-h', hgt / z + 'px');
     r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) / z + 'px');
     if (!kb && window.scrollY) window.scrollTo(0, 0);
-    // v1.2.3: iOS 26 heeft een bug waarbij een geïnstalleerde webapp niet tot onderaan het scherm komt (er blijft een strook ter hoogte
-    // van de home-balk leeg). Alleen als dat echt gebeurt (iPhone, staand, als app, geen toetsenbord, scherm 20-80 px hoger dan het venster)
-    // laten we de app tot de onderrand van het scherm lopen. Anders verandert er niets.
-    const gap = !kb && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) && /iphone/i.test(navigator.userAgent) && innerWidth === screen.width ? screen.height - innerHeight - (vv ? vv.offsetTop : 0) : 0;
-    r.dataset.iosgap = gap >= 20 && gap <= 80 ? '1' : '';
+    // v1.2.3: iOS 26-bug in een geïnstalleerde webapp: zie styles.css (html min-height). Daarvoor de schermhoogte in app-pixels.
     r.style.setProperty('--ios-h', screen.height / z + 'px');
   };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);

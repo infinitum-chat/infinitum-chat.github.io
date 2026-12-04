@@ -3049,8 +3049,15 @@ dialog.legal-dlg { width: min(760px, calc(96 * var(--vw1, 1vw))); max-height: ca
 @media (max-width: 800px) and (display-mode: standalone) {
   .app:not([data-chat="1"]) { padding-bottom: max(8px, calc(var(--sab, env(safe-area-inset-bottom, 0px)) - 14px)); }
   html[data-kb="1"] .app { padding-bottom: 0; }
-  /* iOS 26-bug (zie fit() in app.js): de app loopt door tot de onderrand van het scherm */
-  html[data-iosgap="1"]:not([data-kb="1"]) .app { top: 0; bottom: auto; height: var(--ios-h); }
+}
+/* v1.2.3 iOS 26-bug: in een geïnstalleerde webapp is het venster een statusbalk-hoogte korter dan het scherm zolang de pagina
+   korter is dan het scherm. Daaronder tekent iOS niets van de app (alleen de achtergrond), dus de app zelf langer maken helpt niet:
+   hij wordt afgeknipt. Wel werkt: de pagina zelf even hoog maken als het scherm, dan maakt iOS het venster weer schermvullend.
+   Nooit hoger dan het scherm (--ios-h = schermhoogte, gezet in app.js). Alleen iOS (-webkit-touch-callout) als app. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    html { min-height: min(var(--ios-h, 100lvh), calc(100% + var(--sat, env(safe-area-inset-top, 0px)))); }
+  }
 }
 /* v1.2.3: smal scherm of grote GUI-schaal: naam en status in de chatkop op één regel (met … als het niet past), typbalk-tekst niet over twee regels */
 .chat-head .grow { min-width: 0; }
