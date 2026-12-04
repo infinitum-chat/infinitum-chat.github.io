@@ -15,9 +15,9 @@ import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initC
 import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
 import { createLastfm } from './lastfm.js?v=1.2.19';
-import './fs-idle.js?v=1.0.19';
-import { createCalls } from './call.js?v=1.2.19';
-import { createVoice, VIC } from './voice.js?v=1.2.19';
+import './fs-idle.js?v=1.2.20';
+import { createCalls } from './call.js?v=1.2.20';
+import { createVoice, VIC } from './voice.js?v=1.2.20';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.2.18';
 import { createPolls } from './polls.js?v=1.2.18';

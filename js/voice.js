@@ -17,8 +17,8 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
-import { createPip } from './pip.js?v=1.2.19';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
+import { createPip } from './pip.js?v=1.2.20';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
 import { openMic } from './audio-fx.js?v=1.0.19';
@@ -596,7 +596,7 @@ export function createVoice(X) {
       if (at && p.asender) { try { await p.asender.replaceTrack(at); } catch {} }
     }
     if (at) { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de anderen horen zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
-    if (!at) X.toast(window.infinitumDesktop ? 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.' : 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
+    if (!at) X.toast(noAudioNote());
     await tuneShare(c);   // eerst echt instellen, dan pas melden welke modus er aanstaat
     pushState(c); paintCard(); emit();
   }
@@ -704,8 +704,18 @@ export function createVoice(X) {
     const v = h('video', { autoplay: true, playsinline: true, muted: true }); v.muted = true; v.srcObject = pr.video.srcObject;
     return v;
   }
+  // v1.2.3: kinderen op hun plek zetten zonder de rest te verplaatsen. Een <video> die (ook maar even) uit de pagina gehaald en
+  // teruggezet wordt, toont kort een zwart beeld; daarom blijven bestaande vakken met hun video gewoon staan.
+  function place(p, kids) {
+    kids = kids.filter(Boolean);
+    const keep = new Set(kids);
+    for (const n of [...p.children]) if (!keep.has(n)) n.remove();
+    kids.forEach((k, i) => { if (p.children[i] !== k) p.insertBefore(k, p.children[i] || null); });
+  }
   function streamBlock(c, list0, repaint, compact, mirror, pop) {
     let list = list0;
+    const tiles = new Map();   // per deler zijn vak, met de video erin (blijft staan bij opnieuw tekenen)
+    const body = h('div', {}), strip = h('div', { class: 'vr-strip' });
     const doc_ = () => root.ownerDocument;
     const isFs = () => isFsEl(root);
     // volledig scherm: echt waar het kan; op de telefoon (iPhone) en in het pop-outvenster een nep-volledig-scherm (zie fs.js)
@@ -722,9 +732,20 @@ export function createVoice(X) {
       const multi = shown.length > 1, inFs = isFs();
       if (shown.length && !shown.some(p => p.uid === c.watching)) c.watching = shown[0].uid;
       const focus = multi && c.layout === 'focus';
+      for (const u of [...tiles.keys()]) if (!shown.some(p => p.uid === u)) tiles.delete(u);
       const tile = (p) => {
         const pr = c.peers.get(p.uid), big = focus && p.uid === c.watching, sOn = sOnSet(c).has(p.uid);
-        const vid = mirror ? mirrorVideo(pr) : pr.video;   // naast het pop-outvenster: een tweede videovenster met hetzelfde beeld
+        let t = tiles.get(p.uid);
+        if (!t || t.pr !== pr) {
+          const v = mirror ? mirrorVideo(pr) : pr.video;   // naast het pop-outvenster: een tweede videovenster met hetzelfde beeld
+          const el0 = h('div', { class: 'vr-s', 'data-uid': p.uid, tabindex: 0, role: 'button' }, v);
+          t = { el: el0, vid: v, pr, go: null };
+          el0.addEventListener('click', () => t.go?.());
+          el0.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el0) { e.preventDefault(); t.go?.(); } });
+          tiles.set(p.uid, t);
+        }
+        const vid = t.vid;
+        if (mirror && vid.srcObject !== pr.video.srcObject) vid.srcObject = pr.video.srcObject;
         const cap = h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: p.name }),
           h('button', { class: 'vr-s-b', type: 'button', html: VIC.eyeOff, title: 'Scherm van ' + p.name + ' verbergen', 'aria-label': 'Scherm van ' + p.name + ' verbergen',
             onclick: (e) => { e.stopPropagation(); hid.add(p.uid); if (pr) shareAudio(c, pr); redrawAll(); } }),
@@ -735,15 +756,17 @@ export function createVoice(X) {
               onclick: (e) => { e.stopPropagation(); const sm = sOnSet(c); if (sm.has(p.uid)) sm.delete(p.uid); else sm.add(p.uid); if (pr) shareAudio(c, pr); redrawAll(); } })),
           h('button', { class: 'vr-s-b', type: 'button', html: inFs ? VIC.shrink : VIC.expand, title: inFs ? 'Volledig scherm sluiten' : 'Alle schermen op volledig scherm', 'aria-label': inFs ? 'Volledig scherm sluiten' : 'Alle schermen op volledig scherm',
             onclick: (e) => { e.stopPropagation(); fs(); } }));
-        const go = () => { if (multi && !big) { c.layout = 'focus'; c.watching = p.uid; redrawAll(); } else fs(); };
-        const el = h('div', { class: 'vr-s' + (big ? ' big' : ''), 'data-uid': p.uid, tabindex: 0, role: 'button',
-          'aria-label': multi && !big ? 'Scherm van ' + p.name + ' groot tonen' : 'Scherm van ' + p.name + (inFs ? ' sluiten' : ' op volledig scherm'),
-          title: multi && !big ? 'Klik om groot te tonen' : inFs ? 'Klik om volledig scherm te sluiten' : 'Klik voor volledig scherm' }, vid, cap);
+        t.go = () => { if (multi && !big) { c.layout = 'focus'; c.watching = p.uid; redrawAll(); } else fs(); };
+        const el = t.el;
+        el.className = 'vr-s' + (big ? ' big' : '');
+        el.setAttribute('aria-label', multi && !big ? 'Scherm van ' + p.name + ' groot tonen' : 'Scherm van ' + p.name + (inFs ? ' sluiten' : ' op volledig scherm'));
+        el.title = multi && !big ? 'Klik om groot te tonen' : inFs ? 'Klik om volledig scherm te sluiten' : 'Klik voor volledig scherm';
+        // alles behalve de video vervangen (onderbalk, label, nootje)
+        for (const n of [...el.children]) if (n !== vid && !n.classList.contains('vr-mode')) n.remove();
+        el.append(cap);
         applyModeBadge(el, p.shareMode);
         el.append(X.musicBadge(p.uid));   // v0.36: nootje naast Scherp/Vloeiend
-        el.addEventListener('click', go);
-        el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); go(); } });
-        vid.play().catch(() => {});
+        if (vid.paused) vid.play().catch(() => {});
         return el;
       };
       const seg = (mode, label, icon) => h('button', { class: 'ghost sm' + ((focus ? 'focus' : 'grid') === mode ? ' on' : ''), type: 'button', 'aria-pressed': (focus ? 'focus' : 'grid') === mode,
@@ -755,17 +778,18 @@ export function createVoice(X) {
       const label = !shown.length ? (all.length === 1 ? 'Scherm verborgen' : 'Alle schermen verborgen') : multi ? shown.length + ' schermen live' : (shown[0].name + ' deelt zijn/haar scherm');
       const bar = multi || inFs || hiddenL.length ? h('div', { class: 'vr-bar' }, h('small', { class: 'hint', text: label }),
         h('div', { class: 'vr-seg' }, ...chips, ...(multi ? [seg('grid', 'Raster', VIC.grid), seg('focus', 'Focus', VIC.focus)] : []), ...(compact || !shown.length ? [] : [fsb]))) : null;
-      let body = null;
-      if (!shown.length) body = null;
-      else if (focus) {
+      if (focus) {
         const main = shown.find(p => p.uid === c.watching), rest = shown.filter(p => p !== main);
-        body = h('div', { class: 'vr-streams focus' + (compact ? ' compact' : '') }, tile(main), h('div', { class: 'vr-strip' }, rest.map(tile)));
-      } else {
-        body = h('div', { class: 'vr-streams grid' + (multi ? '' : ' one') + (compact ? ' compact' : '') }, shown.map(tile));
+        body.className = 'vr-streams focus' + (compact ? ' compact' : '');
+        body.style.removeProperty('--cols'); body.style.removeProperty('--rows');
+        place(body, [tile(main), strip]); place(strip, rest.map(tile));
+      } else if (shown.length) {
+        body.className = 'vr-streams grid' + (multi ? '' : ' one') + (compact ? ' compact' : '');
         const cols = Math.ceil(Math.sqrt(shown.length)), rows = Math.ceil(shown.length / cols);   // in fullscreen past alles precies op het scherm
         body.style.setProperty('--cols', cols); body.style.setProperty('--rows', rows);
+        place(body, shown.map(tile));
       }
-      content.replaceChildren(...[bar, body].filter(Boolean));
+      place(content, [bar, shown.length ? body : null]);
     };
     // v1.2.3: in het losse venster onthouden of het volledig scherm aan staat (ook als je het met Escape sluit), zodat het na
     // opnieuw tekenen goed terugkomt; en dan echt aanzetten (met Escape-toets), niet alleen de klasse
@@ -773,7 +797,8 @@ export function createVoice(X) {
     if ((compact || pop) && c.pipFs && !mirror) queueMicrotask(() => { if (root.isConnected && root.ownerDocument !== document && !isFs()) toggleFs(root); });
     for (const b of [...blocks]) if (!b.root.isConnected) blocks.delete(b);
     blocks.add({ root, draw });
-    if (!compact) state.fs = { root, update(l) { if (l.length) { list = l; draw(); } } };
+    root._update = (l) => { if (l.length) { list = l; draw(); } };
+    if (!compact) state.fs = { root, update: root._update };
     draw();
     return root;
   }
@@ -783,7 +808,7 @@ export function createVoice(X) {
     return fe && fe.classList.contains('vr-multi') ? fe : document.body;
   }
 
-  /* ---------- los venster (v0.23; v1.2.3: de hele kanaalweergave, als gewoon venster of altijd bovenaan) ---------- */
+  /* ---------- los venster (v0.23; v1.2.3: de hele kanaalweergave in een gewoon venster) ---------- */
   // In het venster staat dezelfde weergave als op de kanaalpagina (deelnemers, schermen, knoppen). De schermen staan dan alleen
   // in het venster; de pagina toont een melding. De zwevende kaart blijft op de pagina, zodat je het venster altijd terugvindt.
   const pip = createPip();
@@ -800,9 +825,9 @@ export function createVoice(X) {
     popKey = key(c.sid, c.cid);
     try { d.title = ch.name + ' \u00B7 ' + (s.name || 'Infinitum'); } catch {}
     const back = h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: () => { closePip(); try { window.focus(); } catch {} } });
-    const top = h('div', { class: 'pop-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('b', { text: ch.name }), h('small', { text: s.name || '' }),
-      h('span', { class: 'pop-kind', text: pip.kind() === 'pip' ? 'Altijd bovenaan' : 'Los venster' })), back);
-    d.body.replaceChildren(h('div', { class: 'pop-wrap' }, top, h('div', { class: 'pop-main' }, room(s, ch, ctx, { pop: true }))));
+    const top = h('div', { class: 'pop-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('b', { text: ch.name }), h('small', { text: s.name || '' })), back);
+    // v1.2.3: in een glasvlak zoals op de pagina (de achtergrond van de app schijnt er wazig doorheen)
+    d.body.replaceChildren(h('div', { class: 'pop-wrap panel' }, top, h('div', { class: 'pop-main' }, room(s, ch, ctx, { pop: true }))));
   }
   // na een wissel van kanaal (of verlaten) het venster bijwerken
   function syncPop() {
@@ -811,16 +836,16 @@ export function createVoice(X) {
     if (!c) { closePip(); return; }
     if (key(c.sid, c.cid) !== popKey) fillPop();
   }
-  async function openPip(type) {
+  async function openPip() {
     const c = state.cur; if (!c || pip.active()) return;
     try {
-      const ok = await pip.open(type, onPipClosed, c.name);
+      const ok = await pip.open(onPipClosed, c.name);
       if (!ok) return;
       if (state.cur !== c) { pip.close(); return; }
       c.pipFs = false;
       fillPop(); paintCard(); if (state.room?.el.isConnected) state.room.paint();
     } catch (e) {
-      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij, of kies "Altijd bovenaan".' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
     }
   }
@@ -834,10 +859,7 @@ export function createVoice(X) {
   // knoppen om het venster te openen (op de kaart en op de kanaalpagina); staat het venster al open: terughalen of erheen
   function popBtns(mk) {
     if (pip.active()) return [mk('pip on', VIC.win, 'Naar het losse venster', () => pip.focus(), 'Naar het venster'), mk('pip on', VIC.pipBack, 'Terug naar de pagina', closePip, 'Terug naar de pagina')];
-    const out = [];
-    if (pip.canWin()) out.push(mk('pip', VIC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip('win'), 'Los venster'));
-    if (pip.canPip()) out.push(mk('pip', VIC.pip, 'Openen in een venster dat altijd bovenaan blijft', () => openPip('pip'), 'Altijd bovenaan'));
-    return out;
+    return pip.canWin() ? [mk('pip', VIC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip(), 'Los venster')] : [];
   }
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   function paintCard() {
@@ -934,7 +956,7 @@ export function createVoice(X) {
     const k = key(s.id, ch.id);
     if (!pop) CTX.set(k, { s, ch, ctx });
     const limit = Math.max(2, Math.min(MAX_USERS, +ch.userLimit || MAX_USERS));
-    let pending = false;
+    let pending = false, blk = null;   // blk: het schermenblok van de vorige keer tekenen (v1.2.3: blijft staan, zie place)
     // de video zit in het kanaalscherm; wordt dat opnieuw getekend, dan wordt de video even losgehaald en stopt fullscreen.
     // Daarom wachten we met tekenen tot je zelf uit fullscreen gaat.
     document.addEventListener('fullscreenchange', () => {
@@ -979,8 +1001,12 @@ export function createVoice(X) {
               h('button', { class: 'ghost sm', type: 'button', html: VIC.win + '<span>Naar het venster</span>', onclick: () => pip.focus() }),
               h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: closePip })));
           } else {
-            stage = h('div', { class: 'vr-stage multi' }, streamBlock(c, list, paint, false, false, pop),
-              list.length === 1 ? h('small', { class: 'hint', text: who.name + ' deelt zijn/haar scherm' }) : null);
+            // het blok van de vorige keer hergebruiken: dan blijven de video's staan en wordt het beeld niet even zwart
+            if (!blk || blk.c !== c) blk = { c, root: streamBlock(c, list, paint, false, false, pop), hint: h('small', { class: 'hint' }) };
+            else blk.root._update(list);
+            blk.hint.textContent = list.length === 1 ? who.name + ' deelt zijn/haar scherm' : '';
+            stage = blk.stage || (blk.stage = h('div', { class: 'vr-stage multi' }));
+            place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
         if (canShare() && c.status === 'connected') acts.append(h('button', { class: 'ghost' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Delen stoppen' : 'Scherm delen') + '</span>', onclick: (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)) }));
@@ -998,13 +1024,14 @@ export function createVoice(X) {
         if (!ctx.canJoin) acts.append(h('small', { class: 'hint', text: 'Je mag in dit kanaal niet meedoen.' }));
         else if (full) acts.append(h('small', { class: 'hint', text: 'Dit kanaal zit vol.' }));
       }
-      el.replaceChildren(
+      if (!stage?.classList.contains('multi')) blk = null;
+      place(el, [
         h('div', { class: 'vr-top' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('div', {}, h('b', { text: ch.name }),
           h('small', { text: `${ppl.length} van ${limit} deelnemers` }))),
         stage,
         tiles.length ? h('div', { class: 'vr-grid' }, tiles) : h('p', { class: 'vr-empty', text: 'Nog niemand in dit kanaal. Doe mee en nodig een vriend uit!' }),
         ppl.length > 1 && (here || ctx.canMod) ? h('small', { class: 'hint vr-hint', text: 'Rechtsklik op iemand (op een telefoon: lang indrukken) om het volume aan te passen' + (ctx.canMod ? ' of te dempen en te verwijderen' : '') + '.' }) : null,
-        acts);
+        acts]);
       el.classList.toggle('has-streams', wide);
     };
     if (pop) state.popRoom = { el, paint }; else state.room = { el, paint };

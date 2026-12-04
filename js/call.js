@@ -12,8 +12,8 @@
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=1.2.19';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
+import { createPip } from './pip.js?v=1.2.20';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
 import { openMic } from './audio-fx.js?v=1.0.19';
@@ -143,6 +143,7 @@ export function createCalls(X) {
     const pc = new RTCPeerConnection({ iceServers: list, bundlePolicy: 'max-bundle' });
     c.pc = pc;
     for (const t of c.stream.getTracks()) pc.addTrack(t, c.stream);
+    watchSelf(c);   // v1.2.3
     // Scherm delen zonder opnieuw te onderhandelen: er is vanaf het begin een (lege) videoverbinding, en het scherm wordt er later
     // alleen ingezet (replaceTrack). Een vast datakanaal (id 0, aan beide kanten hetzelfde) meldt of de ander deelt.
     if (c.role === 'caller') {   // de opnemer gebruikt de verbindingen uit de oproep (zie accept)
@@ -323,7 +324,7 @@ export function createCalls(X) {
     } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast('Scherm delen is niet gelukt.'); }
     const at = ms.getAudioTracks()[0];
     if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
-    if (!at) X.toast(window.infinitumDesktop ? 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.' : 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
+    if (!at) X.toast(noAudioNote());
     else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
@@ -375,7 +376,7 @@ export function createCalls(X) {
 
   /* ---------- groen randje als de ander praat ---------- */
   function watchSpeaking(c, stream) {
-    stopSpeaking(c);
+    clearInterval(c.sTimer); c.sTimer = null; try { c.sac?.close(); } catch {} c.sac = null;   // alleen de ander; jouw eigen meter (watchSelf) loopt door
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       c.sac = new AC();
@@ -393,12 +394,37 @@ export function createCalls(X) {
       }, 90);
     } catch {}
   }
-  function paintSpeaking(on) { card?.querySelector('.call-av')?.classList.toggle('speaking', !!on); }
+  function paintSpeaking(on) { if (state.c) state.c.spk = !!on; card?.querySelector('.call-av')?.classList.toggle('speaking', !!on); }
+  // v1.2.3: ook jouw eigen avatar in de grote weergave (los venster) wordt groen als je praat; niet als je microfoon uit staat
+  function watchSelf(c) {
+    if (c.mTimer || !c.stream) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      c.mac = new AC();
+      const an = c.mac.createAnalyser(); an.fftSize = 256;
+      c.mac.createMediaStreamSource(c.stream).connect(an);
+      const buf = new Uint8Array(an.fftSize); let hold = 0;
+      c.mTimer = setInterval(() => {
+        if (c !== state.c) return stopSpeaking(c);
+        let now = false;
+        if (pip.active() && !c.muted) {   // alleen het venster toont jouw eigen avatar
+          if (c.mac.state === 'suspended') c.mac.resume().catch(() => {});
+          an.getByteTimeDomainData(buf);
+          let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+          now = max > 9;
+          if (now) hold = 6; else if (hold > 0) { hold--; now = true; }
+        } else hold = 0;
+        if (now !== !!c.meSpk) { c.meSpk = now; card?.querySelector('.cb-av')?.classList.toggle('speaking', now); }
+      }, 90);
+    } catch {}
+  }
   function stopSpeaking(c) {
     if (!c) return;
     clearInterval(c.sTimer); c.sTimer = null;
+    clearInterval(c.mTimer); c.mTimer = null;
     try { c.sac?.close(); } catch {}
-    c.sac = null; paintSpeaking(false);
+    try { c.mac?.close(); } catch {}
+    c.sac = null; c.mac = null; c.meSpk = false; paintSpeaking(false);
   }
 
   /* ---------- venster ---------- */
@@ -457,18 +483,18 @@ export function createCalls(X) {
   window.addEventListener('resize', () => placeCard(card));
 
   // Los venster (v0.23; v1.2.3): de grote weergave van het gesprek (jullie twee, het gedeelde scherm groot, alle knoppen) in een
-  // gewoon venster of in een venster dat altijd bovenaan blijft (zie pip.js). Op de pagina blijft een kleine kaart staan.
+  // gewoon venster (zie pip.js; v1.2.3: het "altijd bovenaan"-venster is weg). Op de pagina blijft een kleine kaart staan.
   const canPip = () => pip.supported();
   const host = () => pip.host();
-  async function openPip(type) {
+  async function openPip() {
     const c = state.c; if (!c || pip.active()) return;
     try {
-      const ok = await pip.open(type, () => { if (state.c) { state.c.pipFs = false; paintCard(); } }, 'Gesprek met ' + c.peer.name);
+      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, 'Gesprek met ' + c.peer.name);
       if (!ok) return;
       if (state.c !== c) { pip.close(); return; }
       c.pipFs = false; paintCard();
     } catch (e) {
-      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij, of kies "Altijd bovenaan".' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
       else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
     }
   }
@@ -476,13 +502,15 @@ export function createCalls(X) {
   const backToPage = () => { closePip(); if (state.c) paintCard(); try { window.focus(); } catch {} };
   function popBtns() {
     if (pip.active()) return [btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage)];
-    const out = [];
-    if (pip.canWin()) out.push(btn('pip', IC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip('win')));
-    if (pip.canPip()) out.push(btn('pip', IC.pip, 'Openen in een venster dat altijd bovenaan blijft', () => openPip('pip')));
-    return out;
+    return pip.canWin() ? [btn('pip', IC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip())] : [];
   }
 
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
+  // v1.2.3: knoppen in de grote weergave (los venster): dezelfde als in een spraakkanaal, met een kort woord erbij
+  const bigBtn = (cls, icon, label, on, short) => {
+    const k = cls.split(' ')[0], look = k === 'no' ? 'glow danger' : k === 'ok' ? 'glow' : 'ghost';
+    return h('button', { class: look + ' cb-b ' + cls, type: 'button', html: icon + '<span>' + (short || label) + '</span>', title: label, 'aria-label': label, onclick: on });
+  };
 
   // volledig scherm (v0.31): echt waar het kan; op de telefoon (iPhone) en in het pop-outvenster een nep-volledig-scherm (zie fs.js)
   function enterFs(c) {
@@ -506,71 +534,109 @@ export function createCalls(X) {
   // in/uit fullscreen: de video en de kaart verhuizen mee
   document.addEventListener('fullscreenchange', () => { if (state.c) paintCard(); });
 
+  // v1.2.3: kinderen op hun plek zetten zonder de rest te verplaatsen. Een <video> die (ook maar even) uit de pagina gehaald en
+  // teruggezet wordt, toont kort een zwart beeld; daarom blijven de kaart en het videovlak staan en wordt alleen de rest vernieuwd.
+  function place(p, kids) {
+    kids = kids.filter(Boolean);
+    const keep = new Set(kids);
+    for (const n of [...p.children]) if (!keep.has(n)) n.remove();
+    kids.forEach((k, i) => { if (p.children[i] !== k) p.insertBefore(k, p.children[i] || null); });
+  }
+  // het vlak met de stream van de ander: één per gesprek, wordt nooit opnieuw gemaakt
+  function vidBox(c) {
+    if (c.vw) return c.vw;
+    const vw = c.vw = h('div', { class: 'call-vid', title: 'Klik voor volledig scherm' });
+    vw.onclick = () => enterFs(c);
+    vw.addEventListener('fullscreenchange', () => {   // ook Escape telt
+      if (vw._quiet || state.c !== c || !pip.active()) return;
+      c.pipFs = isFs(vw);
+      const b = vw.querySelector('.call-cap > .vr-s-b:last-child');
+      if (b) { b.innerHTML = c.pipFs ? IC.shrink : IC.expand; b.title = b.ariaLabel = c.pipFs ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+    });
+    return vw;
+  }
+  function quietExit(vw) { if (vw && isFs(vw)) { vw._quiet = true; exitFs(vw); vw._quiet = false; } }
+
   function paintCard() {
-    // v1.2.3: stond het scherm in het venster op volledig scherm, dan dat netjes afsluiten (de nieuwe weergave zet het hieronder weer aan)
-    const ov = card?.querySelector?.('.call-vid.pfs');
-    if (ov) { const keep = !!state.c?.pipFs; ov._quiet = true; exitFs(ov); if (state.c) state.c.pipFs = keep; }
-    card?.remove();
-    const c = state.c; if (!c) { card = null; return; }
-    const acts = h('div', { class: 'call-acts' });
+    const c = state.c;
+    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; return; }
+    const inPip = pip.active(), kind = inPip ? 'big' : 'small', doc = inPip ? pip.doc() : document;
+    const acts = h('div', { class: 'call-acts' + (inPip ? ' vr-acts' : '') });
+    // v1.2.3: in het losse venster dezelfde knoppen als in een spraakkanaal (met tekst erbij)
+    const B = inPip ? bigBtn : btn;
     if (c.role === 'callee' && c.status === 'incoming') {
-      acts.append(btn('no', IC.hang, 'Weigeren', () => decline()), btn('ok', IC.phone, 'Opnemen', () => accept()));
+      acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));
     } else {
-      const m = btn('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', () => {
+      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', () => {
         c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
-        if (pip.active()) { paintCard(); return; }   // venster en kleine kaart allebei bijwerken
-        m.classList.toggle('on', c.muted); m.innerHTML = c.muted ? IC.micOff : IC.mic; m.title = c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen';
-      });
+        if (c.muted) { c.meSpk = false; }
+        paintCard();
+      }, c.muted ? 'Microfoon aan' : 'Dempen');
       const sh = canShare() && c.status === 'connected'
-        ? btn('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
-      const shq = c.sharing && c.screen ? btn('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument)) : null;
-      const vb = btn('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); });
-      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(canPip() ? popBtns() : []), btn('no', IC.hang, 'Ophangen', () => hangup()));
+        ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
+      const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
+      const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
+      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(inPip ? [] : canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
     }
     // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
-    const fsOn = !!c.fsBox && isFs(c.fsBox) && !pip.active();
-    let vwrap = null;
+    const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
-    const sOn = !!c.sOn;
+    const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
     const scap = () => h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.peer.name }),
       h('div', { class: 'vr-s-vg', onclick: (e) => e.stopPropagation() },
         h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + c.peer.uid, () => c.svol, { label: 'Volume van de stream van ' + c.peer.name, cls: 'vr-s-vol' })),
         h('button', { class: 'vr-s-b' + (sOn ? '' : ' off'), type: 'button', html: sOn ? IC.speaker : IC.speakerOff, 'aria-pressed': !sOn,
           title: 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten') + '', 'aria-label': 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten'),
           onclick: (e) => { e.stopPropagation(); c.sOn = !c.sOn; shareAudio(c); paintCard(); } })),
-      h('button', { class: 'vr-s-b', type: 'button', html: fsOn || (pip.active() && c.pipFs) ? IC.shrink : IC.expand, title: fsOn || (pip.active() && c.pipFs) ? 'Volledig scherm sluiten' : 'Volledig scherm', 'aria-label': fsOn || (pip.active() && c.pipFs) ? 'Volledig scherm sluiten' : 'Volledig scherm',
+      h('button', { class: 'vr-s-b', type: 'button', html: fsOn || pfsOn ? IC.shrink : IC.expand, title: fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm', 'aria-label': fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm',
         onclick: (e) => { e.stopPropagation(); enterFs(c); } }));
+    const vw = vidBox(c);
+    // het videovlak gaat naar een ander document (venster <-> pagina) of verdwijnt: dan eerst rustig uit het nep-volledig-scherm
+    if (isFs(vw) && (vw.ownerDocument !== doc || !c.remoteSharing)) { const keep = !!c.pipFs; quietExit(vw); c.pipFs = keep; }
+    let vwrap = null;
     if (fsOn) {
       if (c.video.parentNode !== c.fsBox) c.fsBox.prepend(c.video);
       c.fsBox.querySelector(':scope > .call-cap')?.remove(); c.fsBox.append(scap());
       applyModeBadge(c.fsBox, remoteModeOf(c));
       c.fsBox.querySelector(':scope > .cm')?.remove(); c.fsBox.append(X.musicBadge(c.peer.uid));   // v0.36
     } else {
-      vwrap = h('div', { class: 'call-vid', title: 'Klik voor volledig scherm' }, c.video, scap());
-      vwrap.onclick = () => enterFs(c);
-      applyModeBadge(vwrap, remoteModeOf(c));
-      vwrap.append(X.musicBadge(c.peer.uid));   // v0.36
-      vwrap.addEventListener('fullscreenchange', () => { if (!vwrap._quiet && pip.active()) c.pipFs = isFs(vwrap); });   // ook Escape telt
+      vwrap = vw;
+      if (c.video.parentNode !== vw) vw.prepend(c.video);
+      for (const n of [...vw.children]) if (n !== c.video && !n.classList.contains('vr-mode')) n.remove();   // alles behalve de video vernieuwen
+      vw.append(scap());
+      applyModeBadge(vw, remoteModeOf(c));
+      vw.append(X.musicBadge(c.peer.uid));   // v0.36
     }
-    const inPip = pip.active();
     const vrow = c.status === 'incoming' ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
+    // dezelfde kaart houden zolang het kan (zelfde soort, zelfde document): dan blijft de video staan
+    if (!(card && card._kind === kind && card.ownerDocument === doc && card.isConnected)) {
+      card?.remove();
+      card = h('div', { role: 'dialog' });
+      card._kind = kind;
+      if (!inPip) dragify(card);
+    }
     mini?.remove(); mini = null;
     if (inPip) {
       // v1.2.3: grote weergave in het losse venster: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden
+      // v1.2.3: in een glasvlak met dezelfde kop en knoppen als een spraakkanaal in het venster; jouw eigen avatar wordt ook groen als je praat
       const meName = S.profile?.username || S.me?.displayName || 'Jij';
       const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
         h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : 112, true, true)),
         h('b', { text: name }), sub);
-      const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av');
-      const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av');
+      const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
-      card = h('div', { class: 'call-big' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : ''), role: 'dialog', 'aria-label': 'Gesprek met ' + c.peer.name, 'data-st': c.status },
-        h('div', { class: 'cb-top' }, h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' })),
-          h('span', { class: 'pop-kind', text: pip.kind() === 'pip' ? 'Altijd bovenaan' : 'Los venster' })),
-        h('div', { class: 'cb-main' }, c.remoteSharing ? vwrap : null, h('div', { class: 'cb-tiles' }, peerT, meT), note),
-        vrow, acts);
-      host().replaceChildren(card);
-      if (c.pipFs && c.remoteSharing && vwrap) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
+      card.className = 'call-big panel' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
+      card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
+      const back = h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage });
+      const top = h('div', { class: 'pop-top cb-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: IC.phone }),
+        h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), back);
+      const main = card._main || (card._main = h('div', { class: 'cb-main' }));
+      place(main, [c.remoteSharing ? vwrap : null, h('div', { class: 'cb-tiles' }, peerT, meT), note]);
+      place(card, [top, main, vrow, acts]);
+      const host_ = host();
+      if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
+      if (c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
       // kleine kaart op de pagina: zo vind je het gesprek altijd terug, ook als het venster achter iets anders zit
       const macts = h('div', { class: 'call-acts' }, btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage), btn('no', IC.hang, 'Ophangen', () => hangup()));
       mini = h('div', { class: 'call-card dragable popped', role: 'dialog', 'aria-label': 'Gesprek (in los venster)', 'data-st': c.status },
@@ -579,16 +645,18 @@ export function createCalls(X) {
         macts);
       dragify(mini); document.body.append(mini); placeCard(mini);
     } else {
-      card = h('div', { class: 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : ''), role: 'dialog', 'aria-label': 'Gesprek', 'data-st': c.status },
-        h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+      card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
+      card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
+      place(card, [
+        h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
         h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
-        acts, vrow, vwrap);
-      dragify(card);
-      (fsOn ? c.fsBox : document.body).append(card);
+        acts, vrow, vwrap]);
+      const parent = fsOn ? c.fsBox : document.body;
+      if (card.parentNode !== parent) parent.append(card);
       placeCard(card);
     }
     setStatus(c.status);
-    if (c.remoteSharing) c.video.play().catch(() => {});   // een video die verhuist (kaart <-> fullscreen <-> venster) kan stilvallen
+    if (c.remoteSharing && c.video.paused) c.video.play().catch(() => {});   // een video die verhuist (kaart <-> fullscreen <-> venster) kan stilvallen
   }
 
   /* ---------- opruimen ---------- */
@@ -601,7 +669,7 @@ export function createCalls(X) {
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.pc?.close(); } catch {}
-      try { exitFs(c.fsBox); c.video.srcObject = null; c.fsBox?.remove(); c.fsBox = null; } catch {}
+      try { exitFs(c.fsBox); quietExit(c.vw); c.vw?.remove(); c.video.srcObject = null; c.fsBox?.remove(); c.fsBox = null; } catch {}
       try { c.vol?.destroy(); c.audio.srcObject = null; c.audio.remove(); } catch {}
       try { c.svol?.destroy(); if (c.saudio) { c.saudio.srcObject = null; c.saudio.remove(); } } catch {}
       try { c.wake?.release?.(); } catch {}
