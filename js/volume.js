@@ -13,11 +13,15 @@ const clamp = (n) => Math.max(0, Math.min(MAX, Math.round(+n)));
 export const savedVolume = (uid) => { const v = load()[uid]; return isFinite(v) ? clamp(v) : 100; };
 function rememberVolume(uid, pct) { const o = load(); if (pct === 100) delete o[uid]; else o[uid] = pct; save(); }
 
+let bus = null;   // v1.3.0: alles wat Infinitum afspeelt komt samen op deze bus (en gaat dan naar de speakers)
 function context() {
-  if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); } catch {} }
+  if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { ac = new AC(); bus = ac.createGain(); bus.connect(ac.destination); } } catch {} }
   if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
   return ac;
 }
+/* v1.3.0: precies wat Infinitum afspeelt (alle stemmen en streams, na de volumeschuiven). echo-guard.js gebruikt dit om dat geluid
+   uit je gedeelde schermgeluid te halen, zodat de anderen zichzelf niet terughoren. */
+export function playbackTap() { const ctx = context(); return ctx && bus ? { ctx, bus } : null; }
 // sommige browsers starten de AudioContext pas na een tik/klik
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); }, { passive: true });
 
@@ -31,7 +35,7 @@ export function attachVolume(audio, uid, stream) {
     try {
       hd.src = ctx.createMediaStreamSource(stream);
       hd.gain = ctx.createGain();
-      hd.src.connect(hd.gain); hd.gain.connect(ctx.destination);
+      hd.src.connect(hd.gain); hd.gain.connect(bus || ctx.destination);
       audio.muted = true;   // het element blijft de stream "vasthouden" (nodig in Chrome), het geluid komt uit de versterker
     } catch { hd.src = hd.gain = null; }
   }

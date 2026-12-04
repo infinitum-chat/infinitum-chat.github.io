@@ -1,7 +1,7 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
-  { v: 'v1.2.3', title: 'Infinitum 1.2.3', items: [
+  { v: 'v1.3.0', title: 'Infinitum 1.3.0', items: [
     { tag: 'nieuw', t: 'Berichten inplannen: typ je bericht nu al en kies wanneer het verstuurd wordt, bijvoorbeeld morgen om 08:00. Het wordt verstuurd, ook als je dan niet online bent. Kan in DM\'s en in servers, via het plusje naast de typbalk.' },
     { tag: 'nieuw', t: 'GIF\'s: zoek en verstuur GIF\'s via het tabblad GIF in de emoji-kiezer. Met het sterretje bewaar je een GIF bij je favorieten, op al je apparaten.' },
     { tag: 'verbeterd', t: 'Het plusje naast de typbalk staat nu ook in DM\'s, met Foto versturen en Bericht inplannen.' },
@@ -10,6 +10,7 @@ export const CHANGELOG = [
     { tag: 'verbeterd', t: 'Bellen met één persoon: in het losse venster wordt ook jouw eigen profielfoto groen als je praat.' },
     { tag: 'verbeterd', t: 'De knopjes op een stream, in het losse venster en in spraakkanalen hebben nu één stijl.' },
     { tag: 'nieuw', t: 'Desktopapp op de Mac: je kunt nu ook het geluid van je Mac delen als je je scherm deelt (macOS 15 of nieuwer). Werk de app bij naar 1.1.12.' },
+    { tag: 'nieuw', t: 'Scherm delen met geluid: de anderen horen zichzelf niet meer terug in jouw stream. Infinitum haalt zijn eigen geluid (de stemmen in het gesprek) uit het geluid van je computer; je game, muziek of video blijft gewoon te horen.' },
     { tag: 'fix', t: 'Een gedeeld scherm wordt niet meer steeds heel even zwart als er iets verandert in het gesprek (iemand komt erbij, praat, of dempt).' },
     { tag: 'nieuw', t: 'Muziek op iemands profiel: met Kopiëren zet je de titel, artiest en het album van het nummer op je klembord.' },
     { tag: 'verbeterd', t: 'Een YouTube-video op iemands profiel heeft geen drie puntjes meer: klikken opent de video meteen.' },
