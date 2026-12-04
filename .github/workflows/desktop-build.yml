@@ -75,14 +75,33 @@ jobs:
             echo "::warning::Geheim MAC_CERT_PASSWORD ontbreekt in GitHub: zonder wachtwoord kan het certificaat niet geladen worden."
             exit 0
           fi
+          PW="${MAC_CERT_PASSWORD%$'\n'}"; PW="${PW%$'\r'}"   # een enter achter het geplakte wachtwoord negeren
           KC="$RUNNER_TEMP/infinitum-sign.keychain-db"
           KCPW="$(uuidgen)"
           P12="$RUNNER_TEMP/infinitum-sign.p12"
-          printf '%s' "$MAC_CERT_P12" | tr -d ' \r\n' | base64 --decode > "$P12"
+          # Robuust uitpakken: spaties, regeleinden, aanhalingstekens of een "-----BEGIN"-kop in het geheim mogen geen roet in het eten gooien.
+          python3 - "$P12" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["MAC_CERT_P12"]
+          body = re.sub(r"-----[^-]*-----", "", raw)
+          clean = re.sub(r"[^A-Za-z0-9+/=_-]", "", body).replace("-", "+").replace("_", "/").rstrip("=")
+          print(f"Geheim MAC_CERT_P12: {len(raw)} tekens, {len(clean)} base64-tekens (verwacht ongeveer 3440), begint als p12: {clean.startswith('MII')}")
+          try:
+              data = base64.b64decode(clean + "=" * (-len(clean) % 4))
+          except Exception as e:
+              print("::warning::MAC_CERT_P12 is geen geldige base64-tekst. Plak de inhoud van MAC_CERT_P12.txt opnieuw in het geheim."); sys.exit(1)
+          if not data.startswith(b"\x30"):
+              print("::warning::MAC_CERT_P12 lijkt geen certificaatbestand (.p12) te zijn. Plak de inhoud van MAC_CERT_P12.txt opnieuw in het geheim."); sys.exit(1)
+          open(sys.argv[1], "wb").write(data)
+          print(f"Certificaatbestand: {len(data)} bytes (verwacht ongeveer 2578)")
+          PY
           security create-keychain -p "$KCPW" "$KC"
           security set-keychain-settings -lut 21600 "$KC"
           security unlock-keychain -p "$KCPW" "$KC"
-          security import "$P12" -k "$KC" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign -A
+          if ! security import "$P12" -k "$KC" -P "$PW" -T /usr/bin/codesign -A; then
+            echo "::warning::Certificaat kon niet geladen worden: klopt MAC_CERT_PASSWORD (inhoud van MAC_CERT_PASSWORD.txt, zonder spatie of enter erachter)?"
+            exit 1
+          fi
           rm -f "$P12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" > /dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
