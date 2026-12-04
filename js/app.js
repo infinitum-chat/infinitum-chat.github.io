@@ -19,7 +19,7 @@ import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.0';
 import { createVoice, VIC } from './voice.js?v=1.3.0';
 import { createTickets } from './tickets.js?v=1.2.7';
-import { createForum } from './forum.js?v=1.2.18';
+import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
@@ -8319,7 +8319,7 @@ function buildSiteAdmin() {
 const FORUM = createForum({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
   canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText,
-  rrOn, prepareImage, uploadMedia, thumbUrl: (u) => thumbUrl(u), safeMedia: (u) => safeMedia(u), openLightbox: (u) => openLightbox(u),
+  rrOn, bindWho: (el, key, info) => bindWho(el, key, info, true), prepareImage, uploadMedia, thumbUrl: (u) => thumbUrl(u), safeMedia: (u) => safeMedia(u), openLightbox: (u) => openLightbox(u),
   // v1.2.2: zelfde menu en emoji-reacties als in de gewone chat
   openReact: (m, x, y, save) => openPicker(m, x, y, save), reactionsEl: (m, save) => reactionsEl(m, save),
   forward: (text) => openForward({ text }), serverName: (sid) => serverInfo(sid)?.name || '',
