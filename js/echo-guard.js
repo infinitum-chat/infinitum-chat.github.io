@@ -4,7 +4,7 @@
    Hier gaat het schermgeluid eerst door een filter (fx/echo-worklet.js) dat precies het geluid van Infinitum eruit haalt; de game,
    muziek of video blijft gewoon staan. Daarna pas wordt het verstuurd.
    Niet nodig (en dus overgeslagen) als je één tabblad deelt, of als de browser het geluid van Infinitum zelf al weglaat. */
-import { playbackTap } from './volume.js?v=1.3.0';
+import { playbackTap } from './volume.js?v=1.3.4';
 
 const V = (() => { try { return new URL(import.meta.url).search || ''; } catch { return ''; } })();
 const WURL = new URL('./fx/echo-worklet.js', import.meta.url).href.split('?')[0] + V;
