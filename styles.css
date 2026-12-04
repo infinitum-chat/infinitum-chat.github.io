@@ -1866,7 +1866,6 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vr-s-vg { pointer-events: auto; display: flex; align-items: center; gap: 4px; margin-left: 2px; }
 .vr-s-vs { display: block; width: 0; overflow: hidden; opacity: 0; transition: width .15s, opacity .15s; }
 .vr-s-vg:hover .vr-s-vs, .vr-s-vg:focus-within .vr-s-vs { width: 128px; opacity: 1; }
-@media (hover: none) { .vr-s-vs { width: 112px; opacity: 1; } }
 .vr-s-vol { color: #fff; width: 128px; padding-left: 4px; }
 .vr-s-vol .vol-val { min-width: 34px; font-size: 11px; }
 .vr-s-vg .vr-s-b + .vr-s-b { margin-left: 0; }
@@ -1997,8 +1996,6 @@ html.has-pfs .main { z-index: 1000; }
   .vr-s-cap { opacity: 1; padding: 22px 8px 8px 10px; gap: 8px; }
   .vr-s-b { width: 36px; height: 36px; border-radius: 10px; }
   .vr-s-b svg { width: 19px; height: 19px; }
-  .vr-s-vs, .vr-s-vg:hover .vr-s-vs { width: min(96px, 24vw); opacity: 1; }
-  .vr-s-vol { width: min(96px, 24vw); }
   .vr-s-n { font-size: 13px; }
   .vr-bar { gap: 8px; }
   .vr-bar .ghost.sm { padding: 9px 12px; min-height: 40px; }
@@ -2827,4 +2824,25 @@ dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
   .legal-top { padding: 16px 16px 12px; } .legal-tabs { margin: 0 12px; } .legal-body { padding: 14px 12px 8px; } .legal-foot { padding: 10px 14px 14px; }
   .legal-tabs button { flex-direction: column; gap: 4px; font-size: 12px; padding: 8px 4px; }
   .legal-text .legal-sec { padding: 14px; }
+}
+/* v1.2.2: geluidsschuif van een stream schuift naar boven open (verticaal, boven de geluidsknop) */
+.vr-s-vg { position: relative; }
+.vr-s-vs, .vr-s-vg:hover .vr-s-vs, .vr-s-vg:focus-within .vr-s-vs {
+  position: absolute; left: 50%; bottom: 100%; width: auto; overflow: visible; padding-bottom: 8px;
+  transform: translate(-50%, 6px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; z-index: 5;
+}
+.vr-s-vg:hover .vr-s-vs, .vr-s-vg:focus-within .vr-s-vs { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
+.vr-s-vol, .vr-s-vg .vr-s-vol {
+  width: 40px; padding: 10px 0 8px; flex-direction: column-reverse; gap: 8px; justify-content: center;
+  border-radius: 12px; background: rgba(10, 12, 28, .88); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 10px 26px rgba(0, 0, 0, .5); backdrop-filter: blur(8px);
+}
+.vr-s-vol .vol-range { flex: none; writing-mode: vertical-lr; direction: rtl; width: 18px; height: 110px; touch-action: none; }
+.vr-s-vol .vol-range::-webkit-slider-runnable-track { width: 4px; height: auto; background: linear-gradient(to top, var(--accent, #3b82f6) var(--p), rgba(128, 128, 150, .35) var(--p)); }
+.vr-s-vol .vol-range.boost::-webkit-slider-runnable-track { background: linear-gradient(to top, var(--accent, #3b82f6) 50%, #f59e0b 50%, #f59e0b var(--p), rgba(128, 128, 150, .35) var(--p)); }
+.vr-s-vol .vol-range::-webkit-slider-thumb { margin-top: 0; margin-left: -5px; }
+.vr-s-vol .vol-range::-moz-range-track { width: 4px; height: 100%; }
+.vr-s-vol .vol-range::-moz-range-progress { width: 4px; }
+.vr-s-vol .vol-val { min-width: 0; text-align: center; font-size: 10.5px; }
+@media (hover: none) {
+  .vr-s-vg.vol-open .vr-s-vs { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
 }
