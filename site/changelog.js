@@ -21,7 +21,10 @@ export const CHANGELOG = [
     { tag: 'fix', t: 'Wat je op het ene apparaat leest, staat sneller als gelezen op je andere apparaten, ook als je de app meteen weer wegklikt.' },
     { tag: 'fix', t: 'iPhone-app: geen donkere strook meer over de onderkant van de tabbalk.' },
     { tag: 'fix', t: 'Postskanaal: klik op het oogje ("Gezien door", of onder je eigen reactie) en je ziet wie het gelezen heeft, met profielfoto, net als in de gewone chat.' },
-    { tag: 'fix', t: 'Instellingen → Spraak & geluid: "Hoor jezelf" werkt weer. De echo-onderdrukking van de browser zag je eigen stem als echo en filterde hem weg. Tijdens het meeluisteren staat die nu even uit (gebruik een koptelefoon).' }
+    { tag: 'fix', t: 'Instellingen → Spraak & geluid: "Hoor jezelf" werkt weer. De echo-onderdrukking van de browser zag je eigen stem als echo en filterde hem weg. Tijdens het meeluisteren staat die nu even uit (gebruik een koptelefoon).' },
+    { tag: 'fix', t: 'Gesprekken: bovenin staat nog maar één bolletje bij iemand, bij de profielfoto (of een telefoontje als die op de telefoon zit).' },
+    { tag: 'nieuw', t: 'Profiel: je ziet nu of iemand op de telefoon of op de pc zit, bijvoorbeeld "Online op telefoon".' },
+    { tag: 'fix', t: 'De muziek onder je eigen naam (linksboven) gebruikt nu de hele breedte, ook onder de knoppen voor instellingen en uitloggen door, zodat je meer van de titel ziet.' }
   ] },
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },

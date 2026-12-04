@@ -3151,3 +3151,10 @@ html.pop-doc.has-pfs body { padding: 0; }
 .vr-s-b.off:hover { background: rgba(239, 68, 68, .75); }
 .call-fsbox .vr-s-b, .call-card .call-vid.pfs .vr-s-b, .call-big .call-vid.pfs .vr-s-b, .vr-multi.pfs .vr-s-b, .vr-multi:fullscreen .vr-s-b { width: 36px; height: 36px; }
 .vr-s-n { font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+
+/* =====================  v1.3.3: zijbalkkaart en profielstatus  ===================== */
+/* eigen muziek: een eigen regel onder de naam en de status, over de hele breedte (ook onder de instellingen- en uitlogknop door) */
+.sidebar > .me { flex-wrap: wrap; row-gap: 0; }
+.sidebar > .me > .me-act { flex: 0 0 100%; min-width: 0; margin-top: 6px; padding-left: calc(46px + 14px); cursor: pointer; }
+/* profiel: telefoon-icoontje in plaats van het bolletje als iemand (alleen) op de telefoon zit */
+.sdot[data-dev="mobile"] { width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }
