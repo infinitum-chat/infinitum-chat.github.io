@@ -1312,9 +1312,15 @@ function renderMessages(msgs) {
   list.classList.toggle('news-list', !!news);
   let prev = null;
   // v1.2.2: eerste ongelezen bericht van een ander (na het leesmoment van toen je de chat opende)
-  const mark = c.readMark || 0;
-  const firstUnread = mark ? msgs.find(x => x.uid !== S.me.uid && (x.createdAt?.toMillis?.() || 0) > mark) : null;
-  if (firstUnread && c.first) c.toUnread = true;
+  // Alleen bij het openen bepalen: berichten die binnenkomen terwijl je meeleest krijgen geen streep.
+  if (c.first) {
+    const mark = c.readMark || 0;
+    const fu = mark ? msgs.find(x => x.uid !== S.me.uid && (x.createdAt?.toMillis?.() || 0) > mark) : null;
+    c.unreadId = fu ? fu.id : null;
+    if (fu) c.toUnread = true;
+  }
+  if (sentByMe) c.unreadId = null;   // zelf iets gestuurd: dan heb je het gelezen
+  const firstUnread = c.unreadId ? msgs.find(x => x.id === c.unreadId) : null;
   let unreadEl = null;
   for (const m of msgs) {
     const d = m.createdAt?.toDate?.() || new Date();
