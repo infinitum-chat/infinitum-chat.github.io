@@ -486,7 +486,14 @@ export function createPB(env) {
       first = false; prev = cur;
       next(new QuerySnap(view.map((x) => new DocSnap(doc(sp.col, x.id), x.data)), changes));
     };
-    const fill = (recs) => { docs.clear(); for (const r of recs) docs.set(ad.fid ? ad.fid(r, S) : r.id, fromPB(ad, S, r)); publish(); };
+    // v1.2.2: realtime-gebeurtenissen van vóór het eerste laden niet los doorgeven (dan kreeg de app eerst een half lijstje,
+    // bijv. alleen het bericht dat net binnenkwam); ze worden na het laden alsnog toegepast.
+    let loaded = false, early = [];
+    const fill = (recs) => {
+      docs.clear(); for (const r of recs) docs.set(ad.fid ? ad.fid(r, S) : r.id, fromPB(ad, S, r));
+      if (!loaded) { loaded = true; for (const f of early) f(); early = []; }
+      publish();
+    };
     const load = async () => {
       try { const x = await loadQuery(sp); if (!dead) fill(x.recs); } catch (e) { if (!dead && err) err(e); }
     };
@@ -498,6 +505,7 @@ export function createPB(env) {
       const handle = (ev) => {
         const r = ev.record; if (dead || !r || !inScope(r)) return;
         const fid = ev.fid !== undefined ? ev.fid : (ad.fid ? ad.fid(r, S) : r.id);
+        if (!loaded) { early.push(ev.action === 'delete' ? () => docs.delete(fid) : () => { if (!docs.has(fid)) docs.set(fid, fromPB(ad, S, r)); }); return; }
         if (ev.action === 'delete') { docs.delete(fid); publish(); if (sp.limit && prev.size >= sp.limit) load(); return; }
         docs.set(fid, fromPB(ad, S, r)); publish();
       };

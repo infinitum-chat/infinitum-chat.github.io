@@ -966,13 +966,13 @@ function openChat(type, id) {
   const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, S.activeChannel);
   $('#app').dataset.chat = '1';
   S.chat = { type, id, cid: type === 'server' ? S.activeChannel : null, col, first: true, seen: {}, lastPing: 0, lastId: null, reads: {}, newest: null, markedId: null, lastRead: 0, lastMineAt: 0 };
-  // v1.2.2: tot waar je gelezen had (vóór dit openen). Daar komt de streep "Nieuwe berichten" en daar opent de chat.
-  // Alleen als de chat echt ongelezen berichten had (dezelfde lijst als het bolletje/getal in de zijbalk); anders geen streep.
+  // v1.2.2: welke berichten ongelezen waren op het moment van openen: precies dezelfde lijst als het bolletje/getal in de zijbalk.
+  // Boven het eerste daarvan komt de streep "Nieuwe berichten" en daar opent de chat. Geen ongelezen berichten = gewoon onderaan.
   try {
     const um = type === 'dm' ? UNREAD.ids[id] : SU.ids[chKey(id, S.chat.cid)];
-    const ts = um?.size ? [...um.values()].map(x => typeof x === 'number' ? x : x?.t).filter(Number.isFinite) : [];
-    S.chat.readMark = ts.length ? Math.min(...ts) - 1 : 0;
-  } catch { S.chat.readMark = 0; }
+    S.chat.unreadIds = um?.size ? new Set(um.keys()) : null;
+  } catch { S.chat.unreadIds = null; }
+  S.chat.toUnread = !!S.chat.unreadIds;
   const name = type === 'dm' ? dmInfo(id).name : serverInfo(id).name;
   const chName = type === 'server' ? '#' + (chanById(serverInfo(id), S.activeChannel)?.name || 'algemeen') : '';
 
@@ -1069,7 +1069,7 @@ function openChat(type, id) {
   $('#msgList').addEventListener('scroll', e => {
     const l = e.target;
     c0.stick = l.scrollHeight - l.scrollTop - l.clientHeight < 140;   // onderaan = nieuwe foto's laten meescrollen; omhoog gescrold = niet storen
-    if (l.scrollTop < 120) c0.more?.();
+    if (l.scrollTop < 120 && !(c0.noMoreUntil > Date.now())) c0.more?.();
   }, { passive: true });
 
   dropTarget($('#msgList'), openPhotoSend);   // foto naar het gesprek slepen
@@ -1316,23 +1316,22 @@ function renderMessages(msgs) {
   const news = chOpen?.type === 'announce', showWho = news && chOpen.showAuthor !== false;
   list.classList.toggle('news-list', !!news);
   let prev = null;
-  // v1.2.2: eerste ongelezen bericht van een ander (na het leesmoment van toen je de chat opende)
-  // Alleen bij het openen bepalen: berichten die binnenkomen terwijl je meeleest krijgen geen streep.
-  if (c.first) {
-    const mark = c.readMark || 0;
-    const fu = mark ? msgs.find(x => x.uid !== S.me.uid && (x.createdAt?.toMillis?.() || 0) > mark) : null;
-    c.unreadId = fu ? fu.id : null;
-    if (fu) c.toUnread = true;
+  // v1.2.2: eerste ongelezen bericht. Alleen berichten die bij het openen ongelezen waren (c.unreadIds), en nooit van vóór
+  // je eigen laatste bericht: wat er vóór jouw antwoord stond heb je gelezen. Zelf iets sturen haalt de streep weg.
+  if (sentByMe) { c.unreadIds = null; c.toUnread = false; }
+  let firstUnread = null;
+  if (c.unreadIds) {
+    let lastMineIdx = -1;
+    msgs.forEach((x, i) => { if (x.uid === S.me.uid) lastMineIdx = i; });
+    firstUnread = msgs.find((x, i) => i > lastMineIdx && x.uid !== S.me.uid && c.unreadIds.has(x.id)) || null;
   }
-  if (sentByMe) c.unreadId = null;   // zelf iets gestuurd: dan heb je het gelezen
-  const firstUnread = c.unreadId ? msgs.find(x => x.id === c.unreadId) : null;
   let unreadEl = null;
   for (const m of msgs) {
     const d = m.createdAt?.toDate?.() || new Date();
     const newDay = !prev || dayKey(prev.d) !== dayKey(d);
-    if (m === firstUnread) { unreadEl = h('div', { class: 'unread-line', role: 'separator', 'aria-label': 'Nieuwe berichten' }, h('span', { text: 'Nieuwe berichten' })); list.append(unreadEl); prev = null; }
+    if (m === firstUnread) { unreadEl = h('div', { class: 'unread-line', role: 'separator', 'aria-label': 'Nieuwe berichten' }, h('span', { text: 'Nieuwe berichten' })); list.append(unreadEl); if (prev) prev = { ...prev, brk: true }; }
     if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
-    const grouped = !news && !newDay && prev.uid === m.uid && d - prev.d < 5 * 60000;
+    const grouped = !news && !newDay && !prev.brk && prev.uid === m.uid && d - prev.d < 5 * 60000;
     const mine = m.uid === S.me.uid;
     const srv = c.type === 'server' ? serverInfo(c.id) : null, pinged = !mine && srv && mentionsMe(srv, m);
     const fresh = !c.first && !c.anchor && !shown.has(m.id) ? ' new' : '';
@@ -1375,13 +1374,18 @@ function renderMessages(msgs) {
     prev = { uid: m.uid, d };
     shown.add(m.id);
   }
-  if (c.toUnread && unreadEl) {   // v1.2.2: openen bij de eerste ongelezen berichten, niet helemaal onderaan
+  if (c.toUnread && unreadEl && !c.anchor) {   // v1.2.2: openen bij de eerste ongelezen berichten, niet helemaal onderaan
     c.toUnread = false; c.stick = false;
-    const go = () => { if (S.chat === c && unreadEl.isConnected) list.scrollTop = Math.max(0, list.scrollTop + unreadEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12); };
-    go(); requestAnimationFrame(go);
-    for (const ms of [120, 400]) setTimeout(() => { if (S.chat === c && !c.userScrolled) go(); }, ms);
-    list.addEventListener('wheel', () => { c.userScrolled = true; }, { once: true, passive: true });
-    list.addEventListener('touchstart', () => { c.userScrolled = true; }, { once: true, passive: true });
+    let stop = false;
+    const quit = () => { stop = true; };
+    for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) list.addEventListener(ev, quit, { once: true, passive: true });
+    const go = () => {
+      if (stop || S.chat !== c) return;
+      const ln = list.querySelector('.unread-line'); if (!ln) return;
+      c.noMoreUntil = Date.now() + 600;   // niet meteen oudere berichten bijladen omdat wij zelf naar boven sprongen
+      list.scrollTop = Math.max(0, list.scrollTop + ln.getBoundingClientRect().top - list.getBoundingClientRect().top - 16);
+    };
+    go(); requestAnimationFrame(go); setTimeout(go, 150);
   } else if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
     list.scrollTop = c.anchor.t + (list.scrollHeight - c.anchor.h);
     c.anchor = null; c.loadingMore = false;
@@ -1392,6 +1396,7 @@ function renderMessages(msgs) {
     // foto's en andere late inhoud: nog even onderaan blijven terwijl de chat zijn definitieve hoogte krijgt
     for (const ms of [120, 400, 1000]) setTimeout(() => { if (S.chat === c && c.stick) down(); }, ms);
   } else list.scrollTop = keepTop;
+  if (msgs.length) c.toUnread = false;   // alleen bij het eerste (volledige) lijstje naar de streep springen
   c.first = false;
 
   const last = msgs[msgs.length - 1];
