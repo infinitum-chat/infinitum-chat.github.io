@@ -189,6 +189,11 @@ const djCtl = () => (djTap || (djTap = djTapLib.create({ send: djSend })));
 ipcMain.handle('djtap-list', (e) => (mediaOk(e) ? djCtl().list() : { ok: false, error: 'denied' }));
 ipcMain.on('djtap-start', (e, opts) => { if (mediaOk(e)) djCtl().start(opts && typeof opts === 'object' ? { bundle: String(opts.bundle || ''), channels: Array.isArray(opts.channels) ? opts.channels.slice(0, 2) : null } : {}); });
 ipcMain.on('djtap-stop', (e) => { if (mediaOk(e) && djTap) djTap.stop(); });
+ipcMain.on('djtap-arm-window', (e) => {
+  if (!mediaOk(e)) return;
+  djArmUntil = Date.now() + 15000; installDisplayHandler();
+  clearTimeout(djArmT); djArmT = setTimeout(() => { if (djArmUntil) { djArmUntil = 0; installDisplayHandler(); } }, 15500);
+});
 app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (djTap) djTap.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
@@ -213,11 +218,21 @@ function setupPermissions() {
   // 1.1.12: op de Mac (macOS 15 of nieuwer) het keuzevenster van macOS zelf: alleen daarmee kan het geluid van je Mac mee
   // (Electron kan op de Mac geen 'loopback'-geluid met een eigen keuzevenster, zie electron/electron#52738). macOS vraagt dan zelf
   // om toestemming ("Alleen systeemaudio opnemen"). Op een oudere macOS wordt onderstaande functie gewoon gebruikt (zonder geluid).
-  const macPicker = process.platform === 'darwin' && macMajor() >= 15;
-  ses.setDisplayMediaRequestHandler(async (request, callback) => {
+  installDisplayHandler();
+}
+// 1.1.15: bij een DJ-set vraagt de site eerst 'djtap-arm-window'; het eerstvolgende schermdelen kiest dan zelf het venster van rekordbox
+// (zonder keuzevenster, en dus ook zonder het keuzevenster van macOS). Lukt dat niet, dan gewoon het eigen keuzevenster.
+let djArmUntil = 0, djArmT = null;
+const macPicker = () => process.platform === 'darwin' && macMajor() >= 15;
+function installDisplayHandler() {
+  const armed = Date.now() < djArmUntil;
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    const auto = Date.now() < djArmUntil;
+    if (auto) { djArmUntil = 0; clearTimeout(djArmT); setTimeout(installDisplayHandler, 0); }
     try {
       if (process.platform === 'darwin' && !(await macScreenOk())) return callback({});
       const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
+      if (auto) { const rb = raw.find((s) => /rekordbox/i.test(s.name) && !s.id.startsWith('screen:')); if (rb) return callback({ video: rb }); }
       const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
       const canAudio = process.platform === 'win32' && !!request.audioRequested;
       const pick = await pickSource(list, canAudio);
@@ -226,7 +241,7 @@ function setupPermissions() {
       lastShareAudio = !!pick.audio;
       callback(canAudio && pick.audio ? { video: src, audio: 'loopback' } : { video: src });
     } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
-  }, macPicker ? { useSystemPicker: true } : undefined);
+  }, macPicker() && !armed ? { useSystemPicker: true } : undefined);
 }
 // hoofdversie van macOS (bijv. 15 voor Sequoia, 26 voor Tahoe); 0 als het niet te bepalen is
 function macMajor() { try { return parseInt(String(process.getSystemVersion()).split('.')[0], 10) || 0; } catch { return 0; } }

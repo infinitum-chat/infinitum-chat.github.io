@@ -3189,3 +3189,11 @@ html.pop-doc.has-pfs body { padding: 0; }
 .dj-ask .dj-list { display: grid; gap: 8px; max-height: min(52vh, 420px); overflow: auto; }
 .dj-ask .dj-load { color: var(--muted); }
 @media (max-width: 560px) { .dj-block { flex-wrap: wrap; } .dj-vol { flex: 1 1 100%; width: auto; order: 5; } }
+/* v1.3.5: DJ-venster (zonder bronkeuze) en knoppen in het DJ-blok */
+.dj-ask .dj-src { display: grid; gap: 3px; padding: 12px 14px; border-radius: 12px; border: 2px solid #a855f7; background: rgba(168, 85, 247, .12); }
+.dj-ask .dj-src small, .dj-ask .dj-hint { color: var(--muted); }
+.dj-ask .set-lbl { margin: 4px 0 -4px; }
+.dj-ask .dj-share { margin: 0; }
+.dj-ask select[hidden] { display: none; }
+.dj-ask .dj-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dj-block .ghost.sm { display: inline-flex; align-items: center; gap: 6px; }

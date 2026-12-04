@@ -3,11 +3,10 @@
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je
    de gevoeligheid kunt afstellen voordat je belt. Het testgeluid blijft op je toestel. */
 import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, FX_DEFAULT } from './audio-fx.js?v=1.3.3';
-import { loadOutput, setOutput, listOutputs, canPickOutput, looksLikeDj } from './volume.js?v=1.3.4';
 
 export function buildVoiceSettings(h) {
   const sup = fxSupport();
-  let cfg = loadFx(), test = null, stopMeter = null, mics = [], outs = [], outNote = '';
+  let cfg = loadFx(), test = null, stopMeter = null, mics = [];
   const root = h('div', { class: 'fx' });
 
   /* ---- kleine bouwstenen ---- */
@@ -68,7 +67,7 @@ export function buildVoiceSettings(h) {
       testBtn.textContent = 'Test stoppen'; testBtn.classList.add('on');
       loop.hidden = false; loopCb.disabled = fxInUse(); loopCb.checked = false;
       if (test.note) status.textContent = test.note;
-      mics = await listMics(); outs = await listOutputs(); paint();   // namen zijn nu beschikbaar
+      mics = await listMics(); paint();   // namen zijn nu beschikbaar
       if (!test.pipeline) { status.textContent = 'De meter werkt niet op dit toestel (geen AudioWorklet). Je microfoon zelf werkt wel.'; return; }
       let last = 0;
       stopMeter = test.meter((m) => {
@@ -126,8 +125,6 @@ export function buildVoiceSettings(h) {
       micSelect(),
       slider({ label: 'Microfoonvolume', min: 0, max: 200, step: 5, value: cfg.vol, fmt: (v) => v + '%', on: (v) => set({ vol: v }, false), dbl: 100 }),
 
-      ...outputRows(),
-
       lbl('Extra'),
       tog('hp', 'Lage tonen wegfilteren', 'Haalt gebrom, ventilator en bonken op tafel weg (alles onder ca. 90 Hz).'),
       tog('echo', 'Echo-onderdrukking', 'Voorkomt dat de anderen zichzelf horen als je geen koptelefoon draagt.'),
@@ -143,36 +140,7 @@ export function buildVoiceSettings(h) {
     sel.addEventListener('change', () => set({ device: sel.value }, false));
     return sel;
   }
-  // v1.3.4: waar je de anderen hoort. Kanaal 3-4 = de koptelefoon van een DJ-controller (bijv. DDJ-FLX4)
-  function outputRows() {
-    if (!canPickOutput()) return [];
-    const o = loadOutput(), known = !o.id || outs.some(d => d.id === o.id);
-    const sel = h('select', { class: 'inp fx-mic', 'aria-label': 'Afspelen via' }, h('option', { value: '', text: 'Standaard (zoals je computer is ingesteld)' }),
-      outs.map(d => h('option', { value: d.id, text: d.label })), !known ? h('option', { value: o.id, text: 'Eerder gekozen apparaat (niet aangesloten)' }) : null);
-    sel.value = o.id;
-    const pair = h('select', { class: 'inp fx-mic', 'aria-label': 'Kanalen' },
-      h('option', { value: '1', text: 'Kanaal 1-2 (normaal)' }), h('option', { value: '2', text: 'Kanaal 3-4 (koptelefoon van een DJ-controller)' }));
-    pair.value = String(o.pair);
-    const apply = async (id, pr) => { outNote = ''; const r = await setOutput(id, pr); outNote = (r && r.note) || ''; if (root.isConnected) paint(); };
-    sel.addEventListener('change', () => {
-      const lab = outs.find(d => d.id === sel.value)?.label || '';
-      apply(sel.value, sel.value && looksLikeDj(lab) ? 2 : (sel.value ? +pair.value : 1));
-    });
-    pair.addEventListener('change', () => apply(sel.value, +pair.value));
-    const dj = o.pair === 2 || looksLikeDj(outs.find(d => d.id === o.id)?.label);
-    return [
-      lbl('Anderen horen via'),
-      sel,
-      o.id ? pair : null,
-      outNote ? h('p', { class: 'perm-note fx-note', text: outNote }) : null,
-      h('p', { class: 'hint fx-hint', text: dj
-        ? 'Kanaal 3-4 is de koptelefoonuitgang van je controller: je hoort de anderen dan in je koptelefoon, niet op de speakers. Het geluid van de rest van je computer verandert niet.'
-        : 'Alleen voor Infinitum (stemmen en streams). Draai je met een DJ-controller zoals de DDJ-FLX4? Kies hem hier en zet "Kanaal 3-4": dan hoor je de anderen in je koptelefoon.' })
-    ];
-  }
-  const loadOuts = () => listOutputs().then(m => { outs = m; if (root.isConnected && !test) paint(); });
   listMics().then(m => { mics = m; if (root.isConnected && !test) paint(); });
-  loadOuts();
   paint();
   return root;
 }
