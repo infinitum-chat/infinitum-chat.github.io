@@ -379,11 +379,65 @@ export function createLastfm(X) {
     m.w = setInterval(() => { if (!anchor.isConnected) closeMenu(); }, 1000);
     onOpen?.();
   }
+  /* ---------- v1.2.3: nummer kopiëren (titel, artiest en album, geen link van één dienst) ---------- */
+  // Infinitum kent alleen titel en artiest (+ hoes). Het album zoeken we op bij iTunes (dezelfde bron waar de desktopapp en de extensie
+  // de hoes vandaan halen), al zodra het menu opengaat. Lukt dat niet (of is het geen echt nummer), dan kopiëren we titel en artiest.
+  const ALB = new Map();
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]|feat\..*$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function albumOf(a) {
+    const k = a.a + '|' + a.t;
+    if (ALB.has(k)) return ALB.get(k);
+    const box = { done: false, v: null };
+    box.p = isVideo(a) ? Promise.resolve(null) : fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t), AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {})
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => {
+        // beste treffer: precies dezelfde titel gaat voor (anders wint een remix of live-versie met dezelfde naam)
+        const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
+        const score = (r) => {
+          const rt = norm(r.trackName), ra = norm(r.artistName);
+          if (!rt || !ra || !(ra.includes(ar) || ar.includes(ra))) return 0;
+          return low(r.trackName) === low(a.t) ? 3 : rt === t ? 2 : rt.startsWith(t) || t.startsWith(rt) ? 1 : 0;
+        };
+        let hit = null, best = 0;
+        for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } }
+        return hit && hit.collectionName ? { al: clTxt(hit.collectionName, 120), y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '' } : null;
+      }).catch(() => null)
+      .then(v => { box.done = true; box.v = v; return v; });
+    ALB.set(k, box);
+    return box;
+  }
+  const copyText = (a, al) => a.t + ' \u2013 ' + a.a + (al && al.al ? ' \u00B7 ' + al.al + (al.y ? ' (' + al.y + ')' : '') : '');
+  async function copyTrack(a, row) {
+    const box = albumOf(a), nav = row.ownerDocument.defaultView?.navigator || navigator;
+    let ok = false;
+    try {
+      if (box.done) await nav.clipboard.writeText(copyText(a, box.v));
+      // nog niet binnen: Safari staat kopiëren na wachten alleen toe via een ClipboardItem met een belofte
+      else if (window.ClipboardItem && nav.clipboard.write) await nav.clipboard.write([new ClipboardItem({ 'text/plain': box.p.then(v => new Blob([copyText(a, v)], { type: 'text/plain' })) })]);
+      else await nav.clipboard.writeText(copyText(a, await box.p));
+      ok = true;
+    } catch {
+      try { await nav.clipboard.writeText(copyText(a, box.v)); ok = true; } catch {}
+    }
+    const lab = row.querySelector('span:last-child');
+    if (lab) lab.textContent = ok ? 'Gekopieerd' : 'Kopiëren lukte niet';
+    row.classList.toggle('done', ok);
+    setTimeout(closeMenu, ok ? 700 : 1500);
+  }
+  const COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  function copyRow(a) {
+    const row = h('button', { class: 'who-row cm-item cm-copy', type: 'button', role: 'menuitem', title: 'Titel, artiest en album kopiëren' },
+      h('span', { class: 'svc cp', html: COPY_SVG }), h('span', { text: 'Kopiëren' }));
+    row.addEventListener('click', (e) => { e.preventDefault(); copyTrack(a, row); });
+    return row;
+  }
   function openMenu(anchor, a, onOpen) {
     if (okLink(a.u)) { closeMenu(); window.open(a.u, '_blank', 'noopener,noreferrer'); return; }   // pb66: een directe link? Dan meteen naar het nummer, geen menu
+    albumOf(a);   // album alvast opzoeken, dan is het er als je op Kopiëren klikt
     openPanel(anchor, () => {
       const vid = isVideo(a);
       const rows = trackLinks(a).map(([id, u]) => { const r = linkEl(id, u, 'who-row cm-item', a); r.addEventListener('click', () => setTimeout(closeMenu, 0)); return r; });
+      rows.push(copyRow(a));
       return h('div', { class: 'who cm-menu', role: 'menu', popover: 'manual', 'aria-label': 'Nummer openen of zoeken' },
         h('div', { class: 'who-h', text: vid ? 'Zoeken' : 'Open in' }),
         h('div', { class: 'who-list' }, rows),
@@ -434,8 +488,8 @@ export function createLastfm(X) {
     return bar;
   }
   function trackCard(a, onOpen, uid) {
-    const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
-      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));
+    const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': okLink(a.u) ? null : 'menu', 'aria-expanded': okLink(a.u) ? null : 'false', title: okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
+      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
     card.addEventListener('click', e => { e.stopPropagation(); openMenu(card, a, onOpen); });
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openMenu(card, a, onOpen); } });
     return card;

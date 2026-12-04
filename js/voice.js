@@ -17,7 +17,7 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
-import { createPip } from './pip.js?v=1.0.19';
+import { createPip } from './pip.js?v=1.2.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
@@ -49,6 +49,7 @@ export const VIC = {
   tune: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   pip: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>'),
   pipBack: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M14 10l-4 4M10 10v4h4"/>'),
+  win: svg('<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M14 3h7v7M21 3l-9 9"/>'),
   kick: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
   expand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -103,8 +104,13 @@ export function createVoice(X) {
   function emit() {
     try { X.onChange?.(); } catch {}
     paintCard();
-    if (state.room?.el.isConnected) state.room.paint();   // pb31: de kamer niet meer 'vergeten' als hij heel even los van de pagina zit; room() zet een nieuwe zodra de pagina opnieuw wordt getekend
+    paintRooms();
   }
+  // pb31: de kamer niet meer 'vergeten' als hij heel even los van de pagina zit; room() zet een nieuwe zodra de pagina opnieuw wordt getekend.
+  // v1.2.3: er kan ook een kamer in het losse venster staan (state.popRoom)
+  function paintRooms() { if (state.room?.el.isConnected) state.room.paint(); if (state.popRoom?.el.isConnected) state.popRoom.paint(); syncPop(); }
+  // alle documenten waarin iets van het gesprek kan staan: de pagina en het losse venster
+  const docs = () => { const d = pip.doc(); return d ? [document, d] : [document]; };
   // één momentopname van wie er in een kanaal zit verwerken (uit een realtime-gebeurtenis, of uit het vangnet hieronder)
   function onRoster(k, snap) {
     const old = state.roster.get(k) || new Map(), next = new Map(), now = Date.now();
@@ -346,7 +352,7 @@ export function createVoice(X) {
     pc.ontrack = (ev) => {
       if (ev.track.kind === 'video') {
         p.remoteVideo = true; video.srcObject = new MediaStream([ev.track]); video.play().catch(() => {});
-        paintCard(); if (state.room) state.room.paint();
+        paintCard(); paintRooms();
         return;
       }
       // het tweede audiospoor is het geluid van het gedeelde scherm, het eerste is de microfoon
@@ -508,9 +514,8 @@ export function createVoice(X) {
   // v0.33: de labels "Scherp"/"Vloeiend" op de streams bijwerken zodra de streamer wisselt, ter plekke (geen herteken, het beeld loopt door)
   function syncModes() {
     const c = state.cur; if (!c) return;
-    const docs = new Set([document]); if (pip.active()) { try { docs.add(pip.host().ownerDocument); } catch {} }
     const by = new Map(people(c.sid, c.cid).map(p => [p.uid, p.shareMode]));
-    for (const d of docs) for (const el of d.querySelectorAll('.vr-s[data-uid]')) applyModeBadge(el, by.get(el.dataset.uid) || '');
+    for (const d of docs()) for (const el of d.querySelectorAll('.vr-s[data-uid]')) applyModeBadge(el, by.get(el.dataset.uid) || '');
   }
   function toggleMute() {
     const c = state.cur; if (!c) return;
@@ -544,7 +549,7 @@ export function createVoice(X) {
       if (on) l.hold = 6; else if (l.hold > 0) { l.hold--; on = true; }
       if (on !== c.speaking.has(uid)) { on ? c.speaking.add(uid) : c.speaking.delete(uid); changed = true; }
     }
-    if (changed) for (const el of document.querySelectorAll('[data-vuid]')) el.classList.toggle('speaking', c.speaking.has(el.dataset.vuid) && el.dataset.vcid === c.sid + '/' + c.cid);
+    if (changed) for (const d of docs()) for (const el of d.querySelectorAll('[data-vuid]')) el.classList.toggle('speaking', c.speaking.has(el.dataset.vuid) && el.dataset.vcid === c.sid + '/' + c.cid);
   }
 
   /* ---------- scherm delen ---------- */
@@ -631,7 +636,7 @@ export function createVoice(X) {
   function refreshSource(c) {
     const tr = c.screen?.getVideoTracks()[0]; if (!tr) return;
     const t = describeSource(tr).text;
-    for (const el of document.querySelectorAll('.src-now')) el.textContent = t;
+    for (const d of docs()) for (const el of d.querySelectorAll('.src-now')) el.textContent = t;
     for (const el of document.querySelectorAll('.voice-card .shq-b')) el.title = 'Stream beheren (nu: ' + t + ')';
   }
   function stopShare() {
@@ -699,7 +704,7 @@ export function createVoice(X) {
     const v = h('video', { autoplay: true, playsinline: true, muted: true }); v.muted = true; v.srcObject = pr.video.srcObject;
     return v;
   }
-  function streamBlock(c, list0, repaint, compact, mirror) {
+  function streamBlock(c, list0, repaint, compact, mirror, pop) {
     let list = list0;
     const doc_ = () => root.ownerDocument;
     const isFs = () => isFsEl(root);
@@ -762,78 +767,98 @@ export function createVoice(X) {
       }
       content.replaceChildren(...[bar, body].filter(Boolean));
     };
-    root.addEventListener('fullscreenchange', draw);
-    if (compact && c.pipFs && !mirror) root.classList.add('pfs');   // pop-outvenster: het nep-volledig-scherm blijft staan als de kaart opnieuw getekend wordt
+    // v1.2.3: in het losse venster onthouden of het volledig scherm aan staat (ook als je het met Escape sluit), zodat het na
+    // opnieuw tekenen goed terugkomt; en dan echt aanzetten (met Escape-toets), niet alleen de klasse
+    root.addEventListener('fullscreenchange', () => { if (root.ownerDocument !== document && !mirror && root.isConnected) c.pipFs = isFs(); draw(); });
+    if ((compact || pop) && c.pipFs && !mirror) queueMicrotask(() => { if (root.isConnected && root.ownerDocument !== document && !isFs()) toggleFs(root); });
     for (const b of [...blocks]) if (!b.root.isConnected) blocks.delete(b);
     blocks.add({ root, draw });
     if (!compact) state.fs = { root, update(l) { if (l.length) { list = l; draw(); } } };
     draw();
     return root;
   }
-  // waar de zwevende kaart komt: tijdens fullscreen in het schermenblok zelf (anders is hij niet te zien), anders in de pagina of het pop-outvenster
+  // waar de zwevende kaart komt: tijdens fullscreen in het schermenblok zelf (anders is hij niet te zien), anders in de pagina
   function fsHost() {
     const fe = fsElement();
-    return !pip.active() && fe && fe.classList.contains('vr-multi') ? fe : pip.host();
+    return fe && fe.classList.contains('vr-multi') ? fe : document.body;
   }
 
-  /* ---------- pop-out venster (v0.23) ---------- */
-  const pip = createPip(); let growFailed = false;
-  // (v0.27) bij een pop-outvenster de schermen ook op de pagina zelf tonen, als je dat wilt (wordt op dit toestel onthouden)
-  let pageToo = false; try { pageToo = localStorage.getItem('inf.pipAlsoPage') === '1'; } catch {}
-  function togglePageToo() { pageToo = !pageToo; try { localStorage.setItem('inf.pipAlsoPage', pageToo ? '1' : '0'); } catch {} paintCard(); if (state.room?.el.isConnected) state.room.paint(); }   // met "op de pagina" verdwijnen de schermen uit het pop-outvenster (en andersom)
-  const watchedSharer = (c) => {   // welke deler tonen we? (de kanaalpagina en het pop-outvenster kiezen op dezelfde manier)
+  /* ---------- los venster (v0.23; v1.2.3: de hele kanaalweergave, als gewoon venster of altijd bovenaan) ---------- */
+  // In het venster staat dezelfde weergave als op de kanaalpagina (deelnemers, schermen, knoppen). De schermen staan dan alleen
+  // in het venster; de pagina toont een melding. De zwevende kaart blijft op de pagina, zodat je het venster altijd terugvindt.
+  const pip = createPip();
+  const CTX = new Map();   // per kanaal de gegevens van de laatst getekende kanaalpagina (naam, limiet, rechten), voor het venster
+  let popKey = '';
+  function popArgs(c) {
+    const a = CTX.get(key(c.sid, c.cid));
+    if (a) return a;
+    return { s: { id: c.sid, name: c.sname || '' }, ch: { id: c.cid, name: c.name || '', userLimit: c.limit }, ctx: { canJoin: true, canMod: false, canActOn: () => false } };
+  }
+  function fillPop() {
+    const c = state.cur, d = pip.doc(); if (!c || !d) return;
+    const { s, ch, ctx } = popArgs(c);
+    popKey = key(c.sid, c.cid);
+    try { d.title = ch.name + ' \u00B7 ' + (s.name || 'Infinitum'); } catch {}
+    const back = h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: () => { closePip(); try { window.focus(); } catch {} } });
+    const top = h('div', { class: 'pop-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('b', { text: ch.name }), h('small', { text: s.name || '' }),
+      h('span', { class: 'pop-kind', text: pip.kind() === 'pip' ? 'Altijd bovenaan' : 'Los venster' })), back);
+    d.body.replaceChildren(h('div', { class: 'pop-wrap' }, top, h('div', { class: 'pop-main' }, room(s, ch, ctx, { pop: true }))));
+  }
+  // na een wissel van kanaal (of verlaten) het venster bijwerken
+  function syncPop() {
+    if (!pip.active()) return;
+    const c = state.cur;
+    if (!c) { closePip(); return; }
+    if (key(c.sid, c.cid) !== popKey) fillPop();
+  }
+  async function openPip(type) {
+    const c = state.cur; if (!c || pip.active()) return;
+    try {
+      const ok = await pip.open(type, onPipClosed, c.name);
+      if (!ok) return;
+      if (state.cur !== c) { pip.close(); return; }
+      c.pipFs = false;
+      fillPop(); paintCard(); if (state.room?.el.isConnected) state.room.paint();
+    } catch (e) {
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij, of kies "Altijd bovenaan".' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
+      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
+    }
+  }
+  function onPipClosed() { popKey = ''; state.popRoom = null; if (state.cur) state.cur.pipFs = false; paintCard(); if (state.room?.el.isConnected) state.room.paint(); }   // de video gaat terug naar de kanaalpagina
+  function closePip() { if (!pip.active()) return; pip.close(); onPipClosed(); }
+  const watchedSharer = (c) => {   // welke deler tonen we? (de kanaalpagina en het venster kiezen op dezelfde manier)
     const list = sharers(c);
     if (!list.some(p => p.uid === c.watching)) c.watching = list.length ? list[0].uid : null;
     return list;
   };
-  async function openPip() {
-    const c = state.cur; if (!c || pip.active() || !pip.supported()) return;
-    try {
-      await pip.open(sharers(c).length > 0 && !pageToo, onPipClosed);
-      if (state.cur !== c) { pip.close(); return; }
-      growFailed = false; paintCard(); state.room?.paint();
-    } catch (e) {
-      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Pop-out openen is niet gelukt.');
-    }
-  }
-  function onPipClosed() { growFailed = false; if (state.cur) state.cur.pipFs = false; paintCard(); if (state.room?.el.isConnected) state.room.paint(); }   // de video gaat terug naar de kanaalpagina
-  function closePip() { if (!pip.active()) return; pip.close(); growFailed = false; if (state.cur) state.cur.pipFs = false; }
-  const togglePip = () => { if (pip.active()) { closePip(); paintCard(); if (state.room?.el.isConnected) state.room.paint(); } else openPip(); };
-  // het venster wordt groter zodra iemand een scherm deelt, en weer klein als dat stopt
-  async function fitPip() {
-    const c = state.cur; if (!c || !pip.active()) return;
-    const want = sharers(c).length > 0 && !pageToo;   // kijk je op de pagina, dan blijft het pop-outvenster klein
-    if (want === pip.isBig()) { if (growFailed) { growFailed = false; card?.classList.remove('needs-grow'); } return; }
-    const ok = await pip.size(want);
-    if (state.cur !== c || !pip.active()) return;
-    growFailed = !ok; card?.classList.toggle('needs-grow', growFailed);
+  // knoppen om het venster te openen (op de kaart en op de kanaalpagina); staat het venster al open: terughalen of erheen
+  function popBtns(mk) {
+    if (pip.active()) return [mk('pip on', VIC.win, 'Naar het losse venster', () => pip.focus(), 'Naar het venster'), mk('pip on', VIC.pipBack, 'Terug naar de pagina', closePip, 'Terug naar de pagina')];
+    const out = [];
+    if (pip.canWin()) out.push(mk('pip', VIC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip('win'), 'Los venster'));
+    if (pip.canPip()) out.push(mk('pip', VIC.pip, 'Openen in een venster dat altijd bovenaan blijft', () => openPip('pip'), 'Altijd bovenaan'));
+    return out;
   }
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   function paintCard() {
     const old = card, c = state.cur; if (!c) { closePip(); exitAnyFs(); old?.remove(); card = null; return; }
     const n = people(c.sid, c.cid).length;
     const linked = [...c.peers.values()].filter(p => p.connected).length;
-    const st = c.status === 'joining' ? 'Verbinden…' : c.srvMuted ? 'Gedempt door moderator' : (n > 1 && linked === 0 ? 'Verbinden met anderen…' : `Verbonden · ${n} ${n === 1 ? 'deelnemer' : 'deelnemers'}`);
+    const popped = pip.active();
+    const st = c.status === 'joining' ? 'Verbinden…' : c.srvMuted ? 'Gedempt door moderator' : (n > 1 && linked === 0 ? 'Verbinden met anderen…' : (popped ? 'In los venster · ' : 'Verbonden · ') + `${n} ${n === 1 ? 'deelnemer' : 'deelnemers'}`);
     const mute = btn('mute' + (c.muted || c.srvMuted ? ' on' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute);
     const deaf = btn('mute' + (c.deaf ? ' on' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', toggleDeaf);
     const sh = canShare() && c.status === 'connected' ? btn('share' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
     const shq = c.sharing && c.screen ? btn('shq-b', VIC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument)) : null;
-    const inPip = pip.active(), list = inPip && !pageToo ? watchedSharer(c) : [];   // streams op de pagina? Dan niet ook in het pop-outvenster
-    const pb = pip.supported() ? btn('pip' + (inPip ? ' on' : ''), inPip ? VIC.pipBack : VIC.pip, inPip ? 'Terug naar de pagina' : 'Pop-out venster', togglePip) : null;
-    let vwrap = null;
-    if (list.length) vwrap = h('div', { class: 'call-vid multi' }, streamBlock(c, list, paintCard, true));   // in het pop-outvenster zitten alle gedeelde schermen in de kaart zelf
-    const tabs = null;
     // alleen bij het allereerste verschijnen de pop-animatie; bij elke verandering daarna blijft de kaart rustig staan
-    card = h('div', { class: 'call-card voice-card' + (old && old.dataset.k === key(c.sid, c.cid) ? ' nopop' : '') + (inPip ? ' in-pip' : '') + (list.length ? ' has-video' : '') + (inPip && growFailed ? ' needs-grow' : ''), 'data-k': key(c.sid, c.cid), role: 'dialog', 'aria-label': 'Spraakkanaal', 'data-st': c.status },
+    card = h('div', { class: 'call-card voice-card' + (old && old.dataset.k === key(c.sid, c.cid) ? ' nopop' : '') + (popped ? ' popped' : ''), 'data-k': key(c.sid, c.cid), role: 'dialog', 'aria-label': 'Spraakkanaal', 'data-st': c.status },
       h('span', { class: 'voice-ic', html: VIC.speaker, title: 'Sleep om te verplaatsen' }),
-      h('button', { class: 'voice-tx', type: 'button', title: 'Naar het spraakkanaal', onclick: () => { try { window.focus(); } catch {} X.goTo(c.sid, c.cid); } },
+      h('button', { class: 'voice-tx', type: 'button', title: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal', onclick: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} X.goTo(c.sid, c.cid); } },
         h('b', { text: c.name }), h('span', { class: 'call-st', text: st }), h('small', { text: c.sname })),
-      h('div', { class: 'call-acts' }, mute, deaf, ...(sh ? [sh] : []), ...(shq ? [shq] : []), ...(pb ? [pb] : []), btn('no', VIC.leave, 'Verlaten', () => leave())),
-      tabs, vwrap, h('button', { class: 'pip-grow', type: 'button', text: 'Klik om dit venster te vergroten', onclick: () => { growFailed = false; fitPip(); } }));
-    if (!inPip) dragify(card);
+      h('div', { class: 'call-acts' }, mute, deaf, ...(sh ? [sh] : []), ...(shq ? [shq] : []), ...popBtns(btn), btn('no', VIC.leave, 'Verlaten', () => leave())));
+    dragify(card);
     old?.remove(); fsHost().append(card);
     placeCard(card);
-    fitPip();
   }
 
   /* ---------- lijst onder het kanaal in de zijbalk ---------- */
@@ -857,7 +882,7 @@ export function createVoice(X) {
   window.addEventListener('resize', closePerson);
   document.addEventListener('scroll', closePerson, true);
   const personActions = (s, ch, p, ctx) => ctx.canMod && p.uid !== S.me.uid && ctx.canActOn(p.uid);
-  function personMenu(x, y, p, s, ch, ctx) {
+  function personMenu(x, y, p, s, ch, ctx, doc = document) {
     const c = state.cur, here = !!c && c.sid === s.id && c.cid === ch.id, mod = personActions(s, ch, p, ctx);
     if (p.uid === S.me.uid || !(here || mod)) return false;
     closePerson();
@@ -870,22 +895,31 @@ export function createVoice(X) {
       rows.push(item(VIC.kick, 'Verwijderen uit kanaal', () => modKick(s.id, ch.id, p.uid).catch(e => X.toast(X.fbErr(e))), true));
     }
     pmenu = h('div', { class: 'ctx ctx-person', role: 'menu', 'aria-label': 'Opties voor ' + p.name }, rows);
-    document.body.append(pmenu);
-    const r = zrect(pmenu);   // x, y: schermcoördinaten -> app-pixels
-    pmenu.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
-    pmenu.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
+    doc.body.append(pmenu);
+    if (doc === document) {
+      const r = zrect(pmenu);   // x, y: schermcoördinaten -> app-pixels
+      pmenu.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
+      pmenu.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
+    } else {   // v1.2.3: in het losse venster (geen GUI-schaal daar)
+      const r = pmenu.getBoundingClientRect(), w = doc.defaultView;
+      pmenu.style.left = Math.max(8, Math.min(x, w.innerWidth - r.width - 8)) + 'px';
+      pmenu.style.top = Math.max(8, Math.min(y, w.innerHeight - r.height - 8)) + 'px';
+      const out = (e) => { if (!pmenu || !pmenu.contains(e.target)) { closePerson(); doc.removeEventListener('pointerdown', out, true); } };
+      doc.addEventListener('pointerdown', out, true);
+      doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePerson(); }, { once: true });
+    }
     (pmenu.querySelector('.ctx-i') || pmenu.querySelector('input'))?.focus({ preventScroll: true });
     return true;
   }
   // koppelt het menu aan een tegel: rechtermuisknop (of menutoets), of lang indrukken op een touchscherm
   function menuOn(el, p, s, ch, ctx) {
-    el.addEventListener('contextmenu', (e) => { if (personMenu(e.clientX, e.clientY, p, s, ch, ctx)) { e.preventDefault(); e.stopPropagation(); } });
+    el.addEventListener('contextmenu', (e) => { if (personMenu(e.clientX, e.clientY, p, s, ch, ctx, el.ownerDocument)) { e.preventDefault(); e.stopPropagation(); } });
     let t = 0, st = null, fired = 0;
     const cancel = () => { clearTimeout(t); t = 0; };
     el.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 1) return;
       const q = e.touches[0]; st = { x: q.clientX, y: q.clientY }; cancel();
-      t = setTimeout(() => { if (personMenu(st.x, st.y, p, s, ch, ctx)) { fired = Date.now(); navigator.vibrate?.(15); } }, 450);
+      t = setTimeout(() => { if (personMenu(st.x, st.y, p, s, ch, ctx, el.ownerDocument)) { fired = Date.now(); navigator.vibrate?.(15); } }, 450);
     }, { passive: true });
     el.addEventListener('touchmove', (e) => { const q = e.touches[0]; if (st && (Math.abs(q.clientX - st.x) > 10 || Math.abs(q.clientY - st.y) > 10)) cancel(); }, { passive: true });
     el.addEventListener('touchend', (e) => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -894,9 +928,11 @@ export function createVoice(X) {
 
   /* ---------- het kanaalscherm (hoofdvenster) ---------- */
   // ctx: { canJoin, canMod, canActOn(uid), invite() }
-  function room(s, ch, ctx) {
-    const el = h('div', { class: 'vroom' });
+  function room(s, ch, ctx, opts = {}) {
+    const pop = !!opts.pop;
+    const el = h('div', { class: 'vroom' + (pop ? ' in-pop' : '') });
     const k = key(s.id, ch.id);
+    if (!pop) CTX.set(k, { s, ch, ctx });
     const limit = Math.max(2, Math.min(MAX_USERS, +ch.userLimit || MAX_USERS));
     let pending = false;
     // de video zit in het kanaalscherm; wordt dat opnieuw getekend, dan wordt de video even losgehaald en stopt fullscreen.
@@ -917,7 +953,8 @@ export function createVoice(X) {
       pending = false;
       const c = state.cur, here = !!c && c.sid === s.id && c.cid === ch.id, ppl = people(s.id, ch.id);
       // (v0.27) zodra er schermen op de pagina staan, worden de deelnemers kleiner zodat alles in één scherm past (geen scrollen)
-      const wide = here && sharers(c).length > 0 && (!pip.active() || pageToo);
+      const away = here && pip.active() && !pop;   // v1.2.3: het gesprek staat in het losse venster: hier alleen een melding
+      const wide = here && sharers(c).length > 0 && !away;
       const tiles = ppl.map(p => {
         const me = p.uid === S.me.uid, spk = !!(c && key(c.sid, c.cid) === k && c.speaking.has(p.uid));
         const tile = h('div', { class: 'vt' + (!me ? ' vt-menu' : ''), tabindex: me ? null : 0 },
@@ -936,15 +973,13 @@ export function createVoice(X) {
         if (!list.some(p => p.uid === c.watching)) c.watching = list.length ? list[0].uid : null;
         if (list.length) {
           const who = list.find(p => p.uid === c.watching);
-          if (pip.active()) {
-            // pop-outvenster open: de schermen staan óf in het venster óf op de pagina, nooit allebei (kies met de knop)
-            const tog = h('button', { class: 'ghost sm', type: 'button', html: (pageToo ? VIC.pip : VIC.eye) + '<span>' + (pageToo ? 'Terug naar pop-outvenster' : 'Op de pagina tonen') + '</span>', onclick: togglePageToo });
+          if (away) {
             const who2 = list.length === 1 ? who.name + ' deelt zijn/haar scherm' : list.length + ' mensen delen hun scherm';
-            stage = pageToo
-              ? h('div', { class: 'vr-stage multi' }, h('div', { class: 'vr-pipnote' }, h('small', { class: 'hint', text: who2 + '.' }), tog), streamBlock(c, list, paint, false))
-              : h('div', { class: 'vr-stage me' }, h('div', { class: 'vr-pipnote' }, h('small', { class: 'hint', text: who2 + '. Je ziet het in het pop-outvenster.' }), tog));
+            stage = h('div', { class: 'vr-stage me' }, h('div', { class: 'vr-pipnote' }, h('small', { class: 'hint', text: who2 + '. Je ziet het in het losse venster.' }),
+              h('button', { class: 'ghost sm', type: 'button', html: VIC.win + '<span>Naar het venster</span>', onclick: () => pip.focus() }),
+              h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: closePip })));
           } else {
-            stage = h('div', { class: 'vr-stage multi' }, streamBlock(c, list, paint, false),
+            stage = h('div', { class: 'vr-stage multi' }, streamBlock(c, list, paint, false, false, pop),
               list.length === 1 ? h('small', { class: 'hint', text: who.name + ' deelt zijn/haar scherm' }) : null);
           }
         } else if (c.sharing) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
@@ -954,6 +989,8 @@ export function createVoice(X) {
           h('button', { class: 'ghost', type: 'button', html: (c.muted || c.srvMuted ? VIC.micOff : VIC.mic) + '<span>' + (c.muted ? 'Microfoon aan' : 'Dempen') + '</span>', onclick: toggleMute }),
           h('button', { class: 'ghost', type: 'button', html: (c.deaf ? VIC.headOff : VIC.head) + '<span>' + (c.deaf ? 'Geluid aan' : 'Geluid uit') + '</span>', onclick: toggleDeaf }),
           h('button', { class: 'glow danger', type: 'button', html: VIC.leave + '<span>Verlaten</span>', onclick: () => leave() }));
+        // v1.2.3: het gesprek in een los venster zetten (of terughalen)
+        if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => h('button', { class: 'ghost vr-popb', type: 'button', html: icon + '<span>' + short + '</span>', title: label, onclick: on })));
       } else {
         const full = ppl.length >= limit;
         acts.append(h('button', { class: 'glow', type: 'button', disabled: !ctx.canJoin || full, html: VIC.speaker + '<span>' + (c ? 'Verplaatsen naar dit kanaal' : 'Deelnemen') + '</span>',
@@ -970,7 +1007,7 @@ export function createVoice(X) {
         acts);
       el.classList.toggle('has-streams', wide);
     };
-    state.room = { el, paint };
+    if (pop) state.popRoom = { el, paint }; else state.room = { el, paint };
     paint();
     return el;
   }
@@ -985,6 +1022,6 @@ export function createVoice(X) {
     activity: () => { const c = state.cur; return c && c.status === 'connected' ? { others: [...c.peers.values()].filter(p => p.connected).length, muted: !!(c.muted || c.srvMuted), deaf: !!c.deaf } : null; },
     current: () => (state.cur ? { sid: state.cur.sid, cid: state.cur.cid } : null),
     setEnabled(on) { on = on !== false; if (on === state.enabled) return; state.enabled = on; if (!on && state.cur) leave('Spraakkanalen zijn door de beheerder uitgezet.'); },
-    stop() { if (state.cur) leave(null, false); for (const w of state.watches.values()) w.unsub(); state.watches.clear(); state.roster.clear(); state.want = []; clearInterval(state.sweep); state.sweep = 0; state.room = null; }
+    stop() { if (state.cur) leave(null, false); for (const w of state.watches.values()) w.unsub(); state.watches.clear(); state.roster.clear(); state.want = []; clearInterval(state.sweep); state.sweep = 0; state.room = null; state.popRoom = null; closePip(); }
   };
 }

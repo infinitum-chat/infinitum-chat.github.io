@@ -3064,3 +3064,58 @@ dialog.legal-dlg { width: min(760px, calc(96 * var(--vw1, 1vw))); max-height: ca
 .chat-head .grow h2, .chat-head .grow small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer .box textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .chat-head { gap: 6px; } .chat-head .icon-btn { flex: none; } }
+/* v1.2.3: muziekmenu: titel, artiest en album kopiëren */
+.cm-copy { width: 100%; margin-top: 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; background: none; font: inherit; font-weight: 600; text-align: left; padding-top: 8px; }
+.cm-copy .svc.cp { color: var(--muted); padding: 1px; box-sizing: border-box; }
+.cm-copy.done, .cm-copy.done .svc.cp { color: #4ade80; }
+
+/* =====================  v1.2.3: gesprek in een los venster (gewoon venster of altijd bovenaan, zie js/pip.js)  ===================== */
+html.pop-doc, html.pop-doc body { height: 100%; }
+.pop-kind { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; }
+/* spraakkanaal: de kanaalweergave vult het venster */
+.pop-wrap { display: flex; flex-direction: column; height: 100%; }
+.pop-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.pop-top .ghost { display: inline-flex; align-items: center; gap: 6px; }
+.pop-top svg { width: 16px; height: 16px; }
+.pop-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pop-main > .vroom { align-self: stretch; }
+.vr-popb span { white-space: nowrap; }
+.vr-pipnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.vr-pipnote .ghost { display: inline-flex; align-items: center; gap: 6px; }
+.vr-pipnote svg { width: 16px; height: 16px; }
+/* kleine kaart op de pagina terwijl het gesprek in het venster staat */
+.call-card.popped .call-st2, .voice-card.popped .call-st { color: #a99bff; font-size: 13px; }
+/* bellen (1-op-1): grote weergave */
+.call-big { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 14px 16px 16px; gap: 12px; }
+.cb-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cb-title { display: grid; gap: 2px; min-width: 0; }
+.cb-title b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-big[data-st="connected"] .call-st { color: var(--on); }
+.cb-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.cb-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.cb-tile { display: grid; justify-items: center; align-content: center; gap: 10px; min-width: 210px; padding: 26px 28px; border-radius: 20px; background: var(--soft); border: 1px solid var(--line); }
+.cb-tile b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-av { display: grid; position: relative; }
+.cb-muted { display: inline-grid; color: #e5384c; }
+.cb-muted svg { width: 18px; height: 18px; }
+.cb-note { text-align: center; }
+.call-big > .vol-row { display: none; align-self: center; width: min(380px, 100%); }
+.call-big.show-vol > .vol-row { display: flex; }
+.call-big > .call-acts { flex: none; justify-content: center; flex-wrap: wrap; }
+.call-big .call-b { width: 48px; height: 48px; cursor: pointer; }
+.call-big .call-b svg { width: 22px; height: 22px; }
+/* deelt de ander zijn scherm: dat groot in het midden, jullie twee klein eronder */
+.call-big.has-video .cb-main { justify-content: stretch; align-items: stretch; }
+.call-big.has-video .call-vid { display: block; flex: 1 1 0; min-height: 0; position: relative; }
+.call-big.has-video .call-vid video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.call-big.has-video .cb-tiles { flex: none; flex-wrap: nowrap; gap: 10px; }
+.call-big.has-video .cb-tile { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 14px 8px 8px; border-radius: 14px; }
+.call-big .call-vid.pfs { position: fixed; inset: 0; z-index: 1000; border-radius: 0; }
+.call-big .call-vid.pfs .vr-s-cap { opacity: 1; z-index: 2; padding: 28px 14px 14px; }
+.pop-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pop-name .vr-ic { width: 34px; height: 34px; border-radius: 10px; }
+.pop-name .vr-ic svg { width: 18px; height: 18px; }
+.pop-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-name small { color: var(--muted); white-space: nowrap; }
+.vroom.in-pop .vr-top { display: none; }
+.vroom.in-pop { padding-top: 16px; }

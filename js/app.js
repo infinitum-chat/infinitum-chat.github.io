@@ -14,10 +14,10 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.2.18';
+import { createLastfm } from './lastfm.js?v=1.2.19';
 import './fs-idle.js?v=1.0.19';
-import { createCalls } from './call.js?v=1.2.18';
-import { createVoice, VIC } from './voice.js?v=1.2.18';
+import { createCalls } from './call.js?v=1.2.19';
+import { createVoice, VIC } from './voice.js?v=1.2.19';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.2.18';
 import { createPolls } from './polls.js?v=1.2.18';
@@ -4539,7 +4539,7 @@ function cloudLR(key) {
   if (!S.me || !key || key[0] === '_') return;
   LRC.dirty.add(key);
   clearTimeout(LRC.timer);
-  LRC.timer = setTimeout(flushLR, 2500);
+  LRC.timer = setTimeout(flushLR, 1200);
 }
 function flushLR() {
   if (!S.me || !LRC.dirty.size) return;
@@ -4570,6 +4570,17 @@ function startLRCloud() {
   for (const k of Object.keys(LR)) if (k[0] !== '_') LRC.dirty.add(k);
   if (LRC.dirty.size) { clearTimeout(LRC.timer); LRC.timer = setTimeout(flushLR, 4000); }
 }
+// v1.2.3: wat je las meteen versturen als je de app wegklikt (op een telefoon wordt een wachtende timer dan vaak nooit meer uitgevoerd),
+// en bij terugkomen opnieuw ophalen wat je ondertussen op een ander apparaat las (de live-verbinding kan in de achtergrond zijn weggevallen)
+let lrPulled = 0;
+function pullLR() {
+  if (!S.me || !LRC.unsub || Date.now() - lrPulled < 4000) return;
+  lrPulled = Date.now();
+  getDoc(doc(db, 'readState', S.me.uid)).then(s => { if (s.exists()) applyRemoteLR(s.data().r); }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(LRC.timer); flushLR(); } else pullLR(); });
+window.addEventListener('pagehide', () => { clearTimeout(LRC.timer); flushLR(); });
+window.addEventListener('focus', pullLR);
 function stopLRCloud() { flushLR(); LRC.unsub?.(); LRC.unsub = null; clearTimeout(LRC.timer); LRC.dirty.clear(); }
 const lastReadOf = (id) => Math.max(LR[id] || 0, LR._since || 0);
 const unreadOf = (id) => UNREAD.ids[id]?.size || 0;
