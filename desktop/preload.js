@@ -14,6 +14,14 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   // 1.1.10: positie op de Mac rechtstreeks van macOS (CoreLocation); navigator.geolocation hieronder gebruikt dit
   macLocation: process.platform === 'darwin' ? (opts) => ipcRenderer.invoke('mac-location-get', opts || {}) : undefined,
   onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c)),
+  // 1.1.14: DJ-set op de Mac (macOS 14.2+): geluid van één programma, standaard rekordbox, alleen de MASTER-kanalen (zonder cue)
+  djTap: process.platform === 'darwin' ? {
+    list: () => ipcRenderer.invoke('djtap-list'),
+    start: (opts) => ipcRenderer.send('djtap-start', opts || {}),
+    stop: () => ipcRenderer.send('djtap-stop'),
+    onPcm: (cb) => { const f = (_e, d) => { try { cb(d); } catch (e) {} }; ipcRenderer.on('djtap-pcm', f); return () => ipcRenderer.removeListener('djtap-pcm', f); },
+    onMessage: (cb) => { const f = (_e, m) => { try { cb(m); } catch (e) {} }; ipcRenderer.on('djtap-msg', f); return () => ipcRenderer.removeListener('djtap-msg', f); }
+  } : undefined,
   // muziekstatus (pb61): Spotify en Apple Music, alleen Windows en Mac. Pas als de site start() aanroept wordt er iets uitgelezen.
   media: {
     supported: process.platform === 'win32' || process.platform === 'darwin',
