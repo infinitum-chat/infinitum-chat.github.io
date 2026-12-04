@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
     list: () => ipcRenderer.invoke('djtap-list'),
     start: (opts) => ipcRenderer.send('djtap-start', opts || {}),
     stop: () => ipcRenderer.send('djtap-stop'),
+    armWindow: () => ipcRenderer.send('djtap-arm-window'),   // 1.1.15: het volgende schermdelen kiest zelf het rekordbox-venster
     onPcm: (cb) => { const f = (_e, d) => { try { cb(d); } catch (e) {} }; ipcRenderer.on('djtap-pcm', f); return () => ipcRenderer.removeListener('djtap-pcm', f); },
     onMessage: (cb) => { const f = (_e, m) => { try { cb(m); } catch (e) {} }; ipcRenderer.on('djtap-msg', f); return () => ipcRenderer.removeListener('djtap-msg', f); }
   } : undefined,

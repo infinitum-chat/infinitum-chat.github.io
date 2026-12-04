@@ -2,63 +2,103 @@
    Eén persoon draait muziek, de rest luistert mee ("publiek"). Het geluid gaat als tweede audiospoor naar iedereen (hetzelfde spoor als het
    geluid van een gedeeld scherm), in stereo en hoge kwaliteit (Opus tot 256 kbit/s), zonder echo-onderdrukking of ruisfilter.
 
-   Bronnen:
-   - Mac-desktopapp (1.1.14+, macOS 14.2+): het geluid van één programma, standaard rekordbox, rechtstreeks via Core Audio.
-     Alleen de MASTER-kanalen (1-2) van de DJ-controller, dus wat je cuet (PHONES, 3-4) hoort het publiek niet. Geen BlackHole of Loopback nodig.
-   - Een geluidsingang: een mixer of controller met USB-uitgang, of een virtueel apparaat (Loopback, BlackHole, VB-Cable). Zonder filters. */
+   v1.3.5: alleen in de Mac-desktopapp (1.1.14+, macOS 14.2+) en alleen als rekordbox open staat: dan verschijnt de DJ-knop.
+   Het geluid komt rechtstreeks uit rekordbox (Core Audio), alleen de MASTER-kanalen (1-2) van de controller: wat je cuet (PHONES, 3-4)
+   hoort het publiek niet. Geen BlackHole of Loopback nodig. Desgewenst gaat het rekordbox-venster mee als beeld, en hoor je de anderen
+   tijdens je set in de koptelefoon van je controller. */
 const TAP = () => window.infinitumDesktop?.djTap || null;
-export const djSupport = () => ({ tap: !!TAP(), input: !!navigator.mediaDevices?.getUserMedia });
-const LAST = 'inf.djSrc';
-const lastChoice = () => { try { return JSON.parse(localStorage.getItem(LAST) || 'null'); } catch { return null; } };
-const remember = (c) => { try { localStorage.setItem(LAST, JSON.stringify(c)); } catch {} };
+export const djSupport = () => ({ tap: !!TAP() });
+const ARM = () => typeof TAP()?.armWindow === 'function';   // desktopapp 1.1.15+: het rekordbox-venster automatisch kiezen
 
-async function inputs() {
-  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'); }
-  catch { return []; }
+/** staat rekordbox open? true/false, of null als dat hier niet te zien is (geen Mac-app) */
+export async function rekordboxOpen() {
+  const tap = TAP(); if (!tap) return null;
+  try { const r = await tap.list(); if (!r || !r.ok) return null; const a = (r.apps || []).find(x => /rekordbox/i.test(x.bundle || '') || /rekordbox/i.test(x.name || '')); return a ? a.bundle || 'rekordbox' : false; }
+  catch { return null; }
 }
 
-/** het keuzevenster; geeft { kind:'tap', bundle, name } | { kind:'input', deviceId, label } | null */
-export function askDjSource(doc = document) {
+/* ---- jouw keuzes voor een DJ-set (per toestel): venster laten zien, en waar je de anderen hoort ---- */
+const PREF = 'inf.djPrefs';
+export function djPrefs() {
+  try { const o = JSON.parse(localStorage.getItem(PREF) || 'null'); if (o && typeof o === 'object') return { share: !!o.share, out: String(o.out || '').slice(0, 300), outLabel: String(o.outLabel || '').slice(0, 120), pair: o.pair === 1 ? 1 : 2, set: !!o.set }; } catch {}
+  return { share: false, out: '', outLabel: '', pair: 2, set: false };
+}
+const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify({ ...p, set: true })); } catch {} };
+export const looksLikeDj = (label) => /\b(DDJ|XDJ|FLX\d|DJM|Traktor|Kontrol S\d|Mixtrack|Party ?Mix|DJControl|Inpulse|Prime ?Go)\b/i.test(String(label || ''));
+async function outputs() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => ({ id: d.deviceId, label: d.label || 'Afspeelapparaat' })); }
+  catch { return []; }
+}
+const canPick = () => { const AC = window.AudioContext || window.webkitAudioContext; return !!(AC && 'setSinkId' in AC.prototype); };
+
+/** het venster bij de DJ-knop. live = je draait al (dan alleen "Anderen horen via").
+    Geeft { share, out: { id, pair } } terug, of null (annuleren). */
+export function askDjStart(doc = document, { live = false } = {}) {
   return new Promise(async (resolve) => {
-    const d = doc || document, last = lastChoice(), tap = TAP();
+    const d = doc || document, pr = djPrefs();
     const el = (tag, cls, txt) => { const e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
     const back = el('div', 'shq-back'), box = el('div', 'shq dj-ask');
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'DJ-set starten');
-    const done = (v) => { d.removeEventListener('keydown', onKey, true); back.remove(); if (v) remember(v); resolve(v); };
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', live ? 'Instellingen van je DJ-set' : 'DJ-set starten');
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
-    const opt = (choice, title, sub, cur) => {
-      const b = el('button', 'shq-opt' + (cur ? ' cur' : '')); b.type = 'button';
-      b.append(el('b', '', title), el('small', '', sub));
-      b.onclick = () => done(choice);
-      return b;
+    const done = (v) => { d.removeEventListener('keydown', onKey, true); back.remove(); resolve(v); };
+    const outs = canPick() ? await outputs() : [];
+    // standaard: de koptelefoon van je controller (kanaal 3-4), als die er is en je nog niets anders koos
+    const gear = outs.find(o => looksLikeDj(o.label));
+    let outId = pr.set ? (outs.some(o => o.id === pr.out) ? pr.out : (outs.find(o => pr.outLabel && o.label === pr.outLabel)?.id || (pr.out ? (gear?.id || '') : ''))) : (gear?.id || '');
+    let pair = pr.set ? pr.pair : 2;
+
+    const tog = el('label', 'tog dj-share');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = pr.share;
+    const tt = el('span', 'tog-text'); tt.append(el('b', '', 'Laat ook je rekordbox-scherm zien'), el('small', '', 'Dan zien de anderen hoe je draait. Alleen het venster van rekordbox, verder niets.'));
+    tog.append(tt, cb, el('i'));
+
+    const sel = el('select', 'inp dj-out'); sel.setAttribute('aria-label', 'Anderen horen via');
+    const o0 = el('option', '', 'Je gewone geluid (zoals je Mac is ingesteld)'); o0.value = ''; sel.append(o0);
+    for (const o of outs) { const x = el('option', '', o.label); x.value = o.id; sel.append(x); }
+    sel.value = outId;
+    const ps = el('select', 'inp dj-pair'); ps.setAttribute('aria-label', 'Kanalen');
+    for (const [v, t] of [['2', 'Koptelefoon (kanaal 3-4)'], ['1', 'Kanaal 1-2']]) { const x = el('option', '', t); x.value = v; ps.append(x); }
+    ps.value = String(pair);
+    const hint = el('small', 'dj-hint');
+    const sync = () => {
+      outId = sel.value; ps.hidden = !outId;
+      const lab = outs.find(o => o.id === outId)?.label || '';
+      hint.textContent = !outId ? 'Je hoort de anderen waar je Mac zijn geluid nu afspeelt.'
+        : +ps.value === 2 ? 'Je hoort de anderen in de koptelefoon van je ' + (lab || 'controller') + ', niet op de speakers. Alleen tijdens je DJ-set.'
+        : 'Je hoort de anderen op ' + (lab || 'dit apparaat') + ' (kanaal 1-2). Alleen tijdens je DJ-set.';
     };
-    const list = el('div', 'dj-list'), note = el('small', 'shq-note');
-    const cancel = el('button', 'ghost sm shq-x', 'Annuleren'); cancel.type = 'button'; cancel.onclick = () => done(null);
-    box.append(el('h3', '', 'DJ-set starten'), el('small', 'dj-sub', 'Iedereen in het kanaal hoort je muziek in stereo. Wie erbij komt, staat eerst met de microfoon uit (publiek).'), list, note, cancel);
+    sel.addEventListener('change', () => { const lab = outs.find(o => o.id === sel.value)?.label; if (sel.value && looksLikeDj(lab)) ps.value = '2'; sync(); });
+    ps.addEventListener('change', sync);
+    sync();
+
+    const go = el('button', 'glow sm', live ? 'Opslaan' : 'Starten'); go.type = 'button';
+    go.onclick = () => {
+      const res = { share: cb.checked, out: { id: sel.value, pair: sel.value ? +ps.value : 1 } };
+      savePrefs({ share: res.share, out: res.out.id, outLabel: outs.find(o => o.id === res.out.id)?.label || '', pair: +ps.value === 1 ? 1 : 2 });
+      done(res);
+    };
+    const cancel = el('button', 'ghost sm', 'Annuleren'); cancel.type = 'button'; cancel.onclick = () => done(null);
+    const row = el('div', 'dj-btns'); row.append(cancel, go);
+    const src = el('div', 'dj-src'); src.append(el('b', '', 'rekordbox'), el('small', '', 'Alleen de MASTER-uitgang van je controller. Wat je cuet, hoort niemand.'));
+    box.append(el('h3', '', live ? 'Je DJ-set' : 'DJ-set starten'));
+    if (!live) box.append(src, tog);
+    if (canPick()) box.append(el('p', 'set-lbl', 'Anderen horen via'), sel, ps, hint);
+    box.append(row);
     back.append(box); back.addEventListener('click', (e) => { if (e.target === back) done(null); });
     d.addEventListener('keydown', onKey, true);
     d.body.append(back);
-    list.append(el('small', 'dj-load', 'Bronnen zoeken…'));
-
-    const items = [];
-    let apps = [];
-    if (tap) { try { const r = await tap.list(); if (r && r.ok) apps = r.apps || []; else if (r && r.error === 'macos') note.textContent = 'Geluid rechtstreeks uit een programma halen kan vanaf macOS 14.2.'; } catch {} }
-    const rb = apps.find(a => /rekordbox/i.test(a.bundle));
-    if (tap) {
-      items.push(opt({ kind: 'tap', bundle: rb ? rb.bundle : 'rekordbox', name: 'rekordbox' }, 'rekordbox' + (rb ? '' : ' (nog niet geopend)'),
-        'Alleen de MASTER-uitgang van je controller (bijv. DDJ-FLX4). Wat je cuet op je koptelefoon hoort het publiek niet.', !last || (last.kind === 'tap' && /rekordbox/i.test(last.bundle))));
-      for (const a of apps.filter(a => a !== rb && a.playing && !(a.name === a.bundle && /^com\.apple\./i.test(a.bundle))).slice(0, 6))
-        items.push(opt({ kind: 'tap', bundle: a.bundle, name: a.name }, a.name, 'Het geluid van dit programma (speelt nu af).', last && last.kind === 'tap' && last.bundle === a.bundle));
-    }
-    const ins = await inputs();
-    for (const m of ins.slice(0, 8))
-      items.push(opt({ kind: 'input', deviceId: m.deviceId, label: m.label }, m.label || 'Geluidsingang', 'Geluidsingang, zonder filters (mixer, controller met USB-uitgang, Loopback of BlackHole).', last && last.kind === 'input' && last.deviceId === m.deviceId));
-    if (!back.isConnected) return;
-    list.replaceChildren(...items);
-    if (!items.length) list.append(el('small', '', 'Geen bronnen gevonden. Sluit je controller of mixer aan, of open Infinitum in de Mac-app (versie 1.1.14 of nieuwer).'));
-    if (!tap && !note.textContent) note.textContent = /Mac/i.test(navigator.platform || '') ? 'Tip: in de Infinitum-app voor de Mac (1.1.14+) kies je rekordbox rechtstreeks, zonder BlackHole of Loopback, en hoort het publiek je cue niet.' : 'Kies de ingang waar je muziek binnenkomt.';
-    box.querySelector('.cur')?.focus({ preventScroll: true });
+    go.focus({ preventScroll: true });
   });
+}
+
+/** het rekordbox-venster als beeld (zonder geluid: dat komt al uit de tap). In de app 1.1.15+ wordt het venster vanzelf gekozen. */
+export async function captureDjWindow() {
+  try { if (ARM()) TAP().armWindow(); } catch {}
+  const ms = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
+  ms.getAudioTracks().forEach(t => { t.stop(); ms.removeTrack(t); });
+  const tr = ms.getVideoTracks()[0];
+  try { tr.contentHint = 'motion'; } catch {}
+  return ms;
 }
 
 const ERR = {
@@ -73,15 +113,6 @@ const ERR = {
 /** start de bron; geeft { stream, track, stop(), info } of gooit een Error met een Nederlandse melding.
     onEvent({ type:'level'|'warn'|'ended'|'info', ... }) voor de knop/status. */
 export async function openDjSource(choice, onEvent = () => {}) {
-  if (choice.kind === 'input') {
-    const ms = await navigator.mediaDevices.getUserMedia({ audio: {
-      deviceId: { exact: choice.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-      channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, latency: { ideal: 0.01 }
-    } });
-    const track = ms.getAudioTracks()[0];
-    try { track.contentHint = 'music'; } catch {}
-    return { stream: ms, track, info: { label: choice.label || track.label }, stop: () => ms.getTracks().forEach(t => t.stop()) };
-  }
   const tap = TAP(); if (!tap) throw new Error('Dit kan alleen in de Infinitum-app voor de Mac.');
   return new Promise((resolve, reject) => {
     let ac = null, node = null, dest = null, pre = [], settled = false, offPcm = null, offMsg = null, stopped = false;
@@ -112,7 +143,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
           const AC = window.AudioContext || window.webkitAudioContext;
           const rate = Math.max(8000, Math.min(192000, +m.rate || 48000));
           try { ac = new AC({ sampleRate: rate, latencyHint: 'playback' }); } catch { ac = new AC({ latencyHint: 'playback' }); }
-          await ac.audioWorklet.addModule(new URL('./fx/pcm-worklet.js?v=1.3.4', import.meta.url));
+          await ac.audioWorklet.addModule(new URL('./fx/pcm-worklet.js?v=1.3.5', import.meta.url));
           if (stopped) return;
           node = new AudioWorkletNode(ac, 'pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
           dest = ac.createMediaStreamDestination(); dest.channelCount = 2;
