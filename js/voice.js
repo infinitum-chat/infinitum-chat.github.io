@@ -20,9 +20,10 @@ import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.0';
-import { guardShare } from './echo-guard.js?v=1.3.0';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
+import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic } from './audio-fx.js?v=1.3.3';
+import { djSupport, askDjSource, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=1.3.4';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
@@ -57,6 +58,7 @@ export const VIC = {
   eyeOff: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>'),
   volume: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13"/>'),
   volumeOff: svg('<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>'),
+  dj: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5a5.5 5.5 0 0 1 5.5 5.5"/>'),
   shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
   grid: svg('<rect x="3" y="3" width="8" height="8" rx="1.500"/><rect x="13" y="3" width="8" height="8" rx="1.500"/><rect x="3" y="13" width="8" height="8" rx="1.500"/><rect x="13" y="13" width="8" height="8" rx="1.500"/>'),
   focus: svg('<rect x="3" y="3" width="18" height="12" rx="2"/><rect x="3" y="18" width="5" height="3" rx="1"/><rect x="10" y="18" width="5" height="3" rx="1"/><rect x="17" y="18" width="4" height="3" rx="1"/>'),
@@ -120,6 +122,7 @@ export function createVoice(X) {
       next.set(d.id, {
         uid: d.id, name: String(v.name || 'Iemand').slice(0, 20), muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
+        dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
         // v0.34: een document dat al lang niet meer is bijgewerkt (achtergebleven na een crash) telt meteen niet meer mee, ook niet de eerste 100 s na het laden
         at, seen: prev && prev.at === at ? prev.seen : (!prev && now - at > STALE_MS + 60000 ? at : now), joined: prev ? prev.joined : at
       });
@@ -137,6 +140,8 @@ export function createVoice(X) {
       for (const [id, v] of next) { const o = old.get(id); if (o && !o.sharing && v.sharing) shareOn = true; }
       for (const [id, o] of old) { const v = next.get(id); if (o.sharing && (!v || !v.sharing)) shareOff = true; }
       if (shareOn) sfx('shareOn'); else if (shareOff) sfx('shareOff'); else if (left) sfx('leave');
+      // v1.3.4: iemand begint een DJ-set: jij wordt publiek (microfoon uit, één keer; je kunt hem gewoon weer aanzetten)
+      for (const [id, v] of next) { const o = old.get(id); if (id !== me && o && !o.dj && v.dj) djStarted(cur, v); }
     }
     if (cur && key(cur.sid, cur.cid) === k) for (const id of cur.heard || []) if (!next.has(id)) cur.heard.delete(id);
     emit(); if (state.cur && key(state.cur.sid, state.cur.cid) === k) { reconcile(); syncModes(); }
@@ -265,11 +270,15 @@ export function createVoice(X) {
       } catch {}
       if (state.cur !== c) return drop(c);
       await deleteDoc(doc(presCol(sid, cid), me)).catch(() => {});   // een oud document van een eerdere sessie opruimen
-      await setDoc(doc(presCol(sid, cid), me), { uid: me, name: myName(), at: serverTimestamp(), muted: false, deaf: false, sharing: false });
+      // v1.3.4: draait er een DJ-set, dan kom je binnen als publiek (microfoon uit)
+      const djNow = people(sid, cid).find(p => p.dj && p.uid !== me);
+      if (djNow) { c.muted = true; X.toast(djNow.name + ' draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.'); }
+      await setDoc(doc(presCol(sid, cid), me), { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: false, sharing: false });
       if (state.cur !== c) { deleteDoc(doc(presCol(sid, cid), me)).catch(() => {}); return drop(c); }
       c.status = 'connected'; c.lastBeat = Date.now(); c.lastOk = Date.now(); refreshToken(c);
       try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { c.ac = new AC(); c.ac.resume?.().catch(() => {}); } } catch {}
       watchLevel(c, me, c.stream);
+      applyTracks(c);
       c.lvl = setInterval(() => levelTick(c), 140);
       c.hb = setInterval(() => beat(c), BEAT_MS);
       c.unsubTo = onSnapshot(query(sigCol(sid, cid), where('to', '==', me)), snap => {
@@ -320,6 +329,7 @@ export function createVoice(X) {
     for (const uid of [...c.peers.keys()]) dropPeer(c, uid);
     try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
+    try { c.dj?.stop(); } catch {} c.dj = null;
     try { c.ac?.close(); } catch {}
     try { c.box.remove(); } catch {}
     try { c.wake?.release?.(); } catch {}
@@ -460,7 +470,7 @@ export function createVoice(X) {
       await gathered(p.pc, c.relay);
       if (c.peers.get(uid) !== p) return;
       await setDoc(doc(sigCol(c.sid, c.cid), me + '_' + uid), {
-        from: me, to: uid, nonce, offer: { type: p.pc.localDescription.type, sdp: p.pc.localDescription.sdp }, createdAt: serverTimestamp()
+        from: me, to: uid, nonce, offer: { type: p.pc.localDescription.type, sdp: stereoSdp(p.pc.localDescription.sdp) }, createdAt: serverTimestamp()
       });
       p.sent = true;
     } catch (e) { if (c.peers.get(uid) === p) failPeer(c, uid); }
@@ -489,7 +499,7 @@ export function createVoice(X) {
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await gathered(p.pc, c.relay);
       if (c.peers.get(v.from) !== p) return;
-      await updateDoc(d.ref, { answer: { type: p.pc.localDescription.type, sdp: p.pc.localDescription.sdp } });
+      await updateDoc(d.ref, { answer: { type: p.pc.localDescription.type, sdp: stereoSdp(p.pc.localDescription.sdp) } });   // v1.3.4: stereo op het tweede audiospoor
     } catch (e) { if (c.peers.get(v.from) === p) failPeer(c, v.from); }
   }
 
@@ -501,13 +511,16 @@ export function createVoice(X) {
   }
   // geluid van een gedeeld scherm: uit als je op doof staat, als je het geluid van die stream uitzette, of als je dat scherm verborgen hebt
   const sOnSet = (c) => c.sOn || (c.sOn = new Set());   // v0.28/v0.34: streamgeluid staat altijd standaard uit (gemute), jij zet het per stream aan
+  const isDj = (c, uid) => !!state.roster.get(key(c.sid, c.cid))?.get(uid)?.dj;
+  const djOffSet = (c) => c.djOff || (c.djOff = new Set());   // v1.3.4: DJ-sets staan standaard aan; hier wie je zelf uitzette
+  const djOn = (c, uid) => isDj(c, uid) && !djOffSet(c).has(uid);
   function shareAudio(c, p) {
-    const off = !!(c.deaf || !sOnSet(c).has(p.uid) || (c.hidden && c.hidden.has(p.uid)));
+    const off = !!(c.deaf || !(sOnSet(c).has(p.uid) || djOn(c, p.uid)) || (c.hidden && c.hidden.has(p.uid)));
     try { if (p.svol) p.svol.mute(off); else p.saudio.muted = off; } catch {}
   }
   // v0.33: shareMode is wat de verzenders nu echt gebruiken (readActiveMode), leeg als je niet deelt of het niet te zien is
   async function pushState(c) {
-    const mode = c.sharing && c.screen ? readActiveMode(c.screen.getVideoTracks()[0], [...c.peers.values()].map(p => p.vsender)) : '';
+    const mode = c.dj ? 'dj' : c.sharing && c.screen ? readActiveMode(c.screen.getVideoTracks()[0], [...c.peers.values()].map(p => p.vsender)) : '';
     const ref = doc(presCol(c.sid, c.cid), S.me.uid), base = { muted: c.muted, deaf: c.deaf, sharing: !!c.sharing, at: serverTimestamp() };
     try { await updateDoc(ref, { ...base, shareMode: mode }); }
     catch { try { await updateDoc(ref, base); } catch {} }   // regels nog niet bijgewerkt? Dan blijven dempen/delen werken, alleen zonder label
@@ -562,6 +575,7 @@ export function createVoice(X) {
   }
   // zet het scherm (als je deelt) op de videoverbinding van een nieuwe deelnemer
   async function attachShare(c, p) {
+    if (c.dj && p.asender) { try { await p.asender.replaceTrack(c.dj.track); } catch {} tuneDjSender(p.asender, true); }   // v1.3.4: de DJ-set ook naar wie later komt
     if (!c.sharing || !c.screen || !p.vsender) return;
     try { await p.vsender.replaceTrack(c.screen.getVideoTracks()[0]); } catch {}
     const at = c.screen.getAudioTracks()[0];
@@ -571,6 +585,7 @@ export function createVoice(X) {
   async function startShare(doc) {
     const c = state.cur; if (!c || c.status !== 'connected' || c.sharing) return;
     if (!canShare()) return X.toast('Scherm delen kan niet in deze browser.');
+    if (c.dj) return X.toast('Stop eerst je DJ-set om je scherm te delen.');
     const mode = await askShareMode(doc); if (!mode || state.cur !== c || c.sharing) return;
     c.shareMode = mode;
     let ms;
@@ -650,6 +665,65 @@ export function createVoice(X) {
     pushState(c); paintCard(); emit();
   }
   const sharers = (c) => people(c.sid, c.cid).filter(p => p.sharing && p.uid !== S.me.uid && c.peers.get(p.uid)?.remoteVideo);
+
+  /* ---------- DJ-set (v1.3.4): jouw muziek in stereo naar iedereen, de rest is publiek ---------- */
+  const djs = (c) => people(c.sid, c.cid).filter(p => p.dj);
+  const canDj = () => { const s = djSupport(); return s.tap || s.input; };
+  function djStarted(c, p) {
+    if (c.dj || c.muted || c.srvMuted) { X.toast(p.name + ' begint een DJ-set.'); return; }
+    c.muted = true; applyTracks(c); pushState(c); paintCard();
+    X.toast(p.name + ' begint een DJ-set. Je microfoon is uitgezet; zet hem aan als je iets wilt zeggen.');
+  }
+  async function startDj(doc) {
+    const c = state.cur; if (!c || c.status !== 'connected' || c.dj || c.djBusy) return;
+    if (c.sharing) return X.toast('Stop eerst met scherm delen om een DJ-set te starten.');
+    const other = djs(c).find(p => p.uid !== S.me.uid);
+    if (other) return X.toast(other.name + ' draait al een DJ-set.');
+    const choice = await askDjSource(doc); if (!choice || state.cur !== c || c.dj) return;
+    c.djBusy = true; paintRooms();
+    let src;
+    try {
+      src = await openDjSource(choice, (ev) => {
+        if (state.cur !== c || !c.dj || c.dj.src !== src) return;
+        if (ev.type === 'level') { c.dj.level = ev.level; paintDjMeter(c); }
+        else if (ev.type === 'warn') X.toast(ev.message);
+        else if (ev.type === 'ended') { stopDj(); X.toast(ev.message || 'Je DJ-set is gestopt.'); }
+      });
+    } catch (e) { c.djBusy = false; paintRooms(); X.toast((e && e.message) || 'De DJ-set starten is niet gelukt.'); return; }
+    c.djBusy = false;
+    if (state.cur !== c || c.sharing) { src.stop(); paintRooms(); return; }
+    c.dj = { src, track: src.track, label: src.info?.label || '', level: 0, stop: () => src.stop() };
+    src.track.onended = () => { if (state.cur === c && c.dj?.src === src) { stopDj(); X.toast('De bron van je DJ-set is weg.'); } };
+    for (const p of c.peers.values()) if (p.asender) { try { await p.asender.replaceTrack(src.track); } catch {} tuneDjSender(p.asender, true); }
+    pushState(c); paintCard(); emit();
+    X.toast('Je DJ-set is live' + (c.dj.label ? ': ' + c.dj.label : '') + '.');
+  }
+  function stopDj() {
+    const c = state.cur; if (!c || !c.dj) return;
+    const d = c.dj; c.dj = null;
+    try { d.stop(); } catch {}
+    for (const p of c.peers.values()) { try { p.asender?.replaceTrack(null); } catch {} tuneDjSender(p.asender, false); }
+    pushState(c); paintCard(); emit();
+  }
+  function paintDjMeter(c) {
+    const pct = Math.round(Math.max(0, Math.min(1, Math.sqrt(c.dj?.level || 0))) * 100) + '%';
+    for (const d of docs()) for (const el of d.querySelectorAll('.dj-meter > i')) el.style.width = pct;
+  }
+  // het blok boven de deelnemers: je eigen DJ-set (bron, niveau, stoppen) of die van een ander (geluid aan/uit, volume)
+  function djBlock(c) {
+    if (c.dj) return h('div', { class: 'dj-block me' },
+      h('span', { class: 'dj-ic', html: VIC.dj }),
+      h('div', { class: 'dj-tx' }, h('b', { text: 'Je DJ-set is live' }), h('small', { text: c.dj.label || '' }), h('span', { class: 'dj-meter' }, h('i'))),
+      h('button', { class: 'ghost sm on', type: 'button', text: 'Stoppen', onclick: stopDj }));
+    const p = djs(c).find(x => x.uid !== S.me.uid); if (!p) return null;
+    const on = djOn(c, p.uid), pr = c.peers.get(p.uid);
+    return h('div', { class: 'dj-block' + (on ? '' : ' off') },
+      h('span', { class: 'dj-ic', html: VIC.dj }),
+      h('div', { class: 'dj-tx' }, h('b', { text: p.name + ' draait een DJ-set' }), h('small', { text: c.deaf ? 'Je geluid staat uit.' : on ? 'Je luistert mee.' : 'Het geluid van de set staat uit.' })),
+      volumeSlider(h, 's:' + p.uid, () => c.peers.get(p.uid)?.svol, { label: 'Volume van de DJ-set van ' + p.name, cls: 'dj-vol' }),
+      h('button', { class: 'ghost sm', type: 'button', html: on ? VIC.volume : VIC.volumeOff, title: on ? 'Set niet meer horen' : 'Set horen', 'aria-label': on ? 'Set niet meer horen' : 'Set horen',
+        onclick: () => { const s2 = djOffSet(c); if (s2.has(p.uid)) s2.delete(p.uid); else s2.add(p.uid); if (pr) shareAudio(c, pr); paintRooms(); } }));
+  }
 
   /* ---------- moderatie ---------- */
   const modMute = (sid, cid, uid, on) => updateDoc(doc(presCol(sid, cid), uid), { srvMuted: !!on });
@@ -880,7 +954,7 @@ export function createVoice(X) {
       h('span', { class: 'voice-ic', html: VIC.speaker, title: 'Sleep om te verplaatsen' }),
       h('button', { class: 'voice-tx', type: 'button', title: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal', onclick: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} X.goTo(c.sid, c.cid); } },
         h('b', { text: c.name }), h('span', { class: 'call-st', text: st }), h('small', { text: c.sname })),
-      h('div', { class: 'call-acts' }, mute, deaf, ...(sh ? [sh] : []), ...(shq ? [shq] : []), ...popBtns(btn), btn('no', VIC.leave, 'Verlaten', () => leave())));
+      h('div', { class: 'call-acts' }, mute, deaf, ...(sh ? [sh] : []), ...(shq ? [shq] : []), ...(c.dj ? [btn('share on dj-b', VIC.dj, 'DJ-set stoppen', stopDj)] : []), ...popBtns(btn), btn('no', VIC.leave, 'Verlaten', () => leave())));
     dragify(card);
     old?.remove(); fsHost().append(card);
     placeCard(card);
@@ -895,7 +969,8 @@ export function createVoice(X) {
       h('span', { class: 'vside-n', text: p.name }),
       p.srvMuted ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt door moderator' }) : p.muted && !p.deaf ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt' }) : null,
       p.deaf ? h('i', { class: 'vside-i', html: VIC.headOff, title: 'Geluid uit' }) : null,
-      p.sharing ? h('i', { class: 'vside-i live', html: VIC.screen, title: 'Deelt scherm' }) : null)));
+      p.sharing ? h('i', { class: 'vside-i live', html: VIC.screen, title: 'Deelt scherm' }) : null,
+      p.dj ? h('i', { class: 'vside-i live', html: VIC.dj, title: 'DJ-set' }) : null)));
   }
 
   /* ---------- rechtermuisknopmenu op een deelnemer (v0.23) ---------- */
@@ -987,7 +1062,8 @@ export function createVoice(X) {
             p.srvMuted || (p.muted && !p.deaf) ? h('i', { class: 'vt-badge', html: VIC.micOff }) : p.deaf ? h('i', { class: 'vt-badge', html: VIC.headOff }) : null),
           h('b', { text: p.name + (me ? ' (jij)' : '') }),
           X.musicBadge(p.uid, 'inl'),
-          p.sharing ? h('span', { class: 'vt-live', html: VIC.screen + '<span>Live</span>' }) : null);
+          p.sharing ? h('span', { class: 'vt-live', html: VIC.screen + '<span>Live</span>' }) : null,
+          p.dj ? h('span', { class: 'vt-live vt-dj', html: VIC.dj + '<span>DJ</span>' }) : null);
         if (!me) menuOn(tile, p, s, ch, ctx);
         return tile;
       });
@@ -1014,6 +1090,7 @@ export function createVoice(X) {
         } else if (c.sharing) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
         if (canShare() && c.status === 'connected') acts.append(h('button', { class: 'ghost' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Delen stoppen' : 'Scherm delen') + '</span>', onclick: (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)) }));
         if (c.sharing && c.screen) acts.append(h('button', { class: 'ghost', type: 'button', html: VIC.tune + '<span>Stream beheren</span>', onclick: (e) => changeShareQuality(e.currentTarget.ownerDocument) }));
+        if (c.status === 'connected' && (c.dj || canDj())) acts.append(h('button', { class: 'ghost' + (c.dj ? ' on' : ''), type: 'button', disabled: !!c.djBusy, html: VIC.dj + '<span>' + (c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set') + '</span>', onclick: (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument)) }));
         acts.append(
           h('button', { class: 'ghost', type: 'button', html: (c.muted || c.srvMuted ? VIC.micOff : VIC.mic) + '<span>' + (c.muted ? 'Microfoon aan' : 'Dempen') + '</span>', onclick: toggleMute }),
           h('button', { class: 'ghost', type: 'button', html: (c.deaf ? VIC.headOff : VIC.head) + '<span>' + (c.deaf ? 'Geluid aan' : 'Geluid uit') + '</span>', onclick: toggleDeaf }),
@@ -1031,6 +1108,7 @@ export function createVoice(X) {
       place(el, [
         h('div', { class: 'vr-top' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('div', {}, h('b', { text: ch.name }),
           h('small', { text: `${ppl.length} van ${limit} deelnemers` }))),
+        here && !away ? djBlock(c) : null,
         stage,
         tiles.length ? h('div', { class: 'vr-grid' }, tiles) : h('p', { class: 'vr-empty', text: 'Nog niemand in dit kanaal. Doe mee en nodig een vriend uit!' }),
         ppl.length > 1 && (here || ctx.canMod) ? h('small', { class: 'hint vr-hint', text: 'Rechtsklik op iemand (op een telefoon: lang indrukken) om het volume aan te passen' + (ctx.canMod ? ' of te dempen en te verwijderen' : '') + '.' }) : null,

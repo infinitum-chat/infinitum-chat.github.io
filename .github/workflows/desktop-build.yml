@@ -35,10 +35,42 @@ jobs:
           node -e "const v=require('./package.json').version,t=process.env.GITHUB_REF_NAME.replace('desktop-v','');if(v!==t){console.error('Tag '+t+' komt niet overeen met version '+v+' in desktop/package.json');process.exit(1)}"
       - name: Pakketten installeren
         run: npm install
+      - name: Mac-hulpje voor DJ-geluid bouwen (infinitum-tap, rekordbox zonder cue)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native/bin
+          T="$(mktemp -d)"
+          swiftc -O -target arm64-apple-macos14.2 native/infinitum-tap/main.swift -o "$T/arm64"
+          swiftc -O -target x86_64-apple-macos14.2 native/infinitum-tap/main.swift -o "$T/x64"
+          lipo -create "$T/arm64" "$T/x64" -output "$T/infinitum-tap"
+          codesign --force --sign - "$T/infinitum-tap"
+          "$T/infinitum-tap" list || true
+          cp "$T/infinitum-tap" native/bin/infinitum-tap
+          chmod 755 native/bin/infinitum-tap
+          lipo -info native/bin/infinitum-tap
+      - name: Map voor het Mac-hulpje (ook als bouwen mislukte)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: mkdir -p native/bin
       - name: Bouwen
         run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Controleren of het Mac-hulpje in de app zit
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e +o pipefail
+          APP=dist/mac-universal/Infinitum.app
+          ls -la "$APP/Contents/MacOS/"
+          lipo -info "$APP/Contents/MacOS/infinitum-tap"
+          codesign --verify --strict "$APP/Contents/MacOS/infinitum-tap" && echo "hulpje ondertekend"
+          "$APP/Contents/MacOS/infinitum-tap" list | head -c 300; echo
+          "$APP/Contents/MacOS/infinitum-tap" tap --bundle bestaat-niet; echo "exitcode $?"
       - name: Bestanden bewaren
         uses: actions/upload-artifact@v4
         with:

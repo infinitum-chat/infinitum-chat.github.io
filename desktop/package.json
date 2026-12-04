@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -39,7 +39,8 @@
       "media.js",
       "shim.js",
       "updates.js",
-      "mac-location.js"
+      "mac-location.js",
+      "dj-tap.js"
     ],
     "directories": {
       "buildResources": "build"
@@ -98,9 +99,18 @@
       },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
-      "x64ArchFiles": "**/node_modules/koffi/**",
+      "x64ArchFiles": "{**/node_modules/koffi/**,**/infinitum-tap}",
       "hardenedRuntime": false,
-      "gatekeeperAssess": false
+      "gatekeeperAssess": false,
+      "extraFiles": [
+        {
+          "from": "native/bin",
+          "to": "MacOS",
+          "filter": [
+            "infinitum-tap"
+          ]
+        }
+      ]
     },
     "dmg": {
       "title": "Infinitum",

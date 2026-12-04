@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const cfg = require('./app-config.json');
 const mediaLib = require('./media.js');
 const macLocation = require('./mac-location.js');
+const djTapLib = require('./dj-tap.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -159,6 +160,8 @@ function createWindow() {
     if (!isMain || code === -3) return;   // -3 = afgebroken door een nieuwe navigatie
     if (isAppPage(url) || url === START_URL) win?.loadFile(path.join(__dirname, 'offline.html'));
   });
+  win.webContents.on('did-navigate', () => { if (djTap) djTap.stop(); });   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
+  win.webContents.on('render-process-gone', () => { if (djTap) djTap.stop(); });
   win.loadURL(START_URL);
 }
 
@@ -179,7 +182,14 @@ const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-ap
 // 1.1.10: positie op de Mac rechtstreeks van CoreLocation (zie mac-location.js); alleen voor de Infinitum-site
 ipcMain.handle('mac-location-get', (e, opts) => (process.platform === 'darwin' && mediaOk(e) ? macLocation.getPosition(opts) : { ok: false, code: 2, message: 'niet beschikbaar' }));
 ipcMain.on('open-location-settings', (e) => { const u = LOCATION_SETTINGS[process.platform]; if (mediaOk(e) && u) shell.openExternal(u).catch(() => {}); });
-app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); });
+// 1.1.14: DJ-set op de Mac: geluid van rekordbox (alleen MASTER, zonder cue) via het hulpje infinitum-tap; alleen voor de Infinitum-site
+let djTap = null;
+const djSend = (ch, m) => { if (win && !win.isDestroyed()) win.webContents.send(ch, m); };
+const djCtl = () => (djTap || (djTap = djTapLib.create({ send: djSend })));
+ipcMain.handle('djtap-list', (e) => (mediaOk(e) ? djCtl().list() : { ok: false, error: 'denied' }));
+ipcMain.on('djtap-start', (e, opts) => { if (mediaOk(e)) djCtl().start(opts && typeof opts === 'object' ? { bundle: String(opts.bundle || ''), channels: Array.isArray(opts.channels) ? opts.channels.slice(0, 2) : null } : {}); });
+ipcMain.on('djtap-stop', (e) => { if (mediaOk(e) && djTap) djTap.stop(); });
+app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (djTap) djTap.stop(); });
 ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
 
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----

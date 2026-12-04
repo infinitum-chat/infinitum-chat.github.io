@@ -15,10 +15,72 @@ function rememberVolume(uid, pct) { const o = load(); if (pct === 100) delete o[
 
 let bus = null;   // v1.3.0: alles wat Infinitum afspeelt komt samen op deze bus (en gaat dan naar de speakers)
 function context() {
-  if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { ac = new AC(); bus = ac.createGain(); bus.connect(ac.destination); } } catch {} }
+  if (!ac) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        ac = new AC(); bus = ac.createGain();
+        try { bus.channelCount = 2; bus.channelCountMode = 'explicit'; bus.channelInterpretation = 'speakers'; } catch {}   // mono stemmen worden L+R
+        bus.connect(ac.destination);
+        const o = loadOutput(); if (o.id || o.pair === 2) applyOutput();
+      }
+    } catch {}
+  }
   if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
   return ac;
 }
+
+/* v1.3.4: waar Infinitum het geluid afspeelt (stemmen en streams). Per toestel bewaard: { id: apparaat-id ('' = standaard), pair: 1 (kanaal 1-2) of 2 (kanaal 3-4) }.
+   Kanaal 3-4 is de koptelefoon van een DJ-controller zoals de DDJ-FLX4: zo hoor je het publiek in je koptelefoon en niet op de speakers.
+   Kiezen van een apparaat kan in Chrome, Edge en de desktopapp (AudioContext.setSinkId). */
+const OUT_KEY = 'inf.audioOut';
+export function loadOutput() {
+  try { const o = JSON.parse(localStorage.getItem(OUT_KEY) || 'null'); if (o && typeof o === 'object') return { id: String(o.id || '').slice(0, 300), pair: o.pair === 2 ? 2 : 1 }; } catch {}
+  return { id: '', pair: 1 };
+}
+export const canPickOutput = () => { const AC = window.AudioContext || window.webkitAudioContext; return !!(AC && 'setSinkId' in AC.prototype); };
+let router = null, outBusy = Promise.resolve();
+function applyOutput() {
+  const run = async () => {
+    const ctx = ac; if (!ctx || !bus) return { ok: true };
+    const o = loadOutput(); let note = '';
+    if (typeof ctx.setSinkId === 'function') {
+      try { if ((ctx.sinkId || '') !== o.id) await ctx.setSinkId(o.id); }
+      catch { note = 'Dit apparaat kon niet worden gekozen; het geluid gaat naar het standaardapparaat.'; try { await ctx.setSinkId(''); } catch {} }
+    } else if (o.id) note = 'Deze browser kan geen ander afspeelapparaat kiezen. Gebruik Chrome, Edge of de desktopapp.';
+    try { bus.disconnect(); } catch {}
+    try { router?.split.disconnect(); router?.merge.disconnect(); } catch {}
+    router = null;
+    const d = ctx.destination, max = d.maxChannelCount || 2;
+    if (o.pair === 2 && max >= 4) {
+      try {
+        d.channelCount = 4; d.channelCountMode = 'explicit'; d.channelInterpretation = 'discrete';
+        const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(4);
+        bus.connect(split); split.connect(merge, 0, 2); split.connect(merge, 1, 3); merge.connect(d);
+        router = { split, merge };
+        return { ok: true, note, channels: max };
+      } catch { try { bus.disconnect(); } catch {} }
+    }
+    if (o.pair === 2) note = note || 'Dit apparaat heeft geen kanaal 3-4 (gevonden: ' + max + ' kanalen). Het geluid gaat naar kanaal 1-2.';
+    try { d.channelCount = Math.min(2, max); d.channelCountMode = 'explicit'; d.channelInterpretation = 'speakers'; } catch {}
+    bus.connect(d);
+    return { ok: !note, note, channels: max };
+  };
+  return (outBusy = outBusy.then(run, run));
+}
+/** kies het afspeelapparaat en de kanalen; geeft { ok, note, channels } terug */
+export function setOutput(id, pair) {
+  try { localStorage.setItem(OUT_KEY, JSON.stringify({ id: String(id || ''), pair: pair === 2 ? 2 : 1 })); } catch {}
+  const had = !!ac;
+  if (!context()) return Promise.resolve({ ok: true, note: '' });
+  return (had ? applyOutput() : outBusy).then((r) => r || { ok: true, note: '' });   // nieuwe AudioContext: context() past de keuze al toe
+}
+export async function listOutputs() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => ({ id: d.deviceId, label: d.label || 'Afspeelapparaat' })); }
+  catch { return []; }
+}
+/** lijkt dit op een DJ-controller met een koptelefoon op kanaal 3-4? */
+export const looksLikeDj = (label) => /\b(DDJ|XDJ|FLX\d|DJM|Traktor|Kontrol S\d|Mixtrack|Party ?Mix|DJControl|Inpulse|Prime ?Go|SB2|SR2|SX\d|RX\d)\b/i.test(String(label || ''));
 /* v1.3.0: precies wat Infinitum afspeelt (alle stemmen en streams, na de volumeschuiven). echo-guard.js gebruikt dit om dat geluid
    uit je gedeelde schermgeluid te halen, zodat de anderen zichzelf niet terughoren. */
 export function playbackTap() { const ctx = context(); return ctx && bus ? { ctx, bus } : null; }
