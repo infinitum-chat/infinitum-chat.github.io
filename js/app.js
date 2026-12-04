@@ -967,7 +967,12 @@ function openChat(type, id) {
   $('#app').dataset.chat = '1';
   S.chat = { type, id, cid: type === 'server' ? S.activeChannel : null, col, first: true, seen: {}, lastPing: 0, lastId: null, reads: {}, newest: null, markedId: null, lastRead: 0, lastMineAt: 0 };
   // v1.2.2: tot waar je gelezen had (vóór dit openen). Daar komt de streep "Nieuwe berichten" en daar opent de chat.
-  try { S.chat.readMark = type === 'dm' ? lastReadOf(id) : lastReadChan(chKey(id, S.chat.cid)); } catch { S.chat.readMark = 0; }
+  // Alleen als de chat echt ongelezen berichten had (dezelfde lijst als het bolletje/getal in de zijbalk); anders geen streep.
+  try {
+    const um = type === 'dm' ? UNREAD.ids[id] : SU.ids[chKey(id, S.chat.cid)];
+    const ts = um?.size ? [...um.values()].map(x => typeof x === 'number' ? x : x?.t).filter(Number.isFinite) : [];
+    S.chat.readMark = ts.length ? Math.min(...ts) - 1 : 0;
+  } catch { S.chat.readMark = 0; }
   const name = type === 'dm' ? dmInfo(id).name : serverInfo(id).name;
   const chName = type === 'server' ? '#' + (chanById(serverInfo(id), S.activeChannel)?.name || 'algemeen') : '';
 
