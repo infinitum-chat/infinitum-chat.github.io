@@ -8,6 +8,7 @@
    - Je keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { src: 'desktop', show, prompt } (de naam van het veld is blijven staan).
    - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge.
      v1.1: een nummer telt pas mee (n, lk) als je er minstens de helft van hebt geluisterd (echte luistertijd, zonder pauze). De luistertijd (ms) loopt wel gewoon door. */
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
@@ -365,9 +366,10 @@ export function createLastfm(X) {
     hostFor(anchor).append(el);
     // Popover (top layer): een profielvenster is een <dialog> met overflow en animatie, daarin zou een los vakje worden afgeknipt of verschoven
     try { el.showPopover?.(); } catch { /* oudere browser: gewoon een los vakje */ }
-    const r = anchor.getBoundingClientRect(), w = el.getBoundingClientRect();
-    let top = r.bottom + 6; if (top + w.height > win.innerHeight - 8) top = Math.max(8, r.top - w.height - 6);
-    el.style.top = top + 'px'; el.style.left = Math.max(8, Math.min(r.right - w.width, win.innerWidth - w.width - 8)) + 'px';
+    const main = win === window, r = main ? zrect(anchor) : anchor.getBoundingClientRect(), w = main ? zrect(el) : el.getBoundingClientRect();
+    const VW = main ? zvw() : win.innerWidth, VH = main ? zvh() : win.innerHeight;
+    let top = r.bottom + 6; if (top + w.height > VH - 8) top = Math.max(8, r.top - w.height - 6);
+    el.style.top = top + 'px'; el.style.left = Math.max(8, Math.min(r.right - w.width, VW - w.width - 8)) + 'px';
     anchor.classList.add('open'); anchor.setAttribute('aria-expanded', 'true');
     const m = MENU = { el, anchor, doc };
     m.out = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeMenu(); };
@@ -479,7 +481,7 @@ export function createLastfm(X) {
     fillPop(pop, a, el);
     hostFor(el).append(pop);   // in (nep-)volledig scherm moet het venster IN het fullscreen-element staan, anders ligt het achter de stream
     el._pop = pop; el.classList.add('on'); el.setAttribute('aria-expanded', 'true');
-    const r = el.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, vw = win.innerWidth, vh = win.innerHeight;
+    const main = win === window, r = main ? zrect(el) : el.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, vw = main ? zvw() : win.innerWidth, vh = main ? zvh() : win.innerHeight;
     let top = r.bottom + 8; if (top + ph > vh - 8) top = Math.max(8, r.top - ph - 8);
     pop.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px'; pop.style.top = top + 'px';
     const leave = () => { if (!el._pin) { clearTimeout(el._cmT); el._cmT = setTimeout(() => closePop(el), 250); } };

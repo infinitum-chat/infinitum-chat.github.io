@@ -12,16 +12,17 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=1.0.19';
+import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.1.2';
+import { createLastfm } from './lastfm.js?v=1.2.18';
 import './fs-idle.js?v=1.0.19';
-import { createCalls } from './call.js?v=1.1.7';
-import { createVoice, VIC } from './voice.js?v=1.1.7';
+import { createCalls } from './call.js?v=1.2.18';
+import { createVoice, VIC } from './voice.js?v=1.2.18';
 import { createTickets } from './tickets.js?v=1.2.7';
-import { createForum } from './forum.js?v=1.2.11';
-import { createPolls } from './polls.js?v=1.2.3';
+import { createForum } from './forum.js?v=1.2.18';
+import { createPolls } from './polls.js?v=1.2.18';
 import { createSched } from './sched.js?v=1.2.17';
+import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
@@ -56,7 +57,8 @@ if ('serviceWorker' in navigator) {
 const UI_SCALE = {
   KEY: 'inf-ui-scale', MIN: 75, MAX: 130,
   get() { const v = +localStorage.getItem(this.KEY); return v >= this.MIN && v <= this.MAX ? v : 100; },
-  apply(v = this.get()) { document.documentElement.style.zoom = v === 100 ? '' : String(v / 100); dispatchEvent(new Event('resize')); },
+  // v1.2.3: zie js/zoom.js (meet hoe de browser met de zoom omgaat, en de echte notch/home-balk)
+  apply(v = this.get()) { zset(v / 100); dispatchEvent(new Event('resize')); },
   set(v) { v = Math.round(Math.min(this.MAX, Math.max(this.MIN, v)) / 5) * 5; try { v === 100 ? localStorage.removeItem(this.KEY) : localStorage.setItem(this.KEY, v); } catch {} this.apply(v); return v; }
 };
 UI_SCALE.apply();
@@ -71,14 +73,22 @@ UI_SCALE.apply();
     base = Math.max(base, hgt, innerHeight);
     const kb = editing() && base - hgt > 120;
     r.dataset.kb = kb ? '1' : '';
-    const z = UI_SCALE.get() / 100;   // v1.2.2: met zoom op <html> zijn css-pixels groter, dus de hoogte delen
+    const z = ZM.z;   // v1.2.2: met zoom op <html> zijn css-pixels groter, dus de hoogte delen
     r.style.setProperty('--app-h', hgt / z + 'px');
     r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) / z + 'px');
     if (!kb && window.scrollY) window.scrollTo(0, 0);
+    // v1.2.3: iOS 26 heeft een bug waarbij een geïnstalleerde webapp niet tot onderaan het scherm komt (er blijft een strook ter hoogte
+    // van de home-balk leeg). Alleen als dat echt gebeurt (iPhone, staand, als app, geen toetsenbord, scherm 20-80 px hoger dan het venster)
+    // laten we de app tot de onderrand van het scherm lopen. Anders verandert er niets.
+    const gap = !kb && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) && /iphone/i.test(navigator.userAgent) && innerWidth === screen.width ? screen.height - innerHeight - (vv ? vv.offsetTop : 0) : 0;
+    r.dataset.iosgap = gap >= 20 && gap <= 80 ? '1' : '';
+    r.style.setProperty('--ios-h', screen.height / z + 'px');
   };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
-  addEventListener('resize', fit);
-  addEventListener('orientationchange', () => { base = 0; setTimeout(fit, 250); });
+  addEventListener('resize', () => { zmeasure(); fit(); });
+  addEventListener('pageshow', () => { zmeasure(); fit(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { zmeasure(); fit(); } });
+  addEventListener('orientationchange', () => { base = 0; setTimeout(() => { zmeasure(); fit(); }, 250); });
   document.addEventListener('focusin', () => setTimeout(fit, 60));
   document.addEventListener('focusout', () => { setTimeout(fit, 60); setTimeout(() => { if (!editing()) window.scrollTo(0, 0); fit(); }, 350); });
   fit();
@@ -876,7 +886,7 @@ function buildHead(type, id) {
   if (type === 'dm') {
     const i = dmInfo(id);
     head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
-      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openUserMenu(r.right - 190, r.bottom + 6, i.uid, i.name); } }));
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
     }).catch(() => {});
@@ -1190,10 +1200,10 @@ function openWho(anchor) {
   whoEl = h('div', { class: 'who', role: 'tooltip' }, h('div', { class: 'who-h', text: title }), h('div', { class: 'who-list' }, rows));
   whoKey = anchor.dataset.who;
   document.body.append(whoEl);
-  const r = anchor.getBoundingClientRect(), w = whoEl.getBoundingClientRect();
-  let top = r.top - w.height - 8; if (top < 8) top = Math.min(r.bottom + 8, innerHeight - w.height - 8);
+  const r = zrect(anchor), w = zrect(whoEl);   // v1.2.3: in app-pixels (GUI-schaal, zie js/zoom.js)
+  let top = r.top - w.height - 8; if (top < 8) top = Math.min(r.bottom + 8, zvh() - w.height - 8);
   whoEl.style.top = Math.max(8, top) + 'px';
-  whoEl.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w.width / 2, innerWidth - w.width - 8)) + 'px';
+  whoEl.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w.width / 2, zvw() - w.width - 8)) + 'px';
   whoEl.addEventListener('mouseenter', () => clearTimeout(whoT));
   whoEl.addEventListener('mouseleave', () => { whoT = setTimeout(closeWho, 160); });
 }
@@ -1378,7 +1388,7 @@ function renderMessages(msgs) {
           h('div', { class: 'news-foot' }, h('time', { text: tf.format(d) })),
           h('div', { class: 'bwrap' },
             h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
-              onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openPicker(m, r.left, r.bottom + 6); } }),
+              onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
             reactionsEl(m)),
           mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
       prev = { uid: m.uid, d };
@@ -1394,7 +1404,7 @@ function renderMessages(msgs) {
         h('div', { class: 'bwrap' },
           h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
           h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
-            onclick: ev => { ev.stopPropagation(); const r = ev.currentTarget.getBoundingClientRect(); openPicker(m, r.left, r.bottom + 6); } }),
+            onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
           reactionsEl(m)),
         mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
@@ -1410,7 +1420,7 @@ function renderMessages(msgs) {
       if (stop || S.chat !== c) return;
       const ln = list.querySelector('.unread-line'); if (!ln) return;
       c.noMoreUntil = Date.now() + 600;   // niet meteen oudere berichten bijladen omdat wij zelf naar boven sprongen
-      list.scrollTop = Math.max(0, list.scrollTop + ln.getBoundingClientRect().top - list.getBoundingClientRect().top - 16);
+      list.scrollTop = Math.max(0, list.scrollTop + zrect(ln).top - zrect(list).top - 16);
     };
     go(); requestAnimationFrame(go); setTimeout(go, 150);
   } else if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
@@ -1669,18 +1679,18 @@ function openViewer(src, m) {
     if (z === 1) { x = 0; y = 0; }
     apply();
   };
-  const rel = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+  const rel = (e) => { const r = zrect(stage); return [zp(e.clientX) - r.left - r.width / 2, zp(e.clientY) - r.top - r.height / 2]; };   // app-pixels
   stage.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = rel(e); zoomAt(z * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), cx, cy); }, { passive: false });
   stage.addEventListener('dblclick', e => { const [cx, cy] = rel(e); z > 1.01 ? zoomAt(1) : zoomAt(2.5, cx, cy); });
   // slepen (1 vinger/muis) en knijpen (2 vingers)
   const ptrs = new Map(); let pinch = null;
-  stage.addEventListener('pointerdown', e => { stage.setPointerCapture?.(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) pinch = null; stage.classList.add('grabbing'); });
+  stage.addEventListener('pointerdown', e => { stage.setPointerCapture?.(e.pointerId); ptrs.set(e.pointerId, [zp(e.clientX), zp(e.clientY)]); if (ptrs.size === 2) pinch = null; stage.classList.add('grabbing'); });
   stage.addEventListener('pointermove', e => {
     if (!ptrs.has(e.pointerId)) return;
-    const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptrs.size === 1) { if (z > 1.01) { x += e.clientX - px; y += e.clientY - py; apply(); } return; }
+    const ex = zp(e.clientX), ey = zp(e.clientY), [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [ex, ey]);
+    if (ptrs.size === 1) { if (z > 1.01) { x += ex - px; y += ey - py; apply(); } return; }
     if (ptrs.size === 2) {
-      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = stage.getBoundingClientRect();
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = zrect(stage);
       const cx = (a[0] + b[0]) / 2 - r.left - r.width / 2, cy = (a[1] + b[1]) / 2 - r.top - r.height / 2;
       if (pinch) { zoomAt(z * d / pinch.d, cx, cy); x += cx - pinch.cx; y += cy - pinch.cy; apply(); }
       pinch = { d, cx, cy };
@@ -1872,9 +1882,10 @@ function openCtx(x, y, items) {
     onclick: e => { e.stopPropagation(); closeCtx(); it.run(); }
   }, h('span', { class: 'ctx-ic', html: it.icon }), it.label)));
   document.body.append(ctxEl);
-  const r = ctxEl.getBoundingClientRect();
-  ctxEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
-  ctxEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  // x, y zijn schermcoördinaten (clientX/Y); v1.2.3: omrekenen naar app-pixels, anders staat het menu bij een andere GUI-schaal ernaast
+  const r = zrect(ctxEl);
+  ctxEl.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
+  ctxEl.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
   ctxEl.querySelector('button')?.focus();
 }
 document.addEventListener('click', closeCtx);
@@ -1993,15 +2004,15 @@ function openPicker(m, x, y, save) {
   closeCtx(); closePicker(); RX?.close();
   const mine = m.reactions?.[S.me.uid] || [];
   const more = h('button', { class: 'rpick-b rpick-more', type: 'button', html: I.plus, title: 'Meer emoji', 'aria-label': 'Meer emoji kiezen',
-    onclick: ev => { ev.stopPropagation(); const r = pickEl.getBoundingClientRect(); closePicker(); openReactMore(m, r, save); } });
+    onclick: ev => { ev.stopPropagation(); const r = zrect(pickEl); closePicker(); openReactMore(m, r, save); } });
   pickEl = h('div', { class: 'rpick', role: 'menu' }, quickReacts().map(k => h('button', {
     class: 'rpick-b' + (mine.includes(k) ? ' on' : ''), type: 'button', text: reactEm(k), 'aria-label': 'Reageer met ' + reactEm(k),
     onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k, save); }
   })), more);
   document.body.append(pickEl);
-  const r = pickEl.getBoundingClientRect();
-  pickEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
-  pickEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  const r = zrect(pickEl);   // x, y: schermcoördinaten -> app-pixels
+  pickEl.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
+  pickEl.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
 }
 // het plusje: de volledige emojikiezer (zoeken, categorieën, recent gebruikt) op de plek van de balk
 let RX = null;
@@ -2013,12 +2024,12 @@ async function openReactMore(m, r, save) {
   }
   RX.msg = m; RX.save = save || null;
   const place = () => {
-    const w = Math.min(360, innerWidth - 20);
+    const vw = zvw(), vh = zvh(), w = Math.min(360, vw - 20);   // r en alles hier in app-pixels
     RX.el.style.width = w + 'px';
-    RX.el.style.left = Math.max(10, Math.min(r.left, innerWidth - w - 10)) + 'px';
-    const hh = RX.el.getBoundingClientRect().height || 400;
+    RX.el.style.left = Math.max(10, Math.min(r.left, vw - w - 10)) + 'px';
+    const hh = zrect(RX.el).height || 400;
     const below = r.top + 4, above = r.bottom - hh - 4;
-    RX.el.style.top = Math.max(10, below + hh <= innerHeight - 10 ? below : above >= 10 ? above : innerHeight - hh - 10) + 'px';
+    RX.el.style.top = Math.max(10, below + hh <= vh - 10 ? below : above >= 10 ? above : vh - hh - 10) + 'px';
   };
   const p = RX.open(); place(); await p; if (RX.isOpen()) place();
 }
@@ -2591,11 +2602,11 @@ function attachBtn(type, id, ta) {
     onclick: (e) => {
       e.stopPropagation();
       if (ctxEl && b.classList.contains('on')) { closeCtx(); return; }
-      const r = b.getBoundingClientRect();
+      const r = zsrect(b);
       openCtx(r.left, r.top, items);
       if (!ctxEl) return;
       ctxEl.classList.add('add-menu');
-      ctxEl.style.top = Math.max(8, r.top - ctxEl.offsetHeight - 8) + 'px';
+      ctxEl.style.top = Math.max(8, zp(r.top) - zrect(ctxEl).height - 8) + 'px';
       b.classList.add('on'); b.setAttribute('aria-expanded', 'true');
       const el = ctxEl, mo = new MutationObserver(() => { if (!el.isConnected) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); mo.disconnect(); } });
       mo.observe(document.body, { childList: true });
@@ -4005,9 +4016,9 @@ function renderSettings() {
   pane.addEventListener('scroll', () => {
     const secs = [...pane.querySelectorAll('.set-sec:not([hidden])')];
     if (!secs.length) return;
-    const top = pane.getBoundingClientRect().top;
+    const top = zrect(pane).top;
     let cur = secs[0].dataset.sec;
-    for (const x of secs) if (x.getBoundingClientRect().top - top <= 70) cur = x.dataset.sec;
+    for (const x of secs) if (zrect(x).top - top <= 70) cur = x.dataset.sec;
     if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 4) cur = secs[secs.length - 1].dataset.sec;
     if (cur !== SET_UI.active) { SET_UI.active = cur; markNav(); }
   }, { passive: true });
@@ -4064,7 +4075,7 @@ function goSection(id) {
     filterSettings();
   }
   SET_UI.active = id; markNav();
-  pane.scrollTo({ top: pane.scrollTop + x.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12, behavior: 'smooth' });
+  pane.scrollTo({ top: pane.scrollTop + zrect(x).top - zrect(pane).top - 12, behavior: 'smooth' });
 }
 
 function buildSettingsNav(list, foot) {
@@ -4185,7 +4196,7 @@ async function openCropper(file, outW, outH, { round = false, maxLen = 140000, t
   catch { toast('Die afbeelding kon niet worden geladen.'); return null; }
 
   return new Promise(resolve => {
-    const VW = Math.max(160, Math.min(round ? 280 : 460, window.innerWidth - 100));
+    const VW = Math.max(160, Math.min(round ? 280 : 460, zvw() - 100));
     const VH = Math.round(VW * outH / outW);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cv = h('canvas', { class: 'crop-cv' + (round ? ' round' : '') });
@@ -4213,18 +4224,18 @@ async function openCropper(file, outW, outH, { round = false, maxLen = 140000, t
     slider.addEventListener('input', () => setZoom(+slider.value));
 
     let drag = null;
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox, oy }; });
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: zp(e.clientX), y: zp(e.clientY), ox, oy }; });
     cv.addEventListener('pointermove', e => {
       if (!drag) return;
-      ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y;
+      ox = drag.ox + zp(e.clientX) - drag.x; oy = drag.oy + zp(e.clientY) - drag.y;
       clamp(); draw();
     });
     const end = () => { drag = null; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', e => {
       e.preventDefault();
-      const r = cv.getBoundingClientRect();
-      setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+      const r = zrect(cv);
+      setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), zp(e.clientX) - r.left, zp(e.clientY) - r.top);
     }, { passive: false });
 
     // het resultaat is precies wat je in het vak ziet
@@ -5126,7 +5137,7 @@ function subscriberRow(u) {
   const moreBtn = h('button', { class: 'icon-btn more-btn', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + (u.username || 'gebruiker'),
     onclick: e => {
       e.stopPropagation();
-      const r = moreBtn.getBoundingClientRect();
+      const r = zsrect(moreBtn);
       const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
         { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
       if (PB_ADMIN()) items.push({ icon: `<img class="pb-ic" src="${PB_LOGO()}" alt="" width="18" height="18">`, label: 'Openen in PocketBase', run: () => window.open(firestoreUserUrl(u.uid), '_blank', 'noopener,noreferrer') });
@@ -5134,7 +5145,7 @@ function subscriberRow(u) {
         items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
         items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
       }
-      openCtx(r.right - 200, r.bottom + 4, items);
+      openCtx(r.right - 200 * ZM.z, r.bottom + 4, items);
     } });
   // v1.0 pb49: compacte kaart, zodat er meerdere naast elkaar passen (zie .pp-grid in styles.css)
   const isMod = BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid));
@@ -6168,12 +6179,12 @@ function mapSlippy() {
     render();
   }
   const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const mid = () => { const [a, b] = [...ptrs.values()], r = el.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
+  const mid = () => { const [a, b] = [...ptrs.values()], r = zrect(el); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
   let pinch0 = 0;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true; ptrs.set(e.pointerId, { x: zp(e.clientX), y: zp(e.clientY) }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
   const onMove = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    const ex = zp(e.clientX), ey = zp(e.clientY), dx = ex - p.x, dy = ey - p.y; p.x = ex; p.y = ey; moved += Math.abs(dx) + Math.abs(dy);
     if (ptrs.size === 1) panBy(dx, dy);
     else if (ptrs.size === 2 && pinch0) { const d = dist(); if (d / pinch0 > 1.5) { const m = mid(); zoomAt(1, m.x, m.y); pinch0 = d; } else if (d / pinch0 < 1 / 1.5) { const m = mid(); zoomAt(-1, m.x, m.y); pinch0 = d; } }
   };
@@ -6181,7 +6192,7 @@ function mapSlippy() {
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   let lastWheel = 0;
   el.addEventListener('wheel', e => { if (e.target.closest('.smap-thm')) return;   // in het themamenu gewoon scrollen
-    e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = zrect(el); zoomAt(e.deltaY < 0 ? 1 : -1, zp(e.clientX) - r.left, zp(e.clientY) - r.top); }, { passive: false });
   el.addEventListener('keydown', e => {
     const k = e.key, step = 80;
     if (k === 'ArrowLeft') panBy(step, 0); else if (k === 'ArrowRight') panBy(-step, 0); else if (k === 'ArrowUp') panBy(0, step); else if (k === 'ArrowDown') panBy(0, -step);
