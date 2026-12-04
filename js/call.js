@@ -11,6 +11,7 @@
    - config/features.calls = false zet bellen voor iedereen uit (noodschakelaar, net als typingIndicators).
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=1.0.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
@@ -423,23 +424,23 @@ export function createCalls(X) {
   function saveCardPos() { try { localStorage.setItem('inf.callCardPos', JSON.stringify(cardPos)); } catch {} }
   function placeCard(el) {
     if (!el || !cardPos || el.classList.contains('in-pip')) return;
-    const narrow = innerWidth <= 800;   // telefoon: bijna schermbreed, alleen omhoog/omlaag te slepen
-    el.style.right = 'auto'; el.style.width = narrow ? 'calc(100vw - 24px)' : '';
+    const narrow = innerWidth <= 800, vw = zvw(), vh = zvh();   // telefoon: bijna schermbreed, alleen omhoog/omlaag te slepen
+    el.style.right = 'auto'; el.style.width = narrow ? (vw - 24) + 'px' : '';
     const w = el.offsetWidth || 380, hh = el.offsetHeight || 70;
-    el.style.left = narrow ? '12px' : Math.max(6, Math.min(cardPos.x, innerWidth - w - 6)) + 'px';
-    el.style.top = Math.max(6, Math.min(cardPos.y, innerHeight - hh - 6)) + 'px';
+    el.style.left = narrow ? '12px' : Math.max(6, Math.min(cardPos.x, vw - w - 6)) + 'px';
+    el.style.top = Math.max(6, Math.min(cardPos.y, vh - hh - 6)) + 'px';
   }
   // de kaart kun je overal naartoe slepen (muis of vinger); een klein stukje slepen telt nog als gewone klik
   function dragify(el) {
     let st = null, moved = false;
     el.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || e.target.closest('.call-acts, .call-vid')) return;
-      const r = el.getBoundingClientRect();
-      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, on: false };
+      const r = zrect(el);
+      st = { id: e.pointerId, sx: zp(e.clientX), sy: zp(e.clientY), ox: r.left, oy: r.top, on: false };
     });
     el.addEventListener('pointermove', (e) => {
       if (!st || e.pointerId !== st.id) return;
-      const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      const dx = zp(e.clientX) - st.sx, dy = zp(e.clientY) - st.sy;
       if (!st.on) { if (Math.hypot(dx, dy) < 6) return; st.on = true; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch {} }
       cardPos = { x: st.ox + dx, y: st.oy + dy }; placeCard(el);
     });

@@ -9,6 +9,7 @@
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
   updateDoc, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, BACKEND, pbCall
@@ -535,7 +536,7 @@ export function createStreakr(X) {
       let drag = null;
       view.addEventListener('pointerdown', (e) => {
         if (!cap.trim()) return;
-        const r = view.getBoundingClientRect(), k = Math.min(r.width / view.width, r.height / view.height);
+        const r = zsrect(view), k = Math.min(r.width / view.width, r.height / view.height);
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, p: { ...capPos }, dw: view.width * k, dh: view.height * k };
         view.setPointerCapture?.(e.pointerId); e.preventDefault();
       });

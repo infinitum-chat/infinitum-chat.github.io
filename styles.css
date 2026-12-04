@@ -118,7 +118,7 @@ button { cursor: pointer; }
 
 /* ---------- layout ---------- */
 .app {
-  height: 100dvh;
+  height: calc(100 * var(--vh1, 1dvh));
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
   grid-template-rows: 68px minmax(0, 1fr);
@@ -307,7 +307,7 @@ button { cursor: pointer; }
 
 /* ---------- dialoog + toasts ---------- */
 dialog {
-  width: min(420px, 92vw); padding: 0;
+  width: min(420px, calc(92 * var(--vw1, 1vw))); padding: 0;
   border: 1px solid var(--line); border-radius: 18px;
   background: rgba(12, 16, 40, .96); color: var(--text);
   isolation: isolate; box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .8);
@@ -385,7 +385,7 @@ dialog::backdrop { background: rgba(2, 4, 14, .66); backdrop-filter: blur(5px); 
   border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 
-.mlist { max-height: 50vh; overflow: auto; margin-bottom: 12px; }
+.mlist { max-height: calc(50 * var(--vh1, 1vh)); overflow: auto; margin-bottom: 12px; }
 .mlist .row { max-width: none; }
 select.inp { color-scheme: dark; margin-bottom: 4px; }
 .dlg-in .item { margin-bottom: 4px; }
@@ -470,8 +470,8 @@ select.inp { color-scheme: dark; margin-bottom: 4px; }
 .perm-note { margin: 12px 0 14px; font-size: 13px; color: var(--muted); }
 
 /* =====================  profiel  ===================== */
-dialog { max-height: 92dvh; overflow: auto; }
-dialog.wide { width: min(540px, 94vw); }
+dialog { max-height: calc(92 * var(--vh1, 1dvh)); overflow: auto; }
+dialog.wide { width: min(540px, calc(94 * var(--vw1, 1vw))); }
 .pf-banner {
   display: block; position: relative; width: 100%; height: 124px; padding: 0;
   border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
@@ -535,7 +535,7 @@ a.linkbtn:hover { border-color: rgba(124, 92, 255, .85); background: rgba(124, 9
 .pf-rm .ghost[hidden], .pf-bar .ghost[hidden] { display: none; }
 .inp:disabled { opacity: .6; cursor: not-allowed; }
 
-dialog.crop-dlg { width: min(540px, 94vw); }
+dialog.crop-dlg { width: min(540px, calc(94 * var(--vw1, 1vw))); }
 .crop-stage { display: grid; place-items: center; margin-bottom: 14px; }
 .crop-cv { display: block; border: 1px solid var(--line); border-radius: 14px; background: #0b1030; cursor: grab; touch-action: none; }
 .crop-cv:active { cursor: grabbing; }
@@ -590,7 +590,7 @@ dialog.crop-dlg { width: min(540px, 94vw); }
 .item.has-unread .item-text small { color: var(--text); }
 
 /* =====================  abonnementen vergelijken  ===================== */
-dialog.plans { width: min(780px, 96vw); }
+dialog.plans { width: min(780px, calc(96 * var(--vw1, 1vw))); }
 .plan-status { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft, rgba(255, 255, 255, .06)); font-size: 14px; }
 .plan-status.ok   { border-color: color-mix(in srgb, var(--on) 60%, transparent); }
 .plan-status.pend { border-color: color-mix(in srgb, var(--idle) 60%, transparent); }
@@ -772,7 +772,7 @@ dialog.plans { width: min(780px, 96vw); }
 .rpick-more svg { width: 20px; height: 20px; }
 .rpick-more:hover, .rpick-more:focus-visible { color: var(--text, #fff); transform: none; background: var(--soft-h, var(--soft)); }
 /* v1.2.2: de volledige emojikiezer voor reacties (plusje in de balk) zweeft los boven de chat */
-.em-pop.rx-pop { position: fixed; bottom: auto; right: auto; z-index: 61; max-width: calc(100vw - 20px); }
+.em-pop.rx-pop { position: fixed; bottom: auto; right: auto; z-index: 61; max-width: calc(calc(100 * var(--vw1, 1vw)) - 20px); }
 
 .older { align-self: center; margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
 
@@ -804,7 +804,7 @@ dialog.plans { width: min(780px, 96vw); }
 .top-actions { display: flex; align-items: center; gap: 12px; }
 .admin-btn { position: relative; padding: 10px 16px; font-weight: 700; }
 .admin-btn .unread { position: absolute; top: -8px; right: -8px; }
-dialog.admin { width: min(860px, 96vw); }
+dialog.admin { width: min(860px, calc(96 * var(--vw1, 1vw))); }
 .adm-tabs { display: flex; gap: 6px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft, rgba(255, 255, 255, .05)); }
 .adm-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 700; transition: background .15s, color .15s; }
 .adm-tab:hover { color: var(--text); }
@@ -842,8 +842,8 @@ dialog.admin { width: min(860px, 96vw); }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 button, a, summary, label, select { touch-action: manipulation; }
-.app { height: var(--app-h, 100dvh); }
-.auth { padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.app { height: var(--app-h, calc(100 * var(--vh1, 1dvh))); }
+.auth { padding-top: max(20px, var(--sat, env(safe-area-inset-top, 0px))); padding-bottom: max(20px, var(--sab, env(safe-area-inset-bottom, 0px))); }
 
 /* app installeren / pushmeldingen (Instellingen -> App) */
 .app-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -854,7 +854,7 @@ button, a, summary, label, select { touch-action: manipulation; }
 
 @media (max-width: 800px) {
   /* nooit breder dan het scherm: dit was de reden dat je moest uitzoomen */
-  html, body { max-width: 100vw; overflow-x: hidden; }
+  html, body { max-width: calc(100 * var(--vw1, 1vw)); overflow-x: hidden; }
   .app, .sidebar, .main, .pane, .panel { min-width: 0; }
 
   /* inputs op 16px: anders zoomt iOS bij het aantikken in */
@@ -866,7 +866,7 @@ button, a, summary, label, select { touch-action: manipulation; }
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas: "top" "content" "nav";
     gap: 8px;
-    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    padding: calc(8px + var(--sat, env(safe-area-inset-top, 0px))) calc(8px + var(--sar, env(safe-area-inset-right, 0px))) calc(8px + var(--sab, env(safe-area-inset-bottom, 0px))) calc(8px + var(--sal, env(safe-area-inset-left, 0px)));
   }
   .topbar { display: contents; }
   .top-actions, .tabs {
@@ -919,14 +919,14 @@ button, a, summary, label, select { touch-action: manipulation; }
   .sub-row .row-actions select.inp { min-width: 0; flex: 1; }
 
   /* toasts bovenin zodat ze niet achter de onderbalk zitten */
-  #toasts { left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
+  #toasts { left: 12px; right: 12px; top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); bottom: auto; }
   .toast { max-width: none; }
 
   .ctx { min-width: 220px; }
   .ctx-i { padding: 13px 14px; }
   .rpick-b { font-size: 21px; padding: 7px 5px; }
   .rpick-more { width: 36px; }
-  .rpick { max-width: calc(100vw - 16px); gap: 1px; }
+  .rpick { max-width: calc(calc(100 * var(--vw1, 1vw)) - 16px); gap: 1px; }
 }
 
 @media (max-width: 380px) {
@@ -945,7 +945,7 @@ button, a, summary, label, select { touch-action: manipulation; }
 
 @media (max-width: 800px) {
   /* de app volgt het zichtbare vak (ook als iOS dat bij het toetsenbord verschuift) */
-  .app { position: fixed; left: 0; right: 0; top: var(--app-top, 0px); height: var(--app-h, 100dvh); width: auto; }
+  .app { position: fixed; left: 0; right: 0; top: var(--app-top, 0px); height: var(--app-h, calc(100 * var(--vh1, 1dvh))); width: auto; }
   /* toetsenbord open: de onderrand van het scherm (home-balk) telt niet meer mee, dus geen gat */
   html[data-kb="1"] .app { padding-bottom: 0; }
   html[data-kb="1"] .composer { padding-bottom: 6px; }
@@ -957,7 +957,7 @@ html, body { touch-action: pan-x pan-y; }
 /* iOS kent geen "background-attachment: fixed": de achtergrond zit daarom in een vast element */
 html body { background: #050816 !important; }
 body::after {
-  content: ""; position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -2; pointer-events: none;
+  content: ""; position: fixed; left: 0; top: 0; width: 100%; height: calc(100 * var(--vh1, 1vh)); height: calc(100 * var(--vh1, 1lvh)); z-index: -2; pointer-events: none;
   background: url(assets/hero-background.svg) center / cover no-repeat;
 }
 :root[data-bg="aurora"] body::after { background-image: url(assets/bg-aurora.svg); }
@@ -992,7 +992,7 @@ body::after {
 }
 /* alleen als geïnstalleerde app: ruimte voor de notch en de home-balk */
 @media (max-width: 800px) and (display-mode: standalone) {
-  .app { padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
+  .app { padding: calc(8px + var(--sat, env(safe-area-inset-top, 0px))) calc(8px + var(--sar, env(safe-area-inset-right, 0px))) calc(8px + var(--sab, env(safe-area-inset-bottom, 0px))) calc(8px + var(--sal, env(safe-area-inset-left, 0px))); }
   html[data-kb="1"] .app { padding-bottom: 0; }
 }
 
@@ -1002,7 +1002,7 @@ body::after {
   /* in een chat loopt het paneel door tot onderaan; alleen de typbalk blijft boven de home-balk */
   .app[data-chat="1"] { padding-bottom: 0; }
   .app[data-chat="1"] .main { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .app[data-chat="1"] .composer { padding-bottom: calc(env(safe-area-inset-bottom, 0px) * .6 + 8px); }
+  .app[data-chat="1"] .composer { padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) * .6 + 8px); }
   html[data-kb="1"] .app[data-chat="1"] .composer { padding-bottom: 6px; }
 }
 
@@ -1053,7 +1053,7 @@ body::after {
   display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
   background: linear-gradient(135deg, #7c5cff, #c24dff); color: #fff;
 }
-dialog.bgs { width: min(640px, 94vw); }
+dialog.bgs { width: min(640px, calc(94 * var(--vw1, 1vw))); }
 .bgp-group { margin-bottom: 18px; }
 .bgp-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 700; font-size: 15px; }
 .bgp-head img { width: 22px; height: 22px; }
@@ -1119,9 +1119,9 @@ dialog.bgs { width: min(640px, 94vw); }
 .mn-opt small { color: var(--muted); }
 
 /* serverinstellingen */
-dialog.srvset { width: min(640px, 96vw); }
+dialog.srvset { width: min(640px, calc(96 * var(--vw1, 1vw))); }
 .ss-seg { margin-bottom: 14px; }
-.ss-body { max-height: 56vh; overflow: auto; padding: 0 2px 4px; }
+.ss-body { max-height: calc(56 * var(--vh1, 1vh)); overflow: auto; padding: 0 2px 4px; }
 .ss-body select.inp, .ss-body .inp { margin-bottom: 10px; }
 .ss-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ss-col { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px; }
@@ -1138,7 +1138,7 @@ dialog.srvset { width: min(640px, 96vw); }
 .ss-sw.on { border-color: var(--text); }
 .ss-mlist { max-height: none; }
 button.danger, .ghost.danger { color: #ff7a8a; border-color: rgba(255, 77, 94, .5); }
-@media (max-width: 560px) { .srv-rail { gap: 6px; } dialog.srvset { width: 98vw; } }
+@media (max-width: 560px) { .srv-rail { gap: 6px; } dialog.srvset { width: calc(98 * var(--vw1, 1vw)); } }
 
 /* =====================  ongelezen in servers (Discord-stijl)  =====================
    Wit randje aan de zijkant = ongelezen kanaal / server met ongelezen berichten. Rode teller = vermeldingen. */
@@ -1232,9 +1232,9 @@ button.danger, .ghost.danger { color: #ff7a8a; border-color: rgba(255, 77, 94, .
 .cap { padding: 6px 8px 3px; }
 .chat-img { display: block; width: auto; height: auto; max-width: min(100%, 440px); max-height: 380px; border-radius: 11px; cursor: zoom-in; object-fit: contain; background: rgba(0, 0, 0, .25); }
 .img-bad { display: block; padding: 14px 18px; color: var(--muted); }
-dialog.lightbox .dlg-in { max-width: min(94vw, 1100px); }
-dialog.lightbox { max-width: 96vw; }
-.lb-img { display: block; max-width: 100%; max-height: 78vh; margin: 0 auto; border-radius: 10px; }
+dialog.lightbox .dlg-in { max-width: min(calc(94 * var(--vw1, 1vw)), 1100px); }
+dialog.lightbox { max-width: calc(96 * var(--vw1, 1vw)); }
+.lb-img { display: block; max-width: 100%; max-height: calc(78 * var(--vh1, 1vh)); margin: 0 auto; border-radius: 10px; }
 .lb-prev { display: block; max-width: 100%; max-height: 300px; margin: 8px auto 12px; border-radius: 10px; }
 .lnk-btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 
@@ -1266,15 +1266,15 @@ dialog.lightbox { max-width: 96vw; }
 .auth-agree a, .auth-legal a, .cookie-card a, .set-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .auth-legal { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
 
-.cookie-wrap { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: flex-end; justify-content: center; padding: 18px; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: rgba(2, 4, 14, .66); backdrop-filter: blur(5px); }
+.cookie-wrap { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: flex-end; justify-content: center; padding: 18px; padding-bottom: max(18px, var(--sab, env(safe-area-inset-bottom, 0px))); background: rgba(2, 4, 14, .66); backdrop-filter: blur(5px); }
 .cookie-card { width: min(520px, 100%); padding: 22px 24px; animation: rise .35s ease both; }
 .cookie-card h3 { margin: 0 0 8px; font-size: 20px; }
 .cookie-card p { margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: var(--muted); }
 .cookie-acts { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 
-dialog.legal-dlg { width: min(680px, 96vw); }
+dialog.legal-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
 .legal-tabs { margin-bottom: 14px; flex-wrap: wrap; }
-.legal-body { max-height: min(56dvh, 520px); overflow: auto; padding-right: 6px; }
+.legal-body { max-height: min(calc(56 * var(--vh1, 1dvh)), 520px); overflow: auto; padding-right: 6px; }
 .legal-text h3 { margin: 0 0 4px; font-size: 20px; }
 .legal-text h4 { margin: 18px 0 6px; font-size: 15px; }
 .legal-text p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
@@ -1328,7 +1328,7 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 .stk-wrap { max-width: 760px; }
 .stk-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .stk-fl.big { width: 36px; height: 45px; filter: drop-shadow(0 4px 12px rgba(255, 90, 60, .5)); }
-.stk-logo { margin: 0; font: 800 clamp(28px, 5vw, 38px)/1 'Syne', var(--font); letter-spacing: -.01em; text-transform: uppercase; }
+.stk-logo { margin: 0; font: 800 clamp(28px, calc(5 * var(--vw1, 1vw)), 38px)/1 'Syne', var(--font); letter-spacing: -.01em; text-transform: uppercase; }
 .stk-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .stk-restores { padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #ff9a55; border: 1px solid rgba(255, 154, 85, .45); background: rgba(255, 122, 47, .12); }
 .stk-sub { margin: 8px 0 18px; font-size: 14px; color: var(--muted); }
@@ -1409,7 +1409,7 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 .stk-chat.new:hover, .stk-chat.again:hover { filter: brightness(1.1); }
 
 /* reageren op een streakr */
-.stk-reply { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 14px); background: linear-gradient(transparent, rgba(0, 0, 0, .7) 40%); cursor: default; }
+.stk-reply { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 14px); background: linear-gradient(transparent, rgba(0, 0, 0, .7) 40%); cursor: default; }
 .stk-reply-in { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .42); color: #fff; font: 500 15px var(--font); outline: none; }
 .stk-reply-in::placeholder { color: rgba(255, 255, 255, .75); }
 .stk-reply-in:focus { border-color: #fff; background: rgba(0, 0, 0, .6); }
@@ -1430,7 +1430,7 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 /* camera, bewerken en versturen (schermvullend) */
 .stk-cam, .stk-view {
   position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; color: #fff; background: #07040f;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); animation: pop .2s ease both;
+  padding: var(--sat, env(safe-area-inset-top, 0px)) 0 var(--sab, env(safe-area-inset-bottom, 0px)); animation: pop .2s ease both;
   --text: #fff; --muted: #cdbbec; --line: rgba(255, 255, 255, .16); --soft-h: rgba(255, 255, 255, .13);
 }
 .stk-cam-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
@@ -1472,12 +1472,12 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 /* een streakr bekijken */
 .stk-view { background: #000; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; padding: 0; }
 .stk-view-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
-.stk-view-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 10px) 14px 26px; background: linear-gradient(rgba(0, 0, 0, .65), transparent); }
+.stk-view-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px) 14px 26px; background: linear-gradient(rgba(0, 0, 0, .65), transparent); }
 .stk-timer { height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .28); }
 .stk-bar { display: block; width: 100%; height: 100%; background: #fff; transform-origin: left center; animation: stkTimer linear forwards; }
 .stk-view-who { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .stk-view-who small { flex: 1; opacity: .8; }
-.stk-view-hint { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 16px); margin: 0; text-align: center; font-size: 13px; opacity: .6; }
+.stk-view-hint { position: absolute; left: 0; right: 0; bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 16px); margin: 0; text-align: center; font-size: 13px; opacity: .6; }
 
 /* pc: screenshot i.p.v. camera */
 .stk-desk { flex: 1; min-height: 0; display: grid; place-items: center; padding: 20px; }
@@ -1512,7 +1512,7 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 .rcpt.who-t { cursor: default; border-radius: 8px; padding: 1px 4px; }
 .rcpt.who-t:hover, .rcpt.who-t:focus-visible { background: var(--soft-h, rgba(255, 255, 255, .1)); color: var(--text); }
 .who {
-  position: fixed; z-index: 1100; min-width: 170px; max-width: min(280px, calc(100vw - 16px)); padding: 8px; border: 1px solid var(--line); border-radius: 14px;
+  position: fixed; z-index: 1100; min-width: 170px; max-width: min(280px, calc(calc(100 * var(--vw1, 1vw)) - 16px)); padding: 8px; border: 1px solid var(--line); border-radius: 14px;
   background: rgba(18, 22, 54, .97); backdrop-filter: blur(14px); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); animation: pop .12s ease both;
 }
 :root[data-theme="light"] .who { background: rgba(255, 255, 255, .98); }
@@ -1524,15 +1524,15 @@ dialog.legal-dlg { width: min(680px, 96vw); }
 
 /* foto-viewer (Infinitum+) */
 .lb-plus { margin: 8px 2px 0; text-align: center; }
-dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
-.lbx-stage { position: relative; height: min(72vh, 780px); overflow: hidden; border-radius: 12px; background: rgba(0, 0, 0, .4); touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+dialog.lbx { width: min(calc(94 * var(--vw1, 1vw)), 1100px); max-width: calc(96 * var(--vw1, 1vw)); }
+.lbx-stage { position: relative; height: min(calc(72 * var(--vh1, 1vh)), 780px); overflow: hidden; border-radius: 12px; background: rgba(0, 0, 0, .4); touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
 .lbx-stage.zoomed { cursor: grab; }
 .lbx-stage.zoomed.grabbing { cursor: grabbing; }
 .lbx-img { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
 .lbx-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .lbx-bar .grow { flex: 1; }
 .lbx-z { min-width: 46px; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
-@media (max-width: 800px) { .lbx-stage { height: 64vh; } }
+@media (max-width: 800px) { .lbx-stage { height: calc(64 * var(--vh1, 1vh)); } }
 
 /* admin: ⋮-knop naast Toepassen */
 .more-btn { flex: none; }
@@ -1540,7 +1540,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 /* ===== emoji: knop naast de fotoknop, kiezer en :naam-aanvulling ===== */
 .composer { position: relative; }
 .composer .emoji-btn.on { background: rgba(124, 92, 255, .35); color: var(--text); }
-.em-pop { position: absolute; left: 16px; bottom: calc(100% - 4px); z-index: 30; width: 360px; max-width: calc(100% - 32px); height: 400px; max-height: 62vh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #0e1233; box-shadow: 0 16px 44px rgba(0, 0, 0, .55); animation: rise .16s ease both; }
+.em-pop { position: absolute; left: 16px; bottom: calc(100% - 4px); z-index: 30; width: 360px; max-width: calc(100% - 32px); height: 400px; max-height: calc(62 * var(--vh1, 1vh)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #0e1233; box-shadow: 0 16px 44px rgba(0, 0, 0, .55); animation: rise .16s ease both; }
 .em-pop[hidden] { display: none; }
 :root[data-theme="light"] .em-pop { background: #fff; box-shadow: 0 16px 44px rgba(40, 40, 110, .3); }
 .em-top { flex: none; padding: 10px 10px 6px; }
@@ -1575,7 +1575,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
   .composer { gap: 8px; }
   .composer .attach { width: 42px; height: 42px; }
   .composer .attach svg { width: 21px; height: 21px; }
-  .em-pop { left: 10px; right: 10px; width: auto; max-width: none; height: min(380px, 52vh); height: clamp(250px, 48dvh, 380px); }
+  .em-pop { left: 10px; right: 10px; width: auto; max-width: none; height: min(380px, calc(52 * var(--vh1, 1vh))); height: clamp(250px, calc(48 * var(--vh1, 1dvh)), 380px); }
 }
 
 /* alleen-emoji berichten: iets groter, zonder harde bubbel-opvulling */
@@ -1616,7 +1616,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 
 /* ---------- bellen (v0.19) ---------- */
 .call-card {
-  position: fixed; z-index: 900; right: 18px; top: 18px; width: min(380px, calc(100vw - 24px));
+  position: fixed; z-index: 900; right: 18px; top: 18px; width: min(380px, calc(calc(100 * var(--vw1, 1vw)) - 24px));
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px;
   border: 1px solid var(--line); background: rgba(14, 18, 44, .97); box-shadow: 0 20px 50px -14px rgba(0, 0, 0, .8);
   animation: pop .25s ease both;
@@ -1644,12 +1644,12 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .call-b.share.on { background: #3b82f6; color: #fff; }
 .call-card { flex-wrap: wrap; }
 .call-vid { display: none; flex: 1 0 100%; border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; }
-.call-vid video { display: block; width: 100%; max-height: 50vh; object-fit: contain; background: #000; }
-.call-card.has-video { width: min(560px, calc(100vw - 24px)); }
+.call-vid video { display: block; width: 100%; max-height: calc(50 * var(--vh1, 1vh)); object-fit: contain; background: #000; }
+.call-card.has-video { width: min(560px, calc(calc(100 * var(--vw1, 1vw)) - 24px)); }
 .call-card.has-video .call-vid { display: block; }
 .call-btn[hidden] { display: none !important; }
 @media (max-width: 800px) {
-  .call-card { left: 12px; right: 12px; width: auto; top: calc(10px + env(safe-area-inset-top)); }
+  .call-card { left: 12px; right: 12px; width: auto; top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); }
 }
 @media (prefers-reduced-motion: reduce) { .call-card[data-st="incoming"] { animation: none; } }
 
@@ -1661,7 +1661,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .call-card button { cursor: pointer; }
 .call-b.pip.on { background: #fff; color: #111; }
 .call-card.in-pip {
-  position: static; width: 100%; max-width: none; box-sizing: border-box; min-height: 100vh; margin: 0;
+  position: static; width: 100%; max-width: none; box-sizing: border-box; min-height: calc(100 * var(--vh1, 1vh)); margin: 0;
   border: 0; border-radius: 0; box-shadow: none; animation: none; align-content: center; background: var(--bg, rgba(14, 18, 44, 1));
 }
 .voice-card.in-pip { cursor: default; touch-action: auto; }
@@ -1669,7 +1669,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .call-vid-tabs { flex: 1 0 100%; justify-content: flex-start; }
 .pip-grow { display: none; flex: 1 0 100%; border: 0; border-radius: 10px; padding: 8px 10px; background: #3b82f6; color: #fff; font: inherit; font-size: 13px; }
 .call-card.in-pip.needs-grow .pip-grow { display: block; }
-.call-card.in-pip .call-vid video { max-height: calc(100vh - 100px); }
+.call-card.in-pip .call-vid video { max-height: calc(calc(100 * var(--vh1, 1vh)) - 100px); }
 
 /* ---------- spraakkanalen (v0.20) ---------- */
 .vside { display: grid; gap: 2px; margin: 0 8px 6px 34px; }
@@ -1715,7 +1715,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vr-tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .vr-tabs .on { background: #3b82f6; color: #fff; }
 .vr-vid { width: 100%; border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; }
-.vr-vid video { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #000; }
+.vr-vid video { display: block; width: 100%; max-height: calc(62 * var(--vh1, 1vh)); object-fit: contain; background: #000; }
 .vr-acts .on { background: #3b82f6; color: #fff; }
 .vr-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center; }
 .vr-acts button { display: inline-flex; align-items: center; gap: 8px; }
@@ -1763,7 +1763,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vr-streams.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 .vr-streams.grid.compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 6px; }
 .vr-streams.grid.one { grid-template-columns: minmax(0, 1fr); }
-.vr-streams.grid.one .vr-s, .vr-streams.focus .vr-s.big { width: min(100%, calc(62vh * 16 / 9)); margin-inline: auto; }
+.vr-streams.grid.one .vr-s, .vr-streams.focus .vr-s.big { width: min(100%, calc(calc(62 * var(--vh1, 1vh)) * 16 / 9)); margin-inline: auto; }
 .vr-streams.compact.grid.one .vr-s, .vr-streams.compact.focus .vr-s.big { width: 100%; }
 .vr-streams.focus { display: grid; gap: 10px; }
 .vr-streams.focus.compact { gap: 6px; }
@@ -1789,7 +1789,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vr-fsb { display: inline-flex; align-items: center; gap: 6px; }
 .vr-fsb svg { width: 15px; height: 15px; }
 .vr-multi:fullscreen,
-.vr-multi.pfs { background: #000; width: 100vw; height: 100vh; overflow: hidden; }
+.vr-multi.pfs { background: #000; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1vh)); overflow: hidden; }
 .vr-multi:fullscreen > .vr-content,
 .vr-multi.pfs > .vr-content { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding: 10px; }
 .vr-multi:fullscreen .vr-bar,
@@ -1811,7 +1811,7 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vr-multi:fullscreen .vr-streams.focus .vr-s.big,
 .vr-multi.pfs .vr-streams.focus .vr-s.big { width: 100%; height: 100%; aspect-ratio: auto; margin: 0; min-height: 0; cursor: zoom-out; }
 .vr-multi:fullscreen .vr-strip .vr-s,
-.vr-multi.pfs .vr-strip .vr-s { flex: 0 0 auto; height: 16vh; aspect-ratio: 16 / 9; }
+.vr-multi.pfs .vr-strip .vr-s { flex: 0 0 auto; height: calc(16 * var(--vh1, 1vh)); aspect-ratio: 16 / 9; }
 .vr-multi:fullscreen .vr-s,
 .vr-multi.pfs .vr-s { cursor: pointer; }
 /* de kaart staat in fullscreen boven de streams en blijft versleepbaar */
@@ -1820,10 +1820,10 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .call-fsbox > .call-card { z-index: 1100; }
 .vr-multi:fullscreen > .call-card.has-video,
 .vr-multi.pfs > .call-card.has-video,
-.call-fsbox > .call-card.has-video { width: min(380px, calc(100vw - 24px)); }
+.call-fsbox > .call-card.has-video { width: min(380px, calc(calc(100 * var(--vw1, 1vw)) - 24px)); }
 .call-fsbox { display: none; }
 .call-fsbox:fullscreen,
-.call-fsbox.pfs { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; background: #000; }
+.call-fsbox.pfs { display: flex; align-items: center; justify-content: center; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1vh)); background: #000; }
 .call-fsbox:fullscreen > video,
 .call-fsbox.pfs > video { width: 100%; height: 100%; max-height: none; object-fit: contain; background: #000; cursor: zoom-out; }
 .call-fs-x { position: absolute; left: 12px; top: 12px; z-index: 1000; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; }
@@ -1860,10 +1860,10 @@ dialog.lbx { width: min(94vw, 1100px); max-width: 96vw; }
 .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams { flex: 1 1 0; min-height: 0; width: 100%; container-type: size; }
 .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.grid { gap: 8px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr)); }
 .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.grid .vr-s { width: 100%; height: 100%; aspect-ratio: auto; margin: 0; }
-.vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.grid.one .vr-s { width: min(100%, calc((100vh - 260px) * 16 / 9)); width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; justify-self: center; align-self: center; }
+.vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.grid.one .vr-s { width: min(100%, calc((calc(100 * var(--vh1, 1vh)) - 260px) * 16 / 9)); width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; justify-self: center; align-self: center; }
 .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.focus { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
 .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.focus .vr-s.big { width: 100%; height: 100%; aspect-ratio: auto; margin: 0; min-height: 0; }
-.vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-strip .vr-s { flex: 0 0 auto; height: clamp(56px, 13vh, 110px); aspect-ratio: 16 / 9; }
+.vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-strip .vr-s { flex: 0 0 auto; height: clamp(56px, calc(13 * var(--vh1, 1vh)), 110px); aspect-ratio: 16 / 9; }
 @media (max-width: 640px) {
   .vroom.has-streams { padding: 8px 10px 10px; }
   .vroom.has-streams .vr-multi:not(:fullscreen):not(.pfs) .vr-streams.grid:not(.one) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
@@ -1977,12 +1977,12 @@ html.has-pfs .main { z-index: 1000; }
   position: fixed; inset: 0; z-index: 1000; width: auto; height: auto; max-height: none; margin: 0; border-radius: 0; background: #000; overflow: hidden;
 }
 .vr-multi.pfs { width: 100%; height: 100%; }
-.vr-multi.pfs > .vr-content { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+.vr-multi.pfs > .vr-content { padding-top: var(--sat, env(safe-area-inset-top, 0px)); padding-bottom: var(--sab, env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
 .call-card .call-vid.pfs { display: block; cursor: zoom-out; }
 .call-card .call-vid.pfs video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; }
 .call-card .call-vid.pfs .vr-s-cap { opacity: 1; z-index: 2; padding: 28px 14px 14px; }
 .call-card .call-vid.pfs .vr-s-b { width: 34px; height: 34px; }
-.vr-multi.pfs > .vr-content > .vr-bar { padding-top: calc(10px + env(safe-area-inset-top)); }
+.vr-multi.pfs > .vr-content > .vr-bar { padding-top: calc(10px + var(--sat, env(safe-area-inset-top, 0px))); }
 
 /* pop-outvenster: de kaart past in het venster en alleen de streams scrollen niet weg */
 .call-card.in-pip { padding: 12px; }
@@ -2009,11 +2009,11 @@ html.has-pfs .main { z-index: 1000; }
   .vroom { padding-left: 12px; padding-right: 12px; }
   .vr-acts { gap: 8px; }
   .vr-acts button { padding-left: 14px; padding-right: 14px; min-height: 44px; }
-  .vr-multi.pfs > .call-card, .call-fsbox.pfs > .call-card, .vr-multi:fullscreen > .call-card, .call-fsbox:fullscreen > .call-card { top: calc(64px + env(safe-area-inset-top)); }   /* onder de bovenbalk, boven de streams */
+  .vr-multi.pfs > .call-card, .call-fsbox.pfs > .call-card, .vr-multi:fullscreen > .call-card, .call-fsbox:fullscreen > .call-card { top: calc(64px + var(--sat, env(safe-area-inset-top, 0px))); }   /* onder de bovenbalk, boven de streams */
 }
 /* telefoon in liggende stand, of een heel laag scherm: de balk en kaart nemen weinig plek in */
 @media (max-height: 480px) {
-  .vr-multi.pfs > .call-card, .call-fsbox.pfs > .call-card { width: min(380px, 60vw); left: 12px; right: auto; }
+  .vr-multi.pfs > .call-card, .call-fsbox.pfs > .call-card { width: min(380px, calc(60 * var(--vw1, 1vw))); left: 12px; right: auto; }
   .vr-s-cap { padding-top: 14px; }
 }
 
@@ -2036,7 +2036,7 @@ html.has-pfs .main { z-index: 1000; }
 /* =====================  v0.33: stream beheren tijdens volledig scherm  =====================
    Het paneel staat nu IN het fullscreen-element (anders lag het erachter). Compact, rechtsboven, geen donkere sluier:
    de stream blijft zichtbaar en loopt gewoon door; klikken ernaast sluit het paneel. */
-.shq-back.in-fs { z-index: 1200; background: transparent; place-items: start end; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; cursor: default; }
+.shq-back.in-fs { z-index: 1200; background: transparent; place-items: start end; padding: calc(12px + var(--sat, env(safe-area-inset-top, 0px))) 12px 12px; cursor: default; }
 .shq-back.in-fs .shq { width: min(340px, 100%); max-height: calc(100% - 24px); overflow: auto; padding: 14px; gap: 8px; animation: pop .18s ease both; }
 .shq-back.in-fs .shq h3 { font-size: 15px; }
 .shq-back.in-fs .shq-opt { padding: 9px 12px; }
@@ -2044,7 +2044,7 @@ html.has-pfs .main { z-index: 1000; }
 .shq-back.in-fs .shq-src { padding: 8px 10px; }
 @media (max-width: 640px) { .shq-back.in-fs { place-items: end center; } .shq-back.in-fs .shq { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .shq-back.in-fs .shq { animation: none; } }
-.toast.in-fs { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 1300; pointer-events: none; }
+.toast.in-fs { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--sab, env(safe-area-inset-bottom, 0px))); z-index: 1300; pointer-events: none; }
 
 /* =====================  v0.33: modus-label (Scherp / Vloeiend) op de stream van een ander  =====================
    Klein en rustig, linksboven op het streamvlak. Blijft ook in volledig scherm staan (dan iets lager, onder de balk, en bij
@@ -2125,11 +2125,11 @@ html.has-pfs .main { z-index: 1000; }
 :root[data-theme="light"] .lfm-msg.good { color: #14804a; }
 
 /* melding bij het eerste bezoek */
-.lfm-card { position: fixed; z-index: 900; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 36px)); padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease both; }
+.lfm-card { position: fixed; z-index: 900; right: 18px; bottom: 18px; width: min(360px, calc(calc(100 * var(--vw1, 1vw)) - 36px)); padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease both; }
 .lfm-card-t { display: flex; flex-direction: column; gap: 4px; }
 .lfm-card-t small { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .lfm-card-a { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-@media (max-width: 800px) { .lfm-card { right: 12px; left: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); } }
+@media (max-width: 800px) { .lfm-card { right: 12px; left: 12px; width: auto; bottom: max(12px, var(--sab, env(safe-area-inset-bottom, 0px))); } }
 
 /* handleiding */
 
@@ -2156,7 +2156,7 @@ html.has-pfs .main { z-index: 1000; }
 .call-card .call-vid.pfs > .cm { --cm-l: 12px; --cm-t: 10px; z-index: 3; }
 @media (prefers-reduced-motion: reduce) { .cm { transition: none; } }
 
-.cm-pop { position: fixed; z-index: 3000; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 14px; color: var(--text); background: #1a1d3d; border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+.cm-pop { position: fixed; z-index: 3000; width: 280px; max-width: calc(calc(100 * var(--vw1, 1vw)) - 16px); padding: 6px; border-radius: 14px; color: var(--text); background: #1a1d3d; border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
 :root[data-theme="light"] .cm-pop { background: #fff; box-shadow: 0 12px 32px rgba(24, 30, 90, .22); }
 
 /* icoontjes van Spotify, Apple Music, SoundCloud, YouTube enz. */
@@ -2254,7 +2254,7 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .lg-panes { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 440px; }
 .lg-ta.inp { width: 100%; min-height: 440px; height: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 14.5px; line-height: 1.65; resize: none; padding: 18px; box-shadow: none; }
 .lg-ta.inp:focus { box-shadow: inset 0 0 0 2px rgba(124, 92, 255, .6); }
-.lg-prev { display: none; min-width: 0; padding: 18px; background: var(--card); max-height: 70dvh; overflow: auto; }
+.lg-prev { display: none; min-width: 0; padding: 18px; background: var(--card); max-height: calc(70 * var(--vh1, 1dvh)); overflow: auto; }
 .lg-prev-lbl { margin-bottom: 12px; font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .lg-paper { padding: 22px 24px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
 .lg[data-mode="write"] .lg-ta { display: block; }
@@ -2355,7 +2355,7 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .spa-evq .qst-h { margin: 0; }
 
 /* ---------- Account wissen ---------- */
-dialog.du-dlg { width: min(680px, 96vw); }
+dialog.du-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
 .du { display: flex; flex-direction: column; gap: 14px; }
 .du-head { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .du-head .item-text b { font-size: 17px; } .du-head .mono { color: var(--muted); }
@@ -2365,7 +2365,7 @@ dialog.du-dlg { width: min(680px, 96vw); }
 .du-bar i { display: block; width: 3%; height: 100%; border-radius: 10px; background: linear-gradient(90deg, var(--p), var(--k)); background-size: 200% 100%; animation: du-flow 1.4s linear infinite; transition: width .4s ease; }
 @keyframes du-flow { to { background-position: -200% 0; } }
 .du-bar-l { font-size: 13.5px; color: var(--muted); }
-.du-cats { display: flex; flex-direction: column; gap: 8px; max-height: min(42dvh, 400px); overflow: auto; padding-right: 4px; }
+.du-cats { display: flex; flex-direction: column; gap: 8px; max-height: min(calc(42 * var(--vh1, 1dvh)), 400px); overflow: auto; padding-right: 4px; }
 .du-cat { display: flex; gap: 12px; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
 .du-cat.empty { opacity: .55; }
 .du-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: var(--soft-h); } .du-ic.sm { width: 26px; height: 26px; border-radius: 8px; } .du-ic.sm svg { width: 15px; height: 15px; }
@@ -2409,7 +2409,7 @@ a.ghost.sm { color: var(--text); }
 /* =====================  v1.0: welkomstvideo  ===================== */
 .intro-wrap { position: fixed; inset: 0; z-index: 10000; background: #05060d; display: flex; flex-direction: column; }
 .intro-frame { flex: 1 1 auto; width: 100%; border: 0; background: #05060d; }
-.intro-close { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 4px 24px rgba(0, 0, 0, .5); }
+.intro-close { position: absolute; right: 16px; bottom: calc(16px + var(--sab, env(safe-area-inset-bottom, 0px))); box-shadow: 0 4px 24px rgba(0, 0, 0, .5); }
 .intro-lbl { display: grid; gap: 4px; margin: 10px 0; }
 .intro-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 
@@ -2605,7 +2605,7 @@ select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding
 .pb-ic { width: 18px; height: 18px; padding: 3px; box-sizing: border-box; border-radius: 6px; background: #16161a; flex: none; }
 
 /* ---------- v1.0.55: pincode voor Admin ---------- */
-.pin-wrap { display: flex; justify-content: center; padding: 6vh 0 0; }
+.pin-wrap { display: flex; justify-content: center; padding: calc(6 * var(--vh1, 1vh)) 0 0; }
 .pin-card { width: min(380px, 100%); padding: 30px 26px 24px; text-align: center; animation: pop .3s ease both; }
 .pin-card h3 { margin: 14px 0 4px; font-size: 22px; }
 .pin-card .sub { margin: 0 0 18px; }
@@ -2792,8 +2792,8 @@ a.btn-ok { padding: 9px 14px; }
 .fo-empty .btn-ok { margin-top: 18px; padding: 10px 18px; }
 .fo-empty h2 { margin-top: 10px; }
 /* v1.2.2: nieuw venster voor voorwaarden, privacybeleid en huisregels */
-dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden; }
-.legal-in { display: flex; flex-direction: column; max-height: 92dvh; }
+dialog.legal-dlg { width: min(760px, calc(96 * var(--vw1, 1vw))); max-height: calc(92 * var(--vh1, 1dvh)); overflow: hidden; }
+.legal-in { display: flex; flex-direction: column; max-height: calc(92 * var(--vh1, 1dvh)); }
 .legal-top { display: flex; align-items: center; gap: 12px; padding: 20px 22px 14px; }
 .legal-top h2 { margin: 0; font-size: 19px; font-weight: 800; }
 .legal-x { margin-left: auto; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--muted); font-size: 22px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
@@ -2998,7 +2998,7 @@ dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
 :root[data-theme="light"] .sched-when .inp { color-scheme: light; }
 .sched-sum { margin: 10px 0 0; font-weight: 600; }
 .sched-sum.bad { color: #ff7b8e; }
-.sched-list { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; margin-top: 12px; }
+.sched-list { display: flex; flex-direction: column; gap: 10px; max-height: min(calc(52 * var(--vh1, 1vh)), 460px); overflow-y: auto; margin-top: 12px; }
 .sched-it { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .sched-it.bad { border-color: rgba(255, 77, 94, .45); }
 .sched-when-l { display: flex; align-items: center; gap: 8px; }
@@ -3039,3 +3039,21 @@ dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
 .gif-grid > .em-empty { flex: 1; }
 .gif-foot { flex: none; padding: 6px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-align: right; }
 .chat-img.gif { border-radius: 12px; }
+/* v1.2.3: ideeënkanaal: posts die klaar of afgewezen zijn staan onderaan, onder een scheidingslijn */
+.fo-sep { display: flex; align-items: center; gap: 10px; margin: 8px 2px 2px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.fo-sep::before, .fo-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.fo-card.done { opacity: .72; }
+.fo-card.done:hover, .fo-card.done:focus-visible { opacity: 1; }
+
+/* v1.2.3 iPhone als geïnstalleerde app: minder lege ruimte onder de tabbalk (de tabbalk zit vlak boven de home-balk, zoals in een gewone app) */
+@media (max-width: 800px) and (display-mode: standalone) {
+  .app:not([data-chat="1"]) { padding-bottom: max(8px, calc(var(--sab, env(safe-area-inset-bottom, 0px)) - 14px)); }
+  html[data-kb="1"] .app { padding-bottom: 0; }
+  /* iOS 26-bug (zie fit() in app.js): de app loopt door tot de onderrand van het scherm */
+  html[data-iosgap="1"]:not([data-kb="1"]) .app { top: 0; bottom: auto; height: var(--ios-h); }
+}
+/* v1.2.3: smal scherm of grote GUI-schaal: naam en status in de chatkop op één regel (met … als het niet past), typbalk-tekst niet over twee regels */
+.chat-head .grow { min-width: 0; }
+.chat-head .grow h2, .chat-head .grow small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer .box textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .chat-head { gap: 6px; } .chat-head .icon-btn { flex: none; } }

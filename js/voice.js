@@ -15,6 +15,7 @@
    Scherm delen (net als bij bellen): elke verbinding heeft vanaf het begin een (lege) videoverbinding; het scherm wordt er later alleen
    ingezet (replaceTrack), dus zonder opnieuw te onderhandelen. `sharing` in het aanwezigheidsdocument meldt wie deelt. */
 import { db } from './firebase.js?v=1.0.19';
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.0.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
@@ -654,23 +655,23 @@ export function createVoice(X) {
   function saveCardPos() { try { localStorage.setItem('inf.voiceCardPos', JSON.stringify(cardPos)); } catch {} }
   function placeCard(el) {
     if (!el || !cardPos || el.classList.contains('in-pip')) return;
-    const narrow = innerWidth <= 800;   // telefoon: de kaart is altijd bijna net zo breed als het scherm, je sleept hem alleen omhoog/omlaag
-    el.style.width = narrow ? 'calc(100vw - 24px)' : 'min(380px, calc(100vw - 24px))'; el.style.right = 'auto';
+    const narrow = innerWidth <= 800, vw = zvw(), vh = zvh();   // telefoon: de kaart is altijd bijna net zo breed als het scherm, je sleept hem alleen omhoog/omlaag
+    el.style.width = narrow ? (vw - 24) + 'px' : Math.min(380, vw - 24) + 'px'; el.style.right = 'auto';
     const w = el.offsetWidth || 380, hh = el.offsetHeight || 70;
-    el.style.left = narrow ? '12px' : Math.max(6, Math.min(cardPos.x, innerWidth - w - 6)) + 'px';
-    el.style.top = Math.max(6, Math.min(cardPos.y, innerHeight - hh - 6)) + 'px';
+    el.style.left = narrow ? '12px' : Math.max(6, Math.min(cardPos.x, vw - w - 6)) + 'px';
+    el.style.top = Math.max(6, Math.min(cardPos.y, vh - hh - 6)) + 'px';
   }
   // de kaart kun je overal naartoe slepen (muis of vinger); een klein stukje slepen telt nog als gewone klik
   function dragify(el) {
     let st = null, moved = false;
     el.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || e.target.closest('.call-acts')) return;
-      const r = el.getBoundingClientRect();
-      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, on: false };
+      const r = zrect(el);
+      st = { id: e.pointerId, sx: zp(e.clientX), sy: zp(e.clientY), ox: r.left, oy: r.top, on: false };
     });
     el.addEventListener('pointermove', (e) => {
       if (!st || e.pointerId !== st.id) return;
-      const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      const dx = zp(e.clientX) - st.sx, dy = zp(e.clientY) - st.sy;
       if (!st.on) { if (Math.hypot(dx, dy) < 6) return; st.on = true; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch {} }
       cardPos = { x: st.ox + dx, y: st.oy + dy }; placeCard(el);
     });
@@ -870,9 +871,9 @@ export function createVoice(X) {
     }
     pmenu = h('div', { class: 'ctx ctx-person', role: 'menu', 'aria-label': 'Opties voor ' + p.name }, rows);
     document.body.append(pmenu);
-    const r = pmenu.getBoundingClientRect();
-    pmenu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
-    pmenu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    const r = zrect(pmenu);   // x, y: schermcoördinaten -> app-pixels
+    pmenu.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
+    pmenu.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
     (pmenu.querySelector('.ctx-i') || pmenu.querySelector('input'))?.focus({ preventScroll: true });
     return true;
   }

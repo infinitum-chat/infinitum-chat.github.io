@@ -9,6 +9,7 @@
 
    Lezen: servers/<sid>/channels/<cid>/polls via pb.js (collectie polls, zelfde leesregel als kanaalberichten), en je eigen stemmen
    (collectie pollVotes, alleen je eigen records zijn leesbaar). Schrijven: alleen POST /api/poll (pb_hooks/lib/polls25.js). */
+import { zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createPolls(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot } = D;
@@ -114,7 +115,7 @@ export function createPolls(D) {
     if (open && voted && !p.change) meta.push('je stem staat vast');
     const undo = open && voted && p.change ? h('button', { type: 'button', class: 'linkish', text: 'Stem weghalen', onclick: () => send([]) }) : null;
     const more = manage ? h('button', { type: 'button', class: 'icon-btn poll-more', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor deze poll',
-      onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); } }) : null;
+      onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); menu(r.left, r.bottom + 4); } }) : null;
     const menu = (x, y) => D.openCtx(x, y, [
       open ? { icon: I.lock, label: 'Poll sluiten', run: () => call({ action: 'close', id: p.id }).then(() => toast('De poll is gesloten.')).catch(() => {}) } : null,
       { icon: I.trash, label: 'Poll verwijderen', danger: true, run: () => { if (confirm('Deze poll verwijderen? De stemmen gaan ook weg.')) call({ action: 'delete', id: p.id }).catch(() => {}); } },

@@ -9,6 +9,7 @@
    v1.2.1: reacties op een post die je maakte of waarop je reageerde komen als melding (notifications, type forum). Die tellen mee bij Servers
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
+import { zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;
@@ -199,7 +200,7 @@ export function createForum(D) {
   function postMenu(v, p, inList) {
     const mod = canMod(v), mine = p.uid === me(), items = [];
     if (inList) items.push({ icon: I.comment, label: 'Openen', run: () => { select(p.id); paint(); } });
-    if (!inList) items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = v.el.querySelector('.fo-op')?.getBoundingClientRect(); react(p, null, r ? r.left + 16 : 40, r ? r.bottom - 8 : 120); } });
+    if (!inList) items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = (() => { const e = v.el.querySelector('.fo-op'); return e && zsrect(e); })(); react(p, null, r ? r.left + 16 : 40, r ? r.bottom - 8 : 120); } });
     items.push({ icon: I.copy, label: 'Tekst kopiëren', run: () => copy(p.title + '\n\n' + (p.text || '')) });
     items.push({ icon: I.fwd, label: 'Doorsturen', run: () => D.forward?.(p.title + (p.text ? '\n\n' + p.text : '')) });
     if (mod) items.push({ icon: I.tack, label: p.pinned ? 'Losmaken' : 'Vastzetten', run: () => call({ action: 'pin', id: p.id }).catch(() => {}) });
@@ -216,7 +217,7 @@ export function createForum(D) {
   function commentMenu(v, p, m, x, y) {
     const mod = canMod(v), mine = m.uid === me(), items = [];
     if (canPost(v)) items.push({ icon: I.reply, label: 'Reageren', run: () => startReply(v, p, m) });
-    items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = v.el.querySelector(`.msg[data-fcid="${CSS.escape(m.id)}"] .bubble`)?.getBoundingClientRect(); react(p, m, x ?? r?.left ?? 40, y ?? (r ? r.bottom + 6 : 120)); } });
+    items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = (() => { const e = v.el.querySelector(`.msg[data-fcid="${CSS.escape(m.id)}"] .bubble`); return e && zsrect(e); })(); react(p, m, x ?? r?.left ?? 40, y ?? (r ? r.bottom + 6 : 120)); } });
     items.push({ icon: I.copy, label: 'Bericht kopiëren', run: () => copy(m.text) });
     items.push({ icon: I.fwd, label: 'Doorsturen', run: () => D.forward?.(m.text || '') });
     if (mine && canPost(v)) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(v, p, m) });
@@ -298,8 +299,10 @@ export function createForum(D) {
     const score = (p) => (p.up || 0) - (p.down || 0);
     const by = v.sort === 'top' ? (a, b) => score(b) - score(a) || (b.createdAt || 0) - (a.createdAt || 0)
       : v.sort === 'active' ? (a, b) => (b.lastAt || 0) - (a.lastAt || 0) : (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
-    return list.sort((a, b) => (b.pinned === true) - (a.pinned === true) || by(a, b));
+    // v1.2.3: vastgezet bovenaan; posts die klaar of afgewezen zijn onderaan (daarbinnen dezelfde sortering)
+    return list.sort((a, b) => (b.pinned === true) - (a.pinned === true) || done(a) - done(b) || by(a, b));
   }
+  const done = (p) => (!p.pinned && (p.status === 'klaar' || p.status === 'afgewezen') ? 1 : 0);
 
   function paintList(v) {
     const search = h('input', { class: 'inp fo-search', type: 'search', placeholder: 'Zoek in posts…', 'aria-label': 'Zoek in posts', value: v.q,
@@ -310,11 +313,13 @@ export function createForum(D) {
     const newBtn = canPost(v) ? h('button', { type: 'button', class: 'btn-ok sm fo-newbtn', onclick: () => { select('new'); paint(); } }, h('span', { html: I.plus }), ' Nieuwe post') : null;
     const bar = h('div', { class: 'fo-bar' }, search, sorts, newBtn);
     const list = sorted(v);
-    const cards = list.map(p => {
+    const firstDone = list.findIndex(done);
+    const cards = list.flatMap((p, i) => [i === firstDone && i > 0 ? h('div', { class: 'fo-sep', role: 'separator' }, h('span', { text: 'Klaar en afgewezen' })) : null, card(p)]).filter(Boolean);
+    function card(p) {
       const fresh = isNew(v, p) && p.uid !== me(), nn = notesOf(v.sid, v.cid, p.id).length;
       const go = () => { select(p.id); paint(); };
       const ex = String(p.text || '').replace(/\s+/g, ' ').slice(0, 220);
-      return menuFor(h('article', { class: 'fo-card' + (p.pinned ? ' pinned' : '') + (fresh ? ' new' : ''), tabindex: 0, role: 'link', 'aria-label': p.title,
+      return menuFor(h('article', { class: 'fo-card' + (p.pinned ? ' pinned' : '') + (fresh ? ' new' : '') + (done(p) ? ' done' : ''), tabindex: 0, role: 'link', 'aria-label': p.title,
         onclick: go, onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); go(); } } },
         h('div', { class: 'fo-card-main' },
           h('div', { class: 'fo-card-top' },
@@ -328,7 +333,7 @@ export function createForum(D) {
           h('div', { class: 'fo-meta' }, avatar(p.uid, p.name || '?', 20, true), h('b', { text: p.name || 'Iemand' }), h('span', { text: '· ' + ago(p.createdAt) }))),
         h('div', { class: 'fo-card-acts' }, voteBar(v, p),
           h('span', { class: 'fo-cm', title: `${p.comments || 0} reacties`, 'aria-label': `${p.comments || 0} reacties` }, h('span', { class: 'fo-vic', html: I.comment }), h('b', { text: String(p.comments || 0) })))), () => postMenu(v, p, true));
-    });
+    }
     const empty = !v.primed ? h('p', { class: 'fo-none', text: 'Laden…' })
       : v.err ? h('div', { class: 'empty fo-empty' }, h('span', { class: 'fo-big', html: I.bulb }), h('h2', { text: 'Dit kanaal kon niet laden' }), h('p', { text: v.err }))
       : !v.posts.size ? h('div', { class: 'empty fo-empty' }, h('span', { class: 'fo-big', html: I.bulb }), h('h2', { text: 'Nog geen posts' }),
@@ -422,7 +427,7 @@ export function createForum(D) {
       D.reactionsEl?.(p, saveReact(p, null)),
       h('div', { class: 'fo-op-foot' }, voteBar(v, p, true),
         h('button', { type: 'button', class: 'fo-vote fo-emo', html: I.smile, title: 'Emoji reageren', 'aria-label': 'Emoji reageren op de post',
-          onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); react(p, null, r.left, r.bottom + 6); } }), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }), h('span', { class: 'grow' }), seenChip(p))), () => postMenu(v, p, false));
+          onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); react(p, null, r.left, r.bottom + 6); } }), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }), h('span', { class: 'grow' }), seenChip(p))), () => postMenu(v, p, false));
     const lastMineC = [...v.comments].reverse().find(m => m.uid === me());
     const list = h('div', { class: 'fo-thread msgs', role: 'log', 'aria-live': 'polite' }, body);
     if (!v.cPrimed) list.append(h('p', { class: 'fo-none', text: 'Reacties laden…' }));
@@ -443,7 +448,7 @@ export function createForum(D) {
                 h('b', { text: String(m.replyTo.name || 'Iemand') }), h('span', { class: 'quote-t', text: String(m.replyTo.text || '') })) : null,
               ...rich(m.text), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
             h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
-              onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); react(p, m, r.left, r.bottom + 6); } }),
+              onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); react(p, m, r.left, r.bottom + 6); } }),
             !own && canPost(v) ? h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(v, p, m) }) : null,
             D.reactionsEl?.(m, saveReact(p, m))),
           own && m === lastMineC ? receipt(p, m) : null)), (x, y) => commentMenu(v, p, m, x, y)));
