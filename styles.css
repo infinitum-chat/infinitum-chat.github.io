@@ -2965,3 +2965,14 @@ dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
 .fo-seen:hover { color: var(--text); }
 .fo-seen b { color: var(--text); }
 .fo-seen .rcpt-ic { display: inline-flex; } .fo-seen .rcpt-ic svg { width: 15px; height: 15px; }
+
+/* v1.2.2 pb100: foto en poll achter één plusje in de typbalk */
+.composer .add-btn svg { transition: transform .2s ease; }
+.composer .add-btn.on { background: rgba(124, 92, 255, .25); border-color: rgba(124, 92, 255, .6); }
+.composer .add-btn.on svg { transform: rotate(45deg); }
+.ctx.add-menu { min-width: 190px; }
+.ctx.add-menu .ctx-ic svg { width: 18px; height: 18px; }
+/* ideeënkanaal: emoji-reacties op de post, en de antwoord/bewerk-balk boven de typbalk */
+.fo-emo svg { width: 16px; height: 16px; }
+.fo-op .reacts { margin: 12px 0 0; }
+.fo-post .cbar { margin: 0 14px; }

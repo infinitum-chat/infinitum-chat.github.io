@@ -138,7 +138,7 @@ export function createForum(D) {
     el.addEventListener('contextmenu', (e) => {
       const t = e.target.closest?.('[data-fo-menu]');
       if (!t || !el.contains(t) || e.target.closest('input, textarea, select')) return;
-      const items = MENUS.get(t)?.();
+      const items = MENUS.get(t)?.(e.clientX, e.clientY);
       if (!items?.length) return;
       e.preventDefault(); e.stopPropagation();
       D.openCtx?.(e.clientX, e.clientY, items);
@@ -149,11 +149,46 @@ export function createForum(D) {
       const t = e.target.closest?.('[data-fo-menu]');
       if (!t || e.touches.length !== 1 || e.target.closest('button, a, input, textarea, select')) return;
       const p = e.touches[0]; start = { x: p.clientX, y: p.clientY }; cancel();
-      timer = setTimeout(() => { const items = MENUS.get(t)?.(); if (items?.length) { D.openCtx?.(start.x, start.y, items); fired = Date.now(); navigator.vibrate?.(15); } }, 450);
+      timer = setTimeout(() => { const items = MENUS.get(t)?.(start.x, start.y); if (items?.length) { D.openCtx?.(start.x, start.y, items); fired = Date.now(); navigator.vibrate?.(15); } }, 450);
     }, { passive: true });
     el.addEventListener('touchmove', (e) => { const p = e.touches[0]; if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel(); }, { passive: true });
     el.addEventListener('touchend', (e) => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
     el.addEventListener('touchcancel', cancel, { passive: true });
+  }
+  /* v1.2.2: het ideeënkanaal werkt als de gewone chat: emoji-reacties (ook op de post), antwoorden met citaat, je reactie
+     bewerken, doorsturen, melden en blokkeren; zelfde rechtermuisknopmenu en dezelfde knopjes als je over een bericht gaat. */
+  const obj = (x) => { if (x && typeof x === 'object' && !Array.isArray(x)) return x; try { const j = JSON.parse(x || 'null'); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch { return null; } };
+  const saveReact = (p, m) => (next) => call({ action: 'react', id: p.id, comment: m ? m.id : undefined, reactions: next }).catch(() => {});
+  const react = (p, m, x, y) => D.openReact?.(m || p, x, y, saveReact(p, m));
+  const snip = (t, n = 100) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+  function startReply(v, p, m) {
+    v.edit = null; v.reply = { pid: p.id, id: m.id, name: m.name || 'Iemand', text: snip(m.text) };
+    paint(); setTimeout(() => v.el.querySelector('.fo-post .composer textarea')?.focus(), 0);
+  }
+  function startEdit(v, p, m) {
+    if (m.uid !== me()) return;
+    v.reply = null; v.edit = { pid: p.id, id: m.id, keep: v.draft['c:' + p.id] || '' };
+    v.draft['c:' + p.id] = m.text || '';
+    paint();
+    setTimeout(() => { const ta = v.el.querySelector('.fo-post .composer textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0);
+  }
+  function cancelCompose(v, p) {
+    if (v.edit) v.draft['c:' + p.id] = v.edit.keep || '';
+    v.edit = null; v.reply = null; paint();
+  }
+  // melden: zelfde melding als bij een chatbericht (soort "server"), met de reacties ervoor als context
+  function report(v, p, m) {
+    const list = m ? v.comments : [], i = m ? list.findIndex(x => x.id === m.id) : -1;
+    const before = (m ? list.slice(Math.max(0, i - 3), Math.max(0, i)) : []).map(x => ({ n: String(x.name || 'Iemand').slice(0, 20), t: snip(x.text, 200) }));
+    const t = m ? m : { id: p.id, uid: p.uid, name: p.name, text: p.title + '\n\n' + (p.text || ''), at: p.createdAt };
+    D.report?.({ uid: t.uid, name: t.name, ctx: { kind: 'server', mid: String(t.id), text: String(t.text || '').slice(0, 500), img: '', at: t.at || Date.now(), before,
+      sid: v.sid, sname: String(D.serverName?.(v.sid) || '').slice(0, 40), cid: v.cid, cname: String(v.ch?.name || '').slice(0, 40) } });
+  }
+  function jumpTo(v, id) {
+    const el = v.el.querySelector(`.fo-thread .msg[data-fcid="${CSS.escape(String(id))}"]`);
+    if (!el) { toast('Dat bericht bestaat niet meer.'); return; }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   }
   const copy = (t) => { if (D.copyText) D.copyText(t); else navigator.clipboard?.writeText(String(t || '')); toast('Gekopieerd.'); };
   async function delPost(v, p) {
@@ -164,21 +199,29 @@ export function createForum(D) {
   function postMenu(v, p, inList) {
     const mod = canMod(v), mine = p.uid === me(), items = [];
     if (inList) items.push({ icon: I.comment, label: 'Openen', run: () => { select(p.id); paint(); } });
+    if (!inList) items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = v.el.querySelector('.fo-op')?.getBoundingClientRect(); react(p, null, r ? r.left + 16 : 40, r ? r.bottom - 8 : 120); } });
     items.push({ icon: I.copy, label: 'Tekst kopiëren', run: () => copy(p.title + '\n\n' + (p.text || '')) });
+    items.push({ icon: I.fwd, label: 'Doorsturen', run: () => D.forward?.(p.title + (p.text ? '\n\n' + p.text : '')) });
     if (mod) items.push({ icon: I.tack, label: p.pinned ? 'Losmaken' : 'Vastzetten', run: () => call({ action: 'pin', id: p.id }).catch(() => {}) });
     if (mine || mod) items.push({ icon: I.trash, label: 'Post verwijderen', danger: true, run: () => delPost(v, p) });
+    if (!mine) items.push(...otherItems(v, p, null, p.uid, p.name));
     return items;
   }
-  function commentMenu(v, p, m) {
-    const mod = canMod(v), items = [];
-    if (canPost(v) && m.uid !== me()) items.push({ icon: I.reply, label: 'Antwoorden', run: () => {
-      const ta = v.el.querySelector('.composer textarea'); if (!ta) return;
-      const tag = '@' + (m.name || 'iemand') + ' ';
-      if (!ta.value.startsWith(tag)) ta.value = tag + ta.value;
-      ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
-    } });
+  function otherItems(v, p, m, uid, name) {
+    const out = [{ icon: I.flag, label: m ? 'Bericht melden' : 'Post melden', danger: true, run: () => report(v, p, m) }];
+    if (D.isBlocked) out.push({ icon: I.ban, label: D.isBlocked(uid) ? 'Deblokkeren' : 'Gebruiker blokkeren', danger: !D.isBlocked(uid), run: () => D.block?.(uid, name) });
+    return out;
+  }
+  // zelfde menu als een chatbericht: Reageren, Emoji reageren, Kopiëren, Doorsturen, Bewerken, Verwijderen, Melden, Blokkeren
+  function commentMenu(v, p, m, x, y) {
+    const mod = canMod(v), mine = m.uid === me(), items = [];
+    if (canPost(v)) items.push({ icon: I.reply, label: 'Reageren', run: () => startReply(v, p, m) });
+    items.push({ icon: I.smile, label: 'Emoji reageren', run: () => { const r = v.el.querySelector(`.msg[data-fcid="${CSS.escape(m.id)}"] .bubble`)?.getBoundingClientRect(); react(p, m, x ?? r?.left ?? 40, y ?? (r ? r.bottom + 6 : 120)); } });
     items.push({ icon: I.copy, label: 'Bericht kopiëren', run: () => copy(m.text) });
-    if (m.uid === me() || mod) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => { if (confirm('Deze reactie verwijderen?')) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } });
+    items.push({ icon: I.fwd, label: 'Doorsturen', run: () => D.forward?.(m.text || '') });
+    if (mine && canPost(v)) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(v, p, m) });
+    if (mine || mod) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => { if (confirm('Deze reactie verwijderen?')) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } });
+    if (!mine) items.push(...otherItems(v, p, m, m.uid, m.name));
     return items;
   }
 
@@ -197,7 +240,7 @@ export function createForum(D) {
       if (FO.view !== v) return;
       for (const c of snap.docChanges()) {
         if (c.type === 'removed') v.posts.delete(c.doc.id);
-        else v.posts.set(c.doc.id, { id: c.doc.id, ...c.doc.data() });
+        else { const d = c.doc.data(); v.posts.set(c.doc.id, { id: c.doc.id, ...d, reactions: obj(d.reactions) || {} }); }
       }
       v.primed = true; v.err = '';
       if (v.sel && v.sel !== 'new' && !v.posts.has(v.sel)) { if (v.deleting !== v.sel) toast('Deze post is verwijderd.'); select(null); }
@@ -209,11 +252,11 @@ export function createForum(D) {
   }
   function select(id) {
     const v = FO.view; if (!v) return;
-    v.unsubC?.(); v.unsubC = null; v.comments = []; v.cPrimed = false; v.sel = id || null;
+    v.unsubC?.(); v.unsubC = null; v.comments = []; v.cPrimed = false; v.sel = id || null; v.reply = null; v.edit = null;
     if (!id || id === 'new') return;
     v.unsubC = onSnapshot(query(collection(db, 'servers', v.sid, 'channels', v.cid, 'posts', id, 'comments'), limit(1000)), snap => {
       if (FO.view !== v || v.sel !== id) return;
-      v.comments = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0));
+      v.comments = snap.docs.map(d => { const x = d.data(); return { id: d.id, ...x, reactions: obj(x.reactions) || {}, replyTo: obj(x.replyTo) }; }).sort((a, b) => (a.at || 0) - (b.at || 0));
       v.cPrimed = true;
       paint();
     }, () => {});
@@ -376,7 +419,10 @@ export function createForum(D) {
         h('div', {}, h('b', { text: p.name || 'Iemand' }), h('small', { text: ago(p.createdAt) + (p.pinned ? ' · vastgezet' : '') })), statusChip(p)),
       p.text ? h('div', { class: 'fo-op-text' }, ...rich(p.text)) : null,
       gallery(imagesOf(p)),
-      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }), h('span', { class: 'grow' }), seenChip(p))), () => postMenu(v, p, false));
+      D.reactionsEl?.(p, saveReact(p, null)),
+      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true),
+        h('button', { type: 'button', class: 'fo-vote fo-emo', html: I.smile, title: 'Emoji reageren', 'aria-label': 'Emoji reageren op de post',
+          onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); react(p, null, r.left, r.bottom + 6); } }), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }), h('span', { class: 'grow' }), seenChip(p))), () => postMenu(v, p, false));
     const lastMineC = [...v.comments].reverse().find(m => m.uid === me());
     const list = h('div', { class: 'fo-thread msgs', role: 'log', 'aria-live': 'polite' }, body);
     if (!v.cPrimed) list.append(h('p', { class: 'fo-none', text: 'Reacties laden…' }));
@@ -391,8 +437,16 @@ export function createForum(D) {
         !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
         h('div', { class: 'msg-body' },
           !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), op ? h('span', { class: 'fo-op-tag', text: 'maker' }) : null, h('time', { text: D.tf.format(d) })),
-          h('div', { class: 'bwrap' }, h('div', { class: 'bubble' }, ...rich(m.text))),
-          own && m === lastMineC ? receipt(p, m) : null)), () => commentMenu(v, p, m)));
+          h('div', { class: 'bwrap' },
+            h('div', { class: 'bubble' },
+              m.replyTo ? h('button', { class: 'quote', type: 'button', title: 'Naar het originele bericht', onclick: (e) => { e.stopPropagation(); jumpTo(v, m.replyTo.id); } },
+                h('b', { text: String(m.replyTo.name || 'Iemand') }), h('span', { class: 'quote-t', text: String(m.replyTo.text || '') })) : null,
+              ...rich(m.text), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+            h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
+              onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); react(p, m, r.left, r.bottom + 6); } }),
+            !own && canPost(v) ? h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(v, p, m) }) : null,
+            D.reactionsEl?.(m, saveReact(p, m))),
+          own && m === lastMineC ? receipt(p, m) : null)), (x, y) => commentMenu(v, p, m, x, y)));
       pm = { uid: m.uid, d };
     }
     let comp = null;
@@ -401,14 +455,25 @@ export function createForum(D) {
         placeholder: mine ? 'Reageer op je post…' : `Reageer of stel een vraag aan ${p.name || 'de maker'}…`,
         value: v.draft['c:' + p.id] || '',
         onInput: (val) => { if (val) v.draft['c:' + p.id] = val; else delete v.draft['c:' + p.id]; },
-        onSend: (text) => call({ action: 'comment', id: p.id, text }).then(() => { v.toEnd = true; })
+        onSend: (text) => {
+          if (v.edit?.pid === p.id) { const id = v.edit.id, keep = v.edit.keep || ''; return call({ action: 'edit', id: p.id, comment: id, text }).then(() => { v.edit = null; v.draft['c:' + p.id] = keep; paint(); }); }
+          const rt = v.reply?.pid === p.id ? v.reply.id : undefined;
+          return call({ action: 'comment', id: p.id, text, replyTo: rt }).then(() => { v.reply = null; v.toEnd = true; paint(); });
+        }
       });
+      comp.ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (v.edit || v.reply)) { e.preventDefault(); e.stopPropagation(); cancelCompose(v, p); } });
     }
+    // zelfde balk boven de typbalk als in de gewone chat
+    const cx = h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Annuleren', onclick: () => cancelCompose(v, p) });
+    const cbar = comp && v.edit?.pid === p.id ? h('div', { class: 'cbar' }, h('span', { class: 'cbar-ic', html: I.pencil }),
+        h('span', { class: 'cbar-t' }, h('b', { text: 'Reactie bewerken' }), h('small', { text: 'Enter = opslaan · Esc = annuleren' })), cx)
+      : comp && v.reply?.pid === p.id ? h('div', { class: 'cbar' }, h('span', { class: 'cbar-ic', html: I.reply }),
+        h('span', { class: 'cbar-t' }, h('b', { text: 'Reageren op ' + v.reply.name }), h('small', { text: v.reply.text })), cx) : null;
     const ae = document.activeElement, hadFocus = ae?.closest?.('.fo .composer') ? { s: ae.selectionStart, e: ae.selectionEnd } : null;
     const prev = v.el.querySelector('.fo-thread');
     const keep = prev && prev.dataset.pid === p.id ? { top: prev.scrollTop, atEnd: prev.scrollHeight - prev.scrollTop - prev.clientHeight < 80 } : null;
     list.dataset.pid = p.id;
-    v.el.replaceChildren(h('div', { class: 'fo-post' }, head, list,
+    v.el.replaceChildren(h('div', { class: 'fo-post' }, head, list, cbar,
       comp ? comp.el : h('p', { class: 'fo-ro', text: 'Je mag in dit kanaal niet schrijven. Stemmen kan wel.' })));
     if (v.toEnd || (keep && keep.atEnd && keep.top > 0)) { list.scrollTop = list.scrollHeight; v.toEnd = false; }
     else if (keep) list.scrollTop = keep.top;
