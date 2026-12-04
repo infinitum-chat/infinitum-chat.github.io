@@ -24,6 +24,7 @@ import { createPolls } from './polls.js?v=1.2.18';
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
+import { createEmbeds } from './embed.js?v=1.3.4';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.3';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
@@ -1382,6 +1383,7 @@ function renderMessages(msgs) {
         h('div', { class: 'news-card' },
           showWho ? h('div', { class: 'news-who' }, avatar(m.uid, uname, 30, true), h('b', { text: uname, style: roleColorStyle(srv, m.uid) }), rankTag(srv, m.uid)) : null,
           h('div', { class: 'bubble news-text' }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+          msgEmbeds(m),
           h('div', { class: 'news-foot' }, h('time', { text: tf.format(d) })),
           h('div', { class: 'bwrap' },
             h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
@@ -1404,6 +1406,7 @@ function renderMessages(msgs) {
             onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
           reactionsEl(m)),
+        msgEmbeds(m),
         mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
     prev = { uid: m.uid, d };
     shown.add(m.id);
@@ -1509,6 +1512,12 @@ function emojiOnlyCount(text) {
     if (++n > 10) return 0;
   }
   return n;
+}
+// v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
+function msgEmbeds(m) {
+  if (m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
+  const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
+  return el;
 }
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
@@ -3118,17 +3127,10 @@ function presDevice(uid) {
   if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : 'desktop';
   return RANK[docState(P.mob[uid])] < RANK[docState(P.data[uid])] ? 'mobile' : 'desktop';
 }
-// v1.3.3: op welk apparaat iemand nu is (voor het profiel): 'op telefoon', 'op pc' of 'op pc en telefoon'
-function presWhere(uid) {
-  if (uid === S.me?.uid) return manualState() === 'offline' ? '' : IS_MOBILE ? 'op telefoon' : 'op pc';
-  const pc = RANK[docState(P.data[uid])], mob = RANK[docState(P.mob[uid])];   // het apparaat met de beste status telt (net als het icoontje bij de foto)
-  return mob < pc ? 'op telefoon' : pc < mob ? 'op pc' : pc < RANK.offline ? 'op pc en telefoon' : '';
-}
+// v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
-  const uid = el.dataset.uid, st = presState(uid), w = st === 'offline' ? '' : presWhere(uid);
-  const ic = sIcon(st); if (w === 'op telefoon') ic.dataset.dev = 'mobile';
-  // v1.3.3: geen "Online", "Inactief", "Niet storen" of "Offline" als tekst (dat zegt de kleur van het bolletje al), alleen het apparaat en de eigen status
-  const txt = [w ? w[0].toUpperCase() + w.slice(1) : '', el.dataset.st].filter(Boolean).join(' · ');
+  const uid = el.dataset.uid, st = presState(uid), txt = el.dataset.st || '';
+  const ic = sIcon(st); if (st !== 'offline' && presDevice(uid) === 'mobile') ic.dataset.dev = 'mobile';
   el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
   el.hidden = !txt;
 }
@@ -3736,6 +3738,7 @@ function applyOpen(target = pendingOpen, tries = 0) {
   } else if (kind === 'inbox') { goPage('inbox'); setView('main'); }
   else if (kind === 'requests') setTab('friends');
   else if (kind === 'streakr') setTab('streakr');
+  else if (kind === 'sparks') { if (sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } }   // v1.3.4: melding "Binnenkort gaan er Sparks af"
   else if (kind === 'admin') { goPage('admin', 'requests'); setView('main'); }
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'open') { pendingOpen = e.data.open || ''; applyOpen(); } });
@@ -7275,11 +7278,11 @@ function buildSparksEventsAdmin() {
   return box;
 }
 
-// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen)
+// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit)
 function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null;
   const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
-  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()));
+  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()), part('Inactiviteit', buildSparksDecayAdmin()));
 }
 
 // Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
@@ -7301,6 +7304,68 @@ function buildSparksInviteAdmin() {
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Iedereen heeft een persoonlijke uitnodigingslink (te vinden op Sparks -> Quests). Maakt een nieuw account via die link zijn account af, dan krijgt de uitnodiger dit aantal Sparks. Een nieuw account levert maar één keer iets op, nooit voor jezelf en alleen voor echt nieuwe accounts. Staat het op 0, dan krijgt niemand Sparks, maar de uitnodiging telt wel mee voor het aantal vrienden en voor quests van het type Uitnodigen.' }),
       h('div', { class: 'panel spa-form' }, spaField('Beloning per uitgenodigde vriend (Sparks)', amount), h('div', { class: 'intro-acts' }, go)));
+  };
+  spaReg(paint); paint(); spaLoad();
+  return box;
+}
+
+// Sparks stap 7 (v1.3.4): Admin -> Sparks > Inactiviteit. Wie een week niet online komt verliest Sparks, elke extra week meer (oplopend); het saldo komt nooit onder 0.
+// De server rekent het uit (pb_hooks/lib/sparks38.js, elk uur) en logt alles; hier staan de bedragen en de laatste afschrijvingen en meldingen.
+function buildSparksDecayAdmin() {
+  const box = h('div', { class: 'spa' });
+  let draft = null;
+  const paint = () => {
+    const d = SPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
+    if (!d.decay) return box.replaceChildren(h('p', { class: 'hint', text: 'De server kent dit onderdeel nog niet: zet eerst de server-update van Sparks stap 7 (pb103) op PocketBase.' }));
+    const c = draft || (draft = { ...d.decay.config });
+    const pct = c.mode !== 'fixed';
+    const num = (key, label) => {
+      const el = h('input', { class: 'inp', type: 'number', min: 0, max: pct ? 100 : 1000000, step: 1, inputmode: 'numeric', 'aria-label': label });
+      el.value = String(c[key]);
+      el.oninput = () => { c[key] = el.value === '' ? '' : Number(el.value); preview.textContent = previewText(); };
+      return spaField(label + (pct ? ' (%)' : ' (Sparks)'), el);
+    };
+    const on = h('input', { type: 'checkbox' }); on.checked = !!c.on;
+    on.onchange = () => { c.on = on.checked; paint(); };
+    const mode = h('select', { class: 'inp', 'aria-label': 'Hoe er Sparks afgaan' },
+      h('option', { value: 'percent', text: 'Een percentage van het saldo' }), h('option', { value: 'fixed', text: 'Een vast aantal Sparks' }));
+    mode.value = pct ? 'percent' : 'fixed';
+    mode.onchange = () => { c.mode = mode.value; if (c.mode === 'percent') for (const k of ['first', 'step', 'max']) c[k] = Math.min(100, Number(c[k]) || 0); paint(); };
+    const warn = h('select', { class: 'inp', 'aria-label': 'Melding na hoeveel dagen' }, ...[1, 2, 3, 4, 5, 6].map(n => h('option', { value: String(n), text: n + (n === 1 ? ' dag' : ' dagen') + ' zonder online' })));
+    warn.value = String(c.warn_days || 6);
+    warn.onchange = () => { c.warn_days = Number(warn.value); };
+    const previewText = () => {
+      const f = Number(c.first) || 0, st = Number(c.step) || 0, mx = Math.max(f, Number(c.max) || 0), u = pct ? '%' : ' Sparks';
+      const wk = []; for (let k = 1; k <= 4; k++) wk.push('week ' + k + ': ' + nlNum(Math.min(mx, f + (k - 1) * st)) + u);
+      return 'Per week zonder online: ' + wk.join(' · ') + (f + 4 * st > mx ? '' : ' · …') + '; nooit meer dan ' + nlNum(mx) + u + ' per week.';
+    };
+    const preview = h('p', { class: 'hint spa-dec-prev', text: previewText() });
+    const go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan' });
+    go.onclick = async () => {
+      const body = { action: 'decay-save', on: !!c.on, mode: pct ? 'percent' : 'fixed', first: Number(c.first), step: Number(c.step), max: Number(c.max), warn_days: Number(c.warn_days) };
+      for (const k of ['first', 'step', 'max']) if (c[k] === '' || !Number.isInteger(body[k]) || body[k] < 0 || (pct && body[k] > 100)) { toast(pct ? 'Vul gehele percentages van 0 tot 100 in.' : 'Vul gehele aantallen vanaf 0 in.'); return; }
+      if (body.max < body.first) { toast('Maximaal per week moet minstens zo hoog zijn als de eerste week.'); return; }
+      go.disabled = true;
+      const ok = await spaSave(body, 'Inactiviteit opgeslagen.', () => { draft = null; });
+      if (!ok) go.disabled = false;
+    };
+    const log = d.decay.log || [];
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Komt iemand minstens één keer per week online, dan gebeurt er niets. Is iemand bijna een week niet online geweest, dan krijgt hij een pushmelding: "Binnenkort gaan er Sparks af, kom online om ze te behouden." Na een volle week zonder online gaan er Sparks af, en elke extra week meer. Het saldo komt nooit onder 0. Er telt alleen tijd vanaf het moment dat je dit aanzet: wie al lang weg was, verliest niets met terugwerkende kracht.' }),
+      h('div', { class: 'panel spa-form' },
+        h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Sparks laten afgaan bij inactiviteit' }), h('small', { text: c.on ? 'Aan: de server controleert dit elk uur.' : 'Uit: niemand verliest Sparks.' }))),
+        spaField('Hoe er Sparks afgaan', mode),
+        h('div', { class: 'spa-row' }, num('first', 'Eerste week'), num('step', 'Elke week erbij'), num('max', 'Maximaal per week')),
+        spaField('Melding sturen na', warn),
+        preview,
+        h('div', { class: 'intro-acts' }, go)),
+      h('h4', { class: 'spa-dec-h', text: 'Laatste afschrijvingen en meldingen' }),
+      log.length ? h('div', { class: 'spa-dec-log' }, ...log.map(x => h('div', { class: 'spa-dec-it' + (x.reason === 'warn' ? ' warn' : '') },
+        h('b', { text: x.name || x.uid }),
+        h('span', { text: x.reason === 'warn' ? 'melding gestuurd (week ' + x.week + ' komt eraan)' : spaSparks(Math.abs(x.delta)).replace('✦ ', '−✦ ') + ' (week ' + x.week + ') · saldo ' + nlNum(x.balance) }),
+        h('time', { text: spaWhen(x.at) }))))
+        : h('p', { class: 'hint', text: 'Nog niets: er is nog niemand een week weggebleven.' }));
   };
   spaReg(paint); paint(); spaLoad();
   return box;
@@ -7802,7 +7867,7 @@ const ADM_SECS = [
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: I.image, sub: 'Pas het aantal dagen van iemands streak aan of herstel een afgelopen streak (ook na 3 dagen). Daaronder kies je of streakrs van iedereen via Cloudinary (goede kwaliteit) of via ' + (BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore') + ' (lage kwaliteit) worden verstuurd.' },
-  { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events en uitnodigen', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
+  { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, uitnodigen en inactiviteit', ic: ADM_IC.spark, sub: 'Alles van Sparks op één pagina: wie het tabblad ziet, de quests, de events en de beloning voor uitgenodigde vrienden en wat er afgaat als iemand een week niet online komt. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
@@ -8369,6 +8434,11 @@ const SCHED = createSched({
   mentions: (t, text) => parseMentions(serverInfo(t.sid), text),
   sendNow: (t, text) => sendMessage(text, null, false, t.kind === 'dm' ? { type: 'dm', id: t.chat, col: collection(db, 'chats', t.chat, 'messages') } : { type: 'server', id: t.sid, cid: t.cid, col: chanMsgCol(t.sid, t.cid) }),
   targetName: (it) => { if (it.kind === 'dm') return dmInfo(it.chat)?.name || 'je vriend'; const i = it.chan.indexOf('_'); return serverInfo(it.chan.slice(0, i))?.name || 'een server'; }
+});
+const EMB = createEmbeds({   // v1.3.4: linkvoorbeelden
+  h,
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  token: () => auth.currentUser.getIdToken()
 });
 const GIFS = createGifs({
   h, S, toast, pbCall, db, collection, query, where, orderBy, limit, onSnapshot,

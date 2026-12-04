@@ -8,6 +8,9 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Laat desgewenst ook je rekordbox-scherm zien, zodat de anderen zien hoe je draait. Het venster van rekordbox wordt vanzelf gekozen.' },
     { tag: 'nieuw', t: 'Waar je de anderen hoort (bijvoorbeeld de koptelefoon van je DDJ-FLX4) kies je bij het starten van je set; het geldt alleen tijdens je set.' },
     { tag: 'nieuw', t: 'Het publiek ziet hoe hard de muziek binnenkomt (de niveaubalk), naast hun eigen volumeschuif.' },
+    { tag: 'nieuw', t: 'Linkvoorbeelden: stuur je een link naar een website die dat ondersteunt, dan staat er een kaartje onder je bericht met de titel, een korte beschrijving en een plaatje, net als in Discord. YouTube-video\'s speel je meteen in het kaartje af, en een link naar een plaatje toont het plaatje. Zet een link tussen < en > als je geen voorbeeld wilt.' },
+    { tag: 'nieuw', t: 'Sparks: kom minstens één keer per week online om je Sparks te houden. Ben je bijna een week weg, dan krijg je een melding; na een week zonder online gaan er Sparks af, en elke extra week wat meer. Je saldo komt nooit onder 0.' },
+    { tag: 'verbeterd', t: 'Op een profiel staat niet meer "Op telefoon" of "Op pc" als tekst; het bolletje (of telefoontje) bij de status laat dat al zien.' },
   ] },
   { v: 'v1.3.3', title: 'Infinitum 1.3.3', items: [
     { tag: 'nieuw', t: 'Berichten inplannen: typ je bericht nu al en kies wanneer het verstuurd wordt, bijvoorbeeld morgen om 08:00. Het wordt verstuurd, ook als je dan niet online bent. Kan in DM\'s en in servers, via het plusje naast de typbalk.' },
