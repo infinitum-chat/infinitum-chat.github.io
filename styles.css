@@ -3237,10 +3237,10 @@ html.pop-doc.has-pfs body { padding: 0; }
 .spa-dec-it.warn span { color: var(--g); }
 :root[data-theme="light"] .spa-dec-it { background: rgba(0, 0, 0, .03); }
 
-/* v1.3.5: Sparks stap 8, Sparks afhalen in de moderatiedialoog */
+/* v1.3.4: Sparks stap 8, Sparks afhalen in de moderatiedialoog */
 .mod-spk-bal { display: block; margin: 6px 0 2px; }
 
-/* v1.3.5: Sparks stap 9, shop en inventory. Elke zeldzaamheid heeft een eigen kleur (--rar); hoe hoger, hoe meer gloed. Sparkling (de hoogste) schittert in alle kleuren. */
+/* v1.3.4: Sparks stap 9, shop en inventory. Elke zeldzaamheid heeft een eigen kleur (--rar); hoe hoger, hoe meer gloed. Sparkling (de hoogste) schittert in alle kleuren. */
 .rar-common { --rar: #9aa3b5; --rar2: #c3c9d6; }
 .rar-uncommon { --rar: #3fcf7f; --rar2: #8ef0b7; }
 .rar-rare { --rar: #3d8bff; --rar2: #8cc0ff; }

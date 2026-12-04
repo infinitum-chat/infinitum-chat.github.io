@@ -29,7 +29,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.3';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v1.3.5';
+const APP_VERSION = 'v1.3.4';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -5264,7 +5264,7 @@ const notifDoc = (uid, type, title, text) => ({
    moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
    modLog/<id>       { uid, name, kind, reasons, note, hours, by, byName, at }                                           (alleen admins: wie, wat en waarom)
    De gebruiker krijgt een ANONIEME melding (mod_warning / mod_timeout / mod_ban / mod_lifted) in zijn meldingencentrum.
-   v1.3.5 (Sparks stap 8): ook "Sparks afhalen" als straf. Dat doet de server (POST /api/sparks-penalty): het saldo komt nooit onder 0, en wie, bij wie, hoeveel, reden
+   v1.3.4 (Sparks stap 8): ook "Sparks afhalen" als straf. Dat doet de server (POST /api/sparks-penalty): het saldo komt nooit onder 0, en wie, bij wie, hoeveel, reden
    en wanneer staan in modLog (kind 'sparks', met sparks = echt afgehaald en asked = ingevuld). De gebruiker krijgt de anonieme melding mod_sparks. Alleen PocketBase.
    Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
 const MOD = { me: null, timer: 0 };
@@ -5748,7 +5748,7 @@ function renderInbox() {
 
 function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
-  SHOP.paints.clear();   // v1.3.5: alleen de open pagina tekent mee bij nieuwe shopgegevens
+  SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
     sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : null));
   if (sec.id === 'quests') questsSync();
@@ -7309,7 +7309,7 @@ function buildSparksEventsAdmin() {
   return box;
 }
 
-// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit; v1.3.5: shop)
+// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
 function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null;
   const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
@@ -7402,7 +7402,7 @@ function buildSparksDecayAdmin() {
   return box;
 }
 
-/* =====================  Shop en inventory (v1.3.5, Sparks stap 9)  =====================
+/* =====================  Shop en inventory (v1.3.4, Sparks stap 9)  =====================
    Alles is cosmetisch. De items staan in PocketBase (collectie `shopItems`) en worden beheerd in Admin -> Sparks > Shop; er zitten standaard geen items in.
    Kopen, uitrusten en afleggen doet de server (POST /api/shop): de Sparks gaan eraf via de centrale Sparks-functie, het saldo komt nooit onder 0,
    en per categorie kan er maar één item uitgerust zijn. De categorieën zijn voor nu een lege structuur: wat een item echt doet (de "effect-data")
