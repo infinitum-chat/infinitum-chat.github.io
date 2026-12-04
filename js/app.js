@@ -820,11 +820,12 @@ function fillSidebar(list, foot) {
       onclick: () => { S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
     },
       dotted(otherId(f), otherName(f), 42),
-      h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview }), LFM.actEl(otherId(f), 'item-act')),
+      h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview })),
       STK.chip(f.id, otherId(f)),
       unreadBadge(f.id),
       h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
-        onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }));
+        onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }),
+      LFM.actEl(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
     pinMenu(item, f);
     list.append(item);
   }
@@ -3126,7 +3127,8 @@ function presWhere(uid) {
 function paintPfState(el) {
   const uid = el.dataset.uid, st = presState(uid), w = st === 'offline' ? '' : presWhere(uid);
   const ic = sIcon(st); if (w === 'op telefoon') ic.dataset.dev = 'mobile';
-  const txt = [st === 'offline' ? '' : LABEL[st] + (w ? ' ' + w : ''), el.dataset.st].filter(Boolean).join(' · ');   // offline: alleen de eigen status, zonder "Offline"
+  // v1.3.3: geen "Online", "Inactief", "Niet storen" of "Offline" als tekst (dat zegt de kleur van het bolletje al), alleen het apparaat en de eigen status
+  const txt = [w ? w[0].toUpperCase() + w.slice(1) : '', el.dataset.st].filter(Boolean).join(' · ');
   el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
   el.hidden = !txt;
 }
@@ -3162,7 +3164,7 @@ function renderPresence() {
     const el = $('#peerStatus'), i = dmInfo(c.id);
     if (el && i) {
       const st = presState(i.uid);
-      el.textContent = [st === 'offline' ? '' : LABEL[st], el.dataset.st].filter(Boolean).join(' · ');   // v1.3.3: geen "Offline" voor iemands status   // v1.3.3: geen eigen bolletje meer, dat staat al bij de foto
+      el.textContent = el.dataset.st || '';   // v1.3.3: alleen de eigen status; online/inactief/niet storen/offline zie je aan het bolletje bij de foto
     }
   } else if (c?.type === 'server') {
     const el = $('#srvMeta'), s = serverInfo(c.id);

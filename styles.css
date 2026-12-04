@@ -3160,3 +3160,9 @@ html.pop-doc.has-pfs body { padding: 0; }
 .pf-av .pf-cta { line-height: 1.4; bottom: 9px; padding: 2px 9px; font-size: 11px; }
 /* profiel: telefoon-icoontje in plaats van het bolletje als iemand (alleen) op de telefoon zit */
 .sdot[data-dev="mobile"] { width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }
+/* v1.3.3: muziek in de DM-lijst: een eigen regel onder naam en bericht, tot de rechterrand (ook onder de streak, het aantal en het speldje door) */
+.item { flex-wrap: wrap; row-gap: 0; align-content: center; --ig: 12px; }
+.item > .item-act { flex: 0 0 calc(100% - 42px - var(--ig)); margin: 1px 0 0 calc(42px + var(--ig)); min-width: 0; }
+@media (max-width: 800px) { .sidebar .item { --ig: 10px; row-gap: 0; } }   /* daar zet "gap: 10px" ook de ruimte tussen de regels */
+.item:has(> .item-act:not([hidden])) { align-items: flex-end; }   /* naam en bericht onderaan de foto, de muziek er direct onder (geen gat) */
+.item:has(> .item-act:not([hidden])) > :not(.av-wrap):not(.item-text):not(.item-act) { align-self: center; }
