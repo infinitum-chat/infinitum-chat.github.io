@@ -19,7 +19,7 @@ import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
 import { createTickets } from './tickets.js?v=1.2.7';
-import { createForum } from './forum.js?v=1.2.10';
+import { createForum } from './forum.js?v=1.2.11';
 import { createPolls } from './polls.js?v=1.2.3';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
@@ -1031,10 +1031,7 @@ function openChat(type, id) {
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
     h('div', { class: 'cbar', id: 'cbar', hidden: true }),
     h('div', { class: 'composer' },
-      h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image,
-        onclick: async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); } }),
-      type === 'server' && BACKEND === 'pocketbase' ? h('button', { class: 'icon-btn attach poll-btn', type: 'button', title: 'Poll maken', 'aria-label': 'Poll maken', html: POLLS.ICON,
-        onclick: () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); } }) : null,
+      attachBtn(type, id, ta),
       emojiBtn,
       h('div', { class: 'box' }, fmtBar(ta), ta, h('div', { class: 'mn-pop', id: 'mnPop', hidden: true }), emojiSug.el),
       h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send, onclick: doSend }),
@@ -1974,14 +1971,15 @@ function closePicker() { pickEl?.remove(); pickEl = null; }
 document.addEventListener('click', e => { if (pickEl && !pickEl.contains(e.target)) closePicker(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
 document.addEventListener('scroll', closePicker, true);
-function openPicker(m, x, y) {
+// save(next) = eigen opslag (ideeënkanaal); zonder save gaat het naar het open chatbericht
+function openPicker(m, x, y, save) {
   closeCtx(); closePicker(); RX?.close();
   const mine = m.reactions?.[S.me.uid] || [];
   const more = h('button', { class: 'rpick-b rpick-more', type: 'button', html: I.plus, title: 'Meer emoji', 'aria-label': 'Meer emoji kiezen',
-    onclick: ev => { ev.stopPropagation(); const r = pickEl.getBoundingClientRect(); closePicker(); openReactMore(m, r); } });
+    onclick: ev => { ev.stopPropagation(); const r = pickEl.getBoundingClientRect(); closePicker(); openReactMore(m, r, save); } });
   pickEl = h('div', { class: 'rpick', role: 'menu' }, quickReacts().map(k => h('button', {
     class: 'rpick-b' + (mine.includes(k) ? ' on' : ''), type: 'button', text: reactEm(k), 'aria-label': 'Reageer met ' + reactEm(k),
-    onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k); }
+    onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k, save); }
   })), more);
   document.body.append(pickEl);
   const r = pickEl.getBoundingClientRect();
@@ -1990,13 +1988,13 @@ function openPicker(m, x, y) {
 }
 // het plusje: de volledige emojikiezer (zoeken, categorieën, recent gebruikt) op de plek van de balk
 let RX = null;
-async function openReactMore(m, r) {
+async function openReactMore(m, r, save) {
   if (!RX) {
-    RX = createEmojiPicker({ touch: IS_MOBILE, label: 'Kies een emoji om mee te reageren', onPick: (ch) => { const t = RX.msg; RX.msg = null; if (t) toggleReaction(t, reactKey(ch)); } });
+    RX = createEmojiPicker({ touch: IS_MOBILE, label: 'Kies een emoji om mee te reageren', onPick: (ch) => { const t = RX.msg, sv = RX.save; RX.msg = null; RX.save = null; if (t) toggleReaction(t, reactKey(ch), sv); } });
     RX.el.classList.add('rx-pop');
     document.body.append(RX.el);
   }
-  RX.msg = m;
+  RX.msg = m; RX.save = save || null;
   const place = () => {
     const w = Math.min(360, innerWidth - 20);
     RX.el.style.width = w + 'px';
@@ -2007,8 +2005,8 @@ async function openReactMore(m, r) {
   };
   const p = RX.open(); place(); await p; if (RX.isOpen()) place();
 }
-async function toggleReaction(m, key) {
-  const c = S.chat, me = S.me.uid; if (!c || !isReactKey(key)) return;
+async function toggleReaction(m, key, save) {
+  const c = S.chat, me = S.me.uid; if ((!c && !save) || !isReactKey(key)) return;
   const cur = Array.isArray(m.reactions?.[me]) ? m.reactions[me] : [];
   const adding = !cur.includes(key);
   if (adding) {
@@ -2018,10 +2016,10 @@ async function toggleReaction(m, key) {
     bumpReact(key);
   }
   const next = adding ? [...cur, key] : cur.filter(k => k !== key);
-  try { await updateDoc(doc(c.col, m.id), { [`reactions.${me}`]: next.length ? next : deleteField() }); }
+  try { if (save) await save(next); else await updateDoc(doc(c.col, m.id), { [`reactions.${me}`]: next.length ? next : deleteField() }); }
   catch (e) { toast(fbErr(e)); }
 }
-function reactionsEl(m) {
+function reactionsEl(m, save) {
   const counts = {};
   for (const arr of Object.values(m.reactions || {})) if (Array.isArray(arr)) for (const k of arr) if (isReactKey(k)) counts[k] = (counts[k] || 0) + 1;
   const keys = reactKinds(m);
@@ -2030,7 +2028,7 @@ function reactionsEl(m) {
   return h('div', { class: 'reacts' }, keys.map(k => {
     const b = h('button', {
       class: 'react' + (mine.includes(k) ? ' on' : ''), type: 'button', 'aria-label': `${reactEm(k)} ${counts[k]}`,
-      onclick: () => toggleReaction(m, k)
+      onclick: () => toggleReaction(m, k, save)
     }, h('span', { text: reactEm(k) }), counts[k] > 1 ? h('b', { text: String(counts[k]) }) : null);
     // v0.14: muis erboven (of lang indrukken) = wie reageerde er met deze emoji
     bindWho(b, `x:${m.id}:${k}`, () => ({
@@ -2555,6 +2553,27 @@ function prefixLine(ta, pre) {
 }
 /* v1.2: dezelfde typbalk als in de gewone chat (emoji-knop, opmaak bij selecteren, :naam-aanvullen, ronde verstuurknop), voor tickets en het ideeënkanaal.
    Zonder foto's en @vermeldingen. onSend(tekst) geeft een promise; het veld wordt meteen leeg en de tekst komt terug als het mislukt. */
+// v1.2.2: foto en poll achter één plusje (servers), zodat het links van de typbalk niet te vol wordt. In DM's blijft het het fotoknopje.
+function attachBtn(type, id, ta) {
+  const photo = async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); };
+  if (!(type === 'server' && BACKEND === 'pocketbase'))
+    return h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image, onclick: photo });
+  const poll = () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); };
+  const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': 'Foto of poll toevoegen', 'aria-haspopup': 'menu', html: I.plus,
+    onclick: (e) => {
+      e.stopPropagation();
+      if (ctxEl && b.classList.contains('on')) { closeCtx(); return; }
+      const r = b.getBoundingClientRect();
+      openCtx(r.left, r.top, [{ icon: I.image, label: 'Foto versturen', run: photo }, { icon: POLLS.ICON, label: 'Poll maken', run: poll }]);
+      if (!ctxEl) return;
+      ctxEl.classList.add('add-menu');
+      ctxEl.style.top = Math.max(8, r.top - ctxEl.offsetHeight - 8) + 'px';
+      b.classList.add('on'); b.setAttribute('aria-expanded', 'true');
+      const el = ctxEl, mo = new MutationObserver(() => { if (!el.isConnected) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); mo.disconnect(); } });
+      mo.observe(document.body, { childList: true });
+    } });
+  return b;
+}
 function miniComposer({ placeholder = '', value = '', max = 2000, onInput, onSend, label = 'Versturen' } = {}) {
   const ta = h('textarea', { rows: 1, maxlength: max, autocomplete: 'off', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': 'true', placeholder, 'aria-label': placeholder || 'Bericht' });
   ta.value = value || '';
@@ -8255,6 +8274,11 @@ const FORUM = createForum({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
   canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText,
   rrOn, prepareImage, uploadMedia, thumbUrl: (u) => thumbUrl(u), safeMedia: (u) => safeMedia(u), openLightbox: (u) => openLightbox(u),
+  // v1.2.2: zelfde menu en emoji-reacties als in de gewone chat
+  openReact: (m, x, y, save) => openPicker(m, x, y, save), reactionsEl: (m, save) => reactionsEl(m, save),
+  forward: (text) => openForward({ text }), serverName: (sid) => serverInfo(sid)?.name || '',
+  report: ({ uid, name, ctx }) => openReportDialog({ type: 'message', uid, name: String(PROF[uid]?.username || name || 'Onbekend').slice(0, 20), ctx }),
+  isBlocked: (u) => isBlocked(u), block: (u, n) => isBlocked(u) ? unblockUser(u) : confirmBlock(u, PROF[u]?.username || n),
   clearNotes: (ids) => { for (const id of ids) deleteDoc(doc(db, 'notifications', id)).catch(() => {}); },
   onChange: () => { renderUnread(); scheduleSidebar(); }
 });
