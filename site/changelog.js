@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.3.5', title: 'Infinitum 1.3.5', items: [
+    { tag: 'nieuw', t: 'Sparks-shop: koop cosmetische items met je Sparks. Items staan per categorie, met een voorbeeld; heb je te weinig Sparks, dan zie je hoeveel je tekortkomt. Alles is alleen cosmetisch: het geeft geen voordeel in de app.' },
+    { tag: 'nieuw', t: 'Zeldzaamheden met elk een eigen kleur, van laag naar hoog: Common, Uncommon, Rare, Epic, Mythic, Legendary en Sparkling, de hoogste, die in alle kleuren schittert.' },
+    { tag: 'nieuw', t: 'Inventory: al je items op één plek. Rust ze uit of leg ze af (één per categorie) en sorteer op zeldzaamheid, naam of categorie. Wat de items doen, komt er per categorie bij in de volgende updates.' },
+    { tag: 'nieuw', t: 'Moderatie: moderators kunnen Sparks afhalen als straf, altijd met een reden. Het saldo komt nooit onder 0, je krijgt er een melding van, en het staat in het moderatielogboek.' },
+  ] },
   { v: 'v1.3.4', title: 'Infinitum 1.3.4', items: [
     { tag: 'nieuw', t: 'DJ-set in een spraakkanaal: draai muziek voor iedereen in het kanaal, in stereo en hoge kwaliteit. Wie erbij komt, staat eerst met de microfoon uit (publiek) en hoort de set meteen; met de schuif zet je de set harder of zachter, of even uit.' },
     { tag: 'nieuw', t: 'De knop "DJ-set" verschijnt vanzelf als rekordbox open staat (in de Mac-desktopapp 1.1.15 of nieuwer, macOS 14.2 of nieuwer). Er is niets te kiezen: het geluid komt automatisch uit rekordbox, zonder BlackHole of Loopback. Zonder rekordbox zie je nergens DJ-knoppen.' },
