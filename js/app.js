@@ -18,8 +18,9 @@ import { createLastfm } from './lastfm.js?v=1.1.2';
 import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
-import { createTickets } from './tickets.js?v=1.2.6';
-import { createForum } from './forum.js?v=1.2.8';
+import { createTickets } from './tickets.js?v=1.2.7';
+import { createForum } from './forum.js?v=1.2.10';
+import { createPolls } from './polls.js?v=1.2.3';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -659,7 +660,7 @@ function syncChatMeta() {
   }
 }
 
-function unsubChat() { $('#app').dataset.chat = ''; stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+function unsubChat() { $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
   LFM.stop();
   STK.stop();
@@ -1032,6 +1033,8 @@ function openChat(type, id) {
     h('div', { class: 'composer' },
       h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image,
         onclick: async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); } }),
+      type === 'server' && BACKEND === 'pocketbase' ? h('button', { class: 'icon-btn attach poll-btn', type: 'button', title: 'Poll maken', 'aria-label': 'Poll maken', html: POLLS.ICON,
+        onclick: () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); } }) : null,
       emojiBtn,
       h('div', { class: 'box' }, fmtBar(ta), ta, h('div', { class: 'mn-pop', id: 'mnPop', hidden: true }), emojiSug.el),
       h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send, onclick: doSend }),
@@ -1062,10 +1065,13 @@ function openChat(type, id) {
     primed = true;
     const msgs = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse();
     c0.hasMore = snap.docs.length >= c0.limit;
+    c0.lastMsgs = msgs;
     renderMessages(msgs);
     if (type === 'server') { const k = [...new Set(msgs.map(m => m.uid))].sort().join(','); if (k !== c0.authKey) { c0.authKey = k; scheduleWatch(); } }
   };
   subscribe(c0.limit);
+  // v1.2.2: polls in dit kanaal (staan tussen de berichten op het moment dat ze gemaakt zijn; werken live bij)
+  if (type === 'server') c0.pollUnsub = POLLS.watchChannel(id, S.activeChannel || GENERAL, (polls) => { if (S.chat !== c0) return; c0.polls = polls; if (c0.lastMsgs) renderMessages(c0.lastMsgs); });
   $('#msgList').addEventListener('scroll', e => {
     const l = e.target;
     c0.stick = l.scrollHeight - l.scrollTop - l.clientHeight < 140;   // onderaan = nieuwe foto's laten meescrollen; omhoog gescrold = niet storen
@@ -1326,9 +1332,27 @@ function renderMessages(msgs) {
     firstUnread = msgs.find((x, i) => i > lastMineIdx && x.uid !== S.me.uid && c.unreadIds.has(x.id)) || null;
   }
   let unreadEl = null;
-  for (const m of msgs) {
+  // v1.2.2: polls van dit kanaal tussen de berichten zetten, op het moment dat ze gemaakt zijn (oudere dan wat er geladen is: nog niet)
+  let items = msgs;
+  if (c.type === 'server' && c.polls?.size) {
+    const since = c.hasMore && msgs.length ? (msgs[0].createdAt?.toMillis?.() || 0) : 0;
+    const ps = [...c.polls.values()].filter(p => p.createdAt >= since).map(p => ({ __poll: p, id: 'poll_' + p.id, createdAt: Timestamp.fromMillis(p.createdAt || Date.now()) }));
+    if (ps.length) items = [...msgs, ...ps].sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+    // een poll die later vanzelf sluit: dan opnieuw tekenen
+    clearTimeout(c.pollT);
+    const next = Math.min(...[...c.polls.values()].map(p => p.endsAt).filter(t => t > Date.now()));
+    if (Number.isFinite(next)) c.pollT = setTimeout(() => { if (S.chat === c && c.lastMsgs) renderMessages(c.lastMsgs); }, Math.min(next - Date.now() + 500, 2 ** 31 - 1));
+  }
+  for (const m of items) {
     const d = m.createdAt?.toDate?.() || new Date();
     const newDay = !prev || dayKey(prev.d) !== dayKey(d);
+    if (m.__poll) {
+      if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
+      const sv = serverInfo(c.id), chx = sv && chanById(sv, c.cid || GENERAL);
+      list.append(h('div', { class: 'poll-row', 'data-pid': m.__poll.id }, POLLS.card(m.__poll, { canMod: !!(sv && chx && canMod(sv, chx)) })));
+      prev = { uid: '__poll', d };
+      continue;
+    }
     if (m === firstUnread) { unreadEl = h('div', { class: 'unread-line', role: 'separator', 'aria-label': 'Nieuwe berichten' }, h('span', { text: 'Nieuwe berichten' })); list.append(unreadEl); if (prev) prev = { ...prev, brk: true }; }
     if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
     const grouped = !news && !newDay && !prev.brk && prev.uid === m.uid && d - prev.d < 5 * 60000;
@@ -8176,9 +8200,19 @@ function buildSiteAdmin() {
 const FORUM = createForum({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
   canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText,
+  rrOn, prepareImage, uploadMedia, thumbUrl: (u) => thumbUrl(u), safeMedia: (u) => safeMedia(u), openLightbox: (u) => openLightbox(u),
   clearNotes: (ids) => { for (const id of ids) deleteDoc(doc(db, 'notifications', id)).catch(() => {}); },
   onChange: () => { renderUnread(); scheduleSidebar(); }
 });
+// v1.2.2 pb97: polls in serverkanalen (js/polls.js)
+const POLLS = createPolls({
+  h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot, tf, openCtx,
+  openDialog: (...n) => openDialog(...n), closeDialog: () => closeDialog(), tgl: (...a) => tgl(...a),
+  nameOf: (uid) => PROF[uid]?.username || 'iemand',
+  enabled: () => BACKEND === 'pocketbase',
+  onChange: () => repaintChat()
+});
+function repaintChat() { const c = S.chat; if (c?.type === 'server' && c.lastMsgs && $('#msgList')) renderMessages(c.lastMsgs); }
 const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
   hasPerm, serverInfo, chanById, isVisible, rrOn, miniComposer, rich: (t) => richText(t),

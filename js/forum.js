@@ -38,6 +38,59 @@ export function createForum(D) {
   }
   const isNew = (v, p) => { const c = seenOf(v); return Math.max(p.lastAt || 0, p.createdAt || 0) > Math.max(c.at || 0, c.p[p.id] || 0); };
 
+  /* ---------- v1.2.2: foto's in een post ---------- */
+  const MAX_IMG = 4;
+  const imagesOf = (p) => { const a = Array.isArray(p?.images) ? p.images : (() => { try { const j = JSON.parse(p?.images || '[]'); return Array.isArray(j) ? j : []; } catch { return []; } })();
+    return a.filter(x => x && typeof x.url === 'string' && (!D.safeMedia || D.safeMedia(x.url))).slice(0, MAX_IMG); };
+  function gallery(imgs, cls) {
+    if (!imgs.length) return null;
+    return h('div', { class: 'fo-imgs n' + imgs.length + (cls ? ' ' + cls : '') }, ...imgs.map((im, i) => h('button', {
+      type: 'button', class: 'fo-img', 'aria-label': `Foto ${i + 1} van ${imgs.length} bekijken`,
+      onclick: (e) => { e.stopPropagation(); D.openLightbox?.(im.url); }
+    }, h('img', { src: D.thumbUrl ? D.thumbUrl(im.url) : im.url, alt: '', loading: 'lazy', width: im.w || null, height: im.h || null }))));
+  }
+
+  /* ---------- v1.2.2: leesbewijzen ----------
+     De server bewaart per post wie hem wanneer las (`reads`, { uid: { at, n } }). Bovenaan de post zie je "Gezien door N";
+     onder je laatste eigen reactie staat het oogje (wie las na jouw reactie), zoals in de gewone chat.
+     Staan leesbewijzen uit (Instellingen -> Privacy, of uit voor iedereen), dan sturen en tonen we niets. */
+  const rrOn = () => (D.rrOn ? !!D.rrOn() : true);
+  const readsOf = (p) => { const r = p?.reads; if (r && typeof r === 'object') return r; try { const j = JSON.parse(r || '{}'); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch { return {}; } };
+  const readers = (p, after, skip) => Object.entries(readsOf(p)).filter(([u, x]) => u !== skip && x && typeof x.at === 'number' && x.at >= after).sort((a, b) => b[1].at - a[1].at);
+  function seenChip(p) {
+    if (!rrOn()) return null;
+    const who = readers(p, 0, p.uid);
+    if (!who.length) return null;
+    const names = who.map(([, x]) => x.n || 'iemand');
+    return h('button', { type: 'button', class: 'fo-seen', title: 'Gezien door ' + names.slice(0, 30).join(', ') + (names.length > 30 ? ' en meer' : ''),
+      'aria-label': `Gezien door ${who.length} ${who.length === 1 ? 'persoon' : 'mensen'}`,
+      onclick: (e) => { e.stopPropagation(); toast('Gezien door ' + names.slice(0, 15).join(', ') + (names.length > 15 ? ` en ${names.length - 15} anderen` : '') + '.'); } },
+      h('span', { class: 'rcpt-ic', html: I.eye }), h('span', { text: 'Gezien door ' }), h('b', { text: String(who.length) }));
+  }
+  function receipt(p, m) {
+    if (!rrOn()) return null;
+    const who = readers(p, m.at || 0, me());
+    if (!who.length) return null;
+    const names = who.map(([, x]) => x.n || 'iemand').slice(0, 10).join(', ');
+    return h('div', { class: 'receipt' }, h('span', { class: 'rcpt', title: 'Gelezen door ' + names, 'aria-label': who.length > 1 ? `Gelezen door ${who.length}: ${names}` : 'Gelezen door ' + names },
+      h('span', { class: 'rcpt-ic', html: I.eye }), who.length > 1 ? h('b', { text: String(who.length) }) : null));
+  }
+  let readBusy = false;
+  function markRead() {
+    const v = FO.view; if (!rrOn() || readBusy || !v?.el?.isConnected || !v.sel || v.sel === 'new') return;
+    if (typeof document !== 'undefined' && (document.hidden || (document.hasFocus && !document.hasFocus()))) return;
+    const p = v.posts.get(v.sel); if (!p) return;
+    const lastOther = Math.max(p.uid !== me() ? (p.createdAt || 0) : 0, ...v.comments.filter(m => m.uid !== me()).map(m => m.at || 0));
+    const mine = readsOf(p)[me()]?.at || 0;
+    if (!lastOther || lastOther <= mine) return;
+    readBusy = true;
+    pbCall('/api/forum', { action: 'read', id: p.id }).catch(() => {}).finally(() => { setTimeout(() => { readBusy = false; }, 4500); });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', () => markRead());
+    document.addEventListener('visibilitychange', () => markRead());
+  }
+
   /* ---------- hulpjes ---------- */
   const votesOf = (p) => { const r = p?.votes; if (r && typeof r === 'object') return r; try { const j = JSON.parse(r || '{}'); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
   const ago = (ms) => {
@@ -169,7 +222,7 @@ export function createForum(D) {
   /* ---------- tekenen ---------- */
   function paint() {
     const v = FO.view; if (!v?.el) return;
-    if (v.sel === 'new') return paintNew(v);
+    if (v.sel === 'new') { if (v.el.querySelector('.fo-new')) return; return paintNew(v); }   // v1.2.2: formulier niet opnieuw tekenen (je blijft in het veld)
     if (v.sel) return paintPost(v);
     paintList(v);
   }
@@ -228,6 +281,7 @@ export function createForum(D) {
             nn ? h('span', { class: 'fo-badge', text: String(nn), title: `${nn} nieuwe ${nn === 1 ? 'reactie' : 'reacties'}`, 'aria-label': `${nn} nieuwe ${nn === 1 ? 'reactie' : 'reacties'}` })
               : fresh ? h('i', { class: 'fo-dot', 'aria-label': 'nieuw' }) : null),
           ex ? h('p', { class: 'fo-ex', text: ex }) : null,
+          (() => { const im = imagesOf(p); return im.length ? h('div', { class: 'fo-card-imgs' }, ...im.slice(0, 3).map(x => h('img', { src: D.thumbUrl ? D.thumbUrl(x.url) : x.url, alt: '', loading: 'lazy' })), im.length > 3 ? h('span', { text: '+' + (im.length - 3) }) : null) : null; })(),
           h('div', { class: 'fo-meta' }, avatar(p.uid, p.name || '?', 20, true), h('b', { text: p.name || 'Iemand' }), h('span', { text: '· ' + ago(p.createdAt) }))),
         h('div', { class: 'fo-card-acts' }, voteBar(v, p),
           h('span', { class: 'fo-cm', title: `${p.comments || 0} reacties`, 'aria-label': `${p.comments || 0} reacties` }, h('span', { class: 'fo-vic', html: I.comment }), h('b', { text: String(p.comments || 0) })))), () => postMenu(v, p, true));
@@ -250,21 +304,52 @@ export function createForum(D) {
     const text = h('textarea', { class: 'inp', rows: 8, maxlength: 4000, placeholder: 'Leg je idee uit. Wat wil je, en waarom?', oninput: () => { v.draft.text = text.value; } });
     text.value = v.draft.text || '';
     const go = h('button', { type: 'submit', class: 'btn-ok', text: 'Plaatsen' });
+    // v1.2.2: foto's bijvoegen (max. 4) om je idee verder uit te leggen; ze worden pas bij Plaatsen geüpload
+    const files = v.draft.files || (v.draft.files = []);
+    const thumbs = h('div', { class: 'fo-new-imgs' });
+    const fileInp = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    const addImg = h('button', { type: 'button', class: 'ghost sm fo-add-img' }, h('span', { html: I.image || '' }), ' Foto toevoegen');
+    const paintThumbs = () => {
+      for (const u of thumbs.querySelectorAll('img')) URL.revokeObjectURL(u.src);
+      thumbs.replaceChildren(...files.map((f, i) => h('div', { class: 'fo-new-img' },
+        h('img', { src: URL.createObjectURL(f), alt: '' }),
+        h('button', { type: 'button', class: 'fo-new-x', html: I.x || '×', 'aria-label': 'Foto weghalen', onclick: () => { files.splice(i, 1); paintThumbs(); } }))));
+      addImg.hidden = files.length >= MAX_IMG;
+    };
+    addImg.onclick = () => fileInp.click();
+    fileInp.onchange = () => {
+      const pick = [...fileInp.files].filter(f => /^image\//.test(f.type || ''));
+      if (pick.length < fileInp.files.length) toast('Alleen afbeeldingen (jpg, png, webp of gif).');
+      for (const f of pick) if (files.length < MAX_IMG) files.push(f);
+      if (pick.length && files.length >= MAX_IMG && pick.length > MAX_IMG) toast(`Maximaal ${MAX_IMG} foto's per post.`);
+      fileInp.value = ''; paintThumbs();
+    };
+    paintThumbs();
     const form = h('form', { class: 'fo-new', onsubmit: async (e) => {
       e.preventDefault();
       if (!title.value.trim()) { title.focus(); return; }
-      if (!text.value.trim()) { text.focus(); return; }
+      if (!text.value.trim() && !files.length) { text.focus(); return; }
       go.disabled = true;
+      let images = [];
       try {
-        const r = await call({ action: 'post', server: v.sid, panel: v.cid, title: title.value, text: text.value });
+        for (let i = 0; i < files.length; i++) {
+          go.textContent = files.length > 1 ? `Foto ${i + 1} van ${files.length} uploaden…` : 'Foto uploaden…';
+          const pr = await D.prepareImage(files[i]);
+          images.push({ url: await D.uploadMedia(pr.blob, pr.type), w: pr.w, h: pr.h });
+        }
+      } catch (err) { toast(err?.message || 'Uploaden mislukt.'); go.disabled = false; go.textContent = 'Plaatsen'; return; }
+      go.textContent = 'Plaatsen…';
+      try {
+        const r = await call({ action: 'post', server: v.sid, panel: v.cid, title: title.value, text: text.value, images });
         v.draft = {}; toast('Je post staat erin.');
         if (FO.view === v && r?.id) { select(r.id); paint(); }
-      } catch { go.disabled = false; }
+      } catch { go.disabled = false; go.textContent = 'Plaatsen'; }
     } },
       h('div', { class: 'fo-th' }, back, h('h3', { text: 'Nieuwe post' })),
       h('p', { class: 'hint', text: `Iedereen die #${v.ch.name} ziet, ziet je post en kan erop stemmen en reageren.` }),
       h('label', { class: 'set-lbl', text: 'Titel' }), title,
       h('label', { class: 'set-lbl', text: 'Tekst' }), text,
+      h('label', { class: 'set-lbl', text: "Foto's (optioneel)" }), h('div', { class: 'fo-new-media' }, thumbs, addImg, fileInp),
       h('div', { class: 'fo-acts' }, h('button', { type: 'button', class: 'ghost', text: 'Annuleren', onclick: () => { select(null); paint(); } }), go));
     v.el.replaceChildren(form);
     setTimeout(() => (title.value ? text : title).focus(), 0);
@@ -289,8 +374,10 @@ export function createForum(D) {
     const body = menuFor(h('div', { class: 'fo-op' },
       h('div', { class: 'fo-op-who' }, avatar(p.uid, p.name || '?', 38, true),
         h('div', {}, h('b', { text: p.name || 'Iemand' }), h('small', { text: ago(p.createdAt) + (p.pinned ? ' · vastgezet' : '') })), statusChip(p)),
-      h('div', { class: 'fo-op-text' }, ...rich(p.text)),
-      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }))), () => postMenu(v, p, false));
+      p.text ? h('div', { class: 'fo-op-text' }, ...rich(p.text)) : null,
+      gallery(imagesOf(p)),
+      h('div', { class: 'fo-op-foot' }, voteBar(v, p, true), h('span', { class: 'fo-cm', text: `${p.comments || 0} ${p.comments === 1 ? 'reactie' : 'reacties'}` }), h('span', { class: 'grow' }), seenChip(p))), () => postMenu(v, p, false));
+    const lastMineC = [...v.comments].reverse().find(m => m.uid === me());
     const list = h('div', { class: 'fo-thread msgs', role: 'log', 'aria-live': 'polite' }, body);
     if (!v.cPrimed) list.append(h('p', { class: 'fo-none', text: 'Reacties laden…' }));
     else if (!v.comments.length) list.append(h('p', { class: 'fo-none', text: mine ? 'Nog geen reacties op je post.' : `Nog geen reacties. Stel een vraag aan ${p.name || 'de maker'} of laat weten wat je ervan vindt.` }));
@@ -304,7 +391,8 @@ export function createForum(D) {
         !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
         h('div', { class: 'msg-body' },
           !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), op ? h('span', { class: 'fo-op-tag', text: 'maker' }) : null, h('time', { text: D.tf.format(d) })),
-          h('div', { class: 'bwrap' }, h('div', { class: 'bubble' }, ...rich(m.text))))), () => commentMenu(v, p, m)));
+          h('div', { class: 'bwrap' }, h('div', { class: 'bubble' }, ...rich(m.text))),
+          own && m === lastMineC ? receipt(p, m) : null)), () => commentMenu(v, p, m)));
       pm = { uid: m.uid, d };
     }
     let comp = null;
@@ -316,7 +404,7 @@ export function createForum(D) {
         onSend: (text) => call({ action: 'comment', id: p.id, text }).then(() => { v.toEnd = true; })
       });
     }
-    const hadFocus = document.activeElement?.closest?.('.fo .composer');
+    const ae = document.activeElement, hadFocus = ae?.closest?.('.fo .composer') ? { s: ae.selectionStart, e: ae.selectionEnd } : null;
     const prev = v.el.querySelector('.fo-thread');
     const keep = prev && prev.dataset.pid === p.id ? { top: prev.scrollTop, atEnd: prev.scrollHeight - prev.scrollTop - prev.clientHeight < 80 } : null;
     list.dataset.pid = p.id;
@@ -324,7 +412,11 @@ export function createForum(D) {
       comp ? comp.el : h('p', { class: 'fo-ro', text: 'Je mag in dit kanaal niet schrijven. Stemmen kan wel.' })));
     if (v.toEnd || (keep && keep.atEnd && keep.top > 0)) { list.scrollTop = list.scrollHeight; v.toEnd = false; }
     else if (keep) list.scrollTop = keep.top;
-    if (hadFocus && comp) comp.focus();
+    if (hadFocus && comp) {
+      comp.ta.focus({ preventScroll: true });
+      const L = comp.ta.value.length; try { comp.ta.setSelectionRange(Math.min(hadFocus.s ?? L, L), Math.min(hadFocus.e ?? L, L)); } catch {}
+    }
+    markRead();
   }
 
   return {
