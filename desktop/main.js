@@ -200,6 +200,10 @@ function setupPermissions() {
   ses.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && isAppPage(origin || wc.getURL()));
 
   // schermdelen: eigen keuzevenster (zonder dit opent Electron niets). Op Windows kan het geluid van het scherm mee.
+  // 1.1.12: op de Mac (macOS 15 of nieuwer) het keuzevenster van macOS zelf: alleen daarmee kan het geluid van je Mac mee
+  // (Electron kan op de Mac geen 'loopback'-geluid met een eigen keuzevenster, zie electron/electron#52738). macOS vraagt dan zelf
+  // om toestemming ("Alleen systeemaudio opnemen"). Op een oudere macOS wordt onderstaande functie gewoon gebruikt (zonder geluid).
+  const macPicker = process.platform === 'darwin' && macMajor() >= 15;
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
       if (process.platform === 'darwin' && !(await macScreenOk())) return callback({});
@@ -212,8 +216,10 @@ function setupPermissions() {
       lastShareAudio = !!pick.audio;
       callback(canAudio && pick.audio ? { video: src, audio: 'loopback' } : { video: src });
     } catch (e) { console.error('Schermdelen:', e); try { callback({}); } catch {} }
-  });
+  }, macPicker ? { useSystemPicker: true } : undefined);
 }
+// hoofdversie van macOS (bijv. 15 voor Sequoia, 26 voor Tahoe); 0 als het niet te bepalen is
+function macMajor() { try { return parseInt(String(process.getSystemVersion()).split('.')[0], 10) || 0; } catch { return 0; } }
 // macOS vraagt zelf toestemming voor microfoon/camera, maar alleen als de app er expliciet om vraagt.
 // Dezelfde vraag wordt maar één keer tegelijk gesteld (de site vraagt vaak microfoon en camera vlak achter elkaar).
 const macAsk = {}, macDeniedShown = {};

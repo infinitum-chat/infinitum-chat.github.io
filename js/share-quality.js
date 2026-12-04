@@ -126,3 +126,17 @@ export function askShareMode(doc = document, live = null) {
     box.querySelector('.cur')?.focus({ preventScroll: true });
   });
 }
+
+// v1.2.3: melding als je scherm gedeeld wordt zonder geluid (browser, desktopapp op Windows of op de Mac)
+export function noAudioNote() {
+  const D = window.infinitumDesktop;
+  const mac = /Mac/i.test(navigator.platform || '') || D?.platform === 'darwin';
+  if (D && D.platform === 'darwin') {
+    if (D.shareAudio === false) return 'Je deelt zonder geluid. Het geluid van je Mac meesturen kan vanaf macOS 15 (Sequoia).';
+    if (D.shareAudio) return 'Je deelt zonder geluid. Sta Infinitum toe bij Systeeminstellingen \u2192 Privacy en beveiliging \u2192 Scherm- en systeemaudio-opname, en deel opnieuw.';
+    return 'Je deelt zonder geluid. Werk de desktopapp bij: vanaf versie 1.1.12 kan het geluid van je Mac mee (macOS 15 of nieuwer).';
+  }
+  if (D) return 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.';
+  if (mac) return 'Je deelt zonder geluid. Vink in het keuzevenster "geluid delen" aan. Lukt dat niet bij een venster of je hele scherm, kies dan een tabblad of gebruik de desktopapp.';
+  return 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.';
+}

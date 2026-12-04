@@ -3119,3 +3119,35 @@ html.pop-doc, html.pop-doc body { height: 100%; }
 .pop-name small { color: var(--muted); white-space: nowrap; }
 .vroom.in-pop .vr-top { display: none; }
 .vroom.in-pop { padding-top: 16px; }
+
+/* =====================  v1.2.3: los venster als de app, verdwijnende knopjes, één knopstijl  ===================== */
+/* het venster: de achtergrond van de app met daarop een wazig glasvlak (zoals de pagina) */
+html.pop-doc body { padding: 12px; box-sizing: border-box; }
+.pop-wrap.panel, .call-big.panel { height: 100%; box-sizing: border-box; overflow: hidden; }
+.pop-wrap.panel > .pop-top, .call-big > .pop-top { padding: 10px 14px; }
+.call-big.panel { padding: 0 0 16px; }
+.call-big.panel > .cb-main { padding: 0 16px; }
+.call-big > .pop-top .cb-title b { font-size: 15px; }
+.call-big > .pop-top .vr-ic svg { width: 18px; height: 18px; }
+.call-big > .vr-acts { padding: 0 16px; }
+.cb-b { display: inline-flex; align-items: center; gap: 8px; }
+.cb-b svg { width: 18px; height: 18px; }
+/* nep-volledig-scherm in het venster: vult het hele venster (ook over de rand van het glasvlak heen) */
+html.pop-doc.has-pfs body { padding: 0; }
+/* jouw eigen avatar wordt groen als je praat (grote weergave 1-op-1) */
+.cb-av .avatar, .cb-tile .call-av .avatar { box-shadow: 0 0 0 3px transparent; transition: box-shadow .12s; }
+.cb-av.speaking .avatar { box-shadow: 0 0 0 3px #43d17a, 0 0 16px rgba(67, 209, 122, .5); }
+/* volledig scherm van de stream in het venster (1-op-1): na 3 s verdwijnen de knopjes en de muis (zie js/fs-idle.js) */
+.call-vid.fs-idle.pfs, .call-vid.fs-idle.pfs *, .call-vid.fs-idle:fullscreen, .call-vid.fs-idle:fullscreen * { cursor: none !important; }
+.call-vid.fs-idle .vr-s-cap { opacity: 0 !important; pointer-events: none !important; }
+.call-vid.fs-idle > .vr-mode, .call-vid.fs-idle > .cm { opacity: .6; }
+/* één stijl voor de knopjes op de stream: glasknopjes zoals de rest van de app (afgerond, randje, wazig) */
+.vr-s-b, .call-fs-x {
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: rgba(255, 255, 255, .12); color: #fff;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .12s, border-color .12s, opacity .25s;
+}
+.vr-s-b:hover, .call-fs-x:hover { background: rgba(255, 255, 255, .24); border-color: rgba(255, 255, 255, .28); }
+.vr-s-b.off { background: rgba(239, 68, 68, .55); border-color: rgba(239, 68, 68, .7); }
+.vr-s-b.off:hover { background: rgba(239, 68, 68, .75); }
+.call-fsbox .vr-s-b, .call-card .call-vid.pfs .vr-s-b, .call-big .call-vid.pfs .vr-s-b, .vr-multi.pfs .vr-s-b, .vr-multi:fullscreen .vr-s-b { width: 36px; height: 36px; }
+.vr-s-n { font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
