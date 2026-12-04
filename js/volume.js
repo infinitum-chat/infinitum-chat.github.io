@@ -66,3 +66,15 @@ export function volumeSlider(h, uid, getHandle, opts = {}) {
   inp.addEventListener('pointerdown', (e) => e.stopPropagation());
   return h('label', { class: 'vol-row' + (opts.cls ? ' ' + opts.cls : ''), title: 'Dubbelklik om terug te gaan naar 100%' }, opts.icon ? h('i', { class: 'vol-ic', html: opts.icon }) : null, inp, out);
 }
+
+/* v1.2.2: op aanraakschermen (geen hover) opent de eerste tik op de geluidsknop van een stream de schuif erboven;
+   een tweede tik zet het geluid aan of uit. Tik je ergens anders, dan gaat de schuif weer dicht. */
+if (typeof document !== 'undefined' && matchMedia?.('(hover: none)').matches) {
+  document.addEventListener('click', (e) => {
+    const open = document.querySelectorAll('.vr-s-vg.vol-open');
+    const b = e.target.closest?.('.vr-s-vg > .vr-s-b');
+    const g = b?.parentElement;
+    open.forEach(x => { if (x !== g && !x.contains(e.target)) x.classList.remove('vol-open'); });
+    if (b && !g.classList.contains('vol-open')) { e.preventDefault(); e.stopPropagation(); g.classList.add('vol-open'); }
+  }, true);
+}

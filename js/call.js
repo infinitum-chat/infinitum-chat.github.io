@@ -14,7 +14,7 @@ import { db } from './firebase.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.0.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
-import { attachVolume, volumeSlider } from './volume.js?v=1.0.19';
+import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
 import { openMic } from './audio-fx.js?v=1.0.19';
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall

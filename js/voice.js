@@ -19,7 +19,7 @@ import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.0.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
-import { attachVolume, volumeSlider } from './volume.js?v=1.0.19';
+import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
 import { openMic } from './audio-fx.js?v=1.0.19';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
