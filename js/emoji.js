@@ -99,18 +99,31 @@ function searchAll(q) {
 
 /* ---------- de kiezer (popup naast de typbalk) ---------- */
 // v1.2.2: met onPick kiest de kiezer een emoji zonder typbalk (voor reacties op een bericht); ta is dan niet nodig
-export function createEmojiPicker({ ta, button, touch = false, onPick = null, label = 'Emoji kiezen' }) {
+// v1.2.2 pb101: met gif (een functie die het GIF-paneel maakt, zie js/gif.js) komt er bovenin een keuze Emoji / GIF
+export function createEmojiPicker({ ta, button, touch = false, onPick = null, label = 'Emoji kiezen', gif = null }) {
   const el = document.createElement('div');
   el.className = 'em-pop'; el.hidden = true;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', label);
-  el.innerHTML =
+  el.innerHTML = (gif ? `<div class="em-modes" role="tablist" aria-label="Soort"><button type="button" role="tab" class="em-mode on" data-m="emoji" aria-selected="true">Emoji</button><button type="button" role="tab" class="em-mode" data-m="gif" aria-selected="false">GIF</button></div>` : '') +
     `<div class="em-top"><label class="em-search">${ICON.search}<input type="search" class="em-q" name="emoji-zoek" placeholder="Zoek emoji…" aria-label="Zoek emoji" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></label></div>` +
     `<div class="em-tabs" role="tablist" aria-label="Categorieën"></div>` +
     `<div class="em-scroll"><p class="em-empty">Emoji laden…</p></div>` +
     `<div class="em-foot"><span class="em-pv" aria-hidden="true">🙂</span><span class="em-pn">Kies een emoji</span></div>`;
   const q = el.querySelector('.em-q'), tabs = el.querySelector('.em-tabs'), scroll = el.querySelector('.em-scroll');
   const pv = el.querySelector('.em-pv'), pn = el.querySelector('.em-pn');
-  let painted = false, html = '', raf = 0, searchTimer = 0;
+  let painted = false, html = '', raf = 0, searchTimer = 0, mode = 'emoji', gp = null;
+
+  function setMode(m) {
+    if (!gif) return;
+    mode = m === 'gif' ? 'gif' : 'emoji';
+    for (const b of el.querySelectorAll('.em-mode')) { const on = b.dataset.m === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    el.classList.toggle('gif-mode', mode === 'gif');
+    if (mode === 'gif') {
+      if (!gp) { gp = gif({ close: () => close(), touch }); el.append(gp.el); }
+      gp.show();
+    } else { gp?.hide(); if (!touch) q.focus({ preventScroll: true }); }
+  }
+  el.querySelector('.em-modes')?.addEventListener('click', (ev) => { const b = ev.target.closest('.em-mode'); if (b) setMode(b.dataset.m); });
 
   const btn = (e) => `<button type="button" class="em" data-i="${e.i}" title=":${esc(e.cs[0])}:" aria-label="${esc(e.name)}">${e.ch}</button>`;
   const section = (id, label, items) => `<section class="em-sec" data-cat="${id}"><h4>${esc(label)}</h4><div class="em-grid">${items.map(btn).join('')}</div></section>`;
@@ -180,16 +193,17 @@ export function createEmojiPicker({ ta, button, touch = false, onPick = null, la
     el.hidden = false;
     button?.setAttribute('aria-expanded', 'true'); button?.classList.add('on');
     if (touch) ta?.blur();                                   // telefoon: toetsenbord weg, zodat de kiezer ruimte heeft
+    if (mode === 'gif') { setMode('gif'); return; }          // vorige keer GIF gekozen: daar verder
     try { await loadEmoji(); }
     catch { scroll.innerHTML = '<p class="em-empty">Emoji laden mislukt. Controleer je verbinding en probeer het opnieuw.</p>'; return; }
     if (!html) html = DB.cats.map(c => section(c.id, c.label, DB.list.slice(c.from, c.to))).join('');
     if (el.hidden) return;
     q.value = ''; paintAll(); painted = true;
-    if (!touch) q.focus({ preventScroll: true });
+    if (!touch && mode === 'emoji') q.focus({ preventScroll: true });
   }
   function close() {
     if (el.hidden) return;
-    el.hidden = true; clearTimeout(searchTimer);
+    el.hidden = true; clearTimeout(searchTimer); gp?.hide();
     button?.setAttribute('aria-expanded', 'false'); button?.classList.remove('on');
   }
   const toggle = () => (el.hidden ? open() : close());
@@ -200,7 +214,7 @@ export function createEmojiPicker({ ta, button, touch = false, onPick = null, la
   };
   document.addEventListener('pointerdown', onDoc, true);
 
-  return { el, open, close, toggle, isOpen: () => !el.hidden, painted: () => painted };
+  return { el, open, close, toggle, isOpen: () => !el.hidden, painted: () => painted, setMode };
 }
 
 /* ---------- :naam aanvullen + :naam: omzetten tijdens het typen ---------- */
