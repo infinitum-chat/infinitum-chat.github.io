@@ -4,6 +4,7 @@ export const CHANGELOG = [
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },
     { tag: 'nieuw', t: 'Polls kunnen anoniem zijn, meerdere keuzes toestaan en vanzelf sluiten. Je kunt je stem achteraf aanpassen of weghalen.' },
+    { tag: 'nieuw', t: 'Reageer met elke emoji: het plusje achter de emojibalk opent alle emoji. Je vaakst gebruikte emoji staan vooraan, en er kunnen hooguit 20 verschillende emoji op één bericht.' },
     { tag: 'nieuw', t: 'Foto\'s bij een post in het ideeënkanaal, om je idee verder uit te leggen.' },
     { tag: 'nieuw', t: 'Leesbewijzen in het ideeënkanaal: zie wie je post en je reactie gezien heeft.' },
     { tag: 'verbeterd', t: 'GUI-schaal aanpassen in Instellingen > Weergave, handig op de telefoon.' },

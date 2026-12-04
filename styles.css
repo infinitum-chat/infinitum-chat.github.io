@@ -768,6 +768,11 @@ dialog.plans { width: min(780px, 96vw); }
 .rpick-b { font-size: 21px; line-height: 1; padding: 6px 7px; background: none; border: 0; border-radius: 10px; cursor: pointer; transition: transform .1s, background .15s; }
 .rpick-b:hover, .rpick-b:focus-visible { background: var(--soft-h, var(--soft)); transform: scale(1.18); }
 .rpick-b.on { background: rgba(124, 92, 255, .3); }
+.rpick-more { display: grid; place-items: center; width: 35px; margin-left: 2px; color: var(--muted); border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; }
+.rpick-more svg { width: 20px; height: 20px; }
+.rpick-more:hover, .rpick-more:focus-visible { color: var(--text, #fff); transform: none; background: var(--soft-h, var(--soft)); }
+/* v1.2.2: de volledige emojikiezer voor reacties (plusje in de balk) zweeft los boven de chat */
+.em-pop.rx-pop { position: fixed; bottom: auto; right: auto; z-index: 61; max-width: calc(100vw - 20px); }
 
 .older { align-self: center; margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
 
@@ -919,7 +924,9 @@ button, a, summary, label, select { touch-action: manipulation; }
 
   .ctx { min-width: 220px; }
   .ctx-i { padding: 13px 14px; }
-  .rpick-b { font-size: 24px; padding: 8px; }
+  .rpick-b { font-size: 21px; padding: 7px 5px; }
+  .rpick-more { width: 36px; }
+  .rpick { max-width: calc(100vw - 16px); gap: 1px; }
 }
 
 @media (max-width: 380px) {

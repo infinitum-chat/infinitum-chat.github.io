@@ -23,7 +23,7 @@ import { createForum } from './forum.js?v=1.2.10';
 import { createPolls } from './polls.js?v=1.2.3';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.2';
 
 const APP_VERSION = 'v1.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -1942,45 +1942,99 @@ async function copyText(t) {
 
 /* =====================  emoji-reacties  ===================== */
 // Opgeslagen op het berichtdocument: reactions = { [uid]: ['up','heart', ...] }. Tellen doet de client.
+// v1.2.2: reageren kan met elke emoji (via het plusje). Een nieuwe emoji wordt als het teken zelf bewaard ('🤣'); de oude vaste
+// reacties houden hun naam ('up' = 👍), zodat oude en nieuwe reacties samen tellen. Hooguit 20 verschillende emoji per bericht.
 const REACTS = { up: '👍', heart: '❤️', laugh: '😂', wow: '😮', sad: '😢', fire: '🔥', party: '🎉', eyes: '👀' };
+const REACT_CH = Object.fromEntries(Object.entries(REACTS).map(([k, e]) => [e.replace(/️/g, ''), k]));
+const REACT_MAX_KINDS = 20, REACT_MAX_MINE = 20, REACT_QUICK = 8, RUSE_KEY = 'inf-react-use';
+const reactKey = (ch) => REACT_CH[String(ch).replace(/️/g, '')] || ch;
+const isReactKey = (k) => !!REACTS[k] || (typeof k === 'string' && k.length > 0 && k.length <= 32 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(k) && !/[\p{L}\s<>]/u.test(k));
+const reactEm = (k) => REACTS[k] || k;
+// hoe vaak jij een emoji gebruikte (op dit apparaat): de vaakst gebruikte staan vooraan in de balk
+const reactUse = () => { try { const o = JSON.parse(localStorage.getItem(RUSE_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+function bumpReact(k) {
+  const o = reactUse(), n = Array.isArray(o[k]) ? +o[k][0] || 0 : 0;
+  o[k] = [n + 1, Date.now()];
+  const keep = Object.entries(o).filter(([x, v]) => isReactKey(x) && Array.isArray(v)).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, 60);
+  try { localStorage.setItem(RUSE_KEY, JSON.stringify(Object.fromEntries(keep))); } catch { /* opslag geblokkeerd */ }
+}
+function quickReacts() {
+  const o = reactUse();
+  const used = Object.keys(o).filter(k => isReactKey(k) && Array.isArray(o[k])).sort((a, b) => o[b][0] - o[a][0] || o[b][1] - o[a][1]);
+  return [...new Set([...used, ...Object.keys(REACTS)])].slice(0, REACT_QUICK);
+}
+// alle soorten emoji op een bericht, in de volgorde waarin ze erbij kwamen
+function reactKinds(m) {
+  const out = [];
+  for (const arr of Object.values(m.reactions || {})) if (Array.isArray(arr)) for (const k of arr) if (isReactKey(k) && !out.includes(k)) out.push(k);
+  return out;
+}
 let pickEl = null;
 function closePicker() { pickEl?.remove(); pickEl = null; }
 document.addEventListener('click', e => { if (pickEl && !pickEl.contains(e.target)) closePicker(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
 document.addEventListener('scroll', closePicker, true);
 function openPicker(m, x, y) {
-  closeCtx(); closePicker();
+  closeCtx(); closePicker(); RX?.close();
   const mine = m.reactions?.[S.me.uid] || [];
-  pickEl = h('div', { class: 'rpick', role: 'menu' }, Object.entries(REACTS).map(([k, em]) => h('button', {
-    class: 'rpick-b' + (mine.includes(k) ? ' on' : ''), type: 'button', text: em, 'aria-label': 'Reageer met ' + em,
+  const more = h('button', { class: 'rpick-b rpick-more', type: 'button', html: I.plus, title: 'Meer emoji', 'aria-label': 'Meer emoji kiezen',
+    onclick: ev => { ev.stopPropagation(); const r = pickEl.getBoundingClientRect(); closePicker(); openReactMore(m, r); } });
+  pickEl = h('div', { class: 'rpick', role: 'menu' }, quickReacts().map(k => h('button', {
+    class: 'rpick-b' + (mine.includes(k) ? ' on' : ''), type: 'button', text: reactEm(k), 'aria-label': 'Reageer met ' + reactEm(k),
     onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k); }
-  })));
+  })), more);
   document.body.append(pickEl);
   const r = pickEl.getBoundingClientRect();
   pickEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   pickEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
 }
+// het plusje: de volledige emojikiezer (zoeken, categorieën, recent gebruikt) op de plek van de balk
+let RX = null;
+async function openReactMore(m, r) {
+  if (!RX) {
+    RX = createEmojiPicker({ touch: IS_MOBILE, label: 'Kies een emoji om mee te reageren', onPick: (ch) => { const t = RX.msg; RX.msg = null; if (t) toggleReaction(t, reactKey(ch)); } });
+    RX.el.classList.add('rx-pop');
+    document.body.append(RX.el);
+  }
+  RX.msg = m;
+  const place = () => {
+    const w = Math.min(360, innerWidth - 20);
+    RX.el.style.width = w + 'px';
+    RX.el.style.left = Math.max(10, Math.min(r.left, innerWidth - w - 10)) + 'px';
+    const hh = RX.el.getBoundingClientRect().height || 400;
+    const below = r.top + 4, above = r.bottom - hh - 4;
+    RX.el.style.top = Math.max(10, below + hh <= innerHeight - 10 ? below : above >= 10 ? above : innerHeight - hh - 10) + 'px';
+  };
+  const p = RX.open(); place(); await p; if (RX.isOpen()) place();
+}
 async function toggleReaction(m, key) {
-  const c = S.chat, me = S.me.uid; if (!c || !REACTS[key]) return;
+  const c = S.chat, me = S.me.uid; if (!c || !isReactKey(key)) return;
   const cur = Array.isArray(m.reactions?.[me]) ? m.reactions[me] : [];
-  const next = cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key];
+  const adding = !cur.includes(key);
+  if (adding) {
+    const kinds = reactKinds(m);
+    if (!kinds.includes(key) && kinds.length >= REACT_MAX_KINDS) { toast(`Er staan al ${REACT_MAX_KINDS} verschillende emoji op dit bericht. Kies er een die er al staat.`); return; }
+    if (cur.length >= REACT_MAX_MINE) { toast(`Je kunt met hooguit ${REACT_MAX_MINE} emoji op één bericht reageren.`); return; }
+    bumpReact(key);
+  }
+  const next = adding ? [...cur, key] : cur.filter(k => k !== key);
   try { await updateDoc(doc(c.col, m.id), { [`reactions.${me}`]: next.length ? next : deleteField() }); }
   catch (e) { toast(fbErr(e)); }
 }
 function reactionsEl(m) {
   const counts = {};
-  for (const arr of Object.values(m.reactions || {})) if (Array.isArray(arr)) for (const k of arr) if (REACTS[k]) counts[k] = (counts[k] || 0) + 1;
-  const keys = Object.keys(REACTS).filter(k => counts[k]);
+  for (const arr of Object.values(m.reactions || {})) if (Array.isArray(arr)) for (const k of arr) if (isReactKey(k)) counts[k] = (counts[k] || 0) + 1;
+  const keys = reactKinds(m);
   if (!keys.length) return null;
   const mine = m.reactions?.[S.me.uid] || [];
   return h('div', { class: 'reacts' }, keys.map(k => {
     const b = h('button', {
-      class: 'react' + (mine.includes(k) ? ' on' : ''), type: 'button', 'aria-label': `${REACTS[k]} ${counts[k]}`,
+      class: 'react' + (mine.includes(k) ? ' on' : ''), type: 'button', 'aria-label': `${reactEm(k)} ${counts[k]}`,
       onclick: () => toggleReaction(m, k)
-    }, h('span', { text: REACTS[k] }), counts[k] > 1 ? h('b', { text: String(counts[k]) }) : null);
+    }, h('span', { text: reactEm(k) }), counts[k] > 1 ? h('b', { text: String(counts[k]) }) : null);
     // v0.14: muis erboven (of lang indrukken) = wie reageerde er met deze emoji
     bindWho(b, `x:${m.id}:${k}`, () => ({
-      title: `${REACTS[k]}  ${counts[k]} ${counts[k] === 1 ? 'reactie' : 'reacties'}`,
+      title: `${reactEm(k)}  ${counts[k]} ${counts[k] === 1 ? 'reactie' : 'reacties'}`,
       ids: Object.entries(m.reactions || {}).filter(([, arr]) => Array.isArray(arr) && arr.includes(k)).map(([u]) => u)
     }));
     return b;
