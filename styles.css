@@ -2110,8 +2110,8 @@ html.has-pfs .main { z-index: 1000; }
 .seg.seg4 button { font-size: 12.5px; padding: 9px 2px; }
 /* pb61: voortgangsbalk van het nummer (Desktopapp) */
 .pf-prog { margin-top: 6px; }
-.pf-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
-.pf-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: #a99bff; transition: width .9s linear; }
+.pf-prog .pf-bar {   /* v1.3.3: alleen het voortgangsbalkje; .pf-bar zonder .pf-prog is de rij met kleuren in de profielbewerker */ height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.pf-prog .pf-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: #a99bff; transition: width .9s linear; }
 .pf-prog.paused .pf-bar i { background: var(--muted, #8b93a7); transition: none; }
 .pf-times { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lfm-msg + .hint div, .hint div + div { margin-top: 4px; }
@@ -3155,6 +3155,8 @@ html.pop-doc.has-pfs body { padding: 0; }
 /* =====================  v1.3.3: zijbalkkaart en profielstatus  ===================== */
 /* eigen muziek: een eigen regel onder de naam en de status, over de hele breedte (ook onder de instellingen- en uitlogknop door) */
 .sidebar > .me { flex-wrap: wrap; row-gap: 0; }
-.sidebar > .me > .me-act { flex: 0 0 100%; min-width: 0; margin-top: 6px; padding-left: calc(46px + 14px); cursor: pointer; }
+.sidebar > .me > .me-act { flex: 0 0 100%; min-width: 0; margin-top: 8px; cursor: pointer; }   /* helemaal vanaf links */
+/* profielbewerker: "Wijzig" op je foto had de regelhoogte 0 van de knop eromheen (alleen een streepje achter de tekst) */
+.pf-av .pf-cta { line-height: 1.4; bottom: 9px; padding: 2px 9px; font-size: 11px; }
 /* profiel: telefoon-icoontje in plaats van het bolletje als iemand (alleen) op de telefoon zit */
 .sdot[data-dev="mobile"] { width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }

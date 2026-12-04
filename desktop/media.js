@@ -18,6 +18,7 @@ const YT_URL = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{1
 const YT_ART = /^https:\/\/i\.ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/mqdefault\.jpg$/;
 const POLL_WIN_MS = 1500;
 const POLL_MAC_MS = 2000;
+const OS_GRACE_MS = 12000;     // 1.1.13: meldt het systeem even niets (Apple Music op Windows doet dat soms midden in een nummer), dan het laatste nummer zolang vasthouden
 const SEEK_MS = 2500;          // zoveel afwijking van de verwachte positie = er is gesprongen
 const ART_OK = /^https:\/\/is\d-ssl\.mzstatic\.com\/[^\s"'()<>]{1,260}$/;
 const WIN_APP = /spotify|applemusic|itunes/i;   // SourceAppUserModelId van Spotify, Apple Music (Windows-app) en iTunes
@@ -31,28 +32,36 @@ const PS_SCRIPT = [
   '  $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]',
   '  $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]',
   "  $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*' })[0]",
-  '  function Await($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $null = $t.Wait(8000); if ($t.IsCompleted) { $t.Result } else { $null } }',
+  '  function Await($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $null = $t.Wait(3000); if ($t.IsCompleted) { $t.Result } else { $null } }',
   '  $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])',
   '  if ($null -eq $mgr) { throw "geen sessiebeheer" }',
   '} catch {',
   '  Write-Output (\'{"err":"init","msg":\' + (ConvertTo-Json -InputObject ([string]$_.Exception.Message) -Compress) + \'}\')',
   '  exit 2',
   '}',
+  '$cache = @{}',
   'while ($true) {',
   '  $out = @()',
-  '  try {',
-  '    foreach ($s in $mgr.GetSessions()) {',
+  '  $list = @()',
+  '  try { $list = @($mgr.GetSessions()) } catch { }',
+  // 1.1.13: elke sessie apart (een fout bij de ene laat de andere staan); titel en artiest onthouden per sessie, want Apple Music
+  // geeft ze soms even niet (leeg of te laat), ook als hij gewoon speelt. De tijdlijn is optioneel.
+  '  foreach ($s in $list) {',
+  '    try {',
   '      $id = [string]$s.SourceAppUserModelId',
   "      if ($id -notmatch '(?i)spotify|applemusic|itunes') { continue }",
   '      $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])',
-  '      if ($null -eq $p) { continue }',
+  "      $title = ''; $artist = ''",
+  '      if ($null -ne $p) { $title = [string]$p.Title; $artist = [string]$p.Artist }',
+  '      if ($title) { $cache[$id] = @($title, $artist) } elseif ($cache.ContainsKey($id)) { $title = $cache[$id][0]; $artist = $cache[$id][1] }',
+  '      if (-not $title) { continue }',
   '      $i = $s.GetPlaybackInfo()',
-  '      $tl = $s.GetTimelineProperties()',
-  '      $age = 0',
-  '      try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { }',
-  '      $out += [pscustomobject]@{ app = $id; title = [string]$p.Title; artist = [string]$p.Artist; status = [string]$i.PlaybackStatus; pos = [int64]$tl.Position.TotalMilliseconds; dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds; age = $age }',
-  '    }',
-  '  } catch { }',
+  '      $pos = 0; $dur = 0; $age = 0; $tl = $null',
+  '      try { $tl = $s.GetTimelineProperties(); $pos = [int64]$tl.Position.TotalMilliseconds; $dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds } catch { }',
+  '      if ($null -ne $tl) { try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { } }',
+  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; status = [string]$i.PlaybackStatus; pos = $pos; dur = $dur; age = $age }',
+  '    } catch { }',
+  '  }',
   "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + '}')",
   '  Start-Sleep -Milliseconds 1500',
   '}',
@@ -95,7 +104,10 @@ function parseWinLine(line) {
     const status = String(s.status || '');
     const playing = status === 'Playing', paused = status === 'Paused';
     if (!playing && !paused) continue;
-    const title = clean(s.title, 120), artist = clean(s.artist, 120);
+    const title = clean(s.title, 120), kind = appKind(s.app);
+    let artist = clean(s.artist, 120);
+    // 1.1.13: Apple Music op Windows geeft "Artiest \u2014 Album" door als artiest. Alleen de artiest houden.
+    if (kind === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
     if (!title || !artist || isAd(title)) continue;
     const dur = Math.max(0, Math.floor(Number(s.dur) || 0));
     let pos = Math.max(0, Math.floor(Number(s.pos) || 0));
@@ -103,7 +115,7 @@ function parseWinLine(line) {
     // de positie is een momentopname van LastUpdatedTime: bij spelen tellen we de tijd sindsdien erbij
     if (playing && Number.isFinite(age) && age > 0 && age < 6 * 3600000) pos += age;
     if (dur > 0) pos = clamp(pos, 0, dur);
-    list.push({ app: appKind(s.app), title, artist, playing, pos: Math.floor(pos), dur });
+    list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur });
   }
   return { error: null, list };
 }
@@ -219,7 +231,13 @@ function create(opts) {
     if (ext && nowF() - ext.at < EXT_STALE_MS) list.push(ext.m);
     em.feed(pickBest(list));
   }
-  const feedOs = (s) => { osBest = s || null; refresh(); };
+  let osGrace = null;
+  const feedOs = (s) => {
+    if (s) { clearTimeout(osGrace); osGrace = null; osBest = s; refresh(); return; }
+    if (!osBest) { refresh(); return; }   // er speelde al niets: gewoon doorgeven (de site wacht op een eerste bericht)
+    if (osGrace) return;                  // we wachten al
+    osGrace = setTimeout(() => { osGrace = null; osBest = null; refresh(); }, OS_GRACE_MS);
+  };
   function ingest(body) {   // wat de extensie meldt (of null = niets meer)
     if (body === null) { ext = null; refresh(); return true; }
     const m = parseExt(body); if (!m) return false;
@@ -345,11 +363,11 @@ function create(opts) {
       else { macTick(); timer = setInterval(macTick, POLL_MAC_MS); }
     },
     stop() {
-      on = false; stopBridge(); osBest = null; clearTimeout(timer); clearInterval(timer); timer = null;
+      on = false; stopBridge(); osBest = null; clearTimeout(osGrace); osGrace = null; clearTimeout(timer); clearInterval(timer); timer = null;
       if (child) { try { child.kill(); } catch { /* al weg */ } child = null; }
       em.reset();
     }
   };
 }
 
-module.exports = { create, createEmitter, parseExt, EXT_PORT, parseWinLine, parseMacOut, pickBest, pickArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS };
+module.exports = { create, createEmitter, parseExt, EXT_PORT, parseWinLine, parseMacOut, pickBest, pickArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS, OS_GRACE_MS };
