@@ -15,7 +15,8 @@ import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.
 import { createPip } from './pip.js?v=1.2.20';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
-import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.0';
+import { guardShare } from './echo-guard.js?v=1.3.0';
 import { openMic } from './audio-fx.js?v=1.0.19';
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
@@ -315,6 +316,7 @@ export function createCalls(X) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Scherm delen is niet gelukt.');
       return;
     }
+    ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
     if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     try { tr.contentHint = profile(mode).hint; } catch {}
@@ -325,7 +327,7 @@ export function createCalls(X) {
     const at = ms.getAudioTracks()[0];
     if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
     if (!at) X.toast(noAudioNote());
-    else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
+    else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
     try { c.dc?.readyState === 'open' && c.dc.send('share:1'); } catch {}
@@ -350,6 +352,7 @@ export function createCalls(X) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
     catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Andere bron kiezen is niet gelukt.'); return; }
+    ms = await guardShare(ms);
     if (state.c !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
     try { tr.contentHint = profile(mode).hint; } catch {}

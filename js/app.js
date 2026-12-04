@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
 import { createLastfm } from './lastfm.js?v=1.2.19';
 import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=1.2.20';
-import { createVoice, VIC } from './voice.js?v=1.2.20';
+import { createCalls } from './call.js?v=1.3.0';
+import { createVoice, VIC } from './voice.js?v=1.3.0';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.2.18';
 import { createPolls } from './polls.js?v=1.2.18';
@@ -28,7 +28,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v1.2.3';
+const APP_VERSION = 'v1.3.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
