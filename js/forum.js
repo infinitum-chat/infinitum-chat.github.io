@@ -63,18 +63,23 @@ export function createForum(D) {
     const who = readers(p, 0, p.uid);
     if (!who.length) return null;
     const names = who.map(([, x]) => x.n || 'iemand');
-    return h('button', { type: 'button', class: 'fo-seen', title: 'Gezien door ' + names.slice(0, 30).join(', ') + (names.length > 30 ? ' en meer' : ''),
-      'aria-label': `Gezien door ${who.length} ${who.length === 1 ? 'persoon' : 'mensen'}`,
-      onclick: (e) => { e.stopPropagation(); toast('Gezien door ' + names.slice(0, 15).join(', ') + (names.length > 15 ? ` en ${names.length - 15} anderen` : '') + '.'); } },
+    // v1.3.3: klikken (of erover bewegen) opent hetzelfde lijstje als in de gewone chat: wie, met profielfoto
+    const b = h('button', { type: 'button', class: 'fo-seen', 'aria-label': `Gezien door ${who.length} ${who.length === 1 ? 'persoon' : 'mensen'}: ${names.slice(0, 30).join(', ')}`,
+      onclick: D.bindWho ? null : (e) => { e.stopPropagation(); toast('Gezien door ' + names.slice(0, 15).join(', ') + (names.length > 15 ? ` en ${names.length - 15} anderen` : '') + '.'); } },
       h('span', { class: 'rcpt-ic', html: I.eye }), h('span', { text: 'Gezien door ' }), h('b', { text: String(who.length) }));
+    if (D.bindWho) D.bindWho(b, 'fo:' + p.id, () => ({ title: `Gezien door ${who.length}`, ids: who.map(([u]) => u) }));
+    else b.title = 'Gezien door ' + names.slice(0, 30).join(', ') + (names.length > 30 ? ' en meer' : '');
+    return b;
   }
   function receipt(p, m) {
     if (!rrOn()) return null;
     const who = readers(p, m.at || 0, me());
     if (!who.length) return null;
     const names = who.map(([, x]) => x.n || 'iemand').slice(0, 10).join(', ');
-    return h('div', { class: 'receipt' }, h('span', { class: 'rcpt', title: 'Gelezen door ' + names, 'aria-label': who.length > 1 ? `Gelezen door ${who.length}: ${names}` : 'Gelezen door ' + names },
-      h('span', { class: 'rcpt-ic', html: I.eye }), who.length > 1 ? h('b', { text: String(who.length) }) : null));
+    const rc = h('span', { class: 'rcpt', title: D.bindWho ? null : 'Gelezen door ' + names, 'aria-label': who.length > 1 ? `Gelezen door ${who.length}: ${names}` : 'Gelezen door ' + names },
+      h('span', { class: 'rcpt-ic', html: I.eye }), who.length > 1 ? h('b', { text: String(who.length) }) : null);
+    if (D.bindWho) D.bindWho(rc, 'fr:' + p.id + ':' + (m.id || m.at || ''), () => ({ title: `Gelezen door ${who.length}`, ids: who.map(([u]) => u) }));   // v1.3.3
+    return h('div', { class: 'receipt' }, rc);
   }
   let readBusy = false;
   function markRead() {
