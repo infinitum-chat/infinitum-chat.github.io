@@ -1,6 +1,18 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
+    { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },
+    { tag: 'nieuw', t: 'Polls kunnen anoniem zijn, meerdere keuzes toestaan en vanzelf sluiten. Je kunt je stem achteraf aanpassen of weghalen.' },
+    { tag: 'nieuw', t: 'Foto\'s bij een post in het ideeënkanaal, om je idee verder uit te leggen.' },
+    { tag: 'nieuw', t: 'Leesbewijzen in het ideeënkanaal: zie wie je post en je reactie gezien heeft.' },
+    { tag: 'verbeterd', t: 'GUI-schaal aanpassen in Instellingen > Weergave, handig op de telefoon.' },
+    { tag: 'verbeterd', t: 'Ongelezen berichten: een streep laat zien waar je gebleven was, en de chat opent daar.' },
+    { tag: 'verbeterd', t: 'Nieuwe vormgeving voor de voorwaarden, huisregels en het privacybeleid.' },
+    { tag: 'verbeterd', t: 'Vriend toevoegen vanaf iemands profiel, en een server in één keer als gelezen markeren.' },
+    { tag: 'fix', t: 'In tickets en bij een nieuwe post word je niet meer uit de typbalk gehaald als er iets binnenkomt.' },
+    { tag: 'fix', t: 'De volumeschuif bij streams schuift nu omhoog in plaats van naar de zijkant.' }
+  ] },
   { v: 'v1.2.1', title: 'Infinitum 1.2.1', items: [
     { tag: 'nieuw', t: 'Ideeënkanaal: plaats een post met je idee, stem met duim omhoog of omlaag en reageer of stel een vraag aan de maker.' },
     { tag: 'nieuw', t: 'Leesbewijzen in supporttickets.' },
