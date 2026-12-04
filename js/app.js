@@ -49,6 +49,14 @@ initCookies();   // cookievenster (blokkeert de pagina tot er een keuze is gemaa
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker:', e)));
 }
+/* v1.2.2: grootte van de hele interface (per apparaat, bijv. op de telefoon kleiner of groter). Via CSS zoom op <html>. */
+const UI_SCALE = {
+  KEY: 'inf-ui-scale', MIN: 75, MAX: 130,
+  get() { const v = +localStorage.getItem(this.KEY); return v >= this.MIN && v <= this.MAX ? v : 100; },
+  apply(v = this.get()) { document.documentElement.style.zoom = v === 100 ? '' : String(v / 100); dispatchEvent(new Event('resize')); },
+  set(v) { v = Math.round(Math.min(this.MAX, Math.max(this.MIN, v)) / 5) * 5; try { v === 100 ? localStorage.removeItem(this.KEY) : localStorage.setItem(this.KEY, v); } catch {} this.apply(v); return v; }
+};
+UI_SCALE.apply();
 // echte zichtbare hoogte (ook als op de telefoon het toetsenbord omhoog komt)
 {
   const vv = window.visualViewport;
@@ -60,8 +68,9 @@ if ('serviceWorker' in navigator) {
     base = Math.max(base, hgt, innerHeight);
     const kb = editing() && base - hgt > 120;
     r.dataset.kb = kb ? '1' : '';
-    r.style.setProperty('--app-h', hgt + 'px');
-    r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) + 'px');
+    const z = UI_SCALE.get() / 100;   // v1.2.2: met zoom op <html> zijn css-pixels groter, dus de hoogte delen
+    r.style.setProperty('--app-h', hgt / z + 'px');
+    r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) / z + 'px');
     if (!kb && window.scrollY) window.scrollTo(0, 0);
   };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
@@ -3679,6 +3688,20 @@ function renderSettings() {
   // prestaties (v1.0.13): bewaard in je account
   const PERFS = [['auto', 'Automatisch'], ['on', 'Aan'], ['off', 'Uit']];
   const perfNote = h('p', { class: 'hint' });
+  const scaleCard = (() => {
+    const val = h('b', { class: 'sc-val' }), inp = h('input', { class: 'sc-range', type: 'range', min: UI_SCALE.MIN, max: UI_SCALE.MAX, step: 5, 'aria-label': 'Grootte van de interface' });
+    const reset = h('button', { class: 'ghost sm sc-reset', type: 'button', text: 'Standaard' });
+    const show = (v) => { val.textContent = v + '%'; inp.value = v; inp.style.setProperty('--sp', ((v - UI_SCALE.MIN) / (UI_SCALE.MAX - UI_SCALE.MIN) * 100) + '%'); reset.disabled = v === 100; };
+    let live = UI_SCALE.get(); show(live);
+    // tijdens schuiven alleen het getal; bij loslaten pas toepassen (anders verspringt de schuif onder je vinger)
+    inp.addEventListener('input', () => show(+inp.value));
+    inp.addEventListener('change', () => { live = UI_SCALE.set(+inp.value); show(live); });
+    reset.addEventListener('click', () => { live = UI_SCALE.set(100); show(live); });
+    const step = (d) => h('button', { class: 'sc-step', type: 'button', text: d < 0 ? 'A' : 'A', 'aria-label': d < 0 ? 'Kleiner' : 'Groter', onclick: () => { live = UI_SCALE.set(UI_SCALE.get() + d); show(live); } });
+    const small = step(-5), big = step(5); small.classList.add('sm'); big.classList.add('lg');
+    return h('div', { class: 'sc-card' }, h('div', { class: 'sc-top' }, h('p', { class: 'set-lbl', text: 'Grootte van de interface' }), val),
+      h('div', { class: 'sc-row' }, small, inp, big), h('div', { class: 'sc-foot' }, h('p', { class: 'hint', text: 'Maak alles kleiner of groter. Geldt alleen op dit apparaat.' }), reset));
+  })();
   const markPerf = () => {
     perfBtns.forEach((el, i) => el.classList.toggle('active', PERFS[i][0] === perfPref()));
     perfNote.textContent = perfPref() === 'auto'
@@ -3785,6 +3808,7 @@ function renderSettings() {
     empty,
     sec('weergave', 'Weergave',
       item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns)),
+      item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
       item('achtergrond eigen upload plus prime meer ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs),
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
         h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
