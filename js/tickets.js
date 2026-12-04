@@ -92,6 +92,7 @@ export function createTickets(D) {
   }
   function select(id) {
     const v = TK.view; if (!v) return;
+    v.newShown = false;
     if (v.sel === id && v.unsubMsgs) return;
     v.unsubMsgs?.(); v.unsubMsgs = null; v.msgs = []; v.sel = id;
     if (!id || id === 'new') return;
@@ -105,8 +106,25 @@ export function createTickets(D) {
     }, () => {});
   }
 
+  /* v1.2.2: niet uit de typbalk (of het formulier) gehaald worden als het scherm opnieuw tekent: een nieuw bericht, een leesbewijs
+     of een ander ticket dat bijgewerkt wordt tekent alles opnieuw. Vóór het tekenen onthouden welk veld focus had en waar de cursor
+     stond (data-fk), daarna op het nieuwe veld met dezelfde sleutel terugzetten. */
+  function captureFocus(v) {
+    const a = document.activeElement;
+    if (a && a.dataset?.fk && v.el?.contains(a)) v.fx = { k: a.dataset.fk, s: a.selectionStart, e: a.selectionEnd, at: Date.now() };
+  }
+  function restoreFocus(v) {
+    const f = v.fx; v.fx = null;
+    if (!f || Date.now() - f.at > 3000) return false;
+    const n = v.el?.querySelector(`[data-fk="${CSS.escape(f.k)}"]`); if (!n) return false;
+    n.focus({ preventScroll: true });
+    try { const L = n.value.length; n.setSelectionRange(Math.min(f.s ?? L, L), Math.min(f.e ?? L, L)); } catch {}
+    return true;
+  }
+
   function paint() {
     const v = TK.view; if (!v?.el) return;
+    captureFocus(v);
     const s = D.serverInfo(v.sid), ch = s && D.chanById(s, v.cid);
     if (!s || !ch) return;
     if (v.sel && v.sel !== 'new' && !TK.all.has(v.sel) && TK.primed) { v.unsubMsgs?.(); v.unsubMsgs = null; v.sel = null; }
@@ -173,12 +191,13 @@ export function createTickets(D) {
 
   function paintThread(scroll) {
     const v = TK.view; if (!v?.mainEl) return;
+    if (!v.fx) captureFocus(v);
     const s = D.serverInfo(v.sid); if (!s) return;
     const staff = isStaff(s) || TK.staff[s.id];
     const backBtn = h('button', { type: 'button', class: 'icon-btn tk-back', html: I.back, 'aria-label': 'Terug naar de tickets', onclick: () => { select(null); paint(); } });
     if (v.sel === 'new') {
-      const subj = h('input', { class: 'inp', maxlength: 80, placeholder: 'Onderwerp, bijv. "Ik kan niet inloggen"', value: v.draft.subject || '', oninput: () => { v.draft.subject = subj.value; } });
-      const txt = h('textarea', { class: 'inp', rows: 6, maxlength: 2000, placeholder: 'Beschrijf je vraag zo duidelijk mogelijk.', oninput: () => { v.draft.text = txt.value; } });
+      const subj = h('input', { class: 'inp', 'data-fk': 'subj', maxlength: 80, placeholder: 'Onderwerp, bijv. "Ik kan niet inloggen"', value: v.draft.subject || '', oninput: () => { v.draft.subject = subj.value; } });
+      const txt = h('textarea', { class: 'inp', 'data-fk': 'txt', rows: 6, maxlength: 2000, placeholder: 'Beschrijf je vraag zo duidelijk mogelijk.', oninput: () => { v.draft.text = txt.value; } });
       txt.value = v.draft.text || '';
       const go = h('button', { type: 'submit', class: 'btn-ok', text: 'Ticket openen' });
       const form = h('form', { class: 'tk-new', onsubmit: async (e) => {
@@ -198,7 +217,8 @@ export function createTickets(D) {
         h('label', { class: 'set-lbl', text: 'Je vraag' }), txt,
         h('div', { class: 'tk-acts' }, go));
       v.mainEl.replaceChildren(form);
-      setTimeout(() => (subj.value ? txt : subj).focus(), 0);
+      if (!restoreFocus(v) && !v.newShown) setTimeout(() => (subj.value ? txt : subj).focus(), 0);
+      v.newShown = true;
       return;
     }
     const t = v.sel && TK.all.get(v.sel);
@@ -245,11 +265,12 @@ export function createTickets(D) {
       onSend: (text) => call({ action: 'send', id: t.id, text })
     });
     const form = comp.el; form.classList.add('tk-compose');
+    comp.ta.dataset.fk = 'comp:' + t.id;
     const hadFocus = document.activeElement?.closest?.('.tk-compose');
     const prev = v.mainEl.querySelector('.tk-msgs'), atEnd = !prev || prev.scrollHeight - prev.scrollTop - prev.clientHeight < 80;
     v.mainEl.replaceChildren(h('div', { class: 'tk-thread' }, head, list, form));
     if (scroll || atEnd) list.scrollTop = list.scrollHeight;
-    if (hadFocus) comp.focus();
+    if (!restoreFocus(v) && hadFocus) comp.focus();
     markRead();
   }
 

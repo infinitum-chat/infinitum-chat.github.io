@@ -148,6 +148,9 @@ export function createPB(env) {
     // v1.2 pb87: ideeënkanaal (kanaalsoort forum). Alleen lezen (wie het kanaal ziet); schrijven gaat via POST /api/forum.
     { pat: 'servers/*/channels/*/posts', pb: 'forumPosts', scope: chanScope, from: (d) => { delete d.server; delete d.chan; } },
     { pat: 'servers/*/channels/*/posts/*/comments', pb: 'forumComments', scope: (S) => ({ post: S[5] }), from: (d) => { delete d.server; delete d.chan; delete d.post; } },
+    // v1.2.2 pb97: polls in serverkanalen (alleen lezen; schrijven via POST /api/poll) en je eigen stemmen (alleen je eigen records zijn leesbaar)
+    { pat: 'servers/*/channels/*/polls', pb: 'polls', scope: chanScope, from: (d) => { delete d.server; delete d.chan; } },
+    { pat: 'pollVotes', pb: 'pollVotes' },
     msgAd('servers/*/messages', chanScope, { pb: 'channelMessages', clientId: true, from: (d) => { delete d.server; delete d.chan; } }),
     msgAd('servers/*/channels/*/messages', chanScope, { pb: 'channelMessages', clientId: true, from: (d) => { delete d.server; delete d.chan; } }),
     Object.assign(stateAd('servers/*/typing', 'channelTyping', chanScope, 'chan'), { from: (d) => { delete d.server; delete d.chan; } }),
