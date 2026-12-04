@@ -722,8 +722,8 @@ function renderUserCard() {
   const p = S.profile;
   $('#meAvatar').replaceChildren(dotted(S.me.uid, p?.username, 46));
   $('#meName').textContent = p?.username || '…';
-  const mt = $('.me-text');
-  if (mt && !mt.querySelector('.act')) mt.append(LFM.actEl(S.me.uid, 'me-act'));   // v0.36: eigen muziek onder je naam
+  const me = $('.sidebar > .me');   // v1.3.3: eigen muziek op een eigen regel over de hele breedte (ook onder de knoppen door), niet meer ingeklemd naast de knoppen
+  if (me && !me.querySelector('.act')) me.append(LFM.actEl(S.me.uid, 'me-act'));
   LFM.paintAll();
 }
 
@@ -3117,6 +3117,17 @@ function presDevice(uid) {
   if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : 'desktop';
   return RANK[docState(P.mob[uid])] < RANK[docState(P.data[uid])] ? 'mobile' : 'desktop';
 }
+// v1.3.3: op welk apparaat iemand nu is (voor het profiel): 'op telefoon', 'op pc' of 'op pc en telefoon'
+function presWhere(uid) {
+  if (uid === S.me?.uid) return manualState() === 'offline' ? '' : IS_MOBILE ? 'op telefoon' : 'op pc';
+  const pc = RANK[docState(P.data[uid])], mob = RANK[docState(P.mob[uid])];   // het apparaat met de beste status telt (net als het icoontje bij de foto)
+  return mob < pc ? 'op telefoon' : pc < mob ? 'op pc' : pc < RANK.offline ? 'op pc en telefoon' : '';
+}
+function paintPfState(el) {
+  const uid = el.dataset.uid, st = presState(uid), w = st === 'offline' ? '' : presWhere(uid);
+  const ic = sIcon(st); if (w === 'op telefoon') ic.dataset.dev = 'mobile';
+  el.replaceChildren(ic, [LABEL[st] + (w ? ' ' + w : ''), el.dataset.st].filter(Boolean).join(' · '));
+}
 function setDot(d) {
   const uid = d.dataset.uid, st = presState(uid);
   d.className = 'dot s-' + st;
@@ -3149,12 +3160,13 @@ function renderPresence() {
     const el = $('#peerStatus'), i = dmInfo(c.id);
     if (el && i) {
       const st = presState(i.uid);
-      el.replaceChildren(sIcon(st), [LABEL[st], el.dataset.st].filter(Boolean).join(' · '));
+      el.textContent = [LABEL[st], el.dataset.st].filter(Boolean).join(' · ');   // v1.3.3: geen eigen bolletje meer, dat staat al bij de foto
     }
   } else if (c?.type === 'server') {
     const el = $('#srvMeta'), s = serverInfo(c.id);
     if (el && s) el.textContent = srvMetaText(s);
   }
+  document.querySelectorAll('.pf-state[data-uid]').forEach(paintPfState);
   membersView?.render();
   LFM.paintAll();
 }
@@ -4484,7 +4496,7 @@ async function openProfile(uid) {
     h('div', { class: 'pf-row' }, av,
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
     h('h3', { text: d.username }),
-    h('p', { class: 'pf-state' }, sIcon(st), [LABEL[st], d.status].filter(Boolean).join(' · ')),
+    (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
     LFM.profileBlock(uid, d),
     badges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
