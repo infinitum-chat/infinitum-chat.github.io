@@ -112,29 +112,43 @@ export async function loadLegal(id, force) {
    Eerste regel = titel, "Laatst bijgewerkt: ..." = kleine regel, "Artikel N: ..." of "1. ..." = kop,
    "Woord: uitleg" = vet woord + uitleg, andere regels = gewone alinea's. */
 export function renderLegalText(text) {
-  const box = document.createElement('div');
-  box.className = 'legal-text';
-  const lines = String(text || '').replace(/\r/g, '').split('\n');
-  let first = true;
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    let el;
-    if (first) { el = document.createElement('h3'); el.textContent = line; first = false; }
-    else if (/^laatst bijgewerkt/i.test(line)) { el = document.createElement('p'); el.className = 'legal-date'; el.textContent = line; }
-    else if (/^(artikel\s+\d+\b.*|\d+\.\s+.*)$/i.test(line) && line.length < 90) { el = document.createElement('h4'); el.textContent = line; }
-    else {
-      el = document.createElement('p');
-      const m = line.match(/^([^:.]{2,40}):\s+(.*)$/);
-      if (m) { const b = document.createElement('b'); b.textContent = m[1] + ': '; el.append(b, m[2]); }
-      else el.textContent = line;
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const box = mk('div', 'legal-text');
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  let first = true, head = null, sec = null, list = null, n = 0;
+  const target = () => sec || box;
+  for (const line of lines) {
+    if (first) {
+      head = mk('div', 'legal-hero'); head.append(mk('h3', null, line)); box.append(head); first = false; continue;
     }
-    box.append(el);
+    if (/^laatst bijgewerkt/i.test(line)) { (head || box).append(mk('p', 'legal-date', line)); continue; }
+    if (/^(artikel\s+\d+\b.*|\d+\.\s+.*)$/i.test(line) && line.length < 90) {
+      n++;
+      const m = line.match(/^(?:artikel\s+)?(\d+)[.:]?\s*:?\s*(.*)$/i);
+      sec = mk('section', 'legal-sec'); list = null;
+      const h = mk('h4');
+      h.append(mk('span', 'legal-num', m ? m[1] : String(n)), mk('span', null, m && m[2] ? m[2] : line));
+      sec.append(h); box.append(sec); continue;
+    }
+    const m = line.match(/^([^:.]{2,40}):\s+(.*)$/);
+    if (m) {
+      if (!list) { list = mk('div', 'legal-list'); target().append(list); }
+      const it = mk('div', 'legal-item');
+      it.append(mk('b', null, m[1]), mk('span', null, m[2]));
+      list.append(it); continue;
+    }
+    list = null;
+    target().append(mk('p', null, line));
   }
   return box;
 }
 
 /* ---------- venster met tabbladen ---------- */
+const TAB_ICON = {
+  terms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  privacy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="10" cy="7" r="4"/><path d="M21 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>'
+};
 let dlgEl = null;
 export function openLegal(which = 'terms') {
   if (!dlgEl) {
@@ -145,23 +159,33 @@ export function openLegal(which = 'terms') {
     document.body.append(dlgEl);
   }
   const body = document.createElement('div'); body.className = 'legal-body';
-  const tabs = document.createElement('div'); tabs.className = 'seg legal-tabs';
+  const tabs = document.createElement('div'); tabs.className = 'legal-tabs'; tabs.setAttribute('role', 'tablist');
+  let cur = null;
   const show = async (id) => {
-    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
-    body.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Laden…' }));
+    cur = id;
+    tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.id === id; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+    body.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint legal-load', textContent: 'Laden…' }));
     const d = await loadLegal(id);
+    if (cur !== id) return;
     body.replaceChildren(renderLegalText(d.text));
     body.scrollTop = 0;
   };
   for (const d of LEGAL_DOCS) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.id = d.id; b.textContent = d.title;
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.id = d.id; b.setAttribute('role', 'tab');
+    const ic = document.createElement('span'); ic.className = 'legal-tic'; ic.innerHTML = TAB_ICON[d.id] || '';
+    b.append(ic, document.createTextNode(d.title));
     b.addEventListener('click', () => show(d.id));
     tabs.append(b);
   }
-  const close = document.createElement('button'); close.type = 'button'; close.className = 'ghost'; close.textContent = 'Sluiten';
+  const top = document.createElement('div'); top.className = 'legal-top';
+  const ttl = document.createElement('h2'); ttl.textContent = 'Voorwaarden en privacy';
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'legal-x'; x.setAttribute('aria-label', 'Sluiten'); x.textContent = '×';
+  x.addEventListener('click', () => dlgEl.close());
+  top.append(ttl, x);
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'btn-ok'; close.textContent = 'Sluiten';
   close.addEventListener('click', () => dlgEl.close());
-  const actions = document.createElement('div'); actions.className = 'dlg-actions'; actions.append(close);
-  const inner = document.createElement('div'); inner.className = 'dlg-in'; inner.append(tabs, body, actions);
+  const actions = document.createElement('div'); actions.className = 'legal-foot'; actions.append(close);
+  const inner = document.createElement('div'); inner.className = 'legal-in'; inner.append(top, tabs, body, actions);
   dlgEl.replaceChildren(inner);
   if (!dlgEl.open) dlgEl.showModal();
   show(which);
