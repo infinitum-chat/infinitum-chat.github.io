@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.2.19';
+import { createLastfm } from './lastfm.js?v=1.3.3';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.3';
 import { createVoice, VIC } from './voice.js?v=1.3.3';
@@ -3126,7 +3126,9 @@ function presWhere(uid) {
 function paintPfState(el) {
   const uid = el.dataset.uid, st = presState(uid), w = st === 'offline' ? '' : presWhere(uid);
   const ic = sIcon(st); if (w === 'op telefoon') ic.dataset.dev = 'mobile';
-  el.replaceChildren(ic, [LABEL[st] + (w ? ' ' + w : ''), el.dataset.st].filter(Boolean).join(' · '));
+  const txt = [st === 'offline' ? '' : LABEL[st] + (w ? ' ' + w : ''), el.dataset.st].filter(Boolean).join(' · ');   // offline: alleen de eigen status, zonder "Offline"
+  el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
+  el.hidden = !txt;
 }
 function setDot(d) {
   const uid = d.dataset.uid, st = presState(uid);
@@ -3160,7 +3162,7 @@ function renderPresence() {
     const el = $('#peerStatus'), i = dmInfo(c.id);
     if (el && i) {
       const st = presState(i.uid);
-      el.textContent = [LABEL[st], el.dataset.st].filter(Boolean).join(' · ');   // v1.3.3: geen eigen bolletje meer, dat staat al bij de foto
+      el.textContent = [st === 'offline' ? '' : LABEL[st], el.dataset.st].filter(Boolean).join(' · ');   // v1.3.3: geen "Offline" voor iemands status   // v1.3.3: geen eigen bolletje meer, dat staat al bij de foto
     }
   } else if (c?.type === 'server') {
     const el = $('#srvMeta'), s = serverInfo(c.id);

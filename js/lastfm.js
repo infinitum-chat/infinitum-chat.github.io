@@ -13,7 +13,7 @@ import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
 const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // hoezen die we willen tonen (de desktopapp levert die van Apple/iTunes)
-const QUIET_CLEAR = 8000;    // pas wissen als er 8 s niets meer speelt (de pauze tussen twee nummers flikkert dan niet)
+const QUIET_CLEAR = 25000;   // pas wissen als er 25 s niets meer speelt (v1.3.3: was 8 s; Apple Music op Windows meldt soms even niets, ook als hij gewoon speelt)
 const WATCH_EVERY = 20000;   // elke 20 s: Onzichtbaar controleren en het tijdstip verversen
 const PAUSE_MAX = 900000;    // pauze langer dan 15 min = status weg
 const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
@@ -166,7 +166,10 @@ export function createLastfm(X) {
   }
   function mediaRaw(md) {
     if (!md || typeof md !== 'object') return null;
-    const title = clTxt(md.title, 120), artist = clTxt(md.artist, 120);
+    const title = clTxt(md.title, 120);
+    let artist = clTxt(md.artist, 120);
+    // v1.3.3: Apple Music op Windows geeft "Artiest — Album" door als artiest (met een lang streepje). Alleen de artiest houden.
+    if (md.app === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
     if (!title || !artist) return null;
     return { title, artist, art: okArtUrl(md.art) ? md.art : '', u: okLink(md.url) ? md.url : '', pl: md.playing !== false, d: Math.max(0, Math.min(Math.floor(Number(md.dur) || 0), 86400000)),
       p: Math.max(0, Math.floor(Number(md.pos) || 0)), ts: Number(md.ts) > 0 ? Number(md.ts) : Date.now() };
@@ -253,7 +256,8 @@ export function createLastfm(X) {
     if (!m || !m.classList.contains('mq')) return;
     el.classList.remove('mq-run'); el.style.removeProperty('--mq-d'); el.style.removeProperty('--mq-t');
     if (REDUCE.matches || !el.clientWidth) return;   // minder beweging aan: gewoon met "..." afkappen
-    const over = Math.ceil(m.offsetWidth - el.clientWidth);
+    const cs = getComputedStyle(el), room = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);   // v1.3.3: zonder de binnenrand, anders scrolde een net-te-lange titel niet (alleen "...")
+    const over = Math.ceil(m.offsetWidth - room);
     if (over > 2) {
       el.style.setProperty('--mq-d', -(over + 2) + 'px');
       el.style.setProperty('--mq-t', Math.max(6, Math.round(over / 22 + 4)) + 's');

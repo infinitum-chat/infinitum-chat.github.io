@@ -24,7 +24,11 @@ export const CHANGELOG = [
     { tag: 'fix', t: 'Instellingen → Spraak & geluid: "Hoor jezelf" werkt weer. De echo-onderdrukking van de browser zag je eigen stem als echo en filterde hem weg. Tijdens het meeluisteren staat die nu even uit (gebruik een koptelefoon).' },
     { tag: 'fix', t: 'Gesprekken: bovenin staat nog maar één bolletje bij iemand, bij de profielfoto (of een telefoontje als die op de telefoon zit).' },
     { tag: 'nieuw', t: 'Profiel: je ziet nu of iemand op de telefoon of op de pc zit, bijvoorbeeld "Online op telefoon".' },
-    { tag: 'fix', t: 'De muziek onder je eigen naam (linksboven) gebruikt nu de hele breedte, ook onder de knoppen voor instellingen en uitloggen door, zodat je meer van de titel ziet.' }
+    { tag: 'fix', t: 'De muziek onder je eigen naam (linksboven) gebruikt nu de hele breedte, ook onder de knoppen voor instellingen en uitloggen door, zodat je meer van de titel ziet.' },
+    { tag: 'fix', t: 'Is iemand offline, dan staat er bij diens eigen status niet meer "Offline" voor (in de gesprekskop en in het profiel).' },
+    { tag: 'fix', t: 'Profiel bewerken: de kleurtjes, de kleurkiezer en de bannerknop onder de banner zijn terug, en "Wijzig" op je foto is weer goed leesbaar.' },
+    { tag: 'fix', t: 'Je eigen nummer linksboven begint nu helemaal links en schuift weer heen en weer als de titel niet past, in plaats van af te breken met "...".' },
+    { tag: 'fix', t: 'Apple Music op Windows: de artiest staat er nu zonder het album erachter, en je nummer verdwijnt niet meer steeds terwijl je gewoon luistert (desktopapp 1.1.13).' }
   ] },
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },
