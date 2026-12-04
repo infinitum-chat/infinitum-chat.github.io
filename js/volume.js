@@ -30,7 +30,7 @@ function context() {
   return ac;
 }
 
-/* v1.3.4/v1.3.5: waar Infinitum het geluid afspeelt (stemmen en streams). Alleen tijdens je eigen DJ-set (zie dj.js / voice.js), daarna weer standaard.
+/* v1.3.4: waar Infinitum het geluid afspeelt (stemmen en streams). Alleen tijdens je eigen DJ-set (zie dj.js / voice.js), daarna weer standaard.
    { id: apparaat-id ('' = standaard), pair: 1 (kanaal 1-2) of 2 (kanaal 3-4) }. Kanaal 3-4 is de koptelefoon van een DJ-controller zoals de DDJ-FLX4.
    Kiezen van een apparaat kan in Chrome, Edge en de desktopapp (AudioContext.setSinkId). */
 try { localStorage.removeItem('inf.audioOut'); } catch {}   // v1.3.4 bewaarde dit als vaste instelling; dat is er niet meer

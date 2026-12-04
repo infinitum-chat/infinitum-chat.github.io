@@ -1,15 +1,13 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
-  { v: 'v1.3.5', title: 'Infinitum 1.3.5', items: [
-    { tag: 'verbeterd', t: 'DJ-set: de knop "DJ-set" verschijnt alleen als rekordbox open staat (in de Mac-app), en er is niets meer te kiezen: het geluid komt automatisch uit rekordbox. Zonder rekordbox zie je nergens DJ-knoppen.' },
-    { tag: 'nieuw', t: 'DJ-set: laat desgewenst ook je rekordbox-scherm zien, zodat de anderen zien hoe je draait. Met de Mac-app 1.1.15 wordt het venster van rekordbox vanzelf gekozen.' },
-    { tag: 'verbeterd', t: 'DJ-set: waar je de anderen hoort (bijvoorbeeld de koptelefoon van je DDJ-FLX4) kies je nu bij het starten van je set, en het geldt alleen tijdens je set. Het staat niet meer bij Instellingen.' },
-    { tag: 'nieuw', t: 'DJ-set: het publiek ziet nu ook hoe hard de muziek binnenkomt (de niveaubalk), niet alleen hun eigen volumeschuif.' },
-  ] },
   { v: 'v1.3.4', title: 'Infinitum 1.3.4', items: [
     { tag: 'nieuw', t: 'DJ-set in een spraakkanaal: draai muziek voor iedereen in het kanaal, in stereo en hoge kwaliteit. Wie erbij komt, staat eerst met de microfoon uit (publiek) en hoort de set meteen; met de schuif zet je de set harder of zachter, of even uit.' },
-    { tag: 'nieuw', t: 'Desktopapp op de Mac (1.1.14, macOS 14.2 of nieuwer): kies rekordbox als bron, zonder BlackHole of Loopback. Alleen de MASTER-uitgang van je controller (bijv. DDJ-FLX4) gaat naar het publiek; wat je cuet op je koptelefoon hoort niemand.' },
+    { tag: 'nieuw', t: 'De knop "DJ-set" verschijnt vanzelf als rekordbox open staat (in de Mac-desktopapp 1.1.15 of nieuwer, macOS 14.2 of nieuwer). Er is niets te kiezen: het geluid komt automatisch uit rekordbox, zonder BlackHole of Loopback. Zonder rekordbox zie je nergens DJ-knoppen.' },
+    { tag: 'nieuw', t: 'Alleen de MASTER-uitgang van je controller (bijv. DDJ-FLX4) gaat naar het publiek; wat je cuet op je koptelefoon hoort niemand.' },
+    { tag: 'nieuw', t: 'Laat desgewenst ook je rekordbox-scherm zien, zodat de anderen zien hoe je draait. Het venster van rekordbox wordt vanzelf gekozen.' },
+    { tag: 'nieuw', t: 'Waar je de anderen hoort (bijvoorbeeld de koptelefoon van je DDJ-FLX4) kies je bij het starten van je set; het geldt alleen tijdens je set.' },
+    { tag: 'nieuw', t: 'Het publiek ziet hoe hard de muziek binnenkomt (de niveaubalk), naast hun eigen volumeschuif.' },
   ] },
   { v: 'v1.3.3', title: 'Infinitum 1.3.3', items: [
     { tag: 'nieuw', t: 'Berichten inplannen: typ je bericht nu al en kies wanneer het verstuurd wordt, bijvoorbeeld morgen om 08:00. Het wordt verstuurd, ook als je dan niet online bent. Kan in DM\'s en in servers, via het plusje naast de typbalk.' },

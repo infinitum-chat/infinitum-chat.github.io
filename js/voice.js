@@ -20,10 +20,10 @@ import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.5';
-import { guardShare } from './echo-guard.js?v=1.3.5';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
+import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic } from './audio-fx.js?v=1.3.3';
-import { djSupport, rekordboxOpen, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=1.3.5';
+import { djSupport, rekordboxOpen, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=1.3.4';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
@@ -280,7 +280,7 @@ export function createVoice(X) {
       watchLevel(c, me, c.stream);
       applyTracks(c);
       c.lvl = setInterval(() => levelTick(c), 140);
-      if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.5: de DJ-knop alleen als rekordbox open staat
+      if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox open staat
       c.hb = setInterval(() => beat(c), BEAT_MS);
       c.unsubTo = onSnapshot(query(sigCol(sid, cid), where('to', '==', me)), snap => {
         c.sigStamp = Date.now();
@@ -518,7 +518,7 @@ export function createVoice(X) {
   const djOffSet = (c) => c.djOff || (c.djOff = new Set());   // v1.3.4: DJ-sets staan standaard aan; hier wie je zelf uitzette
   const djOn = (c, uid) => isDj(c, uid) && !djOffSet(c).has(uid);
   function shareAudio(c, p) {
-    const dj = isDj(c, p.uid);   // v1.3.5: het scherm van een DJ verbergen laat de muziek aan
+    const dj = isDj(c, p.uid);   // v1.3.4: het scherm van een DJ verbergen laat de muziek aan
     const off = !!(c.deaf || !(dj ? djOn(c, p.uid) : sOnSet(c).has(p.uid)) || (!dj && c.hidden && c.hidden.has(p.uid)));
     try { if (p.svol) p.svol.mute(off); else p.saudio.muted = off; } catch {}
   }
@@ -570,7 +570,7 @@ export function createVoice(X) {
     if (changed) for (const d of docs()) for (const el of d.querySelectorAll('[data-vuid]')) el.classList.toggle('speaking', c.speaking.has(el.dataset.vuid) && el.dataset.vcid === c.sid + '/' + c.cid);
     djMeterTick(c);
   }
-  // v1.3.5: het niveau van de DJ-set, voor iedereen: de DJ meet zijn eigen spoor, het publiek wat er binnenkomt
+  // v1.3.4: het niveau van de DJ-set, voor iedereen: de DJ meet zijn eigen spoor, het publiek wat er binnenkomt
   function djMeterTick(c) {
     const uid = c.dj ? S.me.uid : djs(c).find(p => p.uid !== S.me.uid)?.uid;
     const track = c.dj ? c.dj.track : c.peers.get(uid)?.saudio?.srcObject?.getAudioTracks?.()[0];
@@ -682,7 +682,7 @@ export function createVoice(X) {
     const c = state.cur; if (!c || !c.sharing) return;
     c.sharing = false;
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {} c.screen = null;
-    for (const p of c.peers.values()) { try { p.vsender?.replaceTrack(null); } catch {} try { p.asender?.replaceTrack(c.dj ? c.dj.track : null); } catch {} }   // v1.3.5: de muziek van je DJ-set loopt door
+    for (const p of c.peers.values()) { try { p.vsender?.replaceTrack(null); } catch {} try { p.asender?.replaceTrack(c.dj ? c.dj.track : null); } catch {} }   // v1.3.4: de muziek van je DJ-set loopt door
     pushState(c); paintCard(); emit();
   }
   const sharers = (c) => people(c.sid, c.cid).filter(p => p.sharing && p.uid !== S.me.uid && c.peers.get(p.uid)?.remoteVideo);
@@ -859,7 +859,7 @@ export function createVoice(X) {
       const focus = multi && c.layout === 'focus';
       for (const u of [...tiles.keys()]) if (!shown.some(p => p.uid === u)) tiles.delete(u);
       const tile = (p) => {
-        const pr = c.peers.get(p.uid), big = focus && p.uid === c.watching, sOn = p.dj ? djOn(c, p.uid) : sOnSet(c).has(p.uid);   // v1.3.5: bij een DJ is dit het geluid van de set
+        const pr = c.peers.get(p.uid), big = focus && p.uid === c.watching, sOn = p.dj ? djOn(c, p.uid) : sOnSet(c).has(p.uid);   // v1.3.4: bij een DJ is dit het geluid van de set
         let t = tiles.get(p.uid);
         if (!t || t.pr !== pr) {
           const v = mirror ? mirrorVideo(pr) : pr.video;   // naast het pop-outvenster: een tweede videovenster met hetzelfde beeld

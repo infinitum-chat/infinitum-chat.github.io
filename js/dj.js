@@ -2,7 +2,7 @@
    Eén persoon draait muziek, de rest luistert mee ("publiek"). Het geluid gaat als tweede audiospoor naar iedereen (hetzelfde spoor als het
    geluid van een gedeeld scherm), in stereo en hoge kwaliteit (Opus tot 256 kbit/s), zonder echo-onderdrukking of ruisfilter.
 
-   v1.3.5: alleen in de Mac-desktopapp (1.1.14+, macOS 14.2+) en alleen als rekordbox open staat: dan verschijnt de DJ-knop.
+   v1.3.4: alleen in de Mac-desktopapp (1.1.14+, macOS 14.2+) en alleen als rekordbox open staat: dan verschijnt de DJ-knop.
    Het geluid komt rechtstreeks uit rekordbox (Core Audio), alleen de MASTER-kanalen (1-2) van de controller: wat je cuet (PHONES, 3-4)
    hoort het publiek niet. Geen BlackHole of Loopback nodig. Desgewenst gaat het rekordbox-venster mee als beeld, en hoor je de anderen
    tijdens je set in de koptelefoon van je controller. */
@@ -143,7 +143,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
           const AC = window.AudioContext || window.webkitAudioContext;
           const rate = Math.max(8000, Math.min(192000, +m.rate || 48000));
           try { ac = new AC({ sampleRate: rate, latencyHint: 'playback' }); } catch { ac = new AC({ latencyHint: 'playback' }); }
-          await ac.audioWorklet.addModule(new URL('./fx/pcm-worklet.js?v=1.3.5', import.meta.url));
+          await ac.audioWorklet.addModule(new URL('./fx/pcm-worklet.js?v=1.3.4', import.meta.url));
           if (stopped) return;
           node = new AudioWorkletNode(ac, 'pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
           dest = ac.createMediaStreamDestination(); dest.channelCount = 2;
