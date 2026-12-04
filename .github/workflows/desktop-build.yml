@@ -64,6 +64,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
+          set +e +o pipefail
           APP=dist/mac-universal/Infinitum.app
           ls -la "$APP/Contents/MacOS/"
           lipo -info "$APP/Contents/MacOS/infinitum-tap"

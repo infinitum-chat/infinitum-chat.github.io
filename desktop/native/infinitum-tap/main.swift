@@ -18,9 +18,24 @@ import AppKit
 
 signal(SIGPIPE, SIG_IGN)
 
+// Altijd met write(2): FileHandle.write gooit een uitzondering (en crasht) als de lezer de pijp al dicht heeft.
+func rawWrite(_ fd: Int32, _ data: Data) -> Bool {
+  data.withUnsafeBytes { (b: UnsafeRawBufferPointer) -> Bool in
+    guard let base = b.baseAddress else { return true }
+    var off = 0
+    while off < b.count {
+      let w = Darwin.write(fd, base + off, b.count - off)
+      if w < 0 { if errno == EINTR { continue }; return false }
+      if w == 0 { return false }
+      off += w
+    }
+    return true
+  }
+}
 func say(_ o: [String: Any]) {
-  guard let d = try? JSONSerialization.data(withJSONObject: o), let s = String(data: d, encoding: .utf8) else { return }
-  FileHandle.standardError.write((s + "\n").data(using: .utf8)!)
+  guard var d = try? JSONSerialization.data(withJSONObject: o) else { return }
+  d.append(0x0A)
+  _ = rawWrite(2, d)
 }
 func fail(_ code: String, _ msg: String = "") -> Never { say(["error": code, "message": msg]); exit(2) }
 
@@ -99,12 +114,12 @@ if args.first == "list" {
     if p.playing { byBundle[p.bundle]!["playing"] = true }
   }
   let apps = order.compactMap { byBundle[$0] }
-  if let d = try? JSONSerialization.data(withJSONObject: ["apps": apps]) { FileHandle.standardOutput.write(d); FileHandle.standardOutput.write("\n".data(using: .utf8)!) }
+  if var d = try? JSONSerialization.data(withJSONObject: ["apps": apps]) { d.append(0x0A); _ = rawWrite(1, d) }
   exit(0)
 }
 
 guard args.first == "tap" else {
-  FileHandle.standardError.write("gebruik: infinitum-tap list | tap [--bundle rekordbox] [--channels 1,2]\n".data(using: .utf8)!)
+  _ = rawWrite(2, Data("gebruik: infinitum-tap list | tap [--bundle rekordbox] [--channels 1,2]\n".utf8))
   exit(64)
 }
 
