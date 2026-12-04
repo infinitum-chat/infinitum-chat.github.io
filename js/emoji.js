@@ -98,10 +98,11 @@ function searchAll(q) {
 }
 
 /* ---------- de kiezer (popup naast de typbalk) ---------- */
-export function createEmojiPicker({ ta, button, touch = false }) {
+// v1.2.2: met onPick kiest de kiezer een emoji zonder typbalk (voor reacties op een bericht); ta is dan niet nodig
+export function createEmojiPicker({ ta, button, touch = false, onPick = null, label = 'Emoji kiezen' }) {
   const el = document.createElement('div');
   el.className = 'em-pop'; el.hidden = true;
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Emoji kiezen');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', label);
   el.innerHTML =
     `<div class="em-top"><label class="em-search">${ICON.search}<input type="search" class="em-q" name="emoji-zoek" placeholder="Zoek emoji…" aria-label="Zoek emoji" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></label></div>` +
     `<div class="em-tabs" role="tablist" aria-label="Categorieën"></div>` +
@@ -160,11 +161,13 @@ export function createEmojiPicker({ ta, button, touch = false }) {
     searchTimer = setTimeout(() => { if (!DB) return; q.value.trim() ? paintSearch(q.value) : paintAll(); }, 70);
   });
   el.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); if (!touch) ta.focus(); }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); if (!touch) ta?.focus(); }
   });
 
   function pick(e, keep) {
-    if (!e || ta.disabled) return;
+    if (!e) return;
+    if (onPick) { pushRecent(e.ch); close(); onPick(e.ch); return; }
+    if (ta.disabled) return;
     if (!insertAtCaret(ta, e.ch)) return;
     pushRecent(e.ch);
     pv.textContent = e.ch; pn.textContent = ':' + e.cs[0] + ':';
@@ -173,10 +176,10 @@ export function createEmojiPicker({ ta, button, touch = false }) {
   }
 
   async function open() {
-    if (ta.disabled) return;
+    if (ta?.disabled) return;
     el.hidden = false;
     button?.setAttribute('aria-expanded', 'true'); button?.classList.add('on');
-    if (touch) ta.blur();                                   // telefoon: toetsenbord weg, zodat de kiezer ruimte heeft
+    if (touch) ta?.blur();                                   // telefoon: toetsenbord weg, zodat de kiezer ruimte heeft
     try { await loadEmoji(); }
     catch { scroll.innerHTML = '<p class="em-empty">Emoji laden mislukt. Controleer je verbinding en probeer het opnieuw.</p>'; return; }
     if (!html) html = DB.cats.map(c => section(c.id, c.label, DB.list.slice(c.from, c.to))).join('');
