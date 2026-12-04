@@ -55,6 +55,69 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: mkdir -p native/bin
+      - name: Vast Mac-certificaat klaarzetten (zodat macOS toestemmingen onthoudt)
+        # Zonder dit krijgt elke versie een andere (ad-hoc) handtekening en ziet macOS elke update als een nieuwe app:
+        # schermopname/geluid/microfoon staan dan nog "aan" in Systeeminstellingen, maar gelden niet meer.
+        # Zet in GitHub (Settings -> Secrets and variables -> Actions) MAC_CERT_P12 en MAC_CERT_PASSWORD; zie LEESMIJ-desktop-1_1_8.md.
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MAC_CERT_P12:-}" ]; then
+            echo "::warning::Geheim MAC_CERT_P12 ontbreekt in GitHub: de Mac-app wordt ad-hoc ondertekend en macOS vergeet toestemmingen bij elke update."
+            exit 0
+          fi
+          if [ -z "${MAC_CERT_PASSWORD:-}" ]; then
+            echo "::warning::Geheim MAC_CERT_PASSWORD ontbreekt in GitHub: zonder wachtwoord kan het certificaat niet geladen worden."
+            exit 0
+          fi
+          PW="${MAC_CERT_PASSWORD%$'\n'}"; PW="${PW%$'\r'}"   # een enter achter het geplakte wachtwoord negeren
+          KC="$RUNNER_TEMP/infinitum-sign.keychain-db"
+          KCPW="$(uuidgen)"
+          P12="$RUNNER_TEMP/infinitum-sign.p12"
+          # Robuust uitpakken: spaties, regeleinden, aanhalingstekens of een "-----BEGIN"-kop in het geheim mogen geen roet in het eten gooien.
+          python3 - "$P12" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["MAC_CERT_P12"]
+          body = re.sub(r"-----[^-]*-----", "", raw)
+          clean = re.sub(r"[^A-Za-z0-9+/=_-]", "", body).replace("-", "+").replace("_", "/").rstrip("=")
+          print(f"Geheim MAC_CERT_P12: {len(raw)} tekens, {len(clean)} base64-tekens (verwacht ongeveer 3440), begint als p12: {clean.startswith('MII')}")
+          try:
+              data = base64.b64decode(clean + "=" * (-len(clean) % 4))
+          except Exception as e:
+              print("::warning::MAC_CERT_P12 is geen geldige base64-tekst. Plak de inhoud van MAC_CERT_P12.txt opnieuw in het geheim."); sys.exit(1)
+          if not data.startswith(b"\x30"):
+              print("::warning::MAC_CERT_P12 lijkt geen certificaatbestand (.p12) te zijn. Plak de inhoud van MAC_CERT_P12.txt opnieuw in het geheim."); sys.exit(1)
+          open(sys.argv[1], "wb").write(data)
+          print(f"Certificaatbestand: {len(data)} bytes (verwacht ongeveer 2578)")
+          PY
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          if ! security import "$P12" -k "$KC" -P "$PW" -T /usr/bin/codesign -A; then
+            echo "::warning::Certificaat kon niet geladen worden: klopt MAC_CERT_PASSWORD (inhoud van MAC_CERT_PASSWORD.txt, zonder spatie of enter erachter)?"
+            exit 1
+          fi
+          rm -f "$P12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          # Zelfgemaakt certificaat: macOS vertrouwt het niet als "geldig", dus zonder -v zoeken. Codesign kan er wel mee ondertekenen.
+          security find-identity -p codesigning "$KC" || true
+          ID="$(security find-identity -p codesigning "$KC" | awk '/Infinitum Code Signing/ {print $2; exit}')"
+          if [ -z "$ID" ]; then
+            ID="$(security find-certificate -a -c "Infinitum Code Signing" -Z "$KC" | awk '/SHA-1 hash:/ {print $3; exit}')"
+          fi
+          if [ -z "$ID" ]; then
+            echo "::warning::Certificaat geladen, maar geen ondertekeningssleutel 'Infinitum Code Signing' gevonden: terug naar ad-hoc."
+            exit 0
+          fi
+          echo "Certificaat klaar: ${ID:0:6}…${ID: -4}"
+          echo "MAC_SIGN_ID=$ID" >> "$GITHUB_ENV"
+          echo "MAC_SIGN_KEYCHAIN=$KC" >> "$GITHUB_ENV"
       - name: Bouwen
         run: npx electron-builder --publish never
         env:
@@ -71,6 +134,9 @@ jobs:
           codesign --verify --strict "$APP/Contents/MacOS/infinitum-tap" && echo "hulpje ondertekend"
           "$APP/Contents/MacOS/infinitum-tap" list | head -c 300; echo
           "$APP/Contents/MacOS/infinitum-tap" tap --bundle bestaat-niet; echo "exitcode $?"
+          echo "--- handtekening van de app (moet 'Infinitum Code Signing' zijn, niet 'adhoc'):"
+          codesign -dvv "$APP" 2>&1 | grep -E "Authority|Signature|Identifier|TeamIdentifier"
+          codesign -d -r- "$APP" 2>&1 | tail -n 2
       - name: Bestanden bewaren
         uses: actions/upload-artifact@v4
         with:
