@@ -19,7 +19,7 @@ import './fs-idle.js?v=1.0.19';
 import { createCalls } from './call.js?v=1.1.7';
 import { createVoice, VIC } from './voice.js?v=1.1.7';
 import { createTickets } from './tickets.js?v=1.2.6';
-import { createForum } from './forum.js?v=1.2.7';
+import { createForum } from './forum.js?v=1.2.8';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.0.19';
@@ -966,6 +966,8 @@ function openChat(type, id) {
   const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, S.activeChannel);
   $('#app').dataset.chat = '1';
   S.chat = { type, id, cid: type === 'server' ? S.activeChannel : null, col, first: true, seen: {}, lastPing: 0, lastId: null, reads: {}, newest: null, markedId: null, lastRead: 0, lastMineAt: 0 };
+  // v1.2.2: tot waar je gelezen had (vóór dit openen). Daar komt de streep "Nieuwe berichten" en daar opent de chat.
+  try { S.chat.readMark = type === 'dm' ? lastReadOf(id) : lastReadChan(chKey(id, S.chat.cid)); } catch { S.chat.readMark = 0; }
   const name = type === 'dm' ? dmInfo(id).name : serverInfo(id).name;
   const chName = type === 'server' ? '#' + (chanById(serverInfo(id), S.activeChannel)?.name || 'algemeen') : '';
 
@@ -1309,9 +1311,15 @@ function renderMessages(msgs) {
   const news = chOpen?.type === 'announce', showWho = news && chOpen.showAuthor !== false;
   list.classList.toggle('news-list', !!news);
   let prev = null;
+  // v1.2.2: eerste ongelezen bericht van een ander (na het leesmoment van toen je de chat opende)
+  const mark = c.readMark || 0;
+  const firstUnread = mark ? msgs.find(x => x.uid !== S.me.uid && (x.createdAt?.toMillis?.() || 0) > mark) : null;
+  if (firstUnread && c.first) c.toUnread = true;
+  let unreadEl = null;
   for (const m of msgs) {
     const d = m.createdAt?.toDate?.() || new Date();
     const newDay = !prev || dayKey(prev.d) !== dayKey(d);
+    if (m === firstUnread) { unreadEl = h('div', { class: 'unread-line', role: 'separator', 'aria-label': 'Nieuwe berichten' }, h('span', { text: 'Nieuwe berichten' })); list.append(unreadEl); prev = null; }
     if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
     const grouped = !news && !newDay && prev.uid === m.uid && d - prev.d < 5 * 60000;
     const mine = m.uid === S.me.uid;
@@ -1356,7 +1364,14 @@ function renderMessages(msgs) {
     prev = { uid: m.uid, d };
     shown.add(m.id);
   }
-  if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
+  if (c.toUnread && unreadEl) {   // v1.2.2: openen bij de eerste ongelezen berichten, niet helemaal onderaan
+    c.toUnread = false; c.stick = false;
+    const go = () => { if (S.chat === c && unreadEl.isConnected) list.scrollTop = Math.max(0, list.scrollTop + unreadEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12); };
+    go(); requestAnimationFrame(go);
+    for (const ms of [120, 400]) setTimeout(() => { if (S.chat === c && !c.userScrolled) go(); }, ms);
+    list.addEventListener('wheel', () => { c.userScrolled = true; }, { once: true, passive: true });
+    list.addEventListener('touchstart', () => { c.userScrolled = true; }, { once: true, passive: true });
+  } else if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
     list.scrollTop = c.anchor.t + (list.scrollHeight - c.anchor.h);
     c.anchor = null; c.loadingMore = false;
   } else if (nearBottom || sentByMe) {
@@ -2179,7 +2194,8 @@ function fillServerSidebar(list, foot) {
     return h('button', {
       class: 'srv-ic' + (S.activeServer === s.id ? ' active' : '') + (u.any ? ' has-unread' : ''), type: 'button', title: s.name,
       'aria-label': s.name + (u.mentions ? `, ${u.mentions} vermelding${u.mentions === 1 ? '' : 'en'}` : u.any ? ', ongelezen berichten' : ''),
-      onclick: () => selectServer(s.id)
+      onclick: () => selectServer(s.id),
+      oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); openCtx(e.clientX, e.clientY, [{ icon: I.check || I.eye, label: 'Alles als gelezen markeren', run: () => markServerRead(s.id) }]); }
     }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
       u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
   })));
@@ -3698,7 +3714,7 @@ function renderSettings() {
     inp.addEventListener('change', () => { live = UI_SCALE.set(+inp.value); show(live); });
     reset.addEventListener('click', () => { live = UI_SCALE.set(100); show(live); });
     const step = (d) => h('button', { class: 'sc-step', type: 'button', text: d < 0 ? 'A' : 'A', 'aria-label': d < 0 ? 'Kleiner' : 'Groter', onclick: () => { live = UI_SCALE.set(UI_SCALE.get() + d); show(live); } });
-    const small = step(-5), big = step(5); small.classList.add('sm'); big.classList.add('lg');
+    const small = step(-5), big = step(5); small.classList.add('sc-sm'); big.classList.add('sc-lg');
     return h('div', { class: 'sc-card' }, h('div', { class: 'sc-top' }, h('p', { class: 'set-lbl', text: 'Grootte van de interface' }), val),
       h('div', { class: 'sc-row' }, small, inp, big), h('div', { class: 'sc-foot' }, h('p', { class: 'hint', text: 'Maak alles kleiner of groter. Geldt alleen op dit apparaat.' }), reset));
   })();
@@ -4303,6 +4319,18 @@ async function openProfile(uid) {
   const badges = badgeChips(uid, d);
   const av = h('span', { class: 'avatar big', style: '--s:88px' });
   paintBig(av, d.avatar, uid, d.username);
+  // v1.2.2: nog geen vrienden? Dan een knop om een verzoek te sturen (of een binnengekomen verzoek te accepteren)
+  let friendBtn = null;
+  if (!mine && !f && !isBlocked(uid)) {
+    const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
+    if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
+    else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
+      try { await updateDoc(doc(db, 'friendships', pend.id), { status: 'accepted' }); toast(`Jij en ${d.username} zijn nu vrienden!`); closeDialog(); } catch (e) { toast(fbErr(e)); } } });
+    else friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Vriend toevoegen', onclick: async () => {
+      friendBtn.disabled = true; friendBtn.textContent = 'Versturen…';
+      const r = await addFriend(d.username); toast(r.text);
+      if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
+  }
   openDialog(
     h('div', { class: 'pf-banner view', style: 'background:' + imgBg(d.banner, uid + 'b', tierKey(d)) }),
     h('div', { class: 'pf-row' }, av,
@@ -4315,6 +4343,7 @@ async function openProfile(uid) {
     links.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
     mine ? h('p', { class: 'hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     h('div', { class: 'dlg-actions' },
+      friendBtn,
       f && !mine ? h('button', { class: 'btn-ok', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
@@ -4485,10 +4514,24 @@ const chKey = (sid, cid) => sid + '/' + (cid || GENERAL);
 const lastReadChan = (key) => Math.max(LR[key] || 0, LR._ssince || 0);
 const chanUnread = (sid, cid) => SU.ids[chKey(sid, cid)]?.size || 0;
 const chanMentions = (sid, cid) => { let n = 0; for (const x of SU.ids[chKey(sid, cid)]?.values() || []) if (x.m) n++; return n; };
+// v1.2.2: alleen kanalen die nog bestaan en die je mag zien tellen mee (een verwijderd kanaal liet anders een 1 staan die je niet weg kreeg)
+function suLive(k) {
+  const i = k.indexOf('/'), sid = k.slice(0, i), cid = k.slice(i + 1), s = serverInfo(sid);
+  if (!s || S.channels[sid] === undefined) return true;   // kanalen van die server nog niet geladen: gewoon meetellen
+  const ch = chanList(s).find(x => x.id === cid);
+  return !!ch && canView(s, ch);
+}
+// v1.2.2: rechtermuisknop op een server -> alles als gelezen markeren
+function markServerRead(sid) {
+  for (const k of Object.keys(SU.ids)) if (k.startsWith(sid + '/')) { const cid = k.slice(sid.length + 1); markSeenChan(sid, cid); SU.ids[k]?.clear?.(); }
+  FORUM.clearServer?.(sid);
+  renderUnread(); renderSidebar();
+  toast('Alles in deze server is als gelezen gemarkeerd.');
+}
 function srvUnreadInfo(sid) {
   let any = false, mentions = TICKETS.unread(sid) + FORUM.unread(sid);
   for (const [k, m] of Object.entries(SU.ids)) {
-    if (!k.startsWith(sid + '/') || !m.size) continue;
+    if (!k.startsWith(sid + '/') || !m.size || !suLive(k)) continue;
     any = true;
     for (const x of m.values()) if (x.m) mentions++;
   }
@@ -4496,7 +4539,7 @@ function srvUnreadInfo(sid) {
 }
 function totalMentions() {
   let n = TICKETS.unreadAll() + FORUM.unreadAll();
-  for (const m of Object.values(SU.ids)) for (const x of m.values()) if (x.m) n++;
+  for (const [k, m] of Object.entries(SU.ids)) if (suLive(k)) for (const x of m.values()) if (x.m) n++;
   return n;
 }
 const isOpenChan = (sid, cid) => {
