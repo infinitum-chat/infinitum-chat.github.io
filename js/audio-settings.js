@@ -2,7 +2,7 @@
    Het paneel bij Instellingen -> Spraak & geluid. Alle keuzes worden direct bewaard (in je account, behalve de gekozen microfoon die per toestel is) en gelden meteen in een lopend gesprek,
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je
    de gevoeligheid kunt afstellen voordat je belt. Het testgeluid blijft op je toestel. */
-import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, FX_DEFAULT } from './audio-fx.js?v=1.0.19';
+import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, FX_DEFAULT } from './audio-fx.js?v=1.3.3';
 
 export function buildVoiceSettings(h) {
   const sup = fxSupport();
@@ -45,7 +45,16 @@ export function buildVoiceSettings(h) {
   const status = h('p', { class: 'hint fx-status', text: 'Druk op "Microfoon testen" en zeg iets. Maak ook eens het geluid dat je wilt wegfilteren.' });
   const testBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => (test ? stopTest() : startTest()) }, 'Microfoon testen');
   const loopCb = h('input', { type: 'checkbox' });
-  loopCb.addEventListener('change', () => { if (test && !test.monitor(loopCb.checked)) loopCb.checked = false; });
+  // v1.3.3: monitor() is async (de microfoon gaat even opnieuw open, zonder echo-onderdrukking, anders filtert de browser je eigen stem weg)
+  loopCb.addEventListener('change', async () => {
+    const t = test, want = loopCb.checked;
+    if (!t) { loopCb.checked = false; return; }
+    loopCb.disabled = true;
+    const ok = await t.monitor(want);
+    if (t !== test) return;   // test intussen gestopt
+    loopCb.disabled = fxInUse();
+    if (!ok) { loopCb.checked = false; status.textContent = 'Jezelf horen lukt niet op dit toestel.'; }
+  });
   const loop = h('label', { class: 'tog fx-loop', hidden: true },
     h('span', { class: 'tog-text' }, h('b', { text: 'Hoor jezelf' }), h('small', { text: 'Luister naar hoe de anderen je horen. Gebruik een koptelefoon, anders krijg je een rondzingende toon.' })), loopCb, h('i'));
 

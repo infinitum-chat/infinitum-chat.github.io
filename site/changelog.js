@@ -20,7 +20,8 @@ export const CHANGELOG = [
     { tag: 'fix', t: 'Bij een grote GUI-schaal op de telefoon passen de naam en status in de chatkop weer op één regel.' },
     { tag: 'fix', t: 'Wat je op het ene apparaat leest, staat sneller als gelezen op je andere apparaten, ook als je de app meteen weer wegklikt.' },
     { tag: 'fix', t: 'iPhone-app: geen donkere strook meer over de onderkant van de tabbalk.' },
-    { tag: 'fix', t: 'Postskanaal: klik op het oogje ("Gezien door", of onder je eigen reactie) en je ziet wie het gelezen heeft, met profielfoto, net als in de gewone chat.' }
+    { tag: 'fix', t: 'Postskanaal: klik op het oogje ("Gezien door", of onder je eigen reactie) en je ziet wie het gelezen heeft, met profielfoto, net als in de gewone chat.' },
+    { tag: 'fix', t: 'Instellingen → Spraak & geluid: "Hoor jezelf" werkt weer. De echo-onderdrukking van de browser zag je eigen stem als echo en filterde hem weg. Tijdens het meeluisteren staat die nu even uit (gebruik een koptelefoon).' }
   ] },
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },

@@ -17,7 +17,7 @@ import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureS
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.0';
 import { guardShare } from './echo-guard.js?v=1.3.0';
-import { openMic } from './audio-fx.js?v=1.0.19';
+import { openMic } from './audio-fx.js?v=1.3.3';
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';

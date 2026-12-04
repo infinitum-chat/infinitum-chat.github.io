@@ -129,10 +129,13 @@ export async function openMic(cfg0, opts = {}) {
   }
   S.g = g;
 
+  // v1.3.3: tijdens "Hoor jezelf" staat de echo-onderdrukking van de browser uit op de testmicrofoon. Die zou je eigen stem anders als echo
+  // zien (je hoort jezelf via dezelfde browser terug) en wegpoetsen, waardoor je niets of alleen flarden hoort.
+  const nat = (c) => (S.mon ? { ...eff(c), echo: false } : eff(c));
   S.update = async (next) => {
     next = sanitizeFx(next);
     const prev = S.cfg; S.cfg = next;
-    const e = eff(next);
+    const e = nat(next);
     if (!S.pipeline) {
       applyNative(S.raw, e);
       if (sup.worklet && needsPipeline(e) && !S.pipelineFailed) { S.pending = true; return 'restart'; }
@@ -164,9 +167,56 @@ export async function openMic(cfg0, opts = {}) {
     } catch {}
     return () => { try { S.g?.gate.port.postMessage({ report: false }); S.g.onMeter = null; S.g.ac.renderCapacity?.stop?.(); } catch {} };
   };
-  S.monitor = (on) => { if (!S.pipeline) return false; try { on ? S.g.gate.connect(S.g.ac.destination) : S.g.gate.disconnect(S.g.ac.destination); } catch {} return true; };
+  /* monitor(on) -> Promise<bool>: "Hoor jezelf". Speelt af wat de anderen krijgen (na alle filters) op je eigen luidspreker/koptelefoon.
+     v1.3.3: werkte niet, omdat de echo-onderdrukking van de browser het teruggespeelde geluid als echo zag en je stem wegfilterde.
+     Nu wordt de microfoon zolang zonder echo-onderdrukking geopend (applyConstraints alleen is in Chrome niet genoeg: dat wordt
+     genegeerd). Zonder filterketen (iPhone/iPad, geen AudioWorklet) gaat de microfoon rechtstreeks naar de luidspreker. */
+  let monBusy = Promise.resolve();
+  S.monitor = (on) => (monBusy = monBusy.then(() => setMonitor(!!on)).catch((err) => { console.warn('Hoor jezelf mislukt:', err); return false; }));
+  async function setMonitor(on) {
+    if (S.stopped) return false;
+    if (!!S.mon === on) return true;
+    if (!on) monOut(false);
+    S.mon = on;
+    if (eff(S.cfg).echo) {   // met (aan) of zonder (uit) echo-onderdrukking
+      try { await reopen(); }
+      catch (err) { if (on) S.mon = false; await reopen().catch(() => {}); throw err; }   // mislukt: microfoon terug zoals hij was
+    }
+    if (S.stopped) return false;
+    if (on) await monOut(true);
+    return true;
+  }
+  async function reopen() {
+    const old = S.raw;
+    try { old.getTracks().forEach(t => t.stop()); } catch {}   // eerst los: Chrome geeft een tweede spoor van dezelfde microfoon anders dezelfde instellingen
+    const nr = await getMic(nat(S.cfg));
+    if (S.stopped) { nr.getTracks().forEach(t => t.stop()); return; }
+    S.raw = nr;
+    if (S.pipeline) { const gr = S.g; try { gr.src.disconnect(); } catch {} gr.src = gr.ac.createMediaStreamSource(nr); route(gr, nat(S.cfg).mode === 'ai' && !!gr.rn); }
+    else if (S.stream === old) S.stream = nr;
+    if (S.monAc) { try { S.monSrc?.disconnect(); } catch {} S.monSrc = S.monAc.createMediaStreamSource(nr); S.monSrc.connect(S.monAc.destination); }
+  }
+  async function monOut(on) {
+    if (S.pipeline) {
+      const gr = S.g;
+      if (on) { await gr.ac.resume().catch(() => {}); gr.gate.connect(gr.ac.destination); }
+      else { try { gr.gate.disconnect(gr.ac.destination); } catch {} }
+      return;
+    }
+    if (on) {   // geen filterketen: rechtstreeks
+      const AC = window.AudioContext || window.webkitAudioContext;
+      S.monAc = new AC({ latencyHint: 'interactive' });
+      S.monSrc = S.monAc.createMediaStreamSource(S.raw);
+      S.monSrc.connect(S.monAc.destination);
+      await S.monAc.resume().catch(() => {});
+    } else if (S.monAc) {
+      try { S.monSrc?.disconnect(); S.monAc.close(); } catch {}
+      S.monAc = S.monSrc = null;
+    }
+  }
   S.stop = () => {
     if (S.stopped) return; S.stopped = true; live.delete(S);
+    if (S.monAc) { try { S.monAc.close(); } catch {} S.monAc = S.monSrc = null; }
     destroyGraph(S, S.g);
     try { S.raw.getTracks().forEach(t => t.stop()); } catch {}
     try { S.stream.getTracks().forEach(t => t.stop()); } catch {}
