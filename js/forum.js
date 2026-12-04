@@ -331,6 +331,8 @@ export function createForum(D) {
     open, close, setNotes,
     unread: (sid, cid) => notesOf(sid, cid).length,
     unreadAll: () => FO.notes.length,
+    // v1.2.2: alle meldingen van één server weg (Alles als gelezen markeren)
+    clearServer: (sid) => { const ids = notesOf(sid).map(n => n.id); if (!ids.length) return; FO.notes = FO.notes.filter(n => !ids.includes(n.id)); D.clearNotes?.(ids); D.onChange?.(); },
     viewing,
     isOpen: (sid, cid) => !!FO.view && FO.view.sid === sid && FO.view.cid === cid && !!FO.view.el?.isConnected,
     // van buitenaf (melding): een post openen in het scherm dat al open staat
