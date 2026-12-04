@@ -12,7 +12,7 @@
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=1.0.19';
+import { createPip } from './pip.js?v=1.2.19';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge } from './share-quality.js?v=1.0.19';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.2.2';
@@ -45,6 +45,7 @@ const IC = {
   shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
   pip: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>'),
   pipBack: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M14 10l-4 4M10 10v4h4"/>'),
+  win: svg('<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M14 3h7v7M21 3l-9 9"/>'),
   speaker: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   micOff: svg('<path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.300M5 11a7 7 0 0 0 11.500 5.300M19 11a7 7 0 0 1-.6 2.800M12 18v3"/>')
 };
@@ -54,7 +55,8 @@ export function createCalls(X) {
   const { h, $, S } = X;
   const state = { enabled: true, started: false, c: null, unsubIn: null, incoming: new Map() };
   let card = null, ringTimer = 0, tone = null;
-  const pip = createPip(); let growFailed = false;
+  const pip = createPip();
+  let mini = null;   // v1.2.3: kleine kaart op de pagina terwijl het gesprek in het losse venster staat
   let cardPos = loadCardPos();   // { x, y } in px (links/boven), bewaard op dit toestel
 
   /* ---------- geluidjes (zelf gemaakt met WebAudio, geen bestanden nodig) ---------- */
@@ -273,7 +275,7 @@ export function createCalls(X) {
     if (!on) { try { c.video.pause(); } catch {} }
     else c.video.play().catch(() => {});
     card?.classList.toggle('has-video', c.remoteSharing);
-    fitPip();
+    if (pip.active()) paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling
   }
   // v0.33: de modus van de ander (zie kanaal 1 hierboven); het label wordt ter plekke bijgewerkt, het beeld loopt door
   const remoteModeOf = (c) => (c.remoteSharing && (c.remoteMode === 'sharp' || c.remoteMode === 'smooth') ? c.remoteMode : '');
@@ -356,7 +358,7 @@ export function createCalls(X) {
     tr.onended = () => { if (c === state.c && c.screen === ms) stopShare(); };
     old.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch {} });
     const t = describeSource(tr).text;
-    for (const el of document.querySelectorAll('.call-card .shq-b')) el.title = 'Stream beheren (nu: ' + t + ')';
+    for (const el of [document, pip.doc()].filter(Boolean).flatMap(d => [...d.querySelectorAll('.call-card .shq-b, .call-big .shq-b')])) el.title = 'Stream beheren (nu: ' + t + ')';
     tuneSender(c.vsender, mode, 1).then(() => { if (c === state.c && c.sharing) sendMode(c); });
     X.toast('Je deelt nu: ' + t + (at ? '' : ' (zonder geluid)'));
   }
@@ -454,29 +456,30 @@ export function createCalls(X) {
   }
   window.addEventListener('resize', () => placeCard(card));
 
-  // Pop-out: de kaart in een los, altijd-bovenaan venster (zie pip.js). Zodra de ander zijn scherm deelt, wordt het venster groter.
+  // Los venster (v0.23; v1.2.3): de grote weergave van het gesprek (jullie twee, het gedeelde scherm groot, alle knoppen) in een
+  // gewoon venster of in een venster dat altijd bovenaan blijft (zie pip.js). Op de pagina blijft een kleine kaart staan.
   const canPip = () => pip.supported();
   const host = () => pip.host();
-  async function openPip() {
-    const c = state.c; if (!c || pip.active() || !canPip()) return;
+  async function openPip(type) {
+    const c = state.c; if (!c || pip.active()) return;
     try {
-      await pip.open(!!c.remoteSharing, () => { growFailed = false; if (state.c) paintCard(); });
+      const ok = await pip.open(type, () => { if (state.c) { state.c.pipFs = false; paintCard(); } }, 'Gesprek met ' + c.peer.name);
+      if (!ok) return;
       if (state.c !== c) { pip.close(); return; }
-      growFailed = false; paintCard();
+      c.pipFs = false; paintCard();
     } catch (e) {
-      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Pop-out openen is niet gelukt.');
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij, of kies "Altijd bovenaan".' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
+      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
     }
   }
-  const closePip = () => { pip.close(); growFailed = false; if (state.c) state.c.pipFs = false; };
-  const togglePip = () => (pip.active() ? (closePip(), state.c && paintCard()) : openPip());
-  // past de grootte van het venster aan op "wordt er een scherm getoond?"
-  async function fitPip() {
-    const c = state.c; if (!c || !pip.active()) return;
-    const want = !!c.remoteSharing;
-    if (want === pip.isBig()) { if (growFailed) { growFailed = false; card?.classList.remove('needs-grow'); } return; }
-    const ok = await pip.size(want);
-    if (state.c !== c || !pip.active()) return;
-    growFailed = !ok; card?.classList.toggle('needs-grow', growFailed);
+  const closePip = () => { pip.close(); if (state.c) state.c.pipFs = false; };
+  const backToPage = () => { closePip(); if (state.c) paintCard(); try { window.focus(); } catch {} };
+  function popBtns() {
+    if (pip.active()) return [btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage)];
+    const out = [];
+    if (pip.canWin()) out.push(btn('pip', IC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip('win')));
+    if (pip.canPip()) out.push(btn('pip', IC.pip, 'Openen in een venster dat altijd bovenaan blijft', () => openPip('pip')));
+    return out;
   }
 
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
@@ -504,6 +507,9 @@ export function createCalls(X) {
   document.addEventListener('fullscreenchange', () => { if (state.c) paintCard(); });
 
   function paintCard() {
+    // v1.2.3: stond het scherm in het venster op volledig scherm, dan dat netjes afsluiten (de nieuwe weergave zet het hieronder weer aan)
+    const ov = card?.querySelector?.('.call-vid.pfs');
+    if (ov) { const keep = !!state.c?.pipFs; ov._quiet = true; exitFs(ov); if (state.c) state.c.pipFs = keep; }
     card?.remove();
     const c = state.c; if (!c) { card = null; return; }
     const acts = h('div', { class: 'call-acts' });
@@ -512,14 +518,14 @@ export function createCalls(X) {
     } else {
       const m = btn('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', () => {
         c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
+        if (pip.active()) { paintCard(); return; }   // venster en kleine kaart allebei bijwerken
         m.classList.toggle('on', c.muted); m.innerHTML = c.muted ? IC.micOff : IC.mic; m.title = c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen';
       });
       const sh = canShare() && c.status === 'connected'
         ? btn('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
       const shq = c.sharing && c.screen ? btn('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument)) : null;
-      const pb = canPip() ? btn('pip' + (pip.active() ? ' on' : ''), pip.active() ? IC.pipBack : IC.pip, pip.active() ? 'Terug naar de pagina' : 'Pop-out venster', togglePip) : null;
       const vb = btn('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); });
-      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(pb ? [pb] : []), btn('no', IC.hang, 'Ophangen', () => hangup()));
+      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(canPip() ? popBtns() : []), btn('no', IC.hang, 'Ophangen', () => hangup()));
     }
     // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
     const fsOn = !!c.fsBox && isFs(c.fsBox) && !pip.active();
@@ -544,20 +550,45 @@ export function createCalls(X) {
       vwrap.onclick = () => enterFs(c);
       applyModeBadge(vwrap, remoteModeOf(c));
       vwrap.append(X.musicBadge(c.peer.uid));   // v0.36
-      if (pip.active() && c.pipFs) vwrap.classList.add('pfs');   // pop-outvenster: het nep-volledig-scherm blijft staan als de kaart opnieuw getekend wordt
+      vwrap.addEventListener('fullscreenchange', () => { if (!vwrap._quiet && pip.active()) c.pipFs = isFs(vwrap); });   // ook Escape telt
     }
     const inPip = pip.active();
     const vrow = c.status === 'incoming' ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
-    card = h('div', { class: 'call-card' + (inPip ? ' in-pip' : ' dragable') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : ''), role: 'dialog', 'aria-label': 'Gesprek', 'data-st': c.status },
-      h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
-      h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
-      acts, vrow, vwrap, h('button', { class: 'pip-grow', type: 'button', text: 'Klik om dit venster te vergroten', onclick: () => { growFailed = false; fitPip(); } }));
-    if (!inPip) dragify(card);
-    else if (growFailed) card.classList.add('needs-grow');
-    (fsOn ? c.fsBox : host()).append(card);
-    placeCard(card);
+    mini?.remove(); mini = null;
+    if (inPip) {
+      // v1.2.3: grote weergave in het losse venster: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden
+      const meName = S.profile?.username || S.me?.displayName || 'Jij';
+      const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
+        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : 112, true, true)),
+        h('b', { text: name }), sub);
+      const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av');
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av');
+      const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
+      card = h('div', { class: 'call-big' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : ''), role: 'dialog', 'aria-label': 'Gesprek met ' + c.peer.name, 'data-st': c.status },
+        h('div', { class: 'cb-top' }, h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' })),
+          h('span', { class: 'pop-kind', text: pip.kind() === 'pip' ? 'Altijd bovenaan' : 'Los venster' })),
+        h('div', { class: 'cb-main' }, c.remoteSharing ? vwrap : null, h('div', { class: 'cb-tiles' }, peerT, meT), note),
+        vrow, acts);
+      host().replaceChildren(card);
+      if (c.pipFs && c.remoteSharing && vwrap) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
+      // kleine kaart op de pagina: zo vind je het gesprek altijd terug, ook als het venster achter iets anders zit
+      const macts = h('div', { class: 'call-acts' }, btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage), btn('no', IC.hang, 'Ophangen', () => hangup()));
+      mini = h('div', { class: 'call-card dragable popped', role: 'dialog', 'aria-label': 'Gesprek (in los venster)', 'data-st': c.status },
+        h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+        h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name })), h('span', { class: 'call-st2', text: 'In een los venster' })),
+        macts);
+      dragify(mini); document.body.append(mini); placeCard(mini);
+    } else {
+      card = h('div', { class: 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : ''), role: 'dialog', 'aria-label': 'Gesprek', 'data-st': c.status },
+        h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+        h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
+        acts, vrow, vwrap);
+      dragify(card);
+      (fsOn ? c.fsBox : document.body).append(card);
+      placeCard(card);
+    }
     setStatus(c.status);
-    if (c.remoteSharing) c.video.play().catch(() => {});   // een video die verhuist (kaart <-> fullscreen) kan stilvallen
+    if (c.remoteSharing) c.video.play().catch(() => {});   // een video die verhuist (kaart <-> fullscreen <-> venster) kan stilvallen
   }
 
   /* ---------- opruimen ---------- */
@@ -576,7 +607,7 @@ export function createCalls(X) {
       try { c.wake?.release?.(); } catch {}
     }
     closePip();
-    card?.remove(); card = null;
+    card?.remove(); card = null; mini?.remove(); mini = null;
   }
   // een gesprek dat al is afgebroken terwijl er nog iets aan het opstarten was: microfoon en verbinding alsnog vrijgeven
   function drop(c) {

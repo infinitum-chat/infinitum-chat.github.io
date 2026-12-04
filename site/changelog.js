@@ -5,10 +5,15 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Berichten inplannen: typ je bericht nu al en kies wanneer het verstuurd wordt, bijvoorbeeld morgen om 08:00. Het wordt verstuurd, ook als je dan niet online bent. Kan in DM\'s en in servers, via het plusje naast de typbalk.' },
     { tag: 'nieuw', t: 'GIF\'s: zoek en verstuur GIF\'s via het tabblad GIF in de emoji-kiezer. Met het sterretje bewaar je een GIF bij je favorieten, op al je apparaten.' },
     { tag: 'verbeterd', t: 'Het plusje naast de typbalk staat nu ook in DM\'s, met Foto versturen en Bericht inplannen.' },
+    { tag: 'nieuw', t: 'Bellen en spraakkanalen in een eigen venster: zet het hele gesprek (iedereen, de gedeelde schermen en alle knoppen) in een los venster dat je op je 2e scherm zet, of in een venster dat altijd bovenaan blijft.' },
+    { tag: 'nieuw', t: 'Muziek op iemands profiel: met Kopiëren zet je de titel, artiest en het album van het nummer op je klembord.' },
+    { tag: 'verbeterd', t: 'Een YouTube-video op iemands profiel heeft geen drie puntjes meer: klikken opent de video meteen.' },
     { tag: 'verbeterd', t: 'Ideeënkanaal: posts die klaar of afgewezen zijn staan onderaan, onder een eigen kopje.' },
     { tag: 'fix', t: 'GUI-schaal: menu\'s, de emojibalk en andere vakjes openen weer precies waar je klikt, ook als de schaal niet op 100% staat.' },
     { tag: 'fix', t: 'iPhone-app: met een andere GUI-schaal schuift de app niet meer in de Dynamic Island en loopt hij weer door tot onderaan. Ook zit de tabbalk dichter bij de onderrand.' },
-    { tag: 'fix', t: 'Bij een grote GUI-schaal op de telefoon passen de naam en status in de chatkop weer op één regel.' }
+    { tag: 'fix', t: 'Bij een grote GUI-schaal op de telefoon passen de naam en status in de chatkop weer op één regel.' },
+    { tag: 'fix', t: 'Wat je op het ene apparaat leest, staat sneller als gelezen op je andere apparaten, ook als je de app meteen weer wegklikt.' },
+    { tag: 'fix', t: 'iPhone-app: geen donkere strook meer over de onderkant van de tabbalk.' }
   ] },
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },

@@ -100,6 +100,11 @@ function createWindow() {
       const num = (k, d) => { const m = new RegExp('(?:^|,)\\s*' + k + '\\s*=\\s*(\\d+)').exec(features || ''); return m ? parseInt(m[1], 10) : d; };
       return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 380), height: num('height', 160), useContentSize: true, minWidth: 300, minHeight: 120, alwaysOnTop: true, autoHideMenuBar: true, resizable: true, maximizable: true, fullscreenable: true, title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0b1020' } };   // webPreferences blijven die van het hoofdvenster, anders kan de pagina het venster niet bijwerken
     }
+    // 1.1.11: gesprek in een gewoon los venster (niet altijd bovenaan), bijvoorbeeld voor op een 2e scherm
+    if (frameName === 'infinitum-win' && url === 'about:blank') {
+      const num = (k, d) => { const m = new RegExp('(?:^|,)\\s*' + k + '\\s*=\\s*(-?\\d+)').exec(features || ''); return m ? parseInt(m[1], 10) : d; };
+      return { action: 'allow', overrideBrowserWindowOptions: { width: num('width', 960), height: num('height', 640), x: num('left', undefined), y: num('top', undefined), useContentSize: true, minWidth: 420, minHeight: 320, alwaysOnTop: false, autoHideMenuBar: true, resizable: true, maximizable: true, fullscreenable: true, title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0b1020' } };
+    }
     if (isPopupOk(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: win, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -135,12 +140,13 @@ function createWindow() {
   });
   // pop-outvenster (bellen/streams): kan echt volledig scherm; dan niet meer 'altijd bovenaan'
   wc.on('did-create-window', (child, details) => {
-    if (details.frameName !== 'infinitum-pip') return;
+    if (details.frameName !== 'infinitum-pip' && details.frameName !== 'infinitum-win') return;
+    const onTop = details.frameName === 'infinitum-pip';
     pipWin = child;
     child.setMenuBarVisibility(false);
     child.on('enter-full-screen', () => child.setAlwaysOnTop(false));
     child.on('leave-full-screen', () => {
-      child.setAlwaysOnTop(true);
+      if (onTop) child.setAlwaysOnTop(true);
       // stond de pagina nog op "volledig scherm" (bv. na F11 of de knop van het systeem)? dan de knop op de pagina terugzetten
       child.webContents.executeJavaScript("document.documentElement.classList.contains('has-pfs') && [...document.querySelectorAll('button')].find((b) => b.title === 'Volledig scherm sluiten')?.click()").catch(() => {});
     });
