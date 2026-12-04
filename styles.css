@@ -2976,3 +2976,66 @@ dialog.legal-dlg { width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
 .fo-emo svg { width: 16px; height: 16px; }
 .fo-op .reacts { margin: 12px 0 0; }
 .fo-post .cbar { margin: 0 14px; }
+
+/* v1.2.2 pb101: berichten inplannen */
+.sched-bar { display: flex; margin: 0 16px 6px; }
+.sched-bar[hidden] { display: none; }
+.sched-chip { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px 6px 10px; border: 1px solid rgba(124, 92, 255, .45); border-radius: 999px; background: rgba(124, 92, 255, .14); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; animation: rise .2s ease both; }
+.sched-chip:hover { background: rgba(124, 92, 255, .26); }
+.sched-chip > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sched-bar.bad .sched-chip { border-color: rgba(255, 77, 94, .55); background: rgba(255, 77, 94, .12); }
+.sched-ic { flex: none; display: inline-grid; width: 16px; height: 16px; color: #b89bff; }
+.sched-ic svg { width: 100%; height: 100%; }
+.sched-bar.bad .sched-ic { color: #ff7b8e; }
+.sched-more { flex: none; color: var(--muted); font-weight: 600; }
+.sched-ta { width: 100%; min-height: 96px; resize: vertical; font: inherit; line-height: 1.45; }
+.sched-q { margin-top: 0; }
+.chip-b { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip-b:hover { border-color: rgba(124, 92, 255, .7); }
+.chip-b.on { border-color: rgba(124, 92, 255, .9); background: rgba(124, 92, 255, .28); }
+.sched-when { display: grid; grid-template-columns: 1fr 150px; gap: 8px; margin-top: 10px; }
+.sched-when .inp { min-width: 0; color-scheme: dark; }
+:root[data-theme="light"] .sched-when .inp { color-scheme: light; }
+.sched-sum { margin: 10px 0 0; font-weight: 600; }
+.sched-sum.bad { color: #ff7b8e; }
+.sched-list { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; margin-top: 12px; }
+.sched-it { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.sched-it.bad { border-color: rgba(255, 77, 94, .45); }
+.sched-when-l { display: flex; align-items: center; gap: 8px; }
+.sched-it.bad .sched-ic { color: #ff7b8e; }
+.sched-txt { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; }
+.sched-it .err { margin: 6px 0 0; }
+.sched-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* v1.2.2 pb101: GIF's (tabblad in de emoji-kiezer) */
+.em-modes { flex: none; display: flex; gap: 4px; margin: 10px 10px 0; padding: 3px; border-radius: 11px; background: var(--soft); }
+.em-mode { flex: 1; padding: 6px 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.em-mode:hover { color: var(--text); }
+.em-mode.on { background: rgba(124, 92, 255, .35); color: var(--text); }
+.em-pop.gif-mode > .em-top, .em-pop.gif-mode > .em-tabs, .em-pop.gif-mode > .em-scroll, .em-pop.gif-mode > .em-foot { display: none; }
+.em-pop:not(.gif-mode) > .gif-pane { display: none; }
+.gif-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gif-tabs { flex: none; display: flex; gap: 6px; padding: 0 10px 8px; }
+.gif-tab { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.gif-tab svg { width: 13px; height: 13px; fill: currentColor; }
+.gif-tab:hover { color: var(--text); }
+.gif-tab.on { border-color: rgba(124, 92, 255, .8); background: rgba(124, 92, 255, .22); color: var(--text); }
+.gif-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 8px; -webkit-overflow-scrolling: touch; }
+.gif-grid { display: flex; gap: 6px; align-items: flex-start; }
+.gif-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.gif-t { position: relative; overflow: hidden; border-radius: 10px; background: var(--soft); }
+.gif-b { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.gif-b img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gif-b:focus-visible { outline: 2px solid #a06bff; outline-offset: -2px; border-radius: 10px; }
+.gif-star { position: absolute; top: 5px; right: 5px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 10, 30, .6); color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s, transform .15s; }
+.gif-star svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.gif-star.on { opacity: 1; color: #ffd166; }
+.gif-star.on svg { fill: currentColor; }
+.gif-t:hover .gif-star, .gif-star:focus-visible { opacity: 1; }
+.gif-star:active { transform: scale(.9); }
+@media (hover: none) { .gif-star { opacity: .9; } }
+.gif-more { padding: 8px; color: var(--muted); font-size: 12px; text-align: center; }
+.gif-more:empty { display: none; }
+.gif-grid > .em-empty { flex: 1; }
+.gif-foot { flex: none; padding: 6px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-align: right; }
+.chat-img.gif { border-radius: 12px; }

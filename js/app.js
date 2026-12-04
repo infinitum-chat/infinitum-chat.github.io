@@ -21,9 +21,11 @@ import { createVoice, VIC } from './voice.js?v=1.1.7';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.2.11';
 import { createPolls } from './polls.js?v=1.2.3';
+import { createSched } from './sched.js?v=1.2.17';
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
 import { buildVoiceSettings } from './audio-settings.js?v=1.0.19';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.0.19';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.2';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
 const APP_VERSION = 'v1.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -987,7 +989,9 @@ function openChat(type, id) {
   const emojiBtn = h('button', { class: 'icon-btn attach emoji-btn', type: 'button', title: 'Emoji', 'aria-label': 'Emoji kiezen', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: I.emoji,
     onmousedown: e => e.preventDefault(),   // het invoerveld houdt zijn cursor/selectie
     onclick: () => { if (!ta.disabled) emojiPicker.toggle(); } });
-  const emojiPicker = createEmojiPicker({ ta, button: emojiBtn, touch: IS_MOBILE });
+  // v1.2.2 pb101: tabblad GIF in de emoji-kiezer (alleen met PocketBase: de server moet GIPHY-adressen goedkeuren)
+  const emojiPicker = createEmojiPicker({ ta, button: emojiBtn, touch: IS_MOBILE,
+    gif: BACKEND === 'pocketbase' ? (o) => GIFS.panel({ ...o, onSend: (g) => sendGif(g) }) : null });
   const doSend = async () => {
     let text = ta.value.trim();
     const c = S.chat;
@@ -1029,6 +1033,7 @@ function openChat(type, id) {
     buildHead(type, id),
     h('div', { class: 'msgs', id: 'msgList' }),
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
+    h('div', { class: 'sched-bar', id: 'schedBar', hidden: true }),
     h('div', { class: 'cbar', id: 'cbar', hidden: true }),
     h('div', { class: 'composer' },
       attachBtn(type, id, ta),
@@ -1037,6 +1042,7 @@ function openChat(type, id) {
       h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send, onclick: doSend }),
       emojiPicker.el));
 
+  if (BACKEND === 'pocketbase') { SCHED.watch(); SCHED.paintBar(); }   // v1.2.2 pb101: ingeplande berichten in dit gesprek
   let primed = false;
   const PAGE = 50;
   const c0 = S.chat;
@@ -1458,8 +1464,18 @@ async function sendMessage(text, reply, fwd = false, target = S.chat, extra = nu
   pushPing(c.type === 'dm' ? { type: 'dm', chatId: c.id, mid: msgRef.id } : { type: 'server', sid: c.id, cid: c.cid || GENERAL, mid: msgRef.id });
 }
 
+// v1.2.2 pb101: een GIF uit de kiezer versturen (een fotobericht met een GIPHY-adres; antwoorden op een bericht kan ook)
+async function sendGif(g) {
+  const c = S.chat; if (!c) return;
+  if ($('#msgInput')?.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+  const reply = c.replyTo; c.replyTo = null; paintCompose();
+  try { await sendMessage(GIF_TEXT, reply, false, c, { image: { url: gifUrl(g.id), w: Math.round(g.w) || 0, h: Math.round(g.h) || 0 } }); }
+  catch (e) { if (S.chat === c && reply) { c.replyTo = reply; paintCompose(); } toast(e?.message || fbErr(e)); }
+}
+
 /* =====================  berichtinhoud: opmaak, serveruitnodigingen en foto's  ===================== */
 const IMG_TEXT = '📷 Foto';          // tekst van een foto zonder bijschrift (voor meldingen en voorbeelden)
+const isMediaText = (t) => t === IMG_TEXT || t === GIF_TEXT;   // v1.2.2: een GIF heeft ook geen bijschrift
 const MAX_UP = 10 * 1024 * 1024;     // zelfde grens als in worker.js
 const MEDIA_BASE = PUSH_URL ? PUSH_URL.replace(/\/$/, '') + '/m/' : '';          // oude foto's (R2 via de Worker) blijven werken
 const CLD_BASE = CLOUDINARY_CLOUD ? 'https://res.cloudinary.com/' + CLOUDINARY_CLOUD + '/image/upload/' : '';
@@ -1467,6 +1483,7 @@ const safeMedia = (u) => {
   if (typeof u !== 'string') return '';
   if (CLD_BASE && u.startsWith(CLD_BASE) && /^[A-Za-z0-9_\-./]+$/.test(u.slice(CLD_BASE.length)) && !u.includes('..')) return u;
   if (MEDIA_BASE && u.startsWith(MEDIA_BASE) && /^[A-Za-z0-9_\-./]+$/.test(u.slice(MEDIA_BASE.length))) return u;
+  if (isGifUrl(u)) return u;   // v1.2.2: GIF's van GIPHY
   return '';
 };
 // in het gesprek tonen we een nette, snelle versie (max. 1280 px breed); "Origineel openen" geeft het volledige bestand
@@ -1490,7 +1507,7 @@ function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
   const out = [];
   if (m.image) out.push(imageEl(m.image, m));
-  if (!(m.image && m.text === IMG_TEXT)) out.push(m.image ? h('div', { class: 'cap' }, richText(m.text, srv, m)) : richText(m.text, srv, m));
+  if (!(m.image && isMediaText(m.text))) out.push(m.image ? h('div', { class: 'cap' }, richText(m.text, srv, m)) : richText(m.text, srv, m));
   return out;
 }
 
@@ -1608,7 +1625,7 @@ function imageEl(im, m = null) {
     const sc = Math.min(1, 440 / w, 380 / hh);
     box = `width:${Math.round(w * sc)}px;aspect-ratio:${w} / ${hh};height:auto`;
   }
-  const img = h('img', { class: 'chat-img', src: thumbUrl(src), alt: 'Foto', loading: 'lazy', decoding: 'async', width: w > 0 ? w : null, height: hh > 0 ? hh : null, style: box,
+  const img = h('img', { class: 'chat-img' + (isGifUrl(src) ? ' gif' : ''), src: thumbUrl(src), alt: isGifUrl(src) ? 'GIF' : 'Foto', loading: 'lazy', decoding: 'async', width: w > 0 ? w : null, height: hh > 0 ? hh : null, style: box,
     onclick: (e) => { e.stopPropagation(); openLightbox(src, m); } });
   // een foto die pas na het tekenen laadt duwt de berichten omhoog: stond je onderaan, blijf dan onderaan
   const stick = () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && list.contains(img)) list.scrollTop = list.scrollHeight; };
@@ -1777,7 +1794,7 @@ function openForward(m) {
   openDialog(
     h('h3', { text: 'Bericht doorsturen' }),
     extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
-    extra && text !== IMG_TEXT ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
+    extra && !isMediaText(text) ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
     h('div', { class: 'fwd-list' }, rows.length ? rows : h('p', { class: 'hint', text: 'Je hebt nog geen chats om naar door te sturen.' })),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
 }
@@ -2553,18 +2570,29 @@ function prefixLine(ta, pre) {
 }
 /* v1.2: dezelfde typbalk als in de gewone chat (emoji-knop, opmaak bij selecteren, :naam-aanvullen, ronde verstuurknop), voor tickets en het ideeënkanaal.
    Zonder foto's en @vermeldingen. onSend(tekst) geeft een promise; het veld wordt meteen leeg en de tekst komt terug als het mislukt. */
-// v1.2.2: foto en poll achter één plusje (servers), zodat het links van de typbalk niet te vol wordt. In DM's blijft het het fotoknopje.
+// v1.2.2: foto en poll achter één plusje, zodat het links van de typbalk niet te vol wordt.
+// v1.2.2 pb101: ook in DM's, met "Bericht inplannen" (servers: foto, poll, inplannen; DM's: foto, inplannen).
 function attachBtn(type, id, ta) {
   const photo = async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); };
-  if (!(type === 'server' && BACKEND === 'pocketbase'))
+  if (BACKEND !== 'pocketbase')
     return h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image, onclick: photo });
   const poll = () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); };
-  const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': 'Foto of poll toevoegen', 'aria-haspopup': 'menu', html: I.plus,
+  const plan = () => {
+    if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+    const t = schedTarget(); if (!t) return;
+    if (t.bad) { toast(t.bad); return; }
+    const typed = ta.value.trim();
+    SCHED.openNew(t, { text: typed, onDone: () => { if (ta.isConnected && ta.value.trim() === typed) { ta.value = ''; ta.dispatchEvent(new Event('input')); } } });
+  };
+  const items = [{ icon: I.image, label: 'Foto versturen', run: photo }];
+  if (type === 'server') items.push({ icon: POLLS.ICON, label: 'Poll maken', run: poll });
+  items.push({ icon: SCHED.ICON, label: 'Bericht inplannen', run: plan });
+  const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': type === 'server' ? 'Foto, poll of ingepland bericht toevoegen' : 'Foto of ingepland bericht toevoegen', 'aria-haspopup': 'menu', html: I.plus,
     onclick: (e) => {
       e.stopPropagation();
       if (ctxEl && b.classList.contains('on')) { closeCtx(); return; }
       const r = b.getBoundingClientRect();
-      openCtx(r.left, r.top, [{ icon: I.image, label: 'Foto versturen', run: photo }, { icon: POLLS.ICON, label: 'Poll maken', run: poll }]);
+      openCtx(r.left, r.top, items);
       if (!ctxEl) return;
       ctxEl.classList.add('add-menu');
       ctxEl.style.top = Math.max(8, r.top - ctxEl.offsetHeight - 8) + 'px';
@@ -4677,7 +4705,7 @@ function dropServerUnread(sid) {
   for (const k of Object.keys(SU.msgUnsub)) if (k.startsWith(sid + '/')) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; }
 }
 function stopSrvUnread() {
-  TICKETS.stop(); FORUM.close();
+  TICKETS.stop(); FORUM.close(); SCHED.stop(); GIFS.stop();
   for (const u of Object.values(SU.chUnsub)) u();
   for (const u of Object.values(SU.msgUnsub)) u();
   SU.chUnsub = {}; SU.ch = {}; SU.msgUnsub = {}; SU.ids = {};
@@ -7559,7 +7587,7 @@ function openReportDialog({ type, uid, name, ctx }) {
       go.disabled = false;
     }
   };
-  const quote = type === 'message' ? h('div', { class: 'rpt-quote' }, h('small', { text: `Bericht van ${name}` }), h('p', { text: ctx.img && ctx.text === IMG_TEXT ? '📷 Foto' : snippet(ctx.text, 240) })) : null;
+  const quote = type === 'message' ? h('div', { class: 'rpt-quote' }, h('small', { text: `Bericht van ${name}` }), h('p', { text: ctx.img && isMediaText(ctx.text) ? ctx.text : snippet(ctx.text, 240) })) : null;
   openDialog(h('h3', { text: type === 'message' ? 'Bericht melden' : `${name} melden` }),
     h('p', { class: 'sub', text: 'Alleen moderators zien je melding. De gemelde persoon hoort nooit dat jij het was.' + (type === 'message' ? ' Het bericht en de berichten ervoor worden meegestuurd, zodat moderators kunnen zien wat er speelde.' : '') }),
     quote, h('label', { class: 'lbl', text: 'Reden (maximaal 3)' }), h('div', { class: 'mod-reasons' }, boxes),
@@ -7662,7 +7690,7 @@ function rptCard(r) {
   const ev = r.type === 'message' ? h('div', { class: 'rpt-ev' },
     h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
     ...(Array.isArray(c.before) ? c.before : []).map(b => h('p', { class: 'rpt-before' }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || ''))),
-    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && c.text === IMG_TEXT ? '📷 Foto' : String(c.text || '')),
+    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
     c.img && safeMedia(c.img) ? h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' }) : null,
     c.kind === 'dm' ? h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' }) : null) : null;
   const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: 'Reageer voor de andere moderators…' });
@@ -8289,6 +8317,29 @@ const POLLS = createPolls({
   nameOf: (uid) => PROF[uid]?.username || 'iemand',
   enabled: () => BACKEND === 'pocketbase',
   onChange: () => repaintChat()
+});
+// v1.2.2 pb101: berichten inplannen (js/sched.js) en GIF's (js/gif.js)
+function schedTarget(c = S.chat) {
+  if (!c) return null;
+  if (c.type === 'dm') return { kind: 'dm', chat: c.id, name: dmInfo(c.id)?.name || 'je vriend' };
+  const s = serverInfo(c.id), cid = c.cid || GENERAL, ch = chanById(s, cid);
+  if (ch && ['voice', 'tickets', 'forum'].includes(ch.type)) return { bad: 'In dit soort kanaal kun je geen berichten inplannen.' };
+  return { kind: 'chan', chan: c.id + '_' + cid, sid: c.id, cid, name: (s?.name || 'server') + ' #' + (ch?.name || 'algemeen') };
+}
+const SCHED = createSched({
+  h, S, toast, fbErr, pbCall, db, collection, query, where, orderBy, limit, onSnapshot,
+  openDialog: (...n) => openDialog(...n), closeDialog: () => closeDialog(),
+  enabled: () => BACKEND === 'pocketbase',
+  current: () => schedTarget(),
+  prepText: async (t) => { if (hasShortcode(t)) { try { await loadEmoji(); return replaceShortcodes(t); } catch { /* tekst blijft zoals getypt */ } } return t; },
+  mentions: (t, text) => parseMentions(serverInfo(t.sid), text),
+  sendNow: (t, text) => sendMessage(text, null, false, t.kind === 'dm' ? { type: 'dm', id: t.chat, col: collection(db, 'chats', t.chat, 'messages') } : { type: 'server', id: t.sid, cid: t.cid, col: chanMsgCol(t.sid, t.cid) }),
+  targetName: (it) => { if (it.kind === 'dm') return dmInfo(it.chat)?.name || 'je vriend'; const i = it.chan.indexOf('_'); return serverInfo(it.chan.slice(0, i))?.name || 'een server'; }
+});
+const GIFS = createGifs({
+  h, S, toast, pbCall, db, collection, query, where, orderBy, limit, onSnapshot,
+  workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  token: () => auth.currentUser.getIdToken()
 });
 function repaintChat() { const c = S.chat; if (c?.type === 'server' && c.lastMsgs && $('#msgList')) renderMessages(c.lastMsgs); }
 const TICKETS = createTickets({

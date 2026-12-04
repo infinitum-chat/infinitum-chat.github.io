@@ -2,13 +2,15 @@
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
   { v: 'v1.2.2', title: 'Infinitum 1.2.2', items: [
+    { tag: 'nieuw', t: 'Berichten inplannen: typ je bericht nu al en kies wanneer het verstuurd wordt, bijvoorbeeld morgen om 08:00. Het wordt verstuurd, ook als je dan niet online bent. Kan in DM\'s en in servers, via het plusje naast de typbalk.' },
+    { tag: 'nieuw', t: 'GIF\'s: zoek en verstuur GIF\'s via het tabblad GIF in de emoji-kiezer. Met het sterretje bewaar je een GIF bij je favorieten, op al je apparaten.' },
     { tag: 'nieuw', t: 'Polls in servers: stel een vraag met 2 tot 10 opties en iedereen in het kanaal kan stemmen. De uitslag werkt live bij.' },
     { tag: 'nieuw', t: 'Polls kunnen anoniem zijn, meerdere keuzes toestaan en vanzelf sluiten. Je kunt je stem achteraf aanpassen of weghalen.' },
     { tag: 'nieuw', t: 'Reageer met elke emoji: het plusje achter de emojibalk opent alle emoji. Je vaakst gebruikte emoji staan vooraan, en er kunnen hooguit 20 verschillende emoji op één bericht.' },
     { tag: 'nieuw', t: 'Het ideeënkanaal werkt als de gewone chat: reageer met emoji (ook op de post), antwoord op een reactie, bewerk je reactie, stuur door of meld een bericht via de rechtermuisknop.' },
     { tag: 'nieuw', t: 'Foto\'s bij een post in het ideeënkanaal, om je idee verder uit te leggen.' },
     { tag: 'nieuw', t: 'Leesbewijzen in het ideeënkanaal: zie wie je post en je reactie gezien heeft.' },
-    { tag: 'verbeterd', t: 'Foto versturen en een poll maken zitten achter één plusje naast de typbalk.' },
+    { tag: 'verbeterd', t: 'Foto versturen, een poll maken en een bericht inplannen zitten achter één plusje naast de typbalk.' },
     { tag: 'verbeterd', t: 'GUI-schaal aanpassen in Instellingen > Weergave, handig op de telefoon.' },
     { tag: 'verbeterd', t: 'Ongelezen berichten: een streep laat zien waar je gebleven was, en de chat opent daar.' },
     { tag: 'verbeterd', t: 'Nieuwe vormgeving voor de voorwaarden, huisregels en het privacybeleid.' },
