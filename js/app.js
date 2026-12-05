@@ -689,7 +689,7 @@ function teardown() {
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
-  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.edit = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
+  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -8713,7 +8713,65 @@ async function crLoad(force) {
   CR.loading = false;
 }
 const crCat = (id) => SHOP_CATS.find(c => c.id === id) || { id, t: id, ic: I.shop };
+// pb126: de prijs die je mag kiezen = waar de grenzen van de categorie en de zeldzaamheid overlappen (anders die van de zeldzaamheid); zie lib/creator53.js rangeFor
+function crRange(st, cat, rar) {
+  const c = st.prices[cat] || [0, 100000], r = st.rarities?.[rar];
+  if (!r) return c;
+  const lo = Math.max(c[0], r.min), hi = Math.min(c[1], r.max);
+  return lo <= hi ? [lo, hi] : [r.min, r.max];
+}
 const crArt = (cat, data, big) => shopArt({ category: cat, data, image: '', rarity: 'common' }, big);
+/* pb126: concepten. Je ontwerp wordt in deze browser bewaard (IndexedDB), met de lagen en frames uit de tekenstudio: na elke wijziging (na 1,5 s rust),
+   bij Klaar in de studio en elke paar seconden terwijl je tekent. Op de pagina Maken staan ze onder Concepten (Verder of Verwijderen); maximaal DRAFT_MAX,
+   de oudste valt eraf. Na insturen verdwijnt het concept. Alleen in je eigen browser: niets gaat naar de server. */
+const DRAFT_MAX = 10;
+let draftDbP = null;
+const draftDb = () => draftDbP || (draftDbP = new Promise((res, rej) => {
+  const r = indexedDB.open('inf-drafts', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('d', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => { draftDbP = null; rej(r.error); };
+}));
+async function draftTx(mode, fn) {
+  const db = await draftDb();
+  return new Promise((res, rej) => { const t = db.transaction('d', mode), q = fn(t.objectStore('d')); t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => rej(t.error || new Error('Opslaan in je browser lukte niet.')); });
+}
+async function draftList() {
+  const me = S.me?.uid || '';
+  try { return ((await draftTx('readonly', s => s.getAll())) || []).filter(d => d.uid === me).sort((a, b) => b.at - a.at); } catch { return []; }
+}
+const draftDel = (id) => draftTx('readwrite', s => s.delete(id)).catch(() => {});
+// E = CR.edit; over = { veld: project } (een project dat nog open staat in de studio)
+async function draftSave(E, over) {
+  if (!E?.cat || !S.me?.uid) return;
+  if (!E.did) E.did = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const proj = { ...(E.proj || {}), ...(over || {}) }, sp = {}, v = {}, arts = {};
+  for (const [k, x] of Object.entries(E.v || {})) {
+    if (x && typeof x === 'object' && !Array.isArray(x) && x.u) {
+      if (x.u.startsWith('blob:')) { try { arts[k] = { ...x, u: await (await fetch(x.u)).blob() }; } catch {} }
+      else v[k] = x;
+    } else v[k] = x;
+  }
+  for (const [k, P] of Object.entries(proj)) if (P) { try { sp[k] = await studio().serialize(P); } catch {} }
+  const rec = { id: E.did, uid: S.me.uid, at: Date.now(), cat: E.cat, name: E.name || '', description: E.description || '', rarity: E.rarity, price: E.price, v, arts, proj: sp };
+  try {
+    await draftTx('readwrite', s => s.put(rec));
+    const all = await draftList();
+    for (const d of all.slice(DRAFT_MAX)) await draftDel(d.id);
+    CR.drafts = null;
+  } catch { /* geen opslag in deze browser (bijv. privé venster): dan geen concepten */ }
+}
+// een concept weer openen in de editor
+async function draftOpen(d) {
+  const v = { ...d.v }, proj = {};
+  for (const [k, o] of Object.entries(d.proj || {})) { try { proj[k] = await studio().deserialize(o); } catch {} }
+  for (const k of new Set([...Object.keys(d.arts || {}), ...Object.keys(proj)])) {
+    let a = null;
+    if (proj[k]) { try { a = await studio().artFrom(proj[k]); } catch {} }   // het plaatje opnieuw maken uit de lagen (ook wat je nog niet op Klaar had gezet)
+    if (!a && d.arts?.[k]) a = { ...d.arts[k], u: URL.createObjectURL(d.arts[k].u) };
+    if (a) v[k] = a;
+  }
+  return { cat: d.cat, v, proj, name: d.name, description: d.description, rarity: d.rarity, price: d.price, did: d.id };
+}
 function buildCreate() {
   const box = h('div', { class: 'qst cr' });
   const paint = () => {
@@ -8724,6 +8782,21 @@ function buildCreate() {
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: CR.err || 'Laden…' }));
     if (CR.edit) return box.replaceChildren(CR.edit.cat ? crEditor(paint) : crPick(paint));
     const st = d.settings, pending = d.subs.filter(s => s.status === 'pending').length, full = pending >= d.pendingMax;
+    // pb126: de concepten (worden apart geladen uit je browser)
+    if (!CR.drafts && !CR.draftsLoading) { CR.draftsLoading = true; draftList().then(l => { CR.drafts = l; CR.draftsLoading = false; if (box.isConnected) paint(); }); }
+    (CR.draftUrls || []).forEach(u => URL.revokeObjectURL(u)); CR.draftUrls = [];
+    const draftCard = (dr) => {
+      const data = crData(dr.cat, dr.v);
+      for (const [k, a] of Object.entries(dr.arts || {})) { const u = URL.createObjectURL(a.u); CR.draftUrls.push(u); data[k] = { ...a, u }; }
+      return h('div', { class: 'panel shop-card cr-sub cr-draft rar-' + (dr.rarity || 'common') },
+        crArt(dr.cat, data),
+        h('b', { class: 'qst-t', text: dr.name || 'Naamloos' }),
+        h('small', { class: 'shop-cat', text: crCat(dr.cat).t + ' · bewaard ' + new Date(dr.at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
+        h('div', { class: 'cl-act' },
+          h('button', { class: 'glow sm', type: 'button', text: 'Verder', onclick: async (e) => { e.currentTarget.disabled = true; CR.edit = await draftOpen(dr); paint(); } }),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Verwijderen', onclick: async () => { if (!confirm('Dit concept verwijderen?')) return; await draftDel(dr.id); CR.drafts = null; paint(); } })));
+    };
+    const drafts = CR.drafts || [];
     const subCard = (s) => {
       const [lbl, cls] = ED_STATUS[s.status] || [s.status, ''];
       const votes = s.status === 'pending' ? (s.yes + s.no ? 'Bekeken door ' + (s.yes + s.no) + ' moderator' + (s.yes + s.no === 1 ? '' : 's') : 'Nog niet bekeken') : '';
@@ -8749,6 +8822,9 @@ function buildCreate() {
         h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Teken het helemaal zelf in de tekenstudio (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
         h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => { CR.edit = { cat: '' }; paint(); } }),
           full ? h('small', { class: 'hint', text: 'Je hebt al ' + d.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn.' }) : null)),
+      drafts.length ? h('h3', { class: 'qst-h', text: 'Concepten' }) : null,
+      drafts.length ? h('p', { class: 'hint cr-draft-hint', text: 'Je ontwerpen die je nog niet hebt ingestuurd. Ze staan alleen in deze browser.' }) : null,
+      drafts.length ? h('div', { class: 'shop-grid' }, ...drafts.map(draftCard)) : null,
       d.items.length ? h('h3', { class: 'qst-h', text: 'Jouw items in de shop' }) : null,
       d.items.length ? h('div', { class: 'shop-grid' }, ...d.items.map(itemCard)) : null,
       d.subs.length ? h('h3', { class: 'qst-h', text: 'Jouw ontwerpen' }) : null,
@@ -8774,14 +8850,19 @@ function crPick(paint) {
     h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Terug</span>', onclick: () => { CR.edit = null; paint(); } }), h('b', { text: 'Wat wil je maken?' })),
     h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat', type: 'button', onclick: () => {
       const r = st.prices[c.id] || [0, 0], t = Object.fromEntries(Object.entries(FX_TEMPLATES[c.id] || {}).filter(([k]) => k !== '_test'));
-      CR.edit = { cat: c.id, v: crFrom(c.id, t), proj: {}, name: '', description: '', rarity: 'common', price: r[0] }; paint();
-    } }, crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }), h('small', { text: shopPrice((st.prices[c.id] || [0])[0]) + ' tot ' + shopPrice((st.prices[c.id] || [0, 0])[1]) })))));
+      const rar0 = CR.data.rarities[0] || 'common';
+      CR.edit = { cat: c.id, v: crFrom(c.id, t), proj: {}, name: '', description: '', rarity: rar0, price: crRange(st, c.id, rar0)[0] }; paint();
+    } }, crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }), h('small', { text: (() => { const rs = CR.data.rarities.map(r => crRange(st, c.id, r)); return rs.length ? shopPrice(Math.min(...rs.map(x => x[0]))) + ' tot ' + shopPrice(Math.max(...rs.map(x => x[1]))) : ''; })() })))));
 }
 // stap 2: ontwerpen, met een live voorbeeld
 function crEditor(paint) {
-  const E = CR.edit, cat = E.cat, st = CR.data.settings, range = st.prices[cat] || [0, 0];
+  const E = CR.edit, cat = E.cat, st = CR.data.settings;
+  if (!CR.data.rarities.includes(E.rarity)) E.rarity = CR.data.rarities[0] || 'common';
+  let range = crRange(st, cat, E.rarity);
   const art = h('div', { class: 'cr-pv-art' });
-  const redraw = () => art.replaceChildren(crArt(cat, crData(cat, E.v), true));
+  let live = false, touched = false, saveT = 0;   // pb126: concept bewaren na een wijziging (na 1,5 s rust)
+  const draftSoon = () => { if (!live) return; touched = true; clearTimeout(saveT); saveT = setTimeout(() => { if (CR.edit === E) draftSave(E); }, 1500); };
+  const redraw = () => { art.replaceChildren(crArt(cat, crData(cat, E.v), true)); draftSoon(); };
   const row = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
   const colorIn = (val, on) => { const i = h('input', { type: 'color', class: 'cr-col', value: val || '#7c5cff' }); i.addEventListener('input', () => on(i.value)); return i; };
   const ctrl = ([k, t, label, a, b, step, unit]) => {
@@ -8828,6 +8909,8 @@ function crEditor(paint) {
     }
     const me = S.me?.uid || 'x', pic = safeImg(PROF[me]?.avatar);
     studio().open({ title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(8192 / S2.w)),
+      kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',   // pb126: welke sjablonen de studio laat zien
+      onAutosave: (P) => { if (CR.edit === E) draftSave(E, { [k]: P }); }, onCancel: () => { if (CR.edit === E && E.did) draftSave(E); },
       guide: slot === 'bd' ? 'avatar' : '', under: slot === 'bd' ? (pic ? `center / cover no-repeat url("${pic}")` : gradFor(me)) : '',
       preview: (art) => crArt(cat, { ...crData(cat, E.v), [k]: art }, true),
       onDone: (P, art) => {
@@ -8836,7 +8919,7 @@ function crEditor(paint) {
         // bedekt de tekening (bijna) de hele achtergrond, dan de basiskleur gelijk maken aan de tekening: zo kiest de app een leesbare tekstkleur
         const base = CR_BASE[slot];
         if (P && base) { const m = studio().avgColor(P); if (m.hex && m.cover > .5 && E.v[base[0]] !== m.hex) { E.v[base[0]] = m.hex; E.v[base[1]] = ''; drawCtrls(); toast('De achtergrondkleur past nu bij je tekening, zodat tekst erop leesbaar blijft.'); } }
-        drawDraw(); redraw();
+        drawDraw(); redraw(); clearTimeout(saveT); if (CR.edit === E) draftSave(E);
       } });
   };
   const drawDraw = () => drawBox.replaceChildren(h('h4', { text: 'Zelf tekenen' }), ...(CR_SLOTS[cat] || []).map(([k, slot]) => {
@@ -8863,19 +8946,22 @@ function crEditor(paint) {
     drawCtrls(); redraw();
   };
   const name = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Zonsondergang', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = E.name || '';
-  name.addEventListener('input', () => { E.name = name.value; });
+  name.addEventListener('input', () => { E.name = name.value; draftSoon(); });
   const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = E.description || '';
-  desc.addEventListener('input', () => { E.description = desc.value; });
+  desc.addEventListener('input', () => { E.description = desc.value; draftSoon(); });
   const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.filter(r => CR.data.rarities.includes(r.id)).map(r => h('option', { value: r.id, text: r.t }))); rar.value = E.rarity || 'common';
-  rar.addEventListener('change', () => { E.rarity = rar.value; });
   const price = h('input', { type: 'range', class: 'vol-range', min: range[0], max: range[1], step: 1, value: Math.min(range[1], Math.max(range[0], E.price || range[0])), 'aria-label': 'Prijs' });
+  const pLabel = h('span', { class: 'cr-l' });
+  const setRange = () => { range = crRange(st, cat, E.rarity); price.min = range[0]; price.max = range[1]; price.value = Math.min(range[1], Math.max(range[0], E.price || range[0])); pLabel.textContent = 'Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')'; };
+  rar.addEventListener('change', () => { E.rarity = rar.value; setRange(); showP(); });   // pb126: elke zeldzaamheid heeft zijn eigen prijsgrenzen
   const pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
   const showP = () => {
     const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
     price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
+    draftSoon();
     earn.textContent = 'Per verkoop krijg jij ' + spaSparks(Math.floor(p * st.royalty / 100)) + ' (' + st.royalty + '%). Zelf betaal je ' + shopPrice(Math.round(p * (100 - st.discount) / 100)) + '.';
   };
-  price.addEventListener('input', showP); showP();
+  price.addEventListener('input', showP); setRange(); showP();
   const send = h('button', { class: 'glow', type: 'button', text: 'Insturen', disabled: CR.busy });
   send.onclick = async () => {
     const n = name.value.trim();
@@ -8886,9 +8972,9 @@ function crEditor(paint) {
     catch (e) { toast(e?.message || 'Uploaden van je tekening mislukte.'); send.disabled = false; send.textContent = 'Insturen'; return; }
     send.textContent = 'Insturen';
     const ok = await crAct({ action: 'submit', name: n, description: desc.value.trim(), category: cat, rarity: rar.value, price: +price.value, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
-    if (ok) { CR.edit = null; paint(); } else send.disabled = false;
+    if (ok) { clearTimeout(saveT); live = false; if (E.did) await draftDel(E.did); CR.drafts = null; CR.edit = null; paint(); } else send.disabled = false;
   };
-  drawCtrls(); redraw();
+  drawCtrls(); redraw(); live = true;
   return h('div', { class: 'cr-ed' },
     h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Andere categorie</span>', onclick: () => { CR.edit = { cat: '' }; paint(); } }), h('b', { text: crCat(cat).t })),
     h('div', { class: 'cr-ed-grid' },
@@ -8900,8 +8986,9 @@ function crEditor(paint) {
         h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), art, h('p', { class: 'hint', text: FX_WHAT[cat] || '' })),
         h('div', { class: 'panel cr-pane' },
           row('Naam', name), row('Omschrijving', desc), row('Zeldzaamheid', rar),
-          row('Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')', price, pOut), earn,
-          h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: () => { CR.edit = null; paint(); } }), send)))));
+          h('label', { class: 'cr-f' }, pLabel, price, pOut), earn,
+          h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', title: 'Je ontwerp blijft bewaard bij Concepten', onclick: async () => { clearTimeout(saveT); if (E.did || touched) await draftSave(E); CR.edit = null; paint(); } }), send),
+          h('small', { class: 'hint cr-draft-note', text: 'Je ontwerp wordt automatisch bewaard bij Concepten (alleen in deze browser).' })))));
 }
 
 /* ---------- Admin -> Sparks > Editor: ontwerpen beoordelen en de instellingen ---------- */
@@ -8942,6 +9029,15 @@ function buildCreatorAdmin() {
           h('b', { class: 'qst-t', text: s.name }),
           h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · door ' + s.makerName + ' · ' + dayLabel(new Date(s.at)).toLowerCase() }),
           s.description ? h('p', { class: 'cr-why', text: s.description }) : null,
+          (() => {   // pb126: zeldzaamheid en prijs aanpassen (de maker krijgt een melding)
+            const sel = h('select', { class: 'inp sm', 'aria-label': 'Zeldzaamheid' }, ...RARITY.map(r => h('option', { value: r.id, text: r.t }))); sel.value = s.rarity;
+            const pi = h('input', { class: 'inp sm', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs' }); pi.value = String(s.price);
+            const hint = h('small', { class: 'hint' });
+            const show = () => { const r = crRange(d.settings, s.category, sel.value); hint.textContent = 'Normaal bij deze zeldzaamheid: ' + shopPrice(r[0]) + ' tot ' + shopPrice(r[1]) + '.'; };
+            sel.addEventListener('change', show); show();
+            return h('div', { class: 'cr-rv-edit' }, sel, pi, h('button', { class: 'ghost sm', type: 'button', text: 'Aanpassen', disabled: RV.busy,
+              onclick: () => { const v = Number(pi.value); if (!Number.isInteger(v) || v < 0) { toast('Vul een prijs in (een heel getal).'); pi.focus(); return; } rvSave({ action: 'edit', id: s.id, rarity: sel.value, price: v }, 'Aangepast. De maker krijgt een melding.'); } }), hint);
+          })(),
           h('div', { class: 'cr-votes' }, ...(s.votes.length ? s.votes.map(v => h('span', { class: 'lg-chip' + (v.v === 'approve' ? ' ok' : ' bad'), title: v.note || '', text: (v.by === me ? 'Jij' : v.byName) + ': ' + (v.v === 'approve' ? 'voor' : 'tegen') + (v.v === 'reject' && v.note ? ' (' + v.note + ')' : '') })) : [h('small', { text: 'Nog geen stemmen.' })])),
           mine ? h('small', { class: 'hint', text: 'Jouw eigen ontwerp: telt als jouw goedkeuring. De volgende moderator beslist (bij 1-1 de derde).' })
             : s.mine ? h('small', { class: 'hint', text: 'Je hebt al gestemd. ' + (s.yes === 1 && s.no === 1 ? 'Het is 1-1: een derde moderator beslist.' : 'Er is nog een stem nodig.') })
@@ -8953,9 +9049,12 @@ function buildCreatorAdmin() {
     const num = (v, label) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': label }); i.value = String(v); return i; };
     const roy = num(st.royalty, 'Aandeel van de maker in procent'), disc = num(st.discount, 'Korting voor de maker in procent');
     const pr = Object.fromEntries(SHOP_CATS.map(c => [c.id, [num(st.prices[c.id][0], 'Minimumprijs ' + c.t), num(st.prices[c.id][1], 'Maximumprijs ' + c.t)]]));
+    // pb126: per zeldzaamheid: mogen makers hem kiezen, en voor welke prijs
+    const rr = Object.fromEntries(RARITY.map(r => { const x = st.rarities?.[r.id] || { on: r.id !== 'sparkling', min: 0, max: 100000 }; const cb = h('input', { type: 'checkbox', 'aria-label': r.t + ' mag gekozen worden' }); cb.checked = x.on; return [r.id, [cb, num(x.min, 'Minimumprijs ' + r.t), num(x.max, 'Maximumprijs ' + r.t)]]; }));
     const saveSt = h('button', { class: 'glow sm', type: 'button', text: 'Instellingen opslaan', disabled: RV.busy, onclick: () => {
       const prices = Object.fromEntries(SHOP_CATS.map(c => [c.id, pr[c.id].map(i => Number(i.value))]));
-      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices }, 'Instellingen van de editor opgeslagen.');
+      const rarities = Object.fromEntries(RARITY.map(r => [r.id, { on: rr[r.id][0].checked, min: Number(rr[r.id][1].value), max: Number(rr[r.id][2].value) }]));
+      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices, ...(st.rarities ? { rarities } : {}) }, 'Instellingen van de editor opgeslagen.');
     } });
     box.replaceChildren(...[
       h('p', { class: 'hint', text: 'Gebruikers kunnen bij Sparks -> Maken zelf items ontwerpen. Een ontwerp komt pas in de shop als twee moderators het goedkeuren; zijn ze het oneens, dan beslist een derde. Een moderator die zelf iets instuurt, keurt het daarmee al goed: de volgende moderator beslist (bij afkeuren de derde). Bij afkeuren krijgt de maker de reden in zijn meldingen.' }),
@@ -8967,6 +9066,9 @@ function buildCreatorAdmin() {
         h('small', { class: 'hint', text: 'De rest van de prijs verdwijnt gewoon. De maker kiest zijn prijs tussen het minimum en maximum van de categorie:' }),
         h('div', { class: 'cr-set-grid' }, h('b', { text: 'Categorie' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
           ...SHOP_CATS.flatMap(c => [h('span', { text: c.t }), pr[c.id][0], pr[c.id][1]])),
+        st.rarities ? h('small', { class: 'hint', text: 'Zeldzaamheden die makers mogen kiezen (iedereen, niet alleen moderators), met de prijs per zeldzaamheid. Een maker kiest zijn prijs waar de grenzen van de categorie en de zeldzaamheid overlappen; overlappen ze niet, dan gelden die van de zeldzaamheid.' }) : null,
+        st.rarities ? h('div', { class: 'cr-set-grid rar' }, h('b', { text: 'Zeldzaamheid' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
+          ...RARITY.flatMap(r => [h('label', { class: 'cr-set-rar' }, rr[r.id][0], rarTag(r.id)), rr[r.id][1], rr[r.id][2]])) : null,
         h('div', { class: 'intro-acts' }, saveSt)),
       d.decided.length ? h('h4', { class: 'spa-dec-h', text: 'Laatst beslist' }) : null,
       d.decided.length ? h('div', { class: 'cr-done' }, ...d.decided.map(s => h('div', { class: 'cr-done-it' },
