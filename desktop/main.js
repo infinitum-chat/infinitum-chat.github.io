@@ -9,6 +9,7 @@ const cfg = require('./app-config.json');
 const mediaLib = require('./media.js');
 const macLocation = require('./mac-location.js');
 const djTapLib = require('./dj-tap.js');
+const macWindow = require('./mac-window.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -30,13 +31,19 @@ app.setAppUserModelId('nl.infinitum.desktop');   // nodig voor meldingen op Wind
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 let win = null;
 let quitting = false, tray = null;   // pb67: sluit je het venster, dan draait Infinitum door op de achtergrond (icoontje bij het klokje / in de menubar)
+let hiddenFull = false;   // 1.1.17: het venster is in volledig scherm gesloten; bij openen komt het weer in volledig scherm terug
 // ---- inloggen met Google via je gewone browser ----
 // De site opent desktop-login.html in je browser; daarna stuurt die een infinitum://-link terug naar de app met het inlogbewijs.
 const PROTOCOL = 'infinitum';
 if (process.defaultApp) { if (process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]); }
 else app.setAsDefaultProtocolClient(PROTOCOL);
 let loginState = null, loginExpires = 0, pendingLink = null;
-function focusWin() { if (!win || win.isDestroyed()) { if (app.isReady()) createWindow(); return; } if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function focusWin() {
+  if (!win || win.isDestroyed()) { if (app.isReady()) createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  if (hiddenFull) { hiddenFull = false; setTimeout(() => { if (win && !win.isDestroyed()) win.setFullScreen(true); }, 50); }
+}
 function handleDeepLink(link) {
   try {
     const u = new URL(link);
@@ -88,8 +95,21 @@ function createWindow() {
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
   win.on('close', (e) => {
     saveState();
-    if (!quitting) { e.preventDefault(); win.hide(); }   // niet afsluiten: verbergen, zodat meldingen en muziekstatus blijven werken
+    if (quitting) return;
+    e.preventDefault();   // niet afsluiten: verbergen, zodat meldingen en muziekstatus blijven werken
+    // 1.1.17: in volledig scherm (Mac: een eigen bureaublad) eerst volledig scherm netjes verlaten, en pas daarna verbergen.
+    // Meteen verbergen liet het bureaublad van volledig scherm staan: een zwart scherm.
+    if (win.isFullScreen()) {
+      hiddenFull = true;
+      win.once('leave-full-screen', () => setTimeout(() => { if (win && !win.isDestroyed() && !win.isFullScreen()) win.hide(); }, 120));
+      win.setFullScreen(false);
+      return;
+    }
+    win.hide();
   });
+  // 1.1.17: kijk je echt naar Infinitum? (zie syncAttention); bij elke verandering van het venster opnieuw bepalen
+  for (const ev of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore', 'enter-full-screen', 'leave-full-screen']) win.on(ev, () => { syncAttention(); setTimeout(syncAttention, 400); });
+  win.webContents.on('did-finish-load', () => { attn = null; syncAttention(); });
   win.on('page-title-updated', (e) => e.preventDefault());   // altijd gewoon "Infinitum" in de titelbalk
   win.on('closed', () => { win = null; for (const w of BrowserWindow.getAllWindows()) { try { w.close(); } catch {} } });
 
@@ -160,7 +180,10 @@ function createWindow() {
     if (!isMain || code === -3) return;   // -3 = afgebroken door een nieuwe navigatie
     if (isAppPage(url) || url === START_URL) win?.loadFile(path.join(__dirname, 'offline.html'));
   });
-  win.webContents.on('did-navigate', () => { if (djTap) djTap.stop(); });   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
+  win.webContents.on('did-navigate', () => {
+    if (djTap) djTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
+    try { if (process.platform === 'darwin') app.dock?.setBadge(''); else if (process.platform === 'win32') win.setOverlayIcon(null, ''); } catch {}   // 1.1.17: de pagina zet het getal zelf weer
+  });
   win.webContents.on('render-process-gone', () => { if (djTap) djTap.stop(); });
   win.loadURL(START_URL);
 }
@@ -195,7 +218,35 @@ ipcMain.on('djtap-arm-window', (e) => {
   clearTimeout(djArmT); djArmT = setTimeout(() => { if (djArmUntil) { djArmUntil = 0; installDisplayHandler(); } }, 15500);
 });
 app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (djTap) djTap.stop(); });
-ipcMain.on('focus-window', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); });
+ipcMain.on('focus-window', () => { if (win) focusWin(); });
+
+// ---- 1.1.17: kijk je echt naar Infinitum? ----
+// De site geeft geen melding voor de chat die openstaat zolang je meekijkt (document.hasFocus()). In de app is het venster altijd "zichtbaar"
+// (backgroundThrottling uit), en op de Mac houdt het venster de focus als je naar een ander bureaublad veegt terwijl Infinitum in volledig scherm
+// staat. Daarom bepalen we het hier zelf en sturen het naar de pagina (preload.js laat document.hasFocus() dan false geven).
+let attn = null;
+function attention() {
+  return !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused() && macWindow.inView(win);
+}
+function syncAttention() {
+  const a = attention();
+  if (a === attn || !win || win.isDestroyed()) return;
+  attn = a;
+  win.webContents.send('attention', a);
+}
+// ---- 1.1.17: het getal op het Dock-icoon (Mac) of de taakbalk (Windows): ongelezen berichten, hetzelfde als in de titel ----
+ipcMain.on('set-badge', (e, n, png) => {
+  if (!mediaOk(e)) return;
+  n = Math.max(0, Math.min(99999, Math.floor(Number(n) || 0)));
+  try {
+    if (process.platform === 'darwin') app.dock?.setBadge(n ? (n > 99 ? '99+' : String(n)) : '');
+    else if (process.platform === 'win32') {
+      // Windows heeft geen getal op het icoon zelf: een klein rood rondje met het getal over het icoon in de taakbalk (getekend in preload.js)
+      const ok = n && typeof png === 'string' && png.startsWith('data:image/png;base64,') && png.length < 40000;
+      win.setOverlayIcon(ok ? nativeImage.createFromDataURL(png) : null, ok ? n + ' ongelezen' : '');
+    } else app.setBadgeCount(n);
+  } catch (err) { console.warn('Getal op het icoon:', err && err.message); }
+});
 
 // ---- rechten: microfoon, camera, schermdelen en meldingen alleen voor de Infinitum-site ----
 function setupPermissions() {
@@ -324,6 +375,11 @@ app.whenReady().then(() => {
   ]) : null);
   setupPermissions();
   createWindow();
+  if (process.platform === 'darwin') {
+    // 1.1.17: naar een ander bureaublad geveegd (of terug): opnieuw bepalen of je meekijkt; en voor de zekerheid elke 1,5 s zolang het venster de focus heeft
+    try { systemPreferences.subscribeWorkspaceNotification('NSWorkspaceActiveSpaceDidChangeNotification', () => { syncAttention(); setTimeout(syncAttention, 500); }); } catch (e) { console.warn('Bureaublad volgen:', e && e.message); }
+    setInterval(() => { if (win && !win.isDestroyed() && (win.isFocused() || attn)) syncAttention(); }, 1500);
+  }
   createTray();
   checkUpdates();
   app.on('activate', () => { focusWin(); });
