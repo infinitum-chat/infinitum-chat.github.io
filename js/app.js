@@ -215,7 +215,7 @@ function refreshAvatars() {
     document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
     document.querySelectorAll('.pf-track[data-ms]').forEach((c) => skinTrack(c, c.dataset.ms));   // stap 14: muziekstatus-skins
     document.querySelectorAll('.cm[data-uid]').forEach((c) => skinCm(c, c.dataset.uid));
-    document.querySelectorAll('b[data-sa]').forEach((c) => saName(c, c.dataset.sa));   // stap 15: sidebar-animaties
+    document.querySelectorAll('[data-sa]').forEach((c) => saItem(c, c.dataset.sa));   // stap 15: sidebar-animaties
   });
 }
 function loadProfiles(uids) {
@@ -734,6 +734,7 @@ function renderUserCard() {
   $('#meName').textContent = p?.username || '…';
   const me = $('.sidebar > .me');   // v1.3.3: eigen muziek op een eigen regel over de hele breedte (ook onder de knoppen door), niet meer ingeklemd naast de knoppen
   if (me && !me.querySelector('.act')) me.append(LFM.actEl(S.me.uid, 'me-act'));
+  if (me) saItem(me, S.me.uid);   // Sparks stap 15: je eigen kaart in dezelfde stijl als anderen jouw chat zien
   LFM.paintAll();
 }
 
@@ -810,8 +811,6 @@ function pinMenu(item, f) {
   item.addEventListener('touchcancel', cancel, { passive: true });
 }
 
-// de naam in de chatlijst, met de sidebar-animatie van die persoon (Sparks stap 15)
-function saNameEl(name, uid) { const b = h('b', { text: name }); saName(b, uid); return b; }
 function fillSidebar(list, foot) {
   if (S.tab === 'servers') { fillServerSidebar(list, foot); return; }
 
@@ -832,12 +831,13 @@ function fillSidebar(list, foot) {
       onclick: () => { S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
     },
       dotted(otherId(f), otherName(f), 42),
-      h('span', { class: 'item-text' }, saNameEl(otherName(f), otherId(f)), h('small', { text: preview })),
+      h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview })),
       STK.chip(f.id, otherId(f)),
       unreadBadge(f.id),
       h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
         onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }),
       LFM.actEl(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
+    saItem(item, otherId(f));   // Sparks stap 15: de achtergrond van deze chat in de stijl van die persoon
     pinMenu(item, f);
     list.append(item);
   }
@@ -7943,10 +7943,8 @@ function bdMini(data, big) {
 /* ---------- stap 13: chatwolk-achtergrond ----------
    Effect-data: { kleur, kleur2 (verloop, mag weg), hoek (0-360) }
    Staat (door de server gezet) in users.cosmetics.chat_bubble en geldt voor jouw berichten in DM's en servers (niet voor foto's, uitnodigingen en losse emoji).
-   - Jij ziet je eigen wolkjes volledig in de kleur, met een tekstkleur die er leesbaar op is (wit of donker).
-   - Anderen zien dezelfde kleur als doorzichtige laag (CB_ALPHA) over hun eigen gewone wolkje, zodat hun thema of kleurenschema heel blijft;
-     de tekst blijft hun eigen tekstkleur, tenzij die er niet goed genoeg op te lezen is. */
-const CB_ALPHA = .26;
+   Iedereen ziet jouw wolkjes zoals jij ze ziet: vol in de kleur, met een tekstkleur die er leesbaar op is (wit of donker).
+   Zonder item blijft alles standaard (je eigen wolkjes in het accent, die van anderen doorzichtig). */
 const CB_MEMO = new WeakMap();
 function cbClean(d) {
   if (!d || typeof d !== 'object') return null;
@@ -7956,44 +7954,34 @@ function cbClean(d) {
   CB_MEMO.set(d, r);
   return r;
 }
-// de gewone achtergrond van andermans wolkje bij de kijker (benadering: het paneel van het schema, wit, of donker)
+// de gewone achtergrond van de app bij de kijker (benadering: het paneel van het schema, wit, of donker); ook voor stap 15 en 16
 function cbBase() {
   const r = document.documentElement;
   if (r.dataset.scheme) { const v = getComputedStyle(r).getPropertyValue('--sf-rgb').trim().split(/\s+/).map(Number); if (v.length === 3 && v.every(Number.isFinite)) return '#' + v.map(x => x.toString(16).padStart(2, '0')).join(''); }
   return r.dataset.theme === 'light' ? '#ffffff' : '#1b1f3b';
 }
 const cbText = () => fxHex(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(), '');
-// b = schone data (of null = gewoon wolkje); own = zoals de eigenaar het ziet (vol) of zoals anderen het zien (doorzichtig)
-function cbApply(el, b, own) {
+// b = schone data (of null = gewoon wolkje)
+function cbApply(el, b) {
   const st = el.style;
-  st.removeProperty('background'); st.removeProperty('background-image'); st.removeProperty('color');
-  el.classList.remove('cbg', 'cbg-own', 'cbg-other');
+  st.removeProperty('background'); st.removeProperty('color');
+  el.classList.remove('cbg');
   if (!b) return;
-  const mid = fxMix(b.c1, b.c2, .5);
-  if (own) {
-    st.background = `linear-gradient(${b.angle}deg, ${b.c1}, ${b.c2})`;
-    st.color = fxReadable(FX_LIGHT, [b.c1, b.c2, mid]);
-  } else {
-    const base = cbBase(), a = CB_ALPHA;
-    st.backgroundImage = `linear-gradient(${b.angle}deg, rgb(${fxRgbStr(b.c1)} / ${a}), rgb(${fxRgbStr(b.c2)} / ${a}))`;
-    const bgs = [fxMix(base, b.c1, a), fxMix(base, b.c2, a), fxMix(base, mid, a)];
-    const want = cbText();
-    if (!want || Math.min(...bgs.map(x => fxContrast(want, x))) < 4.5) st.color = fxReadable(want, bgs);
-  }
-  el.classList.add('cbg', own ? 'cbg-own' : 'cbg-other');
+  st.background = `linear-gradient(${b.angle}deg, ${b.c1}, ${b.c2})`;
+  st.color = fxReadable(FX_LIGHT, [b.c1, b.c2, fxMix(b.c1, b.c2, .5)]);
+  el.classList.add('cbg');
 }
 function paintBubble(el) {
   if (!FX_READY) return;
-  const uid = el.dataset.bub;
-  cbApply(el, cbClean(PROF[uid]?.cosmetics?.chat_bubble?.data), uid === S.me?.uid);
+  cbApply(el, cbClean(PROF[el.dataset.bub]?.cosmetics?.chat_bubble?.data));
 }
-// voorbeeld in de shop: hoe jij het ziet en hoe anderen het zien
+// voorbeeld in de shop: jouw bericht met de kleur (zo ziet iedereen het), naast een gewoon bericht van iemand anders
 function cbMini(data, big) {
   const b = cbClean(data);
-  const row = (cls, label, text, own) => { const bb = h('span', { class: 'bubble', text }); cbApply(bb, b, own); return h('div', { class: 'cb-row ' + cls }, h('small', { text: label }), bb); };
+  const row = (cls, label, text, on) => { const bb = h('span', { class: 'bubble', text }); if (on) cbApply(bb, b); return h('div', { class: 'cb-row ' + cls }, h('small', { text: label }), bb); };
   const el = h('div', { class: 'cb-mini' + (big ? ' big' : '') },
-    row('mine', 'Zo zie jij het', 'Hoi! Mooie kleur, toch?', true),
-    row('theirs', 'Zo zien anderen het', 'Hoi! Mooie kleur, toch?', false));
+    row('theirs', 'Iemand anders', 'Hoi! Hoe gaat het?', false),
+    row('mine', 'Jij (zo ziet iedereen het)', 'Goed! Mooie kleur, toch?', true));
   if (!b) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige kleur' }));
   return el;
 }
@@ -8063,15 +8051,15 @@ function msMini(data, big) {
   return el;
 }
 /* ---------- stap 15: sidebar-animaties ----------
-   Effect-data: { type (gloed|glinster|verloop|golf), kleur, kleur2 (voor verloop en glinster, mag weg), snelheid (1-10 s) }
-   Staat (door de server gezet) in users.cosmetics.sidebar_anim. Anderen zien het op jouw NAAM in hun chatlijst (zijbalk).
-   Licht voor prestaties en batterij: alleen CSS. Een animatie loopt één keer als de naam voor het eerst verschijnt (SA_SEEN) en daarna alleen
-   terwijl iemand met de muis op die chat staat (of hem met het toetsenbord kiest); verder is het een stilstaande stijl.
-   Bij "minder beweging" en in de prestatiemodus alleen de stilstaande stijl.
-   Leesbaarheid: de kleuren worden bijgesteld tot ze minstens 4,5:1 halen tegen de zijbalk van de kijker (thema of kleurenschema). */
+   Effect-data: { type (gloed|glinster|verloop|golf), kleur, kleur2 (mag weg), snelheid (1-10 s) }
+   Staat (door de server gezet) in users.cosmetics.sidebar_anim. Het effect zit op de ACHTERGROND van jouw chat in de chatlijst van anderen,
+   en op je eigen kaart linksboven (zodat je zelf ziet wat anderen zien). Het ligt als doorzichtige laag (::after) over de gewone achtergrond,
+   dus "geselecteerd" en hover blijven zichtbaar, en naam en laatste bericht blijven leesbaar (anders past de app de tekstkleur aan).
+   Licht voor prestaties en batterij: alleen CSS. Een animatie loopt één keer als de chat voor het eerst verschijnt (SA_SEEN) en daarna alleen
+   terwijl iemand er met de muis op staat (of hem met het toetsenbord kiest). Bij "minder beweging" en in de prestatiemodus staat het stil. */
 const SA_TYPES = ['gloed', 'glinster', 'verloop', 'golf'];
 const SA_MEMO = new WeakMap();
-const SA_SEEN = new Map();   // uid -> wanneer de naam voor het eerst met animatie verscheen
+const SA_SEEN = new Map();   // sleutel -> wanneer het effect voor het eerst verscheen
 function saClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (SA_MEMO.has(d)) return SA_MEMO.get(d);
@@ -8080,42 +8068,50 @@ function saClean(d) {
   SA_MEMO.set(d, r);
   return r;
 }
-const SA_VARS = ['--sa1', '--sa2', '--sa3', '--sat', '--sa-d'];
-// a = schone data (of null = gewone naam); key = voor wie de "eerste keer"-animatie geldt
+const SA_VARS = ['--sa1', '--sa2', '--sa-hi', '--sa-ln', '--sat', '--sa-d', '--text', '--muted'];
+// a = schone data (of null = gewone achtergrond); key = voor wie de "eerste keer"-animatie geldt
 function saApply(el, a, key) {
   el.classList.remove('sa', ...SA_TYPES.map(t => 'sa-' + t), 'sa-in');
   for (const k of SA_VARS) el.style.removeProperty(k);
   if (!a) return;
-  const base = cbBase(), text = cbText() || (fxLum(base) > .4 ? FX_DARK : FX_LIGHT), light = fxLum(base) > .4;
-  const c1 = fxEnsure(a.c1, [base], 4.5, text);
-  const c2 = fxEnsure(a.c2 || fxMix(a.c1, light ? '#000000' : '#ffffff', .35), [base], 4.5, text);
+  const base = cbBase(), light = fxLum(base) > .4, al = light ? .2 : .26;
+  const c2 = a.c2 || fxMix(a.c1, light ? '#000000' : '#ffffff', .35);
+  const rgba = (c, x) => `rgb(${fxRgbStr(c)} / ${x})`;
   const st = el.style;
-  st.setProperty('--sa1', c1); st.setProperty('--sa2', c2); st.setProperty('--sat', a.speed + 's');
-  st.setProperty('--sa3', `rgb(${fxRgbStr(c1)} / .55)`);
+  st.setProperty('--sa1', rgba(a.c1, al)); st.setProperty('--sa2', rgba(c2, al));
+  st.setProperty('--sa-hi', rgba(a.type === 'glinster' && a.c2 ? a.c2 : '#ffffff', light ? .55 : .3));
+  st.setProperty('--sa-ln', rgba(a.c1, light ? .5 : .55)); st.setProperty('--sat', a.speed + 's');
+  // tekst leesbaar houden op de gekleurde achtergrond
+  const bgs = [fxMix(base, a.c1, al), fxMix(base, c2, al)], text = cbText() || (light ? FX_DARK : FX_LIGHT);
+  if (Math.min(...bgs.map(b => fxContrast(text, b))) < 4.5) st.setProperty('--text', fxReadable(text, bgs));
+  const tx = el.style.getPropertyValue('--text') || text, mu = fxHex(getComputedStyle(document.documentElement).getPropertyValue('--muted').trim(), '');
+  if (!mu || Math.min(...bgs.map(b => fxContrast(mu, b))) < 4.5) st.setProperty('--muted', fxEnsure(fxMix(tx, fxMix(bgs[0], bgs[1], .5), .4), bgs, 4.5, tx));
   el.classList.add('sa', 'sa-' + a.type);
   if (!key) return;
-  // de zijbalk wordt vaak opnieuw getekend: een nieuwe naam loopt verder waar de eerste-keer-animatie was, en daarna nooit meer vanzelf
+  // de chatlijst wordt vaak opnieuw getekend: een nieuwe chat loopt verder waar de eerste-keer-animatie was, en daarna nooit meer vanzelf
   const t0 = SA_SEEN.get(key) ?? Date.now(), gone = Date.now() - t0;
   SA_SEEN.set(key, t0);
   if (gone >= a.speed * 1000) return;
   st.setProperty('--sa-d', -gone + 'ms');
   el.classList.add('sa-in');
-  el.addEventListener('animationend', () => el.classList.remove('sa-in'), { once: true });
+  const done = (e) => { if (!String(e.animationName).startsWith('sa-')) return; el.classList.remove('sa-in'); el.removeEventListener('animationend', done); };   // (niet die van de chat zelf)
+  el.addEventListener('animationend', done);
 }
-// de naam van gebruiker `uid` in de chatlijst
-function saName(el, uid) {
+// de chat van gebruiker `uid` in de chatlijst, of je eigen kaart linksboven
+function saItem(el, uid) {
   if (!FX_READY) return;
   el.dataset.sa = uid;
-  saApply(el, saClean(PROF[uid]?.cosmetics?.sidebar_anim?.data), uid);
+  saApply(el, saClean(PROF[uid]?.cosmetics?.sidebar_anim?.data), (el.classList.contains('me') ? 'me:' : '') + uid);
 }
-// voorbeeld in de shop: een stukje chatlijst met jouw naam (beweegt als je de muis op het voorbeeld zet)
+// voorbeeld in de shop: een stukje chatlijst met jouw chat (beweegt als je de muis op het voorbeeld zet)
 function saMini(data, big) {
   const a = saClean(data), name = S.profile?.username || 'Jij', me = S.me?.uid || 'x';
-  const row = (n, uid, txt, on) => { const b = h('b', { text: n }); if (on) saApply(b, a, null); return h('div', { class: 'sa-row' + (on ? ' on' : '') }, avatar(uid, n, big ? 34 : 24, uid === me, true), h('span', { class: 'item-text' }, b, h('small', { text: txt }))); };
-  const el = h('div', { class: 'sa-mini' + (big ? ' big' : '') }, row('anna', 'sa-a', 'Hoi!', false), row(name, me, 'Zo zien anderen jou', true), row('ben', 'sa-b', 'Tot zo', false));
+  const row = (n, uid, txt, on) => { const r = h('div', { class: 'sa-row' + (on ? ' on' : '') }, avatar(uid, n, big ? 34 : 24, uid === me, true), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: txt }))); if (on) saApply(r, a, null); return r; };
+  const el = h('div', { class: 'sa-mini' + (big ? ' big' : '') }, row('anna', 'sa-a', 'Hoi!', false), row(name, me, 'Zo zien anderen jouw chat', true), row('ben', 'sa-b', 'Tot zo', false));
   if (!a) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige animatie-data' }));
   return el;
 }
+
 /* ---------- stap 16: Sparks-badge ----------
    Effect-data: { kleur, kleur2 (verloop, mag weg), glans (true/false) }
    Staat (door de server gezet) in users.cosmetics.sparks_badge. Wie er een draagt, krijgt een badge op zijn profiel met zijn Sparks-saldo en,
@@ -8191,16 +8187,16 @@ const FX_TEMPLATES = {
   profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
   chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 },
   music_skin: { achtergrond: '#2e1065', achtergrond2: '#831843', hoek: 135, tekst: '#ffffff', accent: '#f0abfc', rand: '#f472b6', equalizer: true },
-  sidebar_anim: { type: 'glinster', kleur: '#fbbf24', kleur2: '#fff7d6', snelheid: 2 },
+  sidebar_anim: { type: 'verloop', kleur: '#34d399', kleur2: '#a78bfa', snelheid: 4 },
   sparks_badge: { kleur: '#7c3aed', kleur2: '#ec4899', glans: true }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
   site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
   profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
-  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.',
+  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Iedereen ziet jouw wolkjes in deze kleur.',
   music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
-  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. De app houdt je naam leesbaar op elke zijbalk (licht, donker of een kleurenschema). Bewegen doet het alleen even als je naam verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
+  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en golf, of de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. Het kleurt de achtergrond van jouw chat in de chatlijst van anderen, en je eigen kaart linksboven. De kleur ligt er doorzichtig over, zodat naam en laatste bericht leesbaar blijven. Bewegen doet het alleen even als de chat verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
   sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
@@ -8209,9 +8205,9 @@ const FX_WHAT = {
   profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
   site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.',
   profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
-  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.',
+  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur, voor jou en voor iedereen die ze leest.',
   music_skin: 'Uitgerust krijgt je muziekstatus deze look: het kaartje op je profiel, de pop-up van het muzieknootje in gesprekken, calls en streams, en het nootje zelf. Iedereen die je muziek ziet, ziet de skin.',
-  sidebar_anim: 'Uitgerust krijgt jouw naam dit effect in de chatlijst van anderen. Het beweegt even als je naam verschijnt en als iemand er met de muis op staat; verder blijft het rustig.',
+  sidebar_anim: 'Uitgerust krijgt de achtergrond van jouw chat in de chatlijst van anderen dit effect, en ook je eigen kaart linksboven. Het beweegt even als het verschijnt en als iemand er met de muis op staat; verder blijft het rustig.',
   sparks_badge: 'Uitgerust staat er een Sparks-badge op je profiel met je saldo en, als je in de top 20 staat, je plek in het leaderboard. Klikken toont de details.'
 };
 const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
