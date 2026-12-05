@@ -3407,3 +3407,39 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
 .cb-row.mine { align-items: flex-end; } .cb-row.mine .bubble { align-self: flex-end; }
 .cb-mini.big { gap: 14px; padding: 18px; } .cb-mini.big .bubble { font-size: 14px; padding: 9px 13px; border-radius: 14px; } .cb-mini.big small { font-size: 12px; }
 .cb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====  Sparks stap 14: muziekstatus-skins  =====
+   app.js (skinTrack, skinCm) zet --ms-bg/-tx/-mu/-ac/-bd/-tr op het kaartje (.pf-track.ms) en op het muzieknootje (.cm.ms).
+   Alleen kleuren; de rest (links, puntjesmenu, web-icoon, service-iconen) blijft zoals hij was. */
+.pf-track.ms { background: var(--ms-bg); border-color: var(--ms-bd); color: var(--ms-tx); }
+.pf-track.ms .pf-track-t b { color: var(--ms-tx); }
+.pf-track.ms .pf-track-t small, .pf-track.ms .pf-times, .pf-track.ms .pf-go { color: var(--ms-mu); }
+.pf-track.ms:hover, .pf-track.ms:focus-visible, .pf-track.ms.open { border-color: var(--ms-ac); }
+.pf-track.ms:focus-visible { outline-color: var(--ms-ac); }
+.pf-track.ms.open .pf-go { color: var(--ms-ac); }
+.pf-track.ms .pf-art.ph { color: var(--ms-ac); background: rgb(0 0 0 / .18); }
+.pf-track.ms .pf-prog .pf-bar { background: var(--ms-tr); }
+.pf-track.ms .pf-prog .pf-bar i { background: var(--ms-ac); }
+.pf-track.ms .pf-prog.paused .pf-bar i { background: var(--ms-mu); }
+/* equalizer: vier balkjes; bewegen alleen terwijl er iets speelt */
+.ms-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; width: 16px; height: 14px; margin-left: auto; }
+.ms-eq + .pf-go { margin-left: 0; }
+.ms-eq i { flex: 1; height: 100%; border-radius: 1px; background: var(--ms-ac); transform-origin: bottom; transform: scaleY(.35); animation: ms-eq 1s ease-in-out infinite alternate; }
+.ms-eq i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; } .ms-eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; } .ms-eq i:nth-child(4) { animation-duration: .85s; animation-delay: -.15s; }
+@keyframes ms-eq { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+.ms-eq.paused i, .pf-track:has(.pf-prog.paused) .ms-eq i { animation: none; transform: scaleY(.25); }
+@media (prefers-reduced-motion: reduce) { .ms-eq i { animation: none; transform: scaleY(.6); } .ms-eq i:nth-child(2n) { transform: scaleY(.9); } }
+html[data-perf="1"] .ms-eq i { transform: scaleY(.6); }
+/* het muzieknootje (gesprekken, calls, streams): in de kleuren van de skin, ook bij hover en met een kleurenschema */
+html:root .cm.ms.ms, html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { background: var(--ms-bg); color: var(--ms-tx); box-shadow: inset 0 0 0 1px var(--ms-bd); }
+html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.5px var(--ms-ac); }
+/* voorbeeld in de shop */
+.ms-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
+.ms-mini .pf-track { margin: 0; padding: 8px; gap: 9px; cursor: default; }
+.ms-mini .pf-art { width: 38px; height: 38px; font-size: 17px; }
+.ms-mini .pf-track-t b { font-size: 12.5px; } .ms-mini .pf-track-t small { font-size: 11px; } .ms-mini .pf-times { font-size: 9.5px; } .ms-mini .pf-go { font-size: 18px; }
+.ms-mini-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; } .ms-mini-row small { font-size: 10px; color: var(--muted); }
+.ms-mini-row .cm.inl { position: static; display: inline-grid; cursor: default; }
+.ms-mini.big { gap: 14px; padding: 18px; } .ms-mini.big .pf-track { padding: 12px; gap: 12px; } .ms-mini.big .pf-art { width: 52px; height: 52px; font-size: 22px; }
+.ms-mini.big .pf-track-t b { font-size: 15px; } .ms-mini.big .pf-track-t small { font-size: 13px; } .ms-mini.big .pf-times { font-size: 11px; }
+.ms-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }

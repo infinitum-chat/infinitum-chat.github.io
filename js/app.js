@@ -213,6 +213,8 @@ function refreshAvatars() {
   avRaf = requestAnimationFrame(() => {
     document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar);
     document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
+    document.querySelectorAll('.pf-track[data-ms]').forEach((c) => skinTrack(c, c.dataset.ms));   // stap 14: muziekstatus-skins
+    document.querySelectorAll('.cm[data-uid]').forEach((c) => skinCm(c, c.dataset.uid));
   });
 }
 function loadProfiles(uids) {
@@ -7981,18 +7983,85 @@ function cbMini(data, big) {
   return el;
 }
 
+/* ---------- stap 14: muziekstatus-skins ----------
+   Effect-data: { achtergrond, achtergrond2 (verloop, mag weg), hoek (0-360), tekst, accent, rand, equalizer (true/false) }
+   Staat (door de server gezet) in users.cosmetics.music_skin en is voor iedereen zichtbaar die jouw muziekstatus ziet:
+   het kaartje op je profiel, het kaartje in de pop-up van het muzieknootje (gesprekken, calls, streams) en het nootje zelf.
+   Alleen de kleuren veranderen (CSS-variabelen op het kaartje); links, het puntjesmenu, het web-icoon, de service-iconen en de offline-instelling
+   blijven van lastfm.js. Titel en artiest blijven leesbaar: tekst minstens 4,5:1, accent minstens 3:1 (anders bijgesteld).
+   Equalizer: vier balkjes die alleen bewegen terwijl er iets speelt; stil bij pauze, in de prestatiemodus en bij "minder beweging". */
+const MS_MEMO = new WeakMap();
+function msClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (MS_MEMO.has(d)) return MS_MEMO.get(d);
+  const bg1 = fxHex(d.achtergrond, '');
+  let r = null;
+  if (bg1) {
+    const bg2 = fxHex(d.achtergrond2, bg1), angle = Math.round(fxNum(d.hoek, 0, 360, 135)), mid = fxMix(bg1, bg2, .5), bgs = [bg1, bg2, mid];
+    const text = fxReadable(fxHex(d.tekst, ''), bgs);
+    const accent = fxEnsure(fxHex(d.accent, text), bgs, 3, text);
+    r = { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, text, muted: fxEnsure(fxMix(text, mid, .38), bgs, 4.5, text), accent,
+      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true };
+  }
+  MS_MEMO.set(d, r);
+  return r;
+}
+const MS_VARS = ['--ms-bg', '--ms-tx', '--ms-mu', '--ms-ac', '--ms-bd', '--ms-tr'];
+function msVars(el, s) {
+  for (const k of MS_VARS) el.style.removeProperty(k);
+  el.classList.toggle('ms', !!s);
+  if (!s) return;
+  const st = el.style;
+  st.setProperty('--ms-bg', s.bg); st.setProperty('--ms-tx', s.text); st.setProperty('--ms-mu', s.muted);
+  st.setProperty('--ms-ac', s.accent); st.setProperty('--ms-bd', s.border); st.setProperty('--ms-tr', s.track);
+}
+const msEq = (playing) => h('span', { class: 'ms-eq' + (playing ? '' : ' paused'), 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+// het kaartje met het nummer (profiel en pop-up); a = de muziekstatus (voor pauze), data alleen voor het voorbeeld in de shop
+function skinTrack(card, uid, a, data) {
+  if (!FX_READY) return;
+  if (uid) card.dataset.ms = uid;
+  if (a) card._msPl = a.pl !== false;
+  const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.music_skin?.data);
+  msVars(card, s);
+  const eq = card.querySelector(':scope > .ms-eq');
+  if (!s?.eq) { eq?.remove(); return; }
+  if (eq) { eq.classList.toggle('paused', card._msPl === false); return; }
+  card.insertBefore(msEq(card._msPl !== false), card.querySelector(':scope > .pf-go'));
+}
+// het muzieknootje (gesprekken, calls, streams)
+function skinCm(el, uid) {
+  if (!FX_READY) return;
+  msVars(el, msClean(PROF[uid]?.cosmetics?.music_skin?.data));
+}
+// voorbeeld in de shop: een kaartje zoals op je profiel, en het nootje
+function msMini(data, big) {
+  const card = h('div', { class: 'pf-track ms-demo' },
+    h('div', { class: 'pf-art ph', text: '♪' }),
+    h('div', { class: 'pf-track-t' }, h('b', { text: 'Titel van het nummer' }), h('small', { text: 'Artiest' }),
+      h('div', { class: 'pf-prog' }, h('div', { class: 'pf-bar' }, h('i', { style: 'width:38%' })), h('div', { class: 'pf-times' }, h('span', { text: '1:24' }), h('span', { text: '3:41' })))),
+    h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '⋯' }));
+  skinTrack(card, null, { pl: true }, data || null);
+  const note = h('span', { class: 'cm inl', text: '♪' });
+  msVars(note, msClean(data));
+  const el = h('div', { class: 'ms-mini' + (big ? ' big' : '') }, card, h('div', { class: 'ms-mini-row' }, h('small', { text: 'In gesprekken en streams' }), note));
+  if (!msClean(data)) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige skin-data' }));
+  return el;
+}
+
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
   profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' },
   site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' },
   profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
-  chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 }
+  chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 },
+  music_skin: { achtergrond: '#2e1065', achtergrond2: '#831843', hoek: 135, tekst: '#ffffff', accent: '#f0abfc', rand: '#f472b6', equalizer: true }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
   site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
   profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
-  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.'
+  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.',
+  music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
@@ -8000,9 +8069,10 @@ const FX_WHAT = {
   profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
   site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.',
   profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
-  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.'
+  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.',
+  music_skin: 'Uitgerust krijgt je muziekstatus deze look: het kaartje op je profiel, de pop-up van het muzieknootje in gesprekken, calls en streams, en het nootje zelf. Iedereen die je muziek ziet, ziet de skin.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
@@ -9126,7 +9196,8 @@ const LFM = createLastfm({
   openIntro: (...a) => openIntro(...a),
   presState: (u) => presState(u),
   invisible: () => activeManual() === 'invisible',
-  rerender: () => { if (S.tab === 'settings') renderSettings(); }
+  rerender: () => { if (S.tab === 'settings') renderSettings(); },
+  skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid)   // Sparks stap 14
 });
 
 /* =====================  Streakr (v0.13)  ===================== */
