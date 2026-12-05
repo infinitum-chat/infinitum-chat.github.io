@@ -5264,7 +5264,8 @@ const NT_FILTERS = [
   { id: 'unread', title: 'Ongelezen', d: 'Nog niet gelezen', ic: I.eye },
   { id: 'sub', title: 'Abonnement', d: 'Aanvragen en besluiten', ic: I.star },
   { id: 'profile', title: 'Profiel', d: 'Wijzigingen door een moderator', ic: I.user },
-  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en meldingen', ic: I.shield }
+  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en meldingen', ic: I.shield },
+  { id: 'map', title: 'Kaart', d: 'Aankomst, vertrek en verzoeken', ic: I.pin }
 ];
 // v0.37 Sparks: menu in de zijbalk (voorlopig lege pagina's met een titel)
 const SPARK_SECS = [
@@ -5274,7 +5275,7 @@ const SPARK_SECS = [
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
-const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result'));
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result')) || (f === 'map' && ntIsMap(n));
 
 const notifDoc = (uid, type, title, text) => ({
   uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
@@ -5672,7 +5673,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenAlerts() : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -5743,14 +5744,17 @@ function inboxRender() {
     const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
         h('b', { text: n.title || 'Melding' }),
         n.text ? h('p', { text: n.text }) : null,
-        h('small', { text: `${from} · ${tf.format(d)}` })),
+        h('small', { text: `${from} · ${tf.format(d)}` }),
+        ntIsMap(n) ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Bekijken',
+          title: n.type === 'place_req' ? 'Naar Kaart → Meldingen' : 'Op de kaart naar ' + (n.byName || 'deze vriend'),
+          onclick: (e) => { e.stopPropagation(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); mapOpenNotif(n); } })) : null),
       h('button', {
         class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Melding verwijderen',
         onclick: (e) => { e.stopPropagation(); deleteDoc(doc(db, 'notifications', n.id)).catch(err => toast(fbErr(err))); }
@@ -6318,7 +6322,7 @@ function mapSlippy() {
   }
   function flyTo(la, ln, zz) {
     const nz = clampZ(zz);
-    if (!w || !ht) { lat = la; lng = ln; z = nz; render(); return; }
+    if (!w || !ht) { pendingFit = null; lat = la; lng = ln; z = nz; render(); return; }   // nog geen afmeting: een uitgesteld "alles in beeld" mag dit niet overschrijven
     glide = null; zt = null;
     const a0 = proj(lat, lng, 0), b0 = proj(la, ln, 0);
     if (Math.abs(b0.x - a0.x) > T / 2) b0.x += a0.x > b0.x ? T : -T;   // de korte kant om de wereld
@@ -6364,7 +6368,7 @@ function mapSlippy() {
     mkSig = sig; markEl.replaceChildren(); markers = []; selId = sel || '';
     for (const m of list) {
       const acc = h('i', { class: 'smap-acc' });
-      const pin = m.me ? h('span', { class: 'smap-pin me', 'aria-label': 'Jij' }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
+      const pin = m.me ? h('button', { class: 'smap-pin me', type: 'button', 'aria-label': 'Jij: snelle instellingen', title: 'Jij: snelle instellingen', onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
       const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl', text: m.name }));
       markEl.append(node); markers.push({ ...m, node, acc });
     }
@@ -6432,7 +6436,7 @@ function mapPoints() {
   const st = MAP.st, now = Date.now(), pts = [];
   const mine = st && st.position && st.position.expires_at > now ? st.position : null;
   const hereP = mine ? mapHere() : null;
-  if (mine) pts.push({ id: S.me.uid, name: hereP ? 'Jij · ' + hereP.name : 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
+  if (mine) pts.push({ id: S.me.uid, name: hereP ? 'Jij · ' + hereP.name : 'Jij', who: S.profile?.username || 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
   for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) {
     const plc = typeof f.position.place === 'string' && f.position.place ? f.position.place : '';   // stap 6: de naam van een gedeelde plaats waar de vriend nu is
     const xt = mapExtraText(f.position.extras);   // stap 8: batterij, onderweg, stil sinds (alleen wat de vriend aanzette)
@@ -6448,6 +6452,11 @@ function mapMarkers() {
   const plOn = MAP.panel === 'places' || !!E || MAP.pick || mapPlShowGet();   // pb119: cirkels alleen als Plaatsen open is, of met Weergave -> Plaatsen tonen
   gm.setPlaces(!plOn ? [] : [...own, ...(E && E.lat != null && !MAP.pick ? [{ id: E.id || 'new', name: E.name.trim() || 'Nieuwe plaats', lat: E.lat, lng: E.lng, radius: E.radius, draft: true }] : [])]);
   gm.setPick(MAP.pick && !!E, E ? E.radius : 0);
+  if (MAP.focusUid && MAP.ov) {   // pb120: vanuit een melding: naar die vriend (in plaats van alles in beeld)
+    const uid = MAP.focusUid; MAP.focusUid = ''; MAP.fitted = true;
+    if (pts.some(x => x.id === uid && !x.me)) { mapSelect(uid); return; }
+    toast(mapName(uid) + ' deelt op dit moment geen positie met je.');
+  }
   if (!MAP.fitted && (MAP.ov || (MAP.st && MAP.st.enabled && !MAP.ovBusy && MAP.ovErr))) { gm.fit(pts); MAP.fitted = true; }
 }
 function mapSelect(uid) {   // pb119: iemand kiezen zoomt naar hem in; een tik op een leeg stuk kaart haalt de keuze weg
@@ -6476,6 +6485,7 @@ async function mapAllow(uid, on) {
   delete MAP.allowBusy[uid]; MAP.focus = uid; mapPaint();
 }
 function mapSelCard() {
+  if (MAP.sel && S.me && MAP.sel === S.me.uid) return mapMeCard();
   const sel = MAP.sel && mapPoints().find(x => x.id === MAP.sel && !x.me);
   if (!sel) return null;
   return h('div', { class: 'panel map-sel' },
@@ -6486,6 +6496,28 @@ function mapSelCard() {
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
       mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapSetSub('alerts', 'ask'); mapPaint(); } }) : null,
       sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
+}
+/* pb120: op jezelf klikken op de kaart: je status en de knoppen die je het vaakst nodig hebt. */
+function mapMeCard() {
+  const st = MAP.st, pos = st && st.position && st.position.expires_at > Date.now() ? st.position : null;
+  if (!pos) return null;
+  const here = mapHere(), n = MAP.ov ? MAP.ov.friends.filter(mapSees).length : 0, ghost = mapMode() === 'nobody', busy = MAP.busy || MAP.geo;
+  const time = new Date(pos.expires_at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const every = mapRefCfg().every;
+  const open = (panel, sub) => { if (sub) mapSetSub(panel, sub); MAP.pick = false; MAP.panel = panel; mapPaint(); const t = mapDrawer && mapDrawer.querySelector('.map-tab.on'); if (t) t.focus({ preventScroll: true }); };   // focus in de zijbalk: dan sluit Escape hem weer
+  return h('div', { class: 'panel map-sel map-me-card' },
+    avatar(S.me.uid, S.profile?.username || 'Jij', 40, true, true),
+    h('div', { class: 'map-sel-t' },
+      h('b', { text: 'Jij' + (here ? ' · bij ' + here.name : '') }),
+      h('small', { text: 'Gedeeld ' + mapAgo(pos.ts) + ' · verloopt om ' + time + ' · ' + (ghost ? 'spookmodus: niemand ziet je' : n ? (n === 1 ? '1 vriend ziet je' : n + ' vrienden zien je') : 'niemand ziet je') }),
+      h('small', { text: every ? 'Ververst elke ' + every + ' min zolang Infinitum open staat' : 'Ververst alleen als je zelf bijwerkt' })),
+    MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
+    h('div', { class: 'map-acts' },
+      h('button', { class: 'glow sm', type: 'button', disabled: busy, text: MAP.geo ? 'Bepalen…' : 'Bijwerken', onclick: mapShare }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Wie ziet mij', onclick: () => open('friends', 'who') }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Verversen', onclick: () => open('me', 'ref') }),
+      h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Wis', title: 'Je positie wissen', onclick: async () => { if (await mapAct('clear')) { MAP.sel = ''; toast('Je positie is gewist.'); mapPaint(); } } }),
+      h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.pausing, text: 'Stop', title: 'Stop alles nu: je positie wissen, automatisch verversen uit en spookmodus aan', onclick: mapPause })));
 }
 /* Stap 8: extra's bij je positie, elk apart aan/uit en standaard uit: batterij, "onderweg" en "stil sinds…".
    - Wie ze ziet, verandert niet: alleen vrienden die je positie al zien. De server geeft alleen de extra's door die jij aanzette (zie lib/map20.js).
@@ -6940,6 +6972,14 @@ async function mapWatchAct(action, extra) {   // een keuze over volgen naar de s
   mapPaint();
   if (res) mapOvLoad();
   return res;
+}
+/* pb120: Bekijken bij een Kaart-melding. Aankomst, vertrek en "vindt het goed": de kaart openen en op die vriend inzoomen.
+   Een verzoek aan jou: naar Kaart -> Meldingen -> Volgers, want daar kies je of het goed is. */
+function mapOpenNotif(n) {
+  if (n.type === 'place_req' || !n.by) { mapOpenAlerts(); return; }
+  if (!mapVisible()) { goPage('inbox'); return; }
+  MAP.focusUid = n.by; MAP.panel = null;
+  if (S.tab === 'map') mapMarkers(); else setTab('map');
 }
 function mapOpenAlerts() {   // vanuit een melding (de bel of een melding in de app) naar Kaart -> Meldingen
   if (!mapVisible()) { goPage('inbox'); return; }
