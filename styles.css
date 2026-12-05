@@ -3390,3 +3390,20 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
 .bd-mini-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .bd-mini.big { gap: 28px; } .bd-mini.big .bd-mini-row { gap: 12px; }
 .bd-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====================  v1.3.4 Sparks stap 13: chatwolk-achtergrond  =====================
+   De kleur en de leesbare tekstkleur zet de app op het wolkje zelf (paintBubble). Hier alleen: alles ín het wolkje volgt die tekstkleur. */
+.bubble.cbg a, .bubble.cbg .quote b, .bubble.cbg .edited, .bubble.cbg .fwd { color: inherit; }
+.bubble.cbg .quote { background: rgb(0 0 0 / .14); }
+.bubble.cbg-own { border-color: transparent; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
+
+/* voorbeeld in de shop */
+.cb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
+.cb-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cb-row small { font-size: 9.5px; color: var(--muted); }
+.cb-row .bubble { display: inline-block; align-self: flex-start; max-width: 100%; padding: 5px 9px; border-radius: 11px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(255, 255, 255, .07); border: 1px solid var(--line); color: var(--text); }
+:root[data-theme="light"] .cb-row .bubble { background: rgb(var(--sf-rgb, 255 255 255) / .85); }
+.cb-row.mine { align-items: flex-end; } .cb-row.mine .bubble { align-self: flex-end; }
+.cb-mini.big { gap: 14px; padding: 18px; } .cb-mini.big .bubble { font-size: 14px; padding: 9px 13px; border-radius: 14px; } .cb-mini.big small { font-size: 12px; }
+.cb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }

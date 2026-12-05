@@ -210,7 +210,10 @@ function avatar(id, name, size = 40, isUser = false, plain = false) {
 let avRaf = 0;
 function refreshAvatars() {
   cancelAnimationFrame(avRaf);
-  avRaf = requestAnimationFrame(() => document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar));
+  avRaf = requestAnimationFrame(() => {
+    document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar);
+    document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
+  });
 }
 function loadProfiles(uids) {
   for (const u of new Set(uids)) {
@@ -1398,12 +1401,14 @@ function renderMessages(msgs) {
     }
     const eo = !m.invite && !m.image ? emojiOnlyCount(m.text) : 0;
     const media = (m.invite ? ' is-invite has-media' : m.image ? ' has-media' : '') + (eo ? (eo <= 3 ? ' emoji-only' : ' emoji-only emoji-many') : '');
+    const bub = h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null);
+    if (!media) { bub.dataset.bub = m.uid; paintBubble(bub); }   // Sparks stap 13: de chatwolk-achtergrond van de afzender (niet bij foto's, uitnodigingen en losse emoji)
     list.append(h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}${pinged ? ' mention-me mk-' + pinged : ''}${fresh}`, 'data-mid': m.id, 'data-ts': d.getTime() },
       !mine && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, uname, 34, true)),
       h('div', { class: 'msg-body' },
         !grouped && h('div', { class: 'meta' }, !mine && h('b', { text: uname, style: srv ? roleColorStyle(srv, m.uid) : null }), srv ? rankTag(srv, m.uid) : null, h('time', { text: tf.format(d) })),
         h('div', { class: 'bwrap' },
-          h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+          bub,
           h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
             onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
@@ -3537,6 +3542,7 @@ function applyAppearance() {
   r.dataset.bg = bg;
   const sch = applyScheme();   // Sparks stap 11: een kleurenschema uit de shop gaat boven het gewone thema
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', sch ? sch.vars['--sch-base'] : theme === 'light' ? '#eef0ff' : '#050816');
+  refreshAvatars();   // Sparks stap 13+: de leesbare tekstkleur op wolkjes en namen hangt af van het thema of schema
 }
 lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
 
@@ -7917,25 +7923,86 @@ function bdMini(data, big) {
   return el;
 }
 
+/* ---------- stap 13: chatwolk-achtergrond ----------
+   Effect-data: { kleur, kleur2 (verloop, mag weg), hoek (0-360) }
+   Staat (door de server gezet) in users.cosmetics.chat_bubble en geldt voor jouw berichten in DM's en servers (niet voor foto's, uitnodigingen en losse emoji).
+   - Jij ziet je eigen wolkjes volledig in de kleur, met een tekstkleur die er leesbaar op is (wit of donker).
+   - Anderen zien dezelfde kleur als doorzichtige laag (CB_ALPHA) over hun eigen gewone wolkje, zodat hun thema of kleurenschema heel blijft;
+     de tekst blijft hun eigen tekstkleur, tenzij die er niet goed genoeg op te lezen is. */
+const CB_ALPHA = .26;
+const CB_MEMO = new WeakMap();
+function cbClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (CB_MEMO.has(d)) return CB_MEMO.get(d);
+  const c1 = fxHex(d.kleur, '');
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)) } : null;
+  CB_MEMO.set(d, r);
+  return r;
+}
+// de gewone achtergrond van andermans wolkje bij de kijker (benadering: het paneel van het schema, wit, of donker)
+function cbBase() {
+  const r = document.documentElement;
+  if (r.dataset.scheme) { const v = getComputedStyle(r).getPropertyValue('--sf-rgb').trim().split(/\s+/).map(Number); if (v.length === 3 && v.every(Number.isFinite)) return '#' + v.map(x => x.toString(16).padStart(2, '0')).join(''); }
+  return r.dataset.theme === 'light' ? '#ffffff' : '#1b1f3b';
+}
+const cbText = () => fxHex(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(), '');
+// b = schone data (of null = gewoon wolkje); own = zoals de eigenaar het ziet (vol) of zoals anderen het zien (doorzichtig)
+function cbApply(el, b, own) {
+  const st = el.style;
+  st.removeProperty('background'); st.removeProperty('background-image'); st.removeProperty('color');
+  el.classList.remove('cbg', 'cbg-own', 'cbg-other');
+  if (!b) return;
+  const mid = fxMix(b.c1, b.c2, .5);
+  if (own) {
+    st.background = `linear-gradient(${b.angle}deg, ${b.c1}, ${b.c2})`;
+    st.color = fxReadable(FX_LIGHT, [b.c1, b.c2, mid]);
+  } else {
+    const base = cbBase(), a = CB_ALPHA;
+    st.backgroundImage = `linear-gradient(${b.angle}deg, rgb(${fxRgbStr(b.c1)} / ${a}), rgb(${fxRgbStr(b.c2)} / ${a}))`;
+    const bgs = [fxMix(base, b.c1, a), fxMix(base, b.c2, a), fxMix(base, mid, a)];
+    const want = cbText();
+    if (!want || Math.min(...bgs.map(x => fxContrast(want, x))) < 4.5) st.color = fxReadable(want, bgs);
+  }
+  el.classList.add('cbg', own ? 'cbg-own' : 'cbg-other');
+}
+function paintBubble(el) {
+  if (!FX_READY) return;
+  const uid = el.dataset.bub;
+  cbApply(el, cbClean(PROF[uid]?.cosmetics?.chat_bubble?.data), uid === S.me?.uid);
+}
+// voorbeeld in de shop: hoe jij het ziet en hoe anderen het zien
+function cbMini(data, big) {
+  const b = cbClean(data);
+  const row = (cls, label, text, own) => { const bb = h('span', { class: 'bubble', text }); cbApply(bb, b, own); return h('div', { class: 'cb-row ' + cls }, h('small', { text: label }), bb); };
+  const el = h('div', { class: 'cb-mini' + (big ? ' big' : '') },
+    row('mine', 'Zo zie jij het', 'Hoi! Mooie kleur, toch?', true),
+    row('theirs', 'Zo zien anderen het', 'Hoi! Mooie kleur, toch?', false));
+  if (!b) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige kleur' }));
+  return el;
+}
+
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
   profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' },
   site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' },
-  profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 }
+  profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
+  chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
   site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
-  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".'
+  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
+  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
 const FX_WHAT = {
   profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
   site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.',
-  profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.'
+  profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
+  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
