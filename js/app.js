@@ -6400,13 +6400,23 @@ function mapSlippy() {
     if (jump) { stopMotion(); zt = null; lat = la; lng = ln; z = zz; render(); } else flyTo(la, ln, zz);
   }
   const CL_R = 44;
+  function clusterClick(list, key) {   // pb124: inzoomen tot iedereen los staat (en nog in beeld is); staan ze op dezelfde plek, dan meteen het lijstje
+    const span = (k) => { const ps = list.map(m => proj(m.lat, m.lng, k)), xs = ps.map(q => q.x), ys = ps.map(q => q.y); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
+    let k = MAXZ - 1;
+    for (; k > MINZ; k--) { const [bw, bh] = span(k); if (bw <= w - 110 && bh <= ht - 110) break; }
+    const [bw, bh] = span(k), cur = zt ? zt.target : z;
+    if (Math.hypot(bw, bh) < CL_R || k <= cur + 0.01) { openKey = key; kick(); return; }   // ook diep ingezoomd nog op elkaar: dezelfde plek
+    const ps = list.map(m => proj(m.lat, m.lng, k)), xs = ps.map(q => q.x), ys = ps.map(q => q.y);
+    const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k);
+    openKey = ''; flyTo(u.lat, u.lng, k);
+  }
   const clHash = (id) => { let x = 0; for (const ch of String(id)) x = (x * 31 + ch.charCodeAt(0)) | 0; return x; };   // vaste "willekeurige" volgorde: springt niet bij elke verversing
   function clusterNode(list, key) {
     const n = list.length, sel = list.some(m => m.id === selId);
     const faces = n > 3 ? [...list].sort((a, b) => clHash(a.id) - clHash(b.id)).slice(0, 3) : list;
     const names = list.map(m => m.me ? 'Jij' : (m.who || m.name));
     const btn = h('button', { class: 'smap-cl-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': n + ' mensen hier: ' + names.join(', ') + '. Klik om ze te zien.', title: names.join(', '),
-      onclick: () => { if (moved > 6) return; openKey = openKey === key ? '' : key; kick(); } },
+      onclick: () => { if (moved > 6) return; if (openKey === key) { openKey = ''; kick(); } else clusterClick(list, key); } },
       ...faces.map(m => h('span', { class: 'smap-cl-av' + (m.me ? ' you' : '') + (m.id === selId ? ' sel' : '') }, m.el.cloneNode(true))),
       n > 3 ? h('span', { class: 'smap-cl-more', text: '+' + (n - 3), 'aria-hidden': 'true' }) : null);
     const pop = h('div', { class: 'smap-cl-pop', role: 'list' }, ...list.map(m => h('button', { class: 'smap-cl-it' + (m.id === selId ? ' sel' : ''), type: 'button', role: 'listitem',
