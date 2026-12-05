@@ -3363,3 +3363,30 @@ select.inp { color: var(--text); }
 .sch-mini.big .sch-av { width: 20px; height: 20px; border-radius: 7px; } .sch-mini.big .sch-ln { height: 8px; }
 .sch-mini.big .sch-msg span, .sch-mini.big .sch-inp, .sch-mini.big .sch-btn { padding: 4px 9px; border-radius: 9px; }
 .sch-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====================  v1.3.4 Sparks stap 12: profielranden  =====================
+   De rand ligt binnen de avatar (::after met een masker, zodat alleen de ring overblijft): niets wordt afgeknipt en de avatar blijft even groot.
+   De gloed is een aparte laag (::before), zodat de groene "praat"-rand in calls (box-shadow op .avatar zelf) gewoon blijft werken.
+   Bewegen doet alleen ::after/::before (opacity, of de hoek van het verloop); in de prestatiemodus en bij "minder beweging" staat alles stil. */
+.avatar.av-bd { position: relative; }
+.avatar.av-bd::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;   /* geen z-index: het status-bolletje blijft erboven */
+  padding: var(--bdw, 2px); background: var(--bd);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.avatar.big.av-bd::after, .avatar.big.av-bd-glow::before { inset: -4px; }   /* de grote profielavatar heeft een rand van 4px: de ring komt daaroverheen */
+.avatar.av-bd-glow::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 var(--bdg) color-mix(in srgb, var(--bd1) 75%, transparent); }
+.avatar.av-bd-puls::after, .avatar.av-bd-puls::before { animation: bdPuls var(--bdt, 3s) ease-in-out infinite; }
+.avatar.av-bd-draai::after { animation: spin var(--bdt, 4s) linear infinite; }
+@keyframes bdPuls { 50% { opacity: .45; } }
+html[data-perf="1"] .avatar.av-bd::after, html[data-perf="1"] .avatar.av-bd::before { animation: none; }
+html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .avatar.av-bd::after, .avatar.av-bd::before { animation: none; } }
+
+/* het voorbeeld in de shop: jouw avatar met de rand, groot en in de maten van de chatlijst */
+.bd-mini { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 14px; border-radius: 10px;
+  background: radial-gradient(circle at 50% 40%, rgb(var(--p-rgb) / .16), transparent 70%), var(--soft); }
+.bd-mini-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bd-mini.big { gap: 28px; } .bd-mini.big .bd-mini-row { gap: 12px; }
+.bd-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }

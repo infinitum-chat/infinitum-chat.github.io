@@ -198,6 +198,7 @@ function paintAvatar(el) {
   const src = pid && safeImg(PROF[pid]?.avatar);
   if (src) { el.style.background = `center / cover no-repeat url("${src}")`; el.textContent = ''; }
   else { el.style.background = gradFor(el.dataset.gid); el.textContent = el.dataset.ch; }
+  avBorder(el, el.dataset.pic);   // Sparks stap 12: profielrand (alleen bij avatars van gebruikers)
 }
 // isUser = true: toont de profielfoto (als die er is) en opent bij klikken het profiel
 // plain = wel de profielfoto tonen, maar niet klikbaar (bijv. in een keuzelijst)
@@ -4186,6 +4187,7 @@ function paintBig(el, src, id, name) {
   const s = safeImg(src);
   el.style.background = s ? `center / cover no-repeat url("${s}")` : gradFor(id);
   el.textContent = s ? '' : letterOf(name);
+  avBorder(el, id);   // Sparks stap 12: ook de grote avatar op het profiel
 }
 function pickFile() {
   return new Promise(res => {
@@ -7866,22 +7868,75 @@ function schMini(data, big) {
   return el;
 }
 
+/* ---------- stap 12: profielranden ----------
+   Effect-data: { kleur, kleur2 (verloop, mag weg) of kleuren (lijst van 2-6, rondom), dikte (1-6, bij een avatar van 40px), gloed (0-12), animatie (geen|puls|draai), snelheid (2-20 s) }
+   De rand staat (door de server gezet) in users.cosmetics.profile_border en is dus voor iedereen zichtbaar, overal waar jouw avatar staat:
+   alle avatars lopen via avatar()/paintAvatar() (en paintBig op het profiel), dus de rand zit op één plek.
+   De rand ligt binnen de avatar (::after met een masker): hij wordt nergens afgeknipt en de maat van de avatar verandert niet.
+   Prestaties: per gebruiker wordt de data één keer omgerekend (WeakMap); animatie en gloed alleen vanaf 28px, niet in de prestatiemodus en niet bij "minder beweging". */
+const BD_ANIM = ['geen', 'puls', 'draai'];
+const BD_MEMO = new WeakMap();
+function bdClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (BD_MEMO.has(d)) return BD_MEMO.get(d);
+  let cols = Array.isArray(d.kleuren) ? d.kleuren.map(c => fxHex(c, '')).filter(Boolean).slice(0, 6) : [];
+  if (cols.length < 2) { const c1 = fxHex(d.kleur, ''); cols = c1 ? [c1, fxHex(d.kleur2, c1)] : []; }
+  const r = !cols.length ? null : {
+    cols, c1: cols[0], width: fxNum(d.dikte, 1, 6, 2.5), glow: Math.round(fxNum(d.gloed, 0, 12, 0)),
+    anim: BD_ANIM.includes(d.animatie) ? d.animatie : 'geen', speed: fxNum(d.snelheid, 2, 20, 4),
+    ring: d.kleuren && cols.length > 2 ? 'conic' : 'linear' };
+  BD_MEMO.set(d, r);
+  return r;
+}
+const BD_CLS = ['av-bd', 'av-bd-glow', 'av-bd-puls', 'av-bd-draai'];
+const BD_FIX = new WeakMap();   // voorbeeld-avatars (shop): die houden hun eigen rand, ook als refreshAvatars alles opnieuw tekent
+// de rand van gebruiker `uid` op avatar-element `el` (of weghalen); `data` alleen voor voorbeelden in de shop
+function avBorder(el, uid, data) {
+  if (!FX_READY) return;
+  if (data === undefined && BD_FIX.has(el)) data = BD_FIX.get(el);
+  const b = bdClean(data !== undefined ? data : uid ? PROF[uid]?.cosmetics?.profile_border?.data : null);
+  if (!b) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt']) el.style.removeProperty(k); } return; }
+  const size = parseFloat(el.style.getPropertyValue('--s')) || 40;
+  const w = Math.max(1.5, Math.min(size * .14, b.width * size / 40));
+  const moving = size >= 28 && b.anim !== 'geen';
+  const st = el.style;
+  st.setProperty('--bd', b.anim === 'draai' || b.ring === 'conic' ? `conic-gradient(from var(--a), ${b.cols.join(', ')}, ${b.cols[0]})` : `linear-gradient(135deg, ${b.cols.join(', ')})`);
+  st.setProperty('--bd1', b.c1); st.setProperty('--bdw', w.toFixed(1) + 'px');
+  st.setProperty('--bdg', Math.round(b.glow * Math.min(1.6, size / 40)) + 'px'); st.setProperty('--bdt', b.speed + 's');
+  el.classList.add('av-bd');
+  el.classList.toggle('av-bd-glow', b.glow > 0 && size >= 28);
+  el.classList.toggle('av-bd-puls', moving && b.anim === 'puls');
+  el.classList.toggle('av-bd-draai', moving && b.anim === 'draai');
+}
+// voorbeeld in de shop: jouw avatar met de rand, groot en klein (zoals in de chatlijst)
+function bdMini(data, big) {
+  const name = S.profile?.username || 'Jij', me = S.me?.uid || 'x';
+  const mk = (n) => { const a = avatar(me, name, n, true, true); BD_FIX.set(a, data || null); avBorder(a, null); return a; };
+  const el = h('div', { class: 'bd-mini' + (big ? ' big' : '') }, mk(big ? 96 : 54), h('div', { class: 'bd-mini-row' }, mk(big ? 40 : 26), mk(big ? 28 : 20)));
+  if (!bdClean(data)) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige rand-data' }));
+  return el;
+}
+
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
   profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' },
-  site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' }
+  site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' },
+  profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
-  site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.'
+  site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
+  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
 const FX_WHAT = {
   profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
-  site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.'
+  site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.',
+  profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big) };
+var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
    Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }
