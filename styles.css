@@ -2322,6 +2322,23 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 /* ---------- Sparks -> Quests (v1.0.35) ---------- */
 .qst { display: flex; flex-direction: column; gap: 14px; max-width: 980px; }
 .qst-sum { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--muted); } .qst-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Sparks stap 17: leaderboard */
+.lb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.lb-board { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lb-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.lb-h small { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 600; }
+.lb-ic { display: inline-grid; color: var(--p); } .lb-ic svg { width: 18px; height: 18px; }
+.lb-list { display: flex; flex-direction: column; gap: 4px; }
+.lb-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lb-row:hover, .lb-row:focus-visible { background: var(--soft, rgba(255, 255, 255, .05)); }
+.lb-row.mine { border-color: color-mix(in srgb, var(--p) 60%, transparent); background: color-mix(in srgb, var(--p) 10%, transparent); }
+.lb-rank { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font: 800 12px/1 'Syne', var(--font); background: var(--soft-h, rgba(255, 255, 255, .14)); font-variant-numeric: tabular-nums; }
+.lb-row.p1 .lb-rank { background: linear-gradient(135deg, #ffe08a, #f0a93a); color: #3a2200; }
+.lb-row.p2 .lb-rank { background: linear-gradient(135deg, #f3f5fb, #aeb6cc); color: #1d2233; }
+.lb-row.p3 .lb-rank { background: linear-gradient(135deg, #f0b98a, #c47a42); color: #2e1608; }
+.lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.lb-val { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lb-me { margin: 2px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); } .lb-me b { color: var(--text); }
 .qst-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .qst-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .qst-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

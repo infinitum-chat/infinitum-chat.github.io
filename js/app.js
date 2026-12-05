@@ -688,7 +688,7 @@ function teardown() {
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
-  SHOP.data = null; schemeSet(null);   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
+  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = '';   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -5270,7 +5270,7 @@ const NT_FILTERS = [
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
-  { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: '' },
+  { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
 const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result'));
@@ -5771,7 +5771,7 @@ function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : null));
   if (sec.id === 'quests') questsSync();
 }
 
@@ -7627,6 +7627,53 @@ function buildInventory() {
   };
   SHOP.paints.add(paint);
   paint(); shopLoad();
+  return box;
+}
+
+/* =====================  Sparks stap 17: leaderboard  =====================
+   Twee lijsten, globaal en van altijd (geen week- of maandstand): meeste Sparks (het huidige saldo, net als de Sparks-badge) en meeste voltooide quests.
+   Alleen de top 20 is te zien; de stand van iedereen blijft op de server bewaard (sparks.sparks_balance / quests_completed), zodat wie stijgt er vanzelf in komt.
+   POST /api/sparks-leaderboard -> { top, sparks: [{ uid, name, value, rank }], quests: [...], me: { sparks: { value, rank }, quests: { ... } } }.
+   Wordt één keer per keer laden van de pagina opgehaald (geen live updates), net als de Streakr top 10. Er is geen schakelaar: niet uit te zetten of te verbergen. */
+const LB = { data: null, err: '', p: null };
+const LB_KINDS = [
+  { id: 'sparks', title: 'Meeste Sparks', ic: I.diamond, unit: (n) => spaSparks(n), none: 'Nog niemand heeft Sparks.' },
+  { id: 'quests', title: 'Meeste quests', ic: I.quests, unit: (n) => nlNum(n) + (n === 1 ? ' quest' : ' quests'), none: 'Nog niemand heeft een quest voltooid.' }
+];
+function lbLoad() {
+  if (LB.data || LB.p || !spaPb() || !S.me) return LB.p;
+  LB.p = pbCall('/api/sparks-leaderboard', {}).then((d) => {
+    if (!Array.isArray(d?.sparks) || !Array.isArray(d?.quests)) throw new Error('Onverwacht antwoord van de server.');
+    LB.data = d; LB.err = '';
+    loadProfiles([...d.sparks, ...d.quests].map(x => x.uid));
+  }).catch((e) => { LB.err = e?.status === 404 ? 'Het leaderboard staat nog niet op de server (server-update Sparks stap 17 nodig).' : (e?.message || 'Het leaderboard laden mislukt.'); })   // mislukt: bij de volgende keer openen opnieuw proberen
+    .finally(() => { LB.p = null; });
+  return LB.p;
+}
+function buildLeaderboard() {
+  const box = h('div', { class: 'qst lb' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Het leaderboard werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
+    const d = LB.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: LB.err || 'Leaderboard laden…' }));
+    const top = d.top || 20, me = S.me?.uid;
+    const board = (k) => {
+      const list = d[k.id] || [], my = d.me?.[k.id] || { value: 0, rank: null };
+      const row = (x) => {
+        const name = PROF[x.uid]?.username || x.name || 'Onbekend';
+        return h('button', { class: 'lb-row' + (x.uid === me ? ' mine' : '') + (x.rank <= 3 ? ' p' + x.rank : ''), type: 'button', title: name + ': ' + k.unit(x.value), onclick: () => openProfile(x.uid) },
+          h('span', { class: 'lb-rank', text: String(x.rank) }), avatar(x.uid, name, 34, true), h('b', { class: 'lb-name', text: name }), h('span', { class: 'lb-val', text: k.unit(x.value) }));
+      };
+      return h('section', { class: 'panel lb-board' },
+        h('h3', { class: 'lb-h' }, h('span', { class: 'lb-ic', html: k.ic }), k.title, h('small', { text: 'top ' + top })),
+        list.length ? h('div', { class: 'lb-list' }, ...list.map(row)) : h('p', { class: 'hint', text: k.none }),
+        h('p', { class: 'lb-me' }, h('span', { text: 'Jij: ' }), h('b', { text: my.rank ? '#' + my.rank : 'buiten de top ' + top }), ' · ' + k.unit(my.value || 0)));
+    };
+    box.replaceChildren(h('div', { class: 'lb-grid' }, ...LB_KINDS.map(board)),
+      h('p', { class: 'hint', text: 'Het leaderboard telt alles sinds het begin en wordt bijgewerkt als je de pagina opnieuw laadt. Bij een gelijke stand deel je dezelfde plek.' }));
+  };
+  paint();
+  if (!LB.data) lbLoad()?.then(() => { if (box.isConnected) paint(); });
   return box;
 }
 
