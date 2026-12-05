@@ -3574,6 +3574,14 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .cr-rv-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .cr-rv-act .inp { flex: 1 1 220px; margin: 0; }
 .cr-set-grid { display: grid; grid-template-columns: minmax(120px, 1fr) 110px 110px; gap: 6px 10px; align-items: center; font-size: 13px; }
 .cr-set-grid .inp { margin: 0; }
+/* pb126: zeldzaamheden aan/uit met prijsgrenzen, en zeldzaamheid/prijs van een inzending aanpassen; concepten */
+.cr-set-grid.rar { margin-top: 10px; }
+.cr-set-rar { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.cr-rv-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cr-rv-edit .inp { margin: 0; width: auto; } .cr-rv-edit input[type=number] { width: 110px; }
+.cr-rv-edit .hint { flex-basis: 100%; margin: 0; }
+.cr-draft-hint { margin: -4px 0 8px; }
+.cr-draft-note { display: block; text-align: right; margin-top: 6px; }
 .cr-done { display: grid; gap: 6px; }
 .cr-done-it { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; } .cr-done-it small { color: var(--muted); }
 .cr-sale { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cr-sale .cl-act { grid-column: 1 / -1; }
@@ -3759,6 +3767,31 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .stu-fr canvas { width: 52px; max-height: 52px; object-fit: contain; border-radius: 4px; background: repeating-conic-gradient(#3a3e5c 0 25%, #2b2e48 0 50%) 0 0 / 8px 8px; }
 .stu-fr.on { border-color: #7c5cff; background: rgba(124, 92, 255, .2); color: #fff; }
 .stu-fr small { font-size: 10px; }
+/* pb126: pixelraster, selectie, vormen, animatie per laag, sjablonen */
+.stu-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right, rgba(255, 255, 255, .22) var(--gl, 1px), transparent var(--gl, 1px)),
+  linear-gradient(to bottom, rgba(255, 255, 255, .22) var(--gl, 1px), transparent var(--gl, 1px)); mix-blend-mode: difference; }
+.stu-grid[hidden] { display: none; }
+.stu-selcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; animation: stuSel 1.2s ease-in-out infinite alternate; }
+.stu-selcv[hidden] { display: none; }
+@keyframes stuSel { from { opacity: 1; } to { opacity: .55; } }
+.stu-gridset { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; border-radius: 9px; }
+.stu-gridset.on { background: rgba(124, 92, 255, .2); }
+.stu-gridset select:disabled { opacity: .5; }
+.stu-shapes { display: flex; flex-wrap: wrap; gap: 3px; max-width: 420px; }
+.stu-shape { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--st-line); border-radius: 8px; background: transparent; color: #c9cdf0; cursor: pointer; }
+.stu-shape svg { width: 18px; height: 18px; } .stu-shape span { font-size: 16px; line-height: 1; }
+.stu-shape:hover { background: var(--st-soft); } .stu-shape.on { background: #7c5cff; border-color: #7c5cff; color: #fff; }
+.stu-emoji { width: 64px !important; text-align: center; }
+.stu-seg { display: inline-flex; gap: 4px; }
+.stu-selacts { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.stu-animsel { display: inline-flex; align-items: center; gap: 6px; } .stu-animsel svg { width: 16px; height: 16px; }
+.stu-lay-a { flex: none; display: grid; place-items: center; color: #22d3ee; } .stu-lay-a svg { width: 15px; height: 15px; }
+.stu-layanim { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--st-line); }
+.stu-layanim > small { color: #9aa1c7; }
+.stu-tpl > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+.stu-tpl > summary::-webkit-details-marker { display: none; }
+.stu-tpl > summary::after { content: '▾'; color: #9aa1c7; } .stu-tpl[open] > summary::after { content: '▴'; }
+.stu-tpls { display: flex; flex-wrap: wrap; gap: 5px; }
 @media (max-width: 800px) {
   .stu { grid-template-columns: minmax(0, 1fr); }
   .stu-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(200px, 1fr) minmax(0, 32vh); }
@@ -3772,6 +3805,7 @@ html.stu-open, html.stu-open body { overflow: hidden; }
   .stu-side { border-left: 0; border-top: 1px solid var(--st-line); }
   .stu-top { padding: 6px 8px; gap: 6px; } .stu-title small { display: none; }
   .stu-opts { gap: 10px; padding: 5px 8px; flex-wrap: nowrap; overflow-x: auto; } .stu-opts > * { flex: none; } .stu-o .vol-range { width: 90px; }
+  .stu-shapes, .stu-selacts { flex-wrap: nowrap; max-width: none; }
 }
 /* het tekenblok in de editor */
 .cr-draw { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
