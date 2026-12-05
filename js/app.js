@@ -688,7 +688,7 @@ function teardown() {
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
-  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = '';   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
+  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.edit = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -5257,7 +5257,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -5270,6 +5270,7 @@ const NT_FILTERS = [
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
+  { id: 'create', title: 'Maken', d: 'Ontwerp je eigen item', ic: I.palette, sub: 'Ontwerp je eigen item voor de shop en verdien Sparks als iemand het koopt.' },
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
@@ -5739,11 +5740,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (ntIsMap(n)) mapOpenAlerts(); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -5771,7 +5772,7 @@ function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'create' ? buildCreate() : null));
   if (sec.id === 'quests') questsSync();
 }
 
@@ -7344,7 +7345,7 @@ function buildSparksEventsAdmin() {
 function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null;
   const part = (title, el) => h('section', { class: 'spa-part' }, h('h3', { class: 'qst-h', text: title }), el);
-  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()), part('Inactiviteit', buildSparksDecayAdmin()), part('Shop', buildSparksShopAdmin()));
+  return h('div', { class: 'spa-all' }, buildSparksAdmin(), part('Quests', buildSparksQuestsAdmin()), part('Events', buildSparksEventsAdmin()), part('Uitnodigen', buildSparksInviteAdmin()), part('Inactiviteit', buildSparksDecayAdmin()), part('Shop', buildSparksShopAdmin()), part('Editor', buildCreatorAdmin()));
 }
 
 // Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
@@ -7480,11 +7481,11 @@ function shopSet(d) {
   if (schKey(sch) !== (mine ? schKey(SCH) : '') || (SCH.uid && !mine)) schemeSet(sch);   // alleen als er iets veranderde (of de bewaarde kopie van een ander account is)
 }
 // kopen, uitrusten of afleggen; het antwoord is de hele nieuwe stand (items, inventory, saldo)
-async function shopAct(action, item) {
+async function shopAct(action, item, extra) {
   if (SHOP.busy) return null;
   SHOP.busy = true; shopPaint();
   let r = null;
-  try { r = await pbCall('/api/shop', { action, item }); shopSet(r); }
+  try { r = await pbCall('/api/shop', { action, item, ...(extra || {}) }); shopSet(r); }
   catch (e) { toast(e?.message || 'Dat lukte niet.'); }
   SHOP.busy = false; shopPaint();
   return r;
@@ -7503,17 +7504,24 @@ function shopArt(it, big) {
 }
 const rarTag = (id) => h('span', { class: 'rar-tag', text: rarName(id) });
 const shopPrice = (n) => n === 0 ? 'Gratis' : spaSparks(n);
+// editor: wat jij nu betaalt (korting voor iedereen, of je eigen korting als maker); een oudere server kent `pay` niet
+const shopPay = (it) => Number.isFinite(it.pay) ? it.pay : it.price;
+const shopPriceEl = (it) => it.off ? h('span', { class: 'shop-pr' }, h('s', { text: shopPrice(it.price) }), h('b', { text: shopPrice(shopPay(it)) })) : h('span', { class: 'qst-rw', text: shopPrice(it.price) });
+const shopOffTag = (it) => it.off ? h('span', { class: 'lg-chip ok shop-off', text: it.why === 'own' ? 'Jouw ontwerp −' + it.off + '%' : '−' + it.off + '%' }) : null;
+const shopBy = (it) => it.creator ? h('small', { class: 'shop-by', text: 'door ' + (it.creator === S.me?.uid ? 'jou' : it.creatorName || 'een gebruiker') }) : null;
 
 // waarom je iets (niet) kunt kopen: { can, text }
 function shopBuyState(it) {
   const bal = SHOP.data?.balance || 0;
   if (shopOwned(it.id)) return { can: false, owned: true, text: 'In bezit' };
-  if (bal < it.price) return { can: false, text: 'Te weinig Sparks', why: 'Je komt ' + spaSparks(it.price - bal) + ' tekort.' };
-  return { can: true, text: it.price === 0 ? 'Gratis nemen' : 'Kopen' };
+  const pay = shopPay(it);
+  if (bal < pay) return { can: false, text: 'Te weinig Sparks', why: 'Je komt ' + spaSparks(pay - bal) + ' tekort.' };
+  return { can: true, text: pay === 0 ? 'Gratis nemen' : 'Kopen' };
 }
 async function shopBuy(it, after) {
-  const r = await shopAct('buy', it.id);
+  const r = await shopAct('buy', it.id, Number.isFinite(it.pay) ? { pay: it.pay } : null);   // editor: de prijs die je zag (veranderde die net, dan weigert de server)
   if (!r) return false;
+  if (it.creator && it.creator !== S.me?.uid) CR.data = null;
   toast('Gekocht: ' + it.name + '. Je vindt het in je inventory.');
   after?.();
   return true;
@@ -7522,7 +7530,8 @@ async function shopBuy(it, after) {
 // voorbeeld van één item (groot), met de koopknop
 function openShopPreview(it) {
   const st = shopBuyState(it), bal = SHOP.data?.balance || 0;
-  const go = h('button', { class: 'glow', type: 'button', text: st.can ? st.text + (it.price ? ' voor ' + spaSparks(it.price) : '') : st.text, disabled: !st.can || SHOP.busy });
+  const pay = shopPay(it);
+  const go = h('button', { class: 'glow', type: 'button', text: st.can ? st.text + (pay ? ' voor ' + spaSparks(pay) : '') : st.text, disabled: !st.can || SHOP.busy });
   go.onclick = async () => { go.disabled = true; if (!await shopBuy(it, closeDialog)) go.disabled = false; };
   openDialog(
     h('div', { class: 'shop-pv rar-' + it.rarity },
@@ -7530,8 +7539,10 @@ function openShopPreview(it) {
       h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), h('span', { class: 'shop-cat', text: shopCat(it.category).t })),
       h('h3', { text: it.name }),
       it.description ? h('p', { class: 'sub', text: it.description }) : null,
-      h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }),
-        h('small', { text: st.owned ? ' · Dit item zit al in je inventory.' : st.can ? ' · Saldo daarna: ' + spaSparks(bal - it.price) : ' · ' + st.why })),
+      it.creator ? h('p', { class: 'shop-pv-by', text: 'Ontworpen door ' + (it.creator === S.me?.uid ? 'jou' : it.creatorName || 'een gebruiker') + '. De maker krijgt een deel van wat je betaalt.' }) : null,
+      h('p', { class: 'shop-pv-price' }, it.off ? h('s', { text: shopPrice(it.price) + ' ' }) : null, h('b', { text: shopPrice(pay) }), shopOffTag(it),
+        h('small', { text: st.owned ? ' · Dit item zit al in je inventory.' : st.can ? ' · Saldo daarna: ' + spaSparks(bal - pay) : ' · ' + st.why })),
+      it.why === 'sale' && it.sale ? h('small', { class: 'hint', text: 'Korting tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '.' }) : null,
       h('p', { class: 'hint', text: 'Alles in de shop is cosmetisch: het geeft geen voordeel in de app. ' + (FX_WHAT[it.category] || 'Wat dit item doet, komt er in een volgende update bij; je kunt het nu al kopen en uitrusten.') })),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: st.can ? 'Annuleren' : 'Sluiten' }), go));
 }
@@ -7543,8 +7554,9 @@ function shopCard(it) {
   return h('div', { class: 'panel shop-card rar-' + it.rarity + (st.owned ? ' owned' : ''), role: 'button', tabindex: '0', 'aria-label': it.name + ', ' + rarName(it.rarity) + ', ' + shopPrice(it.price),
     onclick: () => openShopPreview(it), onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openShopPreview(it); } } },
     shopArt(it),
-    h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
+    h('div', { class: 'qst-top' }, rarTag(it.rarity), shopPriceEl(it)),
     h('b', { class: 'qst-t', text: it.name }),
+    it.off || it.creator ? h('div', { class: 'shop-meta' }, shopOffTag(it), shopBy(it)) : null,
     h('div', { class: 'shop-foot' }, st.owned ? h('span', { class: 'qst-ok', html: I.check + '<span>In bezit</span>' }) : st.why ? h('small', { class: 'shop-short', text: st.why }) : h('span'), buy));
 }
 // knopjes per categorie (Alles + de 7), met het aantal items
@@ -7604,7 +7616,7 @@ function invCard(it) {
     shopArt(it),
     h('div', { class: 'qst-top' }, rarTag(it.rarity), it.equipped ? h('span', { class: 'lg-chip ok', text: 'Uitgerust' }) : null),
     h('b', { class: 'qst-t', text: it.name }),
-    h('small', { class: 'shop-cat', text: shopCat(it.category).t }),
+    h('small', { class: 'shop-cat', text: shopCat(it.category).t + (it.creator ? ' · door ' + (it.creator === S.me?.uid ? 'jou' : it.creatorName || 'een gebruiker') : '') }),
     h('div', { class: 'shop-foot' }, h('small', { class: 'shop-short', text: it.boughtAt ? 'Gekocht ' + dayLabel(new Date(it.boughtAt)).toLowerCase() : '' }), btn));
 }
 function buildInventory() {
@@ -7773,8 +7785,24 @@ function shpaCard(it) {
     shopArt(it),
     h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
     h('b', { class: 'qst-t', text: it.name }),
+    it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
+    it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
     h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
-    h('div', { class: 'cl-act' }, tog, edit, del));
+    SHPA.sale === it.id ? shpaSaleForm(it) : null,
+    h('div', { class: 'cl-act' }, tog, edit, h('button', { class: 'ghost sm', type: 'button', text: it.sale ? 'Korting' : 'Korting geven', onclick: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } }), del));
+}
+// editor: korting voor iedereen op één item, een aantal dagen (of uren) lang; 0% haalt de korting eraf
+function shpaSaleForm(it) {
+  const pct = h('input', { class: 'inp', type: 'number', min: 5, max: 90, step: 1, inputmode: 'numeric', 'aria-label': 'Korting in procent' }); pct.value = String(it.sale?.pct || 25);
+  const days = h('input', { class: 'inp', type: 'number', min: 1, max: 2160, step: 1, inputmode: 'numeric', 'aria-label': 'Hoe lang, in uren' }); days.value = '72';
+  const go = h('button', { class: 'glow sm', type: 'button', text: 'Korting zetten', onclick: () => {
+    const p = Number(pct.value), hrs = Number(days.value);
+    if (!Number.isInteger(p) || p < 5 || p > 90) { toast('Korting: 5 tot 90 procent.'); return; }
+    if (!Number.isInteger(hrs) || hrs < 1 || hrs > 2160) { toast('Duur: 1 tot 2160 uur (90 dagen).'); return; }
+    shpaSave({ action: 'sale', id: it.id, pct: p, until: Date.now() + hrs * 36e5 }, 'Korting staat aan: −' + p + '% voor ' + hrs + ' uur.', () => { SHPA.sale = null; });
+  } });
+  return h('div', { class: 'cr-sale' }, spaField('Korting (%)', pct), spaField('Hoe lang (uren)', days),
+    h('div', { class: 'cl-act' }, go, it.sale ? h('button', { class: 'ghost sm', type: 'button', text: 'Korting eraf', onclick: () => shpaSave({ action: 'sale', id: it.id, pct: 0 }, 'Korting weggehaald.', () => { SHPA.sale = null; }) }) : null));
 }
 function buildSparksShopAdmin() {
   const box = h('div', { class: 'spa' });
@@ -8259,6 +8287,287 @@ const FX_WHAT = {
 };
 const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
+
+/* =====================  Sparks: de editor (v1.3.4 pb118)  =====================
+   Sparks -> Maken: zelf een item ontwerpen, voor alle 7 categorieën, binnen wat de effecten kunnen (dezelfde velden en grenzen als de server, zie
+   pb_hooks/lib/creator53.js SCHEMA). Je kiest kleuren, verlopen, patronen en animaties en ziet meteen een voorbeeld; daarna kies je naam, zeldzaamheid en prijs
+   (binnen de grenzen van de categorie) en stuur je het in. Twee moderators keuren het (net als de aanvragen; bij 1-1 beslist de derde). Goedgekeurd = in de shop:
+   de maker krijgt een deel van elke verkoop (standaard 25%) en betaalt zelf minder voor zijn eigen item (standaard 50%). Beide in te stellen in Admin -> Sparks > Editor.
+   POST /api/shop-create (info, submit, withdraw) en POST /api/shop-review (alleen moderators: list, vote, settings). */
+const CR = { data: null, err: '', loading: false, busy: false, edit: null };
+const RV = { data: null, err: '', loading: false, busy: false, paint: null, notes: {} };
+// de bouwstenen per categorie: [veld, soort, label, ...]; soorten: color (verplicht), color2 (mag uit), range, enum, bool, ring (1-6 kleuren rondom)
+const ED_SCHEMA = {
+  profile_theme: [['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'],
+    ['tekst', 'color', 'Tekst'], ['accent', 'color', 'Accent'], ['patroon', 'enum', 'Patroon', PT_PATTERNS], ['banner', 'color', 'Banner'], ['banner2', 'color2', 'Tweede bannerkleur']],
+  site_theme: [['modus', 'enum', 'Modus', ['donker', 'licht']], ['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'],
+    ['paneel', 'color2', 'Panelen (zijbalk, menu’s)'], ['tekst', 'color', 'Tekst'], ['accent', 'color', 'Accent (knoppen, je berichten)'], ['accent2', 'color2', 'Tweede accent']],
+  profile_border: [['kleuren', 'ring', 'Kleuren rondom'], ['dikte', 'range', 'Dikte', 1, 6, 0.5, ''], ['gloed', 'range', 'Gloed', 0, 12, 1, ''], ['animatie', 'enum', 'Animatie', BD_ANIM],
+    ['snelheid', 'range', 'Snelheid (seconden per rondje)', 2, 20, 0.5, ' s']],
+  chat_bubble: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°']],
+  music_skin: [['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'], ['tekst', 'color', 'Tekst'],
+    ['accent', 'color', 'Accent (balk, equalizer)'], ['rand', 'color2', 'Rand'], ['equalizer', 'bool', 'Equalizer', 'Bewegende balkjes terwijl er muziek speelt']],
+  sidebar_anim: [['type', 'enum', 'Effect', SA_TYPES], ['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur'], ['snelheid', 'range', 'Snelheid', 1, 10, 0.5, ' s']],
+  sparks_badge: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['glans', 'bool', 'Glans', 'Een glans die over de badge schuift als iemand er met de muis op staat']]
+};
+const ED_STATUS = { pending: ['In behandeling', ''], approved: ['In de shop', ' ok'], rejected: ['Afgekeurd', ' bad'], withdrawn: ['Ingetrokken', ''] };
+const crRand = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
+// het ontwerp (zoals de editor het bijhoudt) -> effect-data voor de server; de kleurenring wordt kleur/kleur2 (+ kleuren bij 3 of meer)
+function crData(cat, v) {
+  const out = {};
+  for (const [k, t] of ED_SCHEMA[cat]) {
+    if (t === 'ring') { const r = v.kleuren || []; out.kleur = r[0]; if (r[1]) out.kleur2 = r[1]; if (r.length > 2) out.kleuren = r.slice(0, 6); }
+    else if (t === 'color2') { if (v[k]) out[k] = v[k]; }
+    else if (v[k] !== undefined && v[k] !== '') out[k] = v[k];
+  }
+  return out;
+}
+// effect-data (sjabloon of een eerder ontwerp) -> wat de editor bijhoudt
+function crFrom(cat, d) {
+  const v = {};
+  for (const [k, t, , a, b] of ED_SCHEMA[cat]) {
+    if (t === 'ring') v.kleuren = Array.isArray(d.kleuren) && d.kleuren.length > 2 ? d.kleuren.slice(0, 6) : [fxHex(d.kleur, '#ffd166'), ...(d.kleur2 ? [fxHex(d.kleur2, '#ff6b6b')] : [])];
+    else if (t === 'color') v[k] = fxHex(d[k], '#7c5cff');
+    else if (t === 'color2') v[k] = fxHex(d[k], '');
+    else if (t === 'range') v[k] = fxNum(d[k], a, b, a);
+    else if (t === 'enum') v[k] = a.includes(d[k]) ? d[k] : a[0];
+    else if (t === 'bool') v[k] = d[k] === true;
+  }
+  return v;
+}
+async function crLoad(force) {
+  if (!spaPb() || !S.me || CR.loading || (CR.data && !force)) return;
+  CR.loading = true;
+  try { const r = await pbCall('/api/shop-create', { action: 'info' }); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = r; CR.err = ''; }
+  catch (e) { CR.err = e?.status === 404 ? 'De editor staat nog niet op de server (server-update nodig).' : (e?.message || 'Laden mislukt.'); }
+  CR.loading = false;
+}
+const crCat = (id) => SHOP_CATS.find(c => c.id === id) || { id, t: id, ic: I.shop };
+const crArt = (cat, data, big) => shopArt({ category: cat, data, image: '', rarity: 'common' }, big);
+function buildCreate() {
+  const box = h('div', { class: 'qst cr' });
+  const paint = () => {
+    if (!box.isConnected && box.dataset.on) return;
+    box.dataset.on = '1';
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'De editor werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
+    const d = CR.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: CR.err || 'Laden…' }));
+    if (CR.edit) return box.replaceChildren(CR.edit.cat ? crEditor(paint) : crPick(paint));
+    const st = d.settings, pending = d.subs.filter(s => s.status === 'pending').length, full = pending >= d.pendingMax;
+    const subCard = (s) => {
+      const [lbl, cls] = ED_STATUS[s.status] || [s.status, ''];
+      const votes = s.status === 'pending' ? (s.yes + s.no ? 'Bekeken door ' + (s.yes + s.no) + ' moderator' + (s.yes + s.no === 1 ? '' : 's') : 'Nog niet bekeken') : '';
+      return h('div', { class: 'panel shop-card cr-sub rar-' + s.rarity },
+        crArt(s.category, s.data),
+        h('div', { class: 'qst-top' }, rarTag(s.rarity), h('span', { class: 'lg-chip' + cls, text: lbl })),
+        h('b', { class: 'qst-t', text: s.name }),
+        h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · ' + shopPrice(s.price) + (votes ? ' · ' + votes : '') }),
+        s.status === 'rejected' && s.note ? h('p', { class: 'cr-why', text: 'Reden: ' + s.note }) : null,
+        h('div', { class: 'cl-act' },
+          s.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', text: 'Intrekken', disabled: CR.busy, onclick: () => crAct({ action: 'withdraw', id: s.id }, 'Ontwerp ingetrokken.', paint) }) : null,
+          s.status === 'rejected' || s.status === 'withdrawn' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw bewerken', disabled: full,
+            onclick: () => { CR.edit = { cat: s.category, v: crFrom(s.category, s.data), name: s.name, description: s.description, rarity: s.rarity, price: s.price }; paint(); } }) : null));
+    };
+    const itemCard = (it) => h('div', { class: 'panel shop-card rar-' + it.rarity + (it.active ? '' : ' off') },
+      crArt(it.category, it.data),
+      h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
+      h('b', { class: 'qst-t', text: it.name }),
+      h('small', { class: 'shop-cat', text: nlNum(it.sold) + ' keer verkocht · ' + spaSparks(it.earned) + ' verdiend' + (it.active ? '' : ' · staat uit') }));
+    box.replaceChildren(...[
+      h('div', { class: 'qst-sum' }, h('span', {}, 'Jij krijgt ', h('b', { text: st.royalty + '%' }), ' van elke verkoop'), h('span', {}, 'Je eigen items: ', h('b', { text: st.discount + '% korting' }))),
+      h('div', { class: 'panel cr-intro' },
+        h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Je kiest de kleuren en effecten, ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
+        h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => { CR.edit = { cat: '' }; paint(); } }),
+          full ? h('small', { class: 'hint', text: 'Je hebt al ' + d.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn.' }) : null)),
+      d.items.length ? h('h3', { class: 'qst-h', text: 'Jouw items in de shop' }) : null,
+      d.items.length ? h('div', { class: 'shop-grid' }, ...d.items.map(itemCard)) : null,
+      d.subs.length ? h('h3', { class: 'qst-h', text: 'Jouw ontwerpen' }) : null,
+      d.subs.length ? h('div', { class: 'shop-grid' }, ...d.subs.map(subCard)) : null].filter(Boolean));
+  };
+  paint();
+  if (!CR.data) crLoad().then(() => { if (box.isConnected) paint(); });
+  return box;
+}
+async function crAct(body, msg, paint) {
+  if (CR.busy) return false;
+  CR.busy = true; paint();
+  let ok = false;
+  try { const r = await pbCall('/api/shop-create', body); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = r; ok = true; if (msg) toast(msg); }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  CR.busy = false; paint();
+  return ok;
+}
+// stap 1: de categorie kiezen
+function crPick(paint) {
+  const st = CR.data.settings;
+  return h('div', { class: 'cr-ed' },
+    h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Terug</span>', onclick: () => { CR.edit = null; paint(); } }), h('b', { text: 'Wat wil je maken?' })),
+    h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat', type: 'button', onclick: () => {
+      const r = st.prices[c.id] || [0, 0], t = Object.fromEntries(Object.entries(FX_TEMPLATES[c.id] || {}).filter(([k]) => k !== '_test'));
+      CR.edit = { cat: c.id, v: crFrom(c.id, t), name: '', description: '', rarity: 'common', price: r[0] }; paint();
+    } }, crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }), h('small', { text: shopPrice((st.prices[c.id] || [0])[0]) + ' tot ' + shopPrice((st.prices[c.id] || [0, 0])[1]) })))));
+}
+// stap 2: ontwerpen, met een live voorbeeld
+function crEditor(paint) {
+  const E = CR.edit, cat = E.cat, st = CR.data.settings, range = st.prices[cat] || [0, 0];
+  const art = h('div', { class: 'cr-pv-art' });
+  const redraw = () => art.replaceChildren(crArt(cat, crData(cat, E.v), true));
+  const row = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
+  const colorIn = (val, on) => { const i = h('input', { type: 'color', class: 'cr-col', value: val || '#7c5cff' }); i.addEventListener('input', () => on(i.value)); return i; };
+  const ctrl = ([k, t, label, a, b, step, unit]) => {
+    if (t === 'color') return row(label, colorIn(E.v[k], (c) => { E.v[k] = c; redraw(); }));
+    if (t === 'color2') {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
+      const ci = colorIn(E.v[k] || crRand(), (c) => { E.v[k] = c; cb.checked = true; redraw(); });
+      cb.addEventListener('change', () => { E.v[k] = cb.checked ? ci.value : ''; redraw(); });
+      return row(label, h('span', { class: 'cr-opt' }, cb, ci));
+    }
+    if (t === 'range') {
+      const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: E.v[k], 'aria-label': label });
+      const show = () => { out.textContent = String(+inp.value).replace('.', ',') + unit; inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); };
+      inp.addEventListener('input', () => { E.v[k] = +inp.value; show(); redraw(); }); show();
+      return row(label, inp, out);
+    }
+    if (t === 'enum') return row(label, h('div', { class: 'cr-chips' }, ...a.map(x => h('button', { class: 'shop-chip' + (E.v[k] === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
+      onclick: (ev) => { E.v[k] = x; ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); redraw(); } }))));
+    if (t === 'bool') {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
+      cb.addEventListener('change', () => { E.v[k] = cb.checked; redraw(); });
+      return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), h('small', { text: a || '' })), cb, h('i'));
+    }
+    if (t === 'ring') {
+      const list = h('div', { class: 'cr-ring' });
+      const draw = () => list.replaceChildren(...E.v.kleuren.map((c, i) => h('span', { class: 'cr-ring-it' }, colorIn(c, (x) => { E.v.kleuren[i] = x; redraw(); }),
+        E.v.kleuren.length > 1 ? h('button', { class: 'icon-btn sm', type: 'button', html: I.x, title: 'Kleur weghalen', 'aria-label': 'Kleur weghalen', onclick: () => { E.v.kleuren.splice(i, 1); draw(); redraw(); } }) : null)),
+        E.v.kleuren.length < 6 ? h('button', { class: 'ghost sm', type: 'button', html: I.plus + '<span>Kleur</span>', onclick: () => { E.v.kleuren.push(crRand()); draw(); redraw(); } }) : null);
+      draw();
+      return row(label, list, h('small', { class: 'cr-hint', text: '1 tot 6 kleuren. Vanaf 3 loopt het verloop rond je avatar.' }));
+    }
+    return null;
+  };
+  const ctrls = h('div', { class: 'cr-ctrls' });
+  const drawCtrls = () => ctrls.replaceChildren(...ED_SCHEMA[cat].map(ctrl));
+  // willekeurig: nieuwe kleuren (en keuzes), om mee te beginnen of inspiratie op te doen
+  const shuffle = () => {
+    for (const [k, t, , a, b, step] of ED_SCHEMA[cat]) {
+      if (t === 'color' || (t === 'color2' && E.v[k])) E.v[k] = crRand();
+      else if (t === 'ring') E.v.kleuren = E.v.kleuren.map(crRand);
+      else if (t === 'enum' && k !== 'modus') E.v[k] = a[Math.floor(Math.random() * a.length)];
+      else if (t === 'range' && k === 'hoek') E.v[k] = Math.round(Math.random() * 360);
+    }
+    drawCtrls(); redraw();
+  };
+  const name = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Zonsondergang', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = E.name || '';
+  name.addEventListener('input', () => { E.name = name.value; });
+  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = E.description || '';
+  desc.addEventListener('input', () => { E.description = desc.value; });
+  const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.filter(r => CR.data.rarities.includes(r.id)).map(r => h('option', { value: r.id, text: r.t }))); rar.value = E.rarity || 'common';
+  rar.addEventListener('change', () => { E.rarity = rar.value; });
+  const price = h('input', { type: 'range', class: 'vol-range', min: range[0], max: range[1], step: 1, value: Math.min(range[1], Math.max(range[0], E.price || range[0])), 'aria-label': 'Prijs' });
+  const pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
+  const showP = () => {
+    const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
+    price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
+    earn.textContent = 'Per verkoop krijg jij ' + spaSparks(Math.floor(p * st.royalty / 100)) + ' (' + st.royalty + '%). Zelf betaal je ' + shopPrice(Math.round(p * (100 - st.discount) / 100)) + '.';
+  };
+  price.addEventListener('input', showP); showP();
+  const send = h('button', { class: 'glow', type: 'button', text: 'Insturen', disabled: CR.busy });
+  send.onclick = async () => {
+    const n = name.value.trim();
+    if (n.length < 2) { toast('Geef je ontwerp een naam (minstens 2 tekens).'); name.focus(); return; }
+    send.disabled = true;
+    const ok = await crAct({ action: 'submit', name: n, description: desc.value.trim(), category: cat, rarity: rar.value, price: +price.value, data: crData(cat, E.v) }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
+    if (ok) { CR.edit = null; paint(); } else send.disabled = false;
+  };
+  drawCtrls(); redraw();
+  return h('div', { class: 'cr-ed' },
+    h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Andere categorie</span>', onclick: () => { CR.edit = { cat: '' }; paint(); } }), h('b', { text: crCat(cat).t })),
+    h('div', { class: 'cr-ed-grid' },
+      h('div', { class: 'panel cr-pane' },
+        h('div', { class: 'cr-pane-h' }, h('b', { text: 'Ontwerp' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: shuffle })),
+        ctrls),
+      h('div', { class: 'cr-side' },
+        h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), art, h('p', { class: 'hint', text: FX_WHAT[cat] || '' })),
+        h('div', { class: 'panel cr-pane' },
+          row('Naam', name), row('Omschrijving', desc), row('Zeldzaamheid', rar),
+          row('Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')', price, pOut), earn,
+          h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: () => { CR.edit = null; paint(); } }), send)))));
+}
+
+/* ---------- Admin -> Sparks > Editor: ontwerpen beoordelen en de instellingen ---------- */
+async function rvLoad() {
+  if (!spaPb() || RV.loading) return;
+  RV.loading = true;
+  try { const r = await pbCall('/api/shop-review', { action: 'list' }); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = r; RV.err = ''; }
+  catch (e) { RV.err = e?.status === 404 ? 'De editor staat nog niet op de server: zet eerst de server-update op PocketBase.' : (e?.message || 'Laden mislukt.'); }
+  RV.loading = false; RV.paint?.();
+}
+async function rvSave(body, msg) {
+  if (RV.busy) return false;
+  RV.busy = true; RV.paint?.();
+  let ok = false;
+  try { const r = await pbCall('/api/shop-review', body); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = r; ok = true; if (msg) toast(msg); SHOP.data = null; CR.data = null; }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  RV.busy = false; RV.paint?.();
+  return ok;
+}
+function buildCreatorAdmin() {
+  const box = h('div', { class: 'spa' });
+  const paint = () => {
+    const d = RV.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(RV.err));
+    const me = S.me.uid;
+    const card = (s) => {
+      const mine = s.uid === me, note = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (verplicht bij afkeuren)', 'aria-label': 'Reden' }); note.value = RV.notes[s.id] || '';
+      note.addEventListener('input', () => { RV.notes[s.id] = note.value; });
+      const vote = async (v) => {
+        const t = note.value.trim();
+        if (v === 'reject' && t.length < 5) { toast('Schrijf bij afkeuren een korte reden voor de maker (minstens 5 tekens).'); note.focus(); return; }
+        if (await rvSave({ action: 'vote', id: s.id, v, note: t }, v === 'approve' ? 'Goedgekeurd.' : 'Afgekeurd.')) delete RV.notes[s.id];
+      };
+      return h('div', { class: 'panel cr-rv rar-' + s.rarity },
+        h('div', { class: 'cr-rv-art' }, crArt(s.category, s.data, true)),
+        h('div', { class: 'cr-rv-main' },
+          h('div', { class: 'qst-top' }, rarTag(s.rarity), h('span', { class: 'qst-rw', text: shopPrice(s.price) })),
+          h('b', { class: 'qst-t', text: s.name }),
+          h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · door ' + s.makerName + ' · ' + dayLabel(new Date(s.at)).toLowerCase() }),
+          s.description ? h('p', { class: 'cr-why', text: s.description }) : null,
+          h('div', { class: 'cr-votes' }, ...(s.votes.length ? s.votes.map(v => h('span', { class: 'lg-chip' + (v.v === 'approve' ? ' ok' : ' bad'), title: v.note || '', text: (v.by === me ? 'Jij' : v.byName) + ': ' + (v.v === 'approve' ? 'voor' : 'tegen') + (v.v === 'reject' && v.note ? ' (' + v.note + ')' : '') })) : [h('small', { text: 'Nog geen stemmen.' })])),
+          mine ? h('small', { class: 'hint', text: 'Jouw eigen ontwerp: telt als jouw goedkeuring. De volgende moderator beslist (bij 1-1 de derde).' })
+            : s.mine ? h('small', { class: 'hint', text: 'Je hebt al gestemd. ' + (s.yes === 1 && s.no === 1 ? 'Het is 1-1: een derde moderator beslist.' : 'Er is nog een stem nodig.') })
+            : h('div', { class: 'cr-rv-act' }, note, h('button', { class: 'glow sm', type: 'button', text: 'Goedkeuren', disabled: RV.busy, onclick: () => vote('approve') }),
+              h('button', { class: 'ghost sm danger', type: 'button', text: 'Afkeuren', disabled: RV.busy, onclick: () => vote('reject') }))));
+    };
+    // instellingen
+    const st = d.settings;
+    const num = (v, label) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': label }); i.value = String(v); return i; };
+    const roy = num(st.royalty, 'Aandeel van de maker in procent'), disc = num(st.discount, 'Korting voor de maker in procent');
+    const pr = Object.fromEntries(SHOP_CATS.map(c => [c.id, [num(st.prices[c.id][0], 'Minimumprijs ' + c.t), num(st.prices[c.id][1], 'Maximumprijs ' + c.t)]]));
+    const saveSt = h('button', { class: 'glow sm', type: 'button', text: 'Instellingen opslaan', disabled: RV.busy, onclick: () => {
+      const prices = Object.fromEntries(SHOP_CATS.map(c => [c.id, pr[c.id].map(i => Number(i.value))]));
+      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices }, 'Instellingen van de editor opgeslagen.');
+    } });
+    box.replaceChildren(...[
+      h('p', { class: 'hint', text: 'Gebruikers kunnen bij Sparks -> Maken zelf items ontwerpen. Een ontwerp komt pas in de shop als twee moderators het goedkeuren; zijn ze het oneens, dan beslist een derde. Een moderator die zelf iets instuurt, keurt het daarmee al goed: de volgende moderator beslist (bij afkeuren de derde). Bij afkeuren krijgt de maker de reden in zijn meldingen.' }),
+      h('h4', { class: 'spa-dec-h', text: 'Te beoordelen — ' + d.pending.length }),
+      d.pending.length ? h('div', { class: 'cr-rv-list' }, ...d.pending.map(card)) : h('p', { class: 'hint', text: 'Er wacht niets op een beoordeling.' }),
+      h('h4', { class: 'spa-dec-h', text: 'Instellingen' }),
+      h('div', { class: 'panel spa-form cr-set' },
+        spaField('Aandeel van de maker per verkoop (%)', roy), spaField('Korting voor de maker op zijn eigen items (%)', disc),
+        h('small', { class: 'hint', text: 'De rest van de prijs verdwijnt gewoon. De maker kiest zijn prijs tussen het minimum en maximum van de categorie:' }),
+        h('div', { class: 'cr-set-grid' }, h('b', { text: 'Categorie' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
+          ...SHOP_CATS.flatMap(c => [h('span', { text: c.t }), pr[c.id][0], pr[c.id][1]])),
+        h('div', { class: 'intro-acts' }, saveSt)),
+      d.decided.length ? h('h4', { class: 'spa-dec-h', text: 'Laatst beslist' }) : null,
+      d.decided.length ? h('div', { class: 'cr-done' }, ...d.decided.map(s => h('div', { class: 'cr-done-it' },
+        h('span', { class: 'lg-chip' + (s.status === 'approved' ? ' ok' : ' bad'), text: s.status === 'approved' ? 'In de shop' : 'Afgekeurd' }),
+        h('b', { text: s.name }), h('small', { text: crCat(s.category).t + ' · door ' + s.makerName + (s.status === 'rejected' && s.note ? ' · ' + s.note : '') })))) : null].filter(Boolean));
+  };
+  RV.paint = paint;
+  paint(); rvLoad();
+  return box;
+}
+
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
    Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }

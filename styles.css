@@ -3524,3 +3524,55 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .sb-mini > small { font-size: 10px; color: var(--muted); }
 .sb-mini.big { gap: 12px; padding: 18px; } .sb-mini.big .badge { font-size: 15px; padding: 8px 14px; } .sb-mini.big > small { font-size: 12px; }
 .sb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* Sparks: de editor (Sparks -> Maken), korting in de shop en Admin -> Sparks > Editor */
+.lg-chip.bad { background: var(--bad-bg); color: var(--bad); }
+.shop-pr { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shop-pr s { color: var(--muted); font-size: 12px; } .shop-pr b { color: var(--ok, #22c55e); }
+.shop-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.shop-by { color: var(--muted); font-size: 12px; }
+.shop-pv-by { margin: 0; color: var(--muted); font-size: 13px; }
+.shop-pv-price .shop-off { margin-left: 8px; }
+.cr-intro { padding: 14px 16px; display: grid; gap: 10px; } .cr-intro p { margin: 0; color: var(--muted); font-size: 14px; }
+.cr-why { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.cr-sub .cl-act:empty { display: none; }
+.cr-ed { display: grid; gap: 14px; max-width: 1100px; }
+.cr-ed-h { display: flex; align-items: center; gap: 12px; } .cr-ed-h b { font-size: 17px; }
+.cr-ed-h .ghost { display: inline-flex; align-items: center; gap: 6px; } .cr-ed-h svg { width: 16px; height: 16px; }
+.cr-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.cr-cat { display: grid; gap: 6px; padding: 10px 10px 12px; text-align: left; color: var(--text); font: inherit; cursor: pointer; border: 1px solid var(--line); }
+.cr-cat:hover, .cr-cat:focus-visible { border-color: var(--p); } .cr-cat small { color: var(--muted); }
+.cr-ed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+.cr-side { display: grid; gap: 14px; position: sticky; top: 0; }
+.cr-pane, .cr-pv { padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.cr-pane-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cr-pv .hint { margin: 0; }
+.cr-ctrls { display: grid; gap: 12px; }
+.cr-f { display: grid; grid-template-columns: minmax(110px, 38%) minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.cr-f .inp { grid-column: 2 / -1; margin: 0; }
+.cr-l { font-size: 13px; color: var(--muted); }
+.cr-f > .cr-chips, .cr-f > .cr-ring, .cr-f > .cr-opt { grid-column: 2 / -1; }
+.cr-val { min-width: 56px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cr-col { width: 48px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+.cr-col::-webkit-color-swatch-wrapper { padding: 3px; } .cr-col::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.cr-opt { display: inline-flex; align-items: center; gap: 10px; }
+.cr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-ring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cr-ring-it { display: inline-flex; align-items: center; gap: 2px; }
+.cr-ring .ghost { display: inline-flex; align-items: center; gap: 4px; } .cr-ring svg { width: 14px; height: 14px; }
+.cr-ctrls .tog { margin: 0; }
+.cr-rv-list { display: grid; gap: 12px; }
+.cr-rv { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
+.cr-rv-main { display: grid; gap: 8px; min-width: 0; }
+.cr-votes { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-rv-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .cr-rv-act .inp { flex: 1 1 220px; margin: 0; }
+.cr-set-grid { display: grid; grid-template-columns: minmax(120px, 1fr) 110px 110px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.cr-set-grid .inp { margin: 0; }
+.cr-done { display: grid; gap: 6px; }
+.cr-done-it { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; } .cr-done-it small { color: var(--muted); }
+.cr-sale { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cr-sale .cl-act { grid-column: 1 / -1; }
+@media (max-width: 820px) {
+  .cr-ed-grid { grid-template-columns: 1fr; } .cr-side { position: static; order: -1; }
+  .cr-rv { grid-template-columns: 1fr; }
+}
+.cr-hint { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
