@@ -21,6 +21,7 @@ import { createVoice, VIC } from './voice.js?v=1.3.4';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
+import { createStudio } from './studio.js?v=2.0.0';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken)
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -4519,7 +4520,7 @@ async function openProfile(uid) {
       if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
   }
   openDialog(
-    h('div', { class: 'pf-banner view', style: 'background:' + (pt?.banner && !safeBanner(d.banner) ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d))) }),
+    (() => { const own = safeBanner(d.banner), b = h('div', { class: 'pf-banner view', style: 'background:' + (pt?.banner && !own ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d))) }); if (pt?.art2 && !own) artSet(b, 'ban', pt.art2); return b; })(),   // pb125: getekende banner (alleen zonder eigen banner)
     h('div', { class: 'pf-row' }, av,
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
     h('h3', { text: d.username }),
@@ -6400,13 +6401,23 @@ function mapSlippy() {
     if (jump) { stopMotion(); zt = null; lat = la; lng = ln; z = zz; render(); } else flyTo(la, ln, zz);
   }
   const CL_R = 44;
+  function clusterClick(list, key) {   // pb124: inzoomen tot iedereen los staat (en nog in beeld is); staan ze op dezelfde plek, dan meteen het lijstje
+    const span = (k) => { const ps = list.map(m => proj(m.lat, m.lng, k)), xs = ps.map(q => q.x), ys = ps.map(q => q.y); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
+    let k = MAXZ - 1;
+    for (; k > MINZ; k--) { const [bw, bh] = span(k); if (bw <= w - 110 && bh <= ht - 110) break; }
+    const [bw, bh] = span(k), cur = zt ? zt.target : z;
+    if (Math.hypot(bw, bh) < CL_R || k <= cur + 0.01) { openKey = key; kick(); return; }   // ook diep ingezoomd nog op elkaar: dezelfde plek
+    const ps = list.map(m => proj(m.lat, m.lng, k)), xs = ps.map(q => q.x), ys = ps.map(q => q.y);
+    const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k);
+    openKey = ''; flyTo(u.lat, u.lng, k);
+  }
   const clHash = (id) => { let x = 0; for (const ch of String(id)) x = (x * 31 + ch.charCodeAt(0)) | 0; return x; };   // vaste "willekeurige" volgorde: springt niet bij elke verversing
   function clusterNode(list, key) {
     const n = list.length, sel = list.some(m => m.id === selId);
     const faces = n > 3 ? [...list].sort((a, b) => clHash(a.id) - clHash(b.id)).slice(0, 3) : list;
     const names = list.map(m => m.me ? 'Jij' : (m.who || m.name));
     const btn = h('button', { class: 'smap-cl-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': n + ' mensen hier: ' + names.join(', ') + '. Klik om ze te zien.', title: names.join(', '),
-      onclick: () => { if (moved > 6) return; openKey = openKey === key ? '' : key; kick(); } },
+      onclick: () => { if (moved > 6) return; if (openKey === key) { openKey = ''; kick(); } else clusterClick(list, key); } },
       ...faces.map(m => h('span', { class: 'smap-cl-av' + (m.me ? ' you' : '') + (m.id === selId ? ' sel' : '') }, m.el.cloneNode(true))),
       n > 3 ? h('span', { class: 'smap-cl-more', text: '+' + (n - 3), 'aria-hidden': 'true' }) : null);
     const pop = h('div', { class: 'smap-cl-pop', role: 'list' }, ...list.map(m => h('button', { class: 'smap-cl-it' + (m.id === selId ? ' sel' : ''), type: 'button', role: 'listitem',
@@ -8112,6 +8123,55 @@ function fxReadable(want, bgs, min = 4.5) {
 // een accentkleur die zichtbaar blijft (minstens 3:1); anders de tekstkleur
 const fxAccent = (want, bgs, text) => (want && Math.min(...bgs.map(b => fxContrast(want, b))) >= 3 ? want : text);
 
+/* ---------- v2.0.0 pb125: tekeningen uit de tekenstudio (Sparks -> Maken) ----------
+   Elk item mag een eigen tekening hebben: effect-data `art` (bij een profielthema ook `art2` voor de banner) = { u, f, fps, a, s }:
+   u = het plaatje (PNG/WebP op Cloudinary; in de editor zelf ook een blob:-adres voor het voorbeeld), f = aantal frames naast elkaar in dat plaatje,
+   fps = frames per seconde, a = standaardanimatie (ART_ANIM), s = de duur van die animatie in seconden.
+   De tekening ligt als laag (.fx-art) in het element: achter de inhoud (backgrounds) of erover (rand, badge-icoon). Frames lopen met CSS (steps),
+   dus zonder JavaScript per frame. Bij "minder beweging" en in de prestatiemodus staat alles stil op het eerste frame.
+   Veiligheid: alleen adressen die ART_URL (of in de editor ART_LOCAL) volgen komen in de CSS; geen aanhalingstekens of haakjes mogelijk. */
+const ART_ANIM = ['geen', 'puls', 'zweven', 'draaien', 'schudden', 'glans', 'regenboog', 'knipperen', 'stuiteren'];
+const ART_ANIM_T = { geen: 'Geen', puls: 'Puls', zweven: 'Zweven', draaien: 'Draaien', schudden: 'Schudden', glans: 'Glans', regenboog: 'Regenboog', knipperen: 'Knipperen', stuiteren: 'Stuiteren' };
+const ART_URL = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]{1,60}\/image\/upload\/[A-Za-z0-9_\/.,-]{1,240}\.(png|webp)$/;
+const ART_LOCAL = /^blob:https?:\/\/[A-Za-z0-9.:\[\]_-]+\/[A-Za-z0-9-]{8,64}$/;
+// per plek: [breedte, hoogte] van het tekenvlak, en of de tekening de plek vult (fill) of bedekt (cover, bijsnijden mag)
+const ART_SLOT = {
+  pt: { w: 360, h: 480, t: 'Achtergrond van je profiel' }, ban: { w: 600, h: 200, t: 'Banner' }, sch: { w: 960, h: 600, t: 'Achtergrond van de app' },
+  bd: { w: 256, h: 256, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 480, h: 160, t: 'Achtergrond van je chatwolkjes' },
+  ms: { w: 600, h: 180, t: 'Achtergrond van je muziekkaartje' }, sa: { w: 600, h: 120, t: 'Achtergrond van je chat in de chatlijst' },
+  sb: { w: 64, h: 64, t: 'Icoon van je Sparks-badge', fill: true, over: true, px: true }
+};
+const ART_MEMO = new WeakMap();
+function artClean(v) {
+  if (!v || typeof v !== 'object') return null;
+  if (ART_MEMO.has(v)) return ART_MEMO.get(v);
+  const u = typeof v.u === 'string' ? v.u : '';
+  const r = ART_URL.test(u) || ART_LOCAL.test(u) ? { u, f: Math.round(fxNum(v.f, 1, 24, 1)), fps: Math.round(fxNum(v.fps, 1, 24, 8)), a: ART_ANIM.includes(v.a) ? v.a : 'geen', s: fxNum(v.s, 1, 20, 4) } : null;
+  ART_MEMO.set(v, r);
+  return r;
+}
+// de laag met de tekening; slot = een sleutel uit ART_SLOT
+function artLayer(a, slot) {
+  const S2 = ART_SLOT[slot] || { w: 1, h: 1 };
+  const el = h('i', { class: 'fx-art fx-a-' + a.a + (a.f > 1 ? ' fx-fr-on' : '') + (S2.fill ? ' fill' : '') + (S2.over ? ' over' : '') + (S2.px ? ' px' : ''), 'aria-hidden': 'true', 'data-slot': slot },
+    h('i', { class: 'fx-fr' }, h('i', { class: 'fx-strip' })));
+  const st = el.style;
+  st.setProperty('--art', `url("${a.u}")`); st.setProperty('--n', a.f); st.setProperty('--fd', (a.f / a.fps).toFixed(3) + 's');
+  st.setProperty('--as', a.s + 's'); st.setProperty('--ar', (S2.w / S2.h).toFixed(4));
+  return el;
+}
+// de tekening van plek `slot` op element `host` zetten, vervangen of (a = null) weghalen
+function artSet(host, slot, a) {
+  if (!host) return;
+  const old = host.querySelector(`:scope > .fx-art[data-slot="${slot}"]`);
+  if (!a) { if (old) { old.remove(); if (!host.querySelector(':scope > .fx-art')) host.classList.remove('fx-host'); } return; }
+  const key = JSON.stringify(a);
+  if (old && old.dataset.k === key) return;
+  const el = artLayer(a, slot); el.dataset.k = key;
+  if (old) old.replaceWith(el); else host.prepend(el);
+  host.classList.add('fx-host');
+}
+
 /* ---------- stap 10: profielthema's ----------
    Effect-data: { achtergrond, achtergrond2 (verloop, mag weg), hoek (0-360), accent, tekst, patroon (geen|stippen|strepen|ruit|sterren|golven), banner, banner2 }
    Het uitgeruste thema staat (door de server gezet) in users.cosmetics.profile_theme en is dus voor iedereen zichtbaar op jouw profiel. */
@@ -8126,7 +8186,8 @@ function ptClean(d) {
   const accent = fxAccent(fxHex(d.accent, ''), bgs, text);
   const ban1 = fxHex(d.banner, ''), ban2 = fxHex(d.banner2, ban1);
   return { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, bg1, text, muted: fxMix(text, fxMix(bg1, bg2, .5), .32), accent, light,
-    pattern: PT_PATTERNS.includes(d.patroon) ? d.patroon : 'geen', banner: ban1 ? `linear-gradient(135deg, ${ban1}, ${ban2})` : '' };
+    pattern: PT_PATTERNS.includes(d.patroon) ? d.patroon : 'geen', banner: ban1 ? `linear-gradient(135deg, ${ban1}, ${ban2})` : '',
+    art: artClean(d.art), art2: artClean(d.art2) };   // pb125: eigen tekeningen (achtergrond en banner)
 }
 const ptOf = (prof) => ptClean(prof?.cosmetics?.profile_theme?.data);
 // het thema op een element zetten (de profielkaart in de dialoog, of de mini-kaart in de shop); de kinderen erven de kleuren via de CSS-variabelen
@@ -8137,6 +8198,7 @@ function applyProfileTheme(el, t) {
   const s = el.style;
   s.setProperty('--pt-bg', t.bg); s.setProperty('--pt-accent', t.accent);
   s.setProperty('--text', t.text); s.setProperty('--muted', t.muted); s.setProperty('--ring', t.bg1);
+  artSet(el, 'pt', t.art);
   return el;
 }
 // mini-profielkaart als voorbeeld (shop, inventory, beheer): jouw eigen naam en foto met het thema erop
@@ -8145,6 +8207,7 @@ function ptMini(data, big) {
   const name = S.profile?.username || 'Jij';
   const ban = h('div', { class: 'pt-mini-ban' });
   ban.style.background = t?.banner || gradFor((S.me?.uid || 'x') + 'b');
+  if (t?.art2) artSet(ban, 'ban', t.art2);
   const card = h('div', { class: 'pt-mini' + (big ? ' big' : '') },
     ban,
     h('div', { class: 'pt-mini-av' }, avatar(S.me?.uid || 'x', name, big ? 52 : 30, true, true)),
@@ -8191,7 +8254,7 @@ function schClean(d) {
     '--g1': g1, '--g2': p, '--g3': g3, '--on-p': onP,
     '--panel': `rgb(${fxRgbStr(panel)} / ${perf ? .95 : light ? .76 : .74})`, '--sf-rgb': fxRgbStr(panel), '--bg-rgb': fxRgbStr(deep),
     '--line': `rgb(${tx} / ${light ? .15 : .1})`, '--soft': `rgb(${tx} / .06)`, '--soft-h': `rgb(${tx} / .12)`,
-    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1 } };
+    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1 }, art: artClean(d.art) };
 }
 const SCH_VARS = ['--text', '--muted', '--p', '--k', '--p-rgb', '--k-rgb', '--g1', '--g2', '--g3', '--on-p', '--panel', '--sf-rgb', '--bg-rgb', '--line', '--soft', '--soft-h', '--field', '--ring', '--sch-bg', '--sch-base'];
 // zet het schema van de ingelogde gebruiker op de pagina (of haalt het weg); aangeroepen vanuit applyAppearance, dus na het gewone thema
@@ -8200,11 +8263,19 @@ function applyScheme() {
   // nog niet ingelogd (opstarten): de bewaarde kopie houden; uitloggen wist hem (teardown), een ander account past niet
   const t = BACKEND === 'pocketbase' && SCH.uid && (!S.me || SCH.uid === S.me.uid) ? schClean(SCH.data) : null;
   for (const k of SCH_VARS) r.style.removeProperty(k);
+  schArt(t?.art || null);
   if (!t) { delete r.dataset.scheme; return null; }
   for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
   r.dataset.scheme = '1';
   r.dataset.theme = t.light ? 'light' : 'dark';
   return t;
+}
+// pb125: een getekende achtergrond achter de hele app (een vast element onder alles)
+function schArt(a) {
+  let box = document.getElementById('schArt');
+  if (!a) { box?.remove(); return; }
+  if (!box) { box = h('div', { id: 'schArt', class: 'sch-art', 'aria-hidden': 'true' }); document.body.prepend(box); }
+  artSet(box, 'sch', a);
 }
 // het uitgeruste schema uit de shop-gegevens (null = geen); onthouden voor de volgende keer opstarten
 function schemeSet(item) {
@@ -8228,6 +8299,7 @@ function schMini(data, big) {
   if (!t) { el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige schema-data' })); return el; }
   for (const [k, v] of Object.entries(t.vars)) el.style.setProperty(k, v);
   el.classList.toggle('light', t.light);
+  artSet(el, 'sch', t.art);
   return el;
 }
 
@@ -8247,7 +8319,7 @@ function bdClean(d) {
   const r = !cols.length ? null : {
     cols, c1: cols[0], width: fxNum(d.dikte, 1, 6, 2.5), glow: Math.round(fxNum(d.gloed, 0, 12, 0)),
     anim: BD_ANIM.includes(d.animatie) ? d.animatie : 'geen', speed: fxNum(d.snelheid, 2, 20, 4),
-    ring: d.kleuren && cols.length > 2 ? 'conic' : 'linear' };
+    ring: d.kleuren && cols.length > 2 ? 'conic' : 'linear', art: artClean(d.art) };
   BD_MEMO.set(d, r);
   return r;
 }
@@ -8258,7 +8330,9 @@ function avBorder(el, uid, data) {
   if (!FX_READY) return;
   if (data === undefined && BD_FIX.has(el)) data = BD_FIX.get(el);
   const b = bdClean(data !== undefined ? data : uid ? PROF[uid]?.cosmetics?.profile_border?.data : null);
-  if (!b) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt']) el.style.removeProperty(k); } return; }
+  if (!b || b.art) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt']) el.style.removeProperty(k); } }
+  artSet(el, 'bd', b?.art || null);   // pb125: een getekende rand ligt over de avatar (in plaats van de gekleurde ring)
+  if (!b || b.art) return;
   const size = parseFloat(el.style.getPropertyValue('--s')) || 40;
   const w = Math.max(1.5, Math.min(size * .14, b.width * size / 40));
   const moving = size >= 28 && b.anim !== 'geen';
@@ -8290,7 +8364,7 @@ function cbClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (CB_MEMO.has(d)) return CB_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)) } : null;
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)), art: artClean(d.art) } : null;
   CB_MEMO.set(d, r);
   return r;
 }
@@ -8306,6 +8380,7 @@ function cbApply(el, b) {
   const st = el.style;
   st.removeProperty('background'); st.removeProperty('color');
   el.classList.remove('cbg');
+  artSet(el, 'cb', b?.art || null);
   if (!b) return;
   st.background = `linear-gradient(${b.angle}deg, ${b.c1}, ${b.c2})`;
   st.color = fxReadable(FX_LIGHT, [b.c1, b.c2, fxMix(b.c1, b.c2, .5)]);
@@ -8344,7 +8419,7 @@ function msClean(d) {
     const text = fxReadable(fxHex(d.tekst, ''), bgs);
     const accent = fxEnsure(fxHex(d.accent, text), bgs, 3, text);
     r = { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, text, muted: fxEnsure(fxMix(text, mid, .38), bgs, 4.5, text), accent,
-      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true };
+      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true, art: artClean(d.art) };
   }
   MS_MEMO.set(d, r);
   return r;
@@ -8366,6 +8441,7 @@ function skinTrack(card, uid, a, data) {
   if (a) card._msPl = a.pl !== false;
   const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.music_skin?.data);
   msVars(card, s);
+  artSet(card, 'ms', s?.art || null);
   const eq = card.querySelector(':scope > .ms-eq');
   if (!s?.eq) { eq?.remove(); return; }
   if (eq) { eq.classList.toggle('paused', card._msPl === false); return; }
@@ -8404,7 +8480,7 @@ function saClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (SA_MEMO.has(d)) return SA_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 && SA_TYPES.includes(d.type) ? { type: d.type, c1, c2: fxHex(d.kleur2, ''), speed: fxNum(d.snelheid, 1, 10, 3) } : null;
+  const r = c1 && SA_TYPES.includes(d.type) ? { type: d.type, c1, c2: fxHex(d.kleur2, ''), speed: fxNum(d.snelheid, 1, 10, 3), art: artClean(d.art) } : null;
   SA_MEMO.set(d, r);
   return r;
 }
@@ -8413,6 +8489,7 @@ const SA_VARS = ['--sa1', '--sa2', '--sa-hi', '--sa-ln', '--sat', '--sa-d', '--t
 function saApply(el, a, key) {
   el.classList.remove('sa', ...SA_TYPES.map(t => 'sa-' + t), 'sa-in');
   for (const k of SA_VARS) el.style.removeProperty(k);
+  artSet(el, 'sa', a?.art || null);
   if (!a) return;
   const base = cbBase(), light = fxLum(base) > .4, al = light ? .2 : .26;
   const c2 = a.c2 || fxMix(a.c1, light ? '#000000' : '#ffffff', .35);
@@ -8464,7 +8541,7 @@ function sbClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (SB_MEMO.has(d)) return SB_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true } : null;
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true, art: artClean(d.art) } : null;
   SB_MEMO.set(d, r);
   return r;
 }
@@ -8480,6 +8557,9 @@ function sbFetch(uid) {
 // de kleuren op de badge; de tekst blijft leesbaar (de badge is een doorzichtig vlak in de kleur, net als de andere badges)
 function sbStyle(el, b) {
   el.classList.toggle('sb-shine', !!b?.shine);
+  const ic = el.querySelector('.bd-ic');
+  artSet(ic, 'sb', b?.art || null);   // pb125: een getekend icoon in plaats van ✦
+  ic?.classList.toggle('sb-art', !!b?.art);
   if (!b) return;
   el.style.setProperty('--c', fxEnsure(b.c1, [cbBase()], 3, cbText() || FX_LIGHT));
   el.style.setProperty('--sb2', b.c2);
@@ -8575,6 +8655,13 @@ const ED_SCHEMA = {
   sidebar_anim: [['type', 'enum', 'Effect', SA_TYPES], ['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur'], ['snelheid', 'range', 'Snelheid', 1, 10, 0.5, ' s']],
   sparks_badge: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['glans', 'bool', 'Glans', 'Een glans die over de badge schuift als iemand er met de muis op staat']]
 };
+// pb125: waar een tekening kan komen per categorie: [veld in de effect-data, plek in ART_SLOT]
+const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: [['art', 'sch']], profile_border: [['art', 'bd']], chat_bubble: [['art', 'cb']],
+  music_skin: [['art', 'ms']], sidebar_anim: [['art', 'sa']], sparks_badge: [['art', 'sb']] };
+// pb125: welke kleuren onder een tekening liggen (achtergrond en tweede kleur): die volgen de tekening, voor leesbare tekst
+const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
+let STU = null;
+const studio = () => STU || (STU = createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T }));
 const ED_STATUS = { pending: ['In behandeling', ''], approved: ['In de shop', ' ok'], rejected: ['Afgekeurd', ' bad'], withdrawn: ['Ingetrokken', ''] };
 const crRand = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
 // het ontwerp (zoals de editor het bijhoudt) -> effect-data voor de server; de kleurenring wordt kleur/kleur2 (+ kleuren bij 3 of meer)
@@ -8585,6 +8672,7 @@ function crData(cat, v) {
     else if (t === 'color2') { if (v[k]) out[k] = v[k]; }
     else if (v[k] !== undefined && v[k] !== '') out[k] = v[k];
   }
+  for (const [k] of CR_SLOTS[cat] || []) if (v[k]) out[k] = v[k];   // pb125: de tekening(en)
   return out;
 }
 // effect-data (sjabloon of een eerder ontwerp) -> wat de editor bijhoudt
@@ -8598,7 +8686,23 @@ function crFrom(cat, d) {
     else if (t === 'enum') v[k] = a.includes(d[k]) ? d[k] : a[0];
     else if (t === 'bool') v[k] = d[k] === true;
   }
+  for (const [k] of CR_SLOTS[cat] || []) { const a = artClean(d[k]); if (a && ART_URL.test(a.u)) v[k] = { ...a }; }   // pb125: een eerder geüploade tekening
   return v;
+}
+// pb125: tekeningen die nog alleen in je browser staan (blob:) uploaden; geeft de effect-data met de echte adressen terug
+async function crUpload(cat, v) {
+  const data = crData(cat, v);
+  for (const [k] of CR_SLOTS[cat] || []) {
+    const a = data[k];
+    if (!a || !a.u.startsWith('blob:')) continue;
+    const blob = await (await fetch(a.u)).blob();
+    if (blob.size > MAX_UP) throw new Error('Je tekening is te groot om te uploaden (max. 10 MB). Gebruik minder frames.');
+    const url = await uploadMedia(blob, 'image/png');
+    if (!ART_URL.test(url)) throw new Error('De opslag gaf geen PNG-plaatje terug. Vraag een beheerder om de upload-instelling van Cloudinary te controleren.');
+    data[k] = { ...a, u: url };
+    v[k] = { ...a, u: url };   // bij een tweede poging niet opnieuw uploaden
+  }
+  return data;
 }
 async function crLoad(force) {
   if (!spaPb() || !S.me || CR.loading || (CR.data && !force)) return;
@@ -8631,7 +8735,7 @@ function buildCreate() {
         h('div', { class: 'cl-act' },
           s.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', text: 'Intrekken', disabled: CR.busy, onclick: () => crAct({ action: 'withdraw', id: s.id }, 'Ontwerp ingetrokken.', paint) }) : null,
           s.status === 'rejected' || s.status === 'withdrawn' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw bewerken', disabled: full,
-            onclick: () => { CR.edit = { cat: s.category, v: crFrom(s.category, s.data), name: s.name, description: s.description, rarity: s.rarity, price: s.price }; paint(); } }) : null));
+            onclick: () => { CR.edit = { cat: s.category, v: crFrom(s.category, s.data), proj: {}, name: s.name, description: s.description, rarity: s.rarity, price: s.price }; paint(); } }) : null));
     };
     const itemCard = (it) => h('div', { class: 'panel shop-card rar-' + it.rarity + (it.active ? '' : ' off') },
       crArt(it.category, it.data),
@@ -8641,7 +8745,7 @@ function buildCreate() {
     box.replaceChildren(...[
       h('div', { class: 'qst-sum' }, h('span', {}, 'Jij krijgt ', h('b', { text: st.royalty + '%' }), ' van elke verkoop'), h('span', {}, 'Je eigen items: ', h('b', { text: st.discount + '% korting' }))),
       h('div', { class: 'panel cr-intro' },
-        h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Je kiest de kleuren en effecten, ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
+        h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Teken het helemaal zelf in de tekenstudio (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
         h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => { CR.edit = { cat: '' }; paint(); } }),
           full ? h('small', { class: 'hint', text: 'Je hebt al ' + d.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn.' }) : null)),
       d.items.length ? h('h3', { class: 'qst-h', text: 'Jouw items in de shop' }) : null,
@@ -8669,7 +8773,7 @@ function crPick(paint) {
     h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Terug</span>', onclick: () => { CR.edit = null; paint(); } }), h('b', { text: 'Wat wil je maken?' })),
     h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat', type: 'button', onclick: () => {
       const r = st.prices[c.id] || [0, 0], t = Object.fromEntries(Object.entries(FX_TEMPLATES[c.id] || {}).filter(([k]) => k !== '_test'));
-      CR.edit = { cat: c.id, v: crFrom(c.id, t), name: '', description: '', rarity: 'common', price: r[0] }; paint();
+      CR.edit = { cat: c.id, v: crFrom(c.id, t), proj: {}, name: '', description: '', rarity: 'common', price: r[0] }; paint();
     } }, crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }), h('small', { text: shopPrice((st.prices[c.id] || [0])[0]) + ' tot ' + shopPrice((st.prices[c.id] || [0, 0])[1]) })))));
 }
 // stap 2: ontwerpen, met een live voorbeeld
@@ -8711,6 +8815,41 @@ function crEditor(paint) {
     return null;
   };
   const ctrls = h('div', { class: 'cr-ctrls' });
+  E.proj = E.proj || {};
+  // pb125: de tekening(en) van dit item: openen in de tekenstudio, of weghalen
+  const drawBox = h('div', { class: 'cr-draw' });
+  const openStudio = async (k, slot) => {
+    const S2 = ART_SLOT[slot], cur = E.v[k];
+    let project = E.proj[k] || null;
+    if (!project && cur?.u) {
+      try { project = await studio().fromImage(cur.u, S2.w, S2.h, cur.f, { fps: cur.fps, a: cur.a, s: cur.s, px: S2.px }); }
+      catch { toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; zonder wijzigingen blijft de oude staan.'); }
+    }
+    const me = S.me?.uid || 'x', pic = safeImg(PROF[me]?.avatar);
+    studio().open({ title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(8192 / S2.w)),
+      guide: slot === 'bd' ? 'avatar' : '', under: slot === 'bd' ? (pic ? `center / cover no-repeat url("${pic}")` : gradFor(me)) : '',
+      preview: (art) => crArt(cat, { ...crData(cat, E.v), [k]: art }, true),
+      onDone: (P, art) => {
+        if (E.v[k]?.u?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(E.v[k]?.u || ''), 0);
+        E.proj[k] = P; if (art) E.v[k] = art; else delete E.v[k];
+        // bedekt de tekening (bijna) de hele achtergrond, dan de basiskleur gelijk maken aan de tekening: zo kiest de app een leesbare tekstkleur
+        const base = CR_BASE[slot];
+        if (P && base) { const m = studio().avgColor(P); if (m.hex && m.cover > .5 && E.v[base[0]] !== m.hex) { E.v[base[0]] = m.hex; E.v[base[1]] = ''; drawCtrls(); toast('De achtergrondkleur past nu bij je tekening, zodat tekst erop leesbaar blijft.'); } }
+        drawDraw(); redraw();
+      } });
+  };
+  const drawDraw = () => drawBox.replaceChildren(h('h4', { text: 'Zelf tekenen' }), ...(CR_SLOTS[cat] || []).map(([k, slot]) => {
+    const a = E.v[k], S2 = ART_SLOT[slot];
+    const th = h('span', { class: 'cr-draw-th', style: `aspect-ratio:${S2.w} / ${S2.h}` });
+    if (a) artSet(th, slot, a);
+    return h('div', { class: 'cr-draw-it' }, th,
+      h('span', { class: 'cr-draw-t' }, h('b', { text: S2.t }),
+        h('small', { text: a ? (a.f > 1 ? a.f + ' frames' : 'Eén plaatje') + (a.a !== 'geen' ? ' · ' + ART_ANIM_T[a.a] : '') : 'Nog geen tekening: de kleuren hieronder worden gebruikt.' })),
+      h('span', { class: 'cr-draw-acts' },
+        h('button', { class: 'glow sm', type: 'button', text: a ? 'Verder tekenen' : 'Tekenen', onclick: () => openStudio(k, slot) }),
+        a ? h('button', { class: 'ghost sm', type: 'button', text: 'Weghalen', onclick: () => { if (!confirm('Deze tekening weghalen?')) return; delete E.v[k]; delete E.proj[k]; drawDraw(); redraw(); } }) : null));
+  }), h('small', { class: 'cr-hint', text: 'De kleuren hieronder blijven gelden voor de tekst en waar je niets tekent (doorzichtig).' }));
+  drawDraw();
   const drawCtrls = () => ctrls.replaceChildren(...ED_SCHEMA[cat].map(ctrl));
   // willekeurig: nieuwe kleuren (en keuzes), om mee te beginnen of inspiratie op te doen
   const shuffle = () => {
@@ -8741,7 +8880,11 @@ function crEditor(paint) {
     const n = name.value.trim();
     if (n.length < 2) { toast('Geef je ontwerp een naam (minstens 2 tekens).'); name.focus(); return; }
     send.disabled = true;
-    const ok = await crAct({ action: 'submit', name: n, description: desc.value.trim(), category: cat, rarity: rar.value, price: +price.value, data: crData(cat, E.v) }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
+    let data;
+    try { send.textContent = 'Uploaden…'; data = await crUpload(cat, E.v); }
+    catch (e) { toast(e?.message || 'Uploaden van je tekening mislukte.'); send.disabled = false; send.textContent = 'Insturen'; return; }
+    send.textContent = 'Insturen';
+    const ok = await crAct({ action: 'submit', name: n, description: desc.value.trim(), category: cat, rarity: rar.value, price: +price.value, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
     if (ok) { CR.edit = null; paint(); } else send.disabled = false;
   };
   drawCtrls(); redraw();
@@ -8749,7 +8892,8 @@ function crEditor(paint) {
     h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Andere categorie</span>', onclick: () => { CR.edit = { cat: '' }; paint(); } }), h('b', { text: crCat(cat).t })),
     h('div', { class: 'cr-ed-grid' },
       h('div', { class: 'panel cr-pane' },
-        h('div', { class: 'cr-pane-h' }, h('b', { text: 'Ontwerp' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: shuffle })),
+        drawBox,
+        h('div', { class: 'cr-pane-h' }, h('b', { text: 'Kleuren en effecten' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: shuffle })),
         ctrls),
       h('div', { class: 'cr-side' },
         h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), art, h('p', { class: 'hint', text: FX_WHAT[cat] || '' })),
