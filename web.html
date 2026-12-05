@@ -36,6 +36,8 @@
         document.documentElement.dataset.theme = sc.light ? 'light' : 'dark';
       }
     } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    /* pb129: was je de vorige keer ingelogd? Dan meteen het opstartscherm (logo met animatie) in plaats van het inlogscherm, tot de app er is */
+    try { if (localStorage.getItem('infinitum-signed-in') === '1') document.documentElement.classList.add('booting'); } catch (e) {}
   </script>
   <link rel="icon" id="favicon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,6 +63,32 @@
       </linearGradient>
     </defs>
   </svg>
+
+  <!-- ===== opstarten (pb129): alleen als je al eerder was ingelogd, zie html.booting ===== -->
+  <div id="boot" class="boot" role="status" aria-live="polite">
+    <div class="boot-mid">
+      <div class="boot-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="96" height="96">
+          <defs>
+            <linearGradient id="bootEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7bff"/><stop offset=".5" stop-color="#ff62d3"/><stop offset="1" stop-color="#ffc857"/></linearGradient>
+            <linearGradient id="bootBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262b47"/><stop offset="1" stop-color="#0c0f20"/></linearGradient>
+            <linearGradient id="bootGem" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7bff" stop-opacity=".55"/><stop offset="1" stop-color="#ff62d3" stop-opacity=".40"/></linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bootBody)" stroke="url(#bootEdge)" stroke-width="3"/>
+          <g transform="translate(0 -1)">
+            <path class="boot-bubble" d="M18 16H46A6 6 0 0 1 52 22V36A6 6 0 0 1 46 42H34L24 50V42H18A6 6 0 0 1 12 36V22A6 6 0 0 1 18 16Z" fill="url(#bootGem)" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+            <g fill="#fff"><circle class="boot-dot" cx="23" cy="29" r="2.6"/><circle class="boot-dot" cx="32" cy="29" r="2.6"/><circle class="boot-dot" cx="41" cy="29" r="2.6"/></g>
+          </g>
+        </svg>
+      </div>
+      <img class="boot-word" src="assets/infinitum-logo.svg" alt="Infinitum">
+      <p class="boot-msg" id="bootMsg"></p>
+      <div class="boot-acts" id="bootActs" hidden>
+        <button type="button" class="glow sm" id="bootRetry">Opnieuw proberen</button>
+        <button type="button" class="ghost sm" id="bootOut">Uitloggen</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ===== inloggen ===== -->
   <section id="auth" class="auth">
@@ -139,5 +167,16 @@
 
   <dialog id="dlg"></dialog>
   <div id="toasts" aria-live="polite"></div>
+  <script>
+    /* pb129: vangnet voor het opstartscherm: kwam de app na 15 s nog niet op gang (bijv. app.js niet geladen), dan een knop om opnieuw te laden */
+    setTimeout(function () {
+      try {
+        if (!document.documentElement.classList.contains('booting') || window.__infBoot) return;
+        document.getElementById('bootMsg').textContent = 'Infinitum laden duurt lang. Controleer je internetverbinding.';
+        var b = document.getElementById('bootRetry'); b.textContent = 'Opnieuw laden'; b.onclick = function () { location.reload(); };
+        document.getElementById('bootOut').hidden = true; document.getElementById('bootActs').hidden = false;
+      } catch (e) {}
+    }, 15000);
+  </script>
 </body>
 </html>

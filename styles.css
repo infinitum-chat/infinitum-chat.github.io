@@ -432,7 +432,7 @@ select.inp { color-scheme: dark; margin-bottom: 4px; }
 :root[data-theme="light"] .toast { background: rgb(var(--sf-rgb, 255 255 255) / .98); }
 :root[data-theme="light"] .dot { border-color: var(--ring); }
 :root[data-theme="light"] .seg button.active { background: linear-gradient(135deg, var(--p), var(--g3, #c24dff)); color: #fff; }
-:root[data-theme="light"] .auth-logo, :root[data-theme="light"] .empty img, :root[data-theme="light"] .dlg-logo { filter: invert(1) hue-rotate(180deg); }
+:root[data-theme="light"] .auth-logo, :root[data-theme="light"] .empty img, :root[data-theme="light"] .dlg-logo, :root[data-theme="light"] .boot-word { filter: invert(1) hue-rotate(180deg); }
 :root[data-theme="light"] .empty img { opacity: .45; }
 
 .icon-btn.active { background: var(--soft-h); color: var(--text); }
@@ -3815,3 +3815,26 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .cr-draw-th > .fx-art { z-index: 0; }
 .cr-draw-t { flex: 1; min-width: 140px; display: flex; flex-direction: column; } .cr-draw-t small { color: var(--muted); }
 .cr-draw-acts { display: flex; gap: 6px; }
+
+/* pb129: opstartscherm. Was je al eerder ingelogd, dan zie je bij het opstarten het logo met een animatie (zoals Discord) in plaats van het
+   inlogscherm, tot de app verbinding heeft. Lukt verbinding maken niet, dan blijft dit staan en probeert de app het opnieuw. */
+.boot { display: none; }
+html.booting .boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; transition: opacity .35s ease; }
+html.booting #auth { display: none !important; }
+.boot.boot-out { opacity: 0; pointer-events: none; }
+.boot-mid { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; max-width: 360px; }
+.boot-logo { position: relative; width: 96px; height: 96px; animation: bootFloat 2.6s ease-in-out infinite; }
+.boot-logo::before { content: ''; position: absolute; inset: -18px; border-radius: 50%; z-index: -1; filter: blur(22px); opacity: .55;
+  background: conic-gradient(from var(--a), #8f7bff, #ff62d3, #ffc857, #8f7bff); animation: spin 3.2s linear infinite, bootGlow 2.6s ease-in-out infinite; }
+.boot-logo svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .45)); }
+.boot-dot { animation: bootDot 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.boot-dot:nth-child(2) { animation-delay: .16s; } .boot-dot:nth-child(3) { animation-delay: .32s; }
+.boot-word { width: 170px; height: auto; opacity: .92; animation: rise .6s .15s both; }
+.boot-msg { margin: 0; min-height: 1.4em; color: var(--muted); font-size: 14px; }
+.boot-msg:not(:empty) { animation: rise .4s both; }
+.boot-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+@keyframes bootFloat { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-8px) scale(1.04); } }
+@keyframes bootGlow { 0%, 100% { opacity: .4; } 50% { opacity: .75; } }
+@keyframes bootDot { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-3px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boot-logo, .boot-logo::before, .boot-dot, .boot-word { animation: none; } }
+html[data-perf="1"] .boot-logo::before { animation: none; }

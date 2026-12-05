@@ -498,8 +498,48 @@ async function ensureProfile(user) {
   throw new Error('Kon geen vrije gebruikersnaam vinden.');
 }
 
+/* pb129: het opstartscherm (zie web.html). Was je de vorige keer ingelogd, dan staat bij het laden html.booting: het logo met een animatie in plaats
+   van het inlogscherm. Het gaat weg zodra de app er is (bootDone) of als je toch niet (meer) ingelogd bent (bootCancel). Kan de app de server niet
+   bereiken, dan blijft het staan en probeert hij het opnieuw (na 2, 4, 8, 15 en daarna elke 30 s, en meteen als je internet terugkomt);
+   eerder werd je dan uitgelogd. */
+window.__infBoot = true;
+const BOOT = { n: 0, timer: 0, slow: 0, user: null };
+const booting = () => document.documentElement.classList.contains('booting');
+const bootMsg = (t, acts) => { const m = $('#bootMsg'); if (m) m.textContent = t; const a = $('#bootActs'); if (a) a.hidden = !acts; };
+function bootDone() {
+  try { localStorage.setItem('infinitum-signed-in', '1'); } catch {}
+  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); BOOT.n = 0; BOOT.user = null;
+  if (!booting()) return;
+  $('#boot')?.classList.add('boot-out');
+  setTimeout(() => { document.documentElement.classList.remove('booting'); $('#boot')?.classList.remove('boot-out'); }, 380);
+}
+function bootCancel() {
+  try { localStorage.removeItem('infinitum-signed-in'); } catch {}
+  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); BOOT.n = 0; BOOT.user = null;
+  document.documentElement.classList.remove('booting');
+}
+// geen verbinding (netwerk of de server ligt eruit) = opnieuw proberen; andere fouten (bijv. geweigerd) = gewoon de foutmelding en uitloggen
+const bootRetryable = (e) => !navigator.onLine || e?.status === 0 || e?.status >= 500 || /unavailable|network-request-failed|deadline-exceeded/.test(e?.code || '');
+function bootRetry(user) {
+  const wait = [2, 4, 8, 15][BOOT.n] || 30;
+  BOOT.n++; BOOT.user = user;
+  let left = wait;
+  const tick = () => {
+    if (BOOT.user !== user) return;
+    if (left <= 0) { bootMsg('Verbinding maken…'); BOOT.user = null; startSession(user); return; }
+    $('#bootRetry').hidden = false;
+    bootMsg((navigator.onLine ? 'Geen verbinding met de server.' : 'Je bent offline.') + ' Opnieuw proberen over ' + left + ' s…', true);
+    left--; BOOT.timer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+$('#bootRetry')?.addEventListener('click', () => { const u = BOOT.user; if (!u) return; clearTimeout(BOOT.timer); bootMsg('Verbinding maken…'); startSession(u); });
+$('#bootOut')?.addEventListener('click', () => { BOOT.user = null; clearTimeout(BOOT.timer); bootCancel(); signOut(auth).catch(() => {}); });
+addEventListener('online', () => { const u = BOOT.user; if (u && booting()) { clearTimeout(BOOT.timer); bootMsg('Verbinding maken…'); startSession(u); } });
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    bootCancel();   // pb129: niet (meer) ingelogd: het inlogscherm
     teardown();
     pbLogout();
     $('#app').hidden = true; $('#auth').hidden = false;
@@ -508,13 +548,27 @@ onAuthStateChanged(auth, async (user) => {
   }
   if (S.started && S.me?.uid === user.uid) return;
   S.me = user;
+  startSession(user);
+});
+async function startSession(user) {
+  if (S.started || auth.currentUser?.uid !== user.uid) return;
+  BOOT.user = null;
+  clearTimeout(BOOT.slow);
+  if (booting()) BOOT.slow = setTimeout(() => {   // pas na een paar seconden tekst: meestal is de app er dan al
+    bootMsg('Verbinding maken met de server…');
+    BOOT.slow = setTimeout(() => { $('#bootRetry').hidden = true; bootMsg('Verbinding maken duurt langer dan normaal…', true); }, 9500);   // dan kun je wel uitloggen
+  }, 2500);
   try { await pbLogin(user); await ensureProfile(user); }   // stap 9: bij ?backend=pocketbase eerst een PocketBase-sessie openen
   catch (e) {
     console.error(e);
+    clearTimeout(BOOT.slow);
+    if (booting() && bootRetryable(e)) { bootRetry(user); return; }   // pb129: niet uitloggen, maar opnieuw proberen
+    bootCancel();
     $('#aErr').textContent = fbErr(e);
     await signOut(auth);
     return;
   }
+  clearTimeout(BOOT.slow);
   if (!(await deviceStart(user))) return;   // dit apparaat is op afstand uitgelogd
   S.started = true;
   startListeners();
@@ -525,7 +579,8 @@ onAuthStateChanged(auth, async (user) => {
   setTab('dms');
   pushRefresh();
   applyOpen();
-});
+  bootDone();   // pb129: het opstartscherm weg (en onthouden dat je ingelogd bent)
+}
 
 /* =====================  realtime  ===================== */
 function startListeners() {
