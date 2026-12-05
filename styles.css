@@ -3598,3 +3598,9 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .map-go { align-items: center; flex-wrap: wrap; }
 .map-go .hint { margin: 0; flex: 1 1 180px; }
 @media (max-width: 800px) { .map-tab { padding: 8px 6px 9px; font-size: 12.5px; } }
+/* pb119: geen wit randje meer om profielfoto's op de kaart; jij krijgt een dun blauw randje, wie je kiest een roze gloed */
+.smap-pin { left: -19px; top: -19px; width: 38px; height: 38px; border: 0; border-radius: 30%; background: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.smap-pin.me { box-shadow: 0 0 0 2px #5a78ff, 0 2px 8px rgba(0, 0, 0, .45); }
+.smap-mk.sel .smap-pin { border: 0; box-shadow: 0 0 0 3px #ff4fa8, 0 0 0 7px rgba(255, 79, 168, .3), 0 2px 8px rgba(0, 0, 0, .45); }
+.smap-lbl { top: 23px; }
+.smap-thm-h2 { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(127, 127, 127, .25); }
