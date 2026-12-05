@@ -17,7 +17,7 @@ import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureS
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic } from './audio-fx.js?v=1.3.3';
+import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -137,6 +137,7 @@ export function createCalls(X) {
     const fx = await openMic();
     c.fx = fx;
     if (fx.note) X.toast(fx.note);
+    fx.silent.then((s) => { if (s && c.fx === fx && !fx.stopped) X.toast(micHelp('silent')); });   // v1.3.4: er komt niets uit de microfoon
     return fx.stream;
   }
 

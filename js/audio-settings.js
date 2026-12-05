@@ -2,11 +2,11 @@
    Het paneel bij Instellingen -> Spraak & geluid. Alle keuzes worden direct bewaard (in je account, behalve de gekozen microfoon die per toestel is) en gelden meteen in een lopend gesprek,
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je
    de gevoeligheid kunt afstellen voordat je belt. Het testgeluid blijft op je toestel. */
-import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, FX_DEFAULT } from './audio-fx.js?v=1.3.3';
+import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, micHelp, FX_DEFAULT } from './audio-fx.js?v=1.3.4';
 
 export function buildVoiceSettings(h) {
   const sup = fxSupport();
-  let cfg = loadFx(), test = null, stopMeter = null, mics = [];
+  let cfg = loadFx(), test = null, stopMeter = null, mics = [], warn = '';
   const root = h('div', { class: 'fx' });
 
   /* ---- kleine bouwstenen ---- */
@@ -67,6 +67,9 @@ export function buildVoiceSettings(h) {
       testBtn.textContent = 'Test stoppen'; testBtn.classList.add('on');
       loop.hidden = false; loopCb.disabled = fxInUse(); loopCb.checked = false;
       if (test.note) status.textContent = test.note;
+      warn = '';
+      const t0 = test;
+      t0.silent.then((s) => { if (s && test === t0) { warn = micHelp('silent'); status.textContent = warn; } });   // v1.3.4: microfoon geeft niets door
       mics = await listMics(); paint();   // namen zijn nu beschikbaar
       if (!test.pipeline) { status.textContent = 'De meter werkt niet op dit toestel (geen AudioWorklet). Je microfoon zelf werkt wel.'; return; }
       let last = 0;
@@ -79,7 +82,7 @@ export function buildVoiceSettings(h) {
         if (now - last > 250) {
           last = now;
           const load = typeof m.load === 'number' ? ` · audioverwerking ${Math.round(m.load * 100)}% van de audiodraad` : '';
-          status.textContent = (cfg.gate === 'off' ? (m.db > -60 ? 'Geluid wordt doorgegeven.' : 'Stil.') : (m.open ? 'Je stem wordt doorgegeven.' : 'Stil: er gaat niets naar de anderen.')) + load;
+          status.textContent = warn || (cfg.gate === 'off' ? (m.db > -60 ? 'Geluid wordt doorgegeven.' : 'Stil.') : (m.open ? 'Je stem wordt doorgegeven.' : 'Stil: er gaat niets naar de anderen.')) + load;
         }
       });
     } catch (e) {
@@ -134,7 +137,8 @@ export function buildVoiceSettings(h) {
       h('button', { class: 'ghost sm', type: 'button', onclick: () => set({ ...FX_DEFAULT }) }, 'Alles terugzetten')].filter(Boolean));   // replaceChildren zet null om in de tekst "null"
   }
   function micSelect() {
-    const sel = h('select', { class: 'inp fx-mic', 'aria-label': 'Microfoon' }, h('option', { value: '', text: 'Standaardmicrofoon' }),
+    const def = mics.find(m => m.id === 'default');   // v1.3.4: laat zien welke microfoon Windows/je toestel als standaard gebruikt
+    const sel = h('select', { class: 'inp fx-mic', 'aria-label': 'Microfoon' }, h('option', { value: '', text: def ? 'Standaard: ' + def.label : 'Standaardmicrofoon' }),
       mics.filter(m => m.id && m.id !== 'default').map(m => h('option', { value: m.id, text: m.label })));
     sel.value = cfg.device && mics.some(m => m.id === cfg.device) ? cfg.device : '';
     sel.addEventListener('change', () => set({ device: sel.value }, false));

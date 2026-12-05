@@ -73,6 +73,45 @@ export function fxSupport() {
 }
 const needsPipeline = (c) => c.mode === 'ai' || c.gate !== 'off' || c.vol !== 100 || c.hp;
 
+/* ---------- hulp bij een microfoon die niets doet (v1.3.4) ----------
+   Op Windows komt "de microfoon werkt niet" bijna altijd door de privacy-instelling van Windows (desktop-apps mogen de microfoon niet gebruiken),
+   door een ander programma dat de microfoon voor zich alleen houdt, of doordat Windows een verkeerde (of virtuele) microfoon als standaard heeft. */
+const IS_WIN = (() => { try { return window.infinitumDesktop?.platform === 'win32' || /Windows/i.test(navigator.userAgent); } catch { return false; } })();
+const PICK = 'Kies bij Instellingen → Spraak & geluid → Microfoon de microfoon die je echt gebruikt (bijvoorbeeld je headset), en druk op "Microfoon testen".';
+export const micHelp = (kind) => kind === 'busy'
+  ? (IS_WIN ? 'Windows of een ander programma houdt je microfoon bezet of blokkeert hem. Sluit programma\'s die de microfoon gebruiken, en kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan. ' + PICK
+    : 'Een ander programma houdt je microfoon bezet, of je toestel blokkeert hem. Sluit programma\'s die de microfoon gebruiken en probeer het opnieuw. ' + PICK)
+  : (IS_WIN ? 'Je microfoon geeft geen enkel geluid door. Kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan, en of de microfoon niet gedempt is. ' + PICK
+    : 'Je microfoon geeft geen enkel geluid door. Kijk of hij niet gedempt is. ' + PICK);
+// microfoonnamen netjes: Chrome/Electron zet op Windows de USB-code van het apparaat erachter, bijv. "Headset (USB Audio) (046d:0a8f)"
+export const micName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/gi, '').replace(/^(default|standaard|communications|communicatie)\s*-\s*/i, '').trim();
+/* Komt er de eerste seconden helemaal niets uit de microfoon (alleen nullen, dus ook geen ruis), dan is hij geblokkeerd, gedempt of de verkeerde.
+   Een gewone stille kamer geeft altijd een beetje ruis, dus dat telt niet als stil. -> Promise<boolean> */
+function watchSilence(S) {
+  return new Promise((done) => {
+    const AC = window.AudioContext || window.webkitAudioContext, tr = S.raw.getAudioTracks()[0];
+    if (!AC || !tr) return done(false);
+    if (tr.readyState === 'ended') return done(true);
+    let ac = null, iv = 0, heard = false, runMs = 0;
+    const end = (v) => { clearInterval(iv); try { ac?.close(); } catch {} done(v); };
+    try {
+      ac = new AC();
+      const src = ac.createMediaStreamSource(new MediaStream([tr])), an = ac.createAnalyser();
+      an.fftSize = 2048; src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      ac.resume().catch(() => {});
+      iv = setInterval(() => {
+        if (S.stopped || tr.readyState === 'ended') return end(!S.stopped);
+        if (ac.state !== 'running') return;   // (een audio-context die nog niet loopt geeft ook nullen: niet meetellen)
+        an.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) if (buf[i] !== 0) { heard = true; break; }
+        if (heard) return end(false);
+        if ((runMs += 250) >= 4000) end(true);
+      }, 250);
+    } catch { end(false); }
+  });
+}
+
 /* ---------- microfoon openen ---------- */
 async function getMic(c) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Deze browser kan niet bellen (geen microfoon-ondersteuning).');
@@ -86,8 +125,10 @@ async function getMic(c) {
       try { return await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (e2) { e = e2; }
     }
     const nm = e && e.name;
-    throw new Error(nm === 'NotAllowedError' || nm === 'SecurityError' ? 'Geen toegang tot je microfoon. Sta de microfoon toe in je browser- of telefooninstellingen.'
-      : nm === 'NotFoundError' ? 'Er is geen microfoon gevonden.' : 'De microfoon kon niet worden gestart.');
+    throw new Error(nm === 'NotAllowedError' || nm === 'SecurityError' ? (IS_WIN && window.infinitumDesktop ? 'Geen toegang tot je microfoon. ' + micHelp('busy') : 'Geen toegang tot je microfoon. Sta de microfoon toe in je browser- of telefooninstellingen.')
+      : nm === 'NotFoundError' ? 'Er is geen microfoon gevonden. Sluit er een aan, of kijk of Windows/je toestel hem ziet.'
+      : nm === 'NotReadableError' || nm === 'AbortError' ? 'De microfoon kon niet worden gestart. ' + micHelp('busy')
+      : 'De microfoon kon niet worden gestart (' + (nm || 'onbekende fout') + '). ' + PICK);
   }
 }
 const track = (s) => s.getAudioTracks()[0];
@@ -222,6 +263,7 @@ export async function openMic(cfg0, opts = {}) {
     try { S.stream.getTracks().forEach(t => t.stop()); } catch {}
   };
   S.pipelineFailed = want && !S.pipeline;
+  S.silent = watchSilence(S);   // v1.3.4: true = er komt helemaal niets uit de microfoon (zie micHelp)
   live.add(S);
   return S;
 }
@@ -292,6 +334,6 @@ export const fxInUse = () => [...live].some(s => !s.test);
 export async function listMics() {
   try {
     const all = await navigator.mediaDevices.enumerateDevices();
-    return all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, label: d.label || ('Microfoon ' + (i + 1)) }));
+    return all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, label: micName(d.label) || ('Microfoon ' + (i + 1)) }));   // v1.3.4: zonder USB-codes
   } catch { return []; }
 }
