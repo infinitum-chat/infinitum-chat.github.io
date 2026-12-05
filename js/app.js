@@ -680,6 +680,7 @@ function teardown() {
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SHOP.data = null; schemeSet(null);   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -3533,7 +3534,8 @@ function applyAppearance() {
   let bg = bgAllowed(CFG.bg) && (CFG.bg !== 'custom' || CFG.customBg) ? CFG.bg : 'cosmos';
   if (bg === 'custom') r.style.setProperty('--bg-custom', `url("${CFG.customBg}")`); else r.style.removeProperty('--bg-custom');
   r.dataset.bg = bg;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#eef0ff' : '#050816');
+  const sch = applyScheme();   // Sparks stap 11: een kleurenschema uit de shop gaat boven het gewone thema
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', sch ? sch.vars['--sch-base'] : theme === 'light' ? '#eef0ff' : '#050816');
 }
 lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
 
@@ -3548,7 +3550,7 @@ function perfSlow() {
     !!(navigator.deviceMemory && navigator.deviceMemory <= 4) || !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
 }
 const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
-function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; }
+function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
 function setPerfPref(v) { CFG.perf = v; saveSet(); applyPerf(); }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyPerf);
 applyPerf();
@@ -3990,7 +3992,8 @@ function renderSettings() {
         h('p', { class: 'sub', text: 'Deze instellingen worden bij je account bewaard en gelden op al je apparaten.' }))),
     empty,
     sec('weergave', 'Weergave',
-      item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns)),
+      item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns),
+        SCH.uid && SCH.uid === S.me?.uid ? h('p', { class: 'hint', text: `Je gebruikt nu het kleurenschema “${SCH.name}” uit de Sparks-shop. Dat gaat voor op het thema en de achtergrond hier; leg het af in Sparks → Inventory om deze weer te gebruiken.` }) : null),
       item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
       item('achtergrond eigen upload plus prime meer ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs),
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
@@ -7115,6 +7118,7 @@ const sparksBalance = (d) => Math.max(0, Math.floor(Number(d?.sparks_balance) ||
 async function sparksStart() {
   if (!S.me) return;
   sparksOnline(); callQuestStart();
+  shopLoad();   // v1.3.4 (Sparks stap 11): je kleurenschema staat in je inventory; zo is het op elk apparaat meteen hetzelfde
   const ref = doc(db, 'sparks', S.me.uid);
   try {
     SPK.last = Date.now();
@@ -7434,7 +7438,10 @@ async function shopLoad() {
   if (!spaPb() || !S.me || SHOP.loading) return;
   SHOP.loading = true;
   try { shopSet(await pbCall('/api/shop', { action: 'list' })); SHOP.err = ''; }
-  catch (e) { SHOP.err = e?.status === 404 ? 'De shop staat nog niet op de server (server-update Sparks stap 9 nodig).' : (e?.message || 'De shop laden mislukt.'); }
+  catch (e) {
+    SHOP.err = e?.status === 404 ? 'De shop staat nog niet op de server (server-update Sparks stap 9 nodig).' : (e?.message || 'De shop laden mislukt.');
+    if ((e?.status === 403 || e?.status === 404) && SCH.uid) schemeSet(null);   // geen Sparks (meer) voor jou: dan ook geen schema; zonder verbinding blijft het bewaarde staan
+  }
   SHOP.loading = false;
   shopPaint();
 }
@@ -7443,6 +7450,9 @@ function shopSet(d) {
   SHOP.data = d;
   if (QST.data && Number.isFinite(d?.balance)) QST.data.balance = d.balance;   // het saldo bij Quests loopt mee
   if (d.cosmetics && S.me && PROF[S.me.uid]) { PROF[S.me.uid].cosmetics = d.cosmetics; refreshAvatars(); }   // stap 10: wat je uitrustte meteen op je eigen profiel
+  const sch = d.owned.find(x => x.category === 'site_theme' && x.equipped) || null;   // stap 11: jouw kleurenschema (alleen voor jou)
+  const mine = SCH.uid && SCH.uid === S.me?.uid;
+  if (schKey(sch) !== (mine ? schKey(SCH) : '') || (SCH.uid && !mine)) schemeSet(sch);   // alleen als er iets veranderde (of de bewaarde kopie van een ander account is)
 }
 // kopen, uitrusten of afleggen; het antwoord is de hele nieuwe stand (items, inventory, saldo)
 async function shopAct(action, item) {
@@ -7497,7 +7507,7 @@ function openShopPreview(it) {
       it.description ? h('p', { class: 'sub', text: it.description }) : null,
       h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }),
         h('small', { text: st.owned ? ' · Dit item zit al in je inventory.' : st.can ? ' · Saldo daarna: ' + spaSparks(bal - it.price) : ' · ' + st.why })),
-      h('p', { class: 'hint', text: 'Alles in de shop is cosmetisch: het geeft geen voordeel in de app. Wat dit item doet, komt er in een volgende update bij; je kunt het nu al kopen en uitrusten.' })),
+      h('p', { class: 'hint', text: 'Alles in de shop is cosmetisch: het geeft geen voordeel in de app. ' + (FX_WHAT[it.category] || 'Wat dit item doet, komt er in een volgende update bij; je kunt het nu al kopen en uitrusten.') })),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: st.can ? 'Annuleren' : 'Sluiten' }), go));
 }
 
@@ -7779,15 +7789,99 @@ function ptMini(data, big) {
   return applyProfileTheme(card, t);
 }
 
+/* ---------- stap 11: kleurenschema's voor de app ----------
+   Effect-data: { modus (donker|licht), achtergrond, achtergrond2 (verloop, mag weg), hoek (0-360), paneel, tekst, accent, accent2 }
+   Alleen jij ziet je schema: het staat als uitgerust item in jouw inventory (op de server, dus op al je apparaten gelijk) en komt nergens anders terecht.
+   De kleuren gaan als CSS-variabelen op <html> (styles.css: --text, --panel, --p-rgb, --sf-rgb, --bg-rgb, enz.); "licht" zet ook data-theme=light,
+   zodat de bestaande regels voor de lichte modus meedoen. Een kopie in localStorage zorgt dat web.html het bij het opstarten meteen toepast (geen flits). */
+const SCH_CACHE = 'infinitum-scheme';
+const SCH = (() => { try { const c = JSON.parse(localStorage.getItem(SCH_CACHE) || 'null'); if (c && typeof c.uid === 'string') return { uid: c.uid, id: c.id || '', name: c.name || '', data: c.data }; } catch {} return { uid: '', id: '', name: '', data: null }; })();
+const schKey = (x) => x ? (x.id || '') + JSON.stringify(x.data || null) : '';
+const fxRgbStr = (hex) => fxRgb(hex).join(' ');
+// een kleur net zo lang naar `toward` schuiven tot hij genoeg contrast heeft met alle achtergronden
+function fxEnsure(c, bgs, min, toward) {
+  for (let t = 0; t <= 1.001; t += .1) { const x = t ? fxMix(c, toward, t) : c; if (Math.min(...bgs.map(b => fxContrast(x, b))) >= min) return x; }
+  return toward;
+}
+function schClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  const bg1 = fxHex(d.achtergrond, ''); if (!bg1) return null;
+  const bg2 = fxHex(d.achtergrond2, bg1), angle = Math.round(fxNum(d.hoek, 0, 360, 160)), mid = fxMix(bg1, bg2, .5);
+  const wantLight = d.modus === 'licht' ? true : d.modus === 'donker' ? false : fxLum(mid) > .4;
+  const panel = fxHex(d.paneel, fxMix(mid, wantLight ? '#ffffff' : '#000000', wantLight ? .75 : .45));
+  const light = fxLum(panel) > .4;   // de werkelijke modus volgt het paneel (daar staat bijna alle tekst op)
+  // panelen zijn doorschijnend: tekst moet leesbaar zijn op het paneel zelf én op het paneel boven beide kanten van de achtergrond
+  const surf = [panel, fxMix(bg1, panel, .72), fxMix(bg2, panel, .72)];
+  const text = fxReadable(fxHex(d.tekst, ''), surf);
+  const muted = fxEnsure(fxMix(text, panel, .42), surf, 4.5, text);
+  const far = light ? '#000000' : '#ffffff';
+  const p = fxEnsure(fxHex(d.accent, light ? '#5b3fd6' : '#7c5cff'), surf, 3, far);
+  const k = fxEnsure(fxHex(d.accent2, p), surf, 3, far);
+  const g1 = fxMix(p, '#000000', .14), g3 = fxMix(p, k, .65);
+  const onP = fxReadable('', [g1, p, g3, k]);
+  const deep = light ? fxMix(panel, '#ffffff', .55) : fxMix(fxMix(bg1, panel, .3), '#000000', .55);
+  const tx = fxRgbStr(text), perf = document.documentElement.dataset.perf === '1';
+  return { light, base: bg1, bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, vars: {
+    '--text': text, '--muted': muted, '--p': p, '--k': k, '--p-rgb': fxRgbStr(p), '--k-rgb': fxRgbStr(k),
+    '--g1': g1, '--g2': p, '--g3': g3, '--on-p': onP,
+    '--panel': `rgb(${fxRgbStr(panel)} / ${perf ? .95 : light ? .76 : .74})`, '--sf-rgb': fxRgbStr(panel), '--bg-rgb': fxRgbStr(deep),
+    '--line': `rgb(${tx} / ${light ? .15 : .1})`, '--soft': `rgb(${tx} / .06)`, '--soft-h': `rgb(${tx} / .12)`,
+    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1 } };
+}
+const SCH_VARS = ['--text', '--muted', '--p', '--k', '--p-rgb', '--k-rgb', '--g1', '--g2', '--g3', '--on-p', '--panel', '--sf-rgb', '--bg-rgb', '--line', '--soft', '--soft-h', '--field', '--ring', '--sch-bg', '--sch-base'];
+// zet het schema van de ingelogde gebruiker op de pagina (of haalt het weg); aangeroepen vanuit applyAppearance, dus na het gewone thema
+function applyScheme() {
+  const r = document.documentElement;
+  // nog niet ingelogd (opstarten): de bewaarde kopie houden; uitloggen wist hem (teardown), een ander account past niet
+  const t = BACKEND === 'pocketbase' && SCH.uid && (!S.me || SCH.uid === S.me.uid) ? schClean(SCH.data) : null;
+  for (const k of SCH_VARS) r.style.removeProperty(k);
+  if (!t) { delete r.dataset.scheme; return null; }
+  for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
+  r.dataset.scheme = '1';
+  r.dataset.theme = t.light ? 'light' : 'dark';
+  return t;
+}
+// het uitgeruste schema uit de shop-gegevens (null = geen); onthouden voor de volgende keer opstarten
+function schemeSet(item) {
+  const uid = S.me?.uid || '';
+  SCH.uid = item ? uid : ''; SCH.id = item?.id || ''; SCH.name = item?.name || ''; SCH.data = item?.data || null;
+  const t = item ? schClean(item.data) : null;
+  try { if (t) localStorage.setItem(SCH_CACHE, JSON.stringify({ uid, id: SCH.id, name: SCH.name, data: SCH.data, vars: t.vars, light: t.light })); else localStorage.removeItem(SCH_CACHE); } catch {}
+  applyAppearance();
+}
+// mini-voorbeeld van de app met het schema (shop, inventory, beheer)
+function schMini(data, big) {
+  const t = schClean(data);
+  const line = (w, on) => h('i', { class: 'sch-ln' + (on ? ' on' : ''), style: `width:${w}%` });
+  const el = h('div', { class: 'sch-mini' + (big ? ' big' : '') },
+    h('div', { class: 'sch-side' }, h('div', { class: 'sch-me' }, h('i', { class: 'sch-av' }), line(60)), line(80, true), line(66), line(74)),
+    h('div', { class: 'sch-main' },
+      h('div', { class: 'sch-top' }, h('b', { text: '# algemeen' })),
+      h('div', { class: 'sch-msg' }, h('span', { text: 'Hoi! 👋' })),
+      h('div', { class: 'sch-msg mine' }, h('span', { text: 'Mooie kleuren' })),
+      h('div', { class: 'sch-bar' }, h('i', { class: 'sch-inp', text: 'Bericht…' }), h('span', { class: 'sch-btn', text: 'Stuur' }))));
+  if (!t) { el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige schema-data' })); return el; }
+  for (const [k, v] of Object.entries(t.vars)) el.style.setProperty(k, v);
+  el.classList.toggle('light', t.light);
+  return el;
+}
+
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
-  profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' }
+  profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' },
+  site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' }
 };
 const FX_HELP = {
-  profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.'
+  profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
+  site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big) };
+// wat een item doet als je het uitrust (in het voorbeeld in de shop)
+const FX_WHAT = {
+  profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
+  site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.'
+};
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big) };
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
    Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }
