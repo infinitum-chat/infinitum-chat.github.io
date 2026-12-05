@@ -3604,3 +3604,8 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .smap-mk.sel .smap-pin { border: 0; box-shadow: 0 0 0 3px #ff4fa8, 0 0 0 7px rgba(255, 79, 168, .3), 0 2px 8px rgba(0, 0, 0, .45); }
 .smap-lbl { top: 23px; }
 .smap-thm-h2 { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(127, 127, 127, .25); }
+/* pb120: jezelf aanklikken op de kaart (snelle knoppen) en Bekijken bij een Kaart-melding */
+.smap-pin.me { cursor: pointer; }
+.map-me-card .map-sel-t small + small { margin-top: 1px; }
+.map-me-card > .map-err { flex: 1 1 100%; margin: 0; }
+.nt-acts { display: flex; gap: 8px; margin-top: 8px; }
