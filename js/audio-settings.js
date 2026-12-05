@@ -2,7 +2,7 @@
    Het paneel bij Instellingen -> Spraak & geluid. Alle keuzes worden direct bewaard (in je account, behalve de gekozen microfoon die per toestel is) en gelden meteen in een lopend gesprek,
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je
    de gevoeligheid kunt afstellen voordat je belt. Het testgeluid blijft op je toestel. */
-import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, micHelp, probeMics, probeReport, FX_DEFAULT } from './audio-fx.js?v=1.3.4';
+import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, micHelp, probeMics, probeReport, COMPAT, FX_DEFAULT } from './audio-fx.js?v=1.3.4';
 
 export function buildVoiceSettings(h) {
   const sup = fxSupport();
@@ -153,12 +153,16 @@ export function buildVoiceSettings(h) {
     probeStatus.textContent = 'Praat of tik nu een paar seconden op je microfoon…';
     const p = await probeMics(cfg, (name, i, n) => { probeStatus.textContent = `Praat of tik op je microfoon… (${i}/${n}) ${name}`; });
     if (!root.isConnected) return;
+    if (p.fix) { await set({ ...(p.fix.device !== undefined ? { device: p.fix.device } : {}), ...(p.fix.compat !== undefined ? { compat: p.fix.compat } : {}) }, false); cfg = loadFx(); }   // gevonden: meteen toepassen
     probe = p; mics = await listMics(); paint();
   }
   function probeBox() {
     const intro = h('p', { class: 'hint fx-hint', text: 'Werkt je microfoon niet in Infinitum, maar wel in andere apps? Druk op "Zoek mijn microfoon" en blijf praten. Infinitum luistert dan even naar elke microfoon en laat zien welke geluid geeft.' });
     const btn = h('button', { class: 'ghost sm', type: 'button', disabled: probe === 'busy', onclick: runProbe }, probe === 'busy' ? 'Bezig met luisteren…' : 'Zoek mijn microfoon');
-    if (!probe) return h('div', { class: 'fx-probe' }, intro, btn);
+    const off = (cfg.compat || '').split(',').filter(k => COMPAT[k]);
+    const compatNote = off.length && probe !== 'busy' ? h('p', { class: 'hint fx-hint' }, 'Voor deze microfoon staat op dit toestel uit: ' + off.map(k => COMPAT[k]).join(', ') + '. ',
+      h('button', { class: 'fx-link', type: 'button', onclick: () => set({ compat: '' }) }, 'Weer aanzetten')) : null;
+    if (!probe) return h('div', { class: 'fx-probe' }, intro, compatNote, btn);
     if (probe === 'busy') return h('div', { class: 'fx-probe' }, intro, btn, probeStatus);
     const ok = (r) => !r.err && !r.zero && r.peak != null && r.peak > -70;
     const best = probe.list.filter(ok).sort((a, b) => b.peak - a.peak)[0];
@@ -168,10 +172,10 @@ export function buildVoiceSettings(h) {
     const rows = probe.list.map((r) => h('div', { class: 'fx-probe-row' + (ok(r) ? ' ok' : '') },
       h('span', { class: 'fx-probe-l' }, h('b', { text: r.label + (r.def ? ' (standaard)' : '') }), h('small', { text: say(r) + (r === best ? ' · het luidst' : '') })),
       ok(r) && r.id !== cur ? h('button', { class: 'ghost sm', type: 'button', onclick: () => { set({ device: r.id }); } }, 'Gebruik deze') : r.id === cur ? h('small', { text: 'gekozen' }) : null));
-    const c = probe.chain;
-    const chainTxt = !c ? '' : c.err ? 'Zoals in een gesprek lukt het niet: ' + c.err
-      : c.zero || c.peak == null || c.peak <= -70 ? 'Zoals in een gesprek komt er niets door.' + (best ? ' Kies hierboven "' + best.label + '" en probeer het opnieuw.' : ' Probeer "Ruisonderdrukking: Uit" en "Echo-onderdrukking" uit, en zoek opnieuw.')
-      : 'Zoals in een gesprek komt je geluid goed door.';
+    const c = probe.chain, f = probe.fix;
+    const chainTxt = !c ? '' : f ? 'Opgelost: zoals in een gesprek kwam er niets door. Infinitum gebruikt nu "' + f.label + '"' + (f.off.length ? ', zonder ' + f.off.join(', ') : '') + ' (alleen op dit toestel). Druk op "Microfoon testen" of bel om het te proberen.'
+      : c.ok ? 'Zoals in een gesprek komt je geluid goed door.'
+      : 'Zoals in een gesprek komt er niets door, ook niet met minder geluidsverwerking. Druk op "Gegevens kopiëren" en stuur het verslag door.';
     const copyBtn = h('button', { class: 'ghost sm', type: 'button', onclick: async () => {
       const txt = probeReport(probe);
       try { await navigator.clipboard.writeText(txt); copyBtn.textContent = 'Gekopieerd'; }
@@ -181,7 +185,8 @@ export function buildVoiceSettings(h) {
       probe.err ? h('p', { class: 'hint fx-hint', text: 'De microfoon kon niet worden geopend (' + probe.err + '). ' + micHelp('busy') }) : null,
       !probe.err && !probe.list.length ? h('p', { class: 'hint fx-hint', text: 'Er is geen microfoon gevonden.' }) : null,
       ...rows,
-      chainTxt ? h('p', { class: 'hint fx-hint', text: chainTxt }) : null,
+      compatNote,
+      chainTxt ? h('p', { class: 'hint fx-hint' + (f ? ' fx-fixed' : ''), text: chainTxt }) : null,
       !probe.err && probe.list.length && !best ? h('p', { class: 'hint fx-hint', text: micHelp('silent') }) : null,
       h('div', { class: 'fx-test-row' }, btn, copyBtn),
       h('p', { class: 'hint fx-hint', text: 'Werkt het nog steeds niet? Druk op "Gegevens kopiëren" en stuur het in een chat naar de beheerder. Er staan geen opnames in, alleen de namen van je microfoons en hun niveau.' }));
