@@ -6320,7 +6320,7 @@ function mapSlippy() {
       c.node.classList.toggle('at-l', g.x < 130); c.node.classList.toggle('at-r', g.x > w - 130);
     }
     for (const [k, c] of clusters) if (!keep.has(k)) { c.node.remove(); clusters.delete(k); }
-    if (openKey && !clusters.has(openKey)) openKey = '';   // het groepje viel uit elkaar (ingezoomd): dicht
+    if (openKey && !clusters.has(openKey) && !fly && !zt) openKey = '';   // het groepje viel uit elkaar (ingezoomd): dicht (niet tijdens het inzoomen erheen)
     for (const [k, c] of clusters) c.node.classList.toggle('open', k === openKey);
     for (const pl of places) {
       const p = proj(pl.lat, pl.lng, z), r = Math.max(7, Math.min(2000, pl.radius / mPerPx(pl.lat, z)));   // ook ver uitgezoomd nog een rondje dat je ziet
@@ -6406,9 +6406,10 @@ function mapSlippy() {
     let k = MAXZ - 1;
     for (; k > MINZ; k--) { const [bw, bh] = span(k); if (bw <= w - 110 && bh <= ht - 110) break; }
     const [bw, bh] = span(k), cur = zt ? zt.target : z;
-    if (Math.hypot(bw, bh) < CL_R || k <= cur + 0.01) { openKey = key; kick(); return; }   // ook diep ingezoomd nog op elkaar: dezelfde plek
     const ps = list.map(m => proj(m.lat, m.lng, k)), xs = ps.map(q => q.x), ys = ps.map(q => q.y);
     const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k);
+    if (Math.hypot(bw, bh) < CL_R) { openKey = key; flyTo(u.lat, u.lng, Math.max(Math.round(cur), k)); return; }   // pb126: op dezelfde plek: inzoomen op ze én het lijstje
+    if (k <= cur + 0.01) { openKey = key; kick(); return; }
     openKey = ''; flyTo(u.lat, u.lng, k);
   }
   const clHash = (id) => { let x = 0; for (const ch of String(id)) x = (x * 31 + ch.charCodeAt(0)) | 0; return x; };   // vaste "willekeurige" volgorde: springt niet bij elke verversing
