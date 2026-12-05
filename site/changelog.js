@@ -1,6 +1,15 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.0.0', title: 'Infinitum 2.0.0', items: [
+    { tag: 'verbeterd', t: 'De kaart scrolt en zoomt nu vloeiend, zonder flitsen.' },
+    { tag: 'verbeterd', t: 'Delen, Locatie, Plaatsen en Meldingen op de kaart hebben tabjes bovenaan, zodat je sneller vindt wat je zoekt.' },
+    { tag: 'nieuw', t: 'Klik op een vriend en de kaart zoomt naar hem in; één tik op een leeg stuk kaart haalt de keuze weg. Route opent op de computer Google Maps.' },
+    { tag: 'nieuw', t: 'Klik op jezelf op de kaart voor snelle instellingen: bijwerken, wie je ziet, verversen, wissen of stoppen.' },
+    { tag: 'nieuw', t: 'Mensen op dezelfde plek staan samen in een groepje (3 foto\'s en een plus). Klik erop voor een lijstje met namen.' },
+    { tag: 'nieuw', t: 'Kaartmeldingen hebben een eigen categorie, met een knop Bekijken die naar die vriend inzoomt.' },
+    { tag: 'verbeterd', t: 'De oranje cirkels van plaatsen zie je alleen bij Plaatsen, of zet ze aan onder Weergave.' },
+  ] },
   { v: 'v1.3.4', title: 'Infinitum 1.3.4', items: [
     { tag: 'nieuw', t: 'DJ-set in een spraakkanaal: draai muziek voor iedereen in het kanaal, in stereo en hoge kwaliteit. Wie erbij komt, staat eerst met de microfoon uit (publiek) en hoort de set meteen; met de schuif zet je de set harder of zachter, of even uit.' },
     { tag: 'nieuw', t: 'De knop "DJ-set" verschijnt vanzelf als rekordbox open staat (in de Mac-desktopapp 1.1.15 of nieuwer, macOS 14.2 of nieuwer). Er is niets te kiezen: het geluid komt automatisch uit rekordbox, zonder BlackHole of Loopback. Zonder rekordbox zie je nergens DJ-knoppen.' },
