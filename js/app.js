@@ -6407,11 +6407,11 @@ function mapSlippy() {
     const names = list.map(m => m.me ? 'Jij' : (m.who || m.name));
     const btn = h('button', { class: 'smap-cl-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': n + ' mensen hier: ' + names.join(', ') + '. Klik om ze te zien.', title: names.join(', '),
       onclick: () => { if (moved > 6) return; openKey = openKey === key ? '' : key; kick(); } },
-      ...faces.map(m => h('span', { class: 'smap-cl-av' + (m.me ? ' me' : '') + (m.id === selId ? ' sel' : '') }, m.el.cloneNode(true))),
+      ...faces.map(m => h('span', { class: 'smap-cl-av' + (m.me ? ' you' : '') + (m.id === selId ? ' sel' : '') }, m.el.cloneNode(true))),
       n > 3 ? h('span', { class: 'smap-cl-more', text: '+' + (n - 3), 'aria-hidden': 'true' }) : null);
     const pop = h('div', { class: 'smap-cl-pop', role: 'list' }, ...list.map(m => h('button', { class: 'smap-cl-it' + (m.id === selId ? ' sel' : ''), type: 'button', role: 'listitem',
       onclick: () => { openKey = ''; kick(); if (onPick) onPick(m.id); } },
-      h('span', { class: 'smap-cl-av' + (m.me ? ' me' : '') }, m.el.cloneNode(true)),
+      h('span', { class: 'smap-cl-av' + (m.me ? ' you' : '') }, m.el.cloneNode(true)),
       h('span', { class: 'smap-cl-t' }, h('b', { text: m.me ? 'Jij' : (m.who || m.name) }), m.place ? h('small', { text: 'bij ' + m.place }) : m.me ? h('small', { text: 'snelle instellingen' }) : null))));
     const node = h('div', { class: 'smap-mk smap-cl' + (sel ? ' sel' : '') }, btn,
       h('span', { class: 'smap-lbl', text: n <= 3 ? names.join(', ') : n + ' mensen' }), pop);

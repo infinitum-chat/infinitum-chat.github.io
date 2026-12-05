@@ -3621,7 +3621,7 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .smap-cl-av { position: relative; flex: none; width: 34px; height: 34px; border-radius: 30%; overflow: hidden; box-shadow: 0 0 0 2px rgba(15, 18, 30, .95); }
 .smap-cl-btn .smap-cl-av + .smap-cl-av { margin-left: -12px; }
 .smap-cl-av .avatar { width: 100%; height: 100%; font-size: 14px; }
-.smap-cl-btn .smap-cl-av.me { box-shadow: 0 0 0 2px #5a78ff; }
+.smap-cl-btn .smap-cl-av.you { box-shadow: 0 0 0 2px #5a78ff; }
 .smap-cl-more { flex: none; min-width: 34px; height: 34px; margin-left: -8px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 30%; background: var(--p); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 0 0 2px rgba(15, 18, 30, .95); }
 .smap-cl .smap-lbl { top: 24px; max-width: 170px; }
 .smap-cl.open .smap-lbl { display: none; }
