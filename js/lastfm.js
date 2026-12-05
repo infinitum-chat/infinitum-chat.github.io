@@ -496,6 +496,7 @@ export function createLastfm(X) {
       artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
     card.addEventListener('click', e => { e.stopPropagation(); openMenu(card, a, onOpen); });
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openMenu(card, a, onOpen); } });
+    if (uid && X.skinTrack) X.skinTrack(card, uid, a);   // Sparks stap 14: muziekstatus-skin van deze persoon (app.js)
     return card;
   }
   // blok in het profielvenster
@@ -558,6 +559,7 @@ export function createLastfm(X) {
     if (!a) { if (el._pop) closePop(el); el.title = ''; el.removeAttribute('aria-label'); return; }
     const t = `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}`;
     el.title = t; el.setAttribute('aria-label', t);
+    if (X.skinCm) X.skinCm(el, el.dataset.uid);   // Sparks stap 14: het nootje in de kleuren van de skin
     if (el._pop) openPop(el, false);   // nieuw nummer: pop-up bijwerken
     placeCm(el);
   }
@@ -732,5 +734,5 @@ export function createLastfm(X) {
     document.body.append(card);
   }
 
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup };
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel };   // openPanel: ook voor de Sparks-badge (stap 16)
 }

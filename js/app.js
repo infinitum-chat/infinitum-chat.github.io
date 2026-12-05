@@ -210,7 +210,13 @@ function avatar(id, name, size = 40, isUser = false, plain = false) {
 let avRaf = 0;
 function refreshAvatars() {
   cancelAnimationFrame(avRaf);
-  avRaf = requestAnimationFrame(() => document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar));
+  avRaf = requestAnimationFrame(() => {
+    document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar);
+    document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
+    document.querySelectorAll('.pf-track[data-ms]').forEach((c) => skinTrack(c, c.dataset.ms));   // stap 14: muziekstatus-skins
+    document.querySelectorAll('.cm[data-uid]').forEach((c) => skinCm(c, c.dataset.uid));
+    document.querySelectorAll('b[data-sa]').forEach((c) => saName(c, c.dataset.sa));   // stap 15: sidebar-animaties
+  });
 }
 function loadProfiles(uids) {
   for (const u of new Set(uids)) {
@@ -608,6 +614,7 @@ function startListeners() {
   // Sparks-schakelaar: config/sparks { modOnly } (standaard true = alleen moderators; false = iedereen)
   S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
     SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    SPK.badge = s.exists() ? s.data().badge !== false : true;   // Sparks stap 16
     renderTabs();
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     SPK.subs.forEach(f => f());
@@ -680,7 +687,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   SHOP.data = null; schemeSet(null);   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
@@ -803,6 +810,8 @@ function pinMenu(item, f) {
   item.addEventListener('touchcancel', cancel, { passive: true });
 }
 
+// de naam in de chatlijst, met de sidebar-animatie van die persoon (Sparks stap 15)
+function saNameEl(name, uid) { const b = h('b', { text: name }); saName(b, uid); return b; }
 function fillSidebar(list, foot) {
   if (S.tab === 'servers') { fillServerSidebar(list, foot); return; }
 
@@ -823,7 +832,7 @@ function fillSidebar(list, foot) {
       onclick: () => { S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
     },
       dotted(otherId(f), otherName(f), 42),
-      h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview })),
+      h('span', { class: 'item-text' }, saNameEl(otherName(f), otherId(f)), h('small', { text: preview })),
       STK.chip(f.id, otherId(f)),
       unreadBadge(f.id),
       h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
@@ -1398,12 +1407,14 @@ function renderMessages(msgs) {
     }
     const eo = !m.invite && !m.image ? emojiOnlyCount(m.text) : 0;
     const media = (m.invite ? ' is-invite has-media' : m.image ? ' has-media' : '') + (eo ? (eo <= 3 ? ' emoji-only' : ' emoji-only emoji-many') : '');
+    const bub = h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null);
+    if (!media) { bub.dataset.bub = m.uid; paintBubble(bub); }   // Sparks stap 13: de chatwolk-achtergrond van de afzender (niet bij foto's, uitnodigingen en losse emoji)
     list.append(h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}${pinged ? ' mention-me mk-' + pinged : ''}${fresh}`, 'data-mid': m.id, 'data-ts': d.getTime() },
       !mine && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, uname, 34, true)),
       h('div', { class: 'msg-body' },
         !grouped && h('div', { class: 'meta' }, !mine && h('b', { text: uname, style: srv ? roleColorStyle(srv, m.uid) : null }), srv ? rankTag(srv, m.uid) : null, h('time', { text: tf.format(d) })),
         h('div', { class: 'bwrap' },
-          h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+          bub,
           h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
             onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
@@ -3537,6 +3548,7 @@ function applyAppearance() {
   r.dataset.bg = bg;
   const sch = applyScheme();   // Sparks stap 11: een kleurenschema uit de shop gaat boven het gewone thema
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', sch ? sch.vars['--sch-base'] : theme === 'light' ? '#eef0ff' : '#050816');
+  refreshAvatars();   // Sparks stap 13+: de leesbare tekstkleur op wolkjes en namen hangt af van het thema of schema
 }
 lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
 
@@ -4343,6 +4355,8 @@ function badgeChips(uid, prof) {
   if (mus) out.push(mus);
   const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
   if (stk) out.push(stk);
+  const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
+  if (sb) out.push(sb);
   return out;
 }
 
@@ -6988,32 +7002,41 @@ function buildMapAdmin() {
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
    Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
    Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
-const SPK = { last: 0, modOnly: true, subs: new Set() };
+const SPK = { last: 0, modOnly: true, badge: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
 function buildSparksAdmin() {
   const box = h('div', { class: 'panel' });
   let saving = false;
+  // config/sparks wordt in zijn geheel geschreven: beide schakelaars gaan altijd samen mee
+  const save = async (patch, msg) => {
+    if (saving) return;
+    saving = true; paint();
+    try {
+      await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
+      toast(msg);
+    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+    saving = false; paint();
+  };
   const paint = () => {
-    const everyone = SPK.modOnly === false;
+    const everyone = SPK.modOnly === false, badge = SPK.badge !== false;
     const cb = h('input', { type: 'checkbox' });
     cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'sparks'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint();
-    });
+    cb.addEventListener('change', () => save({ modOnly: !cb.checked }, cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.'));
+    const cb2 = h('input', { type: 'checkbox' });   // Sparks stap 16
+    cb2.checked = badge; cb2.disabled = saving;
+    cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
       h('label', { class: 'up-check rs-opt' }, cb,
         h('span', { class: 'item-text' },
           h('b', { text: 'Sparks tonen aan iedereen' }),
-          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' }))));
+          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' }))),
+      h('label', { class: 'up-check rs-opt' }, cb2,
+        h('span', { class: 'item-text' },
+          h('b', { text: 'Sparks-badge op profielen tonen' }),
+          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' }))));
   };
   SPK.subs.add(paint);
   paint();
@@ -7917,25 +7940,281 @@ function bdMini(data, big) {
   return el;
 }
 
+/* ---------- stap 13: chatwolk-achtergrond ----------
+   Effect-data: { kleur, kleur2 (verloop, mag weg), hoek (0-360) }
+   Staat (door de server gezet) in users.cosmetics.chat_bubble en geldt voor jouw berichten in DM's en servers (niet voor foto's, uitnodigingen en losse emoji).
+   - Jij ziet je eigen wolkjes volledig in de kleur, met een tekstkleur die er leesbaar op is (wit of donker).
+   - Anderen zien dezelfde kleur als doorzichtige laag (CB_ALPHA) over hun eigen gewone wolkje, zodat hun thema of kleurenschema heel blijft;
+     de tekst blijft hun eigen tekstkleur, tenzij die er niet goed genoeg op te lezen is. */
+const CB_ALPHA = .26;
+const CB_MEMO = new WeakMap();
+function cbClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (CB_MEMO.has(d)) return CB_MEMO.get(d);
+  const c1 = fxHex(d.kleur, '');
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)) } : null;
+  CB_MEMO.set(d, r);
+  return r;
+}
+// de gewone achtergrond van andermans wolkje bij de kijker (benadering: het paneel van het schema, wit, of donker)
+function cbBase() {
+  const r = document.documentElement;
+  if (r.dataset.scheme) { const v = getComputedStyle(r).getPropertyValue('--sf-rgb').trim().split(/\s+/).map(Number); if (v.length === 3 && v.every(Number.isFinite)) return '#' + v.map(x => x.toString(16).padStart(2, '0')).join(''); }
+  return r.dataset.theme === 'light' ? '#ffffff' : '#1b1f3b';
+}
+const cbText = () => fxHex(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(), '');
+// b = schone data (of null = gewoon wolkje); own = zoals de eigenaar het ziet (vol) of zoals anderen het zien (doorzichtig)
+function cbApply(el, b, own) {
+  const st = el.style;
+  st.removeProperty('background'); st.removeProperty('background-image'); st.removeProperty('color');
+  el.classList.remove('cbg', 'cbg-own', 'cbg-other');
+  if (!b) return;
+  const mid = fxMix(b.c1, b.c2, .5);
+  if (own) {
+    st.background = `linear-gradient(${b.angle}deg, ${b.c1}, ${b.c2})`;
+    st.color = fxReadable(FX_LIGHT, [b.c1, b.c2, mid]);
+  } else {
+    const base = cbBase(), a = CB_ALPHA;
+    st.backgroundImage = `linear-gradient(${b.angle}deg, rgb(${fxRgbStr(b.c1)} / ${a}), rgb(${fxRgbStr(b.c2)} / ${a}))`;
+    const bgs = [fxMix(base, b.c1, a), fxMix(base, b.c2, a), fxMix(base, mid, a)];
+    const want = cbText();
+    if (!want || Math.min(...bgs.map(x => fxContrast(want, x))) < 4.5) st.color = fxReadable(want, bgs);
+  }
+  el.classList.add('cbg', own ? 'cbg-own' : 'cbg-other');
+}
+function paintBubble(el) {
+  if (!FX_READY) return;
+  const uid = el.dataset.bub;
+  cbApply(el, cbClean(PROF[uid]?.cosmetics?.chat_bubble?.data), uid === S.me?.uid);
+}
+// voorbeeld in de shop: hoe jij het ziet en hoe anderen het zien
+function cbMini(data, big) {
+  const b = cbClean(data);
+  const row = (cls, label, text, own) => { const bb = h('span', { class: 'bubble', text }); cbApply(bb, b, own); return h('div', { class: 'cb-row ' + cls }, h('small', { text: label }), bb); };
+  const el = h('div', { class: 'cb-mini' + (big ? ' big' : '') },
+    row('mine', 'Zo zie jij het', 'Hoi! Mooie kleur, toch?', true),
+    row('theirs', 'Zo zien anderen het', 'Hoi! Mooie kleur, toch?', false));
+  if (!b) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige kleur' }));
+  return el;
+}
+
+/* ---------- stap 14: muziekstatus-skins ----------
+   Effect-data: { achtergrond, achtergrond2 (verloop, mag weg), hoek (0-360), tekst, accent, rand, equalizer (true/false) }
+   Staat (door de server gezet) in users.cosmetics.music_skin en is voor iedereen zichtbaar die jouw muziekstatus ziet:
+   het kaartje op je profiel, het kaartje in de pop-up van het muzieknootje (gesprekken, calls, streams) en het nootje zelf.
+   Alleen de kleuren veranderen (CSS-variabelen op het kaartje); links, het puntjesmenu, het web-icoon, de service-iconen en de offline-instelling
+   blijven van lastfm.js. Titel en artiest blijven leesbaar: tekst minstens 4,5:1, accent minstens 3:1 (anders bijgesteld).
+   Equalizer: vier balkjes die alleen bewegen terwijl er iets speelt; stil bij pauze, in de prestatiemodus en bij "minder beweging". */
+const MS_MEMO = new WeakMap();
+function msClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (MS_MEMO.has(d)) return MS_MEMO.get(d);
+  const bg1 = fxHex(d.achtergrond, '');
+  let r = null;
+  if (bg1) {
+    const bg2 = fxHex(d.achtergrond2, bg1), angle = Math.round(fxNum(d.hoek, 0, 360, 135)), mid = fxMix(bg1, bg2, .5), bgs = [bg1, bg2, mid];
+    const text = fxReadable(fxHex(d.tekst, ''), bgs);
+    const accent = fxEnsure(fxHex(d.accent, text), bgs, 3, text);
+    r = { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, text, muted: fxEnsure(fxMix(text, mid, .38), bgs, 4.5, text), accent,
+      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true };
+  }
+  MS_MEMO.set(d, r);
+  return r;
+}
+const MS_VARS = ['--ms-bg', '--ms-tx', '--ms-mu', '--ms-ac', '--ms-bd', '--ms-tr'];
+function msVars(el, s) {
+  for (const k of MS_VARS) el.style.removeProperty(k);
+  el.classList.toggle('ms', !!s);
+  if (!s) return;
+  const st = el.style;
+  st.setProperty('--ms-bg', s.bg); st.setProperty('--ms-tx', s.text); st.setProperty('--ms-mu', s.muted);
+  st.setProperty('--ms-ac', s.accent); st.setProperty('--ms-bd', s.border); st.setProperty('--ms-tr', s.track);
+}
+const msEq = (playing) => h('span', { class: 'ms-eq' + (playing ? '' : ' paused'), 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+// het kaartje met het nummer (profiel en pop-up); a = de muziekstatus (voor pauze), data alleen voor het voorbeeld in de shop
+function skinTrack(card, uid, a, data) {
+  if (!FX_READY) return;
+  if (uid) card.dataset.ms = uid;
+  if (a) card._msPl = a.pl !== false;
+  const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.music_skin?.data);
+  msVars(card, s);
+  const eq = card.querySelector(':scope > .ms-eq');
+  if (!s?.eq) { eq?.remove(); return; }
+  if (eq) { eq.classList.toggle('paused', card._msPl === false); return; }
+  card.insertBefore(msEq(card._msPl !== false), card.querySelector(':scope > .pf-go'));
+}
+// het muzieknootje (gesprekken, calls, streams)
+function skinCm(el, uid) {
+  if (!FX_READY) return;
+  msVars(el, msClean(PROF[uid]?.cosmetics?.music_skin?.data));
+}
+// voorbeeld in de shop: een kaartje zoals op je profiel, en het nootje
+function msMini(data, big) {
+  const card = h('div', { class: 'pf-track ms-demo' },
+    h('div', { class: 'pf-art ph', text: '♪' }),
+    h('div', { class: 'pf-track-t' }, h('b', { text: 'Titel van het nummer' }), h('small', { text: 'Artiest' }),
+      h('div', { class: 'pf-prog' }, h('div', { class: 'pf-bar' }, h('i', { style: 'width:38%' })), h('div', { class: 'pf-times' }, h('span', { text: '1:24' }), h('span', { text: '3:41' })))),
+    h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '⋯' }));
+  skinTrack(card, null, { pl: true }, data || null);
+  const note = h('span', { class: 'cm inl', text: '♪' });
+  msVars(note, msClean(data));
+  const el = h('div', { class: 'ms-mini' + (big ? ' big' : '') }, card, h('div', { class: 'ms-mini-row' }, h('small', { text: 'In gesprekken en streams' }), note));
+  if (!msClean(data)) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige skin-data' }));
+  return el;
+}
+/* ---------- stap 15: sidebar-animaties ----------
+   Effect-data: { type (gloed|glinster|verloop|golf), kleur, kleur2 (voor verloop en glinster, mag weg), snelheid (1-10 s) }
+   Staat (door de server gezet) in users.cosmetics.sidebar_anim. Anderen zien het op jouw NAAM in hun chatlijst (zijbalk).
+   Licht voor prestaties en batterij: alleen CSS. Een animatie loopt één keer als de naam voor het eerst verschijnt (SA_SEEN) en daarna alleen
+   terwijl iemand met de muis op die chat staat (of hem met het toetsenbord kiest); verder is het een stilstaande stijl.
+   Bij "minder beweging" en in de prestatiemodus alleen de stilstaande stijl.
+   Leesbaarheid: de kleuren worden bijgesteld tot ze minstens 4,5:1 halen tegen de zijbalk van de kijker (thema of kleurenschema). */
+const SA_TYPES = ['gloed', 'glinster', 'verloop', 'golf'];
+const SA_MEMO = new WeakMap();
+const SA_SEEN = new Map();   // uid -> wanneer de naam voor het eerst met animatie verscheen
+function saClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (SA_MEMO.has(d)) return SA_MEMO.get(d);
+  const c1 = fxHex(d.kleur, '');
+  const r = c1 && SA_TYPES.includes(d.type) ? { type: d.type, c1, c2: fxHex(d.kleur2, ''), speed: fxNum(d.snelheid, 1, 10, 3) } : null;
+  SA_MEMO.set(d, r);
+  return r;
+}
+const SA_VARS = ['--sa1', '--sa2', '--sa3', '--sat', '--sa-d'];
+// a = schone data (of null = gewone naam); key = voor wie de "eerste keer"-animatie geldt
+function saApply(el, a, key) {
+  el.classList.remove('sa', ...SA_TYPES.map(t => 'sa-' + t), 'sa-in');
+  for (const k of SA_VARS) el.style.removeProperty(k);
+  if (!a) return;
+  const base = cbBase(), text = cbText() || (fxLum(base) > .4 ? FX_DARK : FX_LIGHT), light = fxLum(base) > .4;
+  const c1 = fxEnsure(a.c1, [base], 4.5, text);
+  const c2 = fxEnsure(a.c2 || fxMix(a.c1, light ? '#000000' : '#ffffff', .35), [base], 4.5, text);
+  const st = el.style;
+  st.setProperty('--sa1', c1); st.setProperty('--sa2', c2); st.setProperty('--sat', a.speed + 's');
+  st.setProperty('--sa3', `rgb(${fxRgbStr(c1)} / .55)`);
+  el.classList.add('sa', 'sa-' + a.type);
+  if (!key) return;
+  // de zijbalk wordt vaak opnieuw getekend: een nieuwe naam loopt verder waar de eerste-keer-animatie was, en daarna nooit meer vanzelf
+  const t0 = SA_SEEN.get(key) ?? Date.now(), gone = Date.now() - t0;
+  SA_SEEN.set(key, t0);
+  if (gone >= a.speed * 1000) return;
+  st.setProperty('--sa-d', -gone + 'ms');
+  el.classList.add('sa-in');
+  el.addEventListener('animationend', () => el.classList.remove('sa-in'), { once: true });
+}
+// de naam van gebruiker `uid` in de chatlijst
+function saName(el, uid) {
+  if (!FX_READY) return;
+  el.dataset.sa = uid;
+  saApply(el, saClean(PROF[uid]?.cosmetics?.sidebar_anim?.data), uid);
+}
+// voorbeeld in de shop: een stukje chatlijst met jouw naam (beweegt als je de muis op het voorbeeld zet)
+function saMini(data, big) {
+  const a = saClean(data), name = S.profile?.username || 'Jij', me = S.me?.uid || 'x';
+  const row = (n, uid, txt, on) => { const b = h('b', { text: n }); if (on) saApply(b, a, null); return h('div', { class: 'sa-row' + (on ? ' on' : '') }, avatar(uid, n, big ? 34 : 24, uid === me, true), h('span', { class: 'item-text' }, b, h('small', { text: txt }))); };
+  const el = h('div', { class: 'sa-mini' + (big ? ' big' : '') }, row('anna', 'sa-a', 'Hoi!', false), row(name, me, 'Zo zien anderen jou', true), row('ben', 'sa-b', 'Tot zo', false));
+  if (!a) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige animatie-data' }));
+  return el;
+}
+/* ---------- stap 16: Sparks-badge ----------
+   Effect-data: { kleur, kleur2 (verloop, mag weg), glans (true/false) }
+   Staat (door de server gezet) in users.cosmetics.sparks_badge. Wie er een draagt, krijgt een badge op zijn profiel met zijn Sparks-saldo en,
+   als hij in de top 20 staat, zijn plek in het leaderboard. Die cijfers komen van de server (POST /api/sparks-badge): het saldo is anders privé.
+   Alleen zichtbaar voor wie Sparks zelf ziet, en alleen als de badge aan staat (Admin -> Sparks, config/sparks.badge; standaard aan). */
+const SB_MEMO = new WeakMap();
+const SB_CACHE = new Map();   // uid -> { at, p }: niet bij elk profiel opnieuw vragen
+const SB_TTL = 60000;
+function sbClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (SB_MEMO.has(d)) return SB_MEMO.get(d);
+  const c1 = fxHex(d.kleur, '');
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true } : null;
+  SB_MEMO.set(d, r);
+  return r;
+}
+const sbOn = () => BACKEND === 'pocketbase' && sparksVisible() && SPK.badge !== false;
+const sbNum = (n) => Number(n).toLocaleString('nl-NL');
+function sbFetch(uid) {
+  const c = SB_CACHE.get(uid);
+  if (c && Date.now() - c.at < SB_TTL) return c.p;
+  const p = pbCall('/api/sparks-badge', { uid }).catch(() => null);
+  SB_CACHE.set(uid, { at: Date.now(), p });
+  return p;
+}
+// de kleuren op de badge; de tekst blijft leesbaar (de badge is een doorzichtig vlak in de kleur, net als de andere badges)
+function sbStyle(el, b) {
+  el.classList.toggle('sb-shine', !!b?.shine);
+  if (!b) return;
+  el.style.setProperty('--c', fxEnsure(b.c1, [cbBase()], 3, cbText() || FX_LIGHT));
+  el.style.setProperty('--sb2', b.c2);
+  el.style.setProperty('--sbg', `linear-gradient(120deg, rgb(${fxRgbStr(b.c1)} / .22), rgb(${fxRgbStr(b.c2)} / .22))`);
+}
+const sbLine = (r) => sbNum(r.balance) + (r.rank ? ' · #' + r.rank : '');
+const sbTitle = (r) => r ? `${sbNum(r.balance)} Sparks · ${r.rank ? 'plek ' + r.rank + ' in het leaderboard' : 'buiten de top ' + (r.top || 20)}` : 'Sparks-badge';
+function sbPanel(name, r) {
+  return h('div', { class: 'who cm-menu mus-pop sb-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Sparks van ' + name },
+    h('div', { class: 'who-h', text: 'Sparks van ' + name }),
+    h('div', { class: 'mus-stats' },
+      h('div', { class: 'mus-s' }, h('b', { text: sbNum(r.balance) }), h('small', { text: 'Sparks' })),
+      h('div', { class: 'mus-s' }, h('b', { text: r.rank ? '#' + r.rank : '–' }), h('small', { text: r.rank ? 'in het leaderboard' : 'buiten de top ' + (r.top || 20) }))),
+    h('div', { class: 'cm-why' }, h('span', { text: 'Het leaderboard telt het huidige Sparks-saldo. Een plek tonen we alleen in de top ' + (r.top || 20) + '.' })));
+}
+// de badge op een profiel (badgeChips); null = geen badge
+function sbBadge(uid, prof) {
+  const b = sbClean(prof?.cosmetics?.sparks_badge?.data);
+  if (!b || !sbOn()) return null;
+  const small = h('small', { text: '…' });
+  const el = h('button', { class: 'badge sb-badge', type: 'button', title: 'Sparks-badge', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: true },
+    h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), small);
+  sbStyle(el, b);
+  let res = null;
+  sbFetch(uid).then((r) => {
+    if (!r || typeof r.balance !== 'number') { el.remove(); return; }   // geen badge meer, uitgezet, of een oudere server
+    res = r; small.textContent = sbLine(r); el.title = sbTitle(r) + ' (klik voor details)'; el.hidden = false;
+  });
+  el.addEventListener('click', (e) => { e.stopPropagation(); if (res) LFM.openPanel(el, () => sbPanel(prof?.username || 'deze persoon', res)); });
+  return el;
+}
+// voorbeeld in de shop: de badge zoals op je profiel, met voorbeeldcijfers
+function sbMini(data, big) {
+  const b = sbClean(data);
+  const mk = (line) => { const el = h('span', { class: 'badge sb-badge' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), h('small', { text: line })); sbStyle(el, b); return el; };
+  const el = h('div', { class: 'sb-mini' + (big ? ' big' : '') }, mk('1.250 · #3'), mk('85'), h('small', { text: 'In de top 20 met je plek, daarbuiten alleen je saldo' }));
+  if (!b) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige badge-data' }));
+  return el;
+}
+
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
   profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' },
   site_theme: { modus: 'donker', achtergrond: '#06201f', achtergrond2: '#0b3b3a', hoek: 160, paneel: '#0a1f22', tekst: '#e8fffb', accent: '#2dd4bf', accent2: '#38bdf8' },
-  profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 }
+  profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
+  chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 },
+  music_skin: { achtergrond: '#2e1065', achtergrond2: '#831843', hoek: 135, tekst: '#ffffff', accent: '#f0abfc', rand: '#f472b6', equalizer: true },
+  sidebar_anim: { type: 'glinster', kleur: '#fbbf24', kleur2: '#fff7d6', snelheid: 2 },
+  sparks_badge: { kleur: '#7c3aed', kleur2: '#ec4899', glans: true }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
   site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
-  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".'
+  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
+  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.',
+  music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
+  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. De app houdt je naam leesbaar op elke zijbalk (licht, donker of een kleurenschema). Bewegen doet het alleen even als je naam verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
+  sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
 const FX_WHAT = {
   profile_theme: 'Uitgerust kleurt dit thema je profielkaart; iedereen die je profiel opent, ziet het.',
   site_theme: 'Uitgerust geeft dit schema de hele app deze kleuren, alleen voor jou: anderen zien hun eigen kleuren. Afleggen zet alles terug.',
-  profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.'
+  profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
+  chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.',
+  music_skin: 'Uitgerust krijgt je muziekstatus deze look: het kaartje op je profiel, de pop-up van het muzieknootje in gesprekken, calls en streams, en het nootje zelf. Iedereen die je muziek ziet, ziet de skin.',
+  sidebar_anim: 'Uitgerust krijgt jouw naam dit effect in de chatlijst van anderen. Het beweegt even als je naam verschijnt en als iemand er met de muis op staat; verder blijft het rustig.',
+  sparks_badge: 'Uitgerust staat er een Sparks-badge op je profiel met je saldo en, als je in de top 20 staat, je plek in het leaderboard. Klikken toont de details.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
@@ -9059,7 +9338,8 @@ const LFM = createLastfm({
   openIntro: (...a) => openIntro(...a),
   presState: (u) => presState(u),
   invisible: () => activeManual() === 'invisible',
-  rerender: () => { if (S.tab === 'settings') renderSettings(); }
+  rerender: () => { if (S.tab === 'settings') renderSettings(); },
+  skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid)   // Sparks stap 14
 });
 
 /* =====================  Streakr (v0.13)  ===================== */

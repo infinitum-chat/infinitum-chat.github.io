@@ -422,7 +422,7 @@ select.inp { color-scheme: dark; margin-bottom: 4px; }
 :root[data-theme="light"] .day { background: var(--soft); }
 :root[data-theme="light"] .meta b { color: #3a3f80; }
 :root[data-theme="light"] .bubble { background: rgb(var(--sf-rgb, 255 255 255) / .85); }
-:root[data-theme="light"] .mine .bubble { color: #fff; }
+:root[data-theme="light"] .mine .bubble { color: #fff; background: linear-gradient(135deg, var(--g1, #5a49ff), var(--g2, #8a5cff) 55%, var(--g3, #c24dff)); }   /* (de lichte .bubble-regel hierboven won, waardoor je eigen tekst wit op wit stond) */
 :root[data-theme="light"] .box, :root[data-theme="light"] .inp,
 :root[data-theme="light"] .field input, :root[data-theme="light"] .seg { background: var(--field); }
 :root[data-theme="light"] .row, :root[data-theme="light"] .perks li { background: var(--soft); }
@@ -3390,3 +3390,110 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
 .bd-mini-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .bd-mini.big { gap: 28px; } .bd-mini.big .bd-mini-row { gap: 12px; }
 .bd-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====================  v1.3.4 Sparks stap 13: chatwolk-achtergrond  =====================
+   De kleur en de leesbare tekstkleur zet de app op het wolkje zelf (paintBubble). Hier alleen: alles ín het wolkje volgt die tekstkleur. */
+.bubble.cbg a, .bubble.cbg .quote b, .bubble.cbg .edited, .bubble.cbg .fwd { color: inherit; }
+.bubble.cbg .quote { background: rgb(0 0 0 / .14); }
+.bubble.cbg-own { border-color: transparent; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
+
+/* voorbeeld in de shop */
+.cb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
+.cb-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cb-row small { font-size: 9.5px; color: var(--muted); }
+.cb-row .bubble { display: inline-block; align-self: flex-start; max-width: 100%; padding: 5px 9px; border-radius: 11px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(255, 255, 255, .07); border: 1px solid var(--line); color: var(--text); }
+:root[data-theme="light"] .cb-row .bubble { background: rgb(var(--sf-rgb, 255 255 255) / .85); }
+.cb-row.mine { align-items: flex-end; } .cb-row.mine .bubble { align-self: flex-end; }
+.cb-mini.big { gap: 14px; padding: 18px; } .cb-mini.big .bubble { font-size: 14px; padding: 9px 13px; border-radius: 14px; } .cb-mini.big small { font-size: 12px; }
+.cb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====  Sparks stap 14: muziekstatus-skins  =====
+   app.js (skinTrack, skinCm) zet --ms-bg/-tx/-mu/-ac/-bd/-tr op het kaartje (.pf-track.ms) en op het muzieknootje (.cm.ms).
+   Alleen kleuren; de rest (links, puntjesmenu, web-icoon, service-iconen) blijft zoals hij was. */
+.pf-track.ms { background: var(--ms-bg); border-color: var(--ms-bd); color: var(--ms-tx); }
+.pf-track.ms .pf-track-t b { color: var(--ms-tx); }
+.pf-track.ms .pf-track-t small, .pf-track.ms .pf-times, .pf-track.ms .pf-go { color: var(--ms-mu); }
+.pf-track.ms:hover, .pf-track.ms:focus-visible, .pf-track.ms.open { border-color: var(--ms-ac); }
+.pf-track.ms:focus-visible { outline-color: var(--ms-ac); }
+.pf-track.ms.open .pf-go { color: var(--ms-ac); }
+.pf-track.ms .pf-art.ph { color: var(--ms-ac); background: rgb(0 0 0 / .18); }
+.pf-track.ms .pf-prog .pf-bar { background: var(--ms-tr); }
+.pf-track.ms .pf-prog .pf-bar i { background: var(--ms-ac); }
+.pf-track.ms .pf-prog.paused .pf-bar i { background: var(--ms-mu); }
+/* equalizer: vier balkjes; bewegen alleen terwijl er iets speelt */
+.ms-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; width: 16px; height: 14px; margin-left: auto; }
+.ms-eq + .pf-go { margin-left: 0; }
+.ms-eq i { flex: 1; height: 100%; border-radius: 1px; background: var(--ms-ac); transform-origin: bottom; transform: scaleY(.35); animation: ms-eq 1s ease-in-out infinite alternate; }
+.ms-eq i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; } .ms-eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; } .ms-eq i:nth-child(4) { animation-duration: .85s; animation-delay: -.15s; }
+@keyframes ms-eq { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+.ms-eq.paused i, .pf-track:has(.pf-prog.paused) .ms-eq i { animation: none; transform: scaleY(.25); }
+@media (prefers-reduced-motion: reduce) { .ms-eq i { animation: none; transform: scaleY(.6); } .ms-eq i:nth-child(2n) { transform: scaleY(.9); } }
+html[data-perf="1"] .ms-eq i { transform: scaleY(.6); }
+/* het muzieknootje (gesprekken, calls, streams): in de kleuren van de skin, ook bij hover en met een kleurenschema */
+html:root .cm.ms.ms, html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { background: var(--ms-bg); color: var(--ms-tx); box-shadow: inset 0 0 0 1px var(--ms-bd); }
+html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.5px var(--ms-ac); }
+/* voorbeeld in de shop */
+.ms-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
+.ms-mini .pf-track { margin: 0; padding: 8px; gap: 9px; cursor: default; }
+.ms-mini .pf-art { width: 38px; height: 38px; font-size: 17px; }
+.ms-mini .pf-track-t b { font-size: 12.5px; } .ms-mini .pf-track-t small { font-size: 11px; } .ms-mini .pf-times { font-size: 9.5px; } .ms-mini .pf-go { font-size: 18px; }
+.ms-mini-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; } .ms-mini-row small { font-size: 10px; color: var(--muted); }
+.ms-mini-row .cm.inl { position: static; display: inline-grid; cursor: default; }
+.ms-mini.big { gap: 14px; padding: 18px; } .ms-mini.big .pf-track { padding: 12px; gap: 12px; } .ms-mini.big .pf-art { width: 52px; height: 52px; font-size: 22px; }
+.ms-mini.big .pf-track-t b { font-size: 15px; } .ms-mini.big .pf-track-t small { font-size: 13px; } .ms-mini.big .pf-times { font-size: 11px; }
+.ms-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====  Sparks stap 15: sidebar-animaties  =====
+   app.js (saName) zet .sa .sa-<type> en --sa1/--sa2/--sa3/--sat op een naam in de chatlijst.
+   Stilstaand is het een rustige stijl; bewegen doet het alleen bij het verschijnen (.sa-in, één keer) en terwijl de chat onder de muis/focus staat. */
+.sa { padding: 2px 6px; margin: -2px -6px; }   /* ruimte voor gloed en glans, zonder dat de regel verschuift */
+.sa-gloed, .sa-golf { color: var(--sa1); }
+.sa-gloed { text-shadow: 0 0 6px var(--sa3); }
+.sa-glinster, .sa-verloop { color: var(--sa1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sa-glinster { background-image: linear-gradient(105deg, var(--sa1) 0 40%, var(--sa2) 50%, var(--sa1) 60% 100%); background-size: 260% 100%; background-position: 100% 0; }
+.sa-verloop { background-image: linear-gradient(90deg, var(--sa1), var(--sa2), var(--sa1)); background-size: 200% 100%; background-position: 0 0; }
+.sa-golf { display: inline-block; align-self: flex-start; max-width: calc(100% + 12px); }
+@keyframes sa-gloed { 50% { text-shadow: 0 0 12px var(--sa3), 0 0 2px var(--sa3); } }
+@keyframes sa-glinster { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sa-verloop { from { background-position: 0 0; } to { background-position: 200% 0; } }
+@keyframes sa-golf { 25% { transform: translateY(-1.5px); } 75% { transform: translateY(1.5px); } }
+.sa-gloed.sa-in { animation: sa-gloed var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+.sa-glinster.sa-in { animation: sa-glinster var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+.sa-verloop.sa-in { animation: sa-verloop var(--sat) linear var(--sa-d, 0s) 1; }
+.sa-golf.sa-in { animation: sa-golf var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+:is(.item, .sa-row):is(:hover, :focus-visible) .sa-gloed { animation: sa-gloed var(--sat) ease-in-out infinite; }
+:is(.item, .sa-row):is(:hover, :focus-visible) .sa-glinster { animation: sa-glinster var(--sat) ease-in-out infinite; }
+:is(.item, .sa-row):is(:hover, :focus-visible) .sa-verloop { animation: sa-verloop var(--sat) linear infinite; }
+:is(.item, .sa-row):is(:hover, :focus-visible) .sa-golf { animation: sa-golf var(--sat) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sa, :is(.item, .sa-row):is(:hover, :focus-visible) .sa { animation: none; } }
+/* voorbeeld in de shop */
+.sa-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 10px; border-radius: 10px; background: rgb(var(--sf-rgb, 27 31 59) / .9); text-align: left; }
+:root[data-theme="light"]:not([data-scheme]) .sa-mini { background: #fff; }
+.sa-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; min-width: 0; }
+.sa-row:not(.on) { opacity: .55; }
+.sa-row.on { background: rgba(255, 255, 255, .05); }
+.sa-row .item-text b { font-size: 12.5px; } .sa-row .item-text small { font-size: 10.5px; }
+.sa-mini.big { gap: 8px; padding: 18px; } .sa-mini.big .sa-row { padding: 6px 8px; } .sa-mini.big .item-text b { font-size: 15px; } .sa-mini.big .item-text small { font-size: 12.5px; }
+.sa-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====  Sparks stap 16: Sparks-badge  =====
+   app.js (sbBadge) zet --c (leesbare kleur), --sb2 en --sbg (doorzichtig verloop) op de badge; .sb-shine = glans bij hover/focus. */
+.badge.sb-badge[hidden] { display: none; }
+button.badge.sb-badge { font: inherit; font-size: 13px; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.badge.sb-badge { position: relative; overflow: hidden; border-color: var(--c); background: var(--sbg, var(--soft)); }
+.badge.sb-badge .bd-ic { font-size: 13px; }
+.badge.sb-badge small { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+button.badge.sb-badge:hover, button.badge.sb-badge.open, button.badge.sb-badge:focus-visible { border-color: var(--sb2, var(--c)); }
+button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.sb-shine::after { content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .35) 50%, transparent 65%); }
+.sb-shine:is(:hover, :focus-visible)::after { animation: sb-shine 1.1s ease-out 1; }
+@keyframes sb-shine { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .sb-shine:is(:hover, :focus-visible)::after { animation: none; } }
+.sb-pop { width: 260px; }
+/* voorbeeld in de shop */
+.sb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding: 12px; border-radius: 10px; background: var(--soft); text-align: left; }
+.sb-mini > small { font-size: 10px; color: var(--muted); }
+.sb-mini.big { gap: 12px; padding: 18px; } .sb-mini.big .badge { font-size: 15px; padding: 8px 14px; } .sb-mini.big > small { font-size: 12px; }
+.sb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
