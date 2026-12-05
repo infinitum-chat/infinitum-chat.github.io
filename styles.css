@@ -2481,6 +2481,12 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .smap.drag { cursor: grabbing; }
 .smap-tiles, .smap-marks { position: absolute; inset: 0; }
 .smap-tile { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; user-select: none; }
+/* pb119: vloeiende kaart. Tegels schalen vanuit hun linkerbovenhoek en faden in; de tegellaag is een eigen laag, zodat plaatsen en markers er altijd boven staan */
+.smap-tiles { z-index: 0; overflow: hidden; }
+.smap-tile { transform-origin: 0 0; opacity: 0; transition: opacity .22s ease; will-change: transform; }
+.smap-tile.ok { opacity: 1; }
+.smap-places { z-index: 1; } .smap-marks { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .smap-tile { transition: none; } }
 .smap-mk { position: absolute; left: 0; top: 0; will-change: transform; }
 .smap-mk.sel { z-index: 3; } .smap-mk.me { z-index: 2; }
 .smap-acc { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(80, 110, 255, .14); border: 1px solid rgba(80, 110, 255, .45); pointer-events: none; }
@@ -3576,3 +3582,19 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
   .cr-rv { grid-template-columns: 1fr; }
 }
 .cr-hint { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+
+/* pb119: Kaart: tabjes bovenaan een zijbalk (Delen: Wie, Lijsten, Precisie; Locatie: Nu, Verversen, Extra's; Plaatsen; Meldingen) */
+.map-dr-hd.tabbed { flex-direction: column; align-items: stretch; gap: 6px; padding-bottom: 0; }
+.map-dr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.map-dr-top b { font-size: 16px; }
+.map-tabs { display: flex; gap: 2px; margin: 0 -4px; overflow-x: auto; scrollbar-width: none; }
+.map-tabs::-webkit-scrollbar { display: none; }
+.map-tab { position: relative; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 8px 8px 9px; border: 0; border-bottom: 2px solid transparent; border-radius: 9px 9px 0 0; background: none; color: var(--muted, inherit); font: inherit; font-size: 13px; line-height: 1.1; white-space: nowrap; cursor: pointer; }
+.map-tab:hover { color: var(--text, inherit); background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.map-tab.on { color: var(--text, inherit); border-bottom-color: var(--p); font-weight: 600; }
+.map-tab:focus-visible { outline: 2px solid var(--p); outline-offset: -2px; }
+.map-tab-n { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+.map-tabpanel .map-pnl > .map-prec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.map-go { align-items: center; flex-wrap: wrap; }
+.map-go .hint { margin: 0; flex: 1 1 180px; }
+@media (max-width: 800px) { .map-tab { padding: 8px 6px 9px; font-size: 12.5px; } }

@@ -5871,6 +5871,20 @@ const MAP_PANELS = [
   { id: 'alerts', label: 'Meldingen', ic: I.bell },
   { id: 'privacy', label: 'Privacy', ic: I.lock }
 ];
+/* pb119: tabjes bovenaan een zijbalk, zodat je niet door één lange lijst hoeft te scrollen. Korte namen; Privacy is één tekst en heeft er geen. */
+const MAP_SUBS = {
+  friends: [{ id: 'who', t: 'Wie' }, { id: 'lists', t: 'Lijsten' }, { id: 'prec', t: 'Precisie' }],
+  me: [{ id: 'now', t: 'Nu' }, { id: 'ref', t: 'Verversen' }, { id: 'extra', t: 'Extra\'s' }],
+  places: [{ id: 'list', t: 'Mijn plaatsen' }, { id: 'new', t: 'Nieuw' }],
+  alerts: [{ id: 'followers', t: 'Volgers' }, { id: 'following', t: 'Ik volg' }, { id: 'ask', t: 'Vragen' }]
+};
+const mapSub = (panel) => { const l = MAP_SUBS[panel]; if (!l) return ''; const v = MAP.sub && MAP.sub[panel]; return l.some(x => x.id === v) ? v : l[0].id; };
+function mapSetSub(panel, id) { MAP.sub = Object.assign({}, MAP.sub, { [panel]: id }); }
+function mapGoSub(id) {   // een tabje kiezen (en de focus erop houden)
+  if (!MAP.panel || mapSub(MAP.panel) === id) return;
+  mapSetSub(MAP.panel, id); MAP.edit = null; mapPaint();
+  const t = mapDrawer && mapDrawer.querySelector('.map-tab.on'); if (t) t.focus({ preventScroll: true });
+}
 /* pb75: typ je in een tekstveld in de zijbalk (naam van een plaats of lijst), dan bouwt een verversing op de achtergrond (posities van vrienden,
    elke 30 s) de zijbalk NIET opnieuw op. Anders werd het veld waarin je typt vervangen: op een telefoon klapte het toetsenbord dan weg of knipperde het.
    De verversing wordt ingehaald zodra je het veld verlaat. De kaart zelf (markers) wordt wel meteen bijgewerkt. */
@@ -5886,17 +5900,30 @@ function mapPaint(bg) {
   mapBox.classList.toggle('gated', !!gate);
   mapBox.toggleAttribute('data-panel', open);
   for (const pn of MAP_PANELS) { const b = mapRailBtns[pn.id], on = !gate && MAP.panel === pn.id; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
-  { const nb = mapRailBtns.alerts && mapRailBtns.alerts.querySelector('.map-rb-n'), nr = gate ? 0 : mapWatchReqs().length; if (nb) { nb.textContent = nr ? String(Math.min(nr, 99)) : ''; nb.hidden = !nr; mapRailBtns.alerts.title = nr ? 'Meldingen: ' + nr + (nr === 1 ? ' verzoek' : ' verzoeken') + ' aan jou' : 'Meldingen'; } }
+  const nr = gate ? 0 : mapWatchReqs().length;   // verzoeken aan jou: een rood getal op Meldingen en op het tabje Volgers
+  { const nb = mapRailBtns.alerts && mapRailBtns.alerts.querySelector('.map-rb-n'); if (nb) { nb.textContent = nr ? String(Math.min(nr, 99)) : ''; nb.hidden = !nr; mapRailBtns.alerts.title = nr ? 'Meldingen: ' + nr + (nr === 1 ? ' verzoek' : ' verzoeken') + ' aan jou' : 'Meldingen'; } }
   mapDrawer.classList.toggle('open', open); mapDrawer.inert = !open;   // eerst open (niet meer inert), anders kan een veld erin de focus niet krijgen
   if (open && !hold) {   // alleen opnieuw opbouwen als hij open is: tijdens het inklappen blijft de inhoud staan
-    const sc = mapDrawer.scrollTop;
+    const tabNow = gate ? '' : MAP.panel + '/' + mapSub(MAP.panel), sc = tabNow === MAP.shownTab ? mapDrawer.scrollTop : 0;   // ander onderdeel of tabje: bovenaan beginnen
+    MAP.shownTab = tabNow;
     const ae = document.activeElement, fk = MAP.focusFk || (ae && mapDrawer.contains(ae) && ae.dataset ? ae.dataset.fk || '' : '');   // een veld in de zijbalk houdt de focus (en wat je typte) bij een verversing
     const fsel = ae && ae.dataset && ae.dataset.fk === fk && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
     MAP.focusFk = '';
     const title = gate ? 'Kaart' : MAP_PANELS.find(x => x.id === MAP.panel).label;
+    const subs = gate ? null : MAP_SUBS[MAP.panel], cur = subs ? mapSub(MAP.panel) : '';
+    const tabs = !subs ? null : h('div', { class: 'map-tabs', role: 'tablist', 'aria-label': title }, ...subs.map((x, i) => {
+      const on = x.id === cur, badge = MAP.panel === 'alerts' && x.id === 'followers' && nr;
+      return h('button', { class: 'map-tab' + (on ? ' on' : ''), type: 'button', role: 'tab', id: 'map-tab-' + x.id, 'aria-selected': on ? 'true' : 'false', 'aria-controls': 'map-tabpanel', tabindex: on ? '0' : '-1',
+        onclick: () => mapGoSub(x.id),
+        onkeydown: (e) => {   // pijltjes links en rechts wisselen van tabje
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!d) return; e.preventDefault(); mapGoSub(subs[(i + d + subs.length) % subs.length].id);
+        } },
+        h('span', { text: x.t }), badge ? h('span', { class: 'map-tab-n', text: String(Math.min(nr, 99)), 'aria-label': nr + (nr === 1 ? ' verzoek' : ' verzoeken') }) : null);
+    }));
     mapDrawer.replaceChildren(
-      h('div', { class: 'map-dr-hd' }, h('b', { text: title }), gate ? null : h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Sluiten', onclick: () => mapToggle(null) })),
-      ...(gate || mapPanelBody(MAP.panel)).filter(Boolean));
+      h('div', { class: 'map-dr-hd' + (tabs ? ' tabbed' : '') }, h('div', { class: 'map-dr-top' }, h('b', { text: title }), gate ? null : h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': 'Sluiten', onclick: () => mapToggle(null) })), tabs),
+      h('div', { class: 'map-tabpanel', id: 'map-tabpanel', role: tabs ? 'tabpanel' : null, 'aria-labelledby': tabs ? 'map-tab-' + cur : null }, ...(gate || mapPanelBody(MAP.panel)).filter(Boolean)));
     mapDrawer.scrollTop = sc;
     if (fk) { const el = [...mapDrawer.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk); if (el && !el.disabled) { el.focus({ preventScroll: true }); if (fsel && el.setSelectionRange) el.setSelectionRange(fsel[0], fsel[1]); } }
   }
@@ -5955,10 +5982,11 @@ function mapPanelBody(id) {
         stop)
     ];
   }
-  if (id === 'me') return [mapMePanel(st), mapRefBox(st), mapExtrasBox(st)];
-  if (id === 'places') return [mapPlacesPanel()];
-  if (id === 'alerts') return [mapAlertsPanel()];
-  return [mapFriendsPanel(st)];
+  const sub = mapSub(id);
+  if (id === 'me') return [sub === 'ref' ? mapRefBox(st) : sub === 'extra' ? mapExtrasBox(st) : mapMePanel(st)];
+  if (id === 'places') return [mapPlacesPanel(sub)];
+  if (id === 'alerts') return [mapAlertsPanel(sub)];
+  return [mapFriendsPanel(st, sub)];
 }
 function mapMePanel(st) {
   const pos = st.position && st.position.expires_at > Date.now() ? st.position : null;
@@ -6156,9 +6184,13 @@ const MAP_THEME_KEY = 'inf-map-theme';
 const mapThemeGet = () => { try { const v = localStorage.getItem(MAP_THEME_KEY); return MAP_THEMES.some(x => x.id === v) ? v : 'std'; } catch { return MAP.themeMem || 'std'; } };
 const mapThemeSet = (v) => { MAP.themeMem = v; try { localStorage.setItem(MAP_THEME_KEY, v); } catch {} };
 const mapThemeEff = (v) => v === 'auto' ? (document.documentElement.dataset.theme === 'light' ? 'std' : 'dark') : v;   // het thema dat echt getoond wordt
+/* pb119: vloeiende kaart. Zoomen gaat geleidelijk (ook tussen de zoomniveaus in) en blijft daarna op een heel niveau staan, zodat de tegels scherp zijn.
+   Tegels van het vorige niveau blijven (vergroot of verkleind) staan tot de nieuwe binnen zijn, en nieuwe tegels faden in: geen flits van lege vlakken meer.
+   Na het slepen glijdt de kaart nog even door; naar een vriend of plaats beweegt hij in plaats van te springen. Alles wordt per beeldje (requestAnimationFrame) getekend. */
 function mapSlippy() {
   const T = 256, MINZ = 2, MAXZ = 18;
-  let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0;
+  let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0, mkSig = '', plSig = '';
+  let raf = 0, last = 0, fly = null, zt = null, glide = null, pinch = null, snapT = 0, trail = [];
   const tiles = new Map(), ptrs = new Map();
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
@@ -6171,7 +6203,7 @@ function mapSlippy() {
     const cur = mapThemeGet();
     el.dataset.mapTheme = mapThemeEff(cur);
     const nsrc = mapSrcOf(mapThemeEff(cur));
-    if (nsrc !== src) { src = nsrc; attrEl.href = src.href; attrEl.textContent = src.attr; for (const im of tiles.values()) im.remove(); tiles.clear(); render(); }   // andere dienst: alle tegels opnieuw
+    if (nsrc !== src) { src = nsrc; attrEl.href = src.href; attrEl.textContent = src.attr; for (const t of tiles.values()) t.im.remove(); tiles.clear(); render(); }   // andere dienst: alle tegels opnieuw
     themeMenu.replaceChildren(h('b', { class: 'smap-thm-h', text: 'Kaartthema' }), ...MAP_THEMES.map(x => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x.id === cur), class: 'smap-thm-o' + (x.id === cur ? ' on' : ''),
       onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))));
   };
@@ -6185,108 +6217,206 @@ function mapSlippy() {
   const proj = (la, ln, zz) => { const n = T * 2 ** zz, sn = Math.sin(Math.max(-85.05112878, Math.min(85.05112878, la)) * Math.PI / 180); return { x: (ln + 180) / 360 * n, y: (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n }; };
   const unproj = (x, y, zz) => { const n = T * 2 ** zz; return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lng: x / n * 360 - 180 }; };
   const mPerPx = (la, zz) => 156543.03392 * Math.cos(la * Math.PI / 180) / 2 ** zz;
+  const clampZ = (v) => Math.max(MINZ, Math.min(MAXZ, v));
+  const wrapLng = (v) => ((v + 540) % 360) - 180;
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };   // volgende beeldje tekenen (hooguit één keer per beeldje)
+  const stopMotion = () => { fly = null; glide = null; };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;   // minder beweging gevraagd: springen in plaats van glijden
   function render() {
     w = el.clientWidth; ht = el.clientHeight;
     if (!w || !ht) return;
-    if (pendingFit) { const pf = pendingFit; pendingFit = null; fit(pf); return; }
-    const c = proj(lat, lng, z), tlx = c.x - w / 2, tly = c.y - ht / 2, n = 2 ** z;
-    const x0 = Math.floor(tlx / T), x1 = Math.floor((tlx + w) / T), y0 = Math.max(0, Math.floor(tly / T)), y1 = Math.min(n - 1, Math.floor((tly + ht) / T));
-    const need = new Set();
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const tk = { z, x: ((x % n) + n) % n, y }, kk = `${z}/${tk.x}/${y}@${x}`;
-      const tr = `translate(${Math.round(x * T - tlx)}px,${Math.round(y * T - tly)}px)`;
-      for (const [k2, url, cls] of [[kk, src.tile, 'smap-tile'], src.over ? [kk + '+', src.over, 'smap-tile smap-ov'] : null].filter(Boolean)) {   // Satelliet: plaatsnamen erover
-        need.add(k2);
-        let im = tiles.get(k2);
-        if (!im) { im = h('img', { class: cls, alt: '', draggable: 'false', decoding: 'async' }); im.src = url(tk); tilesEl.append(im); tiles.set(k2, im); }
-        im.style.transform = tr;
+    if (pendingFit) { const pf = pendingFit; pendingFit = null; fit(pf, true); return; }
+    const tz = clampZ(Math.round(z)), s = 2 ** (z - tz), c = proj(lat, lng, tz);
+    const x0 = Math.floor((c.x - w / 2 / s) / T), x1 = Math.floor((c.x + w / 2 / s) / T), y0 = Math.floor((c.y - ht / 2 / s) / T), y1 = Math.floor((c.y + ht / 2 / s) / T);
+    const need = new Set(), back = new Set();
+    let allOk = true;
+    const want = (L, xa, xb, ya, yb, set, base) => {
+      const nL = 2 ** L;
+      for (let y = Math.max(0, ya); y <= Math.min(nL - 1, yb); y++) for (let x = xa; x <= xb; x++) {
+        const tk = { z: L, x: ((x % nL) + nL) % nL, y };
+        for (const [k2, url, ov] of [[`${L}/${x}/${y}`, src.tile, false], src.over && base ? [`${L}/${x}/${y}+`, src.over, true] : null].filter(Boolean)) {   // Satelliet: plaatsnamen erover
+          set.add(k2);
+          let t = tiles.get(k2);
+          if (!t) {
+            const im = h('img', { class: 'smap-tile' + (ov ? ' smap-ov' : ''), alt: '', draggable: 'false', decoding: 'async' });
+            t = { L, x, y, ov, ok: false, im };
+            im.onload = () => { t.ok = true; im.classList.add('ok'); kick(); };
+            im.onerror = () => { t.ok = true; kick(); };   // een tegel die niet bestaat, houdt de rest niet tegen
+            im.src = url(tk); tilesEl.append(im); tiles.set(k2, t);
+          }
+          if (base && !t.ok && !ov) allOk = false;
+        }
       }
+    };
+    want(tz, x0, x1, y0, y1, need, true);
+    if (tz > MINZ) {   // het niveau eronder, twee keer zo ruim, als achtergrond: dan is er bij uitzoomen meteen iets te zien in plaats van een leeg vlak
+      const pz = tz - 1, sp = 2 ** (z - pz), cp = proj(lat, lng, pz);
+      want(pz, Math.floor((cp.x - w / sp) / T), Math.floor((cp.x + w / sp) / T), Math.floor((cp.y - ht / sp) / T), Math.floor((cp.y + ht / sp) / T), back, false);
     }
-    for (const [k, im] of tiles) if (!need.has(k)) { im.remove(); tiles.delete(k); }
+    const cs = {};
+    for (const [k, t] of tiles) {
+      const sL = 2 ** (z - t.L), cL = cs[t.L] || (cs[t.L] = proj(lat, lng, t.L)), sz = T * sL;
+      const tx = (t.x * T - cL.x) * sL + w / 2, ty = (t.y * T - cL.y) * sL + ht / 2;
+      const keep = t.L === tz ? need.has(k) : back.has(k) || (!allOk && t.ok && Math.abs(t.L - tz) <= 4 && tx < w && ty < ht && tx + sz > 0 && ty + sz > 0);   // oude tegels alleen als achtergrond tot de nieuwe er zijn
+      if (!keep) { t.im.remove(); tiles.delete(k); continue; }
+      t.im.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${(sz + 0.6) / T})`;   // +0,6 px: geen naadjes tussen tegels tijdens het zoomen
+      t.im.style.zIndex = (t.L === tz ? 20 : 10 - Math.abs(t.L - tz)) + (t.ov ? 1 : 0);
+    }
+    const cz = proj(lat, lng, z), tlx = cz.x - w / 2, tly = cz.y - ht / 2;
     for (const m of markers) {
       const p = proj(m.lat, m.lng, z), r = (m.accuracy || 0) / mPerPx(m.lat, z);
-      m.node.style.transform = `translate(${Math.round(p.x - tlx)}px,${Math.round(p.y - tly)}px)`;
+      m.node.style.transform = `translate3d(${p.x - tlx}px,${p.y - tly}px,0)`;
       m.acc.style.display = r > 24 ? '' : 'none';
       if (r > 24) { const d = Math.min(2 * r, 4000); m.acc.style.width = m.acc.style.height = d + 'px'; }
     }
     for (const pl of places) {
-      const p = proj(pl.lat, pl.lng, z), r = Math.max(4, Math.min(2000, pl.radius / mPerPx(pl.lat, z)));
-      pl.node.style.transform = `translate(${Math.round(p.x - tlx)}px,${Math.round(p.y - tly)}px)`;
-      pl.ring.style.width = pl.ring.style.height = Math.round(2 * r) + 'px';
-      pl.lbl.style.transform = `translate(-50%, ${-Math.round(r) - 20}px)`;
+      const p = proj(pl.lat, pl.lng, z), r = Math.max(7, Math.min(2000, pl.radius / mPerPx(pl.lat, z)));   // ook ver uitgezoomd nog een rondje dat je ziet
+      pl.node.style.transform = `translate3d(${p.x - tlx}px,${p.y - tly}px,0)`;
+      pl.ring.style.width = pl.ring.style.height = 2 * r + 'px';
+      pl.lbl.style.transform = `translate(-50%, ${-r - 20}px)`;
     }
-    if (!pickEl.hidden) { const d = Math.max(8, Math.min(4000, 2 * pickR / mPerPx(lat, z))); pickRing.style.width = pickRing.style.height = Math.round(d) + 'px'; }
+    if (!pickEl.hidden) { const d = Math.max(8, Math.min(4000, 2 * pickR / mPerPx(lat, z))); pickRing.style.width = pickRing.style.height = d + 'px'; }
   }
-  function panBy(dx, dy) { const c = proj(lat, lng, z), n = T * 2 ** z, q = unproj(c.x - dx, Math.max(0, Math.min(n, c.y - dy)), z); lat = q.lat; lng = ((q.lng + 540) % 360) - 180; render(); }
-  function zoomAt(dz, px, py) {
-    const nz = Math.max(MINZ, Math.min(MAXZ, z + dz)); if (nz === z) return;
+  function panBy(dx, dy) { const c = proj(lat, lng, z), n = T * 2 ** z, q = unproj(c.x - dx, Math.max(0, Math.min(n, c.y - dy)), z); lat = q.lat; lng = wrapLng(q.lng); }
+  function setZ(nz, px, py) {   // zoom naar nz; het punt onder (px, py) blijft op zijn plek
     const c = proj(lat, lng, z), g = unproj(c.x - w / 2 + px, c.y - ht / 2 + py, z), q = proj(g.lat, g.lng, nz), u = unproj(q.x - px + w / 2, q.y - py + ht / 2, nz);
-    z = nz; lat = u.lat; lng = u.lng; render();
+    z = nz; lat = u.lat; lng = wrapLng(u.lng);
   }
-  function panTo(la, ln) { lat = la; lng = ln; render(); }
-  function setView(la, ln, zz) { lat = la; lng = ln; z = Math.max(MINZ, Math.min(MAXZ, Math.round(zz))); render(); }
+  function frame(now) {
+    raf = 0;
+    const dt = last ? Math.min(64, now - last) : 16; last = now;
+    if (fly) {
+      const k = Math.min(1, (now - fly.t0) / fly.dur), e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      const u = unproj(fly.a.x + (fly.b.x - fly.a.x) * e, fly.a.y + (fly.b.y - fly.a.y) * e, 0);
+      z = fly.a.z + (fly.b.z - fly.a.z) * e; lat = u.lat; lng = wrapLng(u.lng);
+      if (k >= 1) fly = null;
+    }
+    if (zt) {
+      const f = calm() ? 1 : 1 - Math.exp(-dt / 70), nz = Math.abs(zt.target - z) < 0.003 ? zt.target : z + (zt.target - z) * f;
+      setZ(nz, zt.ax, zt.ay);
+      if (nz === zt.target) zt = null;
+    }
+    if (glide) {
+      panBy(glide.vx * dt, glide.vy * dt);
+      const d = Math.exp(-dt / 325); glide.vx *= d; glide.vy *= d;
+      if (Math.hypot(glide.vx, glide.vy) < 0.02) glide = null;
+    }
+    render();
+    if (fly || zt || glide) kick(); else last = 0;
+  }
+  function zoomAt(dz, px, py) {   // knoppen, toetsen en een dubbele tik: een heel niveau, vloeiend
+    fly = null;
+    const target = clampZ(Math.round(zt ? zt.target : z) + dz);
+    zt = { target, ax: px, ay: py }; kick();
+  }
+  function flyTo(la, ln, zz) {
+    const nz = clampZ(zz);
+    if (!w || !ht) { lat = la; lng = ln; z = nz; render(); return; }
+    glide = null; zt = null;
+    const a0 = proj(lat, lng, 0), b0 = proj(la, ln, 0);
+    if (Math.abs(b0.x - a0.x) > T / 2) b0.x += a0.x > b0.x ? T : -T;   // de korte kant om de wereld
+    const far = Math.hypot(b0.x - a0.x, b0.y - a0.y) * 2 ** Math.min(z, nz) > 3 * Math.max(w, ht);
+    if (far || calm()) { fly = null; lat = la; lng = ln; z = nz; kick(); return; }   // heel ver weg: springen (een vlucht zou alleen maar vegen)
+    fly = { t0: performance.now(), dur: 450, a: { x: a0.x, y: a0.y, z }, b: { x: b0.x, y: b0.y, z: nz } };
+    kick();
+  }
+  function panTo(la, ln) { flyTo(la, ln, Math.round(zt ? zt.target : z)); }
+  function setView(la, ln, zz) { flyTo(la, ln, Math.round(zz)); }
   const zoomFor = (la, radius) => { let zz = MAXZ - 1; while (zz > MINZ && 2.6 * radius / mPerPx(la, zz) > Math.max(120, Math.min(w || 400, ht || 400))) zz--; return zz; };   // zo ver ingezoomd dat een cirkel met deze straal nog ruim in beeld past
   function setPlaces(list) {   // [{ id, name, lat, lng, radius, draft }]
-    placeEl.replaceChildren(); places = [];
-    for (const pl of list) {
-      const ring = h('i', { class: 'smap-pl-c' }), lbl = h('span', { class: 'smap-pl-l', text: pl.name || 'Nieuwe plaats' });
-      const node = h('div', { class: 'smap-pl' + (pl.draft ? ' draft' : '') }, ring, lbl);
-      placeEl.append(node); places.push({ ...pl, node, ring, lbl });
+    const sig = JSON.stringify(list.map(p => [p.id, p.name, p.lat, p.lng, p.radius, !!p.draft]));
+    if (sig !== plSig) {   // alleen opnieuw opbouwen als er echt iets veranderde (anders knippert het)
+      plSig = sig; placeEl.replaceChildren(); places = [];
+      for (const pl of list) {
+        const ring = h('i', { class: 'smap-pl-c' }), lbl = h('span', { class: 'smap-pl-l', text: pl.name || 'Nieuwe plaats' });
+        const node = h('div', { class: 'smap-pl' + (pl.draft ? ' draft' : '') }, ring, lbl);
+        placeEl.append(node); places.push({ ...pl, node, ring, lbl });
+      }
     }
-    render();
+    kick();
   }
-  function setPick(on, radius) { pickEl.hidden = !on; pickR = radius || 0; el.classList.toggle('picking', !!on); render(); }
-  function fit(pts) {
+  function setPick(on, radius) { pickEl.hidden = !on; pickR = radius || 0; el.classList.toggle('picking', !!on); kick(); }
+  function fit(pts, jump) {
     if (!w || !ht) { pendingFit = pts; return; }
-    if (!pts.length) { lat = 52.2; lng = 5.3; z = 7; render(); return; }
-    if (pts.length === 1) { lat = pts[0].lat; lng = pts[0].lng; z = 15; render(); return; }
-    for (let zz = MAXZ - 2; zz >= MINZ; zz--) {
-      const ps = pts.map(p => proj(p.lat, p.lng, zz)), xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+    let la = 52.2, ln = 5.3, zz = 7;
+    if (pts.length === 1) { la = pts[0].lat; ln = pts[0].lng; zz = 15; }
+    else if (pts.length) for (let k = MAXZ - 2; k >= MINZ; k--) {
+      const ps = pts.map(p => proj(p.lat, p.lng, k)), xs = ps.map(p => p.x), ys = ps.map(p => p.y);
       const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
-      if (bw <= w - 110 && bh <= ht - 110 || zz === MINZ) { const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, zz); z = zz; lat = u.lat; lng = u.lng; break; }
+      if (bw <= w - 110 && bh <= ht - 110 || k === MINZ) { const u = unproj((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k); zz = k; la = u.lat; ln = u.lng; break; }
     }
-    render();
+    if (jump) { stopMotion(); zt = null; lat = la; lng = ln; z = zz; render(); } else flyTo(la, ln, zz);
   }
   function setMarkers(list, sel, pick) {
-    markEl.replaceChildren(); markers = []; onPick = pick; selId = sel || '';
+    onPick = pick;
+    const sig = (sel || '') + '|' + list.map(m => [m.id, m.name, m.label || '', m.me ? 1 : 0, m.el ? m.el.outerHTML : ''].join('\u0001')).join('\u0002');
+    if (sig === mkSig) {   // dezelfde mensen: alleen de posities bijwerken, de avatars blijven staan (geen geknipper elke 30 seconden)
+      list.forEach((m, i) => { Object.assign(markers[i], { lat: m.lat, lng: m.lng, accuracy: m.accuracy }); });
+      kick(); return;
+    }
+    mkSig = sig; markEl.replaceChildren(); markers = []; selId = sel || '';
     for (const m of list) {
       const acc = h('i', { class: 'smap-acc' });
       const pin = m.me ? h('span', { class: 'smap-pin me', 'aria-label': 'Jij' }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
       const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl', text: m.name }));
       markEl.append(node); markers.push({ ...m, node, acc });
     }
-    render();
+    kick();
   }
   const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const mid = () => { const [a, b] = [...ptrs.values()], r = zrect(el); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; };
-  let pinch0 = 0;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true; ptrs.set(e.pointerId, { x: zp(e.clientX), y: zp(e.clientY) }); moved = 0; pinch0 = ptrs.size === 2 ? dist() : 0; el.classList.add('drag'); });
+  const pinchStart = () => { pinch = ptrs.size === 2 ? { d0: dist() || 1, z0: z, m: mid() } : null; };
+  const snap = (px, py) => { const target = clampZ(Math.round(zt ? zt.target : z)); if (target !== z) { zt = { target, ax: px, ay: py }; kick(); } };   // na knijpen of scrollen terug naar een heel niveau: scherpe tegels
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true;
+    stopMotion(); ptrs.set(e.pointerId, { x: zp(e.clientX), y: zp(e.clientY) }); moved = 0; trail = []; pinchStart(); if (pinch) zt = null; el.classList.add('drag'); });
   const onMove = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const ex = zp(e.clientX), ey = zp(e.clientY), dx = ex - p.x, dy = ey - p.y; p.x = ex; p.y = ey; moved += Math.abs(dx) + Math.abs(dy);
-    if (ptrs.size === 1) panBy(dx, dy);
-    else if (ptrs.size === 2 && pinch0) { const d = dist(); if (d / pinch0 > 1.5) { const m = mid(); zoomAt(1, m.x, m.y); pinch0 = d; } else if (d / pinch0 < 1 / 1.5) { const m = mid(); zoomAt(-1, m.x, m.y); pinch0 = d; } }
+    if (ptrs.size === 1) { panBy(dx, dy); const t = performance.now(); trail.push({ t, x: ex, y: ey }); while (trail.length > 2 && t - trail[0].t > 100) trail.shift(); }
+    else if (ptrs.size === 2 && pinch) { const m = mid(); panBy(m.x - pinch.m.x, m.y - pinch.m.y); pinch.m = m; setZ(clampZ(pinch.z0 + Math.log2(dist() / pinch.d0)), m.x, m.y); }   // knijpen: vloeiend zoomen en tegelijk schuiven
+    kick();
   };
-  const onUp = e => { ptrs.delete(e.pointerId); pinch0 = ptrs.size === 2 ? dist() : 0; if (!ptrs.size) el.classList.remove('drag'); };
+  const onUp = e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const wasPinch = ptrs.size === 2 && pinch, m = wasPinch ? mid() : null;
+    ptrs.delete(e.pointerId);
+    if (wasPinch) { pinch = null; trail = []; snap(m.x, m.y); const q = [...ptrs.values()][0]; if (q) trail = [{ t: performance.now(), x: q.x, y: q.y }]; }
+    if (!ptrs.size) {
+      el.classList.remove('drag');
+      const t = performance.now(), a = trail[0], b = trail[trail.length - 1];
+      if (!wasPinch && a && b && b.t > a.t && t - b.t < 60) {   // losgelaten tijdens het slepen: nog even doorglijden
+        let vx = (b.x - a.x) / (b.t - a.t), vy = (b.y - a.y) / (b.t - a.t); const sp = Math.hypot(vx, vy);
+        if (sp > 0.25 && !calm()) { if (sp > 3) { vx *= 3 / sp; vy *= 3 / sp; } glide = { vx, vy }; kick(); }
+      }
+      trail = [];
+    }
+  };
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
-  let lastWheel = 0;
   el.addEventListener('wheel', e => { if (e.target.closest('.smap-thm')) return;   // in het themamenu gewoon scrollen
-    e.preventDefault(); const t = performance.now(); if (t - lastWheel < 180) return; lastWheel = t; const r = zrect(el); zoomAt(e.deltaY < 0 ? 1 : -1, zp(e.clientX) - r.left, zp(e.clientY) - r.top); }, { passive: false });
+    e.preventDefault(); stopMotion();
+    const r = zrect(el), px = zp(e.clientX) - r.left, py = zp(e.clientY) - r.top;
+    const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    const dz = e.ctrlKey ? -d / 60 : -Math.max(-120, Math.min(120, d)) / 120;   // ctrl = knijpen op een trackpad; een muiswieltik is ongeveer één niveau
+    zt = { target: clampZ((zt ? zt.target : z) + dz), ax: px, ay: py }; kick();
+    clearTimeout(snapT); snapT = setTimeout(() => snap(px, py), 200);
+  }, { passive: false });
+  el.addEventListener('dblclick', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm, .smap-pin')) return; const r = zrect(el); zoomAt(e.shiftKey ? -1 : 1, zp(e.clientX) - r.left, zp(e.clientY) - r.top); });
   el.addEventListener('keydown', e => {
-    const k = e.key, step = 80;
-    if (k === 'ArrowLeft') panBy(step, 0); else if (k === 'ArrowRight') panBy(-step, 0); else if (k === 'ArrowUp') panBy(0, step); else if (k === 'ArrowDown') panBy(0, -step);
+    const k = e.key, step = 120 / 325;   // een pijltje: 120 px glijden
+    if (k === 'ArrowLeft') glide = { vx: step, vy: 0 }; else if (k === 'ArrowRight') glide = { vx: -step, vy: 0 }; else if (k === 'ArrowUp') glide = { vx: 0, vy: step }; else if (k === 'ArrowDown') glide = { vx: 0, vy: -step };
     else if (k === '+' || k === '=') zoomAt(1, w / 2, ht / 2); else if (k === '-') zoomAt(-1, w / 2, ht / 2); else return;
-    e.preventDefault();
+    if (glide && calm()) { panBy(glide.vx * 325, glide.vy * 325); glide = null; }
+    fly = null; kick(); e.preventDefault();
   });
-  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => kick()) : null;
   if (ro) ro.observe(el);
   // stap 12: thema meteen toepassen; bij "Automatisch" meeveranderen als je het thema van Infinitum wisselt. Escape sluit het keuzelijstje.
   paintTheme();
   const themeObs = new MutationObserver(() => { if (mapThemeGet() === 'auto') el.dataset.mapTheme = mapThemeEff('auto'); });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   el.addEventListener('keydown', e => { if (e.key === 'Escape' && !themeMenu.hidden) { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } }, true);   // ook als de focus op de knop staat
-  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); };
-  return { el, setMarkers, setPlaces, setPick, setView, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: ((lng + 540) % 360) - 180, z, w, ht }), moved: () => moved };
+  const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); if (raf) cancelAnimationFrame(raf); raf = 0; clearTimeout(snapT); };
+  return { el, setMarkers, setPlaces, setPick, setView, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: wrapLng(lng), z, w, ht }), moved: () => moved };
 }
 function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
 function mapPoints() {
@@ -6341,7 +6471,7 @@ function mapSelCard() {
     h('div', { class: 'map-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
-      mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapPaint(); } }) : null,
+      mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapSetSub('alerts', 'ask'); mapPaint(); } }) : null,
       sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
 }
 /* Stap 8: extra's bij je positie, elk apart aan/uit en standaard uit: batterij, "onderweg" en "stil sinds…".
@@ -6596,10 +6726,17 @@ async function mapPause() {
   mapPaint();
   if (res) mapOvLoad();
 }
-function mapFriendsPanel(st) {
-  const head = h('b', { class: 'qst-t', text: 'Wie mag jouw locatie zien' });
+function mapFriendsPanel(st, sub) {
+  const head = h('b', { class: 'qst-t', text: sub === 'lists' ? 'Jouw lijsten' : sub === 'prec' ? 'Hoe precies' : 'Wie mag jouw locatie zien' });
   if (!MAP.ov) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' }));
   const aud = MAP.ov.audience || { mode: 'people', lists: [] }, mode = aud.mode, fr = MAP.ov.friends;
+  if (sub === 'lists') return h('div', { class: 'panel map-pnl' },
+    mode !== 'list' && !MAP.edit ? h('p', { class: 'hint', text: 'Je lijsten tellen pas mee als je bij Wie kiest voor "Een lijst". Je kunt ze hier alvast maken.' }) : null,
+    mapListSection(aud));
+  if (sub === 'prec') return h('div', { class: 'panel map-pnl' },
+    mode === 'nobody' ? h('p', { class: 'hint', text: 'Je staat in spookmodus: niemand ziet je. Kies bij Wie met wie je deelt; daarna kies je hier hoe precies.' })
+      : !fr.length ? h('p', { class: 'hint', text: 'Je hebt nog geen vrienden. Voeg vrienden toe via het tabblad Vrienden.' })
+      : mapPrecSection());
   const radios = MAP_MODES.map(m => {
     const r = h('input', { type: 'radio', name: 'map-mode', value: m.id, disabled: MAP.audBusy, 'data-fk': 'mode-' + m.id });
     r.checked = mode === m.id;
@@ -6608,7 +6745,10 @@ function mapFriendsPanel(st) {
   });
   const n = fr.filter(mapSees).length;
   const sum = !fr.length ? '' : mode === 'nobody' ? 'Spookmodus: niemand ziet je positie.' : n ? (n === 1 ? '1 van je ' + fr.length + ' vrienden' : n + ' van je ' + fr.length + ' vrienden') + ' kan je positie zien zolang je hem deelt.' : 'Op dit moment ziet niemand je positie.';
-  const body = mode === 'list' ? mapListSection(aud) : mode === 'people' ? mapPeopleSection()
+  const lOn = aud.lists.filter(l => l.active).length;
+  const body = mode === 'list' ? h('div', { class: 'map-acts map-go' }, h('p', { class: 'hint', text: lOn ? (lOn === 1 ? '1 lijst staat aan.' : lOn + ' lijsten staan aan.') + ' Lijsten maken en aanzetten doe je bij Lijsten.' : 'Er staat nog geen lijst aan. Maak er een of zet er een aan bij Lijsten.' }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Naar Lijsten', onclick: () => mapGoSub('lists') }))
+    : mode === 'people' ? mapPeopleSection()
     : mode === 'everyone' ? h('p', { class: 'hint', text: 'Al je vrienden zien je positie, ook nieuwe vrienden. Wil je dat niet meer, kies dan een andere optie hierboven.' })
     : h('p', { class: 'hint', text: 'Je positie is voor niemand zichtbaar. Je lijsten en aangezette personen blijven bewaard en werken weer als je een andere optie kiest.' });
   return h('div', { class: 'panel map-pnl' }, head,
@@ -6618,8 +6758,7 @@ function mapFriendsPanel(st) {
       h('small', { text: 'Wist je positie, zet automatisch verversen uit en zet spookmodus aan. Je lijsten en keuzes blijven bewaard.' })),
     h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Met wie deel je je locatie' }, radios),
     sum ? h('p', { class: 'cl-d map-sum', text: sum }) : null,
-    body,
-    mode === 'nobody' || !fr.length ? null : mapPrecSection());
+    body);
 }
 /* Stap 6: plaatsen. Eigen plaatsen met een straal (Thuis, School, Werk). Ben je daar, dan zie je de plaatsnaam in plaats van coordinaten.
    - Een plaats is privé: alleen jij ziet hem, met een cirkel op je eigen kaart. Deel je een plaats, dan krijgt een vriend alleen de NAAM,
@@ -6645,7 +6784,7 @@ async function mapPlaceAct(action, extra) {   // een keuze over je plaatsen naar
   return res;
 }
 function mapEditPlace(pl, preset) {
-  MAP.plErr = ''; MAP.pick = false;
+  MAP.plErr = ''; MAP.pick = false; mapSetSub('places', pl ? 'list' : 'new');
   MAP.plEdit = pl ? { id: pl.id, name: pl.name, lat: pl.lat, lng: pl.lng, radius: pl.radius, shared: !!pl.shared, acc: null }
     : { id: null, name: preset || '', lat: null, lng: null, radius: preset === 'Thuis' ? 100 : 200, shared: false, acc: null };
   if (pl) mapShowPlace(pl, true);
@@ -6733,8 +6872,8 @@ function mapPlaceEditor() {
       } }),
       h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { MAP.plEdit = null; MAP.plErr = ''; MAP.pick = false; mapPaint(); } })));
 }
-function mapPlacesPanel() {
-  const head = h('b', { class: 'qst-t', text: 'Jouw plaatsen' });
+function mapPlacesPanel(sub) {
+  const head = h('b', { class: 'qst-t', text: sub === 'new' ? 'Nieuwe plaats' : 'Jouw plaatsen' });
   if (!MAP.ov) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' }));
   if (!Array.isArray(MAP.ov.places)) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'map-err', role: 'alert', text: 'De server kent nog geen plaatsen. Werk eerst PocketBase bij (zie de LEESMIJ).' }));   // nieuwe site, oude server
   if (MAP.plEdit) return h('div', { class: 'panel map-pnl' }, mapPlaceEditor());
@@ -6754,15 +6893,17 @@ function mapPlacesPanel() {
         } })));
   });
   const presets = MAP_PL_PRESETS.filter(n => !places.some(p => p.name.toLowerCase() === n.toLowerCase()));
-  return h('div', { class: 'panel map-pnl' }, head,
-    h('p', { class: 'cl-d', text: 'Sla plekken op zoals Thuis, School of Werk, met een straal. Ben je daar, dan zie je de naam in plaats van coördinaten.' }),
-    here ? h('p', { class: 'cl-d map-sum', text: 'Je bent nu bij ' + here.name + '.' }) : null,
-    rows.length ? h('div', { class: 'map-frs' }, rows) : h('p', { class: 'hint', text: 'Je hebt nog geen plaatsen.' }),
-    places.length >= max ? h('p', { class: 'hint', text: 'Je hebt het maximum van ' + max + ' plaatsen bereikt.' })
+  if (sub === 'new') return h('div', { class: 'panel map-pnl' }, head,
+    h('p', { class: 'cl-d', text: 'Sla een plek op zoals Thuis, School of Werk, met een straal. Ben je daar, dan zie je de naam in plaats van coördinaten.' }),
+    places.length >= max ? h('p', { class: 'hint', text: 'Je hebt het maximum van ' + max + ' plaatsen bereikt. Wis er eerst een bij Mijn plaatsen.' })
       : h('div', { class: 'map-acts' },
           h('button', { class: 'glow sm', type: 'button', disabled: MAP.plBusy, text: 'Nieuwe plaats', onclick: () => mapEditPlace(null) }),
           ...presets.map(n => h('button', { class: 'ghost sm', type: 'button', disabled: MAP.plBusy, text: '+ ' + n, onclick: () => mapEditPlace(null, n) }))),
     h('p', { class: 'hint', text: 'Plaatsen zijn privé: alleen jij ziet ze. Deel je de naam, dan zien alleen vrienden die je exact zien "bij Thuis", en alleen als je daar nu bent. Wie je ongeveer of alleen de stad ziet, krijgt de naam niet: dat zou preciezer zijn dan je koos.' }));
+  return h('div', { class: 'panel map-pnl' }, head,
+    here ? h('p', { class: 'cl-d map-sum', text: 'Je bent nu bij ' + here.name + '.' }) : null,
+    rows.length ? h('div', { class: 'map-frs' }, rows) : h('div', { class: 'map-acts map-go' }, h('p', { class: 'hint', text: 'Je hebt nog geen plaatsen.' }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Maak er een', onclick: () => mapGoSub('new') })));
 }
 /* Stap 7: aankomst- en vertrekmeldingen. "Meld me als Sam bij Thuis aankomt of vertrekt."
    - Jij vraagt het, Sam staat het toe (of niet). Sam ziet altijd wie hem volgt en bij welke plaats, en jullie kunnen het allebei stoppen.
@@ -6789,13 +6930,13 @@ async function mapWatchAct(action, extra) {   // een keuze over volgen naar de s
 }
 function mapOpenAlerts() {   // vanuit een melding (de bel of een melding in de app) naar Kaart -> Meldingen
   if (!mapVisible()) { goPage('inbox'); return; }
-  MAP.panel = 'alerts';
+  MAP.panel = 'alerts'; mapSetSub('alerts', 'followers');
   if (S.tab === 'map') mapPaint(); else setTab('map');
 }
 const MAP_WHY = { hidden: 'krijgt nu niets: met wie je deelt laat hem je positie niet zien', prec: 'krijgt nu niets: hij ziet je niet exact', off: 'krijgt nu niets: Kaart staat bij hem uit', 'owner-off': 'krijgt nu niets: Kaart staat bij jou uit', unshared: 'krijgt nu niets: je deelt de naam van deze plaats niet', friend: 'krijgt nu niets: jullie zijn geen vrienden meer' };
 const mapDay = (ms) => new Date(ms).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-function mapAlertsPanel() {
-  const head = h('b', { class: 'qst-t', text: 'Aankomst en vertrek' });
+function mapAlertsPanel(sub) {
+  const head = h('b', { class: 'qst-t', text: sub === 'following' ? 'Jij volgt' : sub === 'ask' ? 'Een melding vragen' : 'Wie jou volgt' });
   if (!MAP.ov) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'hint', text: MAP.ovErr || 'Laden…' }));
   const w = mapWatches();
   if (!w) return h('div', { class: 'panel map-pnl' }, head, h('p', { class: 'map-err', role: 'alert', text: 'De server kent deze meldingen nog niet. Werk eerst PocketBase bij (zie de LEESMIJ).' }));   // nieuwe site, oude server
@@ -6805,60 +6946,67 @@ function mapAlertsPanel() {
     h('div', { class: 'item-text' }, h('b', { text: title }), h('small', { text: sub })),
     h('div', { class: 'map-acts' }, ...btns));
   const btn = (text, cls, onclick, label) => h('button', { class: cls + ' sm', type: 'button', disabled: busy, text, 'aria-label': label || text, onclick });
-  const out = [head, h('p', { class: 'cl-d', text: 'Krijg een melding als een vriend bij een van zijn plaatsen aankomt of vertrekt. Dat kan alleen als die vriend het goed vindt, en hij ziet altijd dat jij het volgt. Andersom zie je hieronder wie jou volgt.' })];
+  const out = [head];
+  if (sub === 'followers') {
+    out.push(h('p', { class: 'cl-d', text: 'Vrienden die een melding krijgen als jij bij een van je plaatsen aankomt of vertrekt. Dat kan alleen als jij het toestaat.' }));
+    if (reqs.length) out.push(h('h4', { class: 'map-h4', text: 'Verzoeken aan jou' }), h('div', { class: 'map-frs' }, reqs.map(x => row(x.uid, mapName(x.uid), 'wil een melding als je bij ' + x.place.name + ' aankomt of vertrekt',
+      btn('Toestaan', 'glow', async () => {
+        if (!confirm(mapName(x.uid) + ' krijgt dan een melding als je bij ' + x.place.name + ' aankomt of vertrekt, zolang hij je exact mag zien. Hij ziet nooit waar ' + x.place.name + ' ligt. Je kunt het altijd stoppen. Toestaan?')) return;
+        if (await mapWatchAct('watch-answer', { id: x.id, accept: true })) toast(mapName(x.uid) + ' volgt nu ' + x.place.name + '.');
+      }, mapName(x.uid) + ' toestaan'),
+      btn('Weigeren', 'ghost', async () => { if (await mapWatchAct('watch-answer', { id: x.id, accept: false })) toast('Geweigerd. ' + mapName(x.uid) + ' kan het pas over 24 uur opnieuw vragen.'); }, mapName(x.uid) + ' weigeren')))));
 
-  if (reqs.length) out.push(h('h4', { class: 'map-h4', text: 'Verzoeken aan jou' }), h('div', { class: 'map-frs' }, reqs.map(x => row(x.uid, mapName(x.uid), 'wil een melding als je bij ' + x.place.name + ' aankomt of vertrekt',
-    btn('Toestaan', 'glow', async () => {
-      if (!confirm(mapName(x.uid) + ' krijgt dan een melding als je bij ' + x.place.name + ' aankomt of vertrekt, zolang hij je exact mag zien. Hij ziet nooit waar ' + x.place.name + ' ligt. Je kunt het altijd stoppen. Toestaan?')) return;
-      if (await mapWatchAct('watch-answer', { id: x.id, accept: true })) toast(mapName(x.uid) + ' volgt nu ' + x.place.name + '.');
-    }, mapName(x.uid) + ' toestaan'),
-    btn('Weigeren', 'ghost', async () => { if (await mapWatchAct('watch-answer', { id: x.id, accept: false })) toast('Geweigerd. ' + mapName(x.uid) + ' kan het pas over 24 uur opnieuw vragen.'); }, mapName(x.uid) + ' weigeren')))));
+    if (reqs.length) out.push(h('h4', { class: 'map-h4', text: 'Volgt je al' }));
+    out.push(fol.length ? h('div', { class: 'map-frs' }, fol.map(x => row(x.uid, mapName(x.uid) + ' · ' + x.place.name, x.live ? 'krijgt een melding bij aankomst en vertrek' : (MAP_WHY[x.why] || 'krijgt nu niets'),
+      btn('Stoppen', 'ghost danger', async () => {
+        if (!confirm(mapName(x.uid) + ' krijgt dan geen meldingen meer over ' + x.place.name + '. Hij kan het pas over 24 uur opnieuw vragen. Stoppen?')) return;
+        if (await mapWatchAct('watch-stop', { id: x.id })) toast(mapName(x.uid) + ' volgt ' + x.place.name + ' niet meer.');
+      }, mapName(x.uid) + ' laten stoppen met volgen van ' + x.place.name))))
+      : h('p', { class: 'hint', text: 'Niemand volgt jou.' }));
+  }
 
-  out.push(h('h4', { class: 'map-h4', text: 'Wie jou volgt' }));
-  out.push(fol.length ? h('div', { class: 'map-frs' }, fol.map(x => row(x.uid, mapName(x.uid) + ' · ' + x.place.name, x.live ? 'krijgt een melding bij aankomst en vertrek' : (MAP_WHY[x.why] || 'krijgt nu niets'),
-    btn('Stoppen', 'ghost danger', async () => {
-      if (!confirm(mapName(x.uid) + ' krijgt dan geen meldingen meer over ' + x.place.name + '. Hij kan het pas over 24 uur opnieuw vragen. Stoppen?')) return;
-      if (await mapWatchAct('watch-stop', { id: x.id })) toast(mapName(x.uid) + ' volgt ' + x.place.name + ' niet meer.');
-    }, mapName(x.uid) + ' laten stoppen met volgen van ' + x.place.name))))
-    : h('p', { class: 'hint', text: 'Niemand volgt jou.' }));
+  if (sub === 'following') {
+    out.push(h('p', { class: 'cl-d', text: 'Je krijgt een melding als deze vrienden bij hun plaats aankomen of vertrekken. Iets nieuws vragen doe je bij Vragen.' }));
+    const now = Date.now();
+    out.push(w.following.length ? h('div', { class: 'map-frs' }, w.following.map(x => {
+      const nm = mapName(x.uid);
+      const sub = x.status === 'pending' ? 'gevraagd, wacht op ' + nm
+        : x.status === 'active' ? (x.live ? 'je krijgt een melding bij aankomst en vertrek' : 'even niets: ' + nm + ' laat je nu niet exact zien waar hij is')
+        : 'niet toegestaan' + (x.retry_at > now ? ' · opnieuw vragen kan vanaf ' + mapDay(x.retry_at) : '');
+      const lbl = x.status === 'pending' ? 'Intrekken' : x.status === 'active' ? 'Stoppen' : 'Weghalen';
+      return row(x.uid, nm + ' · ' + x.place, sub, btn(lbl, 'ghost', async () => {
+        if (x.status === 'active' && !confirm('Geen meldingen meer over ' + nm + ' bij ' + x.place + '?')) return;
+        if (await mapWatchAct('watch-stop', { id: x.id })) toast(x.status === 'active' ? 'Je volgt ' + nm + ' bij ' + x.place + ' niet meer.' : x.status === 'pending' ? 'Verzoek ingetrokken.' : 'Weggehaald.');
+      }, lbl + ': ' + nm + ' bij ' + x.place));
+    })) : h('p', { class: 'hint', text: 'Je volgt nog niemand.' }));
+  }
 
-  out.push(h('h4', { class: 'map-h4', text: 'Jij volgt' }));
-  const now = Date.now();
-  out.push(w.following.length ? h('div', { class: 'map-frs' }, w.following.map(x => {
-    const nm = mapName(x.uid);
-    const sub = x.status === 'pending' ? 'gevraagd, wacht op ' + nm
-      : x.status === 'active' ? (x.live ? 'je krijgt een melding bij aankomst en vertrek' : 'even niets: ' + nm + ' laat je nu niet exact zien waar hij is')
-      : 'niet toegestaan' + (x.retry_at > now ? ' · opnieuw vragen kan vanaf ' + mapDay(x.retry_at) : '');
-    const lbl = x.status === 'pending' ? 'Intrekken' : x.status === 'active' ? 'Stoppen' : 'Weghalen';
-    return row(x.uid, nm + ' · ' + x.place, sub, btn(lbl, 'ghost', async () => {
-      if (x.status === 'active' && !confirm('Geen meldingen meer over ' + nm + ' bij ' + x.place + '?')) return;
-      if (await mapWatchAct('watch-stop', { id: x.id })) toast(x.status === 'active' ? 'Je volgt ' + nm + ' bij ' + x.place + ' niet meer.' : x.status === 'pending' ? 'Verzoek ingetrokken.' : 'Weggehaald.');
-    }, lbl + ': ' + nm + ' bij ' + x.place));
-  })) : h('p', { class: 'hint', text: 'Je volgt nog niemand.' }));
+  if (sub === 'ask') {
+    out.push(h('p', { class: 'cl-d', text: 'Krijg een melding als een vriend bij een van zijn plaatsen aankomt of vertrekt. Dat kan alleen als die vriend het goed vindt, en hij ziet altijd dat jij het volgt.' }));
 
-  // een melding vragen: kies een vriend en een van zijn gedeelde plaatsen (die je nog niet volgt of vroeg)
-  const taken = (uid) => w.following.filter(x => x.uid === uid).map(x => x.place);
-  const cands = MAP.ov.friends.map(f => ({ uid: f.uid, places: mapWatchable(f.uid).filter(n => !taken(f.uid).includes(n)) })).filter(f => f.places.length)
-    .sort((a, b) => mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
-  out.push(h('h4', { class: 'map-h4', text: 'Een melding vragen' }));
-  if (!cands.length) out.push(h('p', { class: 'hint', text: 'Je kunt nu niemand iets vragen. Dat kan als een vriend de naam van een plaats deelt (bij Plaatsen) en jou exact laat zien waar hij is.' }));
-  else {
-    if (!cands.some(c => c.uid === MAP.wFriend)) MAP.wFriend = cands[0].uid;
-    const cur = cands.find(c => c.uid === MAP.wFriend);
-    if (!cur.places.includes(MAP.wPlace)) MAP.wPlace = cur.places[0];
-    const fsel = mapPrecSelect('w-friend', 'Vriend', MAP.wFriend, cands.map(c => ({ v: c.uid, t: mapName(c.uid) })), v => { MAP.wFriend = v; MAP.wPlace = ''; MAP.focusFk = 'w-friend'; mapPaint(); });
-    const psel = mapPrecSelect('w-place', 'Plaats', MAP.wPlace, cur.places.map(n => ({ v: n, t: n })), v => { MAP.wPlace = v; });
-    const nm = mapName(cur.uid);
-    out.push(h('div', { class: 'map-ed map-wreq' },
-      h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Wie' })), fsel),
-      h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Bij welke plaats' })), psel),
-      h('div', { class: 'map-acts' }, h('button', { class: 'glow sm', type: 'button', disabled: busy, 'data-fk': 'w-ask', text: 'Vraag het aan ' + nm, onclick: async () => {
-        const place = MAP.wPlace || psel.value;
-        if (await mapWatchAct('watch-request', { uid: cur.uid, place })) toast('Gevraagd. ' + nm + ' krijgt een melding en kiest zelf of het goed is.');
-      } })),
-      h('p', { class: 'hint', text: nm + ' ziet dat jij dit vraagt, en later ook dat jij het volgt.' })));
+    // een melding vragen: kies een vriend en een van zijn gedeelde plaatsen (die je nog niet volgt of vroeg)
+    const taken = (uid) => w.following.filter(x => x.uid === uid).map(x => x.place);
+    const cands = MAP.ov.friends.map(f => ({ uid: f.uid, places: mapWatchable(f.uid).filter(n => !taken(f.uid).includes(n)) })).filter(f => f.places.length)
+      .sort((a, b) => mapName(a.uid).localeCompare(mapName(b.uid), 'nl'));
+    if (!cands.length) out.push(h('p', { class: 'hint', text: 'Je kunt nu niemand iets vragen. Dat kan als een vriend de naam van een plaats deelt (bij Plaatsen) en jou exact laat zien waar hij is.' }));
+    else {
+      if (!cands.some(c => c.uid === MAP.wFriend)) MAP.wFriend = cands[0].uid;
+      const cur = cands.find(c => c.uid === MAP.wFriend);
+      if (!cur.places.includes(MAP.wPlace)) MAP.wPlace = cur.places[0];
+      const fsel = mapPrecSelect('w-friend', 'Vriend', MAP.wFriend, cands.map(c => ({ v: c.uid, t: mapName(c.uid) })), v => { MAP.wFriend = v; MAP.wPlace = ''; MAP.focusFk = 'w-friend'; mapPaint(); });
+      const psel = mapPrecSelect('w-place', 'Plaats', MAP.wPlace, cur.places.map(n => ({ v: n, t: n })), v => { MAP.wPlace = v; });
+      const nm = mapName(cur.uid);
+      out.push(h('div', { class: 'map-ed map-wreq' },
+        h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Wie' })), fsel),
+        h('div', { class: 'map-pr-def' }, h('div', { class: 'item-text' }, h('b', { text: 'Bij welke plaats' })), psel),
+        h('div', { class: 'map-acts' }, h('button', { class: 'glow sm', type: 'button', disabled: busy, 'data-fk': 'w-ask', text: 'Vraag het aan ' + nm, onclick: async () => {
+          const place = MAP.wPlace || psel.value;
+          if (await mapWatchAct('watch-request', { uid: cur.uid, place })) toast('Gevraagd. ' + nm + ' krijgt een melding en kiest zelf of het goed is.');
+        } })),
+        h('p', { class: 'hint', text: nm + ' ziet dat jij dit vraagt, en later ook dat jij het volgt.' })));
   }
   out.push(h('p', { class: 'hint', text: 'Een melding komt alleen als Infinitum bij je vriend open staat en zijn locatie bijwerkt: een web-app kan je locatie niet op de achtergrond doorgeven. Tussen twee meldingen over dezelfde plaats zit minstens ' + Math.round((w.gap_ms || 600000) / 60000) + ' minuten, zodat het niet heen en weer gaat op de rand. Pushmeldingen hiervan krijg je als "Verzoeken" aan staat bij Instellingen → Meldingen.' }));
+  }
   return h('div', { class: 'panel map-pnl' }, ...out);
 }
 function renderMap() {
