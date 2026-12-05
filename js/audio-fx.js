@@ -77,7 +77,7 @@ const needsPipeline = (c) => c.mode === 'ai' || c.gate !== 'off' || c.vol !== 10
    Op Windows komt "de microfoon werkt niet" bijna altijd door de privacy-instelling van Windows (desktop-apps mogen de microfoon niet gebruiken),
    door een ander programma dat de microfoon voor zich alleen houdt, of doordat Windows een verkeerde (of virtuele) microfoon als standaard heeft. */
 const IS_WIN = (() => { try { return window.infinitumDesktop?.platform === 'win32' || /Windows/i.test(navigator.userAgent); } catch { return false; } })();
-const PICK = 'Kies bij Instellingen → Spraak & geluid → Microfoon de microfoon die je echt gebruikt (bijvoorbeeld je headset), en druk op "Microfoon testen".';
+const PICK = 'Ga naar Instellingen → Spraak & geluid en druk bij Microfoon op "Zoek mijn microfoon": dan zie je welke microfoon echt geluid geeft.';
 export const micHelp = (kind) => kind === 'busy'
   ? (IS_WIN ? 'Windows of een ander programma houdt je microfoon bezet of blokkeert hem. Sluit programma\'s die de microfoon gebruiken, en kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan. ' + PICK
     : 'Een ander programma houdt je microfoon bezet, of je toestel blokkeert hem. Sluit programma\'s die de microfoon gebruiken en probeer het opnieuw. ' + PICK)
@@ -329,6 +329,79 @@ export async function saveFx(patch) {
 }
 export const fxPending = () => [...live].some(s => s.pending && !s.test);
 export const fxInUse = () => [...live].some(s => !s.test);
+
+/* ---------- "Zoek mijn microfoon" (v1.3.4) ----------
+   Luistert kort naar elke microfoon (zonder filters) en daarna naar je microfoon zoals in een gesprek (met jouw instellingen en filters),
+   zodat je ziet welke microfoon echt geluid geeft en waar het misgaat. Niets wordt verstuurd; het verslag kun je zelf kopiëren.
+   -> { list: [{ id, label, def, peak (dB of null), zero, err, rate, ch }], chain: { peak, zero, err, pipeline, rate }, info } */
+const pause = (ms) => new Promise(r => setTimeout(r, ms));
+async function listen(ac, stream, ms) {   // hoogste niveau in dB (null = niets gemeten), en of er alleen nullen kwamen
+  const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser();
+  an.fftSize = 2048; src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let pk = 0, n = 0;
+  for (const t0 = performance.now(); performance.now() - t0 < ms;) {
+    await pause(60);
+    if (ac.state !== 'running') { ac.resume().catch(() => {}); continue; }
+    an.getFloatTimeDomainData(buf); n++;
+    for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > pk) pk = v; }
+  }
+  try { src.disconnect(); } catch {}
+  return { peak: pk ? Math.round(20 * Math.log10(pk)) : null, zero: n > 0 && pk === 0, measured: n > 0 };
+}
+export async function probeMics(cfg0, onStep, ms = 1800) {
+  const md = navigator.mediaDevices, AC = window.AudioContext || window.webkitAudioContext;
+  const info = { desktop: !!window.infinitumDesktop, platform: window.infinitumDesktop?.platform || navigator.platform, ua: (navigator.userAgent.match(/(Chrome|Firefox|Version)\/[\d.]+/) || [''])[0] };
+  try { info.perm = (await navigator.permissions.query({ name: 'microphone' })).state; } catch {}
+  if (!md?.getUserMedia || !AC) return { list: [], info, err: 'Deze browser kan de microfoon niet gebruiken.' };
+  try { (await md.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); }   // namen zijn pas zichtbaar na toestemming
+  catch (e) { return { list: [], info, err: e?.name || 'Error' }; }
+  const all = (await md.enumerateDevices().catch(() => [])).filter(d => d.kind === 'audioinput');
+  const dflt = all.find(d => d.deviceId === 'default'), comm = all.find(d => d.deviceId === 'communications');
+  const same = (a, b) => !!(a && b) && micName(a.label) === micName(b.label);
+  const devs = all.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const ac = new AC(); await ac.resume().catch(() => {});
+  const list = [];
+  try {
+    for (const d of devs) {
+      const r = { id: d.deviceId, label: micName(d.label) || 'Microfoon ' + (list.length + 1), def: same(d, dflt) || devs.length === 1, comm: same(d, comm), peak: null, zero: false, err: '' };
+      onStep?.(r.label, list.length + 1, devs.length + 1);
+      let s = null;
+      try {
+        s = await md.getUserMedia({ audio: { deviceId: { exact: d.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const st = s.getAudioTracks()[0]?.getSettings?.() || {};
+        r.rate = st.sampleRate; r.ch = st.channelCount;
+        Object.assign(r, await listen(ac, s, ms));
+        if (s.getAudioTracks()[0]?.readyState === 'ended') r.err = 'gestopt';
+      } catch (e) { r.err = e?.name || 'Error'; }
+      finally { s?.getTracks().forEach(t => t.stop()); }
+      list.push(r);
+    }
+    // en dan zoals in een gesprek: jouw instellingen, filters en gekozen microfoon
+    const cfg = sanitizeFx(cfg0 || loadFx());
+    onStep?.('Zoals in een gesprek', devs.length + 1, devs.length + 1);
+    const chain = { mode: cfg.mode, gate: cfg.gate, vol: cfg.vol, echo: cfg.echo, agc: cfg.agc, device: cfg.device ? (list.find(m => m.id === cfg.device)?.label || 'weg') : 'standaard' };
+    let S = null;
+    try {
+      S = await openMic(cfg);
+      const st = S.raw.getAudioTracks()[0]?.getSettings?.() || {};
+      chain.rate = st.sampleRate; chain.pipeline = S.pipeline; chain.ctx = S.ac?.sampleRate;
+      Object.assign(chain, await listen(ac, S.stream, ms));
+    } catch (e) { chain.err = e?.message || e?.name || 'Error'; }
+    finally { S?.stop(); }
+    return { list, chain, info };
+  } finally { try { ac.close(); } catch {} }
+}
+// verslag als tekst, om te kopiëren en door te sturen
+export function probeReport(p) {
+  const db = (r) => r.err ? 'fout: ' + r.err : r.zero ? 'alleen stilte (nullen)' : r.peak == null ? 'niet gemeten' : r.peak + ' dB';
+  const L = ['Infinitum microfoon-diagnose', 'app: ' + (p.info?.desktop ? 'desktop ' : 'browser ') + (p.info?.platform || '') + ' ' + (p.info?.ua || '') + (p.info?.perm ? ' · toestemming: ' + p.info.perm : '')];
+  if (p.err) L.push('fout: ' + p.err);
+  for (const r of p.list || []) L.push('- ' + r.label + (r.def ? ' [standaard]' : '') + (r.comm ? ' [communicatie]' : '') + ': ' + db(r) + (r.rate ? ' · ' + r.rate + ' Hz' : '') + (r.ch ? ' · ' + r.ch + ' kan.' : ''));
+  const c = p.chain;
+  if (c) L.push('gesprek: ' + db(c) + ' · microfoon ' + c.device + ' · ruis ' + c.mode + ' · gevoeligheid ' + c.gate + ' · volume ' + c.vol + '% · echo ' + (c.echo ? 'aan' : 'uit') + ' · agc ' + (c.agc ? 'aan' : 'uit') + ' · filters ' + (c.pipeline ? 'aan' : 'uit') + (c.rate ? ' · ' + c.rate + ' Hz' : '') + (c.ctx ? '/' + c.ctx + ' Hz' : ''));
+  return L.join('\n');
+}
 
 /* lijst met microfoons (namen zijn pas zichtbaar nadat de microfoon een keer is toegestaan) */
 export async function listMics() {
