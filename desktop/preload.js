@@ -1,10 +1,32 @@
 // Kleine brug tussen de website en de app. De website kan hiermee zien dat hij in de desktopapp draait.
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
+// 1.1.17: het getal op het Dock-icoon / de taakbalk. Windows kent geen getal op het icoon: daar tekenen we een rood rondje met het getal
+// (main.js zet dat over het icoon in de taakbalk). Alleen versturen als het getal verandert.
+let lastBadge = -1;
+function badgePng(n) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'), t = n > 9 ? '9+' : String(n);
+    g.fillStyle = '#e5484d'; g.beginPath(); g.arc(16, 16, 16, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.font = '700 ' + (t.length > 1 ? 17 : 21) + 'px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t, 16, 17);
+    return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
 contextBridge.exposeInMainWorld('infinitumDesktop', {
   isDesktop: true,
   platform: process.platform,
   retry: () => ipcRenderer.send('retry-load'),
   focus: () => ipcRenderer.send('focus-window'),
+  // 1.1.17: getal op het Dock-icoon (Mac) of de taakbalk (Windows); 0 = weg
+  setBadge: (n) => {
+    n = Math.max(0, Math.floor(Number(n) || 0));
+    if (n === lastBadge) return;
+    lastBadge = n;
+    ipcRenderer.send('set-badge', n, process.platform === 'win32' && n ? badgePng(n) : '');
+  },
+  // 1.1.17: kijk je echt naar Infinitum? (main.js; false als het venster verborgen is, de focus kwijt is, of op de Mac op een ander bureaublad staat)
+  onAttention: (cb) => { ipcRenderer.on('attention', (_e, on) => { try { cb(!!on); } catch (e) {} }); },
   pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
   // 1.1.12: kan het geluid van de computer mee met schermdelen? Windows altijd; Mac vanaf macOS 15 (via het keuzevenster van macOS)
   shareAudio: (() => { try { return process.platform === 'win32' || (process.platform === 'darwin' && parseInt(String(process.getSystemVersion()).split('.')[0], 10) >= 15); } catch (e) { return process.platform === 'win32'; } })(),
@@ -67,6 +89,28 @@ if (process.platform === 'darwin') {
   } catch (e) { /* niet erg: dan de gewone weg */ }
 }
 
+// 1.1.17: de site geeft geen melding voor de chat die openstaat zolang document.hasFocus() true is. Op de Mac bleef dat true als je naar
+// een ander bureaublad veegde terwijl Infinitum in volledig scherm stond. Nu geeft hasFocus() false zodra main.js zegt dat je niet meekijkt,
+// en sturen we blur/focus mee, zodat de site bij terugkomen de chat weer als gelezen markeert.
+try {
+  webFrame.executeJavaScript(`(() => {
+    try {
+      const bridge = window.infinitumDesktop;
+      if (!bridge || typeof bridge.onAttention !== 'function' || Document.prototype.__infAttn) return;
+      let away = false;
+      const orig = Document.prototype.hasFocus;
+      Document.prototype.hasFocus = function () { return !away && orig.call(this); };
+      Document.prototype.__infAttn = true;
+      bridge.onAttention((on) => {
+        if (away === !on) return;
+        away = !on;
+        try { window.dispatchEvent(new Event(away ? 'blur' : 'focus')); } catch (e) {}
+        try { document.dispatchEvent(new Event('visibilitychange')); } catch (e) {}
+      });
+    } catch (e) {}
+  })();`).catch(() => {});
+} catch (e) { /* niet erg: dan het oude gedrag */ }
+
 // Firebase-pushmeldingen werken niet in Electron: we doen alsof PushManager niet bestaat, dan zegt de site netjes
 // "ondersteunt geen pushmeldingen" in plaats van een foutmelding. Gewone meldingen terwijl de app open is (of op de
 // achtergrond draait) tonen we via het ingebouwde meldingensysteem van Windows/macOS.
@@ -76,10 +120,22 @@ try {
     try {
       const SWR = window.ServiceWorkerRegistration;
       if (SWR && window.Notification) {
+        // 1.1.17: de meldingen die nog openstaan, per tag; getNotifications({ tag }) geeft ze terug zodat de site ze kan sluiten
+        // (sluiten haalt ze ook uit het meldingencentrum van macOS/Windows)
+        const live = new Map();
+        const forget = (tag, n) => { const l = live.get(tag); if (!l) return; const i = l.indexOf(n); if (i >= 0) l.splice(i, 1); if (!l.length) live.delete(tag); };
+        SWR.prototype.getNotifications = function (f) {
+          const tag = f && f.tag;
+          return Promise.resolve(tag ? (live.get(tag) || []).slice() : [].concat(...live.values()));
+        };
         SWR.prototype.showNotification = function (title, o) {
           o = o || {};
           try {
             const n = new Notification(title, { body: o.body, icon: o.icon, tag: o.tag, silent: o.silent, data: o.data });
+            const tag = o.tag || '';
+            if (!live.has(tag)) live.set(tag, []);
+            live.get(tag).push(n);
+            n.addEventListener('close', () => forget(tag, n));
             n.onclick = () => {
               try { window.infinitumDesktop.focus(); } catch (e) {}
               const open = o.data && o.data.open;

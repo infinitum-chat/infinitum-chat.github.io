@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.1.16",
+  "version": "1.1.17",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -40,7 +40,8 @@
       "shim.js",
       "updates.js",
       "mac-location.js",
-      "dj-tap.js"
+      "dj-tap.js",
+      "mac-window.js"
     ],
     "directories": {
       "buildResources": "build"

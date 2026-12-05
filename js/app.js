@@ -664,7 +664,7 @@ function syncChatMeta() {
       // nieuw bericht van de ander (niet bij het eerste laden, niet als je dat gesprek open hebt)
       if (S.metaSeen[id] && cur && !s.metadata.hasPendingWrites && cur.lastUid && cur.lastUid !== S.me?.uid) {
         const before = prev?.lastAt?.toMillis?.() || 0, now = cur.lastAt?.toMillis?.() || 0;
-        const open = S.tab === 'dms' && S.activeDm === id && isVisible();
+        const open = isOpenDm(id);   // pb128: ook de chat die openstaat geeft een melding als je niet meekijkt (de desktopapp is altijd "zichtbaar")
         if (now > before && !open) {
           const f = accepted().find(x => x.id === id);
           notify('dm', f ? otherName(f) : 'Nieuw bericht', cur.lastText || '', () => {
@@ -689,6 +689,8 @@ function teardown() {
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  try { window.infinitumDesktop?.setBadge?.(0); } catch {}
+  for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
@@ -1081,8 +1083,9 @@ function openChat(type, id) {
     if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !(isVisible() && document.hasFocus())) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
-        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => {}, '', { uid: m.uid, name: m.name });
+        const at = `server:${id}:${c0.cid || GENERAL}`;
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || 'Onbekend'} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name });
       }
     }
     primed = true;
@@ -3636,17 +3639,32 @@ async function notifIcon(from) {
     return c.toDataURL('image/png');
   } catch { return NOTIF_LOGO; }
 }
+/* pb128: één melding per chat (tag infinitum-dm:<id> of infinitum-server:<server>:<kanaal>). Lees je die chat (hier of op een ander apparaat),
+   dan halen we de melding weg, ook uit het meldingencentrum van Windows/macOS (desktopapp 1.1.17) en van de browser. */
+const NT = new Map(), NT_OBJ = new Map();   // tag -> { seen: had de chat al ongelezen berichten na de melding }, en losse Notification-objecten
+const ntTag = (open, kind) => { const m = /^server:([^:]+):(.*)$/.exec(open || ''); return 'infinitum-' + (m ? `server:${m[1]}:${m[2] && m[2] !== 'undefined' ? m[2] : GENERAL}` : open || kind); };
+const ntUnread = (tag) => { const o = tag.slice(10), m = /^server:([^:]+):(.*)$/.exec(o); return o.startsWith('dm:') ? unreadOf(o.slice(3)) : m ? chanUnread(m[1], m[2]) : -1; };   // -1 = geen chat
+async function ntClose(tag) {
+  NT.delete(tag);
+  try { NT_OBJ.get(tag)?.close(); } catch {}
+  NT_OBJ.delete(tag);
+  try { const reg = await navigator.serviceWorker?.getRegistration?.(); for (const n of (await reg?.getNotifications?.({ tag })) || []) n.close(); } catch {}
+}
+function ntSync() {   // bij elke verandering in ongelezen: is een chat met een melding nu gelezen, dan de melding weg
+  for (const [tag, x] of NT) { const u = ntUnread(tag); if (u > 0) x.seen = true; else if (u === 0 && x.seen) ntClose(tag); }
+}
 function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview ? body : 'Nieuw bericht';
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
-    const opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag: 'infinitum-' + kind, data: { open } };
+    const tag = ntTag(open, kind), opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag, data: { open } };
+    if (ntUnread(tag) >= 0) NT.set(tag, { seen: ntUnread(tag) > 0 });
     (async () => {
       opts.icon = await notifIcon(from);
       try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return; } } catch {}
-      try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
+      try { const n = new Notification(title, opts); NT_OBJ.set(tag, n); n.onclick = () => { window.focus(); go?.(); n.close(); }; } catch {}
     })();
   }
 }
@@ -4639,6 +4657,8 @@ function renderUnread() {
   if (sb) { sb.hidden = !mentions; sb.textContent = unreadText(mentions); }
   const all = total + mentions;
   document.title = all ? `(${unreadText(all)}) Infinitum` : 'Infinitum';
+  try { window.infinitumDesktop?.setBadge?.(all); } catch {}   // pb128: hetzelfde getal op het Dock-icoon (Mac) of de taakbalk (Windows), desktopapp 1.1.17
+  ntSync();
   scheduleSidebar();
 }
 const isOpenDm = (id) => S.tab === 'dms' && S.activeDm === id && S.chat?.type === 'dm' && S.chat.id === id && isVisible() && document.hasFocus();
@@ -4649,6 +4669,7 @@ function markSeen(id) {
   if (t > (LR[id] || 0)) { LR[id] = t; saveLR(); cloudLR(id); }
   if (m) m.clear();
   if (had) renderUnread();
+  if (NT.has('infinitum-dm:' + id)) ntClose('infinitum-dm:' + id);   // pb128
 }
 function seenOpenDm() { const c = S.chat; if (c?.type === 'dm' && isOpenDm(c.id)) markSeen(c.id); }
 window.addEventListener('focus', seenOpenDm);
@@ -4754,6 +4775,7 @@ function markSeenChan(sid, cid) {
   if (t > (LR[key] || 0)) { LR[key] = t; saveLR(); cloudLR(key); }
   if (m) m.clear();
   if (had) renderUnread();
+  { const tag = ntTag(`server:${sid}:${cid}`); if (NT.has(tag)) ntClose(tag); }   // pb128
 }
 function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); }
 window.addEventListener('focus', seenOpenChan);
