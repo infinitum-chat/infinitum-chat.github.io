@@ -422,7 +422,7 @@ select.inp { color-scheme: dark; margin-bottom: 4px; }
 :root[data-theme="light"] .day { background: var(--soft); }
 :root[data-theme="light"] .meta b { color: #3a3f80; }
 :root[data-theme="light"] .bubble { background: rgb(var(--sf-rgb, 255 255 255) / .85); }
-:root[data-theme="light"] .mine .bubble { color: #fff; }
+:root[data-theme="light"] .mine .bubble { color: #fff; background: linear-gradient(135deg, var(--g1, #5a49ff), var(--g2, #8a5cff) 55%, var(--g3, #c24dff)); }   /* (de lichte .bubble-regel hierboven won, waardoor je eigen tekst wit op wit stond) */
 :root[data-theme="light"] .box, :root[data-theme="light"] .inp,
 :root[data-theme="light"] .field input, :root[data-theme="light"] .seg { background: var(--field); }
 :root[data-theme="light"] .row, :root[data-theme="light"] .perks li { background: var(--soft); }
