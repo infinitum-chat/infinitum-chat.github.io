@@ -5938,7 +5938,22 @@ function mapPaint(bg) {
   const card = gate ? null : MAP.pick ? mapPickCard() : mapSelCard();
   mapCardEl.replaceChildren(...(card ? [card] : []));
   mapMarkers();
+  mapFitOverlay();
   if (MAP.focus) { const el = [...mapBox.querySelectorAll('input[data-allow]')].find(x => x.dataset.allow === MAP.focus); if (el) el.focus(); MAP.focus = ''; }
+}
+/* pb122: het info-kaartje (onderaan) en het chipje (bovenaan) blijven op hun plek als je een zijbalk opent; ze schuiven alleen opzij als de zijbalk ze anders zou bedekken. */
+function mapFitOverlay() {
+  if (!mapBox || !mapDrawer || !mapBox.isConnected) return;
+  const W = mapBox.clientWidth, desk = matchMedia('(min-width: 801px)').matches;
+  const dr = desk && mapBox.hasAttribute('data-panel') ? mapDrawer.offsetLeft + mapDrawer.offsetWidth + 12 : 0;
+  for (const [wrap, cls, l, r, max] of [[mapCardEl, 'shift-card', 80, 10, 460], [mapChipEl, 'shift-chip', 80, 56, 0]]) {
+    const c = wrap && wrap.firstElementChild;
+    const cw = !c ? 0 : max ? Math.min(max, W - l - r) : c.offsetWidth;   // de breedte die hij zonder opschuiven heeft
+    const d = dr && c ? dr - (l + (W - l - r - cw) / 2) : 0;   // zoveel px zou de zijbalk hem bedekken
+    const fits = d > 0 && W - l - r - 2 * d >= cw;   // past hij nog als hij precies zo ver opschuift?
+    wrap.style.paddingLeft = fits ? 2 * d + 'px' : '';   // net genoeg opzij (het midden schuift d op)
+    mapBox.classList.toggle(cls, d > 0 && !fits);   // geen plek: dan in het vrije stuk naast de zijbalk
+  }
 }
 function mapGate() {
   const st = MAP.st;
@@ -6198,7 +6213,10 @@ function mapSlippy() {
   const T = 256, MINZ = 2, MAXZ = 18;
   let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0, mkSig = '', plSig = '';
   let raf = 0, last = 0, fly = null, zt = null, glide = null, pinch = null, snapT = 0, trail = [], onTap = null, downOn = null;
+  const clusters = new Map();   // pb122: groepjes van mensen die op het scherm (bijna) op elkaar staan; sleutel = de ids
+  let openKey = '';             // het groepje dat is uitgeklapt
   const tiles = new Map(), ptrs = new Map();
+  const clEl = h('div', { class: 'smap-marks smap-cls' });   // pb122: de groepjes, boven de losse markers
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
   const mkBtn = (txt, label, fn) => h('button', { class: 'smap-btn', type: 'button', text: txt, 'aria-label': label, title: label, onclick: fn });
@@ -6221,7 +6239,7 @@ function mapSlippy() {
   const themeBtn = mkBtn('◐', 'Kaartthema en weergave', () => { themeMenu.hidden = !themeMenu.hidden; if (!themeMenu.hidden) paintTheme(); });
   themeBtn.setAttribute('aria-haspopup', 'true'); themeBtn.classList.add('smap-thm-btn');
   const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
-    tilesEl, placeEl, markEl, pickEl,
+    tilesEl, placeEl, markEl, clEl, pickEl,
     h('div', { class: 'smap-zoom' }, mkBtn('+', 'Inzoomen', () => zoomAt(1, w / 2, ht / 2)), mkBtn('−', 'Uitzoomen', () => zoomAt(-1, w / 2, ht / 2)), themeBtn),
     themeMenu,
     attrEl);
@@ -6274,12 +6292,35 @@ function mapSlippy() {
       t.im.style.zIndex = (t.L === tz ? 20 : 10 - Math.abs(t.L - tz)) + (t.ov ? 1 : 0);
     }
     const cz = proj(lat, lng, z), tlx = cz.x - w / 2, tly = cz.y - ht / 2;
+    const groups = [];   // pb122: wie op het scherm minder dan CL_R px van een groepje af staat, hoort erbij
     for (const m of markers) {
-      const p = proj(m.lat, m.lng, z), r = (m.accuracy || 0) / mPerPx(m.lat, z);
-      m.node.style.transform = `translate3d(${p.x - tlx}px,${p.y - tly}px,0)`;
-      m.acc.style.display = r > 24 ? '' : 'none';
-      if (r > 24) { const d = Math.min(2 * r, 4000); m.acc.style.width = m.acc.style.height = d + 'px'; }
+      const p = proj(m.lat, m.lng, z), x = p.x - tlx, y = p.y - tly;
+      const g = groups.find(q => Math.hypot(q.x - x, q.y - y) < CL_R);
+      if (g) { g.list.push(m); g.x += (x - g.x) / g.list.length; g.y += (y - g.y) / g.list.length; } else groups.push({ x, y, list: [m] });
+      m.sx = x; m.sy = y;
     }
+    const keep = new Set();
+    for (const g of groups) {
+      if (g.list.length === 1) {
+        const m = g.list[0], r = (m.accuracy || 0) / mPerPx(m.lat, z);
+        m.node.style.display = '';
+        m.node.style.transform = `translate3d(${m.sx}px,${m.sy}px,0)`;
+        m.acc.style.display = r > 24 ? '' : 'none';
+        if (r > 24) { const d = Math.min(2 * r, 4000); m.acc.style.width = m.acc.style.height = d + 'px'; }
+        continue;
+      }
+      for (const m of g.list) m.node.style.display = 'none';
+      const key = g.list.map(m => m.id).sort().join(',');
+      keep.add(key);
+      let c = clusters.get(key);
+      if (!c) { c = clusterNode(g.list, key); clusters.set(key, c); clEl.append(c.node); }
+      c.node.style.transform = `translate3d(${g.x}px,${g.y}px,0)`;
+      c.node.classList.toggle('below', g.y < 250);   // bovenaan de kaart: het lijstje onder het groepje
+      c.node.classList.toggle('at-l', g.x < 130); c.node.classList.toggle('at-r', g.x > w - 130);
+    }
+    for (const [k, c] of clusters) if (!keep.has(k)) { c.node.remove(); clusters.delete(k); }
+    if (openKey && !clusters.has(openKey)) openKey = '';   // het groepje viel uit elkaar (ingezoomd): dicht
+    for (const [k, c] of clusters) c.node.classList.toggle('open', k === openKey);
     for (const pl of places) {
       const p = proj(pl.lat, pl.lng, z), r = Math.max(7, Math.min(2000, pl.radius / mPerPx(pl.lat, z)));   // ook ver uitgezoomd nog een rondje dat je ziet
       pl.node.style.transform = `translate3d(${p.x - tlx}px,${p.y - tly}px,0)`;
@@ -6358,6 +6399,25 @@ function mapSlippy() {
     }
     if (jump) { stopMotion(); zt = null; lat = la; lng = ln; z = zz; render(); } else flyTo(la, ln, zz);
   }
+  const CL_R = 44;
+  const clHash = (id) => { let x = 0; for (const ch of String(id)) x = (x * 31 + ch.charCodeAt(0)) | 0; return x; };   // vaste "willekeurige" volgorde: springt niet bij elke verversing
+  function clusterNode(list, key) {
+    const n = list.length, sel = list.some(m => m.id === selId);
+    const faces = n > 3 ? [...list].sort((a, b) => clHash(a.id) - clHash(b.id)).slice(0, 3) : list;
+    const names = list.map(m => m.me ? 'Jij' : (m.who || m.name));
+    const btn = h('button', { class: 'smap-cl-btn', type: 'button', 'aria-expanded': 'false', 'aria-label': n + ' mensen hier: ' + names.join(', ') + '. Klik om ze te zien.', title: names.join(', '),
+      onclick: () => { if (moved > 6) return; openKey = openKey === key ? '' : key; kick(); } },
+      ...faces.map(m => h('span', { class: 'smap-cl-av' + (m.me ? ' me' : '') + (m.id === selId ? ' sel' : '') }, m.el.cloneNode(true))),
+      n > 3 ? h('span', { class: 'smap-cl-more', text: '+' + (n - 3), 'aria-hidden': 'true' }) : null);
+    const pop = h('div', { class: 'smap-cl-pop', role: 'list' }, ...list.map(m => h('button', { class: 'smap-cl-it' + (m.id === selId ? ' sel' : ''), type: 'button', role: 'listitem',
+      onclick: () => { openKey = ''; kick(); if (onPick) onPick(m.id); } },
+      h('span', { class: 'smap-cl-av' + (m.me ? ' me' : '') }, m.el.cloneNode(true)),
+      h('span', { class: 'smap-cl-t' }, h('b', { text: m.me ? 'Jij' : (m.who || m.name) }), m.place ? h('small', { text: 'bij ' + m.place }) : m.me ? h('small', { text: 'snelle instellingen' }) : null))));
+    const node = h('div', { class: 'smap-mk smap-cl' + (sel ? ' sel' : '') }, btn,
+      h('span', { class: 'smap-lbl', text: n <= 3 ? names.join(', ') : n + ' mensen' }), pop);
+    new MutationObserver(() => btn.setAttribute('aria-expanded', node.classList.contains('open') ? 'true' : 'false')).observe(node, { attributes: true, attributeFilter: ['class'] });
+    return { node };
+  }
   function setMarkers(list, sel, pick) {
     onPick = pick;
     const sig = (sel || '') + '|' + list.map(m => [m.id, m.name, m.label || '', m.me ? 1 : 0, m.el ? m.el.outerHTML : ''].join('\u0001')).join('\u0002');
@@ -6366,6 +6426,7 @@ function mapSlippy() {
       kick(); return;
     }
     mkSig = sig; markEl.replaceChildren(); markers = []; selId = sel || '';
+    clEl.replaceChildren(); clusters.clear();   // groepjes opnieuw opbouwen (andere mensen of een andere keuze); een open groepje blijft open
     for (const m of list) {
       const acc = h('i', { class: 'smap-acc' });
       const pin = m.me ? h('button', { class: 'smap-pin me', type: 'button', 'aria-label': 'Jij: snelle instellingen', title: 'Jij: snelle instellingen', onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
@@ -6400,12 +6461,12 @@ function mapSlippy() {
         if (sp > 0.25 && !calm()) { if (sp > 3) { vx *= 3 / sp; vy *= 3 / sp; } glide = { vx, vy }; kick(); }
       }
       trail = [];
-      if (!wasPinch && moved <= 6 && downOn && !downOn.closest('.smap-pin') && onTap) onTap();   // één tik op een leeg stuk kaart (niet slepen)
+      if (!wasPinch && moved <= 6 && downOn && !downOn.closest('.smap-pin, .smap-cl')) { if (openKey) { openKey = ''; kick(); } else if (onTap) onTap(); }   // één tik op een leeg stuk kaart (niet slepen): eerst een open groepje dicht, anders niemand meer gekozen
       downOn = null;
     }
   };
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
-  el.addEventListener('wheel', e => { if (e.target.closest('.smap-thm')) return;   // in het themamenu gewoon scrollen
+  el.addEventListener('wheel', e => { if (e.target.closest('.smap-thm, .smap-cl-pop')) return;   // in het themamenu gewoon scrollen
     e.preventDefault(); stopMotion();
     const r = zrect(el), px = zp(e.clientX) - r.left, py = zp(e.clientY) - r.top;
     const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
@@ -6427,7 +6488,8 @@ function mapSlippy() {
   paintTheme();
   const themeObs = new MutationObserver(() => { if (mapThemeGet() === 'auto') el.dataset.mapTheme = mapThemeEff('auto'); });
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape' && !themeMenu.hidden) { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } }, true);   // ook als de focus op de knop staat
+  el.addEventListener('keydown', e => { if (e.key === 'Escape' && !themeMenu.hidden) { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } }, true);
+  el.addEventListener('keydown', e => { if (e.key === 'Escape' && openKey) { const c = clusters.get(openKey); openKey = ''; kick(); if (c) c.node.querySelector('.smap-cl-btn').focus(); e.stopPropagation(); } }, true);   // Escape klapt een groepje in   // ook als de focus op de knop staat
   const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); if (raf) cancelAnimationFrame(raf); raf = 0; clearTimeout(snapT); };
   return { el, setMarkers, setPlaces, setPick, setView, onTap: (fn) => { onTap = fn; }, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: wrapLng(lng), z, w, ht }), moved: () => moved };
 }
@@ -7088,6 +7150,7 @@ function renderMap() {
   mapBox = h('div', { class: 'pane mappg mapfull' }, h('div', { class: 'map-stage' }, MAP.gm.el), rail, mapChipEl, mapCardEl, mapDrawer);
   mapBox.addEventListener('keydown', e => { if (e.key === 'Escape' && MAP.pick) { mapPickDone(false); return; } if (e.key === 'Escape' && MAP.panel) { const id = MAP.panel; mapToggle(null); if (mapRailBtns[id]) mapRailBtns[id].focus(); } });
   $('#main').replaceChildren(mapBox);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => mapFitOverlay()).observe(mapBox);   // ander venster: opnieuw kijken of het kaartje opzij moet
   mapPaint(); mapLoad(true);
   if (!MAP.tick) MAP.tick = setInterval(() => {   // "x min geleden" en het verlopen bijhouden zolang de pagina open staat
     if (!mapBox || !mapBox.isConnected) { clearInterval(MAP.tick); MAP.tick = 0; return; }
