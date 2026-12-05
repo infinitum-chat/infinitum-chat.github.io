@@ -22,7 +22,7 @@ import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureS
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic } from './audio-fx.js?v=1.3.3';
+import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
 import { djSupport, rekordboxOpen, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=1.3.4';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
@@ -199,6 +199,7 @@ export function createVoice(X) {
     const fx = await openMic();
     c.fx = fx;
     if (fx.note) X.toast(fx.note);
+    fx.silent.then((s) => { if (s && c.fx === fx && !fx.stopped) X.toast(micHelp('silent')); });   // v1.3.4: er komt niets uit de microfoon
     return fx.stream;
   }
 
