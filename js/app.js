@@ -6159,7 +6159,7 @@ function mapRouteUrl(lat, lng) {
   const ua = navigator.userAgent || '', la = Number(lat).toFixed(5), ln = Number(lng).toFixed(5);
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return `https://maps.apple.com/?daddr=${la},${ln}&dirflg=d`;
   if (/Android/.test(ua)) return `geo:0,0?q=${la},${ln}`;
-  return `https://www.openstreetmap.org/directions?to=${la}%2C${ln}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${la}%2C${ln}`;   // pb119: computer (website en desktopapp): Google Maps
 }
 /* Stap 12: kaartthema's. Dezelfde OpenStreetMap-tegels, met een ander kleurfilter (geen extra kaartdienst, dus geen nieuwe verbindingen).
    De keuze geldt per apparaat (localStorage). "Automatisch" volgt het thema van Infinitum: donker thema = donkere kaart. */
@@ -6183,6 +6183,9 @@ const mapSrcOf = (theme) => MAP_SRC[theme === 'sat' ? 'sat' : 'osm'];
 const MAP_THEME_KEY = 'inf-map-theme';
 const mapThemeGet = () => { try { const v = localStorage.getItem(MAP_THEME_KEY); return MAP_THEMES.some(x => x.id === v) ? v : 'std'; } catch { return MAP.themeMem || 'std'; } };
 const mapThemeSet = (v) => { MAP.themeMem = v; try { localStorage.setItem(MAP_THEME_KEY, v); } catch {} };
+const MAP_PL_KEY = 'inf-map-places';   // pb119: de cirkels van je plaatsen ook tonen als Plaatsen dicht is (per apparaat, standaard uit)
+const mapPlShowGet = () => { try { return localStorage.getItem(MAP_PL_KEY) === '1'; } catch { return !!MAP.plShowMem; } };
+const mapPlShowSet = (on) => { MAP.plShowMem = on; try { localStorage.setItem(MAP_PL_KEY, on ? '1' : '0'); } catch {} };
 const mapThemeEff = (v) => v === 'auto' ? (document.documentElement.dataset.theme === 'light' ? 'std' : 'dark') : v;   // het thema dat echt getoond wordt
 /* pb119: vloeiende kaart. Zoomen gaat geleidelijk (ook tussen de zoomniveaus in) en blijft daarna op een heel niveau staan, zodat de tegels scherp zijn.
    Tegels van het vorige niveau blijven (vergroot of verkleind) staan tot de nieuwe binnen zijn, en nieuwe tegels faden in: geen flits van lege vlakken meer.
@@ -6190,7 +6193,7 @@ const mapThemeEff = (v) => v === 'auto' ? (document.documentElement.dataset.them
 function mapSlippy() {
   const T = 256, MINZ = 2, MAXZ = 18;
   let lat = 52.2, lng = 5.3, z = 7, w = 0, ht = 0, pendingFit = null, moved = 0, markers = [], onPick = null, selId = '', places = [], pickR = 0, mkSig = '', plSig = '';
-  let raf = 0, last = 0, fly = null, zt = null, glide = null, pinch = null, snapT = 0, trail = [];
+  let raf = 0, last = 0, fly = null, zt = null, glide = null, pinch = null, snapT = 0, trail = [], onTap = null, downOn = null;
   const tiles = new Map(), ptrs = new Map();
   const tilesEl = h('div', { class: 'smap-tiles' }), markEl = h('div', { class: 'smap-marks' }), placeEl = h('div', { class: 'smap-places', 'aria-hidden': 'true' });   // stap 6: je eigen plaatsen (alleen voor jou)
   const pickRing = h('i', { class: 'smap-pick-r' }), pickEl = h('div', { class: 'smap-pick', hidden: true, 'aria-hidden': 'true' }, pickRing, h('span', { class: 'smap-pick-x' }));   // het richtkruis om een plaats te kiezen
@@ -6205,9 +6208,13 @@ function mapSlippy() {
     const nsrc = mapSrcOf(mapThemeEff(cur));
     if (nsrc !== src) { src = nsrc; attrEl.href = src.href; attrEl.textContent = src.attr; for (const t of tiles.values()) t.im.remove(); tiles.clear(); render(); }   // andere dienst: alle tegels opnieuw
     themeMenu.replaceChildren(h('b', { class: 'smap-thm-h', text: 'Kaartthema' }), ...MAP_THEMES.map(x => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x.id === cur), class: 'smap-thm-o' + (x.id === cur ? ' on' : ''),
-      onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))));
+      onclick: () => { mapThemeSet(x.id); paintTheme(); themeMenu.hidden = true; el.focus(); } }, h('span', { text: x.t }), h('small', { text: x.d }))),
+      h('b', { class: 'smap-thm-h smap-thm-h2', text: 'Weergave' }),
+      h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(mapPlShowGet()), class: 'smap-thm-o smap-thm-cb' + (mapPlShowGet() ? ' on' : ''),
+        onclick: () => { mapPlShowSet(!mapPlShowGet()); paintTheme(); mapMarkers(); } },
+        h('span', { text: (mapPlShowGet() ? '☑ ' : '☐ ') + 'Plaatsen tonen' }), h('small', { text: 'De oranje cirkels van je plaatsen, ook als Plaatsen dicht is.' })));
   };
-  const themeBtn = mkBtn('◐', 'Kaartthema kiezen', () => { themeMenu.hidden = !themeMenu.hidden; if (!themeMenu.hidden) paintTheme(); });
+  const themeBtn = mkBtn('◐', 'Kaartthema en weergave', () => { themeMenu.hidden = !themeMenu.hidden; if (!themeMenu.hidden) paintTheme(); });
   themeBtn.setAttribute('aria-haspopup', 'true'); themeBtn.classList.add('smap-thm-btn');
   const el = h('div', { class: 'smap', tabindex: '0', role: 'application', 'aria-label': 'Kaart met je vrienden. Sleep om te verschuiven, gebruik plus en min om te zoomen.' },
     tilesEl, placeEl, markEl, pickEl,
@@ -6368,7 +6375,7 @@ function mapSlippy() {
   const pinchStart = () => { pinch = ptrs.size === 2 ? { d0: dist() || 1, z0: z, m: mid() } : null; };
   const snap = (px, py) => { const target = clampZ(Math.round(zt ? zt.target : z)); if (target !== z) { zt = { target, ax: px, ay: py }; kick(); } };   // na knijpen of scrollen terug naar een heel niveau: scherpe tegels
   el.addEventListener('pointerdown', e => { if (e.target.closest('.smap-zoom, .smap-attr, .smap-thm')) return; if (!themeMenu.hidden) themeMenu.hidden = true;
-    stopMotion(); ptrs.set(e.pointerId, { x: zp(e.clientX), y: zp(e.clientY) }); moved = 0; trail = []; pinchStart(); if (pinch) zt = null; el.classList.add('drag'); });
+    stopMotion(); ptrs.set(e.pointerId, { x: zp(e.clientX), y: zp(e.clientY) }); moved = 0; trail = []; downOn = ptrs.size === 1 ? e.target : null; pinchStart(); if (pinch) zt = null; el.classList.add('drag'); });
   const onMove = e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const ex = zp(e.clientX), ey = zp(e.clientY), dx = ex - p.x, dy = ey - p.y; p.x = ex; p.y = ey; moved += Math.abs(dx) + Math.abs(dy);
@@ -6389,6 +6396,8 @@ function mapSlippy() {
         if (sp > 0.25 && !calm()) { if (sp > 3) { vx *= 3 / sp; vy *= 3 / sp; } glide = { vx, vy }; kick(); }
       }
       trail = [];
+      if (!wasPinch && moved <= 6 && downOn && !downOn.closest('.smap-pin') && onTap) onTap();   // één tik op een leeg stuk kaart (niet slepen)
+      downOn = null;
     }
   };
   window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
@@ -6416,7 +6425,7 @@ function mapSlippy() {
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   el.addEventListener('keydown', e => { if (e.key === 'Escape' && !themeMenu.hidden) { themeMenu.hidden = true; themeBtn.focus(); e.stopPropagation(); } }, true);   // ook als de focus op de knop staat
   const destroy = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); if (ro) ro.disconnect(); themeObs.disconnect(); if (raf) cancelAnimationFrame(raf); raf = 0; clearTimeout(snapT); };
-  return { el, setMarkers, setPlaces, setPick, setView, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: wrapLng(lng), z, w, ht }), moved: () => moved };
+  return { el, setMarkers, setPlaces, setPick, setView, onTap: (fn) => { onTap = fn; }, zoomFor, fit, panTo, destroy, zoomAt, state: () => ({ lat, lng: wrapLng(lng), z, w, ht }), moved: () => moved };
 }
 function mapPin(uid, name, size) { return avatar(uid, name, size, true, true); }
 function mapPoints() {
@@ -6436,14 +6445,18 @@ function mapMarkers() {
   const pts = mapPoints();
   gm.setMarkers(pts.map(p => ({ ...p, el: mapPin(p.id, p.who || p.name, 38) })), MAP.sel, mapSelect);
   const E = MAP.plEdit, own = (MAP.ov && Array.isArray(MAP.ov.places) ? MAP.ov.places : []).filter(p => !E || p.id !== E.id);
-  gm.setPlaces([...own, ...(E && E.lat != null && !MAP.pick ? [{ id: E.id || 'new', name: E.name.trim() || 'Nieuwe plaats', lat: E.lat, lng: E.lng, radius: E.radius, draft: true }] : [])]);
+  const plOn = MAP.panel === 'places' || !!E || MAP.pick || mapPlShowGet();   // pb119: cirkels alleen als Plaatsen open is, of met Weergave -> Plaatsen tonen
+  gm.setPlaces(!plOn ? [] : [...own, ...(E && E.lat != null && !MAP.pick ? [{ id: E.id || 'new', name: E.name.trim() || 'Nieuwe plaats', lat: E.lat, lng: E.lng, radius: E.radius, draft: true }] : [])]);
   gm.setPick(MAP.pick && !!E, E ? E.radius : 0);
   if (!MAP.fitted && (MAP.ov || (MAP.st && MAP.st.enabled && !MAP.ovBusy && MAP.ovErr))) { gm.fit(pts); MAP.fitted = true; }
 }
-function mapSelect(uid) {
-  MAP.sel = MAP.sel === uid ? '' : uid;
+function mapSelect(uid) {   // pb119: iemand kiezen zoomt naar hem in; een tik op een leeg stuk kaart haalt de keuze weg
+  MAP.sel = uid || '';
   const p = MAP.sel && mapPoints().find(x => x.id === uid);
-  if (p && MAP.gm) MAP.gm.panTo(p.lat, p.lng);
+  if (p && MAP.gm) {
+    const st = MAP.gm.state(), want = p.prec && p.prec !== 'exact' ? MAP.gm.zoomFor(p.lat, Math.max(p.accuracy || 0, 500)) : 16;   // grove positie: niet dieper dan het gebied
+    MAP.gm.setView(p.lat, p.lng, Math.max(Math.round(st.z), want));
+  }
   if (MAP.sel && matchMedia('(max-width: 800px)').matches) MAP.panel = null;   // telefoon: zijbalk dicht, dan zie je de vriend op de kaart
   mapPaint();
 }
@@ -7013,6 +7026,7 @@ function renderMap() {
   if (MAP.gm) { MAP.gm.destroy(); MAP.gm = null; }
   MAP.sel = ''; MAP.fitted = false; MAP.ovErr = ''; MAP.geoErr = ''; MAP.pick = false; MAP.plErr = '';
   MAP.gm = mapSlippy();
+  MAP.gm.onTap(() => { if (MAP.sel && !MAP.pick) { MAP.sel = ''; mapPaint(); } });   // één tik op de kaart: niemand meer gekozen
   mapRailBtns = {};
   const rail = h('nav', { class: 'panel map-rail', 'aria-label': 'Kaartmenu' });
   for (const pn of MAP_PANELS) {
