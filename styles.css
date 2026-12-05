@@ -3294,3 +3294,31 @@ html.pop-doc.has-pfs body { padding: 0; }
 .shpa-cat { display: flex; flex-direction: column; }
 @media (max-width: 640px) { .shpa-top { grid-template-columns: 1fr; } .shop-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .rar-sparkling .rar-tag, .rar-sparkling.shop-card::before, .rar-sparkling .shop-art::after { animation: none; } .shop-card:hover { transform: none; } }
+
+/* Sparks stap 10: profielthema's. Het thema zet --pt-bg, --pt-accent, --text, --muted en --ring op de kaart; patronen tekenen we met CSS-verlopen in de accentkleur.
+   .pt-light = een licht thema: de doorschijnende vlakken worden dan donker in plaats van wit, zodat alles leesbaar blijft. */
+.pt { position: relative; isolation: isolate; background: var(--pt-bg); color: var(--text); --line: rgba(255, 255, 255, .14); --soft: rgba(255, 255, 255, .08); --soft-h: rgba(255, 255, 255, .14); --card: rgba(255, 255, 255, .06); }
+.pt.pt-light { --line: rgba(0, 0, 0, .14); --soft: rgba(0, 0, 0, .06); --soft-h: rgba(0, 0, 0, .11); --card: rgba(0, 0, 0, .05); }
+.pt::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .55; --pc: color-mix(in srgb, var(--pt-accent) 38%, transparent); }
+.pt-pat-stippen::before { background: radial-gradient(var(--pc) 1.4px, transparent 2px) 0 0 / 16px 16px; }
+.pt-pat-strepen::before { background: repeating-linear-gradient(135deg, var(--pc) 0 2px, transparent 2px 14px); opacity: .4; }
+.pt-pat-ruit::before { background: linear-gradient(var(--pc) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, var(--pc) 1px, transparent 1px) 0 0 / 22px 22px; opacity: .45; }
+.pt-pat-sterren::before { background: radial-gradient(circle, var(--pc) 0 1.2px, transparent 1.8px) 0 0 / 38px 38px, radial-gradient(circle, var(--pc) 0 .9px, transparent 1.4px) 19px 13px / 54px 54px, radial-gradient(circle, color-mix(in srgb, var(--pt-accent) 60%, transparent) 0 1.6px, transparent 2.4px) 7px 29px / 90px 90px; opacity: .8; }
+.pt-pat-golven::before { background: radial-gradient(circle at 50% 100%, transparent 9px, var(--pc) 10px 11.5px, transparent 12.5px) 0 0 / 30px 15px; opacity: .45; }
+.pt h4 { color: var(--pt-accent); }
+.pt .pf-state, .pt .hint { color: var(--muted); }
+.pt .chip, .pt .badge { color: var(--text); }
+.pt.pt-light .avatar.big { box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.pt-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 3px; padding: 0 9px 9px; border-radius: 10px; overflow: hidden; font-size: 11px; line-height: 1.2; text-align: left; }
+.pt-mini-ban { flex: none; height: 32%; margin: 0 -9px; }
+.pt-mini-av { margin-top: -16px; line-height: 0; } .pt-mini-av .avatar { box-shadow: 0 0 0 2px var(--ring); }
+.pt-mini-txt { display: flex; flex-direction: column; min-width: 0; } .pt-mini-txt b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pt-mini-txt small { color: var(--muted); font-size: 10px; }
+.pt-mini-chips { display: flex; gap: 4px; margin-top: auto; }
+.pt-mini-chip { padding: 1px 6px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 9.5px; color: var(--text); white-space: nowrap; }
+.pt-mini .pt-mini-chip:first-child { border-color: color-mix(in srgb, var(--pt-accent, var(--p)) 60%, transparent); color: var(--pt-accent, var(--text)); }
+.pt-mini-bad { color: var(--bad); }
+.pt-mini.big { padding: 0 16px 16px; gap: 5px; font-size: 13px; } .pt-mini.big .pt-mini-ban { margin: 0 -16px; } .pt-mini.big .pt-mini-av { margin-top: -28px; }
+.pt-mini.big .pt-mini-txt b { font-size: 17px; } .pt-mini.big .pt-mini-txt small { font-size: 12.5px; } .pt-mini.big .pt-mini-chip { font-size: 11.5px; padding: 2px 9px; }
+.shop-art.fx { display: block; background: none; } .shop-art.fx > * { width: 100%; height: 100%; }
+.shpa-fx { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: -4px; } .shpa-help { flex: 1; margin: 0; }
+.pt .linkish, .pt .linkish.danger { color: var(--text); opacity: .8; } .pt .linkish:hover { opacity: 1; }

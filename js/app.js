@@ -4486,6 +4486,7 @@ async function openProfile(uid) {
   const badges = badgeChips(uid, d);
   const av = h('span', { class: 'avatar big', style: '--s:88px' });
   paintBig(av, d.avatar, uid, d.username);
+  const pt = ptOf(d);   // Sparks stap 10: profielthema (voor iedereen zichtbaar)
   // v1.2.2: nog geen vrienden? Dan een knop om een verzoek te sturen (of een binnengekomen verzoek te accepteren)
   let friendBtn = null;
   if (!mine && !f && !isBlocked(uid)) {
@@ -4499,7 +4500,7 @@ async function openProfile(uid) {
       if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
   }
   openDialog(
-    h('div', { class: 'pf-banner view', style: 'background:' + imgBg(d.banner, uid + 'b', tierKey(d)) }),
+    h('div', { class: 'pf-banner view', style: 'background:' + (pt?.banner && !safeBanner(d.banner) ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d))) }),
     h('div', { class: 'pf-row' }, av,
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
     h('h3', { text: d.username }),
@@ -4518,6 +4519,7 @@ async function openProfile(uid) {
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
       h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) })));
   dlg.classList.add('wide');
+  if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
 
 // klik op een profielfoto (niet die in knoppen/dialogen) opent het profiel
@@ -7440,6 +7442,7 @@ function shopSet(d) {
   if (!Array.isArray(d?.items) || !Array.isArray(d?.owned)) throw new Error('De shop staat nog niet op de server (server-update Sparks stap 9 nodig).');
   SHOP.data = d;
   if (QST.data && Number.isFinite(d?.balance)) QST.data.balance = d.balance;   // het saldo bij Quests loopt mee
+  if (d.cosmetics && S.me && PROF[S.me.uid]) { PROF[S.me.uid].cosmetics = d.cosmetics; refreshAvatars(); }   // stap 10: wat je uitrustte meteen op je eigen profiel
 }
 // kopen, uitrusten of afleggen; het antwoord is de hele nieuwe stand (items, inventory, saldo)
 async function shopAct(action, item) {
@@ -7454,6 +7457,8 @@ async function shopAct(action, item) {
 
 // het plaatje van een item, of (zonder plaatje) het icoon van de categorie in de kleur van de zeldzaamheid
 function shopArt(it, big) {
+  const fx = FX_PREVIEW[it.category];   // stap 10+: een profielthema (enz.) laat het effect zelf zien
+  if (fx) return h('div', { class: 'shop-art fx' + (big ? ' big' : '') }, fx(it, big));
   const url = safeMedia(it.image || '');
   const icon = () => h('span', { class: 'shop-art-ic', html: shopCat(it.category).ic });
   if (!url) return h('div', { class: 'shop-art' + (big ? ' big' : '') }, icon());
@@ -7622,12 +7627,25 @@ function shpaForm(it) {
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
   const up = h('button', { class: 'ghost sm', type: 'button', text: 'Afbeelding kiezen', onclick: () => file.click() });
   const rm = h('button', { class: 'ghost sm', type: 'button', text: 'Weghalen', onclick: () => { image = ''; paintPrev(); } });
+  // stap 10+: per categorie uitleg over de effect-data, een sjabloon, en een live voorbeeld van het effect
+  const help = h('small', { class: 'hint shpa-help' });
+  const tpl = h('button', { class: 'ghost sm', type: 'button', text: 'Sjabloon invullen', onclick: () => {
+    const t = FX_TEMPLATES[cat.value]; if (!t) return;
+    if (data.value.trim() && !confirm('De effect-data vervangen door het sjabloon?')) return;
+    data.value = JSON.stringify(t, null, 2); paintPrev();
+  } });
+  const dataNow = () => { try { const v = JSON.parse(data.value || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return null; } };
   const paintPrev = () => {
     prev.className = 'shpa-prev rar-' + rar.value;
-    prev.replaceChildren(shopArt({ image, category: cat.value }));
+    const d = dataNow();
+    prev.replaceChildren(shopArt({ image, category: cat.value, data: d || {} }));
     rm.hidden = !image; up.textContent = image ? 'Andere afbeelding' : 'Afbeelding kiezen';
+    const fx = !!FX_PREVIEW[cat.value];
+    up.hidden = fx; rm.hidden = fx || !image;   // met een effect is het voorbeeld het effect zelf
+    tpl.hidden = !FX_TEMPLATES[cat.value];
+    help.textContent = (FX_HELP[cat.value] ? 'Effect-data: ' + FX_HELP[cat.value] : 'Voor deze categorie doet de effect-data nog niets; dat komt in een volgende stap.') + (d === null ? ' (Nu geen geldige JSON.)' : '');
   };
-  rar.onchange = paintPrev; cat.onchange = paintPrev;
+  rar.onchange = paintPrev; cat.onchange = paintPrev; data.addEventListener('input', paintPrev);
   file.onchange = async () => {
     const f = file.files[0]; file.value = '';
     if (!f) return;
@@ -7658,7 +7676,7 @@ function shpaForm(it) {
     h('div', { class: 'shpa-top' }, h('div', { class: 'shpa-img' }, prev, h('div', { class: 'spa-acts' }, up, rm), file),
       h('div', { class: 'shpa-main' }, spaField('Naam', name), h('div', { class: 'spa-row' }, spaField('Categorie', cat), spaField('Zeldzaamheid', rar), spaField('Prijs (Sparks)', price)))),
     spaField('Omschrijving', desc),
-    spaField('Effect-data (JSON, voor de volgende stappen; mag leeg)', data),
+    spaField('Effect-data (JSON; mag leeg)', data), h('div', { class: 'shpa-fx' }, help, tpl),
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
 }
@@ -7684,7 +7702,12 @@ function buildSparksShopAdmin() {
     if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
     box.replaceChildren(...[
       h('p', { class: 'hint', text: 'Items voor de shop. Alles is cosmetisch. Er zitten standaard geen items in. Een nieuw item staat standaard uit: zet het aan als het klaar is. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst). De effect-data is voor de volgende stappen, waarin we de categorieën één voor één bouwen.' }),
-      SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } })),
+      SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } }),
+        d.items.some(x => x.data?._test === true) ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Testitems weghalen', onclick: () => {
+          const n = d.items.filter(x => x.data?._test === true).length;
+          if (!confirm(`${n === 1 ? 'Het testitem' : 'Alle ' + n + ' testitems'} (met "_test": true in de effect-data) weghalen? Wie er een kocht, krijgt de Sparks terug.`)) return;
+          shpaSave({ action: 'remove-tests' }, 'Testitems weggehaald.');
+        } }) : null),
       !d.items.length ? h('p', { class: 'hint', text: 'Er zijn nog geen items.' }) : null,
       ...SHOP_CATS.map(c => { const list = d.items.filter(x => x.category === c.id); return list.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + list.length }), h('div', { class: 'shop-grid' }, ...list.map(shpaCard))) : null; })].filter(Boolean));
   };
@@ -7692,6 +7715,79 @@ function buildSparksShopAdmin() {
   paint(); shpaLoad();
   return box;
 }
+
+/* =====================  Cosmetica uit de shop: effecten (Sparks stap 10+)  =====================
+   Wat een item doet, staat in zijn effect-data (JSON, in te stellen in Admin -> Sparks > Shop). Hier wordt die data gelezen.
+   Veiligheid: alleen kleuren (#rgb of #rrggbb), getallen binnen grenzen en vaste keuzes komen in CSS terecht; nooit vrije tekst.
+   Leesbaarheid: tekstkleuren worden gecontroleerd op contrast (WCAG, minstens 4,5:1) en zo nodig vervangen door wit of bijna-zwart. */
+const FX_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const fxHex = (v, d) => { if (typeof v !== 'string' || !FX_HEX.test(v.trim())) return d; const x = v.trim().toLowerCase(); return x.length === 4 ? '#' + x[1] + x[1] + x[2] + x[2] + x[3] + x[3] : x; };
+const fxRgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const fxLum = (hex) => { const [r, g, b] = fxRgb(hex).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const fxContrast = (a, b) => { const x = fxLum(a), y = fxLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const fxMix = (a, b, t) => { const p = fxRgb(a), q = fxRgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const fxNum = (v, min, max, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+const FX_DARK = '#12142a', FX_LIGHT = '#ffffff';
+// een tekstkleur die leesbaar is op álle achtergrondkleuren in `bgs` (bij een verloop: beide kanten)
+function fxReadable(want, bgs, min = 4.5) {
+  const worst = (c) => Math.min(...bgs.map(b => fxContrast(c, b)));
+  if (want && worst(want) >= min) return want;
+  return worst(FX_LIGHT) >= worst(FX_DARK) ? FX_LIGHT : FX_DARK;
+}
+// een accentkleur die zichtbaar blijft (minstens 3:1); anders de tekstkleur
+const fxAccent = (want, bgs, text) => (want && Math.min(...bgs.map(b => fxContrast(want, b))) >= 3 ? want : text);
+
+/* ---------- stap 10: profielthema's ----------
+   Effect-data: { achtergrond, achtergrond2 (verloop, mag weg), hoek (0-360), accent, tekst, patroon (geen|stippen|strepen|ruit|sterren|golven), banner, banner2 }
+   Het uitgeruste thema staat (door de server gezet) in users.cosmetics.profile_theme en is dus voor iedereen zichtbaar op jouw profiel. */
+const PT_PATTERNS = ['geen', 'stippen', 'strepen', 'ruit', 'sterren', 'golven'];
+function ptClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  const bg1 = fxHex(d.achtergrond, ''); if (!bg1) return null;
+  const bg2 = fxHex(d.achtergrond2, bg1), angle = Math.round(fxNum(d.hoek, 0, 360, 160));
+  const bgs = [bg1, bg2, fxMix(bg1, bg2, .5)];
+  const text = fxReadable(fxHex(d.tekst, ''), bgs);
+  const light = fxLum(fxMix(bg1, bg2, .5)) > .4;
+  const accent = fxAccent(fxHex(d.accent, ''), bgs, text);
+  const ban1 = fxHex(d.banner, ''), ban2 = fxHex(d.banner2, ban1);
+  return { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, bg1, text, muted: fxMix(text, fxMix(bg1, bg2, .5), .32), accent, light,
+    pattern: PT_PATTERNS.includes(d.patroon) ? d.patroon : 'geen', banner: ban1 ? `linear-gradient(135deg, ${ban1}, ${ban2})` : '' };
+}
+const ptOf = (prof) => ptClean(prof?.cosmetics?.profile_theme?.data);
+// het thema op een element zetten (de profielkaart in de dialoog, of de mini-kaart in de shop); de kinderen erven de kleuren via de CSS-variabelen
+function applyProfileTheme(el, t) {
+  if (!t) return el;
+  el.classList.add('pt', 'pt-pat-' + t.pattern);
+  el.classList.toggle('pt-light', t.light);
+  const s = el.style;
+  s.setProperty('--pt-bg', t.bg); s.setProperty('--pt-accent', t.accent);
+  s.setProperty('--text', t.text); s.setProperty('--muted', t.muted); s.setProperty('--ring', t.bg1);
+  return el;
+}
+// mini-profielkaart als voorbeeld (shop, inventory, beheer): jouw eigen naam en foto met het thema erop
+function ptMini(data, big) {
+  const t = ptClean(data);
+  const name = S.profile?.username || 'Jij';
+  const ban = h('div', { class: 'pt-mini-ban' });
+  ban.style.background = t?.banner || gradFor((S.me?.uid || 'x') + 'b');
+  const card = h('div', { class: 'pt-mini' + (big ? ' big' : '') },
+    ban,
+    h('div', { class: 'pt-mini-av' }, avatar(S.me?.uid || 'x', name, big ? 52 : 30, true, true)),
+    h('div', { class: 'pt-mini-txt' }, h('b', { text: name }), h('small', { text: S.profile?.status || 'Online' })),
+    h('div', { class: 'pt-mini-chips' }, h('span', { class: 'pt-mini-chip', text: '♪ Muziek' }), big ? h('span', { class: 'pt-mini-chip', text: 'Badge' }) : null));
+  if (!t) card.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige thema-data' }));
+  return applyProfileTheme(card, t);
+}
+
+/* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
+const FX_TEMPLATES = {
+  profile_theme: { achtergrond: '#1b1040', achtergrond2: '#43206e', hoek: 160, accent: '#ff7ce0', tekst: '#ffffff', patroon: 'sterren', banner: '#7c5cff', banner2: '#ff62d3' }
+};
+const FX_HELP = {
+  profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.'
+};
+// het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big) };
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
    Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }
