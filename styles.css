@@ -1908,6 +1908,8 @@ dialog.lbx { width: min(calc(94 * var(--vw1, 1vw)), 1100px); max-width: calc(96 
 .fx-probe-l { display: grid; flex: 1; min-width: 0; }
 .fx-probe-l b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-probe-l small { color: var(--muted); }
+.fx-link { background: none; border: 0; padding: 0; color: var(--p); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fx-probe .fx-fixed { color: var(--text); }
 .fx-probe-txt { width: 100%; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }
 .fx .tog { margin-top: 2px; }
 .fx-note { color: var(--idle); }

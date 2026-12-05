@@ -24,8 +24,13 @@ export const FX_DEFAULT = Object.freeze({
   hp: false,         // lage tonen filteren (bonk, ventilator)
   echo: true,        // echo-onderdrukking van de browser
   agc: true,         // automatische volumeregeling van de browser
-  device: ''         // gekozen microfoon ('' = standaard)
+  device: '',        // gekozen microfoon ('' = standaard)
+  compat: ''         // v1.3.4, per toestel: wat de browser bij deze microfoon NIET moet doen, bijv. 'agc,ch' (zie COMPAT en probeMics)
 });
+/* Sommige microfoons (vooral op Windows) geven met de ingebouwde verwerking van de browser alleen stilte, terwijl ze zonder die verwerking wel
+   werken. "Zoek mijn microfoon" zoekt uit welk onderdeel het is en zet alleen dat uit, alleen op dit toestel. */
+export const COMPAT = { ch: 'mono', agc: 'automatische volumeregeling', echo: 'echo-onderdrukking', ns: 'ruisonderdrukking van de browser', rate: 'vaste samplefrequentie' };
+const compatSet = (c) => new Set(String(c.compat || '').split(',').filter(k => k in COMPAT));
 const V = (() => { try { return new URL(import.meta.url).search || ''; } catch { return ''; } })();
 const asset = (p) => new URL('./fx/' + p, import.meta.url).href.split('?')[0] + V;
 
@@ -38,7 +43,8 @@ export function sanitizeFx(r) {
     gate: ['off', 'auto', 'manual'].includes(r.gate) ? r.gate : D.gate,
     open: num(r.open, -80, -10, D.open), hold: num(r.hold, 50, 1500, D.hold), vol: num(r.vol, 0, 200, D.vol),
     hp: typeof r.hp === 'boolean' ? r.hp : D.hp, echo: typeof r.echo === 'boolean' ? r.echo : D.echo, agc: typeof r.agc === 'boolean' ? r.agc : D.agc,
-    device: typeof r.device === 'string' ? r.device.slice(0, 300) : ''
+    device: typeof r.device === 'string' ? r.device.slice(0, 300) : '',
+    compat: typeof r.compat === 'string' ? r.compat.split(',').filter(k => k in COMPAT).join(',') : ''
   };
 }
 let cache = null;
@@ -51,11 +57,11 @@ export function loadFx() {
 /* ---------- account-opslag (v1.0.19) ----------
    syncFx(): de velden die naar je account gaan (alles behalve `device`). applyRemoteFx(): instellingen uit je account overnemen (andere
    apparaat, of eerste keer laden): lokale kopie + open microfoons bijwerken, zonder opnieuw naar het account te schrijven. */
-export const syncFx = (r) => { const { device, ...rest } = sanitizeFx(r); return rest; };
+export const syncFx = (r) => { const { device, compat, ...rest } = sanitizeFx(r); return rest; };   // device en compat blijven per toestel
 export const fxIsDefault = (r) => JSON.stringify(syncFx(r)) === JSON.stringify(syncFx({}));
 export function fxHasLocal() { try { return localStorage.getItem(KEY) !== null; } catch { return false; } }
 export async function applyRemoteFx(remote) {
-  const next = sanitizeFx({ ...remote, device: loadFx().device });   // eigen microfoon blijft
+  const next = sanitizeFx({ ...remote, device: loadFx().device, compat: loadFx().compat });   // eigen microfoon (en wat die nodig heeft) blijft
   cache = next;
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
   await Promise.all([...live].map(s => s.update(next).catch(() => 'restart')));
@@ -115,14 +121,18 @@ function watchSilence(S) {
 /* ---------- microfoon openen ---------- */
 async function getMic(c) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Deze browser kan niet bellen (geen microfoon-ondersteuning).');
-  const audio = { echoCancellation: c.echo, noiseSuppression: c.mode === 'browser', autoGainControl: c.agc, channelCount: { ideal: 1 } };
-  if (c.device) audio.deviceId = { ideal: c.device };   // 'ideal': is die microfoon weg, dan pakt de browser gewoon een andere
+  const audio = natOpts(c);
+  if (!compatSet(c).has('ch')) audio.channelCount = { ideal: 1 };
+  // v1.3.4: 'exact' (was 'ideal'): met 'ideal' kan de browser stilletjes een andere microfoon kiezen. Is de gekozen microfoon weg, dan
+  // geeft dat een OverconstrainedError en pakken we hieronder gewoon de standaard.
+  if (c.device) audio.deviceId = { exact: c.device };
   try {
     return await navigator.mediaDevices.getUserMedia({ audio, video: false });
   } catch (e) {
     const n = e && e.name;
     if (n === 'OverconstrainedError' || n === 'ConstraintNotSatisfiedError') {
-      try { return await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (e2) { e = e2; }
+      const { deviceId, ...rest } = audio;   // gekozen microfoon is weg: de standaard, met dezelfde instellingen
+      try { return await navigator.mediaDevices.getUserMedia({ audio: rest, video: false }); } catch (e2) { e = e2; }
     }
     const nm = e && e.name;
     throw new Error(nm === 'NotAllowedError' || nm === 'SecurityError' ? (IS_WIN && window.infinitumDesktop ? 'Geen toegang tot je microfoon. ' + micHelp('busy') : 'Geen toegang tot je microfoon. Sta de microfoon toe in je browser- of telefooninstellingen.')
@@ -132,7 +142,8 @@ async function getMic(c) {
   }
 }
 const track = (s) => s.getAudioTracks()[0];
-const applyNative = (raw, c) => track(raw)?.applyConstraints({ echoCancellation: c.echo, noiseSuppression: c.mode === 'browser', autoGainControl: c.agc }).catch(() => {});
+function natOpts(c) { const f = compatSet(c); return { echoCancellation: c.echo && !f.has('echo'), noiseSuppression: c.mode === 'browser' && !f.has('ns'), autoGainControl: c.agc && !f.has('agc') }; }
+const applyNative = (raw, c) => track(raw)?.applyConstraints(natOpts(c)).catch(() => {});
 
 let rnWasm = null;
 async function loadWasm() {
@@ -180,7 +191,7 @@ export async function openMic(cfg0, opts = {}) {
     if (!S.pipeline) {
       applyNative(S.raw, e);
       if (sup.worklet && needsPipeline(e) && !S.pipelineFailed) { S.pending = true; return 'restart'; }
-      if (next.device !== prev.device) { S.pending = true; return 'restart'; }
+      if (next.device !== prev.device || next.compat !== prev.compat) { S.pending = true; return 'restart'; }
       S.pending = false; return 'ok';
     }
     const gr = S.g;
@@ -190,7 +201,8 @@ export async function openMic(cfg0, opts = {}) {
     try {
       if (e.mode === 'ai') await ensureAi(S, gr);
       route(gr, e.mode === 'ai' && !!gr.rn);
-      if (next.device !== prev.device) {
+      if (next.compat !== prev.compat && compatSet(next).has('rate') !== compatSet(prev).has('rate')) { S.pending = true; return 'restart'; }
+      if (next.device !== prev.device || next.compat !== prev.compat) {
         const nr = await getMic(e), old = S.raw; S.raw = nr;
         gr.src.disconnect(); gr.src = gr.ac.createMediaStreamSource(nr); route(gr, e.mode === 'ai' && !!gr.rn);
         old.getTracks().forEach(t => t.stop());
@@ -270,7 +282,7 @@ export async function openMic(cfg0, opts = {}) {
 
 async function build(S, c) {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const ac = new AC({ sampleRate: 48000, latencyHint: 'interactive' });
+  const ac = new AC(compatSet(c).has('rate') ? { latencyHint: 'interactive' } : { sampleRate: 48000, latencyHint: 'interactive' });
   const gr = { ac };
   S.g = gr;
   await ac.resume().catch(() => {});
@@ -377,19 +389,44 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
       finally { s?.getTracks().forEach(t => t.stop()); }
       list.push(r);
     }
-    // en dan zoals in een gesprek: jouw instellingen, filters en gekozen microfoon
+    // en dan zoals in een gesprek (met jouw instellingen en filters). Komt er dan niets door, terwijl de microfoon zonder verwerking wel geluid
+    // geeft, dan zetten we één voor één onderdelen van de verwerking uit tot het werkt (fix = wat er per toestel uit moet).
     const cfg = sanitizeFx(cfg0 || loadFx());
-    onStep?.('Zoals in een gesprek', devs.length + 1, devs.length + 1);
-    const chain = { mode: cfg.mode, gate: cfg.gate, vol: cfg.vol, echo: cfg.echo, agc: cfg.agc, device: cfg.device ? (list.find(m => m.id === cfg.device)?.label || 'weg') : 'standaard' };
-    let S = null;
-    try {
-      S = await openMic(cfg);
-      const st = S.raw.getAudioTracks()[0]?.getSettings?.() || {};
-      chain.rate = st.sampleRate; chain.pipeline = S.pipeline; chain.ctx = S.ac?.sampleRate;
-      Object.assign(chain, await listen(ac, S.stream, ms));
-    } catch (e) { chain.err = e?.message || e?.name || 'Error'; }
-    finally { S?.stop(); }
-    return { list, chain, info };
+    const good = (r) => !r.err && !r.zero && r.peak != null && r.peak > -70;
+    const target = list.find(m => m.id === cfg.device && good(m)) || (cfg.device ? null : list.find(m => m.def && good(m))) || list.filter(good).sort((a, b) => b.peak - a.peak)[0];
+    const lbl = (id) => id ? (list.find(m => m.id === id)?.label || 'weg') : 'standaard';
+    const tries = [];
+    const attempt = async (c, name) => {
+      onStep?.(name, devs.length + 1, devs.length + 1);
+      const t = { name, device: lbl(c.device), compat: c.compat };
+      let S = null;
+      try {
+        S = await openMic(c, { force: true });   // altijd met filterketen: zo werkt ook "Microfoon testen"; in een gesprek zit die er alleen bij extra filters tussen
+        const st = S.raw.getAudioTracks()[0]?.getSettings?.() || {};
+        t.rate = st.sampleRate; t.pipeline = S.pipeline; t.ctx = S.ac?.sampleRate;
+        const [a, b] = await Promise.all([listen(ac, S.raw, ms), S.pipeline ? listen(ac, S.stream, ms) : null]);
+        Object.assign(t, a); if (b) t.out = b;   // a = microfoon met verwerking van de browser, b = na de filterketen
+      } catch (e) { t.err = e?.message || e?.name || 'Error'; }
+      finally { S?.stop(); }
+      t.ok = good(t) && (!t.out || good(t.out));
+      tries.push(t); return t;
+    };
+    const chain = { mode: cfg.mode, gate: cfg.gate, vol: cfg.vol, echo: cfg.echo, agc: cfg.agc };
+    let fix = null;
+    const first = await attempt(cfg, 'Zoals in een gesprek');
+    if (!first.ok && target) {
+      const base = { ...cfg, device: target.id };
+      const on = (k) => [...new Set(String(cfg.compat || '').split(',').filter(Boolean).concat(k))].join(',');
+      // eerst dezelfde instellingen op de microfoon die geluid geeft, dan per onderdeel iets minder, tot slot alles uit
+      for (const [k, name] of [[null, 'Zelfde instellingen, ' + target.label], ['ch', 'Zonder mono'], ['agc', 'Zonder automatische volumeregeling'], ['echo', 'Zonder echo-onderdrukking'], ['ns', 'Zonder ruisonderdrukking van de browser'], ['rate', 'Zonder vaste samplefrequentie'], ['ch,agc,echo,ns', 'Zonder verwerking'], ['ch,agc,echo,ns,rate', 'Zonder verwerking en vaste samplefrequentie']]) {
+        const c = { ...base, compat: k ? on(k) : cfg.compat };
+        if (k === null && c.device === cfg.device) continue;   // was de eerste poging al
+        const t = await attempt(c, name);
+        if (t.ok) { fix = { device: c.device === cfg.device ? undefined : c.device, compat: c.compat === cfg.compat ? undefined : c.compat, label: target.label, off: (c.compat || '').split(',').filter(Boolean).map(x => COMPAT[x]) }; break; }
+      }
+    }
+    Object.assign(chain, tries[tries.length - 1] || {}, { ok: first.ok || !!fix });
+    return { list, chain, tries, fix, info };
   } finally { try { ac.close(); } catch {} }
 }
 // verslag als tekst, om te kopiëren en door te sturen
@@ -399,7 +436,9 @@ export function probeReport(p) {
   if (p.err) L.push('fout: ' + p.err);
   for (const r of p.list || []) L.push('- ' + r.label + (r.def ? ' [standaard]' : '') + (r.comm ? ' [communicatie]' : '') + ': ' + db(r) + (r.rate ? ' · ' + r.rate + ' Hz' : '') + (r.ch ? ' · ' + r.ch + ' kan.' : ''));
   const c = p.chain;
-  if (c) L.push('gesprek: ' + db(c) + ' · microfoon ' + c.device + ' · ruis ' + c.mode + ' · gevoeligheid ' + c.gate + ' · volume ' + c.vol + '% · echo ' + (c.echo ? 'aan' : 'uit') + ' · agc ' + (c.agc ? 'aan' : 'uit') + ' · filters ' + (c.pipeline ? 'aan' : 'uit') + (c.rate ? ' · ' + c.rate + ' Hz' : '') + (c.ctx ? '/' + c.ctx + ' Hz' : ''));
+  if (c) L.push('instellingen: ruis ' + c.mode + ' · gevoeligheid ' + c.gate + ' · volume ' + c.vol + '% · echo ' + (c.echo ? 'aan' : 'uit') + ' · agc ' + (c.agc ? 'aan' : 'uit'));
+  for (const t of p.tries || []) L.push('> ' + t.name + ' (' + t.device + (t.compat ? ', uit: ' + t.compat : '') + '): ' + db(t) + (t.out ? ' · na filters ' + db(t.out) : '') + (t.rate ? ' · ' + t.rate + ' Hz' : '') + (t.ctx ? '/' + t.ctx + ' Hz' : '') + (t.ok ? ' · OK' : ''));
+  if (p.fix) L.push('oplossing: ' + p.fix.label + (p.fix.off.length ? ' zonder ' + p.fix.off.join(', ') : ''));
   return L.join('\n');
 }
 
