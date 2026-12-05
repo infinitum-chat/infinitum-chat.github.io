@@ -614,6 +614,7 @@ function startListeners() {
   // Sparks-schakelaar: config/sparks { modOnly } (standaard true = alleen moderators; false = iedereen)
   S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
     SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
+    SPK.badge = s.exists() ? s.data().badge !== false : true;   // Sparks stap 16
     renderTabs();
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     SPK.subs.forEach(f => f());
@@ -686,7 +687,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   SHOP.data = null; schemeSet(null);   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
@@ -4354,6 +4355,8 @@ function badgeChips(uid, prof) {
   if (mus) out.push(mus);
   const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
   if (stk) out.push(stk);
+  const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
+  if (sb) out.push(sb);
   return out;
 }
 
@@ -6999,32 +7002,41 @@ function buildMapAdmin() {
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
    Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
    Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
-const SPK = { last: 0, modOnly: true, subs: new Set() };
+const SPK = { last: 0, modOnly: true, badge: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
 function buildSparksAdmin() {
   const box = h('div', { class: 'panel' });
   let saving = false;
+  // config/sparks wordt in zijn geheel geschreven: beide schakelaars gaan altijd samen mee
+  const save = async (patch, msg) => {
+    if (saving) return;
+    saving = true; paint();
+    try {
+      await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
+      toast(msg);
+    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+    saving = false; paint();
+  };
   const paint = () => {
-    const everyone = SPK.modOnly === false;
+    const everyone = SPK.modOnly === false, badge = SPK.badge !== false;
     const cb = h('input', { type: 'checkbox' });
     cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'sparks'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint();
-    });
+    cb.addEventListener('change', () => save({ modOnly: !cb.checked }, cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.'));
+    const cb2 = h('input', { type: 'checkbox' });   // Sparks stap 16
+    cb2.checked = badge; cb2.disabled = saving;
+    cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
       h('label', { class: 'up-check rs-opt' }, cb,
         h('span', { class: 'item-text' },
           h('b', { text: 'Sparks tonen aan iedereen' }),
-          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' }))));
+          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' }))),
+      h('label', { class: 'up-check rs-opt' }, cb2,
+        h('span', { class: 'item-text' },
+          h('b', { text: 'Sparks-badge op profielen tonen' }),
+          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' }))));
   };
   SPK.subs.add(paint);
   paint();
@@ -8104,6 +8116,73 @@ function saMini(data, big) {
   if (!a) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige animatie-data' }));
   return el;
 }
+/* ---------- stap 16: Sparks-badge ----------
+   Effect-data: { kleur, kleur2 (verloop, mag weg), glans (true/false) }
+   Staat (door de server gezet) in users.cosmetics.sparks_badge. Wie er een draagt, krijgt een badge op zijn profiel met zijn Sparks-saldo en,
+   als hij in de top 20 staat, zijn plek in het leaderboard. Die cijfers komen van de server (POST /api/sparks-badge): het saldo is anders privé.
+   Alleen zichtbaar voor wie Sparks zelf ziet, en alleen als de badge aan staat (Admin -> Sparks, config/sparks.badge; standaard aan). */
+const SB_MEMO = new WeakMap();
+const SB_CACHE = new Map();   // uid -> { at, p }: niet bij elk profiel opnieuw vragen
+const SB_TTL = 60000;
+function sbClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (SB_MEMO.has(d)) return SB_MEMO.get(d);
+  const c1 = fxHex(d.kleur, '');
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true } : null;
+  SB_MEMO.set(d, r);
+  return r;
+}
+const sbOn = () => BACKEND === 'pocketbase' && sparksVisible() && SPK.badge !== false;
+const sbNum = (n) => Number(n).toLocaleString('nl-NL');
+function sbFetch(uid) {
+  const c = SB_CACHE.get(uid);
+  if (c && Date.now() - c.at < SB_TTL) return c.p;
+  const p = pbCall('/api/sparks-badge', { uid }).catch(() => null);
+  SB_CACHE.set(uid, { at: Date.now(), p });
+  return p;
+}
+// de kleuren op de badge; de tekst blijft leesbaar (de badge is een doorzichtig vlak in de kleur, net als de andere badges)
+function sbStyle(el, b) {
+  el.classList.toggle('sb-shine', !!b?.shine);
+  if (!b) return;
+  el.style.setProperty('--c', fxEnsure(b.c1, [cbBase()], 3, cbText() || FX_LIGHT));
+  el.style.setProperty('--sb2', b.c2);
+  el.style.setProperty('--sbg', `linear-gradient(120deg, rgb(${fxRgbStr(b.c1)} / .22), rgb(${fxRgbStr(b.c2)} / .22))`);
+}
+const sbLine = (r) => sbNum(r.balance) + (r.rank ? ' · #' + r.rank : '');
+const sbTitle = (r) => r ? `${sbNum(r.balance)} Sparks · ${r.rank ? 'plek ' + r.rank + ' in het leaderboard' : 'buiten de top ' + (r.top || 20)}` : 'Sparks-badge';
+function sbPanel(name, r) {
+  return h('div', { class: 'who cm-menu mus-pop sb-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Sparks van ' + name },
+    h('div', { class: 'who-h', text: 'Sparks van ' + name }),
+    h('div', { class: 'mus-stats' },
+      h('div', { class: 'mus-s' }, h('b', { text: sbNum(r.balance) }), h('small', { text: 'Sparks' })),
+      h('div', { class: 'mus-s' }, h('b', { text: r.rank ? '#' + r.rank : '–' }), h('small', { text: r.rank ? 'in het leaderboard' : 'buiten de top ' + (r.top || 20) }))),
+    h('div', { class: 'cm-why' }, h('span', { text: 'Het leaderboard telt het huidige Sparks-saldo. Een plek tonen we alleen in de top ' + (r.top || 20) + '.' })));
+}
+// de badge op een profiel (badgeChips); null = geen badge
+function sbBadge(uid, prof) {
+  const b = sbClean(prof?.cosmetics?.sparks_badge?.data);
+  if (!b || !sbOn()) return null;
+  const small = h('small', { text: '…' });
+  const el = h('button', { class: 'badge sb-badge', type: 'button', title: 'Sparks-badge', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: true },
+    h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), small);
+  sbStyle(el, b);
+  let res = null;
+  sbFetch(uid).then((r) => {
+    if (!r || typeof r.balance !== 'number') { el.remove(); return; }   // geen badge meer, uitgezet, of een oudere server
+    res = r; small.textContent = sbLine(r); el.title = sbTitle(r) + ' (klik voor details)'; el.hidden = false;
+  });
+  el.addEventListener('click', (e) => { e.stopPropagation(); if (res) LFM.openPanel(el, () => sbPanel(prof?.username || 'deze persoon', res)); });
+  return el;
+}
+// voorbeeld in de shop: de badge zoals op je profiel, met voorbeeldcijfers
+function sbMini(data, big) {
+  const b = sbClean(data);
+  const mk = (line) => { const el = h('span', { class: 'badge sb-badge' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), h('small', { text: line })); sbStyle(el, b); return el; };
+  const el = h('div', { class: 'sb-mini' + (big ? ' big' : '') }, mk('1.250 · #3'), mk('85'), h('small', { text: 'In de top 20 met je plek, daarbuiten alleen je saldo' }));
+  if (!b) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige badge-data' }));
+  return el;
+}
 
 /* Sjablonen en uitleg voor de effect-data per categorie (Admin -> Sparks > Shop) */
 const FX_TEMPLATES = {
@@ -8112,7 +8191,8 @@ const FX_TEMPLATES = {
   profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
   chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 },
   music_skin: { achtergrond: '#2e1065', achtergrond2: '#831843', hoek: 135, tekst: '#ffffff', accent: '#f0abfc', rand: '#f472b6', equalizer: true },
-  sidebar_anim: { type: 'glinster', kleur: '#fbbf24', kleur2: '#fff7d6', snelheid: 2 }
+  sidebar_anim: { type: 'glinster', kleur: '#fbbf24', kleur2: '#fff7d6', snelheid: 2 },
+  sparks_badge: { kleur: '#7c3aed', kleur2: '#ec4899', glans: true }
 };
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
@@ -8120,7 +8200,8 @@ const FX_HELP = {
   profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
   chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Anderen zien de kleur doorzichtig over hun eigen wolkje.',
   music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
-  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. De app houdt je naam leesbaar op elke zijbalk (licht, donker of een kleurenschema). Bewegen doet het alleen even als je naam verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.'
+  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. De app houdt je naam leesbaar op elke zijbalk (licht, donker of een kleurenschema). Bewegen doet het alleen even als je naam verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
+  sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
@@ -8130,9 +8211,10 @@ const FX_WHAT = {
   profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
   chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur. Jij ziet ze vol; anderen zien de kleur doorzichtig, zodat hun eigen kleuren heel blijven.',
   music_skin: 'Uitgerust krijgt je muziekstatus deze look: het kaartje op je profiel, de pop-up van het muzieknootje in gesprekken, calls en streams, en het nootje zelf. Iedereen die je muziek ziet, ziet de skin.',
-  sidebar_anim: 'Uitgerust krijgt jouw naam dit effect in de chatlijst van anderen. Het beweegt even als je naam verschijnt en als iemand er met de muis op staat; verder blijft het rustig.'
+  sidebar_anim: 'Uitgerust krijgt jouw naam dit effect in de chatlijst van anderen. Het beweegt even als je naam verschijnt en als iemand er met de muis op staat; verder blijft het rustig.',
+  sparks_badge: 'Uitgerust staat er een Sparks-badge op je profiel met je saldo en, als je in de top 20 staat, je plek in het leaderboard. Klikken toont de details.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================

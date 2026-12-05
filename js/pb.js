@@ -552,7 +552,7 @@ export function createPB(env) {
   async function setDoc(ref, data, opts) {
     const { ad, S, fid, pbId } = await resolveDoc(ref);
     if (ad.pb === 'config' && fid === 'sparks') {   // Admin -> Sparks: de server schrijft dit zelf (alleen moderators), gewone gebruikers mogen niet in `config` schrijven
-      const r = await rawFetch('POST', '/api/sparks-config', { modOnly: data.modOnly !== false });
+      const r = await rawFetch('POST', '/api/sparks-config', { modOnly: data.modOnly !== false, badge: data.badge !== false });   // badge: Sparks stap 16 (een oudere server negeert het)
       notify('config', 'update', Object.assign({ id: 'sparks' }, r)); kick(); return;
     }
     if (ad.pb === 'config' && fid === 'map') {   // Admin -> Kaart: ook via de server (alleen moderators); zet je Kaart uit, dan wist de server de posities

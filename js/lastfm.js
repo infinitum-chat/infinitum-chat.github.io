@@ -734,5 +734,5 @@ export function createLastfm(X) {
     document.body.append(card);
   }
 
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup };
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel };   // openPanel: ook voor de Sparks-badge (stap 16)
 }

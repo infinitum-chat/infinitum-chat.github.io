@@ -3476,3 +3476,24 @@ html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.
 .sa-row .item-text b { font-size: 12.5px; } .sa-row .item-text small { font-size: 10.5px; }
 .sa-mini.big { gap: 8px; padding: 18px; } .sa-mini.big .sa-row { padding: 6px 8px; } .sa-mini.big .item-text b { font-size: 15px; } .sa-mini.big .item-text small { font-size: 12.5px; }
 .sa-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
+
+/* =====  Sparks stap 16: Sparks-badge  =====
+   app.js (sbBadge) zet --c (leesbare kleur), --sb2 en --sbg (doorzichtig verloop) op de badge; .sb-shine = glans bij hover/focus. */
+.badge.sb-badge[hidden] { display: none; }
+button.badge.sb-badge { font: inherit; font-size: 13px; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.badge.sb-badge { position: relative; overflow: hidden; border-color: var(--c); background: var(--sbg, var(--soft)); }
+.badge.sb-badge .bd-ic { font-size: 13px; }
+.badge.sb-badge small { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+button.badge.sb-badge:hover, button.badge.sb-badge.open, button.badge.sb-badge:focus-visible { border-color: var(--sb2, var(--c)); }
+button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.sb-shine::after { content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .35) 50%, transparent 65%); }
+.sb-shine:is(:hover, :focus-visible)::after { animation: sb-shine 1.1s ease-out 1; }
+@keyframes sb-shine { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .sb-shine:is(:hover, :focus-visible)::after { animation: none; } }
+.sb-pop { width: 260px; }
+/* voorbeeld in de shop */
+.sb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding: 12px; border-radius: 10px; background: var(--soft); text-align: left; }
+.sb-mini > small { font-size: 10px; color: var(--muted); }
+.sb-mini.big { gap: 12px; padding: 18px; } .sb-mini.big .badge { font-size: 15px; padding: 8px 14px; } .sb-mini.big > small { font-size: 12px; }
+.sb-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
