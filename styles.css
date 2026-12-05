@@ -3395,7 +3395,7 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
    De kleur en de leesbare tekstkleur zet de app op het wolkje zelf (paintBubble). Hier alleen: alles ín het wolkje volgt die tekstkleur. */
 .bubble.cbg a, .bubble.cbg .quote b, .bubble.cbg .edited, .bubble.cbg .fwd { color: inherit; }
 .bubble.cbg .quote { background: rgb(0 0 0 / .14); }
-.bubble.cbg-own { border-color: transparent; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
+.bubble.cbg { border-color: transparent; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
 
 /* voorbeeld in de shop */
 .cb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
@@ -3445,34 +3445,34 @@ html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.
 .ms-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
 
 /* =====  Sparks stap 15: sidebar-animaties  =====
-   app.js (saName) zet .sa .sa-<type> en --sa1/--sa2/--sa3/--sat op een naam in de chatlijst.
-   Stilstaand is het een rustige stijl; bewegen doet het alleen bij het verschijnen (.sa-in, één keer) en terwijl de chat onder de muis/focus staat. */
-.sa { padding: 2px 6px; margin: -2px -6px; }   /* ruimte voor gloed en glans, zonder dat de regel verschuift */
-.sa-gloed, .sa-golf { color: var(--sa1); }
-.sa-gloed { text-shadow: 0 0 6px var(--sa3); }
-.sa-glinster, .sa-verloop { color: var(--sa1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.sa-glinster { background-image: linear-gradient(105deg, var(--sa1) 0 40%, var(--sa2) 50%, var(--sa1) 60% 100%); background-size: 260% 100%; background-position: 100% 0; }
-.sa-verloop { background-image: linear-gradient(90deg, var(--sa1), var(--sa2), var(--sa1)); background-size: 200% 100%; background-position: 0 0; }
-.sa-golf { display: inline-block; align-self: flex-start; max-width: calc(100% + 12px); }
-@keyframes sa-gloed { 50% { text-shadow: 0 0 12px var(--sa3), 0 0 2px var(--sa3); } }
+   app.js (saItem) zet .sa .sa-<type> en --sa1/--sa2 (doorzichtige kleuren), --sa-hi (glans), --sa-ln (rand), --sat (snelheid) op een chat in de chatlijst
+   of op je eigen kaart linksboven. Het effect is een laag (::after) achter de inhoud en boven de gewone achtergrond: "geselecteerd" en hover blijven zichtbaar.
+   Stilstaand is het een rustige kleur; bewegen doet het alleen bij het verschijnen (.sa-in, één keer) en terwijl de muis/focus erop staat. */
+.sa { position: relative; isolation: isolate; color: var(--text); }
+.sa::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--sa1); }
+.sidebar > .me.sa::after { inset: 6px 6px 2px; border-radius: 14px; }
+.sa-gloed::after { box-shadow: inset 0 0 0 1px var(--sa-ln), inset 0 0 12px var(--sa1); }
+.sa-glinster::after { background: linear-gradient(105deg, var(--sa1) 0 38%, var(--sa-hi) 50%, var(--sa1) 62% 100%); background-size: 260% 100%; background-position: 100% 0; }
+.sa-verloop::after { background: linear-gradient(90deg, var(--sa1), var(--sa2), var(--sa1)); background-size: 200% 100%; background-position: 0 0; }
+.sa-golf::after { background: linear-gradient(180deg, var(--sa1), var(--sa2), var(--sa1), var(--sa2), var(--sa1)); background-size: 100% 300%; background-position: 0 0; }
+@keyframes sa-gloed { 50% { box-shadow: inset 0 0 0 1.5px var(--sa-ln), inset 0 0 22px var(--sa-ln); } }
 @keyframes sa-glinster { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes sa-verloop { from { background-position: 0 0; } to { background-position: 200% 0; } }
-@keyframes sa-golf { 25% { transform: translateY(-1.5px); } 75% { transform: translateY(1.5px); } }
-.sa-gloed.sa-in { animation: sa-gloed var(--sat) ease-in-out var(--sa-d, 0s) 1; }
-.sa-glinster.sa-in { animation: sa-glinster var(--sat) ease-in-out var(--sa-d, 0s) 1; }
-.sa-verloop.sa-in { animation: sa-verloop var(--sat) linear var(--sa-d, 0s) 1; }
-.sa-golf.sa-in { animation: sa-golf var(--sat) ease-in-out var(--sa-d, 0s) 1; }
-:is(.item, .sa-row):is(:hover, :focus-visible) .sa-gloed { animation: sa-gloed var(--sat) ease-in-out infinite; }
-:is(.item, .sa-row):is(:hover, :focus-visible) .sa-glinster { animation: sa-glinster var(--sat) ease-in-out infinite; }
-:is(.item, .sa-row):is(:hover, :focus-visible) .sa-verloop { animation: sa-verloop var(--sat) linear infinite; }
-:is(.item, .sa-row):is(:hover, :focus-visible) .sa-golf { animation: sa-golf var(--sat) ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .sa, :is(.item, .sa-row):is(:hover, :focus-visible) .sa { animation: none; } }
+@keyframes sa-golf { from { background-position: 0 0; } to { background-position: 0 150%; } }
+.sa-gloed.sa-in::after { animation: sa-gloed var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+.sa-glinster.sa-in::after { animation: sa-glinster var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+.sa-verloop.sa-in::after { animation: sa-verloop var(--sat) linear var(--sa-d, 0s) 1; }
+.sa-golf.sa-in::after { animation: sa-golf var(--sat) linear var(--sa-d, 0s) 1; }
+.sa-gloed:is(:hover, :focus-visible)::after { animation: sa-gloed var(--sat) ease-in-out infinite; }
+.sa-glinster:is(:hover, :focus-visible)::after { animation: sa-glinster var(--sat) ease-in-out infinite; }
+.sa-verloop:is(:hover, :focus-visible)::after { animation: sa-verloop var(--sat) linear infinite; }
+.sa-golf:is(:hover, :focus-visible)::after { animation: sa-golf var(--sat) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sa::after, .sa:is(:hover, :focus-visible)::after { animation: none; } }
 /* voorbeeld in de shop */
 .sa-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 10px; border-radius: 10px; background: rgb(var(--sf-rgb, 27 31 59) / .9); text-align: left; }
 :root[data-theme="light"]:not([data-scheme]) .sa-mini { background: #fff; }
 .sa-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; min-width: 0; }
 .sa-row:not(.on) { opacity: .55; }
-.sa-row.on { background: rgba(255, 255, 255, .05); }
 .sa-row .item-text b { font-size: 12.5px; } .sa-row .item-text small { font-size: 10.5px; }
 .sa-mini.big { gap: 8px; padding: 18px; } .sa-mini.big .sa-row { padding: 6px 8px; } .sa-mini.big .item-text b { font-size: 15px; } .sa-mini.big .item-text small { font-size: 12.5px; }
 .sa-mini > .pt-mini-bad { position: absolute; left: 8px; bottom: 6px; }
