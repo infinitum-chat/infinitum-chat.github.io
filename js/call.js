@@ -13,7 +13,7 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=1.2.20';
-import { dockSet } from './dock.js?v=2.0.2';
+import { dockSet } from './dock.js?v=2.0.2b';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
@@ -424,7 +424,7 @@ export function createCalls(X) {
     if (!on) { try { c.video.pause(); } catch {} }
     else c.video.play().catch(() => {});
     card?.classList.toggle('has-video', c.remoteSharing);
-    if (pip.active()) paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling
+    if (pip.active() || card?._kind === 'inline') paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling (pb144: ook in de chat)
   }
   // v0.33: de modus van de ander (zie kanaal 1 hierboven); het label wordt ter plekke bijgewerkt, het beeld loopt door
   const remoteModeOf = (c) => (c.remoteSharing && (c.remoteMode === 'sharp' || c.remoteMode === 'smooth') ? c.remoteMode : '');
@@ -557,7 +557,7 @@ export function createCalls(X) {
       c.mTimer = setInterval(() => {
         if (c !== state.c) return stopSpeaking(c);
         let now = false;
-        if (pip.active() && !c.muted) {   // alleen het venster toont jouw eigen avatar
+        if ((pip.active() || card?._kind === 'inline') && !c.muted) {   // alleen de grote weergave (venster of in de chat) toont jouw eigen avatar
           if (c.mac.state === 'suspended') c.mac.resume().catch(() => {});
           an.getByteTimeDomainData(buf);
           let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
@@ -584,7 +584,8 @@ export function createCalls(X) {
     if (el && c.status === 'connected') el.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
   function setStatus(st, text) {
-    const c = state.c; if (!c) return; c.status = st;
+    const c = state.c; if (!c) return; const was = c.status; c.status = st;
+    if (was !== st) paintDock(c);
     if (!card) return;
     if (st === 'connected' && card.dataset.st !== 'connected' && canShare()) { card.dataset.st = st; paintCard(); return; }
     card.dataset.st = st;
@@ -708,29 +709,51 @@ export function createCalls(X) {
   }
   function quietExit(vw) { if (vw && isFs(vw)) { vw._quiet = true; exitFs(vw); vw._quiet = false; } }
 
+  // v2.0.2 pb144: het vak in de chat met degene met wie je belt (app.js zet het bovenin die DM, zie CALLS.refresh)
+  const inlineHost = (c) => (c.chatId ? document.querySelector('#main .call-inline[data-call-host="' + CSS.escape(c.chatId) + '"]') : null);
+  // v2.0.2 pb144: het balkje onderin de zijbalk (op de telefoon bovenaan): met wie je belt, dempen en ophangen (zie dock.js)
+  const dockSub = (c) => ({ calling: 'Bellen…', ringing: 'Gaat over…', connecting: 'Verbinden…', lost: 'Verbinding herstellen…', connected: 'Gesprek', alone: 'Alleen in het gesprek' }[c.status] || 'Gesprek');
+  function toggleMute() {
+    const c = state.c; if (!c) return;
+    c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
+    if (c.muted) { c.meSpk = false; }
+    paintCard();
+  }
+  function paintDock(c) {
+    if (!c || (c.role === 'callee' && c.status === 'incoming')) { dockSet('call', null); return; }
+    const popped = pip.active();
+    dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: 'Ophangen', title: c.peer.name, sub: (popped ? 'Los venster · ' : '') + dockSub(c),
+      openLabel: popped ? 'Naar het losse venster' : 'Naar het gesprek',
+      onOpen: () => { if (pip.active()) { pip.focus(); return; } try { window.focus(); } catch {} X.goDm?.(c.chatId); },
+      onHang: () => hangup(), muted: !!c.muted, micIcon: IC.mic, micOffIcon: IC.micOff, onMute: toggleMute,
+      here: () => pip.active() || !!inlineHost(c) });
+  }
+
   function paintCard() {
     const c = state.c;
     if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
-    const inPip = pip.active(), kind = inPip ? 'big' : 'small', doc = inPip ? pip.doc() : document;
-    const acts = h('div', { class: 'call-acts' + (inPip ? ' vr-acts' : '') });
-    // v1.2.3: in het losse venster dezelfde knoppen als in een spraakkanaal (met tekst erbij)
-    const B = inPip ? bigBtn : btn;
-    if (c.role === 'callee' && c.status === 'incoming') {
+    const inPip = pip.active(), incoming = c.role === 'callee' && c.status === 'incoming';
+    // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
+    const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
+    // v2.0.2 pb144: geen schuifkaartje meer. Een inkomende oproep (en volledig scherm) gebruikt nog het kaartje; verder de grote weergave
+    // in het losse venster of bovenin de chat met die persoon. Zit je ergens anders, dan alleen het balkje in de zijbalk.
+    const ih = !inPip && !incoming && !fsOn ? inlineHost(c) : null;
+    const kind = inPip ? 'big' : incoming || fsOn ? 'small' : ih ? 'inline' : 'none', doc = inPip ? pip.doc() : document;
+    const big = kind === 'big' || kind === 'inline';
+    paintDock(c);
+    const acts = h('div', { class: 'call-acts' + (big ? ' vr-acts' : '') });
+    // v1.2.3: in de grote weergave dezelfde knoppen als in een spraakkanaal (met tekst erbij)
+    const B = big ? bigBtn : btn;
+    if (incoming) {
       acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));
     } else {
-      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', () => {
-        c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
-        if (c.muted) { c.meSpk = false; }
-        paintCard();
-      }, c.muted ? 'Microfoon aan' : 'Dempen');
+      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
       const sh = canShare() && c.status === 'connected'
         ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
       const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
       const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
-      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(inPip ? [] : canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
     }
-    // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
-    const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
     const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
     const scap = () => h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.peer.name }),
@@ -758,40 +781,39 @@ export function createCalls(X) {
       applyModeBadge(vw, remoteModeOf(c));
       vw.append(X.musicBadge(c.peer.uid));   // v0.36
     }
-    const vrow = c.status === 'incoming' ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
+    mini?.remove(); mini = null;
+    if (kind === 'none') { card?.remove(); card = null; return; }   // het gesprek staat dan alleen in het balkje
+    const vrow = incoming ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
     // dezelfde kaart houden zolang het kan (zelfde soort, zelfde document): dan blijft de video staan
-    if (!(card && card._kind === kind && card.ownerDocument === doc && card.isConnected)) {
+    if (!(card && card._kind === kind && card.ownerDocument === doc && (card.isConnected || kind === 'inline'))) {
       card?.remove();
       card = h('div', { role: 'dialog' });
       card._kind = kind;
-      if (!inPip) dragify(card);
+      if (kind === 'small') dragify(card);
     }
-    mini?.remove(); mini = null;
-    if (!inPip) dockSet('call', null);
-    if (inPip) {
-      // v1.2.3: grote weergave in het losse venster: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden
-      // v1.2.3: in een glasvlak met dezelfde kop en knoppen als een spraakkanaal in het venster; jouw eigen avatar wordt ook groen als je praat
+    if (big) {
+      // v1.2.3: grote weergave: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden. Zelfde kop en knoppen als een spraakkanaal.
+      // v2.0.2 pb144: ook bovenin de chat met die persoon (de helft van de chat, zoals Discord)
       const meName = S.profile?.username || S.me?.displayName || 'Jij';
       const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
-        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : 112, true, true)),
+        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true)),
         h('b', { text: name }), sub);
       const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
       const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
-      card.className = 'call-big panel' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
+      card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
       card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
-      const back = h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage });
+      const side = kind === 'big'
+        ? h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage })
+        : canPip() && pip.canWin() ? h('button', { class: 'ghost sm', type: 'button', html: IC.win + '<span>Los venster</span>', title: 'Openen in een los venster (bijv. op je 2e scherm)', onclick: () => openPip() }) : null;
       const top = h('div', { class: 'pop-top cb-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: IC.phone }),
-        h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), back);
+        h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
       const main = card._main || (card._main = h('div', { class: 'cb-main' }));
       place(main, [c.remoteSharing ? vwrap : null, h('div', { class: 'cb-tiles' }, peerT, meT), note]);
       place(card, [top, main, vrow, acts]);
-      const host_ = host();
+      const host_ = kind === 'big' ? host() : ih;
       if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
-      if (c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
-      // v2.0.2 pb143: geen schuifkaartje meer op de pagina, maar een klein balkje onderin de zijbalk (zie dock.js)
-      dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: 'Ophangen', title: c.peer.name,
-        sub: c.status === 'incoming' ? 'Belt je…' : c.status === 'connected' ? 'Gesprek · los venster' : 'Bellen…', onOpen: () => pip.focus(), onHang: () => hangup() });
+      if (kind === 'big' && c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
     } else {
       card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
       card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
@@ -990,6 +1012,8 @@ export function createCalls(X) {
   return {
     button,
     startCall,
+    // v2.0.2 pb144: de pagina is gewisseld (bijv. naar de chat met degene met wie je belt): de gespreksweergave opnieuw plaatsen
+    refresh() { if (state.c) paintCard(); },
     start() { state.started = true; startListen(); },
     stop() { state.started = false; stopListen(); if (state.c) { try { hangup(); } catch { cleanup(); } } cleanup(); },
     // noodschakelaar (config/features.calls)

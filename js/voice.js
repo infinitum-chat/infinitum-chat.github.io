@@ -18,7 +18,7 @@ import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
-import { dockSet } from './dock.js?v=2.0.2';
+import { dockSet } from './dock.js?v=2.0.2b';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
@@ -992,30 +992,16 @@ export function createVoice(X) {
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   function paintCard() {
     const old = card, c = state.cur; if (!c) { closePip(); exitAnyFs(); old?.remove(); card = null; dockSet('voice', null); return; }
-    // v2.0.2 pb143: in een los venster geen schuifkaartje, maar een klein balkje onderin de zijbalk (zie dock.js)
-    if (pip.active()) {
-      old?.remove(); card = null;
-      dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: 'Verlaten', title: c.name, sub: c.sname, onOpen: () => pip.focus(), onHang: () => leave() });
-      return;
-    }
-    dockSet('voice', null);
-    const n = people(c.sid, c.cid).length;
-    const linked = [...c.peers.values()].filter(p => p.connected).length;
-    const popped = pip.active();
-    const st = c.status === 'joining' ? 'Verbinden…' : c.srvMuted ? 'Gedempt door moderator' : (n > 1 && linked === 0 ? 'Verbinden met anderen…' : (popped ? 'In los venster · ' : 'Verbonden · ') + `${n} ${n === 1 ? 'deelnemer' : 'deelnemers'}`);
-    const mute = btn('mute' + (c.muted || c.srvMuted ? ' on' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute);
-    const deaf = btn('mute' + (c.deaf ? ' on' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', toggleDeaf);
-    const sh = canShare() && c.status === 'connected' && !c.dj ? btn('share' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
-    const shq = c.sharing && c.screen && !c.dj ? btn('shq-b', VIC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument)) : null;
-    // alleen bij het allereerste verschijnen de pop-animatie; bij elke verandering daarna blijft de kaart rustig staan
-    card = h('div', { class: 'call-card voice-card' + (old && old.dataset.k === key(c.sid, c.cid) ? ' nopop' : '') + (popped ? ' popped' : ''), 'data-k': key(c.sid, c.cid), role: 'dialog', 'aria-label': 'Spraakkanaal', 'data-st': c.status },
-      h('span', { class: 'voice-ic', html: VIC.speaker, title: 'Sleep om te verplaatsen' }),
-      h('button', { class: 'voice-tx', type: 'button', title: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal', onclick: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} X.goTo(c.sid, c.cid); } },
-        h('b', { text: c.name }), h('span', { class: 'call-st', text: st }), h('small', { text: c.sname })),
-      h('div', { class: 'call-acts' }, mute, deaf, ...(sh ? [sh] : []), ...(shq ? [shq] : []), ...(c.dj ? [btn('share on dj-b', VIC.dj, 'DJ-set stoppen', stopDj)] : []), ...popBtns(btn), btn('no', VIC.leave, 'Verlaten', () => leave())));
-    dragify(card);
-    old?.remove(); fsHost().append(card);
-    placeCard(card);
+    // v2.0.2 pb143/pb144: geen schuifkaartje meer, maar altijd een klein balkje onderin de zijbalk met dempen en verlaten (zie dock.js).
+    // Dempen, geluid uit, scherm delen enz. staan op de kanaalpagina (of in het losse venster).
+    old?.remove(); card = null;
+    const popped = pip.active(), k = key(c.sid, c.cid);
+    dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: 'Verlaten', title: c.name,
+      sub: c.status === 'joining' ? 'Verbinden…' : c.srvMuted ? 'Gedempt door moderator' : c.sname,
+      openLabel: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal',
+      onOpen: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} X.goTo(c.sid, c.cid); },
+      onHang: () => leave(), muted: !!(c.muted || c.srvMuted), micIcon: VIC.mic, micOffIcon: VIC.micOff, onMute: toggleMute,
+      here: () => !!(state.room?.el.isConnected && state.room.k === k) });
   }
 
   /* ---------- lijst onder het kanaal in de zijbalk ---------- */
@@ -1179,7 +1165,7 @@ export function createVoice(X) {
         acts]);
       el.classList.toggle('has-streams', wide);
     };
-    if (pop) state.popRoom = { el, paint }; else state.room = { el, paint };
+    if (pop) state.popRoom = { el, paint }; else state.room = { el, paint, k };
     paint();
     return el;
   }

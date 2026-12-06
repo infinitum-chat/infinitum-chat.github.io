@@ -18,6 +18,7 @@ import { createLastfm } from './lastfm.js?v=1.3.3';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.4';
 import { createVoice, VIC } from './voice.js?v=1.3.4';
+import { dockRefresh } from './dock.js?v=2.0.2b';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
@@ -958,6 +959,7 @@ function mainKeyOf() {
 function showMain(pageView) {
   const before = mainKey;
   showMainView(pageView);
+  CALLS.refresh(); dockRefresh();   // v2.0.2 pb144: in de chat met degene met wie je belt staat het gesprek bovenin; het telefoonbalkje volgt mee
   mainKey = mainKeyOf();
   if (mainKey === before) $('#main').getAnimations({ subtree: true }).forEach(a => { if (ENTER_ANIMS.includes(a.animationName)) a.finish(); });
 }
@@ -1168,6 +1170,7 @@ function openChat(type, id) {
 
   $('#main').replaceChildren(
     buildHead(type, id),
+    ...(type === 'dm' ? [h('div', { class: 'call-inline', 'data-call-host': id })] : []),   // v2.0.2 pb144: hier komt het gesprek als je met deze persoon belt
     h('div', { class: 'msgs', id: 'msgList' }),
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
     h('div', { class: 'sched-bar', id: 'schedBar', hidden: true }),
@@ -10562,6 +10565,7 @@ const VOICE = createVoice({
 });
 const CALLS = createCalls({
   inVoice: () => VOICE.active(),
+  goDm: (id) => { if (!id || !dmInfo(id)) return; S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); },   // v2.0.2 pb144: klik op het balkje
   musicBadge: (uid, extra) => LFM.callBadge(uid, extra),   // v0.36
   h, $, S, auth, avatar, toast, tierAtLeast, askUpgrade, pushPing, fbErr,
   isBlocked, isDnd: () => manualState() === 'dnd',
