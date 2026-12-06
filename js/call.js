@@ -13,6 +13,7 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=1.2.20';
+import { dockSet } from './dock.js?v=2.0.2';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
@@ -709,7 +710,7 @@ export function createCalls(X) {
 
   function paintCard() {
     const c = state.c;
-    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; return; }
+    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
     const inPip = pip.active(), kind = inPip ? 'big' : 'small', doc = inPip ? pip.doc() : document;
     const acts = h('div', { class: 'call-acts' + (inPip ? ' vr-acts' : '') });
     // v1.2.3: in het losse venster dezelfde knoppen als in een spraakkanaal (met tekst erbij)
@@ -766,6 +767,7 @@ export function createCalls(X) {
       if (!inPip) dragify(card);
     }
     mini?.remove(); mini = null;
+    if (!inPip) dockSet('call', null);
     if (inPip) {
       // v1.2.3: grote weergave in het losse venster: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden
       // v1.2.3: in een glasvlak met dezelfde kop en knoppen als een spraakkanaal in het venster; jouw eigen avatar wordt ook groen als je praat
@@ -787,13 +789,9 @@ export function createCalls(X) {
       const host_ = host();
       if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
       if (c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
-      // kleine kaart op de pagina: zo vind je het gesprek altijd terug, ook als het venster achter iets anders zit
-      const macts = h('div', { class: 'call-acts' }, btn('no', IC.hang, 'Ophangen', () => hangup()));   // v2.0.2: alleen ophangen; terug naar de pagina zit in het venster zelf
-      mini = h('div', { class: 'call-card dragable popped', role: 'dialog', 'aria-label': 'Gesprek (in los venster)', 'data-st': c.status },
-        h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
-        h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name })), h('span', { class: 'call-st2', text: 'In een los venster' })),
-        macts);
-      dragify(mini); document.body.append(mini); placeCard(mini);
+      // v2.0.2 pb143: geen schuifkaartje meer op de pagina, maar een klein balkje onderin de zijbalk (zie dock.js)
+      dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: 'Ophangen', title: c.peer.name,
+        sub: c.status === 'incoming' ? 'Belt je…' : c.status === 'connected' ? 'Gesprek · los venster' : 'Bellen…', onOpen: () => pip.focus(), onHang: () => hangup() });
     } else {
       card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
       card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
@@ -825,7 +823,7 @@ export function createCalls(X) {
       try { c.wake?.release?.(); } catch {}
     }
     closePip();
-    card?.remove(); card = null; mini?.remove(); mini = null;
+    card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null);
   }
   // een gesprek dat al is afgebroken terwijl er nog iets aan het opstarten was: microfoon en verbinding alsnog vrijgeven
   function drop(c) {
