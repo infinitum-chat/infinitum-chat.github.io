@@ -6,8 +6,12 @@
    Het geluid komt rechtstreeks uit rekordbox (Core Audio), alleen de MASTER-kanalen (1-2) van de controller: wat je cuet (PHONES, 3-4)
    hoort het publiek niet. Geen BlackHole of Loopback nodig. Desgewenst gaat het rekordbox-venster mee als beeld, en hoor je de anderen
    tijdens je set in de koptelefoon van je controller.
-   pb146: staat rekordbox niet open maar Serato DJ (Lite/Pro) wel, dan werkt alles precies zo met Serato. */
+   pb146: staat rekordbox niet open maar Serato DJ (Lite/Pro) wel, dan werkt alles precies zo met Serato.
+   pb147: ook in de Windows-desktopapp (1.1.18+, Windows 10 versie 2004+), via WASAPI. Gebruikt het DJ-programma een ASIO-driver,
+   dan komt het geluid niet langs Windows en lukt het niet (melding 'no-session'). */
 const TAP = () => window.infinitumDesktop?.djTap || null;
+const WIN = /Windows/i.test(navigator.userAgent || '');
+const PC = WIN ? 'computer' : 'Mac';
 export const djSupport = () => ({ tap: !!TAP() });
 const ARM = () => typeof TAP()?.armWindow === 'function';   // desktopapp 1.1.15+: het rekordbox-venster automatisch kiezen
 
@@ -20,7 +24,7 @@ const names = new Map();   // bundle -> naam van het programma (voor de teksten)
 /** de naam van het DJ-programma bij een bundle (bijv. "rekordbox" of "Serato DJ Lite") */
 export const djAppName = (bundle) => names.get(bundle) || (/serato/i.test(bundle || '') ? 'Serato DJ' : 'rekordbox');
 
-/** staat rekordbox (of anders Serato DJ) open? de bundle, false, of null als dat hier niet te zien is (geen Mac-app).
+/** staat rekordbox (of anders Serato DJ) open? de bundle, false, of null als dat hier niet te zien is (geen desktopapp).
     keep = de bundle waarmee je al draait: zolang die open staat, blijft het die (ook als het andere programma erbij komt) */
 export async function rekordboxOpen(keep) {
   const tap = TAP(); if (!tap) return null;
@@ -73,7 +77,7 @@ export function askDjStart(doc = document, { live = false, app = 'rekordbox' } =
     tog.append(tt, cb, el('i'));
 
     const sel = el('select', 'inp dj-out'); sel.setAttribute('aria-label', 'Anderen horen via');
-    const o0 = el('option', '', 'Je gewone geluid (zoals je Mac is ingesteld)'); o0.value = ''; sel.append(o0);
+    const o0 = el('option', '', 'Je gewone geluid (zoals je ' + PC + ' is ingesteld)'); o0.value = ''; sel.append(o0);
     for (const o of outs) { const x = el('option', '', o.label); x.value = o.id; sel.append(x); }
     sel.value = outId;
     const ps = el('select', 'inp dj-pair'); ps.setAttribute('aria-label', 'Kanalen');
@@ -83,7 +87,7 @@ export function askDjStart(doc = document, { live = false, app = 'rekordbox' } =
     const sync = () => {
       outId = sel.value; ps.hidden = !outId;
       const lab = outs.find(o => o.id === outId)?.label || '';
-      hint.textContent = !outId ? 'Je hoort de anderen waar je Mac zijn geluid nu afspeelt.'
+      hint.textContent = !outId ? 'Je hoort de anderen waar je ' + PC + ' zijn geluid nu afspeelt.'
         : +ps.value === 2 ? 'Je hoort de anderen in de koptelefoon van je ' + (lab || 'controller') + ', niet op de speakers. Alleen tijdens je DJ-set.'
         : 'Je hoort de anderen op ' + (lab || 'dit apparaat') + ' (kanaal 1-2). Alleen tijdens je DJ-set.';
     };
@@ -126,7 +130,10 @@ const ERR = {
   'no-app': 'Dat programma speelt (nog) geen geluid af. Open je DJ-programma (rekordbox of Serato DJ) en zet een nummer aan.',
   'no-helper': 'Werk de desktopapp bij naar versie 1.1.14 of nieuwer.',
   macos: 'Geluid rechtstreeks uit een programma halen kan vanaf macOS 14.2.',
-  'tap-failed': 'macOS gaf geen toegang tot het geluid. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname.',
+  windows: 'Geluid rechtstreeks uit een programma halen kan vanaf Windows 10 versie 2004. Werk Windows bij.',
+  'no-session': 'Windows ziet geen geluid van je DJ-programma. Zet een nummer aan. Gebruikt het een ASIO-driver (bij de audio-instellingen van je DJ-programma), dan gaat het geluid buiten Windows om en kan Infinitum het niet opvangen.',
+  'activate-failed': 'Windows gaf geen toegang tot het geluid van je DJ-programma. Werk Windows bij (Windows 10 versie 2004 of nieuwer) en probeer het opnieuw.',
+  'tap-failed': WIN ? 'Windows gaf geen toegang tot het geluid van je DJ-programma.' : 'macOS gaf geen toegang tot het geluid. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname.',
   'aggregate-failed': 'Het geluid van je DJ-programma ophalen lukte niet.',
   'no-device': 'Geen geluidsapparaat gevonden.'
 };
@@ -134,7 +141,7 @@ const ERR = {
 /** start de bron; geeft { stream, track, stop(), info } of gooit een Error met een Nederlandse melding.
     onEvent({ type:'level'|'warn'|'ended'|'info', ... }) voor de knop/status. */
 export async function openDjSource(choice, onEvent = () => {}) {
-  const tap = TAP(); if (!tap) throw new Error('Dit kan alleen in de Infinitum-app voor de Mac.');
+  const tap = TAP(); if (!tap) throw new Error('Dit kan alleen in de Infinitum-desktopapp (Mac of Windows).');
   return new Promise((resolve, reject) => {
     let ac = null, node = null, dest = null, pre = [], settled = false, offPcm = null, offMsg = null, stopped = false;
     const stop = () => {
@@ -156,7 +163,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
       if (m.error) { clearTimeout(timer); fail(ERR[m.error] || ('Er ging iets mis (' + m.error + ').')); return; }
       if (m.ended) { clearTimeout(timer); fail('Het ophalen van het geluid is gestopt.'); return; }
       if (typeof m.level === 'number') { onEvent({ type: 'level', level: m.level }); return; }
-      if (m.warn === 'silent') { onEvent({ type: 'warn', message: 'Er komt alleen stilte binnen. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname, en start de DJ-set opnieuw.' }); return; }
+      if (m.warn === 'silent') { onEvent({ type: 'warn', message: WIN ? 'Er komt alleen stilte binnen. Gebruikt je DJ-programma een ASIO-driver? Dan kan Infinitum het geluid niet opvangen; kies bij de audio-instellingen van je DJ-programma een andere uitgang (WASAPI of je gewone geluid).' : 'Er komt alleen stilte binnen. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname, en start de DJ-set opnieuw.' }); return; }
       if (m.status) { onEvent({ type: 'info', status: m.status }); return; }
       if (m.ok && !ac) {
         clearTimeout(timer);
@@ -175,7 +182,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
           try { track.contentHint = 'music'; } catch {}
           settled = true;
           const info = { label: (m.app || djAppName(choice.bundle)) + (m.mode === 'stream' && m.names && m.names[0] ? ' · ' + m.names.join(' / ') : ''), device: m.device, mode: m.mode, rate };
-          if (m.mode === 'mixdown') onEvent({ type: 'warn', message: 'Let op: macOS gaf alleen het totale geluid van het programma. Je cue kan dan meeklinken.' });
+          if (m.mode === 'mixdown') onEvent({ type: 'warn', message: 'Let op: ' + (WIN ? 'Windows' : 'macOS') + ' gaf alleen het totale geluid van het programma. Je cue kan dan meeklinken.' });
           resolve({ stream: dest.stream, track, info, stop });
         } catch (e) { fail('Het geluid kon niet worden verwerkt (' + ((e && e.message) || e) + ').'); }
       }
