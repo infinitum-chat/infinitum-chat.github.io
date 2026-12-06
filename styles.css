@@ -3857,3 +3857,15 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .call-row .cr-join { font: 600 13px var(--font); color: #fff; background: #23a55a; border: 0; border-radius: 14px; padding: 4px 12px; cursor: pointer; }
 .call-row .cr-join:hover { background: #1f9250; }
 .call-row .cr-join[hidden] { display: none; }
+
+/* v2.0.1 pb136: streak-herstellers in Sparks -> Shop */
+.srh-h-ic { width: 16px; height: 16px; }
+.srh-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-color: rgba(255, 154, 85, .45); background: linear-gradient(135deg, rgba(255, 122, 47, .14), rgba(255, 98, 211, .06)); transition: box-shadow .3s; }
+.srh-ic { width: 44px; height: 44px; flex: none; }
+.srh-tx { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.srh-tx small { color: var(--muted); }
+.srh-buy { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.srh-price { color: #ffc857; white-space: nowrap; }
+#shopRestorers.srh-flash .srh-card { box-shadow: 0 0 0 2px #ff9a55, 0 0 26px rgba(255, 154, 85, .55); }
+.srh-admin { margin-bottom: 14px; }
+@media (max-width: 640px) { .srh-card { flex-wrap: wrap; } .srh-buy { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; } }

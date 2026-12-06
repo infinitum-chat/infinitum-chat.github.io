@@ -6,7 +6,7 @@
    Firestore:
    - streaks/{pairId}    pairId = zelfde id als de vriendschap. { users, names, count, day, sent{uid: dag}, lost, best, incAt, updatedAt }
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
-   - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte
+   - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
@@ -54,7 +54,7 @@ const IC = {
 export function createStreakr(X) {
   const { h, $, S } = X;
   const ST = {
-    streaks: {}, snapsIn: [], snapsOut: [], used: 0, ready: false, cfg: { storage: '' }, cfgSubs: new Set(),
+    streaks: {}, snapsIn: [], snapsOut: [], used: 0, bought: 0, ready: false, cfg: { storage: '' }, cfgSubs: new Set(),
     top: { list: [], at: 0, busy: null }, unsub: [], firstIn: true, settling: new Set(), busy: new Set(), raf: 0
   };
 
@@ -93,7 +93,9 @@ export function createStreakr(X) {
 
   const maxBest = () => Math.max(0, ...Object.values(ST.streaks).map(s => Math.max(s.best || 0, s.count || 0)));
   const restoresTotal = () => BASE_RESTORES + bonusRestores(maxBest());
-  const restoresLeft = () => Math.max(0, restoresTotal() - ST.used);
+  // pb136: gratis herstellers (alleen Prime) + gekochte (Sparks, iedereen). Herstellen gebruikt eerst een gratis.
+  const freeLeft = () => (X.tierAtLeast('prime') ? Math.max(0, restoresTotal() - ST.used) : 0);
+  const restoresLeft = () => freeLeft() + ST.bought;
 
   const unopened = () => ST.snapsIn.filter(s => s.state === 'new' && s.img && (s.views || 0) === 0);
   const unopenedFrom = (uid) => unopened().filter(s => s.from === uid).sort((a, b) => a.t - b.t);
@@ -136,7 +138,7 @@ export function createStreakr(X) {
       ST.cfg = { storage: s.exists() && ['cloudinary', 'firestore'].includes(s.data().storage) ? s.data().storage : '' };
       ST.cfgSubs.forEach(fn => { try { fn(); } catch {} });
     }, () => {}));
-    ST.unsub.push(onSnapshot(doc(db, 'streakUsers', uid), s => { ST.used = s.exists() ? (s.data().used || 0) : 0; changed(); }, () => {}));
+    ST.unsub.push(onSnapshot(doc(db, 'streakUsers', uid), s => { ST.used = s.exists() ? (s.data().used || 0) : 0; ST.bought = s.exists() ? Math.max(0, Math.floor(Number(s.data().bought) || 0)) : 0; changed(); }, () => {}));
     ST.late = hoursLeft() <= SAND_H;
     ST.tick = setInterval(() => { if (S.chat?.type === 'dm') decorateChat(); cleanup(); const late = hoursLeft() <= SAND_H; if (late !== ST.late) { ST.late = late; changed(); } }, 60000);   // 24 uur voorbij? dan verdwijnt het blokje
     ST.ready = true;
@@ -145,7 +147,7 @@ export function createStreakr(X) {
   function stop() {
     clearInterval(ST.tick);
     ST.unsub.forEach(u => { try { u(); } catch {} });
-    Object.assign(ST, { streaks: {}, snapsIn: [], snapsOut: [], used: 0, ready: false, cfg: { storage: '' }, unsub: [], firstIn: true, top: { list: [], at: 0, busy: null } });
+    Object.assign(ST, { streaks: {}, snapsIn: [], snapsOut: [], used: 0, bought: 0, ready: false, cfg: { storage: '' }, unsub: [], firstIn: true, top: { list: [], at: 0, busy: null } });
     ST.settling.clear(); ST.busy.clear();
     document.querySelectorAll('.stk-cam, .stk-view').forEach(e => e.remove());
     paintBadge();
@@ -242,15 +244,25 @@ export function createStreakr(X) {
     });
   }
 
-  /* ---------------- herstellen (Infinitum Prime) ---------------- */
+  /* ---------------- herstellen (Prime: gratis herstellers; pb136: iedereen met gekochte herstellers) ---------------- */
+  // geen herstellers: uitleggen hoe je er een krijgt (kopen met Sparks, of Prime)
+  function noRestorers() {
+    const prime = X.tierAtLeast('prime'), shop = X.sparksOn?.();
+    if (!shop) {
+      if (!prime) { X.askUpgrade('prime', 'Streaks herstellen'); return; }
+      X.toast('Je hebt geen herstellers meer. Bij 100, 300, 500, 700… dagen streak krijg je er een bij.');
+      return;
+    }
+    X.openDialog(
+      h('h3', { text: 'Geen herstellers' }),
+      h('p', { class: 'sub', text: 'Je hebt geen streak-herstellers meer. Koop er een met Sparks in de shop' + (prime ? '; bij 100, 300, 500, 700… dagen streak krijg je er ook een bij.' : ' (met Infinitum Prime krijg je er ook 3 gratis).') }),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: 'Annuleren' }),
+        h('button', { class: 'glow', type: 'button', text: 'Kopen met Sparks', onclick: () => { X.closeDialog(); X.goRestorerShop(); } })));
+  }
   function restore(f) {
     const st = stateOf(f.id), name = X.otherName(f);
     if (!(st.lost > 0)) { X.toast('Deze streak kan niet meer worden hersteld.'); return; }   // venster van 3 dagen voorbij
-    if (!X.tierAtLeast('prime')) { X.askUpgrade('prime', 'Streaks herstellen'); return; }
-    if (!restoresLeft()) {
-      X.toast(`Je hebt geen herstellers meer. Bij 100, 300, 500, 700… dagen streak krijg je er een bij.`);
-      return;
-    }
+    if (!restoresLeft()) { noRestorers(); return; }
     const go = h('button', { class: 'glow', type: 'button', text: 'Herstellen' });
     go.onclick = async () => {
       go.disabled = true; go.textContent = 'Bezig…';
@@ -277,8 +289,8 @@ export function createStreakr(X) {
     };
     X.openDialog(
       h('h3', { text: 'Streak herstellen?' }),
-      h('p', { class: 'sub', text: `Je streak van ${st.lost} dagen met ${name} komt terug. Dit kost 1 hersteller; je hebt er nu ${restoresLeft()} van ${restoresTotal()}.` }),
-      h('p', { class: 'hint', text: `Je kunt een afgelopen streak ${RESTORE_DAYS} dagen lang herstellen. Je krijgt er een hersteller bij als je een streak van 100, 300, 500, 700… dagen haalt.` }),
+      h('p', { class: 'sub', text: `Je streak van ${st.lost} dagen met ${name} komt terug. Dit kost 1 hersteller; je hebt er nu ${restoresLeft()}` + (X.tierAtLeast('prime') ? ` (${freeLeft()} gratis, ${ST.bought} gekocht).` : '.') }),
+      h('p', { class: 'hint', text: `Je kunt een afgelopen streak ${RESTORE_DAYS} dagen lang herstellen.` + (X.tierAtLeast('prime') ? ' Je gebruikt eerst een gratis hersteller. Je krijgt er een bij als je een streak van 100, 300, 500, 700… dagen haalt.' : '') }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: 'Annuleren' }), go));
   }
 
@@ -672,7 +684,10 @@ export function createStreakr(X) {
     const tools = $('#stkTools');
     if (tools) {
       const kids = [h('button', { class: 'glow sm', type: 'button', onclick: () => openCamera(), html: IC.cam + 'Nieuwe streakr' })];
-      if (X.tierAtLeast('prime')) kids.unshift(h('span', { class: 'stk-restores', title: 'Herstellers: 3 als Prime-lid, +1 bij 100, 300, 500, 700… dagen streak', text: `Herstellers: ${restoresLeft()}` }));
+      // pb136: herstellers (gratis met Prime + gekocht) en kopen met Sparks
+      const shop = X.sparksOn?.();
+      if (shop) kids.unshift(h('button', { class: 'ghost sm stk-buy', type: 'button', text: 'Kopen met Sparks', title: 'Streak-herstellers kopen in de Sparks-shop', onclick: () => X.goRestorerShop() }));
+      if (X.tierAtLeast('prime') || shop || ST.bought) kids.unshift(h('span', { class: 'stk-restores', title: (X.tierAtLeast('prime') ? 'Herstellers: 3 als Prime-lid, +1 bij 100, 300, 500, 700… dagen streak' : 'Herstellers') + (ST.bought ? `; ${ST.bought} gekocht met Sparks` : ''), text: `Herstellers: ${restoresLeft()}` }));
       tools.replaceChildren(...kids);
     }
     fillTop();
