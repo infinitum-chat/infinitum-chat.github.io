@@ -163,6 +163,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
+          set +e +o pipefail
           ls -la dist/win-unpacked/ | grep -i "infinitum"
           dist/win-unpacked/infinitum-tap.exe tap --bundle bestaat-niet; echo "exitcode $?"
       - name: Bestanden bewaren
