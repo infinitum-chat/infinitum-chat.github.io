@@ -513,7 +513,11 @@ function bootDone() {
   clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); clearTimeout(BOOT.wait); BOOT.n = 0; BOOT.user = null;
   if (!booting()) return;
   $('#boot')?.classList.add('boot-out');
-  setTimeout(() => { document.documentElement.classList.remove('booting'); $('#boot')?.classList.remove('boot-out'); }, 380);
+  setTimeout(() => {   // pb134: eerst het logo weg, dan de app (die tot nu toe onzichtbaar was) zacht tevoorschijn
+    const r = document.documentElement;
+    r.classList.add('boot-fade'); r.classList.remove('booting'); $('#boot')?.classList.remove('boot-out');
+    setTimeout(() => r.classList.remove('boot-fade'), 450);
+  }, 380);
 }
 function bootCancel() {
   try { localStorage.removeItem('infinitum-signed-in'); } catch {}
