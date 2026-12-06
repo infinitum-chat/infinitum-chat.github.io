@@ -1,6 +1,14 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.0.1', title: 'Infinitum 2.0.1', items: [
+    { tag: 'nieuw', t: 'Een opstartscherm met het Infinitum-logo en een animatie, net als bij Discord. Was je al ingelogd, dan zie je niet meer even het inlogscherm.' },
+    { tag: 'verbeterd', t: 'Het opstartscherm blijft staan tot alles echt is ingeladen. Daarna komt de app in één keer tevoorschijn, met je chats meteen op de goede plek en meteen het goede logo (Plus of Prime).' },
+    { tag: 'verbeterd', t: 'Kan de app de server even niet bereiken, dan word je niet meer uitgelogd. Het opstartscherm probeert het vanzelf opnieuw, en je kunt ook zelf op Opnieuw proberen of Uitloggen klikken.' },
+    { tag: 'verbeterd', t: 'Klik je nog een keer op het tabblad, de server of het onderdeel waar je al in zit, dan schuift alles niet opnieuw in beeld.' },
+    { tag: 'verbeterd', t: 'Wissel je tussen DM\'s, Friends en Streakr, dan blijft de chatlijst links gewoon staan. Alleen de pagina rechts komt binnen.' },
+    { tag: 'verbeterd', t: 'Klik je nog een keer op DM\'s of Servers, of op de DM of het kanaal waar je al in zit, dan wordt de chat niet opnieuw geladen. Je blijft waar je was en je getypte tekst blijft staan.' },
+  ] },
   { v: 'v2.0.0', title: 'Infinitum 2.0.0', items: [
     { tag: 'verbeterd', t: 'De kaart scrolt en zoomt nu vloeiend, zonder flitsen.' },
     { tag: 'verbeterd', t: 'Delen, Locatie, Plaatsen en Meldingen op de kaart hebben tabjes bovenaan, zodat je sneller vindt wat je zoekt.' },
