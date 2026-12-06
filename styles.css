@@ -3890,3 +3890,18 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .ivp-row .item-text { min-width: 0; }
 .ivp-row button { flex: none; min-width: 104px; }
 .ivp-in { opacity: .6; }
+
+/* v2.0.2 pb143: gesprek of spraakkanaal in een los venster: klein balkje onderin de zijbalk (js/dock.js) */
+.side-dock { display: flex; flex-direction: column; gap: 6px; margin: 0 12px 10px; }
+.side-dock[hidden] { display: none; }
+.sd-row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid rgba(67, 209, 122, .28); border-radius: 12px; background: rgba(67, 209, 122, .08); animation: pop .14s ease both; }
+.sd-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(67, 209, 122, .18); color: #43d17a; }
+.sd-ic svg { width: 16px; height: 16px; }
+.sd-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.sd-tx b, .sd-tx small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-tx b { font-size: 14px; }
+.sd-tx small { font-size: 12px; color: #43d17a; }
+.sd-tx:hover b { text-decoration: underline; }
+.sd-hang { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: #ed4245; color: #fff; cursor: pointer; }
+.sd-hang:hover { background: #d83c3e; }
+.sd-hang svg { width: 16px; height: 16px; }

@@ -18,6 +18,7 @@ import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
+import { dockSet } from './dock.js?v=2.0.2';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
@@ -990,7 +991,14 @@ export function createVoice(X) {
   }
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   function paintCard() {
-    const old = card, c = state.cur; if (!c) { closePip(); exitAnyFs(); old?.remove(); card = null; return; }
+    const old = card, c = state.cur; if (!c) { closePip(); exitAnyFs(); old?.remove(); card = null; dockSet('voice', null); return; }
+    // v2.0.2 pb143: in een los venster geen schuifkaartje, maar een klein balkje onderin de zijbalk (zie dock.js)
+    if (pip.active()) {
+      old?.remove(); card = null;
+      dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: 'Verlaten', title: c.name, sub: c.sname, onOpen: () => pip.focus(), onHang: () => leave() });
+      return;
+    }
+    dockSet('voice', null);
     const n = people(c.sid, c.cid).length;
     const linked = [...c.peers.values()].filter(p => p.connected).length;
     const popped = pip.active();
