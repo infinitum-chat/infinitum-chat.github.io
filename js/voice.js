@@ -854,7 +854,8 @@ export function createVoice(X) {
       const seen = c.sSeen || (c.sSeen = new Set());
       for (const u of [...seen]) if (!list.some(p => p.uid === u)) { seen.delete(u); sOnSet(c).delete(u); }
       for (const p of list) if (!seen.has(p.uid)) { seen.add(p.uid); sOnSet(c).delete(p.uid); const q = c.peers.get(p.uid); if (q) shareAudio(c, q); }   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute), je zet het zelf aan   // wie stopt met delen is weer zichtbaar als hij opnieuw deelt
-      const all = list, shown = all.filter(p => !hid.has(p.uid)), hiddenL = all.filter(p => hid.has(p.uid));
+      // pb135: wie (even) geen beeld heeft (verbinding valt weg en komt terug) laten we tijdelijk weg in plaats van te crashen of fullscreen te sluiten
+      const all = list.filter(p => c.peers.get(p.uid)?.remoteVideo), shown = all.filter(p => !hid.has(p.uid)), hiddenL = all.filter(p => hid.has(p.uid));
       const multi = shown.length > 1, inFs = isFs();
       if (shown.length && !shown.some(p => p.uid === c.watching)) c.watching = shown[0].uid;
       const focus = multi && c.layout === 'focus';
@@ -886,7 +887,7 @@ export function createVoice(X) {
         const el = t.el;
         el.className = 'vr-s' + (big ? ' big' : '');
         el.setAttribute('aria-label', multi && !big ? 'Scherm van ' + p.name + ' groot tonen' : 'Scherm van ' + p.name + (inFs ? ' sluiten' : ' op volledig scherm'));
-        el.title = multi && !big ? 'Klik om groot te tonen' : inFs ? 'Klik om volledig scherm te sluiten' : 'Klik voor volledig scherm';
+        el.title = multi && !big ? 'Klik om groot te tonen' : inFs ? '' : 'Klik voor volledig scherm';   // pb135: op volledig scherm geen tooltip (die bleef staan waar je muis stil stond)
         // alles behalve de video vervangen (onderbalk, label, nootje)
         for (const n of [...el.children]) if (n !== vid && !n.classList.contains('vr-mode')) n.remove();
         el.append(cap);
@@ -901,7 +902,7 @@ export function createVoice(X) {
       const chips = hiddenL.map(p => h('button', { class: 'ghost sm vr-unhide', type: 'button', html: VIC.eye + '<span></span>', title: 'Scherm van ' + p.name + ' weer tonen', 'aria-label': 'Scherm van ' + p.name + ' weer tonen',
         onclick: () => { hid.delete(p.uid); const q = c.peers.get(p.uid); if (q) shareAudio(c, q); redrawAll(); } }));
       chips.forEach((b, i) => { b.lastChild.textContent = hiddenL[i].name; });
-      const label = !shown.length ? (all.length === 1 ? 'Scherm verborgen' : 'Alle schermen verborgen') : multi ? shown.length + ' schermen live' : (shown[0].name + ' deelt zijn/haar scherm');
+      const label = !all.length ? 'Even geen beeld: de stream komt zo terug…' : !shown.length ? (all.length === 1 ? 'Scherm verborgen' : 'Alle schermen verborgen') : multi ? shown.length + ' schermen live' : (shown[0].name + ' deelt zijn/haar scherm');
       const bar = multi || inFs || hiddenL.length ? h('div', { class: 'vr-bar' }, h('small', { class: 'hint', text: label }),
         h('div', { class: 'vr-seg' }, ...chips, ...(multi ? [seg('grid', 'Raster', VIC.grid), seg('focus', 'Focus', VIC.focus)] : []), ...(compact || !shown.length ? [] : [fsb]))) : null;
       if (focus) {
@@ -924,7 +925,7 @@ export function createVoice(X) {
     for (const b of [...blocks]) if (!b.root.isConnected) blocks.delete(b);
     blocks.add({ root, draw });
     root._update = (l) => { if (l.length) { list = l; draw(); } };
-    if (!compact) state.fs = { root, update: root._update };
+    if (!compact) state.fs = { root, update: root._update, redraw: draw };
     draw();
     return root;
   }
@@ -1084,6 +1085,7 @@ export function createVoice(X) {
     if (!pop) CTX.set(k, { s, ch, ctx });
     const limit = Math.max(2, Math.min(MAX_USERS, +ch.userLimit || MAX_USERS));
     let pending = false, blk = null;   // blk: het schermenblok van de vorige keer tekenen (v1.2.3: blijft staan, zie place)
+    let goneT = 0;   // pb135: de stream is even weg terwijl je op volledig scherm kijkt: zo lang wachten we voordat we volledig scherm sluiten
     // de video zit in het kanaalscherm; wordt dat opnieuw getekend, dan wordt de video even losgehaald en stopt fullscreen.
     // Daarom wachten we met tekenen tot je zelf uit fullscreen gaat.
     document.addEventListener('fullscreenchange', () => {
@@ -1095,8 +1097,13 @@ export function createVoice(X) {
       if (fs && el.contains(fs)) {
         pending = true;
         const cc = state.cur, list = cc ? sharers(cc) : [];
-        if (!list.length) { try { document.exitFullscreen(); } catch {} }   // de deler is gestopt of weg: dan hoeft fullscreen ook niet meer
-        else if (state.fs && state.fs.root === fs) state.fs.update(list);   // iemand erbij of weg: het fullscreenblok past zich zelf aan
+        // de deler is gestopt of weg: dan hoeft fullscreen ook niet meer. pb135: maar niet meteen. Valt de verbinding even weg (bijv. als
+        // de deler een tijdje niks doet en zijn browser trager wordt), dan kwam hij een paar seconden later terug en zat jij al niet meer
+        // op volledig scherm. Nu wachten we 15 s; komt de stream terug, dan blijft alles gewoon staan.
+        if (!list.length) {
+          if (!goneT) goneT = setTimeout(() => { goneT = 0; const f2 = fsElement(), c2 = state.cur; if (f2 && el.contains(f2) && !(c2 && sharers(c2).length)) exitAnyFs(); }, 15000);
+          if (state.fs && state.fs.root === fs) state.fs.redraw();
+        } else { clearTimeout(goneT); goneT = 0; if (state.fs && state.fs.root === fs) state.fs.update(list); }   // iemand erbij of weg: het fullscreenblok past zich zelf aan
         return;
       }
       pending = false;
