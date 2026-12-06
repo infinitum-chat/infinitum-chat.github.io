@@ -3842,3 +3842,18 @@ html.boot-fade #app { transition: opacity .4s ease; }
 @keyframes bootDot { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-3px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boot-logo, .boot-logo::before, .boot-dot, .boot-word { animation: none; } }
 html[data-perf="1"] .boot-logo::before { animation: none; }
+
+/* v2.0.1 pb135: gesprekken in de DM (zoals Discord): een regel in het midden in plaats van een bericht */
+.call-row { align-self: center; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; padding: 6px 14px; max-width: 100%;
+  font-size: 13.5px; color: var(--muted); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 20px; }
+.call-row .cr-ic { display: inline-flex; width: 16px; height: 16px; color: #3ddc84; }
+.call-row .cr-ic svg { width: 100%; height: 100%; }
+.call-row .cr-tx b { color: var(--text); font-weight: 600; }
+.call-row .cr-t { font-variant-numeric: tabular-nums; color: var(--text); }
+.call-row time { font-size: 11.5px; opacity: .75; }
+.call-row.cr-live { border-color: rgba(61, 220, 132, .45); background: rgba(61, 220, 132, .08); }
+.call-row.cr-missed.cr-me .cr-ic { color: #ff5c7a; }
+.call-row.cr-missed.cr-me .cr-tx { color: var(--text); }
+.call-row .cr-join { font: 600 13px var(--font); color: #fff; background: #23a55a; border: 0; border-radius: 14px; padding: 4px 12px; cursor: pointer; }
+.call-row .cr-join:hover { background: #1f9250; }
+.call-row .cr-join[hidden] { display: none; }

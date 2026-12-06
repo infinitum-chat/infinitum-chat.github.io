@@ -167,6 +167,7 @@ const I = {
   down: svg('<path d="M6 9l6 6 6-6"/>'),
   fwd: svg('<polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'),
   phone: svg('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+  callIc: svg('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'),   // pb135: gesprek in de chat
   hash: svg('<path d="M5 9h14M4 15h14M10 3 8 21M16 3l-2 18"/>'),
   at: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'),
   emoji: EMOJI_ICON.emoji,
@@ -1456,7 +1457,7 @@ function renderMessages(msgs) {
   if (c.hasMore) list.append(h('p', { class: 'older', text: 'Oudere berichten laden…' }));
   if (!msgs.length) list.append(h('p', { class: 'start', text: c.type === 'server' ? 'Dit is het begin van dit kanaal. Zeg hallo!' : 'Dit is het begin van jullie gesprek. Zeg hallo!' }));
 
-  const lastMine = [...msgs].reverse().find(x => x.uid === S.me.uid);
+  const lastMine = [...msgs].reverse().find(x => x.uid === S.me.uid && !x.call);   // pb135: een gesprek is geen eigen bericht (geen gelezen-oogje)
   const srvOpen = c.type === 'server' ? serverInfo(c.id) : null, chOpen = srvOpen ? chanById(srvOpen, c.cid) : null;
   const news = chOpen?.type === 'announce', showWho = news && chOpen.showAuthor !== false;
   list.classList.toggle('news-list', !!news);
@@ -1494,6 +1495,11 @@ function renderMessages(msgs) {
     }
     if (m === firstUnread) { unreadEl = h('div', { class: 'unread-line', role: 'separator', 'aria-label': 'Nieuwe berichten' }, h('span', { text: 'Nieuwe berichten' })); list.append(unreadEl); if (prev) prev = { ...prev, brk: true }; }
     if (newDay) list.append(h('div', { class: 'day', text: dayLabel(d) }));
+    if (m.call && c.type === 'dm') {   // v2.0.1 pb135: een gesprek (zoals Discord): geen gewoon bericht, maar een regel in het midden
+      list.append(callRow(m, d));
+      prev = { uid: '__call', d }; shown.add(m.id);
+      continue;
+    }
     const grouped = !news && !newDay && !prev.brk && prev.uid === m.uid && d - prev.d < 5 * 60000;
     const mine = m.uid === S.me.uid;
     const srv = c.type === 'server' ? serverInfo(c.id) : null, pinged = !mine && srv && mentionsMe(srv, m);
@@ -1573,7 +1579,7 @@ function renderMessages(msgs) {
   S.chat.byId = Object.fromEntries(msgs.map(x => [x.id, x]));
   // oplopend. Alleen het allernieuwste bericht van het gesprek telt na een bewerking opnieuw (editedAt): dan gaat het oogje
   // terug naar het vorige bericht tot de lezer het aangepaste bericht weer heeft gelezen.
-  S.chat.mine = msgs.filter(x => x.uid === S.me.uid).map(x => ({ id: x.id, ms: (x.id === last?.id && x.editedAt?.toMillis?.()) || x.createdAt?.toMillis?.() || Date.now() }));
+  S.chat.mine = msgs.filter(x => x.uid === S.me.uid && !x.call).map(x => ({ id: x.id, ms: (x.id === last?.id && x.editedAt?.toMillis?.()) || x.createdAt?.toMillis?.() || Date.now() }));
   markRead(); updateReceipt(); seenOpenDm(); seenOpenChan(); reopenWho();
   if (c.type === 'dm') STK.decorateChat();   // streakrs tussen de berichten
   if (last && last.id !== S.chat.lastId) {
@@ -1581,6 +1587,54 @@ function renderMessages(msgs) {
     S.chat.lastId = last.id;
     renderTyping();
   }
+}
+
+/* v2.0.1 pb135: gesprekken in de DM, zoals Discord. De server zet ze erin (dmMessages.call = { id, st, t0, end?, dur? }):
+   live   "thijs is aan het bellen · 03:12" met Deelnemen (zolang je er zelf niet in zit; wie ophing kan binnen 5 minuten terugkomen)
+   ended  "Gesprek · 12 minuten"      missed  de beller ziet "Niet opgenomen", de ander "Gemist gesprek van thijs" */
+function callDur(ms) {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'minder dan een minuut';
+  const hr = Math.floor(m / 60), mm = m % 60, mt = mm === 1 ? '1 minuut' : mm + ' minuten';
+  return !hr ? mt : mm ? hr + ' uur en ' + mt : hr + ' uur';
+}
+const callClock = (t0) => {
+  const s = Math.max(0, Math.floor((Date.now() - (Number(t0) || Date.now())) / 1000)), hr = Math.floor(s / 3600), mm = String(Math.floor(s / 60) % 60).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+  return hr ? `${hr}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+function callRow(m, d) {
+  const k = m.call || {}, mine = m.uid === S.me.uid, who = PROF[m.uid]?.username || m.name || 'Iemand';
+  const row = h('div', { class: 'call-row cr-' + (k.st === 'live' ? 'live' : k.st === 'missed' ? 'missed' : 'ended') + (k.st === 'missed' && !mine ? ' cr-me' : ''), 'data-mid': m.id });
+  const ic = h('span', { class: 'cr-ic', html: I.callIc });
+  if (k.st === 'live') {
+    const join = h('button', { class: 'cr-join', type: 'button', text: 'Deelnemen', onclick: () => {
+      const i = dmInfo(S.chat?.id || ''); CALLS.rejoin(String(k.id || ''), i?.name || who);
+    } });
+    join.hidden = CALLS.inCallId() === k.id;
+    row.append(ic, h('span', { class: 'cr-tx' }, h('b', { text: mine ? 'Jij bent' : who + ' is' }), ' aan het bellen · ', h('span', { class: 'cr-t', 'data-t0': String(Number(k.t0) || d.getTime()), 'data-cid': String(k.id || ''), text: callClock(k.t0 || d.getTime()) })), join);
+    startCallTick();
+  } else if (k.st === 'missed') {
+    row.append(ic, h('span', { class: 'cr-tx', text: mine ? 'Niet opgenomen' : 'Gemist gesprek van ' + who }));
+  } else {
+    row.append(ic, h('span', { class: 'cr-tx', text: 'Gesprek · ' + callDur(Number(k.dur) || 0) }));
+  }
+  row.append(h('time', { text: tf.format(d) }));
+  return row;
+}
+// de lopende tijd bij een live gesprek (en Deelnemen verbergen zodra je er zelf in zit); stopt vanzelf als er geen live gesprek meer in beeld is
+let callTickT = 0;
+function startCallTick() {
+  if (callTickT) return;
+  callTickT = setInterval(() => {
+    const els = document.querySelectorAll('#msgList .call-row.cr-live');
+    if (!els.length) { clearInterval(callTickT); callTickT = 0; return; }
+    const inId = CALLS.inCallId();
+    for (const r of els) {
+      const t = r.querySelector('.cr-t'), b = r.querySelector('.cr-join');
+      if (t) t.textContent = callClock(+t.dataset.t0);
+      if (b) b.hidden = !!t && inId === t.dataset.cid;
+    }
+  }, 1000);
 }
 
 async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null) {
@@ -2134,7 +2188,14 @@ let pickEl = null;
 function closePicker() { pickEl?.remove(); pickEl = null; }
 document.addEventListener('click', e => { if (pickEl && !pickEl.contains(e.target)) closePicker(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
-document.addEventListener('scroll', closePicker, true);
+// pb135: alleen dicht als JIJ scrolt. Reageert iemand anders tegelijk, dan wordt het bericht opnieuw getekend en schuift de lijst
+// vanzelf een stukje mee (of naar onderen): dat 'scroll'-event sloot het balkje eerst ook, terwijl je net een emoji wilde kiezen.
+let pickKeyAt = 0;
+const pickScroll = (e) => { if (pickEl && !pickEl.contains(e.target)) closePicker(); };
+document.addEventListener('wheel', pickScroll, { capture: true, passive: true });
+document.addEventListener('touchmove', pickScroll, { capture: true, passive: true });
+document.addEventListener('keydown', () => { pickKeyAt = Date.now(); }, true);
+document.addEventListener('scroll', () => { if (Date.now() - pickKeyAt < 1000) closePicker(); }, true);   // scrollen met de toetsen (pijltjes, Page Down)
 // save(next) = eigen opslag (ideeënkanaal); zonder save gaat het naar het open chatbericht
 function openPicker(m, x, y, save) {
   closeCtx(); closePicker(); RX?.close();
@@ -4816,6 +4877,7 @@ function syncUnread() {
         if (ch.type === 'removed') { m.delete(ch.doc.id); continue; }
         const d = ch.doc.data({ serverTimestamps: 'estimate' });
         if (d.uid === S.me?.uid) continue;
+        if (d.call && d.call.st !== 'missed') { m.delete(ch.doc.id); continue; }   // pb135: alleen een gemist gesprek telt als ongelezen
         const t = d.createdAt?.toMillis?.() || Date.now();
         if (t > lastReadOf(id)) m.set(ch.doc.id, t);
       }
