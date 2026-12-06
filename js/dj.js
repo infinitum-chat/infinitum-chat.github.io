@@ -5,15 +5,35 @@
    v1.3.4: alleen in de Mac-desktopapp (1.1.14+, macOS 14.2+) en alleen als rekordbox open staat: dan verschijnt de DJ-knop.
    Het geluid komt rechtstreeks uit rekordbox (Core Audio), alleen de MASTER-kanalen (1-2) van de controller: wat je cuet (PHONES, 3-4)
    hoort het publiek niet. Geen BlackHole of Loopback nodig. Desgewenst gaat het rekordbox-venster mee als beeld, en hoor je de anderen
-   tijdens je set in de koptelefoon van je controller. */
+   tijdens je set in de koptelefoon van je controller.
+   pb146: staat rekordbox niet open maar Serato DJ (Lite/Pro) wel, dan werkt alles precies zo met Serato. */
 const TAP = () => window.infinitumDesktop?.djTap || null;
 export const djSupport = () => ({ tap: !!TAP() });
 const ARM = () => typeof TAP()?.armWindow === 'function';   // desktopapp 1.1.15+: het rekordbox-venster automatisch kiezen
 
-/** staat rekordbox open? true/false, of null als dat hier niet te zien is (geen Mac-app) */
-export async function rekordboxOpen() {
+/* pb146: de DJ-programma's die we herkennen, in volgorde van voorkeur: rekordbox, anders Serato DJ (Lite/Pro) */
+const DJ_APPS = [
+  { re: /rekordbox/i, name: () => 'rekordbox', bundle: 'rekordbox' },
+  { re: /serato/i, name: (a) => /lite/i.test(a.name + ' ' + a.bundle) ? 'Serato DJ Lite' : /pro/i.test(a.name + ' ' + a.bundle) ? 'Serato DJ Pro' : 'Serato DJ', bundle: 'serato' }
+];
+const names = new Map();   // bundle -> naam van het programma (voor de teksten)
+/** de naam van het DJ-programma bij een bundle (bijv. "rekordbox" of "Serato DJ Lite") */
+export const djAppName = (bundle) => names.get(bundle) || (/serato/i.test(bundle || '') ? 'Serato DJ' : 'rekordbox');
+
+/** staat rekordbox (of anders Serato DJ) open? de bundle, false, of null als dat hier niet te zien is (geen Mac-app).
+    keep = de bundle waarmee je al draait: zolang die open staat, blijft het die (ook als het andere programma erbij komt) */
+export async function rekordboxOpen(keep) {
   const tap = TAP(); if (!tap) return null;
-  try { const r = await tap.list(); if (!r || !r.ok) return null; const a = (r.apps || []).find(x => /rekordbox/i.test(x.bundle || '') || /rekordbox/i.test(x.name || '')); return a ? a.bundle || 'rekordbox' : false; }
+  try {
+    const r = await tap.list(); if (!r || !r.ok) return null;
+    const apps = (r.apps || []).map(x => ({ bundle: String(x.bundle || ''), name: String(x.name || '') }));
+    if (keep && apps.some(x => x.bundle === keep)) return keep;
+    for (const d of DJ_APPS) {
+      const a = apps.find(x => d.re.test(x.bundle) || d.re.test(x.name)); if (!a) continue;
+      const b = a.bundle || d.bundle; names.set(b, d.name(a)); return b;
+    }
+    return false;
+  }
   catch { return null; }
 }
 
@@ -33,7 +53,7 @@ const canPick = () => { const AC = window.AudioContext || window.webkitAudioCont
 
 /** het venster bij de DJ-knop. live = je draait al (dan alleen "Anderen horen via").
     Geeft { share, out: { id, pair } } terug, of null (annuleren). */
-export function askDjStart(doc = document, { live = false } = {}) {
+export function askDjStart(doc = document, { live = false, app = 'rekordbox' } = {}) {
   return new Promise(async (resolve) => {
     const d = doc || document, pr = djPrefs();
     const el = (tag, cls, txt) => { const e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
@@ -49,7 +69,7 @@ export function askDjStart(doc = document, { live = false } = {}) {
 
     const tog = el('label', 'tog dj-share');
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = pr.share;
-    const tt = el('span', 'tog-text'); tt.append(el('b', '', 'Laat ook je rekordbox-scherm zien'), el('small', '', 'Dan zien de anderen hoe je draait. Alleen het venster van rekordbox, verder niets.'));
+    const tt = el('span', 'tog-text'); tt.append(el('b', '', 'Laat ook je ' + app + '-scherm zien'), el('small', '', 'Dan zien de anderen hoe je draait. Alleen het venster van ' + app + ', verder niets.'));
     tog.append(tt, cb, el('i'));
 
     const sel = el('select', 'inp dj-out'); sel.setAttribute('aria-label', 'Anderen horen via');
@@ -79,7 +99,7 @@ export function askDjStart(doc = document, { live = false } = {}) {
     };
     const cancel = el('button', 'ghost sm', 'Annuleren'); cancel.type = 'button'; cancel.onclick = () => done(null);
     const row = el('div', 'dj-btns'); row.append(cancel, go);
-    const src = el('div', 'dj-src'); src.append(el('b', '', 'rekordbox'), el('small', '', 'Alleen de MASTER-uitgang van je controller. Wat je cuet, hoort niemand.'));
+    const src = el('div', 'dj-src'); src.append(el('b', '', app), el('small', '', 'Alleen de MASTER-uitgang van je controller. Wat je cuet, hoort niemand.'));
     box.append(el('h3', '', live ? 'Je DJ-set' : 'DJ-set starten'));
     if (!live) box.append(src, tog);
     if (canPick()) box.append(el('p', 'set-lbl', 'Anderen horen via'), sel, ps, hint);
@@ -91,9 +111,10 @@ export function askDjStart(doc = document, { live = false } = {}) {
   });
 }
 
-/** het rekordbox-venster als beeld (zonder geluid: dat komt al uit de tap). In de app 1.1.15+ wordt het venster vanzelf gekozen. */
-export async function captureDjWindow() {
-  try { if (ARM()) TAP().armWindow(); } catch {}
+/** het venster van het DJ-programma als beeld (zonder geluid: dat komt al uit de tap). In de app 1.1.15+ wordt het venster vanzelf gekozen
+    (rekordbox; vanaf app 1.1.18 ook Serato DJ, via de bundle). */
+export async function captureDjWindow(bundle) {
+  try { if (ARM()) TAP().armWindow(bundle || ''); } catch {}
   const ms = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
   ms.getAudioTracks().forEach(t => { t.stop(); ms.removeTrack(t); });
   const tr = ms.getVideoTracks()[0];
@@ -102,11 +123,11 @@ export async function captureDjWindow() {
 }
 
 const ERR = {
-  'no-app': 'Dat programma speelt (nog) geen geluid af. Open rekordbox en zet een nummer aan.',
+  'no-app': 'Dat programma speelt (nog) geen geluid af. Open je DJ-programma (rekordbox of Serato DJ) en zet een nummer aan.',
   'no-helper': 'Werk de desktopapp bij naar versie 1.1.14 of nieuwer.',
   macos: 'Geluid rechtstreeks uit een programma halen kan vanaf macOS 14.2.',
   'tap-failed': 'macOS gaf geen toegang tot het geluid. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname.',
-  'aggregate-failed': 'Het geluid van rekordbox ophalen lukte niet.',
+  'aggregate-failed': 'Het geluid van je DJ-programma ophalen lukte niet.',
   'no-device': 'Geen geluidsapparaat gevonden.'
 };
 
@@ -124,7 +145,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
       try { ac?.close(); } catch {}
     };
     const fail = (msg) => { if (settled) { onEvent({ type: 'ended', message: msg }); stop(); return; } settled = true; stop(); reject(new Error(msg)); };
-    const timer = setTimeout(() => fail('rekordbox (of het gekozen programma) reageert niet. Speelt er een nummer af?'), 20000);
+    const timer = setTimeout(() => fail(djAppName(choice.bundle) + ' reageert niet. Speelt er een nummer af?'), 20000);
     offPcm = tap.onPcm((u8) => {
       if (stopped || !u8 || !u8.byteLength) return;
       const f = new Float32Array(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength - (u8.byteLength % 4)));
@@ -153,7 +174,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
           const track = dest.stream.getAudioTracks()[0];
           try { track.contentHint = 'music'; } catch {}
           settled = true;
-          const info = { label: (m.app || 'rekordbox') + (m.mode === 'stream' && m.names && m.names[0] ? ' · ' + m.names.join(' / ') : ''), device: m.device, mode: m.mode, rate };
+          const info = { label: (m.app || djAppName(choice.bundle)) + (m.mode === 'stream' && m.names && m.names[0] ? ' · ' + m.names.join(' / ') : ''), device: m.device, mode: m.mode, rate };
           if (m.mode === 'mixdown') onEvent({ type: 'warn', message: 'Let op: macOS gaf alleen het totale geluid van het programma. Je cue kan dan meeklinken.' });
           resolve({ stream: dest.stream, track, info, stop });
         } catch (e) { fail('Het geluid kon niet worden verwerkt (' + ((e && e.message) || e) + ').'); }
