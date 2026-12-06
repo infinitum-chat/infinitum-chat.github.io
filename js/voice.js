@@ -24,7 +24,7 @@ import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
-import { djSupport, rekordboxOpen, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=1.3.4';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.3b';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
@@ -282,7 +282,7 @@ export function createVoice(X) {
       watchLevel(c, me, c.stream);
       applyTracks(c);
       c.lvl = setInterval(() => levelTick(c), 140);
-      if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox open staat
+      if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox (pb146: of Serato DJ) open staat
       c.hb = setInterval(() => beat(c), BEAT_MS);
       c.unsubTo = onSnapshot(query(sigCol(sid, cid), where('to', '==', me)), snap => {
         c.sigStamp = Date.now();
@@ -693,11 +693,11 @@ export function createVoice(X) {
   const djs = (c) => people(c.sid, c.cid).filter(p => p.dj);
   async function checkRb(c) {
     if (c.rbBusy) return; c.rbBusy = true;
-    const b = await rekordboxOpen().finally(() => { c.rbBusy = false; });
+    const b = await rekordboxOpen(c.dj?.bundle).finally(() => { c.rbBusy = false; });
     if (state.cur !== c) return;
     const was = c.rb; c.rb = b || null;
     if (!!was !== !!c.rb) paintRooms();
-    if (b === false && c.dj) { stopDj(); X.toast('rekordbox is gesloten: je DJ-set is gestopt.'); }
+    if (c.dj && (b === false || (b && c.dj.bundle && b !== c.dj.bundle))) { stopDj(); X.toast(djAppName(c.dj?.bundle || was) + ' is gesloten: je DJ-set is gestopt.'); }
   }
   function djStarted(c, p) {
     if (c.dj || c.muted || c.srvMuted) { X.toast(p.name + ' begint een DJ-set.'); return; }
@@ -712,11 +712,11 @@ export function createVoice(X) {
     const c = state.cur; if (!c || c.status !== 'connected' || c.dj || c.djBusy || !c.rb) return;
     const other = djs(c).find(p => p.uid !== S.me.uid);
     if (other) return X.toast(other.name + ' draait al een DJ-set.');
-    const pick = await askDjStart(doc); if (!pick || state.cur !== c || c.dj) return;
+    const bundle = c.rb, pick = await askDjStart(doc, { app: djAppName(bundle) }); if (!pick || state.cur !== c || c.dj) return;
     c.djBusy = true; paintRooms();
     let src;
     try {
-      src = await openDjSource({ kind: 'tap', bundle: c.rb || 'rekordbox' }, (ev) => {
+      src = await openDjSource({ kind: 'tap', bundle: bundle || c.rb || 'rekordbox' }, (ev) => {
         if (state.cur !== c || !c.dj || c.dj.src !== src) return;
         if (ev.type === 'warn') X.toast(ev.message);
         else if (ev.type === 'ended') { stopDj(); X.toast(ev.message || 'Je DJ-set is gestopt.'); }
@@ -724,7 +724,7 @@ export function createVoice(X) {
     } catch (e) { c.djBusy = false; paintRooms(); X.toast((e && e.message) || 'De DJ-set starten is niet gelukt.'); return; }
     if (state.cur !== c) { c.djBusy = false; src.stop(); return; }
     if (c.sharing) stopShare();   // je deelde al iets anders: dat stopt, de DJ-set komt ervoor in de plaats
-    c.dj = { src, track: src.track, label: src.info?.label || '', stop: () => src.stop() };
+    c.dj = { src, bundle: bundle || c.rb, track: src.track, label: src.info?.label || '', stop: () => src.stop() };
     src.track.onended = () => { if (state.cur === c && c.dj?.src === src) { stopDj(); X.toast('De bron van je DJ-set is weg.'); } };
     for (const p of c.peers.values()) if (p.asender) { try { await p.asender.replaceTrack(src.track); } catch {} tuneDjSender(p.asender, true); }
     hearVia(c, pick.out);
@@ -733,12 +733,12 @@ export function createVoice(X) {
     pushState(c); paintCard(); emit();
     X.toast('Je DJ-set is live.');
   }
-  // het rekordbox-venster laten zien (alleen beeld; het geluid komt al uit de tap)
+  // het venster van het DJ-programma laten zien (alleen beeld; het geluid komt al uit de tap)
   async function djShareOn(c, quiet) {
     if (!c.dj || c.sharing) return;
     let ms;
-    try { ms = await captureDjWindow(); }
-    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Je rekordbox-scherm laten zien lukte niet.'); return; }
+    try { ms = await captureDjWindow(c.dj.bundle); }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Je ' + djAppName(c.dj?.bundle) + '-scherm laten zien lukte niet.'); return; }
     if (state.cur !== c || !c.dj || c.sharing) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     c.screen = ms; c.sharing = true; c.shareMode = 'smooth';
@@ -760,11 +760,11 @@ export function createVoice(X) {
   function djBlock(c) {
     if (c.dj) return h('div', { class: 'dj-block me' },
       h('span', { class: 'dj-ic', html: VIC.dj }),
-      h('div', { class: 'dj-tx' }, h('b', { text: 'Je DJ-set is live' }), h('small', { text: 'rekordbox' + (c.sharing ? ' \u00b7 je scherm is te zien' : '') }), h('span', { class: 'dj-meter' }, h('i'))),
-      h('button', { class: 'ghost sm' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Scherm verbergen' : 'Scherm laten zien') + '</span>', title: c.sharing ? 'Je rekordbox-scherm niet meer laten zien' : 'Laat je rekordbox-scherm zien',
+      h('div', { class: 'dj-tx' }, h('b', { text: 'Je DJ-set is live' }), h('small', { text: djAppName(c.dj.bundle) + (c.sharing ? ' \u00b7 je scherm is te zien' : '') }), h('span', { class: 'dj-meter' }, h('i'))),
+      h('button', { class: 'ghost sm' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Scherm verbergen' : 'Scherm laten zien') + '</span>', title: c.sharing ? 'Je ' + djAppName(c.dj.bundle) + '-scherm niet meer laten zien' : 'Laat je ' + djAppName(c.dj.bundle) + '-scherm zien',
         onclick: () => (c.sharing ? stopShare() : djShareOn(c)) }),
       h('button', { class: 'ghost sm', type: 'button', html: VIC.head + '<span>Horen via</span>', title: 'Waar je de anderen hoort tijdens je set',
-        onclick: async (e) => { const r = await askDjStart(e.currentTarget.ownerDocument, { live: true }); if (r && state.cur === c && c.dj) hearVia(c, r.out); } }));   // stoppen: de knop "DJ-set stoppen" eronder en op de kaart
+        onclick: async (e) => { const r = await askDjStart(e.currentTarget.ownerDocument, { live: true, app: djAppName(c.dj?.bundle) }); if (r && state.cur === c && c.dj) hearVia(c, r.out); } }));   // stoppen: de knop "DJ-set stoppen" eronder en op de kaart
     const p = djs(c).find(x => x.uid !== S.me.uid); if (!p) return null;
     const on = djOn(c, p.uid), pr = c.peers.get(p.uid);
     return h('div', { class: 'dj-block' + (on ? '' : ' off') },

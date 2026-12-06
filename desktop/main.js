@@ -212,8 +212,9 @@ const djCtl = () => (djTap || (djTap = djTapLib.create({ send: djSend })));
 ipcMain.handle('djtap-list', (e) => (mediaOk(e) ? djCtl().list() : { ok: false, error: 'denied' }));
 ipcMain.on('djtap-start', (e, opts) => { if (mediaOk(e)) djCtl().start(opts && typeof opts === 'object' ? { bundle: String(opts.bundle || ''), channels: Array.isArray(opts.channels) ? opts.channels.slice(0, 2) : null } : {}); });
 ipcMain.on('djtap-stop', (e) => { if (mediaOk(e) && djTap) djTap.stop(); });
-ipcMain.on('djtap-arm-window', (e) => {
+ipcMain.on('djtap-arm-window', (e, bundle) => {
   if (!mediaOk(e)) return;
+  djArmApp = /serato/i.test(String(bundle || '')) ? /serato/i : /rekordbox/i;   // 1.1.18: ook Serato DJ (Lite/Pro)
   djArmUntil = Date.now() + 15000; installDisplayHandler();
   clearTimeout(djArmT); djArmT = setTimeout(() => { if (djArmUntil) { djArmUntil = 0; installDisplayHandler(); } }, 15500);
 });
@@ -273,7 +274,7 @@ function setupPermissions() {
 }
 // 1.1.15: bij een DJ-set vraagt de site eerst 'djtap-arm-window'; het eerstvolgende schermdelen kiest dan zelf het venster van rekordbox
 // (zonder keuzevenster, en dus ook zonder het keuzevenster van macOS). Lukt dat niet, dan gewoon het eigen keuzevenster.
-let djArmUntil = 0, djArmT = null;
+let djArmUntil = 0, djArmT = null, djArmApp = /rekordbox/i;
 const macPicker = () => process.platform === 'darwin' && macMajor() >= 15;
 function installDisplayHandler() {
   const armed = Date.now() < djArmUntil;
@@ -283,7 +284,7 @@ function installDisplayHandler() {
     try {
       if (process.platform === 'darwin' && !(await macScreenOk())) return callback({});
       const raw = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
-      if (auto) { const rb = raw.find((s) => /rekordbox/i.test(s.name) && !s.id.startsWith('screen:')); if (rb) return callback({ video: rb }); }
+      if (auto) { const rb = raw.find((s) => djArmApp.test(s.name) && !s.id.startsWith('screen:')); if (rb) return callback({ video: rb }); }
       const list = raw.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
       const canAudio = process.platform === 'win32' && !!request.audioRequested;
       const pick = await pickSource(list, canAudio);
