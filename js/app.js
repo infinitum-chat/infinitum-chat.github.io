@@ -809,10 +809,16 @@ function swapAnim(...els) {
 }
 
 let sideSig = '';
+// pb130: welke soort zijbalk er staat. DM's, Friends en Streakr delen dezelfde chatlijst: wissel je daartussen,
+// of klik je nog een keer op het tabblad waar je al bent, dan schuift de zijbalk niet opnieuw in.
+let sideKind = '';
+const sideKindOf = (t) => ['dms', 'friends', 'streakr'].includes(t) ? 'dms' : t;
 function renderSidebar(animate = false) {
   if (!S.me) return;
   syncVoiceWatch();
   const list = $('#sideList'), foot = $('#sideFoot');
+  const kind = sideKindOf(S.tab), fresh = kind !== sideKind;
+  sideKind = kind;
   if (S.tab === 'settings') {
     $('#sideTitle').textContent = 'Instellingen';
     if (list.dataset.mode === 'settings') return;   // niet opnieuw opbouwen: anders raak je de zoekbalk kwijt tijdens het typen
@@ -837,7 +843,7 @@ function renderSidebar(animate = false) {
   if (sig === sideSig && !animate && !had) return;
   sideSig = sig;
   list.replaceChildren(...nl.childNodes); foot.replaceChildren(...nf.childNodes);
-  if (animate || had) swapAnim(list, foot);
+  if ((animate || had) && fresh) swapAnim(list, foot);
 }
 
 /* --- chats vastpinnen (v0.14): max. 3 directe berichten bovenaan de lijst; opgeslagen in settings/{uid}.pins --- */
@@ -902,7 +908,20 @@ function fillSidebar(list, foot) {
 }
 
 /* =====================  hoofdvlak  ===================== */
+// pb130: zit je al in dit scherm (nog een keer op het tabblad, de server of het onderdeel geklikt), dan komt het hoofdvlak
+// niet opnieuw binnenschuiven: de inkom-animaties (rise/pop) springen meteen naar het eind
+let mainKey = '';
+const ENTER_ANIMS = ['rise', 'pop'];
+function mainKeyOf() {
+  return S.tab + '|' + (S.tab === 'dms' ? S.activeDm || '' : S.tab === 'servers' ? (S.activeServer || '') + '/' + (S.activeChannel || '') : NAV[S.tab] || '');
+}
 function showMain(pageView) {
+  const before = mainKey;
+  showMainView(pageView);
+  mainKey = mainKeyOf();
+  if (mainKey === before) $('#main').getAnimations({ subtree: true }).forEach(a => { if (ENTER_ANIMS.includes(a.animationName)) a.finish(); });
+}
+function showMainView(pageView) {
   unsubChat();
   const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
   if (S.tab === 'admin' && BADGES.length && !isAdmin()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
