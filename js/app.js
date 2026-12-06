@@ -1823,33 +1823,65 @@ function refreshInvites() {
   renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
 }
 // de uitnodigingsknop in de serverkop: kies vrienden, ze krijgen een kaartje in hun DM
+// v2.0.2 pb141: met een zoekveld; wie je het laatst sprak staat bovenaan, wie al in de server zit onderaan
 function openInvite(s, vch = null) {
-  const rows = [], sent = new Set();
-  const list = h('div', { class: 'fwd-list' });
-  const paint = () => {
-    rows.length = 0;
-    for (const f of accepted()) {
-      const uid = otherId(f), n = otherName(f), inSrv = !vch && s.members.includes(uid), did = sent.has(f.id);
-      rows.push(h('div', { class: 'item' }, dotted(uid, n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: inSrv ? 'Zit al in de server' : vch && s.members.includes(uid) ? 'Vriend · zit in de server' : 'Vriend' })),
-        h('button', { class: did || inSrv ? 'ghost sm' : 'glow sm', type: 'button', disabled: inSrv || did, text: inSrv ? 'Lid' : did ? 'Verstuurd ✓' : 'Uitnodigen',
-          onclick: async () => {
-            try { await sendInvite(s, { type: 'dm', id: f.id, cid: null, col: collection(db, 'chats', f.id, 'messages') }, vch); sent.add(f.id); paint(); }
-            catch (e) { toast(fbErr(e)); }
-          } })));
-    }
-    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'hint', text: 'Je hebt nog geen vrienden om uit te nodigen. Voeg eerst vrienden toe bij Friends.' })]));
+  const sent = new Set(), busy = new Set();
+  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  const isIn = (f) => s.members.includes(otherId(f));
+  const list = h('div', { class: 'fwd-list ivp-list' });
+  const search = h('input', { class: 'inp ivp-search', type: 'search', placeholder: 'Zoek een vriend…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Zoek een vriend', oninput: () => paint() });
+  const row = (f) => {
+    const uid = otherId(f), n = otherName(f), inSrv = !vch && isIn(f), did = sent.has(f.id), wait = busy.has(f.id);
+    const sub = inSrv ? 'Zit al in de server' : did ? 'Uitnodiging verstuurd' : vch && isIn(f) ? 'Zit in de server' : when(f) ? 'Gesproken ' + ivAgo(when(f)) : 'Vriend';
+    return h('div', { class: 'item ivp-row' + (inSrv ? ' ivp-in' : '') }, dotted(uid, n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: sub })),
+      h('button', { class: did || inSrv ? 'ghost sm' : 'glow sm', type: 'button', disabled: inSrv || did || wait, text: inSrv ? 'Lid' : did ? 'Verstuurd ✓' : wait ? 'Bezig…' : 'Uitnodigen',
+        onclick: async () => {
+          busy.add(f.id); paint();
+          try { await sendInvite(s, { type: 'dm', id: f.id, cid: null, col: collection(db, 'chats', f.id, 'messages') }, vch); sent.add(f.id); }
+          catch (e) { toast(fbErr(e)); }
+          busy.delete(f.id); paint();
+        } }));
   };
+  const head = (t) => h('small', { class: 'ivp-head', text: t });
+  function paint() {
+    const q = search.value.trim().toLowerCase();
+    const all = accepted().filter(f => !q || otherName(f).toLowerCase().includes(q));
+    const byRecent = (a, b) => when(b) - when(a) || otherName(a).localeCompare(otherName(b));
+    const out = all.filter(f => vch || !isIn(f)), inside = vch ? [] : all.filter(isIn).sort(byRecent);
+    const recent = out.filter(when).sort(byRecent), rest = out.filter(f => !when(f)).sort(byRecent);
+    const nodes = [];
+    if (recent.length) nodes.push(head(q ? 'Gevonden' : 'Recent'), ...recent.map(row));
+    if (rest.length) nodes.push(head(recent.length || q ? 'Andere vrienden' : 'Vrienden'), ...rest.map(row));
+    if (inside.length) nodes.push(head('Zitten al in de server'), ...inside.map(row));
+    if (!nodes.length) nodes.push(h('p', { class: 'hint', text: accepted().length ? `Geen vriend gevonden met "${search.value.trim()}".` : 'Je hebt nog geen vrienden om uit te nodigen. Voeg eerst vrienden toe bij Friends.' }));
+    list.replaceChildren(...nodes);
+  }
   paint();
   const here = S.chat?.type === 'server' && S.chat.id === s.id ? S.chat : null;
-  openDialog(h('h3', { text: vch ? `Uitnodigen voor 🔊 ${vch.name}` : `Uitnodigen voor ${s.name}` }),
+  const ic = safeImg(s.icon);
+  const av = ic ? h('span', { class: 'avatar', style: `--s:44px;background:center / cover no-repeat url("${ic}")` }) : avatar(s.id, s.name, 44);
+  openDialog(
+    h('div', { class: 'ivp-top' }, av, h('div', { class: 'ivp-tt' },
+      h('h3', { text: vch ? `Uitnodigen voor 🔊 ${vch.name}` : `Uitnodigen voor ${s.name}` }),
+      h('small', { text: vch ? `Spraakkanaal in ${s.name}` : `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}` }))),
     h('p', { class: 'sub', text: vch ? 'Je vriend krijgt een melding en een uitnodigingskaartje in zijn DM’s en kan met één klik meedoen aan het spraakkanaal.' : 'Je vriend krijgt een uitnodigingskaartje met de naam en het icoon van de server en kan er met één klik op Join in.' }),
+    accepted().length > 6 ? search : null,
     list,
     h('div', { class: 'dlg-actions' },
       !vch && here && canSend(s, chanById(s, here.cid) || {}) ? h('button', { class: 'ghost', type: 'button', text: 'Kaartje in dit kanaal plaatsen', onclick: async () => { try { await sendInvite(s, here); closeDialog(); } catch (e) { toast(fbErr(e)); } } }) : null,
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
+  if (!IS_MOBILE && search.isConnected) search.focus();
 }
-const sendInvite = (s, target, vch = null) => sendMessage(vch ? `${S.profile?.username || 'Iemand'} nodigt je uit voor spraakkanaal 🔊 ${vch.name} in ${s.name}` : 'Uitnodiging voor server ' + s.name, null, false, target,
-  { invite: { sid: s.id, name: s.name, ...(safeImg(s.icon) ? { icon: s.icon } : {}), ...(vch ? { cid: vch.id, cname: vch.name } : {}) } });
+const ivAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)), d = Math.floor(m / 1440);
+  return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : m < 1440 ? Math.floor(m / 60) + ' uur geleden' : d === 1 ? 'gisteren' : d < 7 ? d + ' dagen geleden' : 'op ' + new Date(ts).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }); };
+// v2.0.2 pb141: een servericoon is een hele afbeelding. Een server van vóór pb141 laat maar 3000 tekens toe in een uitnodiging;
+// lukt het daarom niet met icoon, dan sturen we hem zonder (het kaartje toont dan de eerste letter van de server).
+async function sendInvite(s, target, vch = null) {
+  const text = vch ? `${S.profile?.username || 'Iemand'} nodigt je uit voor spraakkanaal 🔊 ${vch.name} in ${s.name}` : 'Uitnodiging voor server ' + s.name;
+  const inv = (icon) => ({ invite: { sid: s.id, name: s.name, ...(icon && safeImg(s.icon) ? { icon: s.icon } : {}), ...(vch ? { cid: vch.id, cname: vch.name } : {}) } });
+  try { await sendMessage(text, null, false, target, inv(true)); }
+  catch (e) { if (e?.status === 400 && safeImg(s.icon)) await sendMessage(text, null, false, target, inv(false)); else throw e; }
+}
 
 /* --- foto's: altijd het originele bestand (scherp), opgeslagen bij Cloudinary, niet in Firestore --- */
 function imageEl(im, m = null) {
