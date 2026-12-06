@@ -575,7 +575,8 @@ export function createPB(env) {
       try { await tryCreate(); }
       catch (e) {
         if (e.status !== 400 && e.status !== 409) throw e;
-        if (!ad.noOverwrite) { await tryPatch(); return; }
+        // v2.0.2: bestaat het record nog niet (404 bij wijzigen), dan was het aanmaken echt afgekeurd: geef die uitleg, niet "not found"
+        if (!ad.noOverwrite) { try { await tryPatch(); } catch (e2) { throw e2.status === 404 ? e : e2; } return; }
         // een naam of blokkade die al bestaat wordt niet overschreven; is het precies hetzelfde (jouw eigen claim), dan is het gelukt
         const cur = await pbGet(ad, pbId); const want = toBody(ad, S, fid, data, 'create');
         if (!cur || Object.keys(want).some((k) => JSON.stringify(cur[k]) !== JSON.stringify(want[k]))) throw e;

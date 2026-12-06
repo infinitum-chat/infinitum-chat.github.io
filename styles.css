@@ -3874,3 +3874,19 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .sparkspg .qst, .sparkspg .shop, .sparkspg .cr-ed { max-width: none; }
 .shop-tools { flex-wrap: nowrap; } .shop-tools .shop-cats { flex: 1 1 0; min-width: 0; } .shop-tools .shop-sortl { flex: none; }
 @media (max-width: 640px) { .shop-tools { flex-wrap: wrap; } .shop-tools .shop-cats { flex-basis: 100%; } }
+
+/* v2.0.2 pb141: vrienden uitnodigen voor een server of spraakkanaal (zoeken, recent bovenaan) */
+.ivp-top { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ivp-top .avatar { flex: none; border-radius: 14px; }
+.ivp-tt { min-width: 0; }
+.ivp-tt h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ivp-tt small { color: var(--muted); font-size: 13px; }
+.ivp-search { width: 100%; margin: 8px 0 0; }
+.ivp-list { max-height: min(380px, 50vh); margin-top: 8px; padding-right: 2px; }
+.ivp-head { margin: 8px 4px 2px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.ivp-head:first-child { margin-top: 0; }
+.ivp-row { border-radius: 12px; }
+.ivp-row:hover { background: var(--soft-h, rgba(255, 255, 255, .06)); }
+.ivp-row .item-text { min-width: 0; }
+.ivp-row button { flex: none; min-width: 104px; }
+.ivp-in { opacity: .6; }
