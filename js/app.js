@@ -771,14 +771,15 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); 
 // instellingen / admin / meldingen: op de telefoon eerst de zijbalk (categorieën) tonen, pas na een tik de inhoud
 // pb131: klik je nog een keer op DM's of Servers terwijl daar een chat (of kanaal) open staat, dan laden we die niet opnieuw:
 // alles blijft staan zoals het was (berichten, scrollpositie, wat je aan het typen was)
-function chatStillOpen(t) {
-  if (t !== S.tab || mainKey !== mainKeyOf()) return false;
-  if (t === 'dms') return !!S.activeDm && S.chat?.type === 'dm' && S.chat.id === S.activeDm;
-  if (t === 'servers') return !!S.activeServer && !!S.activeChannel && !!$('#chatHead');
+// pb132: hetzelfde als je in de zijbalk nog een keer op de DM of het kanaal klikt waar je al in zit
+function chatOpenNow() {
+  if (mainKey !== mainKeyOf()) return false;
+  if (S.tab === 'dms') return !!S.activeDm && S.chat?.type === 'dm' && S.chat.id === S.activeDm;
+  if (S.tab === 'servers') return !!S.activeServer && !!S.activeChannel && !!$('#chatHead');
   return false;
 }
 function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms';
-  if (chatStillOpen(t)) { renderTabs(); renderSidebar(); return; }
+  if (t === S.tab && chatOpenNow()) { renderTabs(); renderSidebar(); return; }
   S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
 function renderTabs() {
@@ -902,7 +903,8 @@ function fillSidebar(list, foot) {
     const preview = m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';
     const item = h('button', {
       class: 'item' + (S.activeDm === f.id && S.tab === 'dms' ? ' active' : '') + (unreadOf(f.id) ? ' has-unread' : '') + (pinned ? ' pinned' : ''),
-      onclick: () => { S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
+      onclick: () => { if (S.tab === 'dms' && S.activeDm === f.id && chatOpenNow()) { setView('main'); return; }   // pb132: zit je er al in: niet opnieuw laden
+        S.activeDm = f.id; if (S.tab !== 'dms') { S.tab = 'dms'; renderTabs(); } renderSidebar(); showMain(); }
     },
       dotted(otherId(f), otherName(f), 42),
       h('span', { class: 'item-text' }, h('b', { text: otherName(f) }), h('small', { text: preview })),
@@ -2437,7 +2439,7 @@ function fillServerSidebar(list, foot) {
       const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
         'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
-        onclick: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } },
+        onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
         h('span', { class: 'ch-ic', html: chIcon(ch) }),
         h('span', { class: 'item-text' }, h('b', { text: ch.name })),
         ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
