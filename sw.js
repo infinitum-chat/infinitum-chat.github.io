@@ -1,5 +1,5 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.0.1-pb138';
+const VERSION = 'infinitum-v2.0.1-pb139';
 const SHELL = [
   './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css', 'site/landing.js?v=25', 'site/changelog.js?v=27', 'handleiding.html', 'site/site.json', 'styles.css?v=1.3.4',
   'js/app.js?v=1.3.4', 'js/studio.js?v=2.0.0', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.19', 'js/pb.js?v=1.2.9', 'js/legal.js?v=1.0.19', 'js/admin-tools.js?v=1.0.19', 'js/streakr.js?v=1.2.18', 'js/lastfm.js?v=1.3.3', 'js/call.js?v=1.3.4', 'js/pip.js?v=1.2.20', 'js/fs-idle.js?v=1.2.20', 'js/fs.js?v=1.0.19', 'js/share-quality.js?v=1.2.20', 'js/voice.js?v=1.3.4', 'js/tickets.js?v=1.2.7', 'js/forum.js?v=1.3.3', 'js/polls.js?v=1.2.18', 'js/sched.js?v=1.2.17', 'js/gif.js?v=1.2.17', 'js/embed.js?v=1.3.4', 'js/zoom.js?v=1.2.18', 'js/volume.js?v=1.3.4', 'js/echo-guard.js?v=1.3.4', 'js/fx/echo-worklet.js?v=1.3.4', 'js/audio-fx.js?v=1.3.3', 'js/audio-settings.js?v=1.3.4', 'js/dj.js?v=1.3.4', 'js/fx/pcm-worklet.js?v=1.3.4', 'js/fx/gate-worklet.js?v=1.3.3', 'js/fx/rnnoise-worklet.js?v=1.3.3', 'js/fx/rnnoise.wasm?v=1.3.3', 'js/fx/rnnoise_simd.wasm?v=1.3.3', 'js/emoji.js?v=1.2.17', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=8',

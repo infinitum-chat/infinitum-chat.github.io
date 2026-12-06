@@ -2102,6 +2102,24 @@ function jumpTo(id) {
 
 let ctxEl = null;
 function closeCtx() { ctxEl?.remove(); ctxEl = null; }
+// pb139: een zwevend menu (position: fixed) op schermplek x, y zetten, binnen wat je echt ziet.
+// Is op een telefoon het toetsenbord open, dan schuift de browser de pagina omhoog: 'fixed' telt dan niet meer vanaf de
+// bovenkant van het scherm en het zichtbare stuk is kleiner. Dan meten we waar 'top: 0' echt staat en houden we het menu
+// binnen de app (die dan precies het zichtbare vak boven het toetsenbord vult), anders verdween het boven in beeld.
+function placeFixed(el, x, y) {
+  el.style.left = '0px'; el.style.top = '0px';
+  el.style.animation = 'none';   // meten zonder het 'pop'-effect (dat schaalt het menu even kleiner)
+  const app = document.documentElement.dataset.kb === '1' && document.querySelector('.app');
+  const box = app ? zrect(app) : { left: 0, top: 0, right: zvw(), bottom: zvh() };
+  // past het niet in het kleine vak boven het toetsenbord, dan kun je in het menu scrollen
+  if (app && zrect(el).height > box.bottom - box.top - 16) { el.style.maxHeight = box.bottom - box.top - 16 + 'px'; el.style.overflowY = 'auto'; }
+  const r = zrect(el);
+  el.style.animation = '';
+  const L = Math.max(box.left + 8, Math.min(zp(x), box.right - r.width - 8));
+  const T = Math.max(box.top + 8, Math.min(zp(y), box.bottom - r.height - 8));
+  el.style.left = L - r.left + 'px';
+  el.style.top = T - r.top + 'px';
+}
 function openCtx(x, y, items) {
   closeCtx();
   ctxEl = h('div', { class: 'ctx', role: 'menu' }, items.map(it => h('button', {
@@ -2110,9 +2128,7 @@ function openCtx(x, y, items) {
   }, h('span', { class: 'ctx-ic', html: it.icon }), it.label)));
   document.body.append(ctxEl);
   // x, y zijn schermcoördinaten (clientX/Y); v1.2.3: omrekenen naar app-pixels, anders staat het menu bij een andere GUI-schaal ernaast
-  const r = zrect(ctxEl);
-  ctxEl.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
-  ctxEl.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
+  placeFixed(ctxEl, x, y);
   // pb138: typ je op een telefoon, dan houdt het invoerveld de focus (anders gaat het toetsenbord dicht)
   if (!(IS_MOBILE && document.activeElement?.id === 'msgInput')) ctxEl.querySelector('button')?.focus();
 }
@@ -2245,9 +2261,7 @@ function openPicker(m, x, y, save) {
     onclick: ev => { ev.stopPropagation(); closePicker(); toggleReaction(m, k, save); }
   })), more);
   document.body.append(pickEl);
-  const r = zrect(pickEl);   // x, y: schermcoördinaten -> app-pixels
-  pickEl.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
-  pickEl.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
+  placeFixed(pickEl, x, y);   // x, y: schermcoördinaten
 }
 // het plusje: de volledige emojikiezer (zoeken, categorieën, recent gebruikt) op de plek van de balk
 let RX = null;
