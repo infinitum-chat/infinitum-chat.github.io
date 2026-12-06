@@ -3869,3 +3869,8 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 #shopRestorers.srh-flash .srh-card { box-shadow: 0 0 0 2px #ff9a55, 0 0 26px rgba(255, 154, 85, .55); }
 .srh-admin { margin-bottom: 14px; }
 @media (max-width: 640px) { .srh-card { flex-wrap: wrap; } .srh-buy { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; } }
+
+/* pb137: Sparks-pagina's (shop, inventory, quests, maken, leaderboard) gebruiken op een groot scherm de volle breedte */
+.sparkspg .qst, .sparkspg .shop, .sparkspg .cr-ed { max-width: none; }
+.shop-tools { flex-wrap: nowrap; } .shop-tools .shop-cats { flex: 1 1 0; min-width: 0; } .shop-tools .shop-sortl { flex: none; }
+@media (max-width: 640px) { .shop-tools { flex-wrap: wrap; } .shop-tools .shop-cats { flex-basis: 100%; } }
