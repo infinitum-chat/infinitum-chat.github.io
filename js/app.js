@@ -8080,7 +8080,8 @@ async function srhLoad() {
 }
 function srhCard() {
   const d = SRH.d; if (!d) return null;
-  const buy = h('button', { class: (d.canBuy ? 'glow' : 'ghost') + ' sm', type: 'button', text: 'Kopen', disabled: !d.canBuy || SRH.busy, title: d.why || '' });
+  // pb137: altijd klikbaar; kan het niet (te weinig Sparks, al 5), dan legt een venster uit waarom
+  const buy = h('button', { class: (d.canBuy ? 'glow' : 'ghost') + ' sm', type: 'button', text: 'Kopen', disabled: SRH.busy, title: d.why || '' });
   buy.onclick = () => srhAsk();
   const have = d.prime ? `Je hebt er nu ${d.left}: ${d.free} gratis met Prime en ${d.bought} gekocht.` : `Je hebt er nu ${d.left}.`;
   return h('section', { class: 'shop-sec', id: 'shopRestorers' },
@@ -8092,8 +8093,26 @@ function srhCard() {
         d.why ? h('small', { class: 'shop-short', text: d.why }) : null),
       h('div', { class: 'srh-buy' }, h('b', { class: 'srh-price', text: spaSparks(d.price) }), buy)));
 }
+// pb137: kopen kan niet: zeggen waarom (en hoe je aan Sparks komt)
+function srhCant(d) {
+  const short = Math.max(0, d.price - d.balance);
+  if (d.left < d.max && short > 0) {
+    openDialog(
+      h('h3', { text: 'Niet genoeg Sparks' }),
+      h('p', { class: 'sub', text: `Een streak-hersteller kost ${spaSparks(d.price)}. Je hebt ${spaSparks(d.balance)}, dus je mist nog ${spaSparks(short)}.` }),
+      h('p', { class: 'hint', text: 'Sparks verdien je met quests.' }),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
+        h('button', { class: 'glow', type: 'button', text: 'Sparks verdienen', onclick: () => { closeDialog(); NAV.sparks = 'quests'; renderSidebar(); showMain('main'); } })));
+    return;
+  }
+  openDialog(
+    h('h3', { text: 'Kopen kan nu niet' }),
+    h('p', { class: 'sub', text: d.why || 'Je kunt nu geen streak-hersteller kopen.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', onclick: closeDialog, text: 'Oké' })));
+}
 function srhAsk() {
-  const d = SRH.d; if (!d || !d.canBuy) return;
+  const d = SRH.d; if (!d) return;
+  if (!d.canBuy) { srhCant(d); return; }
   const go = h('button', { class: 'glow', type: 'button', text: 'Kopen voor ' + spaSparks(d.price) });
   go.onclick = async () => {
     if (SRH.busy) return;
