@@ -1,6 +1,17 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.0.3', title: 'Infinitum 2.0.3', items: [
+    { tag: 'nieuw', t: 'Bellen zoals Discord: zit je in een gesprek of spraakkanaal, dan staat onderin de zijbalk een klein balkje met wie je verbonden bent, een dempknop en een ophangknop. Klik op de naam om meteen naar het gesprek te gaan. Het versleepbare kaartje is weg.' },
+    { tag: 'nieuw', t: 'Ga je naar de chat met degene met wie je belt, dan staat het gesprek bovenin de chat (de helft) met alle knoppen. Daaronder kun je gewoon verder chatten.' },
+    { tag: 'nieuw', t: 'Deelt iemand zijn scherm, dan staat de stream groot links en staan jullie twee rechts ernaast.' },
+    { tag: 'nieuw', t: 'Op de telefoon staat het balkje van je gesprek bovenaan als je in een andere chat zit.' },
+    { tag: 'nieuw', t: 'Hangt de ander op, dan blijf jij nog 5 minuten in het gesprek. De ander kan terugkomen met Deelnemen in de chat of de belknop. Je scherm blijft gewoon gedeeld.' },
+    { tag: 'nieuw', t: 'Gesprekken staan nu als regel in de DM: hoe lang jullie belden, of dat het een gemiste oproep was.' },
+    { tag: 'verbeterd', t: 'Staat een gesprek in een los venster, dan staat er op de pagina geen extra kaartje meer, alleen het balkje in de zijbalk.' },
+    { tag: 'verbeterd', t: 'Vrienden uitnodigen voor een server of spraakkanaal heeft een nieuw menu: met een zoekveld, wie je het laatst sprak bovenaan en wie al in de server zit onderaan.' },
+    { tag: 'fix', t: 'Iemand uitnodigen voor een server of spraakkanaal gaf de fout "resource wasn\'t found". Dat werkt weer.' },
+  ] },
   { v: 'v2.0.2', title: 'Infinitum 2.0.2', items: [
     { tag: 'verbeterd', t: 'Op een telefoon of tablet geeft Enter nu een nieuwe regel. Versturen doe je met de verstuurknop van Infinitum. Op de computer verstuurt Enter nog gewoon.' },
     { tag: 'verbeterd', t: 'Tik je op de typbalk, dan spring je meteen naar het nieuwste bericht en blijf je daar terwijl het toetsenbord omhoog komt.' },
