@@ -769,7 +769,17 @@ function teardown() {
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
 
 // instellingen / admin / meldingen: op de telefoon eerst de zijbalk (categorieën) tonen, pas na een tik de inhoud
-function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms'; S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
+// pb131: klik je nog een keer op DM's of Servers terwijl daar een chat (of kanaal) open staat, dan laden we die niet opnieuw:
+// alles blijft staan zoals het was (berichten, scrollpositie, wat je aan het typen was)
+function chatStillOpen(t) {
+  if (t !== S.tab || mainKey !== mainKeyOf()) return false;
+  if (t === 'dms') return !!S.activeDm && S.chat?.type === 'dm' && S.chat.id === S.activeDm;
+  if (t === 'servers') return !!S.activeServer && !!S.activeChannel && !!$('#chatHead');
+  return false;
+}
+function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms';
+  if (chatStillOpen(t)) { renderTabs(); renderSidebar(); return; }
+  S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
 function renderTabs() {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
