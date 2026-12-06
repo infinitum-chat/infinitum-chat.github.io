@@ -3821,6 +3821,10 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .boot { display: none; }
 html.booting .boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; transition: opacity .35s ease; }
 html.booting #auth { display: none !important; }
+/* pb134: de app blijft onzichtbaar achter het opstartscherm (dat is doorzichtig): je ziet de chats en het logo dus niet meer inladen.
+   Is alles er, dan vaagt eerst het logo weg en daarna komt de app in één keer tevoorschijn. */
+html.booting #app { opacity: 0; pointer-events: none; }
+html.boot-fade #app { transition: opacity .4s ease; }
 .boot.boot-out { opacity: 0; pointer-events: none; }
 .boot-mid { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; max-width: 360px; }
 .boot-logo { position: relative; width: 96px; height: 96px; animation: bootFloat 2.6s ease-in-out infinite; }
