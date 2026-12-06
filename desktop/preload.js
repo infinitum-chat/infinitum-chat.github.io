@@ -37,7 +37,8 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   macLocation: process.platform === 'darwin' ? (opts) => ipcRenderer.invoke('mac-location-get', opts || {}) : undefined,
   onGoogleCredential: (cb) => ipcRenderer.on('google-credential', (_e, c) => cb(c)),
   // 1.1.14: DJ-set op de Mac (macOS 14.2+): geluid van één programma, standaard rekordbox, alleen de MASTER-kanalen (zonder cue)
-  djTap: process.platform === 'darwin' ? {
+  // 1.1.18: ook op Windows (10 versie 2004+), met infinitum-tap.exe
+  djTap: process.platform === 'darwin' || process.platform === 'win32' ? {
     list: () => ipcRenderer.invoke('djtap-list'),
     start: (opts) => ipcRenderer.send('djtap-start', opts || {}),
     stop: () => ipcRenderer.send('djtap-stop'),

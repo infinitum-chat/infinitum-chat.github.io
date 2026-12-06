@@ -62,7 +62,16 @@
         }
       ],
       "icon": "build/icon.png",
-      "executableName": "Infinitum"
+      "executableName": "Infinitum",
+      "extraFiles": [
+        {
+          "from": "native/bin",
+          "to": ".",
+          "filter": [
+            "infinitum-tap.exe"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,

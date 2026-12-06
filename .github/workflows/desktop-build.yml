@@ -51,6 +51,27 @@ jobs:
           cp "$T/infinitum-tap" native/bin/infinitum-tap
           chmod 755 native/bin/infinitum-tap
           lipo -info native/bin/infinitum-tap
+      - name: Windows-hulpje voor DJ-geluid bouwen (infinitum-tap.exe, rekordbox/Serato via WASAPI)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force native/bin | Out-Null
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio (C++) niet gevonden" }
+          $bat = Join-Path $env:RUNNER_TEMP 'bouw-tap.cmd'
+          @"
+          call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /O2 /EHsc /std:c++17 /MT /utf-8 /W3 /DUNICODE /D_UNICODE native\infinitum-tap-win\main.cpp /Fo"$env:RUNNER_TEMP\\" /Fe:native\bin\infinitum-tap.exe ole32.lib user32.lib || exit /b 1
+          "@ | Set-Content -Path $bat -Encoding ascii
+          & cmd /c $bat
+          if ($LASTEXITCODE -ne 0) { throw "bouwen van infinitum-tap.exe mislukt" }
+          & native\bin\infinitum-tap.exe list
+          Get-ChildItem native/bin
+      - name: Map voor het Windows-hulpje (ook als bouwen mislukte)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mkdir -p native/bin
       - name: Map voor het Mac-hulpje (ook als bouwen mislukte)
         if: runner.os == 'macOS'
         shell: bash
@@ -137,6 +158,14 @@ jobs:
           echo "--- handtekening van de app (moet 'Infinitum Code Signing' zijn, niet 'adhoc'):"
           codesign -dvv "$APP" 2>&1 | grep -E "Authority|Signature|Identifier|TeamIdentifier"
           codesign -d -r- "$APP" 2>&1 | tail -n 2
+      - name: Controleren of het Windows-hulpje in de app zit
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e +o pipefail
+          ls -la dist/win-unpacked/ | grep -i "infinitum"
+          dist/win-unpacked/infinitum-tap.exe tap --bundle bestaat-niet; echo "exitcode $?"
       - name: Bestanden bewaren
         uses: actions/upload-artifact@v4
         with:

@@ -1,22 +1,33 @@
 // 1.1.14: DJ-set op de Mac. Start het hulpje "infinitum-tap" (native/infinitum-tap/main.swift) dat het geluid van één programma
 // (standaard rekordbox) opvangt via Core Audio (macOS 14.2+), alleen de MASTER-kanalen, zonder je cue. Geen BlackHole of Loopback nodig.
 // Het geluid (Float32 stereo) gaat in kleine stukjes naar de site; die maakt er een audiospoor van voor het spraakkanaal.
+// 1.1.18: ook op Windows (10 versie 2004 of nieuwer), met infinitum-tap.exe (native/infinitum-tap-win/main.cpp, WASAPI). Zelfde afspraken.
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
+const WIN = process.platform === 'win32';
+const EXE = WIN ? 'infinitum-tap.exe' : 'infinitum-tap';
 function helperPath() {
   const list = [
-    path.join(path.dirname(process.execPath), 'infinitum-tap'),          // in de app: Contents/MacOS/infinitum-tap
-    path.join(__dirname, 'native', 'bin', 'infinitum-tap')                // tijdens ontwikkelen
+    path.join(path.dirname(process.execPath), EXE),          // in de app: Contents/MacOS/infinitum-tap, of naast Infinitum.exe
+    path.join(__dirname, 'native', 'bin', EXE)                // tijdens ontwikkelen
   ];
-  return list.find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } }) || null;
+  return list.find((p) => { try { fs.accessSync(p, WIN ? fs.constants.F_OK : fs.constants.X_OK); return true; } catch { return false; } }) || null;
 }
 
 function macOk() {
   if (process.platform !== 'darwin') return false;
   try { const [a, b] = String(process.getSystemVersion()).split('.').map((x) => parseInt(x, 10) || 0); return a > 14 || (a === 14 && b >= 2); } catch { return false; }
 }
+// Windows 10 versie 2004 (build 19041) of nieuwer: daar kan Windows het geluid van één programma opvangen
+function winOk() {
+  if (!WIN) return false;
+  try { const [a, , c] = String(os.release()).split('.').map((x) => parseInt(x, 10) || 0); return a > 10 || (a === 10 && c >= 19041); } catch { return false; }
+}
+const osOk = () => macOk() || winOk();
+const osErr = () => (WIN ? 'windows' : 'macos');
 
 function create({ send }) {
   let child = null, buf = [], bufLen = 0, flushT = null, errLine = '';
@@ -35,12 +46,12 @@ function create({ send }) {
   const start = (opts) => {
     stop();
     const exe = helperPath();
-    if (!macOk()) { send('djtap-msg', { error: 'macos' }); return; }
+    if (!osOk()) { send('djtap-msg', { error: osErr() }); return; }
     if (!exe) { send('djtap-msg', { error: 'no-helper' }); return; }
     const args = ['tap', '--bundle', String((opts && opts.bundle) || 'rekordbox').slice(0, 200)];
     if (opts && Array.isArray(opts.channels) && opts.channels.length === 2) args.push('--channels', opts.channels.map((n) => Math.max(1, Math.min(64, n | 0))).join(','));
     let c;
-    try { c = spawn(exe, args, { stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { send('djtap-msg', { error: 'spawn', message: String(e && e.message) }); return; }
+    try { c = spawn(exe, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch (e) { send('djtap-msg', { error: 'spawn', message: String(e && e.message) }); return; }
     child = c;
     let carry = null;   // stukjes die niet op een hele frame eindigen
     c.stdout.on('data', (d) => {
@@ -69,14 +80,14 @@ function create({ send }) {
   };
   const list = () => new Promise((resolve) => {
     const exe = helperPath();
-    if (!macOk() || !exe) { resolve({ ok: false, error: !macOk() ? 'macos' : 'no-helper' }); return; }
-    execFile(exe, ['list'], { timeout: 8000, maxBuffer: 1 << 20 }, (err, out) => {
+    if (!osOk() || !exe) { resolve({ ok: false, error: !osOk() ? osErr() : 'no-helper' }); return; }
+    execFile(exe, ['list'], { timeout: 8000, maxBuffer: 1 << 20, windowsHide: true }, (err, out) => {
       if (err) { resolve({ ok: false, error: 'list', message: String(err.message || err) }); return; }
       try { const j = JSON.parse(String(out)); resolve({ ok: true, apps: Array.isArray(j.apps) ? j.apps.slice(0, 100) : [] }); }
       catch { resolve({ ok: false, error: 'list' }); }
     });
   });
-  return { start, stop, list, supported: () => macOk() && !!helperPath() };
+  return { start, stop, list, supported: () => osOk() && !!helperPath() };
 }
 
-module.exports = { create, macOk, helperPath };
+module.exports = { create, macOk, winOk, helperPath };
