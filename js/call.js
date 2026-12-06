@@ -788,7 +788,7 @@ export function createCalls(X) {
       if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
       if (c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
       // kleine kaart op de pagina: zo vind je het gesprek altijd terug, ook als het venster achter iets anders zit
-      const macts = h('div', { class: 'call-acts' }, btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage), btn('no', IC.hang, 'Ophangen', () => hangup()));
+      const macts = h('div', { class: 'call-acts' }, btn('no', IC.hang, 'Ophangen', () => hangup()));   // v2.0.2: alleen ophangen; terug naar de pagina zit in het venster zelf
       mini = h('div', { class: 'call-card dragable popped', role: 'dialog', 'aria-label': 'Gesprek (in los venster)', 'data-st': c.status },
         h('div', { class: 'call-av' }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
         h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name })), h('span', { class: 'call-st2', text: 'In een los venster' })),
