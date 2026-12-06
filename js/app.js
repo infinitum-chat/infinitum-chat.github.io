@@ -8057,12 +8057,84 @@ function buildShop() {
         h('h3', { class: 'qst-h shop-h' }, h('span', { class: 'shop-h-ic', html: c.ic }), c.t),
         items.length ? h('div', { class: 'shop-grid' }, ...items.map(shopCard)) : h('p', { class: 'hint', text: 'In deze categorie zijn nog geen items. Kom later nog eens kijken.' }));
     }).filter(Boolean);
-    box.replaceChildren(...[shopBalance(), shopCatBar(d.items, paint),
+    box.replaceChildren(...[shopBalance(), srhCard(), shopCatBar(d.items, paint),
       !d.items.length ? h('p', { class: 'hint', text: 'De shop is nog leeg. Binnenkort komen hier de eerste items.' }) : null,
       ...secs].filter(Boolean));
   };
   SHOP.paints.add(paint);
-  paint(); shopLoad();
+  paint(); shopLoad(); srhLoad();
+  return box;
+}
+
+/* v2.0.1 pb136: streak-herstellers kopen met Sparks (bovenaan in Sparks -> Shop). Iedereen voor wie Sparks aan staat kan ze kopen; kopen kan zolang je er
+   (gratis met Prime + gekocht) minder dan 5 hebt. De server (POST /api/streak-restorers) rekent alles na. Vanaf de Streakr-pagina kom je hier via "Kopen met Sparks". */
+const SRH = { d: null, busy: false, focus: false };
+async function srhLoad() {
+  if (!spaPb() || !S.me) return;
+  try { SRH.d = await pbCall('/api/streak-restorers', { action: 'info' }); } catch { SRH.d = null; }   // oude server: dan staat de kaart er niet
+  shopPaint();
+  if (SRH.focus && SRH.d) {   // van de Streakr-pagina hierheen gestuurd: de kaart in beeld en even oplichten
+    SRH.focus = false;
+    requestAnimationFrame(() => { const el = $('#shopRestorers'); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('srh-flash'); setTimeout(() => el.classList.remove('srh-flash'), 1800); });
+  }
+}
+function srhCard() {
+  const d = SRH.d; if (!d) return null;
+  const buy = h('button', { class: (d.canBuy ? 'glow' : 'ghost') + ' sm', type: 'button', text: 'Kopen', disabled: !d.canBuy || SRH.busy, title: d.why || '' });
+  buy.onclick = () => srhAsk();
+  const have = d.prime ? `Je hebt er nu ${d.left}: ${d.free} gratis met Prime en ${d.bought} gekocht.` : `Je hebt er nu ${d.left}.`;
+  return h('section', { class: 'shop-sec', id: 'shopRestorers' },
+    h('h3', { class: 'qst-h shop-h' }, h('img', { class: 'srh-h-ic', src: 'assets/streakr-flame.svg', alt: '' }), 'Streak-herstellers'),
+    h('div', { class: 'panel srh-card' },
+      h('img', { class: 'srh-ic', src: 'assets/streakr-flame.svg', alt: '' }),
+      h('div', { class: 'srh-tx' }, h('b', { text: 'Streak-hersteller' }),
+        h('small', { text: `Is een streak afgelopen? Met een hersteller komt hij terug (binnen 3 dagen). ${have} Kopen kan zolang je er minder dan ${d.max} hebt.` }),
+        d.why ? h('small', { class: 'shop-short', text: d.why }) : null),
+      h('div', { class: 'srh-buy' }, h('b', { class: 'srh-price', text: spaSparks(d.price) }), buy)));
+}
+function srhAsk() {
+  const d = SRH.d; if (!d || !d.canBuy) return;
+  const go = h('button', { class: 'glow', type: 'button', text: 'Kopen voor ' + spaSparks(d.price) });
+  go.onclick = async () => {
+    if (SRH.busy) return;
+    SRH.busy = true; go.disabled = true; go.textContent = 'Bezig…';
+    try {
+      const r = await pbCall('/api/streak-restorers', { action: 'buy', pay: d.price });
+      SRH.d = r; if (SHOP.data) SHOP.data.balance = r.balance;
+      closeDialog(); toast(`Streak-hersteller gekocht! Je hebt er nu ${r.left}.`);
+    } catch (e) { closeDialog(); toast(e?.message || 'Kopen mislukt.'); srhLoad(); }
+    SRH.busy = false; shopPaint();
+  };
+  openDialog(
+    h('h3', { text: 'Streak-hersteller kopen?' }),
+    h('p', { class: 'sub', text: `Je betaalt ${spaSparks(d.price)}; je saldo wordt daarna ${spaSparks(d.balance - d.price)}. Je hebt dan ${d.left + 1} hersteller${d.left + 1 === 1 ? '' : 's'}.` }),
+    h('p', { class: 'hint', text: 'Een hersteller blijft bewaard tot je hem gebruikt. Heb je Prime, dan gebruik je eerst je gratis herstellers.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+// vanaf de Streakr-pagina: naar Sparks -> Shop, bij de herstellers
+function goRestorerShop() {
+  if (!sparksVisible() || !spaPb()) { toast('Sparks staat nog niet voor jou aan.'); return; }
+  SRH.focus = true; NAV.sparks = 'shop';
+  if (S.tab === 'sparks') { renderSidebar(); showMain('main'); } else setTab('sparks');
+}
+// Admin -> Sparks > Shop: de prijs van een streak-hersteller
+function srhAdmin() {
+  const box = h('div', { class: 'panel spa-form srh-admin' });
+  const inp = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs van een streak-hersteller in Sparks' });
+  const go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', disabled: true });
+  go.onclick = async () => {
+    const n = Number(inp.value);
+    if (inp.value === '' || !Number.isInteger(n) || n < 1) { toast('De prijs is een geheel getal vanaf 1.'); return; }
+    go.disabled = true;
+    try { await pbCall('/api/streak-restorers', { action: 'price', price: n }); toast('Prijs opgeslagen.'); if (SRH.d) SRH.d.price = n; }
+    catch (e) { toast(e?.message || 'Opslaan mislukt.'); }
+    go.disabled = false;
+  };
+  box.append(h('h4', { class: 'spa-dec-h', text: 'Streak-hersteller' }),
+    h('p', { class: 'hint', text: 'Iedereen kan streak-herstellers kopen in de shop, zolang hij er (gratis met Prime + gekocht) minder dan 5 heeft. Standaard kost er een 500 Sparks.' }),
+    spaField('Prijs van een streak-hersteller (Sparks)', inp), h('div', { class: 'intro-acts' }, go));
+  pbCall('/api/streak-restorers', { action: 'info' }).then(d => { inp.value = String(d.price); go.disabled = false; })
+    .catch(() => { box.replaceChildren(h('p', { class: 'hint', text: 'Streak-herstellers kopen: zet eerst de server-update pb136 op PocketBase.' })); });
   return box;
 }
 
@@ -8280,12 +8352,13 @@ function shpaSaleForm(it) {
 }
 function buildSparksShopAdmin() {
   const box = h('div', { class: 'spa' });
-  SHPA.edit = null;
+  SHPA.edit = null; SHPA.srh = null;
   const paint = () => {
     const d = SHPA.data;
     if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
     box.replaceChildren(...[
       h('p', { class: 'hint', text: 'Items voor de shop. Alles is cosmetisch. Er zitten standaard geen items in. Een nieuw item staat standaard uit: zet het aan als het klaar is. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst). De effect-data is voor de volgende stappen, waarin we de categorieën één voor één bouwen.' }),
+      SHPA.srh || (SHPA.srh = srhAdmin()),   // pb136: prijs van een streak-hersteller
       SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } }),
         d.items.some(x => x.data?._test === true) ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Testitems weghalen', onclick: () => {
           const n = d.items.filter(x => x.data?._test === true).length;
@@ -10411,6 +10484,7 @@ const STK = createStreakr({
   dmInfo, sendDm: (fid, text, reply) => sendMessage(text, reply || null, false, { type: 'dm', id: fid, col: collection(db, 'chats', fid, 'messages') }),
   isMobile: IS_MOBILE, cloudOn: !!(CLOUDINARY_CLOUD && CLOUDINARY_PRESET),
   setTab: (t) => setTab(t), scheduleSidebar: () => scheduleSidebar(),
+  sparksOn: () => sparksVisible() && spaPb(), goRestorerShop: () => goRestorerShop(),   // pb136: herstellers kopen met Sparks
   adminUsers: () => SUBS.list,   // v0.1: Admin -> Streakr: mensen zoeken
   goDm: (id) => { S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
 });
