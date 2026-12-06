@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.0.2', title: 'Infinitum 2.0.2', items: [
+    { tag: 'verbeterd', t: 'Op een telefoon of tablet geeft Enter nu een nieuwe regel. Versturen doe je met de verstuurknop van Infinitum. Op de computer verstuurt Enter nog gewoon.' },
+    { tag: 'verbeterd', t: 'Tik je op de typbalk, dan spring je meteen naar het nieuwste bericht en blijf je daar terwijl het toetsenbord omhoog komt.' },
+    { tag: 'verbeterd', t: 'Het toetsenbord blijft open als je verstuurt, op een bericht tikt, lang indrukt of op Reageren tikt. Veeg de chat omlaag om het toetsenbord te sluiten.' },
+    { tag: 'fix', t: 'Druk je lang op een bericht terwijl het toetsenbord open is, dan blijft het menu nu helemaal in beeld in plaats van boven uit het scherm te schieten.' },
+  ] },
   { v: 'v2.0.1', title: 'Infinitum 2.0.1', items: [
     { tag: 'nieuw', t: 'Een opstartscherm met het Infinitum-logo en een animatie, net als bij Discord. Was je al ingelogd, dan zie je niet meer even het inlogscherm.' },
     { tag: 'verbeterd', t: 'Het opstartscherm blijft staan tot alles echt is ingeladen. Daarna komt de app in één keer tevoorschijn, met je chats meteen op de goede plek en meteen het goede logo (Plus of Prime).' },
