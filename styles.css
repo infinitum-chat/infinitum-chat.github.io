@@ -3928,3 +3928,16 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 }
 .cb-inline .cb-tile { min-width: 150px; padding: 14px 18px; gap: 6px; }
 .cb-inline > .call-acts { padding: 0 12px; }
+
+/* v2.0.3 pb145: gesprek in de chat met een stream: de stream groot links, jullie twee rechts */
+.cb-inline.has-video > .cb-main { flex-direction: row; align-items: stretch; justify-content: stretch; gap: 12px; }
+.cb-inline.has-video .call-vid { flex: 1 1 0; min-width: 0; }
+.cb-side { flex: none; width: 210px; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; overflow: auto; }
+.cb-inline.has-video .cb-side .cb-tiles { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+.cb-inline.has-video .cb-side .cb-tile { width: 100%; min-width: 0; box-sizing: border-box; }
+.cb-side .cb-note { text-align: center; }
+@media (max-width: 640px) {
+  .cb-inline.has-video > .cb-main { flex-direction: column; }
+  .cb-side { width: auto; }
+  .cb-inline.has-video .cb-side .cb-tiles { flex-direction: row; justify-content: center; }
+}

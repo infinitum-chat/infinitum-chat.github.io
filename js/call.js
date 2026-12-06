@@ -310,7 +310,7 @@ export function createCalls(X) {
   function goAlone(c, d) {
     c.alone = true;
     clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
-    if (c.sharing) stopShare();
+    // v2.0.3 pb145: je blijft je scherm delen als de ander ophangt; komt die terug, dan ziet die het meteen weer (zie reattachShare)
     try { c.pc?.close(); } catch {}
     c.pc = null; c.dc = null; c.mdc = null;
     stopSpeaking(c);
@@ -331,6 +331,14 @@ export function createCalls(X) {
     const at = pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio')[1];
     if (at) { at.direction = 'sendrecv'; c.asender = at.sender; }
   }
+  // v2.0.3 pb145: deelde je je scherm terwijl je alleen was, dan gaat het beeld (en geluid) mee in de nieuwe verbinding
+  async function reattachShare(c) {
+    if (!c.sharing || !c.screen) return;
+    if (!c.vsender) { stopShare(); return; }
+    const tr = c.screen.getVideoTracks()[0], at = c.screen.getAudioTracks()[0];
+    try { await c.vsender.replaceTrack(tr || null); await tuneSender(c.vsender, c.shareMode || 'sharp', 1); } catch {}
+    if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
+  }
   // wie bleef: het aanbod van wie terugkomt beantwoorden
   async function answerRejoin(c, r) {
     if (c.rjBusy) return;
@@ -341,6 +349,7 @@ export function createCalls(X) {
       const pc = makePc(c, ice.list, false);
       await pc.setRemoteDescription({ type: 'offer', sdp: r.offer.sdp });
       asAnswerer(c, pc);
+      await reattachShare(c);
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc, c.relay);
       if (c !== state.c || c.pc !== pc) return;
@@ -748,7 +757,7 @@ export function createCalls(X) {
       acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));
     } else {
       const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
-      const sh = canShare() && c.status === 'connected'
+      const sh = canShare() && (c.status === 'connected' || c.sharing)   // pb145: ook als je alleen bent kun je het delen stoppen
         ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
       const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
       const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
@@ -809,7 +818,10 @@ export function createCalls(X) {
       const top = h('div', { class: 'pop-top cb-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: IC.phone }),
         h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
       const main = card._main || (card._main = h('div', { class: 'cb-main' }));
-      place(main, [c.remoteSharing ? vwrap : null, h('div', { class: 'cb-tiles' }, peerT, meT), note]);
+      // v2.0.3 pb145: in de chat staat een stream groot links en jullie twee rechts ernaast (anders werd de stream heel klein)
+      const tilesEl = h('div', { class: 'cb-tiles' }, peerT, meT);
+      const sideCol = kind === 'inline' && c.remoteSharing ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
+      place(main, sideCol ? [vwrap, sideCol] : [c.remoteSharing ? vwrap : null, tilesEl, note]);
       place(card, [top, main, vrow, acts]);
       const host_ = kind === 'big' ? host() : ih;
       if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
