@@ -1118,7 +1118,8 @@ function openChat(type, id) {
   const ta = h('textarea', {
     id: 'msgInput', name: 'chat-bericht', rows: 1, maxlength: 2000,
     autocomplete: 'off', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': 'true',
-    placeholder: type === 'dm' ? `Bericht aan ${name}` : `Bericht in ${chName}`
+    placeholder: type === 'dm' ? `Bericht aan ${name}` : `Bericht in ${chName}`,
+    enterkeyhint: IS_MOBILE ? 'enter' : 'send'   // pb138: op een telefoon is Enter een nieuwe regel (versturen met de knop)
   });
   ta.dataset.ph = ta.placeholder;
   const emojiSug = attachEmojiSuggest(ta);   // :naam aanvullen en :naam: omzetten
@@ -1161,7 +1162,7 @@ function openChat(type, id) {
       const k = e.key.toLowerCase(), w = { b: '**', i: '*', u: '__' }[k];
       if (w) { e.preventDefault(); wrapSel(ta, w); return; }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !IS_MOBILE) { e.preventDefault(); doSend(); }   // pb138: telefoon/tablet: Enter = nieuwe regel
     else if (e.key === 'Escape' && (S.chat?.editing || S.chat?.replyTo)) { e.preventDefault(); cancelCompose(); }
   });
 
@@ -1175,8 +1176,10 @@ function openChat(type, id) {
       attachBtn(type, id, ta),
       emojiBtn,
       h('div', { class: 'box' }, fmtBar(ta), ta, h('div', { class: 'mn-pop', id: 'mnPop', hidden: true }), emojiSug.el),
-      h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send, onclick: doSend }),
+      h('button', { class: 'glow send', type: 'button', title: 'Versturen', 'aria-label': 'Versturen', html: I.send,
+        onclick: () => { const kb = IS_MOBILE && document.activeElement === ta; doSend(); if (kb) ta.focus({ preventScroll: true }); } }),   // pb138: toetsenbord blijft open
       emojiPicker.el));
+  if (IS_MOBILE) mobileCompose(ta, $('#msgList'));
 
   if (BACKEND === 'pocketbase') { SCHED.watch(); SCHED.paintBar(); }   // v1.2.2 pb101: ingeplande berichten in dit gesprek
   let primed = false;
@@ -1637,6 +1640,40 @@ function startCallTick() {
   }, 1000);
 }
 
+/* pb138: typen op een telefoon of tablet (iPhone, iPad, Android; app en browser)
+   - tik je op de typbalk, dan sta je onderaan in de chat (ook terwijl het toetsenbord omhoog komt);
+   - stond je onderaan en verandert de hoogte (toetsenbord open/dicht, typbalk groeit), dan blijf je onderaan;
+   - het toetsenbord blijft open als je op iets in de chat tikt (versturen, reageren, lang indrukken, emoji…): het invoerveld houdt de focus;
+   - de chat omlaag vegen (je vinger naar beneden) sluit het toetsenbord, zoals in iMessage en WhatsApp. */
+function mobileCompose(ta, list) {
+  if (!ta || !list) return;
+  const bottom = () => { list.scrollTop = list.scrollHeight; };
+  list._atBottom = true;
+  list.addEventListener('scroll', () => { list._atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 48; }, { passive: true });
+  try { new ResizeObserver(() => { if (list._atBottom) bottom(); }).observe(list); } catch {}
+  ta.addEventListener('focus', () => {
+    const c = S.chat; if (c) c.stick = true;
+    list._atBottom = true; bottom();
+    for (const ms of [80, 200, 350, 600, 900]) setTimeout(() => { if (document.activeElement === ta && list._atBottom) bottom(); }, ms);   // het toetsenbord schuift nog omhoog
+  });
+  let y0 = null, x0 = 0;
+  list.addEventListener('touchstart', (e) => { if (e.touches.length === 1) { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; } }, { passive: true });
+  list.addEventListener('touchmove', (e) => {
+    if (y0 == null || document.activeElement !== ta) return;
+    const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+    if (dy > 40 && dy > dx * 1.5) { y0 = null; ta.blur(); }
+  }, { passive: true });
+  list.addEventListener('touchend', () => { y0 = null; }, { passive: true });
+}
+// tikken terwijl je typt: de focus (en dus het toetsenbord) niet afpakken, behalve bij een ander invoerveld of in een venster
+if (IS_MOBILE) document.addEventListener('mousedown', (e) => {
+  const ta = document.getElementById('msgInput');
+  if (!ta || document.activeElement !== ta) return;
+  const t = e.target;
+  if (!t || !t.closest || t.closest('input, textarea, select, [contenteditable="true"], dialog, label')) return;
+  e.preventDefault();
+}, true);
+
 async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null) {
   const c = target; if (!c) return;
   const lock = modStatus(); if (lock) throw new Error(modLockText(lock));   // v0.12: time-out of ban (v0.18: ook spam-time-out)
@@ -2076,7 +2113,8 @@ function openCtx(x, y, items) {
   const r = zrect(ctxEl);
   ctxEl.style.left = Math.max(8, Math.min(zp(x), zvw() - r.width - 8)) + 'px';
   ctxEl.style.top = Math.max(8, Math.min(zp(y), zvh() - r.height - 8)) + 'px';
-  ctxEl.querySelector('button')?.focus();
+  // pb138: typ je op een telefoon, dan houdt het invoerveld de focus (anders gaat het toetsenbord dicht)
+  if (!(IS_MOBILE && document.activeElement?.id === 'msgInput')) ctxEl.querySelector('button')?.focus();
 }
 document.addEventListener('click', closeCtx);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
