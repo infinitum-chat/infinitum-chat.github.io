@@ -503,20 +503,40 @@ async function ensureProfile(user) {
    bereiken, dan blijft het staan en probeert hij het opnieuw (na 2, 4, 8, 15 en daarna elke 30 s, en meteen als je internet terugkomt);
    eerder werd je dan uitgelogd. */
 window.__infBoot = true;
-const BOOT = { n: 0, timer: 0, slow: 0, user: null };
+const BOOT = { n: 0, timer: 0, slow: 0, wait: 0, user: null };
+// pb133: wat er binnen moet zijn voordat het opstartscherm weggaat (zie bootWhenReady)
+const READY = { profile: false, settings: false, friends: false, servers: false };
 const booting = () => document.documentElement.classList.contains('booting');
 const bootMsg = (t, acts) => { const m = $('#bootMsg'); if (m) m.textContent = t; const a = $('#bootActs'); if (a) a.hidden = !acts; };
 function bootDone() {
   try { localStorage.setItem('infinitum-signed-in', '1'); } catch {}
-  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); BOOT.n = 0; BOOT.user = null;
+  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); clearTimeout(BOOT.wait); BOOT.n = 0; BOOT.user = null;
   if (!booting()) return;
   $('#boot')?.classList.add('boot-out');
   setTimeout(() => { document.documentElement.classList.remove('booting'); $('#boot')?.classList.remove('boot-out'); }, 380);
 }
 function bootCancel() {
   try { localStorage.removeItem('infinitum-signed-in'); } catch {}
-  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); BOOT.n = 0; BOOT.user = null;
+  clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); clearTimeout(BOOT.wait); BOOT.n = 0; BOOT.user = null;
   document.documentElement.classList.remove('booting');
+}
+// pb133: het opstartscherm blijft staan tot alles er echt is: je profiel (dus het goede logo: gratis, Plus of Prime), je instellingen,
+// je vrienden en servers, en van elke chat het laatste bericht (anders springen de chats nog van plek). Daarna wachten we tot de
+// zijbalk, de titel en je naam 0,3 s niet meer veranderen (ongelezen-getallen die nog binnenkomen) en de logo-plaatjes geladen zijn.
+// Duurt het langer dan 8 s, dan gaat het scherm toch weg: de app werkt dan gewoon verder.
+function bootWhenReady() {
+  if (!booting()) { bootDone(); return; }
+  const t0 = Date.now(); let last = null, since = 0;
+  const check = () => {
+    if (!S.started) return;   // intussen uitgelogd: bootCancel regelt het scherm
+    const base = READY.profile && READY.settings && READY.friends && READY.servers && accepted().every(f => S.metaSeen[f.id]);
+    const sig = sideSig + '|' + document.title + '|' + ($('#meName')?.textContent || '');
+    if (sig !== last) { last = sig; since = Date.now(); }
+    const logos = [...document.querySelectorAll('img[data-tier-logo]')].every(i => i.complete);
+    if ((base && logos && Date.now() - since >= 300) || Date.now() - t0 > 8000) { bootDone(); return; }
+    BOOT.wait = setTimeout(check, 60);
+  };
+  check();
 }
 // geen verbinding (netwerk of de server ligt eruit) = opnieuw proberen; andere fouten (bijv. geweigerd) = gewoon de foutmelding en uitloggen
 const bootRetryable = (e) => !navigator.onLine || e?.status === 0 || e?.status >= 500 || /unavailable|network-request-failed|deadline-exceeded/.test(e?.code || '');
@@ -579,17 +599,18 @@ async function startSession(user) {
   setTab('dms');
   pushRefresh();
   applyOpen();
-  bootDone();   // pb129: het opstartscherm weg (en onthouden dat je ingelogd bent)
+  bootWhenReady();   // pb129: het opstartscherm weg (en onthouden dat je ingelogd bent); pb133: pas als alles er is
 }
 
 /* =====================  realtime  ===================== */
 function startListeners() {
   const uid = S.me.uid;
-  S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { S.profile = s.data() || null; PROF[uid] = S.profile; applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
+  S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { READY.profile = true; S.profile = s.data() || null; PROF[uid] = S.profile; applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
     e => console.error(e));
 
   // jouw instellingen (thema, meldingen, privacy): Firestore -> settings -> <jouw uid>
   S.unsub.settings = onSnapshot(doc(db, 'settings', uid), s => {
+    READY.settings = true;
     LFM.settingsLoaded();
     if (!s.exists()) {
       // eerste keer: zet de huidige (lokale) instellingen in je account
@@ -617,6 +638,7 @@ function startListeners() {
   }, e => console.error(e));
 
   S.unsub.friends = watch('vrienden', query(collection(db, 'friendships'), where('users', 'array-contains', uid)), snap => {
+    READY.friends = true;
     S.friendships = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     syncChatMeta(); syncUnread(); scheduleWatch(); checkNewRequests();
     renderTabs(); scheduleSidebar();
@@ -628,6 +650,7 @@ function startListeners() {
   });
 
   S.unsub.servers = watch('servers', query(collection(db, 'servers'), where('members', 'array-contains', uid)), snap => {
+    READY.servers = true;
     S.servers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     ensureOfficial(); syncChannels(); syncSrvUnread();
     if (S.activeServer && !serverInfo(S.activeServer)) {
@@ -729,7 +752,7 @@ function syncChatMeta() {
       }
       S.metaSeen[id] = true;
       scheduleSidebar();
-    }, () => {});
+    }, () => { S.metaSeen[id] = true; });   // pb133: ook bij een fout telt hij als geladen (anders wacht het opstartscherm onnodig)
   }
 }
 
