@@ -13,7 +13,7 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=1.2.20';
-import { dockSet } from './dock.js?v=2.0.2b';
+import { dockSet } from './dock.js?v=2.0.8';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';

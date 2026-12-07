@@ -4139,3 +4139,4 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
   .crs-all { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 45%) 1fr; }
   .crs-all-side { border-left: 0; border-top: 1px solid var(--line); }
 }
+.sd-row.sd-same { animation: none; }   /* pb154: een regel die al zichtbaar was niet opnieuw laten verschijnen */
