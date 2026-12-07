@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.2b';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.0.0';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken)
+import { createStudio } from './studio.js?v=2.0.4';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -775,7 +775,7 @@ function teardown() {
   SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
-  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
+  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -9156,7 +9156,6 @@ function buildCreate() {
     if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'De editor werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
     const d = CR.data;
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: CR.err || 'Laden…' }));
-    if (CR.edit) return box.replaceChildren(CR.edit.cat ? crEditor(paint) : crPick(paint));
     const st = d.settings, pending = d.subs.filter(s => s.status === 'pending').length, full = pending >= d.pendingMax;
     // pb126: de concepten (worden apart geladen uit je browser)
     if (!CR.drafts && !CR.draftsLoading) { CR.draftsLoading = true; draftList().then(l => { CR.drafts = l; CR.draftsLoading = false; if (box.isConnected) paint(); }); }
@@ -9169,7 +9168,7 @@ function buildCreate() {
         h('b', { class: 'qst-t', text: dr.name || 'Naamloos' }),
         h('small', { class: 'shop-cat', text: crCat(dr.cat).t + ' · bewaard ' + new Date(dr.at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
         h('div', { class: 'cl-act' },
-          h('button', { class: 'glow sm', type: 'button', text: 'Verder', onclick: async (e) => { e.currentTarget.disabled = true; CR.edit = await draftOpen(dr); paint(); } }),
+          h('button', { class: 'glow sm', type: 'button', text: 'Verder', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; const E = await draftOpen(dr); b.disabled = false; crStudio(E, paint); } }),
           h('button', { class: 'ghost sm', type: 'button', text: 'Verwijderen', onclick: async () => { if (!confirm('Dit concept verwijderen?')) return; await draftDel(dr.id); CR.drafts = null; paint(); } })));
     };
     const drafts = CR.drafts || [];
@@ -9185,7 +9184,7 @@ function buildCreate() {
         h('div', { class: 'cl-act' },
           s.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', text: 'Intrekken', disabled: CR.busy, onclick: () => crAct({ action: 'withdraw', id: s.id }, 'Ontwerp ingetrokken.', paint) }) : null,
           s.status === 'rejected' || s.status === 'withdrawn' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw bewerken', disabled: full,
-            onclick: () => { CR.edit = { cat: s.category, v: crFrom(s.category, s.data), proj: {}, name: s.name, description: s.description, rarity: s.rarity, price: s.price }; paint(); } }) : null));
+            onclick: () => crStudio({ cat: s.category, v: crFrom(s.category, s.data), proj: {}, name: s.name, description: s.description, rarity: s.rarity, price: s.price }, paint) }) : null));
     };
     const itemCard = (it) => h('div', { class: 'panel shop-card rar-' + it.rarity + (it.active ? '' : ' off') },
       crArt(it.category, it.data),
@@ -9196,7 +9195,7 @@ function buildCreate() {
       h('div', { class: 'qst-sum' }, h('span', {}, 'Jij krijgt ', h('b', { text: st.royalty + '%' }), ' van elke verkoop'), h('span', {}, 'Je eigen items: ', h('b', { text: st.discount + '% korting' }))),
       h('div', { class: 'panel cr-intro' },
         h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Teken het helemaal zelf in de tekenstudio (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
-        h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => { CR.edit = { cat: '' }; paint(); } }),
+        h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => crStudio(null, paint) }),
           full ? h('small', { class: 'hint', text: 'Je hebt al ' + d.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn.' }) : null)),
       drafts.length ? h('h3', { class: 'qst-h', text: 'Concepten' }) : null,
       drafts.length ? h('p', { class: 'hint cr-draft-hint', text: 'Je ontwerpen die je nog niet hebt ingestuurd. Ze staan alleen in deze browser.' }) : null,
@@ -9219,152 +9218,275 @@ async function crAct(body, msg, paint) {
   CR.busy = false; paint();
   return ok;
 }
-// stap 1: de categorie kiezen
-function crPick(paint) {
-  const st = CR.data.settings;
-  return h('div', { class: 'cr-ed' },
-    h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Terug</span>', onclick: () => { CR.edit = null; paint(); } }), h('b', { text: 'Wat wil je maken?' })),
-    h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat', type: 'button', onclick: () => {
-      const r = st.prices[c.id] || [0, 0], t = Object.fromEntries(Object.entries(FX_TEMPLATES[c.id] || {}).filter(([k]) => k !== '_test'));
-      const rar0 = CR.data.rarities[0] || 'common';
-      CR.edit = { cat: c.id, v: crFrom(c.id, t), proj: {}, name: '', description: '', rarity: rar0, price: crRange(st, c.id, rar0)[0] }; paint();
-    } }, crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }), h('small', { text: (() => { const rs = CR.data.rarities.map(r => crRange(st, c.id, r)); return rs.length ? shopPrice(Math.min(...rs.map(x => x[0]))) + ' tot ' + shopPrice(Math.max(...rs.map(x => x[1]))) : ''; })() })))));
+/* pb151: de editor is één scherm met de tekenstudio erin. Nieuw ontwerp opent de studio met de vraag wat je wilt maken; bovenaan staan de stappen
+   1 Ontwerpen (tekenen en rechts de kleuren en effecten), 2 Gegevens (naam, omschrijving, zeldzaamheid, prijs) en 3 Insturen. Een profielthema heeft twee
+   tekeningen (achtergrond en banner): de wisselknop bovenaan kiest welke je tekent; het voorbeeld toont ze samen. Onder het tekenvlak liggen de kleuren van het item. */
+const CR_UNDER = { pt: ['achtergrond', 'achtergrond2'], ban: ['banner', 'banner2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'],
+  ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'], sb: ['kleur', 'kleur2'] };
+const CR_SLOT_T = { pt: 'Achtergrond', ban: 'Banner' };
+function crUnder(slot, v) {
+  if (slot === 'bd') { const me = S.me?.uid || 'x', pic = safeImg(PROF[me]?.avatar); return pic ? `center / cover no-repeat url("${pic}")` : gradFor(me); }
+  const u = CR_UNDER[slot], a = u && v[u[0]];
+  if (!a) return '';
+  return v[u[1]] ? `linear-gradient(${typeof v.hoek === 'number' && slot !== 'ban' ? v.hoek : 135}deg, ${a}, ${v[u[1]]})` : a;
 }
-// stap 2: ontwerpen, met een live voorbeeld
-function crEditor(paint) {
-  const E = CR.edit, cat = E.cat, st = CR.data.settings;
-  if (!CR.data.rarities.includes(E.rarity)) E.rarity = CR.data.rarities[0] || 'common';
-  let range = crRange(st, cat, E.rarity);
-  const art = h('div', { class: 'cr-pv-art' });
-  let live = false, touched = false, saveT = 0;   // pb126: concept bewaren na een wijziging (na 1,5 s rust)
-  const draftSoon = () => { if (!live) return; touched = true; clearTimeout(saveT); saveT = setTimeout(() => { if (CR.edit === E) draftSave(E); }, 1500); };
-  const redraw = () => { art.replaceChildren(crArt(cat, crData(cat, E.v), true)); draftSoon(); };
-  const row = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
-  const colorIn = (val, on) => { const i = h('input', { type: 'color', class: 'cr-col', value: val || '#7c5cff' }); i.addEventListener('input', () => on(i.value)); return i; };
+function crNew(cat) {
+  const st = CR.data.settings, t = Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test'));
+  const rar0 = CR.data.rarities[0] || 'common';
+  return { cat, v: crFrom(cat, t), proj: {}, name: '', description: '', rarity: rar0, price: crRange(st, cat, rar0)[0] };
+}
+const crRow = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
+// de knoppen voor de kleuren en effecten van een categorie; on() na elke wijziging
+function crCtrls(E, on) {
+  const colorIn = (val, cb) => { const i = h('input', { type: 'color', class: 'cr-col', value: val || '#7c5cff' }); i.addEventListener('input', () => cb(i.value)); return i; };
   const ctrl = ([k, t, label, a, b, step, unit]) => {
-    if (t === 'color') return row(label, colorIn(E.v[k], (c) => { E.v[k] = c; redraw(); }));
+    if (t === 'color') return crRow(label, colorIn(E.v[k], (c) => { E.v[k] = c; on(); }));
     if (t === 'color2') {
       const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
-      const ci = colorIn(E.v[k] || crRand(), (c) => { E.v[k] = c; cb.checked = true; redraw(); });
-      cb.addEventListener('change', () => { E.v[k] = cb.checked ? ci.value : ''; redraw(); });
-      return row(label, h('span', { class: 'cr-opt' }, cb, ci));
+      const ci = colorIn(E.v[k] || crRand(), (c) => { E.v[k] = c; cb.checked = true; on(); });
+      cb.addEventListener('change', () => { E.v[k] = cb.checked ? ci.value : ''; on(); });
+      return crRow(label, h('span', { class: 'cr-opt' }, cb, ci));
     }
     if (t === 'range') {
       const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: E.v[k], 'aria-label': label });
       const show = () => { out.textContent = String(+inp.value).replace('.', ',') + unit; inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); };
-      inp.addEventListener('input', () => { E.v[k] = +inp.value; show(); redraw(); }); show();
-      return row(label, inp, out);
+      inp.addEventListener('input', () => { E.v[k] = +inp.value; show(); on(); }); show();
+      return crRow(label, inp, out);
     }
-    if (t === 'enum') return row(label, h('div', { class: 'cr-chips' }, ...a.map(x => h('button', { class: 'shop-chip' + (E.v[k] === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
-      onclick: (ev) => { E.v[k] = x; ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); redraw(); } }))));
+    if (t === 'enum') return crRow(label, h('div', { class: 'cr-chips' }, ...a.map(x => h('button', { class: 'shop-chip' + (E.v[k] === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
+      onclick: (ev) => { E.v[k] = x; ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); on(); } }))));
     if (t === 'bool') {
       const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
-      cb.addEventListener('change', () => { E.v[k] = cb.checked; redraw(); });
+      cb.addEventListener('change', () => { E.v[k] = cb.checked; on(); });
       return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), h('small', { text: a || '' })), cb, h('i'));
     }
     if (t === 'ring') {
       const list = h('div', { class: 'cr-ring' });
-      const draw = () => list.replaceChildren(...E.v.kleuren.map((c, i) => h('span', { class: 'cr-ring-it' }, colorIn(c, (x) => { E.v.kleuren[i] = x; redraw(); }),
-        E.v.kleuren.length > 1 ? h('button', { class: 'icon-btn sm', type: 'button', html: I.x, title: 'Kleur weghalen', 'aria-label': 'Kleur weghalen', onclick: () => { E.v.kleuren.splice(i, 1); draw(); redraw(); } }) : null)),
-        E.v.kleuren.length < 6 ? h('button', { class: 'ghost sm', type: 'button', html: I.plus + '<span>Kleur</span>', onclick: () => { E.v.kleuren.push(crRand()); draw(); redraw(); } }) : null);
+      const draw = () => list.replaceChildren(...E.v.kleuren.map((c, i) => h('span', { class: 'cr-ring-it' }, colorIn(c, (x) => { E.v.kleuren[i] = x; on(); }),
+        E.v.kleuren.length > 1 ? h('button', { class: 'icon-btn sm', type: 'button', html: I.x, title: 'Kleur weghalen', 'aria-label': 'Kleur weghalen', onclick: () => { E.v.kleuren.splice(i, 1); draw(); on(); } }) : null)),
+        E.v.kleuren.length < 6 ? h('button', { class: 'ghost sm', type: 'button', html: I.plus + '<span>Kleur</span>', onclick: () => { E.v.kleuren.push(crRand()); draw(); on(); } }) : null);
       draw();
-      return row(label, list, h('small', { class: 'cr-hint', text: '1 tot 6 kleuren. Vanaf 3 loopt het verloop rond je avatar.' }));
+      return crRow(label, list, h('small', { class: 'cr-hint', text: '1 tot 6 kleuren. Vanaf 3 loopt het verloop rond je avatar.' }));
     }
     return null;
   };
-  const ctrls = h('div', { class: 'cr-ctrls' });
-  E.proj = E.proj || {};
-  // pb125: de tekening(en) van dit item: openen in de tekenstudio, of weghalen
-  const drawBox = h('div', { class: 'cr-draw' });
-  const openStudio = async (k, slot) => {
-    const S2 = ART_SLOT[slot], cur = E.v[k];
-    let project = E.proj[k] || null;
-    if (!project && cur?.u) {
-      try { project = await studio().fromImage(cur.u, S2.w, S2.h, cur.f, { fps: cur.fps, a: cur.a, s: cur.s, px: S2.px }); }
-      catch { toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; zonder wijzigingen blijft de oude staan.'); }
-    }
-    const me = S.me?.uid || 'x', pic = safeImg(PROF[me]?.avatar);
-    studio().open({ title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(8192 / S2.w)),
-      kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',   // pb126: welke sjablonen de studio laat zien
-      onAutosave: (P) => { if (CR.edit === E) draftSave(E, { [k]: P }); }, onCancel: () => { if (CR.edit === E && E.did) draftSave(E); },
-      guide: slot === 'bd' ? 'avatar' : '', under: slot === 'bd' ? (pic ? `center / cover no-repeat url("${pic}")` : gradFor(me)) : '',
-      preview: (art) => crArt(cat, { ...crData(cat, E.v), [k]: art }, true),
-      onDone: (P, art) => {
-        if (E.v[k]?.u?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(E.v[k]?.u || ''), 0);
-        E.proj[k] = P; if (art) E.v[k] = art; else delete E.v[k];
-        // bedekt de tekening (bijna) de hele achtergrond, dan de basiskleur gelijk maken aan de tekening: zo kiest de app een leesbare tekstkleur
-        const base = CR_BASE[slot];
-        if (P && base) { const m = studio().avgColor(P); if (m.hex && m.cover > .5 && E.v[base[0]] !== m.hex) { E.v[base[0]] = m.hex; E.v[base[1]] = ''; drawCtrls(); toast('De achtergrondkleur past nu bij je tekening, zodat tekst erop leesbaar blijft.'); } }
-        drawDraw(); redraw(); clearTimeout(saveT); if (CR.edit === E) draftSave(E);
-      } });
-  };
-  const drawDraw = () => drawBox.replaceChildren(h('h4', { text: 'Zelf tekenen' }), ...(CR_SLOTS[cat] || []).map(([k, slot]) => {
-    const a = E.v[k], S2 = ART_SLOT[slot];
-    const th = h('span', { class: 'cr-draw-th', style: `aspect-ratio:${S2.w} / ${S2.h}` });
-    if (a) artSet(th, slot, a);
-    return h('div', { class: 'cr-draw-it' }, th,
-      h('span', { class: 'cr-draw-t' }, h('b', { text: S2.t }),
-        h('small', { text: a ? (a.f > 1 ? a.f + ' frames' : 'Eén plaatje') + (a.a !== 'geen' ? ' · ' + ART_ANIM_T[a.a] : '') : 'Nog geen tekening: de kleuren hieronder worden gebruikt.' })),
-      h('span', { class: 'cr-draw-acts' },
-        h('button', { class: 'glow sm', type: 'button', text: a ? 'Verder tekenen' : 'Tekenen', onclick: () => openStudio(k, slot) }),
-        a ? h('button', { class: 'ghost sm', type: 'button', text: 'Weghalen', onclick: () => { if (!confirm('Deze tekening weghalen?')) return; delete E.v[k]; delete E.proj[k]; drawDraw(); redraw(); } }) : null));
-  }), h('small', { class: 'cr-hint', text: 'De kleuren hieronder blijven gelden voor de tekst en waar je niets tekent (doorzichtig).' }));
-  drawDraw();
-  const drawCtrls = () => ctrls.replaceChildren(...ED_SCHEMA[cat].map(ctrl));
+  const box = h('div', { class: 'cr-ctrls' });
+  const draw = () => box.replaceChildren(...ED_SCHEMA[E.cat].map(ctrl));
   // willekeurig: nieuwe kleuren (en keuzes), om mee te beginnen of inspiratie op te doen
   const shuffle = () => {
-    for (const [k, t, , a, b, step] of ED_SCHEMA[cat]) {
+    for (const [k, t, , a] of ED_SCHEMA[E.cat]) {
       if (t === 'color' || (t === 'color2' && E.v[k])) E.v[k] = crRand();
       else if (t === 'ring') E.v.kleuren = E.v.kleuren.map(crRand);
       else if (t === 'enum' && k !== 'modus') E.v[k] = a[Math.floor(Math.random() * a.length)];
       else if (t === 'range' && k === 'hoek') E.v[k] = Math.round(Math.random() * 360);
     }
-    drawCtrls(); redraw();
+    draw(); on();
   };
-  const name = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Zonsondergang', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = E.name || '';
-  name.addEventListener('input', () => { E.name = name.value; draftSoon(); });
-  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = E.description || '';
-  desc.addEventListener('input', () => { E.description = desc.value; draftSoon(); });
-  const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.filter(r => CR.data.rarities.includes(r.id)).map(r => h('option', { value: r.id, text: r.t }))); rar.value = E.rarity || 'common';
-  const price = h('input', { type: 'range', class: 'vol-range', min: range[0], max: range[1], step: 1, value: Math.min(range[1], Math.max(range[0], E.price || range[0])), 'aria-label': 'Prijs' });
-  const pLabel = h('span', { class: 'cr-l' });
-  const setRange = () => { range = crRange(st, cat, E.rarity); price.min = range[0]; price.max = range[1]; price.value = Math.min(range[1], Math.max(range[0], E.price || range[0])); pLabel.textContent = 'Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')'; };
-  rar.addEventListener('change', () => { E.rarity = rar.value; setRange(); showP(); });   // pb126: elke zeldzaamheid heeft zijn eigen prijsgrenzen
-  const pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
-  const showP = () => {
-    const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
-    price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
-    draftSoon();
-    earn.textContent = 'Per verkoop krijg jij ' + spaSparks(Math.floor(p * st.royalty / 100)) + ' (' + st.royalty + '%). Zelf betaal je ' + shopPrice(Math.round(p * (100 - st.discount) / 100)) + '.';
-  };
-  price.addEventListener('input', showP); setRange(); showP();
-  const send = h('button', { class: 'glow', type: 'button', text: 'Insturen', disabled: CR.busy });
-  send.onclick = async () => {
-    const n = name.value.trim();
-    if (n.length < 2) { toast('Geef je ontwerp een naam (minstens 2 tekens).'); name.focus(); return; }
-    send.disabled = true;
-    let data;
-    try { send.textContent = 'Uploaden…'; data = await crUpload(cat, E.v); }
-    catch (e) { toast(e?.message || 'Uploaden van je tekening mislukte.'); send.disabled = false; send.textContent = 'Insturen'; return; }
-    send.textContent = 'Insturen';
-    const ok = await crAct({ action: 'submit', name: n, description: desc.value.trim(), category: cat, rarity: rar.value, price: +price.value, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
-    if (ok) { clearTimeout(saveT); live = false; if (E.did) await draftDel(E.did); CR.drafts = null; CR.edit = null; paint(); } else send.disabled = false;
-  };
-  drawCtrls(); redraw(); live = true;
-  return h('div', { class: 'cr-ed' },
-    h('div', { class: 'cr-ed-h' }, h('button', { class: 'ghost sm', type: 'button', html: I.back + '<span>Andere categorie</span>', onclick: () => { CR.edit = { cat: '' }; paint(); } }), h('b', { text: crCat(cat).t })),
-    h('div', { class: 'cr-ed-grid' },
-      h('div', { class: 'panel cr-pane' },
-        drawBox,
-        h('div', { class: 'cr-pane-h' }, h('b', { text: 'Kleuren en effecten' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: shuffle })),
-        ctrls),
-      h('div', { class: 'cr-side' },
-        h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), art, h('p', { class: 'hint', text: FX_WHAT[cat] || '' })),
-        h('div', { class: 'panel cr-pane' },
-          row('Naam', name), row('Omschrijving', desc), row('Zeldzaamheid', rar),
-          h('label', { class: 'cr-f' }, pLabel, price, pOut), earn,
-          h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', title: 'Je ontwerp blijft bewaard bij Concepten', onclick: async () => { clearTimeout(saveT); if (E.did || touched) await draftSave(E); CR.edit = null; paint(); } }), send),
-          h('small', { class: 'hint cr-draft-note', text: 'Je ontwerp wordt automatisch bewaard bij Concepten (alleen in deze browser).' })))));
+  draw();
+  return { box, draw, shuffle };
+}
+function crStudio(E0, paint) {
+  CR.close?.();
+  const STEPS = [[1, 'Ontwerpen'], [2, 'Gegevens'], [3, 'Insturen']];
+  let E = null, step = 1, cur = '', stus = {}, keepOld = new Set(), saveT = 0, popOpen = false, fx = null, ended = false;
+  const body = h('div', { class: 'crs-body' });
+  const page = h('div', { class: 'crs-page' }); page.hidden = true;
+  const fxBox = h('div', { class: 'stu-sec crs-fx' });
+  const catBtn = h('button', { class: 'ghost sm crs-cat', type: 'button', onclick: () => openPop() });
+  const stepsEl = h('nav', { class: 'crs-steps', 'aria-label': 'Stappen' });
+  const slotsEl = h('div', { class: 'crs-slots', role: 'group', 'aria-label': 'Wat teken je' });
+  const prevBtn = h('button', { class: 'ghost sm', type: 'button', text: 'Vorige', onclick: () => go(step - 1) });
+  const nextBtn = h('button', { class: 'glow sm', type: 'button', text: 'Volgende', onclick: () => go(step + 1) });
+  const top = h('div', { class: 'crs-top' },
+    h('button', { class: 'ghost sm', type: 'button', text: 'Sluiten', title: 'Je ontwerp blijft bewaard bij Concepten', onclick: () => finish() }),
+    catBtn, stepsEl, slotsEl, h('div', { class: 'crs-nav' }, prevBtn, nextBtn));
+  const pop = h('div', { class: 'crs-pop' }); pop.hidden = true;
+  const host = h('div', { class: 'crs', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sparks-editor' }, top, h('div', { class: 'crs-main' }, body, page, pop));
+  const slots = () => (E && CR_SLOTS[E.cat]) || [];
+  const draftSoon = () => { if (!E) return; E.touched = true; clearTimeout(saveT); const me = E; saveT = setTimeout(() => { if (CR.edit === me) draftSave(me); }, 1500); };
+  function drawTop() {
+    catBtn.replaceChildren(...(E ? [h('span', { text: crCat(E.cat).t }), h('span', { class: 'crs-caret', text: '▾' })] : [h('span', { text: 'Kies wat je maakt' })]));
+    catBtn.disabled = step !== 1;
+    stepsEl.replaceChildren(...STEPS.map(([n, t]) => h('button', { class: 'crs-step' + (n === step ? ' on' : '') + (n < step ? ' did' : ''), type: 'button', disabled: !E,
+      'aria-current': n === step ? 'step' : null, onclick: () => go(n) }, h('i', { text: String(n) }), h('span', { text: t }))));
+    const sl = slots();
+    slotsEl.hidden = step !== 1 || sl.length < 2;
+    slotsEl.replaceChildren(...sl.map(([k, slot]) => h('button', { class: 'shop-chip' + (k === cur ? ' on' : ''), type: 'button', 'aria-pressed': String(k === cur),
+      text: CR_SLOT_T[slot] || ART_SLOT[slot].t, onclick: () => openSlot(k) })));
+    prevBtn.hidden = step === 1; nextBtn.hidden = step === 3 || !E;
+  }
+  // de tekening van een slot (k) uit de studio halen voor het voorbeeld, het concept en het insturen
+  async function syncArt(k, base) {
+    const api = stus[k]; if (!api || !E) return;
+    const me = E;
+    E.proj[k] = api.P;
+    if (keepOld.has(k) && studio().isEmpty(api.P)) return;   // je oude tekening kon niet geopend worden en je hebt niets nieuws getekend: de oude blijft
+    let a = null; try { a = await studio().artFrom(api.P); } catch {}
+    if (me !== E) return;
+    const old = E.v[k]?.u;
+    if (a) E.v[k] = a; else delete E.v[k];
+    if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000);
+    // bedekt de tekening (bijna) de hele achtergrond, dan de basiskleur gelijk maken aan de tekening: zo kiest de app een leesbare tekstkleur
+    const slot = (CR_SLOTS[E.cat] || []).find(x => x[0] === k)?.[1], b = CR_BASE[slot];
+    if (base && a && b) {
+      const m = studio().avgColor(api.P);
+      if (m.hex && m.cover > .5 && E.v[b[0]] !== m.hex) { E.v[b[0]] = m.hex; E.v[b[1]] = ''; fx?.draw(); fxChanged(); toast('De achtergrondkleur past nu bij je tekening, zodat tekst erop leesbaar blijft.'); }
+    }
+  }
+  function fxChanged() {
+    for (const [k, slot] of slots()) stus[k]?.setUnder(crUnder(slot, E.v));
+    stus[cur]?.refresh(); draftSoon();
+  }
+  function drawFx() {
+    fx = crCtrls(E, fxChanged);
+    fxBox.replaceChildren(h('div', { class: 'crs-fx-h' }, h('h4', { text: 'Kleuren en effecten' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: () => fx.shuffle() })),
+      h('small', { class: 'stu-hint', text: E.cat === 'profile_border' ? 'De kleurenring zit om je avatar; wat je tekent komt eroverheen.' : 'Deze kleuren liggen onder je tekening (je ziet ze op het tekenvlak) en gelden voor de tekst en waar je niets tekent.' }), fx.box);
+  }
+  async function openSlot(k) {
+    if (!E || k === cur && stus[k]) return;
+    const me = E, prev = cur;
+    cur = k; drawTop();
+    if (prev && stus[prev]) { stus[prev].pause(); syncArt(prev).then(() => stus[cur]?.refresh()); }
+    if (stus[k]) { stus[k].extra(fxBox); stus[k].resume(); return; }
+    const slot = slots().find(x => x[0] === k)[1], S2 = ART_SLOT[slot], c0 = E.v[k];
+    let project = E.proj[k] || null;
+    if (!project && c0?.u) {
+      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, px: S2.px }); }
+      catch { keepOld.add(k); toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.'); }
+    }
+    if (me !== E || cur !== k || ended) return;
+    stus[k] = studio().open({ mount: body, extra: fxBox, title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(8192 / S2.w)),
+      kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',
+      guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
+      onEscape: () => { if (popOpen) closePop(); },
+      onAutosave: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); },
+      preview: (art) => crArt(me.cat, { ...crData(me.cat, me.v), [k]: art }, true) });
+    E.proj[k] = stus[k].P;
+    if (step !== 1) stus[k].pause();
+  }
+  function destroyStudios() { for (const api of Object.values(stus)) api.destroy(); stus = {}; cur = ''; keepOld = new Set(); }
+  function start(E1) {
+    destroyStudios();
+    E = E1; CR.edit = E; E.proj = E.proj || {}; step = 1;
+    if (!CR.data.rarities.includes(E.rarity)) E.rarity = CR.data.rarities[0] || 'common';
+    drawFx(); showPage(); openSlot(slots()[0][0]);
+  }
+  // naar stap n; bij het verlaten van stap 1 de tekening ophalen (en de basiskleur laten volgen)
+  async function go(n) {
+    if (!E || n < 1 || n > 3 || n === step) return;
+    if (step === 1) { stus[cur]?.pause(); await syncArt(cur, true); }
+    step = n;
+    if (step === 1) { if (stus[cur]) { stus[cur].extra(fxBox); stus[cur].resume(); } else openSlot(cur || slots()[0][0]); }
+    showPage();
+  }
+  function showPage() {
+    drawTop();
+    page.hidden = step === 1; body.hidden = step !== 1;
+    if (step === 2) page.replaceChildren(pageData());
+    else if (step === 3) page.replaceChildren(pageSend());
+    else page.replaceChildren();
+  }
+  const preview = () => h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), h('div', { class: 'cr-pv-art' }, crArt(E.cat, crData(E.cat, E.v), true)), h('p', { class: 'hint', text: FX_WHAT[E.cat] || '' }));
+  function pageData() {
+    const st = CR.data.settings;
+    let range = crRange(st, E.cat, E.rarity);
+    const name = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Zonsondergang', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = E.name || '';
+    name.addEventListener('input', () => { E.name = name.value; draftSoon(); });
+    const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 3, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = E.description || '';
+    desc.addEventListener('input', () => { E.description = desc.value; draftSoon(); });
+    const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.filter(r => CR.data.rarities.includes(r.id)).map(r => h('option', { value: r.id, text: r.t }))); rar.value = E.rarity;
+    const price = h('input', { type: 'range', class: 'vol-range', step: 1, 'aria-label': 'Prijs' });
+    const pLabel = h('span', { class: 'cr-l' }), pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
+    const setRange = () => { range = crRange(st, E.cat, E.rarity); price.min = range[0]; price.max = range[1]; price.value = Math.min(range[1], Math.max(range[0], E.price || range[0])); pLabel.textContent = 'Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')'; };
+    const showP = (user) => {
+      const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
+      price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
+      if (user) draftSoon();
+      earn.textContent = 'Per verkoop krijg jij ' + spaSparks(Math.floor(p * st.royalty / 100)) + ' (' + st.royalty + '%). Zelf betaal je ' + shopPrice(Math.round(p * (100 - st.discount) / 100)) + '.';
+    };
+    rar.addEventListener('change', () => { E.rarity = rar.value; setRange(); showP(true); });   // pb126: elke zeldzaamheid heeft zijn eigen prijsgrenzen
+    price.addEventListener('input', () => showP(true)); setRange(); showP(false);
+    setTimeout(() => { if (name.isConnected && !name.value) name.focus(); }, 0);
+    return h('div', { class: 'crs-pg' }, preview(),
+      h('div', { class: 'panel cr-pane' }, h('b', { text: 'Gegevens' }),
+        crRow('Naam', name), crRow('Omschrijving', desc), crRow('Zeldzaamheid', rar),
+        h('label', { class: 'cr-f' }, pLabel, price, pOut), earn,
+        h('small', { class: 'hint cr-draft-note', text: 'Je ontwerp wordt automatisch bewaard bij Concepten (alleen in deze browser).' })));
+  }
+  function pageSend() {
+    const st = CR.data.settings, n = (E.name || '').trim(), full = CR.data.subs.filter(s => s.status === 'pending').length >= CR.data.pendingMax;
+    const [lo, hi] = crRange(st, E.cat, E.rarity), p = Math.min(hi, Math.max(lo, E.price || lo));
+    const drawn = slots().filter(([k]) => E.v[k]).map(([, slot]) => ART_SLOT[slot].t);
+    const send = h('button', { class: 'glow', type: 'button', text: 'Insturen', disabled: CR.busy || n.length < 2 || full });
+    send.onclick = async () => {
+      send.disabled = true;
+      let data;
+      try { send.textContent = 'Uploaden…'; data = await crUpload(E.cat, E.v); }
+      catch (e) { toast(e?.message || 'Uploaden van je tekening mislukte.'); send.disabled = false; send.textContent = 'Insturen'; return; }
+      send.textContent = 'Insturen…';
+      const me = E;
+      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, price: p, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
+      if (!ok) { send.disabled = false; send.textContent = 'Insturen'; return; }
+      clearTimeout(saveT); CR.edit = null;
+      if (me.did) await draftDel(me.did);
+      CR.drafts = null; teardown(); paint();
+    };
+    const rarT = RARITY.find(r => r.id === E.rarity)?.t || E.rarity;
+    const line = (k, v) => h('div', { class: 'crs-sum-r' }, h('span', { text: k }), h('b', { text: v }));
+    return h('div', { class: 'crs-pg' }, preview(),
+      h('div', { class: 'panel cr-pane' }, h('b', { text: 'Klaar om in te sturen?' }),
+        h('div', { class: 'crs-sum' },
+          line('Naam', n || '—'), line('Soort', crCat(E.cat).t), line('Zeldzaamheid', rarT), line('Prijs', shopPrice(p)),
+          line('Jij krijgt per verkoop', spaSparks(Math.floor(p * st.royalty / 100))), line('Tekening', drawn.length ? drawn.join(' en ') : 'Geen, alleen kleuren')),
+        n.length < 2 ? h('p', { class: 'cr-why' }, 'Je ontwerp heeft nog geen naam. ', h('button', { class: 'ghost sm', type: 'button', text: 'Naam geven', onclick: () => go(2) })) : null,
+        full ? h('p', { class: 'cr-why', text: 'Je hebt al ' + CR.data.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn; je ontwerp blijft bewaard bij Concepten.' }) : null,
+        h('p', { class: 'hint', text: 'Twee moderators kijken ernaar. Keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
+        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Terug naar ontwerpen', onclick: () => go(1) }), send)));
+  }
+  // de vraag wat je wilt maken (bij Nieuw ontwerp, of via de knop met de soort bovenaan)
+  function openPop() {
+    if (step !== 1) return;
+    popOpen = true; pop.hidden = false;
+    const st = CR.data.settings;
+    pop.replaceChildren(h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': 'Wat wil je maken?' },
+      h('div', { class: 'crs-pop-h' }, h('b', { text: 'Wat wil je maken?' }), h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
+      E ? h('p', { class: 'hint', text: 'Kies je iets anders, dan begin je een nieuw ontwerp. Wat je nu hebt, blijft bewaard bij Concepten.' }) : null,
+      h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat' + (E?.cat === c.id ? ' on' : ''), type: 'button', onclick: () => pick(c.id) },
+        crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }),
+        h('small', { text: (() => { const rs = CR.data.rarities.map(r => crRange(st, c.id, r)); return rs.length ? shopPrice(Math.min(...rs.map(x => x[0]))) + ' tot ' + shopPrice(Math.max(...rs.map(x => x[1]))) : ''; })() }))))));
+    pop.querySelector('.cr-cat')?.focus();
+  }
+  function closePop() { popOpen = false; pop.hidden = true; pop.replaceChildren(); }
+  async function pick(cat) {
+    if (E && E.cat === cat) return closePop();
+    closePop();
+    if (E) await saveNow();
+    start(crNew(cat));
+  }
+  // het concept nu bewaren (als je iets hebt gedaan)
+  async function saveNow() {
+    clearTimeout(saveT);
+    if (!E) return;
+    if (Object.values(stus).some(a => a.dirty())) E.touched = true;
+    if (stus[cur]) await syncArt(cur);
+    if ((E.touched || E.did) && CR.edit === E) await draftSave(E);
+  }
+  function teardown() {
+    if (ended) return;
+    ended = true; clearTimeout(saveT); destroyStudios();
+    document.removeEventListener('keydown', key);
+    host.remove(); document.documentElement.classList.remove('stu-open');
+    if (CR.close === teardown) CR.close = null;
+  }
+  async function finish() {
+    await saveNow();
+    CR.edit = null; CR.drafts = null; teardown(); paint();
+  }
+  const key = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && popOpen) { e.preventDefault(); E ? closePop() : finish(); } };
+  document.addEventListener('keydown', key);
+  CR.close = teardown;
+  document.body.append(host); document.documentElement.classList.add('stu-open');
+  if (E0) start(E0); else { drawTop(); openPop(); }
 }
 
 /* ---------- Admin -> Sparks > Editor: ontwerpen beoordelen en de instellingen ---------- */
