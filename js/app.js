@@ -12,7 +12,7 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=1.2.18';
+import { createStreakr } from './streakr.js?v=2.0.12';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.11';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
@@ -5390,9 +5390,10 @@ function buildFeatureEditor(onDone) {
       h('option', { value: 'yes', text: 'Ja' }), h('option', { value: 'no', text: 'Nee' }), h('option', { value: 'txt', text: 'Tekst' }));
     const txt = h('input', { class: 'inp fe-txt', maxlength: 30, placeholder: 'bijv. 10 MB', autocomplete: 'off' });
     sel.value = mode(r[t]); txt.value = typeof r[t] === 'string' ? r[t] : '';
-    const sync = () => { txt.hidden = sel.value !== 'txt'; r[t] = sel.value === 'yes' ? true : sel.value === 'no' ? false : txt.value; };
+    const box = h('div', { class: 'fe-cell' }, h('small', { class: 'fe-lab', text: TIERS[t].name }), sel, txt);
+    const sync = () => { txt.hidden = sel.value !== 'txt'; r[t] = sel.value === 'yes' ? true : sel.value === 'no' ? false : txt.value; box.dataset.v = sel.value; };   // pb158: kleur per keuze
     sel.addEventListener('change', sync); txt.addEventListener('input', sync); sync();
-    return h('div', { class: 'fe-cell' }, h('small', { text: TIERS[t].name }), sel, txt);
+    return box;
   };
 
   const paint = () => {
@@ -5400,15 +5401,20 @@ function buildFeatureEditor(onDone) {
       const nm = h('input', { class: 'inp fe-name', maxlength: 60, autocomplete: 'off', placeholder: 'Naam van de functie' });
       nm.value = r.name; nm.addEventListener('input', () => { r.name = nm.value; });
       const move = (d) => () => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; paint(); };
-      return h('div', { class: 'fe-row' },
-        h('div', { class: 'fe-top' }, nm,
+      // pb158: één regel per functie, met de versies als kolommen (op een telefoon weer onder elkaar)
+      return h('div', { class: 'fe-row', role: 'row' },
+        h('span', { class: 'fe-nr', text: String(i + 1) }), nm,
+        ...TIER_ORDER.map(t => cell(r, t)),
+        h('div', { class: 'fe-acts' },
           h('button', { class: 'ghost sm', type: 'button', html: I.up, title: 'Omhoog', 'aria-label': 'Omhoog', disabled: i === 0, onclick: move(-1) }),
           h('button', { class: 'ghost sm', type: 'button', html: I.down, title: 'Omlaag', 'aria-label': 'Omlaag', disabled: i === rows.length - 1, onclick: move(1) }),
           h('button', { class: 'btn-no', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Functie verwijderen',
-            onclick: () => { const [x] = rows.splice(i, 1); if (x.id) gone.push(x.id); paint(); } })),
-        h('div', { class: 'fe-cells' }, TIER_ORDER.map(t => cell(r, t))));
+            onclick: () => { const [x] = rows.splice(i, 1); if (x.id) gone.push(x.id); paint(); } })));
     }));
+    count.textContent = rows.length === 1 ? '1 functie' : rows.length + ' functies';
   };
+  const count = h('small', { class: 'fe-count' });
+  const head = h('div', { class: 'fe-head', role: 'row', 'aria-hidden': 'true' }, h('span', { text: '#' }), h('span', { text: 'Functie' }), ...TIER_ORDER.map(t => h('span', { text: TIERS[t].name })), h('span'));
 
   const close = () => onDone?.();
   const add = h('button', { class: 'ghost sm', type: 'button', text: '+ Functie toevoegen', onclick: () => {
@@ -5440,10 +5446,10 @@ function buildFeatureEditor(onDone) {
 
   paint();
   return h('div', { class: 'fe' },
-    h('h4', { class: 'plans-sec', text: 'Tabel bewerken' }),
-    h('p', { class: 'hint', text: 'Kies per versie of de functie erbij zit (Ja), niet erbij zit (Nee) of een eigen tekst heeft. Met de pijltjes verander je de volgorde.' }),
-    list, add, err,
-    h('div', { class: 'dlg-actions' }, cancel, save));
+    h('div', { class: 'adm-card-h fe-h' }, h('span', { class: 'set-ic', html: ADM_TABLE }), h('span', { class: 'item-text' }, h('b', { text: 'Tabel bewerken' }),
+      h('small', { text: 'Kies per versie of de functie erbij zit (Ja), niet erbij zit (Nee) of een eigen tekst heeft, zoals "10 MB". Met de pijltjes verander je de volgorde.' })), count),
+    h('div', { class: 'fe-table', role: 'table', 'aria-label': 'Functies per versie' }, head, list),
+    h('div', { class: 'fe-foot' }, add, err, h('div', { class: 'dlg-actions' }, cancel, save)));
 }
 
 // admin: abonnement van één gebruiker wijzigen (v1.0 pb48: staat nu in het ⋮-menu van Mensen, niet meer in de rij zelf)
@@ -11129,6 +11135,9 @@ function buildReportsPanel() {
 
 /* =====================  Admin-pagina (knop "Admin", alleen voor moderators)  =====================
    Zijbalk: Aanvragen (formulieren van upgrade.html beoordelen), Mensen (beheren + profiel resetten), Tabel (functies per versie). */
+// pb158: eigen icoontjes: het vlammetje van het Streakr-tabblad en een echte tabel (geen vinkje)
+const ADM_FLAME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg>';
+const ADM_TABLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/></svg>';
 const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
@@ -11137,12 +11146,12 @@ const ADM_SECS = [
   { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
-  { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: I.image, sub: 'Pas het aantal dagen van iemands streak aan of herstel een afgelopen streak (ook na 3 dagen). Daaronder kies je of streakrs van iedereen via Cloudinary (goede kwaliteit) of via ' + (BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore') + ' (lage kwaliteit) worden verstuurd.' },
+  { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
-  { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: I.check, sub: 'Welke functie bij welk abonnement hoort.' },
+  { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: ADM_TABLE, sub: 'Welke functie bij welk abonnement hoort. Dit is de tabel die gebruikers zien bij de abonnementen.' },
   { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
 ];
 const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };

@@ -41,6 +41,7 @@ const CHAT_TTL = 24 * 36e5;                    // een geopend streakr blijft nog
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const IC = {
+  flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg>',   // pb158: hetzelfde vlammetje als het Streakr-tabblad
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/>'),
   flip: svg('<path d="M20 7H8a5 5 0 0 0-5 5M4 17h12a5 5 0 0 0 5-5M17 4l3 3-3 3M7 20l-3-3 3-3"/>'),
   img: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
@@ -790,10 +791,10 @@ export function createStreakr(X) {
     return p;
   }
   function buildStreakEditor() {
-    const box = h('div', { class: 'acc-form stk-adm stk-edit' });
+    const box = h('section', { class: 'adm-card stk-ad' });
     const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker (naam of user-ID)…', autocomplete: 'off', 'aria-label': 'Gebruiker zoeken' });
-    const picks = h('div', { class: 'stk-pick' });
-    const out = h('div', { class: 'stk-edit-list' });
+    const picks = h('div', { class: 'stk-ad-picks' });
+    const out = h('div', { class: 'stk-ad-list' });
     let cur = null, rows = [], busy = false, seq = 0;
 
     const whoName = (d, uid) => { const o = (d.users || []).find(u => u !== uid); return X.PROF[o]?.username || d.names?.[o] || o || 'Onbekend'; };
@@ -833,45 +834,52 @@ export function createStreakr(X) {
         if (n === shown) { X.toast('Dat is al het aantal.'); return; }
         apply(r, 'set', n, btns);
       };
-      const acts = [h('label', { class: 'stk-numlab' }, h('small', { text: 'Dagen' }), num), save];
+      const acts = [h('label', { class: 'stk-ad-num' }, h('small', { text: 'Dagen' }), num), save];
       if (raw.lost > 0) {
         const rs = h('button', { class: 'stk-restore', type: 'button', text: `Herstellen (+${raw.lost})`, title: 'Kost de gebruiker geen hersteller en kan ook na 3 dagen' });
         btns.push(rs); rs.onclick = () => apply(r, 'restore', 0, btns); acts.push(rs);
       }
-      return h('div', { class: 'stk-edit-row' },
-        h('div', { class: 'stk-edit-top' }, h('b', { text: 'met ' + whoName(r, cur) }), h('small', { text: statusText(r) + (r.best ? ` · record ${r.best}` : '') })),
-        h('div', { class: 'stk-edit-acts' }, acts));
+      // pb158: een kaart per streak: wie, hoeveel dagen (met vlammetje), de status en de knoppen
+      const other = (r.users || []).find(u => u !== cur);
+      const state = raw.kind === 'alive' ? 'aan' : raw.kind === 'lost' ? 'uit' : 'geen';
+      return h('div', { class: 'stk-ad-row is-' + state },
+        X.avatar(other, whoName(r, cur), 40, true, true),
+        h('div', { class: 'stk-ad-who' }, h('b', { text: whoName(r, cur) }), h('small', { text: statusText(r) + (r.best ? ` · record ${r.best}` : '') })),
+        h('span', { class: 'stk-ad-count', title: raw.kind === 'alive' ? `${raw.count} dagen` : 'Geen lopende streak' }, h('b', { text: String(shown) }), h('img', { src: FLAME, alt: '' })),
+        h('div', { class: 'stk-ad-acts' }, acts));
     }
     function paintRows() {
       if (!cur) { out.replaceChildren(); return; }
       const u = X.adminUsers().find(x => x.uid === cur);
       out.replaceChildren(
-        h('h4', { class: 'plans-sec', text: `Streaks van ${u?.username || X.PROF[cur]?.username || cur}` }),
-        ...(rows.length ? rows.map(card) : [h('p', { class: 'hint', text: 'Deze gebruiker heeft nog geen streaks.' })]));
+        h('div', { class: 'stk-ad-cur' }, X.avatar(cur, u?.username || X.PROF[cur]?.username || cur, 28, true),
+          h('b', { text: `Streaks van ${u?.username || X.PROF[cur]?.username || cur}` }), h('small', { text: rows.length === 1 ? '1 streak' : `${rows.length} streaks` }),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Andere gebruiker', onclick: () => { cur = null; rows = []; paintRows(); search.focus(); } })),
+        ...(rows.length ? rows.map(card) : [h('p', { class: 'stk-ad-empty', text: 'Deze gebruiker heeft nog geen streaks.' })]));
     }
     function paintPicks() {
       const q = search.value.trim().toLowerCase();
       if (!q) { picks.replaceChildren(); return; }
       const hits = X.adminUsers().filter(u => String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q)).slice(0, 8);
-      picks.replaceChildren(...(hits.length ? hits.map(u => h('button', { class: 'stk-pickbtn', type: 'button', onclick: () => { search.value = ''; paintPicks(); load(u.uid); } },
-        X.avatar(u.uid, u.username, 28, true), h('span', { text: u.username || u.uid }))) : [h('p', { class: 'hint', text: 'Niemand gevonden.' })]));
+      picks.replaceChildren(...(hits.length ? hits.map(u => h('button', { class: 'stk-ad-pick', type: 'button', onclick: () => { search.value = ''; paintPicks(); load(u.uid); } },
+        X.avatar(u.uid, u.username, 32, true), h('span', { class: 'item-text' }, h('b', { text: u.username || u.uid }), h('small', { text: u.uid })), h('span', { class: 'stk-ad-go', text: 'Kiezen' }))) : [h('p', { class: 'stk-ad-empty', text: 'Niemand gevonden.' })]));
     }
     search.addEventListener('input', paintPicks);
     box.append(
-      h('h4', { class: 'plans-sec', text: 'Streaks aanpassen' }),
-      h('p', { class: 'hint', text: `Zoek iemand en pas het aantal dagen van een streak aan, of herstel een afgelopen streak. Gebruikers kunnen zelf maar ${RESTORE_DAYS} dagen na het einde herstellen; jij kunt dat altijd, zonder dat het hun herstellers kost.` }),
-      search, picks, out);
+      admHead(IC.flame, 'Streaks aanpassen en herstellen', `Zoek iemand en pas het aantal dagen aan, of herstel een afgelopen streak. Gebruikers kunnen zelf maar ${RESTORE_DAYS} dagen na het einde herstellen; jij kunt dat altijd, zonder dat het hun herstellers kost.`),
+      h('div', { class: 'stk-ad-search' }, search), picks, out);
     return box;
   }
 
   /* ---------------- admin: waar gaan streakr-foto's heen? ---------------- */
+  // pb158: kop van een kaart in Admin -> Streakr (icoon, titel, uitleg)
+  const admHead = (ic, title, d) => h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: d })));
   function buildAdmin() {
-    const wrap = h('div', {}, buildStreakEditor(), buildStorageAdmin());
-    return wrap;
+    return h('div', { class: 'adm-cards' }, buildStreakEditor(), buildStorageAdmin());
   }
   function buildStorageAdmin() {
-    const box = h('div', { class: 'acc-form stk-adm' });
-    const note = h('p', { class: 'acc-note' });
+    const box = h('section', { class: 'adm-card stk-ad' });
+    const note = h('p', { class: 'stk-ad-note' });
     let saving = false;
     const DBN = BACKEND === 'pocketbase' ? 'PocketBase' : 'Firestore';   // pb20: de waarde in de database blijft 'firestore' (oude keuzes blijven werken), alleen de tekst past zich aan
     const OPTS = [
@@ -895,11 +903,11 @@ export function createStreakr(X) {
           } catch (e) { X.toast(e?.code ? X.fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
           saving = false; paint();
         });
-        return h('label', { class: 'up-check rs-opt' + (off ? ' off' : '') }, rb,
-          h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: off ? 'Nog niet ingesteld: vul CLOUDINARY_CLOUD en CLOUDINARY_PRESET in js/firebase.js in.' : desc })));
+        return h('label', { class: 'stk-ad-opt' + (off ? ' off' : '') + (rb.checked ? ' on' : '') }, rb,
+          h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: off ? 'Nog niet ingesteld: vul CLOUDINARY_CLOUD en CLOUDINARY_PRESET in js/firebase.js in.' : desc })), h('i', { 'aria-hidden': 'true' }));
       });
       note.textContent = ST.cfg.storage ? 'Dit geldt voor iedereen, voor alle streakrs die vanaf nu worden verstuurd. Eerder verstuurde streakrs blijven zoals ze zijn.' : 'Er is nog niets gekozen: standaard gaat het via ' + (X.cloudOn ? 'Cloudinary.' : DBN + ' (Cloudinary is niet ingesteld).');
-      box.replaceChildren(h('p', { class: 'hint', text: 'Kies hoe streakr-foto’s van iedereen worden opgeslagen en hoe scherp ze zijn.' }), ...rows, note);
+      box.replaceChildren(admHead(IC.img, 'Foto’s van streakrs', 'Kies hoe streakr-foto’s van iedereen worden opgeslagen en hoe scherp ze zijn.'), h('div', { class: 'stk-ad-opts', role: 'radiogroup', 'aria-label': 'Opslag van streakr-foto’s' }, ...rows), note);
     };
     ST.cfgSubs.add(paint);
     paint();
