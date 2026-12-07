@@ -859,6 +859,11 @@ export function createLastfm(X) {
       if (a.err) kids.push(h('p', { class: 'lfm-msg bad', text: a.err === 'key' ? 'De database van rekordbox kon niet worden ontgrendeld (deze versie gebruikt een andere sleutel).' : 'Lezen lukte niet: ' + a.err }));
       else if (!a.tracks.length && inf && !inf.open) kids.push(h('p', { class: 'hint', text: `Gevonden, maar er loopt geen sessie (${inf.sessions} ${inf.sessions === 1 ? 'sessie' : 'sessies'} in de geschiedenis). Serato begint een sessie als je een nummer afspeelt.` }));
       else if (!a.tracks.length) kids.push(h('p', { class: 'hint', text: 'Gevonden, maar er staat nog niets in de geschiedenis van deze sessie.' + (inf ? ` (Sessie loopt, ${inf.entries} nummers.)` : '') }));
+      if (inf && inf.total != null) {   // 1.1.21: details voor als het niet werkt (in een schermafbeelding)
+        const L = inf.last, W = inf.wal || {};
+        kids.push(h('p', { class: 'hint dj-probe-f', text: `Details: ${inf.total} nummers in de hele geschiedenis` + (L ? `, laatste ${ago(Math.max(0, L.ago))}${L.same ? ' (deze sessie)' : ' (andere sessie)'}${L.played ? '' : ', nog niet gespeeld'}${L.artist ? '' : ', zonder artiest'}` : '')
+          + (inf.other ? `; ${inf.other} van de laatste uren gebruikt` : '') + `; wijzigingenbestand: ${W.why ? W.why : (W.frames || 0) + ' blokken, ' + (W.pages || 0) + ' pagina\u2019s'}${W.size ? ' (' + Math.round(W.size / 1024) + ' kB)' : ''}.` }));
+      }
       else kids.push(h('ul', { class: 'hint dj-probe-l' }, a.tracks.map((t) => h('li', { text: `${t.title || '(geen titel)'} \u2013 ${t.artist || '(geen artiest)'} \u00B7 ${ago(t.ago)}` + (t.deck != null ? ` \u00B7 deck ${t.deck}` : '') + (t.played ? '' : ' \u00B7 alleen geladen') }))));
     }
     kids.push(h('p', { class: 'hint', text: 'Klopt er iets niet? Maak een schermafbeelding van dit venster terwijl je draait.' }));
