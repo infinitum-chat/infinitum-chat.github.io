@@ -260,6 +260,11 @@ export function createPB(env) {
     return loginPromise;
   }
   async function login(getIdToken) { idTokenFn = getIdToken; token = ''; await relogin(); }
+  // pb149: een aanvraag die het sluiten van de pagina overleeft (keepalive), zonder op het antwoord te wachten. Alleen als je al ingelogd bent.
+  function beacon(path, body) {
+    if (!token) return false;
+    try { _fetch(BASE + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: token }, body: JSON.stringify(body) }).catch(() => {}); return true; } catch (_) { return false; }
+  }
   function logout() { token = ''; idTokenFn = null; RT.close(); }
   const rec = (pb, id) => '/api/collections/' + pb + '/records/' + encodeURIComponent(id);
 
@@ -709,5 +714,5 @@ export function createPB(env) {
   }
 
   return { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove,
-    deleteField, Timestamp, runTransaction, login, logout, setToken: (t) => { token = t; }, api: (method, path, body) => rawFetch(method, path, body), PBError, _rt: RT, _autoId: autoId, _adapters: ADAPTERS };
+    deleteField, Timestamp, runTransaction, login, logout, setToken: (t) => { token = t; }, api: (method, path, body) => rawFetch(method, path, body), beacon, PBError, _rt: RT, _autoId: autoId, _adapters: ADAPTERS };
 }

@@ -5,7 +5,7 @@
    De vertaling naar PocketBase staat in js/pb.js. Inloggen blijft Firebase Auth; pbLogin() wisselt het Firebase-token om voor een PocketBase-sessie. */
 
 import * as FS from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { createPB } from './pb.js?v=1.2.9';
+import { createPB } from './pb.js?v=1.2.10';
 
 // het adres van je PocketBase (via Tailscale Funnel)
 const PB_URL = 'https://infinitum-db.tail15ab2e.ts.net';
@@ -37,6 +37,8 @@ export function pbLogout() { if (pb) pb.logout(); }
 export async function pbDeleteAccount() { if (!pb) return null; return pb.api('POST', '/api/delete-account', { confirm: 'delete' }); }
 // v0.1: een route op de PocketBase-server aanroepen (alleen in PocketBase-modus; bijv. /api/admin-streak voor moderators)
 export async function pbCall(path, body) { if (!pb) throw new Error('Geen PocketBase.'); return pb.api('POST', path, body); }
+// pb149: zelfde, maar ook bij het sluiten van de pagina (keepalive, zonder antwoord). Geeft false als het niet kon.
+export function pbBeacon(path, body) { return pb ? pb.beacon(path, body) : false; }
 export function setBackend(name) {
   const u = new URL(location.href); if (name === 'firestore') u.searchParams.set('backend', 'firestore'); else u.searchParams.delete('backend');
   location.href = u.toString();

@@ -359,6 +359,13 @@ export function createLastfm(X) {
     if (SP.linked && !SP.off && st.state !== 'playing' && now - (POKE.last.get(S.me.uid) || 0) >= 15000) poke(S.me.uid);
   }
   setInterval(pokeTick, 4000);
+  // pb149: Infinitum gaat dicht terwijl dit apparaat (desktopapp of extensie) je muziekstatus zette? Dan laat de server de Spotify-koppeling
+  // meteen overnemen (of je status wissen als Spotify niets speelt), in plaats van na ruim 5 minuten. Alleen als die status nog van dit apparaat is.
+  addEventListener('pagehide', () => {
+    const a = st.last, cur = S.profile?.activity;
+    if (!a || !S.me || !SP.linked || SP.off || !X.pbBeacon || cur?.src === 'sp') return;
+    X.pbBeacon('/api/spotify', { action: 'bye', t: a.t, a: a.a });
+  });
   async function spStatus() {
     try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false }); }
     catch { SP.loaded = true; SP.off = true; }
