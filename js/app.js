@@ -5555,7 +5555,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -5573,7 +5573,7 @@ const SPARK_SECS = [
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
-const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result')) || (f === 'map' && ntIsMap(n));
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n));
 
 const notifDoc = (uid, type, title, text) => ({
   uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
@@ -5911,7 +5911,7 @@ function buildModPanel() {
   parts.spam = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Spam' }, buildSpamPanel());
   tabBar.append(...MOD_TABS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', onclick: () => show(id) }, h('span', { html: ic }), h('span', { text: title }))));
   // de resterende tijd van time-outs bijwerken zolang deze pagina openstaat
-  clearInterval(MODV.tick); MODV.tick = setInterval(() => { if (MODV.top === paintTop && document.contains(statsEl)) paintTop(); else clearInterval(MODV.tick); }, 30000);
+  clearInterval(MODV.tick); MODV.tick = setInterval(() => { if (MODV.top === paintTop && document.contains(statsEl)) { paintTop(); RPT.paint?.(); } else clearInterval(MODV.tick); }, 30000);
   paint();
   show(MOD_TABS.some(t => t[0] === MODV.tab) ? MODV.tab : 'reports');
   return h('div', { class: 'mod-page' },
@@ -6084,7 +6084,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -10974,7 +10974,8 @@ const RPT_PLANS = { investigate: 'Ik ga dit onderzoeken', watch: 'In de gaten ho
   timeout: 'Time-out geven', ban: 'Ban geven', none: 'Geen actie nodig' };
 const RPT_OUTCOMES = { action: 'Er is actie ondernomen', none: 'Geen overtreding gevonden', evidence: 'Onvoldoende bewijs', dup: 'Al eerder afgehandeld' };
 const RPT_STATUS = { open: 'Open', review: 'In behandeling', done: 'Afgehandeld' };
-const RPT = { open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false, acted: {}, view: 'open' };   // pb159: acted = wat je in stap 2 deed
+const RPT_BEFORE = 20, RPT_AFTER = 10, RPT_TAKEOVER_MS = 30 * 60000;   // pb160: berichtgeschiedenis bij een melding, en na 30 minuten overnemen
+const RPT = { ctxOpen: new Set(), open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false, acted: {}, view: 'open' };   // pb159: acted = wat je in stap 2 deed
 
 async function blockUser(uid, name) {
   try {
@@ -11037,8 +11038,11 @@ function renderBlockList() {
 function msgCtx(m) {
   const c = S.chat, list = Object.values(c.byId || {}).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
   const i = list.findIndex(x => x.id === m.id);
-  const before = list.slice(Math.max(0, i - 3), Math.max(0, i)).map(x => ({ n: String(PROF[x.uid]?.username || x.name || 'Onbekend').slice(0, 20), t: snippet(x.invite ? '✉️ Serveruitnodiging' : x.text, 200) }));
+  // pb160: tot 20 berichten ervoor en 10 erna (moderators zien er standaard 3 en klikken op Meer bekijken)
+  const one = (x) => ({ n: String(PROF[x.uid]?.username || x.name || 'Onbekend').slice(0, 20), t: snippet(x.invite ? '✉️ Serveruitnodiging' : x.image && !x.text ? '[foto]' : x.text, 200) });
+  const before = list.slice(Math.max(0, i - RPT_BEFORE), Math.max(0, i)).map(one), after = i < 0 ? [] : list.slice(i + 1, i + 1 + RPT_AFTER).map(one);
   const ctx = { kind: c.type, mid: String(m.id), text: String(m.invite ? '✉️ Serveruitnodiging' : m.text || '').slice(0, 500), img: m.image ? (safeMedia(m.image.url) || '').slice(0, 500) : '', at: m.createdAt?.toMillis?.() || Date.now(), before };
+  if (after.length) ctx.after = after;
   if (c.type === 'dm') ctx.chatId = String(c.id);
   else { const s = serverInfo(c.id); ctx.sid = String(c.id); ctx.sname = String(s?.name || '').slice(0, 40); ctx.cid = String(c.cid || GENERAL); ctx.cname = String(chanById(s, c.cid)?.name || 'algemeen').slice(0, 40); }
   return ctx;
@@ -11067,7 +11071,12 @@ function openReportDialog({ type, uid, name, ctx }) {
       const data = { type, reporterUid: S.me.uid, reporterName: String(S.profile?.username || 'Onbekend').slice(0, 20), targetUid: uid, targetName: name,
         reasons, note: note.value.trim().slice(0, 300), status: 'open', createdAt: serverTimestamp() };
       if (type === 'message') data.ctx = ctx;
-      await setDoc(doc(db, 'reports', id), data);
+      try { await setDoc(doc(db, 'reports', id), data); }
+      catch (e) {   // pb160: een server van voor pb160 accepteert maar 3 berichten ervoor en niets erna: dan zo versturen
+        if (type !== 'message' || !/kloppen niet/.test(String(e?.message))) throw e;
+        const { after, ...rest } = ctx; data.ctx = { ...rest, before: (ctx.before || []).slice(-3) };
+        await setDoc(doc(db, 'reports', id), data);
+      }
       if (blockCb.checked) await blockUser(uid, name);
       closeDialog();
       toast('Bedankt, je melding is verstuurd naar de moderators. De gemelde persoon ziet niet dat jij dit was.');
@@ -11078,7 +11087,7 @@ function openReportDialog({ type, uid, name, ctx }) {
   };
   const quote = type === 'message' ? h('div', { class: 'rpt-quote' }, h('small', { text: `Bericht van ${name}` }), h('p', { text: ctx.img && isMediaText(ctx.text) ? ctx.text : snippet(ctx.text, 240) })) : null;
   openDialog(h('h3', { text: type === 'message' ? 'Bericht melden' : `${name} melden` }),
-    h('p', { class: 'sub', text: 'Alleen moderators zien je melding. De gemelde persoon hoort nooit dat jij het was.' + (type === 'message' ? ' Het bericht en de berichten ervoor worden meegestuurd, zodat moderators kunnen zien wat er speelde.' : '') }),
+    h('p', { class: 'sub', text: 'Alleen moderators zien je melding. De gemelde persoon hoort nooit dat jij het was.' + (type === 'message' ? ' Het bericht en tot 20 berichten ervoor en 10 erna worden meegestuurd, zodat moderators kunnen zien wat er speelde.' : '') }),
     quote, h('label', { class: 'lbl', text: 'Reden (maximaal 3)' }), h('div', { class: 'mod-reasons' }, boxes),
     h('label', { class: 'lbl', text: 'Toelichting' }), note,
     h('label', { class: 'up-check' }, blockCb, h('span', { text: `${name} ook blokkeren` })), err,
@@ -11125,6 +11134,7 @@ async function rptUpdate(r, upd, note) {
 const myName = () => String(S.profile?.username || 'Moderator').slice(0, 20);
 async function rptReact(r, plan, text) {
   const upd = { noteCount: (r.noteCount || 0) + 1 };
+  if (rptLockedForMe(r)) plan = '';   // pb160: een ander heeft de melding: alleen reageren, geen plan
   if (plan) { upd.plan = plan; upd.planBy = myName(); }
   if (r.status === 'open') { upd.status = 'review'; upd.reviewBy = myName(); }
   await rptUpdate(r, upd, { text, plan });
@@ -11144,12 +11154,69 @@ function rptEvidence(r, compact) {
   const c = r.ctx || {};
   if (r.type !== 'message') return null;
   const where = c.kind === 'dm' ? 'Direct bericht' : c.kind === 'server' ? `Server ${c.sname || ''} · #${c.cname || 'algemeen'}` : '';
-  return h('div', { class: 'rpt-ev' },
-    h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
-    ...(compact ? [] : (Array.isArray(c.before) ? c.before : []).map(b => h('p', { class: 'rpt-before' }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || '')))),
-    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
-    c.img && safeMedia(c.img) ? h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' }) : null,
-    c.kind === 'dm' && !compact ? h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' }) : null);
+  // pb160: standaard de 3 berichten ervoor; Meer bekijken toont alles wat is meegestuurd (tot 20 ervoor en 10 erna)
+  const before = Array.isArray(c.before) ? c.before : [], after = Array.isArray(c.after) ? c.after : [];
+  const line = (b, cls) => h('p', { class: cls }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || ''));
+  const box = h('div', { class: 'rpt-ev' });
+  const paint = () => {
+    const open = RPT.ctxOpen.has(r.id), shown = open ? before : before.slice(-3);
+    const hidden = before.length - shown.length + (open ? 0 : after.length);
+    box.replaceChildren(
+      h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
+      ...(open && before.length > 3 ? [h('small', { class: 'rpt-sep', text: `${before.length} berichten ervoor` })] : []),
+      ...shown.map(b => line(b, 'rpt-before')),
+      h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
+      ...(c.img && safeMedia(c.img) ? [h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' })] : []),
+      ...(open && after.length ? [h('small', { class: 'rpt-sep', text: 'Daarna' }), ...after.map(b => line(b, 'rpt-before rpt-after'))] : []),
+      ...(before.length > 3 || after.length ? [h('button', { class: 'linkish rpt-more', type: 'button', text: open ? 'Minder bekijken' : `Meer bekijken (${hidden} bericht${hidden === 1 ? '' : 'en'})`,
+        onclick: () => { if (open) RPT.ctxOpen.delete(r.id); else RPT.ctxOpen.add(r.id); paint(); } })] : []),
+      ...(c.kind === 'dm' && !compact ? [h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' })] : []));
+  };
+  paint();
+  return box;
+}
+
+/* pb160: één moderator tegelijk. Wie een melding oppakt heeft hem (reviewUid); anderen kunnen alleen reageren of vragen om hem over te nemen.
+   Gebeurt er 30 minuten na die vraag niets, dan mag de vrager hem zonder toestemming overnemen (de server controleert dit ook). */
+const rptMs = (v) => v?.toMillis?.() ?? (v ? Date.parse(String(v).replace(' ', 'T')) || 0 : 0);
+const rptHolder = (r) => r.status === 'review' ? String(r.reviewUid || '') : '';
+const rptLockedForMe = (r) => !!rptHolder(r) && rptHolder(r) !== S.me.uid;
+async function rptTakeover(r, action, btn) {
+  if (action === 'force' && !confirm(`Deze melding overnemen van ${r.reviewBy || 'de andere moderator'}? Die krijgt daar een melding van.`)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await pbCall('/api/report-takeover', { id: r.id, action });
+    if (res?.nid) pushPing({ type: 'inbox', nid: res.nid });
+    const now = { toMillis: () => Date.now() }, loc = RPT.open.find(x => x.id === r.id) || r, none = { takeoverUid: '', takeoverName: '', takeoverAt: null };
+    if (action === 'ask') Object.assign(loc, { takeoverUid: S.me.uid, takeoverName: myName(), takeoverAt: now });
+    else if (action === 'refuse') Object.assign(loc, none, { reviewAt: now });
+    else Object.assign(loc, { reviewUid: loc.takeoverUid, reviewBy: loc.takeoverName, reviewAt: now }, none);
+    toast({ ask: `Gevraagd. ${r.reviewBy || 'De moderator'} krijgt een melding.`, refuse: 'Je gaat zelf verder met deze melding.', accept: 'De melding is overgedragen.', force: 'Je hebt de melding overgenomen.' }[action]);
+    RPT.paint?.(true); MODV.top?.();
+  } catch (e) { toast(fbErr(e)); if (btn) btn.disabled = false; }
+}
+function rptLockBox(r) {
+  const holder = rptHolder(r);
+  if (!holder || !spaPb()) return null;
+  const btn = (text, cls, action) => { const b = h('button', { class: cls + ' sm', type: 'button', text }); b.onclick = () => rptTakeover(r, action, b); return b; };
+  if (holder === S.me.uid) {
+    if (!r.takeoverUid) return null;
+    return h('div', { class: 'rpt-lock ask' }, h('span', { class: 'rpt-lock-ic', html: I.user }),
+      h('span', { class: 'item-text' }, h('b', { text: `${r.takeoverName || 'Een moderator'} wil deze melding overnemen` }),
+        h('small', { text: 'Geef hem vrij, of ga zelf verder. Doe je 30 minuten niets, dan mag die moderator hem overnemen.' })),
+      h('div', { class: 'rpt-lock-acts' }, btn(`Geef aan ${r.takeoverName || 'moderator'}`, 'btn-ok', 'accept'), btn('Ik ga zelf verder', 'ghost', 'refuse')));
+  }
+  const at = rptMs(r.takeoverAt), left = at + RPT_TAKEOVER_MS - Date.now(), quiet = rptMs(r.reviewAt) <= at;
+  let sub, act = null;
+  if (r.takeoverUid === S.me.uid) {
+    if (left > 0) sub = `Je vroeg om hem over te nemen. Gebeurt er niets, dan kun je hem over ${Math.max(1, Math.ceil(left / 60000))} min zelf overnemen.`;
+    else if (quiet) { sub = 'Er is 30 minuten na je vraag niets met de melding gebeurd. Je mag hem nu overnemen.'; act = btn('Nu overnemen', 'btn-ok', 'force'); }
+    else { sub = `${r.reviewBy || 'De moderator'} is na je vraag nog met de melding bezig geweest.`; act = btn('Opnieuw vragen', 'ghost', 'ask'); }
+  } else if (r.takeoverUid) sub = `${r.takeoverName || 'Een andere moderator'} heeft al gevraagd om hem over te nemen.`;
+  else { sub = 'Je kunt reageren, maar niet afhandelen. Wil je hem zelf doen? Vraag om hem over te nemen.'; act = btn('Vragen om over te nemen', 'ghost', 'ask'); }
+  return h('div', { class: 'rpt-lock' }, h('span', { class: 'rpt-lock-ic', html: I.lock }),
+    h('span', { class: 'item-text' }, h('b', { text: `In behandeling bij ${r.reviewBy || 'een andere moderator'}` }), h('small', { text: sub })),
+    act ? h('div', { class: 'rpt-lock-acts' }, act) : null);
 }
 
 async function openRptFlow(r) {
@@ -11233,7 +11300,7 @@ async function openRptFlow(r) {
           const text = planNote.value.trim().slice(0, 500), plan = planSel.value;
           if (text) await rptReact(r, plan, text);
           else await rptUpdate(r, { status: 'review', reviewBy: myName(), ...(plan ? { plan, planBy: myName() } : {}) });
-          r.status = 'review'; took = { by: 'jou', plan };
+          r.status = 'review'; r.reviewUid = S.me.uid; took = { by: 'jou', plan };
         }
         step = 2;
       } else if (step === 2) {
@@ -11288,9 +11355,11 @@ function rptCard(r) {
     try { await rptReact(r, sel.value, text); ta.value = ''; } catch (e) { toast(fbErr(e)); }
     send.disabled = false;
   };
+  const locked = !done && rptLockedForMe(r);
+  if (locked) sel.hidden = true;
   const acts = done
     ? [h('button', { class: 'ghost sm', type: 'button', text: 'Heropenen', onclick: () => rptUpdate(r, { status: 'open', handledAt: deleteField(), handledBy: deleteField(), handledByName: deleteField(), outcome: deleteField(), outcomeNote: deleteField() }).catch(e => toast(fbErr(e))) })]
-    : [h('button', { class: 'btn-ok sm', type: 'button', text: `Stap ${step}: ${RPT_STEPS[step - 1]}`, onclick: () => openRptFlow(r) })];
+    : locked ? [] : [h('button', { class: 'btn-ok sm', type: 'button', text: `Stap ${step}: ${RPT_STEPS[step - 1]}`, onclick: () => openRptFlow(r) })];
   return h('div', { class: 'upg-card rpt-card' + (done ? ' is-done' : '') },
     h('div', { class: 'upg-top' },
       avatar(r.targetUid, r.targetName, 44, true),
@@ -11299,12 +11368,13 @@ function rptCard(r) {
         h('small', { text: `Gemeld door ${r.reporterName || 'onbekend'} · ${fmtWhen(r.createdAt)} · user-ID ${r.targetUid}` })),
       h('span', { class: 'rpt-st ' + r.status, text: RPT_STATUS[r.status] || r.status })),
     rptStepper(step),
+    done ? null : rptLockBox(r),
     h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
     r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null,
     rptEvidence(r, true),
-    r.plan || r.reviewBy || done ? h('p', { class: 'rpt-plan' },
+    r.plan || (r.reviewBy && !locked) || done ? h('p', { class: 'rpt-plan' },
       done ? `Afgehandeld door ${r.handledByName || 'moderator'}: ${RPT_OUTCOMES[r.outcome] || ''}${r.outcomeNote ? ' — ' + r.outcomeNote : ''}`
-        : [r.reviewBy ? `In behandeling bij ${r.reviewBy}. ` : '', r.plan ? `Plan (${r.planBy || 'moderator'}): ${RPT_PLANS[r.plan] || r.plan}` : ''].join('')) : null,
+        : [r.reviewBy && !locked ? `In behandeling bij ${r.reviewBy}. ` : '', r.plan ? `Plan (${r.planBy || 'moderator'}): ${RPT_PLANS[r.plan] || r.plan}` : ''].join('')) : null,
     h('div', { class: 'rpt-acts' }, ...acts,
       h('button', { class: 'linkish', type: 'button', text: open ? 'Reacties verbergen' : `Reacties van moderators${r.noteCount ? ` (${r.noteCount})` : ''}`,
         onclick: () => { if (open) { RPT.expanded.delete(r.id); rptNotes(r.id, false); } else { RPT.expanded.add(r.id); rptNotes(r.id, true); } RPT.paint?.(true); } })),
