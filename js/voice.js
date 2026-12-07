@@ -18,7 +18,7 @@ import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
-import { dockSet } from './dock.js?v=2.0.2b';
+import { dockSet } from './dock.js?v=2.0.8';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
@@ -30,7 +30,7 @@ import {
 } from './db.js?v=1.0.19';
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
-const BEAT_MS = 40000;         // hartslag
+const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
 const GATHER_MS = 3500;
 const LOST_MS = 9000;
 const CONNECT_MS = 25000;      // zo lang wachten op een verbinding met één deelnemer
@@ -118,6 +118,11 @@ export function createVoice(X) {
   // één momentopname van wie er in een kanaal zit verwerken (uit een realtime-gebeurtenis, of uit het vangnet hieronder)
   function onRoster(k, snap) {
     const old = state.roster.get(k) || new Map(), next = new Map(), now = Date.now();
+    // pb154: "hoe oud is een hartslag" meten we met de klok van de server (de nieuwste hartslag in het kanaal), niet met de klok van dit apparaat:
+    // liep die een paar minuten voor, dan leek iedereen al lang weg (en werd zijn plek zelfs opgeruimd)
+    let newest = 0;
+    for (const d of snap.docs) { const t = d.data({ serverTimestamps: 'estimate' }).at?.toMillis?.(); if (t > newest) newest = t; }
+    const ref = newest || now;
     for (const d of snap.docs) {
       const v = d.data({ serverTimestamps: 'estimate' }), at = v.at?.toMillis?.() || now, prev = old.get(d.id);
       next.set(d.id, {
@@ -125,11 +130,11 @@ export function createVoice(X) {
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
         dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
         // v0.34: een document dat al lang niet meer is bijgewerkt (achtergebleven na een crash) telt meteen niet meer mee, ook niet de eerste 100 s na het laden
-        at, seen: prev && prev.at === at ? prev.seen : (!prev && now - at > STALE_MS + 60000 ? at : now), joined: prev ? prev.joined : at
+        at, seen: prev && prev.at === at ? prev.seen : (!prev && ref - at > STALE_MS + 60000 ? now - (ref - at) : now), joined: prev ? prev.joined : at
       });
     }
     // v0.34: een document dat > 6 minuten niet is bijgewerkt is achtergebleven; de regels laten iedere kijker dat opruimen (de server doet het ook)
-    for (const d of snap.docs) { const t = d.data().at?.toMillis?.(); if (t && now - t > 6 * 60000 && !d.metadata.hasPendingWrites) deleteDoc(d.ref).catch(() => {}); }
+    for (const d of snap.docs) { const t = d.data().at?.toMillis?.(); if (t && ref - t > 6 * 60000 && !d.metadata.hasPendingWrites) deleteDoc(d.ref).catch(() => {}); }
     const first = !state.roster.has(k), me = S.me?.uid;
     state.roster.set(k, next);
     const cur = state.cur;
@@ -204,19 +209,35 @@ export function createVoice(X) {
     return fx.stream;
   }
 
+  /* ---------- pb154: een klok die niet wordt afgeremd ----------
+     Staat het venster op de achtergrond of achter een ander venster (bijv. tijdens een game), dan remt de browser setInterval af tot hooguit één keer per
+     minuut, en soms nog minder. Dan kwam de hartslag te laat: de anderen zagen je wegvallen (na 100 s) en de server haalde je uit het kanaal (na 110 s).
+     Een timer in een (kleine) worker wordt niet afgeremd; die stuurt de pagina een tik en de pagina doet daarop het werk. Kan dat niet, dan gewoon setInterval. */
+  function ticker(ms, fn) {
+    try {
+      const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms | 0});`], { type: 'text/javascript' }));
+      const w = new Worker(url); URL.revokeObjectURL(url);
+      w.onmessage = () => { try { fn(); } catch (e) { console.error(e); } };
+      return () => w.terminate();
+    } catch { const iv = setInterval(fn, ms); return () => clearInterval(iv); }
+  }
+
   /* ---------- verbinding bewaken (v0.34) ---------- */
   // Firestore wacht bij verlies van internet gewoon af (de schrijfopdracht komt dan nooit terug), dus een mislukte hartslag zie je alleen als
   // de laatste gelukte hartslag te oud is. Is die ouder dan het moment waarop de server je weghaalt, dan zit je daar al niet meer in.
   async function beat(c) {
-    if (state.cur !== c || c.closing) return;
-    if (Date.now() - c.lastBeat > STALE_MS + 20000) { lostConnection(c); return; }
+    if (state.cur !== c || c.closing || c.beating) return;
+    // pb154: niet meer meteen weg als de laatste hartslag oud is (dat kwam meestal doordat de browser de timer afremde): eerst gewoon proberen.
+    // Bestaat je plek in het kanaal nog, dan loopt alles door; is hij weg, dan zegt de server dat (not-found) en ga je eruit.
+    c.beating = true;
     try {
       await updateDoc(doc(presCol(c.sid, c.cid), S.me.uid), { at: serverTimestamp() });
-      c.lastBeat = Date.now(); refreshToken(c);
+      c.lastBeat = Date.now(); c.beatFails = 0; refreshToken(c);
     } catch (e) {
       const code = String(e?.code || '');
       if (code.includes('permission-denied') || code.includes('not-found')) leave('Je zit niet meer in het spraakkanaal.', true);
-    }
+      else if ((c.beatFails = (c.beatFails || 0) + 1) >= 6 && Date.now() - c.lastBeat > STALE_MS + 20000) lostConnection(c);   // echt al minuten geen verbinding
+    } finally { c.beating = false; }
   }
   function lostConnection(c) {
     if (state.cur !== c || c.closing) return;
@@ -239,8 +260,9 @@ export function createVoice(X) {
   // internet weg: na 20 s zonder verbinding ga je uit het kanaal; terug online na te lange tijd: meteen controleren
   let offT = 0;
   addEventListener('offline', () => { clearTimeout(offT); offT = setTimeout(() => { const c = state.cur; if (c && !navigator.onLine) lostConnection(c); }, 20000); });
-  addEventListener('online', () => { clearTimeout(offT); const c = state.cur; if (c && c.status === 'connected') { if (Date.now() - c.lastBeat > STALE_MS + 20000) lostConnection(c); else beat(c); } });
-  document.addEventListener('visibilitychange', () => { const c = state.cur; if (c && !document.hidden && c.status === 'connected' && Date.now() - c.lastBeat > STALE_MS + 20000) lostConnection(c); });
+  addEventListener('online', () => { clearTimeout(offT); const c = state.cur; if (c && c.status === 'connected') beat(c); });
+  // pb154: terug naar het venster: meteen een hartslag (en het lijstje bijwerken) in plaats van je eruit te zetten als de vorige lang geleden was
+  document.addEventListener('visibilitychange', () => { const c = state.cur; if (c && !document.hidden && c.status === 'connected') { beat(c); if (POLL_ON) { c.lastPoll = 0; pollNow(c); } } });
 
   /* ---------- deelnemen en verlaten ---------- */
   async function join(sid, cid, meta = {}) {
@@ -283,7 +305,7 @@ export function createVoice(X) {
       applyTracks(c);
       c.lvl = setInterval(() => levelTick(c), 140);
       if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox (pb146: of Serato DJ) open staat
-      c.hb = setInterval(() => beat(c), BEAT_MS);
+      c.hb = ticker(BEAT_MS, () => beat(c));   // pb154: niet afgeremd op de achtergrond
       c.unsubTo = onSnapshot(query(sigCol(sid, cid), where('to', '==', me)), snap => {
         c.sigStamp = Date.now();
         for (const ch of snap.docChanges()) if (ch.type !== 'removed') onOffer(c, ch.doc);
@@ -292,7 +314,7 @@ export function createVoice(X) {
         c.sigStamp = Date.now();
         for (const ch of snap.docChanges()) { if (ch.type === 'removed') onSigRemoved(c, ch.doc.id); else onAnswer(c, ch.doc); }
       }, () => {});
-      if (POLL_ON) c.poll = setInterval(() => pollNow(c), POLL_FAST_MS);
+      if (POLL_ON) c.poll = ticker(POLL_FAST_MS, () => pollNow(c));
       applyWatch(); paintCard(); emit(); reconcile();
       // v0.34: het join-geluid hoor je pas als je echt verbonden bent: met de eerste deelnemer die al in het kanaal zat zodra die verbinding staat (zie
       // peerConnected); zit er niemand, dan meteen nu (je bent dan al volledig verbonden).
@@ -327,7 +349,7 @@ export function createVoice(X) {
   }
   function cleanup(c) {
     if (state.cur === c) state.cur = null;
-    clearInterval(c.hb); clearInterval(c.lvl); clearInterval(c.poll); clearTimeout(c.joinT);
+    c.hb?.(); c.poll?.(); clearInterval(c.lvl); clearTimeout(c.joinT);
     c.unsubTo?.(); c.unsubFrom?.();
     for (const uid of [...c.peers.keys()]) dropPeer(c, uid);
     try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
