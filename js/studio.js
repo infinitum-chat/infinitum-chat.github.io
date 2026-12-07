@@ -1714,7 +1714,8 @@ export function createStudio(D) {
         const blob = await toBlob(strip(P));
         const url = URL.createObjectURL(blob);
         const old = pvUrl; pvUrl = url;
-        pvBox.replaceChildren(o.preview(artOf(url)));
+        const pv = o.preview(artOf(url));
+        if (pvBox.firstChild !== pv || pvBox.childNodes.length !== 1) pvBox.replaceChildren(pv);   // pb156: dezelfde weergave blijft staan (een iframe laadt anders opnieuw)
         if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);
       } catch { /* het voorbeeld is niet belangrijk genoeg voor een melding */ }
     }
