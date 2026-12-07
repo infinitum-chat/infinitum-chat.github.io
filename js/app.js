@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.2b';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.0.6';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+import { createStudio } from './studio.js?v=2.0.7';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -8513,10 +8513,11 @@ const ART_URL = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]{1,60}\/image\/up
 const ART_LOCAL = /^blob:https?:\/\/[A-Za-z0-9.:\[\]_-]+\/[A-Za-z0-9-]{8,64}$/;
 // per plek: [breedte, hoogte] van het tekenvlak, en of de tekening de plek vult (fill) of bedekt (cover, bijsnijden mag)
 const ART_SLOT = {
-  pt: { w: 360, h: 480, t: 'Achtergrond van je profiel' }, ban: { w: 600, h: 200, t: 'Banner' }, sch: { w: 960, h: 600, t: 'Achtergrond van de app' },
-  bd: { w: 256, h: 256, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 480, h: 160, t: 'Achtergrond van je chatwolkjes' },
-  ms: { w: 600, h: 180, t: 'Achtergrond van je muziekkaartje' }, sa: { w: 600, h: 120, t: 'Achtergrond van je chat in de chatlijst' },
-  sb: { w: 64, h: 64, t: 'Icoon van je Sparks-badge', fill: true, over: true, px: true }
+  // pb153: 2x zo veel pixels als eerst, zodat je fijn kunt tekenen (oude tekeningen en concepten houden hun eigen maat)
+  pt: { w: 720, h: 960, t: 'Achtergrond van je profiel' }, ban: { w: 1200, h: 400, t: 'Banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
+  bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 320, t: 'Achtergrond van je chatwolkjes' },
+  ms: { w: 1200, h: 360, t: 'Achtergrond van je muziekkaartje' }, sa: { w: 1200, h: 240, t: 'Achtergrond van je chat in de chatlijst' },
+  sb: { w: 128, h: 128, t: 'Icoon van je Sparks-badge', fill: true, over: true }
 };
 const ART_MEMO = new WeakMap();
 function artClean(v) {
@@ -8560,11 +8561,12 @@ const TY_PLEK = { profile_theme: ['links', 'midden', 'rechts'], music_skin: ['li
 const TY_CLS = ['ty-f', 'ty-r', 'ty-b', ...TY_FX.map(x => 'ty-' + x)];
 const TY_VARS = ['--ty-f', '--ty-c', '--ty-r', '--ty-bw', '--ty-bc'];
 // d = effect-data; acc = kleur die past als er geen effectkleur is gekozen
-function tyClean(d, acc) {
+function tyClean(d, acc, cat) {
   if (!d || typeof d !== 'object') return null;
+  const el = cat ? elClean(cat, d.el) : null;   // pb153: opmaak per onderdeel
   const font = TY_FONTS[d.lettertype] || '', fx = TY_FX.includes(d.teksteffect) ? d.teksteffect : 'geen';
   const r = d.hoeken === undefined ? null : Math.round(fxNum(d.hoeken, 0, 24, 12)), bw = d.randdikte === undefined ? null : Math.round(fxNum(d.randdikte, 0, 4, 1));
-  const t = { font, fx, c: fxHex(d.effectkleur, acc || '#ffffff'), r, bw, bc: fxHex(d.randkleur, acc || '#ffffff'), plek: typeof d.plek === 'string' ? d.plek : '' };
+  const t = { font, fx, c: fxHex(d.effectkleur, acc || '#ffffff'), r, bw, bc: fxHex(d.randkleur, acc || '#ffffff'), plek: typeof d.plek === 'string' ? d.plek : '', cat, el };
   return font || fx !== 'geen' || r !== null || bw ? t : { ...t, none: true };
 }
 // verloop = de tekst zelf in een verloop (alleen op de titels die dat kunnen: zie styles.css); `noGrad` voor plekken waar dat niet kan
@@ -8572,6 +8574,7 @@ function tyApply(el, t, noGrad) {
   if (!el) return el;
   el.classList.remove(...TY_CLS);
   for (const k of TY_VARS) el.style.removeProperty(k);
+  tyEl(el, t?.cat, t?.el);   // pb153
   if (!t || t.none) return el;
   const st = el.style;
   if (t.font) { el.classList.add('ty-f'); st.setProperty('--ty-f', t.font); }
@@ -8579,6 +8582,117 @@ function tyApply(el, t, noGrad) {
   if (t.r !== null) { el.classList.add('ty-r'); st.setProperty('--ty-r', t.r + 'px'); }
   if (t.bw) { el.classList.add('ty-b'); st.setProperty('--ty-bw', t.bw + 'px'); st.setProperty('--ty-bc', t.bc); }
   return el;
+}
+
+/* ---------- pb153: elk onderdeel van een item los opmaken ----------
+   Effect-data el = { onderdeel: { eigenschap: waarde } }. Welke onderdelen er zijn, staat per categorie in EL_DEF: [id, naam, soort, selectors (, selectors
+   in het voorbeeld)]; de soort bepaalt welke eigenschappen kunnen (EL_KIND). tyEl zet één klasse op het item en schrijft de regels (alleen gecontroleerde
+   kleuren, getallen en keuzes) in één <style>; zo blijven ze staan als de app de kinderen opnieuw tekent. Dezelfde lijsten staan in creator53.js (server). */
+const EL_AN = ['geen', 'puls', 'zweven', 'draaien', 'wiebelen', 'knipperen', 'stuiteren'];
+const EL_FX = ['geen', 'gloed', 'schaduw', 'omlijning'];
+const EL_P = {
+  uit: ['bool', 'Verbergen'], kl: ['color', 'Kleur'], kl2: ['color', 'Tweede kleur (verloop in de tekst)'], bg: ['color', 'Achtergrond'], bg2: ['color', 'Tweede achtergrondkleur (verloop)'],
+  lt: ['font', 'Lettertype'], dk: ['bool', 'Dik'], sc: ['bool', 'Schuin'], la: ['num', 'Letterafstand', -2, 10, 1, ' px'],
+  fx: ['enum', 'Effect', EL_FX], fc: ['color', 'Kleur van het effect'], hk: ['num', 'Ronde hoeken', 0, 60, 1, ' px'], rd: ['num', 'Rand', 0, 8, 1, ' px'], rk: ['color', 'Randkleur'],
+  op: ['num', 'Dekking', 10, 100, 5, '%'], gr: ['num', 'Grootte', 40, 250, 5, '%'], x: ['num', 'Naar links / rechts', -150, 150, 1, ' px'], y: ['num', 'Omhoog / omlaag', -150, 150, 1, ' px'],
+  dr: ['num', 'Draaien', -180, 180, 1, '°'], an: ['enum', 'Animatie', EL_AN], as: ['num', 'Snelheid van de animatie', 0.5, 10, 0.5, ' s']
+};
+const EL_KIND = {
+  txt: ['uit', 'kl', 'kl2', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'op', 'gr', 'x', 'y', 'dr', 'an', 'as'],
+  box: ['uit', 'bg', 'bg2', 'kl', 'hk', 'rd', 'rk', 'fx', 'fc', 'op', 'gr', 'x', 'y', 'dr', 'an', 'as'],
+  both: ['uit', 'bg', 'bg2', 'kl', 'lt', 'dk', 'sc', 'la', 'hk', 'rd', 'rk', 'fx', 'fc', 'op', 'gr', 'x', 'y', 'dr', 'an', 'as'],
+  root: ['bg', 'bg2', 'hk', 'rd', 'rk', 'fx', 'fc', 'op', 'an', 'as'],
+  rtxt: ['kl', 'lt', 'dk', 'sc', 'la', 'fx', 'fc']
+};
+const EL_DEF = {
+  profile_theme: [['kaart', 'Kaart', 'root', ['']], ['banner', 'Banner', 'box', ['.pf-banner', '.pt-mini-ban']], ['avatar', 'Avatar', 'box', ['.pf-row > .avatar', '.pt-mini-av']],
+    ['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], ['status', 'Status', 'txt', ['.pf-state', '.pt-mini-txt > small']], ['bio', 'Bio', 'txt', ['.pf-bio']],
+    ['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], ['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], ['badges', 'Badges en links', 'box', ['.pf-sec .chips > *', '.pt-mini-chip + .pt-mini-chip']],
+    ['knoppen', 'Knoppen', 'both', ['.dlg-actions button']]],
+  site_theme: [['zijbalk', 'Zijbalk', 'box', ['.sidebar'], ['.sch-side']], ['kopbalk', 'Kopbalk', 'both', ['.topbar', '.chat-head'], ['.sch-top']],
+    ['mijn', 'Jouw berichten', 'both', ['.msg.mine .bubble'], ['.sch-msg.mine > span']], ['ander', 'Berichten van anderen', 'both', ['.msg:not(.mine) .bubble'], ['.sch-msg:not(.mine) > span']],
+    ['invoer', 'Typvak', 'both', ['.composer .box'], ['.sch-inp']], ['knoppen', 'Knoppen', 'both', ['.glow', '.btn-ok'], ['.sch-btn']], ['tabs', 'Tabbladen', 'box', ['#tabs .tab'], []]],
+  profile_border: [['ring', 'Ring', 'box', ['::after']], ['foto', 'Avatar', 'box', ['> *']]],
+  chat_bubble: [['wolk', 'Wolkje', 'root', ['']], ['tekst', 'Tekst', 'rtxt', ['']], ['links', 'Links', 'txt', ['a']], ['bewerkt', '(bewerkt)', 'txt', ['.edited']]],
+  music_skin: [['kaart', 'Kaart', 'root', ['']], ['hoes', 'Hoes', 'box', ['.pf-art']], ['titel', 'Titel', 'txt', ['.pf-track-t > b']], ['artiest', 'Artiest', 'txt', ['.pf-track-t > small']],
+    ['balk', 'Balk', 'box', ['.pf-bar']], ['voortgang', 'Voortgang', 'box', ['.pf-bar > i']], ['tijd', 'Tijd', 'txt', ['.pf-times']], ['equalizer', 'Equalizer', 'box', ['.ms-eq']], ['knop', 'Knop', 'box', ['.pf-go']]],
+  sidebar_anim: [['rij', 'Je chat', 'root', ['']], ['avatar', 'Avatar', 'box', ['.avatar']], ['naam', 'Naam', 'txt', ['.item-text > b']], ['bericht', 'Laatste bericht', 'txt', ['.item-text > small']]],
+  sparks_badge: [['badge', 'Badge', 'root', ['']], ['icoon', 'Icoon', 'box', ['.bd-ic']], ['naam', 'Naam', 'txt', ['> b']], ['saldo', 'Saldo', 'txt', ['> small']]]
+};
+// de schone el van de effect-data (alleen bekende onderdelen en eigenschappen met geldige waarden), of null
+function elClean(cat, raw) {
+  const defs = EL_DEF[cat];
+  if (!defs || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const [id, , kind] of defs) {
+    const s = raw[id]; if (!s || typeof s !== 'object') continue;
+    const o = {};
+    for (const k of EL_KIND[kind]) {
+      const v = s[k], p = EL_P[k]; if (v === undefined || v === null || v === '') continue;
+      if (p[0] === 'bool') { if (v === true) o[k] = true; }
+      else if (p[0] === 'color') { const c = fxHex(v, ''); if (c) o[k] = c; }
+      else if (p[0] === 'font') { if (TY_FONTS[v]) o[k] = v; }
+      else if (p[0] === 'enum') { if (p[2].includes(v) && v !== 'geen') o[k] = v; }
+      else if (typeof v === 'number' && isFinite(v) && v >= p[2] && v <= p[3]) o[k] = Math.round(v / p[4]) * p[4];
+    }
+    if (Object.keys(o).length) out[id] = o;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// de CSS-regels voor één onderdeel (s is al schoon)
+function elDecl(kind, s) {
+  if (s.uit) return ['display:none'];
+  const d = [], txt = kind === 'txt' || kind === 'rtxt' || kind === 'both', boxy = kind !== 'txt' && kind !== 'rtxt', c = s.fc || s.kl || '#ffffff';
+  if (s.bg) d.push('background:' + (s.bg2 ? `linear-gradient(135deg, ${s.bg}, ${s.bg2})` : s.bg));
+  if (s.kl && s.kl2 && txt && !s.bg) d.push(`background:linear-gradient(90deg, ${s.kl}, ${s.kl2})`, '-webkit-background-clip:text', 'background-clip:text', 'color:transparent', '-webkit-text-fill-color:transparent');
+  else if (s.kl) d.push('color:' + s.kl, '-webkit-text-fill-color:' + s.kl);
+  if (s.lt && TY_FONTS[s.lt]) d.push('font-family:' + TY_FONTS[s.lt]);
+  if (s.dk) d.push('font-weight:800');
+  if (s.sc) d.push('font-style:italic');
+  if (s.la !== undefined) d.push(`letter-spacing:${s.la}px`);
+  if (s.fx === 'gloed') d.push(boxy ? `box-shadow:0 0 16px ${c}` : `text-shadow:0 0 6px ${c}, 0 0 14px ${c}`);
+  if (s.fx === 'schaduw') d.push(boxy ? `box-shadow:0 8px 22px -6px ${c}` : `text-shadow:2px 2px 0 ${c}, 3px 4px 8px rgb(0 0 0 / .35)`);
+  if (s.fx === 'omlijning') { if (boxy) d.push(`outline:2px solid ${c}`, 'outline-offset:2px'); else d.push(`-webkit-text-stroke:1px ${c}`, 'paint-order:stroke fill'); }
+  if (s.hk !== undefined) d.push(`border-radius:${s.hk}px`);
+  if (s.rd !== undefined) d.push(s.rd ? `border:${s.rd}px solid ${s.rk || 'currentColor'}` : 'border:0');
+  else if (s.rk) d.push('border-color:' + s.rk);
+  if (s.op !== undefined) d.push('opacity:' + s.op / 100);
+  if (s.gr !== undefined) d.push('scale:' + s.gr / 100);
+  if (s.x !== undefined || s.y !== undefined) d.push(`translate:${s.x || 0}px ${s.y || 0}px`);
+  if (s.dr !== undefined) d.push(`rotate:${s.dr}deg`);
+  return d;
+}
+function elCss(cls, cat, el, html) {
+  const root = html ? 'html.' + cls : '.' + cls, out = [];
+  const sel = (base, x) => x === '' ? base : x.startsWith('::') ? base + x : base + ' ' + x;
+  for (const [id, , kind, live, mini] of EL_DEF[cat]) {
+    const s = el[id]; if (!s) continue;
+    const list = html || !mini ? live : mini;
+    if (!list.length) continue;
+    const d = elDecl(kind, s);
+    if (d.length) out.push(list.map(x => sel(root, x)).join(', ') + ' { ' + d.map(x => x + ' !important').join('; ') + ' }');
+    if (s.an && !s.uit) {   // bewegen: niet in de prestatiemodus en niet bij "minder beweging"
+      const mroot = html ? `html.${cls}:not([data-perf="1"])` : `html:not([data-perf="1"]) .${cls}`;
+      out.push(`@media (prefers-reduced-motion: no-preference) { ${list.map(x => sel(mroot, x)).join(', ')} { animation: ty-an-${s.an} ${s.as || 3}s ${s.an === 'draaien' ? 'linear' : 'ease-in-out'} infinite !important } }`);
+    }
+  }
+  return out.join('\n');
+}
+const TYEL = new Map();
+let TYEL_N = 0;
+function tyEl(root, cat, el) {
+  if (!root?.classList) return;
+  for (const c of [...root.classList]) if (c.startsWith('tyel-')) root.classList.remove(c);
+  if (!el || !EL_DEF[cat]) return;
+  const html = root === document.documentElement, key = cat + (html ? '!' : '') + JSON.stringify(el);
+  let cls = TYEL.get(key);
+  if (!cls) {
+    let st = document.getElementById('tyElCss');
+    if (!st || TYEL.size > 1500) { st?.remove(); TYEL.clear(); st = h('style', { id: 'tyElCss' }); document.head.append(st); }   // (de editor maakt er veel bij het schuiven)
+    cls = 'tyel-' + (++TYEL_N); TYEL.set(key, cls);
+    st.append(document.createTextNode(elCss(cls, cat, el, html) + '\n'));
+  }
+  root.classList.add(cls);
 }
 
 /* ---------- stap 10: profielthema's ----------
@@ -8597,7 +8711,7 @@ function ptClean(d) {
   return { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, bg1, text, muted: fxMix(text, fxMix(bg1, bg2, .5), .32), accent, light,
     pattern: PT_PATTERNS.includes(d.patroon) ? d.patroon : 'geen', banner: ban1 ? `linear-gradient(135deg, ${ban1}, ${ban2})` : '',
     art: artClean(d.art), art2: artClean(d.art2),   // pb125: eigen tekeningen (achtergrond en banner)
-    ty: tyClean(d, accent), plek: TY_PLEK.profile_theme.includes(d.plek) ? d.plek : 'links' };   // pb152: opmaak
+    ty: tyClean(d, accent, 'profile_theme'), plek: TY_PLEK.profile_theme.includes(d.plek) ? d.plek : 'links' };   // pb152: opmaak
 }
 const ptOf = (prof) => ptClean(prof?.cosmetics?.profile_theme?.data);
 // het thema op een element zetten (de profielkaart in de dialoog, of de mini-kaart in de shop); de kinderen erven de kleuren via de CSS-variabelen
@@ -8667,7 +8781,7 @@ function schClean(d) {
     '--g1': g1, '--g2': p, '--g3': g3, '--on-p': onP,
     '--panel': `rgb(${fxRgbStr(panel)} / ${perf ? .95 : light ? .76 : .74})`, '--sf-rgb': fxRgbStr(panel), '--bg-rgb': fxRgbStr(deep),
     '--line': `rgb(${tx} / ${light ? .15 : .1})`, '--soft': `rgb(${tx} / .06)`, '--soft-h': `rgb(${tx} / .12)`,
-    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1, ...schTy(d) }, art: artClean(d.art) };
+    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1, ...schTy(d) }, art: artClean(d.art), el: elClean('site_theme', d.el) };
 }
 // pb152: lettertype en hoeken van de hele app (alleen als ze gekozen zijn)
 function schTy(d) {
@@ -8684,6 +8798,7 @@ function applyScheme() {
   const t = BACKEND === 'pocketbase' && SCH.uid && (!S.me || SCH.uid === S.me.uid) ? schClean(SCH.data) : null;
   for (const k of SCH_VARS) r.style.removeProperty(k);
   schArt(t?.art || null);
+  tyEl(r, 'site_theme', t?.el || null);   // pb153
   if (!t) { delete r.dataset.scheme; return null; }
   for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
   r.dataset.scheme = '1';
@@ -8720,6 +8835,7 @@ function schMini(data, big) {
   for (const [k, v] of Object.entries(t.vars)) el.style.setProperty(k, v);
   el.classList.toggle('light', t.light);
   artSet(el, 'sch', t.art);
+  tyEl(el, 'site_theme', t.el);   // pb153
   return el;
 }
 
@@ -8739,7 +8855,7 @@ function bdClean(d) {
   const r = !cols.length ? null : {
     cols, c1: cols[0], width: fxNum(d.dikte, 1, 6, 2.5), glow: Math.round(fxNum(d.gloed, 0, 12, 0)),
     anim: BD_ANIM.includes(d.animatie) ? d.animatie : 'geen', speed: fxNum(d.snelheid, 2, 20, 4),
-    ring: d.kleuren && cols.length > 2 ? 'conic' : 'linear', art: artClean(d.art) };
+    ring: d.kleuren && cols.length > 2 ? 'conic' : 'linear', art: artClean(d.art), el: elClean('profile_border', d.el) };
   BD_MEMO.set(d, r);
   return r;
 }
@@ -8751,6 +8867,7 @@ function avBorder(el, uid, data) {
   if (data === undefined && BD_FIX.has(el)) data = BD_FIX.get(el);
   const b = bdClean(data !== undefined ? data : uid ? PROF[uid]?.cosmetics?.profile_border?.data : null);
   if (!b || b.art) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt']) el.style.removeProperty(k); } }
+  tyEl(el, 'profile_border', b?.el || null);   // pb153
   artSet(el, 'bd', b?.art || null);   // pb125: een getekende rand ligt over de avatar (in plaats van de gekleurde ring)
   if (!b || b.art) return;
   const size = parseFloat(el.style.getPropertyValue('--s')) || 40;
@@ -8784,7 +8901,7 @@ function cbClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (CB_MEMO.has(d)) return CB_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)), art: artClean(d.art), ty: tyClean(d, fxHex(d.kleur2, c1)) } : null;
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), angle: Math.round(fxNum(d.hoek, 0, 360, 135)), art: artClean(d.art), ty: tyClean(d, fxHex(d.kleur2, c1), 'chat_bubble') } : null;
   CB_MEMO.set(d, r);
   return r;
 }
@@ -8841,7 +8958,7 @@ function msClean(d) {
     const accent = fxEnsure(fxHex(d.accent, text), bgs, 3, text);
     r = { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, text, muted: fxEnsure(fxMix(text, mid, .38), bgs, 4.5, text), accent,
       border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true, art: artClean(d.art),
-      ty: { ...tyClean(d, accent), bc: fxHex(d.rand, fxMix(accent, mid, .45)) }, plek: d.plek === 'rechts' ? 'rechts' : 'links' };   // pb152: opmaak (rand in de randkleur) en plek van de hoes
+      ty: { ...tyClean(d, accent, 'music_skin'), bc: fxHex(d.rand, fxMix(accent, mid, .45)) }, plek: d.plek === 'rechts' ? 'rechts' : 'links' };   // pb152: opmaak (rand in de randkleur) en plek van de hoes
   }
   MS_MEMO.set(d, r);
   return r;
@@ -8903,7 +9020,7 @@ function saClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (SA_MEMO.has(d)) return SA_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 && SA_TYPES.includes(d.type) ? { type: d.type, c1, c2: fxHex(d.kleur2, ''), speed: fxNum(d.snelheid, 1, 10, 3), art: artClean(d.art), ty: tyClean(d, c1) } : null;
+  const r = c1 && SA_TYPES.includes(d.type) ? { type: d.type, c1, c2: fxHex(d.kleur2, ''), speed: fxNum(d.snelheid, 1, 10, 3), art: artClean(d.art), ty: tyClean(d, c1, 'sidebar_anim') } : null;
   SA_MEMO.set(d, r);
   return r;
 }
@@ -8965,7 +9082,7 @@ function sbClean(d) {
   if (!d || typeof d !== 'object') return null;
   if (SB_MEMO.has(d)) return SB_MEMO.get(d);
   const c1 = fxHex(d.kleur, '');
-  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true, art: artClean(d.art), ty: tyClean(d, c1), plek: d.plek === 'rechts' ? 'rechts' : 'links' } : null;
+  const r = c1 ? { c1, c2: fxHex(d.kleur2, c1), shine: d.glans === true, art: artClean(d.art), ty: tyClean(d, c1, 'sparks_badge'), plek: d.plek === 'rechts' ? 'rechts' : 'links' } : null;
   SB_MEMO.set(d, r);
   return r;
 }
@@ -9089,6 +9206,7 @@ const ED_SCHEMA = {
     chat_bubble: [S, F, ...X(TY_FX.filter(x => x !== 'verloop')), R, ...B], music_skin: [S, F, ...X(TY_FX), R, B[0], P('music_skin', 'Plek van de hoes')],
     sidebar_anim: [S, F, ...X(TY_FX)], sparks_badge: [S, F, ...X(TY_FX), R, ...B, P('sparks_badge', 'Plek van het icoon')] };
   for (const [c, l] of Object.entries(add)) ED_SCHEMA[c].push(...l);
+  for (const c of Object.keys(ED_SCHEMA)) ED_SCHEMA[c].push(['el', 'el', 'Onderdelen']);   // pb153: elk onderdeel los opmaken
 }
 // pb125: waar een tekening kan komen per categorie: [veld in de effect-data, plek in ART_SLOT]
 const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: [['art', 'sch']], profile_border: [['art', 'bd']], chat_bubble: [['art', 'cb']],
@@ -9107,6 +9225,7 @@ function crData(cat, v) {
     else if (t === 'color2') { if (v[k]) out[k] = v[k]; }
     else if (t === 'font') { if (v[k] && v[k] !== 'standaard') out[k] = v[k]; }   // pb152
     else if (t === 'sec') continue;
+    else if (t === 'el') { const c = elClean(cat, v.el); if (c) out.el = c; }   // pb153
     else if (v[k] !== undefined && v[k] !== '') out[k] = v[k];
   }
   for (const [k] of CR_SLOTS[cat] || []) if (v[k]) out[k] = v[k];   // pb125: de tekening(en)
@@ -9124,6 +9243,7 @@ function crFrom(cat, d) {
     else if (t === 'font') v[k] = TY_FONT_KEYS.includes(d[k]) ? d[k] : 'standaard';
     else if (t === 'enum') v[k] = a.includes(d[k]) ? d[k] : a[0];
     else if (t === 'bool') v[k] = d[k] === true;
+    else if (t === 'el') v.el = elClean(cat, d.el) || {};   // pb153
   }
   for (const [k] of CR_SLOTS[cat] || []) { const a = artClean(d[k]); if (a && ART_URL.test(a.u)) v[k] = { ...a }; }   // pb125: een eerder geüploade tekening
   return v;
@@ -9453,6 +9573,7 @@ function crCtrls(E, on) {
       cb.addEventListener('change', () => { E.v[k] = cb.checked; on(); });
       return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), h('small', { text: a || '' })), cb, h('i'));
     }
+    if (t === 'el') return crEl(E, on);   // pb153
     if (t === 'ring') {
       const list = h('div', { class: 'cr-ring' });
       const draw = () => list.replaceChildren(...E.v.kleuren.map((c, i) => h('span', { class: 'cr-ring-it' }, colorIn(c, (x) => { E.v.kleuren[i] = x; on(); }),
@@ -9467,6 +9588,61 @@ function crCtrls(E, on) {
   const draw = () => { rows = []; box.replaceChildren(...ED_SCHEMA[E.cat].map(ctrl)); };
   draw();
   return { box, draw };
+}
+// pb153: het paneel Onderdelen: kies een onderdeel en zet per eigenschap iets aan (uit = zoals het ontwerp het al doet)
+const EL_START = { la: 0, hk: 12, rd: 2, op: 100, gr: 100, x: 0, y: 0, dr: 0, as: 3 };
+function crEl(E, on) {
+  const defs = EL_DEF[E.cat]; if (!defs) return null;
+  if (!E.v.el || typeof E.v.el !== 'object') E.v.el = {};
+  if (!defs.some(d => d[0] === E.elSel)) E.elSel = defs[0][0];
+  const chips = h('div', { class: 'cr-chips cr-el-list', role: 'group', 'aria-label': 'Onderdelen' }), props = h('div', { class: 'cr-el-props' });
+  const cur = () => E.v.el[E.elSel] || {};
+  const set = (k, v) => {
+    const s = { ...cur() };
+    if (v === undefined) delete s[k]; else s[k] = v;
+    if (Object.keys(s).length) E.v.el[E.elSel] = s; else delete E.v.el[E.elSel];
+    drawChips(); if (reset) reset.disabled = !E.v.el[E.elSel]; on();
+  };
+  let reset = null;
+  const drawChips = () => chips.replaceChildren(...defs.map(([id, label]) => h('button', { class: 'shop-chip' + (id === E.elSel ? ' on' : '') + (E.v.el[id] ? ' cr-el-set' : ''), type: 'button',
+    'aria-pressed': String(id === E.elSel), title: E.v.el[id] ? label + ' (aangepast)' : label, text: label, onclick: () => { E.elSel = id; drawChips(); drawProps(); } })));
+  const prop = (k) => {
+    const [t, label, a, b, step, unit] = EL_P[k], s = cur();
+    if (t === 'bool') {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = s[k] === true;
+      cb.addEventListener('change', () => { set(k, cb.checked || undefined); if (k === 'uit') drawProps(); });
+      return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label })), cb, h('i'));
+    }
+    if (t === 'color') {
+      const cb = h('input', { type: 'checkbox', 'aria-label': label + ' aan' }); cb.checked = !!s[k];
+      const ci = h('input', { type: 'color', class: 'cr-col', value: s[k] || E.v.accent || E.v.kleur || '#7c5cff', 'aria-label': label });
+      ci.addEventListener('input', () => { cb.checked = true; set(k, ci.value); });
+      cb.addEventListener('change', () => set(k, cb.checked ? ci.value : undefined));
+      return crRow(label, h('span', { class: 'cr-opt' }, cb, ci));
+    }
+    if (t === 'num') {
+      const has = s[k] !== undefined, cb = h('input', { type: 'checkbox', 'aria-label': label + ' aan' }); cb.checked = has;
+      const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: has ? s[k] : EL_START[k], 'aria-label': label });
+      const show = () => { out.textContent = cb.checked ? String(+inp.value).replace('.', ',') + unit : 'standaard'; inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); inp.classList.toggle('off', !cb.checked); };
+      inp.addEventListener('input', () => { cb.checked = true; show(); set(k, +inp.value); });
+      cb.addEventListener('change', () => { show(); set(k, cb.checked ? +inp.value : undefined); }); show();
+      return crRow(label, h('span', { class: 'cr-opt rg' }, cb, inp), out);
+    }
+    const list = t === 'font' ? TY_FONT_KEYS : a, now = s[k] || (t === 'font' ? 'standaard' : 'geen');
+    return crRow(label, h('div', { class: 'cr-chips' }, ...list.map(x => h('button', { class: 'shop-chip' + (now === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
+      style: t === 'font' && TY_FONTS[x] ? 'font-family:' + TY_FONTS[x] : null,
+      onclick: (ev) => { ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); set(k, x === 'standaard' || x === 'geen' ? undefined : x); } }))));
+  };
+  const drawProps = () => {
+    const def = defs.find(d => d[0] === E.elSel), s = cur();
+    const keys = s.uit ? ['uit'] : EL_KIND[def[2]];
+    props.replaceChildren(...keys.map(prop), reset = h('button', { class: 'ghost sm cr-el-reset', type: 'button', text: def[1] + ' herstellen', disabled: !E.v.el[E.elSel],
+      onclick: () => { delete E.v.el[E.elSel]; drawChips(); drawProps(); on(); } }));
+  };
+  drawChips(); drawProps();
+  return h('div', { class: 'cr-el' }, h('h4', { class: 'cr-sec', text: 'Onderdelen' }),
+    h('small', { class: 'cr-hint', text: 'Kies een onderdeel en pas het los aan: kleur, lettertype, grootte, plek, draaien, animatie en meer. Wat uit staat, blijft zoals de rest van je ontwerp.' }),
+    chips, props);
 }
 function crStudio(E0, paint) {
   CR.close?.();
@@ -9569,7 +9745,7 @@ function crStudio(E0, paint) {
       catch { keepOld.add(k); toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.'); }
     }
     if (me !== E || cur !== k || ended) return;
-    stus[k] = studio().open({ mount: body, extra: fxBox, tool: 'obj', title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(8192 / S2.w)),
+    stus[k] = studio().open({ mount: body, extra: fxBox, tool: 'obj', title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(12288 / S2.w)),
       kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',
       guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
       onEscape: () => { if (popOpen) closePop(); },
