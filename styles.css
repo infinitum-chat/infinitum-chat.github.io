@@ -3812,6 +3812,30 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .stu-tpl > summary::-webkit-details-marker { display: none; }
 .stu-tpl > summary::after { content: '▾'; color: #9aa1c7; } .stu-tpl[open] > summary::after { content: '▴'; }
 .stu-tpls { display: flex; flex-wrap: wrap; gap: 5px; }
+/* pb152: onderdelen (vormen, tekst, stickers, foto's) met handgrepen */
+.stu-wrap[data-tool="obj"] { cursor: default; }
+.stu-obox { position: absolute; pointer-events: none; outline: calc(1.5px / var(--z, 1)) solid #22d3ee; transform-origin: 50% 50%; }
+.stu-obox[hidden] { display: none; }
+.stu-oh { position: absolute; width: calc(12px / var(--z, 1)); height: calc(12px / var(--z, 1)); margin: calc(-6px / var(--z, 1)) 0 0 calc(-6px / var(--z, 1));
+  border: calc(1.5px / var(--z, 1)) solid #fff; border-radius: 50%; background: #7c5cff; pointer-events: auto; box-sizing: border-box; touch-action: none; }
+.stu-oh.nw { left: 0; top: 0; cursor: nwse-resize; } .stu-oh.n { left: 50%; top: 0; cursor: ns-resize; } .stu-oh.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.stu-oh.e { left: 100%; top: 50%; cursor: ew-resize; } .stu-oh.se { left: 100%; top: 100%; cursor: nwse-resize; } .stu-oh.s { left: 50%; top: 100%; cursor: ns-resize; }
+.stu-oh.sw { left: 0; top: 100%; cursor: nesw-resize; } .stu-oh.w { left: 0; top: 50%; cursor: ew-resize; }
+.stu-oh.rot { left: 50%; top: calc(-26px / var(--z, 1)); background: #22d3ee; cursor: grab; }
+.stu-oh.rot::after { content: ''; position: absolute; left: 50%; top: 100%; width: calc(1.5px / var(--z, 1)); height: calc(14px / var(--z, 1)); background: #22d3ee; transform: translateX(-50%); }
+@media (pointer: coarse) { .stu-oh { width: calc(20px / var(--z, 1)); height: calc(20px / var(--z, 1)); margin: calc(-10px / var(--z, 1)) 0 0 calc(-10px / var(--z, 1)); } }
+.stu-addrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.stu-addrow .ghost { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; } .stu-addrow svg { width: 16px; height: 16px; }
+.stu-shape.on span { filter: none; }
+.stu-objp[hidden] { display: none; }
+.stu-objh { display: flex; flex-direction: column; gap: 6px; }
+.stu-orow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .stu-orow > span { color: #9aa1c7; min-width: 42px; }
+.stu-orow .stu-o { flex: 1; min-width: 150px; } .stu-orow .stu-o > span:empty { display: none; }
+.stu-sw.sm { width: 34px; height: 28px; }
+.stu-anims.seg .shop-chip { padding: 4px 9px; }
+.stu-lay-t { flex: none; font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(124, 92, 255, .25); color: #c9cdf0; }
+.stu-conv { align-self: flex-start; font-size: 12px; color: #9aa1c7; }
+.stu-extra { display: contents; }
 @media (max-width: 800px) {
   .stu { grid-template-columns: minmax(0, 1fr); }
   .stu-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(200px, 1fr) minmax(0, 32vh); }
@@ -4005,3 +4029,39 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
   .cb-side { width: auto; }
   .cb-inline.has-video .cb-side .cb-tiles { flex-direction: row; justify-content: center; }
 }
+
+/* ---------- pb152: opmaak uit de Sparks-editor (lettertype, tekst-effect, hoeken, rand, plek) ----------
+   tyApply (app.js) zet de klassen en variabelen; text-shadow erft, dus het effect geldt voor alle tekst in het element. */
+.ty-f { --font: var(--ty-f); font-family: var(--ty-f); }
+.ty-gloed { text-shadow: 0 0 6px var(--ty-c), 0 0 14px color-mix(in srgb, var(--ty-c) 60%, transparent); }
+.ty-schaduw { text-shadow: 1px 2px 0 color-mix(in srgb, var(--ty-c) 85%, transparent), 2px 4px 8px rgb(0 0 0 / .35); }
+.ty-omlijning { text-shadow: -1px -1px 0 var(--ty-c), 1px -1px 0 var(--ty-c), -1px 1px 0 var(--ty-c), 1px 1px 0 var(--ty-c), 0 0 2px var(--ty-c); }
+.ty-verloop :is(.pf-row ~ h3, .pt-mini-txt b, .pf-track-t > b, .sb-badge > b, .item-text > b) {
+  background: linear-gradient(100deg, currentColor 10%, var(--ty-c) 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.ty-r { border-radius: var(--ty-r) !important; }
+.ty-b { border: var(--ty-bw) solid var(--ty-bc) !important; }
+.ty-r > .fx-art { border-radius: inherit; }
+/* plek van je avatar op het profiel */
+.pt-av-midden .pf-row { justify-content: center; margin-left: 0; }
+.pt-av-midden .pf-row .pf-edit { position: absolute; right: 0; bottom: 0; }
+.pt-av-midden .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: center; }
+.pt-av-rechts .pf-row { flex-direction: row-reverse; margin: -44px 16px 12px 0; }
+.pt-av-rechts .pf-row .pf-edit { margin: 0 auto 6px 16px; }
+.pt-av-rechts .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: right; }
+.pt-av-midden .pt-mini-av { align-self: center; } .pt-av-midden .pt-mini-txt { align-items: center; text-align: center; }
+.pt-av-rechts .pt-mini-av { align-self: flex-end; } .pt-av-rechts .pt-mini-txt { align-items: flex-end; text-align: right; }
+/* plek van de hoes en van het badge-icoon */
+.ms-hoes-rechts > .pf-art { order: 3; }
+.ms-hoes-rechts > .pf-go { order: 4; }
+.sb-ic-rechts > .bd-ic { order: 3; }
+/* de editor: kopje en de schuif die je eerst aanzet */
+.cr-sec { margin: 10px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cr-f > .cr-opt.rg { grid-column: 2; display: flex; min-width: 0; }
+.cr-opt.rg .vol-range { flex: 1; min-width: 0; }
+.cr-opt.rg .vol-range.off { opacity: .45; }
+/* pb152: sjabloon kiezen (tweede vraag in de pop-up van de Sparks-editor) */
+.crs-tpl-pv { display: grid; min-width: 0; }
+.crs-tpl.leeg .crs-tpl-pv { opacity: .75; }
+.crs-pop-h > b { flex: 1; text-align: center; }
+.crs-tpl:disabled { cursor: progress; opacity: .7; }
+.pt-mini-av { position: relative; z-index: 1; }   /* pb152: boven een getekende banner (die is zelf ook "positioned") */

@@ -70,10 +70,14 @@ export function createStudio(D) {
     play: ic('<path d="M7 4l13 8-13 8z"/>'),
     pause: ic('<path d="M7 4v16M17 4v16"/>'),
     swap: ic('<path d="M7 4L3 8l4 4"/><path d="M3 8h12a4 4 0 0 1 4 4"/><path d="M17 20l4-4-4-4"/><path d="M21 16H9a4 4 0 0 1-4-4"/>'),
-    clear: ic('<path d="M5 5l14 14"/><rect x="3" y="3" width="18" height="18" rx="2"/>')
+    clear: ic('<path d="M5 5l14 14"/><rect x="3" y="3" width="18" height="18" rx="2"/>'),
+    obj: ic('<path d="M5 3l13 7.5-5.6 1.6L9.6 18z"/><path d="M13 13l5 5"/>'),
+    center: ic('<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="8" y="8" width="8" height="8" rx="1"/>'),
+    sticker: ic('<path d="M20 12a8 8 0 1 1-8-8h3l5 5z"/><path d="M15 4v5h5"/><path d="M9 14s1 1.5 3 1.5 3-1.5 3-1.5M9.5 10h.01M14.5 10h.01"/>'),
+    brush: ic('<path d="M9.5 14.5L19 5a2.1 2.1 0 0 1 3 3l-9.5 9.5"/><path d="M7 15c-2 0-3 1.5-3 3.5 0 .8-.5 1.5-1 2 3 0 7-1 7-4.5a2 2 0 0 0-3-1z"/>')
   };
   const TOOLS = [
-    ['pen', 'Penseel', 'B'], ['eraser', 'Gum', 'E'], ['spray', 'Spuitbus', 'S'], ['fill', 'Emmer (vullen)', 'G'], ['pick', 'Pipet (kleur pakken)', 'I'],
+    ['obj', 'Onderdelen kiezen, verslepen, groter maken en draaien', 'A'], ['pen', 'Penseel', 'B'], ['eraser', 'Gum', 'E'], ['spray', 'Spuitbus', 'S'], ['fill', 'Emmer (vullen)', 'G'], ['pick', 'Pipet (kleur pakken)', 'I'],
     ['line', 'Lijn', 'L'], ['rect', 'Rechthoek', 'R'], ['oval', 'Ovaal', 'O'], ['grad', 'Verloop', 'U'], ['text', 'Tekst', 'T'], ['stamp', 'Vormen en stickers', 'K'],
     ['sel', 'Selecteren', 'M'], ['move', 'Verplaatsen', 'V']
   ];
@@ -120,8 +124,10 @@ export function createStudio(D) {
     return { w, h: hh, px: !!px, grid: 0, layers: [newLayer('Laag 1')], frames: [{ cells: new Map() }], fps: 8, a: 'geen', s: 4 };
   }
   function copyProject(P) {
-    return { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(l => ({ anim: 'geen', as: 3, ...l })),
+    const Q = { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(l => ({ anim: 'geen', as: 3, ...l, obj: l.obj ? { ...l.obj } : undefined, _c: undefined })),
       frames: P.frames.map(f => ({ cells: new Map([...f.cells].map(([k, c]) => [k, clone(c)])) })) };
+    objSync(Q);
+    return Q;
   }
   // een bestaand plaatje (een strook met f frames) als project: één laag, elk frame een stuk van de strook
   async function fromImage(url, w, hh, f, extra) {
@@ -145,9 +151,10 @@ export function createStudio(D) {
   const toBlob = (c) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Het plaatje maken lukte niet.')), 'image/png'));
   // pb126: een project bewaren (concepten, IndexedDB) en terugzetten; lege vlakken worden niet bewaard
   async function serialize(P) {
-    const frames = [];
-    for (const f of P.frames) { const cells = {}; for (const [k, c] of f.cells) if (!blank(c)) cells[k] = await toBlob(c); frames.push(cells); }
-    return { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(l => ({ ...l })), frames };
+    const frames = [], objs = new Set(P.layers.filter(l => l.obj).map(l => l.id)), imgs = {};
+    for (const f of P.frames) { const cells = {}; for (const [k, c] of f.cells) if (!objs.has(k) && !blank(c)) cells[k] = await toBlob(c); frames.push(cells); }
+    for (const l of P.layers) if (l.obj && l._img) imgs[l.id] = await toBlob(l._img);   // pb152: de foto van een onderdeel
+    return { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(({ _c, _img, ...l }) => ({ ...l, obj: l.obj ? { ...l.obj } : undefined })), frames, imgs };
   }
   async function deserialize(o) {
     const P = { w: o.w, h: o.h, px: !!o.px, grid: o.grid || 0, fps: o.fps || 8, a: o.a || 'geen', s: o.s || 4, layers: (o.layers || []).map(l => ({ anim: 'geen', as: 3, ...l })), frames: [] };
@@ -160,6 +167,13 @@ export function createStudio(D) {
       P.frames.push({ cells: m });
     }
     if (!P.frames.length) P.frames = [{ cells: new Map() }];
+    for (const l of P.layers) {
+      if (!l.obj) continue;
+      const b = o.imgs?.[l.id];
+      if (b) { try { const bmp = await createImageBitmap(b); const c = mkCanvas(bmp.width, bmp.height); c.getContext('2d').drawImage(bmp, 0, 0); bmp.close?.(); l._img = c; } catch {} }
+      if (l.obj.t === 'foto' && !l._img) { delete l.obj; continue; }   // de foto is kwijt: dan een gewone (lege) laag
+    }
+    objSync(P);
     return P;
   }
 
@@ -283,6 +297,133 @@ export function createStudio(D) {
     x.lineWidth = 1.6 * 24 / (W - 2 * m) * Math.max(1, W / 32); x.strokeStyle = mixHex(c2, '#000000', .45); x.stroke(shapePath(id)); x.restore();
   }, 'glans']);
 
+  /* ---------- pb152: onderdelen (zoals in Canva) ----------
+     Een laag kan een onderdeel zijn in plaats van een tekening: een vorm, tekst, sticker (emoji) of foto, met een plek, maat en draaiing (obj).
+     Je kunt het steeds blijven aanpassen (kleur, verloop, rand, lettertype, effect, draaien); de laag wordt dan opnieuw getekend en staat in elk frame
+     hetzelfde. De animatie van de laag laat het onderdeel bewegen. obj = { t: 'vorm'|'tekst'|'sticker'|'foto', x, y, w, h, r (graden), fh, fv (spiegelen),
+     f1, f2 (verloop, '' = geen), fa (richting), sc, sw (rand), rad (hoeken, %), fx ('geen'|'schaduw'|'gloed'|'omlijning'), fxc, vorm, txt, font, bold, ital, al, emoji }.
+     Een foto zit (als canvas) in laag._img; het getekende onderdeel in laag._c. */
+  const OBJ_SHAPES = [['rect', 'Rechthoek', 'M2 4h20v16H2z'], ['oval', 'Ovaal', 'M12 4a10 8 0 1 0 .01 0z'], ...SHAPES.filter(x => x[0] !== 'emoji' && x[0] !== 'cirkel')];
+  const OBJ_FX = [['geen', 'Geen'], ['schaduw', 'Schaduw'], ['gloed', 'Gloed'], ['omlijning', 'Omlijning']];
+  const OBJ_T = { vorm: 'Vorm', tekst: 'Tekst', sticker: 'Sticker', foto: 'Foto' };
+  const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  const STICKERS = ['⭐', '✨', '💖', '🔥', '🌙', '☀️', '🌈', '⚡', '🎵', '👑', '💎', '🌸', '🍀', '🦋', '🐱', '🎮', '👾', '🚀', '🍕', '😎'];
+  function objName(o) {
+    if (o.t === 'tekst') return 'Tekst: ' + ((o.txt || '').split('\n')[0].slice(0, 18) || '…');
+    if (o.t === 'vorm') return 'Vorm: ' + ((OBJ_SHAPES.find(x => x[0] === o.vorm) || [])[1] || o.vorm);
+    if (o.t === 'sticker') return 'Sticker ' + (o.emoji || '');
+    return 'Foto';
+  }
+  // een nieuw onderdeel; d = eigen waarden (bij rel: plek en maat als deel van het vlak, 0-1)
+  function objNew(t, W, H, d) {
+    const m = Math.min(W, H);
+    const o = { t, x: 0, y: 0, w: m * .4, h: m * .4, r: 0, fh: false, fv: false, f1: '#7c5cff', f2: '', fa: 135, sc: '#ffffff', sw: 0, rad: 0, fx: 'geen', fxc: '#000000',
+      vorm: 'rect', txt: 'Jouw tekst', font: FONTS[0][1], bold: true, ital: false, al: 'center', emoji: '⭐' };
+    if (t === 'tekst') { o.w = W * .7; o.h = Math.min(H * .22, o.w * .28); o.f1 = '#ffffff'; }
+    if (t === 'sticker') { o.w = o.h = m * .32; }
+    if (t === 'vorm') { o.w = m * .5; o.h = m * .36; }
+    const e = { ...(d || {}) };
+    if (e.rel) { for (const [k, s] of [['x', W], ['y', H], ['w', W], ['h', H]]) if (typeof e[k] === 'number') e[k] *= s; delete e.rel; }
+    if (e.sq) { e.h = e.w * (e.sq === true ? 1 : e.sq); delete e.sq; }   // vierkant (of met deze verhouding), gerekend vanaf de breedte
+    delete e.anim; delete e.as; delete e.name;
+    Object.assign(o, e);
+    if (t === 'tekst' && !d?.keepW) { fitText(o); if (o.w > W * .92) { const k = W * .92 / o.w; o.w *= k; o.h *= k; } }
+    delete o.keepW;
+    if (d?.x === undefined) o.x = (W - o.w) / 2;
+    if (d?.y === undefined) o.y = (H - o.h) / 2;
+    return o;
+  }
+  // tekst: het vak even breed maken als de tekst (de hoogte bepaalt de lettergrootte); het midden blijft staan
+  const measureX = mkCanvas(1, 1).getContext('2d');
+  function fitText(o) {
+    const lines = String(o.txt || '').split('\n'), n = Math.max(1, lines.length), fs = Math.max(4, o.h / (n * 1.18));
+    measureX.font = `${o.ital ? 'italic ' : ''}${o.bold ? 700 : 400} ${fs}px ${o.font || FONTS[0][1]}`;
+    const nw = Math.max(fs, Math.max(1, ...lines.map(t => measureX.measureText(t).width)) * 1.04), cx = o.x + o.w / 2;
+    o.w = nw; o.x = cx - nw / 2;
+  }
+  function objFill(x, o, w, hh) {
+    if (!o.f2) return o.f1;
+    const a = (o.fa ?? 135) * Math.PI / 180, dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * hh / 2;
+    const g = x.createLinearGradient(-dx, -dy, dx, dy); g.addColorStop(0, o.f1); g.addColorStop(1, o.f2); return g;
+  }
+  const rrPath = (w, hh, rad) => { const p = new Path2D(), r = Math.max(0, Math.min(w, hh) / 2 * (rad || 0) / 100), a = -w / 2, b = -hh / 2;
+    if (!r) { p.rect(a, b, w, hh); return p; }
+    p.moveTo(a + r, b); p.arcTo(a + w, b, a + w, b + hh, r); p.arcTo(a + w, b + hh, a, b + hh, r); p.arcTo(a, b + hh, a, b, r); p.arcTo(a, b, a + w, b, r); p.closePath(); return p; };
+  function objPath(o, w, hh) {
+    if (o.vorm === 'rect') return rrPath(w, hh, o.rad);
+    if (o.vorm === 'oval') { const p = new Path2D(); p.ellipse(0, 0, w / 2, hh / 2, 0, 0, Math.PI * 2); return p; }
+    const p = new Path2D(); p.addPath(shapePath(o.vorm), new DOMMatrix().translate(-w / 2, -hh / 2).scale(w / 24, hh / 24)); return p;
+  }
+  // het onderdeel van laag l (opnieuw) tekenen in l._c
+  function renderObj(l, W, H) {
+    const o = l.obj;
+    if (!l._c || l._c.width !== W || l._c.height !== H) l._c = mkCanvas(W, H);
+    const x = l._c.getContext('2d'), w = Math.max(1, o.w), hh = Math.max(1, o.h), m = Math.min(w, hh);
+    x.clearRect(0, 0, W, H);
+    x.save();
+    x.translate(o.x + w / 2, o.y + hh / 2); x.rotate((o.r || 0) * Math.PI / 180); x.scale(o.fh ? -1 : 1, o.fv ? -1 : 1);
+    const glow = () => { if (o.fx === 'schaduw') { x.shadowColor = o.fxc; x.shadowBlur = Math.max(2, m * .08); x.shadowOffsetX = x.shadowOffsetY = Math.max(1, m * .04); } else if (o.fx === 'gloed') { x.shadowColor = o.fxc; x.shadowBlur = Math.max(4, m * .2); } };
+    const noGlow = () => { x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetX = x.shadowOffsetY = 0; };
+    x.lineJoin = 'round'; x.lineCap = 'round';
+    if (o.t === 'tekst') {
+      const lines = String(o.txt || '').split('\n'), n = Math.max(1, lines.length), fam = o.font || FONTS[0][1];
+      const fnt = (s) => `${o.ital ? 'italic ' : ''}${o.bold ? 700 : 400} ${s}px ${fam}`;
+      x.font = fnt(100);
+      const wide = Math.max(1, ...lines.map(t => x.measureText(t).width));
+      const fs = Math.max(4, Math.min(hh / (n * 1.18), 100 * w / wide * .98));
+      x.font = fnt(fs); x.textBaseline = 'middle'; x.textAlign = o.al === 'left' ? 'left' : o.al === 'right' ? 'right' : 'center';
+      const tx = o.al === 'left' ? -w / 2 : o.al === 'right' ? w / 2 : 0, y0 = -n * fs * 1.18 / 2 + fs * 1.18 / 2;
+      if (o.fx === 'omlijning') { x.strokeStyle = o.fxc; x.lineWidth = Math.max(1.5, fs * .16); lines.forEach((t, i) => x.strokeText(t, tx, y0 + i * fs * 1.18)); }
+      glow(); x.fillStyle = objFill(x, o, w, hh);
+      lines.forEach((t, i) => x.fillText(t, tx, y0 + i * fs * 1.18));
+      if (o.fx === 'gloed') lines.forEach((t, i) => x.fillText(t, tx, y0 + i * fs * 1.18));
+    } else if (o.t === 'sticker') {
+      x.font = `100px ${EMOJI_FONT}`;
+      const mw = Math.max(1, x.measureText(o.emoji || '⭐').width), fs = Math.min(hh * .86, 100 * w * .96 / mw);
+      x.font = `${fs}px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      if (o.fx === 'omlijning') { x.strokeStyle = o.fxc; x.lineWidth = Math.max(2, fs * .1); x.strokeText(o.emoji || '⭐', 0, fs * .04); }
+      glow(); x.fillText(o.emoji || '⭐', 0, fs * .04);
+    } else if (o.t === 'foto' && l._img) {
+      const p = rrPath(w, hh, o.rad);
+      if (o.fx === 'omlijning') { x.strokeStyle = o.fxc; x.lineWidth = Math.max(2, m * .08); x.stroke(p); }
+      if (o.fx !== 'geen' && o.fx !== 'omlijning') { glow(); x.fillStyle = '#000'; x.fill(p); noGlow(); }
+      x.save(); x.clip(p); x.drawImage(l._img, -w / 2, -hh / 2, w, hh); x.restore();
+      if (o.sw > 0) { x.strokeStyle = o.sc; x.lineWidth = o.sw; x.stroke(p); }
+    } else {
+      const p = objPath(o, w, hh);
+      if (o.fx === 'omlijning') { x.strokeStyle = o.fxc; x.lineWidth = Math.max(2, m * .1) + (o.sw || 0); x.stroke(p); }
+      glow(); x.fillStyle = objFill(x, o, w, hh); x.fill(p);
+      if (o.fx === 'gloed') x.fill(p);
+      noGlow();
+      if (o.sw > 0) { x.strokeStyle = o.sc; x.lineWidth = o.sw; x.stroke(p); }
+    }
+    x.restore();
+    return l._c;
+  }
+  // de onderdelen van een project in elk frame zetten (en tekenen als dat nog niet gebeurd is)
+  function objSync(P, force) {
+    for (const l of P.layers) {
+      if (!l.obj) continue;
+      if (force || !l._c) renderObj(l, P.w, P.h);
+      for (const f of P.frames) if (f.cells.get(l.id) !== l._c) f.cells.set(l.id, l._c);
+    }
+  }
+  // pb152: een onderdeel aan een project toevoegen (voor de sjablonen in de editor); d zoals bij objNew, plus anim, as, name
+  function addObj(P, t, d, img) {
+    const l = newLayer('');
+    l.obj = objNew(t, P.w, P.h, d);
+    if (img) l._img = img;
+    if (d?.anim) { l.anim = d.anim; l.as = d.as || 3; }
+    l.name = d?.name || objName(l.obj); l.auto = !d?.name;
+    P.layers.push(l);
+    const L0 = P.layers[0];
+    if (P.layers.length === 2 && !L0.obj && L0.name === 'Laag 1' && P.frames.every(f => { const c = f.cells.get(L0.id); return !c || blank(c); })) {
+      P.layers.shift(); P.frames.forEach(f => f.cells.delete(L0.id));   // de lege eerste laag van een nieuw project is niet nodig
+    }
+    objSync(P);
+    return l;
+  }
+
   /* ---------- de studio ---------- */
   // o = { title, slot, w, h, px, project, maxFrames, under (CSS-achtergrond onder het tekenvlak, bijv. je avatar), guide ('avatar' | ''), kind ('bg' | 'border' | 'icon'),
   //       preview(art) -> Element, onDone(project, art), onAutosave(project),
@@ -295,7 +436,7 @@ export function createStudio(D) {
     if (P.grid && !sizes.includes(P.grid)) P.grid = 0;
     const st = { tool: 'pen', c1: '#ffffff', c2: '#7c5cff', size: Math.max(1, Math.round(Math.min(W, H) / (P.px ? 32 : 40))), alpha: 1, filled: true, tol: 24, sym: 'uit',
       font: FONTS[0][1], bold: true, shape: 'ster', emoji: '⭐', selMode: 'rect', fi: 0, li: P.layers[0].id, zoom: 1, px: 0, py: 0, onion: false, playing: false, dirty: false,
-      bsize: 1, lastGrid: sizes[Math.floor(sizes.length / 2)] || 0 };
+      bsize: 1, lastGrid: sizes[Math.floor(sizes.length / 2)] || 0, osel: false };
     let recent = []; try { recent = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(c => /^#[0-9a-f]{6}$/.test(c)).slice(0, 8); } catch {}
     const hist = [], fut = []; let histBytes = 0;
     const G = () => P.grid || (P.px ? 1 : 0);   // blokgrootte; 0 = gewoon (zacht) tekenen
@@ -368,6 +509,7 @@ export function createStudio(D) {
       changed();
     }
     function pixelOp(fi, lid, fn) {
+      if (P.layers.find(l => l.id === lid)?.obj) { toast('Dit is een onderdeel (' + objName(P.layers.find(l => l.id === lid).obj) + '). Pas het rechts aan bij Onderdeel, of zet het daar om naar een tekening.'); return; }
       const c = cell(fi, lid), x = c.getContext('2d');
       const before = x.getImageData(0, 0, W, H);
       fn(x, c);
@@ -376,11 +518,12 @@ export function createStudio(D) {
       push({ bytes: before.data.length * 2, undo: () => { put(before); goto(fi, lid); }, redo: () => { put(after); goto(fi, lid); } });
     }
     const goto = (fi, lid) => { if (P.frames[fi]) st.fi = fi; if (lid && P.layers.some(l => l.id === lid)) st.li = lid; };
-    const undo = () => { const e = hist.pop(); if (!e) return; histBytes -= e.bytes || 0; e.undo(); fut.push(e); changed(); };
-    const redo = () => { const e = fut.pop(); if (!e) return; e.redo(); hist.push(e); histBytes += e.bytes || 0; changed(); };
+    const undo = () => { const e = hist.pop(); if (!e) return; histBytes -= e.bytes || 0; e.undo(); fut.push(e); changed(); drawObj(); };
+    const redo = () => { const e = fut.pop(); if (!e) return; e.redo(); hist.push(e); histBytes += e.bytes || 0; changed(); drawObj(); };
     let autoT = 0;
     function changed() {
       st.dirty = true;
+      objSync(P);
       paint(); drawLayers(); drawFrames(); drawTop(); schedulePreview();
       if (o.onAutosave) { clearTimeout(autoT); autoT = setTimeout(() => { autoT = 0; o.onAutosave(P); }, 4000); }   // pb126: concept bewaren (na 4 s rust)
     }
@@ -608,6 +751,7 @@ export function createStudio(D) {
     // het geselecteerde stuk (in alle frames) naar een eigen laag erboven; met een animatie als `anim` is meegegeven
     function selToLayer(anim) {
       if (!sel) return;
+      if (layer().obj) { toast('Dit is een onderdeel: geef het een animatie bij Onderdeel.'); return; }
       const src = layer(), mask = sel.m;
       const before = P.frames.map(f => { const c = f.cells.get(src.id); return c ? clone(c) : null; });
       const l = newLayer(anim ? 'Bewegend: ' + (ANIM_T[anim] || anim) : 'Uit selectie');
@@ -685,6 +829,13 @@ export function createStudio(D) {
       if (e.button === 1 || spaceDown || e.button === 2) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, px: st.px, py: st.py }; wrap.classList.add('panning'); e.preventDefault(); return; }
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (st.playing) togglePlay(false);
+      const hd = e.target.closest?.('.stu-oh');
+      if (st.tool === 'obj' || hd) { objDown(e, hd?.dataset.h); e.preventDefault(); return; }
+      if (layer().obj && st.tool === 'move') { objDown(e, 'move'); e.preventDefault(); return; }
+      if (layer().obj && !['pick', 'sel'].includes(st.tool)) {   // op een onderdeel teken je niet: dan komt er een nieuwe tekening-laag boven
+        addLayer('Tekening'); st.osel = false; drawObj();
+        toast('Je tekent op een nieuwe laag "Tekening". Een onderdeel zelf pas je aan bij Onderdeel.');
+      }
       const lay = layer();
       if (!lay.visible && !['pick', 'sel'].includes(st.tool)) { toast('Deze laag is verborgen. Zet hem eerst weer aan (het oogje).'); return; }
       const [x, y] = toCanvas(e);
@@ -718,6 +869,7 @@ export function createStudio(D) {
       if (!drag) return;
       if (drag.kind === 'pan') { st.px = drag.px + e.clientX - drag.x; st.py = drag.py + e.clientY - drag.y; place(); return; }
       const [x, y] = toCanvas(e);
+      if (drag.kind === 'obj') { objDrag(drag, x, y, e.shiftKey); return; }
       const px = drag.x, py = drag.y; drag.x = x; drag.y = y;
       if (drag.kind === 'pen' || drag.kind === 'eraser') { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (evs.length > 1) { let lx = px, ly = py; for (const ce of evs) { const [cx2, cy2] = toCanvas(ce); seg(lx, ly, cx2, cy2); lx = cx2; ly = cy2; } } else seg(px, py, x, y); paint(); }
       else if (drag.kind === 'spray') { spray(x, y); paint(); }
@@ -740,6 +892,7 @@ export function createStudio(D) {
       clearInterval(sprayT);
       const d = drag; drag = null; wrap.classList.remove('panning');
       if (!d || d.kind === 'pan') return;
+      if (d.kind === 'obj') { objUp(d); return; }
       if (d.kind === 'sel') {
         if (st.selMode === 'wand') return;
         const tiny = Math.hypot(d.x - d.x0, d.y - d.y0) < 2 && d.pts.length < 3;
@@ -775,10 +928,138 @@ export function createStudio(D) {
       cursor.style.borderRadius = '50%';
     }
 
+    /* --- pb152: onderdelen kiezen, verslepen, groter maken en draaien --- */
+    const objAt = (x, y) => {
+      const pad = 6 / st.zoom;
+      for (let i = P.layers.length - 1; i >= 0; i--) {
+        const l = P.layers[i], o = l.obj;
+        if (!o || !l.visible) continue;
+        const a = -(o.r || 0) * Math.PI / 180, dx = x - (o.x + o.w / 2), dy = y - (o.y + o.h / 2);
+        const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+        if (Math.abs(lx) <= o.w / 2 + pad && Math.abs(ly) <= o.h / 2 + pad) return l;
+      }
+      return null;
+    };
+    function objRender(l) { renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); if (l.auto) l.name = objName(l.obj); paint(); drawOBox(); schedulePreview(); }
+    function objSelect(l) { if (l) { st.li = l.id; st.osel = true; } else st.osel = false; drawLayers(); drawObj(); }
+    function objDown(e, hnd) {
+      const [x, y] = toCanvas(e);
+      let l = layer();
+      if (!hnd || !l.obj) {
+        const hit = objAt(x, y);
+        if (!hit) { if (st.osel) objSelect(null); return; }
+        if (hit.id !== st.li || !st.osel) objSelect(hit);
+        l = hit; hnd = 'move';
+        if (e.detail === 2 && l.obj.t === 'tekst') { setTimeout(() => objBox.querySelector('textarea')?.focus(), 0); return; }
+      }
+      drag = { kind: 'obj', h: hnd, l, x0: x, y0: y, o0: { ...l.obj }, before: JSON.stringify(l.obj) };
+    }
+    function objDrag(d, x, y, shift) {
+      const o = d.l.obj, o0 = d.o0, r = (o0.r || 0) * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+      const cx0 = o0.x + o0.w / 2, cy0 = o0.y + o0.h / 2;
+      if (d.h === 'move') {
+        let nx = o0.x + x - d.x0, ny = o0.y + y - d.y0;
+        const sn = 6 / st.zoom;   // even vastklikken in het midden van het vlak
+        if (Math.abs(nx + o0.w / 2 - W / 2) < sn) nx = W / 2 - o0.w / 2;
+        if (Math.abs(ny + o0.h / 2 - H / 2) < sn) ny = H / 2 - o0.h / 2;
+        const g = G(); if (g > 1) { nx = Math.round(nx / g) * g; ny = Math.round(ny / g) * g; }
+        o.x = nx; o.y = ny;
+      } else if (d.h === 'rot') {
+        let a = o0.r + (Math.atan2(y - cy0, x - cx0) - Math.atan2(d.y0 - cy0, d.x0 - cx0)) * 180 / Math.PI;
+        a = ((a % 360) + 360) % 360;
+        const s15 = Math.round(a / 15) * 15;
+        if (shift || Math.abs(a - Math.round(a / 45) * 45) < 4) a = shift ? s15 : Math.round(a / 45) * 45;
+        o.r = Math.round(a) % 360;
+      } else {
+        const sx = d.h.includes('e') ? 1 : d.h.includes('w') ? -1 : 0, sy = d.h.includes('s') ? 1 : d.h.includes('n') ? -1 : 0;
+        // het punt tegenover de handgreep blijft staan
+        const ax = cx0 + (-sx * o0.w / 2) * cos - (-sy * o0.h / 2) * sin, ay = cy0 + (-sx * o0.w / 2) * sin + (-sy * o0.h / 2) * cos;
+        const vx = x - ax, vy = y - ay, lx = vx * cos + vy * sin, ly = -vx * sin + vy * cos;
+        let nw = sx ? Math.max(4, lx * sx) : o0.w, nh = sy ? Math.max(4, ly * sy) : o0.h;
+        const keep = (sx && sy) && (shift ? o0.t === 'vorm' : o0.t !== 'vorm');   // hoeken: tekst, stickers en foto's houden hun verhouding (Shift = andersom)
+        if (keep) { const k = Math.max(nw / o0.w, nh / o0.h); nw = o0.w * k; nh = o0.h * k; }
+        const hx = sx ? sx * nw / 2 : 0, hy = sy ? sy * nh / 2 : 0;
+        // nieuw midden: vanaf het vaste punt (of de vaste zijde) een halve nieuwe maat verder
+        const ox = (sx ? -sx * o0.w / 2 : 0), oy = (sy ? -sy * o0.h / 2 : 0);   // het vaste punt, in de assen van het onderdeel
+        const ncx = cx0 + (ox + hx) * cos - (oy + hy) * sin, ncy = cy0 + (ox + hx) * sin + (oy + hy) * cos;
+        o.w = nw; o.h = nh; o.x = ncx - nw / 2; o.y = ncy - nh / 2;
+      }
+      objRender(d.l); drawObjNums();
+    }
+    function objUp(d) {
+      const after = JSON.stringify(d.l.obj);
+      if (after === d.before) return;
+      const l = d.l, before = d.before;
+      push({ bytes: 0, undo: () => { Object.assign(l.obj, JSON.parse(before)); renderObj(l, W, H); st.li = l.id; }, redo: () => { Object.assign(l.obj, JSON.parse(after)); renderObj(l, W, H); st.li = l.id; } });
+      drawObj();
+    }
+    // een eigenschap aanpassen (met ongedaan maken; snel na elkaar hetzelfde veld = één stap)
+    let lastEdit = null;
+    function objEdit(l, key, fn) {
+      const before = JSON.stringify(l.obj); fn(l.obj);
+      if (l.obj.t === 'tekst' && ['txt', 'font', 'bold', 'ital'].includes(key)) fitText(l.obj);
+      const after = JSON.stringify(l.obj);
+      if (before === after) return;
+      objRender(l);
+      const now = Date.now(), top = hist[hist.length - 1];
+      if (lastEdit && lastEdit.l === l && lastEdit.key === key && now - lastEdit.t < 1500 && top === lastEdit.e) { lastEdit.e.after = after; lastEdit.t = now; changed(); return; }
+      const e = { bytes: 0, before, after };
+      e.undo = () => { Object.assign(l.obj, JSON.parse(e.before)); renderObj(l, W, H); st.li = l.id; };
+      e.redo = () => { Object.assign(l.obj, JSON.parse(e.after)); renderObj(l, W, H); st.li = l.id; };
+      lastEdit = { l, key, t: now, e };
+      push(e);
+    }
+    function objAdd(t, d, img) {
+      const l = addLayer('', (L) => { L.obj = objNew(t, W, H, d); if (img) L._img = img; L.name = objName(L.obj); L.auto = true; renderObj(L, W, H); P.frames.forEach(f => f.cells.set(L.id, L._c)); }, true);
+      setTool('obj'); objSelect(l);
+      return l;
+    }
+    const photoIn = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    let photoFor = null;   // een andere foto in een bestaand onderdeel
+    photoIn.addEventListener('change', async () => {
+      const into = photoFor; photoFor = null;
+      const f = photoIn.files?.[0]; photoIn.value = '';
+      if (!f || !/^image\//.test(f.type)) { if (f) toast('Kies een afbeelding (png, jpg, webp of gif).'); return; }
+      let bmp; try { bmp = await createImageBitmap(f); } catch { toast('Dit bestand kan ik niet als afbeelding lezen.'); return; }
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = mkCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
+      const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+      if (into?.obj) {   // de nieuwe foto in hetzelfde vak (de breedte blijft, de hoogte volgt de foto)
+        const old = into._img, ob = JSON.stringify(into.obj);
+        into._img = c; objEdit(into, 'foto', oo => { const cy = oo.y + oo.h / 2; oo.h = oo.w * c.height / c.width; oo.y = cy - oo.h / 2; });
+        const top = hist[hist.length - 1];
+        if (top && JSON.stringify(into.obj) !== ob) { const u = top.undo, r = top.redo; top.undo = () => { u(); into._img = old; renderObj(into, W, H); }; top.redo = () => { into._img = c; r(); }; }
+        return;
+      }
+      const s2 = Math.min(W * .7 / c.width, H * .7 / c.height);
+      objAdd('foto', { w: c.width * s2, h: c.height * s2 }, c);
+    });
+    function objToDrawing() {
+      const l = layer(); if (!l.obj) return;
+      const o = l.obj, img = l._img, c0 = l._c, nm = l.name;
+      const cells = P.frames.map(() => clone(c0));
+      const set = (on) => { if (on) { l.obj = o; l._img = img; l._c = c0; l.name = nm; P.frames.forEach(f => f.cells.set(l.id, c0)); } else { delete l.obj; l._c = undefined; l.name = 'Tekening (' + nm + ')'; P.frames.forEach((f, i) => f.cells.set(l.id, cells[i])); } };
+      set(false); st.osel = false;
+      push({ bytes: W * H * 4 * P.frames.length, undo: () => set(true), redo: () => set(false) });
+      drawObj(); toast('Het onderdeel is nu een gewone tekening: je kunt erop tekenen en gummen.');
+    }
+    // de rand met handgrepen om het gekozen onderdeel
+    const oBox = h('div', { class: 'stu-obox', 'aria-hidden': 'true' }, ...['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'rot'].map(k => h('i', { class: 'stu-oh ' + k, 'data-h': k })));
+    oBox.hidden = true;
+    function drawOBox() {
+      const l = layer(), on = !!(l.obj && st.osel && st.tool === 'obj' && l.visible);
+      oBox.hidden = !on;
+      if (!on) return;
+      const o = l.obj;
+      oBox.style.left = o.x + 'px'; oBox.style.top = o.y + 'px'; oBox.style.width = o.w + 'px'; oBox.style.height = o.h + 'px';
+      oBox.style.transform = `rotate(${o.r || 0}deg)`;
+      oBox.classList.toggle('keep', o.t !== 'vorm');
+    }
+
     /* --- zoomen en schuiven --- */
     const clampZ = (z) => Math.min(48, Math.max(.1, z));
     function place() {
       stage.style.transform = `translate(${st.px}px, ${st.py}px) scale(${st.zoom})`;
+      stage.style.setProperty('--z', st.zoom);
       view.classList.toggle('px', P.px || !!P.grid || st.zoom >= 4);
       zoomOut.textContent = Math.round(st.zoom * 100) + '%';
       gridEl.hidden = !P.grid || P.grid * st.zoom < 5;
@@ -797,9 +1078,9 @@ export function createStudio(D) {
     }
 
     /* --- lagen --- */
-    function addLayer(name, fill) {
+    function addLayer(name, fill, atTop) {
       const l = newLayer(name || 'Laag ' + (P.layers.length + 1));
-      const at = P.layers.indexOf(layer()) + 1;
+      const at = atTop ? P.layers.length : P.layers.indexOf(layer()) + 1;
       P.layers.splice(at, 0, l);
       if (fill) fill(l);
       const prev = st.li; st.li = l.id;
@@ -809,6 +1090,7 @@ export function createStudio(D) {
       return l;
     }
     function delLayer() {
+      if (P.layers.length < 2 && layer().obj) { const keep = layer(); addLayer('Laag 1'); st.li = keep.id; }   // de laatste laag is een onderdeel: er komt een lege laag voor in de plaats
       if (P.layers.length < 2) { pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H)); toast('De laatste laag is leeggemaakt.'); return; }
       const l = layer(), at = P.layers.indexOf(l), cells = P.frames.map(f => f.cells.get(l.id));
       P.layers.splice(at, 1); P.frames.forEach(f => f.cells.delete(l.id));
@@ -818,7 +1100,12 @@ export function createStudio(D) {
     }
     function dupLayer() {
       const src = layer();
-      addLayer(src.name + ' (kopie)', (l) => { l.opacity = src.opacity; l.anim = src.anim; l.as = src.as; P.frames.forEach(f => { const c = f.cells.get(src.id); if (c) f.cells.set(l.id, clone(c)); }); });
+      const l = addLayer(src.name + ' (kopie)', (l) => {
+        l.opacity = src.opacity; l.anim = src.anim; l.as = src.as;
+        if (src.obj) { const g = Math.max(4, Math.round(Math.min(W, H) * .04)); l.obj = { ...src.obj, x: src.obj.x + g, y: src.obj.y + g }; l._img = src._img; l.auto = src.auto; if (l.auto) l.name = objName(l.obj); renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); return; }
+        P.frames.forEach(f => { const c = f.cells.get(src.id); if (c) f.cells.set(l.id, clone(c)); });
+      });
+      if (l.obj) objSelect(l);
     }
     function moveLayer(dir) {   // +1 = omhoog (boven de andere), -1 = omlaag
       const l = layer(), i = P.layers.indexOf(l), j = i + dir;
@@ -831,6 +1118,7 @@ export function createStudio(D) {
       const l = layer(), i = P.layers.indexOf(l);
       if (i === 0) { toast('Er ligt geen laag onder deze laag.'); return; }
       const below = P.layers[i - 1];
+      if (below.obj) { toast('De laag eronder is een onderdeel. Zet die eerst om naar een tekening (bij Onderdeel).'); return; }
       if (l.anim && l.anim !== 'geen' && !confirm('Deze laag beweegt (' + (ANIM_T[l.anim] || l.anim) + '). Na samenvoegen beweegt hij niet meer apart. Doorgaan?')) return;
       const before = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; }), cells = P.frames.map(f => f.cells.get(l.id));
       P.frames.forEach((f, fi) => { const c = f.cells.get(l.id); if (c && l.visible) { const x = cell(fi, below.id).getContext('2d'); x.globalAlpha = l.opacity; x.drawImage(c, 0, 0); x.globalAlpha = 1; } f.cells.delete(l.id); });
@@ -841,6 +1129,7 @@ export function createStudio(D) {
         redo: () => { setB(after); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = below.id; } });
     }
     function flip(dir) {
+      const lo = layer(); if (lo.obj) { objEdit(lo, 'flip', o => { if (dir === 'h') o.fh = !o.fh; else o.fv = !o.fv; }); return; }
       pixelOp(st.fi, st.li, (x, c) => { const s = clone(c); x.clearRect(0, 0, W, H); x.save(); if (dir === 'h') { x.translate(W, 0); x.scale(-1, 1); } else { x.translate(0, H); x.scale(1, -1); } x.drawImage(s, 0, 0); x.restore(); });
     }
     async function importImage(file) {
@@ -969,7 +1258,7 @@ export function createStudio(D) {
       st.tool = id;
       for (const [k, b] of toolBtns) { b.classList.toggle('on', k === id); b.setAttribute('aria-pressed', String(k === id)); }
       wrap.dataset.tool = id;
-      drawOpts();
+      drawOpts(); if (typeof drawOBox === 'function') drawOBox();
     }
     const range = (label, min, max, step, val, on, fmt) => {
       const out = h('output', { class: 'stu-val' }), inp = h('input', { type: 'range', class: 'vol-range', min, max, step, value: val, 'aria-label': label });
@@ -1023,7 +1312,7 @@ export function createStudio(D) {
       opts.replaceChildren(...kids);
     }
     const symLines = h('div', { class: 'stu-sym', 'aria-hidden': 'true' }, h('i', { class: 'v' }), h('i', { class: 'h' }));
-    stage.append(symLines);
+    stage.append(symLines, oBox);
     const guideSym = () => { symLines.dataset.sym = st.sym; };
 
     // bovenbalk
@@ -1088,11 +1377,12 @@ export function createStudio(D) {
     function drawLayers() {
       const l0 = layer();
       const rows = [...P.layers].reverse().map(l => h('div', { class: 'stu-lay' + (l.id === l0.id ? ' on' : '') + (l.visible ? '' : ' off'), role: 'button', tabindex: '0', 'aria-pressed': String(l.id === l0.id),
-        onclick: () => { st.li = l.id; drawLayers(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.li = l.id; drawLayers(); } } },
+        onclick: () => { st.li = l.id; st.osel = !!l.obj; if (l.obj && st.tool !== 'obj') setTool('obj'); drawLayers(); drawObj(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.li = l.id; st.osel = !!l.obj; drawLayers(); drawObj(); } } },
         h('button', { class: 'icon-btn sm', type: 'button', html: l.visible ? IC.eye : IC.eyeOff, title: l.visible ? 'Verbergen' : 'Tonen', 'aria-label': (l.visible ? 'Verberg ' : 'Toon ') + l.name,
           onclick: (e) => { e.stopPropagation(); l.visible = !l.visible; push({ bytes: 0, undo: () => { l.visible = !l.visible; }, redo: () => { l.visible = !l.visible; } }); } }),
         thumb(st.fi, l.id),
-        h('span', { class: 'stu-lay-n', text: l.name, title: 'Dubbelklik om te hernoemen', ondblclick: (e) => { e.stopPropagation(); const n = prompt('Naam van de laag', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); drawLayers(); } } }),
+        h('span', { class: 'stu-lay-n', text: l.name, title: 'Dubbelklik om te hernoemen', ondblclick: (e) => { e.stopPropagation(); const n = prompt('Naam van de laag', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
+        l.obj ? h('span', { class: 'stu-lay-t', text: OBJ_T[l.obj.t] }) : null,
         l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: 'Beweegt: ' + (ANIM_T[l.anim] || l.anim), html: IC.anim }) : null));
       const setAnim = (a) => { const prev = [l0.anim, l0.as]; l0.anim = a; push({ bytes: 0, undo: () => { [l0.anim, l0.as] = prev; }, redo: () => { l0.anim = a; } }); };
       layBox.replaceChildren(h('h4', { text: 'Lagen' }), h('div', { class: 'stu-lays' }, ...rows),
@@ -1109,6 +1399,78 @@ export function createStudio(D) {
             onclick: () => setAnim(a) }))),
           l0.anim && l0.anim !== 'geen' ? range('Duur', 1, 10, .5, l0.as || 3, v => { l0.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null),
         h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.img + '<span>Eigen afbeelding als laag</span>', onclick: () => fileIn.click() }), fileIn);
+    }
+
+    // pb152: onderdelen toevoegen, en het gekozen onderdeel aanpassen
+    const addBox = h('div', { class: 'stu-sec stu-add' });
+    function drawAdd() {
+      const quick = ['rect', 'oval', 'ster', 'hart', 'driehoek', 'wolk', 'bliksem', 'diamant'];
+      addBox.replaceChildren(h('h4', { text: 'Toevoegen' }),
+        h('div', { class: 'stu-addrow' },
+          h('button', { class: 'ghost sm', type: 'button', html: IC.text + '<span>Tekst</span>', onclick: () => objAdd('tekst', { f1: st.c1 }) }),
+          h('button', { class: 'ghost sm', type: 'button', html: IC.img + '<span>Foto</span>', onclick: () => photoIn.click() }),
+          h('button', { class: 'ghost sm', type: 'button', html: IC.brush + '<span>Tekening</span>', title: 'Een nieuwe laag om op te tekenen', onclick: () => { addLayer('Tekening', null, true); st.osel = false; setTool('pen'); drawObj(); } })),
+        h('small', { class: 'stu-hint', text: 'Vormen' }),
+        h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', title: sh[1], 'aria-label': 'Vorm toevoegen: ' + sh[1],
+          html: `<svg viewBox="0 0 24 24"><path d="${sh[2]}" fill="currentColor"/></svg>`, onclick: () => objAdd('vorm', { vorm: id, f1: st.c2, ...(id === 'rect' || id === 'oval' ? {} : { w: Math.min(W, H) * .4, h: Math.min(W, H) * .4 }) }) }); })),
+        h('small', { class: 'stu-hint', text: 'Stickers' }),
+        h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', title: 'Sticker ' + em, 'aria-label': 'Sticker toevoegen: ' + em, html: '<span>' + em + '</span>', onclick: () => objAdd('sticker', { emoji: em }) }))),
+        photoIn);
+    }
+    const objBox = h('div', { class: 'stu-sec stu-objp' });
+    let numsFn = null;
+    const drawObjNums = () => numsFn?.();
+    function drawObj() {
+      drawOBox();
+      const l = layer(), o = l.obj;
+      objBox.hidden = !(o && st.osel);
+      numsFn = null;
+      if (objBox.hidden) { objBox.replaceChildren(); return; }
+      const ed = (key, fn) => objEdit(l, key, fn);
+      const col = (label, key, val, on) => { const i = h('input', { type: 'color', class: 'stu-sw sm', value: val || '#ffffff', 'aria-label': label, title: label }); i.addEventListener('input', () => ed(key, oo => on(oo, i.value))); return i; };
+      const row = (label, ...kids) => h('div', { class: 'stu-orow' }, h('span', { text: label }), ...kids);
+      const chips = (list, val, on, cls) => h('div', { class: 'stu-anims' + (cls ? ' ' + cls : '') }, ...list.map(([v, t]) => h('button', { class: 'shop-chip' + (val === v ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(val === v), onclick: () => { on(v); drawObj(); } })));
+      const kids = [h('div', { class: 'stu-objh' }, h('h4', { text: 'Onderdeel: ' + OBJ_T[o.t] }),
+        h('div', { class: 'stu-acts' }, ib('copy', 'Dupliceren', dupLayer), ib('up', 'Naar voren', () => moveLayer(1)), ib('down', 'Naar achteren', () => moveLayer(-1)),
+          ib('center', 'In het midden zetten', () => { ed('center', oo => { oo.x = (W - oo.w) / 2; oo.y = (H - oo.h) / 2; }); }),
+          ib('flipH', 'Spiegelen', () => flip('h')), ib('trash', 'Verwijderen (Delete)', () => { delLayer(); st.osel = false; drawObj(); })))];
+      if (o.t === 'tekst') {
+        const ta = h('textarea', { class: 'stu-txt-in', rows: 2, 'aria-label': 'Tekst' }); ta.value = o.txt;
+        ta.addEventListener('input', () => ed('txt', oo => { oo.txt = ta.value.slice(0, 120); }));
+        ta.addEventListener('keydown', (e) => e.stopPropagation());
+        kids.push(ta, select('Lettertype', FONTS.map(([n, f]) => [f, n]), o.font, v => ed('font', oo => { oo.font = v; })),
+          h('div', { class: 'stu-orow' }, toggle('Vet', o.bold, v => ed('bold', oo => { oo.bold = v; })), toggle('Schuin', o.ital, v => ed('ital', oo => { oo.ital = v; })),
+            chips([['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']], o.al, v => ed('al', oo => { oo.al = v; }), 'seg')));
+      }
+      if (o.t === 'sticker') {
+        const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': 'Emoji', value: o.emoji });
+        e.addEventListener('input', () => { const v = e.value.trim(); if (v) ed('emoji', oo => { oo.emoji = v; }); });
+        e.addEventListener('keydown', (ev) => ev.stopPropagation());
+        kids.push(row('Emoji', e), h('div', { class: 'stu-shapes' }, ...STICKERS.map(em => h('button', { class: 'stu-shape' + (o.emoji === em ? ' on' : ''), type: 'button', html: '<span>' + em + '</span>', 'aria-label': em, onclick: () => { ed('emoji', oo => { oo.emoji = em; }); drawObj(); } }))));
+      }
+      if (o.t === 'vorm') {
+        kids.push(h('div', { class: 'stu-shapes' }, ...OBJ_SHAPES.map(([id, name, d]) => h('button', { class: 'stu-shape' + (o.vorm === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(o.vorm === id),
+          html: `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, onclick: () => { ed('vorm', oo => { oo.vorm = id; }); drawObj(); } }))));
+      }
+      if (o.t === 'vorm' && o.vorm === 'rect' || o.t === 'foto') kids.push(range('Ronde hoeken', 0, 100, 1, o.rad || 0, v => ed('rad', oo => { oo.rad = v; }), v => v + '%'));
+      if (o.t === 'foto') kids.push(h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.img + '<span>Andere foto</span>', onclick: () => { photoFor = l; photoIn.click(); } }));
+      if (o.t !== 'sticker' && o.t !== 'foto') {
+        const c2 = col('Tweede kleur', 'f2', o.f2 || mixHex(o.f1, '#000000', .4), (oo, v) => { oo.f2 = v; });
+        kids.push(row('Kleur', col('Kleur', 'f1', o.f1, (oo, v) => { oo.f1 = v; }), toggle('Verloop', !!o.f2, v => { ed('f2on', oo => { oo.f2 = v ? c2.value : ''; }); drawObj(); }), o.f2 ? c2 : null));
+        if (o.f2) kids.push(range('Richting', 0, 360, 5, o.fa ?? 135, v => ed('fa', oo => { oo.fa = v; }), v => v + '°'));
+      }
+      if (o.t === 'vorm' || o.t === 'foto') kids.push(row('Rand', col('Randkleur', 'sc', o.sc, (oo, v) => { oo.sc = v; }), range('', 0, Math.max(8, Math.round(Math.min(W, H) / 12)), 1, o.sw || 0, v => ed('sw', oo => { oo.sw = v; }), v => v + ' px')));
+      kids.push(h('small', { class: 'stu-hint', text: 'Effect' }), h('div', { class: 'stu-orow' }, chips(OBJ_FX, o.fx, v => ed('fx', oo => { oo.fx = v; })), o.fx !== 'geen' ? col('Kleur van het effect', 'fxc', o.fxc, (oo, v) => { oo.fxc = v; }) : null));
+      const rot = range('Draaien', 0, 359, 1, Math.round(o.r || 0), v => ed('r', oo => { oo.r = v; }), v => v + '°');
+      kids.push(rot);
+      numsFn = () => { const i = rot.querySelector('input'); if (i && +i.value !== Math.round(l.obj.r || 0)) { i.value = Math.round(l.obj.r || 0); i.dispatchEvent(new Event('sync')); rot.querySelector('output').textContent = i.value + '°'; i.style.setProperty('--p', (i.value / 359 * 100) + '%'); } };
+      // beweging van dit onderdeel (de animatie van de laag)
+      const setAnim = (a) => { const prev = [l.anim, l.as]; l.anim = a; push({ bytes: 0, undo: () => { [l.anim, l.as] = prev; }, redo: () => { l.anim = a; } }); drawObj(); };
+      kids.push(h('small', { class: 'stu-hint', text: 'Beweging' }), chips(ANIM.map(a => [a, ANIM_T[a] || a]), l.anim || 'geen', setAnim),
+        l.anim && l.anim !== 'geen' ? range('Duur', 1, 10, .5, l.as || 3, v => { l.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null,
+        range('Dekking', 0, 100, 5, Math.round(l.opacity * 100), v => { l.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
+        h('button', { class: 'linkish stu-conv', type: 'button', text: 'Omzetten naar tekening', title: 'Daarna kun je erop tekenen en gummen, maar niet meer van kleur of tekst veranderen', onclick: objToDrawing }));
+      objBox.replaceChildren(...kids.filter(Boolean));
     }
 
     // animatie: frames onderaan, standaardanimaties rechts
@@ -1153,9 +1515,10 @@ export function createStudio(D) {
     }
     const artOf = (u) => { const pl = plan(P); return { u, f: pl.N, fps: pl.fps, a: P.a, s: P.s }; };
 
+    const extraSlot = h('div', { class: 'stu-extra' }, o.extra || null);
     const side = h('div', { class: 'stu-side' },
       h('div', { class: 'stu-sec stu-pv' }, h('h4', { text: 'Voorbeeld' }), pvBox, h('small', { class: 'stu-hint', text: 'Zo ziet iedereen het straks.' })),
-      o.extra || null, colBox, tplBox, layBox, animBox);
+      addBox, objBox, extraSlot, colBox, tplBox, layBox, animBox);
     const root = h('div', { class: 'stu' + (hosted ? ' stu-in' : ''), role: hosted ? 'region' : 'dialog', 'aria-modal': hosted ? null : 'true', 'aria-label': 'Tekenstudio: ' + (o.title || '') },
       top, h('div', { class: 'stu-body' }, tools, h('div', { class: 'stu-center' }, opts, wrap), side), timeline);
 
@@ -1168,6 +1531,7 @@ export function createStudio(D) {
         e.preventDefault();
         if (drag) { strokeOn = false; sx.clearRect(0, 0, W, H); drag = null; paint(); }
         else if (sel) setSel(null);
+        else if (st.osel && layer().obj) objSelect(null);
         else if (hosted) o.onEscape?.();
         else close(false);
         return;
@@ -1183,6 +1547,11 @@ export function createStudio(D) {
       if (mod && k === 'v') { e.preventDefault(); selPaste(); return; }
       if (mod) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); selDelete(); return; }
+      if (st.osel && layer().obj && !sel) {   // pb152: het gekozen onderdeel
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delLayer(); st.osel = false; drawObj(); return; }
+        const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (mv) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; objEdit(layer(), 'nudge', oo => { oo.x += mv[0] * n; oo.y += mv[1] * n; }); return; }
+      }
       if (e.key === ' ') { spaceDown = true; wrap.classList.add('pan'); e.preventDefault(); return; }
       if (e.key === '[') { if (P.grid) st.bsize = Math.max(1, st.bsize - 1); else st.size = Math.max(1, st.size - 1); drawOpts(); return; }
       if (e.key === ']') { if (P.grid) st.bsize = Math.min(8, st.bsize + 1); else st.size = Math.min(200, st.size + 1); drawOpts(); return; }
@@ -1225,9 +1594,9 @@ export function createStudio(D) {
     const ro = new ResizeObserver(() => { if (!st.fitted) { st.fitted = true; fit(); } });
     ro.observe(wrap);
     setGrid(P.grid || 0);
-    guideSym(); setTool('pen'); drawColors(); drawLayers(); drawAnim(); drawFrames(); drawTop(); render(); makePreview();
+    guideSym(); setTool(o.tool || 'pen'); drawAdd(); drawObj(); drawColors(); drawLayers(); drawAnim(); drawFrames(); drawTop(); render(); makePreview();
     requestAnimationFrame(fit);
-    toolBtns.get('pen').focus();
+    toolBtns.get(o.tool || 'pen').focus();
     // pb151: voor een ander scherm dat de studio bevat (de Sparks-editor): verbergen en weer tonen (de tekening, lagen en ongedaan maken blijven),
     // de achtergrond onder het tekenvlak en het voorbeeld bijwerken, en het project zelf
     let hidden = false;
@@ -1247,7 +1616,7 @@ export function createStudio(D) {
       makePreview();
     }
     const setUnder = (css) => { under.setAttribute('style', css ? 'background:' + css : ''); };
-    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => side.insertBefore(el, side.children[1] || null) };
+    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el) };
   }
 
   // pb126: het plaatje (een blob:-adres) en de animatie-gegevens van een project, zoals Klaar ze geeft; null als het leeg is
@@ -1257,5 +1626,5 @@ export function createStudio(D) {
     return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s };
   }
 
-  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom };
+  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, FONTS };
 }
