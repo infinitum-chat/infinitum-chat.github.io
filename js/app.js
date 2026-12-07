@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=1.3.3';
+import { createLastfm } from './lastfm.js?v=2.0.3b';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.4';
 import { createVoice, VIC } from './voice.js?v=1.3.4';
@@ -10575,6 +10575,7 @@ const CALLS = createCalls({
 /* =====================  Muziekstatus via Discord (Lanyard), ListenBrainz of Last.fm (v0.36, bronnen pb59)  ===================== */
 const LFM = createLastfm({
   h, S, PROF, CFG, saveSet, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg,
+  pbCall: BACKEND === 'pocketbase' ? pbCall : null,   // pb147: Spotify via de server
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
   openIntro: (...a) => openIntro(...a),
   presState: (u) => presState(u),
