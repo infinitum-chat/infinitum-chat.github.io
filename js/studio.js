@@ -1691,6 +1691,7 @@ export function createStudio(D) {
     // voorbeeld + standaardanimaties
     const pvBox = h('div', { class: 'stu-pv-art' });
     const animBox = h('div', { class: 'stu-sec' });
+    animBox.hidden = !!o.noAnim;   // pb153b: tekenvlak van een onderdeel: geen animatie van alles
     function drawAnim() {
       animBox.replaceChildren(h('h4', { text: 'Animatie van alles' }),
         h('p', { class: 'stu-hint', text: 'Beweegt je hele tekening. Wil je dat maar één stuk beweegt? Selecteer het en kies "Animatie geven", of geef een laag een animatie bij Lagen.' }),
