@@ -4104,3 +4104,5 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 560px) { .cr-ai-out { grid-template-columns: 1fr; } }
 .cr-ai-set .tog { border-top: 0; padding-top: 0; }
+/* pb152c: meldingen boven de editor en de studio (die liggen op z-index 2000) */
+.stu-open #toasts { z-index: 2100; }
