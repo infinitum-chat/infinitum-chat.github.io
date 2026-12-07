@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.0.9';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+import { createStudio } from './studio.js?v=2.0.10';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -4774,32 +4774,15 @@ function openProfileEditor() {
 }
 
 /* --- profiel van een ander bekijken --- */
-async function openProfile(uid) {
-  await STK.loadTop().catch(() => {});
-  const mine = uid === S.me.uid;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
-  let d = PROF[uid];
-  try { const s = await getDoc(doc(db, 'users', uid)); if (s.exists()) d = s.data(); } catch {}
-  if (!d) { toast('Profiel niet gevonden.'); return; }
-  if (mine) d = tryProf(d);   // pb155: Preview van een item op je eigen profiel
-  const f = accepted().find(x => otherId(x) === uid), st = presState(uid);
+// pb156: de inhoud van een profielvenster (ook voor de editor: daar in een voorbeeld-scène, zie crScene). o = { mine, f, friendBtn }
+function pfNodes(uid, d, o = {}) {
+  const { mine, f, friendBtn } = o;
   const links = (d.links || []).map(l => linkChip(l)).filter(Boolean);
   const badges = badgeChips(uid, d);
   const av = h('span', { class: 'avatar big', style: '--s:88px' });
   paintBig(av, d.avatar, uid, d.username);
-  const pt = ptOf(d);   // Sparks stap 10: profielthema (voor iedereen zichtbaar)
-  // v1.2.2: nog geen vrienden? Dan een knop om een verzoek te sturen (of een binnengekomen verzoek te accepteren)
-  let friendBtn = null;
-  if (!mine && !f && !isBlocked(uid)) {
-    const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
-    if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
-    else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
-      try { await updateDoc(doc(db, 'friendships', pend.id), { status: 'accepted' }); toast(`Jij en ${d.username} zijn nu vrienden!`); closeDialog(); } catch (e) { toast(fbErr(e)); } } });
-    else friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Vriend toevoegen', onclick: async () => {
-      friendBtn.disabled = true; friendBtn.textContent = 'Versturen…';
-      const r = await addFriend(d.username); toast(r.text);
-      if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
-  }
-  openDialog(
+  const pt = ptOf(d);
+  return [
     (() => { const own = safeBanner(d.banner), b = h('div', { class: 'pf-banner view', style: 'background:' + (pt?.banner && !own ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d))) }); if (pt?.art2 && !own) artSet(b, 'ban', pt.art2); return b; })(),   // pb125: getekende banner (alleen zonder eigen banner)
     h('div', { class: 'pf-row' }, av,
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
@@ -4817,7 +4800,30 @@ async function openProfile(uid) {
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
-      h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) })));
+      h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) }))];
+}
+async function openProfile(uid) {
+  await STK.loadTop().catch(() => {});
+  const mine = uid === S.me.uid;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
+  let d = PROF[uid];
+  try { const s = await getDoc(doc(db, 'users', uid)); if (s.exists()) d = s.data(); } catch {}
+  if (!d) { toast('Profiel niet gevonden.'); return; }
+  if (mine) d = tryProf(d);   // pb155: Preview van een item op je eigen profiel
+  const f = accepted().find(x => otherId(x) === uid), st = presState(uid);
+  const pt = ptOf(d);   // Sparks stap 10: profielthema (voor iedereen zichtbaar)
+  // v1.2.2: nog geen vrienden? Dan een knop om een verzoek te sturen (of een binnengekomen verzoek te accepteren)
+  let friendBtn = null;
+  if (!mine && !f && !isBlocked(uid)) {
+    const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
+    if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
+    else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
+      try { await updateDoc(doc(db, 'friendships', pend.id), { status: 'accepted' }); toast(`Jij en ${d.username} zijn nu vrienden!`); closeDialog(); } catch (e) { toast(fbErr(e)); } } });
+    else friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Vriend toevoegen', onclick: async () => {
+      friendBtn.disabled = true; friendBtn.textContent = 'Versturen…';
+      const r = await addFriend(d.username); toast(r.text);
+      if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
+  }
+  openDialog(...pfNodes(uid, d, { mine, f, friendBtn }));
   dlg.classList.add('wide');
   if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
@@ -8106,7 +8112,7 @@ function fxTry(cat, data, name, back) {
   if (!S.me) return;
   fxTryEnd(true);
   const me = S.me.uid;
-  Object.assign(TRY, { cat, data, back: back || null, tab: S.tab, dm: S.activeDm, dlg: false });
+  Object.assign(TRY, { cat, data, back: back || null, tab: S.tab, dm: S.activeDm, view: $('#app')?.dataset.view, dlg: false });
   if (cat === 'site_theme') { TRY.sch = { uid: SCH.uid, id: SCH.id, name: SCH.name, data: SCH.data }; SCH.uid = me; SCH.id = 'preview'; SCH.name = name; SCH.data = data; applyAppearance(); }
   else {
     const prof = PROF[me] || (PROF[me] = { ...(S.profile || {}) });
@@ -8126,10 +8132,10 @@ function fxTry(cat, data, name, back) {
     // (het profiel is een venster bovenop alles: daar komt de balk ook in, zodat Terug te bereiken is)
     openProfile(me).then(() => { if (tryActive(cat) && dlg.open) { dlg.querySelector('.dlg-in')?.prepend(bar(true)); dlg.querySelector('.fx-try-end')?.focus(); } });
   }
-  else if (cat === 'chat_bubble') {
+  else if (cat === 'chat_bubble' || cat === 'site_theme') {   // pb156: ook het kleurenschema in een chat, zodat je alle onderdelen ziet (berichten, typvak, kopbalk)
     const f = (S.activeDm && dmInfo(S.activeDm) && S.activeDm) || accepted()[0]?.id;
     if (f) { S.activeDm = f; setTab('dms'); }
-    else toast('Je hebt nog geen chat om het in te laten zien; je ziet het wel in het voorbeeld in de shop.');
+    else if (cat === 'chat_bubble') toast('Je hebt nog geen chat om het in te laten zien; je ziet het wel in het voorbeeld in de shop.');
   }
   else if (cat === 'sidebar_anim') {
     if (!matchMedia('(min-width: 801px)').matches) setView('list');
@@ -8150,7 +8156,7 @@ function fxTryEnd(quiet) {
   else if (t.prof) { if (PROF[me] === t.prof) { if (t.saved === undefined) delete t.prof.cosmetics; else t.prof.cosmetics = t.saved; } refreshAvatars(); }
   TRY.prof = null; TRY.sch = null;
   if (t.dlg) closeDialog();
-  if (t.cat === 'chat_bubble' && S.tab !== t.tab) { S.activeDm = t.dm; setTab(t.tab); }
+  if ((t.cat === 'chat_bubble' || t.cat === 'site_theme') && S.tab !== t.tab) { S.activeDm = t.dm; setTab(t.tab); if (t.view) setView(t.view); }   // pb156: op de telefoon ook weer het scherm van daarvoor
   if (!quiet) t.back?.();
 }
 function openShopPreview(it) {
@@ -8699,8 +8705,8 @@ const EL_ART = {
 // ruimte rond het onderdeel (CSS-pixels aan elke kant): een kwart van de lange kant, minstens 16 en hoogstens 60
 const EL_PAD = (cat, id) => { const r = EL_ART[cat]?.[id]; return r ? Math.max(16, Math.min(60, Math.round(Math.max(r[0], r[1]) / 4))) : 0; };
 // het tekenvlak: K tekenpixels per CSS-pixel (scherp genoeg om op in te zoomen), en het onderdeel zelf als vak (box) daarin
-function elCanvas(cat, id) {
-  const [cw, ch] = EL_ART[cat][id], p = EL_PAD(cat, id), K = Math.min(4, 2400 / Math.max(cw + 2 * p, ch + 2 * p));
+function elCanvas(cat, id, size) {
+  const [cw, ch] = size || EL_ART[cat][id], p = EL_PAD(cat, id), K = Math.min(4, 2400 / Math.max(cw + 2 * p, ch + 2 * p));
   const w = Math.round((cw + 2 * p) * K), hh = Math.round((ch + 2 * p) * K);
   return { w, h: hh, box: { x: Math.round(p * K), y: Math.round(p * K), w: Math.round(cw * K), h: Math.round(ch * K) } };
 }
@@ -8709,9 +8715,9 @@ for (const [cat, m] of Object.entries(EL_ART)) for (const id of Object.keys(m)) 
 // pb153b: waar het item begint in het voorbeeld (FX_PREVIEW), en welke elementen bij welk onderdeel horen (voor aanklikken in de editor)
 const EL_ROOT = { profile_theme: '.pt-mini', site_theme: '.sch-mini', profile_border: '.bd-mini > .avatar', chat_bubble: '.cb-row.mine .bubble', music_skin: '.pf-track',
   sidebar_anim: '.sa-row.on', sparks_badge: '.sb-badge' };
-function elTargets(root, cat) {
+function elTargets(root, cat, real) {
   const out = [];
-  for (const [id, , , live, mini] of EL_DEF[cat] || []) for (const x of (cat === 'site_theme' ? mini : live) || []) {
+  for (const [id, , , live, mini] of EL_DEF[cat] || []) for (const x of (cat === 'site_theme' && !real ? mini : live) || []) {
     if (x === '' || x.startsWith('::')) { out.push([id, root]); continue; }
     try { root.querySelectorAll(x.startsWith('>') ? ':scope ' + x : x).forEach(n => out.push([id, n])); } catch { /* selector die hier niet kan */ }
   }
@@ -9402,6 +9408,185 @@ function crRange(st, cat, rar) {
   return lo <= hi ? [lo, hi] : [r.min, r.max];
 }
 const crArt = (cat, data, big) => shopArt({ category: cat, data, image: '', rarity: 'common' }, big);
+
+/* ---------- pb156: de echte weergave in de editor ----------
+   Alles, het voorbeeld rechtsboven, de stap Gegevens en het onderdeel op zijn tekenvlak laten het ontwerp zien zoals het echt in Infinitum staat:
+   je eigen profielvenster, een echte chat, de echte zijbalk of het hele scherm. Dat gebeurt in een eigen documentje (iframe, zelfde site) met
+   dezelfde CSS als de app, zodat ook regels voor de hele pagina (licht/donker, het kleurenschema) precies kloppen. De inhoud bouwt de app zelf
+   (pfNodes, avatar, chatwolk, enz.); je eigen uitgeruste items blijven staan, alleen het ontwerp van deze categorie komt erover.
+   Een scène heeft een vaste maat (SCENE_SIZE, profiel: de hoogte van het venster) en wordt verkleind getoond (scale). */
+const SCENE_SIZE = { site_theme: [1280, 800], chat_bubble: [760, 560], sidebar_anim: [340, 520] };
+const SCENE_PF = ['profile_theme', 'profile_border', 'sparks_badge', 'music_skin'];
+const SCENE_ROOT = { profile_theme: '#dlg > .dlg-in', profile_border: '.pf-row > .avatar', sparks_badge: '.sb-badge', music_skin: '.pf-track',
+  chat_bubble: '.bubble.cr-me', sidebar_anim: '.item.cr-me', site_theme: ':root' };
+// fn() bouwen terwijl jouw profiel even het ontwerp van categorie `cat` draagt (alles gaat in één keer, dus niemand anders ziet het)
+function crWith(cat, data, fn) {
+  const me = S.me?.uid;
+  if (!me || cat === 'site_theme') return fn();
+  const made = !PROF[me], p = PROF[me] || (PROF[me] = { ...(S.profile || {}) });
+  const old = p.cosmetics;
+  p.cosmetics = { ...(old || {}), [cat]: { data } };
+  try { return fn(); } finally { if (made) delete PROF[me]; else p.cosmetics = old; }
+}
+const crFriend = () => { const f = accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: 'Sam' }; };
+// je profiel zoals het in een scène staat: met een voorbeeldnummer en -bio als die er niet zijn (anders kun je die onderdelen niet zien)
+function crProfData() {
+  const me = S.me?.uid || 'x', d = { ...(PROF[me] || S.profile || {}) };
+  if (!d.username) d.username = S.profile?.username || 'Jij';
+  if (!d.bio) d.bio = 'Hier staat je bio.';
+  if (!LFM.activityOf?.(me, d, true)) d.activity = { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true };
+  return d;
+}
+function crSceneProfile(cat, data) {
+  const me = S.me?.uid || 'x';
+  return crWith(cat, data, () => {
+    const d = crProfData(), din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
+    const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
+    if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
+      const b = sbClean(data), old = din.querySelector('.sb-badge');
+      const el = b ? h('button', { class: 'badge sb-badge', type: 'button' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), h('small', { text: '1.250 · #12' })) : null;
+      if (el) sbStyle(el, b);
+      if (old) { if (el) old.replaceWith(el); else old.remove(); }
+      else if (el) { const chips = din.querySelector('.pf-sec .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
+    }
+    return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
+  });
+}
+function crSceneItem(uid, name, last, extra) {
+  return h('button', { class: 'item' + (extra || ''), type: 'button' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(uid, name, 42, true, true), h('i', { class: 'dot s-online' })),
+    h('span', { class: 'item-text' }, h('b', { text: name }), h('small', { text: last })));
+}
+function crSceneSidebar(cat, data, full) {
+  const me = S.me?.uid || 'x', myName = S.profile?.username || 'Jij', fr = crFriend();
+  const meCard = document.querySelector('.sidebar > .me')?.cloneNode(true) || h('div', { class: 'me' }, h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(me, myName, 46, true, true)), h('div', { class: 'me-text' }, h('span', { class: 'me-name', text: myName })));
+  const list = h('div', { class: 'side-list', id: 'sideList' });
+  if (cat === 'sidebar_anim') {   // zo zien anderen jouw chat in hun lijst (en jij je eigen kaart linksboven)
+    const mine = crSceneItem(me, myName, 'Zo zien anderen jouw chat', ' cr-me');
+    const a = saClean(data); saApply(mine, a); saApply(meCard, a);
+    list.append(crSceneItem(fr.uid, fr.name, 'Hoi! 👋'), mine, crSceneItem('cr-b', 'Robin', 'Tot zo'));
+  } else list.append(crSceneItem(fr.uid, fr.name, 'Jij: Goed! En jij?', ' active'), crSceneItem('cr-b', 'Robin', 'Tot zo'), crSceneItem('cr-c', 'Noor', 'Haha ja'));
+  return h('aside', { class: 'sidebar panel' }, meCard, h('div', { class: 'flowline' }), h('h3', { class: 'side-title', text: 'Directe berichten' }), list,
+    h('div', { class: 'app-ver', text: 'Infinitum' }));
+}
+function crSceneChat(cat, data) {
+  const me = S.me?.uid || 'x', fr = crFriend();
+  const t = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const bub = (uid, ...kids) => { const b = h('div', { class: 'bubble' }, ...kids); b.dataset.bub = uid; crWith(cat, data, () => paintBubble(b)); return b; };
+  const msg = (mine, b, first) => h('div', { class: 'msg ' + (mine ? 'mine' : 'theirs') + (first ? '' : ' grouped') },
+    !mine ? h('div', { class: 'msg-av' }, first ? avatar(fr.uid, fr.name, 34, true, true) : null) : null,
+    h('div', { class: 'msg-body' }, first ? h('div', { class: 'meta' }, !mine ? h('b', { text: fr.name }) : null, h('time', { text: t })) : null, h('div', { class: 'bwrap' }, b)));
+  const special = bub(me, 'Kijk, mijn nieuwe chatwolk! ', h('a', { href: 'https://infinitum.chat', target: '_blank', rel: 'noopener', text: 'infinitum.chat' }), h('small', { class: 'edited', text: ' (bewerkt)' }));
+  special.classList.add('cr-me');
+  return h('main', { class: 'main panel', id: 'main' },
+    h('div', { class: 'chat-head', id: 'chatHead' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(fr.uid, fr.name, 42, true, true), h('i', { class: 'dot s-online' })),
+      h('div', { class: 'grow' }, h('h2', { text: fr.name }), h('small', { text: 'Online' }))),
+    h('div', { class: 'msgs', id: 'msgList' }, h('div', { class: 'day', text: 'Vandaag' }),
+      msg(false, bub(fr.uid, 'Hoi! Hoe gaat het? 👋'), true), msg(false, bub(fr.uid, 'Heb je mijn bericht gezien?'), false),
+      msg(true, bub(me, 'Goed! En met jou?'), true), msg(true, special, false)),
+    h('div', { class: 'composer' }, h('button', { class: 'icon-btn attach add-btn', type: 'button', html: I.plus || '+' }), h('button', { class: 'icon-btn attach emoji-btn', type: 'button', html: I.smile || '☺' }),
+      h('div', { class: 'box' }, h('textarea', { rows: 1, placeholder: 'Bericht aan ' + fr.name, tabindex: '-1' })), h('button', { class: 'glow send', type: 'button', html: I.send || '➤' })));
+}
+function crSceneApp(cat, data) {
+  const top = document.querySelector('.topbar')?.cloneNode(true) || h('header', { class: 'topbar panel' }, h('nav', { class: 'tabs', id: 'tabs' }, h('button', { class: 'tab active', text: "DM's" })));
+  top.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'dms'));
+  top.querySelectorAll('[hidden]').forEach(n => n.hidden = true);
+  return h('div', { id: 'app', class: 'app', 'data-view': 'main', 'data-chat': '1' }, top, crSceneSidebar(cat, data), crSceneChat(cat, data));
+}
+function crScene(cat, opt = {}) {
+  const [W0, H0] = SCENE_SIZE[cat] || [588, 0];
+  const frame = h('iframe', { class: 'cr-scene-f', title: 'Voorbeeld', tabindex: '-1', 'aria-hidden': 'true' });
+  const box = h('div', { class: 'cr-scene' + (opt.cls ? ' ' + opt.cls : '') }, frame);
+  let doc = null, data = null, W = W0, H = H0 || 640, sc = 1, waits = [], loaded = null;
+  frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base href="' + new URL('.', location.href).href.replace(/"/g, '%22') + '"></head><body></body></html>';
+  frame.addEventListener('load', () => {
+    doc = frame.contentDocument;
+    const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => { const n = doc.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; doc.head.append(n); return new Promise(r => { n.onload = n.onerror = r; }); });
+    const fix = doc.createElement('style');
+    fix.textContent = 'html, body { overflow: hidden !important; } body { min-height: 0; } dialog.cr-scene-dlg { position: relative; inset: auto; margin: 24px auto; max-height: none; animation: none; overflow: visible; }'
+      + ' .msgs { overflow: hidden; } *, *::before, *::after { transition: none !important; }'
+      + ' .cr-scene-chat, .cr-scene-side { height: 100vh; box-sizing: border-box; padding: 12px; display: grid; } .cr-scene-chat > *, .cr-scene-side > * { min-height: 0; }'
+      + (opt.only ? ' html, body, #schArt { background: transparent !important; } * { visibility: hidden !important; } .stu-live-on, .stu-live-on * { visibility: visible !important; } ' : '');
+    doc.head.append(fix);
+    loaded = Promise.all(links).then(() => doc.fonts?.ready);
+    loaded.then(() => { paint(); for (const r of waits.splice(0)) r(); });
+  });
+  function rootAttrs() {
+    const r = doc.documentElement, m = document.documentElement;
+    for (const a of [...r.attributes]) r.removeAttribute(a.name);
+    for (const a of m.attributes) r.setAttribute(a.name, a.value);
+    r.classList.remove('stu-open', 'fx-try');
+    r.style.setProperty('--vh1', H / 100 + 'px'); r.style.setProperty('--vw1', W / 100 + 'px');
+    for (const k of ['--app-h', '--ios-h']) r.style.setProperty(k, H + 'px');
+    r.style.setProperty('--app-top', '0px');
+    r.style.colorScheme = frame.style.colorScheme = getComputedStyle(m).colorScheme;   // (zelfde als de pagina, anders tekent de browser het documentje ondoorzichtig)
+    if (cat !== 'site_theme') return;
+    for (const k of SCH_VARS) r.style.removeProperty(k);
+    for (const c of [...r.classList]) if (c.startsWith('tyel-')) r.classList.remove(c);
+    const t = schClean(data);
+    doc.getElementById('schArt')?.remove();
+    if (!t) { delete r.dataset.scheme; return; }
+    for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
+    r.dataset.scheme = '1'; r.dataset.theme = t.light ? 'light' : 'dark';
+    if (t.el) { r.classList.add('tyel-scene'); doc.getElementById('crElCss').textContent = elCss('tyel-scene', 'site_theme', t.el, true); }
+    if (t.art) { const a = h('div', { id: 'schArt', class: 'sch-art', 'aria-hidden': 'true' }); artSet(a, 'sch', t.art); doc.body.prepend(a); }
+  }
+  function syncCss() {   // de regels die de app zelf maakt (opmaak per onderdeel, frames van tekeningen, enz.)
+    doc.head.querySelectorAll('style.cr-dyn').forEach(n => n.remove());
+    for (const st of document.querySelectorAll('head > style')) { const n = doc.createElement('style'); n.className = 'cr-dyn'; n.textContent = st.textContent; doc.head.append(n); }
+    const own = doc.createElement('style'); own.className = 'cr-dyn'; own.id = 'crElCss'; doc.head.append(own);
+  }
+  function paint() {
+    if (!doc || !data) return;
+    const content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
+      : cat === 'sidebar_anim' ? h('div', { class: 'cr-scene-side' }, crSceneSidebar(cat, data)) : crSceneApp(cat, data);
+    if (cat === 'site_theme') { const t = schClean(data); if (t?.el) elCss('tyel-scene', 'site_theme', t.el, true); }   // (maakt de keyframes van de frames aan)
+    syncCss();   // pas na het bouwen: dan staan ook de nieuwe regels voor de opmaak per onderdeel erin
+    doc.body.replaceChildren();
+    if (!SCENE_SIZE[cat]) W = Math.max(320, Math.min(W0, innerWidth));   // profiel: op een telefoon is je profiel ook smaller, dus de echte breedte van je scherm
+    rootAttrs();
+    doc.body.append(content);
+    if (!H0) { H = Math.ceil(content.getBoundingClientRect().height + 48); doc.documentElement.style.setProperty('--vh1', H / 100 + 'px'); }
+    frame.style.width = W + 'px'; frame.style.height = H + 'px';
+    fit();
+    opt.onPaint?.(api);
+  }
+  function fit(s) {
+    if (s) sc = s;
+    else if (opt.fit) sc = opt.fit(W, H) || sc;
+    frame.style.transform = `scale(${sc})`;
+    box.style.width = W * sc + 'px'; box.style.height = H * sc + 'px';
+  }
+  const api = {
+    el: box, frame, cat,
+    render(d) { data = d; if (doc && loaded) loaded.then(() => paint()); return new Promise(r => { if (doc && loaded) loaded.then(r); else waits.push(r); }); },
+    doc: () => doc, size: () => [W, H], scale: () => sc, fit,
+    root: () => doc && (cat === 'site_theme' ? doc.documentElement : doc.querySelector(SCENE_ROOT[cat])),
+    targets() { const r = api.root(); return r ? elTargets(r, cat, true) : []; },
+    // van een punt op het scherm naar het element in de scène
+    at(x, y) { const fr = frame.getBoundingClientRect(); return doc?.elementFromPoint((x - fr.left) / sc, (y - fr.top) / sc) || null; },
+    rect(n) { const fr = frame.getBoundingClientRect(), r = n.getBoundingClientRect(); return { left: fr.left + r.left * sc, top: fr.top + r.top * sc, width: r.width * sc, height: r.height * sc }; }
+  };
+  return api;
+}
+// de echte maat (CSS-pixels) van onderdeel `id` in de scène, of null
+async function crMeasure(cat, data, id) {
+  const sc = crScene(cat), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
+  document.body.append(probe);
+  try {
+    await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]);
+    const t = sc.targets().find(([i]) => i === id)?.[1];
+    if (!t) return null;
+    for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
+    const r = t.getBoundingClientRect();
+    return r.width >= 2 && r.height >= 2 ? [Math.round(r.width), Math.round(r.height)] : null;
+  } finally { probe.remove(); }
+}
+// een scène die zich aanpast aan de breedte van waar hij staat (voorbeeld rechtsboven, stap Gegevens)
+function crSceneFit(cat, maxH) {
+  const sc = crScene(cat, { cls: 'fit', fit: (W, H) => { const pw = sc.el.parentElement?.clientWidth || 260; return Math.min(1, pw / W, maxH ? maxH / H : 9); } });
+  new ResizeObserver(() => sc.fit()).observe(sc.el);
+  return sc;
+}
 /* pb126: concepten. Je ontwerp wordt in deze browser bewaard (IndexedDB), met de lagen en frames uit de tekenstudio: na elke wijziging (na 1,5 s rust),
    bij Klaar in de studio en elke paar seconden terwijl je tekent. Op de pagina Maken staan ze onder Concepten (Verder of Verwijderen); maximaal DRAFT_MAX,
    de oudste valt eraf. Na insturen verdwijnt het concept. Alleen in je eigen browser: niets gaat naar de server. */
@@ -9805,53 +9990,59 @@ function crStudio(E0, paint) {
     h('p', { class: 'stu-hint crs-all-hint', text: 'Klik een onderdeel aan om het te kiezen. Sleep om het te verplaatsen, scroll om het groter of kleiner te maken, dubbelklik om erop te tekenen.' }), allStage), allSide);
   all.hidden = true;
   const host = h('div', { class: 'crs', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sparks-editor' }, top, h('div', { class: 'crs-main' }, body, all, page, pop));
-  let allZoom = 1, allDrag = null, allRaf = 0, allFx = 0;
-  function drawAll(fit) {
+  let allZoom = 1, allDrag = null, allRaf = 0, allFx = 0, allSc = null, allNew = false, allSeen = '';
+  // pb156: Alles = de echte weergave (scène); een doorzichtige laag erboven vangt klikken, slepen en scrollen op
+  const allLayer = h('div', { class: 'crs-all-hit', 'aria-hidden': 'true' });
+  function drawAll() {
     if (cur !== '*' || !E) return;
-    const art = crArt(E.cat, crData(E.cat, E.v), true);
-    art.style.zoom = allZoom;
-    allStage.replaceChildren(art);
-    if (fit) requestAnimationFrame(() => {
-      art.style.zoom = 1;
-      const r = art.getBoundingClientRect(), b = allStage.getBoundingClientRect();
-      allZoom = Math.max(1, Math.min(4, (b.width - 40) / (r.width || 1), (b.height - 40) / (r.height || 1)));
-      art.style.zoom = allZoom; allMark();
-    });
-    requestAnimationFrame(() => allMark());
+    if (!allSc || allSc.cat !== E.cat || !allSc.el.isConnected) {
+      if (!allSc || allSc.cat !== E.cat) allSc = crScene(E.cat, { fit: (W, H) => { const b = allStage.getBoundingClientRect(); return !b.width ? 1 : b.width < 600 ? Math.max(.15, Math.min(2.5, (b.width - 24) / W)) : Math.max(.15, Math.min(2.5, (b.width - 40) / W, (b.height - 40) / H)); }, onPaint: () => requestAnimationFrame(() => {
+        allMark();
+        if (allNew) { allNew = false; const n = allSc.doc()?.querySelector(SCENE_ROOT[E.cat]); if (n) allShow(n, true); }   // pb156: op een telefoon past niet alles: meteen naar het item zelf schuiven
+      }) }), allNew = true;
+      allStage.replaceChildren(allSc.el, allLayer);
+    }
+    allSc.render(crData(E.cat, E.v)).then(() => { allZoom = allSc.scale(); });
   }
-  const allRoot = () => allStage.querySelector(EL_ROOT[E.cat]);
   function allHit(t) {
-    const root = allRoot(); if (!root) return null;
+    if (!t || !allSc) return null;
     let best = null;
-    for (const [id, n] of elTargets(root, E.cat)) {
+    for (const [id, n] of allSc.targets()) {
       if (!n.contains(t)) continue;
       const r = n.getBoundingClientRect(), a = r.width * r.height;
       if (!best || a < best[2]) best = [id, n, a];
     }
     return best;
   }
-  // kaders om het gekozen onderdeel (en waar de muis is) als losse laag erboven: een rand op het element zelf wordt vaak afgeknipt
+  // kaders om het gekozen onderdeel (en waar de muis is) als losse laag erboven
   function allMark(hover) {
-    const root = allRoot(); if (!root) return;
+    if (!allSc) return;
     for (const n of allStage.querySelectorAll(':scope > .crs-all-box')) n.remove();
     const b = allStage.getBoundingClientRect();
-    const box = (n, cls) => { const r = n.getBoundingClientRect(); if (!r.width && !r.height) return;
+    const box = (n, cls) => { const r = allSc.rect(n); if (!r.width && !r.height) return;
       allStage.append(h('i', { class: 'crs-all-box ' + cls, 'aria-hidden': 'true', style: `left:${r.left - b.left + allStage.scrollLeft - 3}px;top:${r.top - b.top + allStage.scrollTop - 3}px;width:${r.width + 6}px;height:${r.height + 6}px` })); };
-    for (const [id, n] of elTargets(root, E.cat)) { if (id === E.elSel) box(n, 'sel'); else if (hover && n === hover) box(n, 'hov'); }
+    for (const [id, n] of allSc.targets()) { if (id === E.elSel) { box(n, 'sel'); if (allSeen !== id) { allSeen = id; allShow(n); } } else if (hover && n === hover) box(n, 'hov'); }
+  }
+  // het onderdeel in beeld schuiven als het vak te klein is (telefoon); midden = altijd in het midden zetten
+  function allShow(n, midden) {
+    const b = allStage.getBoundingClientRect(), r = allSc.rect(n);
+    if (!r.height || allStage.scrollHeight <= allStage.clientHeight) return;
+    if (!midden && r.top >= b.top && r.bottom <= b.bottom) return;
+    allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2);
   }
   const elKind = (id) => (EL_DEF[E.cat].find(d => d[0] === id) || [])[2];
   function allPick(id) { E.elSel = id; fx?.draw(); allMark(); allSide.querySelector('.cr-el')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   const allSet = (id, k, v) => { E.v.el = E.v.el || {}; E.v.el[id] = { ...(E.v.el[id] || {}), [k]: v }; };
   const allSoon = () => { cancelAnimationFrame(allRaf); allRaf = requestAnimationFrame(() => drawAll()); clearTimeout(allFx); allFx = setTimeout(() => { fx?.draw(); fxChanged(); }, 400); };
   allStage.addEventListener('pointermove', (e) => {
-    if (!allDrag) { const x = allHit(e.target); allMark(x?.[1]); return; }
+    if (!allDrag) { const x = allHit(allSc?.at(e.clientX, e.clientY)); allMark(x?.[1]); return; }
     const c = (v) => Math.max(-150, Math.min(150, Math.round(v)));
     allSet(allDrag.id, 'x', c(allDrag.x0 + (e.clientX - allDrag.sx) / allZoom)); allSet(allDrag.id, 'y', c(allDrag.y0 + (e.clientY - allDrag.sy) / allZoom));
     allSoon();
   });
   let allLast = { id: '', t: 0 };
   allStage.addEventListener('pointerdown', (e) => {
-    const x = allHit(e.target); if (!x) return;
+    const x = allHit(allSc?.at(e.clientX, e.clientY)); if (!x) return;
     e.preventDefault();
     if (allLast.id === x[0] && e.timeStamp - allLast.t < 400) { allLast = { id: '', t: 0 }; allOpen(x[0]); return; }   // dubbelklik (of dubbeltik)
     allLast = { id: x[0], t: e.timeStamp };
@@ -9864,7 +10055,7 @@ function crStudio(E0, paint) {
   const allEnd = () => { if (!allDrag) return; allDrag = null; clearTimeout(allFx); fx?.draw(); fxChanged(); };
   allStage.addEventListener('pointerup', allEnd); allStage.addEventListener('pointercancel', allEnd);
   allStage.addEventListener('wheel', (e) => {
-    const x = allHit(e.target); if (!x || !EL_KIND[elKind(x[0])].includes('gr')) return;
+    const x = allHit(allSc?.at(e.clientX, e.clientY)); if (!x || !EL_KIND[elKind(x[0])].includes('gr')) return;
     e.preventDefault();
     if (x[0] !== E.elSel) allPick(x[0]);
     const g = E.v.el?.[x[0]]?.gr ?? 100;
@@ -9878,10 +10069,10 @@ function crStudio(E0, paint) {
   }
   // pb155: het echte onderdeel op zijn eigen tekenvlak (alleen dat onderdeel is te zien, op de plek van het vak). Met het gereedschap Onderdelen klik
   // je het aan; dan komt er een balk zoals in Canva: lettertype, kleur, achtergrond, dik, schuin, effect en grootte. Het tekenen zelf blijft eronder.
-  let lives = {};
+  let lives = {}, elBoxes = {};
   const LIVE_KEYS = ['lt', 'kl', 'bg', 'dk', 'sc', 'fx', 'gr'];
   function liveMount(k) {
-    const api = stus[k], S2 = ART_SLOT[slots().find(x => x[0] === k)?.[1]];
+    const api = stus[k], S2 = elBoxes[k] || ART_SLOT[slots().find(x => x[0] === k)?.[1]];
     if (!api?.stage || !S2?.el) return;
     const id = S2.el, def = EL_DEF[E.cat].find(d => d[0] === id), b = S2.box;
     const holder = h('div', { class: 'stu-live', tabindex: '0', role: 'button', 'aria-label': def[1] + ': klik om op te maken', title: def[1] + ': klik (met het gereedschap Onderdelen) om lettertype, kleur en grootte te kiezen',
@@ -9898,24 +10089,24 @@ function crStudio(E0, paint) {
       if (Object.keys(s0).length) E.v.el[id] = s0; else delete E.v.el[id];
       E.elSel = id; fx?.draw(); fxChanged();
     };
-    function draw() {
-      const art = crArt(E.cat, crData(E.cat, E.v), true), inner = h('div', { class: 'stu-live-in' }, art);
-      holder.replaceChildren(inner);
-      const root = inner.querySelector(EL_ROOT[E.cat]), t = root && elTargets(root, E.cat).find(([i]) => i === id)?.[1];
-      if (!t) return drawBar();
+    // pb156: het onderdeel komt uit de echte weergave (scène met alleen dat onderdeel zichtbaar), verschoven en vergroot tot het precies in het vak valt
+    const sc = crScene(E.cat, { only: true, onPaint: () => placeIn() });
+    sc.el.classList.add('stu-live-sc');
+    holder.append(sc.el);
+    function placeIn() {
+      const t = sc.targets().find(([i]) => i === id)?.[1];
+      if (!t) { sc.el.style.visibility = 'hidden'; return drawBar(); }
       t.classList.add('stu-live-on');
       const ts = t.style;
       for (const x of ['translate', 'scale', 'rotate', 'border-image', 'animation']) ts.setProperty(x, 'none', 'important');   // (plek en grootte gelden voor het hele onderdeel met tekening)
       if (getComputedStyle(t).backgroundClip !== 'text') ts.setProperty('background', 'transparent', 'important');   // de achtergrond ligt al onder het tekenvlak
-      const ir = inner.getBoundingClientRect();
-      if (!ir.width) { if (holder.isConnected && (draw.n = (draw.n || 0) + 1) < 60) requestAnimationFrame(draw); return; }   // (de studio staat nog niet in beeld)
-      draw.n = 0;
-      const sc = ir.width / (inner.offsetWidth || 1) || 1, tr = t.getBoundingClientRect();
-      const tx = (tr.left - ir.left) / sc, ty = (tr.top - ir.top) / sc, tw = tr.width / sc || 1, th = tr.height / sc || 1;
-      const f = Math.min(b.w / tw, b.h / th);
-      inner.style.transform = `translate(${b.w / 2 - (tx + tw / 2) * f}px, ${b.h / 2 - (ty + th / 2) * f}px) scale(${f})`;
+      const r = t.getBoundingClientRect(), tw = r.width || 1, th = r.height || 1, f = Math.min(b.w / tw, b.h / th);
+      sc.fit(1);
+      sc.el.style.visibility = '';
+      sc.el.style.transform = `translate(${b.w / 2 - (r.left + tw / 2) * f}px, ${b.h / 2 - (r.top + th / 2) * f}px) scale(${f})`;
       drawBar();
     }
+    function draw() { sc.render(crData(E.cat, E.v)); }
     function drawBar() {
       if (!on) { bar.hidden = true; return; }
       const s0 = cur(), keys = EL_KIND[def[2]].filter(x => LIVE_KEYS.includes(x)), kids = [h('b', { class: 'stu-lb-t', text: def[1] })];
@@ -10047,13 +10238,24 @@ function crStudio(E0, paint) {
     all.hidden = k !== '*' || step !== 1; body.hidden = k === '*' || step !== 1;   // pb153b
     if (k === '*') { allSide.replaceChildren(fxBox); drawAll(true); return; }
     if (stus[k]) { stus[k].extra(fxBox); stus[k].resume(); return; }
-    const slot = slots().find(x => x[0] === k)[1], S2 = ART_SLOT[slot], c0 = E.v[k];
-    let project = E.proj[k] || null;
+    const slot = slots().find(x => x[0] === k)[1], c0 = E.v[k];
+    let S2 = ART_SLOT[slot], project = E.proj[k] || null;
+    if (S2.el) {   // pb156: het tekenvlak van een onderdeel heeft de echte maat van dat onderdeel (gemeten in de echte weergave), met ruimte eromheen
+      const m = await crMeasure(E.cat, crData(E.cat, E.v), S2.el);
+      if (me !== E || cur !== k || ended) return;
+      S2 = { ...S2, ...elCanvas(E.cat, S2.el, m) };
+      if (project) {   // een eerder begonnen tekening houdt haar maat; het vak volgt de echte verhouding
+        const p = EL_PAD(E.cat, S2.el), [cw, ch] = m || EL_ART[E.cat][S2.el], kx = project.w / (cw + 2 * p), ky = project.h / (ch + 2 * p);
+        S2 = { ...S2, w: project.w, h: project.h, box: { x: Math.round(p * kx), y: Math.round(p * ky), w: Math.round(cw * kx), h: Math.round(ch * ky) } };
+      }
+      elBoxes[k] = S2;
+    }
     if (!project && c0?.u) {
       try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, px: S2.px }); }
       catch { keepOld.add(k); toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.'); }
     }
     if (me !== E || cur !== k || ended) return;
+    let pvSc = null;
     stus[k] = studio().open({ mount: body, extra: fxBox, tool: 'obj', title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(12288 / S2.w)),
       box: S2.box, boxLabel: S2.box ? S2.t + ' (teken er gerust omheen: dat steekt straks uit)' : '',   // pb155
       onPlace: () => lives[k]?.place(), onTool: (t) => lives[k]?.tool(t),
@@ -10061,7 +10263,7 @@ function crStudio(E0, paint) {
       guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
       onEscape: () => { if (popOpen) closePop(); },
       onAutosave: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); },
-      preview: (art) => crArt(me.cat, crData(me.cat, { ...me.v, [k]: art }), true),
+      preview: (art) => { pvSc = pvSc || crSceneFit(me.cat, 460); pvSc.render(crData(me.cat, { ...me.v, [k]: art })); return pvSc.el; },   // pb156: de echte weergave
       noAnim: !!S2.el,   // pb153b: op een onderdeel geen "animatie van alles" (het onderdeel zelf beweeg je bij Onderdelen)
       // pb152b: de kleuren van je ontwerp (voor Past erbij) en wat onder dit vlak ligt (voor de leesbaarheid van tekst)
       palette: () => [me.v.accent, me.v.banner, me.v.kleur, me.v.kleur2, me.v.accent2, me.v.tekst, ...(me.v.kleuren || [])].filter(Boolean),
@@ -10070,7 +10272,7 @@ function crStudio(E0, paint) {
     liveMount(k);   // pb155
     if (step !== 1) stus[k].pause();
   }
-  function destroyStudios() { for (const api of Object.values(stus)) api.destroy(); stus = {}; lives = {}; cur = ''; keepOld = new Set(); }
+  function destroyStudios() { for (const api of Object.values(stus)) api.destroy(); stus = {}; lives = {}; elBoxes = {}; cur = ''; keepOld = new Set(); }
   function start(E1) {
     destroyStudios();
     E = E1; CR.edit = E; E.proj = E.proj || {}; step = 1;
@@ -10093,7 +10295,8 @@ function crStudio(E0, paint) {
     else if (step === 3) page.replaceChildren(pageSend());
     else page.replaceChildren();
   }
-  const preview = () => h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), h('div', { class: 'cr-pv-art' }, crArt(E.cat, crData(E.cat, E.v), true)), h('p', { class: 'hint', text: FX_WHAT[E.cat] || '' }));
+  const preview = () => { const sc = crSceneFit(E.cat, 560); sc.render(crData(E.cat, E.v));   // pb156: de echte weergave
+    return h('div', { class: 'panel cr-pv' }, h('b', { text: 'Voorbeeld' }), h('div', { class: 'cr-pv-art' }, sc.el), h('p', { class: 'hint', text: FX_WHAT[E.cat] || '' })); };
   function pageData() {
     const st = CR.data.settings;
     let range = crRange(st, E.cat, E.rarity);
