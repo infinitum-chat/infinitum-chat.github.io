@@ -125,7 +125,7 @@ export function createAdminTools(D) {
     };
     const go2 = [
       ['requests', 'Aanvragen', 'Upgrade-aanvragen beoordelen', I.star], ['people', 'Mensen', 'Beheren, resetten en accounts wissen', I.user],
-      ['reports', 'Rapporten', 'Gemelde berichten en gebruikers', I.flag], ['mod', 'Moderatie', 'Waarschuwingen, time-outs en bans', I.shield],
+      ['mod', 'Moderatie', 'Rapporten, straffen, logboek en spam', I.shield],   // pb159: Rapporten zit nu in Moderatie
       ['storage', 'Opslag', 'Gebruik, opruimen en beheer', ADM_IC.db], ['legal', 'Voorwaarden', 'Teksten bewerken', ADM_IC.file]];
     cards.append(...go2.map(([id, t, d, ic]) => h('button', { class: 'ov-card', type: 'button', onclick: () => go(id) },
       h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })))));

@@ -13,7 +13,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.0.12';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.11';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.4';
@@ -5329,11 +5329,11 @@ async function adminSetTier(u, tier, note, btns) {
 
 // admin-paneel: live lijst van alle mensen + recent beoordeelde aanvragen (alleen zolang het paneel openstaat)
 const SUBS = { list: [], ready: false };
-const UPG = { done: [], ready: false };
+const UPG = { done: [], ready: false, view: 'open' };
 function stopAdminWatch() {
   S.unsub.subs?.(); S.unsub.subs = null; SUBS.list = []; SUBS.ready = false;
   S.unsub.upg?.(); S.unsub.upg = null; UPG.done = []; UPG.ready = false;
-  S.unsub.modp?.(); S.unsub.modp = null; S.unsub.modlog?.(); S.unsub.modlog = null; MODV.list = []; MODV.log = []; MODV.paint = null;
+  S.unsub.modp?.(); S.unsub.modp = null; S.unsub.modlog?.(); S.unsub.modlog = null; MODV.list = []; MODV.log = []; MODV.paint = null; MODV.top = null; clearInterval(MODV.tick);
   stopRptPanel();
 }
 function syncSubsWatch() {
@@ -5689,24 +5689,42 @@ async function applyModAction(u, kind, { reasons, note, hours }) {
   toast({ warn: `${name} is anoniem gewaarschuwd.`, timeout: `${name} heeft een time-out van ${label}.`, ban: `${name} is geband.`, lift: `De beperking van ${name} is opgeheven.` }[kind]);
 }
 
-async function openModDialog(u) {
-  if (u.uid === S.me.uid || isModUid(u.uid)) { toast('Je kunt jezelf of een andere moderator niet modereren.'); return; }
+// de stand van één persoon ophalen (zoals vroeger in openModDialog)
+async function loadModState(uid) {
+  // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
+  // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
   let st = null;
-  try {
-    // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
-    // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
-    try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === u.uid || d.data()?.uid === u.uid); st = m ? m.data() : null; } catch (_) {}
-    if (!st) { const sn = await getDoc(doc(db, 'moderation', u.uid)); st = sn.exists() ? sn.data() : null; }
-  } catch (e) { toast(fbErr(e)); return; }
+  try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === uid || d.data()?.uid === uid); st = m ? m.data() : null; } catch (_) {}
+  if (!st) { const sn = await getDoc(doc(db, 'moderation', uid)); st = sn.exists() ? sn.data() : null; }
+  return st;
+}
+const modStandText = (st) => {
+  const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
+  return `${st?.banned ? 'Geband' : cur ? `Time-out tot ${modWhen(cur.until)}` : 'Geen beperking'} · ${warns} waarschuwing${warns === 1 ? '' : 'en'} · ${tos} time-out${tos === 1 ? '' : 's'}`;
+};
+const MOD_KIND_GO = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen', sparks: 'Sparks afhalen', none: 'Verder zonder straf' };
+// pb159: wat er gedaan is, in één zin (voor stap 3 van een melding en de reactie aan de andere moderators)
+function modSumText(s) {
+  if (!s) return '';
+  const what = { warn: 'Anoniem gewaarschuwd', timeout: `Time-out van ${(MOD_HOURS.find(x => x[0] === s.hours) || [0, s.hours + ' uur'])[1]} gegeven`, ban: 'Geband',
+    lift: 'Beperking opgeheven', sparks: `${nlNum(s.taken || 0)} Sparks afgehaald`, none: 'Geen (extra) straf gegeven' }[s.kind] || s.kind;
+  return [what + (s.deleted ? ' en het bericht verwijderd' : '') + '.', s.reasons?.length ? 'Reden: ' + s.reasons.join(', ') + '.' : '', s.note ? 'Toelichting: ' + s.note : ''].filter(Boolean).join(' ');
+}
+
+/* pb159: het formulier van Modereren, los gebouwd zodat het zowel in de dialoog als in stap 2 van een melding werkt.
+   Wat je invult blijft in deze elementen staan, ook als je tussen stappen heen en weer gaat. */
+function buildModForm(u, st, { pre, none } = {}) {
   const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
   const kinds = [
-    { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned },
+    ...(none ? [{ id: 'none', t: 'Geen straf', d: 'Je straft deze persoon niet, bijvoorbeeld omdat er geen overtreding is.', ok: true }] : []),
+    { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
     { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' },
     { id: 'sparks', t: 'Sparks afhalen', d: 'Straf met een reden; het saldo komt nooit onder 0.', ok: spaPb(), why: 'Dit werkt alleen met PocketBase.' }
   ];
-  let kind = st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn';
+  let kind = kinds.find(k => k.id === pre && k.ok)?.id || (st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn');
+  const f = { onChange: null };
   const radios = kinds.map(k => {
     const r = h('input', { type: 'radio', name: 'modkind', value: k.id, disabled: !k.ok });
     r.checked = k.id === kind;
@@ -5718,8 +5736,6 @@ async function openModDialog(u) {
   const hoursSel = h('select', { class: 'inp', 'aria-label': 'Duur van de time-out' }, MOD_HOURS.map(([v, l]) => h('option', { value: String(v), text: l })));
   hoursSel.value = '24';
   const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Extra toelichting aan de gebruiker (optioneel als je een reden aanvinkt)' });
-  const err = h('p', { class: 'err' });
-  const go = h('button', { class: 'btn-ok', type: 'button' });
   const reasonBox = h('div', {}, h('label', { class: 'lbl', text: 'Reden (vink aan wat past)' }), h('div', { class: 'mod-reasons' }, boxes), h('label', { class: 'lbl', text: 'Toelichting' }), note);
   const hoursBox = h('div', {}, h('label', { class: 'lbl', text: 'Duur van de time-out' }), hoursSel);
   // Sparks stap 8: hoeveel Sparks eraf; het huidige saldo wordt opgehaald zodra je deze optie kiest
@@ -5734,80 +5750,177 @@ async function openModDialog(u) {
     catch (e) { balHint.textContent = e?.message || 'Saldo ophalen mislukt.'; }
   };
   const sync = () => {
-    reasonBox.hidden = kind === 'lift'; hoursBox.hidden = kind !== 'timeout'; sparksBox.hidden = kind !== 'sparks';
+    reasonBox.hidden = kind === 'lift' || kind === 'none'; hoursBox.hidden = kind !== 'timeout'; sparksBox.hidden = kind !== 'sparks';
     if (kind === 'sparks') loadBal();
-    go.textContent = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen', sparks: 'Sparks afhalen' }[kind];
-    go.className = kind === 'ban' || kind === 'sparks' ? 'btn-no' : 'btn-ok';
+    f.onChange?.();
   };
-  go.onclick = async () => {
-    err.textContent = '';
+  f.nodes = [...radios, sparksBox, reasonBox, hoursBox];
+  f.kind = () => kind;
+  f.label = () => MOD_KIND_GO[kind];
+  f.cls = () => kind === 'ban' || kind === 'sparks' ? 'btn-no' : 'btn-ok';
+  // uitvoeren; geeft een samenvatting terug, null als je annuleert, en gooit een Error met een nette tekst
+  f.run = async () => {
     const reasons = boxes.map(l => l.firstChild).filter(c => c.checked).map(c => c.value), txt = note.value.trim().slice(0, 200);
-    if (kind !== 'lift' && !reasons.length && txt.length < 5) { err.textContent = 'Vink minstens één reden aan of schrijf een toelichting (minimaal 5 tekens).'; return; }
-    if (kind === 'ban' && !confirm(`${u.username || 'Deze gebruiker'} echt bannen? Het account is daarna geblokkeerd.`)) return;
+    if (kind === 'none') return { kind };
+    if (kind !== 'lift' && !reasons.length && txt.length < 5) throw new Error('Vink minstens één reden aan of schrijf een toelichting (minimaal 5 tekens).');
+    if (kind === 'ban' && !confirm(`${u.username || 'Deze gebruiker'} echt bannen? Het account is daarna geblokkeerd.`)) return null;
     if (kind === 'sparks') {
       const n = Number(amount.value);
-      if (amount.value === '' || !Number.isInteger(n) || n < 1) { err.textContent = 'Vul een geheel aantal Sparks in (minimaal 1).'; return; }
-      if (bal === 0) { err.textContent = 'Deze gebruiker heeft geen Sparks.'; return; }
-      go.disabled = true;
-      try {
-        const r = await pbCall('/api/sparks-penalty', { action: 'take', uid: u.uid, amount: n, reasons, note: txt });
-        closeDialog();
-        toast(`${u.username || 'Gebruiker'}: ${spaSparks(r.taken).replace('✦ ', '−✦ ')} afgehaald. Saldo nu ${spaSparks(r.balance)}.`);
-      } catch (e) { err.textContent = e?.message || 'Sparks afhalen mislukt.'; go.disabled = false; }
-      return;
+      if (amount.value === '' || !Number.isInteger(n) || n < 1) throw new Error('Vul een geheel aantal Sparks in (minimaal 1).');
+      if (bal === 0) throw new Error('Deze gebruiker heeft geen Sparks.');
+      let r;
+      try { r = await pbCall('/api/sparks-penalty', { action: 'take', uid: u.uid, amount: n, reasons, note: txt }); }
+      catch (e) { throw new Error(e?.message || 'Sparks afhalen mislukt.'); }
+      toast(`${u.username || 'Gebruiker'}: ${spaSparks(r.taken).replace('✦ ', '−✦ ')} afgehaald. Saldo nu ${spaSparks(r.balance)}.`);
+      return { kind, reasons, note: txt, taken: r.taken };
     }
-    go.disabled = true;
-    try { await applyModAction(u, kind, { reasons: kind === 'lift' ? [] : reasons, note: kind === 'lift' ? '' : txt, hours: +hoursSel.value }); closeDialog(); }
-    catch (e) { err.textContent = fbErr(e); go.disabled = false; }
+    const s = { kind, reasons: kind === 'lift' ? [] : reasons, note: kind === 'lift' ? '' : txt, hours: +hoursSel.value };
+    try { await applyModAction(u, kind, s); } catch (e) { throw new Error(fbErr(e)); }
+    return s;
   };
   sync();
-  const status = st?.banned ? 'Geband' : cur ? `Time-out tot ${modWhen(cur.until)}` : 'Geen beperking';
+  return f;
+}
+
+async function openModDialog(u, pre) {
+  if (u.uid === S.me.uid || isModUid(u.uid)) { toast('Je kunt jezelf of een andere moderator niet modereren.'); return; }
+  let st = null;
+  try { st = await loadModState(u.uid); } catch (e) { toast(fbErr(e)); return; }
+  const f = buildModForm(u, st, { pre });
+  const err = h('p', { class: 'err' });
+  const go = h('button', { class: 'btn-ok', type: 'button' });
+  f.onChange = () => { go.textContent = f.label(); go.className = f.cls(); };
+  f.onChange();
+  go.onclick = async () => {
+    err.textContent = ''; go.disabled = true;
+    try { if (await f.run()) { closeDialog(); return; } } catch (e) { err.textContent = e.message; }
+    go.disabled = false;
+  };
   openDialog(
     h('h3', { text: `${u.username || 'Gebruiker'} modereren` }),
-    h('p', { class: 'sub', text: `${status} · ${warns} waarschuwing${warns === 1 ? '' : 'en'} · ${tos} time-out${tos === 1 ? '' : 's'}. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed.` }),
-    ...radios, sparksBox, reasonBox, hoursBox, err,
+    h('p', { class: 'sub', text: `${modStandText(st)}. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed.` }),
+    ...f.nodes, err,
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
 }
 
-// Admin -> Moderatie: wie heeft een stand, zoeken, en het logboek
-const MODV = { list: [], log: [], ready: false, paint: null };
+// hoe lang een straf nog duurt
+function modLeft(until) {
+  const m = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  if (m < 60) return `nog ${m} min`;
+  const hrs = Math.floor(m / 60);
+  if (hrs < 48) return `nog ${hrs} u${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+  return `nog ${Math.round(hrs / 24)} dagen`;
+}
+
+/* Admin -> Moderatie (pb159): één pagina met bovenaan tellers, zoeken met snelle acties en wie nu een straf heeft,
+   en daaronder tabbladen: Rapporten, Mensen, Logboek en Spam. (Rapporten was eerst een eigen onderdeel.) */
+const MODV = { list: [], log: [], ready: false, paint: null, tab: 'reports', tick: 0 };
+const MOD_IC = { log: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), find: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>') };
+const MOD_TABS = [['reports', 'Rapporten', I.flag], ['people', 'Mensen', I.user], ['log', 'Logboek', MOD_IC.log], ['spam', 'Spam', I.megaphone]];
 function buildModPanel() {
-  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker om te waarschuwen…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
-  const hits = h('div'), listEl = h('div'), logEl = h('div');
+  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker op naam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
+  const hits = h('div', { class: 'mod-hits' }), statsEl = h('div', { class: 'mod-stats' }), activeEl = h('div'), listEl = h('div'), logEl = h('div');
   const nameOf = (uid) => SUBS.list.find(u => u.uid === uid)?.username || PROF[uid]?.username || 'Onbekend';
   const KIND = { warn: 'waarschuwing', timeout: 'time-out', ban: 'ban', lift: 'opgeheven', sparks: 'Sparks afgehaald' };
   // Sparks stap 8: hoeveel er echt af ging (en wat er gevraagd werd, als het saldo lager was)
   const spk = (l) => l.kind !== 'sparks' ? '' : ` (${spaSparks(Number(l.sparks) || 0).replace('✦ ', '−✦ ')}${Number(l.asked) > Number(l.sparks) ? ', gevraagd ' + nlNum(Number(l.asked)) : ''})`;
-  const row = (u, sub) => h('div', { class: 'row plan-req sub-row' }, avatar(u.uid, u.username, 36, true),
+  const btn = (text, cls, onclick) => h('button', { class: cls + ' sm', type: 'button', text, onclick });
+  const row = (u, sub, ...acts) => h('div', { class: 'row plan-req sub-row' }, avatar(u.uid, u.username, 36, true),
     h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: sub })),
-    h('div', { class: 'row-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Modereren', onclick: () => openModDialog(u) })));
-  const paint = () => {
+    h('div', { class: 'row-actions' }, ...(acts.length ? acts : [btn('Modereren', 'ghost', () => openModDialog(u))])));
+  const spamLive = () => Object.entries(SPAMV.locks || {}).map(([uid, k]) => ({ uid, k, until: (k?.at?.toMillis?.() || 0) + (k?.minutes || SPAM_MIN) * 60000 })).filter(x => x.until > Date.now());
+  const lift = (u) => async (e) => {
+    if (!confirm(`De beperking van ${u.username || 'deze gebruiker'} opheffen? De gebruiker krijgt hiervan een melding.`)) return;
+    const b = e.currentTarget; b.disabled = true;
+    try { await applyModAction(u, 'lift', { reasons: [], note: '', hours: 0 }); } catch (er) { toast(fbErr(er)); b.disabled = false; }
+  };
+  const liftSpam = (x) => async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { await deleteDoc(doc(db, 'spamLocks', x.uid)); toast(`Spam-time-out van ${x.k?.name || nameOf(x.uid)} opgeheven.`); } catch (er) { toast(fbErr(er)); b.disabled = false; }
+  };
+  const tabBar = h('div', { class: 'spa-tabs mod-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Moderatie' });
+  const parts = {};
+  const tabText = (id, title) => id === 'reports' && RPT.open.length ? `${title} (${RPT.open.length})` : title;
+  const show = (id) => {
+    MODV.tab = id;
+    MOD_TABS.forEach(([tid, title], i) => { parts[tid].hidden = tid !== id; const t = tabBar.children[i]; t.classList.toggle('on', tid === id); t.setAttribute('aria-selected', String(tid === id)); t.lastChild.textContent = tabText(tid, title); });
+  };
+  const goTab = (id) => { show(id); tabBar.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const paintTop = () => {
+    const now = new Date(), today = (t) => { const d = t?.toDate?.(); return d && d.toDateString() === now.toDateString(); };
+    const tos = MODV.list.filter(m => !m.banned && modStatus(m)?.kind === 'timeout'), bans = MODV.list.filter(m => m.banned), sp = spamLive();
+    const review = RPT.open.filter(r => r.status === 'review').length;
+    const stat = (n, t, d, tone, tab) => h('button', { class: 'ov-tile mod-stat ' + (n ? tone : 'ok'), type: 'button', onclick: () => goTab(tab) },
+      h('b', { text: String(n) }), h('span', { text: t }), h('small', { text: d }));
+    statsEl.replaceChildren(
+      stat(RPT.open.length, 'Open rapporten', review ? `${review} in behandeling` : RPT.open.length ? 'nog niemand mee bezig' : 'niets open', 'warn', 'reports'),
+      stat(tos.length + sp.length, 'Actieve time-outs', sp.length ? `${sp.length} wegens spam` : 'nu geldig', 'warn', 'people'),
+      stat(bans.length, 'Bans', 'accounts geblokkeerd', 'bad', 'people'),
+      stat(SPAMV.log.filter(l => today(l.at)).length, 'Spam vandaag', 'automatisch gedetecteerd', 'warn', 'spam'));
+    // wie nu een straf heeft: eerst wat het eerst afloopt, bans onderaan
+    const act = [
+      ...tos.map(m => ({ u: { uid: m.uid, username: nameOf(m.uid) }, until: modStatus(m).until, why: m.last, kind: 'timeout' })),
+      ...sp.map(x => ({ u: { uid: x.uid, username: x.k?.name || nameOf(x.uid) }, until: x.until, why: { note: x.k?.reason }, kind: 'spam', x })),
+      ...bans.map(m => ({ u: { uid: m.uid, username: nameOf(m.uid) }, until: Infinity, why: m.last, kind: 'ban' }))
+    ].sort((a, b) => a.until - b.until);
+    const whyText = (w) => [Array.isArray(w?.reasons) ? w.reasons.join(', ') : '', w?.note || ''].filter(Boolean).join(' — ');
+    activeEl.replaceChildren(h('h4', { class: 'plans-sec', text: `Actieve straffen — ${act.length}` }),
+      ...(!act.length ? [h('p', { class: 'hint', text: 'Niemand heeft nu een time-out of ban.' })] : act.map(a => {
+        const head = a.kind === 'ban' ? 'Ban · blijft tot je hem opheft' : `${a.kind === 'spam' ? 'Spam-time-out' : 'Time-out'} · ${modLeft(a.until)} (tot ${modWhen(a.until)})`;
+        const why = whyText(a.why);
+        return h('div', { class: 'row plan-req sub-row mod-active ' + a.kind }, avatar(a.u.uid, a.u.username, 36, true),
+          h('span', { class: 'item-text' }, h('b', { text: a.u.username || 'Onbekend' }), h('small', { text: head + (why ? ' · ' + why : '') })),
+          h('div', { class: 'row-actions' }, btn('Opheffen', 'ghost', a.kind === 'spam' ? liftSpam(a.x) : lift(a.u))));
+      })));
+    MOD_TABS.forEach(([tid, title], i) => { const t = tabBar.children[i]; if (t) t.lastChild.textContent = tabText(tid, title); });
+  };
+  MODV.top = paintTop;
+  const paintHits = () => {
     const q = find.value.trim().toLowerCase();
     const found = q.length < 2 ? [] : SUBS.list.filter(u => u.uid !== S.me.uid && !isModUid(u.uid) && (String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))).slice(0, 8);
-    hits.replaceChildren(...found.map(u => row(u, TIERS[tierKey(u)].name)),
-      ...(q.length >= 2 && !found.length ? [h('p', { class: 'hint', text: SUBS.ready ? 'Niemand gevonden.' : 'Laden…' })] : []));
+    hits.replaceChildren(...found.map(u => {
+      const m = MODV.list.find(x => x.uid === u.uid);
+      return row(u, m ? modStandText(m) : TIERS[tierKey(u)].name,
+        btn('Waarschuwen', 'ghost', () => openModDialog(u, 'warn')), btn('Time-out', 'ghost', () => openModDialog(u, 'timeout')),
+        btn('Ban', 'btn-no', () => openModDialog(u, 'ban')), btn('Meer…', 'ghost', () => openModDialog(u)));
+    }), ...(q.length >= 2 && !found.length ? [h('p', { class: 'hint', text: SUBS.ready ? 'Niemand gevonden.' : 'Laden…' })] : []));
+  };
+  const paint = () => {
+    paintHits(); paintTop();
     const lst = [...MODV.list].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
-    listEl.replaceChildren(h('h4', { class: 'plans-sec', text: `Mensen met een moderatiestand — ${lst.length}` }),
-      ...(!lst.length ? [h('p', { class: 'hint', text: 'Nog niemand gewaarschuwd.' })] : lst.map(m => {
-        const st = modStatus(m), w = m.warns || 0, t = m.timeouts || 0;
-        return row({ uid: m.uid, username: nameOf(m.uid) }, `${m.banned ? 'Geband' : st ? 'Time-out tot ' + modWhen(st.until) : 'Geen beperking'} · ${w} waarschuwing${w === 1 ? '' : 'en'} · ${t} time-out${t === 1 ? '' : 's'}`);
-      })));
-    logEl.replaceChildren(h('h4', { class: 'plans-sec', text: 'Logboek (alleen zichtbaar voor moderators)' }),
+    listEl.replaceChildren(h('p', { class: 'hint', text: 'Iedereen die ooit een waarschuwing, time-out of ban kreeg, met de huidige stand. Nieuwste bovenaan.' }),
+      ...(!lst.length ? [h('p', { class: 'hint', text: 'Nog niemand gewaarschuwd.' })] : lst.map(m => row({ uid: m.uid, username: nameOf(m.uid) }, modStandText(m)))));
+    logEl.replaceChildren(h('p', { class: 'hint', text: 'Elke actie van een moderator: wie, wat, bij wie en waarom. Alleen moderators zien dit.' }),
       ...(!MODV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !MODV.log.length ? [h('p', { class: 'hint', text: 'Nog geen acties.' })]
-        : MODV.log.map(l => h('div', { class: 'row upg-done' },
+        : MODV.log.map(l => h('div', { class: 'row upg-done mod-log ' + (l.kind || '') },
+          h('span', { class: 'mod-kind', text: KIND[l.kind] || l.kind }),
           h('span', { class: 'item-text' },
-            h('b', { text: `${l.name || 'Onbekend'} — ${KIND[l.kind] || l.kind}${l.kind === 'timeout' ? ` (${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]})` : ''}${spk(l)}` }),
+            h('b', { text: `${l.name || 'Onbekend'}${l.kind === 'timeout' ? ` · ${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]}` : ''}${spk(l)}` }),
             h('small', { text: `door ${l.byName || 'moderator'} · ${fmtWhen(l.at)}${l.reasons?.length ? ' · ' + l.reasons.join(', ') : ''}${l.note ? ' · ' + l.note : ''}` }))))));
   };
-  find.addEventListener('input', paint);
+  find.addEventListener('input', paintHits);
   MODV.paint = paint;
   S.unsub.modp?.(); S.unsub.modlog?.(); MODV.ready = false;
   S.unsub.modp = onSnapshot(collection(db, 'moderation'), snap => { MODV.list = snap.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); paint(); }, e => toast(fbErr(e)));
   S.unsub.modlog = onSnapshot(query(collection(db, 'modLog'), orderBy('at', 'desc'), limit(40)), snap => {
     MODV.log = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); MODV.ready = true; paint();
   }, e => toast(fbErr(e)));
+  parts.reports = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Rapporten' }, buildReportsPanel());
+  parts.people = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Mensen' }, listEl);
+  parts.log = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Logboek' }, logEl);
+  parts.spam = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Spam' }, buildSpamPanel());
+  tabBar.append(...MOD_TABS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', onclick: () => show(id) }, h('span', { html: ic }), h('span', { text: title }))));
+  // de resterende tijd van time-outs bijwerken zolang deze pagina openstaat
+  clearInterval(MODV.tick); MODV.tick = setInterval(() => { if (MODV.top === paintTop && document.contains(statsEl)) paintTop(); else clearInterval(MODV.tick); }, 30000);
   paint();
-  return h('div', {}, find, hits, listEl, logEl, buildSpamPanel());
+  show(MOD_TABS.some(t => t[0] === MODV.tab) ? MODV.tab : 'reports');
+  return h('div', { class: 'mod-page' },
+    statsEl,
+    h('div', { class: 'adm-card mod-quick' },
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: MOD_IC.find }), h('span', { class: 'item-text' }, h('b', { text: 'Iemand modereren' }), h('small', { text: 'Zoek een gebruiker en waarschuw, geef een time-out of ban direct. De gebruiker ziet nooit welke moderator het deed.' }))),
+      find, hits),
+    h('div', { class: 'adm-card mod-act' }, activeEl),
+    tabBar, ...MOD_TABS.map(([id]) => parts[id]));
 }
 
 /* =====================  spamdetectie (v0.18): automatische time-out van 2 minuten  =====================
@@ -5916,7 +6029,6 @@ function buildSpamPanel() {
   const paint = () => {
     const live = (l) => { const k = SPAMV.locks[l.uid], a = k?.at?.toMillis?.(), b = l.at?.toMillis?.(); return !!(k && a && a === b && a + (k.minutes || SPAM_MIN) * 60000 > Date.now()); };
     box.replaceChildren(
-      h('h4', { class: 'plans-sec', text: 'Automatische spamdetectie — logboek (alleen zichtbaar voor moderators)' }),
       h('p', { class: 'hint', text: `Wie meer dan een paar berichten te snel, steeds hetzelfde of vooral links stuurt, krijgt automatisch ${SPAM_MIN} minuten time-out. Hier staat wie, wat, wanneer en welke berichten precies.` }),
       ...(!SPAMV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !SPAMV.log.length ? [h('p', { class: 'hint', text: 'Nog geen spam gedetecteerd.' })]
         : SPAMV.log.map(l => {
@@ -5936,6 +6048,7 @@ function buildSpamPanel() {
                   h('p', { text: String(m.text || '') }))))),
             lift ? h('div', { class: 'row-actions' }, lift) : null);
         })));
+    MODV.top?.();   // pb159: tellers en actieve straffen bovenaan bijwerken
   };
   SPAMV.paint = paint; SPAMV.ready = false;
   S.unsub.spamlog?.(); S.unsub.spamlocks?.();
@@ -5996,7 +6109,7 @@ function togglePage(tab) {
 // gedeelde zijbalk voor Admin en Meldingen
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
-  const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'reports' ? RPT.open.length : 0 }))
+  const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : 0 }))
     : S.tab === 'sparks' ? SPARK_SECS.map(x => ({ ...x, badge: 0 }))
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
@@ -10861,7 +10974,7 @@ const RPT_PLANS = { investigate: 'Ik ga dit onderzoeken', watch: 'In de gaten ho
   timeout: 'Time-out geven', ban: 'Ban geven', none: 'Geen actie nodig' };
 const RPT_OUTCOMES = { action: 'Er is actie ondernomen', none: 'Geen overtreding gevonden', evidence: 'Onvoldoende bewijs', dup: 'Al eerder afgehandeld' };
 const RPT_STATUS = { open: 'Open', review: 'In behandeling', done: 'Afgehandeld' };
-const RPT = { open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false };
+const RPT = { open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false, acted: {}, view: 'open' };   // pb159: acted = wat je in stap 2 deed
 
 async function blockUser(uid, name) {
   try {
@@ -10982,7 +11095,7 @@ function syncRptWatch() {
       if (primed) for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
-        inform('Nieuwe melding', `${d.reporterName || 'Iemand'} meldde ${d.type === 'message' ? 'een bericht van' : ''} ${d.targetName || 'een gebruiker'} — bekijk het bij Admin.`, () => goPage('admin', 'reports'));
+        inform('Nieuwe melding', `${d.reporterName || 'Iemand'} meldde ${d.type === 'message' ? 'een bericht van' : ''} ${d.targetName || 'een gebruiker'} — bekijk het bij Admin.`, () => { MODV.tab = 'reports'; RPT.view = 'open'; goPage('admin', 'mod'); });
       }
       primed = true;
       renderPremiumBadge(); adminView?.render();
@@ -11016,59 +11129,155 @@ async function rptReact(r, plan, text) {
   if (r.status === 'open') { upd.status = 'review'; upd.reviewBy = myName(); }
   await rptUpdate(r, upd, { text, plan });
 }
-async function rptDeleteMessage(r) {
-  const c = r.ctx || {};
-  if (!confirm('Dit bericht uit de officiële server verwijderen?')) return;
-  try {
-    await deleteDoc(doc(chanMsgCol(c.sid, c.cid), c.mid));
-    await rptReact(r, 'delete', 'Het bericht is verwijderd.');
-    toast('Bericht verwijderd.');
-  } catch (e) { toast(fbErr(e)); }
+/* pb159: een melding afhandelen in 3 stappen, in één venster: 1 Oppakken -> 2 Modereren -> 3 Afronden.
+   Wat je in een stap invult of doet blijft bovenaan zichtbaar in de volgende stap. Stap 2 zet ook een reactie bij de melding,
+   zodat andere moderators (en jij later) zien wat er gedaan is. */
+const RPT_STEPS = ['Oppakken', 'Modereren', 'Afronden'];
+const rptStep = (r) => r.status === 'done' ? 4 : r.status === 'open' ? 1 : RPT.acted[r.id] ? 3 : 2;
+function rptStepper(cur) {
+  return h('ol', { class: 'rpt-steps', 'aria-label': 'Stappen' }, RPT_STEPS.map((t, i) => {
+    const n = i + 1, st = n < cur ? 'done' : n === cur ? 'now' : 'todo';
+    return h('li', { class: 'rpt-step ' + st, 'aria-current': st === 'now' ? 'step' : null }, h('span', { class: 'rpt-step-n', html: st === 'done' ? I.check : String(n) }), h('span', { text: t }));
+  }));
 }
-function openFinishDialog(r) {
-  let outcome = 'action';
-  const radios = Object.entries(RPT_OUTCOMES).map(([k, t]) => {
-    const rd = h('input', { type: 'radio', name: 'rptout', value: k }); rd.checked = k === outcome; rd.addEventListener('change', () => { outcome = k; });
-    return h('label', { class: 'up-check rs-opt' }, rd, h('span', { class: 'item-text' }, h('b', { text: t })));
-  });
+function rptEvidence(r, compact) {
+  const c = r.ctx || {};
+  if (r.type !== 'message') return null;
+  const where = c.kind === 'dm' ? 'Direct bericht' : c.kind === 'server' ? `Server ${c.sname || ''} · #${c.cname || 'algemeen'}` : '';
+  return h('div', { class: 'rpt-ev' },
+    h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
+    ...(compact ? [] : (Array.isArray(c.before) ? c.before : []).map(b => h('p', { class: 'rpt-before' }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || '')))),
+    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
+    c.img && safeMedia(c.img) ? h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' }) : null,
+    c.kind === 'dm' && !compact ? h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' }) : null);
+}
+
+async function openRptFlow(r) {
+  const c = r.ctx || {}, target = { uid: r.targetUid, username: r.targetName };
+  const canDel = r.type === 'message' && c.kind === 'server' && c.sid === OFFICIAL;
+  const isMine = target.uid === S.me.uid || isModUid(target.uid);
+  let step = Math.min(rptStep(r), 3), took = r.status !== 'open' ? { by: r.reviewBy || 'een moderator', plan: r.plan } : null;
+  const err = h('p', { class: 'err' });
+  const stepEl = h('div'), recap = h('div', { class: 'rpt-recap' });
+  const go = h('button', { class: 'btn-ok', type: 'button' });
+
+  // stap 1: oppakken (met een optioneel plan en een reactie voor de andere moderators)
+  const planSel = h('select', { class: 'inp', 'aria-label': 'Wat ga je doen?' }, h('option', { value: '', text: 'Nog geen plan' }), ...Object.entries(RPT_PLANS).map(([k, t]) => h('option', { value: k, text: t })));
+  const planNote = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: 'Reactie voor de andere moderators (optioneel)' });
+  const p1 = h('div', { class: 'rpt-pane' },
+    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
+    r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null,
+    rptEvidence(r),
+    r.status === 'open'
+      ? h('div', {}, h('p', { class: 'hint', text: 'Neem de melding in behandeling. Andere moderators zien dan dat jij ermee bezig bent.' }),
+        h('label', { class: 'lbl', text: 'Plan (optioneel)' }), planSel, h('label', { class: 'lbl', text: 'Reactie (optioneel)' }), planNote)
+      : h('p', { class: 'hint', text: `Deze melding is al in behandeling bij ${r.reviewBy || 'een moderator'}.` }));
+
+  // in stap 2 en 3 kun je de melding zelf nog openklappen
+  const peek = h('details', { class: 'rpt-peek' }, h('summary', { text: 'Melding bekijken' }),
+    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
+    r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null, rptEvidence(r, true));
+
+  // stap 2: modereren (het formulier wordt pas gebouwd als je hier komt, want dan halen we de stand op)
+  const p2 = h('div', { class: 'rpt-pane' }, h('p', { class: 'hint', text: 'Stand ophalen…' }));
+  let form = null, delCb = null, formAsked = false;
+  const buildP2 = async () => {
+    if (formAsked) return; formAsked = true;
+    if (isMine) { p2.replaceChildren(h('p', { class: 'hint', text: 'Je kunt jezelf of een andere moderator niet modereren. Ga verder zonder straf.' })); paint(); return; }
+    let st = null;
+    try { st = await loadModState(target.uid); } catch (e) { p2.replaceChildren(h('p', { class: 'err', text: fbErr(e) })); formAsked = false; return; }
+    form = buildModForm(target, st, { none: true, pre: ['warn', 'timeout', 'ban', 'none'].includes(r.plan) ? r.plan : undefined });
+    form.onChange = paint;
+    delCb = canDel ? h('input', { type: 'checkbox' }) : null;
+    if (delCb) delCb.checked = r.plan === 'delete';
+    p2.replaceChildren(
+      h('p', { class: 'sub', text: `${r.targetName || 'Gebruiker'}: ${modStandText(st)}.` }),
+      h('label', { class: 'lbl', text: 'Wat doe je met deze persoon?' }), ...form.nodes,
+      ...(delCb ? [h('label', { class: 'up-check rpt-del' }, delCb, h('span', { text: 'Ook het gemelde bericht uit de officiële server verwijderen' }))] : []));
+    paint();
+  };
+
+  // stap 3: afronden; de uitkomst staat al goed op basis van stap 2
+  const radios = Object.entries(RPT_OUTCOMES).map(([k, t]) => { const rd = h('input', { type: 'radio', name: 'rptout', value: k }); return h('label', { class: 'up-check rs-opt' }, rd, h('span', { class: 'item-text' }, h('b', { text: t }))); });
+  const outcome = () => radios.map(l => l.firstChild).find(x => x.checked)?.value || 'action';
+  const setOutcome = (k) => radios.forEach(l => { l.firstChild.checked = l.firstChild.value === k; });
   const msg = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: 'Bericht aan de melder (optioneel)' });
   const notify = h('input', { type: 'checkbox' }); notify.checked = true;
-  const err = h('p', { class: 'err' });
-  const go = h('button', { class: 'btn-ok', type: 'button', text: 'Afronden' });
-  go.onclick = async () => {
-    go.disabled = true; err.textContent = '';
-    try {
-      const text = msg.value.trim().slice(0, 200);
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'reports', r.id), { status: 'done', outcome, outcomeNote: text, handledBy: S.me.uid, handledByName: myName(), handledAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      let nref = null;
-      if (notify.checked && r.reporterUid) {
-        nref = doc(collection(db, 'notifications'));
-        batch.set(nref, modNotifDoc(r.reporterUid, 'report_result', 'Je melding is behandeld',
-          `Bedankt voor je melding over ${r.targetName || 'een gebruiker'}. ${RPT_OUTCOMES[outcome]}.${text ? '\n\n' + text : ''}`));
-      }
-      await batch.commit();
-      if (nref) pushPing({ type: 'inbox', nid: nref.id });
-      closeDialog(); toast('Melding afgerond.');
-    } catch (e) { err.textContent = fbErr(e); go.disabled = false; }
+  const p3 = h('div', { class: 'rpt-pane' },
+    h('label', { class: 'lbl', text: 'Uitkomst' }), ...radios, h('label', { class: 'lbl', text: 'Bericht aan de melder' }), msg,
+    h('label', { class: 'up-check' }, notify, h('span', { text: 'Stuur de melder een melding (anoniem, zonder jouw naam)' })));
+  const acted0 = RPT.acted[r.id];
+  setOutcome(acted0 && acted0.kind === 'none' && !acted0.deleted ? 'none' : 'action');
+
+  // bovenaan: wat er in de vorige stappen is gedaan, zodat je het niet hoeft te onthouden
+  const paintRecap = () => {
+    const acted = RPT.acted[r.id], lines = [];
+    if (step > 1) lines.push(['1', took ? `Opgepakt door ${took.by}${took.plan ? ' · plan: ' + (RPT_PLANS[took.plan] || took.plan) : ''}.` : 'Opgepakt.']);
+    if (step > 2) lines.push(['2', acted ? modSumText(acted) : 'Al eerder gedaan; zie de reacties van moderators bij de melding.']);
+    recap.hidden = !lines.length;
+    recap.replaceChildren(h('small', { text: 'Wat je al hebt gedaan' }), ...lines.map(([n, t]) => h('p', {}, h('b', { text: `Stap ${n}: ` }), t)));
   };
-  openDialog(h('h3', { text: 'Melding afronden' }),
-    h('p', { class: 'sub', text: `Melding over ${r.targetName || 'een gebruiker'}, gemeld door ${r.reporterName || 'onbekend'}. De melder krijgt een anonieme melding (zonder jouw naam).` }),
-    ...radios, h('label', { class: 'lbl', text: 'Bericht aan de melder' }), msg,
-    h('label', { class: 'up-check' }, notify, h('span', { text: 'Stuur de melder een melding' })), err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+  const paint = () => {
+    stepEl.replaceChildren(rptStepper(step));
+    p1.hidden = step !== 1; p2.hidden = step !== 2; p3.hidden = step !== 3; peek.hidden = step === 1;
+    paintRecap();
+    if (step === 1) { go.textContent = r.status === 'open' ? 'In behandeling nemen' : 'Verder'; go.className = 'btn-ok'; }
+    else if (step === 2) { go.textContent = form ? form.label() : 'Verder zonder straf'; go.className = form ? form.cls() : 'btn-ok'; go.disabled = !form && !isMine; if (!form) buildP2(); }
+    else { go.textContent = 'Afronden'; go.className = 'btn-ok'; go.disabled = false; }
+  };
+  go.onclick = async () => {
+    err.textContent = ''; go.disabled = true;
+    try {
+      if (step === 1) {
+        if (r.status === 'open') {
+          const text = planNote.value.trim().slice(0, 500), plan = planSel.value;
+          if (text) await rptReact(r, plan, text);
+          else await rptUpdate(r, { status: 'review', reviewBy: myName(), ...(plan ? { plan, planBy: myName() } : {}) });
+          r.status = 'review'; took = { by: 'jou', plan };
+        }
+        step = 2;
+      } else if (step === 2) {
+        const s = form ? await form.run() : { kind: 'none' };
+        if (!s) { go.disabled = false; return; }   // geannuleerd (bijv. de ban niet bevestigd)
+        if (delCb?.checked) {
+          try { await deleteDoc(doc(chanMsgCol(c.sid, c.cid), c.mid)); s.deleted = true; } catch (e) { toast('Bericht verwijderen mislukt: ' + fbErr(e)); }
+        }
+        RPT.acted[r.id] = s;
+        const plan = { warn: 'warn', timeout: 'timeout', ban: 'ban', none: s.deleted ? 'delete' : 'none' }[s.kind] || (s.deleted ? 'delete' : '');
+        try { await rptReact(r, plan, modSumText(s).slice(0, 500)); } catch (e) { console.warn('Reactie bij melding niet opgeslagen:', e); }
+        setOutcome(s.kind === 'none' && !s.deleted ? 'none' : 'action');
+        step = 3;
+      } else {
+        const text = msg.value.trim().slice(0, 200), out = outcome();
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'reports', r.id), { status: 'done', outcome: out, outcomeNote: text, handledBy: S.me.uid, handledByName: myName(), handledAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        let nref = null;
+        if (notify.checked && r.reporterUid) {
+          nref = doc(collection(db, 'notifications'));
+          batch.set(nref, modNotifDoc(r.reporterUid, 'report_result', 'Je melding is behandeld',
+            `Bedankt voor je melding over ${r.targetName || 'een gebruiker'}. ${RPT_OUTCOMES[out]}.${text ? '\n\n' + text : ''}`));
+        }
+        await batch.commit();
+        if (nref) pushPing({ type: 'inbox', nid: nref.id });
+        delete RPT.acted[r.id];
+        closeDialog(); toast('Melding afgerond.');
+        return;
+      }
+    } catch (e) { err.textContent = e?.message && !e?.code ? e.message : fbErr(e); }
+    go.disabled = false;
+    paint();
+  };
+  openDialog(h('h3', { text: 'Melding afhandelen' }),
+    h('p', { class: 'sub', text: `${r.type === 'message' ? 'Bericht van' : 'Gebruiker'} ${r.targetName || 'onbekend'} · gemeld door ${r.reporterName || 'onbekend'} · ${fmtWhen(r.createdAt)}` }),
+    stepEl, recap, peek, p1, p2, p3, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }), go));
+  dlg.classList.add('wide');
+  paint();
 }
 
 function rptCard(r) {
-  const c = r.ctx || {}, open = RPT.expanded.has(r.id), notes = RPT.notes[r.id] || [];
-  const done = r.status === 'done';
-  const where = c.kind === 'dm' ? 'Direct bericht' : c.kind === 'server' ? `Server ${c.sname || ''} · #${c.cname || 'algemeen'}` : '';
-  const ev = r.type === 'message' ? h('div', { class: 'rpt-ev' },
-    h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
-    ...(Array.isArray(c.before) ? c.before : []).map(b => h('p', { class: 'rpt-before' }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || ''))),
-    h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
-    c.img && safeMedia(c.img) ? h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' }) : null,
-    c.kind === 'dm' ? h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' }) : null) : null;
+  const open = RPT.expanded.has(r.id), notes = RPT.notes[r.id] || [];
+  const done = r.status === 'done', step = rptStep(r);
   const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: 'Reageer voor de andere moderators…' });
   const sel = h('select', { class: 'inp', 'aria-label': 'Wat ga je doen?' }, h('option', { value: '', text: 'Alleen reageren (geen plan)' }), ...Object.entries(RPT_PLANS).map(([k, t]) => h('option', { value: k, text: 'Plan: ' + t })));
   const send = h('button', { class: 'ghost sm', type: 'button', text: 'Reageren' });
@@ -11079,29 +11288,26 @@ function rptCard(r) {
     try { await rptReact(r, sel.value, text); ta.value = ''; } catch (e) { toast(fbErr(e)); }
     send.disabled = false;
   };
-  const acts = [];
-  if (!done) {
-    if (r.status === 'open') acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'In behandeling nemen', onclick: () => rptUpdate(r, { status: 'review', reviewBy: myName() }).catch(e => toast(fbErr(e))) }));
-    acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'Modereren…', onclick: () => openModDialog({ uid: r.targetUid, username: r.targetName }) }));
-    if (r.type === 'message' && c.kind === 'server' && c.sid === OFFICIAL) acts.push(h('button', { class: 'btn-no sm', type: 'button', text: 'Bericht verwijderen', onclick: () => rptDeleteMessage(r) }));
-    acts.push(h('button', { class: 'btn-ok sm', type: 'button', text: 'Afronden…', onclick: () => openFinishDialog(r) }));
-  } else acts.push(h('button', { class: 'ghost sm', type: 'button', text: 'Heropenen', onclick: () => rptUpdate(r, { status: 'open', handledAt: deleteField(), handledBy: deleteField(), handledByName: deleteField(), outcome: deleteField(), outcomeNote: deleteField() }).catch(e => toast(fbErr(e))) }));
-  return h('div', { class: 'upg-card rpt-card' },
+  const acts = done
+    ? [h('button', { class: 'ghost sm', type: 'button', text: 'Heropenen', onclick: () => rptUpdate(r, { status: 'open', handledAt: deleteField(), handledBy: deleteField(), handledByName: deleteField(), outcome: deleteField(), outcomeNote: deleteField() }).catch(e => toast(fbErr(e))) })]
+    : [h('button', { class: 'btn-ok sm', type: 'button', text: `Stap ${step}: ${RPT_STEPS[step - 1]}`, onclick: () => openRptFlow(r) })];
+  return h('div', { class: 'upg-card rpt-card' + (done ? ' is-done' : '') },
     h('div', { class: 'upg-top' },
       avatar(r.targetUid, r.targetName, 44, true),
       h('span', { class: 'item-text' },
         h('b', { text: (r.type === 'message' ? 'Bericht van ' : 'Gebruiker ') + (r.targetName || 'Onbekend') }),
         h('small', { text: `Gemeld door ${r.reporterName || 'onbekend'} · ${fmtWhen(r.createdAt)} · user-ID ${r.targetUid}` })),
       h('span', { class: 'rpt-st ' + r.status, text: RPT_STATUS[r.status] || r.status })),
+    rptStepper(step),
     h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
     r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null,
-    ev,
+    rptEvidence(r, true),
     r.plan || r.reviewBy || done ? h('p', { class: 'rpt-plan' },
       done ? `Afgehandeld door ${r.handledByName || 'moderator'}: ${RPT_OUTCOMES[r.outcome] || ''}${r.outcomeNote ? ' — ' + r.outcomeNote : ''}`
         : [r.reviewBy ? `In behandeling bij ${r.reviewBy}. ` : '', r.plan ? `Plan (${r.planBy || 'moderator'}): ${RPT_PLANS[r.plan] || r.plan}` : ''].join('')) : null,
-    h('div', { class: 'rpt-acts' }, ...acts),
-    h('button', { class: 'linkish', type: 'button', text: open ? 'Reacties verbergen' : `Reacties van moderators${r.noteCount ? ` (${r.noteCount})` : ''}`,
-      onclick: () => { if (open) { RPT.expanded.delete(r.id); rptNotes(r.id, false); } else { RPT.expanded.add(r.id); rptNotes(r.id, true); } RPT.paint?.(true); } }),
+    h('div', { class: 'rpt-acts' }, ...acts,
+      h('button', { class: 'linkish', type: 'button', text: open ? 'Reacties verbergen' : `Reacties van moderators${r.noteCount ? ` (${r.noteCount})` : ''}`,
+        onclick: () => { if (open) { RPT.expanded.delete(r.id); rptNotes(r.id, false); } else { RPT.expanded.add(r.id); rptNotes(r.id, true); } RPT.paint?.(true); } })),
     open ? h('div', { class: 'rpt-notes' },
       ...(!notes.length ? [h('p', { class: 'hint', text: r.noteCount ? 'Laden…' : 'Nog geen reacties.' })] : notes.map(n => h('div', { class: 'rpt-note' },
         h('b', { text: n.byName || 'Moderator' }), h('small', { text: ` · ${fmtWhen(n.createdAt)}` }), n.plan ? h('span', { class: 'upg-chip', text: 'Plan: ' + (RPT_PLANS[n.plan] || n.plan) }) : null, h('p', { text: n.text })))),
@@ -11116,11 +11322,15 @@ function buildReportsPanel() {
     RPT.dirty = false;
     const open = [...RPT.open].sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
     const done = [...RPT.done].sort((a, b) => (b.handledAt?.toMillis?.() || 0) - (a.handledAt?.toMillis?.() || 0));
-    box.replaceChildren(h('h4', { class: 'plans-sec', text: `Openstaande meldingen — ${open.length}` }),
-      ...(open.length ? open.map(rptCard) : [h('p', { class: 'hint', text: 'Er zijn geen openstaande meldingen.' })]),
-      h('h4', { class: 'plans-sec', text: 'Recent afgehandeld' }),
-      ...(!RPT.doneReady ? [h('p', { class: 'hint', text: 'Laden…' })] : !done.length ? [h('p', { class: 'hint', text: 'Nog niets afgehandeld.' })] : done.map(rptCard)));
+    const seg = (id, t) => h('button', { class: 'mod-seg-b' + (RPT.view === id ? ' on' : ''), type: 'button', text: t, onclick: () => { RPT.view = id; paint(true); } });
+    box.replaceChildren(
+      h('div', { class: 'mod-seg', role: 'group', 'aria-label': 'Welke rapporten' }, seg('open', `Open — ${open.length}`), seg('done', `Afgehandeld${RPT.doneReady ? ' — ' + done.length : ''}`)),
+      ...(RPT.view === 'done'
+        ? (!RPT.doneReady ? [h('p', { class: 'hint', text: 'Laden…' })] : !done.length ? [h('p', { class: 'hint', text: 'Nog niets afgehandeld.' })] : done.map(rptCard))
+        : [h('p', { class: 'hint', text: 'Werk een melding af in 3 stappen: 1 oppakken, 2 de persoon modereren (of niet), 3 afronden met een bericht aan de melder. Wat je invult blijft in het venster zichtbaar. De oudste melding staat bovenaan.' }),
+          ...(open.length ? open.map(rptCard) : [h('p', { class: 'hint', text: 'Er zijn geen openstaande meldingen.' })])]));
     refreshAvatars();
+    MODV.top?.();
   };
   box.addEventListener('focusout', () => setTimeout(() => { if (RPT.dirty && !inField()) paint(); }, 0));
   RPT.paint = paint;
@@ -11142,8 +11352,7 @@ const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'requests', title: 'Aanvragen', d: 'Upgrade-aanvragen beoordelen', ic: I.star, sub: 'Formulieren van mensen die een abonnement willen. Keur ze goed of wijs ze af; de gebruiker krijgt een melding met jouw reactie.' },
   { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
-  { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en spam', ic: I.shield, sub: 'Waarschuw mensen anoniem bij verdacht gedrag, of geef direct een time-out of ban, ook als er nog geen waarschuwing is geweest. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed. Onderaan staat het logboek van de automatische spamdetectie.' },
-  { id: 'reports', title: 'Rapporten', d: 'Gemelde berichten en gebruikers', ic: I.flag, sub: 'Meldingen van gebruikers over berichten en personen. Reageer onderling, zet erbij wat je ermee gaat doen, modereer de persoon (waarschuwing, time-out, ban) en rond de melding af. De melder krijgt dan een anonieme melding; de gemelde persoon ziet nooit wie meldde.' },
+  { id: 'mod', title: 'Moderatie', d: 'Rapporten, straffen, logboek en spam', ic: I.shield, sub: 'Alles over moderatie op één plek: wat er openstaat, iemand direct modereren, wie nu een straf heeft, en daaronder Rapporten, Mensen, Logboek en Spam.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
@@ -11176,6 +11385,8 @@ function upgCard(r) {
         h('b', { text: (r.username || 'Onbekend') + (r.uid === S.me.uid ? ' (jij)' : '') }),
         h('small', { text: [cur ? `nu ${cur}` : '', since ? `account sinds ${dateFmt.format(since)}` : '', fmtWhen(r.requestedAt)].filter(Boolean).join(' · ') })),
       h('span', { class: 'upg-tier t-' + r.tier, text: TIERS[r.tier]?.name || 'Abonnement' })),
+    h('div', { class: 'upg-need ' + (voted ? 'is-voted' : 'is-open') }, h('span', { html: voted ? I.check : I.star }),
+      voted ? 'Jij hebt gestemd' : 'Jouw stem is nodig', h('small', { text: ` · stemmen ${tally.total}/2` })),
     f ? h('div', { class: 'upg-form' },
       field('Waar wil de gebruiker het vooral voor gebruiken?', UPG_PURPOSE[f.purpose]),
       field('Waarom wil de gebruiker upgraden?', f.reason),
@@ -11191,16 +11402,22 @@ function upgCard(r) {
       : h('div', { class: 'upg-act' }, note, ok, no));
 }
 
+// pb159: netter: uitleg bovenaan, en Open / Beoordeeld als twee knoppen in plaats van één lange lijst
 function buildRequests() {
   const out = [];
   const pend = othersPending().sort((a, b) => (a.requestedAt?.toMillis?.() || 0) - (b.requestedAt?.toMillis?.() || 0));
   loadProfiles(pend.map(r => r.uid));
-  out.push(h('h4', { class: 'plans-sec', text: `Openstaande aanvragen — ${pend.length}` }));
-  if (!pend.length) out.push(h('p', { class: 'hint', text: 'Er zijn geen openstaande aanvragen.' }));
-  pend.forEach(r => out.push(upgCard(r)));
-
   const done = [...UPG.done].sort((a, b) => (b.decidedAt?.toMillis?.() || 0) - (a.decidedAt?.toMillis?.() || 0));
-  out.push(h('h4', { class: 'plans-sec', text: 'Recent beoordeeld' }));
+  const mine = pend.filter(r => !hasVoted(r)).length;
+  const seg = (id, t) => h('button', { class: 'mod-seg-b' + ((UPG.view || 'open') === id ? ' on' : ''), type: 'button', text: t, onclick: () => { UPG.view = id; adminView?.render(); } });
+  out.push(h('div', { class: 'req-head' },
+    h('div', { class: 'mod-seg', role: 'group', 'aria-label': 'Welke aanvragen' }, seg('open', `Open — ${pend.length}`), seg('done', `Beoordeeld${UPG.ready ? ' — ' + done.length : ''}`)),
+    h('p', { class: 'hint', text: (mine ? `${mine} aanvra${mine === 1 ? 'ag wacht' : 'gen wachten'} op jouw stem. ` : 'Je hebt overal al gestemd. ') + 'Twee moderators die dezelfde kant op stemmen beslissen; bij 1-1 beslist een derde. De gebruiker krijgt jullie reactie als melding.' })));
+  if ((UPG.view || 'open') === 'open') {
+    if (!pend.length) out.push(h('p', { class: 'hint', text: 'Er zijn geen openstaande aanvragen.' }));
+    pend.forEach(r => out.push(upgCard(r)));
+    return out;
+  }
   if (!UPG.ready) out.push(h('p', { class: 'hint', text: 'Laden…' }));
   else if (!done.length) out.push(h('p', { class: 'hint', text: 'Nog niets beoordeeld.' }));
   for (const r of done) {
@@ -11494,8 +11711,7 @@ function renderAdmin() {
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
-    if (sec.id === 'mod') { MODV.paint?.(); return; }
-    if (sec.id === 'reports') { RPT.paint?.(); return; }
+    if (sec.id === 'mod') { MODV.paint?.(); RPT.paint?.(); return; }
     if (inField()) { dirty = true; return; }   // niet opnieuw tekenen terwijl een moderator typt
     dirty = false;
     if (sec.id === 'requests') reqBox.replaceChildren(...buildRequests());
@@ -11506,10 +11722,9 @@ function renderAdmin() {
   if (sec.id === 'requests') body.append(reqBox);
   else if (sec.id === 'people') body.append(fbBar, search, count, list);
   else if (sec.id === 'legal') body.append(ADMT.buildLegalEditor());
-  else if (sec.id === 'overview') body.append(ADMT.buildOverview((id) => { NAV.admin = id; renderSidebar(); showMain('main'); }));
+  else if (sec.id === 'overview') body.append(ADMT.buildOverview((id) => { if (id === 'reports') { MODV.tab = 'reports'; id = 'mod'; } NAV.admin = id; renderSidebar(); showMain('main'); }));
   else if (sec.id === 'storage') body.append(ADMT.buildStorage());
   else if (sec.id === 'mod') body.append(buildModPanel());
-  else if (sec.id === 'reports') body.append(buildReportsPanel());
   else if (sec.id === 'streakr') body.append(STK.buildAdmin());
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'map') body.append(buildMapAdmin());
@@ -11518,7 +11733,7 @@ function renderAdmin() {
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
-  if (sec.id !== 'reports') stopRptPanel();
+  if (sec.id !== 'mod') { stopRptPanel(); clearInterval(MODV.tick); MODV.top = null; }
   adminView = { render };
   $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead(sec.title, sec.sub), body));
   syncSubsWatch();
