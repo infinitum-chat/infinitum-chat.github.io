@@ -4065,3 +4065,42 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .crs-pop-h > b { flex: 1; text-align: center; }
 .crs-tpl:disabled { cursor: progress; opacity: .7; }
 .pt-mini-av { position: relative; z-index: 1; }   /* pb152: boven een getekende banner (die is zelf ook "positioned") */
+/* pb152b: vakken, hulplijnen, passende kleuren en leesbaarheid in de studio */
+.stu-vakken { position: absolute; inset: 0; pointer-events: none; }
+.stu-vak { position: absolute; box-sizing: border-box; display: grid; place-items: center; padding: calc(4px / var(--z, 1)); text-align: center; transform-origin: center;
+  border: calc(1.5px / var(--z, 1)) dashed rgb(255 255 255 / .75); border-radius: calc(6px / var(--z, 1)); background: rgb(124 92 255 / .16);
+  color: #fff; font: 600 calc(12px / var(--z, 1))/1.2 var(--font); text-shadow: 0 1px 2px rgb(0 0 0 / .7); overflow: hidden; }
+.stu-vak.t { background: rgb(56 189 248 / .16); }
+.stu-vak.on { border-color: var(--p, #7c5cff); background: rgb(124 92 255 / .26); }
+.stu-guide { position: absolute; pointer-events: none; background: #ff3ea5; z-index: 3; }
+.stu-guide.x { top: 0; bottom: 0; width: calc(1px / var(--z, 1)); }
+.stu-guide.y { left: 0; right: 0; height: calc(1px / var(--z, 1)); }
+.stu-guide[hidden] { display: none; }
+.stu-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.stu-sug small { flex-basis: 100%; color: var(--muted); font-size: 11.5px; }
+.stu-sugc { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid rgb(255 255 255 / .25); cursor: pointer; }
+.stu-sugc:hover, .stu-sugc:focus-visible { transform: scale(1.12); border-color: #fff; }
+.stu-warn { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; background: rgb(251 191 36 / .14); border: 1px solid rgb(251 191 36 / .45); }
+.stu-warn .ghost { justify-self: start; }
+.stu-lays .shop-chip, .stu-scenes .shop-chip { font-size: 12px; }
+/* pb152b: stijl-knoppen, passende kleuren, Verras me en de AI-ontwerper in de Sparks-editor */
+.crs-fx-acts { display: flex; gap: 6px; }
+.cr-ai-btn { color: var(--p); }
+.cr-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.crs-fx .cr-style { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 5px; }
+.cr-style i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); flex: none; }
+.cr-sugs { display: inline-flex; gap: 4px; }
+.cr-sug { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; }
+.cr-sug:hover, .cr-sug:focus-visible { transform: scale(1.15); outline: 2px solid var(--p); outline-offset: 1px; }
+.crs-tpl.ai { border-style: dashed; }
+.cr-ai-pv { place-items: center; min-height: 92px; border-radius: 12px; background: linear-gradient(135deg, rgb(var(--p-rgb) / .35), rgb(var(--p-rgb) / .08)); }
+.cr-ai-pv span { font-size: 38px; color: var(--p); }
+.cr-ai { max-width: 680px; }
+.cr-ai textarea { resize: vertical; min-height: 80px; }
+.cr-ai-priv { color: var(--muted); }
+.cr-ai-cost { margin: 0; }
+.cr-ai-out { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
+.cr-ai-meta { display: grid; gap: 6px; }
+.cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
+@media (max-width: 560px) { .cr-ai-out { grid-template-columns: 1fr; } }
+.cr-ai-set .tog { border-top: 0; padding-top: 0; }
