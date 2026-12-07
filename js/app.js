@@ -9765,9 +9765,8 @@ function crStudio(E0, paint) {
             h('small', { class: 'hint', text: 'Bij Gebruiken begin je met dit ontwerp; alles kun je daarna nog aanpassen.' }),
             h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
               h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
-      } catch (e) {
-        toast(e?.message || 'Dat lukte niet.');
-        res.replaceChildren();
+      } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
+        res.replaceChildren(h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: e?.message || 'Dat lukte niet.' }));
       }
       busy = false; make.textContent = 'Ontwerp maken'; showInfo();
     };
