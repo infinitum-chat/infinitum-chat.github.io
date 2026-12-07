@@ -112,7 +112,7 @@ export function createStudio(D) {
   const uid = () => 'l' + (nextId++) + Math.random().toString(36).slice(2, 6);
   const mkCanvas = (w, hh) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; };
   const clone = (c) => { const n = mkCanvas(c.width, c.height); n.getContext('2d').drawImage(c, 0, 0); return n; };
-  const maxFrames = (P) => Math.max(1, Math.min(24, Math.floor(8192 / P.w)));
+  const maxFrames = (P) => Math.max(1, Math.min(24, Math.floor(12288 / P.w)));   // pb153: de strook mag 12288 px breed (onder de grens van Safari)
   const frac = (x) => x - Math.floor(x);
   const hasFilter = (() => { try { return 'filter' in mkCanvas(1, 1).getContext('2d'); } catch { return false; } })();
   // de blokgroottes van het pixelraster die op dit tekenvlak passen (8 tot 160 blokjes breed)

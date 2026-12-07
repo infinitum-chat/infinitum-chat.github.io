@@ -4106,3 +4106,15 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai-set .tog { border-top: 0; padding-top: 0; }
 /* pb152c: meldingen boven de editor en de studio (die liggen op z-index 2000) */
 .stu-open #toasts { z-index: 2100; }
+/* pb153: Onderdelen (elk onderdeel los opmaken) */
+.cr-el { display: grid; gap: 8px; }
+.crs-fx .cr-el .cr-hint { margin: 0; order: 0; grid-column: auto; }
+.cr-el-list .shop-chip.cr-el-set::after { content: ''; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); display: inline-block; vertical-align: middle; }
+.cr-el-props { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.cr-el-reset { justify-self: start; }
+@keyframes ty-an-puls { 50% { transform: scale(1.08); } }
+@keyframes ty-an-zweven { 50% { transform: translateY(-6px); } }
+@keyframes ty-an-draaien { to { transform: rotate(360deg); } }
+@keyframes ty-an-wiebelen { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes ty-an-knipperen { 50% { opacity: .25; } }
+@keyframes ty-an-stuiteren { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } 50% { transform: translateY(0); } 65% { transform: translateY(-4px); } }
