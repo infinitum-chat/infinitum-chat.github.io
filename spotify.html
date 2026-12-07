@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Spotify koppelen · Infinitum</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <style>
+    html,body{height:100%;margin:0}
+    body{display:grid;place-items:center;background:#050816;color:#eef;font:16px/1.5 system-ui,sans-serif;padding:20px;box-sizing:border-box}
+    main{max-width:420px;text-align:center}
+    img{width:64px;height:64px}
+    h1{margin:.4em 0 .2em;font-size:1.4rem}
+    p{color:#b9bdd6;margin:.6em 0}
+    a.btn{display:inline-block;margin-top:14px;padding:12px 22px;border:0;border-radius:12px;background:#7c5cff;color:#fff;font:inherit;font-weight:600;text-decoration:none}
+    .err{color:#ff8a8a}
+    .good{color:#6fe3a1}
+  </style>
+</head>
+<body>
+<main>
+  <img src="assets/favicon.svg" alt="">
+  <h1>Spotify koppelen</h1>
+  <p id="msg">Even geduld, de koppeling wordt afgemaakt…</p>
+  <p id="extra" hidden></p>
+  <a id="back" class="btn" href="./" hidden>Naar Infinitum</a>
+</main>
+<script>
+  /* pb147: Spotify stuurt je na het inloggen hierheen (de Redirect URI van je eigen Spotify-app). Deze pagina geeft de code door aan de
+     server van Infinitum (POST /api/spotify-callback). Inloggen bij Infinitum is hier niet nodig: de server weet aan de geheime "state"
+     voor wie de koppeling is (15 minuten geldig, eenmalig). Zo werkt het ook als Spotify in een andere browser openging dan Infinitum. */
+  (function () {
+    var PB = 'https://infinitum-db.tail15ab2e.ts.net';   // hetzelfde adres als in js/db.js
+    var $ = function (id) { return document.getElementById(id); };
+    var show = function (t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; $('back').hidden = false; };
+    var q = new URLSearchParams(location.search), code = q.get('code') || '', state = q.get('state') || '', err = q.get('error') || '';
+    try { history.replaceState(null, '', location.pathname); } catch (_) { /* de code hoort niet in je geschiedenis te blijven staan */ }
+    if (err) { show(err === 'access_denied' ? 'Je hebt de koppeling bij Spotify geweigerd. Er is niets gekoppeld.' : 'Spotify gaf een fout (' + err + '). Probeer het opnieuw in Infinitum.', 'err'); return; }
+    if (!code || !/^[A-Za-z0-9]{32}$/.test(state)) { show('Deze pagina opent vanzelf na het inloggen bij Spotify. Begin in Infinitum: Instellingen, Muziekstatus, Spotify koppelen.', 'err'); return; }
+    fetch(PB + '/api/spotify-callback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, state: state }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.message ? j.message : 'Fout ' + r.status); return j; }); })
+      .then(function (j) {
+        show('Gekoppeld! Wat je op Spotify afspeelt, staat nu binnen een minuut onder je naam in Infinitum, ook als Infinitum dicht is. Je kunt dit venster sluiten.', 'good');
+        if (j && j.err === 'notuser') { $('extra').hidden = false; $('extra').className = 'err'; $('extra').textContent = 'Let op: Spotify weigert nog. Open je app op developer.spotify.com, ga naar User Management en voeg het e-mailadres van je Spotify-account toe.'; }
+      })
+      .catch(function (e) { show((e && e.message) || 'Koppelen lukte niet. Probeer het opnieuw in Infinitum.', 'err'); });
+  })();
+</script>
+</body>
+</html>

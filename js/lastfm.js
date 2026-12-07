@@ -7,7 +7,11 @@
      een veld ouder dan STALE telt bij kijkers niet meer mee.
    - Je keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { src: 'desktop', show, prompt } (de naam van het veld is blijven staan).
    - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge.
-     v1.1: een nummer telt pas mee (n, lk) als je er minstens de helft van hebt geluisterd (echte luistertijd, zonder pauze). De luistertijd (ms) loopt wel gewoon door. */
+     v1.1: een nummer telt pas mee (n, lk) als je er minstens de helft van hebt geluisterd (echte luistertijd, zonder pauze). De luistertijd (ms) loopt wel gewoon door.
+   pb147: Spotify via de server (ook als Infinitum dicht is, bijv. luisteren op je telefoon). Je maakt zelf een Spotify-app op developer.spotify.com en geeft
+     Infinitum het Client ID; de server (lib/spotify147.js) kijkt elke minuut bij Spotify en zet activity met src:'sp' en bg:true. Die status is van de server:
+     deze pagina haalt hem nooit weg (clear). Wie meekijkt (profiel open, of het nummer is volgens de berekening afgelopen) vraagt de server meteen te kijken
+     ("poke", hooguit 1x per 10 s per persoon). Is de persoon offline (Infinitum dicht), dan staat er bij zijn nummer dat het ongeveer klopt. */
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
@@ -62,6 +66,8 @@ const extPresent = () => { try { return document.documentElement.dataset.infinit
 
 export function createLastfm(X) {
   const { h, S, PROF, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg } = X;
+  const spCall = (body) => (X.pbCall ? X.pbCall('/api/spotify', body) : Promise.reject(new Error('Geen server.')));   // pb147
+  const SP = { loaded: false, linked: false, clientId: '', err: '', pending: false, off: false };
   const st = { miss: 0, last: null, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
     quietTimer: 0, raw: null, dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, dmGuard: 0, pausedAt: 0 };
   const cfg = () => X.CFG.lastfm;
@@ -128,6 +134,7 @@ export function createLastfm(X) {
     const had = st.last || S.profile?.activity;
     st.last = null; st.miss = 0; st.cnt = null;
     if (!S.me || !had) return;
+    if (S.profile?.activity?.src === 'sp') return;   // pb147: die status is van de server (Spotify), niet van dit apparaat: laten staan
     try {
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(meRef()), m = snap.exists() ? snap.data().music : null;
@@ -234,6 +241,7 @@ export function createLastfm(X) {
   function start() {
     stop();
     if (enabled()) dmOpen();
+    spStatus();   // pb147: is Spotify via de server gekoppeld?
     schedulePrompt();
   }
   function stop() {
@@ -315,6 +323,148 @@ export function createLastfm(X) {
     return el;
   };
 
+  /* ---------- pb147: Spotify via de server ---------- */
+  // Is iemand offline (Infinitum dicht) en komt zijn muziek van de server, dan klopt het ongeveer: de server kijkt elke minuut
+  // (of meteen als iemand meekijkt), dus een pauze of een ander nummer kan even later doorkomen.
+  const APPROX = 'Ongeveer: Infinitum is dicht, dit komt rechtstreeks van Spotify en kan iets achterlopen (pauze, ander nummer).';
+  const APPROX_SHORT = '(ongeveer: komt rechtstreeks van Spotify en kan iets achterlopen)';
+  const isApprox = (uid, a) => !!(a && a.src === 'sp' && uid && X.presState(uid) === 'offline');
+  function approxEl(uid, a) {
+    if (!isApprox(uid, a)) return null;
+    return h('p', { class: 'pf-approx', title: APPROX }, h('span', { 'aria-hidden': 'true', text: '\u2248' }), h('span', { text: APPROX }));
+  }
+  // de server vragen nu bij Spotify te kijken (de server doet dat hooguit 1x per 10 s per persoon)
+  const POKE = { last: new Map(), ends: new Map() };
+  function poke(uid) {
+    const t = Date.now();
+    if (!uid || t - (POKE.last.get(uid) || 0) < 12000) return;
+    POKE.last.set(uid, t);
+    spCall({ action: 'poke', uid }).catch(() => {});
+  }
+  function pokeTick() {
+    if (!S.me || document.hidden || !X.pbCall) return;
+    const now = Date.now(), open = new Set();
+    // een profiel of pop-up met iemands nummer staat open: elke 15 s
+    document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid]').forEach(el => open.add(el.dataset.uid));
+    for (const uid of open) { const a = activityOf(uid, null, true); if (a && a.src === 'sp' && now - (POKE.last.get(uid) || 0) >= 15000) poke(uid); }
+    // het nummer is volgens de berekening afgelopen: meteen kijken (hooguit 3x per nummer)
+    document.querySelectorAll('.act[data-uid]:not([hidden]), .cm[data-uid]:not([hidden])').forEach(el => {
+      const uid = el.dataset.uid, a = activityOf(uid);
+      if (!a || a.src !== 'sp' || a.pl === false || !(Number(a.d) > 0) || posNow(a, now) < a.d - 500) return;
+      const k = uid + '|' + a.at, n = POKE.ends.get(k) || 0;
+      if (n < 3 && now - (POKE.last.get(uid) || 0) >= 12000) { POKE.ends.set(k, n + 1); poke(uid); }
+    });
+    if (POKE.ends.size > 400) POKE.ends.clear();
+    // jezelf: Spotify via de server gekoppeld en de desktopapp speelt niets? Dan elke 15 s, zodat het klopt zolang jij online bent
+    if (SP.linked && !SP.off && st.state !== 'playing' && now - (POKE.last.get(S.me.uid) || 0) >= 15000) poke(S.me.uid);
+  }
+  setInterval(pokeTick, 4000);
+  async function spStatus() {
+    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false }); }
+    catch { SP.loaded = true; SP.off = true; }
+    paintSp();
+    return SP;
+  }
+  const SP_ERR = {
+    notuser: 'Spotify weigert: dit Spotify-account mag je Spotify-app niet gebruiken. Open je app op developer.spotify.com, ga naar User Management en voeg het e-mailadres van je Spotify-account toe.',
+    net: 'Spotify was even niet bereikbaar. De server probeert het vanzelf opnieuw.',
+    revoked: 'De koppeling met Spotify werkt niet meer (de toegang is ingetrokken of verlopen). Koppel opnieuw.',
+    client: 'Spotify kent het Client ID niet meer (is de Spotify-app verwijderd?). Koppel opnieuw.'
+  };
+  const spRedirect = () => new URL('spotify.html', location.origin + location.pathname).href;
+  function paintSp() {
+    const box = document.getElementById('spBox'); if (!box) return;
+    const kids = [h('p', { class: 'set-lbl', text: 'Spotify, ook als Infinitum dicht is' }),
+      h('p', { class: 'hint', text: 'Luister je op je telefoon of op een ander apparaat? Dan kijkt de server van Infinitum zelf bij Spotify wat je luistert, ook als Infinitum dicht is. Daarvoor maak je één keer een eigen (gratis) Spotify-app aan. Staat Infinitum dicht, dan klopt je status ongeveer: een pauze of een ander nummer kan even later doorkomen.' })];
+    if (!SP.loaded) kids.push(h('p', { class: 'lfm-status', text: 'Bezig met laden\u2026' }));
+    else if (SP.off) kids.push(h('p', { class: 'lfm-status bad', text: 'Dit kan nu niet: de server van Infinitum is niet bereikbaar.' }));
+    else if (SP.linked) {
+      const id = SP.clientId ? ' (Client ID ' + SP.clientId.slice(0, 4) + '\u2026' + SP.clientId.slice(-4) + ')' : '';
+      kids.push(h('p', { class: 'lfm-status', text: 'Gekoppeld met Spotify' + id + '.' }));
+      if (SP.err && SP_ERR[SP.err]) kids.push(h('p', { class: 'lfm-status bad', text: SP_ERR[SP.err] }));
+      kids.push(h('div', { class: 'lfm-acts' },
+        h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; POKE.last.delete(S.me.uid); poke(S.me.uid); setTimeout(() => { spStatus(); }, 2500); } }),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: spUnlink })));
+      if (!linked()) kids.push(toggle('Toon mijn muziek aan anderen', 'Uit = de server zet je Spotify-muziek niet in je profiel. Op Onzichtbaar zie je het ook niet.',
+        cfg().show, (on) => { cfg().show = on; X.saveSet(); setTimeout(() => { POKE.last.delete(S.me.uid); poke(S.me.uid); }, 1500); }));
+    } else {
+      if (SP.err && SP_ERR[SP.err]) kids.push(h('p', { class: 'lfm-status bad', text: SP_ERR[SP.err] }));
+      kids.push(h('div', { class: 'lfm-acts' }, h('button', { class: 'btn-ok', type: 'button', text: 'Spotify koppelen', onclick: openSpSetup })));
+    }
+    box.replaceChildren(...kids);
+  }
+  function spUnlink() {
+    openDialog(
+      h('h3', { text: 'Spotify ontkoppelen?' }),
+      h('p', { class: 'sub', text: 'De server kijkt dan niet meer bij Spotify, en je Spotify-muziek verdwijnt uit je profiel. Je Spotify-app op developer.spotify.com kun je daarna zelf verwijderen.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
+        h('button', { class: 'btn-no', type: 'button', text: 'Ontkoppelen', onclick: async () => {
+          try { await spCall({ action: 'unlink' }); closeDialog(); toast('Spotify is ontkoppeld.'); }
+          catch (e) { toast('Ontkoppelen lukte niet. ' + fbErr(e)); }
+          spStatus();
+        } })));
+  }
+  function openSpSetup() {
+    const red = spRedirect();
+    const copyBtn = (txt) => h('button', { class: 'ghost sm', type: 'button', text: 'Kopiëren', onclick: async (e) => {
+      const b = e.currentTarget; try { await navigator.clipboard.writeText(txt); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Selecteer en kopieer zelf'; }
+      setTimeout(() => { b.textContent = 'Kopiëren'; }, 1600);
+    } });
+    const inp = h('input', { class: 'inp sp-id', type: 'text', placeholder: 'Client ID (32 tekens)', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Client ID van je Spotify-app' });
+    const msg = h('p', { class: 'lfm-msg', role: 'status' });
+    // een gewone link (geen window.open na een wachttijd): dan houdt geen pop-upblokkering het tegen, en in de desktopapp opent hij in je browser
+    const go = h('a', { class: 'btn-ok sp-go', target: '_blank', rel: 'noopener noreferrer', 'aria-disabled': 'true', text: 'Inloggen bij Spotify' });
+    const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
+    let seq = 0, poll = 0, alive = true;
+    const setGo = (url) => { if (url) { go.href = url; go.removeAttribute('aria-disabled'); } else { go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); } };
+    const prep = async () => {
+      const id = inp.value.trim(), my = ++seq;
+      setGo(null);
+      if (!id) { msg.className = 'lfm-msg'; msg.textContent = ''; return; }
+      if (!/^[0-9a-f]{32}$/i.test(id)) { msg.className = 'lfm-msg bad'; msg.textContent = 'Een Client ID is 32 tekens lang: cijfers en de letters a tot f. Kopieer hem bij je Spotify-app onder Settings.'; return; }
+      msg.className = 'lfm-msg'; msg.textContent = 'Even voorbereiden\u2026';
+      try {
+        const j = await spCall({ action: 'start', clientId: id, redirect: red });
+        if (my !== seq) return;
+        setGo(j.url); msg.textContent = 'Klik op Inloggen bij Spotify, log in en klik bij Spotify op Akkoord.';
+      } catch (e) { if (my === seq) { msg.className = 'lfm-msg bad'; msg.textContent = (e && e.message) || 'Dat lukte niet.'; } }
+    };
+    let deb = 0;
+    inp.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(prep, 350); });
+    const check = async () => {
+      if (!alive || !go.isConnected) { alive = false; clearInterval(poll); document.removeEventListener('visibilitychange', check); return; }
+      const s = await spStatus();
+      if (s.linked && !s.pending && alive) {
+        alive = false; clearInterval(poll); document.removeEventListener('visibilitychange', check);
+        msg.className = 'lfm-msg good';
+        msg.textContent = s.err === 'notuser' ? 'Gekoppeld, maar Spotify weigert nog: ' + SP_ERR.notuser : 'Gekoppeld! Speel iets af op Spotify: binnen een minuut staat het onder je naam, ook als Infinitum dicht is.';
+        go.hidden = true; fin.hidden = false; fin.focus();
+      }
+    };
+    go.addEventListener('click', (e) => {
+      if (go.getAttribute('aria-disabled')) { e.preventDefault(); if (!inp.value.trim()) { msg.className = 'lfm-msg bad'; msg.textContent = 'Plak eerst het Client ID van je Spotify-app.'; } return; }
+      msg.className = 'lfm-msg'; msg.textContent = 'Log in bij Spotify in het venster dat openging en klik op Akkoord. Daarna verschijnt hier vanzelf dat het gelukt is.';
+      clearInterval(poll); poll = setInterval(check, 3000); setTimeout(() => { clearInterval(poll); }, 15 * 60000);
+      document.addEventListener('visibilitychange', check);
+    });
+    openDialog(
+      h('h3', { text: 'Spotify koppelen (ook als Infinitum dicht is)' }),
+      h('p', { class: 'sub', text: 'Maak één keer een eigen Spotify-app aan. Dat is gratis en duurt een paar minuten. Infinitum krijgt alleen het Client ID; je wachtwoord en het Client Secret heeft Infinitum niet nodig.' }),
+      h('ol', { class: 'hint lfm-steps sp-steps' },
+        h('li', {}, 'Open ', h('a', { href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener noreferrer', text: 'developer.spotify.com/dashboard' }), ' en log in met je Spotify-account. Accepteer de voorwaarden als Spotify daarom vraagt.'),
+        h('li', { text: 'Klik op Create app. Vul een naam in (bijvoorbeeld Infinitum) en een korte beschrijving.' }),
+        h('li', {}, 'Plak bij Redirect URIs precies dit adres en klik op Add:', h('div', { class: 'sp-uri' }, h('code', { text: red }), copyBtn(red))),
+        h('li', { text: 'Vink Web API aan, vink de voorwaarden aan en klik op Save.' }),
+        h('li', { text: 'Klik in je nieuwe app op Settings, kopieer de Client ID en plak hem hieronder.' }),
+        h('li', { text: 'Klik op Inloggen bij Spotify en daarna bij Spotify op Akkoord.' })),
+      inp, msg,
+      h('p', { class: 'hint', text: 'Lukt het niet? Ga bij je app op developer.spotify.com naar User Management en voeg het e-mailadres van je Spotify-account toe. Spotify kan ook vragen dat je account Premium heeft om een app te maken.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: () => { alive = false; clearInterval(poll); closeDialog(); } }), go, fin));
+    setTimeout(() => inp.focus(), 50);
+  }
+
   /* ---------- weergave (bij jezelf en anderen) ---------- */
   function activityOf(uid, data, noPresence) {
     const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
@@ -331,7 +481,7 @@ export function createLastfm(X) {
     el.hidden = !a;
     if (!a) { if (el.firstChild) el.textContent = ''; return; }
     setMq(el, line(a));
-    el.title = `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}`;
+    el.title = `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}` + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
   }
   // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
   function actEl(uid, extra) {
@@ -503,7 +653,7 @@ export function createLastfm(X) {
   function profileBlock(uid, data) {
     const a = activityOf(uid, data, true);
     if (!a) return null;
-    return h('div', { class: 'pf-sec pf-music' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid));
+    return h('div', { class: 'pf-sec pf-music', 'data-uid': uid }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid), approxEl(uid, a));
   }
 
 
@@ -517,10 +667,10 @@ export function createLastfm(X) {
     const b = p.querySelector(':scope > .vr-mode');
     el.style.setProperty('--cm-x', b ? (b.offsetWidth + 6) + 'px' : '0px');
   }
-  const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '');
+  const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '') + '|' + (a.src || '');
   function fillPop(pop, a, el) {
     pop.dataset.k = popKey(a);
-    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid));   // menuutje open = pop-up blijft staan
+    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), approxEl(el.dataset.uid, a) || '');   // menuutje open = pop-up blijft staan
   }
   function closePop(el) {
     const pop = el._pop; if (!pop) return;
@@ -536,7 +686,7 @@ export function createLastfm(X) {
     if (pin) el._pin = true;
     if (el._pop && el._pop.isConnected) { if (el._pop.dataset.k !== popKey(a)) fillPop(el._pop, a, el); return; }
     const doc = el.ownerDocument, win = doc.defaultView || window;
-    const pop = h('div', { class: 'cm-pop', role: 'dialog', 'aria-label': 'Waar luistert deze persoon naar?' });
+    const pop = h('div', { class: 'cm-pop', role: 'dialog', 'aria-label': 'Waar luistert deze persoon naar?', 'data-uid': el.dataset.uid });
     fillPop(pop, a, el);
     hostFor(el).append(pop);   // in (nep-)volledig scherm moet het venster IN het fullscreen-element staan, anders ligt het achter de stream
     el._pop = pop; el.classList.add('on'); el.setAttribute('aria-expanded', 'true');
@@ -618,7 +768,8 @@ export function createLastfm(X) {
       item('muziek muziekstatus desktopapp desktop pauze spotify apple music koppelen', true,
         h('p', { class: 'set-lbl', text: 'Muziekstatus' }),
         h('p', { class: 'hint', text: isLinked ? 'Gekoppeld via de desktopapp. Je muziek staat er zolang de desktopapp open is.' : 'Laat zien naar welk nummer je luistert, net als bij Discord. Werkt met de Infinitum-desktopapp (Windows en Mac) en Spotify of Apple Music, met pauze en voortgang.' }),
-        status, h('div', { class: 'lfm-acts' }, acts))
+        status, h('div', { class: 'lfm-acts' }, acts)),
+      item('spotify telefoon server dicht offline developer client id koppelen', true, h('div', { id: 'spBox', class: 'sp-box' }))   // pb147
     ];
     if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy', false,
       toggle('Toon mijn muziek aan anderen', 'Vrienden, serverleden en wie je profiel opent zien dan welk nummer je nu afspeelt. Uit = niemand ziet het. Staat je status op Offline of Onzichtbaar, dan zien anderen het ook niet.',
@@ -647,6 +798,7 @@ export function createLastfm(X) {
         cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));
     const el = sec('muziek', 'Muziekstatus', ...items);
     queueMicrotask(paintStatus);
+    queueMicrotask(paintSp); spStatus();   // pb147
     return el;
   }
   function disconnect() {

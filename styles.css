@@ -2133,6 +2133,19 @@ html.has-pfs .main { z-index: 1000; }
 .lfm-msg { min-height: 20px; margin: 4px 0 10px; font-size: 14px; color: var(--muted); }
 .lfm-msg.bad { color: #ff8aa0; }
 .lfm-msg.good { color: #6fe3a1; }
+/* pb147: Spotify via de server */
+.pf-approx { display: flex; gap: 6px; align-items: baseline; margin: 6px 2px 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.pf-approx > span:first-child { font-weight: 700; color: #a99bff; }
+:root[data-theme="light"] .pf-approx > span:first-child { color: #5b3fe0; }
+.cm-pop .pf-approx { max-width: 280px; }
+.sp-box .lfm-status + .lfm-status { margin-top: 4px; }
+.sp-steps li + li { margin-top: 6px; }
+.sp-uri { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.sp-uri code { padding: 6px 9px; border-radius: 8px; background: rgba(255, 255, 255, .08); font-size: 12.5px; word-break: break-all; user-select: all; }
+:root[data-theme="light"] .sp-uri code { background: rgba(0, 0, 0, .06); }
+.sp-id { width: 100%; margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+a.sp-go { text-decoration: none; display: inline-flex; align-items: center; }
+a.sp-go[aria-disabled] { opacity: .5; cursor: not-allowed; }
 :root[data-theme="light"] .lfm-msg.bad { color: #c0264a; }
 :root[data-theme="light"] .lfm-msg.good { color: #14804a; }
 
