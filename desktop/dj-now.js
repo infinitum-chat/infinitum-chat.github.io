@@ -1,4 +1,4 @@
-/* Infinitum desktop 1.1.19 (1.1.20: ook de echte map Muziek, bijv. in OneDrive; Serato 3 en 4 allebei lezen; meer uitleg bij Controleren): welk nummer draait er in je DJ-app? (Serato DJ Lite/Pro en rekordbox)
+/* Infinitum desktop 1.1.19 (1.1.20: ook de echte map Muziek; 1.1.21: lege sessie -> nummers van de laatste uren, en meer uitleg over het WAL-bestand, bijv. in OneDrive; Serato 3 en 4 allebei lezen; meer uitleg bij Controleren): welk nummer draait er in je DJ-app? (Serato DJ Lite/Pro en rekordbox)
    DJ-apps melden niets aan het systeem (geen mediabediening), maar ze houden wel een geschiedenis bij op je computer. Die lezen we hier, alleen lezen:
    - Serato DJ 4 en nieuwer: de database master.sqlite (gewone SQLite) in de map Serato/Library. Per nummer: deck, of het gespeeld is, en wanneer.
    - Serato DJ 3 en ouder: de sessiebestanden in Muziek/_Serato_/History/Sessions (eigen bestandsformaat met velden per nummer).
@@ -62,26 +62,30 @@ function walSum(b, off, len, s0, s1, be) {
   return [s0, s1];
 }
 // Het WAL-bestand: wijzigingen die nog niet in het hoofdbestand staan. Alleen frames tot en met de laatste afgeronde transactie tellen.
-function readWal(file, pageSize, readFile) {
+// diag (1.1.21): wat er gebeurde, voor "DJ-apps controleren": { size, frames, pages, why }
+function readWal(file, pageSize, readFile, diag) {
+  const d = diag || {}, no = (why) => { d.why = why; return null; };
   let buf;
-  try { buf = readFile(file); } catch { return null; }
-  if (!buf || buf.length < 32) return null;
+  try { buf = readFile(file); } catch (e) { return no(e && e.code === 'ENOENT' ? 'geen' : 'niet te lezen (' + ((e && e.code) || 'fout') + ')'); }
+  d.size = buf ? buf.length : 0;
+  if (!buf || buf.length < 32) return no('leeg');
   const magic = buf.readUInt32BE(0);
-  if (magic !== 0x377f0682 && magic !== 0x377f0683) return null;
+  if (magic !== 0x377f0682 && magic !== 0x377f0683) return no('onbekend formaat');
   const be = magic === 0x377f0683;
-  if (buf.readUInt32BE(8) !== pageSize) return null;
+  if (buf.readUInt32BE(8) !== pageSize) return no('andere paginagrootte');
   const salt1 = buf.readUInt32BE(16), salt2 = buf.readUInt32BE(20);
   let [s0, s1] = walSum(buf, 0, 24, 0, 0, be);
-  if (s0 !== buf.readUInt32BE(24) || s1 !== buf.readUInt32BE(28)) return null;
-  const map = new Map(); let pending = [];
+  if (s0 !== buf.readUInt32BE(24) || s1 !== buf.readUInt32BE(28)) return no('kop klopt niet');
+  const map = new Map(); let pending = []; d.frames = 0;
   for (let off = 32; off + 24 + pageSize <= buf.length; off += 24 + pageSize) {
     if (buf.readUInt32BE(off + 8) !== salt1 || buf.readUInt32BE(off + 12) !== salt2) break;   // oud frame van vóór de laatste checkpoint
     [s0, s1] = walSum(buf, off, 8, s0, s1, be);
     [s0, s1] = walSum(buf, off + 24, pageSize, s0, s1, be);
     if (s0 !== buf.readUInt32BE(off + 16) || s1 !== buf.readUInt32BE(off + 20)) break;     // half geschreven
-    pending.push([buf.readUInt32BE(off), off + 24]);
+    pending.push([buf.readUInt32BE(off), off + 24]); d.frames++;
     if (buf.readUInt32BE(off + 4) !== 0) { for (const [p, o] of pending) map.set(p, o); pending = []; }   // einde transactie
   }
+  d.pages = map.size; d.why = '';
   return { buf, map };
 }
 
@@ -126,7 +130,7 @@ async function openDb(file, opts) {
     if (o.pass && !plain) { key = await cipherKey(o.pass, head.subarray(0, 16)); pageSize = CIPHER.pageSize; reserve = CIPHER.reserve; }
     else if (plain) { pageSize = head.readUInt16BE(16); if (pageSize === 1) pageSize = 65536; reserve = head[20]; }
     else throw new Error('geen SQLite-database');
-    const wal = readWal(file + '-wal', pageSize, (f) => F.readFileSync(f));
+    const walDiag = {}, wal = readWal(file + '-wal', pageSize, (f) => F.readFileSync(f), walDiag);
     const cache = new Map();
     function decrypt(b, n) {
       const off = n === 1 ? 16 : 0, end = pageSize - CIPHER.reserve;
@@ -207,6 +211,7 @@ async function openDb(file, opts) {
     walk(1, (_r, v) => { if (v[0] === 'table' && typeof v[1] === 'string') { const c = parseCols(v[4]); if (c) tables.set(v[1].toLowerCase(), Object.assign(c, { root: v[3] })); } });
     return {
       has: (name) => tables.has(String(name).toLowerCase()),
+      wal: walDiag,
       rows(name, fn) {
         const t = tables.get(String(name).toLowerCase());
         if (!t) throw Object.assign(new Error('tabel ' + name + ' ontbreekt'), { code: 'notable' });
@@ -302,15 +307,20 @@ async function readSerato4(file, open) {
       if (!any || st > Number(any.start_time)) any = r;
     });
     if (!sess && any && !(Number(any.end_time) > 0) && Date.now() - ms(any.start_time) < 12 * 3600000) sess = any;
-    const out = [];
-    out.info = { sessions: n, open: !!sess, entries: 0, lastEnd: any && Number(any.end_time) > 0 ? ms(any.end_time) : 0 };
-    if (!sess) return out;
+    if (!db.has('history_entry')) throw new Error('tabel history_entry ontbreekt');
+    const out = [], recent = [], now = Date.now();
+    out.info = { sessions: n, open: !!sess, entries: 0, total: 0, last: null, wal: db.wal };
+    const row = (r) => { const [t, a] = split(clean(r.name), clean(r.artist)), end = Number(r.end_time) > 0 ? ms(r.end_time) : 0;
+      return { t, a, deck: r.deck == null ? null : String(r.deck), start: ms(r.start_time), end, played: Number(r.played) === 1, len: (Number(r.length_sec) || 0) * 1000 }; };
     db.rows('history_entry', (r) => {
-      if (String(r.session_id) !== String(sess.id)) return;
-      out.info.entries++;
-      const [t, a] = split(clean(r.name), clean(r.artist)), end = Number(r.end_time) > 0 ? ms(r.end_time) : 0;
-      out.push({ t, a, deck: r.deck == null ? null : String(r.deck), start: ms(r.start_time), end, played: Number(r.played) === 1, len: (Number(r.length_sec) || 0) * 1000 });
+      out.info.total++;
+      const st = ms(r.start_time);
+      if (!out.info.last || st > out.info.last.start) out.info.last = { start: st, same: !!sess && String(r.session_id) === String(sess.id), played: Number(r.played) === 1, artist: !!clean(r.artist) };
+      if (sess && String(r.session_id) === String(sess.id)) { out.info.entries++; out.push(row(r)); }
+      else if (now - st < 3 * 3600000) recent.push(row(r));   // 1.1.21: van de laatste uren, maar bij een andere sessie
     });
+    if (!out.length && recent.length) { out.push(...recent); out.info.other = recent.length; }   // de sessie is leeg: dan de nummers van de laatste uren
+    if (out.info.last) out.info.last.ago = Math.round((now - out.info.last.start) / 1000);
     return out;
   } finally { db.close(); }
 }
