@@ -285,8 +285,10 @@ export function createStudio(D) {
 
   /* ---------- de studio ---------- */
   // o = { title, slot, w, h, px, project, maxFrames, under (CSS-achtergrond onder het tekenvlak, bijv. je avatar), guide ('avatar' | ''), kind ('bg' | 'border' | 'icon'),
-  //       preview(art) -> Element, onDone(project, art), onAutosave(project) }
+  //       preview(art) -> Element, onDone(project, art), onAutosave(project),
+  //       mount (pb151: de studio zit in een ander scherm, zoals de Sparks-editor: geen Annuleren/Klaar, Escape sluit niet), extra (Element bovenaan rechts) }
   function open(o) {
+    const hosted = !!o.mount;
     const P = o.project ? copyProject(o.project) : newProject(o.w, o.h, o.px);
     const W = P.w, H = P.h, maxF = Math.min(o.maxFrames || 24, maxFrames(P));
     const sizes = gridSizes(W, H);
@@ -380,7 +382,7 @@ export function createStudio(D) {
     function changed() {
       st.dirty = true;
       paint(); drawLayers(); drawFrames(); drawTop(); schedulePreview();
-      if (o.onAutosave) { clearTimeout(autoT); autoT = setTimeout(() => o.onAutosave(P), 4000); }   // pb126: concept bewaren (na 4 s rust)
+      if (o.onAutosave) { clearTimeout(autoT); autoT = setTimeout(() => { autoT = 0; o.onAutosave(P); }, 4000); }   // pb126: concept bewaren (na 4 s rust)
     }
 
     /* --- gereedschap --- */
@@ -936,7 +938,8 @@ export function createStudio(D) {
 
     /* ---------- opbouw ---------- */
     const gridEl = h('div', { class: 'stu-grid', 'aria-hidden': 'true' });
-    const stage = h('div', { class: 'stu-stage' }, h('div', { class: 'stu-under', style: o.under ? 'background:' + o.under : '' }), view, gridEl, selCv,
+    const under = h('div', { class: 'stu-under' + (o.guide === 'avatar' ? ' round' : ''), style: o.under ? 'background:' + o.under : '' });
+    const stage = h('div', { class: 'stu-stage' }, under, view, gridEl, selCv,
       o.guide === 'avatar' ? h('div', { class: 'stu-guide', 'aria-hidden': 'true' }, h('span', { text: 'je avatar' })) : null);
     selCv.hidden = true;
     const wrap = h('div', { class: 'stu-wrap', tabindex: '-1' }, stage, cursor);
@@ -1050,7 +1053,7 @@ export function createStudio(D) {
         h('button', { class: 'icon-btn', type: 'button', html: IC.plus, title: 'Inzoomen (+)', 'aria-label': 'Inzoomen', onclick: () => zoomBy(1.25) }),
         h('button', { class: 'icon-btn', type: 'button', html: IC.fit, title: 'Passend (0)', 'aria-label': 'Passend maken', onclick: fit }), h('span', { class: 'stu-sep' }),
         sizes.length ? h('span', { class: 'stu-gridset' + (P.grid ? ' on' : '') }, gridBox, gridSel) : null, pxBox),
-      h('div', { class: 'stu-top-end' }, h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => close(false) }), done));
+      hosted ? null : h('div', { class: 'stu-top-end' }, h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => close(false) }), done));
 
     // kleuren
     const colBox = h('div', { class: 'stu-sec' });
@@ -1152,8 +1155,8 @@ export function createStudio(D) {
 
     const side = h('div', { class: 'stu-side' },
       h('div', { class: 'stu-sec stu-pv' }, h('h4', { text: 'Voorbeeld' }), pvBox, h('small', { class: 'stu-hint', text: 'Zo ziet iedereen het straks.' })),
-      colBox, tplBox, layBox, animBox);
-    const root = h('div', { class: 'stu', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tekenstudio: ' + (o.title || '') },
+      o.extra || null, colBox, tplBox, layBox, animBox);
+    const root = h('div', { class: 'stu' + (hosted ? ' stu-in' : ''), role: hosted ? 'region' : 'dialog', 'aria-modal': hosted ? null : 'true', 'aria-label': 'Tekenstudio: ' + (o.title || '') },
       top, h('div', { class: 'stu-body' }, tools, h('div', { class: 'stu-center' }, opts, wrap), side), timeline);
 
     /* --- toetsenbord --- */
@@ -1165,6 +1168,7 @@ export function createStudio(D) {
         e.preventDefault();
         if (drag) { strokeOn = false; sx.clearRect(0, 0, W, H); drag = null; paint(); }
         else if (sel) setSel(null);
+        else if (hosted) o.onEscape?.();
         else close(false);
         return;
       }
@@ -1196,7 +1200,7 @@ export function createStudio(D) {
     const prevFocus = document.activeElement;
     async function close(keep) {
       if (closed) return;
-      if (!keep && st.dirty && !confirm('Je wijzigingen in de tekenstudio weggooien?')) return;
+      if (!keep && !hosted && st.dirty && !confirm('Je wijzigingen in de tekenstudio weggooien?')) return;
       if (keep) {
         done.disabled = true; done.textContent = 'Even…';
         let art = null;
@@ -1204,23 +1208,46 @@ export function createStudio(D) {
         catch (e) { toast(e.message || 'Het plaatje maken lukte niet.'); done.disabled = false; done.textContent = 'Klaar'; return; }
         o.onDone?.(art ? P : null, art);
       } else o.onCancel?.();
+      destroy();
+    }
+    function destroy() {
+      if (closed) return;
       closed = true;
       clearInterval(playT); clearTimeout(pvT); clearTimeout(autoT); ro.disconnect();
       document.removeEventListener('keydown', key, true); document.removeEventListener('keyup', keyUp, true);
-      root.remove(); document.documentElement.classList.remove('stu-open');
+      root.remove(); if (!hosted) document.documentElement.classList.remove('stu-open');
       if (pvUrl) setTimeout(() => URL.revokeObjectURL(pvUrl), 3000);
       prevFocus?.focus?.();
     }
     done.onclick = () => close(true);
     document.addEventListener('keydown', key, true); document.addEventListener('keyup', keyUp, true);
-    document.body.append(root); document.documentElement.classList.add('stu-open');
+    if (hosted) o.mount.append(root); else { document.body.append(root); document.documentElement.classList.add('stu-open'); }
     const ro = new ResizeObserver(() => { if (!st.fitted) { st.fitted = true; fit(); } });
     ro.observe(wrap);
     setGrid(P.grid || 0);
     guideSym(); setTool('pen'); drawColors(); drawLayers(); drawAnim(); drawFrames(); drawTop(); render(); makePreview();
     requestAnimationFrame(fit);
     toolBtns.get('pen').focus();
-    return { close };
+    // pb151: voor een ander scherm dat de studio bevat (de Sparks-editor): verbergen en weer tonen (de tekening, lagen en ongedaan maken blijven),
+    // de achtergrond onder het tekenvlak en het voorbeeld bijwerken, en het project zelf
+    let hidden = false;
+    function pause() {
+      if (closed || hidden) return;
+      hidden = true;
+      if (st.playing) togglePlay(false);
+      if (autoT) { clearTimeout(autoT); autoT = 0; o.onAutosave?.(P); }   // een concept dat nog bewaard moest worden, nu bewaren
+      document.removeEventListener('keydown', key, true); document.removeEventListener('keyup', keyUp, true);
+      root.hidden = true;
+    }
+    function resume() {
+      if (closed || !hidden) return;
+      hidden = false; root.hidden = false;
+      document.addEventListener('keydown', key, true); document.addEventListener('keyup', keyUp, true);
+      requestAnimationFrame(() => { if (!st.fitted) { st.fitted = true; fit(); } });
+      makePreview();
+    }
+    const setUnder = (css) => { under.setAttribute('style', css ? 'background:' + css : ''); };
+    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => side.insertBefore(el, side.children[1] || null) };
   }
 
   // pb126: het plaatje (een blob:-adres) en de animatie-gegevens van een project, zoals Klaar ze geeft; null als het leeg is
