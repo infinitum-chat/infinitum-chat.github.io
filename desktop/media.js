@@ -5,6 +5,8 @@
      alleen naar sessies van Spotify, Apple Music of iTunes. Andere programma's worden niet eens uitgelezen.
    - Mac: AppleScript (osascript) naar de apps Spotify en Muziek, maar alleen als die al draaien. macOS vraagt de eerste keer om toestemming.
    Wat eruit komt: { app, title, artist, playing, pos (ms), dur (ms), ts (tijdstip van meting), art }.
+   1.1.19: DJ-apps (Serato DJ Lite/Pro en rekordbox) via dj-now.js: app 'serato' of 'rekordbox', plus next { title, artist } en mixing.
+   Draait er iets in een DJ-app, dan gaat dat voor (je bent aan het draaien).
    De site (js/lastfm.js) zet dat in het profiel. Hier wordt niets opgeslagen of verstuurd, behalve de hoes: die zoeken we met titel en
    artiest op bij Apple (iTunes Search), want Spotify en Apple Music geven geen hoesadres door aan het systeem. */
 'use strict';
@@ -189,7 +191,7 @@ async function lookupArt(title, artist, fetchImpl) {
 function createEmitter(send, opts) {
   const o = opts || {}, now = o.now || Date.now, art = o.lookupArt || lookupArt;
   let last = null, inited = false; const cache = new Map();
-  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist + '|' + (s.url || '');
+  const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist + '|' + (s.url || '') + (s.next ? '|' + s.next.title + '|' + s.next.artist + '|' + (s.mixing ? 1 : 0) : '');
   function feed(s) {
     if (!s) { if (last || !inited) { last = null; inited = true; send({ type: 'state', media: null }); } return; }
     inited = true;
@@ -202,6 +204,7 @@ function createEmitter(send, opts) {
     last = { key, playing: s.playing, pos: s.pos, ts: t, dur: s.dur };
     const m = { app: s.app, title: s.title, artist: s.artist, playing: s.playing, pos: s.pos, dur: s.dur, ts: t, art: cached || s.art || '' };
     if (s.url) m.url = s.url;
+    if (s.next) { m.next = { title: s.next.title, artist: s.next.artist }; m.mixing = !!s.mixing; }   // 1.1.19: DJ-app
     send({ type: 'state', media: m });
     if (cached === undefined && !noArt) {
       cache.set(s.title + '|' + s.artist, '');
@@ -223,10 +226,13 @@ function create(opts) {
   let on = false, child = null, timer = null, restarts = 0, errSent = '';
   const em = createEmitter((m) => send(m), { lookupArt: opts.lookupArt });
   // pb67: twee bronnen: het systeem (Spotify/Apple Music) en de extensie (YouTube). Spelend gaat voor pauze; bij gelijk gaat het systeem voor.
-  let osBest = null, ext = null, extTimer = null, srv = null;
+  let osBest = null, ext = null, extTimer = null, srv = null, djBest = null;
   const nowF = opts.now || Date.now;
+  // 1.1.19: DJ-apps (Serato, rekordbox). opts.dj = vervanging voor tests; false = uit
+  const dj = opts.dj === false ? null : (opts.dj || require('./dj-now.js').create({ platform, onChange: (s) => { djBest = s; refresh(); } }));
   function refresh() {
     const list = [];
+    if (djBest) list.push(djBest);
     if (osBest) list.push(osBest);
     if (ext && nowF() - ext.at < EXT_STALE_MS) list.push(ext.m);
     em.feed(pickBest(list));
@@ -354,16 +360,19 @@ function create(opts) {
 
   return {
     supported, ingest,
+    djProbe: () => (dj ? dj.probe() : Promise.resolve({ ok: false })),
+    djFeed: (s) => { djBest = s; refresh(); },   // voor tests
     start() {
       if (!supported) { fail('unsupported', 'Dit besturingssysteem wordt niet ondersteund (alleen Windows en Mac).'); return; }
       em.reset(); errSent = ''; startBridge();
+      if (dj) dj.start();
       if (on) { if (platform === 'darwin') macTick(); return; }   // al actief (pagina is vernieuwd): meteen opnieuw doorgeven
       on = true; restarts = 0;
       if (platform === 'win32') startWin();
       else { macTick(); timer = setInterval(macTick, POLL_MAC_MS); }
     },
     stop() {
-      on = false; stopBridge(); osBest = null; clearTimeout(osGrace); osGrace = null; clearTimeout(timer); clearInterval(timer); timer = null;
+      on = false; stopBridge(); osBest = null; djBest = null; if (dj) dj.stop(); clearTimeout(osGrace); osGrace = null; clearTimeout(timer); clearInterval(timer); timer = null;
       if (child) { try { child.kill(); } catch { /* al weg */ } child = null; }
       em.reset();
     }

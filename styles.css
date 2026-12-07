@@ -2138,6 +2138,20 @@ html.has-pfs .main { z-index: 1000; }
 .pf-approx > span:first-child { font-weight: 700; color: #a99bff; }
 :root[data-theme="light"] .pf-approx > span:first-child { color: #5b3fe0; }
 .cm-pop .pf-approx { max-width: 280px; }
+/* desktop 1.1.19: DJ-apps (Serato, rekordbox): in welke app, en het nummer waar je naartoe mixt */
+.pf-dj { display: grid; gap: 6px; margin-top: 8px; }
+.pf-dj-src { margin: 0 2px; font-size: 12px; color: var(--muted); }
+.pf-dj-n { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+.pf-dj-n.mix { border-color: rgba(169, 155, 255, .55); background: rgba(169, 155, 255, .10); }
+.pf-dj-l { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #a99bff; white-space: nowrap; }
+:root[data-theme="light"] .pf-dj-l { color: #5b3fe0; }
+.pf-dj-t { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; }
+.pf-dj-t b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-dj-t small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-pop .pf-dj { max-width: 280px; }
+.dj-probe { max-width: 520px; }
+.dj-probe .set-lbl { margin-top: 14px; }
+.dj-probe-l { margin: 6px 0 0; padding-left: 18px; }
 .sp-box .lfm-status + .lfm-status { margin-top: 4px; }
 .sp-steps li + li { margin-top: 6px; }
 .sp-uri { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }

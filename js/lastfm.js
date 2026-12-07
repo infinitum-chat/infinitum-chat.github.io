@@ -35,6 +35,11 @@ const LINK_RE = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{
 const okLink = (u) => typeof u === 'string' && u.length <= 300 && LINK_RE.test(u);
 const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
 const NOTE = '\u266A';
+// desktop 1.1.19: DJ-apps (de desktopapp leest Serato DJ en rekordbox uit). activity krijgt dan dj ('serato' | 'rekordbox') en eventueel
+// nt/na = het volgende nummer (op het andere deck), nm = true als je er nu naartoe mixt (beide nummers lopen).
+const DJN = { serato: 'Serato DJ', rekordbox: 'rekordbox' };
+const DJ_IC = '\u{1F3A7}\uFE0E';
+const DJ_WHY = 'Een schatting: de DJ-app zegt niet waar je crossfader staat. Mixt naar = er lopen twee nummers tegelijk; volgende = het nummer staat klaar op het andere deck.';
 const MUSIC_GAP = 300000;    // tussen twee metingen hooguit 5 min = nog dezelfde luistersessie (zelfde waarde in worker.js)
 const COUNT_AT = 0.5;        // v1.1: een nummer telt pas mee (badge, quests) als je er minstens de helft van hebt geluisterd
 const COUNT_FALLBACK = 60000;   // geeft de bron geen duur door, dan telt een nummer na 1 min echt luisteren
@@ -97,9 +102,11 @@ export function createLastfm(X) {
     // pb61 (Desktopapp): duur (d), positie op tijdstip `at` (p) en pauze (pl: false). Anderen rekenen de balk zelf door.
     if (j.d > 0) { a.d = Math.floor(j.d); a.p = Math.min(a.d, Math.max(0, Math.floor((j.p || 0) + (j.pl === false ? 0 : Math.max(0, a.at - (j.ts || a.at)))))); }
     if (j.pl === false) a.pl = false;
+    if (j.dj && !st.noDj) { a.dj = j.dj; if (j.nt) { a.nt = j.nt; a.na = j.na; if (j.nm) a.nm = true; } }   // 1.1.19: DJ-app, en het volgende nummer
     const mine = S.profile?.activity, ref = st.last || mine;
     const same = ref && ref.t === a.t && ref.a === a.a && (ref.i || '') === (a.i || '') && !!ref.bg === !!a.bg
-      && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
+      && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL
+      && (ref.dj || '') === (a.dj || '') && (ref.nt || '') === (a.nt || '') && (ref.na || '') === (a.na || '') && !!ref.nm === !!a.nm;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
     if (same && !force && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
     st.last = a;
     try {
@@ -117,6 +124,7 @@ export function createLastfm(X) {
       });
     } catch (e) {
       st.last = null; console.error(e); if (force && st.cnt) st.cnt.done = false;   // niet gelukt: de volgende meting probeert het nog een keer
+      if (a.dj && !st.noDj) { st.noDj = true; return publish(j, force); }   // 1.1.19: de server kent de DJ-velden nog niet: zonder opslaan
       if (a.u && !st.noU) { st.noU = true; return publish(j); }   // oude firestore.rules kennen het veld `u` nog niet: dan zonder link opslaan
       if (!st.warned) { st.warned = true; toast('Muziekstatus opslaan lukt niet. ' + fbErr(e)); }
     }
@@ -178,8 +186,11 @@ export function createLastfm(X) {
     // v1.3.3: Apple Music op Windows geeft "Artiest — Album" door als artiest (met een lang streepje). Alleen de artiest houden.
     if (md.app === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
     if (!title || !artist) return null;
+    const dj = DJN[md.app] ? md.app : '', nx = dj && md.next && typeof md.next === 'object' ? md.next : null;   // 1.1.19: DJ-app
+    const nt = nx ? clTxt(nx.title, 120) : '', na = nx ? clTxt(nx.artist, 120) : '';
     return { title, artist, art: okArtUrl(md.art) ? md.art : '', u: okLink(md.url) ? md.url : '', pl: md.playing !== false, d: Math.max(0, Math.min(Math.floor(Number(md.dur) || 0), 86400000)),
-      p: Math.max(0, Math.floor(Number(md.pos) || 0)), ts: Number(md.ts) > 0 ? Number(md.ts) : Date.now() };
+      p: Math.max(0, Math.floor(Number(md.pos) || 0)), ts: Number(md.ts) > 0 ? Number(md.ts) : Date.now(),
+      dj, nt: nt && na ? nt : '', na: nt && na ? na : '', nm: !!(nt && na && md.mixing === true) };
   }
   function dmOnMsg(m) {
     if (!m || typeof m !== 'object') return;
@@ -479,16 +490,22 @@ export function createLastfm(X) {
     if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
     if (!(Date.now() - Number(a.at || 0) < STALE)) return null;
     if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
+    if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
+      a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
+    }
     if (uid !== S.me?.uid && !noPresence && !a.bg && X.presState(uid) === 'offline') return null;   // offline/onzichtbaar = geen muziek tonen, tenzij die persoon "ook offline tonen" aan heeft (v0.36)
     return a;
   }
-  const line = (a) => `${a.pl === false ? PAUSE : NOTE} ${a.t} \u2013 ${a.a}`;
+  const line = (a) => `${a.dj ? DJ_IC : a.pl === false ? PAUSE : NOTE} ${a.t} \u2013 ${a.a}` + (a.dj && a.nt ? `  ${a.nm ? '\u21C4' : '\u2192'} ${a.nt}` : '');
+  // tekst bij de muis (zijbalk, nootje): wat speelt er, en bij een DJ-app ook waar je naartoe mixt
+  const tip = (a) => (a.dj ? `Draait in ${DJN[a.dj]}: ${a.t} \u2013 ${a.a}` + (a.nt ? ` \u00B7 ${a.nm ? 'mixt naar' : 'volgende'}: ${a.nt} \u2013 ${a.na}` : '')
+    : `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}`);
   function paintAct(el) {
     const a = activityOf(el.dataset.uid);
     el.hidden = !a;
     if (!a) { if (el.firstChild) el.textContent = ''; return; }
     setMq(el, line(a));
-    el.title = `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}` + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
+    el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
   }
   // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
   function actEl(uid, extra) {
@@ -660,7 +677,16 @@ export function createLastfm(X) {
   function profileBlock(uid, data) {
     const a = activityOf(uid, data, true);
     if (!a) return null;
-    return h('div', { class: 'pf-sec pf-music', 'data-uid': uid }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid), approxEl(uid, a));
+    return h('div', { class: 'pf-sec pf-music', 'data-uid': uid }, h('h4', { text: a.dj ? 'Draait nu' : a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid), djEl(a), approxEl(uid, a));
+  }
+  // 1.1.19: DJ-app: in welke app, en het nummer waar je naartoe mixt (of dat klaarstaat)
+  function djEl(a) {
+    if (!a.dj) return null;
+    const kids = [h('p', { class: 'pf-dj-src', text: DJ_IC + ' Draait in ' + DJN[a.dj] })];
+    if (a.nt) kids.push(h('div', { class: 'pf-dj-n' + (a.nm ? ' mix' : ''), title: DJ_WHY },
+      h('span', { class: 'pf-dj-l', text: a.nm ? '\u21C4 Mixt naar' : '\u2192 Volgende' }),
+      h('span', { class: 'pf-dj-t' }, mq('b', a.nt), mq('small', a.na))));
+    return h('div', { class: 'pf-dj' }, kids);
   }
 
 
@@ -674,10 +700,10 @@ export function createLastfm(X) {
     const b = p.querySelector(':scope > .vr-mode');
     el.style.setProperty('--cm-x', b ? (b.offsetWidth + 6) + 'px' : '0px');
   }
-  const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '') + '|' + (a.src || '');
+  const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '') + '|' + (a.src || '') + '|' + (a.dj || '') + '|' + (a.nt || '') + '|' + (a.na || '') + '|' + (a.nm ? 'm' : '');
   function fillPop(pop, a, el) {
     pop.dataset.k = popKey(a);
-    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), approxEl(el.dataset.uid, a) || '');   // menuutje open = pop-up blijft staan
+    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), djEl(a) || '', approxEl(el.dataset.uid, a) || '');   // menuutje open = pop-up blijft staan
   }
   function closePop(el) {
     const pop = el._pop; if (!pop) return;
@@ -714,7 +740,7 @@ export function createLastfm(X) {
     const a = activityOf(el.dataset.uid);
     el.hidden = !a;
     if (!a) { if (el._pop) closePop(el); el.title = ''; el.removeAttribute('aria-label'); return; }
-    const t = `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}`;
+    const t = tip(a);
     el.title = t; el.setAttribute('aria-label', t);
     if (X.skinCm) X.skinCm(el, el.dataset.uid);   // Sparks stap 14: het nootje in de kleuren van de skin
     if (el._pop) openPop(el, false);   // nieuw nummer: pop-up bijwerken
@@ -741,6 +767,7 @@ export function createLastfm(X) {
       case 'playing': {
         if (!st.now) return '';
         const r = st.raw, secs = r && r.d > 0 ? Math.min(r.d, r.p + (r.pl ? Math.max(0, Date.now() - r.ts) : 0)) : -1;   // pb63: positie in het nummer
+        if (r && r.dj) return `Draait in ${DJN[r.dj]}: ${st.now.t} \u2013 ${st.now.a}` + (r.nt ? ` \u00B7 ${r.nm ? 'mixt naar' : 'volgende'}: ${r.nt} \u2013 ${r.na}` : '');   // 1.1.19
         return `${st.now.pl === false ? 'Gepauzeerd' : 'Nu'}: ${st.now.t} \u2013 ${st.now.a}` + (secs >= 0 ? ` (${fmtClock(secs)} / ${fmtClock(r.d)})` : '');
       }
       case 'quiet': return 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).';
@@ -778,6 +805,11 @@ export function createLastfm(X) {
         status, h('div', { class: 'lfm-acts' }, acts)),
       item('spotify telefoon server dicht offline developer client id koppelen', true, h('div', { id: 'spBox', class: 'sp-box' }))   // pb147
     ];
+    // desktop 1.1.19: DJ-apps (Serato DJ, rekordbox). Werkt vanzelf als de muziekstatus gekoppeld is; met deze knop zie je wat de app vindt.
+    if (window.infinitumDesktop?.media?.djProbe) items.push(item('dj serato rekordbox draaien mixen deck controleren', true,
+      h('p', { class: 'set-lbl', text: 'DJ-apps' }),
+      h('p', { class: 'hint', text: 'Draai je in Serato DJ (Lite of Pro) of rekordbox? Dan zet de desktopapp het nummer dat draait in je muziekstatus, met het nummer waar je naartoe mixt. Dat gaat vanzelf als je muziekstatus gekoppeld is.' }),
+      h('div', { class: 'lfm-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'DJ-apps controleren', onclick: openDjProbe }))));
     if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy', false,
       toggle('Toon mijn muziek aan anderen', 'Vrienden, serverleden en wie je profiel opent zien dan welk nummer je nu afspeelt. Uit = niemand ziet het. Staat je status op Offline of Onzichtbaar, dan zien anderen het ook niet.',
         cfg().show, (on) => { cfg().show = on; X.saveSet(); refresh(); })));
@@ -807,6 +839,26 @@ export function createLastfm(X) {
     queueMicrotask(paintStatus);
     queueMicrotask(paintSp); spStatus();   // pb147
     return el;
+  }
+  // 1.1.19: wat vindt de desktopapp in Serato en rekordbox? (de laatste nummers uit hun geschiedenis)
+  async function openDjProbe() {
+    const box = h('div', { class: 'dj-probe' }, h('p', { class: 'lfm-msg', text: 'Bezig met kijken\u2026 (rekordbox ontgrendelen duurt even)' }));
+    openDialog(h('h3', { text: 'DJ-apps controleren' }), box, h('div', { class: 'dlg-actions' }, h('button', { class: 'btn-ok', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+    let r;
+    try { r = await window.infinitumDesktop.media.djProbe(); } catch { r = null; }
+    if (!box.isConnected) return;
+    if (!r || !r.ok) { box.replaceChildren(h('p', { class: 'lfm-msg bad', text: 'Controleren lukte niet. Werk de desktopapp bij en probeer het opnieuw.' })); return; }
+    const ago = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? Math.round(s / 3600) + ' uur' : Math.round(s / 86400) + ' dagen') + ' geleden';
+    const kids = [h('p', { class: 'lfm-status' + (r.now ? '' : ' bad'), text: r.now ? `Nu in je status: ${r.now.title} \u2013 ${r.now.artist}` + (r.now.next ? ` (${r.now.mixing ? 'mixt naar' : 'volgende'}: ${r.now.next.title})` : '') : 'Er draait nu niets in een DJ-app (of het is langer geleden dan de lengte van het nummer).' })];
+    for (const a of r.apps || []) {
+      if (!a.found && !a.err) { kids.push(h('p', { class: 'hint', text: a.app + ': niet gevonden op deze computer.' })); continue; }
+      kids.push(h('p', { class: 'set-lbl', text: a.app }));
+      if (a.err) kids.push(h('p', { class: 'lfm-msg bad', text: a.err === 'key' ? 'De database van rekordbox kon niet worden ontgrendeld (deze versie gebruikt een andere sleutel).' : 'Lezen lukte niet: ' + a.err }));
+      else if (!a.tracks.length) kids.push(h('p', { class: 'hint', text: 'Gevonden, maar er staat nog niets in de geschiedenis van deze sessie.' }));
+      else kids.push(h('ul', { class: 'hint dj-probe-l' }, a.tracks.map((t) => h('li', { text: `${t.title || '(geen titel)'} \u2013 ${t.artist || '(geen artiest)'} \u00B7 ${ago(t.ago)}` + (t.deck != null ? ` \u00B7 deck ${t.deck}` : '') + (t.played ? '' : ' \u00B7 alleen geladen') }))));
+    }
+    kids.push(h('p', { class: 'hint', text: 'Klopt er iets niet? Maak een schermafbeelding van dit venster terwijl je draait.' }));
+    box.replaceChildren(...kids);
   }
   function disconnect() {
     openDialog(
