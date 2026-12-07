@@ -1208,6 +1208,7 @@ export function createStudio(D) {
       zoomOut.textContent = Math.round(st.zoom * 100) + '%';
       gridEl.hidden = !P.grid || P.grid * st.zoom < 5;
       gridEl.style.setProperty('--gl', (1 / st.zoom) + 'px');   // de lijntjes blijven 1 schermpixel dik, hoe ver je ook inzoomt
+      opt.onPlace?.();   // pb155
     }
     function fit() {
       const r = wrap.getBoundingClientRect(); if (!r.width) return;
@@ -1372,8 +1373,14 @@ export function createStudio(D) {
     /* ---------- opbouw ---------- */
     const gridEl = h('div', { class: 'stu-grid', 'aria-hidden': 'true' });
     const under = h('div', { class: 'stu-under' + (o.guide === 'avatar' ? ' round' : ''), style: o.under ? 'background:' + o.under : '' });
-    const stage = h('div', { class: 'stu-stage' }, under, view, gridEl, selCv,
+    const stage = h('div', { class: 'stu-stage' + (o.box ? ' boxed' : '') }, under, view, gridEl, selCv,
       o.guide === 'avatar' ? h('div', { class: 'stu-guide', 'aria-hidden': 'true' }, h('span', { text: 'je avatar' })) : null);
+    // pb155: tekenvlak van een onderdeel: het onderdeel zelf is een vak in het midden (box), met ruimte eromheen om buiten het onderdeel te tekenen
+    if (o.box) {
+      const b = o.box;
+      for (const [k, v] of [['--bx', b.x], ['--by', b.y], ['--bw', b.w], ['--bh', b.h]]) stage.style.setProperty(k, v + 'px');
+      stage.append(h('div', { class: 'stu-box', 'aria-hidden': 'true' }, h('span', { text: o.boxLabel || 'het onderdeel' })));
+    }
     selCv.hidden = true;
     const wrap = h('div', { class: 'stu-wrap', tabindex: '-1' }, stage, cursor);
     cursor.hidden = true;
@@ -1401,7 +1408,7 @@ export function createStudio(D) {
       endText(true);
       st.tool = id;
       for (const [k, b] of toolBtns) { b.classList.toggle('on', k === id); b.setAttribute('aria-pressed', String(k === id)); }
-      wrap.dataset.tool = id;
+      wrap.dataset.tool = id; opt.onTool?.(id);
       drawOpts(); if (typeof drawOBox === 'function') drawOBox();
     }
     const range = (label, min, max, step, val, on, fmt) => {
@@ -1826,7 +1833,8 @@ export function createStudio(D) {
       drawObj();
     }
     return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el),
-      restyle, addMany: (list) => objAddMany(list), vakken: () => countVak(P) };
+      restyle, addMany: (list) => objAddMany(list), vakken: () => countVak(P),
+      stage, wrap, tool: () => st.tool, setTool: (t) => setTool(t), zoom: () => st.zoom };   // pb155: voor het echte onderdeel op het tekenvlak
   }
 
   // pb126: het plaatje (een blob:-adres) en de animatie-gegevens van een project, zoals Klaar ze geeft; null als het leeg is

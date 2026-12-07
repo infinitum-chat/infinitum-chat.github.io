@@ -3747,6 +3747,13 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .stu-cv { position: relative; display: block; background: repeating-conic-gradient(#3a3e5c 0 25%, #2b2e48 0 50%) 0 0 / 16px 16px; }
 .stu-under[style]:not([style=""]) + .stu-cv { background: transparent; }
 .stu-cv.px { image-rendering: pixelated; }
+/* pb155: tekenvlak van een onderdeel: de achtergrond van het onderdeel alleen in zijn vak, eromheen het ruitjespatroon (doorzichtig) */
+.stu-stage.boxed { background: repeating-conic-gradient(#3a3e5c 0 25%, #2b2e48 0 50%) 0 0 / 16px 16px; }
+.stu-stage.boxed > .stu-cv { background: transparent; }
+.stu-stage.boxed > .stu-under { inset: auto; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); }
+.stu-box { position: absolute; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); pointer-events: none;
+  outline: calc(1.5px / var(--z, 1)) dashed rgba(255, 255, 255, .6); }
+.stu-box > span { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(3px / var(--z, 1)); font-size: calc(10px / var(--z, 1)); color: #c9cdf0; white-space: nowrap; }
 .stu-guide { position: absolute; inset: 0; border-radius: 30%; outline: 1.5px dashed rgba(255, 255, 255, .55); outline-offset: -1px; pointer-events: none; }
 .stu-guide span { position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%); font-size: 10px; color: #c9cdf0; white-space: nowrap; }
 .stu-sym { position: absolute; inset: 0; pointer-events: none; }
@@ -4119,7 +4126,6 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 @keyframes ty-an-knipperen { 50% { opacity: .25; } }
 @keyframes ty-an-stuiteren { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } 50% { transform: translateY(0); } 65% { transform: translateY(-4px); } }
 /* pb153b: tekenen op onderdelen en de weergave Alles */
-@keyframes ty-fr { to { background-position: 100% 0; } }
 .crs-slots { flex: 1 1 100%; order: 9; min-width: 0; max-width: 100%; border-radius: 14px; overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; scrollbar-width: thin; }
 .crs-slots .shop-chip { flex: 0 0 auto; }
 .crs-slots .shop-chip.crs-drawn::after { content: ''; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); display: inline-block; vertical-align: middle; }
@@ -4140,3 +4146,36 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
   .crs-all-side { border-left: 0; border-top: 1px solid var(--line); }
 }
 .sd-row.sd-same { animation: none; }   /* pb154: een regel die al zichtbaar was niet opnieuw laten verschijnen */
+
+/* pb155: het echte onderdeel op zijn tekenvlak (alleen dat onderdeel zichtbaar), en de opmaakbalk zoals in Canva */
+.stu-live { position: absolute; z-index: 2; pointer-events: none; border-radius: calc(4px / var(--z, 1)); }
+.stu-wrap[data-tool="obj"] .stu-live { pointer-events: auto; cursor: pointer; }
+.stu-wrap[data-tool="obj"] .stu-live:hover { outline: calc(1.5px / var(--z, 1)) solid rgba(196, 181, 253, .7); }
+.stu-live.on { outline: calc(2px / var(--z, 1)) solid #c4b5fd !important; outline-offset: calc(2px / var(--z, 1)); }
+.stu-live-in { position: absolute; left: 0; top: 0; width: 420px; transform-origin: 0 0; pointer-events: none; }
+.stu-live-in * { visibility: hidden; }
+.stu-live-in .stu-live-on, .stu-live-in .stu-live-on * { visibility: visible; }
+.stu-livebar { position: absolute; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 12px); padding: 6px 8px;
+  background: var(--panel, #161a33); color: var(--text, #fff); border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); cursor: default; }
+.stu-livebar[hidden] { display: none; }
+.stu-livebar.dock { left: 6px; right: 6px; top: 6px; max-width: none; flex-wrap: nowrap; overflow-x: auto; padding: 4px 6px; scrollbar-width: none; }
+.stu-livebar.dock > * { flex: none; }
+.stu-livebar .inp.sm { width: auto; max-width: 130px; }
+.stu-lb-t { font-size: 12px; padding-right: 2px; }
+.stu-lb-c { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.stu-lb-c .cr-col { width: 28px; height: 24px; }
+.stu-lb-dk { font-weight: 800; } .stu-lb-sc { font-style: italic; }
+.stu-lb-dk, .stu-lb-sc { min-width: 30px; justify-content: center; }
+.stu-lb-gr { display: inline-flex; align-items: center; gap: 4px; }
+.stu-lb-gr output { min-width: 40px; text-align: center; font-size: 12px; }
+
+/* pb155: Preview van een item in de echte app (de editor gaat even opzij; bovenaan een balk met Terug) */
+html.fx-try .crs { display: none !important; }
+html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
+.fx-try-bar { position: fixed; z-index: 3000; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; border-radius: 14px; background: rgb(20 22 44 / .94); color: #fff; border: 1px solid rgb(196 181 253 / .5);
+  box-shadow: 0 12px 34px rgb(0 0 0 / .45); backdrop-filter: blur(8px); }
+.fx-try-bar.in { position: sticky; top: 0; left: auto; transform: none; margin: -4px 0 12px; max-width: none; }
+.fx-try-t { display: grid; gap: 1px; min-width: 0; }
+.fx-try-t b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-try-t small { font-size: 11.5px; opacity: .8; }
