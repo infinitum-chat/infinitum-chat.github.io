@@ -305,13 +305,81 @@ export function createStudio(D) {
      Een foto zit (als canvas) in laag._img; het getekende onderdeel in laag._c. */
   const OBJ_SHAPES = [['rect', 'Rechthoek', 'M2 4h20v16H2z'], ['oval', 'Ovaal', 'M12 4a10 8 0 1 0 .01 0z'], ...SHAPES.filter(x => x[0] !== 'emoji' && x[0] !== 'cirkel')];
   const OBJ_FX = [['geen', 'Geen'], ['schaduw', 'Schaduw'], ['gloed', 'Gloed'], ['omlijning', 'Omlijning']];
-  const OBJ_T = { vorm: 'Vorm', tekst: 'Tekst', sticker: 'Sticker', foto: 'Foto' };
+  const OBJ_T = { vorm: 'Vorm', tekst: 'Tekst', sticker: 'Sticker', foto: 'Foto', vak: 'Vak' };
+  /* pb152b: basisvakken. Een vak (t: 'vak', soort: 'tekst' | 'beeld', txt = wat erin hoort) zie je alleen in de studio, als stippellijn met uitleg;
+     je vult het met één klik (tekst, sticker, vorm of foto) en dan wordt het dat onderdeel, op dezelfde plek en maat. Een leeg vak komt niet in het item. */
+  const VAK_T = { tekst: 'Tekst hier', beeld: 'Sticker, vorm of foto hier' };
+  /* pb152b: scènes: groepjes onderdelen die al mooi samen staan. x/y = deel van het vlak, s = maat als deel van de kortste kant (ar = hoogte/breedte),
+     op = dekking, anim/as = beweging van dat onderdeel */
+  const SCENES = [
+    ['Sterrenhemel', [['vorm', { vorm: 'maan', x: .7, y: .08, s: .26, f1: '#fde68a', fx: 'gloed', fxc: '#fde68a', anim: 'zweven', as: 6 }], ['vorm', { vorm: 'vonk', x: .1, y: .14, s: .1, f1: '#ffffff', anim: 'knipperen', as: 2 }],
+      ['vorm', { vorm: 'vonk', x: .42, y: .34, s: .06, f1: '#c4b5fd', anim: 'knipperen', as: 3 }], ['vorm', { vorm: 'ster', x: .84, y: .66, s: .07, f1: '#ffffff', anim: 'knipperen', as: 2.5 }], ['vorm', { vorm: 'vonk', x: .2, y: .72, s: .08, f1: '#fde68a', anim: 'knipperen', as: 3.5 }]]],
+    ['Zonsondergang', [['vorm', { vorm: 'oval', x: .32, y: .5, s: .55, f1: '#fde047', f2: '#fb923c', fa: 180, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, rel2: true, f1: '#7c3aed', f2: '#1e1b4b', fa: 180 }]]],
+    ['Regenboog', [['sticker', { emoji: '🌈', x: .3, y: .12, s: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'wolk', x: .14, y: .5, s: .28, ar: .7, f1: '#ffffff', op: .9 }], ['vorm', { vorm: 'wolk', x: .62, y: .54, s: .24, ar: .7, f1: '#ffffff', op: .9 }]]],
+    ['Vuurwerk', [['vorm', { vorm: 'vonk', x: .14, y: .16, s: .22, f1: '#f472b6', fx: 'gloed', fxc: '#f472b6', anim: 'puls', as: 2 }], ['vorm', { vorm: 'vonk', x: .58, y: .1, s: .28, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'puls', as: 2.5 }],
+      ['vorm', { vorm: 'vonk', x: .4, y: .5, s: .18, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'puls', as: 1.8 }], ['vorm', { vorm: 'ster', x: .8, y: .6, s: .1, f1: '#ffffff', anim: 'knipperen', as: 1.5 }]]],
+    ['Wolkjes', [['vorm', { vorm: 'wolk', x: .06, y: .14, s: .34, ar: .7, f1: '#ffffff', op: .85, anim: 'zweven', as: 7 }], ['vorm', { vorm: 'wolk', x: .56, y: .3, s: .26, ar: .7, f1: '#ffffff', op: .7, anim: 'zweven', as: 9 }], ['vorm', { vorm: 'wolk', x: .3, y: .64, s: .2, ar: .7, f1: '#ffffff', op: .6, anim: 'zweven', as: 6 }]]],
+    ['Hartjes', [['vorm', { vorm: 'hart', x: .12, y: .2, s: .2, f1: '#f472b6', f2: '#be185d', anim: 'puls', as: 2 }], ['vorm', { vorm: 'hart', x: .66, y: .1, s: .14, f1: '#fb7185', anim: 'zweven', as: 4 }],
+      ['vorm', { vorm: 'hart', x: .78, y: .58, s: .18, f1: '#f9a8d4', anim: 'zweven', as: 5 }], ['vorm', { vorm: 'hart', x: .36, y: .66, s: .1, f1: '#fda4af', anim: 'puls', as: 3 }]]],
+    ['Bubbels', [['vorm', { vorm: 'oval', x: .1, y: .6, s: .2, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'oval', x: .4, y: .3, s: .12, f1: '#a5f3fc', sc: '#ffffff', sw: 2, op: .45, anim: 'zweven', as: 4 }],
+      ['vorm', { vorm: 'oval', x: .72, y: .5, s: .24, f1: '#c7d2fe', sc: '#ffffff', sw: 2, op: .4, anim: 'zweven', as: 6 }], ['vorm', { vorm: 'oval', x: .82, y: .12, s: .09, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 3 }]]],
+    ['Bliksem', [['vorm', { vorm: 'bliksem', x: .14, y: .1, s: .4, ar: 1.3, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'knipperen', as: 1.5 }], ['vorm', { vorm: 'bliksem', x: .66, y: .3, s: .28, ar: 1.3, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'knipperen', as: 2 }]]],
+  ];
+  // pb152b: indelingen (basisvakken), voor brede vlakken (banner, wolkje, kaartje) en voor hoge of vierkante
+  const LAYOUTS_WIDE = [
+    ['Tekst in het midden', [['vak', { soort: 'tekst', x: .2, y: .28, w: .6, h: .44 }]]],
+    ['Beeld links, tekst rechts', [['vak', { soort: 'beeld', x: .05, y: .15, s: .7 }], ['vak', { soort: 'tekst', x: .34, y: .3, w: .58, h: .4 }]]],
+    ['Tekst links, beeld rechts', [['vak', { soort: 'tekst', x: .06, y: .3, w: .58, h: .4 }], ['vak', { soort: 'beeld', x: .76, y: .15, s: .7 }]]],
+    ['Beelden aan de zijkanten', [['vak', { soort: 'beeld', x: .03, y: .2, s: .6 }], ['vak', { soort: 'beeld', x: .84, y: .2, s: .6 }]]],
+  ];
+  const LAYOUTS_TALL = [
+    ['Beeld boven, tekst onder', [['vak', { soort: 'beeld', x: .25, y: .1, s: .5 }], ['vak', { soort: 'tekst', x: .12, y: .68, w: .76, h: .12 }]]],
+    ['Groot beeld in het midden', [['vak', { soort: 'beeld', x: .15, y: .2, s: .7 }]]],
+    ['Titel bovenaan', [['vak', { soort: 'tekst', x: .1, y: .06, w: .8, h: .12 }]]],
+    ['Vier hoeken', [['vak', { soort: 'beeld', x: .04, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .04, y: .8, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .8, s: .2 }]]],
+  ];
+  // pb152b: kleuren die passen (harmonieën) en leesbaarheid
+  const hexRgb = (hx) => { const n = parseInt(String(hx).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  function hexHsl(hx) {
+    let [r, g, b] = hexRgb(hx).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    const hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [hh * 60, s, l];
+  }
+  function hslHex(hh, s, l) {
+    hh = ((hh % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = l - c / 2;
+    const [r, g, b] = hh < 60 ? [c, x, 0] : hh < 120 ? [x, c, 0] : hh < 180 ? [0, c, x] : hh < 240 ? [0, x, c] : hh < 300 ? [x, 0, c] : [c, 0, x];
+    return rgbHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+  }
+  // kleuren die bij `hx` passen: complementair, twee buren en lichter/donkerder
+  function harmony(hx) {
+    const [hh, s, l] = hexHsl(hx), s2 = Math.max(.35, s);
+    return [hslHex(hh + 180, s2, l), hslHex(hh + 30, s2, l), hslHex(hh - 30, s2, l), hslHex(hh, s2, Math.min(.9, l + .22)), hslHex(hh, s2, Math.max(.12, l - .22))];
+  }
+  const lumOf = (hx) => { const [r, g, b] = hexRgb(hx).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  // een mooi kleurenpalet om mee te beginnen (Verras me): achtergrond, tweede achtergrond, twee kleuren, accent, tekst en effect
+  function smartPalette(rnd) {
+    rnd = rnd || Math.random;
+    const hh = rnd() * 360, dark = rnd() < .7, kind = ['analoog', 'complementair', 'triade', 'split'][Math.floor(rnd() * 4)];
+    const off = kind === 'analoog' ? [0, 28, -28] : kind === 'complementair' ? [0, 180, 20] : kind === 'triade' ? [0, 120, 240] : [0, 150, 210];
+    const sat = .55 + rnd() * .35;
+    const bg1 = dark ? hslHex(hh + off[0], sat * .7, .1 + rnd() * .06) : hslHex(hh + off[0], sat * .6, .9 + rnd() * .05);
+    const bg2 = dark ? hslHex(hh + off[1] * .3, sat * .75, .2 + rnd() * .08) : hslHex(hh + off[1] * .3, sat * .6, .8 + rnd() * .06);
+    const c1 = hslHex(hh + off[1], sat, dark ? .62 : .5), c2 = hslHex(hh + off[2], sat, dark ? .66 : .46), accent = hslHex(hh + off[1] + 15, Math.min(1, sat + .1), dark ? .7 : .42);
+    const text = contrast('#ffffff', bg1) > contrast('#111827', bg1) ? '#ffffff' : '#111827';
+    return { dark, kind, bg1, bg2, c1, c2, accent, text, fx: dark ? c1 : hslHex(hh + off[1], sat, .3) };
+  }
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const STICKERS = ['⭐', '✨', '💖', '🔥', '🌙', '☀️', '🌈', '⚡', '🎵', '👑', '💎', '🌸', '🍀', '🦋', '🐱', '🎮', '👾', '🚀', '🍕', '😎'];
   function objName(o) {
     if (o.t === 'tekst') return 'Tekst: ' + ((o.txt || '').split('\n')[0].slice(0, 18) || '…');
     if (o.t === 'vorm') return 'Vorm: ' + ((OBJ_SHAPES.find(x => x[0] === o.vorm) || [])[1] || o.vorm);
     if (o.t === 'sticker') return 'Sticker ' + (o.emoji || '');
+    if (o.t === 'vak') return 'Vak: ' + (o.soort === 'tekst' ? 'tekst' : 'beeld');
     return 'Foto';
   }
   // een nieuw onderdeel; d = eigen waarden (bij rel: plek en maat als deel van het vlak, 0-1)
@@ -322,8 +390,11 @@ export function createStudio(D) {
     if (t === 'tekst') { o.w = W * .7; o.h = Math.min(H * .22, o.w * .28); o.f1 = '#ffffff'; }
     if (t === 'sticker') { o.w = o.h = m * .32; }
     if (t === 'vorm') { o.w = m * .5; o.h = m * .36; }
+    if (t === 'vak') { o.soort = 'beeld'; o.txt = ''; }
     const e = { ...(d || {}) };
     if (e.rel) { for (const [k, s] of [['x', W], ['y', H], ['w', W], ['h', H]]) if (typeof e[k] === 'number') e[k] *= s; delete e.rel; }
+    if (typeof e.s === 'number') { e.w = e.s * m; e.h = e.w * (e.ar || 1); }   // pb152b: maat als deel van de kortste kant
+    delete e.s; delete e.ar; delete e.op; delete e.rel2;
     if (e.sq) { e.h = e.w * (e.sq === true ? 1 : e.sq); delete e.sq; }   // vierkant (of met deze verhouding), gerekend vanaf de breedte
     delete e.anim; delete e.as; delete e.name;
     Object.assign(o, e);
@@ -365,7 +436,8 @@ export function createStudio(D) {
     const glow = () => { if (o.fx === 'schaduw') { x.shadowColor = o.fxc; x.shadowBlur = Math.max(2, m * .08); x.shadowOffsetX = x.shadowOffsetY = Math.max(1, m * .04); } else if (o.fx === 'gloed') { x.shadowColor = o.fxc; x.shadowBlur = Math.max(4, m * .2); } };
     const noGlow = () => { x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetX = x.shadowOffsetY = 0; };
     x.lineJoin = 'round'; x.lineCap = 'round';
-    if (o.t === 'tekst') {
+    if (o.t === 'vak') { /* een vak zie je alleen in de studio (als stippellijn), niet in het item */ }
+    else if (o.t === 'tekst') {
       const lines = String(o.txt || '').split('\n'), n = Math.max(1, lines.length), fam = o.font || FONTS[0][1];
       const fnt = (s) => `${o.ital ? 'italic ' : ''}${o.bold ? 700 : 400} ${s}px ${fam}`;
       x.font = fnt(100);
@@ -414,6 +486,7 @@ export function createStudio(D) {
     l.obj = objNew(t, P.w, P.h, d);
     if (img) l._img = img;
     if (d?.anim) { l.anim = d.anim; l.as = d.as || 3; }
+    if (typeof d?.op === 'number') l.opacity = Math.max(.05, Math.min(1, d.op));
     l.name = d?.name || objName(l.obj); l.auto = !d?.name;
     P.layers.push(l);
     const L0 = P.layers[0];
@@ -423,6 +496,13 @@ export function createStudio(D) {
     objSync(P);
     return l;
   }
+  // pb152b: alle onderdelen van een project anders opmaken (stijl-knoppen); fn(obj, laag, nummer) past obj aan
+  function restyleProject(P, fn) {
+    let i = 0;
+    for (const l of P.layers) if (l.obj && l.obj.t !== 'vak') { fn(l.obj, l, i++); if (l.obj.t === 'tekst') fitText(l.obj); }
+    objSync(P, true);
+  }
+  const countVak = (P) => P.layers.filter(l => l.obj?.t === 'vak').length;
 
   /* ---------- de studio ---------- */
   // o = { title, slot, w, h, px, project, maxFrames, under (CSS-achtergrond onder het tekenvlak, bijv. je avatar), guide ('avatar' | ''), kind ('bg' | 'border' | 'icon'),
@@ -430,6 +510,7 @@ export function createStudio(D) {
   //       mount (pb151: de studio zit in een ander scherm, zoals de Sparks-editor: geen Annuleren/Klaar, Escape sluit niet), extra (Element bovenaan rechts) }
   function open(o) {
     const hosted = !!o.mount;
+    const opt = o;   // pb152b: (binnen drawObj is `o` het onderdeel)
     const P = o.project ? copyProject(o.project) : newProject(o.w, o.h, o.px);
     const W = P.w, H = P.h, maxF = Math.min(o.maxFrames || 24, maxFrames(P));
     const sizes = gridSizes(W, H);
@@ -869,7 +950,7 @@ export function createStudio(D) {
       if (!drag) return;
       if (drag.kind === 'pan') { st.px = drag.px + e.clientX - drag.x; st.py = drag.py + e.clientY - drag.y; place(); return; }
       const [x, y] = toCanvas(e);
-      if (drag.kind === 'obj') { objDrag(drag, x, y, e.shiftKey); return; }
+      if (drag.kind === 'obj') { drag.alt = e.altKey; objDrag(drag, x, y, e.shiftKey); return; }
       const px = drag.x, py = drag.y; drag.x = x; drag.y = y;
       if (drag.kind === 'pen' || drag.kind === 'eraser') { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (evs.length > 1) { let lx = px, ly = py; for (const ce of evs) { const [cx2, cy2] = toCanvas(ce); seg(lx, ly, cx2, cy2); lx = cx2; ly = cy2; } } else seg(px, py, x, y); paint(); }
       else if (drag.kind === 'spray') { spray(x, y); paint(); }
@@ -951,6 +1032,7 @@ export function createStudio(D) {
         if (hit.id !== st.li || !st.osel) objSelect(hit);
         l = hit; hnd = 'move';
         if (e.detail === 2 && l.obj.t === 'tekst') { setTimeout(() => objBox.querySelector('textarea')?.focus(), 0); return; }
+        if (e.detail === 2 && l.obj.t === 'vak' && l.obj.soort === 'tekst') { fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }); return; }
       }
       drag = { kind: 'obj', h: hnd, l, x0: x, y0: y, o0: { ...l.obj }, before: JSON.stringify(l.obj) };
     }
@@ -958,12 +1040,19 @@ export function createStudio(D) {
       const o = d.l.obj, o0 = d.o0, r = (o0.r || 0) * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
       const cx0 = o0.x + o0.w / 2, cy0 = o0.y + o0.h / 2;
       if (d.h === 'move') {
-        let nx = o0.x + x - d.x0, ny = o0.y + y - d.y0;
-        const sn = 6 / st.zoom;   // even vastklikken in het midden van het vlak
-        if (Math.abs(nx + o0.w / 2 - W / 2) < sn) nx = W / 2 - o0.w / 2;
-        if (Math.abs(ny + o0.h / 2 - H / 2) < sn) ny = H / 2 - o0.h / 2;
-        const g = G(); if (g > 1) { nx = Math.round(nx / g) * g; ny = Math.round(ny / g) * g; }
+        let nx = o0.x + x - d.x0, ny = o0.y + y - d.y0, gx = null, gy = null;
+        // pb152b: uitlijnhulp: vastklikken aan de randen en het midden van het vlak en van de andere onderdelen (Alt = niet vastklikken)
+        if (!d.alt) {
+          const sn = 7 / st.zoom, xs = [0, W / 2, W], ys = [0, H / 2, H];
+          for (const L of P.layers) if (L !== d.l && L.obj && L.visible) { const q = L.obj; xs.push(q.x, q.x + q.w / 2, q.x + q.w); ys.push(q.y, q.y + q.h / 2, q.y + q.h); }
+          const best = (pos, size, list) => { let b = null; for (const off of [0, size / 2, size]) for (const v of list) { const dl = v - (pos + off); if (Math.abs(dl) < sn && (!b || Math.abs(dl) < Math.abs(b.d))) b = { d: dl, v }; } return b; };
+          const bx = best(nx, o0.w, xs), by = best(ny, o0.h, ys);
+          if (bx) { nx += bx.d; gx = bx.v; }
+          if (by) { ny += by.d; gy = by.v; }
+        }
+        const g = G(); if (g > 1) { if (gx === null) nx = Math.round(nx / g) * g; if (gy === null) ny = Math.round(ny / g) * g; }
         o.x = nx; o.y = ny;
+        showGuides(gx, gy);
       } else if (d.h === 'rot') {
         let a = o0.r + (Math.atan2(y - cy0, x - cx0) - Math.atan2(d.y0 - cy0, d.x0 - cx0)) * 180 / Math.PI;
         a = ((a % 360) + 360) % 360;
@@ -987,6 +1076,7 @@ export function createStudio(D) {
       objRender(d.l); drawObjNums();
     }
     function objUp(d) {
+      showGuides(null, null);
       const after = JSON.stringify(d.l.obj);
       if (after === d.before) return;
       const l = d.l, before = d.before;
@@ -1014,6 +1104,40 @@ export function createStudio(D) {
       setTool('obj'); objSelect(l);
       return l;
     }
+    // pb152b: meerdere onderdelen tegelijk (een scène of indeling): één stap ongedaan maken
+    function objAddMany(list) {
+      const ls = list.map(([t, d]) => {
+        const l = newLayer(''); l.obj = objNew(t, W, H, { rel: true, ...d });
+        if (d.anim) { l.anim = d.anim; l.as = d.as || 3; }
+        if (typeof d.op === 'number') l.opacity = d.op;
+        l.name = objName(l.obj); l.auto = true; renderObj(l, W, H); return l;
+      });
+      const add = () => { for (const l of ls) { P.layers.push(l); P.frames.forEach(f => f.cells.set(l.id, l._c)); } st.li = ls[ls.length - 1].id; };
+      const prev = st.li;
+      add();
+      push({ bytes: 0, undo: () => { for (const l of ls) { P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); } st.li = prev; }, redo: add });
+      setTool('obj'); objSelect(ls[ls.length - 1]);
+      return ls;
+    }
+    // pb152b: een vak vullen: het wordt een tekst, sticker, vorm of foto op dezelfde plek (passend in het vak)
+    function fillVak(l, t, d, img) {
+      const v = l.obj, before = JSON.stringify(v), bImg = l._img, bAnim = [l.anim, l.as];
+      const n = objNew(t, W, H, { ...(d || {}), ...(t === 'tekst' ? { h: v.h * .8 } : {}) });
+      if (t === 'foto' && img) { n.w = img.width; n.h = img.height; }
+      if (t === 'vorm' && n.vorm === 'rect') { n.w = v.w; n.h = v.h; }
+      else { const k = Math.min(v.w / n.w, v.h / n.h); n.w *= k; n.h *= k; }
+      n.x = v.x + (v.w - n.w) / 2; n.y = v.y + (v.h - n.h) / 2; n.r = v.r || 0;
+      let after = JSON.stringify(n);
+      const set = (json, im) => { l.obj = JSON.parse(json); l._img = im; l.name = objName(l.obj); l.auto = true; renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); st.li = l.id; };
+      set(after, img);
+      if (t === 'tekst') {   // meteen een leesbare kleur op wat eronder ligt
+        const r = readability(l), score = (c) => Math.min(...r.bgs.map(bg => contrast(c, bg)));
+        if (r.min < 4.5) { n.f1 = score('#ffffff') >= score('#111111') ? '#ffffff' : '#111111'; after = JSON.stringify(n); set(after, img); }
+      }
+      push({ bytes: 0, undo: () => { set(before, bImg); [l.anim, l.as] = bAnim; }, redo: () => set(after, img) });
+      st.osel = true; drawObj();
+      if (t === 'tekst') setTimeout(() => { const ta = objBox.querySelector('textarea'); ta?.focus(); ta?.select(); }, 0);
+    }
     const photoIn = h('input', { type: 'file', accept: 'image/*', hidden: true });
     let photoFor = null;   // een andere foto in een bestaand onderdeel
     photoIn.addEventListener('change', async () => {
@@ -1023,6 +1147,7 @@ export function createStudio(D) {
       let bmp; try { bmp = await createImageBitmap(f); } catch { toast('Dit bestand kan ik niet als afbeelding lezen.'); return; }
       const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = mkCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
       const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+      if (into?.obj?.t === 'vak') { fillVak(into, 'foto', {}, c); return; }   // pb152b: een vak vullen met een foto
       if (into?.obj) {   // de nieuwe foto in hetzelfde vak (de breedte blijft, de hoogte volgt de foto)
         const old = into._img, ob = JSON.stringify(into.obj);
         into._img = c; objEdit(into, 'foto', oo => { const cy = oo.y + oo.h / 2; oo.h = oo.w * c.height / c.width; oo.y = cy - oo.h / 2; });
@@ -1045,7 +1170,26 @@ export function createStudio(D) {
     // de rand met handgrepen om het gekozen onderdeel
     const oBox = h('div', { class: 'stu-obox', 'aria-hidden': 'true' }, ...['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'rot'].map(k => h('i', { class: 'stu-oh ' + k, 'data-h': k })));
     oBox.hidden = true;
+    // pb152b: hulplijnen bij het uitlijnen en de vakken (stippellijnen met uitleg)
+    const guideX = h('i', { class: 'stu-guide x' }), guideY = h('i', { class: 'stu-guide y' });
+    guideX.hidden = guideY.hidden = true;
+    function showGuides(gx, gy) {
+      guideX.hidden = gx === null; guideY.hidden = gy === null;
+      if (gx !== null) guideX.style.left = gx + 'px';
+      if (gy !== null) guideY.style.top = gy + 'px';
+    }
+    const vakBox = h('div', { class: 'stu-vakken' });
+    function drawVakken() {
+      vakBox.replaceChildren(...P.layers.filter(l => l.obj?.t === 'vak' && l.visible).map(l => {
+        const v = l.obj, el = h('div', { class: 'stu-vak' + (l.id === st.li && st.osel ? ' on' : '') + (v.soort === 'tekst' ? ' t' : '') },
+          h('span', { text: v.txt || VAK_T[v.soort] || VAK_T.beeld }));
+        el.style.left = v.x + 'px'; el.style.top = v.y + 'px'; el.style.width = v.w + 'px'; el.style.height = v.h + 'px';
+        el.style.transform = `rotate(${v.r || 0}deg)`;
+        return el;
+      }));
+    }
     function drawOBox() {
+      drawVakken();
       const l = layer(), on = !!(l.obj && st.osel && st.tool === 'obj' && l.visible);
       oBox.hidden = !on;
       if (!on) return;
@@ -1312,7 +1456,7 @@ export function createStudio(D) {
       opts.replaceChildren(...kids);
     }
     const symLines = h('div', { class: 'stu-sym', 'aria-hidden': 'true' }, h('i', { class: 'v' }), h('i', { class: 'h' }));
-    stage.append(symLines, oBox);
+    stage.append(symLines, vakBox, guideX, guideY, oBox);
     const guideSym = () => { symLines.dataset.sym = st.sym; };
 
     // bovenbalk
@@ -1410,12 +1554,37 @@ export function createStudio(D) {
           h('button', { class: 'ghost sm', type: 'button', html: IC.text + '<span>Tekst</span>', onclick: () => objAdd('tekst', { f1: st.c1 }) }),
           h('button', { class: 'ghost sm', type: 'button', html: IC.img + '<span>Foto</span>', onclick: () => photoIn.click() }),
           h('button', { class: 'ghost sm', type: 'button', html: IC.brush + '<span>Tekening</span>', title: 'Een nieuwe laag om op te tekenen', onclick: () => { addLayer('Tekening', null, true); st.osel = false; setTool('pen'); drawObj(); } })),
+        h('small', { class: 'stu-hint', text: 'Indelingen (vakken die je daarna vult)' }),
+        h('div', { class: 'stu-anims stu-lays' }, ...(W / H >= 2 ? LAYOUTS_WIDE : LAYOUTS_TALL).map(([t, list]) => h('button', { class: 'shop-chip', type: 'button', text: t, onclick: () => objAddMany(list) }))),
+        h('small', { class: 'stu-hint', text: 'Scènes' }),
+        h('div', { class: 'stu-anims stu-scenes' }, ...SCENES.map(([t, list]) => h('button', { class: 'shop-chip', type: 'button', text: t, onclick: () => objAddMany(list) }))),
         h('small', { class: 'stu-hint', text: 'Vormen' }),
         h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', title: sh[1], 'aria-label': 'Vorm toevoegen: ' + sh[1],
           html: `<svg viewBox="0 0 24 24"><path d="${sh[2]}" fill="currentColor"/></svg>`, onclick: () => objAdd('vorm', { vorm: id, f1: st.c2, ...(id === 'rect' || id === 'oval' ? {} : { w: Math.min(W, H) * .4, h: Math.min(W, H) * .4 }) }) }); })),
         h('small', { class: 'stu-hint', text: 'Stickers' }),
         h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', title: 'Sticker ' + em, 'aria-label': 'Sticker toevoegen: ' + em, html: '<span>' + em + '</span>', onclick: () => objAdd('sticker', { emoji: em }) }))),
         photoIn);
+    }
+    // pb152b: hoe goed is tekst leesbaar op wat eronder ligt (de lagen eronder in dit frame + de kleuren onder het tekenvlak)
+    function readability(l) {
+      const ob = l.obj, i0 = P.layers.indexOf(l);
+      const bw = Math.max(1, Math.min(256, Math.round(ob.w))), bh = Math.max(1, Math.min(256, Math.round(ob.h))), kx = bw / Math.max(1, ob.w), ky = bh / Math.max(1, ob.h);
+      const c = mkCanvas(bw, bh), x = c.getContext('2d');
+      x.setTransform(kx, 0, 0, ky, -ob.x * kx, -ob.y * ky);
+      for (let i = 0; i < i0; i++) { const L = P.layers[i], cc = P.frames[st.fi]?.cells.get(L.id); if (L.visible && cc && L.obj?.t !== 'vak') { x.globalAlpha = L.opacity; x.drawImage(cc, 0, 0); } }
+      let r = 0, g = 0, b = 0, a = 0; const d = x.getImageData(0, 0, bw, bh).data;
+      for (let j = 0; j < d.length; j += 4) { const al = d[j + 3] / 255; r += d[j] * al; g += d[j + 1] * al; b += d[j + 2] * al; a += al; }
+      const n = d.length / 4, cover = a / n, avg = a ? rgbHex(r / a, g / a, b / a) : '#000000';
+      const under = (o.bg?.() || []).filter(v => /^#[0-9a-f]{6}$/i.test(v));
+      const bgs = (under.length ? under : ['#1b1f3b']).map(u => cover ? mixHex(u.toLowerCase(), avg, cover) : u.toLowerCase());
+      const cols = [ob.f1, ...(ob.f2 ? [ob.f2] : [])];
+      const min = Math.min(...cols.flatMap(t => bgs.map(bg => contrast(t, bg))));
+      return { min, bgs };
+    }
+    function makeReadable(l, r) {
+      const score = (t) => Math.min(...r.bgs.map(bg => contrast(t, bg)));
+      const best = score('#ffffff') >= score('#111111') ? '#ffffff' : '#111111';
+      objEdit(l, 'leesbaar', oo => { oo.f1 = best; oo.f2 = ''; if (score(best) < 4.5) { oo.fx = 'omlijning'; oo.fxc = best === '#ffffff' ? '#000000' : '#ffffff'; } });
     }
     const objBox = h('div', { class: 'stu-sec stu-objp' });
     let numsFn = null;
@@ -1434,6 +1603,25 @@ export function createStudio(D) {
         h('div', { class: 'stu-acts' }, ib('copy', 'Dupliceren', dupLayer), ib('up', 'Naar voren', () => moveLayer(1)), ib('down', 'Naar achteren', () => moveLayer(-1)),
           ib('center', 'In het midden zetten', () => { ed('center', oo => { oo.x = (W - oo.w) / 2; oo.y = (H - oo.h) / 2; }); }),
           ib('flipH', 'Spiegelen', () => flip('h')), ib('trash', 'Verwijderen (Delete)', () => { delLayer(); st.osel = false; drawObj(); })))];
+      if (o.t === 'vak') {   // pb152b: een vak vullen
+        const lab = h('input', { class: 'inp sm', maxlength: 40, 'aria-label': 'Wat hoort in dit vak', placeholder: VAK_T[o.soort] || VAK_T.beeld, value: o.txt || '' });
+        lab.addEventListener('input', () => ed('txt', oo => { oo.txt = lab.value.slice(0, 40); }));
+        lab.addEventListener('keydown', (e) => e.stopPropagation());
+        const quick = ['rect', 'oval', 'ster', 'hart', 'wolk', 'bliksem', 'diamant', 'kroon'];
+        kids.push(h('p', { class: 'stu-hint', text: 'Dit vak zie je alleen hier. Vul het met één klik; een leeg vak komt niet in je ontwerp.' }),
+          h('div', { class: 'stu-addrow' },
+            h('button', { class: 'glow sm', type: 'button', html: IC.text + '<span>Tekst</span>', onclick: () => fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }) }),
+            h('button', { class: 'ghost sm', type: 'button', html: IC.img + '<span>Foto</span>', onclick: () => { photoFor = l; photoIn.click(); } })),
+          h('small', { class: 'stu-hint', text: 'Sticker' }),
+          h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', 'aria-label': 'Vak vullen met ' + em, html: '<span>' + em + '</span>', onclick: () => fillVak(l, 'sticker', { emoji: em }) }))),
+          h('small', { class: 'stu-hint', text: 'Vorm' }),
+          h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', 'aria-label': 'Vak vullen met ' + sh[1],
+            html: `<svg viewBox="0 0 24 24"><path d="${sh[2]}" fill="currentColor"/></svg>`, onclick: () => fillVak(l, 'vorm', { vorm: id, f1: (opt.palette?.() || [])[1] || st.c2 }) }); })),
+          row('Soort', chips([['tekst', 'Tekst'], ['beeld', 'Beeld']], o.soort, v => ed('soort', oo => { oo.soort = v; }), 'seg')),
+          h('label', { class: 'stu-orow' }, h('span', { text: 'Uitleg' }), lab));
+        objBox.replaceChildren(...kids);
+        return;
+      }
       if (o.t === 'tekst') {
         const ta = h('textarea', { class: 'stu-txt-in', rows: 2, 'aria-label': 'Tekst' }); ta.value = o.txt;
         ta.addEventListener('input', () => ed('txt', oo => { oo.txt = ta.value.slice(0, 120); }));
@@ -1457,6 +1645,15 @@ export function createStudio(D) {
       if (o.t !== 'sticker' && o.t !== 'foto') {
         const c2 = col('Tweede kleur', 'f2', o.f2 || mixHex(o.f1, '#000000', .4), (oo, v) => { oo.f2 = v; });
         kids.push(row('Kleur', col('Kleur', 'f1', o.f1, (oo, v) => { oo.f1 = v; }), toggle('Verloop', !!o.f2, v => { ed('f2on', oo => { oo.f2 = v ? c2.value : ''; }); drawObj(); }), o.f2 ? c2 : null));
+        // pb152b: kleuren die passen: die van je ontwerp en harmonieën van deze kleur
+        const sug = [...new Set([...(opt.palette?.() || []), ...harmony(o.f1)].map(c => String(c).toLowerCase()).filter(c => /^#[0-9a-f]{6}$/.test(c) && c !== o.f1))].slice(0, 9);
+        kids.push(h('div', { class: 'stu-sug', role: 'group', 'aria-label': 'Kleuren die passen' }, h('small', { text: 'Past erbij' }),
+          ...sug.map(c => h('button', { class: 'stu-sugc', type: 'button', style: 'background:' + c, title: c, 'aria-label': 'Kleur ' + c, onclick: () => { ed('f1', oo => { oo.f1 = c; }); drawObj(); } }))));
+        if (o.t === 'tekst') {   // pb152b: leesbaarheid bewaken
+          const r = readability(l);
+          if (r && r.min < 3) kids.push(h('div', { class: 'stu-warn' }, h('span', { text: 'Deze tekst is slecht leesbaar op wat eronder ligt (contrast ' + r.min.toFixed(1).replace('.', ',') + ').' }),
+            h('button', { class: 'ghost sm', type: 'button', text: 'Maak leesbaar', onclick: () => { makeReadable(l, r); drawObj(); } })));
+        }
         if (o.f2) kids.push(range('Richting', 0, 360, 5, o.fa ?? 135, v => ed('fa', oo => { oo.fa = v; }), v => v + '°'));
       }
       if (o.t === 'vorm' || o.t === 'foto') kids.push(row('Rand', col('Randkleur', 'sc', o.sc, (oo, v) => { oo.sc = v; }), range('', 0, Math.max(8, Math.round(Math.min(W, H) / 12)), 1, o.sw || 0, v => ed('sw', oo => { oo.sw = v; }), v => v + ' px')));
@@ -1616,7 +1813,19 @@ export function createStudio(D) {
       makePreview();
     }
     const setUnder = (css) => { under.setAttribute('style', css ? 'background:' + css : ''); };
-    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el) };
+    // pb152b: alle onderdelen anders opmaken (stijl-knoppen, Verras me): één stap ongedaan maken
+    function restyle(fn) {
+      const ls = P.layers.filter(l => l.obj && l.obj.t !== 'vak');
+      if (!ls.length) return;
+      const before = ls.map(l => JSON.stringify(l.obj));
+      restyleProject(P, fn);
+      const after = ls.map(l => JSON.stringify(l.obj));
+      const set = (arr) => { ls.forEach((l, i) => { l.obj = JSON.parse(arr[i]); renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); }); };
+      push({ bytes: 0, undo: () => set(before), redo: () => set(after) });
+      drawObj();
+    }
+    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el),
+      restyle, addMany: (list) => objAddMany(list), vakken: () => countVak(P) };
   }
 
   // pb126: het plaatje (een blob:-adres) en de animatie-gegevens van een project, zoals Klaar ze geeft; null als het leeg is
@@ -1626,5 +1835,6 @@ export function createStudio(D) {
     return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s };
   }
 
-  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, FONTS };
+  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, FONTS,
+    restyleProject, countVak, harmony, smartPalette, contrast, SCENES };
 }

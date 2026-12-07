@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.2b';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.0.5';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+import { createStudio } from './studio.js?v=2.0.6';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -9306,7 +9306,8 @@ const CR_TPL = {
         ['vorm', { vorm: 'vonk', x: .8, y: .56, w: .07, sq: true, f1: '#c4b5fd', anim: 'knipperen', as: 3 }]],
         art2: [['vorm', { vorm: 'vonk', x: .08, y: .3, w: .06, sq: true, f1: '#ffffff', anim: 'knipperen', as: 2 }], ['vorm', { vorm: 'vonk', x: .85, y: .5, w: .05, sq: true, f1: '#fde68a', anim: 'knipperen', as: 3 }]] } },
     { t: 'Zonsondergang', d: { achtergrond: '#f97316', achtergrond2: '#7c3aed', hoek: 180, tekst: '#ffffff', accent: '#fde047', patroon: 'geen', banner: '#fb923c', banner2: '#db2777', lettertype: 'rond', teksteffect: 'schaduw', effectkleur: '#7c2d12', hoeken: 18 },
-      o: { art: [['vorm', { vorm: 'oval', x: .25, y: .58, w: .5, sq: true, f1: '#fde047', f2: '#fb923c', fa: 90, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, f1: '#6d28d9', f2: '#1e1b4b', fa: 90 }]] } },
+      o: { art: [['vorm', { vorm: 'oval', x: .25, y: .58, w: .5, sq: true, f1: '#fde047', f2: '#fb923c', fa: 90, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, f1: '#6d28d9', f2: '#1e1b4b', fa: 90 }]],
+        art2: [['vak', { soort: 'tekst', txt: 'Je motto', x: .05, y: .3, w: .55, h: .4 }], ['vak', { soort: 'beeld', x: .76, y: .2, s: .6 }]] } },   // pb152b: vakken om zelf in te vullen
     { t: 'Neon', d: { achtergrond: '#05010f', achtergrond2: '#0f172a', hoek: 160, tekst: '#e0f2fe', accent: '#22d3ee', patroon: 'ruit', banner: '#0891b2', banner2: '#db2777', lettertype: 'mono', teksteffect: 'omlijning', effectkleur: '#db2777', hoeken: 6, randdikte: 2, randkleur: '#22d3ee', plek: 'rechts' },
       o: { art: [['vorm', { vorm: 'bliksem', x: .6, y: .06, w: .3, sq: 1.4, f1: '#22d3ee', fx: 'gloed', fxc: '#22d3ee', anim: 'knipperen', as: 2 }]],
         art2: [['tekst', { txt: 'GG', x: .06, y: .3, h: .4, font: 'Dik', f1: '#ffffff', fx: 'gloed', fxc: '#db2777', anim: 'puls', as: 3 }]] } }],
@@ -9320,7 +9321,7 @@ const CR_TPL = {
     { t: 'Regenboog', d: { kleuren: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dikte: 3.5, gloed: 4, animatie: 'draai', snelheid: 4 } },
     { t: 'IJs', d: { kleuren: ['#e0f2fe', '#7dd3fc', '#818cf8'], dikte: 2.5, gloed: 8, animatie: 'geen', snelheid: 4 } }],
   chat_bubble: [
-    { t: 'Snoep', d: { kleur: '#f472b6', kleur2: '#a78bfa', hoek: 120, lettertype: 'rond', hoeken: 22 } },
+    { t: 'Snoep', d: { kleur: '#f472b6', kleur2: '#a78bfa', hoek: 120, lettertype: 'rond', hoeken: 22 }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .14, s: .5 }]] } },
     { t: 'Nacht', d: { kleur: '#1e1b4b', kleur2: '#312e81', hoek: 135, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#818cf8', hoeken: 16, randdikte: 1, randkleur: '#818cf8' },
       o: { art: [['vorm', { vorm: 'vonk', x: .9, y: .1, w: .06, sq: true, f1: '#ffffff', anim: 'knipperen', as: 2 }], ['vorm', { vorm: 'vonk', x: .04, y: .66, w: .04, sq: true, f1: '#c7d2fe', anim: 'knipperen', as: 3 }]] } },
     { t: 'Terminal', d: { kleur: '#022c22', kleur2: '#064e3b', hoek: 180, lettertype: 'mono', hoeken: 4, randdikte: 1, randkleur: '#34d399' } }],
@@ -9332,7 +9333,7 @@ const CR_TPL = {
     { t: 'Neon', d: { achtergrond: '#0f0326', achtergrond2: '#3b0764', hoek: 135, tekst: '#fdf4ff', accent: '#e879f9', rand: '#e879f9', equalizer: true, lettertype: 'mono', teksteffect: 'gloed', effectkleur: '#e879f9', hoeken: 8, randdikte: 2 } }],
   sidebar_anim: [
     { t: 'Goudglinster', d: { type: 'glinster', kleur: '#f59e0b', kleur2: '#fde68a', snelheid: 3, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#fbbf24' } },
-    { t: 'Golf', d: { type: 'golf', kleur: '#06b6d4', kleur2: '#3b82f6', snelheid: 4, lettertype: 'rond' } },
+    { t: 'Golf', d: { type: 'golf', kleur: '#06b6d4', kleur2: '#3b82f6', snelheid: 4, lettertype: 'rond' }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .2, s: .6 }]] } },
     { t: 'Vuur', d: { type: 'verloop', kleur: '#ef4444', kleur2: '#f97316', snelheid: 3, lettertype: 'dik', teksteffect: 'schaduw', effectkleur: '#7f1d1d' },
       o: { art: [['vorm', { vorm: 'vlam', x: .9, y: .15, w: .07, sq: 1.3, f1: '#facc15', f2: '#f97316', fa: 90, anim: 'puls', as: 2 }]] } }],
   sparks_badge: [
@@ -9362,12 +9363,67 @@ function crFromTpl(cat, tpl) {
   E.proj = crTplProj(cat, tpl);
   return E;
 }
+/* pb152b: stijl-knoppen. Een stijl is een palet (zoals studio().smartPalette het maakt: bg1/bg2 achtergrond, c1/c2 kleuren, accent, text, fx effectkleur, dark)
+   met een lettertype (font), tekst-effect (tfx) en ronde hoeken (r). crApplyPal zet het op de velden die de categorie heeft; crRestyler maakt de onderdelen passend. */
+const CR_STYLES = [
+  { t: 'Neon', dark: true, bg1: '#05010f', bg2: '#1a0b2e', c1: '#22d3ee', c2: '#f0abfc', accent: '#22d3ee', text: '#e0f2fe', fx: '#db2777', font: 'mono', tfx: 'gloed', r: 6 },
+  { t: 'Pastel', dark: false, bg1: '#fdf2f8', bg2: '#e0e7ff', c1: '#f9a8d4', c2: '#a5b4fc', accent: '#a855f7', text: '#4c1d95', fx: '#fbcfe8', font: 'rond', tfx: 'geen', r: 22 },
+  { t: 'Retro', dark: false, bg1: '#fef3c7', bg2: '#fed7aa', c1: '#ea580c', c2: '#0d9488', accent: '#b45309', text: '#431407', fx: '#fdba74', font: 'dik', tfx: 'schaduw', r: 10 },
+  { t: 'Goud', dark: true, bg1: '#140f05', bg2: '#3b2a08', c1: '#fbbf24', c2: '#fde68a', accent: '#f59e0b', text: '#fef3c7', fx: '#f59e0b', font: 'serif', tfx: 'gloed', r: 14 },
+  { t: 'Oceaan', dark: true, bg1: '#03141f', bg2: '#0b3550', c1: '#38bdf8', c2: '#2dd4bf', accent: '#38bdf8', text: '#e0f7ff', fx: '#0369a1', font: 'rond', tfx: 'schaduw', r: 18 },
+  { t: 'Natuur', dark: false, bg1: '#ecfdf5', bg2: '#d9f99d', c1: '#16a34a', c2: '#84cc16', accent: '#15803d', text: '#14532d', fx: '#bbf7d0', font: 'serif', tfx: 'geen', r: 12 },
+  { t: 'Minimaal', dark: false, bg1: '#ffffff', bg2: '', c1: '#111827', c2: '#6b7280', accent: '#111827', text: '#111827', fx: '#e5e7eb', font: 'sans', tfx: 'geen', r: 4 },
+  { t: 'Candy', dark: false, bg1: '#fce7f3', bg2: '#ddd6fe', c1: '#ec4899', c2: '#8b5cf6', accent: '#db2777', text: '#831843', fx: '#ffffff', font: 'rond', tfx: 'omlijning', r: 24 }
+];
+const crMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+function crApplyPal(cat, v, p) {
+  const sch = Object.fromEntries(ED_SCHEMA[cat].map(x => [x[0], x]));
+  const set = (k, val) => { if (sch[k] && val !== undefined) v[k] = val; };
+  set('modus', p.dark ? 'donker' : 'licht');
+  set('achtergrond', p.bg1); set('achtergrond2', p.bg2 || ''); set('tekst', p.text); set('accent', p.accent); set('accent2', p.c2);
+  set('banner', p.c1); set('banner2', p.c2); set('paneel', crMix(p.bg1, p.text, p.dark ? .07 : .03));
+  set('kleur', p.c1); set('kleur2', p.c2); set('rand', p.accent);
+  if (sch.kleuren) v.kleuren = [...new Set([p.c1, p.accent, p.c2])];
+  if (sch.lettertype && p.font) v.lettertype = p.font;
+  if (sch.teksteffect && p.tfx) { v.teksteffect = sch.teksteffect[3].includes(p.tfx) ? p.tfx : 'gloed'; v.effectkleur = v.teksteffect === 'geen' ? '' : p.fx; }
+  if (sch.hoeken && typeof p.r === 'number') v.hoeken = p.r;
+  if (sch.randkleur && v.randdikte !== '') v.randkleur = p.accent;
+}
+// de onderdelen passend maken: vormen krijgen de kleuren van het palet, tekst een leesbare kleur op wat eronder ligt en het lettertype van de stijl
+function crRestyler(v, p) {
+  const S = studio(), font = { sans: 'Sans', serif: 'Serif', mono: 'Mono', rond: 'Rond', hand: 'Handschrift', dik: 'Dik' }[p.font];
+  const F = font && S.FONTS.find(f => f[0] === font), cols = [p.c1, p.accent, p.c2];
+  return (slot) => (o, l, i) => {
+    const u = CR_UNDER[slot], base = (u && v[u[0]]) || p.bg1;
+    if (o.t === 'tekst') {
+      o.f1 = S.contrast(p.text, base) >= 4.5 ? p.text : [p.accent, '#ffffff', '#111827'].sort((a, b) => S.contrast(b, base) - S.contrast(a, base))[0];
+      o.f2 = ''; if (F) o.font = F[1];
+      if (o.fx !== 'geen') o.fxc = p.fx;
+    } else if (o.t === 'vorm') {
+      o.f1 = cols[i % 3]; if (o.f2) o.f2 = cols[(i + 1) % 3];
+      if (o.fx !== 'geen') o.fxc = o.f1;
+      if (o.sw) o.sc = p.accent;
+    }
+  };
+}
 const crRow = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
 // de knoppen voor de kleuren en effecten van een categorie; on() na elke wijziging
 function crCtrls(E, on) {
   const colorIn = (val, cb) => { const i = h('input', { type: 'color', class: 'cr-col', value: val || '#7c5cff' }); i.addEventListener('input', () => cb(i.value)); return i; };
+  // pb152b: passende kleuren naast een kleurveld: bij tekst leesbare kleuren op de achtergrond, anders kleuren die bij de rest passen
+  const S = studio(), bgKey = ['achtergrond', 'kleur'].find(x => E.v[x]);
+  const sugs = (k) => {
+    const bg = E.v[bgKey] || '#1b1f3b', ref = k === bgKey || k === 'achtergrond2' || k === 'kleur2' ? (E.v.accent || E.v.banner || E.v.kleur2 || bg) : bg;
+    const l = k === 'tekst' ? ['#ffffff', '#111827', ...S.harmony(bg)].filter(c => S.contrast(c, bg) >= 4.5) : S.harmony(ref);
+    return [...new Set(l)].filter(c => c !== E.v[k]).slice(0, 4);
+  };
+  let rows = [];
+  const fillSug = ([k, el]) => el.replaceChildren(...sugs(k).map(c => h('button', { class: 'cr-sug', type: 'button', style: 'background:' + c, title: 'Past erbij: ' + c, 'aria-label': 'Kleur ' + c,
+    onclick: () => { E.v[k] = c; draw(); on(); } })));
+  const sugRow = (k) => { const el = h('span', { class: 'cr-sugs', role: 'group', 'aria-label': 'Past erbij' }); rows.push([k, el]); fillSug([k, el]); return el; };
+  const sugAll = () => rows.forEach(fillSug);
   const ctrl = ([k, t, label, a, b, step, unit, def]) => {
-    if (t === 'color') return crRow(label, colorIn(E.v[k], (c) => { E.v[k] = c; on(); }));
+    if (t === 'color') { const i = colorIn(E.v[k], (c) => { E.v[k] = c; on(); }); i.addEventListener('change', sugAll); return crRow(label, sugRow(k), i); }
     if (t === 'color2') {
       const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
       const ci = colorIn(E.v[k] || crRand(), (c) => { E.v[k] = c; cb.checked = true; on(); });
@@ -9408,19 +9464,9 @@ function crCtrls(E, on) {
     return null;
   };
   const box = h('div', { class: 'cr-ctrls' });
-  const draw = () => box.replaceChildren(...ED_SCHEMA[E.cat].map(ctrl));
-  // willekeurig: nieuwe kleuren (en keuzes), om mee te beginnen of inspiratie op te doen
-  const shuffle = () => {
-    for (const [k, t, , a] of ED_SCHEMA[E.cat]) {
-      if (t === 'color' || (t === 'color2' && E.v[k])) E.v[k] = crRand();
-      else if (t === 'ring') E.v.kleuren = E.v.kleuren.map(crRand);
-      else if (t === 'enum' && k !== 'modus') E.v[k] = a[Math.floor(Math.random() * a.length)];
-      else if (t === 'range' && k === 'hoek') E.v[k] = Math.round(Math.random() * 360);
-    }
-    draw(); on();
-  };
+  const draw = () => { rows = []; box.replaceChildren(...ED_SCHEMA[E.cat].map(ctrl)); };
   draw();
-  return { box, draw, shuffle };
+  return { box, draw };
 }
 function crStudio(E0, paint) {
   CR.close?.();
@@ -9476,8 +9522,39 @@ function crStudio(E0, paint) {
   }
   function drawFx() {
     fx = crCtrls(E, fxChanged);
-    fxBox.replaceChildren(h('div', { class: 'crs-fx-h' }, h('h4', { text: 'Kleuren en effecten' }), h('button', { class: 'ghost sm', type: 'button', text: 'Willekeurig', onclick: () => fx.shuffle() })),
+    fxBox.replaceChildren(h('div', { class: 'crs-fx-h' }, h('h4', { text: 'Kleuren en effecten' }),
+      h('span', { class: 'crs-fx-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Verras me', title: 'Een nieuw kleurenpalet dat bij elkaar past, met lettertype en effect', onclick: () => surprise() }),
+        h('button', { class: 'ghost sm cr-ai-btn', type: 'button', text: '✦ AI', title: 'Laat de AI-ontwerper een ontwerp maken', onclick: () => openAI(E.cat) }))),
+      h('div', { class: 'cr-styles', role: 'group', 'aria-label': 'Stijlen' }, ...CR_STYLES.map(p => h('button', { class: 'shop-chip cr-style', type: 'button', title: 'Stijl ' + p.t + ': kleuren, lettertype en effect',
+        onclick: () => applyLook(p) }, h('i', { style: `background:linear-gradient(135deg, ${p.bg1} 0 45%, ${p.c1} 45% 72%, ${p.c2} 72%)` }), h('span', { text: p.t })))),
       h('small', { class: 'stu-hint', text: E.cat === 'profile_border' ? 'De kleurenring zit om je avatar; wat je tekent komt eroverheen.' : 'Deze kleuren liggen onder je tekening (je ziet ze op het tekenvlak) en gelden voor de tekst en waar je niets tekent.' }), fx.box);
+  }
+  // pb152b: een stijl (of Verras me) op het hele ontwerp: de kleuren en opmaak, en alle onderdelen in alle tekeningen (onderdelen: Ctrl+Z maakt het ongedaan)
+  async function applyLook(p, scene) {
+    if (!E) return;
+    const me = E, fn = crRestyler(E.v, p);
+    if (scene && stus[cur] && studio().isEmpty(stus[cur].P) && !stus[cur].P.layers.some(l => l.obj)) stus[cur].addMany(scene);
+    crApplyPal(E.cat, E.v, p);
+    fx.draw(); fxChanged();
+    for (const [k, slot] of slots()) {
+      if (stus[k]) { stus[k].restyle(fn(slot)); if (k !== cur) syncArt(k); continue; }
+      if (!E.proj[k]) continue;
+      studio().restyleProject(E.proj[k], fn(slot));
+      let a = null; try { a = await studio().artFrom(E.proj[k]); } catch {}
+      if (me !== E || stus[k]) { if (a) URL.revokeObjectURL(a.u); return; }
+      const old = E.v[k]?.u;
+      if (a) E.v[k] = a; else delete E.v[k];
+      if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000);
+    }
+    stus[cur]?.refresh();
+  }
+  function surprise() {
+    const pick = (l) => l[Math.floor(Math.random() * l.length)];
+    const p = { ...studio().smartPalette(), font: pick(TY_FONT_KEYS.filter(x => x !== 'standaard')), tfx: pick(['geen', 'gloed', 'schaduw', 'omlijning']), r: Math.round(Math.random() * 24) };
+    const slot = slots().find(x => x[0] === cur)?.[1], sc = slot && slot !== 'bd' && slot !== 'sb' ? pick(studio().SCENES) : null;
+    const empty = sc && stus[cur] && studio().isEmpty(stus[cur].P) && !stus[cur].P.layers.some(l => l.obj);
+    applyLook(p, empty ? sc[1] : null);
+    toast('Verrassing: een ' + p.kind + ' kleurenpalet' + (empty ? ' met de scène ' + sc[0] : '') + '. Klik nog eens voor een ander.');
   }
   async function openSlot(k) {
     if (!E || k === cur && stus[k]) return;
@@ -9497,7 +9574,10 @@ function crStudio(E0, paint) {
       guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
       onEscape: () => { if (popOpen) closePop(); },
       onAutosave: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); },
-      preview: (art) => crArt(me.cat, { ...crData(me.cat, me.v), [k]: art }, true) });
+      preview: (art) => crArt(me.cat, { ...crData(me.cat, me.v), [k]: art }, true),
+      // pb152b: de kleuren van je ontwerp (voor Past erbij) en wat onder dit vlak ligt (voor de leesbaarheid van tekst)
+      palette: () => [me.v.accent, me.v.banner, me.v.kleur, me.v.kleur2, me.v.accent2, me.v.tekst, ...(me.v.kleuren || [])].filter(Boolean),
+      bg: () => { const u = CR_UNDER[slot]; return u ? [me.v[u[0]], me.v[u[1]]].filter(Boolean) : []; } });
     E.proj[k] = stus[k].P;
     if (step !== 1) stus[k].pause();
   }
@@ -9554,6 +9634,7 @@ function crStudio(E0, paint) {
     const st = CR.data.settings, n = (E.name || '').trim(), full = CR.data.subs.filter(s => s.status === 'pending').length >= CR.data.pendingMax;
     const [lo, hi] = crRange(st, E.cat, E.rarity), p = Math.min(hi, Math.max(lo, E.price || lo));
     const drawn = slots().filter(([k]) => E.v[k]).map(([, slot]) => ART_SLOT[slot].t);
+    const vak = slots().reduce((n, [k]) => n + (stus[k] ? stus[k].vakken() : E.proj[k] ? studio().countVak(E.proj[k]) : 0), 0);   // pb152b
     const send = h('button', { class: 'glow', type: 'button', text: 'Insturen', disabled: CR.busy || n.length < 2 || full });
     send.onclick = async () => {
       send.disabled = true;
@@ -9576,6 +9657,8 @@ function crStudio(E0, paint) {
           line('Naam', n || '—'), line('Soort', crCat(E.cat).t), line('Zeldzaamheid', rarT), line('Prijs', shopPrice(p)),
           line('Jij krijgt per verkoop', spaSparks(Math.floor(p * st.royalty / 100))), line('Tekening', drawn.length ? drawn.join(' en ') : 'Geen, alleen kleuren')),
         n.length < 2 ? h('p', { class: 'cr-why' }, 'Je ontwerp heeft nog geen naam. ', h('button', { class: 'ghost sm', type: 'button', text: 'Naam geven', onclick: () => go(2) })) : null,
+        vak ? h('p', { class: 'cr-why' }, (vak === 1 ? 'Er staat nog 1 leeg vak' : 'Er staan nog ' + vak + ' lege vakken') + ' in je ontwerp. Lege vakken komen niet in het item: vul ze, of haal ze weg als je ze niet nodig hebt. ',
+          h('button', { class: 'ghost sm', type: 'button', text: 'Vakken invullen', onclick: () => go(1) })) : null,
         full ? h('p', { class: 'cr-why', text: 'Je hebt al ' + CR.data.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn; je ontwerp blijft bewaard bij Concepten.' }) : null,
         h('p', { class: 'hint', text: 'Twee moderators kijken ernaar. Keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
         h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Terug naar ontwerpen', onclick: () => go(1) }), send)));
@@ -9611,25 +9694,93 @@ function crStudio(E0, paint) {
       return h('button', { class: 'panel cr-cat crs-tpl' + (tpl ? '' : ' leeg'), type: 'button', onclick: () => choose(tpl) }, pv, h('b', { text: tpl ? tpl.t : 'Leeg beginnen' }),
         h('small', { text: tpl ? (tpl.o ? 'Kleuren, opmaak en onderdelen' : 'Kleuren en opmaak') : 'Standaardkleuren, niets getekend' }));
     };
-    const choose = async (tpl) => {
-      pop.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      if (E) await saveNow();
-      if (ended) return;
-      const E1 = crFromTpl(cat, tpl);
-      closePop(); start(E1);
-      // de tekeningen die nog niet in de studio open staan (zoals de banner) alvast maken, voor het voorbeeld en het insturen
-      for (const [k, P] of Object.entries(E1.proj)) {
-        if (stus[k]) continue;
-        let a = null; try { a = await studio().artFrom(P); } catch {}
-        if (a && E === E1 && !stus[k] && !E1.v[k]) E1.v[k] = a; else if (a) URL.revokeObjectURL(a.u);
-      }
-    };
+    const choose = (tpl) => useTpl(cat, tpl);
+    const ai = h('button', { class: 'panel cr-cat crs-tpl ai', type: 'button', onclick: () => openAI(cat) }, h('div', { class: 'crs-tpl-pv cr-ai-pv' }, h('span', { text: '✦' })),
+      h('b', { text: 'AI-ontwerper' }), h('small', { text: 'Beschrijf wat je wilt' }));
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': 'Kies een sjabloon' },
       h('div', { class: 'crs-pop-h' }, h('button', { class: 'ghost sm', type: 'button', text: '← Andere soort', onclick: () => openPop() }), h('b', { text: crCat(cat).t + ': kies een sjabloon' }),
         h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: 'Een sjabloon is een begin: alles (kleuren, opmaak en onderdelen) kun je daarna aanpassen, verslepen of weghalen.' }),
-      h('div', { class: 'cr-cats' }, card(null), ...(CR_TPL[cat] || []).map(card))));
+      h('div', { class: 'cr-cats' }, card(null), ...(CR_TPL[cat] || []).map(card), ai)));
     pop.querySelector('.crs-tpl')?.focus();
+  }
+  // een nieuw ontwerp beginnen vanuit een sjabloon (of leeg, of wat de AI maakte)
+  async function useTpl(cat, tpl, name) {
+    pop.querySelectorAll('button, textarea').forEach(b => { b.disabled = true; });
+    if (E) await saveNow();
+    if (ended) return;
+    const E1 = crFromTpl(cat, tpl);
+    if (name) { E1.name = name; E1.touched = true; }
+    closePop(); start(E1);
+    // de tekeningen die nog niet in de studio open staan (zoals de banner) alvast maken, voor het voorbeeld en het insturen
+    for (const [k, P] of Object.entries(E1.proj)) {
+      if (stus[k]) continue;
+      let a = null; try { a = await studio().artFrom(P); } catch {}
+      if (a && E === E1 && !stus[k] && !E1.v[k]) E1.v[k] = a; else if (a) URL.revokeObjectURL(a.u);
+    }
+  }
+  /* pb152b: de AI-ontwerper. Je beschrijft wat je wilt; de server vraagt Google Gemini om een ontwerp in dezelfde vorm als een sjabloon
+     (kleuren, opmaak en onderdelen), controleert het en rekent pas af als er een bruikbaar ontwerp is. Daarna kun je alles nog aanpassen. */
+  function openAI(cat) {
+    popOpen = true; pop.hidden = false;
+    let info = null, busy = false, last = '';
+    const ta = h('textarea', { class: 'inp', maxlength: 300, rows: 3, placeholder: 'Bijv. een rustige oceaan bij nacht met zwevende kwallen en zachte blauwe kleuren', 'aria-label': 'Wat wil je?' });
+    const cost = h('p', { class: 'hint cr-ai-cost', text: 'Even kijken wat het kost…' });
+    const make = h('button', { class: 'glow', type: 'button', text: 'Ontwerp maken', disabled: true });
+    const res = h('div', { class: 'cr-ai-res' });
+    const can = () => info && info.on && info.left !== 0 && info.balance >= info.cost;
+    const showInfo = () => {
+      make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 3;
+      if (!info) return;
+      const t = !info.on ? 'De AI-ontwerper staat nu uit.'
+        : info.left === 0 ? 'Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.'
+        : (info.cost === 0 ? 'Gratis: je hebt nog ' + info.free + ' gratis ' + (info.free === 1 ? 'ontwerp' : 'ontwerpen') + ' (Prime, per 24 uur).'
+          : 'Een ontwerp kost ' + spaSparks(info.cost) + '. Je hebt er ' + nlNum(info.balance) + '.' + (info.balance < info.cost ? ' Dat is te weinig.' : '') + (info.tier === 'free' ? ' Met Plus is het goedkoper, met Prime heb je er elke dag een paar gratis.' : ''))
+          + (info.left > 0 ? ' Vandaag kun je nog ' + info.left + ' keer.' : '') + ' Je betaalt alleen als er een ontwerp uit komt.';
+      cost.textContent = t;
+    };
+    ta.addEventListener('input', showInfo);
+    const preview = (tpl) => {
+      const pv = h('div', { class: 'crs-tpl-pv' }, crArt(cat, crTplData(cat, tpl)));
+      (async () => {
+        const d = crTplData(cat, tpl);
+        for (const [k, P] of Object.entries(crTplProj(cat, tpl, true))) { try { const a = await studio().artFrom(P); if (a) { tplUrls.push(a.u); d[k] = a; } } catch {} }
+        if (pv.isConnected) pv.replaceChildren(crArt(cat, d));
+      })();
+      return pv;
+    };
+    const run = async () => {
+      const q = ta.value.trim();
+      if (busy || !can() || Array.from(q).length < 3) return;
+      busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
+      res.replaceChildren(h('p', { class: 'hint', text: 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
+      try {
+        const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q });
+        if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
+        if (r.info) info = r.info;
+        const tpl = { t: r.design.name || 'AI-ontwerp', d: r.design.d || {}, o: r.design.o || {} };
+        if (!pop.isConnected || pop.hidden) return;
+        res.replaceChildren(h('div', { class: 'panel cr-ai-out' }, preview(tpl),
+          h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }), h('small', { class: 'hint', text: r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.' }),
+            h('small', { class: 'hint', text: 'Bij Gebruiken begin je met dit ontwerp; alles kun je daarna nog aanpassen.' }),
+            h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
+              h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
+      } catch (e) {
+        toast(e?.message || 'Dat lukte niet.');
+        res.replaceChildren();
+      }
+      busy = false; make.textContent = 'Ontwerp maken'; showInfo();
+    };
+    make.onclick = run;
+    pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': 'AI-ontwerper' },
+      h('div', { class: 'crs-pop-h' }, h('button', { class: 'ghost sm', type: 'button', text: '← Sjablonen', onclick: () => openTpl(cat) }), h('b', { text: '✦ AI-ontwerper' }),
+        h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
+      h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
+        + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
+      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), cost,
+      h('div', { class: 'dlg-actions' }, make), res));
+    ta.focus();
+    pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; showInfo(); }).catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });
   }
   // het concept nu bewaren (als je iets hebt gedaan)
   async function saveNow() {
@@ -9674,8 +9825,40 @@ async function rvSave(body, msg) {
   RV.busy = false; RV.paint?.();
   return ok;
 }
+/* pb152b: Admin -> Sparks > Editor: de AI-ontwerper (aan/uit, prijzen per abonnement, gratis beurten voor Prime, maximum per dag) */
+function crAiAdmin() {
+  const box = h('div', { class: 'panel spa-form cr-set cr-ai-set' });
+  let cfg = null, busy = false, err = '';
+  const num = (v, label) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': label }); i.value = String(v); return i; };
+  const paint = () => {
+    if (!cfg) return box.replaceChildren(h('small', { class: 'hint', text: err || 'AI-instellingen laden…' }));
+    const on = h('input', { type: 'checkbox', 'aria-label': 'AI-ontwerper aan' }); on.checked = cfg.on;
+    const f = { costFree: num(cfg.costFree, 'Prijs gratis account'), costPlus: num(cfg.costPlus, 'Prijs Plus'), primeFree: num(cfg.primeFree, 'Gratis per 24 uur voor Prime'),
+      costPrime: num(cfg.costPrime, 'Prijs Prime daarna'), dailyMax: num(cfg.dailyMax, 'Maximum per 24 uur') };
+    const save = h('button', { class: 'glow sm', type: 'button', text: 'AI-instellingen opslaan', disabled: busy, onclick: async () => {
+      const body = { action: 'settings', on: on.checked, ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, Number(i.value)])) };
+      if (Object.values(body).some(v => typeof v === 'number' && (!Number.isInteger(v) || v < 0))) { toast('Vul overal een heel getal in (0 of meer).'); return; }
+      busy = true; paint();
+      try { const r = await pbCall('/api/shop-ai', body); if (r?.cfg) cfg = r.cfg; toast('AI-instellingen opgeslagen.'); } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+      busy = false; paint();
+    } });
+    box.replaceChildren(
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'AI-ontwerper aan' }), h('small', { text: 'Gebruikers kunnen in de editor een ontwerp laten maken door Google Gemini.' })), on, h('i')),
+      h('small', { class: 'hint', text: cfg.key ? 'Sleutel staat op de server. Model: ' + cfg.model + '.' : 'Er staat nog geen GEMINI_API_KEY op de server: zolang die er niet is, staat de AI-ontwerper voor iedereen uit.' }),
+      spaField('Prijs voor een gratis account (Sparks)', f.costFree), spaField('Prijs voor Plus (Sparks)', f.costPlus),
+      spaField('Prime: gratis ontwerpen per 24 uur', f.primeFree), spaField('Prime: prijs daarna (Sparks)', f.costPrime),
+      spaField('Maximum per persoon per 24 uur (0 = geen maximum)', f.dailyMax),
+      h('small', { class: 'hint', text: 'Er wordt alleen betaald als er een bruikbaar ontwerp uit komt. Mislukte pogingen tellen niet mee.' }),
+      h('div', { class: 'intro-acts' }, save));
+  };
+  pbCall('/api/shop-ai', { action: 'info' }).then(r => { cfg = r?.cfg || null; err = cfg ? '' : 'Alleen moderators zien deze instellingen.'; paint(); })
+    .catch(e => { err = (e?.message || 'Laden mislukte.') + ' (Staat de server-update van de AI-ontwerper erop?)'; paint(); });
+  paint();
+  return box;
+}
 function buildCreatorAdmin() {
   const box = h('div', { class: 'spa' });
+  const aiBox = crAiAdmin();
   const paint = () => {
     const d = RV.data;
     if (!spaPb() || !d) return box.replaceChildren(spaNote(RV.err));
@@ -9736,6 +9919,7 @@ function buildCreatorAdmin() {
         st.rarities ? h('div', { class: 'cr-set-grid rar' }, h('b', { text: 'Zeldzaamheid' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
           ...RARITY.flatMap(r => [h('label', { class: 'cr-set-rar' }, rr[r.id][0], rarTag(r.id)), rr[r.id][1], rr[r.id][2]])) : null,
         h('div', { class: 'intro-acts' }, saveSt)),
+      h('h4', { class: 'spa-dec-h', text: 'AI-ontwerper' }), aiBox,
       d.decided.length ? h('h4', { class: 'spa-dec-h', text: 'Laatst beslist' }) : null,
       d.decided.length ? h('div', { class: 'cr-done' }, ...d.decided.map(s => h('div', { class: 'cr-done-it' },
         h('span', { class: 'lg-chip' + (s.status === 'approved' ? ' ok' : ' bad'), text: s.status === 'approved' ? 'In de shop' : 'Afgekeurd' }),
