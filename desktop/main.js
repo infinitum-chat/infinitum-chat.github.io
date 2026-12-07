@@ -200,6 +200,12 @@ ipcMain.on('media-start', (e) => {
   mediaCtl.start();
 });
 ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
+// 1.1.19: knop "DJ-apps controleren" in de instellingen: wat vindt de app in Serato en rekordbox? (alleen lezen)
+ipcMain.handle('media-dj-probe', async (e) => {
+  if (!mediaOk(e)) return { ok: false };
+  if (!mediaCtl) mediaCtl = mediaLib.create({ platform: process.platform, dir: app.getPath('userData'), send: (m) => { if (win && !win.isDestroyed()) win.webContents.send('media-msg', m); } });
+  try { return await mediaCtl.djProbe(); } catch (err) { return { ok: false, error: String((err && err.message) || err).slice(0, 200) }; }
+});
 // 1.1.7: de locatie-instellingen van het systeem openen (de site toont die knop als locatie niet lukt)
 const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' };
 // 1.1.10: positie op de Mac rechtstreeks van CoreLocation (zie mac-location.js); alleen voor de Infinitum-site

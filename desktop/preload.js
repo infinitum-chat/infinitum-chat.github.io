@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
     supported: process.platform === 'win32' || process.platform === 'darwin',
     start: () => ipcRenderer.send('media-start'),
     stop: () => ipcRenderer.send('media-stop'),
+    djProbe: () => ipcRenderer.invoke('media-dj-probe'),   // 1.1.19: wat vindt de app in Serato en rekordbox?
     onMessage: (cb) => { ipcRenderer.on('media-msg', (_e, m) => { try { cb(m); } catch (e) { /* de site had een fout, de app gaat door */ } }); }
   }
 });
