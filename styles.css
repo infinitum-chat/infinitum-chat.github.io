@@ -1739,6 +1739,16 @@ dialog .mod-reasons { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 .rpt-peek { margin: 0 0 10px; } .rpt-peek summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
 .rpt-pane .chips { margin: 0 0 8px; }
 .rpt-del { margin-top: 8px; }
+/* pb160: meer berichtgeschiedenis en één moderator tegelijk */
+.rpt-sep { margin: 6px 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+.rpt-ev .rpt-hit { margin: 4px -6px; padding: 4px 6px; border-radius: 8px; background: rgba(255, 90, 110, .12); }
+.rpt-after { opacity: .75; }
+.rpt-more { margin-top: 4px; font-size: 13px; }
+.rpt-lock { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 184, 0, .35); background: rgba(255, 184, 0, .08); }
+.rpt-lock.ask { border-color: color-mix(in srgb, var(--p) 55%, transparent); background: color-mix(in srgb, var(--p) 10%, transparent); }
+.rpt-lock-ic { flex: none; display: inline-flex; color: #ffc857; } .rpt-lock.ask .rpt-lock-ic { color: var(--text); } .rpt-lock-ic svg { width: 20px; height: 20px; }
+.rpt-lock .item-text { flex: 1; min-width: 180px; } .rpt-lock .item-text small { display: block; white-space: normal; color: var(--muted); }
+.rpt-lock-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 760px) {
   .mod-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mod-stats .ov-tile { padding: 12px 14px; } .mod-stats .ov-tile b { font-size: 24px; }
