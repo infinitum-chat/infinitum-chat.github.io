@@ -1,4 +1,4 @@
-/* Infinitum desktop 1.1.19: welk nummer draait er in je DJ-app? (Serato DJ Lite/Pro en rekordbox)
+/* Infinitum desktop 1.1.19 (1.1.20: ook de echte map Muziek, bijv. in OneDrive; Serato 3 en 4 allebei lezen; meer uitleg bij Controleren): welk nummer draait er in je DJ-app? (Serato DJ Lite/Pro en rekordbox)
    DJ-apps melden niets aan het systeem (geen mediabediening), maar ze houden wel een geschiedenis bij op je computer. Die lezen we hier, alleen lezen:
    - Serato DJ 4 en nieuwer: de database master.sqlite (gewone SQLite) in de map Serato/Library. Per nummer: deck, of het gespeeld is, en wanneer.
    - Serato DJ 3 en ouder: de sessiebestanden in Muziek/_Serato_/History/Sessions (eigen bestandsformaat met velden per nummer).
@@ -293,12 +293,21 @@ function parseSeratoSession(buf) {
 async function readSerato4(file, open) {
   const db = await open(file, {});
   try {
-    let sess = null;
-    db.rows('history_session', (r) => { if (Number(r.end_time) === -1 && (!sess || Number(r.start_time) > Number(sess.start_time))) sess = r; });
-    if (!sess) return [];
+    // de lopende sessie heeft eindtijd -1; 1.1.20: anders de nieuwste sessie zonder eindtijd (leeg of 0) die vandaag begon
+    let sess = null, any = null, n = 0;
+    db.rows('history_session', (r) => {
+      n++;
+      const st = Number(r.start_time) || 0, en = r.end_time == null || r.end_time === '' ? 0 : Number(r.end_time);
+      if (en === -1 && (!sess || st > Number(sess.start_time))) sess = r;
+      if (!any || st > Number(any.start_time)) any = r;
+    });
+    if (!sess && any && !(Number(any.end_time) > 0) && Date.now() - ms(any.start_time) < 12 * 3600000) sess = any;
     const out = [];
+    out.info = { sessions: n, open: !!sess, entries: 0, lastEnd: any && Number(any.end_time) > 0 ? ms(any.end_time) : 0 };
+    if (!sess) return out;
     db.rows('history_entry', (r) => {
-      if (r.session_id !== sess.id) return;
+      if (String(r.session_id) !== String(sess.id)) return;
+      out.info.entries++;
       const [t, a] = split(clean(r.name), clean(r.artist)), end = Number(r.end_time) > 0 ? ms(r.end_time) : 0;
       out.push({ t, a, deck: r.deck == null ? null : String(r.deck), start: ms(r.start_time), end, played: Number(r.played) === 1, len: (Number(r.length_sec) || 0) * 1000 });
     });
@@ -348,12 +357,19 @@ async function readRekordbox(file, open, cache) {
 }
 
 /* ---------- waar staan de bestanden? ---------- */
-function places(platform, env, home) {
-  const H = home, E = env || {};
-  const serato4 = platform === 'darwin'
-    ? [path.join(H, 'Library', 'Application Support', 'Serato', 'Library', 'master.sqlite'), path.join(H, 'Music', 'Serato', 'Library', 'master.sqlite')]
-    : [E.LOCALAPPDATA && path.join(E.LOCALAPPDATA, 'Serato', 'Library', 'master.sqlite'), E.APPDATA && path.join(E.APPDATA, 'Serato', 'Library', 'master.sqlite'), path.join(H, 'Music', 'Serato', 'Library', 'master.sqlite')].filter(Boolean);
-  const serato3 = path.join(H, 'Music', '_Serato_', 'History', 'Sessions');
+// 1.1.20: de map Muziek kan ergens anders staan (OneDrive, verplaatst): de echte (music, van Electron) en de bekende plekken
+function musicDirs(platform, env, home, music) {
+  const E = env || {}, l = [music, path.join(home, 'Music')];
+  if (platform === 'win32') for (const od of [E.OneDrive, E.OneDriveConsumer, E.OneDriveCommercial]) if (od) l.push(path.join(od, 'Music'), path.join(od, 'Muziek'));
+  return [...new Set(l.filter(Boolean))];
+}
+function places(platform, env, home, music) {
+  const H = home, E = env || {}, M = musicDirs(platform, E, H, music);
+  const serato4 = [...new Set((platform === 'darwin'
+    ? [path.join(H, 'Library', 'Application Support', 'Serato', 'Library', 'master.sqlite')]
+    : [E.LOCALAPPDATA && path.join(E.LOCALAPPDATA, 'Serato', 'Library', 'master.sqlite'), E.APPDATA && path.join(E.APPDATA, 'Serato', 'Library', 'master.sqlite')]).filter(Boolean)
+    .concat(M.map((m) => path.join(m, 'Serato', 'Library', 'master.sqlite'))))];
+  const serato3 = M.map((m) => path.join(m, '_Serato_', 'History', 'Sessions'));
   const rbRoot = platform === 'darwin' ? path.join(H, 'Library', 'Pioneer') : path.join(E.APPDATA || path.join(H, 'AppData', 'Roaming'), 'Pioneer');
   const rbOptions = platform === 'darwin' ? path.join(H, 'Library', 'Application Support', 'Pioneer', 'rekordboxAgent', 'storage', 'options.json') : path.join(rbRoot, 'rekordboxAgent', 'storage', 'options.json');
   return { serato4, serato3, rekordbox: path.join(rbRoot, 'rekordbox', 'master.db'), rbOptions };
@@ -363,14 +379,18 @@ const winPath = (p) => (process.platform === 'win32' ? path.win32 : path);
 /* ---------- de bewaker ---------- */
 function create(opts) {
   const o = opts || {}, F = o.fs || fs, now = o.now || Date.now, platform = o.platform || process.platform;
-  const P = places(platform, o.env || process.env, o.home || os.homedir());
+  let music = o.musicDir;
+  if (music === undefined) { try { music = require('electron').app.getPath('music'); } catch { music = ''; } }   // de echte map Muziek (Windows: ook als die in OneDrive staat)
+  const P = places(platform, o.env || process.env, o.home || os.homedir(), music);
   const onChange = o.onChange || (() => {});
   const open = (file, op) => openDb(file, Object.assign({ fs: F }, op));
   const supported = platform === 'win32' || platform === 'darwin';
-  const src = { serato4: { sig: '', list: [], err: '', file: '' }, serato3: { sig: '', list: [], err: '', file: '' }, rekordbox: { sig: '', list: [], err: '', file: '' } };
+  const src = { serato4: { sig: '', list: [], err: '', file: '', info: null }, serato3: { sig: '', list: [], err: '', file: '', info: null }, rekordbox: { sig: '', list: [], err: '', file: '', info: null } };
   const rbCache = { content: new Map(), artist: new Map() };
   let timer = null, busy = false, last = '', seratoUp = platform !== 'darwin', procAt = 0;
   const statSig = (f) => { try { const s = F.statSync(f); return s.size + ':' + s.mtimeMs; } catch { return ''; } };
+  const mtime = (f) => { try { return F.statSync(f).mtimeMs; } catch { return 0; } };
+  const newest = (list) => list.map((f) => [f, Math.max(mtime(f), mtime(f + '-wal'))]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || '';   // 1.1.20: meerdere gevonden? de laatst gebruikte
 
   function rbFile() {   // rekordbox kan de database op een andere plek bewaren (options.json, db-path)
     try {
@@ -392,24 +412,26 @@ function create(opts) {
     const sig = file + '|' + statSig(file) + '|' + statSig(file + '-wal');
     if (sig === s.sig) return;
     s.sig = sig; s.file = file;
-    try { s.list = await reader(file); s.err = ''; }
-    catch (e) { s.list = []; s.err = e && e.code === 'key' ? 'key' : String((e && e.message) || e).slice(0, 160); s.sig = ''; }   // volgende keer opnieuw proberen
+    try { s.list = await reader(file); s.err = ''; s.info = s.list.info || null; }
+    catch (e) { s.list = []; s.info = null; s.err = e && e.code === 'key' ? 'key' : String((e && e.message) || e).slice(0, 160); s.sig = ''; }   // volgende keer opnieuw proberen
   }
-  function seratoSessionFile() {
-    let names = [];
-    try { names = F.readdirSync(P.serato3).filter((n) => /^\d+\.session$/.test(n)); } catch { return ''; }
-    if (!names.length) return '';
-    names.sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
-    return path.join(P.serato3, names[0]);
+  function seratoSessionFile() {   // de nieuwste sessie in alle mappen die er zijn
+    const all = [];
+    for (const dir of P.serato3) {
+      let names = [];
+      try { names = F.readdirSync(dir).filter((n) => /^\d+\.session$/.test(n)); } catch { continue; }
+      for (const n of names) all.push([path.join(dir, n), mtime(path.join(dir, n))]);
+    }
+    all.sort((a, b) => b[1] - a[1]);
+    return all.length ? all[0][0] : '';
   }
   async function tick() {
     if (busy) return;
     busy = true;
     try {
       seratoProc();
-      const s4 = P.serato4.find((f) => statSig(f)) || '';
-      await readSrc('serato4', s4, (f) => readSerato4(f, open));
-      await readSrc('serato3', seratoUp && !s4 ? seratoSessionFile() : '', async (f) => parseSeratoSession(F.readFileSync(f)));
+      await readSrc('serato4', newest(P.serato4), (f) => readSerato4(f, open));
+      await readSrc('serato3', seratoUp ? seratoSessionFile() : '', async (f) => parseSeratoSession(F.readFileSync(f)));   // 1.1.20: ook als er een Serato 4-database is (Lite 3 naast een oude 4)
       const rb = rbFile();
       await readSrc('rekordbox', statSig(rb) ? rb : '', (f) => readRekordbox(f, open, rbCache));
       const t = now();
@@ -434,10 +456,11 @@ function create(opts) {
       for (const s of Object.values(src)) s.sig = '';
       await tick();
       const t = now(), fmt = (l) => l.slice().sort((x, y) => y.start - x.start).slice(0, 4).map((e) => ({ title: e.t, artist: e.a, deck: e.deck, played: e.played, ago: Math.round((t - e.start) / 1000), len: Math.round(e.len / 1000) }));
-      const rep = (name, label, s) => ({ app: label, found: !!s.file, file: s.file ? winPath(s.file).basename(s.file) : '', err: s.err, tracks: fmt(s.list) });
-      return { ok: true, now: last ? JSON.parse(last) : null, apps: [rep('serato4', 'Serato DJ (4 en nieuwer)', src.serato4), rep('serato3', 'Serato DJ (3 en ouder)', src.serato3), rep('rekordbox', 'rekordbox', src.rekordbox)] };
+      const rep = (name, label, s, looked) => ({ app: label, found: !!s.file, file: s.file ? winPath(s.file).basename(s.file) : '', path: s.file || '', info: s.info || null,
+        changed: s.file ? Math.round((t - Math.max(mtime(s.file), mtime(s.file + '-wal'))) / 1000) : null, looked: s.file ? [] : looked, err: s.err, tracks: fmt(s.list) });
+      return { ok: true, now: last ? JSON.parse(last) : null, apps: [rep('serato4', 'Serato DJ (4 en nieuwer)', src.serato4, P.serato4), rep('serato3', 'Serato DJ (3 en ouder)', src.serato3, P.serato3), rep('rekordbox', 'rekordbox', src.rekordbox, [rbFile()])] };
     }
   };
 }
 
-module.exports = { create, openDb, parseCols, readWal, pick, parseSeratoSession, readSerato4, readRekordbox, rbTime, durMs, places, RB_PASS, MIX_MAX };
+module.exports = { create, openDb, parseCols, readWal, pick, parseSeratoSession, readSerato4, readRekordbox, rbTime, durMs, places, musicDirs, RB_PASS, MIX_MAX };

@@ -851,10 +851,14 @@ export function createLastfm(X) {
     const ago = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? Math.round(s / 3600) + ' uur' : Math.round(s / 86400) + ' dagen') + ' geleden';
     const kids = [h('p', { class: 'lfm-status' + (r.now ? '' : ' bad'), text: r.now ? `Nu in je status: ${r.now.title} \u2013 ${r.now.artist}` + (r.now.next ? ` (${r.now.mixing ? 'mixt naar' : 'volgende'}: ${r.now.next.title})` : '') : 'Er draait nu niets in een DJ-app (of het is langer geleden dan de lengte van het nummer).' })];
     for (const a of r.apps || []) {
-      if (!a.found && !a.err) { kids.push(h('p', { class: 'hint', text: a.app + ': niet gevonden op deze computer.' })); continue; }
+      // 1.1.20: waar gezocht is (niet gevonden) of welk bestand, en hoe lang geleden de DJ-app erin schreef
+      if (!a.found && !a.err) { kids.push(h('p', { class: 'hint', text: a.app + ': niet gevonden op deze computer.' + (a.looked?.length ? ' Gezocht in: ' + a.looked.join(' · ') : '') })); continue; }
       kids.push(h('p', { class: 'set-lbl', text: a.app }));
+      if (a.path) kids.push(h('p', { class: 'hint dj-probe-f', text: a.path + (a.changed != null ? ' · bijgewerkt ' + ago(Math.max(0, a.changed)) : '') }));
+      const inf = a.info;
       if (a.err) kids.push(h('p', { class: 'lfm-msg bad', text: a.err === 'key' ? 'De database van rekordbox kon niet worden ontgrendeld (deze versie gebruikt een andere sleutel).' : 'Lezen lukte niet: ' + a.err }));
-      else if (!a.tracks.length) kids.push(h('p', { class: 'hint', text: 'Gevonden, maar er staat nog niets in de geschiedenis van deze sessie.' }));
+      else if (!a.tracks.length && inf && !inf.open) kids.push(h('p', { class: 'hint', text: `Gevonden, maar er loopt geen sessie (${inf.sessions} ${inf.sessions === 1 ? 'sessie' : 'sessies'} in de geschiedenis). Serato begint een sessie als je een nummer afspeelt.` }));
+      else if (!a.tracks.length) kids.push(h('p', { class: 'hint', text: 'Gevonden, maar er staat nog niets in de geschiedenis van deze sessie.' + (inf ? ` (Sessie loopt, ${inf.entries} nummers.)` : '') }));
       else kids.push(h('ul', { class: 'hint dj-probe-l' }, a.tracks.map((t) => h('li', { text: `${t.title || '(geen titel)'} \u2013 ${t.artist || '(geen artiest)'} \u00B7 ${ago(t.ago)}` + (t.deck != null ? ` \u00B7 deck ${t.deck}` : '') + (t.played ? '' : ' \u00B7 alleen geladen') }))));
     }
     kids.push(h('p', { class: 'hint', text: 'Klopt er iets niet? Maak een schermafbeelding van dit venster terwijl je draait.' }));

@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=1.2.18';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=1.0.19';
-import { createLastfm } from './lastfm.js?v=2.0.3d';
+import { createLastfm } from './lastfm.js?v=2.0.3e';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=1.3.4';
 import { createVoice, VIC } from './voice.js?v=1.3.4';
