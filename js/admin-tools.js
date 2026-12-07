@@ -13,7 +13,8 @@ export const ADM_IC = {
   dash: ico('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
   db: ico('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
   cloud: ico('<path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9.5 4.25 4.25 0 0 1 17.5 18z"/>'),
-  spark: ico('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>'),
+  // pb157: dezelfde sterretjes als het Sparks-tabblad (geen zonnetje met streepjes)
+  spark: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 6C10.7 10.3 13.7 13.3 18 14 13.7 14.7 10.7 17.7 10 22 9.3 17.7 6.3 14.7 2 14 6.3 13.3 9.3 10.3 10 6z"/><path d="M18 2C18.35 4.2 19.8 5.65 22 6 19.8 6.35 18.35 7.8 18 10 17.65 7.8 16.2 6.35 14 6 16.2 5.65 17.65 4.2 18 2z"/><path d="M5 2.8C5.2 4 6 4.8 7.2 5 6 5.2 5.2 6 5 7.2 4.8 6 4 5.2 2.8 5 4 4.8 4.8 4 5 2.8z"/></svg>',
   refresh: ico('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
   ext: ico('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   server: ico('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>'),

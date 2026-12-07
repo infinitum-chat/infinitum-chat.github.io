@@ -2376,6 +2376,21 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .qst-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .qst-foot small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .qst-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ok); } .qst-ok svg { width: 15px; height: 15px; }
 .spa-all { display: flex; flex-direction: column; gap: 26px; max-width: 980px; } .spa-part { display: flex; flex-direction: column; gap: 12px; } .spa-part .qst-h { margin: 0; }
+/* pb157: Admin -> Sparks met tabbladen */
+.spa-all { gap: 14px; }
+.spa-tabs { position: sticky; top: -1px; z-index: 3; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); backdrop-filter: blur(14px); }
+.spa-tabs::-webkit-scrollbar { display: none; }
+.spa-tab { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.spa-tab span { display: inline-flex; } .spa-tab svg { width: 17px; height: 17px; }
+.spa-tab:hover { background: var(--soft-h); color: var(--text); }
+.spa-tab.on { background: color-mix(in srgb, var(--p) 22%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p) 55%, transparent); }
+.spa-tab:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.spa-part.panel { padding: 18px 20px; gap: 14px; }
+.spa-part[hidden] { display: none; }
+.spa-part-h { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.spa-part-h b { font-size: 17px; } .spa-part-h small { color: var(--muted); }
+.spa-gen .hint { margin: 0 0 12px; }
+@media (max-width: 760px) { .spa-part.panel { padding: 14px; } .spa-tab { padding: 7px 11px; } }
 .qst-inv { padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; } .qst-inv .cl-d { flex: none; margin: 0; }
 .qst-inv-row { display: flex; align-items: center; gap: 10px; } .qst-inv-row .inp { flex: 1; min-width: 0; margin: 0; font-size: 13px; } .qst-inv-row button { flex: none; }
 .qst-inv-n { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
