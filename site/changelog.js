@@ -1,6 +1,13 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.2.1', title: 'Infinitum 2.2.1', items: [
+    { tag: 'fix', t: 'Ophangen en weer terugkomen in een gesprek lukt nu elke keer. Vanaf de tweede keer bleef het eerder soms hangen op verbinden.' },
+    { tag: 'verbeterd', t: 'Het groene randje om de ander als die praat, staat er nu altijd.' },
+    { tag: 'verbeterd', t: 'Net als bij Discord: hangt de ander op, dan verdwijnt die uit het gesprek. Komt die terug, dan staat die er meteen weer bij.' },
+    { tag: 'nieuw', t: 'In een gesprek zie je nu ook bij jezelf wat je luistert.' },
+    { tag: 'nieuw', t: 'Gesprekken hebben nu dezelfde geluidjes als spraakkanalen: als iemand binnenkomt of weggaat, begint of stopt met scherm delen, en als je je microfoon dempt of aanzet.' },
+  ] },
   { v: 'v2.2.0', title: 'Infinitum 2.2.0', items: [
     { tag: 'nieuw', t: 'Maak je een server, dan ga je akkoord dat ons team je server mag controleren op de veiligheidsregels. Heb je al een server, dan krijg je die vraag één keer als je hem opent.' },
     { tag: 'nieuw', t: 'Controleert ons team je server, dan krijg je daar een melding van.' },

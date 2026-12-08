@@ -19,6 +19,7 @@ import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
+import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -192,6 +193,7 @@ export function createCalls(X) {
       if (s === 'connected') {
         clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
         if (!c.t0) c.t0 = Date.now();
+        if (c.status !== 'lost' && c.status !== 'connected') sfx('join');   // v2.2.1: jullie zijn (weer) samen in het gesprek; niet na alleen even haperen
         if (!c.tick) c.tick = setInterval(paintTime, 1000);   // pb135: na terugkomen loopt de tijd door vanaf het begin van het gesprek
         else if (c.status === 'lost') console.info('[Infinitum] bellen: verbinding hersteld');
         setStatus('connected');
@@ -318,9 +320,11 @@ export function createCalls(X) {
     setRemoteShare(c, false);
     try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
     c.leftAt = Number(d.leftAt) || Date.now();
+    c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
     clearTimeout(c.aloneT);
     c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
     setStatus('alone'); paintCard();
+    sfx('leave');   // v2.2.1
     X.toast(`${c.peer.name} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: ${c.peer.name} kan terugkomen.`);
   }
   // de transceivers van een aanbod overnemen (zoals bij opnemen)
@@ -386,6 +390,7 @@ export function createCalls(X) {
     const role = d.caller === me ? 'caller' : 'callee', peerUid = role === 'caller' ? d.callee : d.caller;
     const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
     document.body.append(c.audio);
+    audioCtx(c);   // v2.2.1: nu je klikt (zie audioCtx)
     paintCard();
     try {
       const icep = iceServers(id); icep.catch(() => {});
@@ -425,6 +430,7 @@ export function createCalls(X) {
   /* ---------- scherm delen ---------- */
   const canShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   function setRemoteShare(c, on) {
+    if (!!c.remoteSharing !== !!on && !c.alone && c === state.c && c.status === 'connected') sfx(on ? 'shareOn' : 'shareOff');   // v2.2.1: de ander begint of stopt met delen
     c.remoteSharing = !!on;
     if (!on) setRemoteMode(c, '');
     c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
@@ -485,6 +491,7 @@ export function createCalls(X) {
     if (!at) X.toast(noAudioNote());
     else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
+    sfx('shareOn');   // v2.2.1
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
     try { c.dc?.readyState === 'open' && c.dc.send('share:1'); } catch {}
     sendMode(c);
@@ -524,7 +531,7 @@ export function createCalls(X) {
   }
   function stopShare() {
     const c = state.c; if (!c || !c.sharing) return;
-    c.sharing = false;
+    c.sharing = false; sfx('shareOff');   // v2.2.1
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {} c.screen = null;
     try { c.vsender?.replaceTrack(null); } catch {}
     try { c.asender?.replaceTrack(null); } catch {}
@@ -534,17 +541,26 @@ export function createCalls(X) {
   }
 
   /* ---------- groen randje als de ander praat ---------- */
+  // v2.2.1: één AudioContext per gesprek, gemaakt op het moment dat je zelf klikt (bellen, opnemen, terugkomen). Een context die later
+  // ontstond (bijv. als de ander terugkwam terwijl jij niets aanraakte) bleef soms 'stil' staan: dan kwam het groene randje van de ander niet.
+  function audioCtx(c) {
+    if (c.ac && c.ac.state !== 'closed') return c.ac;
+    try { const AC = window.AudioContext || window.webkitAudioContext; c.ac = AC ? new AC() : null; } catch { c.ac = null; }
+    return c.ac;
+  }
+  // staat de context toch nog stil, dan start hij bij je eerstvolgende klik of toets
+  const wake = () => { const c = state.c; if (c?.ac?.state === 'suspended') c.ac.resume().catch(() => {}); };
+  document.addEventListener('pointerdown', wake, true); document.addEventListener('keydown', wake, true);
   function watchSpeaking(c, stream) {
-    clearInterval(c.sTimer); c.sTimer = null; try { c.sac?.close(); } catch {} c.sac = null;   // alleen de ander; jouw eigen meter (watchSelf) loopt door
+    clearInterval(c.sTimer); c.sTimer = null; try { c.sSrc?.disconnect(); } catch {} c.sSrc = null;   // alleen de ander; jouw eigen meter (watchSelf) loopt door
     try {
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      c.sac = new AC();
-      const an = c.sac.createAnalyser(); an.fftSize = 256;
-      c.sac.createMediaStreamSource(stream).connect(an);
+      const ac = audioCtx(c); if (!ac) return;
+      const an = ac.createAnalyser(); an.fftSize = 256;
+      c.sSrc = ac.createMediaStreamSource(stream); c.sSrc.connect(an);
       const buf = new Uint8Array(an.fftSize); let hold = 0, on = false;
       c.sTimer = setInterval(() => {
         if (c !== state.c) return stopSpeaking(c);
-        if (c.sac.state === 'suspended') c.sac.resume().catch(() => {});
+        if (ac.state === 'suspended') ac.resume().catch(() => {});
         an.getByteTimeDomainData(buf);
         let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
         let now = max > 9;
@@ -558,16 +574,16 @@ export function createCalls(X) {
   function watchSelf(c) {
     if (c.mTimer || !c.stream) return;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      c.mac = new AC();
-      const an = c.mac.createAnalyser(); an.fftSize = 256;
-      c.mac.createMediaStreamSource(c.stream).connect(an);
+      const ac = audioCtx(c); if (!ac) return;
+      const an = ac.createAnalyser(); an.fftSize = 256;
+      try { c.mSrc?.disconnect(); } catch {}
+      c.mSrc = ac.createMediaStreamSource(c.stream); c.mSrc.connect(an);
       const buf = new Uint8Array(an.fftSize); let hold = 0;
       c.mTimer = setInterval(() => {
         if (c !== state.c) return stopSpeaking(c);
         let now = false;
         if ((pip.active() || card?._kind === 'inline') && !c.muted) {   // alleen de grote weergave (venster of in de chat) toont jouw eigen avatar
-          if (c.mac.state === 'suspended') c.mac.resume().catch(() => {});
+          if (ac.state === 'suspended') ac.resume().catch(() => {});
           an.getByteTimeDomainData(buf);
           let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
           now = max > 9;
@@ -581,9 +597,9 @@ export function createCalls(X) {
     if (!c) return;
     clearInterval(c.sTimer); c.sTimer = null;
     clearInterval(c.mTimer); c.mTimer = null;
-    try { c.sac?.close(); } catch {}
-    try { c.mac?.close(); } catch {}
-    c.sac = null; c.mac = null; c.meSpk = false; paintSpeaking(false);
+    try { c.sSrc?.disconnect(); } catch {}
+    try { c.mSrc?.disconnect(); } catch {}
+    c.sSrc = null; c.mSrc = null; c.meSpk = false; paintSpeaking(false);   // v2.2.1: de context zelf blijft (die gaat pas dicht bij het opruimen)
   }
 
   /* ---------- venster ---------- */
@@ -725,6 +741,7 @@ export function createCalls(X) {
   function toggleMute() {
     const c = state.c; if (!c) return;
     c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
+    sfx(c.muted ? 'mute' : 'unmute');   // v2.2.1
     if (c.muted) { c.meSpk = false; }
     paintCard();
   }
@@ -807,8 +824,10 @@ export function createCalls(X) {
       const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
         h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true)),
         h('b', { text: name }), sub);
-      const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
-      const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
+      // v2.2.1: zoals Discord: wie ophing staat er niet meer bij (komt die terug, dan staat die er weer)
+      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
+      // v2.2.1: ook bij jezelf staat wat je luistert
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
       card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
       card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
@@ -819,7 +838,7 @@ export function createCalls(X) {
         h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
       const main = card._main || (card._main = h('div', { class: 'cb-main' }));
       // v2.0.3 pb145: in de chat staat een stream groot links en jullie twee rechts ernaast (anders werd de stream heel klein)
-      const tilesEl = h('div', { class: 'cb-tiles' }, peerT, meT);
+      const tilesEl = h('div', { class: 'cb-tiles' }, ...[peerT, meT].filter(Boolean));
       const sideCol = kind === 'inline' && c.remoteSharing ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
       place(main, sideCol ? [vwrap, sideCol] : [c.remoteSharing ? vwrap : null, tilesEl, note]);
       place(card, [top, main, vrow, acts]);
@@ -845,8 +864,10 @@ export function createCalls(X) {
   function cleanup() {
     const c = state.c; state.c = null;
     stopTone(); clearTimeout(ringTimer);
+    if (c && (c.t0 || c.alone) && (c.status === 'connected' || c.status === 'alone' || c.status === 'lost')) sfx('leave');   // v2.2.1: jij hangt op, of het gesprek is voorbij
     if (c) {
       clearInterval(c.tick); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
+      try { c.ac?.close(); } catch {} c.ac = null;
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
@@ -879,6 +900,7 @@ export function createCalls(X) {
     const me = S.me.uid;
     const c = state.c = { role: 'caller', id: me, peer: { uid: peerUid, name: peerName }, chatId, status: 'calling', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
     document.body.append(c.audio);
+    audioCtx(c);   // v2.2.1: nu je klikt (zie audioCtx)
     paintCard();
     try {
       const icep = iceServers('');   // pb74: TURN-gegevens en microfoon tegelijk (was na elkaar)
@@ -960,7 +982,7 @@ export function createCalls(X) {
 
   async function accept() {
     const c = state.c; if (!c || c.role !== 'callee' || c.status !== 'incoming' || c.accepting) return;
-    c.accepting = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting'); paintCard();
+    c.accepting = true; stopTone(); clearTimeout(ringTimer); audioCtx(c); setStatus('connecting'); paintCard();   // v2.2.1: audioCtx nu je klikt
     try {
       const icep = c.icep || iceServers(c.id);
       c.stream = await mic(c);

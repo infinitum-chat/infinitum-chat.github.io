@@ -28,6 +28,7 @@ import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openD
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
+import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -79,24 +80,7 @@ export function createVoice(X) {
   /* ---------- geluidjes (v0.24) ---------- */
   // Komt iemand het kanaal binnen of gaat iemand weg, dan hoort iedereen in het kanaal een korte toon. Dempen en geluid uitzetten geeft een eigen
   // toon die alleen jij hoort: alles wordt lokaal gemaakt en nooit via de microfoon of de verbinding verstuurd.
-  let sfxCtx = null;
-  const SFX = { join: [[523, 0], [784, .11]], leave: [[784, 0], [523, .11]], mute: [[440, 0], [330, .09]], unmute: [[330, 0], [440, .09]],
-    deaf: [[392, 0], [294, .09], [220, .18]], undeaf: [[220, 0], [294, .09], [392, .18]],
-    shareOn: [[659, 0], [880, .08], [1175, .16]], shareOff: [[1175, 0], [880, .08], [659, .16]] };   // v0.34: iemand begint of stopt met delen
-  function sfx(kind) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext, seq = SFX[kind]; if (!AC || !seq) return;
-      if (!sfxCtx || sfxCtx.state === 'closed') sfxCtx = new AC();
-      const ctx = sfxCtx; if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      const t0 = ctx.currentTime + .01;
-      for (const [f, dt] of seq) {
-        const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + dt;
-        o.type = 'sine'; o.frequency.value = f;
-        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + .16);
-        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .18);
-      }
-    } catch {}
-  }
+  // v2.2.1: de tonen zelf staan nu in sfx.js (ook voor 1-op-1 gesprekken)
   const hearing = (c) => !!c && !c.deaf && c.status === 'connected';   // met geluid uit hoor je ook deze toontjes niet
 
   /* ---------- wie zit er in welk kanaal ---------- */
