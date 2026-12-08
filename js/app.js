@@ -1,5 +1,5 @@
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon } from './db.js?v=1.0.19';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.19';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
@@ -31,7 +31,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.0.4';
+const APP_VERSION = 'v2.1.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -762,7 +762,7 @@ function syncChatMeta() {
   }
 }
 
-function unsubChat() { $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+function unsubChat() { for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
   LFM.stop();
   STK.stop();
@@ -1135,7 +1135,9 @@ function openChat(type, id) {
   const doSend = async () => {
     let text = ta.value.trim();
     const c = S.chat;
-    if (!text || !c) return;
+    if (!c) return;
+    if (c.att?.length && !c.editing) { sendAttachments(c, ta); return; }   // v2.1.0 pb171: bijlagen (zoals Discord)
+    if (!text) return;
     if (hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* emojilijst niet te laden: tekst blijft zoals getypt */ } }   // :sob: -> 😭 (ook bij geplakte tekst)
     emojiPicker.close();
     if (c.editing) {   // bericht bewerken: opslaan
@@ -1154,9 +1156,9 @@ function openChat(type, id) {
     if (ta.value.trim()) pingTyping();
     if (type === 'server') mentionSuggest(ta);
   });
-  ta.addEventListener('paste', e => {   // een foto plakken (Ctrl+V)
-    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
-    if (f) { e.preventDefault(); openPhotoSend(f); }
+  ta.addEventListener('paste', e => {   // v2.1.0 pb171: foto's en bestanden plakken (Ctrl+V) -> bijlagen boven de typbalk
+    const fs = [...(e.clipboardData?.files || [])];
+    if (fs.length) { e.preventDefault(); addAttachments(fs); }
   });
   ta.addEventListener('keydown', e => {
     if (emojiSug.key(e)) return;
@@ -1176,6 +1178,7 @@ function openChat(type, id) {
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
     h('div', { class: 'sched-bar', id: 'schedBar', hidden: true }),
     h('div', { class: 'cbar', id: 'cbar', hidden: true }),
+    h('div', { class: 'att-tray', id: 'attTray', hidden: true }),
     h('div', { class: 'composer' },
       attachBtn(type, id, ta),
       emojiBtn,
@@ -1225,7 +1228,7 @@ function openChat(type, id) {
     if (l.scrollTop < 120 && !(c0.noMoreUntil > Date.now())) c0.more?.();
   }, { passive: true });
 
-  dropTarget($('#msgList'), openPhotoSend);   // foto naar het gesprek slepen
+  chatDropZone();   // v2.1.0 pb171: foto's en bestanden naar het gesprek slepen
   if (matchMedia('(min-width: 801px)').matches) ta.focus();
   applyModLock();
   if (type === 'server') applyComposerAccess();
@@ -1747,8 +1750,10 @@ function msgEmbeds(m) {
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
   const out = [];
-  if (m.image) out.push(imageEl(m.image, m));
-  if (!(m.image && isMediaText(m.text))) out.push(m.image ? h('div', { class: 'cap' }, richText(m.text, srv, m)) : richText(m.text, srv, m));
+  // v2.1.0 pb171: zoals Discord: eerst de tekst, daaronder de bijlage
+  if (m.file) { if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(fileCard(m.file)); return out; }
+  if (m.image) { if (!isMediaText(m.text)) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(imageEl(m.image, m)); return out; }
+  out.push(richText(m.text, srv, m));
   return out;
 }
 
@@ -2043,6 +2048,270 @@ function openPhotoSend(file) {
   cap.focus();
 }
 
+/* =====================  v2.1.0 pb170: bestanden versturen  =====================
+   Vanaf Infinitum+ (10 MB), Prime 20 MB, moderators 100 MB (en iets meer mag: tot 110 MB). Het bestand gaat naar PocketBase (POST /api/chat-file),
+   daarna een gewoon bericht met file: { id }; de server vult naam, grootte, verloopdatum en adres in. Na 3 dagen is het bestand weg. */
+const FILE_TEXT = '📎 Bestand';
+const FILE_ICON = svg('<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/>');
+const FILE_WARN = svg('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>');
+const FMB = 1024 * 1024;
+const fileLimit = () => isMod() ? 110 * FMB : tierAtLeast('prime') ? 20 * FMB : tierAtLeast('plus') ? 10 * FMB : 0;
+const fileLimitText = () => isMod() ? '100 MB' : tierAtLeast('prime') ? '20 MB' : '10 MB';
+const RISKY_EXT = /\.(exe|msi|msp|bat|cmd|com|scr|pif|cpl|ps1|psm1|psd1|vb|vbs|vbe|js|jse|mjs|wsf|wsh|wsc|hta|jar|apk|xapk|aab|ipa|appx|appxbundle|msix|msixbundle|sh|bash|zsh|csh|command|tool|app|dmg|pkg|mpkg|deb|rpm|run|bin|elf|out|lnk|url|scf|inf|reg|iso|img|vhd|vhdx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|html?|xhtml|mht|mhtml|svg|dll|sys|drv|ocx|py|pyw|pyc|rb|pl|php|lua|ahk|au3|gadget|application|msc|chm)$/i;   // zelfde lijst als de server (lib/files170.js)
+const fmtBytes = (n) => { n = +n || 0; return n >= FMB ? (n / FMB).toFixed(n >= 10 * FMB ? 0 : 1).replace('.', ',') + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' kB' : n + ' bytes'; };
+const fileExpired = (f) => !!f?.removed || !(+f?.exp > Date.now());
+const fileUrl = (f) => (PB_BASE && typeof f?.path === 'string' && /^\/api\/files\/chatFiles\/[A-Za-z0-9]{5,40}\/[A-Za-z0-9_.-]{1,250}$/.test(f.path)) ? PB_BASE.replace(/\/$/, '') + f.path : '';
+const fileLeft = (f) => { const ms = (+f?.exp || 0) - Date.now(), hrs = Math.ceil(ms / 36e5); if (ms > 5 * 365 * 864e5) return 'blijft bewaard'; return hrs > 36 ? 'nog ' + Math.ceil(hrs / 24) + ' dagen' : hrs > 1 ? 'nog ' + hrs + ' uur' : 'nog even'; };
+function pickAnyFile() {
+  return new Promise(res => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.onchange = () => res(inp.files[0] || null);
+    inp.addEventListener('cancel', () => res(null));
+    inp.click();
+  });
+}
+const DL_BUSY = new Set();
+function downloadChatFile(f) {
+  const u = fileUrl(f); if (!u) return;
+  // v2.1.0 pb172: PocketBase zet een willekeurige code achter de bestandsnaam. Daarom halen we het bestand zelf op
+  // en slaan het op onder de oorspronkelijke naam. Lukt ophalen niet, dan gewoon via de link (met de naam van PocketBase).
+  const name = String(f.name || 'bestand').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 200) || 'bestand';
+  const save = (href) => { const a = h('a', { href, download: name, rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); };
+  const go = async () => {
+    if (DL_BUSY.has(u)) return;
+    DL_BUSY.add(u);
+    const slow = setTimeout(() => toast('“' + name + '” wordt gedownload…'), 600);
+    try {
+      const r = await fetch(u, { mode: 'cors', credentials: 'omit' });
+      if (!r.ok) throw new Error('status ' + r.status);
+      const url = URL.createObjectURL(await r.blob());
+      save(url); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      console.warn('[bestand] zelf ophalen mislukt, via de link:', e);
+      const a = h('a', { href: u + '?download=1', download: name, rel: 'noopener', target: '_blank' }); document.body.append(a); a.click(); a.remove();
+    } finally { clearTimeout(slow); DL_BUSY.delete(u); }
+  };
+  if (!f.risky) { go(); return; }
+  openDialog(h('h3', { text: 'Pas op met dit bestand' }),
+    h('p', { class: 'sub', text: '“' + String(f.name || 'bestand') + '” is een soort bestand dat je computer of telefoon kan besmetten (bijvoorbeeld een programma of script). Open het alleen als je de afzender vertrouwt en weet wat het is.' }),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); go(); }, text: 'Toch downloaden' })));
+}
+// v2.1.0 pb173: audio en video uit een bestand meteen in de chat afspelen (zonder downloaden)
+const AUDIO_EXT = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|weba)$/i, VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i;
+const PLAY_I = svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>'), PAUSE_I = svg('<path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" stroke="none"/>');
+const fmtDur = (t) => { t = Math.max(0, Math.floor(+t || 0)); const m = Math.floor(t / 60), s = t % 60; return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(s).padStart(2, '0') : m + ':' + String(s).padStart(2, '0'); };
+// er speelt er steeds maar één tegelijk
+function soloPlay(el) { document.querySelectorAll('.fc-media audio, .fc-media video').forEach(x => { if (x !== el && !x.paused) x.pause(); }); }
+function audioPlayer(src, name) {
+  const au = h('audio', { preload: 'metadata', src });
+  const btn = h('button', { class: 'fa-play', type: 'button', html: PLAY_I, title: 'Afspelen', 'aria-label': 'Afspelen: ' + name });
+  const fill = h('i'), knob = h('b'), bar = h('div', { class: 'fa-bar', role: 'slider', tabindex: 0, 'aria-label': 'Positie', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, fill, knob);
+  const time = h('small', { class: 'fa-time', text: '0:00' });
+  const paint = () => {
+    const d = au.duration, pct = isFinite(d) && d > 0 ? au.currentTime / d * 100 : 0;
+    fill.style.width = pct + '%'; knob.style.left = pct + '%'; bar.setAttribute('aria-valuenow', Math.round(pct));
+    time.textContent = (au.currentTime > 0 || !au.paused ? fmtDur(au.currentTime) + ' / ' : '') + (isFinite(d) ? fmtDur(d) : '0:00');
+  };
+  const set = (pl) => { btn.innerHTML = pl ? PAUSE_I : PLAY_I; btn.title = pl ? 'Pauzeren' : 'Afspelen'; btn.setAttribute('aria-label', (pl ? 'Pauzeren: ' : 'Afspelen: ') + name); wrap.classList.toggle('on', pl); };
+  btn.onclick = (e) => { e.stopPropagation(); if (au.paused) { soloPlay(au); au.play().catch(() => toast('Dit geluidsbestand kan je browser niet afspelen. Download het om te luisteren.')); } else au.pause(); };
+  const seek = (e) => { const r = bar.getBoundingClientRect(), d = au.duration; if (!isFinite(d) || !r.width) return; au.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d; paint(); };
+  bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); seek(e); bar.setPointerCapture(e.pointerId); const mv = (ev) => seek(ev), up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); }; bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); });
+  bar.addEventListener('keydown', (e) => { if (!isFinite(au.duration)) return; if (e.key === 'ArrowRight') { au.currentTime = Math.min(au.duration, au.currentTime + 5); e.preventDefault(); } else if (e.key === 'ArrowLeft') { au.currentTime = Math.max(0, au.currentTime - 5); e.preventDefault(); } paint(); });
+  au.addEventListener('timeupdate', paint); au.addEventListener('loadedmetadata', paint); au.addEventListener('durationchange', paint);
+  au.addEventListener('play', () => set(true)); au.addEventListener('pause', () => set(false)); au.addEventListener('ended', () => { set(false); au.currentTime = 0; paint(); });
+  au.addEventListener('error', () => { wrap.classList.add('bad'); time.textContent = 'Kan niet afspelen'; });
+  const wrap = h('div', { class: 'fc-media fc-audio', onclick: (e) => e.stopPropagation() }, au, btn, bar, time);
+  return wrap;
+}
+function videoPlayer(src) {
+  const v = h('video', { controls: true, preload: 'metadata', playsinline: true, src: src + '#t=0.1' });
+  v.addEventListener('play', () => soloPlay(v));
+  v.addEventListener('error', () => { wrap.replaceChildren(h('small', { class: 'fa-time', text: 'Deze video kan je browser niet afspelen. Download hem om te kijken.' })); });
+  const wrap = h('div', { class: 'fc-media fc-video', onclick: (e) => e.stopPropagation() }, v);
+  return wrap;
+}
+function fileCard(f) {
+  const card = fileCardBase(f);
+  const name = String(f?.name || ''), u = f?.id && !fileExpired(f) ? fileUrl(f) : '';
+  if (!u || f.risky) return card;
+  const kind = AUDIO_EXT.test(name) ? 'a' : VIDEO_EXT.test(name) ? 'v' : '';
+  if (!kind) return card;
+  // de chat tekent de berichten bij elke wijziging opnieuw: dezelfde speler hergebruiken, zodat afspelen gewoon doorloopt
+  const key = kind + ':' + u;
+  let pl = PLAYERS.get(key);
+  if (!pl) {
+    pl = kind === 'a' ? audioPlayer(u, name) : videoPlayer(u);
+    PLAYERS.set(key, pl);
+    if (PLAYERS.size > 60) for (const [k, el] of PLAYERS) { if (PLAYERS.size <= 60) break; const m = el.querySelector('audio, video'); if (el.isConnected || (m && !m.paused)) continue; PLAYERS.delete(k); }
+  }
+  card.classList.add('has-player'); card.append(pl);
+  return card;
+}
+const PLAYERS = new Map();
+function fileCardBase(f) {
+  const name = String(f?.name || 'bestand').slice(0, 200), gone = fileExpired(f) || !fileUrl(f);
+  const ext = (name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+  return h('div', { class: 'file-card' + (gone ? ' gone' : '') + (f?.risky ? ' risky' : '') },
+    h('span', { class: 'fc-ic', html: f?.risky ? FILE_WARN : FILE_ICON }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+    h('div', { class: 'fc-txt' },
+      h('b', { text: name, title: name }),
+      h('small', { text: f?.removed ? 'Verwijderd door een moderator' : gone ? 'Bestand verlopen' : fmtBytes(f.size) + ' · ' + fileLeft(f) + (f.risky ? ' · kan gevaarlijk zijn' : '') })),
+    gone ? null : h('button', { class: 'icon-btn fc-dl', type: 'button', title: 'Downloaden', 'aria-label': 'Downloaden: ' + name, html: I.download, onclick: (e) => { e.stopPropagation(); downloadChatFile(f); } }));
+}
+function openFileSend(file) {
+  const c = S.chat; if (!c) return;
+  if ($('#msgInput')?.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+  const max = fileLimit(), tooBig = file.size > max, risky = RISKY_EXT.test(file.name || '');
+  const cap = h('input', { class: 'inp', maxlength: 500, placeholder: 'Bericht erbij (optioneel)' });
+  const err = h('p', { class: 'err', text: tooBig ? 'Dit bestand is ' + fmtBytes(file.size) + '. Je mag hooguit ' + fileLimitText() + ' versturen' + (isMod() ? '.' : tierAtLeast('prime') ? '.' : ' (Prime: 20 MB).') : file.size === 0 ? 'Dit bestand is leeg.' : '' });
+  const bar = h('i'), prog = h('div', { class: 'fs-prog', hidden: true }, bar);
+  const send = h('button', { class: 'glow', type: 'button', text: 'Versturen', disabled: tooBig || file.size === 0 });
+  let up = null;
+  const close = () => { if (up) up.abort(); closeDialog(); };
+  const go = async () => {
+    if (send.disabled) return;
+    send.disabled = true; send.textContent = 'Uploaden…'; err.textContent = ''; prog.hidden = false; bar.style.width = '0%';
+    try {
+      const fd = new FormData();
+      fd.append('scope', c.type === 'dm' ? 'dm' : 'chan');
+      fd.append('ref', c.type === 'dm' ? c.id : c.id + '_' + (c.cid || GENERAL));
+      fd.append('file', file, file.name || 'bestand');
+      up = pbUpload('/api/chat-file', fd, (p) => { bar.style.width = Math.round(p * 100) + '%'; });
+      const j = await up.promise; up = null;
+      send.textContent = 'Versturen…';
+      const reply = c.replyTo; c.replyTo = null; paintCompose();
+      await sendMessage(cap.value.trim() || FILE_TEXT, reply, false, c, { file: { id: String(j.id), name: String(j.name || ''), size: +j.size || 0, risky: !!j.risky, exp: +j.exp || 0, path: String(j.path || '') } });
+      closeDialog();
+    } catch (e) {
+      up = null; if (e?.aborted) return;
+      err.textContent = e.message || fbErr(e); send.disabled = false; send.textContent = 'Opnieuw proberen'; prog.hidden = true;
+    }
+  };
+  send.onclick = go;
+  cap.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  const preview = fileCard({ name: file.name, size: file.size, exp: Date.now() + 3 * 864e5, risky, path: '/api/files/chatFiles/voorbeeld/x' });
+  preview.querySelector('.fc-dl')?.remove();
+  openDialog(h('h3', { text: 'Bestand versturen' }), preview, cap, prog, err,
+    h('p', { class: 'hint', text: 'Het bestand blijft 3 dagen staan en wordt daarna automatisch verwijderd. Jij mag tot ' + fileLimitText() + ' versturen.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: close, text: 'Annuleren' }), send));
+  cap.focus();
+}
+
+/* =====================  v2.1.0 pb171: bijlagen zoals Discord  =====================
+   Sleep, plak (Ctrl+V) of kies via het plusje foto's en bestanden: ze komen als bijlagen boven de typbalk (met voorbeeld en een kruisje).
+   Bij versturen gaat elke bijlage als eigen bericht (de server kent één foto of bestand per bericht); je tekst staat bij de eerste.
+   Foto's gaan zoals altijd naar Cloudinary (voor iedereen), andere bestanden naar PocketBase (vanaf Infinitum+, zie hierboven). */
+const ATT_MAX = 10;
+const isImgFile = (f) => /^image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)$/i.test(f?.type || '');
+function pickFiles(accept) {
+  return new Promise(res => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true; if (accept) inp.accept = accept;
+    inp.onchange = () => res([...(inp.files || [])]);
+    inp.addEventListener('cancel', () => res([]));
+    inp.click();
+  });
+}
+function addAttachments(files) {
+  const c = S.chat, ta = $('#msgInput');
+  if (!c || !ta) return;
+  if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+  if (c.editing) { toast('Je bewerkt een bericht. Rond dat eerst af.'); return; }
+  c.att = c.att || [];
+  let upsell = false, big = [], full = false;
+  for (const f of files) {
+    if (!f) continue;
+    if (c.att.length >= ATT_MAX) { full = true; break; }
+    const img = isImgFile(f);
+    if (!img) {
+      if (fileLimit() <= 0) { upsell = true; continue; }
+      if (f.size > fileLimit()) { big.push(f.name || 'bestand'); continue; }
+      if (!f.size) { toast('“' + (f.name || 'bestand') + '” is leeg.'); continue; }
+    }
+    c.att.push({ id: Math.random().toString(36).slice(2), file: f, img, url: img ? URL.createObjectURL(f) : '', risky: !img && RISKY_EXT.test(f.name || ''), p: -1 });
+  }
+  if (big.length) toast((big.length === 1 ? '“' + big[0] + '” is' : big.length + ' bestanden zijn') + ' te groot (hooguit ' + fileLimitText() + ').');
+  if (full) toast('Hooguit ' + ATT_MAX + ' bijlagen tegelijk.');
+  if (upsell) askUpgrade('plus', 'Bestanden versturen');
+  paintAtt();
+  ta.focus({ preventScroll: true });
+}
+function dropAtt(c, id) {
+  const i = (c.att || []).findIndex(a => a.id === id); if (i < 0) return;
+  const [a] = c.att.splice(i, 1); if (a.url) URL.revokeObjectURL(a.url);
+  if (S.chat === c) paintAtt();
+}
+function paintAtt() {
+  const tray = $('#attTray'), c = S.chat;
+  if (!tray || !c) return;
+  const list = c.att || [];
+  tray.hidden = !list.length;
+  tray.replaceChildren(...list.map(a => {
+    const name = a.file.name || (a.img ? 'afbeelding' : 'bestand'), ext = (name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+    const busy = a.p >= 0;
+    return h('div', { class: 'att-it' + (a.img ? ' img' : '') + (a.risky ? ' risky' : '') + (busy ? ' busy' : ''), title: name },
+      a.img ? h('img', { src: a.url, alt: name }) : h('span', { class: 'att-ic', html: a.risky ? FILE_WARN : FILE_ICON }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+      h('span', { class: 'att-n', text: name }),
+      h('small', { class: 'att-s', text: busy ? (a.p >= 1 ? 'Versturen…' : Math.round(a.p * 100) + '%') : fmtBytes(a.file.size) }),
+      busy ? h('i', { class: 'att-bar', style: 'width:' + Math.round(Math.max(.03, a.p) * 100) + '%' }) : null,
+      busy ? null : h('button', { class: 'att-x', type: 'button', title: 'Weghalen', 'aria-label': 'Bijlage weghalen: ' + name, html: I.x, onclick: () => dropAtt(c, a.id) }));
+  }));
+}
+async function sendAttachments(c, ta) {
+  if (c.attBusy) return;
+  c.attBusy = true;
+  let text = ta.value.trim();
+  if (text && hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* laat zo */ } }
+  const reply = c.replyTo;
+  ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
+  let first = true;
+  try {
+    for (const a of [...c.att]) {
+      a.p = 0; if (S.chat === c) paintAtt();
+      const tick = (p) => { a.p = p; if (S.chat === c) paintAtt(); };
+      const cap = first ? text : '';
+      if (a.img) {
+        const pi = await prepareImage(a.file); tick(.5);
+        const link = await uploadMedia(pi.blob, pi.type); tick(1);
+        await sendMessage(cap || IMG_TEXT, first ? reply : null, false, c, { image: { url: link, w: pi.w, h: pi.h } });
+      } else {
+        const fd = new FormData();
+        fd.append('scope', c.type === 'dm' ? 'dm' : 'chan');
+        fd.append('ref', c.type === 'dm' ? c.id : c.id + '_' + (c.cid || GENERAL));
+        fd.append('file', a.file, a.file.name || 'bestand');
+        a.up = pbUpload('/api/chat-file', fd, tick);
+        const j = await a.up.promise; a.up = null; tick(1);
+        await sendMessage(cap || FILE_TEXT, first ? reply : null, false, c, { file: { id: String(j.id), name: String(j.name || ''), size: +j.size || 0, risky: !!j.risky, exp: +j.exp || 0, path: String(j.path || '') } });
+      }
+      first = false;
+      dropAtt(c, a.id);
+    }
+  } catch (e) {
+    for (const a of c.att || []) a.p = -1;
+    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; paintCompose(); }   // er is nog niets verstuurd: tekst terug
+    if (S.chat === c) paintAtt();
+    if (!e?.aborted) toast(e?.message || fbErr(e));
+  } finally { c.attBusy = false; }
+}
+// slepen naar het gesprek: een laag "Loslaten om te uploaden" over de chat (één keer aanzetten, #main blijft bestaan)
+function chatDropZone() {
+  const main = $('#main'); if (!main || main.dataset.dropOn) return;
+  main.dataset.dropOn = '1';
+  const ok = (e) => !!S.chat && !!$('#msgInput') && [...(e.dataTransfer?.types || [])].includes('Files');
+  let depth = 0;
+  const ov = () => main.querySelector(':scope > .drop-ov') || main.appendChild(h('div', { class: 'drop-ov' }, h('div', { class: 'drop-card' },
+    h('span', { html: FILE_ICON }), h('b', { text: 'Loslaten om te uploaden' }),
+    h('small', { text: fileLimit() > 0 ? 'Foto’s en bestanden (tot ' + fileLimitText() + ')' : 'Foto’s (bestanden kan vanaf Infinitum+)' }))));
+  const hide = () => { depth = 0; main.querySelector(':scope > .drop-ov')?.remove(); };
+  main.addEventListener('dragenter', e => { if (!ok(e)) return; e.preventDefault(); depth++; ov(); });
+  main.addEventListener('dragover', e => { if (!ok(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  main.addEventListener('dragleave', e => { if (!ok(e)) return; if (--depth <= 0) hide(); });
+  main.addEventListener('drop', e => { if (!ok(e)) return; e.preventDefault(); hide(); addAttachments([...(e.dataTransfer.files || [])]); });
+}
+
 function openForward(m) {
   const text = String(m.text || '');
   // v0.14: foto's doorsturen (voor iedereen): alleen het adres wordt gekopieerd, het bestand zelf blijft één keer bij Cloudinary staan
@@ -2182,13 +2451,18 @@ function showMsgMenu(el, x, y) {
     { icon: I.fwd, label: 'Doorsturen', run: () => openForward(m) }
   ];
   if (m.invite) items.splice(2, 2);   // geen tekst om te kopiëren of door te sturen
+  else if (m.file) {   // v2.1.0 pb170: een bestand kun je niet doorsturen (het verloopt), wel downloaden
+    if (m.text === FILE_TEXT) items.splice(2, 2); else items.splice(3, 1);   // zonder bericht erbij: niets te kopiëren
+    const u = fileUrl(m.file);
+    if (u && !fileExpired(m.file)) items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
+  }
   else if (m.image) {
     items.splice(2, 1);   // foto: niet kopiëren, wel doorsturen + downloaden (Infinitum+)
     const prime = tierAtLeast('prime'), src = safeMedia(m.image.url);
     items.find(i => i.label === 'Doorsturen').label = 'Foto doorsturen';
     if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
   }
-  if (m.uid === S.me.uid && !m.invite && !m.image) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
+  if (m.uid === S.me.uid && !m.invite && !m.image && !m.file) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
   if (m.uid === S.me.uid || canModerateHere()) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => deleteMessage(m.id) });
   if (m.uid !== S.me.uid) {   // v0.18: melden en blokkeren
     items.push({ icon: I.flag, label: 'Bericht melden', danger: true, run: () => openReportMessage(m) });
@@ -2869,7 +3143,7 @@ function prefixLine(ta, pre) {
 // v1.2.2: foto en poll achter één plusje, zodat het links van de typbalk niet te vol wordt.
 // v1.2.2 pb101: ook in DM's, met "Bericht inplannen" (servers: foto, poll, inplannen; DM's: foto, inplannen).
 function attachBtn(type, id, ta) {
-  const photo = async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); };
+  const photo = async () => { if (ta.disabled) return; const fs = await pickFiles('image/*'); if (fs.length) addAttachments(fs); };
   if (BACKEND !== 'pocketbase')
     return h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image, onclick: photo });
   const poll = () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); };
@@ -2880,10 +3154,16 @@ function attachBtn(type, id, ta) {
     const typed = ta.value.trim();
     SCHED.openNew(t, { text: typed, onDone: () => { if (ta.isConnected && ta.value.trim() === typed) { ta.value = ''; ta.dispatchEvent(new Event('input')); } } });
   };
-  const items = [{ icon: I.image, label: 'Foto versturen', run: photo }];
+  // v2.1.0 pb170: een bestand versturen (vanaf Infinitum+, moderators tot ~100 MB)
+  const upFile = async () => {
+    if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+    if (fileLimit() <= 0) { askUpgrade('plus', 'Bestanden versturen'); return; }
+    const fs = await pickFiles(''); if (fs.length) addAttachments(fs);
+  };
+  const items = [{ icon: I.image, label: 'Foto versturen', run: photo }, { icon: FILE_ICON, label: 'Bestand uploaden', run: upFile }];
   if (type === 'server') items.push({ icon: POLLS.ICON, label: 'Poll maken', run: poll });
   items.push({ icon: SCHED.ICON, label: 'Bericht inplannen', run: plan });
-  const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': type === 'server' ? 'Foto, poll of ingepland bericht toevoegen' : 'Foto of ingepland bericht toevoegen', 'aria-haspopup': 'menu', html: I.plus,
+  const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': type === 'server' ? 'Foto, bestand, poll of ingepland bericht toevoegen' : 'Foto, bestand of ingepland bericht toevoegen', 'aria-haspopup': 'menu', html: I.plus,
     onclick: (e) => {
       e.stopPropagation();
       if (ctxEl && b.classList.contains('on')) { closeCtx(); return; }
@@ -8829,6 +9109,110 @@ async function plnaCall(body, msg) {
 }
 const plnaLocal = (ms) => { const d = new Date(ms - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 const plnaMs = (v) => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+/* =====================  v2.1.0 pb174: Admin -> Bestanden  =====================
+   Alle geüploade bestanden (POST /api/files-admin): tellers, zoeken en filteren, gevaarlijke bestanden apart,
+   bekijken/afspelen, naar het bericht, langer bewaren en verwijderen. DM-bestanden: alleen naam, grootte, wie en wanneer (privacy). */
+const FLA = { d: null, err: '', busy: false, paint: null, f: { q: '', user: '', kind: 'all', where: 'all', risky: false, sort: 'new', page: 1 } };
+async function flaCall(body, msg) {
+  if (FLA.busy) return false;
+  FLA.busy = true; FLA.paint?.();
+  let ok = false;
+  try { const d = await pbCall('/api/files-admin', { ...FLA.f, ...body }); FLA.d = d; FLA.f.page = d.page || 1; FLA.err = ''; ok = true; if (msg || d.done) toast(msg || d.done); }
+  catch (e) { FLA.err = e?.message || 'Laden lukte niet.'; if (FLA.d) toast(FLA.err); }
+  FLA.busy = false; FLA.paint?.();
+  return ok;
+}
+const FLA_KINDS = [['all', 'Alle soorten'], ['audio', 'Muziek en geluid'], ['video', 'Video'], ['image', 'Afbeeldingen'], ['doc', 'Documenten'], ['archive', 'Archieven (zip)'], ['other', 'Overig']];
+const flaAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : m < 1440 ? Math.floor(m / 60) + ' uur geleden' : Math.floor(m / 1440) + ' dagen geleden'; };
+function flaGoMsg(it) {
+  if (!it.sid) return;
+  applyOpen(`server:${it.sid}:${it.cid || GENERAL}`);
+  if (!it.mid) return;
+  let n = 0;
+  const t = setInterval(() => { const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(it.mid)}"]`); if (el || ++n > 20) { clearInterval(t); if (el) jumpTo(it.mid); else toast('Het bericht staat te ver terug om te tonen.'); } }, 250);
+}
+function flaDelete(it) {
+  openDialog(h('h3', { text: 'Bestand verwijderen?' }),
+    h('p', { class: 'sub', text: '“' + it.name + '” (' + fmtBytes(it.size) + ', van @' + it.uname + ') wordt meteen verwijderd. In de chat staat dan “Verwijderd door een moderator”. Dit kun je niet ongedaan maken.' }),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); flaCall({ action: 'delete', id: it.id }); }, text: 'Verwijderen' })));
+}
+function buildFilesAdmin() {
+  const box = h('div', { class: 'adm-cards fla' });
+  const sel = (val, opts, label, fn) => { const s = h('select', { class: 'inp fla-sel', 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, text: t }))); s.value = val; s.addEventListener('change', () => fn(s.value)); return s; };
+  let qT = 0;
+  const reload = () => { FLA.f.page = 1; flaCall({ action: 'list' }); };
+  const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op bestandsnaam…', value: FLA.f.q, 'aria-label': 'Zoek op bestandsnaam' });
+  const uIn = h('input', { class: 'inp', type: 'search', placeholder: '@gebruiker', value: FLA.f.user, 'aria-label': 'Zoek op gebruiker' });
+  const typed = () => { clearTimeout(qT); qT = setTimeout(() => { FLA.f.q = qIn.value.trim(); FLA.f.user = uIn.value.trim(); reload(); }, 350); };
+  qIn.addEventListener('input', typed); uIn.addEventListener('input', typed);
+  const filters = h('div', { class: 'fla-filters' }, qIn, uIn,
+    sel(FLA.f.kind, FLA_KINDS, 'Soort', (v) => { FLA.f.kind = v; reload(); }),
+    sel(FLA.f.where, [['all', 'DM’s en servers'], ['chan', 'Alleen servers'], ['dm', 'Alleen DM’s']], 'Waar', (v) => { FLA.f.where = v; reload(); }),
+    sel(FLA.f.sort, [['new', 'Nieuwste eerst'], ['big', 'Grootste eerst'], ['exp', 'Verloopt het eerst']], 'Sorteren', (v) => { FLA.f.sort = v; reload(); }));
+  const statsBox = h('div'), riskTabs = h('div', { class: 'fla-tabs' }), listBox = h('div', { class: 'fla-list' }), pager = h('div', { class: 'fla-pager' });
+  const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: n }), h('span', { text: t }), h('small', { text: s }));
+  const row = (it) => {
+    const icon = it.risky ? FILE_WARN : FILE_ICON, ext = (it.name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+    const left = it.forever ? 'voor altijd bewaard' : it.kept ? 'langer bewaard · ' + fileLeft(it) : fileLeft(it);
+    const f = { id: it.id, name: it.name, size: it.size, risky: it.risky, exp: it.exp, path: it.path };
+    let player = null;
+    if (it.path && !it.risky) player = AUDIO_EXT.test(it.name) ? (PLAYERS.get('a:' + fileUrl(f)) || (() => { const p = audioPlayer(fileUrl(f), it.name); PLAYERS.set('a:' + fileUrl(f), p); return p; })())
+      : VIDEO_EXT.test(it.name) ? (PLAYERS.get('v:' + fileUrl(f)) || (() => { const p = videoPlayer(fileUrl(f)); PLAYERS.set('v:' + fileUrl(f), p); return p; })()) : null;
+    const keepBtn = h('button', { class: 'ghost sm', type: 'button', disabled: FLA.busy, text: 'Bewaren ▾', onclick: (e) => {
+      e.stopPropagation(); const r = zsrect(e.currentTarget);
+      openCtx(r.left, r.bottom + 4, [
+        { icon: I.star, label: '7 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 7 }) },
+        { icon: I.star, label: '30 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 30 }) },
+        { icon: I.star, label: 'Voor altijd', run: () => flaCall({ action: 'keep', id: it.id, days: 0 }) },
+        ...(it.kept ? [{ icon: I.x, label: 'Normaal (3 dagen na uploaden)', run: () => flaCall({ action: 'keep', id: it.id, days: -1 }) }] : [])]);
+    } });
+    return h('div', { class: 'fla-row' + (it.risky ? ' risky' : '') },
+      h('span', { class: 'fla-ic', html: icon }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+      h('div', { class: 'fla-main' },
+        h('b', { text: it.name, title: it.name }),
+        h('small', { text: fmtBytes(it.size) + ' · @' + it.uname + ' · ' + flaAgo(it.at) + ' · ' + left }),
+        h('small', { class: 'fla-where' }, it.scope === 'dm' ? h('span', { class: 'fla-lock', text: '🔒 ' + it.where + ' — privé, niet te openen' }) : h('span', { text: it.where }),
+          it.risky ? h('span', { class: 'fla-warn', text: ' · kan gevaarlijk zijn' }) : null, it.used ? null : h('span', { class: 'fla-warn', text: ' · (nog) niet in een bericht' })),
+        player),
+      h('div', { class: 'fla-acts' },
+        it.path ? h('button', { class: 'ghost sm', type: 'button', text: 'Downloaden', onclick: () => downloadChatFile(f) }) : null,
+        it.sid ? h('button', { class: 'ghost sm', type: 'button', text: 'Naar bericht', onclick: () => flaGoMsg(it) }) : null,
+        keepBtn,
+        h('button', { class: 'ghost sm danger', type: 'button', disabled: FLA.busy, text: 'Verwijderen', onclick: () => flaDelete(it) })));
+  };
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
+    const d = FLA.d;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: FLA.err || 'Laden…' }));
+    const st = d.stats;
+    statsBox.replaceChildren(h('div', { class: 'ov-tiles' },
+      tile(nlNum(st.count), 'Bestanden', 'staan nu op de server'), tile(fmtBytes(st.bytes), 'Opslag', 'samen', st.bytes > 5 * 1024 ** 3 ? 'warn' : ''),
+      tile(nlNum(st.chan.count), 'In servers', fmtBytes(st.chan.bytes)), tile(nlNum(st.dm.count), 'In DM’s', fmtBytes(st.dm.bytes)),
+      tile(nlNum(st.risky), 'Gevaarlijk', 'krijgen een waarschuwing', st.risky ? 'warn' : 'ok'), tile(nlNum(st.kept), 'Langer bewaard', 'door een moderator')),
+      st.top.length ? h('div', { class: 'fla-top' }, h('b', { text: 'Gebruikt de meeste opslag' }),
+        ...st.top.map((u, i) => h('button', { class: 'fla-top-u', type: 'button', title: 'Alleen bestanden van @' + u.uname, onclick: () => { uIn.value = u.uname; FLA.f.user = u.uname; reload(); } },
+          h('span', { text: (i + 1) + '. @' + u.uname }), h('small', { text: u.count + ' · ' + fmtBytes(u.bytes) })))) : null);
+    riskTabs.replaceChildren(
+      h('button', { class: 'fla-tab' + (FLA.f.risky ? '' : ' on'), type: 'button', text: 'Alle bestanden', onclick: () => { FLA.f.risky = false; reload(); } }),
+      h('button', { class: 'fla-tab warn' + (FLA.f.risky ? ' on' : ''), type: 'button', text: 'Gevaarlijke bestanden' + (st.risky ? ' (' + st.risky + ')' : ''), onclick: () => { FLA.f.risky = true; reload(); } }));
+    listBox.replaceChildren(...(d.items.length ? d.items.map(row) : [h('p', { class: 'hint', text: FLA.f.q || FLA.f.user || FLA.f.kind !== 'all' || FLA.f.where !== 'all' || FLA.f.risky ? 'Geen bestanden gevonden met deze filters.' : 'Er staan nog geen bestanden op de server.' })]));
+    pager.replaceChildren(...(d.pages > 1 ? [
+      h('button', { class: 'ghost sm', type: 'button', disabled: d.page <= 1 || FLA.busy, text: '← Vorige', onclick: () => { FLA.f.page = d.page - 1; flaCall({ action: 'list' }); } }),
+      h('small', { text: 'Pagina ' + d.page + ' van ' + d.pages + ' · ' + nlNum(d.total) + ' bestanden' }),
+      h('button', { class: 'ghost sm', type: 'button', disabled: d.page >= d.pages || FLA.busy, text: 'Volgende →', onclick: () => { FLA.f.page = d.page + 1; flaCall({ action: 'list' }); } })] : [h('small', { text: nlNum(d.total) + ' bestand' + (d.total === 1 ? '' : 'en') })]));
+    if (!box.childNodes.length || box.firstChild?.classList?.contains('hint')) box.replaceChildren(
+      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Overzicht' }), h('small', { text: 'Bestanden verlopen na 3 dagen, tenzij een moderator ze langer bewaart.' }))), statsBox),
+      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.search || FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Bestanden' }), h('small', { text: 'Zoek, filter en beheer.' }))), riskTabs, filters, listBox, pager));
+    box.classList.toggle('busy', FLA.busy);
+  };
+  FLA.paint = paint;
+  paint();
+  flaCall({ action: 'list' });
+  return box;
+}
+
 function buildPlansAdmin() {
   const box = h('div', { class: 'adm-cards plna' });
   const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
@@ -11837,6 +12221,7 @@ const ADM_SECS = [
   { id: 'mod', title: 'Moderatie', d: 'Rapporten, straffen, logboek en spam', ic: I.shield, sub: 'Alles over moderatie op één plek: wat er openstaat, iemand direct modereren, wie nu een straf heeft, en daaronder Rapporten, Mensen, Logboek en Spam.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
+  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen. Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand via een aanvraag kreeg, blijft altijd staan.' },
@@ -12193,7 +12578,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -12216,6 +12601,7 @@ function renderAdmin() {
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else if (sec.id === 'plans') body.append(buildPlansAdmin());
+  else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));

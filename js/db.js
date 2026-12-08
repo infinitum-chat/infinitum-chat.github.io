@@ -38,6 +38,27 @@ export async function pbDeleteAccount() { if (!pb) return null; return pb.api('P
 // v0.1: een route op de PocketBase-server aanroepen (alleen in PocketBase-modus; bijv. /api/admin-streak voor moderators)
 export async function pbCall(path, body) { if (!pb) throw new Error('Geen PocketBase.'); return pb.api('POST', path, body); }
 // pb149: zelfde, maar ook bij het sluiten van de pagina (keepalive, zonder antwoord). Geeft false als het niet kon.
+/* v2.1.0 pb170: een bestand naar een PocketBase-route sturen (multipart), met voortgang. Geeft { promise, abort }.
+   onProgress(0..1). Een fout van de server komt terug als Error met zijn melding. */
+export function pbUpload(path, form, onProgress) {
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise((resolve, reject) => {
+    if (!pb) { reject(new Error('Geen PocketBase.')); return; }
+    xhr.open('POST', PB_URL.replace(/\/$/, '') + path);
+    const t = pb.getToken(); if (t) xhr.setRequestHeader('Authorization', t);
+    xhr.responseType = 'json';
+    if (onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      const j = xhr.response && typeof xhr.response === 'object' ? xhr.response : null;
+      if (xhr.status >= 200 && xhr.status < 300 && j) resolve(j);
+      else reject(new Error((j && j.message) || (xhr.status === 413 ? 'Dit bestand is te groot.' : 'Uploaden mislukt (' + (xhr.status || 'geen verbinding') + ').')));
+    };
+    xhr.onerror = () => reject(new Error('Geen verbinding met de server.'));
+    xhr.onabort = () => reject(Object.assign(new Error('Geannuleerd.'), { aborted: true }));
+    xhr.send(form);
+  });
+  return { promise, abort: () => xhr.abort() };
+}
 export function pbBeacon(path, body) { return pb ? pb.beacon(path, body) : false; }
 export function setBackend(name) {
   const u = new URL(location.href); if (name === 'firestore') u.searchParams.set('backend', 'firestore'); else u.searchParams.delete('backend');
