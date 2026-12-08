@@ -2099,7 +2099,59 @@ function downloadChatFile(f) {
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
       h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); go(); }, text: 'Toch downloaden' })));
 }
+// v2.0.5 pb173 (test): audio en video uit een bestand meteen in de chat afspelen (zonder downloaden)
+const AUDIO_EXT = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|weba)$/i, VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i;
+const PLAY_I = svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>'), PAUSE_I = svg('<path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" stroke="none"/>');
+const fmtDur = (t) => { t = Math.max(0, Math.floor(+t || 0)); const m = Math.floor(t / 60), s = t % 60; return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(s).padStart(2, '0') : m + ':' + String(s).padStart(2, '0'); };
+// er speelt er steeds maar één tegelijk
+function soloPlay(el) { document.querySelectorAll('.fc-media audio, .fc-media video').forEach(x => { if (x !== el && !x.paused) x.pause(); }); }
+function audioPlayer(src, name) {
+  const au = h('audio', { preload: 'metadata', src });
+  const btn = h('button', { class: 'fa-play', type: 'button', html: PLAY_I, title: 'Afspelen', 'aria-label': 'Afspelen: ' + name });
+  const fill = h('i'), knob = h('b'), bar = h('div', { class: 'fa-bar', role: 'slider', tabindex: 0, 'aria-label': 'Positie', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, fill, knob);
+  const time = h('small', { class: 'fa-time', text: '0:00' });
+  const paint = () => {
+    const d = au.duration, pct = isFinite(d) && d > 0 ? au.currentTime / d * 100 : 0;
+    fill.style.width = pct + '%'; knob.style.left = pct + '%'; bar.setAttribute('aria-valuenow', Math.round(pct));
+    time.textContent = (au.currentTime > 0 || !au.paused ? fmtDur(au.currentTime) + ' / ' : '') + (isFinite(d) ? fmtDur(d) : '0:00');
+  };
+  const set = (pl) => { btn.innerHTML = pl ? PAUSE_I : PLAY_I; btn.title = pl ? 'Pauzeren' : 'Afspelen'; btn.setAttribute('aria-label', (pl ? 'Pauzeren: ' : 'Afspelen: ') + name); wrap.classList.toggle('on', pl); };
+  btn.onclick = (e) => { e.stopPropagation(); if (au.paused) { soloPlay(au); au.play().catch(() => toast('Dit geluidsbestand kan je browser niet afspelen. Download het om te luisteren.')); } else au.pause(); };
+  const seek = (e) => { const r = bar.getBoundingClientRect(), d = au.duration; if (!isFinite(d) || !r.width) return; au.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d; paint(); };
+  bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); seek(e); bar.setPointerCapture(e.pointerId); const mv = (ev) => seek(ev), up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); }; bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); });
+  bar.addEventListener('keydown', (e) => { if (!isFinite(au.duration)) return; if (e.key === 'ArrowRight') { au.currentTime = Math.min(au.duration, au.currentTime + 5); e.preventDefault(); } else if (e.key === 'ArrowLeft') { au.currentTime = Math.max(0, au.currentTime - 5); e.preventDefault(); } paint(); });
+  au.addEventListener('timeupdate', paint); au.addEventListener('loadedmetadata', paint); au.addEventListener('durationchange', paint);
+  au.addEventListener('play', () => set(true)); au.addEventListener('pause', () => set(false)); au.addEventListener('ended', () => { set(false); au.currentTime = 0; paint(); });
+  au.addEventListener('error', () => { wrap.classList.add('bad'); time.textContent = 'Kan niet afspelen'; });
+  const wrap = h('div', { class: 'fc-media fc-audio', onclick: (e) => e.stopPropagation() }, au, btn, bar, time);
+  return wrap;
+}
+function videoPlayer(src) {
+  const v = h('video', { controls: true, preload: 'metadata', playsinline: true, src: src + '#t=0.1' });
+  v.addEventListener('play', () => soloPlay(v));
+  v.addEventListener('error', () => { wrap.replaceChildren(h('small', { class: 'fa-time', text: 'Deze video kan je browser niet afspelen. Download hem om te kijken.' })); });
+  const wrap = h('div', { class: 'fc-media fc-video', onclick: (e) => e.stopPropagation() }, v);
+  return wrap;
+}
 function fileCard(f) {
+  const card = fileCardBase(f);
+  const name = String(f?.name || ''), u = f?.id && !fileExpired(f) ? fileUrl(f) : '';
+  if (!u || f.risky) return card;
+  const kind = AUDIO_EXT.test(name) ? 'a' : VIDEO_EXT.test(name) ? 'v' : '';
+  if (!kind) return card;
+  // de chat tekent de berichten bij elke wijziging opnieuw: dezelfde speler hergebruiken, zodat afspelen gewoon doorloopt
+  const key = kind + ':' + u;
+  let pl = PLAYERS.get(key);
+  if (!pl) {
+    pl = kind === 'a' ? audioPlayer(u, name) : videoPlayer(u);
+    PLAYERS.set(key, pl);
+    if (PLAYERS.size > 60) for (const [k, el] of PLAYERS) { if (PLAYERS.size <= 60) break; const m = el.querySelector('audio, video'); if (el.isConnected || (m && !m.paused)) continue; PLAYERS.delete(k); }
+  }
+  card.classList.add('has-player'); card.append(pl);
+  return card;
+}
+const PLAYERS = new Map();
+function fileCardBase(f) {
   const name = String(f?.name || 'bestand').slice(0, 200), gone = fileExpired(f) || !fileUrl(f);
   const ext = (name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
   return h('div', { class: 'file-card' + (gone ? ' gone' : '') + (f?.risky ? ' risky' : '') },

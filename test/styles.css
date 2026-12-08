@@ -4540,3 +4540,22 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .drop-card b { font-size: 18px; }
 .drop-card small { opacity: .75; }
 .cap.top { padding: 3px 8px 6px; }
+
+/* v2.0.5 pb173 (test): audio en video afspelen in een bestandskaartje */
+.file-card.has-player { flex-wrap: wrap; }
+.file-card.has-player .fc-media { flex: 1 0 100%; }
+.fc-audio { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+.fc-audio audio { display: none; }
+.fa-play { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer; background: var(--p); color: #fff; transition: transform .15s, filter .15s; }
+.fa-play:hover { transform: scale(1.06); filter: brightness(1.1); }
+.fa-play svg { width: 16px; height: 16px; }
+.fa-bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: 6px; cursor: pointer; background: color-mix(in srgb, currentColor 16%, transparent); touch-action: none; }
+.fa-bar::before { content: ''; position: absolute; inset: -9px 0; }
+.fa-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--p); }
+.fa-bar b { position: absolute; top: 50%; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); opacity: 0; transition: opacity .15s; }
+.fc-audio.on .fa-bar b, .fa-bar:hover b, .fa-bar:focus-visible b { opacity: 1; }
+.fa-time { flex: none; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.fc-audio.bad .fa-play, .fc-audio.bad .fa-bar { opacity: .4; pointer-events: none; }
+.fc-video { padding-top: 6px; }
+.fc-video video { display: block; width: 100%; max-height: 320px; border-radius: 10px; background: #000; }
+.file-card.has-player { max-width: 420px; width: 100%; }
