@@ -63,7 +63,7 @@ export const VIC = {
   shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
   grid: svg('<rect x="3" y="3" width="8" height="8" rx="1.500"/><rect x="13" y="3" width="8" height="8" rx="1.500"/><rect x="3" y="13" width="8" height="8" rx="1.500"/><rect x="13" y="13" width="8" height="8" rx="1.500"/>'),
   focus: svg('<rect x="3" y="3" width="18" height="12" rx="2"/><rect x="3" y="18" width="5" height="3" rx="1"/><rect x="10" y="18" width="5" height="3" rx="1"/><rect x="17" y="18" width="4" height="3" rx="1"/>'),
-  leave: svg('<g transform="translate(12 12) scale(.8) translate(-12 -11.18) rotate(135 12 12)" stroke-width="2.5"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></g>')
+  leave: svg('<path d="M2.5 13.2c0-1 .4-1.9 1.2-2.5C6.1 9 9 8.1 12 8.1s5.9.9 8.3 2.6c.8.6 1.2 1.5 1.2 2.5v1.4a1.4 1.4 0 0 1-1.7 1.4l-3.1-.7a1.4 1.4 0 0 1-1.1-1.3l-.1-1.7A9.6 9.6 0 0 0 12 11.6a9.6 9.6 0 0 0-3.5.7l-.1 1.7a1.4 1.4 0 0 1-1.1 1.3l-3.1.7a1.4 1.4 0 0 1-1.7-1.4z"/>')
 };
 
 export function createVoice(X) {
