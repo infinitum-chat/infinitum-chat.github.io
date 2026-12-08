@@ -363,7 +363,7 @@ export function createStreakr(X) {
     root.addEventListener('click', end);
     root.addEventListener('contextmenu', e => e.preventDefault());
     const vv = window.visualViewport;
-    const fit = () => { if (vv) root.style.height = vv.height + 'px'; };
+    const fit = () => { if (vv) root.style.height = zp(vv.height) + 'px'; };   // pb164: schermpixels -> app-pixels (GUI-schaal), anders bleef er onderaan een gat
     if (vv) { vv.addEventListener('resize', fit); fit(); }
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onVis);
     document.body.append(root);
