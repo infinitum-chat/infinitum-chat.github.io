@@ -2,6 +2,7 @@
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
   { v: 'v2.2.1', title: 'Infinitum 2.2.1', items: [
+    { tag: 'verbeterd', t: 'Een server maken doe je nu met het plusje achter je servers, net als bij Discord. De grote knop onderaan is weg.' },
     { tag: 'fix', t: 'Ophangen en weer terugkomen in een gesprek lukt nu elke keer. Vanaf de tweede keer bleef het eerder soms hangen op verbinden.' },
     { tag: 'verbeterd', t: 'Het groene randje om de ander als die praat, staat er nu altijd.' },
     { tag: 'verbeterd', t: 'Net als bij Discord: hangt de ander op, dan verdwijnt die uit het gesprek. Komt die terug, dan staat die er meteen weer bij.' },

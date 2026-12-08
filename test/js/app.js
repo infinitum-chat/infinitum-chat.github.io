@@ -2950,8 +2950,10 @@ function selectServer(id) {
 function fillServerSidebar(list, foot) {
   $('#sideTitle').textContent = 'Servers';
   const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
-  if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Zelf een server maken kan met Infinitum+.' }));
-  else list.append(h('div', { class: 'srv-rail' }, servers.map(s => {
+  if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Of maak zelf een server met het plusje.' }));
+  // v2.2.1: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
+  const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: 'Server maken', 'aria-label': 'Server maken', onclick: openCreateServer }, h('span', { class: 'srv-add-in', html: I.plus }));
+  list.append(h('div', { class: 'srv-rail' }, servers.map(s => {
     const u = srvUnreadInfo(s.id);
     return h('button', {
       class: 'srv-ic' + (S.activeServer === s.id ? ' active' : '') + (u.any ? ' has-unread' : ''), type: 'button', title: s.name,
@@ -2960,7 +2962,7 @@ function fillServerSidebar(list, foot) {
       oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); openCtx(e.clientX, e.clientY, [{ icon: I.check || I.eye, label: 'Alles als gelezen markeren', run: () => markServerRead(s.id) }]); }
     }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
       u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
-  })));
+  }), addSrv));
   const s = serverInfo(S.activeServer);
   if (s) {
     const n = s.members.length;
@@ -2981,8 +2983,6 @@ function fillServerSidebar(list, foot) {
     }
     if (hasPerm(s, 'manageChannels')) list.append(h('button', { class: 'ghost sm chan-add', type: 'button', html: I.plus + '<span>Kanaal maken</span>', onclick: () => openServerSettings('channels', { kind: 'chan', id: null }) }));
   }
-  foot.append(
-    h('button', { class: 'glow', type: 'button', onclick: openCreateServer, html: I.plus + 'Server maken' + (tierAtLeast('plus') ? '' : ' <small class="plus-tag">Infinitum+</small>') }));
 }
 
 /* --- servers maken, joinen, verlaten, verwijderen + de officiële server --- */

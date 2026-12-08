@@ -1150,6 +1150,9 @@ dialog.bgs { width: min(640px, calc(94 * var(--vw1, 1vw))); }
 .srv-ic:hover { transform: translateY(-1px); }
 .srv-ic.active { border-color: var(--p); box-shadow: 0 0 0 3px rgb(var(--p-rgb) / .25); }
 .srv-ic .avatar { border-radius: 14px; }
+.srv-add-in { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; border: 2px dashed var(--line); color: var(--muted); transition: color .15s, border-color .15s, background .15s; }   /* v2.2.1: Server maken (plusje) */
+.srv-add-in svg { width: 22px; height: 22px; }
+.srv-add:hover .srv-add-in, .srv-add:focus-visible .srv-add-in { color: var(--text); border-color: var(--p); background: rgb(var(--p-rgb) / .12); }
 .srv-star { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--g); color: #1a1405; padding: 3px; }
 .srv-star svg { width: 100%; height: 100%; fill: currentColor; }
 .srv-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin: 2px 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
