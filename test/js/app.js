@@ -2059,9 +2059,9 @@ const fileLimit = () => isMod() ? 110 * FMB : tierAtLeast('prime') ? 20 * FMB : 
 const fileLimitText = () => isMod() ? '100 MB' : tierAtLeast('prime') ? '20 MB' : '10 MB';
 const RISKY_EXT = /\.(exe|msi|msp|bat|cmd|com|scr|pif|cpl|ps1|psm1|psd1|vb|vbs|vbe|js|jse|mjs|wsf|wsh|wsc|hta|jar|apk|xapk|aab|ipa|appx|appxbundle|msix|msixbundle|sh|bash|zsh|csh|command|tool|app|dmg|pkg|mpkg|deb|rpm|run|bin|elf|out|lnk|url|scf|inf|reg|iso|img|vhd|vhdx|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam|html?|xhtml|mht|mhtml|svg|dll|sys|drv|ocx|py|pyw|pyc|rb|pl|php|lua|ahk|au3|gadget|application|msc|chm)$/i;   // zelfde lijst als de server (lib/files170.js)
 const fmtBytes = (n) => { n = +n || 0; return n >= FMB ? (n / FMB).toFixed(n >= 10 * FMB ? 0 : 1).replace('.', ',') + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' kB' : n + ' bytes'; };
-const fileExpired = (f) => !(+f?.exp > Date.now());
+const fileExpired = (f) => !!f?.removed || !(+f?.exp > Date.now());
 const fileUrl = (f) => (PB_BASE && typeof f?.path === 'string' && /^\/api\/files\/chatFiles\/[A-Za-z0-9]{5,40}\/[A-Za-z0-9_.-]{1,250}$/.test(f.path)) ? PB_BASE.replace(/\/$/, '') + f.path : '';
-const fileLeft = (f) => { const ms = (+f?.exp || 0) - Date.now(), hrs = Math.ceil(ms / 36e5); return hrs > 36 ? 'nog ' + Math.ceil(hrs / 24) + ' dagen' : hrs > 1 ? 'nog ' + hrs + ' uur' : 'nog even'; };
+const fileLeft = (f) => { const ms = (+f?.exp || 0) - Date.now(), hrs = Math.ceil(ms / 36e5); if (ms > 5 * 365 * 864e5) return 'blijft bewaard'; return hrs > 36 ? 'nog ' + Math.ceil(hrs / 24) + ' dagen' : hrs > 1 ? 'nog ' + hrs + ' uur' : 'nog even'; };
 function pickAnyFile() {
   return new Promise(res => {
     const inp = document.createElement('input');
@@ -2158,7 +2158,7 @@ function fileCardBase(f) {
     h('span', { class: 'fc-ic', html: f?.risky ? FILE_WARN : FILE_ICON }, ext ? h('small', { text: ext.toUpperCase() }) : null),
     h('div', { class: 'fc-txt' },
       h('b', { text: name, title: name }),
-      h('small', { text: gone ? 'Bestand verlopen' : fmtBytes(f.size) + ' · ' + fileLeft(f) + (f.risky ? ' · kan gevaarlijk zijn' : '') })),
+      h('small', { text: f?.removed ? 'Verwijderd door een moderator' : gone ? 'Bestand verlopen' : fmtBytes(f.size) + ' · ' + fileLeft(f) + (f.risky ? ' · kan gevaarlijk zijn' : '') })),
     gone ? null : h('button', { class: 'icon-btn fc-dl', type: 'button', title: 'Downloaden', 'aria-label': 'Downloaden: ' + name, html: I.download, onclick: (e) => { e.stopPropagation(); downloadChatFile(f); } }));
 }
 function openFileSend(file) {
@@ -9109,6 +9109,110 @@ async function plnaCall(body, msg) {
 }
 const plnaLocal = (ms) => { const d = new Date(ms - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 const plnaMs = (v) => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+/* =====================  v2.0.5 pb174 (test): Admin -> Bestanden  =====================
+   Alle geüploade bestanden (POST /api/files-admin): tellers, zoeken en filteren, gevaarlijke bestanden apart,
+   bekijken/afspelen, naar het bericht, langer bewaren en verwijderen. DM-bestanden: alleen naam, grootte, wie en wanneer (privacy). */
+const FLA = { d: null, err: '', busy: false, paint: null, f: { q: '', user: '', kind: 'all', where: 'all', risky: false, sort: 'new', page: 1 } };
+async function flaCall(body, msg) {
+  if (FLA.busy) return false;
+  FLA.busy = true; FLA.paint?.();
+  let ok = false;
+  try { const d = await pbCall('/api/files-admin', { ...FLA.f, ...body }); FLA.d = d; FLA.f.page = d.page || 1; FLA.err = ''; ok = true; if (msg || d.done) toast(msg || d.done); }
+  catch (e) { FLA.err = e?.message || 'Laden lukte niet.'; if (FLA.d) toast(FLA.err); }
+  FLA.busy = false; FLA.paint?.();
+  return ok;
+}
+const FLA_KINDS = [['all', 'Alle soorten'], ['audio', 'Muziek en geluid'], ['video', 'Video'], ['image', 'Afbeeldingen'], ['doc', 'Documenten'], ['archive', 'Archieven (zip)'], ['other', 'Overig']];
+const flaAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : m < 1440 ? Math.floor(m / 60) + ' uur geleden' : Math.floor(m / 1440) + ' dagen geleden'; };
+function flaGoMsg(it) {
+  if (!it.sid) return;
+  applyOpen(`server:${it.sid}:${it.cid || GENERAL}`);
+  if (!it.mid) return;
+  let n = 0;
+  const t = setInterval(() => { const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(it.mid)}"]`); if (el || ++n > 20) { clearInterval(t); if (el) jumpTo(it.mid); else toast('Het bericht staat te ver terug om te tonen.'); } }, 250);
+}
+function flaDelete(it) {
+  openDialog(h('h3', { text: 'Bestand verwijderen?' }),
+    h('p', { class: 'sub', text: '“' + it.name + '” (' + fmtBytes(it.size) + ', van @' + it.uname + ') wordt meteen verwijderd. In de chat staat dan “Verwijderd door een moderator”. Dit kun je niet ongedaan maken.' }),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); flaCall({ action: 'delete', id: it.id }); }, text: 'Verwijderen' })));
+}
+function buildFilesAdmin() {
+  const box = h('div', { class: 'adm-cards fla' });
+  const sel = (val, opts, label, fn) => { const s = h('select', { class: 'inp fla-sel', 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, text: t }))); s.value = val; s.addEventListener('change', () => fn(s.value)); return s; };
+  let qT = 0;
+  const reload = () => { FLA.f.page = 1; flaCall({ action: 'list' }); };
+  const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op bestandsnaam…', value: FLA.f.q, 'aria-label': 'Zoek op bestandsnaam' });
+  const uIn = h('input', { class: 'inp', type: 'search', placeholder: '@gebruiker', value: FLA.f.user, 'aria-label': 'Zoek op gebruiker' });
+  const typed = () => { clearTimeout(qT); qT = setTimeout(() => { FLA.f.q = qIn.value.trim(); FLA.f.user = uIn.value.trim(); reload(); }, 350); };
+  qIn.addEventListener('input', typed); uIn.addEventListener('input', typed);
+  const filters = h('div', { class: 'fla-filters' }, qIn, uIn,
+    sel(FLA.f.kind, FLA_KINDS, 'Soort', (v) => { FLA.f.kind = v; reload(); }),
+    sel(FLA.f.where, [['all', 'DM’s en servers'], ['chan', 'Alleen servers'], ['dm', 'Alleen DM’s']], 'Waar', (v) => { FLA.f.where = v; reload(); }),
+    sel(FLA.f.sort, [['new', 'Nieuwste eerst'], ['big', 'Grootste eerst'], ['exp', 'Verloopt het eerst']], 'Sorteren', (v) => { FLA.f.sort = v; reload(); }));
+  const statsBox = h('div'), riskTabs = h('div', { class: 'fla-tabs' }), listBox = h('div', { class: 'fla-list' }), pager = h('div', { class: 'fla-pager' });
+  const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: n }), h('span', { text: t }), h('small', { text: s }));
+  const row = (it) => {
+    const icon = it.risky ? FILE_WARN : FILE_ICON, ext = (it.name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+    const left = it.forever ? 'voor altijd bewaard' : it.kept ? 'langer bewaard · ' + fileLeft(it) : fileLeft(it);
+    const f = { id: it.id, name: it.name, size: it.size, risky: it.risky, exp: it.exp, path: it.path };
+    let player = null;
+    if (it.path && !it.risky) player = AUDIO_EXT.test(it.name) ? (PLAYERS.get('a:' + fileUrl(f)) || (() => { const p = audioPlayer(fileUrl(f), it.name); PLAYERS.set('a:' + fileUrl(f), p); return p; })())
+      : VIDEO_EXT.test(it.name) ? (PLAYERS.get('v:' + fileUrl(f)) || (() => { const p = videoPlayer(fileUrl(f)); PLAYERS.set('v:' + fileUrl(f), p); return p; })()) : null;
+    const keepBtn = h('button', { class: 'ghost sm', type: 'button', disabled: FLA.busy, text: 'Bewaren ▾', onclick: (e) => {
+      e.stopPropagation(); const r = zsrect(e.currentTarget);
+      openCtx(r.left, r.bottom + 4, [
+        { icon: I.star, label: '7 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 7 }) },
+        { icon: I.star, label: '30 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 30 }) },
+        { icon: I.star, label: 'Voor altijd', run: () => flaCall({ action: 'keep', id: it.id, days: 0 }) },
+        ...(it.kept ? [{ icon: I.x, label: 'Normaal (3 dagen na uploaden)', run: () => flaCall({ action: 'keep', id: it.id, days: -1 }) }] : [])]);
+    } });
+    return h('div', { class: 'fla-row' + (it.risky ? ' risky' : '') },
+      h('span', { class: 'fla-ic', html: icon }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+      h('div', { class: 'fla-main' },
+        h('b', { text: it.name, title: it.name }),
+        h('small', { text: fmtBytes(it.size) + ' · @' + it.uname + ' · ' + flaAgo(it.at) + ' · ' + left }),
+        h('small', { class: 'fla-where' }, it.scope === 'dm' ? h('span', { class: 'fla-lock', text: '🔒 ' + it.where + ' — privé, niet te openen' }) : h('span', { text: it.where }),
+          it.risky ? h('span', { class: 'fla-warn', text: ' · kan gevaarlijk zijn' }) : null, it.used ? null : h('span', { class: 'fla-warn', text: ' · (nog) niet in een bericht' })),
+        player),
+      h('div', { class: 'fla-acts' },
+        it.path ? h('button', { class: 'ghost sm', type: 'button', text: 'Downloaden', onclick: () => downloadChatFile(f) }) : null,
+        it.sid ? h('button', { class: 'ghost sm', type: 'button', text: 'Naar bericht', onclick: () => flaGoMsg(it) }) : null,
+        keepBtn,
+        h('button', { class: 'ghost sm danger', type: 'button', disabled: FLA.busy, text: 'Verwijderen', onclick: () => flaDelete(it) })));
+  };
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
+    const d = FLA.d;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: FLA.err || 'Laden…' }));
+    const st = d.stats;
+    statsBox.replaceChildren(h('div', { class: 'ov-tiles' },
+      tile(nlNum(st.count), 'Bestanden', 'staan nu op de server'), tile(fmtBytes(st.bytes), 'Opslag', 'samen', st.bytes > 5 * 1024 ** 3 ? 'warn' : ''),
+      tile(nlNum(st.chan.count), 'In servers', fmtBytes(st.chan.bytes)), tile(nlNum(st.dm.count), 'In DM’s', fmtBytes(st.dm.bytes)),
+      tile(nlNum(st.risky), 'Gevaarlijk', 'krijgen een waarschuwing', st.risky ? 'warn' : 'ok'), tile(nlNum(st.kept), 'Langer bewaard', 'door een moderator')),
+      st.top.length ? h('div', { class: 'fla-top' }, h('b', { text: 'Gebruikt de meeste opslag' }),
+        ...st.top.map((u, i) => h('button', { class: 'fla-top-u', type: 'button', title: 'Alleen bestanden van @' + u.uname, onclick: () => { uIn.value = u.uname; FLA.f.user = u.uname; reload(); } },
+          h('span', { text: (i + 1) + '. @' + u.uname }), h('small', { text: u.count + ' · ' + fmtBytes(u.bytes) })))) : null);
+    riskTabs.replaceChildren(
+      h('button', { class: 'fla-tab' + (FLA.f.risky ? '' : ' on'), type: 'button', text: 'Alle bestanden', onclick: () => { FLA.f.risky = false; reload(); } }),
+      h('button', { class: 'fla-tab warn' + (FLA.f.risky ? ' on' : ''), type: 'button', text: 'Gevaarlijke bestanden' + (st.risky ? ' (' + st.risky + ')' : ''), onclick: () => { FLA.f.risky = true; reload(); } }));
+    listBox.replaceChildren(...(d.items.length ? d.items.map(row) : [h('p', { class: 'hint', text: FLA.f.q || FLA.f.user || FLA.f.kind !== 'all' || FLA.f.where !== 'all' || FLA.f.risky ? 'Geen bestanden gevonden met deze filters.' : 'Er staan nog geen bestanden op de server.' })]));
+    pager.replaceChildren(...(d.pages > 1 ? [
+      h('button', { class: 'ghost sm', type: 'button', disabled: d.page <= 1 || FLA.busy, text: '← Vorige', onclick: () => { FLA.f.page = d.page - 1; flaCall({ action: 'list' }); } }),
+      h('small', { text: 'Pagina ' + d.page + ' van ' + d.pages + ' · ' + nlNum(d.total) + ' bestanden' }),
+      h('button', { class: 'ghost sm', type: 'button', disabled: d.page >= d.pages || FLA.busy, text: 'Volgende →', onclick: () => { FLA.f.page = d.page + 1; flaCall({ action: 'list' }); } })] : [h('small', { text: nlNum(d.total) + ' bestand' + (d.total === 1 ? '' : 'en') })]));
+    if (!box.childNodes.length || box.firstChild?.classList?.contains('hint')) box.replaceChildren(
+      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Overzicht' }), h('small', { text: 'Bestanden verlopen na 3 dagen, tenzij een moderator ze langer bewaart.' }))), statsBox),
+      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.search || FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Bestanden' }), h('small', { text: 'Zoek, filter en beheer.' }))), riskTabs, filters, listBox, pager));
+    box.classList.toggle('busy', FLA.busy);
+  };
+  FLA.paint = paint;
+  paint();
+  flaCall({ action: 'list' });
+  return box;
+}
+
 function buildPlansAdmin() {
   const box = h('div', { class: 'adm-cards plna' });
   const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
@@ -12117,6 +12221,7 @@ const ADM_SECS = [
   { id: 'mod', title: 'Moderatie', d: 'Rapporten, straffen, logboek en spam', ic: I.shield, sub: 'Alles over moderatie op één plek: wat er openstaat, iemand direct modereren, wie nu een straf heeft, en daaronder Rapporten, Mensen, Logboek en Spam.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
+  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen (test). Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand via een aanvraag kreeg, blijft altijd staan.' },
@@ -12473,7 +12578,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -12496,6 +12601,7 @@ function renderAdmin() {
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else if (sec.id === 'plans') body.append(buildPlansAdmin());
+  else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.0.5 pb174 (test)
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
