@@ -3432,6 +3432,10 @@ html.pop-doc body { padding: 12px; box-sizing: border-box; }
 .call-big > .vr-acts { padding: 0 16px; }
 .cb-b { display: inline-flex; align-items: center; gap: 8px; }
 .cb-b svg { width: 18px; height: 18px; }
+/* v2.1.2: belknoppen (spraakkanaal en 1-op-1) zijn alleen een rond icoon; de tekst staat in de tooltip */
+.vr-acts button.vr-ib { width: 46px; height: 46px; min-height: 0; padding: 0; gap: 0; justify-content: center; border-radius: 50%; flex: none; }
+.vr-acts button.vr-ib svg { width: 20px; height: 20px; }
+.vr-acts .vr-ib.off, .vr-acts .vr-ib.mute.on { background: rgba(229, 56, 76, .16); color: #f04b5c; }
 /* nep-volledig-scherm in het venster: vult het hele venster (ook over de rand van het glasvlak heen) */
 html.pop-doc.has-pfs body { padding: 0; }
 /* jouw eigen avatar wordt groen als je praat (grote weergave 1-op-1) */
