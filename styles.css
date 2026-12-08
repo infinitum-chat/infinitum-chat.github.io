@@ -2626,6 +2626,33 @@ a.ghost.sm { color: var(--text); }
 .intro-close { position: absolute; right: 16px; bottom: calc(16px + var(--sab, env(safe-area-inset-bottom, 0px))); box-shadow: 0 4px 24px rgba(0, 0, 0, .5); }
 .intro-lbl { display: grid; gap: 4px; margin: 10px 0; }
 .intro-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+/* pb161: Admin -> Video */
+.intro-adm2 .intro-lbl, .intro-adm2 .intro-acts, .intro-adm2 .rs-opt, .intro-adm2 .hint { margin: 0; }
+.intro-adm2 .up-check { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+.intro-adm2 .up-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--p); }
+.intro-adm2 .up-check:has(input:checked) { border-color: color-mix(in srgb, var(--p) 60%, transparent); background: color-mix(in srgb, var(--p) 12%, transparent); }
+.intro-adm2 .up-check .item-text { min-width: 0; } .intro-adm2 .up-check b, .intro-adm2 .up-check small { display: block; white-space: normal; } .intro-adm2 .up-check small { color: var(--muted); }
+.intro-adm2 .intro-lbl > small { color: var(--muted); }
+.intro-pill { flex: none; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid var(--line); color: var(--muted); background: var(--card); }
+.intro-pill.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.intro-pill.on::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: intro-pulse 1.8s ease-in-out infinite; }
+@keyframes intro-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .intro-pill.on::before { animation: none; } }
+.intro-cur { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.intro-cur > small { color: var(--muted); }
+.intro-cur a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.intro-ver { color: var(--muted); font-variant-numeric: tabular-nums; }
+.intro-tiles .ov-tile b { font-variant-numeric: tabular-nums; }
+.intro-bar { height: 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.intro-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--p), var(--k)); transition: width .5s ease; }
+.intro-recent { display: grid; gap: 8px; } .intro-recent > small { color: var(--muted); }
+.intro-ppl { display: flex; flex-wrap: wrap; gap: 8px; }
+.intro-p { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
+.intro-p b { font-size: 13.5px; font-weight: 600; } .intro-p small { color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) {
+  .intro-cur { grid-template-columns: minmax(0, 1fr) auto; } .intro-cur > small:first-child { grid-column: 1 / -1; }
+  .intro-adm2 .intro-acts > button { flex: 1 1 auto; }
+}
 
 /* ---------- v1.0.13: prestatiemodus (Instellingen -> Weergave -> Prestaties) ----------
    html[data-perf="1"] = zo weinig mogelijk animaties en zware effecten, voor trage apparaten.
