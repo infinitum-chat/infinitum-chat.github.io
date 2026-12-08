@@ -490,7 +490,7 @@ export function createStreakr(X) {
       const zlabel = h('span', { class: 'stk-zlabel', text: '1×' });
       const zslide = h('input', { class: 'stk-zslide', type: 'range', min: 1, max: 5, step: 0.05, value: 1, 'aria-label': 'Zoom' });
       const zbox = h('div', { class: 'stk-zoom' }, zlabel, zslide);
-      const stage = h('div', { class: 'stk-stage' }, video, zbox);
+      const stage = h('div', { class: 'stk-stage' + (X.isMobile ? '' : ' pc') }, video, zbox);   // v2.1.5: pc = het hele beeld tonen
       const setZoom = (z) => {
         zoom = Math.min(zMax, Math.max(zMin, z)); zslide.value = zoom;
         zlabel.textContent = (Math.round(zoom * 10) / 10) + '×';
@@ -515,7 +515,8 @@ export function createStreakr(X) {
         if (!navigator.mediaDevices?.getUserMedia) { noCam('Je browser laat geen camera toe. ' + gallery); return; }
         try {
           stopStream();
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+          // v2.1.5: op de pc het eigen formaat van de webcam (meestal 16:9), niet bijgesneden tot een vierkant
+          stream = await navigator.mediaDevices.getUserMedia({ video: X.isMobile ? { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } } : { width: { ideal: 1280 } }, audio: false });
           if (!alive) { stopStream(); return; }
           video.srcObject = stream; video.classList.toggle('mirror', facing === 'user');
           const zc = stream.getVideoTracks()[0]?.getCapabilities?.()?.zoom;   // echte camerazoom (vooral Android)
