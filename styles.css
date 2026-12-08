@@ -4630,3 +4630,81 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .fla-acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 330px; }
 @media (max-width: 700px) { .fla-row { flex-wrap: wrap; } .fla-acts { max-width: none; width: 100%; justify-content: flex-start; } }
 .fla-pager { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--muted); }
+
+/* v2.2.0 pb178 (test): server-inspecties door moderators */
+.ins-h { display: flex; align-items: center; gap: 10px; }
+.ins-h span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgb(var(--p-rgb) / .16); color: var(--p); flex: none; }
+.ins-h span svg { width: 20px; height: 20px; }
+.ins-rule { border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.ins-rule p { margin: 0; line-height: 1.5; font-size: 14px; }
+.ins-quote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--line); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sia.busy .fla-list, .sia.busy .sia-msgs { opacity: .6; pointer-events: none; }
+.sia-row { align-items: center; }
+.sia-row .avatar { flex: none; }
+.sia-st { display: inline-block; align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+.sia-st.live { background: rgb(var(--p-rgb) / .16); color: var(--p); }
+.sia-st.wait { background: var(--soft-h); color: var(--muted); }
+.sia-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sia-bar .sia-st { margin: 0; }
+.sia-bar button svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+.sia-view { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; min-height: 420px; }
+.sia-chans { display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); padding-right: 10px; max-height: 70vh; overflow-y: auto; }
+.sia-ch { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.sia-ch:hover { background: var(--soft); color: inherit; }
+.sia-ch.on { background: rgb(var(--p-rgb) / .16); color: inherit; font-weight: 600; }
+.sia-ch.hid .sia-cn { font-style: italic; }
+.sia-ci, .sia-hid { display: grid; place-items: center; flex: none; }
+.sia-ci svg { width: 16px; height: 16px; }
+.sia-hid { margin-left: auto; color: #f5a623; } .sia-hid svg { width: 15px; height: 15px; }
+.sia-cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-pane { display: flex; flex-direction: column; min-width: 0; }
+.sia-ph { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.sia-ph span { display: grid; place-items: center; color: var(--muted); } .sia-ph span svg { width: 18px; height: 18px; }
+.sia-hidtag { color: #f5a623; font-weight: 600; }
+.sia-msgs { display: flex; flex-direction: column; gap: 2px; max-height: 64vh; overflow-y: auto; padding: 8px 2px; }
+.sia-more { align-self: center; margin-bottom: 6px; }
+.sia-msg { display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px; border-radius: 10px; }
+.sia-msg:hover { background: var(--soft); }
+.sia-msg > .avatar { flex: none; }
+.sia-mb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sia-mh { display: flex; align-items: baseline; gap: 8px; } .sia-mh small { color: var(--muted); font-size: 12px; }
+.sia-txt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.sia-reply { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-img { max-width: min(320px, 100%); max-height: 240px; border-radius: 8px; margin-top: 4px; display: block; }
+.sia-file { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.sia-file span { display: grid; } .sia-file svg { width: 15px; height: 15px; }
+.sia-del { flex: none; opacity: .55; color: #ff6b6b; }
+.sia-msg:hover .sia-del, .sia-del:focus-visible { opacity: 1; }
+@media (hover: none) { .sia-del { opacity: 1; } }
+@media (max-width: 760px) { .sia-view { grid-template-columns: 1fr; min-height: 0; align-content: start; } .sia-chans { flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; } .sia-ch { flex: none; } }
+/* pb179 (test): inspectie van ideeën- en ticketkanalen */
+.sia-items { gap: 6px; }
+.sia-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 4px 6px 4px 4px; }
+.sia-item:hover { background: var(--soft-h); }
+.sia-it-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sia-it-main b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-it-main small { color: var(--muted); font-size: 12.5px; max-width: 100%; }
+.sia-it-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-item .sia-del { opacity: .8; }
+.sia-tback { align-self: flex-start; margin-bottom: 6px; }
+.sia-tback svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+.sia-thread { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); }
+.sia-thread .sia-mh { align-items: center; } .sia-thread .sia-mh .sia-del { margin-left: auto; opacity: .8; }
+/* pb180 (test): meeluisteren door een moderator */
+.vmod-av { display: inline-grid; place-items: center; background: linear-gradient(135deg, #f5a623, #e2572b); color: #fff; }
+.vmod-av svg { width: 58%; height: 58%; }
+.vr-modbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgb(245 166 35 / .14); border: 1px solid rgb(245 166 35 / .5); color: #ffcf7a; font-weight: 600; font-size: 14px; line-height: 1.4; }
+.vr-modbar > span:first-child { display: grid; place-items: center; flex: none; }
+.vr-modbar svg { width: 20px; height: 20px; }
+.vr-modbar.me { background: rgb(var(--p-rgb) / .14); border-color: rgb(var(--p-rgb) / .45); color: inherit; }
+.vt-modtag { color: #f5a623; font-weight: 600; font-size: 12px; }
+.vside-row.is-mod .vside-n { color: #f5a623; font-weight: 600; }
+.sia-voice { gap: 12px; }
+.sia-vlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.sia-vp { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); text-align: center; }
+.sia-vp small { color: var(--muted); font-size: 12px; min-height: 1em; }
+.sia-vacts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sia-vacts .glow svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; }
+.sia-voice .vroom { min-height: 0; }
+.sia-voice:has(.vroom.has-streams) { max-height: none; }
+.sia-voice .vroom.has-streams { flex: none; height: min(760px, 78vh, calc(56vw + 300px)); }   /* pb180: het gedeelde scherm groot genoeg om mee te kijken */

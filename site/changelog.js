@@ -1,6 +1,13 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.2.0', title: 'Infinitum 2.2.0', items: [
+    { tag: 'nieuw', t: 'Maak je een server, dan ga je akkoord dat ons team je server mag controleren op de veiligheidsregels. Heb je al een server, dan krijg je die vraag één keer als je hem opent.' },
+    { tag: 'nieuw', t: 'Controleert ons team je server, dan krijg je daar een melding van.' },
+    { tag: 'nieuw', t: 'Luistert er iemand van ons team mee in een spraakkanaal, dan zie je een balk en "Moderator" in de lijst, en je krijgt een melding. Dat duurt hooguit 15 minuten.' },
+    { tag: 'verbeterd', t: 'Bij een nieuwe post in een ideeënkanaal of een nieuw ticket staat er nu een wit streepje bij het kanaal, net als bij een nieuw bericht.' },
+    { tag: 'verbeterd', t: 'Ons team kan servers beter controleren en berichten die de regels breken verwijderen.' },
+  ] },
   { v: 'v2.1.0', title: 'Infinitum 2.1.0', items: [
     { tag: 'nieuw', t: 'Bestanden versturen in DM\'s en servers: muziek, video, documenten, zip-bestanden en meer. Kies Bestand uploaden in het plusje naast de typbalk. Met Infinitum+ tot 10 MB per bestand, met Prime tot 20 MB.' },
     { tag: 'nieuw', t: 'Net als bij Discord: sleep foto\'s en bestanden naar het gesprek of plak ze met Ctrl+V. Ze staan eerst als bijlage boven de typbalk, zodat je er nog tekst bij kunt typen of ze weg kunt halen voordat je verstuurt.' },
@@ -58,7 +65,6 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Waar je de anderen hoort (bijvoorbeeld de koptelefoon van je DDJ-FLX4) kies je bij het starten van je set; het geldt alleen tijdens je set.' },
     { tag: 'nieuw', t: 'Het publiek ziet hoe hard de muziek binnenkomt (de niveaubalk), naast hun eigen volumeschuif.' },
     { tag: 'nieuw', t: 'Linkvoorbeelden: stuur je een link naar een website die dat ondersteunt, dan staat er een kaartje onder je bericht met de titel, een korte beschrijving en een plaatje, net als in Discord. YouTube-video\'s speel je meteen in het kaartje af, en een link naar een plaatje toont het plaatje. Zet een link tussen < en > als je geen voorbeeld wilt.' },
-    { tag: 'nieuw', t: 'Sparks: kom minstens één keer per week online om je Sparks te houden. Ben je bijna een week weg, dan krijg je een melding; na een week zonder online gaan er Sparks af, en elke extra week wat meer. Je saldo komt nooit onder 0.' },
     { tag: 'verbeterd', t: 'Op een profiel staat niet meer "Op telefoon" of "Op pc" als tekst; het bolletje (of telefoontje) bij de status laat dat al zien.' },
   ] },
   { v: 'v1.3.3', title: 'Infinitum 1.3.3', items: [
@@ -116,7 +122,6 @@ export const CHANGELOG = [
   { v: 'v1.2', title: 'Infinitum 1.2', items: [
     { tag: 'nieuw', t: 'Kaart: deel je locatie met vrienden, maak eigen plaatsen en krijg een melding als een vriend aankomt.' },
     { tag: 'nieuw', t: 'Kaartthema\'s, waaronder een satellietkaart.' },
-    { tag: 'nieuw', t: 'Sparks-quests voor de Kaart: aankomen bij een plaats en plaatsen aanmaken.' },
     { tag: 'nieuw', t: 'Supporttickets: stel privé een vraag aan het team, ook vanaf de homepage. Elke server kan een eigen ticketkanaal maken.' },
     { tag: 'nieuw', t: 'Dubbelklikken opent overal hetzelfde menu als de rechtermuisknop.' },
     { tag: 'verbeterd', t: 'Werd je genoemd (@) terwijl je offline was? Dan krijg je daar nu een melding van zodra je terug bent.' },
@@ -126,7 +131,7 @@ export const CHANGELOG = [
   { v: 'v1.1', title: 'Infinitum 1.1', items: [
     { tag: 'nieuw', t: 'Infinitum-extensie voor Chrome, Edge en Brave: toon wat je afspeelt op Spotify, Apple Music en YouTube, ook in de browser.' },
     { tag: 'nieuw', t: 'Handleiding op de site, met uitleg over de desktopapp, de extensie en de muziekstatus.' },
-    { tag: 'verbeterd', t: 'Een nummer telt voor je muziekbadge en quests pas mee als je er minstens de helft van hebt geluisterd.' },
+    { tag: 'verbeterd', t: 'Een nummer telt voor je muziekbadge pas mee als je er minstens de helft van hebt geluisterd.' },
     { tag: 'verbeterd', t: 'Instellingen > Muziekstatus: extensie downloaden, installatiestappen en of de extensie gevonden is, alles op één plek.' },
     { tag: 'verbeterd', t: 'Muziekstatus laat pauze en voortgang zien, en klikken op een YouTube-nummer opent die video.' }
   ] },
@@ -134,14 +139,13 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Nieuwe homepage met downloads voor Windows en macOS. De webversie staat nu op /web.' },
     { tag: 'nieuw', t: 'Streaks kun je 3 dagen lang herstellen, ook als je er een dag naast zat.' },
     { tag: 'nieuw', t: 'Welkomstvideo voor nieuwe bezoekers.' },
-    { tag: 'nieuw', t: 'Sparks met quests en events, en vrienden uitnodigen voor een beloning.' },
     { tag: 'nieuw', t: 'Beveiligde beheerpagina met eigen pincode (ook met vingerafdruk).' },
     { tag: 'verbeterd', t: 'Snellere database, dus sneller laden en minder wachten.' },
     { tag: 'verbeterd', t: 'Inloggen met Google in de desktopapp opent je gewone browser.' },
     { tag: 'verbeterd', t: 'Meldingen op de desktop tonen de profielfoto van de afzender.' }
   ] },
-  { v: 'v0.37', title: 'Sparks en admin', items: [
-    { tag: 'nieuw', t: 'Sparks-tabblad en nieuwe beheerschermen voor moderators.' },
+  { v: 'v0.37', title: 'Admin en muziekstatus', items: [
+    { tag: 'nieuw', t: 'Nieuwe beheerschermen voor moderators.' },
     { tag: 'nieuw', t: 'Muziekstatus via Last.fm (Spotify en Apple Music).' }
   ] },
   { v: 'v0.3x', title: 'Bellen en scherm delen', items: [

@@ -17,7 +17,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=2.1.3';
-import { createVoice, VIC } from './voice.js?v=2.1.3';
+import { createVoice, VIC } from './voice.js?v=2.2.0';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -31,7 +31,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.1.0';
+const APP_VERSION = 'v2.2.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -659,6 +659,7 @@ function startListeners() {
     READY.servers = true;
     S.servers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     ensureOfficial(); syncChannels(); syncSrvUnread();
+    if (!INS.asked && spaPb() && S.servers.some(s => s.ownerId === uid)) { INS.asked = true; setTimeout(inspBootCheck, 4000); }   // pb178
     if (S.activeServer && !serverInfo(S.activeServer)) {
       S.activeServer = null; S.activeChannel = null; syncChannels();
       if (S.tab === 'servers') showMain();
@@ -1076,6 +1077,7 @@ function openForumRoom(s, ch) {
   const p = FO_PENDING; FO_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Ideeënkanalen werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, FORUM.open(s, ch, { post: p || null }));
+  markSeenChan(s.id, ch.id);   // pb179: nieuwe posts gezien
 }
 function goForum(sid, cid, pid, tries = 0) {
   if (!S.me) return;
@@ -2967,7 +2969,7 @@ function fillServerSidebar(list, foot) {
       anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
     for (const ch of chanList(s)) {
       if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanUnread(s.id, ch.id),   /* pb179: ook ideeën- en ticketkanalen krijgen het witte streepje */ mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
         'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
         onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
@@ -2985,8 +2987,38 @@ function fillServerSidebar(list, foot) {
 
 /* --- servers maken, joinen, verlaten, verwijderen + de officiële server --- */
 const newServerDoc = (name) => { const roles = defaultRoles(); return { name, ownerId: S.me.uid, members: [S.me.uid], createdAt: serverTimestamp(), roles, permIdx: buildIdx(roles), mroles: {} }; };
+/* v2.2.0 pb178: wie een server maakt (of al een server heeft) gaat akkoord dat moderators servers mogen inspecteren. Zie ook Admin -> Servers. */
+const INS = { ok: null, asked: false };
+const INS_TEXT = 'Moderators van Infinitum mogen elke server inspecteren om te controleren of de veiligheidsregels worden nageleefd (bijvoorbeeld geen haat, pesten, oplichting, geweld of ongepaste inhoud). Tijdens een inspectie zien ze alle kanalen en berichten, ook kanalen die verborgen zijn, en kunnen ze berichten verwijderen die de regels breken.';
+const INS_TEXT2 = 'Een moderator kan dezelfde server hooguit één keer per week inspecteren, en jij krijgt altijd een melding als dat gebeurt.';
+function inspAcceptDialog(then, atOpen) {
+  const btn = h('button', { class: 'glow', type: 'button', text: 'Akkoord' });
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { await pbCall('/api/inspect-accept', {}); INS.ok = true; closeDialog(); if (then) then(); else toast('Bedankt! Je bent akkoord met de serverregels.'); }
+    catch (e) { btn.disabled = false; toast(e?.message || 'Dat lukte niet.'); }
+  };
+  openDialog(h('h3', { class: 'ins-h' }, h('span', { html: I.shield }), 'Serverregels: inspecties door moderators'),
+    h('p', { class: 'sub', text: atOpen ? 'Je hebt een eigen server. Er is een nieuwe regel voor servers: lees hem en ga akkoord.' : 'Voordat je een server maakt, ga je akkoord met deze regel.' }),
+    h('div', { class: 'ins-rule' }, h('p', { text: INS_TEXT }), h('p', { text: INS_TEXT2 })),
+    h('div', { class: 'dlg-actions' }, atOpen ? null : h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), btn));
+}
+// bij het openen van de app: wie een eigen server heeft en nog niet akkoord ging, krijgt de vraag (1 keer per keer openen)
+function inspBootCheck(tries = 0) {
+  if (!spaPb() || INS.ok) return;
+  if (dlg.open) { if (tries < 12) setTimeout(() => inspBootCheck(tries + 1), 5000); return; }   // eerst een andere vraag (bv. voorwaarden) laten afhandelen
+  pbCall('/api/inspect-status', {}).then((r) => {
+    INS.ok = !!r?.accepted;
+    if (r?.needsAccept) { if (dlg.open) setTimeout(() => inspBootCheck(tries + 1), 5000); else inspAcceptDialog(null, true); }
+  }).catch(() => {});
+}
 function openCreateServer() {
   if (!tierAtLeast('plus')) { askUpgrade('plus', 'Een eigen server maken'); return; }
+  if (spaPb() && INS.ok !== true) {   // pb178: eerst akkoord (de server weigert het maken anders ook)
+    pbCall('/api/inspect-status', {}).then((r) => { INS.ok = !!r?.accepted; if (INS.ok) openCreateServer(); else inspAcceptDialog(openCreateServer, false); })
+      .catch((e) => toast(e?.message || 'Dat lukte niet.'));
+    return;
+  }
   const inp = h('input', { class: 'inp', maxlength: 30, placeholder: 'Naam van de server' });
   const err = h('p', { class: 'err' });
   const go = async () => {
@@ -5381,7 +5413,7 @@ function markServerRead(sid) {
   toast('Alles in deze server is als gelezen gemarkeerd.');
 }
 function srvUnreadInfo(sid) {
-  let any = false, mentions = TICKETS.unread(sid) + FORUM.unread(sid);
+  let any = TICKETS.unread(sid) > 0, mentions = TICKETS.unread(sid) + FORUM.unread(sid);   // pb179: nieuw ticket = ook een streepje bij de server
   for (const [k, m] of Object.entries(SU.ids)) {
     if (!k.startsWith(sid + '/') || !m.size || !suLive(k)) continue;
     any = true;
@@ -5408,7 +5440,7 @@ function markSeenChan(sid, cid) {
   if (had) renderUnread();
   { const tag = ntTag(`server:${sid}:${cid}`); if (NT.has(tag)) ntClose(tag); }   // pb128
 }
-function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); }
+function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); const v = S.activeServer && S.activeChannel; if (v && forumOpenNow(S.activeServer, S.activeChannel)) markSeenChan(S.activeServer, S.activeChannel); }
 window.addEventListener('focus', seenOpenChan);
 document.addEventListener('visibilitychange', seenOpenChan);
 
@@ -5501,16 +5533,17 @@ function syncSrvMsgs() {
     if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text' });
     for (const ch of list) {
       if (want.size >= SU_MAX) break;
-      if (ch.type !== 'voice' && ch.type !== 'tickets' && ch.type !== 'forum' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
+      if (ch.type !== 'voice' && ch.type !== 'tickets' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id, forum: ch.type === 'forum' });   // pb179: ideeënkanaal: nieuwe posts
     }
   }
   let changed = false;
   for (const k of Object.keys(SU.msgUnsub)) {
     if (!want.has(k)) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; changed = true; }
   }
-  for (const [key, { sid, cid }] of want) {
+  for (const [key, { sid, cid, forum }] of want) {
     if (SU.msgUnsub[key]) continue;
     SU.ids[key] = new Map();
+    if (forum) { SU.msgUnsub[key] = watchForumNew(key, sid, cid); changed = true; continue; }
     let primed = false;
     const q = query(chanMsgCol(sid, cid), where('createdAt', '>', Timestamp.fromMillis(lastReadChan(key))), orderBy('createdAt', 'desc'), limit(SU_LIMIT));
     SU.msgUnsub[key] = onSnapshot(q, snap => {
@@ -5546,6 +5579,24 @@ function syncSrvMsgs() {
   if (changed) renderUnread();
   maybeSupport();
 }
+
+/* pb179: ideeënkanaal: een nieuwe post van iemand anders sinds je het kanaal voor het laatst open had = wit streepje (net als een nieuw bericht).
+   Reacties op je eigen posts blijven via de teller (FORUM.unread) gaan. */
+function watchForumNew(key, sid, cid) {
+  const q = query(collection(db, 'servers', sid, 'channels', cid, 'posts'), where('createdAt', '>', lastReadChan(key)), limit(SU_LIMIT));
+  return onSnapshot(q, snap => {
+    const m = SU.ids[key]; if (!m) return;
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed') { m.delete(ch.doc.id); continue; }
+      const d = ch.doc.data();
+      if (d.uid === S.me?.uid) continue;
+      const t = Number(d.createdAt) || Date.now();
+      if (t > lastReadChan(key)) m.set(ch.doc.id, { t, m: false });
+    }
+    if (forumOpenNow(sid, cid)) markSeenChan(sid, cid); else renderUnread();
+  }, () => {});
+}
+const forumOpenNow = (sid, cid) => S.tab === 'servers' && S.activeServer === sid && FORUM.isOpen(sid, cid) && isVisible() && document.hasFocus();
 
 /* =====================  abonnementen: Infinitum / Infinitum+ / Infinitum Prime  =====================
    - Functies per versie: Firestore -> features -> <id> { name, free, plus, prime, order }  (true = vinkje, false = kruis, tekst = die tekst)
@@ -5919,7 +5970,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star };
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -9321,6 +9372,207 @@ function buildFilesAdmin() {
   return box;
 }
 
+/* =====================  v2.2.0 pb178: Admin -> Servers  =====================
+   Moderators zien alle servers (POST /api/inspect-list) en kunnen een server inspecteren (POST /api/inspect-start):
+   1 keer per week per server, de inspectie duurt 1 uur en de maker krijgt een melding.
+   Tijdens de inspectie: alle kanalen (ook verborgen kanalen, gemarkeerd als je lid bent) en berichten (/api/inspect-data),
+   en berichten verwijderen die de regels breken (/api/inspect-delete). */
+const SIA_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>';
+const SIA = { list: null, q: '', err: '', busy: false, d: null, sid: '', cid: '', paint: null, tick: 0 };
+const siaLeft = (until) => { const m = Math.max(0, Math.ceil((until - Date.now()) / 60000)); return m + ' min'; };
+const siaWhen = (ms) => { const d = new Date(ms); return `${dayLabel(d)} ${tf.format(d)}`; };
+async function siaLoad() {
+  SIA.busy = true; SIA.paint?.();
+  try { const r = await pbCall('/api/inspect-list', { q: SIA.q }); SIA.list = r.servers || []; SIA.err = ''; }
+  catch (e) { SIA.err = e?.message || 'Laden lukte niet.'; }
+  SIA.busy = false; SIA.paint?.();
+}
+async function siaOpen(sid, cid, older, sub) {   // sub (pb179): { post } of { ticket } = één post/ticket in een ideeën- of ticketkanaal openen
+  SIA.busy = true; SIA.paint?.();
+  try {
+    const r = await pbCall('/api/inspect-data', { sid, cid: cid || '', before: older ? SIA.d?.cursor || '' : '', ...(sub || {}) });
+    if (older && SIA.d && SIA.d.cid === r.cid) r.messages = [...r.messages, ...SIA.d.messages];
+    SIA.d = r; SIA.sid = sid; SIA.cid = r.cid; SIA.err = ''; SIA.older = !!older;
+  } catch (e) {
+    toast(e?.message || 'Laden lukte niet.');
+    if (!older && !sub) { SIA.d = null; SIA.sid = ''; siaLoad(); }
+  }
+  SIA.busy = false; SIA.paint?.();
+}
+// pb180: meeluisteren in een spraakkanaal
+function siaListen(d, ch) {
+  const go = async () => {
+    closeDialog();
+    if (CALLS.inCall()) { toast('Beëindig eerst je gesprek.'); return; }
+    try {
+      const r = await pbCall('/api/inspect-listen', { sid: SIA.sid, cid: d.cid });
+      await VOICE.join(SIA.sid, d.cid, { listen: true, until: r.until, name: ch?.name || 'spraak', sname: d.server?.name || '' });
+    } catch (e) { toast(e?.message || 'Meeluisteren lukte niet.'); }
+    SIA.paint?.();
+  };
+  openDialog(h('h3', { text: 'Meeluisteren?' }),
+    h('p', { class: 'sub', text: `Je luistert mee in “${ch?.name || 'spraakkanaal'}”: je hoort iedereen en ziet gedeelde schermen. Je microfoon blijft uit.` }),
+    h('div', { class: 'ins-rule' },
+      h('p', { text: 'Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding. In de lijst sta je als “Moderator”, zonder je naam of profielfoto.' }),
+      h('p', { text: 'Het meeluisteren stopt vanzelf na 15 minuten (of eerder als de inspectie afloopt).' })),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Meeluisteren' })));
+}
+function siaListenEnd(sid, cid) {
+  pbCall('/api/inspect-listen', { sid, cid, on: false }).catch(() => {});
+  if (SIA.d && SIA.sid === sid && SIA.cid === cid) siaOpen(sid, cid);
+}
+function siaStart(s) {
+  const go = async () => {
+    closeDialog(); SIA.busy = true; SIA.paint?.();
+    try { await pbCall('/api/inspect-start', { sid: s.id }); SIA.busy = false; await siaOpen(s.id, ''); }
+    catch (e) { SIA.busy = false; toast(e?.message || 'Inspecteren lukte niet.'); siaLoad(); }
+  };
+  if (s.live) { go(); return; }   // loopt nog: gewoon verder kijken
+  openDialog(h('h3', { text: 'Server inspecteren?' }),
+    h('p', { class: 'sub', text: `Je bekijkt “${s.name}” van @${s.ownerName} 1 uur lang: alle kanalen (ook verborgen kanalen) en berichten. Je kunt berichten verwijderen die de regels breken.` }),
+    h('div', { class: 'ins-rule' },
+      h('p', { text: 'De maker krijgt een melding dat een moderator in de server heeft gekeken (jouw naam staat er niet bij).' }),
+      h('p', { text: 'Je kunt deze server daarna pas over een week weer inspecteren. Andere servers kan je gewoon inspecteren.' })),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Inspecteren' })));
+}
+// pb179: ook posts, reacties, tickets en ticketberichten (m.coll); een post of ticket neemt alles eronder mee
+const SIA_WHAT = { forumPosts: ['Post', 'De post van @{n} en alle reacties eronder worden voor iedereen verwijderd.', 'Post verwijderd.'], forumComments: ['Reactie', 'De reactie van @{n} wordt voor iedereen verwijderd.', 'Reactie verwijderd.'],
+  tickets: ['Ticket', 'Het ticket van @{n} en alle berichten erin worden verwijderd.', 'Ticket verwijderd.'], ticketMessages: ['Bericht', 'Het bericht van @{n} in dit ticket wordt verwijderd.', 'Bericht verwijderd.'] };
+function siaDelete(m) {
+  const w = SIA_WHAT[m.coll] || ['Bericht', 'Het bericht van @{n} wordt voor iedereen verwijderd.', 'Bericht verwijderd.'];
+  const quote = m.title ? m.title + (m.text ? ' — ' + m.text : '') : m.text;
+  openDialog(h('h3', { text: w[0] + ' verwijderen?' }),
+    h('p', { class: 'sub', text: w[1].replace('{n}', m.name || 'onbekend') + ' Dit kun je niet ongedaan maken.' }),
+    quote ? h('p', { class: 'ins-quote', text: quote.length > 300 ? quote.slice(0, 300) + '…' : quote }) : null,
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow danger', type: 'button', text: 'Verwijderen', onclick: async () => {
+        closeDialog();
+        try {
+          await pbCall('/api/inspect-delete', { sid: SIA.sid, mid: m.id, coll: m.coll || 'channelMessages' });
+          toast(w[2]);
+          if (SIA.d?.thread?.id === m.id) { await siaOpen(SIA.sid, SIA.cid); return; }   // de open post/het open ticket is weg: terug naar de lijst
+          if (SIA.d) { SIA.d.messages = SIA.d.messages.filter(x => x.id !== m.id); if (SIA.d.items) SIA.d.items = SIA.d.items.filter(x => x.id !== m.id); }
+          SIA.paint?.();
+        }
+        catch (e) { toast(e?.message || 'Verwijderen lukte niet.'); }
+      } })));
+}
+function buildServersAdmin() {
+  const box = h('div', { class: 'adm-cards sia' });
+  let qT = 0;
+  const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op servernaam of maker…', value: SIA.q, 'aria-label': 'Zoek servers' });
+  qIn.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { SIA.q = qIn.value.trim(); siaLoad(); }, 350); });
+  const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
+    h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), sub ? h('small', { text: sub }) : null)), ...kids);
+  const srvRow = (s) => {
+    const state = s.live ? h('span', { class: 'sia-st live', text: 'Inspectie loopt · nog ' + siaLeft(s.live) })
+      : s.nextAt ? h('span', { class: 'sia-st wait', text: 'Weer mogelijk ' + siaWhen(s.nextAt) }) : null;
+    return h('div', { class: 'fla-row sia-row' },
+      srvAvatar(s, 40),
+      h('div', { class: 'fla-main' },
+        h('b', { text: s.name || 'Server', title: s.name }),
+        h('small', { text: `van @${s.ownerName} · ${s.members} ${s.members === 1 ? 'lid' : 'leden'}` + (s.member ? ' · jij bent lid' : '') + (s.official ? ' · officieel' : '') + (s.lastAt ? ' · laatst door jou: ' + siaWhen(s.lastAt) : '') }),
+        state),
+      h('div', { class: 'fla-acts' },
+        h('button', { class: s.live ? 'glow sm' : 'ghost sm', type: 'button', disabled: SIA.busy || (!!s.nextAt && !s.live), text: s.live ? 'Verder kijken' : s.nextAt ? 'Deze week gedaan' : 'Inspecteren', onclick: () => siaStart(s) })));
+  };
+  const msgRow = (m) => {
+    const when = m.createdAt ? siaWhen(m.createdAt) : '';
+    const img = m.image?.url ? safeImg(m.image.url) : '';
+    return h('div', { class: 'sia-msg' },
+      avatar(m.uid, m.name, 34, true),
+      h('div', { class: 'sia-mb' },
+        h('div', { class: 'sia-mh' }, h('b', { text: m.name || 'Onbekend' }), h('small', { text: when + (m.editedAt ? ' · bewerkt' : '') })),
+        m.replyTo?.name ? h('small', { class: 'sia-reply', text: '↪ antwoord op @' + m.replyTo.name + (m.replyTo.text ? ': ' + String(m.replyTo.text).slice(0, 80) : '') }) : null,
+        m.text ? h('p', { class: 'sia-txt', text: m.text }) : null,
+        img ? h('a', { href: img, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: img, alt: 'Afbeelding', loading: 'lazy' })) : null,
+        m.file?.name ? h('small', { class: 'sia-file' }, h('span', { html: FILE_ICON }), ' ' + m.file.name + (m.file.removed ? ' (verwijderd)' : '')) : null),
+      h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Bericht verwijderen', onclick: () => siaDelete(m) }));
+  };
+  const paintInspect = () => {
+    const d = SIA.d, sv = d.server;
+    const back = h('button', { class: 'ghost sm', type: 'button', onclick: () => { SIA.d = null; SIA.sid = ''; siaLoad(); }, html: I.back + 'Alle servers' });
+    const chans = h('div', { class: 'sia-chans', role: 'list' }, ...d.channels.map(c => h('button', {
+      class: 'sia-ch' + (c.cid === d.cid ? ' on' : '') + (sv.member && c.hidden ? ' hid' : ''), type: 'button', role: 'listitem', disabled: SIA.busy,
+      title: sv.member && c.hidden ? 'Verborgen voor jou: dit kanaal zie je normaal niet' : c.name, onclick: () => siaOpen(SIA.sid, c.cid) },
+      h('span', { class: 'sia-ci', html: chIcon(c) }), h('span', { class: 'sia-cn', text: c.name }),
+      sv.member && c.hidden ? h('span', { class: 'sia-hid', html: VIC.eyeOff, title: 'Verborgen voor jou' }) : null)));
+    const cur = d.channels.find(c => c.cid === d.cid);
+    const fo = cur?.type === 'forum', tix = cur?.type === 'tickets';
+    // pb179: ideeën- en ticketkanalen: eerst de lijst met posts/tickets, klik = openen met reacties/berichten
+    const itemRow = (it) => h('div', { class: 'sia-item' },
+      h('button', { class: 'sia-it-main', type: 'button', disabled: SIA.busy, onclick: () => siaOpen(SIA.sid, d.cid, false, fo ? { post: it.id } : { ticket: it.id }) },
+        h('b', { text: it.title }),
+        it.text ? h('small', { class: 'sia-it-txt', text: it.text }) : null,
+        h('small', { text: `@${it.name || 'onbekend'} · ${it.createdAt ? siaWhen(it.createdAt) : ''} · ${it.count} ${fo ? (it.count === 1 ? 'reactie' : 'reacties') : (it.count === 1 ? 'bericht' : 'berichten')}` + (it.status ? ' · ' + it.status : '') })),
+      h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(it) }));
+    let msgs;
+    if (d.kind === 'posts' || d.kind === 'tickets') {
+      msgs = h('div', { class: 'sia-msgs sia-items' }, ...(d.items?.length ? d.items.map(itemRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen posts in dit kanaal.' : 'Nog geen tickets in dit kanaal.' })]));
+    } else if (d.kind === 'voice') {
+      // pb180: spraakkanaal: wie zit erin, en meeluisteren (max. 15 minuten, de anderen zien een balk en krijgen een melding)
+      const lis = VOICE.listening(), here = !!lis && lis.sid === SIA.sid && lis.cid === d.cid;
+      if (here) msgs = h('div', { class: 'sia-msgs sia-voice' }, VOICE.room({ id: SIA.sid, name: sv.name, members: [] }, { id: d.cid, name: cur?.name || 'spraak' }, { canJoin: false, canMod: false, canActOn: () => false }));
+      else {
+        const ppl = d.items || [];
+        msgs = h('div', { class: 'sia-msgs sia-voice' },
+          ppl.length ? h('div', { class: 'sia-vlist' }, ...ppl.map(p => h('div', { class: 'sia-vp' },
+            p.mod ? h('span', { class: 'avatar vmod-av', style: '--s:34px', html: I.shield }) : avatar(p.uid, p.name, 34, true),
+            h('b', { text: p.name + (p.me ? ' (jij)' : '') }),
+            h('small', { text: [p.mod ? 'luistert mee' : '', p.muted ? 'gedempt' : '', p.deaf ? 'geluid uit' : '', p.sharing ? 'deelt scherm' : ''].filter(Boolean).join(' · ') }))))
+            : h('p', { class: 'hint', text: 'Er zit nu niemand in dit spraakkanaal.' }),
+          h('div', { class: 'sia-vacts' },
+            h('button', { class: 'glow', type: 'button', disabled: SIA.busy || !ppl.some(p => !p.me && !p.mod), html: VIC.speaker + '<span>Meeluisteren</span>', onclick: () => siaListen(d, cur) }),
+            h('button', { class: 'ghost sm', type: 'button', disabled: SIA.busy, text: 'Vernieuwen', onclick: () => siaOpen(SIA.sid, d.cid) })),
+          h('small', { class: 'hint', text: lis ? 'Je luistert nu al mee in een ander kanaal; dat stopt dan.' : 'Hooguit 15 minuten, zonder microfoon. Je hoort het geluid en ziet gedeelde schermen. Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding; jouw naam zien ze niet.' }));
+      }
+    } else if (d.kind === 'thread' && d.thread) {
+      const t = d.thread;
+      msgs = h('div', { class: 'sia-msgs' },
+        h('button', { class: 'ghost sm sia-tback', type: 'button', html: I.back + (fo ? 'Alle posts' : 'Alle tickets'), onclick: () => siaOpen(SIA.sid, d.cid) }),
+        h('div', { class: 'sia-thread' },
+          h('div', { class: 'sia-mh' }, h('b', { text: t.title }), h('small', { text: `@${t.name || 'onbekend'} · ${t.createdAt ? siaWhen(t.createdAt) : ''}` + (t.status ? ' · ' + t.status : '') }),
+            h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(t) })),
+          t.text ? h('p', { class: 'sia-txt', text: t.text }) : null,
+          ...(t.images || []).map(u => safeImg(u)).filter(Boolean).map(u => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: u, alt: 'Afbeelding', loading: 'lazy' })))),
+        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen reacties.' : 'Nog geen berichten in dit ticket.' })]));
+    } else {
+      msgs = h('div', { class: 'sia-msgs' },
+        d.more ? h('button', { class: 'ghost sm sia-more', type: 'button', disabled: SIA.busy, text: 'Oudere berichten laden', onclick: () => siaOpen(SIA.sid, d.cid, true) }) : null,
+        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: cur ? 'Geen berichten in dit kanaal.' : 'Deze server heeft nog geen kanalen.' })]));
+    }
+    box.replaceChildren(card(I.shield, 'Inspectie: ' + sv.name, `van @${sv.ownerName} · ${sv.members} ${sv.members === 1 ? 'lid' : 'leden'}` + (sv.member ? ' · jij bent lid: verborgen kanalen hebben een oogje' : ''),
+      h('div', { class: 'sia-bar' }, back, h('span', { class: 'sia-st live', text: 'Nog ' + siaLeft(d.until) + ' om te kijken' })),
+      h('div', { class: 'sia-view' }, chans,
+        h('div', { class: 'sia-pane' },
+          cur ? h('div', { class: 'sia-ph' }, h('span', { html: chIcon(cur) }), h('b', { text: cur.name }), sv.member && cur.hidden ? h('small', { class: 'sia-hidtag', text: 'verborgen voor jou' }) : null) : null,
+          msgs))));
+    if (!SIA.busy) { const el = box.querySelector('.sia-msgs'); if (el) el.scrollTop = SIA.older || (d.kind && d.kind !== 'msgs') ? 0 : el.scrollHeight; }   // na 'oudere berichten' bovenaan blijven
+  };
+  const paint = () => {
+    if (!box.isConnected && box.childNodes.length) { clearInterval(SIA.tick); return; }
+    box.classList.toggle('busy', SIA.busy);
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
+    if (SIA.d) return paintInspect();
+    const list = SIA.list;
+    const rows = !list ? [h('p', { class: 'hint', text: SIA.err || 'Laden…' })]
+      : list.length ? list.map(srvRow) : [h('p', { class: 'hint', text: SIA.q ? 'Geen servers gevonden.' : 'Er zijn nog geen servers.' })];
+    box.replaceChildren(card(SIA_ICON, 'Alle servers' + (list ? ' — ' + list.length : ''), 'Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd.',
+      qIn, h('div', { class: 'fla-list' }, ...rows)));
+  };
+  SIA.paint = () => { const f = document.activeElement === qIn; paint(); if (f) qIn.focus(); };
+  clearInterval(SIA.tick);
+  SIA.tick = setInterval(() => { if (!box.isConnected) { clearInterval(SIA.tick); return; } if (SIA.d && Date.now() > SIA.d.until) { toast('Je inspectie is afgelopen.'); SIA.d = null; SIA.sid = ''; siaLoad(); return; } if (!SIA.busy) { const t = box.querySelector('.sia-bar .sia-st'); if (t && SIA.d) t.textContent = 'Nog ' + siaLeft(SIA.d.until) + ' om te kijken'; } }, 30000);
+  paint();
+  if (SIA.d && SIA.sid) siaOpen(SIA.sid, SIA.cid); else siaLoad();
+  return box;
+}
+
 function buildPlansAdmin() {
   const box = h('div', { class: 'adm-cards plna' });
   const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
@@ -12342,6 +12594,7 @@ const ADM_SECS = [
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen. Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
+  { id: 'servers', title: 'Servers', d: 'Servers inspecteren op de regels', ic: SIA_ICON, sub: 'Alle servers op Infinitum. Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd: je ziet dan 1 uur lang alle kanalen (ook verborgen kanalen) en berichten, en kunt berichten verwijderen. Per server 1 keer per week; de maker krijgt een melding.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand via een aanvraag kreeg, blijft altijd staan.' },
@@ -12698,7 +12951,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files' || sec.id === 'servers') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -12722,6 +12975,7 @@ function renderAdmin() {
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else if (sec.id === 'plans') body.append(buildPlansAdmin());
   else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174
+  else if (sec.id === 'servers') body.append(buildServersAdmin());   // v2.2.0 pb178
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
@@ -13032,7 +13286,9 @@ const VOICE = createVoice({
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
   inCall: () => CALLS.inCall(),
   onChange: () => scheduleSidebar(),
-  goTo: (sid, cid) => gotoVoice(sid, cid, false)
+  goTo: (sid, cid) => gotoVoice(sid, cid, false),
+  openListen: () => toast('Je luistert mee via Admin → Servers.'),   // pb180
+  onListenEnd: (sid, cid) => siaListenEnd(sid, cid)
 });
 const CALLS = createCalls({
   inVoice: () => VOICE.active(),
