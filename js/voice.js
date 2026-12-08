@@ -126,7 +126,7 @@ export function createVoice(X) {
     for (const d of snap.docs) {
       const v = d.data({ serverTimestamps: 'estimate' }), at = v.at?.toMillis?.() || now, prev = old.get(d.id);
       next.set(d.id, {
-        uid: d.id, name: String(v.name || 'Iemand').slice(0, 20), muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,
+        uid: d.id, name: v.mod ? 'Moderator' : String(v.name || 'Iemand').slice(0, 20), mod: !!v.mod, muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,   // pb180: mod = een moderator van Infinitum luistert mee
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
         dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
         // v0.34: een document dat al lang niet meer is bijgewerkt (achtergebleven na een crash) telt meteen niet meer mee, ook niet de eerste 100 s na het laden
@@ -149,6 +149,8 @@ export function createVoice(X) {
       // v1.3.4: iemand begint een DJ-set: jij wordt publiek (microfoon uit, één keer; je kunt hem gewoon weer aanzetten)
       for (const [id, v] of next) { const o = old.get(id); if (id !== me && o && !o.dj && v.dj) djStarted(cur, v); }
     }
+    // pb180: er komt een meeluisterende moderator in jouw kanaal: meteen een melding (de balk staat op de kanaalpagina)
+    if (!first && cur && key(cur.sid, cur.cid) === k && !cur.listen) for (const [id, v] of next) if (id !== me && v.mod && !old.get(id)?.mod) { X.toast('Er luistert nu een moderator van Infinitum mee in dit spraakkanaal.'); break; }
     if (cur && key(cur.sid, cur.cid) === k) for (const id of cur.heard || []) if (!next.has(id)) cur.heard.delete(id);
     emit(); if (state.cur && key(state.cur.sid, state.cur.cid) === k) { reconcile(); syncModes(); }
   }
@@ -209,6 +211,16 @@ export function createVoice(X) {
     return fx.stream;
   }
 
+  // pb180: meeluisteren: een stil audiospoor in plaats van de microfoon (de verbinding heeft wel een eerste audiospoor nodig, anders klopt de volgorde
+  // van de sporen bij de anderen niet: dan zou het geluid van een gedeeld scherm op de plek van de microfoon komen)
+  async function silentStream(c) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC(), dst = ac.createMediaStreamDestination();
+    c.silentAc = ac;
+    dst.stream.getAudioTracks().forEach(t => { t.enabled = false; });
+    return dst.stream;
+  }
+
   /* ---------- pb154: een klok die niet wordt afgeremd ----------
      Staat het venster op de achtergrond of achter een ander venster (bijv. tijdens een game), dan remt de browser setInterval af tot hooguit één keer per
      minuut, en soms nog minder. Dan kwam de hartslag te laat: de anderen zagen je wegvallen (na 100 s) en de server haalde je uit het kanaal (na 110 s).
@@ -267,23 +279,25 @@ export function createVoice(X) {
   /* ---------- deelnemen en verlaten ---------- */
   async function join(sid, cid, meta = {}) {
     if (!state.enabled) return X.toast('Spraakkanalen staan op dit moment uit.');
-    if (X.tierAtLeast && !X.tierAtLeast('prime')) return X.askUpgrade?.('prime', 'Meedoen aan een spraakkanaal');
+    const listen = !!meta.listen;   // pb180: een moderator luistert mee tijdens een inspectie (zonder microfoon, hooguit 15 minuten)
+    if (!listen && X.tierAtLeast && !X.tierAtLeast('prime')) return X.askUpgrade?.('prime', 'Meedoen aan een spraakkanaal');
     if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
     if (X.inCall()) return X.toast('Beëindig eerst je gesprek.');
     if (state.cur && state.cur.sid === sid && state.cur.cid === cid) return;
     if (state.cur) await leave();
     const limit = Math.max(2, Math.min(MAX_USERS, +meta.limit || MAX_USERS));
     const others = people(sid, cid).filter(p => p.uid !== S.me.uid);
-    if (others.length >= limit) return X.toast('Dit spraakkanaal zit vol.');
+    if (!listen && others.length >= limit) return X.toast('Dit spraakkanaal zit vol.');
     const c = state.cur = {
       sid, cid, name: meta.name || 'spraak', sname: meta.sname || '', limit, peers: new Map(), retries: {}, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false, muted: false, deaf: false, wasMuted: false, sharing: false, screen: null, watching: null, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false,
+      listen, listenUntil: listen ? +meta.until || 0 : 0,
       srvMuted: false, status: 'joining', heard: new Set(), preset: new Set(others.map(p => p.uid)), selfHeard: false, lastBeat: Date.now(), box: h('div', { class: 'voice-audio', hidden: true }), levels: new Map(), speaking: new Set(), selfSeen: false
     };
     document.body.append(c.box);
     paintCard(); emit();
     try {
       // pb31: microfoon en TURN-gegevens tegelijk (de TURN-aanvraag kon tot 4 s duren vóórdat je in het kanaal verscheen)
-      const [stream, ice] = await Promise.all([mic(c), iceServers(sid, cid)]);
+      const [stream, ice] = await Promise.all([listen ? silentStream(c) : mic(c), iceServers(sid, cid)]);
       c.stream = stream; c.ice = ice.list; c.relay = ice.relay;
       if (state.cur !== c) return drop(c);
       // oude verbindingsgegevens van vorige keren opruimen (alleen die van of voor jou)
@@ -296,15 +310,18 @@ export function createVoice(X) {
       await deleteDoc(doc(presCol(sid, cid), me)).catch(() => {});   // een oud document van een eerdere sessie opruimen
       // v1.3.4: draait er een DJ-set, dan kom je binnen als publiek (microfoon uit)
       const djNow = people(sid, cid).find(p => p.dj && p.uid !== me);
-      if (djNow) { c.muted = true; X.toast(djNow.name + ' draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.'); }
-      await setDoc(doc(presCol(sid, cid), me), { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: false, sharing: false });
+      if (listen) c.muted = true;
+      else if (djNow) { c.muted = true; X.toast(djNow.name + ' draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.'); }
+      await setDoc(doc(presCol(sid, cid), me), listen ? { uid: me, name: 'Moderator', at: serverTimestamp(), muted: true, deaf: false, sharing: false, mod: true }
+        : { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: false, sharing: false });
+      if (listen && c.listenUntil) c.listenT = setTimeout(() => { if (state.cur === c) { leave('Het meeluisteren is gestopt (na 15 minuten).'); X.onListenEnd?.(sid, cid); } }, Math.max(1000, c.listenUntil - Date.now()));
       if (state.cur !== c) { deleteDoc(doc(presCol(sid, cid), me)).catch(() => {}); return drop(c); }
       c.status = 'connected'; c.lastBeat = Date.now(); c.lastOk = Date.now(); refreshToken(c);
       try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { c.ac = new AC(); c.ac.resume?.().catch(() => {}); } } catch {}
       watchLevel(c, me, c.stream);
       applyTracks(c);
       c.lvl = setInterval(() => levelTick(c), 140);
-      if (djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox (pb146: of Serato DJ) open staat
+      if (!listen && djSupport().tap) { checkRb(c); c.rbPoll = setInterval(() => checkRb(c), 5000); }   // v1.3.4: de DJ-knop alleen als rekordbox (pb146: of Serato DJ) open staat
       c.hb = ticker(BEAT_MS, () => beat(c));   // pb154: niet afgeremd op de achtergrond
       c.unsubTo = onSnapshot(query(sigCol(sid, cid), where('to', '==', me)), snap => {
         c.sigStamp = Date.now();
@@ -349,7 +366,8 @@ export function createVoice(X) {
   }
   function cleanup(c) {
     if (state.cur === c) state.cur = null;
-    c.hb?.(); c.poll?.(); clearInterval(c.lvl); clearTimeout(c.joinT);
+    c.hb?.(); c.poll?.(); clearInterval(c.lvl); clearTimeout(c.joinT); clearTimeout(c.listenT);
+    try { c.silentAc?.close(); } catch {}
     c.unsubTo?.(); c.unsubFrom?.();
     for (const uid of [...c.peers.keys()]) dropPeer(c, uid);
     try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
@@ -561,6 +579,7 @@ export function createVoice(X) {
   }
   function toggleMute() {
     const c = state.cur; if (!c) return;
+    if (c.listen) return X.toast('Je luistert alleen mee.');
     if (c.srvMuted) return X.toast('Een moderator heeft je gedempt.');
     if (c.deaf) { c.deaf = false; c.muted = false; sfx('undeaf'); } else { c.muted = !c.muted; sfx(c.muted ? 'mute' : 'unmute'); }
     applyTracks(c); pushState(c); paintCard(); emit();
@@ -1019,9 +1038,9 @@ export function createVoice(X) {
     old?.remove(); card = null;
     const popped = pip.active(), k = key(c.sid, c.cid);
     dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: 'Verlaten', title: c.name,
-      sub: c.status === 'joining' ? 'Verbinden…' : c.srvMuted ? 'Gedempt door moderator' : c.sname,
+      sub: c.status === 'joining' ? 'Verbinden…' : c.listen ? 'Je luistert mee (inspectie)' : c.srvMuted ? 'Gedempt door moderator' : c.sname,
       openLabel: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal',
-      onOpen: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} X.goTo(c.sid, c.cid); },
+      onOpen: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} if (c.listen) X.openListen?.(c.sid, c.cid); else X.goTo(c.sid, c.cid); },
       onHang: () => leave(), muted: !!(c.muted || c.srvMuted), micIcon: VIC.mic, micOffIcon: VIC.micOff, onMute: toggleMute,
       here: () => !!(state.room?.el.isConnected && state.room.k === k) });
   }
@@ -1030,8 +1049,8 @@ export function createVoice(X) {
   function sideList(sid, cid) {
     const ppl = people(sid, cid); if (!ppl.length) return null;
     const c = state.cur, k = key(sid, cid);
-    return h('div', { class: 'vside' }, ppl.map(p => h('div', { class: 'vside-row' + (c && c.speaking.has(p.uid) && key(c.sid, c.cid) === k ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k },
-      X.avatar(p.uid, p.name, 22, true, true),
+    return h('div', { class: 'vside' }, ppl.map(p => h('div', { class: 'vside-row' + (p.mod ? ' is-mod' : '') + (c && c.speaking.has(p.uid) && key(c.sid, c.cid) === k ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k },
+      p.mod ? modAv(22) : X.avatar(p.uid, p.name, 22, true, true),
       h('span', { class: 'vside-n', text: p.name }),
       p.srvMuted ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt door moderator' }) : p.muted && !p.deaf ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt' }) : null,
       p.deaf ? h('i', { class: 'vside-i', html: VIC.headOff, title: 'Geluid uit' }) : null,
@@ -1047,14 +1066,17 @@ export function createVoice(X) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePerson(); });
   window.addEventListener('resize', closePerson);
   document.addEventListener('scroll', closePerson, true);
-  const personActions = (s, ch, p, ctx) => ctx.canMod && p.uid !== S.me.uid && ctx.canActOn(p.uid);
+  const personActions = (s, ch, p, ctx) => !p.mod && ctx.canMod && p.uid !== S.me.uid && ctx.canActOn(p.uid);
+  // pb180: een meeluisterende moderator is anoniem: geen eigen profielfoto, maar een schildje
+  const MOD_SHIELD = svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>');
+  const modAv = (size) => h('span', { class: 'avatar vmod-av', style: `--s:${size}px`, html: MOD_SHIELD, title: 'Moderator van Infinitum' });
   function personMenu(x, y, p, s, ch, ctx, doc = document) {
     const c = state.cur, here = !!c && c.sid === s.id && c.cid === ch.id, mod = personActions(s, ch, p, ctx);
     if (p.uid === S.me.uid || !(here || mod)) return false;
     closePerson();
     const item = (icon, label, run, danger) => h('button', { class: 'ctx-i' + (danger ? ' danger' : ''), type: 'button', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); closePerson(); run(); } }, h('span', { class: 'ctx-ic', html: icon }), label);
-    const rows = [h('div', { class: 'ctx-head' }, X.avatar(p.uid, p.name, 26, true, true), h('b', { text: p.name }))];
+    const rows = [h('div', { class: 'ctx-head' }, p.mod ? modAv(26) : X.avatar(p.uid, p.name, 26, true, true), h('b', { text: p.name }))];
     if (here) rows.push(volumeSlider(h, p.uid, () => c.peers.get(p.uid)?.vol, { icon: VIC.speaker, label: 'Volume van ' + p.name, cls: 'ctx-vol' }));
     if (mod) {
       rows.push(item(p.srvMuted ? VIC.mic : VIC.micOff, p.srvMuted ? 'Dempen opheffen' : 'Dempen', () => modMute(s.id, ch.id, p.uid, !p.srvMuted).catch(e => X.toast(X.fbErr(e)))));
@@ -1130,10 +1152,10 @@ export function createVoice(X) {
       const tiles = ppl.map(p => {
         const me = p.uid === S.me.uid, spk = !!(c && key(c.sid, c.cid) === k && c.speaking.has(p.uid));
         const tile = h('div', { class: 'vt' + (!me ? ' vt-menu' : ''), tabindex: me ? null : 0 },
-          h('div', { class: 'vt-av' + (spk ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k }, X.avatar(p.uid, p.name, wide ? 44 : 76, true, true),
+          h('div', { class: 'vt-av' + (spk ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k }, p.mod ? modAv(wide ? 44 : 76) : X.avatar(p.uid, p.name, wide ? 44 : 76, true, true),
             p.srvMuted || (p.muted && !p.deaf) ? h('i', { class: 'vt-badge', html: VIC.micOff }) : p.deaf ? h('i', { class: 'vt-badge', html: VIC.headOff }) : null),
           h('b', { text: p.name + (me ? ' (jij)' : '') }),
-          X.musicBadge(p.uid, 'inl'),
+          p.mod ? h('small', { class: 'vt-modtag', text: 'luistert mee' }) : X.musicBadge(p.uid, 'inl'),
           p.sharing ? h('span', { class: 'vt-live', html: VIC.screen + '<span>Live</span>' }) : null,
           p.dj ? h('span', { class: 'vt-live vt-dj', html: VIC.dj + '<span>DJ</span>' }) : null);
         if (!me) menuOn(tile, p, s, ch, ctx);
@@ -1162,13 +1184,13 @@ export function createVoice(X) {
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
-        if (canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
+        if (!c.listen && canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
         if (c.sharing && c.screen && !c.dj) acts.append(ib('ghost', VIC.tune, 'Stream beheren', {}, (e) => changeShareQuality(e.currentTarget.ownerDocument)));
-        if (c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
-        acts.append(
-          ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
+        if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
+        acts.append(...[
+          c.listen ? null : ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
           ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
-          ib('glow danger', VIC.leave, 'Verlaten', {}, () => leave()));
+          ib('glow danger', VIC.leave, c.listen ? 'Stoppen met meeluisteren' : 'Verlaten', {}, () => { const l = c.listen; leave(); if (l) X.onListenEnd?.(c.sid, c.cid); })].filter(Boolean));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)
         if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => ib('ghost vr-popb', icon, label, {}, on)));
       } else {
@@ -1182,6 +1204,9 @@ export function createVoice(X) {
       place(el, [
         h('div', { class: 'vr-top' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('div', {}, h('b', { text: ch.name }),
           h('small', { text: `${ppl.length} van ${limit} deelnemers` }))),
+        // pb180: de balk: er luistert een moderator mee (of: jij luistert mee)
+        here && c.listen ? h('div', { class: 'vr-modbar me' }, h('span', { html: MOD_SHIELD }), h('span', { text: 'Je luistert mee als moderator' + (c.listenUntil ? ' (tot ' + new Date(c.listenUntil).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '. De anderen zien een balk en kregen een melding; jouw naam zien ze niet.' }))
+          : ppl.some(p => p.mod) ? h('div', { class: 'vr-modbar' }, h('span', { html: MOD_SHIELD }), h('span', { text: 'Er luistert nu een moderator van Infinitum mee om de veiligheidsregels te controleren (hooguit 15 minuten).' })) : null,
         here && !away ? djBlock(c) : null,
         stage,
         tiles.length ? h('div', { class: 'vr-grid' }, tiles) : h('p', { class: 'vr-empty', text: 'Nog niemand in dit kanaal. Doe mee en nodig een vriend uit!' }),
@@ -1203,6 +1228,7 @@ export function createVoice(X) {
     // Sparks stap 4: zit je nu echt in een spraakkanaal? `others` = met hoeveel anderen je daadwerkelijk verbonden bent
     activity: () => { const c = state.cur; return c && c.status === 'connected' ? { others: [...c.peers.values()].filter(p => p.connected).length, muted: !!(c.muted || c.srvMuted), deaf: !!c.deaf } : null; },
     current: () => (state.cur ? { sid: state.cur.sid, cid: state.cur.cid } : null),
+    listening: () => (state.cur?.listen ? { sid: state.cur.sid, cid: state.cur.cid, until: state.cur.listenUntil } : null),   // pb180
     setEnabled(on) { on = on !== false; if (on === state.enabled) return; state.enabled = on; if (!on && state.cur) leave('Spraakkanalen zijn door de beheerder uitgezet.'); },
     stop() { if (state.cur) leave(null, false); for (const w of state.watches.values()) w.unsub(); state.watches.clear(); state.roster.clear(); state.want = []; clearInterval(state.sweep); state.sweep = 0; state.room = null; state.popRoom = null; closePip(); }
   };
