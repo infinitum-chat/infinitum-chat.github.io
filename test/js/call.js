@@ -19,6 +19,7 @@ import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
+import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -192,6 +193,7 @@ export function createCalls(X) {
       if (s === 'connected') {
         clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
         if (!c.t0) c.t0 = Date.now();
+        if (c.status !== 'lost' && c.status !== 'connected') sfx('join');   // v2.2.1: jullie zijn (weer) samen in het gesprek; niet na alleen even haperen
         if (!c.tick) c.tick = setInterval(paintTime, 1000);   // pb135: na terugkomen loopt de tijd door vanaf het begin van het gesprek
         else if (c.status === 'lost') console.info('[Infinitum] bellen: verbinding hersteld');
         setStatus('connected');
@@ -322,6 +324,7 @@ export function createCalls(X) {
     clearTimeout(c.aloneT);
     c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
     setStatus('alone'); paintCard();
+    sfx('leave');   // v2.2.1
     X.toast(`${c.peer.name} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: ${c.peer.name} kan terugkomen.`);
   }
   // de transceivers van een aanbod overnemen (zoals bij opnemen)
@@ -427,6 +430,7 @@ export function createCalls(X) {
   /* ---------- scherm delen ---------- */
   const canShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   function setRemoteShare(c, on) {
+    if (!!c.remoteSharing !== !!on && !c.alone && c === state.c && c.status === 'connected') sfx(on ? 'shareOn' : 'shareOff');   // v2.2.1: de ander begint of stopt met delen
     c.remoteSharing = !!on;
     if (!on) setRemoteMode(c, '');
     c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
@@ -487,6 +491,7 @@ export function createCalls(X) {
     if (!at) X.toast(noAudioNote());
     else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
+    sfx('shareOn');   // v2.2.1
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
     try { c.dc?.readyState === 'open' && c.dc.send('share:1'); } catch {}
     sendMode(c);
@@ -526,7 +531,7 @@ export function createCalls(X) {
   }
   function stopShare() {
     const c = state.c; if (!c || !c.sharing) return;
-    c.sharing = false;
+    c.sharing = false; sfx('shareOff');   // v2.2.1
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {} c.screen = null;
     try { c.vsender?.replaceTrack(null); } catch {}
     try { c.asender?.replaceTrack(null); } catch {}
@@ -736,6 +741,7 @@ export function createCalls(X) {
   function toggleMute() {
     const c = state.c; if (!c) return;
     c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
+    sfx(c.muted ? 'mute' : 'unmute');   // v2.2.1
     if (c.muted) { c.meSpk = false; }
     paintCard();
   }
@@ -858,6 +864,7 @@ export function createCalls(X) {
   function cleanup() {
     const c = state.c; state.c = null;
     stopTone(); clearTimeout(ringTimer);
+    if (c && (c.t0 || c.alone) && (c.status === 'connected' || c.status === 'alone' || c.status === 'lost')) sfx('leave');   // v2.2.1: jij hangt op, of het gesprek is voorbij
     if (c) {
       clearInterval(c.tick); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
       try { c.ac?.close(); } catch {} c.ac = null;
