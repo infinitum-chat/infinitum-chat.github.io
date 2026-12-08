@@ -2,15 +2,8 @@
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
   { v: 'v2.0.4', title: 'Infinitum 2.0.4', items: [
-    { tag: 'nieuw', t: 'De Sparks-editor is een echte ontwerpstudio geworden. Kies een sjabloon of begin leeg, geef elk onderdeel een eigen kleur, lettertype, grootte en animatie, en teken er zelf op.' },
-    { tag: 'nieuw', t: 'In de weergave Alles klik je een onderdeel aan en sleep je het waar je maar wilt. Zo deel je een profielthema helemaal opnieuw in: profielfoto, banner, teksten, knoppen, alles los.' },
-    { tag: 'nieuw', t: 'Stijlen, Verras me en een AI-ontwerper helpen je op weg. Met Preview zie je je ontwerp meteen in de echte app.' },
-    { tag: 'nieuw', t: 'Spotify kan je muziekstatus nu ook laten zien als Infinitum dicht is.' },
-    { tag: 'nieuw', t: 'Draai je met Serato DJ of rekordbox, dan zie je dat in je muziekstatus, ook in de Windows-app.' },
-    { tag: 'verbeterd', t: 'De welkomstvideo zie je nog maar één keer per account, ook op een ander apparaat.' },
-    { tag: 'verbeterd', t: 'Achter de schermen hebben we veel verbeterd, zodat meldingen sneller en zorgvuldiger worden afgehandeld.' },
-    { tag: 'fix', t: 'Je wordt niet meer zomaar uit een spraakkanaal gegooid, en het balkje van je gesprek springt niet meer heen en weer.' },
-    { tag: 'fix', t: 'Een Streakr openen vult nu het hele scherm, ook als je de GUI-schaal kleiner dan 100% hebt gezet.' },
+    { tag: 'verbeterd', t: 'Het beheerpaneel van ons team is vernieuwd: overzichtelijker, sneller en beter beveiligd.' },
+    { tag: 'verbeterd', t: 'Meldingen die je bij ons doet, worden sneller en zorgvuldiger afgehandeld.' },
   ] },
   { v: 'v2.0.3', title: 'Infinitum 2.0.3', items: [
     { tag: 'nieuw', t: 'Bellen zoals Discord: zit je in een gesprek of spraakkanaal, dan staat onderin de zijbalk een klein balkje met wie je verbonden bent, een dempknop en een ophangknop. Klik op de naam om meteen naar het gesprek te gaan. Het versleepbare kaartje is weg.' },
