@@ -4791,13 +4791,13 @@ function pfNodes(uid, d, o = {}) {
     (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
     LFM.profileBlock(uid, d),
-    badges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
-    links.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
-    mine ? h('p', { class: 'hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
+    badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
+    links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
+    mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     h('div', { class: 'dlg-actions' },
-      friendBtn,
-      f && !mine ? h('button', { class: 'btn-ok', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
+      friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
+      f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
+      h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
@@ -8912,7 +8912,7 @@ const EL_P = {
   uit: ['bool', 'Verbergen'], kl: ['color', 'Kleur'], kl2: ['color', 'Tweede kleur (verloop in de tekst)'], bg: ['color', 'Achtergrond'], bg2: ['color', 'Tweede achtergrondkleur (verloop)'],
   lt: ['font', 'Lettertype'], dk: ['bool', 'Dik'], sc: ['bool', 'Schuin'], la: ['num', 'Letterafstand', -2, 10, 1, ' px'],
   fx: ['enum', 'Effect', EL_FX], fc: ['color', 'Kleur van het effect'], hk: ['num', 'Ronde hoeken', 0, 60, 1, ' px'], rd: ['num', 'Rand', 0, 8, 1, ' px'], rk: ['color', 'Randkleur'],
-  op: ['num', 'Dekking', 10, 100, 5, '%'], gr: ['num', 'Grootte', 40, 250, 5, '%'], x: ['num', 'Naar links / rechts', -150, 150, 1, ' px'], y: ['num', 'Omhoog / omlaag', -150, 150, 1, ' px'],
+  op: ['num', 'Dekking', 10, 100, 5, '%'], gr: ['num', 'Grootte', 40, 250, 5, '%'], x: ['num', 'Naar links / rechts', -1000, 1000, 1, ' px'], y: ['num', 'Omhoog / omlaag', -1000, 1000, 1, ' px'],   // pb166: overal heen (was ±150)
   dr: ['num', 'Draaien', -180, 180, 1, '°'], an: ['enum', 'Animatie', EL_AN], as: ['num', 'Snelheid van de animatie', 0.5, 10, 0.5, ' s']
 };
 const EL_KIND = {
@@ -8925,8 +8925,12 @@ const EL_KIND = {
 const EL_DEF = {
   profile_theme: [['kaart', 'Kaart', 'root', ['']], ['banner', 'Banner', 'box', ['.pf-banner', '.pt-mini-ban']], ['avatar', 'Avatar', 'box', ['.pf-row > .avatar', '.pt-mini-av']],
     ['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], ['status', 'Status', 'txt', ['.pf-state', '.pt-mini-txt > small']], ['bio', 'Bio', 'txt', ['.pf-bio']],
-    ['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], ['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], ['badges', 'Badges en links', 'box', ['.pf-sec .chips > *', '.pt-mini-chip + .pt-mini-chip']],
-    ['knoppen', 'Knoppen', 'both', ['.dlg-actions button']]],
+    ['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], ['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], ['badges', 'Badges', 'box', ['.pf-sec:not(.pf-links) .chips > *', '.pt-mini-chip + .pt-mini-chip']],
+    ['knoppen', 'Knoppen', 'both', ['.dlg-actions button']],
+    // pb166: alles los te slepen. Deze staan ná kopjes/knoppen: wat je hier instelt wint (en bij aanklikken in Alles krijg je deze, de kleinste)
+    ['links', 'Links', 'box', ['.pf-links .chips > *']], ['kopbadges', 'Kopje Badges', 'txt', ['.pf-sec:not(.pf-links) h4']], ['koplinks', 'Kopje Links', 'txt', ['.pf-links h4']],
+    ['potlood', 'Potlood (bewerken)', 'box', ['.pf-edit']], ['uitleg', 'Uitlegtekst', 'txt', ['.pf-hint']],
+    ['bericht', 'Knop Bericht', 'both', ['.dlg-actions .pf-msg']], ['vriend', 'Knop Vriend', 'both', ['.dlg-actions .pf-friend']], ['sluiten', 'Knop Sluiten', 'both', ['.dlg-actions .pf-close']]],
   site_theme: [['zijbalk', 'Zijbalk', 'box', ['.sidebar'], ['.sch-side']], ['kopbalk', 'Kopbalk', 'both', ['.topbar', '.chat-head'], ['.sch-top']],
     ['mijn', 'Jouw berichten', 'both', ['.msg.mine .bubble'], ['.sch-msg.mine > span']], ['ander', 'Berichten van anderen', 'both', ['.msg:not(.mine) .bubble'], ['.sch-msg:not(.mine) > span']],
     ['invoer', 'Typvak', 'both', ['.composer .box'], ['.sch-inp']], ['knoppen', 'Knoppen', 'both', ['.glow', '.btn-ok'], ['.sch-btn']], ['tabs', 'Tabbladen', 'box', ['#tabs .tab'], []]],
@@ -8941,7 +8945,7 @@ const EL_DEF = {
 // voorbeeld); het tekenvlak is groter: er zit EL_PADF ruimte omheen (EL_PAD), en wat je daar tekent steekt op het echte item buiten het onderdeel uit.
 // Zelfde onderdelen als EL_ART in creator53.js (de server kijkt alleen naar welke onderdelen het zijn).
 const EL_ART = {
-  profile_theme: { naam: [200, 28], status: [200, 18], bio: [320, 60], muziek: [320, 72], kopjes: [120, 16], badges: [90, 26], knoppen: [120, 38] },
+  profile_theme: { naam: [200, 28], status: [200, 18], bio: [320, 60], muziek: [320, 72], kopjes: [120, 16], badges: [90, 26], knoppen: [120, 38], links: [90, 26] },
   site_theme: { zijbalk: [310, 756], kopbalk: [1256, 68], mijn: [300, 44], ander: [300, 44], invoer: [800, 48], knoppen: [120, 38], tabs: [99, 40] },
   chat_bubble: { links: [120, 18], bewerkt: [60, 14] },
   music_skin: { hoes: [52, 52], titel: [153, 21], artiest: [153, 18], balk: [153, 4], voortgang: [153, 4], tijd: [153, 11], equalizer: [16, 14], knop: [17, 18] },
@@ -8973,6 +8977,7 @@ function elTargets(root, cat, real) {
 function elClean(cat, raw) {
   const defs = EL_DEF[cat];
   if (!defs || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (cat === 'profile_theme' && raw.badges && !raw.links) raw = { ...raw, links: raw.badges };   // pb166: vroeger was 'badges' ook de links; oude items houden zo hun links-opmaak
   const out = {};
   for (const [id, , kind] of defs) {
     const s = raw[id]; if (!s || typeof s !== 'object') continue;
@@ -9687,13 +9692,15 @@ function crSceneProfile(cat, data) {
   const me = S.me?.uid || 'x';
   return crWith(cat, data, () => {
     const d = crProfData(), din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
+    // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
+    din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: 'Vriend toevoegen' }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht' }));
     const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
     if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
       const b = sbClean(data), old = din.querySelector('.sb-badge');
       const el = b ? h('button', { class: 'badge sb-badge', type: 'button' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), h('small', { text: '1.250 · #12' })) : null;
       if (el) sbStyle(el, b);
       if (old) { if (el) old.replaceWith(el); else old.remove(); }
-      else if (el) { const chips = din.querySelector('.pf-sec .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
+      else if (el) { const chips = din.querySelector('.pf-sec:not(.pf-links) .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
     }
     return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
   });
@@ -10256,7 +10263,7 @@ function crStudio(E0, paint) {
     for (const [id, n] of allSc.targets()) {
       if (!n.contains(t)) continue;
       const r = n.getBoundingClientRect(), a = r.width * r.height;
-      if (!best || a < best[2]) best = [id, n, a];
+      if (!best || a <= best[2]) best = [id, n, a];   // pb166: even groot (kopjes / Kopje Badges): het onderdeel dat later in de lijst staat, het preciezere
     }
     return best;
   }
@@ -10282,7 +10289,7 @@ function crStudio(E0, paint) {
   const allSoon = () => { cancelAnimationFrame(allRaf); allRaf = requestAnimationFrame(() => drawAll()); clearTimeout(allFx); allFx = setTimeout(() => { fx?.draw(); fxChanged(); }, 400); };
   allStage.addEventListener('pointermove', (e) => {
     if (!allDrag) { const x = allHit(allSc?.at(e.clientX, e.clientY)); allMark(x?.[1]); return; }
-    const c = (v) => Math.max(-150, Math.min(150, Math.round(v)));
+    const c = (v) => Math.max(-1000, Math.min(1000, Math.round(v)));   // pb166: overal heen
     allSet(allDrag.id, 'x', c(allDrag.x0 + (e.clientX - allDrag.sx) / allZoom)); allSet(allDrag.id, 'y', c(allDrag.y0 + (e.clientY - allDrag.sy) / allZoom));
     allSoon();
   });
