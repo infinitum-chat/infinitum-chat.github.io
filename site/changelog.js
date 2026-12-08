@@ -1,6 +1,17 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.1.0', title: 'Infinitum 2.1.0', items: [
+    { tag: 'nieuw', t: 'Bestanden versturen in DM\'s en servers: muziek, video, documenten, zip-bestanden en meer. Kies Bestand uploaden in het plusje naast de typbalk. Met Infinitum+ tot 10 MB per bestand, met Prime tot 20 MB.' },
+    { tag: 'nieuw', t: 'Net als bij Discord: sleep foto\'s en bestanden naar het gesprek of plak ze met Ctrl+V. Ze staan eerst als bijlage boven de typbalk, zodat je er nog tekst bij kunt typen of ze weg kunt halen voordat je verstuurt.' },
+    { tag: 'nieuw', t: 'Muziek en video die iemand stuurt, kun je meteen in de chat afspelen, zonder eerst te downloaden.' },
+    { tag: 'nieuw', t: 'Download je een bestand, dan krijgt het gewoon de naam die het had toen het verstuurd werd.' },
+    { tag: 'nieuw', t: 'Bestanden die gevaarlijk kunnen zijn (zoals programma\'s en scripts) krijgen een waarschuwing voordat je ze downloadt.' },
+    { tag: 'nieuw', t: 'Verstuurde bestanden worden na 3 dagen vanzelf verwijderd. Op het kaartje zie je hoe lang een bestand nog blijft.' },
+    { tag: 'verbeterd', t: 'Linkvoorbeelden werken nu net als bij Discord bij veel meer websites, ook bij X (Twitter), TikTok, Spotify, SoundCloud, Vimeo en Reddit.' },
+    { tag: 'fix', t: 'Bij sommige links bleef het voorbeeld weg, ook als de website het wel ondersteunt. Dat is opgelost.' },
+    { tag: 'verbeterd', t: 'Ons team kan verstuurde bestanden beter beheren, zodat er geen ongepaste of gevaarlijke bestanden blijven staan.' },
+  ] },
   { v: 'v2.0.4', title: 'Infinitum 2.0.4', items: [
     { tag: 'verbeterd', t: 'Het beheerpaneel van ons team is vernieuwd: overzichtelijker, sneller en beter beveiligd.' },
     { tag: 'verbeterd', t: 'Meldingen die je bij ons doet, worden sneller en zorgvuldiger afgehandeld.' },

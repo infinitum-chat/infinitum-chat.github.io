@@ -714,5 +714,5 @@ export function createPB(env) {
   }
 
   return { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove,
-    deleteField, Timestamp, runTransaction, login, logout, setToken: (t) => { token = t; }, api: (method, path, body) => rawFetch(method, path, body), beacon, PBError, _rt: RT, _autoId: autoId, _adapters: ADAPTERS };
+    deleteField, Timestamp, runTransaction, login, logout, setToken: (t) => { token = t; }, getToken: () => token, api: (method, path, body) => rawFetch(method, path, body), beacon, PBError, _rt: RT, _autoId: autoId, _adapters: ADAPTERS };
 }
