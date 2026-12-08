@@ -4706,3 +4706,5 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .sia-vacts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sia-vacts .glow svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; }
 .sia-voice .vroom { min-height: 0; }
+.sia-voice:has(.vroom.has-streams) { max-height: none; }
+.sia-voice .vroom.has-streams { flex: none; height: min(760px, 78vh, calc(56vw + 300px)); }   /* pb180: het gedeelde scherm groot genoeg om mee te kijken */

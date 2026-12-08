@@ -126,7 +126,7 @@ export function createVoice(X) {
     for (const d of snap.docs) {
       const v = d.data({ serverTimestamps: 'estimate' }), at = v.at?.toMillis?.() || now, prev = old.get(d.id);
       next.set(d.id, {
-        uid: d.id, name: v.mod ? 'Moderator' : String(v.name || 'Iemand').slice(0, 20), mod: !!v.mod, muted: !!v.muted,   // pb180: mod = een moderator van Infinitum luistert mee deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,
+        uid: d.id, name: v.mod ? 'Moderator' : String(v.name || 'Iemand').slice(0, 20), mod: !!v.mod, muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,   // pb180: mod = een moderator van Infinitum luistert mee
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
         dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
         // v0.34: een document dat al lang niet meer is bijgewerkt (achtergebleven na een crash) telt meteen niet meer mee, ook niet de eerste 100 s na het laden
