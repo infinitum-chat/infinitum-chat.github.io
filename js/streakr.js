@@ -425,6 +425,7 @@ export function createStreakr(X) {
     const root = h('div', { class: 'stk-cam', role: 'dialog', 'aria-label': 'Streakr maken' });
     document.body.append(root);
     let stream = null, facing = 'environment', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
+    let pcCam = false;   // v2.1.4: op de pc gekozen voor de camera (webcam) in plaats van een screenshot
     const picked = new Set(preUid ? [preUid] : []);
     const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
     const close = () => { alive = false; stopStream(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); };
@@ -448,8 +449,8 @@ export function createStreakr(X) {
 
     /* stap 1: camera */
     function stepScreen() {
-      stopStream(); base = null;
-      const msg = h('p', { text: 'Plak een screenshot met Ctrl+V, sleep een afbeelding hierheen, of leg je scherm vast.' });
+      stopStream(); base = null; pcCam = false;
+      const msg = h('p', { text: 'Plak een screenshot met Ctrl+V, sleep een afbeelding hierheen, leg je scherm vast of maak een foto met je camera.' });
       const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
       file.addEventListener('change', () => { const f = file.files[0]; if (f) fromFile(f); });
       const grab = h('button', { class: 'glow', type: 'button', text: 'Scherm vastleggen' });
@@ -468,11 +469,14 @@ export function createStreakr(X) {
       };
       root.replaceChildren(topBar('Streakr'),
         h('div', { class: 'stk-desk' }, h('div', { class: 'stk-drop' }, h('h3', { text: 'Screenshot sturen' }), msg,
-          h('div', { class: 'stk-drop-btns' }, grab, h('button', { class: 'ghost', type: 'button', text: 'Afbeelding kiezen', onclick: () => file.click() })))), file);
+          h('div', { class: 'stk-drop-btns' }, grab,
+            h('button', { class: 'ghost', type: 'button', text: 'Camera', onclick: () => { pcCam = true; facing = 'user'; stepCamera(); } }),   // v2.1.4: ook met de webcam
+            h('button', { class: 'ghost', type: 'button', text: 'Afbeelding kiezen', onclick: () => file.click() })))), file);
     }
     function stepCamera() {
-      if (!X.isMobile) { stepScreen(); return; }
+      if (!X.isMobile && !pcCam) { stepScreen(); return; }
       stopStream(); base = null;
+      const gallery = X.isMobile ? 'Kies een foto uit je galerij.' : 'Kies een afbeelding of ga terug voor een screenshot.';
       const video = h('video', { class: 'stk-video', autoplay: true, playsinline: true });
       video.muted = true;
       const msg = h('p', { class: 'stk-cam-msg' });
@@ -486,7 +490,7 @@ export function createStreakr(X) {
       const zlabel = h('span', { class: 'stk-zlabel', text: '1×' });
       const zslide = h('input', { class: 'stk-zslide', type: 'range', min: 1, max: 5, step: 0.05, value: 1, 'aria-label': 'Zoom' });
       const zbox = h('div', { class: 'stk-zoom' }, zlabel, zslide);
-      const stage = h('div', { class: 'stk-stage' }, video, zbox);
+      const stage = h('div', { class: 'stk-stage' + (X.isMobile ? '' : ' pc') }, video, zbox);   // v2.1.5: pc = het hele beeld tonen
       const setZoom = (z) => {
         zoom = Math.min(zMax, Math.max(zMin, z)); zslide.value = zoom;
         zlabel.textContent = (Math.round(zoom * 10) / 10) + '×';
@@ -508,10 +512,11 @@ export function createStreakr(X) {
       stage.addEventListener('dblclick', () => setZoom(zoom > zMin + 0.05 ? zMin : Math.min(zMax, Math.max(2, zMin * 2))));
       const noCam = (t) => { msg.textContent = t; shutter.disabled = true; flip.disabled = true; zbox.hidden = true; video.hidden = true; };
       const startCam = async () => {
-        if (!navigator.mediaDevices?.getUserMedia) { noCam('Je browser laat geen camera toe. Kies een foto uit je galerij.'); return; }
+        if (!navigator.mediaDevices?.getUserMedia) { noCam('Je browser laat geen camera toe. ' + gallery); return; }
         try {
           stopStream();
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+          // v2.1.5: op de pc het eigen formaat van de webcam (meestal 16:9), niet bijgesneden tot een vierkant
+          stream = await navigator.mediaDevices.getUserMedia({ video: X.isMobile ? { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } } : { width: { ideal: 1280 } }, audio: false });
           if (!alive) { stopStream(); return; }
           video.srcObject = stream; video.classList.toggle('mirror', facing === 'user');
           const zc = stream.getVideoTracks()[0]?.getCapabilities?.()?.zoom;   // echte camerazoom (vooral Android)
@@ -521,7 +526,7 @@ export function createStreakr(X) {
           video.style.setProperty('--z', 1); zbox.hidden = false;
           setZoom(Math.max(zMin, 1));
           await video.play().catch(() => {}); msg.textContent = '';
-        } catch { noCam('Geen toegang tot de camera. Geef toestemming in je browser, of kies een foto uit je galerij.'); }
+        } catch { noCam('Geen toegang tot de camera. Geef toestemming in je browser. ' + gallery); }
       };
       flip.onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
       shutter.onclick = () => {
@@ -535,7 +540,8 @@ export function createStreakr(X) {
         g.drawImage(video, sx, sy, cw, ch, 0, 0, c.width, c.height);
         stopStream(); base = c; stepEdit();
       };
-      root.replaceChildren(topBar('Streakr'), stage, msg, h('div', { class: 'stk-cam-bottom' }, gal, shutter, flip), file);
+      if (!X.isMobile) flip.style.visibility = 'hidden';   // v2.1.4: een webcam heeft geen achterkant
+      root.replaceChildren(topBar('Streakr', X.isMobile ? null : stepScreen), stage, msg, h('div', { class: 'stk-cam-bottom' }, gal, shutter, flip), file);
       startCam();
     }
 
@@ -712,7 +718,7 @@ export function createStreakr(X) {
     $('#main').replaceChildren(h('div', { class: 'stk' },
       h('div', { class: 'stk-scroll' }, h('div', { class: 'stk-wrap' },
         h('div', { class: 'stk-head' }, flameImg('big'), h('h2', { class: 'stk-logo', text: 'STREAKR' }), h('div', { class: 'stk-tools', id: 'stkTools' })),
-        h('p', { class: 'stk-sub', text: 'Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x).' }),
+        h('p', { class: 'stk-sub', text: 'Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x).' }),
         h('h3', { class: 'stk-h top', text: 'Top 10' }),
         h('div', { id: 'stkTop', class: 'stk-topstrip' }),
         h('h3', { class: 'stk-h', text: 'Jouw streaks' }),
