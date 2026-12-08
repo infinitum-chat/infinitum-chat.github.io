@@ -31,7 +31,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.2.2';
+const APP_VERSION = 'v2.2.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -2951,7 +2951,7 @@ function fillServerSidebar(list, foot) {
   $('#sideTitle').textContent = 'Servers';
   const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
   if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Of maak zelf een server met het plusje.' }));
-  // v2.2.2: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
+  // v2.2.1: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
   const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: 'Server maken', 'aria-label': 'Server maken', onclick: openCreateServer }, h('span', { class: 'srv-add-in', html: I.plus }));
   list.append(h('div', { class: 'srv-rail' }, servers.map(s => {
     const u = srvUnreadInfo(s.id);
