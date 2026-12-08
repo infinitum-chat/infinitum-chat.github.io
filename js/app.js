@@ -972,10 +972,11 @@ function showMainView(pageView) {
   if (S.tab !== 'admin' && adminView) { adminView = null; syncSubsWatch(); }
   if (S.tab !== 'admin' && PIN.ok) PIN.ok = false;   // Admin verlaten = meteen weer vergrendeld
   $('#app').toggleAttribute('data-map', S.tab === 'map');   // Kaart: de zijbalk links weg, de kaart krijgt de hele pagina
+  $('#app').toggleAttribute('data-lock', S.tab === 'admin' && pinLockedNow());   // pb162: Admin vergrendeld: alleen de pincode, geen zijbalk
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
   if (S.tab === 'settings') { renderSettings(); setView(keep()); return; }
-  if (S.tab === 'admin') { renderAdmin(); setView(keep()); return; }
+  if (S.tab === 'admin') { renderAdmin(); setView(pinLockedNow() ? 'main' : keep()); return; }   // vergrendeld: ook op de telefoon meteen de pincode
   if (S.tab === 'inbox') { renderInbox(); setView(keep()); return; }
   if (S.tab === 'sparks') { renderSparks(); setView(keep()); return; }
   if (S.tab === 'map') { renderMap(); setView('main'); return; }
@@ -11614,6 +11615,7 @@ async function bioUnlock() {
 
 function renderPinGate() {
   stopRptPanel();
+  $('#app').setAttribute('data-lock', ''); setView('main');   // pb162: de hele pagina is het pincodescherm, de zijbalk met onderdelen is weg
   adminView = null; syncSubsWatch();
   const inp = pinField('Pincode', { class: 'inp pin-hide pin-inp', placeholder: 'Pincode' });
   const err = h('p', { class: 'err pin-err', role: 'alert' });
@@ -11630,6 +11632,7 @@ function renderPinGate() {
     PIN.ok = true; PIN.isDefault = !!r.isDefault;
     if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
     renderSidebar(); renderAdmin();
+    setView(PIN.isDefault ? 'main' : 'list');   // pb162: na het ontgrendelen op de telefoon eerst de lijst met onderdelen (op de computer staat alles naast elkaar)
   };
   const fail = (e) => {
     busy = false; go.disabled = bioBtn.disabled = false;
@@ -11657,7 +11660,7 @@ function renderPinGate() {
   go.addEventListener('click', submit);
   bioBtn.addEventListener('click', () => tryBio(false));
   inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
-  $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead('Admin', 'Vergrendeld'), h('div', { class: 'pin-wrap' }, card)));
+  $('#main').replaceChildren(h('div', { class: 'pane adminpg pin-page' }, h('div', { class: 'pin-wrap' }, card)));
   if (bioGet()) {   // dit apparaat heeft vingerafdruk/gezicht aan: meteen vragen, en de pincode blijft eronder staan
     bioSupported().then((yes) => {
       if (!yes || !bioGet() || !card.isConnected) return;
@@ -11752,6 +11755,7 @@ function buildPinPanel() {
 
 function renderAdmin() {
   if (pinLockedNow()) { renderPinGate(); return; }
+  $('#app').removeAttribute('data-lock');
   const sec = ADM_SECS.find(x => x.id === NAV.admin) || ADM_SECS[0];
   const body = h('div', { class: 'adm-pane' });
   const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op gebruikersnaam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
