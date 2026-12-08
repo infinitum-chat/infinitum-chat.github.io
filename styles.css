@@ -3434,7 +3434,7 @@ html.pop-doc body { padding: 12px; box-sizing: border-box; }
 .cb-b svg { width: 18px; height: 18px; }
 /* v2.1.2: belknoppen (spraakkanaal en 1-op-1) zijn alleen een rond icoon; de tekst staat in de tooltip */
 .vr-acts button.vr-ib { width: 46px; height: 46px; min-height: 0; padding: 0; gap: 0; justify-content: center; border-radius: 50%; flex: none; }
-.vr-acts button.vr-ib svg { width: 20px; height: 20px; }
+.vr-acts button.vr-ib svg { width: 20px; height: 20px; margin: 0; vertical-align: 0; }   /* geen marge van .glow svg: dan staat het icoon in het midden */
 .vr-acts .vr-ib.off, .vr-acts .vr-ib.mute.on { background: rgba(229, 56, 76, .16); color: #f04b5c; }
 /* nep-volledig-scherm in het venster: vult het hele venster (ook over de rand van het glasvlak heen) */
 html.pop-doc.has-pfs body { padding: 0; }
