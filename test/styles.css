@@ -1436,7 +1436,7 @@ dialog.legal-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
 .stk-cbtn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--soft-h, rgba(255, 255, 255, .13)); color: var(--text); }
 .stk-cbtn:hover { filter: brightness(1.25); }
 .stk-cbtn svg { width: 20px; height: 20px; }
-.stk-cbtn.lg { width: 54px; height: 54px; grid-template-columns: none; gap: 0; }   /* v2.1.4: niet het raster van .lg (Admin) op een breed scherm */ .stk-cbtn.lg svg { width: 25px; height: 25px; }
+.stk-cbtn.lg { width: 54px; height: 54px; grid-template-columns: none; gap: 0; align-items: center; }   /* v2.1.4: niet het raster van .lg (Admin) op een breed scherm */ .stk-cbtn.lg svg { width: 25px; height: 25px; }
 .stk-cbtn:disabled, .stk-shutter:disabled { opacity: .35; cursor: default; }
 .stk-cbtn.cam { background: linear-gradient(135deg, #ff7a2f, #ff3b8d); color: #fff; }
 
@@ -1514,6 +1514,7 @@ html[data-z] .stk-cam, html[data-z] .stk-view { inset: 0 auto auto 0; width: cal
 .stk-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; touch-action: none; }
 .stk-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; transform: scale(var(--z, 1)); transform-origin: center; touch-action: none; }
 .stk-video.mirror { transform: scaleX(-1) scale(var(--z, 1)); }
+.stk-stage.pc .stk-video { object-fit: contain; }   /* v2.1.5: op de pc het hele camerabeeld (niets van boven of onder afgesneden) */
 .stk-zoom { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(78%, 320px); padding: 7px 14px; border-radius: 999px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(8px); }
 .stk-zoom[hidden] { display: none; }
 .stk-zlabel { min-width: 34px; font: 700 13px/1 var(--font); text-align: center; }
@@ -4579,6 +4580,12 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .fc-video { padding-top: 6px; }
 .fc-video video { display: block; width: 100%; max-height: 320px; border-radius: 10px; background: #000; }
 .file-card.has-player { max-width: 420px; width: 100%; }
+/* v2.1.5: een lange bestandsnaam maakt het kaartje breder (tot de breedte van de chat), niet hoger: de downloadknop blijft ernaast
+   (de grens is de breedte van het gesprek zelf: #msgList is daarvoor een container; elders geldt de schermbreedte) */
+.msgs { container-type: inline-size; }
+.file-card { width: max-content; max-width: min(100%, 640px, 100cqw - 100px); }
+.file-card.has-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; width: max-content; min-width: min(360px, 100cqw - 100px); max-width: min(640px, 100cqw - 100px); }
+.file-card.has-player .fc-media { grid-column: 1 / -1; width: 0; min-width: 100%; }   /* de speler bepaalt de breedte niet, de naam wel */
 
 /* v2.0.5 pb174 (test): Admin -> Bestanden */
 .fla.busy .fla-list { opacity: .6; pointer-events: none; }
