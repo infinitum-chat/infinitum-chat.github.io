@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050816">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Infinitum: chat met vrienden en in servers, bel, deel je scherm en bouw streaks op. Gratis voor Windows, macOS en in je browser.">
+  <title>Infinitum · Praat, deel en lach samen (test)</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <script>
+    /* Oude ingangen blijven werken: uitnodigingslinks (?uitnodiging=), meldingen (?open=), de geïnstalleerde app,
+       de desktopapp en ?backend= gaan meteen naar de app op /web. */
+    (function () {
+      try {
+        var q = location.search, go = /[?&](uitnodiging|open|source|backend)=/.test(q);
+        var app = window.infinitumDesktop || /Electron\//.test(navigator.userAgent) ||
+          (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        if (go || app) location.replace('web' + q + location.hash);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site/landing.css?v=2">
+  <script type="module" src="site/landing.js?v=25"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Naar de inhoud</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="./" aria-label="Infinitum, naar boven"><img src="assets/infinitum-logo.svg" alt="Infinitum"></a>
+      <nav class="nav-links" id="navLinks" aria-label="Hoofdmenu">
+        <a href="#functies">Functies</a>
+        <a href="#download">Downloaden</a>
+        <a href="#changelog">Changelog</a>
+        <a href="#support">Support</a>
+        <a href="handleiding.html">Handleiding</a>
+      </nav>
+      <a class="glow sm nav-cta" href="web">Open Infinitum</a>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== hero ===== -->
+    <section class="hero">
+      <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy rise">
+          <span class="pill"><i></i> Nieuw: Infinitum 2.0.4</span>
+          <h1>Jouw plek om te <em>praten</em>, lachen en <em>samen</em> te zijn.</h1>
+          <p class="lead">Chat met vrienden, maak je eigen servers met kanalen en rollen, bel en deel je scherm, en houd je streaks vol. Gratis, in het Nederlands en overal beschikbaar.</p>
+          <div class="hero-cta">
+            <a class="glow big" id="heroPrimary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span id="heroPrimaryT">Downloaden</span></a>
+            <a class="ghost big" href="web">Open in je browser</a>
+          </div>
+          <p class="hero-note" id="heroNote">Beschikbaar voor Windows, macOS en als webapp.</p>
+        </div>
+
+        <!-- nagebouwd app-venster -->
+        <div class="mock rise" aria-hidden="true">
+          <div class="mock-win panel">
+            <div class="mock-bar"><i></i><i></i><i></i><b>Infinitum</b></div>
+            <div class="mock-body">
+              <div class="m-side">
+                <div class="m-me"><span class="av a1">J</span><b>jij</b></div>
+                <div class="m-h">Directe berichten</div>
+                <div class="m-row on"><span class="av a2">S</span>Sanne<em>2</em></div>
+                <div class="m-row"><span class="av a3">M</span>Milan</div>
+                <div class="m-row"><span class="av a4">L</span>Lotte</div>
+                <div class="m-row"><span class="av a5">B</span>Bram</div>
+              </div>
+              <div class="m-chat">
+                <div class="m-msg"><span class="av a2">S</span><div><b>Sanne <small>14:02</small></b><p>Wie is er vanavond online? 🎮</p></div></div>
+                <div class="m-msg"><span class="av a3">M</span><div><b>Milan <small>14:03</small></b><p>Ik! Ik maak een server aan <span class="men">@iedereen</span></p></div></div>
+                <div class="m-msg"><span class="av a1">J</span><div><b>jij <small>14:04</small></b><p><strong>Deal</strong>, ik bel jullie zo ✨</p><div class="m-react"><span>🔥 3</span><span>😂 2</span></div></div></div>
+                <div class="m-input">Stuur een bericht…</div>
+              </div>
+            </div>
+          </div>
+          <div class="float f1 panel"><span class="dot"></span> Sanne praat in <b>#spraak</b></div>
+          <div class="float f2 panel">🔥 <b>128</b> dagen streak</div>
+          <div class="float f3 panel">♪ <span>Nu aan het luisteren</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== functies ===== -->
+    <section id="functies" class="sec">
+      <div class="wrap">
+        <header class="sec-h reveal"><h2>Alles wat je nodig hebt om samen te zijn</h2><p>Van een snel berichtje tot een hele community. Infinitum doet het allemaal op één plek.</p></header>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Chat</span>
+            <h3>Gesprekken die bij jou passen</h3>
+            <p>Stuur berichten, foto’s in originele kwaliteit en reacties. Maak je tekst op met <b>dikgedrukt</b>, <i>schuin</i>, <s>doorgestreept</s>, codeblokken en spoilers. Links zijn meteen klikbaar.</p>
+            <ul class="ticks"><li>Directe berichten en vriendenlijst</li><li>Meldingen die slim zijn: niet op je telefoon als je achter je pc zit</li><li>Alles in het Nederlands</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel chatvis">
+            <div class="cv"><span class="av a3">M</span><div><b>Milan</b><p>Kijk deze foto 😍</p><div class="ph"></div></div></div>
+            <div class="cv"><span class="av a1">J</span><div><b>jij</b><p>Mooi! <code>#vakantie</code> <span class="spoil">spoiler</span></p></div></div>
+          </div></div>
+        </article>
+
+        <article class="feat rev reveal">
+          <div class="feat-t">
+            <span class="kick">Servers</span>
+            <h3>Bouw je eigen plek</h3>
+            <p>Maak een server voor je vriendengroep, club of community. Met kanalen, rollen en rechten per kanaal bepaal je precies wie wat mag. Vermeld iemand met <span class="men">@naam</span>, een rol of <span class="men">@everyone</span>.</p>
+            <ul class="ticks"><li>Tekst-, nieuws- en spraakkanalen</li><li>Rollen met kleuren en eigen rechten</li><li>Nodig vrienden uit met een kaartje in hun DM</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel srvvis">
+            <div class="sv-h">Gamen met vrienden</div>
+            <div class="sv-c">TEKST</div>
+            <div class="sv-r on"># algemeen</div><div class="sv-r"># memes <em>3</em></div><div class="sv-r"># nieuws</div>
+            <div class="sv-c">SPRAAK</div>
+            <div class="sv-r">🔊 Lounge</div>
+            <div class="sv-roles"><span style="--c:#ff62d3">Beheerder</span><span style="--c:#38bdf8">Moderator</span><span style="--c:#ffc857">Vip</span></div>
+          </div></div>
+        </article>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Bellen</span>
+            <h3>Bel, deel je scherm en kijk samen</h3>
+            <p>Bel één-op-één of hang in een spraakkanaal. Deel je scherm of een los venster, kies per stream hoe hard je het wilt horen en wissel van bron zonder te stoppen. Wie praat, licht groen op.</p>
+            <ul class="ticks"><li>Scherm delen in spraakkanalen</li><li>Pop-out venster dat altijd past</li><li>Geluid per stream aan of uit</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel callvis">
+            <div class="cl"><span class="av big a2 talk">S</span><small>Sanne</small></div>
+            <div class="cl"><span class="av big a3">M</span><small>Milan</small></div>
+            <div class="cl"><span class="av big a1">J</span><small>jij</small></div>
+            <div class="cl-bar"><i></i><i class="r"></i><i></i><i></i></div>
+          </div></div>
+        </article>
+
+        <div class="grid3 reveal">
+          <div class="card panel"><div class="ic">🔥</div><h3>Streakr</h3><p>Stuur elke dag een foto naar een vriend en bouw samen een streak op. Gemist? Je kunt hem drie dagen lang herstellen.</p></div>
+          <div class="card panel"><div class="ic">♪</div><h3>Muziekstatus</h3><p>Laat vrienden zien waar je naar luistert, via de desktopapp, met Spotify en Apple Music.</p></div>
+          <div class="card panel"><div class="ic">✦</div><h3>Sparks</h3><p>Doe quests en events voor cosmetische beloningen. Geen voordeel in de app, alleen plezier.</p></div>
+        </div>
+
+        <article class="feat rev reveal">
+          <div class="feat-t">
+            <span class="kick">Jouw stijl</span>
+            <h3>Maak het helemaal van jou</h3>
+            <p>Kies een donker of licht thema en een achtergrond die bij je past. Met Infinitum+ en Prime krijg je extra: een eigen profielbanner, speciale achtergronden en meer.</p>
+            <ul class="ticks"><li>Cosmos, aurora, zonsondergang, oceaan en meer</li><li>Badges op je profiel</li><li>Plus en Prime vraag je aan in de app</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis bgs">
+            <img src="assets/bg-aurora.svg" alt="Achtergrond aurora" loading="lazy">
+            <img src="assets/bg-sunset.svg" alt="Achtergrond zonsondergang" loading="lazy">
+            <img src="assets/bg-ocean.svg" alt="Achtergrond oceaan" loading="lazy">
+            <img src="assets/bg-aarde-static.svg" alt="Achtergrond aarde" loading="lazy">
+          </div></div>
+        </article>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Veilig</span>
+            <h3>Een fijne plek voor iedereen</h3>
+            <p>Moderators waarschuwen, geven een time-out of een ban wanneer dat nodig is, en gebruikers kunnen berichten en personen melden. Je kunt je apparaten bekijken, uitloggen en je account op elk moment zelf verwijderen.</p>
+            <ul class="ticks"><li>Duidelijke <a href="legal.html#rules">huisregels</a></li><li><a href="legal.html#privacy">Privacybeleid</a> in gewone taal</li><li>Meld berichten en personen</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel shield"><svg viewBox="0 0 24 24" fill="none" stroke="url(#gs)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7bff"/><stop offset=".6" stop-color="#ff62d3"/><stop offset="1" stop-color="#ffc857"/></linearGradient></defs><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== downloaden ===== -->
+    <section id="download" class="sec dl">
+      <div class="wrap">
+        <header class="sec-h reveal"><h2>Download Infinitum</h2><p>Kies hoe je Infinitum wilt gebruiken. Je account en je vrienden zijn overal hetzelfde.</p></header>
+        <div class="dl-grid reveal">
+          <div class="dl-card panel" data-os="windows">
+            <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.6l8-1.1v7H3zM12 4.4L21 3v8.5h-9zM3 12.5h8v7l-8-1.1zM12 12.5h9V21l-9-1.3z"/></svg></div>
+            <h3>Windows</h3><p>Voor Windows 10 en 11.</p>
+            <a class="glow wide" id="dlWin" href="#download" aria-disabled="true">Binnenkort beschikbaar</a>
+            <button type="button" class="dl-alt" id="altWin" hidden></button>
+          </div>
+          <div class="dl-card panel" data-os="mac">
+            <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></div>
+            <h3>macOS</h3><p>Voor Mac met Apple Silicon of Intel.</p>
+            <a class="glow wide" id="dlMac" href="#download" aria-disabled="true">Binnenkort beschikbaar</a>
+            <button type="button" class="dl-alt" id="altMac" hidden></button>
+          </div>
+          <div class="dl-card panel feature" data-os="web">
+            <div class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
+            <h3>Webapp</h3><p>Voor je browser, telefoon, tablet, Chromebook en alles daartussen. Zonder installatie.</p>
+            <a class="glow wide" href="web">Open de webapp</a>
+          </div>
+        </div>
+        <p class="dl-ver" id="dlVer" hidden></p>
+
+        <div class="how reveal">
+          <h3>Zo installeer je Infinitum</h3>
+          <div class="tabs" id="howTabs" role="tablist" aria-label="Kies je apparaat"></div>
+          <div class="how-body panel" id="howBody" role="tabpanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== changelog ===== -->
+    <section id="changelog" class="sec">
+      <div class="wrap narrow">
+        <header class="sec-h reveal"><h2>Changelog</h2><p>Wat is er nieuw in Infinitum?</p></header>
+        <ol class="clog" id="clog"></ol>
+      </div>
+    </section>
+
+    <!-- ===== support ===== -->
+    <section id="support" class="sec">
+      <div class="wrap narrow">
+        <header class="sec-h reveal"><h2>Hulp nodig?</h2><p>Hieronder staan de meest gestelde vragen. Staat jouw vraag er niet bij, dan helpen we je graag.</p></header>
+        <div class="faq reveal" id="faq">
+          <details><summary>Hoe maak ik een account?</summary><p>Open de <a href="web">webapp</a> of de desktopapp, kies “Account maken” en vul een gebruikersnaam, e-mailadres en wachtwoord in. Je kunt ook doorgaan met Google.</p></details>
+          <details><summary>Ik ben mijn wachtwoord vergeten</summary><p>Kies op het inlogscherm “Account of wachtwoord vergeten?”. Je krijgt dan een e-mail om een nieuw wachtwoord te kiezen. Check ook je spam.</p></details>
+          <details><summary>Werkt Infinitum op mijn telefoon?</summary><p>Ja. Open <a href="web">infinitum</a> in Chrome (Android) of Safari (iPhone en iPad) en zet de webapp op je beginscherm. Zie “Zo installeer je Infinitum” hierboven.</p></details>
+          <details><summary>Hoe krijg ik meldingen?</summary><p>Ga in Infinitum naar Instellingen en zet bij “App &amp; pushmeldingen” de pushmeldingen aan. Op iPhone werkt dit alleen als je de app eerst op je beginscherm hebt gezet (iOS 16.4 of nieuwer).</p></details>
+          <details><summary>Kost Infinitum geld?</summary><p>Je kunt Infinitum gratis gebruiken. Met Infinitum+ en Prime krijg je extra functies, zoals een eigen profielbanner. Die vraag je aan in de app.</p></details>
+          <details><summary>Ik wil mijn account verwijderen</summary><p>Dat kan zelf: Instellingen, Account, Account verwijderen. Het verwijderen is definitief.</p></details>
+        </div>
+        <div class="help panel reveal">
+          <div><h3>Er niet uitgekomen?</h3><p>Open een supportticket. Je komt meteen in de officiële Infinitum-server uit, waar je je vraag stelt. Alleen jij en ons team zien je ticket, en een moderator helpt je verder.</p></div>
+          <a class="glow sup-btn" href="web#support" id="supportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/></svg>Open een ticket</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== slot ===== -->
+    <section class="cta">
+      <div class="wrap cta-in reveal">
+        <h2>Klaar om te beginnen?</h2>
+        <p>Maak een account en ontmoet je vrienden op Infinitum.</p>
+        <div class="hero-cta c"><a class="glow big" href="web">Open Infinitum</a><a class="ghost big" href="#download">Alle downloads</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-brand"><img src="assets/infinitum-logo.svg" alt="Infinitum"><p>Praat, deel en lach samen.</p></div>
+      <div class="foot-col"><h4>Product</h4><a href="#download">Downloaden</a><a href="web">Webapp</a><a href="#changelog">Changelog</a><a href="handleiding.html">Handleiding</a></div>
+      <div class="foot-col"><h4>Support</h4><a href="web#support">Ticket openen</a><a href="#support">Veelgestelde vragen</a><a href="#download">Hoe installeer je het?</a><a href="handleiding.html#extensie">Handleiding extensie</a><a href="web">Hulp in #support</a></div>
+      <div class="foot-col"><h4>Juridisch</h4><a href="legal.html#terms">Algemene voorwaarden</a><a href="legal.html#privacy">Privacybeleid</a><a href="legal.html#rules">Huisregels</a></div>
+    </div>
+    <div class="wrap foot-bot"><span>© <span id="yr">2026</span> Infinitum</span><span class="muted">Deze website gebruikt geen tracking- of advertentiecookies.</span></div>
+  </footer>
+</body>
+</html>

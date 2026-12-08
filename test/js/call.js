@@ -1,0 +1,1044 @@
+/* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
+   Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
+   nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
+   TURN-server van Cloudflare; ook die bewaart niets en stuurt het alleen door.
+
+   Firestore (gratis plan, zo zuinig mogelijk):
+   - calls/{uid van de beller}   { caller, callee, callerName, chatId, status, createdAt, offer{type,sdp}, answer{type,sdp} }
+     Maximaal 1 document per beller, dat bij elke nieuwe oproep wordt overschreven en na afloop door de beller wordt gewist.
+     status: 'ringing' -> 'accepted' | 'declined' | 'busy' -> 'ended'.  Geen losse ICE-berichten: we wachten tot het toestel zijn
+     verbindingsgegevens verzameld heeft en sturen die in één keer mee (offer en answer), dus per oproep maar 2 à 3 schrijfacties.
+   - config/features.calls = false zet bellen voor iedereen uit (noodschakelaar, net als typingIndicators).
+   Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
+import { db } from './firebase.js?v=1.0.19';
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
+import { createPip } from './pip.js?v=1.2.20';
+import { dockSet } from './dock.js?v=2.0.8';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
+import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
+import { guardShare } from './echo-guard.js?v=1.3.4';
+import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
+import {
+  collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
+} from './db.js?v=1.0.19';
+
+const RING_MS = 45000;          // zo lang gaat het over voordat het "geen gehoor" is
+const STALE_MS = 90000;         // een oproep die ouder is dan dit negeren we (kan ook door een afwijkende klok komen)
+const GATHER_MS = 3500;         // zonder TURN: maximaal zo lang wachten op de verbindingsgegevens van dit toestel
+const GATHER_MAX_MS = 6000;     // pb31: met TURN wachten we (tot hier) op een relay-kandidaat, anders mist het aanbod de route via de server
+const GATHER_QUIET_MS = 400;    // pb74: zijn de nodige routes er en komt er zo lang niets nieuws bij, dan sturen we meteen (niet meer altijd 3,5 s wachten)
+const LOST_MS = 15000;          // verbinding weg zonder herstelmogelijkheid (Firestore): zo lang wachten of hij vanzelf terugkomt (was 9 s)
+const LOST_MAX_MS = 45000;      // pb74: verbinding weg met herstel (PocketBase): zo lang blijven we proberen voordat we ophangen
+const RESTART_AFTER_MS = 3000;  // pb74: zo lang "onderbroken" voordat de beller de verbinding opnieuw opbouwt (bij "mislukt" meteen)
+const RESTART_EVERY_MS = 7000;  // pb74: lukt het niet, dan zo vaak opnieuw proberen
+const ICE_CACHE_MS = 20 * 60000;   // pb74: TURN-gegevens zo lang bewaren (ze zijn uren geldig): scheelt bij elke oproep een aanvraag bij de Worker
+const STAY_MS = 5 * 60000;      // pb135: zo lang blijf je alleen in een gesprek als de ander ophing (die kan in die tijd terugkomen)
+const REJOIN_MS = 25000;        // pb135: zo lang mag terugkomen duren voordat we het opgeven
+const FALLBACK_ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];   // gratis STUN; zonder TURN kan het op sommige netwerken niet lukken
+
+const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  phone: svg('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'),
+  hang: svg('<g transform="rotate(135 12 12)"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></g>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  screen: svg('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+  tune: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  speakerOff: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>'),
+  expand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
+  pip: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>'),
+  pipBack: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M14 10l-4 4M10 10v4h4"/>'),
+  win: svg('<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M14 3h7v7M21 3l-9 9"/>'),
+  speaker: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
+  micOff: svg('<path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.300M5 11a7 7 0 0 0 11.500 5.300M19 11a7 7 0 0 1-.6 2.800M12 18v3"/>')
+};
+
+export function createCalls(X) {
+  /* X: { h, $, S, avatar, toast, auth, tierAtLeast, askUpgrade, pushPing, isDnd, isBlocked, fbErr } */
+  const { h, $, S } = X;
+  const state = { enabled: true, started: false, c: null, unsubIn: null, incoming: new Map() };
+  let card = null, ringTimer = 0, tone = null;
+  const pip = createPip();
+  let mini = null;   // v1.2.3: kleine kaart op de pagina terwijl het gesprek in het losse venster staat
+  let cardPos = loadCardPos();   // { x, y } in px (links/boven), bewaard op dit toestel
+
+  /* ---------- geluidjes (zelf gemaakt met WebAudio, geen bestanden nodig) ---------- */
+  function startTone(kind) {
+    stopTone();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = new AC(); ctx.resume?.().catch(() => {});
+      const beep = () => {
+        const t = ctx.currentTime;
+        const notes = kind === 'in' ? [[523, 0], [659, .28]] : [[425, 0]];   // beller hoort een rustige toon, ontvanger een belletje
+        for (const [f, d] of notes) {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+          g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.18, t + d + .03); g.gain.linearRampToValueAtTime(0, t + d + (kind === 'in' ? .26 : 1.0));
+          o.start(t + d); o.stop(t + d + (kind === 'in' ? .3 : 1.05));
+        }
+        if (kind === 'in') try { navigator.vibrate?.([250, 120, 250]); } catch {}
+      };
+      beep();
+      tone = { ctx, iv: setInterval(beep, kind === 'in' ? 1800 : 3000) };
+    } catch { tone = null; }
+  }
+  function stopTone() {
+    if (!tone) return;
+    clearInterval(tone.iv); try { tone.ctx.close(); } catch {}
+    tone = null; try { navigator.vibrate?.(0); } catch {}
+  }
+
+  /* ---------- ICE (STUN/TURN) ophalen bij de Worker ---------- */
+  let iceCache = null, icePending = null;   // pb74: { list, at }: de laatste goede TURN-gegevens
+  async function iceServers(callId) {
+    const base = X.workerUrl();
+    if (!base) return { list: FALLBACK_ICE, relay: false };
+    if (iceCache && Date.now() - iceCache.at < ICE_CACHE_MS) return { list: iceCache.list, relay: true };
+    if (!callId && icePending) return icePending;   // al onderweg (vooraf opgehaald): daarop wachten in plaats van nog een aanvraag
+    const p = fetchIce(base, callId);
+    if (!callId) { icePending = p; p.finally(() => { if (icePending === p) icePending = null; }); }
+    return p;
+  }
+  async function fetchIce(base, callId) {
+    try {
+      const idt = await X.auth.currentUser.getIdToken();
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch(base + '/turn' + (callId ? '?call=' + encodeURIComponent(callId) : ''), {
+        method: 'POST', headers: { Authorization: 'Bearer ' + idt, 'Content-Type': 'application/json' }, body: '{}', signal: ctl.signal
+      });
+      clearTimeout(to);
+      const j = await r.json().catch(() => null);
+      const list = j && j.ok && Array.isArray(j.iceServers) && j.iceServers.length ? j.iceServers : null;
+      if (list) { iceCache = { list, at: Date.now() }; return { list, relay: true }; }
+      console.warn('Geen TURN-gegevens van de Worker:', j && j.reason);
+    } catch (e) { console.warn('TURN ophalen mislukt:', e); }
+    return { list: FALLBACK_ICE, relay: false };
+  }
+
+  // Wachten tot de verbindingsgegevens van dit toestel klaar genoeg zijn (we sturen ze in één keer, zie boven).
+  // pb74: niet meer altijd 3,5 s wachten. Klaar zodra: alles verzameld is, of de nodige routes er zijn (met TURN: een relay-route; zonder: een route via STUN)
+  // en er GATHER_QUIET_MS niets nieuws bijkwam. Hooguit GATHER_MAX_MS (met TURN) of GATHER_MS (zonder).
+  const gathered = (pc, wantRelay) => new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t0 = Date.now(); let iv = 0, lastN = -1, lastAt = t0;
+    const done = () => { clearInterval(iv); pc.removeEventListener('icegatheringstatechange', on); res(); };
+    const on = () => { if (pc.iceGatheringState === 'complete') done(); };
+    iv = setInterval(() => {
+      const now = Date.now(), el = now - t0, sdp = (pc.localDescription && pc.localDescription.sdp) || '';
+      const n = (sdp.match(/a=candidate:/g) || []).length;
+      if (n !== lastN) { lastN = n; lastAt = now; }
+      const enough = wantRelay ? / typ relay/.test(sdp) : / typ srflx/.test(sdp);
+      if (pc.iceGatheringState === 'complete' || (enough && now - lastAt >= GATHER_QUIET_MS) || el >= (wantRelay ? GATHER_MAX_MS : GATHER_MS)) done();
+    }, 100);
+    pc.addEventListener('icegatheringstatechange', on);
+  });
+
+  // v0.28: de microfoon komt uit audio-fx.js (ruisonderdrukking, gevoeligheid, volume; instelbaar bij Instellingen -> Spraak & geluid)
+  async function mic(c) {
+    const fx = await openMic();
+    c.fx = fx;
+    if (fx.note) X.toast(fx.note);
+    fx.silent.then((s) => { if (s && c.fx === fx && !fx.stopped) X.toast(micHelp('silent')); });   // v1.3.4: er komt niets uit de microfoon
+    return fx.stream;
+  }
+
+  function makePc(c, list, offerer = c.role === 'caller') {   // pb135: bij terugkomen doet wie terugkomt het aanbod (ook als dat de ontvanger is)
+    const pc = new RTCPeerConnection({ iceServers: list, bundlePolicy: 'max-bundle' });
+    c.pc = pc;
+    for (const t of c.stream.getTracks()) pc.addTrack(t, c.stream);
+    watchSelf(c);   // v1.2.3
+    // Scherm delen zonder opnieuw te onderhandelen: er is vanaf het begin een (lege) videoverbinding, en het scherm wordt er later
+    // alleen ingezet (replaceTrack). Een vast datakanaal (id 0, aan beide kanten hetzelfde) meldt of de ander deelt.
+    if (offerer) {   // de opnemer gebruikt de verbindingen uit de oproep (zie accept)
+      c.vsender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+      c.asender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;   // tweede audiospoor: alleen het geluid van het gedeelde scherm (v0.29, net als in spraakkanalen)
+    }
+    try {
+      const dc = pc.createDataChannel('ctl', { negotiated: true, id: 0 });
+      c.dc = dc;
+      dc.onopen = () => { if (c.sharing) try { dc.send('share:1'); } catch {} };
+      dc.onmessage = (ev) => { if (c === state.c) setRemoteShare(c, ev.data === 'share:1'); };
+    } catch {}
+    // v0.33: een tweede vast datakanaal (id 1) meldt welke kwaliteitsmodus de ander gebruikt. Bewust apart van kanaal 0: oudere versies
+    // kennen kanaal 1 niet (er komt dan gewoon niets binnen en dus ook geen label) en raken niet in de war van extra berichten.
+    try {
+      const mdc = pc.createDataChannel('mode', { negotiated: true, id: 1 });
+      c.mdc = mdc;
+      mdc.onopen = () => sendMode(c);
+      mdc.onmessage = (ev) => { if (c === state.c) setRemoteMode(c, ev.data); };
+    } catch {}
+    pc.ontrack = (ev) => {
+      if (ev.track.kind === 'video') { c.video.srcObject = new MediaStream([ev.track]); c.video.play().catch(() => {}); return; }
+      // het tweede audiospoor is het geluid van het gedeelde scherm, het eerste is de microfoon
+      if (ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio').indexOf(ev.transceiver) === 1) {
+        const sms = new MediaStream([ev.track]);
+        if (!c.saudio) { c.saudio = h('audio', { autoplay: true, playsinline: true }); document.body.append(c.saudio); }
+        c.saudio.srcObject = sms; c.saudio.play().catch(() => {});
+        c.svol?.destroy(); c.svol = attachVolume(c.saudio, 's:' + c.peer.uid, sms);   // volume van de stream apart (v0.29)
+        shareAudio(c);
+        return;
+      }
+      const ms = ev.streams[0] || new MediaStream([ev.track]);
+      c.audio.srcObject = ms;
+      c.audio.play().catch(() => {});
+      c.vol?.destroy(); c.vol = attachVolume(c.audio, c.peer.uid, ms);   // volume van de ander (v0.23)
+      watchSpeaking(c, ms);   // groen randje om de avatar als de ander praat
+    };
+    pc.onconnectionstatechange = () => {
+      if (c !== state.c || c.pc !== pc || c.alone) return;
+      const s = pc.connectionState;
+      if (s === 'connected') {
+        clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
+        if (!c.t0) c.t0 = Date.now();
+        if (!c.tick) c.tick = setInterval(paintTime, 1000);   // pb135: na terugkomen loopt de tijd door vanaf het begin van het gesprek
+        else if (c.status === 'lost') console.info('[Infinitum] bellen: verbinding hersteld');
+        setStatus('connected');
+      } else if (s === 'disconnected' || s === 'failed') lost(c, s);
+    };
+    return pc;
+  }
+
+  /* ---------- pb74: verbinding kwijt? herstellen in plaats van ophangen ----------
+     Een verbinding valt vaak even weg: wifi die wisselt, van wifi naar 4G, een laptop die even slaapt. Vroeger hingen we na 9 s op, en bij "mislukt" meteen.
+     Nu bouwt de BELLER de verbinding opnieuw op (ICE-herstart): een nieuw aanbod met nieuwe routes, via de server (POST /api/call-ice, alleen PocketBase),
+     en de ontvanger antwoordt op dezelfde manier. Het gesprek zelf (geluid, scherm delen, datakanalen) blijft gewoon staan.
+     Alleen de beller start een herstel; zo kunnen de twee kanten nooit tegelijk een aanbod doen. Lukt het binnen LOST_MAX_MS niet, dan hangen we op.
+     Zonder PocketBase (Firestore) kan dit niet (de regels laten geen extra gegevens toe): dan wachten we LOST_MS of hij vanzelf terugkomt. */
+  const ufragOf = (sdp) => (/a=ice-ufrag:(\S+)/.exec(sdp || '') || [])[1] || '';   // hoort bij precies één gesprek: zo herkennen we oude herstelgegevens van een vorig gesprek
+  const canRestart = (c) => BACKEND === 'pocketbase' && !!c.k && !!c.t0;   // alleen een gesprek dat al eens verbonden was
+  function lost(c, s) {
+    if (!canRestart(c)) {
+      if (s === 'failed') return over(c, c.t0 ? 'De verbinding is verbroken.' : c.relay ? 'De verbinding is mislukt.' : 'De verbinding is mislukt. Waarschijnlijk staat de TURN-server nog niet goed ingesteld (zie README).');
+      setStatus('lost');
+      if (!c.lostAt) { c.lostAt = Date.now(); clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc.connectionState !== 'connected') over(c, 'De verbinding is verbroken.'); }, LOST_MS); }
+      return;
+    }
+    setStatus('lost');
+    if (!c.lostAt) {
+      c.lostAt = Date.now();
+      console.info('[Infinitum] bellen: verbinding ' + (s === 'failed' ? 'mislukt' : 'onderbroken') + ', herstellen…');
+      // pb135: lukt herstellen niet, dan telt de ander als opgehangen en blijf jij (5 minuten) in het gesprek; de ander kan terugkomen
+      clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc && c.pc.connectionState !== 'connected' && !c.alone) giveUp(c); }, LOST_MAX_MS);
+      clearInterval(c.pollT); c.pollT = setInterval(() => recheck(c), 3000);   // vangnet: de realtime-verbinding kan door dezelfde storing even weg zijn
+    }
+    if (c.role === 'caller' && !c.restarting) { clearTimeout(c.rT); c.rT = setTimeout(() => iceRestart(c), s === 'failed' ? 0 : RESTART_AFTER_MS); }
+  }
+  async function iceRestart(c) {
+    if (c !== state.c || c.role !== 'caller' || c.restarting || c.pc.connectionState === 'connected') return;
+    c.restarting = true;
+    const pc = c.pc, n = (c.iceN || 0) + 1; c.iceN = n;
+    try {
+      if (pc.signalingState !== 'stable') { try { await pc.setLocalDescription({ type: 'rollback' }); } catch {} }   // een vorige poging kreeg geen antwoord
+      await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
+      await gathered(pc, c.relay);
+      if (c !== state.c || c.iceN !== n) return;
+      await pbCall('/api/call-ice', { id: c.id, k: c.k, n, kind: 'offer', sdp: pc.localDescription.sdp });
+      console.info('[Infinitum] bellen: nieuw aanbod verstuurd (herstelpoging ' + n + ')');
+    } catch (e) { console.warn('[Infinitum] bellen: herstelpoging ' + n + ' mislukt:', e && e.message || e); }
+    finally { c.restarting = false; }
+    if (c === state.c && c.pc.connectionState !== 'connected') { clearTimeout(c.rT); c.rT = setTimeout(() => iceRestart(c), RESTART_EVERY_MS); }
+  }
+  // de ontvanger: een nieuw aanbod van de beller beantwoorden
+  async function answerRestart(c, ice) {
+    if (c.answering) { c.pendingIce = ice; return; }
+    c.answering = true; c.iceN = ice.n;
+    try {
+      const pc = c.pc;
+      await pc.setRemoteDescription({ type: 'offer', sdp: ice.offer.sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc, c.relay);
+      if (c !== state.c) return;
+      await pbCall('/api/call-ice', { id: c.id, k: c.k, n: ice.n, kind: 'answer', sdp: pc.localDescription.sdp });
+      console.info('[Infinitum] bellen: herstelpoging ' + ice.n + ' beantwoord');
+    } catch (e) { console.warn('[Infinitum] bellen: herstel beantwoorden mislukt:', e && e.message || e); c.iceN = ice.n - 1; }   // de volgende melding (of het vangnet) probeert het opnieuw
+    finally { c.answering = false; }
+    const p = c.pendingIce; c.pendingIce = null;
+    if (p && c === state.c && p.n > c.iceN) answerRestart(c, p);
+  }
+  // herstelgegevens in het oproepdocument verwerken (beide kanten; via realtime of via het vangnet)
+  async function onIce(c, ice) {
+    if (!ice || typeof ice !== 'object' || ice.k !== c.k || !c.pc || typeof ice.n !== 'number') return;
+    if (c.role === 'callee') { if (ice.offer && ice.offer.sdp && ice.n > (c.iceN || 0)) answerRestart(c, ice); return; }
+    if (ice.answer && ice.answer.sdp && ice.n === c.iceN && c.appliedN !== ice.n && c.pc.signalingState === 'have-local-offer') {
+      c.appliedN = ice.n;
+      try { await c.pc.setRemoteDescription({ type: 'answer', sdp: ice.answer.sdp }); console.info('[Infinitum] bellen: antwoord op herstelpoging ' + ice.n + ' ontvangen'); }
+      catch (e) { console.warn('[Infinitum] bellen: antwoord op herstel kon niet worden gebruikt:', e && e.message || e); }
+    }
+  }
+  async function recheck(c) {   // vangnet: zelf het oproepdocument ophalen zolang de verbinding weg is
+    if (c !== state.c) return clearInterval(c.pollT);
+    try { const s = await getDoc(doc(db, 'calls', c.id)); if (c !== state.c) return; const d = s.data(); if (!d) return over(c, 'Het gesprek is beëindigd.'); if (d.status === 'ended') return over(c, 'Het gesprek is beëindigd.'); onDoc(c, d); } catch {}
+  }
+  async function giveUp(c) {
+    try { await pbCall('/api/call-leave', { id: c.id, gone: true }); } catch { if (c === state.c) over(c, 'De verbinding is verbroken en kon niet worden hersteld.'); return; }
+    if (c !== state.c) return;
+    try { const d = (await getDoc(doc(db, 'calls', c.id))).data(); if (c === state.c && d) onDoc(c, d); } catch {}
+  }
+
+  /* ---------- pb135: bellen zoals Discord (alleen PocketBase) ----------
+     Hangt een van de twee op, dan blijft de ander in het gesprek (status 'alone') en kan wie ophing binnen 5 minuten terugkomen via
+     "Deelnemen" in de chat (of de belknop). De server houdt bij wie er weg is (calls.left/leftAt) en geeft het aanbod en antwoord van het
+     terugkomen door (calls.rejoin: POST /api/call-rejoin en /api/call-rejoin-answer). Na 5 minuten alleen hangt de app op (en anders de server). */
+  const PB = BACKEND === 'pocketbase';
+  // wijzigingen in het oproepdocument zodra het gesprek loopt (beide kanten)
+  function onDoc(c, d) {
+    if (c !== state.c) return;
+    if (!d || d.status === 'ended') return over(c, 'Het gesprek is beëindigd.');
+    if (!PB) return onIce(c, d.ice);
+    if (d.status !== 'accepted') return;
+    const me = S.me?.uid, peer = c.peer.uid, r = d.rejoin;
+    if (c.t0 && Number(d.t0) > 0) c.t0 = Number(d.t0);   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
+    if (c.rejoining) {   // wij komen terug: wachten op het antwoord van wie bleef
+      if (d.left !== me && d.left) return finish('Het gesprek is beëindigd.');
+      if (r && r.from === me && r.n === c.rjN && r.answer && r.answer.sdp && c.pc && c.pc.signalingState === 'have-local-offer') {
+        c.rejoining = false;
+        c.pc.setRemoteDescription({ type: 'answer', sdp: r.answer.sdp }).catch(e => { if (c === state.c) leaveNow(c, 'Terugkomen is niet gelukt: ' + (e.message || e)); });
+      }
+      return;
+    }
+    if (d.left === me) return finish(c.lostAt ? 'De verbinding is verbroken. Je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.' : 'Je hebt het gesprek op een ander apparaat verlaten.');
+    if (d.left === peer) {
+      if (!c.alone) goAlone(c, d);
+      if (r && r.from === peer && r.offer && r.offer.sdp && !r.answer && r.n > (c.rjN || 0)) answerRejoin(c, r);
+      return;
+    }
+    onIce(c, d.ice);
+  }
+  // de ander hing op: jij blijft nog even, zonder verbinding
+  function goAlone(c, d) {
+    c.alone = true;
+    clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
+    // v2.0.3 pb145: je blijft je scherm delen als de ander ophangt; komt die terug, dan ziet die het meteen weer (zie reattachShare)
+    try { c.pc?.close(); } catch {}
+    c.pc = null; c.dc = null; c.mdc = null;
+    stopSpeaking(c);
+    try { c.audio.srcObject = null; if (c.saudio) c.saudio.srcObject = null; } catch {}
+    setRemoteShare(c, false);
+    try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
+    c.leftAt = Number(d.leftAt) || Date.now();
+    clearTimeout(c.aloneT);
+    c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
+    setStatus('alone'); paintCard();
+    X.toast(`${c.peer.name} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: ${c.peer.name} kan terugkomen.`);
+  }
+  // de transceivers van een aanbod overnemen (zoals bij opnemen)
+  function asAnswerer(c, pc) {
+    const vt = pc.getTransceivers().find(t => t.receiver.track.kind === 'video');
+    if (vt) { vt.direction = 'sendrecv'; c.vsender = vt.sender; }
+    else c.vsender = null;
+    const at = pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio')[1];
+    if (at) { at.direction = 'sendrecv'; c.asender = at.sender; }
+  }
+  // v2.0.3 pb145: deelde je je scherm terwijl je alleen was, dan gaat het beeld (en geluid) mee in de nieuwe verbinding
+  async function reattachShare(c) {
+    if (!c.sharing || !c.screen) return;
+    if (!c.vsender) { stopShare(); return; }
+    const tr = c.screen.getVideoTracks()[0], at = c.screen.getAudioTracks()[0];
+    try { await c.vsender.replaceTrack(tr || null); await tuneSender(c.vsender, c.shareMode || 'sharp', 1); } catch {}
+    if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
+  }
+  // wie bleef: het aanbod van wie terugkomt beantwoorden
+  async function answerRejoin(c, r) {
+    if (c.rjBusy) return;
+    c.rjBusy = true; c.rjN = r.n;
+    try {
+      const ice = await iceServers(c.id); c.relay = ice.relay;
+      if (c !== state.c || !c.alone) return;
+      const pc = makePc(c, ice.list, false);
+      await pc.setRemoteDescription({ type: 'offer', sdp: r.offer.sdp });
+      asAnswerer(c, pc);
+      await reattachShare(c);
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc, c.relay);
+      if (c !== state.c || c.pc !== pc) return;
+      await pbCall('/api/call-rejoin-answer', { id: c.id, n: r.n, sdp: pc.localDescription.sdp });
+      if (c !== state.c || c.pc !== pc) return;
+      c.k = ufragOf(r.offer.sdp); c.iceN = 0; c.appliedN = 0;   // herstellen (ICE-herstart) hoort nu bij deze nieuwe verbinding
+      c.alone = false; clearTimeout(c.aloneT);
+      setStatus('connecting'); paintCard();
+      X.toast(`${c.peer.name} is terug in het gesprek.`);
+      // komt de verbinding niet tot stand, dan telt de ander weer als weg (jij blijft)
+      clearTimeout(c.rjT); c.rjT = setTimeout(() => { if (c === state.c && c.pc === pc && pc.connectionState !== 'connected' && !c.alone) giveUp(c); }, REJOIN_MS);
+    } catch (e) {
+      console.warn('[Infinitum] bellen: terugkomen beantwoorden mislukt:', e && e.message || e);
+      if (c === state.c && c.alone) { try { c.pc?.close(); } catch {} c.pc = null; }
+    } finally { c.rjBusy = false; }
+  }
+  // ophangen terwijl je terugkwam (of het lukte niet): weer als "weg" tellen bij de server
+  function leaveNow(c, msg) { pbCall('/api/call-leave', { id: c.id }).catch(() => {}); finish(msg); }
+  // jij komt terug in een gesprek dat je verliet (via Deelnemen in de chat of de belknop)
+  async function rejoin(id, peerName) {
+    if (!PB || !id) return;
+    if (state.c) {
+      if (state.c.id === id) return X.toast('Je zit al in dit gesprek.');
+      return X.toast('Je zit al in een gesprek.');
+    }
+    if (X.inVoice?.()) return X.toast('Verlaat eerst het spraakkanaal waar je in zit.');
+    if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
+    const me = S.me?.uid; if (!me) return;
+    let d = null;
+    try { d = (await getDoc(doc(db, 'calls', id))).data(); } catch {}
+    if (state.c) return;
+    if (!d || d.status !== 'accepted' || !d.left || Date.now() - (Number(d.leftAt) || 0) > STAY_MS) return X.toast('Dit gesprek is al afgelopen.');
+    if (d.left !== me) return X.toast('Je zit al in dit gesprek (op een ander apparaat).');
+    const role = d.caller === me ? 'caller' : 'callee', peerUid = role === 'caller' ? d.callee : d.caller;
+    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
+    document.body.append(c.audio);
+    paintCard();
+    try {
+      const icep = iceServers(id); icep.catch(() => {});
+      c.stream = await mic(c);
+      if (state.c !== c) return drop(c);
+      const ice = await icep; c.relay = ice.relay;
+      if (state.c !== c) return drop(c);
+      const pc = makePc(c, ice.list, true);
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc, c.relay);
+      if (state.c !== c) return drop(c);
+      c.k = ufragOf(pc.localDescription.sdp);
+      c.rjN = ((d.rejoin && d.rejoin.from === me && Number(d.rejoin.n)) || 0) + 1;
+      c.unsub = onSnapshot(doc(db, 'calls', id), s => onDoc(c, s.data()), () => {});
+      await pbCall('/api/call-rejoin', { id, n: c.rjN, sdp: pc.localDescription.sdp });
+      if (state.c !== c) return;
+      c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, `Terugkomen is niet gelukt: ${c.peer.name} reageert niet. Probeer het zo nog eens.`); }, REJOIN_MS);
+      c.audio.play().catch(() => {});
+      try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
+    } catch (e) {
+      if (state.c === c) finish((e && e.message) || 'Terugkomen is niet gelukt.');
+    }
+  }
+  // de belknop: kun je nog terug in een gesprek met deze persoon, dan kom je terug in plaats van opnieuw te bellen
+  async function joinableWith(peerUid) {
+    if (!PB || !S.me) return '';
+    const me = S.me.uid;
+    for (const id of [me, peerUid]) {
+      try {
+        const d = (await getDoc(doc(db, 'calls', id))).data();
+        if (d && d.status === 'accepted' && d.left === me && (d.caller === peerUid || d.callee === peerUid) && Date.now() - (Number(d.leftAt) || 0) < STAY_MS) return id;
+      } catch {}
+    }
+    return '';
+  }
+
+  /* ---------- scherm delen ---------- */
+  const canShare = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  function setRemoteShare(c, on) {
+    c.remoteSharing = !!on;
+    if (!on) setRemoteMode(c, '');
+    c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
+    shareAudio(c);
+    if (!on) { exitFs(c.fsBox); c.pipFs = false; }
+    if (!on) { try { c.video.pause(); } catch {} }
+    else c.video.play().catch(() => {});
+    card?.classList.toggle('has-video', c.remoteSharing);
+    if (pip.active() || card?._kind === 'inline') paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling (pb144: ook in de chat)
+  }
+  // v0.33: de modus van de ander (zie kanaal 1 hierboven); het label wordt ter plekke bijgewerkt, het beeld loopt door
+  const remoteModeOf = (c) => (c.remoteSharing && (c.remoteMode === 'sharp' || c.remoteMode === 'smooth') ? c.remoteMode : '');
+  function setRemoteMode(c, v) {
+    c.remoteMode = v === 'sharp' || v === 'smooth' ? v : '';
+    const m = remoteModeOf(c);
+    applyModeBadge(c.fsBox, m); applyModeBadge(card?.querySelector('.call-vid'), m);
+  }
+  // meldt wat MIJN verzender nu echt gebruikt (leeg = niet delen of niet te zien)
+  function sendMode(c) {
+    try {
+      if (c.mdc?.readyState !== 'open') return;
+      const m = c.sharing && c.screen ? readActiveMode(c.screen.getVideoTracks()[0], [c.vsender]) : '';
+      c.mdc.send(m || 'none');
+    } catch {}
+  }
+  // v0.29: streamgeluid staat standaard uit, jij zet het aan (zelfde als in spraakkanalen)
+  function shareAudio(c) {
+    const off = !(c.sOn && c.remoteSharing);
+    try { if (c.svol) c.svol.mute(off); else if (c.saudio) c.saudio.muted = off; } catch {}
+  }
+  async function startShare(doc) {
+    const c = state.c; if (!c || c.status !== 'connected' || c.sharing) return;
+    if (!c.vsender) return X.toast('Scherm delen kan niet in dit gesprek. Bel opnieuw.');
+    const mode = await askShareMode(doc); if (!mode || state.c !== c || c.sharing) return;
+    let ms;
+    try {
+      const vid = { frameRate: profile(mode).fps };
+      try {
+        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true }, systemAudio: 'include' });
+      } catch (e1) {
+        if (e1 && (e1.name === 'NotAllowedError' || e1.name === 'AbortError')) throw e1;
+        ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: false });   // deze browser kent geen geluid bij scherm delen
+      }
+    } catch (e) {
+      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Scherm delen is niet gelukt.');
+      return;
+    }
+    ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
+    if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
+    const tr = ms.getVideoTracks()[0];
+    try { tr.contentHint = profile(mode).hint; } catch {}
+    try {
+      await c.vsender.replaceTrack(tr);
+      await tuneSender(c.vsender, mode, 1);
+    } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast('Scherm delen is niet gelukt.'); }
+    const at = ms.getAudioTracks()[0];
+    if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
+    if (!at) X.toast(noAudioNote());
+    else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
+    c.screen = ms; c.sharing = true; c.shareMode = mode;
+    tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
+    try { c.dc?.readyState === 'open' && c.dc.send('share:1'); } catch {}
+    sendMode(c);
+    paintCard();
+  }
+  // v0.32: je stream beheren terwijl je deelt (kwaliteit of bron), zonder stoppen, zonder nieuwe verbinding en zonder de kaart opnieuw te tekenen
+  async function changeShareQuality(doc) {
+    const c = state.c; if (!c || !c.sharing || !c.screen) return;
+    const res = await askShareMode(doc, c.screen.getVideoTracks()[0]);
+    if (!res || state.c !== c || !c.sharing || !c.screen) return;
+    if (res === 'source') return switchSource(c);
+    if (res === c.shareMode) return;
+    c.shareMode = res;
+    const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
+    await retuneLive(tr, [c.vsender], res, 1);
+    sendMode(c);   // v0.33
+    X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
+  }
+  // andere bron via replaceTrack op dezelfde verbinding: de ander ziet het nieuwe beeld meteen; annuleren laat de oude bron doorlopen
+  async function switchSource(c) {
+    let ms;
+    try { ms = await captureScreen(c.shareMode || 'sharp'); }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Andere bron kiezen is niet gelukt.'); return; }
+    ms = await guardShare(ms);
+    if (state.c !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
+    const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
+    try { tr.contentHint = profile(mode).hint; } catch {}
+    try { await c.vsender.replaceTrack(tr); } catch { ms.getTracks().forEach(t => t.stop()); return X.toast('Andere bron kiezen is niet gelukt.'); }
+    try { await c.asender?.replaceTrack(at || null); } catch {}
+    c.screen = ms;
+    tr.onended = () => { if (c === state.c && c.screen === ms) stopShare(); };
+    old.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch {} });
+    const t = describeSource(tr).text;
+    for (const el of [document, pip.doc()].filter(Boolean).flatMap(d => [...d.querySelectorAll('.call-card .shq-b, .call-big .shq-b')])) el.title = 'Stream beheren (nu: ' + t + ')';
+    tuneSender(c.vsender, mode, 1).then(() => { if (c === state.c && c.sharing) sendMode(c); });
+    X.toast('Je deelt nu: ' + t + (at ? '' : ' (zonder geluid)'));
+  }
+  function stopShare() {
+    const c = state.c; if (!c || !c.sharing) return;
+    c.sharing = false;
+    try { c.screen?.getTracks().forEach(t => t.stop()); } catch {} c.screen = null;
+    try { c.vsender?.replaceTrack(null); } catch {}
+    try { c.asender?.replaceTrack(null); } catch {}
+    try { c.dc?.readyState === 'open' && c.dc.send('share:0'); } catch {}
+    sendMode(c);   // 'none'
+    paintCard();
+  }
+
+  /* ---------- groen randje als de ander praat ---------- */
+  function watchSpeaking(c, stream) {
+    clearInterval(c.sTimer); c.sTimer = null; try { c.sac?.close(); } catch {} c.sac = null;   // alleen de ander; jouw eigen meter (watchSelf) loopt door
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      c.sac = new AC();
+      const an = c.sac.createAnalyser(); an.fftSize = 256;
+      c.sac.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize); let hold = 0, on = false;
+      c.sTimer = setInterval(() => {
+        if (c !== state.c) return stopSpeaking(c);
+        if (c.sac.state === 'suspended') c.sac.resume().catch(() => {});
+        an.getByteTimeDomainData(buf);
+        let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+        let now = max > 9;
+        if (now) hold = 6; else if (hold > 0) { hold--; now = true; }
+        if (now !== on) { on = now; paintSpeaking(on); }
+      }, 90);
+    } catch {}
+  }
+  function paintSpeaking(on) { if (state.c) state.c.spk = !!on; card?.querySelector('.call-av')?.classList.toggle('speaking', !!on); }
+  // v1.2.3: ook jouw eigen avatar in de grote weergave (los venster) wordt groen als je praat; niet als je microfoon uit staat
+  function watchSelf(c) {
+    if (c.mTimer || !c.stream) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      c.mac = new AC();
+      const an = c.mac.createAnalyser(); an.fftSize = 256;
+      c.mac.createMediaStreamSource(c.stream).connect(an);
+      const buf = new Uint8Array(an.fftSize); let hold = 0;
+      c.mTimer = setInterval(() => {
+        if (c !== state.c) return stopSpeaking(c);
+        let now = false;
+        if ((pip.active() || card?._kind === 'inline') && !c.muted) {   // alleen de grote weergave (venster of in de chat) toont jouw eigen avatar
+          if (c.mac.state === 'suspended') c.mac.resume().catch(() => {});
+          an.getByteTimeDomainData(buf);
+          let max = 0; for (let i = 0; i < buf.length; i++) max = Math.max(max, Math.abs(buf[i] - 128));
+          now = max > 9;
+          if (now) hold = 6; else if (hold > 0) { hold--; now = true; }
+        } else hold = 0;
+        if (now !== !!c.meSpk) { c.meSpk = now; card?.querySelector('.cb-av')?.classList.toggle('speaking', now); }
+      }, 90);
+    } catch {}
+  }
+  function stopSpeaking(c) {
+    if (!c) return;
+    clearInterval(c.sTimer); c.sTimer = null;
+    clearInterval(c.mTimer); c.mTimer = null;
+    try { c.sac?.close(); } catch {}
+    try { c.mac?.close(); } catch {}
+    c.sac = null; c.mac = null; c.meSpk = false; paintSpeaking(false);
+  }
+
+  /* ---------- venster ---------- */
+  function paintTime() {
+    const c = state.c; if (!c || !c.t0 || !card) return;
+    const s = Math.floor((Date.now() - c.t0) / 1000), el = card.querySelector('.call-st');
+    if (el && c.status === 'connected') el.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function setStatus(st, text) {
+    const c = state.c; if (!c) return; const was = c.status; c.status = st;
+    if (was !== st) paintDock(c);
+    if (!card) return;
+    if (st === 'connected' && card.dataset.st !== 'connected' && canShare()) { card.dataset.st = st; paintCard(); return; }
+    card.dataset.st = st;
+    const el = card.querySelector('.call-st'); if (!el) return;
+    el.textContent = text || ({
+      calling: 'Bellen…', ringing: 'Gaat over…', incoming: 'Inkomende oproep', connecting: 'Verbinden…',
+      lost: 'Verbinding wordt hersteld…', connected: '00:00', alone: `Alleen · ${c.peer.name} kan terugkomen`
+    }[st] || '');
+    if (st === 'connected') paintTime();
+  }
+  /* ---------- verplaatsen en pop-out (v0.23) ---------- */
+  function loadCardPos() {
+    try { const o = JSON.parse(localStorage.getItem('inf.callCardPos') || 'null'); return o && isFinite(o.x) && isFinite(o.y) ? { x: +o.x, y: +o.y } : null; } catch { return null; }
+  }
+  function saveCardPos() { try { localStorage.setItem('inf.callCardPos', JSON.stringify(cardPos)); } catch {} }
+  function placeCard(el) {
+    if (!el || !cardPos || el.classList.contains('in-pip')) return;
+    const narrow = innerWidth <= 800, vw = zvw(), vh = zvh();   // telefoon: bijna schermbreed, alleen omhoog/omlaag te slepen
+    el.style.right = 'auto'; el.style.width = narrow ? (vw - 24) + 'px' : '';
+    const w = el.offsetWidth || 380, hh = el.offsetHeight || 70;
+    el.style.left = narrow ? '12px' : Math.max(6, Math.min(cardPos.x, vw - w - 6)) + 'px';
+    el.style.top = Math.max(6, Math.min(cardPos.y, vh - hh - 6)) + 'px';
+  }
+  // de kaart kun je overal naartoe slepen (muis of vinger); een klein stukje slepen telt nog als gewone klik
+  function dragify(el) {
+    let st = null, moved = false;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || e.target.closest('.call-acts, .call-vid')) return;
+      const r = zrect(el);
+      st = { id: e.pointerId, sx: zp(e.clientX), sy: zp(e.clientY), ox: r.left, oy: r.top, on: false };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = zp(e.clientX) - st.sx, dy = zp(e.clientY) - st.sy;
+      if (!st.on) { if (Math.hypot(dx, dy) < 6) return; st.on = true; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch {} }
+      cardPos = { x: st.ox + dx, y: st.oy + dy }; placeCard(el);
+    });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (st.on) { moved = true; setTimeout(() => { moved = false; }, 0); el.classList.remove('drag'); saveCardPos(); }
+      st = null;
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  window.addEventListener('resize', () => placeCard(card));
+
+  // Los venster (v0.23; v1.2.3): de grote weergave van het gesprek (jullie twee, het gedeelde scherm groot, alle knoppen) in een
+  // gewoon venster (zie pip.js; v1.2.3: het "altijd bovenaan"-venster is weg). Op de pagina blijft een kleine kaart staan.
+  const canPip = () => pip.supported();
+  const host = () => pip.host();
+  async function openPip() {
+    const c = state.c; if (!c || pip.active()) return;
+    try {
+      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, 'Gesprek met ' + c.peer.name);
+      if (!ok) return;
+      if (state.c !== c) { pip.close(); return; }
+      c.pipFs = false; paintCard();
+    } catch (e) {
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
+      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
+    }
+  }
+  const closePip = () => { pip.close(); if (state.c) state.c.pipFs = false; };
+  const backToPage = () => { closePip(); if (state.c) paintCard(); try { window.focus(); } catch {} };
+  function popBtns() {
+    if (pip.active()) return [btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage)];
+    return pip.canWin() ? [btn('pip', IC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip())] : [];
+  }
+
+  const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
+  // v1.2.3: knoppen in de grote weergave (los venster): dezelfde als in een spraakkanaal, met een kort woord erbij
+  const bigBtn = (cls, icon, label, on, short) => {
+    const k = cls.split(' ')[0], look = k === 'no' ? 'glow danger' : k === 'ok' ? 'glow' : 'ghost';
+    return h('button', { class: look + ' cb-b ' + cls, type: 'button', html: icon + '<span>' + (short || label) + '</span>', title: label, 'aria-label': label, onclick: on });
+  };
+
+  // volledig scherm (v0.31): echt waar het kan; op de telefoon (iPhone) en in het pop-outvenster een nep-volledig-scherm (zie fs.js)
+  function enterFs(c) {
+    try {
+      if (pip.active()) {   // pop-outvenster: de stream vult het hele venster
+        const v = card?.querySelector('.call-vid'); if (!v) return;
+        c.pipFs = !isFs(v); toggleFs(v);
+        const b = v.querySelector('.call-cap > .vr-s-b'), on = isFs(v);
+        if (b) { b.innerHTML = on ? IC.shrink : IC.expand; b.title = b.ariaLabel = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+        return;
+      }
+      if (!c.fsBox) {
+        c.fsBox = h('div', { class: 'call-fsbox' });
+        c.fsBox.addEventListener('click', (e) => { if (e.target === c.video || e.target === c.fsBox) exitFs(c.fsBox); });
+        c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: () => exitFs(c.fsBox) }));
+        document.body.append(c.fsBox);
+      }
+      toggleFs(c.fsBox);
+    } catch {}
+  }
+  // in/uit fullscreen: de video en de kaart verhuizen mee
+  document.addEventListener('fullscreenchange', () => { if (state.c) paintCard(); });
+
+  // v1.2.3: kinderen op hun plek zetten zonder de rest te verplaatsen. Een <video> die (ook maar even) uit de pagina gehaald en
+  // teruggezet wordt, toont kort een zwart beeld; daarom blijven de kaart en het videovlak staan en wordt alleen de rest vernieuwd.
+  function place(p, kids) {
+    kids = kids.filter(Boolean);
+    const keep = new Set(kids);
+    for (const n of [...p.children]) if (!keep.has(n)) n.remove();
+    kids.forEach((k, i) => { if (p.children[i] !== k) p.insertBefore(k, p.children[i] || null); });
+  }
+  // het vlak met de stream van de ander: één per gesprek, wordt nooit opnieuw gemaakt
+  function vidBox(c) {
+    if (c.vw) return c.vw;
+    const vw = c.vw = h('div', { class: 'call-vid', title: 'Klik voor volledig scherm' });
+    vw.onclick = () => enterFs(c);
+    vw.addEventListener('fullscreenchange', () => {   // ook Escape telt
+      if (vw._quiet || state.c !== c || !pip.active()) return;
+      c.pipFs = isFs(vw);
+      vw.title = c.pipFs ? '' : 'Klik voor volledig scherm';   // pb135: op volledig scherm geen tooltip die blijft staan waar je muis stil staat
+      const b = vw.querySelector('.call-cap > .vr-s-b:last-child');
+      if (b) { b.innerHTML = c.pipFs ? IC.shrink : IC.expand; b.title = b.ariaLabel = c.pipFs ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+    });
+    return vw;
+  }
+  function quietExit(vw) { if (vw && isFs(vw)) { vw._quiet = true; exitFs(vw); vw._quiet = false; } }
+
+  // v2.0.2 pb144: het vak in de chat met degene met wie je belt (app.js zet het bovenin die DM, zie CALLS.refresh)
+  const inlineHost = (c) => (c.chatId ? document.querySelector('#main .call-inline[data-call-host="' + CSS.escape(c.chatId) + '"]') : null);
+  // v2.0.2 pb144: het balkje onderin de zijbalk (op de telefoon bovenaan): met wie je belt, dempen en ophangen (zie dock.js)
+  const dockSub = (c) => ({ calling: 'Bellen…', ringing: 'Gaat over…', connecting: 'Verbinden…', lost: 'Verbinding herstellen…', connected: 'Gesprek', alone: 'Alleen in het gesprek' }[c.status] || 'Gesprek');
+  function toggleMute() {
+    const c = state.c; if (!c) return;
+    c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
+    if (c.muted) { c.meSpk = false; }
+    paintCard();
+  }
+  function paintDock(c) {
+    if (!c || (c.role === 'callee' && c.status === 'incoming')) { dockSet('call', null); return; }
+    const popped = pip.active();
+    dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: 'Ophangen', title: c.peer.name, sub: (popped ? 'Los venster · ' : '') + dockSub(c),
+      openLabel: popped ? 'Naar het losse venster' : 'Naar het gesprek',
+      onOpen: () => { if (pip.active()) { pip.focus(); return; } try { window.focus(); } catch {} X.goDm?.(c.chatId); },
+      onHang: () => hangup(), muted: !!c.muted, micIcon: IC.mic, micOffIcon: IC.micOff, onMute: toggleMute,
+      here: () => pip.active() || !!inlineHost(c) });
+  }
+
+  function paintCard() {
+    const c = state.c;
+    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
+    const inPip = pip.active(), incoming = c.role === 'callee' && c.status === 'incoming';
+    // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
+    const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
+    // v2.0.2 pb144: geen schuifkaartje meer. Een inkomende oproep (en volledig scherm) gebruikt nog het kaartje; verder de grote weergave
+    // in het losse venster of bovenin de chat met die persoon. Zit je ergens anders, dan alleen het balkje in de zijbalk.
+    const ih = !inPip && !incoming && !fsOn ? inlineHost(c) : null;
+    const kind = inPip ? 'big' : incoming || fsOn ? 'small' : ih ? 'inline' : 'none', doc = inPip ? pip.doc() : document;
+    const big = kind === 'big' || kind === 'inline';
+    paintDock(c);
+    const acts = h('div', { class: 'call-acts' + (big ? ' vr-acts' : '') });
+    // v1.2.3: in de grote weergave dezelfde knoppen als in een spraakkanaal (met tekst erbij)
+    const B = big ? bigBtn : btn;
+    if (incoming) {
+      acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));
+    } else {
+      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
+      const sh = canShare() && (c.status === 'connected' || c.sharing)   // pb145: ook als je alleen bent kun je het delen stoppen
+        ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
+      const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
+      const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
+      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+    }
+    // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
+    const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
+    const scap = () => h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.peer.name }),
+      h('div', { class: 'vr-s-vg', onclick: (e) => e.stopPropagation() },
+        h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + c.peer.uid, () => c.svol, { label: 'Volume van de stream van ' + c.peer.name, cls: 'vr-s-vol' })),
+        h('button', { class: 'vr-s-b' + (sOn ? '' : ' off'), type: 'button', html: sOn ? IC.speaker : IC.speakerOff, 'aria-pressed': !sOn,
+          title: 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten') + '', 'aria-label': 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten'),
+          onclick: (e) => { e.stopPropagation(); c.sOn = !c.sOn; shareAudio(c); paintCard(); } })),
+      h('button', { class: 'vr-s-b', type: 'button', html: fsOn || pfsOn ? IC.shrink : IC.expand, title: fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm', 'aria-label': fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm',
+        onclick: (e) => { e.stopPropagation(); enterFs(c); } }));
+    const vw = vidBox(c);
+    // het videovlak gaat naar een ander document (venster <-> pagina) of verdwijnt: dan eerst rustig uit het nep-volledig-scherm
+    if (isFs(vw) && (vw.ownerDocument !== doc || !c.remoteSharing)) { const keep = !!c.pipFs; quietExit(vw); c.pipFs = keep; }
+    let vwrap = null;
+    if (fsOn) {
+      if (c.video.parentNode !== c.fsBox) c.fsBox.prepend(c.video);
+      c.fsBox.querySelector(':scope > .call-cap')?.remove(); c.fsBox.append(scap());
+      applyModeBadge(c.fsBox, remoteModeOf(c));
+      c.fsBox.querySelector(':scope > .cm')?.remove(); c.fsBox.append(X.musicBadge(c.peer.uid));   // v0.36
+    } else {
+      vwrap = vw;
+      if (c.video.parentNode !== vw) vw.prepend(c.video);
+      for (const n of [...vw.children]) if (n !== c.video && !n.classList.contains('vr-mode')) n.remove();   // alles behalve de video vernieuwen
+      vw.append(scap());
+      applyModeBadge(vw, remoteModeOf(c));
+      vw.append(X.musicBadge(c.peer.uid));   // v0.36
+    }
+    mini?.remove(); mini = null;
+    if (kind === 'none') { card?.remove(); card = null; return; }   // het gesprek staat dan alleen in het balkje
+    const vrow = incoming ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
+    // dezelfde kaart houden zolang het kan (zelfde soort, zelfde document): dan blijft de video staan
+    if (!(card && card._kind === kind && card.ownerDocument === doc && (card.isConnected || kind === 'inline'))) {
+      card?.remove();
+      card = h('div', { role: 'dialog' });
+      card._kind = kind;
+      if (kind === 'small') dragify(card);
+    }
+    if (big) {
+      // v1.2.3: grote weergave: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden. Zelfde kop en knoppen als een spraakkanaal.
+      // v2.0.2 pb144: ook bovenin de chat met die persoon (de helft van de chat, zoals Discord)
+      const meName = S.profile?.username || S.me?.displayName || 'Jij';
+      const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
+        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true)),
+        h('b', { text: name }), sub);
+      const peerT = tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null, 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
+      const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
+      card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
+      card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
+      const side = kind === 'big'
+        ? h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage })
+        : canPip() && pip.canWin() ? h('button', { class: 'ghost sm', type: 'button', html: IC.win + '<span>Los venster</span>', title: 'Openen in een los venster (bijv. op je 2e scherm)', onclick: () => openPip() }) : null;
+      const top = h('div', { class: 'pop-top cb-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: IC.phone }),
+        h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
+      const main = card._main || (card._main = h('div', { class: 'cb-main' }));
+      // v2.0.3 pb145: in de chat staat een stream groot links en jullie twee rechts ernaast (anders werd de stream heel klein)
+      const tilesEl = h('div', { class: 'cb-tiles' }, peerT, meT);
+      const sideCol = kind === 'inline' && c.remoteSharing ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
+      place(main, sideCol ? [vwrap, sideCol] : [c.remoteSharing ? vwrap : null, tilesEl, note]);
+      place(card, [top, main, vrow, acts]);
+      const host_ = kind === 'big' ? host() : ih;
+      if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
+      if (kind === 'big' && c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
+    } else {
+      card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
+      card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
+      place(card, [
+        h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+        h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
+        acts, vrow, vwrap]);
+      const parent = fsOn ? c.fsBox : document.body;
+      if (card.parentNode !== parent) parent.append(card);
+      placeCard(card);
+    }
+    setStatus(c.status);
+    if (c.remoteSharing && c.video.paused) c.video.play().catch(() => {});   // een video die verhuist (kaart <-> fullscreen <-> venster) kan stilvallen
+  }
+
+  /* ---------- opruimen ---------- */
+  function cleanup() {
+    const c = state.c; state.c = null;
+    stopTone(); clearTimeout(ringTimer);
+    if (c) {
+      clearInterval(c.tick); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
+      c.unsub?.();
+      try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
+      try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
+      try { c.pc?.close(); } catch {}
+      try { exitFs(c.fsBox); quietExit(c.vw); c.vw?.remove(); c.video.srcObject = null; c.fsBox?.remove(); c.fsBox = null; } catch {}
+      try { c.vol?.destroy(); c.audio.srcObject = null; c.audio.remove(); } catch {}
+      try { c.svol?.destroy(); if (c.saudio) { c.saudio.srcObject = null; c.saudio.remove(); } } catch {}
+      try { c.wake?.release?.(); } catch {}
+    }
+    closePip();
+    card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null);
+  }
+  // een gesprek dat al is afgebroken terwijl er nog iets aan het opstarten was: microfoon en verbinding alsnog vrijgeven
+  function drop(c) {
+    try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    try { c.pc?.close(); } catch {}
+    try { c.audio.remove(); } catch {}
+  }
+  // beëindigt het gesprek lokaal (met een korte melding) zonder iets naar de ander te sturen
+  function over(c, msg) { if (c.role === 'caller') end(msg); else finish(msg); }
+  function finish(msg) { const had = !!state.c; cleanup(); if (had && msg) X.toast(msg); }
+
+  /* ---------- bellen (beller) ---------- */
+  async function startCall(peerUid, peerName, chatId) {
+    if (!state.enabled) return X.toast('Bellen staat op dit moment uit.');
+    if (!X.tierAtLeast('prime')) return X.askUpgrade('prime', 'Bellen');
+    if (state.c) return X.toast('Je zit al in een gesprek.');
+    if (X.inVoice?.()) return X.toast('Verlaat eerst het spraakkanaal waar je in zit.');
+    if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
+    const me = S.me.uid;
+    const c = state.c = { role: 'caller', id: me, peer: { uid: peerUid, name: peerName }, chatId, status: 'calling', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
+    document.body.append(c.audio);
+    paintCard();
+    try {
+      const icep = iceServers('');   // pb74: TURN-gegevens en microfoon tegelijk (was na elkaar)
+      icep.catch(() => {});
+      c.stream = await mic(c);
+      if (state.c !== c) return drop(c);
+      const ice = await icep; c.relay = ice.relay;
+      if (state.c !== c) return drop(c);
+      const pc = makePc(c, ice.list);
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc, c.relay);
+      if (state.c !== c) return drop(c);
+      const offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+      c.k = ufragOf(offer.sdp);
+      await setDoc(doc(db, 'calls', me), Object.assign({
+        caller: me, callee: peerUid, callerName: String(S.profile?.username || S.me.displayName || 'Iemand').slice(0, 20),
+        chatId, status: 'ringing', createdAt: serverTimestamp(), offer
+      }, BACKEND === 'pocketbase' ? { ice: null } : {}));   // pb74: herstelgegevens van een vorig gesprek weg (Firestore kent dit veld niet)
+      if (state.c !== c) { deleteDoc(doc(db, 'calls', me)).catch(() => {}); return; }
+      setStatus('ringing'); startTone('out');
+      X.pushPing({ type: 'call', callId: me });   // gesloten app? dan gaat het toestel van de ander toch over
+      ringTimer = setTimeout(() => { if (state.c === c && c.status === 'ringing') { hangup('Geen gehoor.'); } }, RING_MS);
+      c.unsub = onSnapshot(doc(db, 'calls', me), async s => {
+        if (state.c !== c) return;
+        const d = s.data(); if (!d) return;
+        if (d.status === 'accepted' && d.answer && !c.answered) {
+          c.answered = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting');
+          try { await c.pc.setRemoteDescription(d.answer); } catch (e) { hangup('Verbinden mislukt: ' + (e.message || e)); }
+        } else if (d.status === 'accepted' && c.answered) onDoc(c, d);   // pb135: ook ophangen/terugkomen van de ander
+        else if (d.status === 'declined') end(`${peerName} heeft de oproep geweigerd.`);
+        else if (d.status === 'busy') end(`${peerName} is bezet of wil niet gestoord worden.`);
+        else if (d.status === 'ended') end('Het gesprek is beëindigd.');
+      }, () => {});
+    } catch (e) {
+      const denied = String(e?.code || '').includes('permission-denied');
+      finish(denied ? 'Bellen is niet gelukt. Je bent geen Prime-lid meer, of jullie zijn geen vrienden meer (of een van jullie heeft de ander geblokkeerd).' : (e && e.message) || 'Bellen is niet gelukt.');
+      if (denied) cleanup();
+    }
+  }
+
+  // de beller sluit af: document wissen (de ander ziet dat het weg is), dan lokaal opruimen
+  function end(msg) { const c = state.c; if (c && c.role === 'caller') deleteDoc(doc(db, 'calls', c.id)).catch(() => {}); finish(msg); }
+
+  async function hangup(msg) {
+    const c = state.c; if (!c) return;
+    // pb135: een gesprek dat liep: de ander blijft erin (en jij kunt binnen 5 minuten terugkomen). Was je alleen, dan stopt het gesprek.
+    if (PB && (c.t0 || c.alone || c.rejoining) && c.status !== 'incoming') {
+      pbCall('/api/call-leave', { id: c.id }).catch(() => {});
+      return finish(msg || (c.alone ? 'Gesprek beëindigd.' : `Je hebt opgehangen. ${c.peer.name} blijft nog even in het gesprek; je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.`));
+    }
+    if (c.role === 'caller') return end(msg || (c.status === 'connected' ? 'Gesprek beëindigd.' : ''));
+    if (c.status === 'incoming') return decline();
+    updateDoc(doc(db, 'calls', c.id), { status: 'ended' }).catch(() => {});
+    finish(msg || 'Gesprek beëindigd.');
+  }
+
+  /* ---------- opnemen (ontvanger) ---------- */
+  function ring(id, d) {
+    // pb135: je zat alleen in een gesprek met deze persoon, en die belt opnieuw: dat oude gesprek is voorbij
+    if (state.c && state.c.alone && (state.c.id === id || state.c.peer.uid === d.caller)) finish();
+    if (state.c) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
+    if (X.isDnd() || X.isBlocked(d.caller)) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
+    const c = state.c = { role: 'callee', id, peer: { uid: d.caller, name: d.callerName || 'Iemand' }, chatId: d.chatId, offer: d.offer, status: 'incoming', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
+    document.body.append(c.audio);
+    c.k = ufragOf(d.offer && d.offer.sdp);
+    c.icep = iceServers(id); c.icep.catch(() => {});   // pb74: TURN-gegevens alvast ophalen terwijl het overgaat (scheelt wachten na het opnemen)
+    paintCard(); startTone('in');
+    ringTimer = setTimeout(() => { if (state.c === c && c.status === 'incoming') finish(); }, RING_MS);
+    c.unsub = onSnapshot(doc(db, 'calls', id), s => {   // de beller stopt, of iemand anders (ander toestel van jou) neemt op
+      if (state.c !== c) return;
+      const x = s.data();
+      if (!x) return finish(c.status === 'incoming' ? `Gemiste oproep van ${c.peer.name}.` : 'Het gesprek is beëindigd.');
+      if (c.status === 'incoming' && x.status !== 'ringing' && !c.accepting) return finish();
+      if (x.status === 'ended') return finish('Het gesprek is beëindigd.');
+      if (x.status === 'ringing' && c.alone) return finish();   // pb135: de beller belt opnieuw (dat gaat via ring)
+      if (x.status === 'accepted' && (c.pc || c.alone) && c.status !== 'incoming') onDoc(c, x);   // pb135: ook ophangen/terugkomen van de ander
+    }, () => {});
+  }
+
+  async function accept() {
+    const c = state.c; if (!c || c.role !== 'callee' || c.status !== 'incoming' || c.accepting) return;
+    c.accepting = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting'); paintCard();
+    try {
+      const icep = c.icep || iceServers(c.id);
+      c.stream = await mic(c);
+      if (state.c !== c) return drop(c);
+      const ice = await icep; c.relay = ice.relay;
+      if (state.c !== c) return drop(c);
+      const pc = makePc(c, ice.list);
+      await pc.setRemoteDescription(c.offer);
+      asAnswerer(c, pc);
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc, c.relay);
+      if (state.c !== c) return drop(c);
+      await updateDoc(doc(db, 'calls', c.id), { status: 'accepted', answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      c.audio.play().catch(() => {});
+      try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
+    } catch (e) {
+      const denied = String(e?.code || '').includes('permission-denied');
+      if (denied) updateDoc(doc(db, 'calls', c.id), { status: 'ended' }).catch(() => {});
+      finish(denied ? 'Deze oproep is al beantwoord of gestopt.' : (e && e.message) || 'Opnemen is niet gelukt.');
+      if (!denied) updateDoc(doc(db, 'calls', c.id), { status: 'declined' }).catch(() => {});
+    }
+  }
+  function decline() {
+    const c = state.c; if (!c) return;
+    updateDoc(doc(db, 'calls', c.id), { status: 'declined' }).catch(() => {});
+    finish();
+  }
+
+  /* ---------- luisteren naar inkomende oproepen ---------- */
+  // 1 luisteraar op "oproepen aan mij die nu overgaan": zolang niemand belt kost dit vrijwel niets
+  function startListen() {
+    if (state.unsubIn || !S.me || !state.enabled) return;
+    state.unsubIn = onSnapshot(query(collection(db, 'calls'), where('callee', '==', S.me.uid), where('status', '==', 'ringing')), snap => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed') continue;
+        const d = ch.doc.data(), at = d.createdAt?.toMillis?.() || 0;
+        if (!at || Math.abs(Date.now() - at) > STALE_MS) continue;
+        if (state.c && state.c.id === ch.doc.id && !state.c.alone) continue;
+        ring(ch.doc.id, d);
+      }
+    }, () => {});
+  }
+  function stopListen() { state.unsubIn?.(); state.unsubIn = null; }
+
+  /* ---------- knop in de DM-kop ---------- */
+  const buttons = new Set();
+  function button(peerUid, peerName, chatId) {
+    const b = h('button', {
+      class: 'icon-btn call-btn', type: 'button', html: IC.phone, title: 'Bellen', 'aria-label': 'Bellen',
+      onclick: async () => {   // pb135: kun je nog terug in een gesprek met deze persoon, dan kom je terug
+        if (!state.c && PB) { const id = await joinableWith(peerUid); if (id) return rejoin(id, peerName); }
+        startCall(peerUid, peerName, chatId);
+      }
+    });
+    b.hidden = !state.enabled; buttons.add(b);
+    if (state.enabled && X.tierAtLeast('prime')) setTimeout(() => { iceServers('').catch(() => {}); }, 1500);   // pb74: TURN-gegevens alvast klaarzetten (hooguit eens per 20 min een aanvraag)
+    for (const x of buttons) if (!x.isConnected && x !== b) buttons.delete(x);
+    return b;
+  }
+
+  return {
+    button,
+    startCall,
+    // v2.0.2 pb144: de pagina is gewisseld (bijv. naar de chat met degene met wie je belt): de gespreksweergave opnieuw plaatsen
+    refresh() { if (state.c) paintCard(); },
+    start() { state.started = true; startListen(); },
+    stop() { state.started = false; stopListen(); if (state.c) { try { hangup(); } catch { cleanup(); } } cleanup(); },
+    // noodschakelaar (config/features.calls)
+    setEnabled(on) {
+      on = on !== false; if (on === state.enabled) return; state.enabled = on;
+      for (const b of buttons) b.hidden = !on;
+      if (!on) { stopListen(); if (state.c) hangup('Bellen is door de beheerder uitgezet.'); }
+      else if (state.started) startListen();
+    },
+    inCall: () => !!state.c,
+    rejoin,   // pb135: Deelnemen in de chat
+    inCallId: () => (state.c ? state.c.id : ''),
+    // Sparks stap 4: zit je nu echt in een gesprek? (alleen als het verbonden is; de ander zit er dan ook)
+    activity: () => (state.c && state.c.status === 'connected' ? { others: 1, muted: !!state.c.muted, deaf: false } : null)
+  };
+}

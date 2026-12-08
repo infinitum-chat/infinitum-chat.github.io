@@ -1,0 +1,958 @@
+/* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
+   Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
+   Hoe het werkt:
+   - De Infinitum-desktopapp leest zelf uit wat Spotify of Apple Music speelt (nummer, pauze, positie) en meldt dat aan deze pagina.
+   - Verandert dat, dan zet de app het in je eigen profiel: users/{uid}.activity = { k:'music', t, a, i, at, d, p, pl }.
+     Anderen lezen dat mee met het profiel dat de app al volgt (vrienden en serverleden). Houdt de muziek op, dan wordt het veld gewist;
+     een veld ouder dan STALE telt bij kijkers niet meer mee.
+   - Je keuzes staan alleen bij jezelf: settings/{uid}.lastfm = { src: 'desktop', show, prompt } (de naam van het veld is blijven staan).
+   - users/{uid}.music = { n, ms, at, lk }: aantal nummers en luistertijd die Infinitum registreerde; vanaf 1 nummer krijg je de muziekbadge.
+     v1.1: een nummer telt pas mee (n, lk) als je er minstens de helft van hebt geluisterd (echte luistertijd, zonder pauze). De luistertijd (ms) loopt wel gewoon door.
+   pb147: Spotify via de server (ook als Infinitum dicht is, bijv. luisteren op je telefoon). Je maakt zelf een Spotify-app op developer.spotify.com en geeft
+     Infinitum het Client ID; de server (lib/spotify147.js) kijkt elke minuut bij Spotify en zet activity met src:'sp' en bg:true. Die status is van de server:
+     deze pagina haalt hem nooit weg (clear). Wie meekijkt (profiel open, of het nummer is volgens de berekening afgelopen) vraagt de server meteen te kijken
+     ("poke", hooguit 1x per 10 s per persoon). Is de persoon offline (Infinitum dicht), dan staat er bij zijn nummer dat het ongeveer klopt. */
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
+
+const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
+const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
+const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // hoezen die we willen tonen (de desktopapp levert die van Apple/iTunes)
+const QUIET_CLEAR = 25000;   // pas wissen als er 25 s niets meer speelt (v1.3.3: was 8 s; Apple Music op Windows meldt soms even niets, ook als hij gewoon speelt)
+const WATCH_EVERY = 20000;   // elke 20 s: Onzichtbaar controleren en het tijdstip verversen
+const PAUSE_MAX = 900000;    // pauze langer dan 15 min = status weg
+const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
+const DM_WAIT = 12000;       // pb62: de desktopapp moet binnen zoveel ms iets laten weten, anders melden we dat (op de Mac 20 s: macOS wacht op toestemming)
+const PAUSE = '\u23F8\uFE0E';
+// v1.1: de Infinitum-extensie (Chrome/Edge/Brave) en de handleiding op de site
+const EXT_URL = 'https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extensie/Infinitum-extensie.zip';
+const HELP_URL = '/handleiding.html';
+const HELP_EXT = HELP_URL + '#extensie';
+
+const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
+// pb66/67: directe link naar de YouTube-video (door de extensie doorgegeven). Alleen dit adres, zelfde controle als in firestore.rules.
+const LINK_RE = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;   // alleen echte YouTube-links (Spotify en Apple Music geven geen betrouwbare link)
+const okLink = (u) => typeof u === 'string' && u.length <= 300 && LINK_RE.test(u);
+const okArtUrl = (u) => typeof u === 'string' && u.length <= 300 && ART_RE.test(u);
+const NOTE = '\u266A';
+// desktop 1.1.19: DJ-apps (de desktopapp leest Serato DJ en rekordbox uit). activity krijgt dan dj ('serato' | 'rekordbox') en eventueel
+// nt/na = het volgende nummer (op het andere deck), nm = true als je er nu naartoe mixt (beide nummers lopen).
+const DJN = { serato: 'Serato DJ', rekordbox: 'rekordbox' };
+const DJ_IC = '\u{1F3A7}\uFE0E';
+const DJ_WHY = 'Een schatting: de DJ-app zegt niet waar je crossfader staat. Mixt naar = er lopen twee nummers tegelijk; volgende = het nummer staat klaar op het andere deck.';
+const MUSIC_GAP = 300000;    // tussen twee metingen hooguit 5 min = nog dezelfde luistersessie (zelfde waarde in worker.js)
+const COUNT_AT = 0.5;        // v1.1: een nummer telt pas mee (badge, quests) als je er minstens de helft van hebt geluisterd
+const COUNT_FALLBACK = 60000;   // geeft de bron geen duur door, dan telt een nummer na 1 min echt luisteren
+const LISTEN_CAP = 30000;    // per meting hooguit 30 s luistertijd bijtellen (de app meldt minstens elke 20 s)
+const MUSIC_FLUSH = 60000;   // bij stoppen: hooguit zoveel luistertijd nog bijtellen
+
+// pb61: positie in het nummer nu, uit wat er in het profiel staat (p op tijdstip at; bij pauze staat de balk stil)
+function posNow(a, t) { const d = Number(a && a.d) || 0; if (!(d > 0)) return 0; return Math.min(d, Math.max(0, (Number(a.p) || 0) + (a.pl === false ? 0 : Math.max(0, t - (Number(a.at) || 0))))); }
+
+/* Browserextensie (Chrome/Edge): leest wat Spotify of Apple Music in de browser speelt (open.spotify.com, music.apple.com) en geeft dat aan deze pagina.
+   Zelfde berichten als de desktopapp: { type: 'state', media } en { type: 'error', reason }. Alleen op dezelfde pagina (postMessage), niets gaat via een server. */
+const EXT = (() => {
+  const subs = []; let on = false;
+  const handler = (e) => {
+    if (e.source !== window || e.origin !== location.origin) return;
+    const d = e.data;
+    if (!d || d.infinitumExt !== 'to-page' || !d.msg || typeof d.msg !== 'object') return;
+    subs.forEach((cb) => { try { cb(d.msg); } catch { /* de site had een fout */ } });
+  };
+  const toBridge = (cmd) => window.postMessage({ infinitumExt: 'to-bridge', cmd }, location.origin);
+  return {
+    supported: true,
+    start() { if (!on) { on = true; window.addEventListener('message', handler); } toBridge('start'); },
+    stop() { toBridge('stop'); },
+    onMessage(cb) { subs.push(cb); }
+  };
+})();
+const extPresent = () => { try { return document.documentElement.dataset.infinitumExt === '1'; } catch { return false; } };
+
+export function createLastfm(X) {
+  const { h, S, PROF, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg } = X;
+  const spCall = (body) => (X.pbCall ? X.pbCall('/api/spotify', body) : Promise.reject(new Error('Geen server.')));   // pb147
+  const SP = { loaded: false, linked: false, clientId: '', err: '', pending: false, off: false };
+  const st = { miss: 0, last: null, state: 'off', msg: '', now: null, warned: false, settingsReady: false, promptTimer: 0, promptTries: 0,
+    quietTimer: 0, raw: null, dm: null, dmMedia: null, dmSub: false, dmWait: null, dmTimer: 0, dmGuard: 0, pausedAt: 0 };
+  const cfg = () => X.CFG.lastfm;
+  const DM = () => (window.infinitumDesktop && window.infinitumDesktop.media) || (extPresent() ? EXT : null);   // de desktopapp (Windows/Mac) leest Spotify en Apple Music zelf uit; in de browser doet de Infinitum-extensie dat voor open.spotify.com en music.apple.com
+  const viaExt = () => !window.infinitumDesktop && extPresent();
+  const linked = () => cfg().src === 'desktop';
+  const enabled = () => !!(S.me && linked() && cfg().show);
+
+  /* ---------- eigen status publiceren ---------- */
+  const meRef = () => doc(db, 'users', S.me.uid);
+  // luisterstatistiek (muziekbadge): n = nummers, ms = luistertijd, at = tot wanneer geteld is, lk = laatste nummer. Zelfde rekenwijze als bumpMusic in worker.js
+  // en binnen wat firestore.rules toestaan (er kan nooit meer tijd bij dan er echt voorbij is gegaan). `stop`: de muziek is net gestopt.
+  // v1.1: `inc` = dit nummer is voor minstens de helft beluisterd en telt nu mee (n + 1, lk = dit nummer). Zonder `inc` loopt alleen de luistertijd door.
+  function bump(m, key, now, stop, inc) {
+    const o = m && typeof m === 'object' ? m : {};
+    const n = Math.floor(Number(o.n)) || 0, ms = Math.floor(Number(o.ms)) || 0, at = Math.floor(Number(o.at)) || 0, gap = now - at, lk = String(o.lk || '');
+    const cont = at > 0 && gap >= 0 && gap <= MUSIC_GAP;
+    if (stop) return cont ? { n, ms: ms + Math.min(gap, MUSIC_FLUSH), at: now, lk } : { n, ms, at, lk };
+    const add = !!inc && (!cont || lk !== key);
+    return { n: n + (add ? 1 : 0), ms: ms + (cont ? Math.min(gap, MUSIC_GAP) : 0), at: now, lk: add ? key : lk };
+  }
+  async function publish(j, force) {
+    const a = { k: 'music', t: String(j.title).slice(0, 120), a: String(j.artist).slice(0, 120), at: Date.now() };
+    if (j.art && ART_OK.test(j.art)) a.i = j.art;
+    if (j.u && okLink(j.u) && !st.noU) a.u = j.u;   // pb66: direct naar het nummer
+    if (cfg().bg) a.bg = true;   // v0.36: ook tonen als ik offline ben
+    // pb61 (Desktopapp): duur (d), positie op tijdstip `at` (p) en pauze (pl: false). Anderen rekenen de balk zelf door.
+    if (j.d > 0) { a.d = Math.floor(j.d); a.p = Math.min(a.d, Math.max(0, Math.floor((j.p || 0) + (j.pl === false ? 0 : Math.max(0, a.at - (j.ts || a.at)))))); }
+    if (j.pl === false) a.pl = false;
+    if (j.dj && !st.noDj) { a.dj = j.dj; if (j.nt) { a.nt = j.nt; a.na = j.na; if (j.nm) a.nm = true; } }   // 1.1.19: DJ-app, en het volgende nummer
+    const mine = S.profile?.activity, ref = st.last || mine;
+    const same = ref && ref.t === a.t && ref.a === a.a && (ref.i || '') === (a.i || '') && !!ref.bg === !!a.bg
+      && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL
+      && (ref.dj || '') === (a.dj || '') && (ref.nt || '') === (a.nt || '') && (ref.na || '') === (a.na || '') && !!ref.nm === !!a.nm;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
+    if (same && !force && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
+    st.last = a;
+    try {
+      // in een transactie: de Worker (achtergrond) en andere apparaten schrijven dezelfde statistiek, zo tellen we nooit dubbel
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(meRef()), m0 = snap.exists() ? snap.data().music : null, key = a.t + '|' + a.a, upd = { activity: a };
+        if (a.pl === false) { if (!(ref && ref.pl === false) && m0 && typeof m0 === 'object') upd.music = bump(m0, '', a.at, true); }   // pauze: de luistertijd tot nu bijtellen, daarna telt de pauze niet mee
+        else if (ref && ref.pl === false && m0 && typeof m0 === 'object' && String(m0.lk || '') === key) upd.music = { n: Math.floor(Number(m0.n)) || 0, ms: Math.floor(Number(m0.ms)) || 0, at: a.at, lk: key };   // verder na pauze: zelfde nummer, de pauze telt niet mee
+        else upd.music = bump(m0, key, a.at, false, !!force);
+        if (force) {   // v1.1: de helft is gehaald; ook als de muziek net op pauze is gezet telt het nummer nu mee
+          const mm = upd.music || bump(m0, key, a.at, false, false), cur = String(mm.lk || '') === key;
+          upd.music = cur ? mm : { n: mm.n + 1, ms: mm.ms, at: mm.at, lk: key };
+        }
+        tx.update(meRef(), upd);
+      });
+    } catch (e) {
+      st.last = null; console.error(e); if (force && st.cnt) st.cnt.done = false;   // niet gelukt: de volgende meting probeert het nog een keer
+      if (a.dj && !st.noDj) { st.noDj = true; return publish(j, force); }   // 1.1.19: de server kent de DJ-velden nog niet: zonder opslaan
+      if (a.u && !st.noU) { st.noU = true; return publish(j); }   // oude firestore.rules kennen het veld `u` nog niet: dan zonder link opslaan
+      if (!st.warned) { st.warned = true; toast('Muziekstatus opslaan lukt niet. ' + fbErr(e)); }
+    }
+  }
+  // v1.1: hoe lang is er echt naar dit nummer geluisterd? Pauze en terugspoelen/doorspoelen tellen niet mee. Geeft true op het moment dat de helft is gehaald (eenmalig per nummer).
+  function listen(r, now) {
+    const key = r.title + '|' + r.artist;
+    let c = st.cnt;
+    if (!c || c.key !== key) c = st.cnt = { key, ms: 0, last: now, pl: r.pl, done: false };
+    else { if (c.pl) c.ms += Math.min(Math.max(0, now - c.last), LISTEN_CAP); c.last = now; c.pl = r.pl; }
+    if (c.done || c.ms < (r.d > 0 ? r.d * COUNT_AT : COUNT_FALLBACK)) return false;
+    c.done = true; return true;
+  }
+  async function clear() {
+    const had = st.last || S.profile?.activity;
+    st.last = null; st.miss = 0; st.cnt = null;
+    if (!S.me || !had) return;
+    if (S.profile?.activity?.src === 'sp') return;   // pb147: die status is van de server (Spotify), niet van dit apparaat: laten staan
+    try {
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(meRef()), m = snap.exists() ? snap.data().music : null;
+        const upd = { activity: deleteField() };
+        if (m && typeof m === 'object') upd.music = bump(m, '', Date.now(), true);   // de laatste luisterminuut nog bijtellen
+        tx.update(meRef(), upd);
+      });
+    } catch (e) {
+      console.warn('Muziekstatus wissen mislukt, nog een keer zonder statistiek', e);
+      try { await updateDoc(meRef(), { activity: deleteField() }); } catch (e2) { console.warn('Muziekstatus wissen mislukt', e2); }
+    }
+  }
+
+  /* ---------- Desktopapp: Spotify of Apple Music op deze computer (pb61) ---------- */
+  // De Infinitum-desktopapp (Windows en Mac) leest zelf uit wat Spotify of Apple Music speelt, inclusief pauze en positie, en meldt dat hier.
+  // Geen Worker, geen sleutel en geen account bij een derde nodig. YouTube telt mee via de extensie.
+  const MSG_NODM = 'Je muziekstatus komt van de Infinitum-desktopapp (Windows of Mac, versie 1.1.0 of hoger) of van de Infinitum-browserextensie (Chrome of Edge). Dit apparaat heeft geen van beide.';
+  function dmStop() {
+    clearInterval(st.dmTimer); st.dmTimer = 0; clearTimeout(st.quietTimer); st.quietTimer = 0; clearTimeout(st.dmGuard); st.dmGuard = 0; st.dm = null; st.dmMedia = null; st.pausedAt = 0;
+    const d = DM(); if (d) { try { d.stop(); } catch { /* app sluit af */ } }
+  }
+  function dmOpen() {
+    dmStop();
+    if (!enabled()) return;
+    const d = DM();
+    if (!d || !d.supported) { st.now = null; st.raw = null; setState('nodesktop', MSG_NODM); return; }
+    if (!st.dmSub) { st.dmSub = true; d.onMessage(dmOnMsg); }
+    setState('off', '');
+    d.start();
+    st.dmTimer = setInterval(dmWatch, WATCH_EVERY);
+    // pb62: komt er niets terug (script start niet, geen toestemming, oude app), dan niet eindeloos op "Bezig met controleren" blijven staan
+    st.dmGuard = setTimeout(() => {
+      st.dmGuard = 0;
+      if (st.state === 'off' && enabled()) setState('nomedia', 'De desktopapp meldt niets terug. Start Spotify of Apple Music (de app, niet de website) en klik op Nu controleren. Blijft het zo, sluit Infinitum dan helemaal af en open het opnieuw.');
+    }, /Mac/i.test(navigator.platform || '') && !viaExt() ? DM_WAIT + 8000 : DM_WAIT);
+  }
+  function mediaRaw(md) {
+    if (!md || typeof md !== 'object') return null;
+    const title = clTxt(md.title, 120);
+    let artist = clTxt(md.artist, 120);
+    // v1.3.3: Apple Music op Windows geeft "Artiest — Album" door als artiest (met een lang streepje). Alleen de artiest houden.
+    if (md.app === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
+    if (!title || !artist) return null;
+    const dj = DJN[md.app] ? md.app : '', nx = dj && md.next && typeof md.next === 'object' ? md.next : null;   // 1.1.19: DJ-app
+    const nt = nx ? clTxt(nx.title, 120) : '', na = nx ? clTxt(nx.artist, 120) : '';
+    return { title, artist, art: okArtUrl(md.art) ? md.art : '', u: okLink(md.url) ? md.url : '', pl: md.playing !== false, d: Math.max(0, Math.min(Math.floor(Number(md.dur) || 0), 86400000)),
+      p: Math.max(0, Math.floor(Number(md.pos) || 0)), ts: Number(md.ts) > 0 ? Number(md.ts) : Date.now(),
+      dj, nt: nt && na ? nt : '', na: nt && na ? na : '', nm: !!(nt && na && md.mixing === true) };
+  }
+  function dmOnMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    clearTimeout(st.dmGuard); st.dmGuard = 0;   // pb62: de app laat iets weten, dus niet meer wachten
+    const w = st.dmWait; if (w) { st.dmWait = null; w(m); }
+    if (!enabled()) return;
+    if (m.type === 'error') { st.raw = null; st.now = null; setState('nomedia', clTxt(m.reason, 300) || 'Spotify en Apple Music uitlezen lukt niet.'); return; }
+    if (m.type === 'state') { st.dmMedia = m.media || null; applyMedia(st.dmMedia); }
+  }
+  function applyMedia(md) {
+    if (!enabled()) return;
+    if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
+    const r = mediaRaw(md);
+    if (r) {
+      clearTimeout(st.quietTimer); st.quietTimer = 0; st.miss = 0;
+      if (r.pl) st.pausedAt = 0; else if (!st.pausedAt || (st.raw && st.raw.pl)) st.pausedAt = Date.now();
+      st.raw = r;
+      st.now = { t: r.title, a: r.artist, i: r.art, v: 3, dbg: '', pl: r.pl };
+      setState('playing', ''); publish(r, listen(r, Date.now()));
+    } else {
+      st.raw = null; st.now = null; st.pausedAt = 0; setState('quiet', '');
+      if (!st.quietTimer) st.quietTimer = setTimeout(() => { st.quietTimer = 0; if (st.state === 'quiet') clear(); }, QUIET_CLEAR);
+    }
+  }
+  // elke 20 s: Onzichtbaar volgen, te lange pauze opruimen en het tijdstip verversen (publish schrijft hooguit elke 2,5 min)
+  function dmWatch() {
+    if (!enabled()) return;
+    if (X.invisible()) { if (st.state !== 'hidden') applyMedia(st.dmMedia); return; }
+    if (st.state === 'hidden') { applyMedia(st.dmMedia); return; }
+    if (st.state === 'playing' && st.raw) {
+      if (!st.raw.pl && st.pausedAt && Date.now() - st.pausedAt > PAUSE_MAX) { st.raw = null; st.now = null; st.dmMedia = null; st.pausedAt = 0; setState('quiet', ''); clear(); return; }
+      publish(st.raw, listen(st.raw, Date.now()));
+    }
+  }
+  // test bij het koppelen: de app even laten kijken of Spotify of Apple Music iets meldt
+  function dmProbe() {
+    return new Promise((resolve) => {
+      const d = DM();
+      if (!d || !d.supported) { resolve({ ok: false, code: 'nodesktop', reason: 'Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome of Edge. Installeer een van beide en koppel het daar.' }); return; }
+      if (!st.dmSub) { st.dmSub = true; d.onMessage(dmOnMsg); }
+      let done = false;
+      const fin = (r) => { if (done) return; done = true; clearTimeout(to); st.dmWait = null; resolve(r); };
+      const to = setTimeout(() => fin({ ok: true, playing: false }), /Mac/i.test(navigator.platform || '') && !viaExt() ? 15000 : 9000);   // op de Mac wacht macOS eerst op jouw toestemming
+      st.dmWait = (m) => {
+        if (m.type === 'error') fin({ ok: false, code: 'nomedia', reason: clTxt(m.reason, 300) || 'Spotify en Apple Music uitlezen lukt niet.' });
+        else { const r = mediaRaw(m.media); fin(r ? { ok: true, playing: r.pl, title: r.title, artist: r.artist } : { ok: true, playing: false }); }
+      };
+      d.start();
+    });
+  }
+  function setState(s, msg) { st.state = s; st.msg = msg; paintStatus(); paintAll(); }
+
+  // aanzetten/uitzetten nadat de instellingen zijn veranderd (koppelen, ontkoppelen, schakelaar)
+  function refresh() {
+    dmStop();
+    if (enabled()) { st.miss = 0; st.now = null; dmOpen(); }
+    else { st.now = null; st.raw = null; clear(); setState('off', ''); }
+  }
+  function start() {
+    stop();
+    if (enabled()) dmOpen();
+    spStatus();   // pb147: is Spotify via de server gekoppeld?
+    schedulePrompt();
+  }
+  function stop() {
+    dmStop(); clearTimeout(st.promptTimer);
+    st.last = null; st.cnt = null; st.miss = 0; st.now = null; st.state = 'off'; st.msg = ''; st.settingsReady = false; st.promptTries = 0; st.warned = false;
+    document.querySelector('.lfm-card')?.remove();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !enabled()) return;
+    dmWatch();   // de desktopapp meldt zelf; alleen even controleren
+  });
+  // elke minuut: afgelopen (verlopen) muziek bij anderen weghalen zonder dat er een nieuw bericht binnenkomt
+  setInterval(() => { if (S.me) paintAll(); }, 60000);
+
+  /* ---------- lange tekst: scrollen i.p.v. "..." ---------- */
+  // Past de tekst niet, dan schuift hij langzaam heen en weer (met een korte pauze aan beide kanten). Past hij wel, dan blijft hij stil staan.
+  const REDUCE = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function fit(el) {
+    const m = el.firstElementChild;
+    if (!m || !m.classList.contains('mq')) return;
+    el.classList.remove('mq-run'); el.style.removeProperty('--mq-d'); el.style.removeProperty('--mq-t');
+    if (REDUCE.matches || !el.clientWidth) return;   // minder beweging aan: gewoon met "..." afkappen
+    const cs = getComputedStyle(el), room = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);   // v1.3.3: zonder de binnenrand, anders scrolde een net-te-lange titel niet (alleen "...")
+    const over = Math.ceil(m.offsetWidth - room);
+    if (over > 2) {
+      el.style.setProperty('--mq-d', -(over + 2) + 'px');
+      el.style.setProperty('--mq-t', Math.max(6, Math.round(over / 22 + 4)) + 's');
+      el.classList.add('mq-run');
+    }
+  }
+  const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => {
+    const w = Math.round(e.contentRect.width);
+    if (e.target._mqw !== w) { e.target._mqw = w; fit(e.target); }   // alleen bij een andere breedte, anders krijg je een lus
+  })) : null;
+  function setMq(el, text) {
+    let m = el.firstElementChild;
+    if (!m || !m.classList.contains('mq')) { el.textContent = ''; m = h('span', { class: 'mq' }); el.append(m); if (RO) RO.observe(el); }
+    if (m.textContent !== text) {
+      m.textContent = text; el.classList.remove('mq-run');
+      requestAnimationFrame(() => { if (el.isConnected) fit(el); });
+    }
+  }
+  const mq = (tag, text) => { const el = h(tag, { title: text }); setMq(el, text); return el; };
+  /* ---------- icoontjes van de muziekdiensten (ingebouwd, geen extra verzoeken) ---------- */
+  const SVC = {
+    youtube: { n: 'YouTube', svg: '<rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#f00"/><path d="M10 8.8l5.6 3.2-5.6 3.2z" fill="#fff"/>' },
+    ytmusic: { n: 'YouTube Music', svg: '<circle cx="12" cy="12" r="11" fill="#f03"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M10.4 9.3l4 2.7-4 2.7z" fill="#fff"/>' },
+    spotify: { n: 'Spotify', svg: '<circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M5.9 9.2c4.2-1.2 8.7-.8 12.3 1.3M6.7 12.5c3.5-1 6.9-.6 9.8 1.1M7.6 15.6c2.7-.7 5-.4 7.3.9" fill="none" stroke="#111" stroke-width="1.7" stroke-linecap="round"/>' },
+    apple: { n: 'Apple Music', svg: '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#fa243c"/><path d="M16.3 6.2v8.6a2.3 2.3 0 1 1-1.3-2.1V8.4l-5 1v6.2a2.3 2.3 0 1 1-1.3-2.1V7.4z" fill="#fff"/>' },
+    soundcloud: { n: 'SoundCloud', svg: '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#f50"/><path d="M5.5 15.5v-3M7.7 15.5v-5M9.9 15.5V9.6M12.1 15.5H17a2.4 2.4 0 0 0 .3-4.8A4.2 4.2 0 0 0 12.1 9.3z" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>' },
+    beatport: { n: 'Beatport', svg: '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#01ff95"/><text x="12" y="17.5" font-size="15" font-weight="800" text-anchor="middle" fill="#000" font-family="Arial,sans-serif">b</text>' },
+    web: { n: 'Zoek op het web', svg: '<circle cx="12" cy="12" r="10.5" fill="#3b82f6"/><g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><ellipse cx="12" cy="12" rx="4.4" ry="10.5"/><path d="M1.8 9h20.4M1.8 15h20.4"/></g>' }
+  };
+  const svcIcon = (id) => h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + SVC[id].svg + '</svg>' });
+  // Spotify en Apple Music geven niet door WAAR je luistert. Vindt de desktopapp geen hoes bij titel + artiest (iTunes), dan lijkt het
+  // niet op een echt nummer uit een catalogus (festival, liveset, clip, SoundCloud-mix...): dan tonen we een web-icoon en zoeklinks.
+  const isVideo = (a) => !a.i;
+  const WHY = 'Voor dit nummer is geen hoes gevonden (bijvoorbeeld een lokaal bestand, een remix of een podcast). Dan kennen we alleen de titel en artiest, en kunnen we alleen zoeken.';
+  // zoeklinks voor een nummer (we kennen alleen titel en artiest, dus zoeken we het op): [dienst, adres]
+  function trackLinks(a) {
+    const q = encodeURIComponent(a.a + ' ' + a.t);
+    const all = [['spotify', 'https://open.spotify.com/search/' + q], ['apple', 'https://music.apple.com/search?term=' + q],
+      ['soundcloud', 'https://soundcloud.com/search?q=' + q], ['ytmusic', 'https://music.youtube.com/search?q=' + q],
+      ['beatport', 'https://www.beatport.com/search?q=' + q]];
+    // geen hoes gevonden: alle gewone links, plus zoeken op het web en YouTube (daar komt zo'n nummer meestal vandaan)
+    if (isVideo(a)) return [['web', 'https://www.google.com/search?q=' + q], ...all.slice(0, 4), ['youtube', 'https://www.youtube.com/results?search_query=' + q], all[4]];
+    return all;
+  }
+  // "Zoek op het web": een website kan niet zien welke zoekmachine jouw apparaat gebruikt. Op Android (Chrome, Samsung Internet) kan het wel:
+  // daar vragen we Android zelf om te zoeken, dus met je eigen standaard. Overal anders valt het terug op Google.
+  const ANDROID = /Android/i.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/Firefox\//.test(navigator.userAgent);
+  function webSearchHref(a, fallback) {
+    if (!ANDROID) return fallback;
+    return 'intent://#Intent;action=android.intent.action.WEB_SEARCH;S.query=' + encodeURIComponent(a.a + ' ' + a.t) + ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+  }
+  const linkEl = (id, url, cls, a) => {
+    const el = h('a', { class: cls, href: id === 'web' && a ? webSearchHref(a, url) : url, target: '_blank', rel: 'noopener noreferrer', role: 'menuitem' }, svcIcon(id), h('span', { text: SVC[id].n }));
+    if (id === 'web' && ANDROID) el.removeAttribute('target');   // intent-adres moet in hetzelfde tabblad starten
+    return el;
+  };
+
+  /* ---------- pb147: Spotify via de server ---------- */
+  // Is iemand offline (Infinitum dicht) en komt zijn muziek van de server, dan klopt het ongeveer: de server kijkt elke minuut
+  // (of meteen als iemand meekijkt), dus een pauze of een ander nummer kan even later doorkomen.
+  const APPROX = 'Ongeveer: Infinitum is dicht, dit komt rechtstreeks van Spotify en kan iets achterlopen (pauze, ander nummer).';
+  const APPROX_SHORT = '(ongeveer: komt rechtstreeks van Spotify en kan iets achterlopen)';
+  const isApprox = (uid, a) => !!(a && a.src === 'sp' && uid && X.presState(uid) === 'offline');
+  function approxEl(uid, a) {
+    if (!isApprox(uid, a)) return null;
+    return h('p', { class: 'pf-approx', title: APPROX }, h('span', { 'aria-hidden': 'true', text: '\u2248' }), h('span', { text: APPROX }));
+  }
+  // de server vragen nu bij Spotify te kijken (de server doet dat hooguit 1x per 10 s per persoon)
+  const POKE = { last: new Map(), ends: new Map() };
+  function poke(uid) {
+    const t = Date.now();
+    if (!uid || t - (POKE.last.get(uid) || 0) < 12000) return;
+    POKE.last.set(uid, t);
+    spCall({ action: 'poke', uid }).catch(() => {});
+  }
+  function pokeTick() {
+    if (!S.me || document.hidden || !X.pbCall) return;
+    const now = Date.now(), open = new Set();
+    // een profiel of pop-up met iemands nummer staat open: elke 15 s
+    document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid]').forEach(el => open.add(el.dataset.uid));
+    for (const uid of open) { const a = activityOf(uid, null, true); if (a && a.src === 'sp' && now - (POKE.last.get(uid) || 0) >= 15000) poke(uid); }
+    // het nummer is volgens de berekening afgelopen: meteen kijken (hooguit 3x per nummer)
+    document.querySelectorAll('.act[data-uid]:not([hidden]), .cm[data-uid]:not([hidden])').forEach(el => {
+      const uid = el.dataset.uid, a = activityOf(uid);
+      if (!a || a.src !== 'sp' || a.pl === false || !(Number(a.d) > 0) || posNow(a, now) < a.d - 500) return;
+      const k = uid + '|' + a.at, n = POKE.ends.get(k) || 0;
+      if (n < 3 && now - (POKE.last.get(uid) || 0) >= 12000) { POKE.ends.set(k, n + 1); poke(uid); }
+    });
+    if (POKE.ends.size > 400) POKE.ends.clear();
+    // jezelf: Spotify via de server gekoppeld en de desktopapp speelt niets? Dan elke 15 s, zodat het klopt zolang jij online bent
+    if (SP.linked && !SP.off && st.state !== 'playing' && now - (POKE.last.get(S.me.uid) || 0) >= 15000) poke(S.me.uid);
+  }
+  setInterval(pokeTick, 4000);
+  // pb149: Infinitum gaat dicht terwijl dit apparaat (desktopapp of extensie) je muziekstatus zette? Dan laat de server de Spotify-koppeling
+  // meteen overnemen (of je status wissen als Spotify niets speelt), in plaats van na ruim 5 minuten. Alleen als die status nog van dit apparaat is.
+  addEventListener('pagehide', () => {
+    const a = st.last, cur = S.profile?.activity;
+    if (!a || !S.me || !SP.linked || SP.off || !X.pbBeacon || cur?.src === 'sp') return;
+    X.pbBeacon('/api/spotify', { action: 'bye', t: a.t, a: a.a });
+  });
+  async function spStatus() {
+    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false }); }
+    catch { SP.loaded = true; SP.off = true; }
+    paintSp();
+    return SP;
+  }
+  const SP_ERR = {
+    notuser: 'Spotify weigert: dit Spotify-account mag je Spotify-app niet gebruiken. Open je app op developer.spotify.com, ga naar User Management en voeg het e-mailadres van je Spotify-account toe.',
+    net: 'Spotify was even niet bereikbaar. De server probeert het vanzelf opnieuw.',
+    revoked: 'De koppeling met Spotify werkt niet meer (de toegang is ingetrokken of verlopen). Koppel opnieuw.',
+    client: 'Spotify kent het Client ID niet meer (is de Spotify-app verwijderd?). Koppel opnieuw.'
+  };
+  const spRedirect = () => new URL('spotify.html', location.origin + location.pathname).href;
+  function paintSp() {
+    const box = document.getElementById('spBox'); if (!box) return;
+    const kids = [h('p', { class: 'set-lbl', text: 'Spotify, ook als Infinitum dicht is' }),
+      h('p', { class: 'hint', text: 'Luister je op je telefoon of op een ander apparaat? Dan kijkt de server van Infinitum zelf bij Spotify wat je luistert, ook als Infinitum dicht is. Daarvoor maak je één keer een eigen (gratis) Spotify-app aan. Staat Infinitum dicht, dan klopt je status ongeveer: een pauze of een ander nummer kan even later doorkomen.' })];
+    if (!SP.loaded) kids.push(h('p', { class: 'lfm-status', text: 'Bezig met laden\u2026' }));
+    else if (SP.off) kids.push(h('p', { class: 'lfm-status bad', text: 'Dit kan nu niet: de server van Infinitum is niet bereikbaar.' }));
+    else if (SP.linked) {
+      const id = SP.clientId ? ' (Client ID ' + SP.clientId.slice(0, 4) + '\u2026' + SP.clientId.slice(-4) + ')' : '';
+      kids.push(h('p', { class: 'lfm-status', text: 'Gekoppeld met Spotify' + id + '.' }));
+      if (SP.err && SP_ERR[SP.err]) kids.push(h('p', { class: 'lfm-status bad', text: SP_ERR[SP.err] }));
+      kids.push(h('div', { class: 'lfm-acts' },
+        h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; POKE.last.delete(S.me.uid); poke(S.me.uid); setTimeout(() => { spStatus(); }, 2500); } }),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: spUnlink })));
+      if (!linked()) kids.push(toggle('Toon mijn muziek aan anderen', 'Uit = de server zet je Spotify-muziek niet in je profiel. Op Onzichtbaar zie je het ook niet.',
+        cfg().show, (on) => { cfg().show = on; X.saveSet(); setTimeout(() => { POKE.last.delete(S.me.uid); poke(S.me.uid); }, 1500); }));
+    } else {
+      if (SP.err && SP_ERR[SP.err]) kids.push(h('p', { class: 'lfm-status bad', text: SP_ERR[SP.err] }));
+      kids.push(h('div', { class: 'lfm-acts' }, h('button', { class: 'btn-ok', type: 'button', text: 'Spotify koppelen', onclick: openSpSetup })));
+    }
+    box.replaceChildren(...kids);
+  }
+  function spUnlink() {
+    openDialog(
+      h('h3', { text: 'Spotify ontkoppelen?' }),
+      h('p', { class: 'sub', text: 'De server kijkt dan niet meer bij Spotify, en je Spotify-muziek verdwijnt uit je profiel. Je Spotify-app op developer.spotify.com kun je daarna zelf verwijderen.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
+        h('button', { class: 'btn-no', type: 'button', text: 'Ontkoppelen', onclick: async () => {
+          try { await spCall({ action: 'unlink' }); closeDialog(); toast('Spotify is ontkoppeld.'); }
+          catch (e) { toast('Ontkoppelen lukte niet. ' + fbErr(e)); }
+          spStatus();
+        } })));
+  }
+  function openSpSetup() {
+    const red = spRedirect();
+    const copyBtn = (txt) => h('button', { class: 'ghost sm', type: 'button', text: 'Kopiëren', onclick: async (e) => {
+      const b = e.currentTarget; try { await navigator.clipboard.writeText(txt); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Selecteer en kopieer zelf'; }
+      setTimeout(() => { b.textContent = 'Kopiëren'; }, 1600);
+    } });
+    const inp = h('input', { class: 'inp sp-id', type: 'text', placeholder: 'Client ID (32 tekens)', autocomplete: 'off', spellcheck: 'false', maxlength: '40', 'aria-label': 'Client ID van je Spotify-app' });
+    const msg = h('p', { class: 'lfm-msg', role: 'status' });
+    // een gewone link (geen window.open na een wachttijd): dan houdt geen pop-upblokkering het tegen, en in de desktopapp opent hij in je browser
+    const go = h('a', { class: 'btn-ok sp-go', target: '_blank', rel: 'noopener noreferrer', 'aria-disabled': 'true', text: 'Inloggen bij Spotify' });
+    const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
+    let seq = 0, poll = 0, alive = true;
+    const setGo = (url) => { if (url) { go.href = url; go.removeAttribute('aria-disabled'); } else { go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); } };
+    const prep = async () => {
+      const id = inp.value.trim(), my = ++seq;
+      setGo(null);
+      if (!id) { msg.className = 'lfm-msg'; msg.textContent = ''; return; }
+      if (!/^[0-9a-f]{32}$/i.test(id)) { msg.className = 'lfm-msg bad'; msg.textContent = 'Een Client ID is 32 tekens lang: cijfers en de letters a tot f. Kopieer hem bij je Spotify-app onder Settings.'; return; }
+      msg.className = 'lfm-msg'; msg.textContent = 'Even voorbereiden\u2026';
+      try {
+        const j = await spCall({ action: 'start', clientId: id, redirect: red });
+        if (my !== seq) return;
+        setGo(j.url); msg.textContent = 'Klik op Inloggen bij Spotify, log in en klik bij Spotify op Akkoord.';
+      } catch (e) { if (my === seq) { msg.className = 'lfm-msg bad'; msg.textContent = (e && e.message) || 'Dat lukte niet.'; } }
+    };
+    let deb = 0;
+    inp.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(prep, 350); });
+    const check = async () => {
+      if (!alive || !go.isConnected) { alive = false; clearInterval(poll); document.removeEventListener('visibilitychange', check); return; }
+      const s = await spStatus();
+      if (s.linked && !s.pending && alive) {
+        alive = false; clearInterval(poll); document.removeEventListener('visibilitychange', check);
+        msg.className = 'lfm-msg good';
+        msg.textContent = s.err === 'notuser' ? 'Gekoppeld, maar Spotify weigert nog: ' + SP_ERR.notuser : 'Gekoppeld! Speel iets af op Spotify: binnen een minuut staat het onder je naam, ook als Infinitum dicht is.';
+        go.hidden = true; fin.hidden = false; fin.focus();
+      }
+    };
+    go.addEventListener('click', (e) => {
+      if (go.getAttribute('aria-disabled')) { e.preventDefault(); if (!inp.value.trim()) { msg.className = 'lfm-msg bad'; msg.textContent = 'Plak eerst het Client ID van je Spotify-app.'; } return; }
+      msg.className = 'lfm-msg'; msg.textContent = 'Log in bij Spotify in het venster dat openging en klik op Akkoord. Daarna verschijnt hier vanzelf dat het gelukt is.';
+      clearInterval(poll); poll = setInterval(check, 3000); setTimeout(() => { clearInterval(poll); }, 15 * 60000);
+      document.addEventListener('visibilitychange', check);
+    });
+    openDialog(
+      h('h3', { text: 'Spotify koppelen (ook als Infinitum dicht is)' }),
+      h('p', { class: 'sub', text: 'Maak één keer een eigen Spotify-app aan. Dat is gratis en duurt een paar minuten. Infinitum krijgt alleen het Client ID; je wachtwoord en het Client Secret heeft Infinitum niet nodig.' }),
+      h('ol', { class: 'hint lfm-steps sp-steps' },
+        h('li', {}, 'Open ', h('a', { href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener noreferrer', text: 'developer.spotify.com/dashboard' }), ' en log in met je Spotify-account. Accepteer de voorwaarden als Spotify daarom vraagt.'),
+        h('li', { text: 'Klik op Create app. Vul een naam in (bijvoorbeeld Infinitum) en een korte beschrijving.' }),
+        h('li', {}, 'Plak bij Redirect URIs precies dit adres en klik op Add:', h('div', { class: 'sp-uri' }, h('code', { text: red }), copyBtn(red))),
+        h('li', { text: 'Vink Web API aan, vink de voorwaarden aan en klik op Save.' }),
+        h('li', { text: 'Klik in je nieuwe app op Settings, kopieer de Client ID en plak hem hieronder.' }),
+        h('li', { text: 'Klik op Inloggen bij Spotify en daarna bij Spotify op Akkoord.' })),
+      inp, msg,
+      h('p', { class: 'hint', text: 'Lukt het niet? Ga bij je app op developer.spotify.com naar User Management en voeg het e-mailadres van je Spotify-account toe. Spotify kan ook vragen dat je account Premium heeft om een app te maken.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: () => { alive = false; clearInterval(poll); closeDialog(); } }), go, fin));
+    setTimeout(() => inp.focus(), 50);
+  }
+
+  /* ---------- weergave (bij jezelf en anderen) ---------- */
+  function activityOf(uid, data, noPresence) {
+    const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
+    let a = d && d.activity;
+    if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
+    if (!(Date.now() - Number(a.at || 0) < STALE)) return null;
+    if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
+    if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
+      a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
+    }
+    if (uid !== S.me?.uid && !noPresence && !a.bg && X.presState(uid) === 'offline') return null;   // offline/onzichtbaar = geen muziek tonen, tenzij die persoon "ook offline tonen" aan heeft (v0.36)
+    return a;
+  }
+  const line = (a) => `${a.dj ? DJ_IC : a.pl === false ? PAUSE : NOTE} ${a.t} \u2013 ${a.a}` + (a.dj && a.nt ? `  ${a.nm ? '\u21C4' : '\u2192'} ${a.nt}` : '');
+  // tekst bij de muis (zijbalk, nootje): wat speelt er, en bij een DJ-app ook waar je naartoe mixt
+  const tip = (a) => (a.dj ? `Draait in ${DJN[a.dj]}: ${a.t} \u2013 ${a.a}` + (a.nt ? ` \u00B7 ${a.nm ? 'mixt naar' : 'volgende'}: ${a.nt} \u2013 ${a.na}` : '')
+    : `${a.pl === false ? 'Gepauzeerd' : 'Luistert naar'}: ${a.t} \u2013 ${a.a}`);
+  function paintAct(el) {
+    const a = activityOf(el.dataset.uid);
+    el.hidden = !a;
+    if (!a) { if (el.firstChild) el.textContent = ''; return; }
+    setMq(el, line(a));
+    el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
+  }
+  // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
+  function actEl(uid, extra) {
+    const el = h('small', { class: 'act' + (extra ? ' ' + extra : ''), 'data-uid': uid });
+    paintAct(el);
+    return el;
+  }
+  function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); }
+
+  // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
+  function artEl(src, cls) {
+    const ph = () => h('span', { class: cls + ' ph', text: NOTE });
+    if (!src || !ART_OK.test(src)) return h('span', { class: cls + ' ph web', title: 'Waarom een web-icoon? ' + WHY }, svcIcon('web'));
+    const img = h('img', { class: cls, src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' });
+    img.addEventListener('error', () => img.replaceWith(ph()), { once: true });
+    return img;
+  }
+
+  /* ---------- menuutje met de links (v0.36) ---------- */
+  // Zelfde uiterlijk als het "gelezen door"-vakje. Opent door op het nummer te klikken of te tikken (of op de drie puntjes), niet alleen op de puntjes.
+  let MENU = null;
+  const hostFor = (el) => { const d = el.ownerDocument; return el.closest('dialog') || (d.fullscreenElement && d.fullscreenElement !== d.body ? d.fullscreenElement : null) || d.body; };
+  function closeMenu() {
+    const m = MENU; if (!m) return;
+    MENU = null; clearInterval(m.w);
+    m.doc.removeEventListener('pointerdown', m.out, true); m.doc.removeEventListener('keydown', m.key, true); m.doc.removeEventListener('scroll', m.scr, true);
+    m.el.remove(); m.anchor.classList.remove('open'); m.anchor.setAttribute('aria-expanded', 'false');
+  }
+  // algemeen vakje onder een knop (links bij een nummer, of de statistiek bij de muziekbadge); makeEl bouwt het vakje
+  function openPanel(anchor, makeEl, onOpen) {
+    if (MENU && MENU.anchor === anchor) { closeMenu(); return; }
+    closeMenu();
+    const doc = anchor.ownerDocument, win = doc.defaultView || window;
+    const el = makeEl();
+    el.addEventListener('click', e => e.stopPropagation());
+    hostFor(anchor).append(el);
+    // Popover (top layer): een profielvenster is een <dialog> met overflow en animatie, daarin zou een los vakje worden afgeknipt of verschoven
+    try { el.showPopover?.(); } catch { /* oudere browser: gewoon een los vakje */ }
+    const main = win === window, r = main ? zrect(anchor) : anchor.getBoundingClientRect(), w = main ? zrect(el) : el.getBoundingClientRect();
+    const VW = main ? zvw() : win.innerWidth, VH = main ? zvh() : win.innerHeight;
+    let top = r.bottom + 6; if (top + w.height > VH - 8) top = Math.max(8, r.top - w.height - 6);
+    el.style.top = top + 'px'; el.style.left = Math.max(8, Math.min(r.right - w.width, VW - w.width - 8)) + 'px';
+    anchor.classList.add('open'); anchor.setAttribute('aria-expanded', 'true');
+    const m = MENU = { el, anchor, doc };
+    m.out = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeMenu(); };
+    m.key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeMenu(); anchor.focus?.(); } };
+    m.scr = (e) => { if (!el.contains(e.target)) closeMenu(); };
+    doc.addEventListener('pointerdown', m.out, true); doc.addEventListener('keydown', m.key, true); doc.addEventListener('scroll', m.scr, true);
+    m.w = setInterval(() => { if (!anchor.isConnected) closeMenu(); }, 1000);
+    onOpen?.();
+  }
+  /* ---------- v1.2.3: nummer kopiëren (titel, artiest en album, geen link van één dienst) ---------- */
+  // Infinitum kent alleen titel en artiest (+ hoes). Het album zoeken we op bij iTunes (dezelfde bron waar de desktopapp en de extensie
+  // de hoes vandaan halen), al zodra het menu opengaat. Lukt dat niet (of is het geen echt nummer), dan kopiëren we titel en artiest.
+  const ALB = new Map();
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]|feat\..*$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function albumOf(a) {
+    const k = a.a + '|' + a.t;
+    if (ALB.has(k)) return ALB.get(k);
+    const box = { done: false, v: null };
+    box.p = isVideo(a) ? Promise.resolve(null) : fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t), AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {})
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => {
+        // beste treffer: precies dezelfde titel gaat voor (anders wint een remix of live-versie met dezelfde naam)
+        const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
+        const score = (r) => {
+          const rt = norm(r.trackName), ra = norm(r.artistName);
+          if (!rt || !ra || !(ra.includes(ar) || ar.includes(ra))) return 0;
+          return low(r.trackName) === low(a.t) ? 3 : rt === t ? 2 : rt.startsWith(t) || t.startsWith(rt) ? 1 : 0;
+        };
+        let hit = null, best = 0;
+        for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } }
+        return hit && hit.collectionName ? { al: clTxt(hit.collectionName, 120), y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '' } : null;
+      }).catch(() => null)
+      .then(v => { box.done = true; box.v = v; return v; });
+    ALB.set(k, box);
+    return box;
+  }
+  const copyText = (a, al) => a.t + ' \u2013 ' + a.a + (al && al.al ? ' \u00B7 ' + al.al + (al.y ? ' (' + al.y + ')' : '') : '');
+  async function copyTrack(a, row) {
+    const box = albumOf(a), nav = row.ownerDocument.defaultView?.navigator || navigator;
+    let ok = false;
+    try {
+      if (box.done) await nav.clipboard.writeText(copyText(a, box.v));
+      // nog niet binnen: Safari staat kopiëren na wachten alleen toe via een ClipboardItem met een belofte
+      else if (window.ClipboardItem && nav.clipboard.write) await nav.clipboard.write([new ClipboardItem({ 'text/plain': box.p.then(v => new Blob([copyText(a, v)], { type: 'text/plain' })) })]);
+      else await nav.clipboard.writeText(copyText(a, await box.p));
+      ok = true;
+    } catch {
+      try { await nav.clipboard.writeText(copyText(a, box.v)); ok = true; } catch {}
+    }
+    const lab = row.querySelector('span:last-child');
+    if (lab) lab.textContent = ok ? 'Gekopieerd' : 'Kopiëren lukte niet';
+    row.classList.toggle('done', ok);
+    setTimeout(closeMenu, ok ? 700 : 1500);
+  }
+  const COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  function copyRow(a) {
+    const row = h('button', { class: 'who-row cm-item cm-copy', type: 'button', role: 'menuitem', title: 'Titel, artiest en album kopiëren' },
+      h('span', { class: 'svc cp', html: COPY_SVG }), h('span', { text: 'Kopiëren' }));
+    row.addEventListener('click', (e) => { e.preventDefault(); copyTrack(a, row); });
+    return row;
+  }
+  function openMenu(anchor, a, onOpen) {
+    if (okLink(a.u)) { closeMenu(); window.open(a.u, '_blank', 'noopener,noreferrer'); return; }   // pb66: een directe link? Dan meteen naar het nummer, geen menu
+    albumOf(a);   // album alvast opzoeken, dan is het er als je op Kopiëren klikt
+    openPanel(anchor, () => {
+      const vid = isVideo(a);
+      const rows = trackLinks(a).map(([id, u]) => { const r = linkEl(id, u, 'who-row cm-item', a); r.addEventListener('click', () => setTimeout(closeMenu, 0)); return r; });
+      rows.push(copyRow(a));
+      return h('div', { class: 'who cm-menu', role: 'menu', popover: 'manual', 'aria-label': 'Nummer openen of zoeken' },
+        h('div', { class: 'who-h', text: vid ? 'Zoeken' : 'Open in' }),
+        h('div', { class: 'who-list' }, rows),
+        vid ? h('div', { class: 'cm-why' }, h('b', { text: 'Waarom een web-icoon?' }), h('span', { text: WHY })) : null);
+    }, onOpen);
+  }
+
+  /* ---------- muziekbadge (v0.36) ---------- */
+  // Staat op je profiel zodra Infinitum minstens 1 nummer van je heeft geregistreerd (users/{uid}.music.n >= 1). Klikken toont hoeveel uur en hoeveel nummers.
+  const fmtN = (n) => Number(n).toLocaleString('nl-NL');
+  function fmtTime(ms) {
+    const min = Math.floor(Math.max(0, ms) / 60000);
+    return min < 60 ? min + ' min' : (min / 60).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' uur';
+  }
+  function statsPanel(n, ms) {
+    return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Muziek geluisterd via Infinitum' },
+      h('div', { class: 'who-h', text: 'Geluisterd via Infinitum' }),
+      h('div', { class: 'mus-stats' },
+        h('div', { class: 'mus-s' }, h('b', { text: fmtTime(ms) }), h('small', { text: 'luistertijd' })),
+        h('div', { class: 'mus-s' }, h('b', { text: fmtN(n) }), h('small', { text: n === 1 ? 'nummer' : 'nummers' }))),
+      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). Een nummer telt mee als je er minstens de helft van hebt geluisterd. De tijd is bij benadering.' })));
+  }
+  function badge(uid, prof) {
+    const m = prof && prof.music, n = Math.floor(Number(m && m.n)) || 0;
+    if (n < 1) return null;
+    const ms = Math.max(0, Number(m.ms) || 0);
+    const el = h('button', { class: 'badge music-badge', type: 'button', style: '--c:#ff62d3', title: 'Klik om te zien hoeveel er is geluisterd', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
+      h('span', { class: 'bd-ic', text: NOTE }), h('b', { text: 'Muziek' }));
+    el.addEventListener('click', e => { e.stopPropagation(); openPanel(el, () => statsPanel(n, ms)); });
+    return el;
+  }
+  // het nummer als kaartje: hoes, titel, artiest en drie puntjes. Klikken ergens op het kaartje opent het menuutje.
+  // pb61: balk met positie en duur (alleen als de Desktopapp die doorgeeft). Loopt elke seconde mee; bij pauze staat hij stil.
+  const fmtClock = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), z = String(s % 60).padStart(2, '0'); return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + z : m + ':' + z; };   // pb68: 1:46:41 bij uren
+  function progEl(a, uid) {
+    if (!(Number(a.d) > 0)) return null;
+    const fill = h('i'), t1 = h('span', { text: '0:00' }), t2 = h('span', { text: fmtClock(a.d) });
+    const bar = h('div', { class: 'pf-prog', role: 'progressbar', 'aria-label': 'Positie in het nummer' }, h('div', { class: 'pf-bar' }, fill), h('div', { class: 'pf-times' }, t1, t2));
+    let cur = a, waits = 0;
+    const paint = () => {
+      if (uid) { const n = activityOf(uid, null, true); if (n && n.t === a.t && n.a === a.a && Number(n.d) > 0) cur = n; }   // het nieuwste uit het profiel (gesprongen, pauze)
+      const d = Number(cur.d) || 0, p = posNow(cur, Date.now());
+      fill.style.width = (d ? p / d * 100 : 0).toFixed(1) + '%'; t1.textContent = fmtClock(p); t2.textContent = fmtClock(d);
+      bar.classList.toggle('paused', cur.pl === false);
+    };
+    paint();
+    const iv = setInterval(() => { if (bar.isConnected) { waits = 99; paint(); } else if (waits === 99 || ++waits > 6) clearInterval(iv); }, 1000);
+    return bar;
+  }
+  function trackCard(a, onOpen, uid) {
+    const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': okLink(a.u) ? null : 'menu', 'aria-expanded': okLink(a.u) ? null : 'false', title: okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
+      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
+    card.addEventListener('click', e => { e.stopPropagation(); openMenu(card, a, onOpen); });
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openMenu(card, a, onOpen); } });
+    if (uid && X.skinTrack) X.skinTrack(card, uid, a);   // Sparks stap 14: muziekstatus-skin van deze persoon (app.js)
+    return card;
+  }
+  // blok in het profielvenster
+  function profileBlock(uid, data) {
+    const a = activityOf(uid, data, true);
+    if (!a) return null;
+    return h('div', { class: 'pf-sec pf-music', 'data-uid': uid }, h('h4', { text: a.dj ? 'Draait nu' : a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid), djEl(a), approxEl(uid, a));
+  }
+  // 1.1.19: DJ-app: in welke app, en het nummer waar je naartoe mixt (of dat klaarstaat)
+  function djEl(a) {
+    if (!a.dj) return null;
+    const kids = [h('p', { class: 'pf-dj-src', text: DJ_IC + ' Draait in ' + DJN[a.dj] })];
+    if (a.nt) kids.push(h('div', { class: 'pf-dj-n' + (a.nm ? ' mix' : ''), title: DJ_WHY },
+      h('span', { class: 'pf-dj-l', text: a.nm ? '\u21C4 Mixt naar' : '\u2192 Volgende' }),
+      h('span', { class: 'pf-dj-t' }, mq('b', a.nt), mq('small', a.na))));
+    return h('div', { class: 'pf-dj' }, kids);
+  }
+
+
+  /* ---------- muzieknootje in gesprekken en streams (v0.36) ---------- */
+  // Klein nootje bij iemands naam of op diens stream (naast het label Scherp/Vloeiend). Muis erboven (of tikken op een telefoon) = pop-up met
+  // hoes, titel, artiest en de links. Alleen zichtbaar als die persoon nu muziek luistert (zelfde regels als de rest van de muziekstatus).
+  const HOVER = window.matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+  function placeCm(el) {   // schuif het nootje naast het label Scherp/Vloeiend (dat verschilt van breedte)
+    const p = el.parentElement;
+    if (!p || el.classList.contains('inl')) return;
+    const b = p.querySelector(':scope > .vr-mode');
+    el.style.setProperty('--cm-x', b ? (b.offsetWidth + 6) + 'px' : '0px');
+  }
+  const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '') + '|' + (a.src || '') + '|' + (a.dj || '') + '|' + (a.nt || '') + '|' + (a.na || '') + '|' + (a.nm ? 'm' : '');
+  function fillPop(pop, a, el) {
+    pop.dataset.k = popKey(a);
+    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), djEl(a) || '', approxEl(el.dataset.uid, a) || '');   // menuutje open = pop-up blijft staan
+  }
+  function closePop(el) {
+    const pop = el._pop; if (!pop) return;
+    clearTimeout(el._cmT); clearInterval(el._cmW);
+    if (MENU && pop.contains(MENU.anchor)) closeMenu();
+    if (el._cmDoc) { el._cmDoc.removeEventListener('pointerdown', el._cmOut, true); el._cmDoc.removeEventListener('keydown', el._cmKey, true); }
+    pop.remove(); el._pop = null; el._pin = false; el.classList.remove('on'); el.setAttribute('aria-expanded', 'false');
+  }
+  function openPop(el, pin) {
+    const a = activityOf(el.dataset.uid);
+    if (!a) { closePop(el); return; }
+    clearTimeout(el._cmT);
+    if (pin) el._pin = true;
+    if (el._pop && el._pop.isConnected) { if (el._pop.dataset.k !== popKey(a)) fillPop(el._pop, a, el); return; }
+    const doc = el.ownerDocument, win = doc.defaultView || window;
+    const pop = h('div', { class: 'cm-pop', role: 'dialog', 'aria-label': 'Waar luistert deze persoon naar?', 'data-uid': el.dataset.uid });
+    fillPop(pop, a, el);
+    hostFor(el).append(pop);   // in (nep-)volledig scherm moet het venster IN het fullscreen-element staan, anders ligt het achter de stream
+    el._pop = pop; el.classList.add('on'); el.setAttribute('aria-expanded', 'true');
+    const main = win === window, r = main ? zrect(el) : el.getBoundingClientRect(), w = pop.offsetWidth, ph = pop.offsetHeight, vw = main ? zvw() : win.innerWidth, vh = main ? zvh() : win.innerHeight;
+    let top = r.bottom + 8; if (top + ph > vh - 8) top = Math.max(8, r.top - ph - 8);
+    pop.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px'; pop.style.top = top + 'px';
+    const leave = () => { if (!el._pin) { clearTimeout(el._cmT); el._cmT = setTimeout(() => closePop(el), 250); } };
+    pop.addEventListener('mouseenter', () => clearTimeout(el._cmT));
+    pop.addEventListener('mouseleave', leave);
+    pop.addEventListener('click', e => e.stopPropagation());
+    el._cmDoc = doc;
+    el._cmOut = (e) => { if (!el.contains(e.target) && !pop.contains(e.target) && !e.target.closest?.('.cm-menu')) closePop(el); };
+    el._cmKey = (e) => { if (e.key !== 'Escape') return; e.stopPropagation(); if (MENU) { e.preventDefault(); closeMenu(); return; } closePop(el); el.focus?.(); };
+    doc.addEventListener('pointerdown', el._cmOut, true); doc.addEventListener('keydown', el._cmKey, true);
+    el._cmW = setInterval(() => { if (!el.isConnected || el.hidden) closePop(el); }, 1000);   // het vlak is opnieuw getekend of de muziek is gestopt
+  }
+  function paintCm(el) {
+    const a = activityOf(el.dataset.uid);
+    el.hidden = !a;
+    if (!a) { if (el._pop) closePop(el); el.title = ''; el.removeAttribute('aria-label'); return; }
+    const t = tip(a);
+    el.title = t; el.setAttribute('aria-label', t);
+    if (X.skinCm) X.skinCm(el, el.dataset.uid);   // Sparks stap 14: het nootje in de kleuren van de skin
+    if (el._pop) openPop(el, false);   // nieuw nummer: pop-up bijwerken
+    placeCm(el);
+  }
+  // extra = 'inl' voor een nootje dat gewoon naast een naam staat (gesprekskaart, deelnemerslijst); zonder = zwevend op een stream
+  function callBadge(uid, extra) {
+    const el = h('button', { class: 'cm' + (extra ? ' ' + extra : ''), type: 'button', 'data-uid': uid, hidden: true, text: NOTE, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
+    el.addEventListener('click', e => { e.stopPropagation(); if (el._pop && el._pin) closePop(el); else openPop(el, true); });   // tikken (telefoon) of klikken
+    el.addEventListener('dblclick', e => e.stopPropagation());
+    el.addEventListener('keydown', e => e.stopPropagation());
+    el.addEventListener('mouseenter', () => { if (HOVER.matches) openPop(el, false); });
+    el.addEventListener('mouseleave', () => { if (!el._pin && el._pop) { clearTimeout(el._cmT); el._cmT = setTimeout(() => closePop(el), 250); } });
+    paintCm(el);
+    requestAnimationFrame(() => { if (el.isConnected) placeCm(el); });
+    return el;
+  }
+
+  /* ---------- instellingen: sectie "Muziekstatus" ---------- */
+  function statusText() {
+    if (!linked()) return '';
+    if (!cfg().show) return 'Staat uit: anderen zien je muziek niet.';
+    switch (st.state) {
+      case 'playing': {
+        if (!st.now) return '';
+        const r = st.raw, secs = r && r.d > 0 ? Math.min(r.d, r.p + (r.pl ? Math.max(0, Date.now() - r.ts) : 0)) : -1;   // pb63: positie in het nummer
+        if (r && r.dj) return `Draait in ${DJN[r.dj]}: ${st.now.t} \u2013 ${st.now.a}` + (r.nt ? ` \u00B7 ${r.nm ? 'mixt naar' : 'volgende'}: ${r.nt} \u2013 ${r.na}` : '');   // 1.1.19
+        return `${st.now.pl === false ? 'Gepauzeerd' : 'Nu'}: ${st.now.t} \u2013 ${st.now.a}` + (secs >= 0 ? ` (${fmtClock(secs)} / ${fmtClock(r.d)})` : '');
+      }
+      case 'quiet': return 'Er speelt nu niets in Spotify of Apple Music op deze computer (browser en video\u2019s tellen niet mee).';
+      case 'off': return 'Bezig met controleren\u2026';
+      default: return st.msg || '';
+    }
+  }
+  function paintStatus() {
+    const box = document.getElementById('lfmNowArt');
+    if (box) { box.replaceChildren(); const on = st.state === 'playing' && st.now && cfg().show; box.hidden = !on; if (on) box.append(artEl(st.now.i, 'pf-art')); }
+    const el = document.getElementById('lfmStatusLine');
+    if (!el) return;
+    const t = statusText(), bad = ['nodesktop', 'nomedia'].includes(st.state);
+    el.textContent = t; el.classList.toggle('bad', bad); el.hidden = !t;
+    if (st.state === 'playing' && !st.statusTick) {   // pb63: de seconden lopen mee zolang de instellingen open staan
+      st.statusTick = setInterval(() => { const l = document.getElementById('lfmStatusLine'); if (!l || st.state !== 'playing') { clearInterval(st.statusTick); st.statusTick = 0; return; } const t2 = statusText(); if (l.textContent !== t2) l.textContent = t2; }, 1000);
+    }
+  }
+  const toggle = (title, desc, checked, on) => {
+    const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked;
+    cb.addEventListener('change', () => on(cb.checked));
+    return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: desc })), cb, h('i'));
+  };
+  function settingsSec(sec, item) {
+    const isLinked = linked();
+    const status = h('div', { class: 'lfm-now' }, h('span', { id: 'lfmNowArt', hidden: true }), h('p', { class: 'lfm-status', id: 'lfmStatusLine' }));
+    const acts = isLinked
+      ? [h('button', { class: 'ghost sm', type: 'button', text: 'Nu controleren', onclick: () => { if (enabled()) refresh(); } }),
+         h('button', { class: 'ghost sm', type: 'button', text: 'Ontkoppelen', onclick: disconnect })]
+      : [h('button', { class: 'btn-ok', type: 'button', text: 'Muziek koppelen', onclick: () => openSetup() })];
+    const items = [
+      item('muziek muziekstatus desktopapp desktop pauze spotify apple music koppelen', true,
+        h('p', { class: 'set-lbl', text: 'Muziekstatus' }),
+        h('p', { class: 'hint', text: isLinked ? 'Gekoppeld via de desktopapp. Je muziek staat er zolang de desktopapp open is.' : 'Laat zien naar welk nummer je luistert, net als bij Discord. Werkt met de Infinitum-desktopapp (Windows en Mac) en Spotify of Apple Music, met pauze en voortgang.' }),
+        status, h('div', { class: 'lfm-acts' }, acts)),
+      item('spotify telefoon server dicht offline developer client id koppelen', true, h('div', { id: 'spBox', class: 'sp-box' }))   // pb147
+    ];
+    // desktop 1.1.19: DJ-apps (Serato DJ, rekordbox). Werkt vanzelf als de muziekstatus gekoppeld is; met deze knop zie je wat de app vindt.
+    if (window.infinitumDesktop?.media?.djProbe) items.push(item('dj serato rekordbox draaien mixen deck controleren', true,
+      h('p', { class: 'set-lbl', text: 'DJ-apps' }),
+      h('p', { class: 'hint', text: 'Draai je in Serato DJ (Lite of Pro) of rekordbox? Dan zet de desktopapp het nummer dat draait in je muziekstatus, met het nummer waar je naartoe mixt. Dat gaat vanzelf als je muziekstatus gekoppeld is.' }),
+      h('div', { class: 'lfm-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'DJ-apps controleren', onclick: openDjProbe }))));
+    if (isLinked) items.push(item('muziek tonen zichtbaar anderen verbergen privacy', false,
+      toggle('Toon mijn muziek aan anderen', 'Vrienden, serverleden en wie je profiel opent zien dan welk nummer je nu afspeelt. Uit = niemand ziet het. Staat je status op Offline of Onzichtbaar, dan zien anderen het ook niet.',
+        cfg().show, (on) => { cfg().show = on; X.saveSet(); refresh(); })));
+    // v1.1: browserextensie downloaden + uitleg. In de desktopapp is de extensie alleen nodig voor YouTube; in de browser voor Spotify, Apple Music en YouTube.
+    const inApp = !!window.infinitumDesktop, found = extPresent();
+    const extStatus = h('p', { class: 'lfm-status' + (found || inApp ? '' : ' bad'), id: 'lfmExtLine',
+      text: inApp ? '' : found ? 'Extensie gevonden in deze browser. Je kunt hierboven koppelen.' : 'Extensie niet gevonden in deze browser. Installeer hem met de stappen hieronder en vernieuw daarna deze pagina (Ctrl+Shift+R).' });
+    extStatus.hidden = !extStatus.textContent;
+    items.push(item('extensie browser chrome edge brave download installeren handleiding youtube spotify apple music', true,
+      h('p', { class: 'set-lbl', text: 'Browserextensie' }),
+      h('p', { class: 'hint', text: inApp
+        ? 'Wil je ook YouTube-muziek tonen? Installeer de Infinitum-extensie in Chrome, Edge of Brave. Die praat met deze desktopapp, ook als de website niet open staat.'
+        : 'Gebruik je Infinitum in de browser? Met de Infinitum-extensie (Chrome, Edge of Brave) ziet Infinitum wat je afspeelt op Spotify, Apple Music en YouTube.' }),
+      extStatus,
+      h('ol', { class: 'hint lfm-steps' },
+        h('li', { text: 'Download het zipbestand met de knop hieronder en pak het uit (rechtermuisknop > Alles uitpakken). Bewaar de map ergens waar hij blijft staan.' }),
+        h('li', { text: 'Open chrome://extensions (in Edge: edge://extensions) en zet rechtsboven Ontwikkelaarsmodus aan.' }),
+        h('li', { text: 'Klik op Uitgepakte extensie laden en kies de uitgepakte map (met manifest.json erin).' }),
+        h('li', { text: 'Vernieuw Infinitum (Ctrl+Shift+R), start een nummer en klik op Muziek koppelen.' })),
+      h('div', { class: 'lfm-acts' },
+        h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Extensie downloaden (zip)' }),
+        h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Hele handleiding' }))));
+    items.push(item('melding koppelen herinnering', false,
+      toggle('Melding om muziek te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
+        cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));
+    const el = sec('muziek', 'Muziekstatus', ...items);
+    queueMicrotask(paintStatus);
+    queueMicrotask(paintSp); spStatus();   // pb147
+    return el;
+  }
+  // 1.1.19: wat vindt de desktopapp in Serato en rekordbox? (de laatste nummers uit hun geschiedenis)
+  async function openDjProbe() {
+    const box = h('div', { class: 'dj-probe' }, h('p', { class: 'lfm-msg', text: 'Bezig met kijken\u2026 (rekordbox ontgrendelen duurt even)' }));
+    openDialog(h('h3', { text: 'DJ-apps controleren' }), box, h('div', { class: 'dlg-actions' }, h('button', { class: 'btn-ok', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+    let r;
+    try { r = await window.infinitumDesktop.media.djProbe(); } catch { r = null; }
+    if (!box.isConnected) return;
+    if (!r || !r.ok) { box.replaceChildren(h('p', { class: 'lfm-msg bad', text: 'Controleren lukte niet. Werk de desktopapp bij en probeer het opnieuw.' })); return; }
+    const ago = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? Math.round(s / 3600) + ' uur' : Math.round(s / 86400) + ' dagen') + ' geleden';
+    const kids = [h('p', { class: 'lfm-status' + (r.now ? '' : ' bad'), text: r.now ? `Nu in je status: ${r.now.title} \u2013 ${r.now.artist}` + (r.now.next ? ` (${r.now.mixing ? 'mixt naar' : 'volgende'}: ${r.now.next.title})` : '') : 'Er draait nu niets in een DJ-app (of het is langer geleden dan de lengte van het nummer).' })];
+    for (const a of r.apps || []) {
+      // 1.1.20: waar gezocht is (niet gevonden) of welk bestand, en hoe lang geleden de DJ-app erin schreef
+      if (!a.found && !a.err) { kids.push(h('p', { class: 'hint', text: a.app + ': niet gevonden op deze computer.' + (a.looked?.length ? ' Gezocht in: ' + a.looked.join(' · ') : '') })); continue; }
+      kids.push(h('p', { class: 'set-lbl', text: a.app }));
+      if (a.path) kids.push(h('p', { class: 'hint dj-probe-f', text: a.path + (a.changed != null ? ' · bijgewerkt ' + ago(Math.max(0, a.changed)) : '') }));
+      const inf = a.info;
+      if (a.err) kids.push(h('p', { class: 'lfm-msg bad', text: a.err === 'key' ? 'De database van rekordbox kon niet worden ontgrendeld (deze versie gebruikt een andere sleutel).' : 'Lezen lukte niet: ' + a.err }));
+      else if (!a.tracks.length && inf && !inf.open) kids.push(h('p', { class: 'hint', text: `Gevonden, maar er loopt geen sessie (${inf.sessions} ${inf.sessions === 1 ? 'sessie' : 'sessies'} in de geschiedenis). Serato begint een sessie als je een nummer afspeelt.` }));
+      else if (!a.tracks.length) kids.push(h('p', { class: 'hint', text: 'Gevonden, maar er staat nog niets in de geschiedenis van deze sessie.' + (inf ? ` (Sessie loopt, ${inf.entries} nummers.)` : '') }));
+      if (inf && inf.total != null) {   // 1.1.21: details voor als het niet werkt (in een schermafbeelding)
+        const L = inf.last, W = inf.wal || {};
+        kids.push(h('p', { class: 'hint dj-probe-f', text: `Details: ${inf.total} nummers in de hele geschiedenis` + (L ? `, laatste ${ago(Math.max(0, L.ago))}${L.same ? ' (deze sessie)' : ' (andere sessie)'}${L.played ? '' : ', nog niet gespeeld'}${L.artist ? '' : ', zonder artiest'}` : '')
+          + (inf.other ? `; ${inf.other} van de laatste uren gebruikt` : '') + `; wijzigingenbestand: ${W.why ? W.why : (W.frames || 0) + ' blokken, ' + (W.pages || 0) + ' pagina\u2019s'}${W.size ? ' (' + Math.round(W.size / 1024) + ' kB)' : ''}.` }));
+      }
+      else kids.push(h('ul', { class: 'hint dj-probe-l' }, a.tracks.map((t) => h('li', { text: `${t.title || '(geen titel)'} \u2013 ${t.artist || '(geen artiest)'} \u00B7 ${ago(t.ago)}` + (t.deck != null ? ` \u00B7 deck ${t.deck}` : '') + (t.played ? '' : ' \u00B7 alleen geladen') }))));
+    }
+    kids.push(h('p', { class: 'hint', text: 'Klopt er iets niet? Maak een schermafbeelding van dit venster terwijl je draait.' }));
+    box.replaceChildren(...kids);
+  }
+  function disconnect() {
+    openDialog(
+      h('h3', { text: 'Muziekstatus ontkoppelen?' }),
+      h('p', { class: 'sub', text: 'Je muziek verdwijnt meteen uit je profiel. Je kunt later opnieuw koppelen.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
+        h('button', { class: 'btn-no', type: 'button', text: 'Ontkoppelen', onclick: () => {
+          // pb62: src leeg + saveSetNow schrijft de lege keuze nu echt weg (voorheen bleef de oude koppeling in je account staan en kwam die terug)
+          cfg().user = ''; cfg().src = ''; cfg().show = true; cfg().bg = false;
+          dmStop(); st.now = null; st.raw = null; setState('off', '');
+          X.saveSet(); closeDialog(); refresh(); X.rerender(); toast('Muziekstatus is ontkoppeld.');
+        } })));
+  }
+
+  /* ---------- koppelen ---------- */
+  function openSetup() {
+    const dmOk = !!(DM() && DM().supported);
+    const ext = viaExt();
+    const info = h('p', { class: 'sub', text: ext
+      ? 'De Infinitum-extensie ziet wat Spotify of Apple Music in deze browser speelt (open.spotify.com, music.apple.com, youtube.com en music.youtube.com), ook of het op pauze staat en waar je in het nummer bent. Andere websites en de losse apps tellen niet mee. Geen account of sleutel nodig.'
+      : 'De Infinitum-desktopapp (Windows en Mac) ziet zelf wat Spotify of Apple Music speelt, ook of het op pauze staat en waar je in het nummer bent. YouTube kan er ook bij als je de Infinitum-extensie in Chrome of Edge hebt: die praat met de desktopapp, ook als de website niet open staat. Andere websites tellen niet mee. Geen account of sleutel nodig.' });
+    const hint = h('div', { class: 'hint' },
+      h('div', { text: !dmOk ? 'Open Infinitum in de nieuwste desktopapp (1.1.0 of hoger), of installeer de Infinitum-extensie in Chrome of Edge en vernieuw deze pagina.'
+        : ext ? '1. Open open.spotify.com of music.apple.com in een ander tabblad en start een nummer.' : '1. Open Spotify of Apple Music (de app, niet de website) op deze computer.' }),
+      h('div', { text: '2. Klik op Koppelen en testen en start een nummer.' }),
+      ext ? null : h('div', { text: 'Mac: macOS vraagt de eerste keer of Infinitum Spotify of Muziek mag besturen. Kies OK. Later aanpassen kan bij Systeeminstellingen > Privacy en beveiliging > Automatisering.' }),
+      h('div', { text: ext ? 'De extensie geeft alleen titel, artiest, hoes en positie door, en alleen aan Infinitum. Voor de hoes zoekt hij de titel en artiest op bij Apple (iTunes).' : 'Voor de hoes zoekt de app de titel en artiest op bij Apple (iTunes). Verder verlaat er niets je computer, behalve wat je zelf deelt: titel, artiest en positie.' }),
+      h('div', { text: ext ? 'Je status staat er alleen zolang een tabblad met Spotify of Apple Music open staat.' : 'Je status staat er alleen zolang de desktopapp open is.' }));
+    const msg = h('p', { class: 'lfm-msg', role: 'status' });
+    const go = h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen en testen' });
+    const fin = h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', hidden: true, onclick: closeDialog });
+    go.disabled = !dmOk;
+    if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = 'Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome, Edge of Brave.'; }
+    const dl = dmOk ? null : h('div', { class: 'lfm-acts' },
+      h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Extensie downloaden' }),
+      h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Uitleg bij het installeren' }));
+    const run = async () => {
+      msg.className = 'lfm-msg'; msg.textContent = '';
+      go.disabled = true; go.textContent = 'Even kijken\u2026';
+      const j = await dmProbe();
+      go.disabled = false; go.textContent = 'Koppelen en testen';
+      if (!j.ok) { msg.classList.add('bad'); msg.textContent = j.reason || 'Dat is niet gelukt.'; return; }
+      cfg().src = 'desktop'; cfg().user = ''; cfg().bg = false; cfg().show = true; if (cfg().prompt === 'never') cfg().prompt = 'ask';
+      X.saveSet();
+      msg.classList.add('good');
+      msg.textContent = j.playing ? `Gekoppeld! Nu speelt: ${j.title} \u2013 ${j.artist}.` : 'Gekoppeld! Er speelt nu niets in Spotify of Apple Music' + (ext ? ' in deze browser' : '') + '. Start een nummer: het staat meteen onder je naam.';
+      go.hidden = true; fin.hidden = false; fin.focus();
+      refresh(); X.rerender();
+    };
+    go.addEventListener('click', run);
+    openDialog(
+      h('h3', { text: 'Muziekstatus koppelen' }),
+      info, msg, hint, dl,
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }), go, fin));
+  }
+
+  /* ---------- melding bij het eerste bezoek ---------- */
+  const laterKey = () => 'infinitum-lfm-later-' + (S.me?.uid || '');
+  function schedulePrompt() {
+    clearTimeout(st.promptTimer);
+    st.promptTimer = setTimeout(maybePrompt, 7000);
+  }
+  function settingsLoaded() { st.settingsReady = true; }
+  function maybePrompt() {
+    if (!S.me || !(DM() && DM().supported)) return;
+    if (!st.settingsReady) { if (++st.promptTries < 8) st.promptTimer = setTimeout(maybePrompt, 4000); return; }   // wacht tot je instellingen binnen zijn
+    if (linked() || cfg().prompt === 'never') return;
+    try { if (sessionStorage.getItem(laterKey())) return; } catch {}
+    // niet bovenop het cookievenster, een geopend venster of een gesprek
+    if (document.querySelector('.cookie-wrap, .lfm-card') || dlg.open || document.fullscreenElement) { st.promptTimer = setTimeout(maybePrompt, 15000); return; }
+    const gone = () => card.remove();
+    const card = h('div', { class: 'lfm-card panel', role: 'dialog', 'aria-label': 'Muziekstatus koppelen' },
+      h('div', { class: 'lfm-card-t' }, h('b', { text: 'Toon wat je luistert' }),
+        h('small', { text: 'Koppel Spotify of Apple Music via de desktopapp en je vrienden zien wat je luistert.' })),
+      h('div', { class: 'lfm-card-a' },
+        h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen', onclick: () => { gone(); openSetup(); } }),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Later', onclick: () => { try { sessionStorage.setItem(laterKey(), '1'); } catch {} gone(); } }),
+        h('button', { class: 'linkish', type: 'button', text: 'Niet meer tonen', onclick: () => {
+          cfg().prompt = 'never'; X.saveSet(); gone();
+          toast('Oké, deze melding komt niet meer. Koppelen kan altijd bij Instellingen, Muziekstatus.');
+        } })));
+    document.body.append(card);
+  }
+
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel };   // openPanel: ook voor de Sparks-badge (stap 16)
+}

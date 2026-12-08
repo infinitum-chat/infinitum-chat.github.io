@@ -10,7 +10,7 @@
 
 const MAX_LINKS = 3;
 const CACHE = new Map(), CACHE_MAX = 400;
-const OK_TTL = 6 * 3600e3, MISS_TTL = 20 * 60e3;
+const OK_TTL = 6 * 3600e3, MISS_TTL = 10 * 60e3;
 const YT_RE = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
 const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
@@ -19,9 +19,9 @@ export const youtubeId = (u) => { const m = String(u || '').match(YT_RE); return
 export function createEmbeds(D) {
   const { h } = D;
   const inflight = new Map();
-  const store = () => { try { return JSON.parse(sessionStorage.getItem('inf.emb') || '{}') || {}; } catch { return {}; } };
+  const store = () => { try { return JSON.parse(sessionStorage.getItem('inf.emb2') || '{}') || {}; } catch { return {}; } };
   let saved = store(), saveT = 0;
-  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { const k = Object.keys(saved); if (k.length > 150) for (const x of k.slice(0, k.length - 150)) delete saved[x]; sessionStorage.setItem('inf.emb', JSON.stringify(saved)); } catch { /* vol of privé-venster */ } }, 400); };
+  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { const k = Object.keys(saved); if (k.length > 150) for (const x of k.slice(0, k.length - 150)) delete saved[x]; sessionStorage.setItem('inf.emb2', JSON.stringify(saved)); } catch { /* vol of privé-venster */ } }, 400); };
 
   const cached = (url) => {
     const hit = CACHE.get(url) || (saved[url] && { ...saved[url] });
@@ -36,6 +36,14 @@ export function createEmbeds(D) {
     CACHE.set(url, v); saved[url] = v; persist();
   };
 
+  // v2.0.5: één keer per sessie in de console (en voor moderators een melding) waarom er geen voorbeeld komt
+  let told = false;
+  const problem = (status, why) => {
+    if (told) return; told = true;
+    console.warn('[linkvoorbeeld] De Worker gaf geen voorbeeld:', status || 'geen verbinding', why || '');
+    try { D.onProblem && D.onProblem(status, why); } catch { /* niets */ }
+  };
+
   async function fetchEmbed(url) {
     const have = cached(url);
     if (have !== undefined) return have;
@@ -46,11 +54,13 @@ export function createEmbeds(D) {
       try {
         const r = await fetch(base + '/embed', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await D.token() }, body: JSON.stringify({ url }) });
         const j = await r.json().catch(() => null);
-        if (r.status === 429 || r.status >= 500 || !j) return null;   // even te druk of storing: niet onthouden, later opnieuw
-        const e = j.ok !== false ? clean(j.e) : null;
+        // v2.0.5: alleen een echt antwoord van de Worker onthouden. Een fout (404 = Worker zonder /embed, 401 = inloggen mislukt,
+        // 429/5xx = druk of storing) wordt niet onthouden: anders bleef een link 20 minuten zonder voorbeeld, ook als het daarna wel werkt.
+        if (!r.ok || !j || j.ok === false) { problem(r.status, j && j.reason); return null; }
+        const e = clean(j.e);
         put(url, e);
         return e;
-      } catch { return null; }
+      } catch (err) { problem(0, String(err && err.message || err)); return null; }
       finally { inflight.delete(url); }
     })();
     inflight.set(url, p);

@@ -1,0 +1,175 @@
+/* v1.3.4: linkvoorbeelden onder een bericht (zoals Discord).
+   Stuur je een link en geeft die website een voorbeeld op (Open Graph / Twitter-kaart: titel, beschrijving, plaatje), dan staat er een kaartje onder het bericht.
+   - De Worker (POST /embed) haalt de pagina op, niet je browser: zo ziet de website jouw IP-adres niet, en werkt het ook bij sites zonder CORS.
+     Plaatjes komen via de Worker (/i/...), ook om je IP-adres af te schermen.
+   - Geeft een site geen voorbeeld, dan gebeurt er niets (geen leeg kaartje).
+   - Hooguit 3 links per bericht. Een link tussen < en > (<https://...>) krijgt geen voorbeeld, net als bij Discord. Links in code of een spoiler ook niet.
+   - YouTube: een kaartje met de miniatuur; klik op het afspeelknopje en de video speelt in het kaartje (youtube-nocookie).
+   - Een link naar een plaatje (png, jpg, gif, webp) toont dat plaatje.
+   Alles wordt als DOM-knopen opgebouwd (nooit als HTML): wat een website als titel opgeeft kan geen script bevatten. */
+
+const MAX_LINKS = 3;
+const CACHE = new Map(), CACHE_MAX = 400;
+const OK_TTL = 6 * 3600e3, MISS_TTL = 10 * 60e3;
+const YT_RE = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
+const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+export const youtubeId = (u) => { const m = String(u || '').match(YT_RE); return m ? m[1] : ''; };
+
+export function createEmbeds(D) {
+  const { h } = D;
+  const inflight = new Map();
+  const store = () => { try { return JSON.parse(sessionStorage.getItem('inf.emb2') || '{}') || {}; } catch { return {}; } };
+  let saved = store(), saveT = 0;
+  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { const k = Object.keys(saved); if (k.length > 150) for (const x of k.slice(0, k.length - 150)) delete saved[x]; sessionStorage.setItem('inf.emb2', JSON.stringify(saved)); } catch { /* vol of privé-venster */ } }, 400); };
+
+  const cached = (url) => {
+    const hit = CACHE.get(url) || (saved[url] && { ...saved[url] });
+    if (!hit) return undefined;
+    if (hit.until < Date.now()) { CACHE.delete(url); delete saved[url]; return undefined; }
+    if (!CACHE.has(url)) CACHE.set(url, hit);
+    return hit.e;
+  };
+  const put = (url, e) => {
+    if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value);
+    const v = { e, until: Date.now() + (e ? OK_TTL : MISS_TTL) };
+    CACHE.set(url, v); saved[url] = v; persist();
+  };
+
+  // v2.0.5: één keer per sessie in de console (en voor moderators een melding) waarom er geen voorbeeld komt
+  let told = false;
+  const problem = (status, why) => {
+    if (told) return; told = true;
+    console.warn('[linkvoorbeeld] De Worker gaf geen voorbeeld:', status || 'geen verbinding', why || '');
+    try { D.onProblem && D.onProblem(status, why); } catch { /* niets */ }
+  };
+
+  async function fetchEmbed(url) {
+    const have = cached(url);
+    if (have !== undefined) return have;
+    if (inflight.has(url)) return inflight.get(url);
+    const p = (async () => {
+      const base = D.workerUrl();
+      if (!base) return null;
+      try {
+        const r = await fetch(base + '/embed', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await D.token() }, body: JSON.stringify({ url }) });
+        const j = await r.json().catch(() => null);
+        // v2.0.5: alleen een echt antwoord van de Worker onthouden. Een fout (404 = Worker zonder /embed, 401 = inloggen mislukt,
+        // 429/5xx = druk of storing) wordt niet onthouden: anders bleef een link 20 minuten zonder voorbeeld, ook als het daarna wel werkt.
+        if (!r.ok || !j || j.ok === false) { problem(r.status, j && j.reason); return null; }
+        const e = clean(j.e);
+        put(url, e);
+        return e;
+      } catch (err) { problem(0, String(err && err.message || err)); return null; }
+      finally { inflight.delete(url); }
+    })();
+    inflight.set(url, p);
+    return p;
+  }
+
+  // alleen wat we verwachten, met nette lengtes; plaatjes alleen via onze eigen Worker
+  function clean(e) {
+    if (!e || typeof e !== 'object') return null;
+    const base = D.workerUrl();
+    const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+    const img = (v) => (typeof v === 'string' && base && v.startsWith(base + '/i/') && v.length < 4000 ? v : '');
+    const out = {
+      kind: ['link', 'image', 'video'].includes(e.kind) ? e.kind : 'link',
+      url: str(e.url, 2000), site: str(e.site, 80), title: str(e.title, 256), desc: str(e.desc, 350),
+      img: img(e.img), big: !!e.big, color: COLOR_RE.test(e.color || '') ? e.color : '',
+      w: Math.max(0, Math.min(4000, Math.round(Number(e.w) || 0))), h: Math.max(0, Math.min(4000, Math.round(Number(e.h) || 0))),
+      yt: /^[A-Za-z0-9_-]{11}$/.test(e.yt || '') ? e.yt : '', author: str(e.author, 100)
+    };
+    if (out.kind === 'image' && !out.img) return null;
+    if (out.kind !== 'image' && !out.title && !out.desc && !out.yt) return null;
+    return out;
+  }
+
+  /* De links uit een bericht die een voorbeeld mogen krijgen: de klikbare links (a.lnk) uit de opgemaakte tekst, niet in een spoiler,
+     niet tussen < en >, zonder dubbele, hooguit 3. `nodes` = wat richText() gaf. */
+  function linksOf(text, nodes) {
+    const t = String(text || ''), out = [];
+    const walk = (n) => {
+      if (!n || out.length >= MAX_LINKS) return;
+      if (n.nodeType !== 1 && n.nodeType !== 11) return;
+      if (n.nodeType === 1 && n.classList.contains('spoiler')) return;
+      if (n.nodeType === 1 && n.tagName === 'A' && n.classList.contains('lnk')) {
+        const href = n.href, raw = n.textContent;
+        if (href && !out.includes(href) && !t.includes('<' + raw + '>')) out.push(href);
+        return;
+      }
+      for (const c of n.childNodes) walk(c);
+    };
+    for (const n of nodes) walk(n);
+    return out;
+  }
+
+  /* Het blok met voorbeelden onder een bericht. Staat het al in de cache, dan meteen (geen verspringen bij opnieuw tekenen);
+     anders verschijnt het zodra de Worker antwoordt. `onSize` wordt dan aangeroepen (de chat blijft onderaan als hij daar al stond). */
+  function block(text, nodes, onSize) {
+    const links = linksOf(text, nodes);
+    if (!links.length) return null;
+    const box = h('div', { class: 'embeds' });
+    let any = false;
+    for (const url of links) {
+      const have = cached(url);
+      if (have) { box.append(card(have, onSize)); any = true; continue; }
+      if (have === null) continue;
+      const slot = h('div', { class: 'emb-slot' });
+      box.append(slot);
+      fetchEmbed(url).then((e) => {
+        if (!slot.isConnected && !box.isConnected) { slot.remove(); return; }
+        if (e) { slot.replaceWith(card(e, onSize)); box.hidden = false; } else slot.remove();
+        if (!box.querySelector('.emb, .emb-slot')) box.hidden = true;
+        onSize && onSize();
+      });
+    }
+    if (!any) box.hidden = true;   // pas tonen als er echt iets is
+    return box;
+  }
+
+  const open = (url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', onclick: (ev) => ev.stopPropagation() });
+  function pic(e, cls, onSize) {
+    const img = h('img', { class: cls, src: e.img, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer',
+      width: e.w || null, height: e.h || null });
+    img.addEventListener('load', () => onSize && onSize());
+    img.addEventListener('error', () => { img.remove(); onSize && onSize(); });
+    return img;
+  }
+
+  function card(e, onSize) {
+    if (e.kind === 'image') {   // een link naar een plaatje: alleen het plaatje
+      const a = open(e.url); a.className = 'emb emb-img'; a.title = e.url;
+      a.append(pic(e, 'emb-pic', onSize));
+      return a;
+    }
+    const el = h('div', { class: 'emb' + (e.yt ? ' emb-yt' : e.big ? ' emb-big' : '') });
+    if (e.color) el.style.setProperty('--emb-c', e.color);
+    const txt = h('div', { class: 'emb-txt' });
+    if (e.site) txt.append(h('div', { class: 'emb-site', text: e.site }));
+    if (e.author && e.yt) txt.append(h('div', { class: 'emb-author', text: e.author }));
+    if (e.title) { const a = open(e.url); a.className = 'emb-title'; a.textContent = e.title; txt.append(a); }
+    if (e.desc && !e.yt) txt.append(h('div', { class: 'emb-desc', text: e.desc }));
+    el.append(txt);
+    if (e.yt) {
+      const media = h('div', { class: 'emb-media' });
+      if (e.img) media.append(pic(e, 'emb-pic', onSize));
+      const play = h('button', { type: 'button', class: 'emb-play', 'aria-label': 'Video afspelen', title: 'Afspelen',
+        html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' });
+      play.onclick = (ev) => {
+        ev.stopPropagation();
+        const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0', title: e.title || 'YouTube-video',
+          allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
+        media.replaceChildren(f);
+        onSize && onSize();
+      };
+      media.append(play);
+      el.append(media);
+    } else if (e.img) {
+      el.append(e.big ? pic(e, 'emb-pic', onSize) : (() => { const a = open(e.url); a.className = 'emb-thumb'; a.append(pic(e, '', onSize)); return a; })());
+    }
+    return el;
+  }
+
+  return { block, linksOf, fetchEmbed };
+}
