@@ -5543,6 +5543,8 @@ function buildPlans() {
     out.push(h('div', { class: 'plan-scroll' }, grid));
   }
 
+  if (spaPb() && sparksVisible()) out.push(h('div', { class: 'plan-buy' }, h('span', { class: 'item-text' }, h('b', { text: 'Of koop het met Sparks' }), h('small', { text: 'Voor een week, een maand of langer, en zonder te wachten op een beoordeling.' })),
+    h('button', { class: 'glow sm', type: 'button', text: 'Bekijk prijzen', onclick: () => { closeDialog(); NAV.sparks = 'plans'; setTab('sparks'); } })));   // pb169
   out.push(h('p', { class: 'plan-how', text: 'Zo werkt het: klik bij een versie op Aanvragen en vul het formulier in. Moderators stemmen over je aanvraag. Bij twee keer goedkeuren wordt je abonnement geactiveerd, bij twee keer afwijzen niet. Staat het 1-1, dan beslist een derde moderator. De voortgang zie je op de aanvraagpagina.' }));
 
   return out;
@@ -5556,7 +5558,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -5570,11 +5572,12 @@ const NT_FILTERS = [
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
+  { id: 'plans', title: 'Plus & Prime', d: 'Koop Plus of Prime met Sparks', ic: I.star, sub: 'Koop Infinitum+ of Infinitum Prime met je Sparks: voor een week, een maand of langer. Hoe langer, hoe voordeliger. Je kiest zelf of het vanzelf verlengt.' },
   { id: 'create', title: 'Maken', d: 'Ontwerp je eigen item', ic: I.palette, sub: 'Ontwerp je eigen item voor de shop en verdien Sparks als iemand het koopt.' },
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
-const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && String(n.type).startsWith('sub_')) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n));
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n));
 
 const notifDoc = (uid, type, title, text) => ({
   uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
@@ -6153,11 +6156,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' || String(n.type).startsWith('plan_') ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -6188,7 +6191,7 @@ function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'create' ? buildCreate() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
 }
 
@@ -8656,6 +8659,299 @@ function buildLeaderboard() {
   };
   paint();
   if (!LB.data) lbLoad()?.then(() => { if (box.isConnected) paint(); });
+  return box;
+}
+
+/* v2.0.4 pb169: Sparks -> Plus & Prime. Kopen met Sparks (1 week tot 1 jaar), zelf kiezen of het vanzelf verlengt, één keer een gratis proefperiode,
+   codes inwisselen en meedoen aan lotingen. Alles gaat via POST /api/plans (lib/plans169.js); de server bepaalt de prijs en zet je abonnement. */
+const PLN = { data: null, err: '', busy: false, tier: 'plus', period: 'm1', auto: true, trial: false, code: '' };
+const PLN_P = { w1: '1 week', m1: '1 maand', m3: '3 maanden', m6: '6 maanden', y1: '1 jaar' };
+const PLN_RANK = { free: 0, plus: 1, prime: 2 };
+const plnDate = (ms) => new Date(ms).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+const plnLeft = (ms) => { const d = Math.ceil((ms - Date.now()) / 864e5); return d <= 1 ? 'nog minder dan een dag' : 'nog ' + d + ' dagen'; };
+async function plnLoad() {
+  if (!spaPb() || PLN.busy) return;
+  try { PLN.data = await pbCall('/api/plans', { action: 'info' }); PLN.err = ''; } catch (e) { PLN.err = e?.message || 'Laden mislukt.'; }
+  PLN.paint?.();
+}
+async function plnAct(body, okMsg) {
+  if (PLN.busy) return null;
+  PLN.busy = true; PLN.paint?.();
+  let r = null;
+  try {
+    r = await pbCall('/api/plans', body); PLN.data = r; PLN.err = '';
+    if (SHOP.data && Number.isFinite(r.balance)) SHOP.data.balance = r.balance;
+    if (QST.data && Number.isFinite(r.balance)) QST.data.balance = r.balance;
+    toast(r.done || okMsg || 'Gelukt.');
+  } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  PLN.busy = false; PLN.paint?.();
+  return r;
+}
+function buildSparkPlans() {
+  const box = h('div', { class: 'pln' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Plus en Prime kopen werkt alleen met PocketBase.' }));
+    const d = PLN.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: PLN.err || 'Laden…' }));
+    const mine = d.mine && d.mine.status !== 'ended' ? d.mine : null, perm = d.perm || 'free';
+    const cur = mine && PLN_RANK[mine.tier] > PLN_RANK[perm] ? mine.tier : perm;
+    const busy = PLN.busy;
+    const out = [];
+
+    // 1. jouw abonnement
+    {
+      const ic = h('img', { class: 'pln-tic', src: TIERS[cur].icon, alt: '' });
+      let title = TIERS[cur].name, text;
+      if (mine) text = (mine.status === 'trial' ? 'Proefperiode tot ' : 'Tot ') + plnDate(mine.until) + ' (' + plnLeft(mine.until) + ').';
+      else if (perm !== 'free') text = 'Via een aanvraag. Dit blijft gewoon staan.';
+      else text = 'Je gebruikt het gratis Infinitum.';
+      const rows = [h('div', { class: 'pln-me-h' }, ic, h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text })),
+        h('span', { class: 'pln-bal', title: 'Je saldo' }, '✦ ', h('b', { text: nlNum(d.balance || 0) })))];
+      if (mine && mine.period) {
+        const trial = mine.status === 'trial', pr = d.prices?.[mine.tier]?.[mine.period];
+        const price = pr ? spaSparks(pr.pay) : 'de prijs van dat moment';
+        const what = trial ? (mine.keep ? `Na de proefperiode betaal je ${price} voor ${PLN_P[mine.period]}${mine.auto ? ', en daarna verlengt het steeds vanzelf' : ''}.` : 'Opgezegd: je betaalt niets en houdt het tot het einde van de proefperiode.')
+          : mine.keep ? `Op ${plnDate(mine.until)} verlengt het vanzelf: ${price} voor ${PLN_P[mine.period]}.` : 'Het verlengt niet vanzelf. Je houdt het tot de einddatum.';
+        const cb = h('input', { type: 'checkbox' }); cb.checked = !!mine.auto; cb.disabled = busy;
+        cb.addEventListener('change', () => plnAct({ action: 'auto', on: cb.checked }));
+        rows.push(h('p', { class: 'pln-what', text: what }),
+          h('div', { class: 'pln-me-acts' },
+            h('label', { class: 'tog pln-tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Vanzelf verlengen' })), cb, h('i')),
+            (trial ? mine.keep : mine.keep || mine.auto) ? h('button', { class: 'ghost sm', type: 'button', text: 'Opzeggen', disabled: busy,
+              onclick: () => { if (confirm(trial ? 'Proefperiode opzeggen? Je betaalt niets en houdt ' + TIERS[mine.tier].name + ' tot ' + plnDate(mine.until) + '.' : 'Opzeggen? Je houdt ' + TIERS[mine.tier].name + ' tot ' + plnDate(mine.until) + ' en er gaan geen Sparks meer af.')) plnAct({ action: 'cancel' }); } }) : null));
+      } else if (mine) rows.push(h('p', { class: 'pln-what', text: mine.source === 'giveaway' ? 'Gewonnen in een loting. Het stopt vanzelf op de einddatum.' : 'Via een code. Het stopt vanzelf op de einddatum.' }));
+      out.push(h('section', { class: 'panel pln-me' }, ...rows));
+    }
+
+    if (!d.on) { out.push(h('p', { class: 'hint', text: 'Plus en Prime kopen met Sparks staat op dit moment uit.' })); }
+    else {
+      // 2. kiezen
+      if (d.sale) out.push(h('div', { class: 'pln-sale' }, h('b', { text: d.sale.pct + '% korting' }),
+        h('span', { text: ' op ' + [d.sale.plus ? 'Plus' : '', d.sale.prime ? 'Prime' : ''].filter(Boolean).join(' en ') + ', nog tot ' + plnDate(d.sale.until) + '.' })));
+      const can = (t) => PLN_RANK[t] > PLN_RANK[perm] && !(mine && PLN_RANK[mine.tier] > PLN_RANK[t]);
+      if (!can(PLN.tier)) PLN.tier = can('plus') ? 'plus' : 'prime';
+      if (!d.periods.includes(PLN.period)) PLN.period = d.periods.includes('m1') ? 'm1' : d.periods[0];
+      const tierCard = (t) => {
+        const m1 = d.prices[t].m1 || Object.values(d.prices[t])[0], ok = can(t);
+        return h('button', { class: 'pln-tier' + (PLN.tier === t ? ' on' : '') + ' t-' + t, type: 'button', disabled: !ok || busy, 'aria-pressed': String(PLN.tier === t),
+          onclick: () => { PLN.tier = t; if (!d.trial[t]) PLN.trial = false; paint(); } },
+          h('img', { src: TIERS[t].icon, alt: '' }), h('b', { text: TIERS[t].name }),
+          h('small', { text: !ok ? (cur === t ? 'Heb je al' : 'Je hebt al iets hogers') : 'vanaf ' + spaSparks(Math.min(...Object.values(d.prices[t]).map(x => x.perMonth))) + ' per maand' }),
+          m1 && ok && m1.sale ? h('span', { class: 'pln-tag', text: '−' + m1.sale + '%' }) : null);
+      };
+      const tiers = h('div', { class: 'pln-tiers' }, tierCard('plus'), tierCard('prime'));
+      const base = d.prices[PLN.tier]?.m1?.perMonth || d.base[PLN.tier];
+      const perCard = (p) => {
+        const x = d.prices[PLN.tier][p];
+        const save = p !== 'w1' && p !== 'm1' && x.perMonth < base ? Math.round((1 - x.perMonth / base) * 100) : 0;
+        return h('button', { class: 'pln-per' + (PLN.period === p ? ' on' : ''), type: 'button', disabled: busy, 'aria-pressed': String(PLN.period === p), onclick: () => { PLN.period = p; paint(); } },
+          h('b', { text: PLN_P[p] }),
+          h('span', { class: 'pln-price' }, x.sale ? h('s', { text: nlNum(x.full) }) : null, h('strong', { text: '✦ ' + nlNum(x.pay) })),
+          h('small', { text: p === 'w1' ? x.days + ' dagen' : spaSparks(x.perMonth) + ' per maand' }),
+          save ? h('span', { class: 'pln-tag ok', text: 'bespaar ' + save + '%' }) : null);
+      };
+      const pers = h('div', { class: 'pln-pers' }, ...d.periods.map(perCard));
+      const x = d.prices[PLN.tier][PLN.period];
+      const trialOk = !!d.trial[PLN.tier] && !mine;
+      if (!trialOk) PLN.trial = false;
+      const autoCb = h('input', { type: 'checkbox' }); autoCb.checked = PLN.auto; autoCb.disabled = busy;
+      autoCb.addEventListener('change', () => { PLN.auto = autoCb.checked; paint(); });
+      const trialCb = h('input', { type: 'checkbox' }); trialCb.checked = PLN.trial; trialCb.disabled = busy;
+      trialCb.addEventListener('change', () => { PLN.trial = trialCb.checked; paint(); });
+      const short = Math.max(0, x.pay - (d.balance || 0));
+      const sum = PLN.trial
+        ? `Je krijgt ${TIERS[PLN.tier].name} meteen, ${d.trial.days} dagen gratis. Daarna gaat er ${spaSparks(x.pay)} af voor ${PLN_P[PLN.period]}${PLN.auto ? ' en verlengt het steeds vanzelf' : ''}. Opzeggen in de proefperiode = niets betalen.`
+        : mine && mine.tier === PLN.tier ? `Je betaalt nu ${spaSparks(x.pay)}: ${PLN_P[PLN.period]} komt erbij, na ${plnDate(mine.until)}.`
+        : mine && PLN_RANK[PLN.tier] > PLN_RANK[mine.tier] ? `Je betaalt nu ${spaSparks(x.pay)} voor ${PLN_P[PLN.period]} ${TIERS[PLN.tier].name}. De tijd die je nog had met ${TIERS[mine.tier].name} gaat niet verloren: die komt er naar verhouding bij.`
+        : `Je betaalt nu ${spaSparks(x.pay)} voor ${PLN_P[PLN.period]} ${TIERS[PLN.tier].name}.` + (PLN.auto ? ` Daarna verlengt het steeds vanzelf, tot je opzegt.` : ' Daarna stopt het vanzelf.');
+      const buy = h('button', { class: 'glow', type: 'button', disabled: busy || (!PLN.trial && short > 0) || !can(PLN.tier),
+        text: busy ? 'Even geduld…' : PLN.trial ? 'Start ' + d.trial.days + ' dagen gratis' : 'Koop voor ✦ ' + nlNum(x.pay),
+        onclick: () => {
+          if (!PLN.trial && !confirm(`${TIERS[PLN.tier].name} voor ${PLN_P[PLN.period]} kopen voor ${spaSparks(x.pay)}?`)) return;
+          plnAct({ action: 'buy', tier: PLN.tier, period: PLN.period, auto: PLN.auto, trial: PLN.trial, pay: x.pay });
+        } });
+      out.push(h('section', { class: 'panel pln-pick' },
+        h('h3', { class: 'pln-h', text: 'Kies je abonnement' }), tiers,
+        h('h3', { class: 'pln-h', text: 'Hoe lang?' }), pers,
+        h('div', { class: 'pln-opts' },
+          h('label', { class: 'tog pln-tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Vanzelf verlengen' }), h('small', { text: 'Aan het eind gaan dezelfde Sparks er weer af. Opzeggen kan altijd.' })), autoCb, h('i')),
+          trialOk ? h('label', { class: 'tog pln-tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Eerste ' + (d.trial.days === 7 ? 'week' : d.trial.days + ' dagen') + ' gratis' }), h('small', { text: 'Eén keer per account. Je betaalt pas na de proefperiode.' })), trialCb, h('i')) : null),
+        h('p', { class: 'pln-sum', text: sum }),
+        !PLN.trial && short > 0 ? h('p', { class: 'pln-short', text: `Je hebt ${spaSparks(d.balance || 0)}: je mist nog ${spaSparks(short)}. Verdien er meer met Quests.` }) : null,
+        h('div', { class: 'pln-acts' }, buy,
+          h('button', { class: 'linkish', type: 'button', text: 'Wat zit erin?', onclick: () => openPlans() }))));
+    }
+
+    // 3. code
+    {
+      const inp = h('input', { class: 'inp pln-code', maxlength: 24, placeholder: 'Bijv. KERST25', autocomplete: 'off', 'aria-label': 'Code', value: PLN.code });
+      inp.addEventListener('input', () => { PLN.code = inp.value; });
+      const go = () => { const c = inp.value.trim(); if (!c) { toast('Vul een code in.'); return; } plnAct({ action: 'redeem', code: c }).then(r => { if (r) PLN.code = ''; paint(); }); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      out.push(h('section', { class: 'panel pln-box' },
+        h('h3', { class: 'pln-h', text: 'Heb je een code?' }),
+        h('p', { class: 'hint', text: 'Soms delen we codes bij een event. Daarmee krijg je gratis Plus of Prime.' }),
+        h('div', { class: 'pln-row' }, inp, h('button', { class: 'ghost', type: 'button', text: 'Inwisselen', disabled: busy, onclick: go }))));
+    }
+
+    // 4. lotingen
+    if (d.giveaways?.length || d.results?.length) {
+      const ga = (g) => h('div', { class: 'pln-ga' + (g.in ? ' in' : '') },
+        h('img', { src: TIERS[g.tier].icon, alt: '' }),
+        h('span', { class: 'item-text' }, h('b', { text: g.title }), g.text ? h('small', { class: 'pln-ga-t', text: g.text }) : null,
+          h('small', { text: `${g.winners} × ${g.days} dagen ${TIERS[g.tier].name} · trekking ${plnDate(g.endsAt)} · ${g.entries} ${g.entries === 1 ? 'deelnemer' : 'deelnemers'}` })),
+        g.in ? h('button', { class: 'ghost sm', type: 'button', text: 'Je doet mee ✓', title: 'Niet meer meedoen', disabled: busy, onclick: () => { if (confirm('Niet meer meedoen aan deze loting?')) plnAct({ action: 'leave', id: g.id }); } })
+          : h('button', { class: 'glow sm', type: 'button', text: 'Doe mee', disabled: busy, onclick: () => plnAct({ action: 'enter', id: g.id }) }));
+      const res = (g) => h('div', { class: 'pln-res' + (g.won ? ' won' : '') }, h('b', { text: g.title }),
+        h('small', { text: g.status === 'cancelled' ? 'Gaat niet door' : g.won ? `Gewonnen: ${g.days} dagen ${TIERS[g.tier].name}! 🎉` : 'Niet gewonnen, volgende keer beter.' }));
+      out.push(h('section', { class: 'panel pln-box' },
+        h('h3', { class: 'pln-h', text: 'Lotingen' }),
+        ...(d.giveaways.length ? d.giveaways.map(ga) : [h('p', { class: 'hint', text: 'Er loopt nu geen loting.' })]),
+        ...(d.results?.length ? [h('small', { class: 'pln-sub', text: 'Uitslagen' }), ...d.results.map(res)] : [])));
+    }
+    box.replaceChildren(...out);
+  };
+  PLN.paint = () => { if (box.isConnected) paint(); };
+  paint();
+  plnLoad();
+  return box;
+}
+
+/* Admin -> Abonnementen (pb169): prijzen, korting per duur, tijdelijke actie, proefperiode, codes en lotingen. POST /api/plans-admin (moderators). */
+const PLNA = { d: null, err: '', busy: false, paint: null };
+async function plnaCall(body, msg) {
+  if (PLNA.busy) return false;
+  PLNA.busy = true; PLNA.paint?.();
+  let ok = false;
+  try { PLNA.d = await pbCall('/api/plans-admin', body); PLNA.err = ''; ok = true; if (msg) toast(msg); } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  PLNA.busy = false; PLNA.paint?.();
+  return ok;
+}
+const plnaLocal = (ms) => { const d = new Date(ms - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
+const plnaMs = (v) => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+function buildPlansAdmin() {
+  const box = h('div', { class: 'adm-cards plna' });
+  const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
+    h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), sub ? h('small', { text: sub }) : null)), ...kids);
+  const numIn = (v, min, max, label, w) => h('input', { class: 'inp plna-num', type: 'number', min, max, step: 1, value: String(v), 'aria-label': label, style: w ? 'width:' + w : null });
+  const tog = (label, sub, on, fn) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!on; cb.disabled = PLNA.busy; cb.addEventListener('change', () => fn(cb.checked)); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), sub ? h('small', { text: sub }) : null), cb, h('i')); };
+  const paint = () => {
+    if (!box.isConnected && box.childNodes.length) return;
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
+    const d = PLNA.d;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: PLNA.err || 'Laden…' }));
+    const st = d.settings, busy = PLNA.busy, now = Date.now();
+    const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: nlNum(n) }), h('span', { text: t }), h('small', { text: s }));
+    const saleLive = st.sale.pct > 0 && st.sale.until > now;
+
+    // 1. overzicht
+    const pill = h('span', { class: 'intro-pill ' + (st.on ? 'on' : 'off'), text: st.on ? 'Aan' : 'Uit' });
+    const ov = h('div', { class: 'adm-card' },
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.star }), h('span', { class: 'item-text' }, h('b', { text: 'Plus en Prime met Sparks' }), h('small', { text: st.on ? 'Iedereen met Sparks kan Plus en Prime kopen.' : 'Kopen staat uit. Lopende abonnementen lopen gewoon door.' })), pill),
+      h('div', { class: 'ov-tiles' }, tile(d.stats.plus, 'Plus gekocht', 'loopt nu', 'ok'), tile(d.stats.prime, 'Prime gekocht', 'loopt nu', 'ok'), tile(d.stats.trial, 'In proefperiode', 'nog niet betaald', ''),
+        tile(d.stats.spent30, 'Sparks uitgegeven', 'laatste 30 dagen', '')),
+      h('div', { class: 'intro-acts' }, h('button', { class: st.on ? 'ghost' : 'glow', type: 'button', disabled: busy, text: st.on ? 'Kopen uitzetten' : 'Kopen aanzetten',
+        onclick: () => plnaCall({ action: 'settings', on: !st.on }, st.on ? 'Kopen staat uit.' : 'Kopen staat aan.') })));
+
+    // 2. prijzen
+    const base = { plus: numIn(st.plus, 1, 1000000, 'Maandprijs Plus'), prime: numIn(st.prime, 1, 1000000, 'Maandprijs Prime') };
+    const disc = {}, off = {};
+    const prev = h('div', { class: 'plna-prev' });
+    const calc = () => {
+      const nice = (n) => n >= 100 ? Math.round(n / 5) * 5 : Math.round(n);
+      const M = { w1: 0.25, m1: 1, m3: 3, m6: 6, y1: 12 };
+      prev.replaceChildren(h('div', { class: 'plna-prow head' }, h('span'), ...['plus', 'prime'].map(t => h('b', { text: TIERS[t].name }))),
+        ...d.periods.map(p => h('div', { class: 'plna-prow' + (off[p].checked ? '' : ' off') }, h('span', { text: PLN_P[p] }),
+          ...['plus', 'prime'].map(t => h('span', { text: off[p].checked ? '✦ ' + nlNum(Math.max(1, nice((+base[t].value || 0) * M[p] * (1 - (+disc[p].value || 0) / 100)))) : 'uit' })))));
+    };
+    const rows = d.periods.map(p => {
+      disc[p] = numIn(st.disc[p], -100, 90, 'Korting ' + PLN_P[p], '80px'); off[p] = h('input', { type: 'checkbox' }); off[p].checked = !st.off[p];
+      disc[p].addEventListener('input', calc); off[p].addEventListener('change', calc);
+      return h('div', { class: 'plna-per' }, h('label', { class: 'up-check' }, off[p], h('b', { text: PLN_P[p] })), h('span', { class: 'plna-pct', title: 'Korting in procent (negatief = duurder)' }, disc[p], h('small', { text: '% korting' })));
+    });
+    base.plus.addEventListener('input', calc); base.prime.addEventListener('input', calc); calc();
+    const savePrices = h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Prijzen opslaan', onclick: () => {
+      const o = {}, ds = {}; for (const p of d.periods) { o[p] = !off[p].checked; ds[p] = Math.round(+disc[p].value); }
+      plnaCall({ action: 'settings', plus: Math.round(+base.plus.value), prime: Math.round(+base.prime.value), disc: ds, off: o }, 'Prijzen opgeslagen.');
+    } });
+    const prices = card(I.diamond || I.star, 'Prijzen', 'Een maandprijs per abonnement, en per duur een korting. Een negatieve korting maakt het duurder (zo kost een week naar verhouding meer).',
+      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Plus per maand' }), base.plus), h('label', {}, h('small', { text: 'Prime per maand' }), base.prime)),
+      h('div', { class: 'plna-pers' }, ...rows), prev, h('div', { class: 'intro-acts' }, savePrices));
+
+    // 3. actie
+    const pct = numIn(saleLive ? st.sale.pct : 20, 1, 90, 'Actie-korting', '90px');
+    const until = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(saleLive ? st.sale.until : now + 7 * 864e5), 'aria-label': 'Actie tot' });
+    const sp = h('input', { type: 'checkbox' }); sp.checked = saleLive ? st.sale.plus : true;
+    const sP = h('input', { type: 'checkbox' }); sP.checked = saleLive ? st.sale.prime : true;
+    const sale = card(I.flag || I.star, 'Actie', saleLive ? `Nu ${st.sale.pct}% korting tot ${plnDate(st.sale.until)}.` : 'Er loopt nu geen actie. Een actie geeft tijdelijk korting bovenop de gewone prijzen.',
+      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Korting (%)' }), pct), h('label', {}, h('small', { text: 'Tot en met' }), until)),
+      h('div', { class: 'plna-checks' }, h('label', { class: 'up-check' }, sp, h('b', { text: 'Plus' })), h('label', { class: 'up-check' }, sP, h('b', { text: 'Prime' }))),
+      h('div', { class: 'intro-acts' },
+        h('button', { class: 'glow', type: 'button', disabled: busy, text: saleLive ? 'Actie aanpassen' : 'Actie starten', onclick: () => plnaCall({ action: 'settings', sale: { pct: Math.round(+pct.value), until: plnaMs(until.value), plus: sp.checked, prime: sP.checked } }, 'Actie opgeslagen.') }),
+        saleLive ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Actie stoppen', onclick: () => plnaCall({ action: 'settings', sale: { pct: 0 } }, 'Actie gestopt.') }) : null));
+
+    // 4. proefperiode
+    const tdays = numIn(st.trial.days, 1, 31, 'Dagen proefperiode', '80px');
+    const tp = h('input', { type: 'checkbox' }); tp.checked = st.trial.plus;
+    const tP = h('input', { type: 'checkbox' }); tP.checked = st.trial.prime;
+    const trial = card(I.check, 'Proefperiode', 'Eén keer per account (minstens 7 dagen oud). Bij het kopen kiezen mensen "eerste week gratis" en betalen ze pas daarna.',
+      tog('Proefperiode aan', '', st.trial.on, (v) => plnaCall({ action: 'settings', trial: { on: v } }, v ? 'Proefperiode aan.' : 'Proefperiode uit.')),
+      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Dagen' }), tdays)),
+      h('div', { class: 'plna-checks' }, h('label', { class: 'up-check' }, tp, h('b', { text: 'Plus' })), h('label', { class: 'up-check' }, tP, h('b', { text: 'Prime' }))),
+      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Opslaan', onclick: () => plnaCall({ action: 'settings', trial: { days: Math.round(+tdays.value), plus: tp.checked, prime: tP.checked } }, 'Proefperiode opgeslagen.') })));
+
+    // 5. codes
+    const cCode = h('input', { class: 'inp', maxlength: 24, placeholder: 'KERST25', autocomplete: 'off', 'aria-label': 'Code' });
+    const cTier = h('select', { class: 'inp', 'aria-label': 'Abonnement' }, h('option', { value: 'plus', text: 'Plus' }), h('option', { value: 'prime', text: 'Prime' }));
+    const cDays = numIn(7, 1, 366, 'Dagen', '80px'), cMax = numIn(100, 0, 100000, 'Hoe vaak (0 = onbeperkt)', '90px');
+    const cUntil = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(now + 14 * 864e5), 'aria-label': 'Geldig tot' });
+    const cNote = h('input', { class: 'inp', maxlength: 120, placeholder: 'Waarvoor (alleen voor admins)', autocomplete: 'off', 'aria-label': 'Notitie' });
+    const codeRow = (c) => {
+      const dead = (c.until && c.until <= now) || (c.maxUses && c.uses >= c.maxUses);
+      return h('div', { class: 'plna-item' + (c.active && !dead ? '' : ' off') },
+        h('code', { text: c.code }),
+        h('span', { class: 'item-text' }, h('b', { text: `${c.days} dagen ${TIERS[c.tier].name}` }),
+          h('small', { text: `${c.uses}${c.maxUses ? ' / ' + c.maxUses : ''} keer gebruikt` + (c.until ? ' · tot ' + plnDate(c.until) : '') + (dead ? ' · voorbij' : '') + (c.note ? ' · ' + c.note : '') })),
+        h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Kopiëren', onclick: () => navigator.clipboard?.writeText(c.code).then(() => toast('Code gekopieerd.')) }),
+        h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: c.active ? 'Uitzetten' : 'Aanzetten', onclick: () => plnaCall({ action: 'code-active', id: c.id, active: !c.active }) }),
+        c.uses ? null : h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Weghalen', 'aria-label': 'Code weghalen', disabled: busy, onclick: () => { if (confirm('Code ' + c.code + ' weghalen?')) plnaCall({ action: 'code-delete', id: c.id }, 'Code weggehaald.'); } }));
+    };
+    const codes = card(I.key || ADM_IC.key, 'Codes', 'Maak een code die mensen kunnen inwisselen bij Sparks → Plus & Prime. Iedereen kan een code één keer gebruiken.',
+      h('div', { class: 'plna-form' },
+        h('label', {}, h('small', { text: 'Code' }), cCode), h('label', {}, h('small', { text: 'Abonnement' }), cTier), h('label', {}, h('small', { text: 'Dagen' }), cDays),
+        h('label', {}, h('small', { text: 'Hoe vaak (0 = onbeperkt)' }), cMax), h('label', {}, h('small', { text: 'Geldig tot' }), cUntil), h('label', { class: 'wide' }, h('small', { text: 'Notitie' }), cNote)),
+      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Code maken', onclick: async () => {
+        if (await plnaCall({ action: 'code-save', code: cCode.value.trim(), tier: cTier.value, days: Math.round(+cDays.value), maxUses: Math.round(+cMax.value), until: plnaMs(cUntil.value), note: cNote.value.trim() }, 'Code gemaakt.')) cCode.value = '';
+      } })),
+      ...(d.codes.length ? [h('div', { class: 'plna-list' }, ...d.codes.map(codeRow))] : [h('p', { class: 'hint', text: 'Nog geen codes.' })]));
+
+    // 6. lotingen
+    const gTitle = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Kerstloting', autocomplete: 'off', 'aria-label': 'Naam' });
+    const gText = h('input', { class: 'inp', maxlength: 300, placeholder: 'Korte uitleg voor iedereen (mag leeg)', autocomplete: 'off', 'aria-label': 'Uitleg' });
+    const gTier = h('select', { class: 'inp', 'aria-label': 'Abonnement' }, h('option', { value: 'plus', text: 'Plus' }), h('option', { value: 'prime', text: 'Prime' }));
+    const gDays = numIn(30, 1, 366, 'Dagen', '80px'), gWin = numIn(3, 1, 1000, 'Winnaars', '80px');
+    const gEnd = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(now + 7 * 864e5), 'aria-label': 'Trekking' });
+    const gaRow = (g) => h('div', { class: 'plna-item' + (g.status === 'open' ? '' : ' off') },
+      h('img', { class: 'plna-gic', src: TIERS[g.tier].icon, alt: '' }),
+      h('span', { class: 'item-text' }, h('b', { text: g.title }),
+        h('small', { text: `${g.winners} × ${g.days} dagen ${TIERS[g.tier].name} · ${g.entries} ${g.entries === 1 ? 'deelnemer' : 'deelnemers'} · ` + (g.status === 'open' ? 'trekking ' + plnDate(g.endsAt) : g.status === 'drawn' ? 'getrokken' : 'gestopt') }),
+        g.won?.length ? h('small', { class: 'plna-won', text: 'Winnaars: ' + g.won.map(w => w.name).join(', ') }) : null),
+      g.status === 'open' ? h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Nu trekken', onclick: () => { if (confirm('Nu de winnaars trekken? Dit kan niet terug.')) plnaCall({ action: 'ga-draw', id: g.id }, 'Getrokken.'); } }) : null,
+      g.status === 'open' ? h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Stoppen', onclick: () => { if (confirm('Deze loting stoppen? Deelnemers krijgen een melding.')) plnaCall({ action: 'ga-cancel', id: g.id }, 'Loting gestopt.'); } }) : null);
+    const gas = card(I.bell, 'Lotingen', 'Iedereen kan meedoen met één knop. Op de einddatum kiest de server willekeurig de winnaars; zij krijgen een melding.',
+      h('div', { class: 'plna-form' },
+        h('label', { class: 'wide' }, h('small', { text: 'Naam' }), gTitle), h('label', { class: 'wide' }, h('small', { text: 'Uitleg' }), gText),
+        h('label', {}, h('small', { text: 'Abonnement' }), gTier), h('label', {}, h('small', { text: 'Dagen' }), gDays), h('label', {}, h('small', { text: 'Winnaars' }), gWin), h('label', {}, h('small', { text: 'Trekking' }), gEnd)),
+      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Loting starten', onclick: async () => {
+        if (await plnaCall({ action: 'ga-save', title: gTitle.value.trim(), text: gText.value.trim(), tier: gTier.value, days: Math.round(+gDays.value), winners: Math.round(+gWin.value), endsAt: plnaMs(gEnd.value) }, 'Loting gestart.')) { gTitle.value = ''; gText.value = ''; }
+      } })),
+      ...(d.giveaways.length ? [h('div', { class: 'plna-list' }, ...d.giveaways.map(gaRow))] : [h('p', { class: 'hint', text: 'Nog geen lotingen.' })]));
+
+    box.replaceChildren(ov, prices, sale, trial, codes, gas);
+  };
+  PLNA.paint = () => { if (box.isConnected) paint(); };
+  paint();
+  if (spaPb()) plnaCall({ action: 'get' });
   return box;
 }
 
@@ -11543,6 +11839,7 @@ const ADM_SECS = [
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
+  { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand via een aanvraag kreeg, blijft altijd staan.' },
   { id: 'map', title: 'Kaart', d: 'Wie Kaart gebruikt, cijfers en limieten', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet, wie Kaart gebruikt en hoe, en de limieten. Locatie is persoonsgegevens: je ziet hier nooit wáár iemand is.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
@@ -11896,7 +12193,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'pin' || sec.id === 'plans') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -11918,6 +12215,7 @@ function renderAdmin() {
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
+  else if (sec.id === 'plans') body.append(buildPlansAdmin());
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
