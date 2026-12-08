@@ -762,7 +762,7 @@ function syncChatMeta() {
   }
 }
 
-function unsubChat() { $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+function unsubChat() { for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
   LFM.stop();
   STK.stop();
@@ -1135,7 +1135,9 @@ function openChat(type, id) {
   const doSend = async () => {
     let text = ta.value.trim();
     const c = S.chat;
-    if (!text || !c) return;
+    if (!c) return;
+    if (c.att?.length && !c.editing) { sendAttachments(c, ta); return; }   // v2.0.5 pb171 (test): bijlagen (zoals Discord)
+    if (!text) return;
     if (hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* emojilijst niet te laden: tekst blijft zoals getypt */ } }   // :sob: -> 😭 (ook bij geplakte tekst)
     emojiPicker.close();
     if (c.editing) {   // bericht bewerken: opslaan
@@ -1154,9 +1156,9 @@ function openChat(type, id) {
     if (ta.value.trim()) pingTyping();
     if (type === 'server') mentionSuggest(ta);
   });
-  ta.addEventListener('paste', e => {   // een foto plakken (Ctrl+V)
-    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
-    if (f) { e.preventDefault(); openPhotoSend(f); }
+  ta.addEventListener('paste', e => {   // v2.0.5 pb171 (test): foto's en bestanden plakken (Ctrl+V) -> bijlagen boven de typbalk
+    const fs = [...(e.clipboardData?.files || [])];
+    if (fs.length) { e.preventDefault(); addAttachments(fs); }
   });
   ta.addEventListener('keydown', e => {
     if (emojiSug.key(e)) return;
@@ -1176,6 +1178,7 @@ function openChat(type, id) {
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
     h('div', { class: 'sched-bar', id: 'schedBar', hidden: true }),
     h('div', { class: 'cbar', id: 'cbar', hidden: true }),
+    h('div', { class: 'att-tray', id: 'attTray', hidden: true }),
     h('div', { class: 'composer' },
       attachBtn(type, id, ta),
       emojiBtn,
@@ -1225,7 +1228,7 @@ function openChat(type, id) {
     if (l.scrollTop < 120 && !(c0.noMoreUntil > Date.now())) c0.more?.();
   }, { passive: true });
 
-  dropTarget($('#msgList'), openPhotoSend);   // foto naar het gesprek slepen
+  chatDropZone();   // v2.0.5 pb171 (test): foto's en bestanden naar het gesprek slepen
   if (matchMedia('(min-width: 801px)').matches) ta.focus();
   applyModLock();
   if (type === 'server') applyComposerAccess();
@@ -1747,9 +1750,10 @@ function msgEmbeds(m) {
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
   const out = [];
-  if (m.file) { out.push(fileCard(m.file)); if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap' }, richText(m.text, srv, m))); return out; }   // v2.0.5 pb170 (test)
-  if (m.image) out.push(imageEl(m.image, m));
-  if (!(m.image && isMediaText(m.text))) out.push(m.image ? h('div', { class: 'cap' }, richText(m.text, srv, m)) : richText(m.text, srv, m));
+  // v2.0.5 pb171 (test): zoals Discord: eerst de tekst, daaronder de bijlage
+  if (m.file) { if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(fileCard(m.file)); return out; }
+  if (m.image) { if (!isMediaText(m.text)) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(imageEl(m.image, m)); return out; }
+  out.push(richText(m.text, srv, m));
   return out;
 }
 
@@ -2124,6 +2128,118 @@ function openFileSend(file) {
     h('p', { class: 'hint', text: 'Het bestand blijft 3 dagen staan en wordt daarna automatisch verwijderd. Jij mag tot ' + fileLimitText() + ' versturen.' }),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: close, text: 'Annuleren' }), send));
   cap.focus();
+}
+
+/* =====================  v2.0.5 pb171 (test): bijlagen zoals Discord  =====================
+   Sleep, plak (Ctrl+V) of kies via het plusje foto's en bestanden: ze komen als bijlagen boven de typbalk (met voorbeeld en een kruisje).
+   Bij versturen gaat elke bijlage als eigen bericht (de server kent één foto of bestand per bericht); je tekst staat bij de eerste.
+   Foto's gaan zoals altijd naar Cloudinary (voor iedereen), andere bestanden naar PocketBase (vanaf Infinitum+, zie hierboven). */
+const ATT_MAX = 10;
+const isImgFile = (f) => /^image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)$/i.test(f?.type || '');
+function pickFiles(accept) {
+  return new Promise(res => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.multiple = true; if (accept) inp.accept = accept;
+    inp.onchange = () => res([...(inp.files || [])]);
+    inp.addEventListener('cancel', () => res([]));
+    inp.click();
+  });
+}
+function addAttachments(files) {
+  const c = S.chat, ta = $('#msgInput');
+  if (!c || !ta) return;
+  if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
+  if (c.editing) { toast('Je bewerkt een bericht. Rond dat eerst af.'); return; }
+  c.att = c.att || [];
+  let upsell = false, big = [], full = false;
+  for (const f of files) {
+    if (!f) continue;
+    if (c.att.length >= ATT_MAX) { full = true; break; }
+    const img = isImgFile(f);
+    if (!img) {
+      if (fileLimit() <= 0) { upsell = true; continue; }
+      if (f.size > fileLimit()) { big.push(f.name || 'bestand'); continue; }
+      if (!f.size) { toast('“' + (f.name || 'bestand') + '” is leeg.'); continue; }
+    }
+    c.att.push({ id: Math.random().toString(36).slice(2), file: f, img, url: img ? URL.createObjectURL(f) : '', risky: !img && RISKY_EXT.test(f.name || ''), p: -1 });
+  }
+  if (big.length) toast((big.length === 1 ? '“' + big[0] + '” is' : big.length + ' bestanden zijn') + ' te groot (hooguit ' + fileLimitText() + ').');
+  if (full) toast('Hooguit ' + ATT_MAX + ' bijlagen tegelijk.');
+  if (upsell) askUpgrade('plus', 'Bestanden versturen');
+  paintAtt();
+  ta.focus({ preventScroll: true });
+}
+function dropAtt(c, id) {
+  const i = (c.att || []).findIndex(a => a.id === id); if (i < 0) return;
+  const [a] = c.att.splice(i, 1); if (a.url) URL.revokeObjectURL(a.url);
+  if (S.chat === c) paintAtt();
+}
+function paintAtt() {
+  const tray = $('#attTray'), c = S.chat;
+  if (!tray || !c) return;
+  const list = c.att || [];
+  tray.hidden = !list.length;
+  tray.replaceChildren(...list.map(a => {
+    const name = a.file.name || (a.img ? 'afbeelding' : 'bestand'), ext = (name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+    const busy = a.p >= 0;
+    return h('div', { class: 'att-it' + (a.img ? ' img' : '') + (a.risky ? ' risky' : '') + (busy ? ' busy' : ''), title: name },
+      a.img ? h('img', { src: a.url, alt: name }) : h('span', { class: 'att-ic', html: a.risky ? FILE_WARN : FILE_ICON }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+      h('span', { class: 'att-n', text: name }),
+      h('small', { class: 'att-s', text: busy ? (a.p >= 1 ? 'Versturen…' : Math.round(a.p * 100) + '%') : fmtBytes(a.file.size) }),
+      busy ? h('i', { class: 'att-bar', style: 'width:' + Math.round(Math.max(.03, a.p) * 100) + '%' }) : null,
+      busy ? null : h('button', { class: 'att-x', type: 'button', title: 'Weghalen', 'aria-label': 'Bijlage weghalen: ' + name, html: I.x, onclick: () => dropAtt(c, a.id) }));
+  }));
+}
+async function sendAttachments(c, ta) {
+  if (c.attBusy) return;
+  c.attBusy = true;
+  let text = ta.value.trim();
+  if (text && hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* laat zo */ } }
+  const reply = c.replyTo;
+  ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
+  let first = true;
+  try {
+    for (const a of [...c.att]) {
+      a.p = 0; if (S.chat === c) paintAtt();
+      const tick = (p) => { a.p = p; if (S.chat === c) paintAtt(); };
+      const cap = first ? text : '';
+      if (a.img) {
+        const pi = await prepareImage(a.file); tick(.5);
+        const link = await uploadMedia(pi.blob, pi.type); tick(1);
+        await sendMessage(cap || IMG_TEXT, first ? reply : null, false, c, { image: { url: link, w: pi.w, h: pi.h } });
+      } else {
+        const fd = new FormData();
+        fd.append('scope', c.type === 'dm' ? 'dm' : 'chan');
+        fd.append('ref', c.type === 'dm' ? c.id : c.id + '_' + (c.cid || GENERAL));
+        fd.append('file', a.file, a.file.name || 'bestand');
+        a.up = pbUpload('/api/chat-file', fd, tick);
+        const j = await a.up.promise; a.up = null; tick(1);
+        await sendMessage(cap || FILE_TEXT, first ? reply : null, false, c, { file: { id: String(j.id), name: String(j.name || ''), size: +j.size || 0, risky: !!j.risky, exp: +j.exp || 0, path: String(j.path || '') } });
+      }
+      first = false;
+      dropAtt(c, a.id);
+    }
+  } catch (e) {
+    for (const a of c.att || []) a.p = -1;
+    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; paintCompose(); }   // er is nog niets verstuurd: tekst terug
+    if (S.chat === c) paintAtt();
+    if (!e?.aborted) toast(e?.message || fbErr(e));
+  } finally { c.attBusy = false; }
+}
+// slepen naar het gesprek: een laag "Loslaten om te uploaden" over de chat (één keer aanzetten, #main blijft bestaan)
+function chatDropZone() {
+  const main = $('#main'); if (!main || main.dataset.dropOn) return;
+  main.dataset.dropOn = '1';
+  const ok = (e) => !!S.chat && !!$('#msgInput') && [...(e.dataTransfer?.types || [])].includes('Files');
+  let depth = 0;
+  const ov = () => main.querySelector(':scope > .drop-ov') || main.appendChild(h('div', { class: 'drop-ov' }, h('div', { class: 'drop-card' },
+    h('span', { html: FILE_ICON }), h('b', { text: 'Loslaten om te uploaden' }),
+    h('small', { text: fileLimit() > 0 ? 'Foto’s en bestanden (tot ' + fileLimitText() + ')' : 'Foto’s (bestanden kan vanaf Infinitum+)' }))));
+  const hide = () => { depth = 0; main.querySelector(':scope > .drop-ov')?.remove(); };
+  main.addEventListener('dragenter', e => { if (!ok(e)) return; e.preventDefault(); depth++; ov(); });
+  main.addEventListener('dragover', e => { if (!ok(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  main.addEventListener('dragleave', e => { if (!ok(e)) return; if (--depth <= 0) hide(); });
+  main.addEventListener('drop', e => { if (!ok(e)) return; e.preventDefault(); hide(); addAttachments([...(e.dataTransfer.files || [])]); });
 }
 
 function openForward(m) {
@@ -2957,7 +3073,7 @@ function prefixLine(ta, pre) {
 // v1.2.2: foto en poll achter één plusje, zodat het links van de typbalk niet te vol wordt.
 // v1.2.2 pb101: ook in DM's, met "Bericht inplannen" (servers: foto, poll, inplannen; DM's: foto, inplannen).
 function attachBtn(type, id, ta) {
-  const photo = async () => { if (ta.disabled) return; const f = await pickFile(); if (f) openPhotoSend(f); };
+  const photo = async () => { if (ta.disabled) return; const fs = await pickFiles('image/*'); if (fs.length) addAttachments(fs); };
   if (BACKEND !== 'pocketbase')
     return h('button', { class: 'icon-btn attach', type: 'button', title: 'Foto versturen', 'aria-label': 'Foto versturen', html: I.image, onclick: photo });
   const poll = () => { if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; } POLLS.openCreate(id, S.chat?.cid || GENERAL, chanById(serverInfo(id), S.chat?.cid)?.name || 'algemeen'); };
@@ -2972,7 +3088,7 @@ function attachBtn(type, id, ta) {
   const upFile = async () => {
     if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
     if (fileLimit() <= 0) { askUpgrade('plus', 'Bestanden versturen'); return; }
-    const f = await pickAnyFile(); if (f) openFileSend(f);
+    const fs = await pickFiles(''); if (fs.length) addAttachments(fs);
   };
   const items = [{ icon: I.image, label: 'Foto versturen', run: photo }, { icon: FILE_ICON, label: 'Bestand uploaden', run: upFile }];
   if (type === 'server') items.push({ icon: POLLS.ICON, label: 'Poll maken', run: poll });
