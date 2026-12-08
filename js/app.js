@@ -5556,7 +5556,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check };
+  mod_warning: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -7461,6 +7461,7 @@ async function mapWatchAct(action, extra) {   // een keuze over volgen naar de s
 /* pb120: Bekijken bij een Kaart-melding. Aankomst, vertrek en "vindt het goed": de kaart openen en op die vriend inzoomen.
    Een verzoek aan jou: naar Kaart -> Meldingen -> Volgers, want daar kies je of het goed is. */
 function mapOpenNotif(n) {
+  if (n.type === 'place_mod') { if (!mapVisible()) { goPage('inbox'); return; } MAP.panel = null; if (S.tab === 'map') mapPaint(); else setTab('map'); return; }   // pb165: een moderator stopte je delen: naar Kaart
   if (n.type === 'place_req' || !n.by) { mapOpenAlerts(); return; }
   if (!mapVisible()) { goPage('inbox'); return; }
   MAP.focusUid = n.by; MAP.panel = null;
@@ -7623,68 +7624,174 @@ const mapCfgLim = () => {
 };
 const mapHours = (n) => n === 1 ? '1 uur' : n + ' uur';
 const mapMins = (n) => n === 1 ? '1 minuut' : n + ' minuten';
+/* pb165: Admin -> Kaart opnieuw: status met cijfers, "Mensen" (wie Kaart gebruikt en hoe, nooit waar), limieten en de gevarenzone.
+   Mensen komt van POST /api/map-admin { action: "people" }; "Delen stoppen" bij één persoon is { action: "person-pause", uid }. */
+const MAPA_IC = {
+  pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+  people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/>'),
+  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  warn: svg('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>'),
+  find: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')
+};
+const MAPA_MODE = { everyone: 'Alle vrienden', people: 'Bepaalde mensen', list: 'Lijsten', nobody: 'Niemand (spookmodus)' };
+const MAPA_PREC = { exact: 'Exact', approx: 'Ongeveer (~1 km)', city: 'Alleen de stad' };
+const MAPA_EXTRA = { battery: 'batterij', moving: 'onderweg', still: 'stil sinds' };
+Object.assign(MAPA, { people: null, total: 0, pErr: '', q: '', filter: 'all', pausing: '' });
 function buildMapAdmin() {
   if (BACKEND !== 'pocketbase') return buildMapSwitch();
-  const limBox = h('div', { class: 'panel map-pnl' }), statBox = h('div', { class: 'panel map-pnl' }), wipeBox = h('div', { class: 'panel map-pnl' });
+  const box = h('div', { class: 'adm-cards mapa2' });
+  const statusCard = h('div', { class: 'adm-card' }), peopleCard = h('div', { class: 'adm-card' }), limCard = h('div', { class: 'adm-card' }), wipeCard = h('div', { class: 'adm-card mapa-danger' });
+  const errEl = h('p', { class: 'map-err', role: 'alert' });
+  let saving = false;
   const call = async (body) => {
     MAPA.busy = true; MAPA.err = ''; paint();
     let r = null;
-    try { r = await pbCall('/api/map-admin', body); if (r && r.stats) MAPA.stats = r.stats; else if (r && body.action === 'stats') MAPA.stats = r; }
-    catch (e) { MAPA.err = e?.message || 'Dat lukte niet.'; }
+    try { r = await pbCall('/api/map-admin', body); if (r && r.stats) MAPA.stats = r.stats; else if (r && body.action === 'stats') MAPA.stats = r; if (r && Array.isArray(r.people)) { MAPA.people = r.people; MAPA.total = r.total || r.people.length; MAPA.pErr = ''; } }
+    catch (e) { MAPA.err = e?.message || 'Dat lukte niet.'; if (body.action === 'people') MAPA.pErr = /Onbekende actie/.test(MAPA.err) ? 'De server kent dit nog niet. Werk eerst PocketBase bij.' : MAPA.err; }
     MAPA.busy = false; paint();
     return r;
   };
+  const refresh = () => Promise.all([call({ action: 'stats' }), call({ action: 'people' })]);
+  const head = (ic, t, d, ...extra) => h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })), ...extra);
+
+  // 1. status: schakelaar en cijfers
+  const paintStatus = () => {
+    const everyone = MAP.modOnly === false, st = MAPA.stats, n = (x) => nlNum(x || 0);
+    const cb = h('input', { type: 'checkbox' }); cb.checked = everyone; cb.disabled = saving;
+    cb.addEventListener('change', async () => {
+      if (saving) return;
+      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
+      saving = true; paint();
+      try {
+        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
+        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
+      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
+      saving = false; paint(); refresh();
+    });
+    const tile = (v, t, d, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: v }), h('span', { text: t }), h('small', { text: d }));
+    const kids = [
+      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Standaard alleen voor moderators.',
+        h('span', { class: 'intro-pill ' + (everyone ? 'on' : 'off'), text: everyone ? 'Voor iedereen' : 'Alleen moderators' })),
+      h('label', { class: 'up-check' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Kaart tonen aan iedereen' }),
+        h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad en kunnen het gebruiken. Zet je het uit nadat het aan stond, dan worden de posities van gewone gebruikers meteen gewist.' })))
+    ];
+    if (st) {
+      kids.push(h('div', { class: 'ov-tiles' },
+        tile(n(st.users_on), 'Kaart aan', 'gaven toestemming', 'ok'),
+        tile(n(st.sharing_now), 'Delen nu', 'een positie die nog staat', st.sharing_now ? 'warn' : ''),
+        tile(n(st.shared_last_hour), 'Afgelopen uur', 'deelden hun positie'),
+        tile(n(st.auto_users), 'Automatisch verversen', n(st.auto_devices) + (st.auto_devices === 1 ? ' apparaat' : ' apparaten'))));
+      const m = st.modes || {}, tot = ['everyone', 'people', 'list', 'nobody'].reduce((a, k) => a + (m[k] || 0), 0);
+      if (tot) kids.push(h('div', { class: 'mapa-mix' }, h('small', { text: 'Met wie delen ze' }),
+        h('div', { class: 'mapa-bar' }, ...['everyone', 'people', 'list', 'nobody'].filter(k => m[k]).map(k => h('i', { class: 'mm-' + k, style: `flex:${m[k]}`, title: MAPA_MODE[k] + ': ' + m[k] }))),
+        h('div', { class: 'mapa-leg' }, ...['everyone', 'people', 'list', 'nobody'].map(k => h('span', {}, h('i', { class: 'mm-' + k }), MAPA_MODE[k] + ' ', h('b', { text: n(m[k]) }))))));
+      kids.push(h('div', { class: 'mapa-small' },
+        ...[['Plaatsen', st.places], ['Deellijsten', st.lists], ['Toegestane vrienden', st.allowed], ['Aankomstmeldingen', st.watches_active], ['Gevraagd', st.watches_pending]]
+          .map(([k, v]) => h('span', {}, k + ' ', h('b', { text: n(v) })))));
+    } else kids.push(h('p', { class: 'hint', text: MAPA.busy ? 'Cijfers laden…' : 'Geen cijfers.' }));
+    kids.push(h('div', { class: 'mapa-foot' }, h('small', { class: 'hint', text: st ? 'Bijgewerkt om ' + tf.format(new Date(st.at || Date.now())) + '.' : '' }),
+      h('button', { class: 'ghost sm', type: 'button', text: MAPA.busy ? 'Bezig…' : 'Vernieuwen', disabled: MAPA.busy, onclick: refresh })));
+    statusCard.replaceChildren(...kids);
+  };
+
+  // 2. mensen
+  const list = h('div', { class: 'mapa-list' }), countEl = h('small', { class: 'mapa-count' });
+  const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Zoek een persoon', value: MAPA.q });
+  search.addEventListener('input', () => { MAPA.q = search.value; paintList(); });
+  const segBox = h('div', { class: 'mod-seg', role: 'group', 'aria-label': 'Welke mensen' });
+  const FILTERS = [['all', 'Iedereen', () => true], ['sharing', 'Delen nu', p => p.sharing], ['on', 'Kaart aan', p => p.on], ['off', 'Kaart uit', p => !p.on]];
+  const pause = async (p) => {
+    if (!confirm(`Het delen van ${p.name} stoppen?\n\nZijn of haar positie wordt gewist, automatisch verversen gaat uit en ${p.name} komt op spookmodus (niemand ziet hem of haar). Toestemming, lijsten en plaatsen blijven. ${p.name} krijgt hier een melding over, zonder jouw naam.`)) return;
+    MAPA.pausing = p.uid; paintList();
+    const r = await call({ action: 'person-pause', uid: p.uid });
+    MAPA.pausing = '';
+    if (r?.ok) { toast(`Delen van ${p.name} is gestopt.`); if (r.nid) pushPing({ type: 'inbox', nid: r.nid }); }
+    paint();
+  };
+  const row = (p) => {
+    const status = p.sharing ? ['Deelt nu', 'on', p.last_ts ? mapAgo(p.last_ts) : ''] : p.on ? ['Aan', 'idle', 'deelt nu niets'] : ['Uit', 'off', p.consented_at ? 'zette Kaart uit' : 'nooit aangezet'];
+    const chips = [];
+    if (p.on) {
+      chips.push(['Delen met', MAPA_MODE[p.mode] + (p.mode === 'people' ? ` (${p.allowed})` : p.mode === 'list' ? ` (${p.lists})` : '')]);
+      chips.push(['Nauwkeurig', MAPA_PREC[p.prec] || p.prec]);
+      if (p.auto) chips.push(['Verversen', `automatisch op ${p.auto} ${p.auto === 1 ? 'apparaat' : 'apparaten'}`]);
+      if (p.extras?.length) chips.push(['Extra', p.extras.map(x => MAPA_EXTRA[x] || x).join(', ')]);
+      if (p.places) chips.push(['Plaatsen', String(p.places)]);
+      if (p.following || p.followers) chips.push(['Meldingen', `volgt ${p.following} · gevolgd door ${p.followers}`]);
+    }
+    if (!p.open) chips.push(['Let op', 'Kaart staat voor deze persoon dicht']);
+    const canPause = p.on && (p.sharing || p.auto > 0);   // alleen als er echt iets gedeeld wordt of automatisch ververst
+    return h('div', { class: 'mapa-row' + (p.sharing ? ' live' : '') },
+      avatar(p.uid, p.name, 40, true),
+      h('div', { class: 'mapa-main' },
+        h('div', { class: 'mapa-name' }, h('b', { text: p.name }), p.mod ? h('span', { class: 'mapa-mod', text: 'Moderator' }) : null,
+          h('span', { class: 'mapa-st ' + status[1], text: status[0] }), status[2] ? h('small', { text: status[2] }) : null),
+        chips.length ? h('div', { class: 'mapa-chips' }, ...chips.map(([k, v]) => h('span', { class: 'mapa-chip' }, h('small', { text: k }), v))) : null),
+      canPause ? h('button', { class: 'ghost sm mapa-stop', type: 'button', disabled: MAPA.busy || MAPA.pausing === p.uid, text: MAPA.pausing === p.uid ? 'Bezig…' : 'Delen stoppen', onclick: () => pause(p) }) : null);
+  };
+  const paintList = () => {
+    const all = MAPA.people || [];
+    segBox.replaceChildren(...FILTERS.map(([id, t, fn]) => h('button', { class: 'mod-seg-b' + (MAPA.filter === id ? ' on' : ''), type: 'button', text: `${t} — ${all.filter(fn).length}`, onclick: () => { MAPA.filter = id; paintList(); } })));
+    const q = MAPA.q.trim().toLowerCase(), fn = (FILTERS.find(f => f[0] === MAPA.filter) || FILTERS[0])[2];
+    const rows = all.filter(fn).filter(p => !q || p.name.toLowerCase().includes(q));
+    countEl.textContent = MAPA.people ? `${rows.length} van ${MAPA.total}${MAPA.total > all.length ? ' (de eerste ' + all.length + ')' : ''}` : '';
+    list.replaceChildren(...(MAPA.pErr ? [h('p', { class: 'map-err', role: 'alert', text: MAPA.pErr })]
+      : !MAPA.people ? [h('p', { class: 'hint', text: 'Laden…' })]
+      : rows.length ? rows.map(row) : [h('p', { class: 'mapa-empty', text: all.length ? 'Niemand gevonden.' : 'Nog niemand heeft Kaart gebruikt.' })]));
+  };
+  const paintPeople = () => {
+    peopleCard.replaceChildren(
+      head(MAPA_IC.people, 'Mensen', 'Wie Kaart gebruikt en hoe. Je ziet nooit wáár iemand is: geen locatie en geen namen van plaatsen.'),
+      h('div', { class: 'mapa-tools' }, h('div', { class: 'mapa-search' }, h('span', { html: MAPA_IC.find }), search), segBox),
+      countEl, list);
+    paintList();
+  };
+
+  // 3. limieten
   const paintLimits = () => {
     const cur = mapCfgLim();
     const ttl = h('select', { class: 'inp', 'aria-label': 'Bewaartijd', disabled: MAPA.busy }, ...MAP_TTL_H.map(n => h('option', { value: String(n), text: mapHours(n) + (n === 2 ? ' (standaard)' : '') })));
-    ttl.value = String(MAP_TTL_H.includes(cur.ttlH) ? cur.ttlH : 2);
     if (!MAP_TTL_H.includes(cur.ttlH)) ttl.append(h('option', { value: String(cur.ttlH), text: mapHours(cur.ttlH) }));
     ttl.value = String(cur.ttlH);
     const ev = h('select', { class: 'inp', 'aria-label': 'Minimale verversing', disabled: MAPA.busy }, ...MAP_MIN_EVERY.map(n => h('option', { value: String(n), text: n === 1 ? 'Geen extra grens (eens per minuut, standaard)' : 'Hooguit elke ' + mapMins(n) })));
     ev.value = String(cur.minEvery);
-    const save = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', disabled: MAPA.busy, onclick: async () => {
+    const save = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', disabled: true, onclick: async () => {
       const ttlH = Number(ttl.value), minEvery = Number(ev.value);
       if (ttlH < cur.ttlH && !confirm('Bewaartijd korter maken naar ' + mapHours(ttlH) + '? Posities die al langer staan, verdwijnen dan meteen.')) return;
       const r = await call({ action: 'limits', ttlH, minEvery });
-      if (r && r.data) { MAP.cfg = Object.assign({}, MAP.cfg, r.data); toast('Limieten opgeslagen.' + (r.purged ? ' ' + r.purged + (r.purged === 1 ? ' positie is' : ' posities zijn') + ' meteen verlopen.' : '')); paint(); }
+      if (r && r.data) { MAP.cfg = Object.assign({}, MAP.cfg, r.data); toast('Limieten opgeslagen.' + (r.purged ? ' ' + r.purged + (r.purged === 1 ? ' positie is' : ' posities zijn') + ' meteen verlopen.' : '')); paint(); call({ action: 'people' }); }
     } });
-    limBox.replaceChildren(
-      h('b', { class: 'qst-t', text: 'Limieten' }),
-      h('label', { class: 'intro-lbl' }, h('small', { text: 'Bewaartijd: hoe lang een gedeelde positie blijft staan (1 tot 24 uur)' }), ttl),
-      h('label', { class: 'intro-lbl' }, h('small', { text: 'Minimale verversing: hoe vaak automatisch verversen hooguit mag' }), ev),
+    const dirty = () => { save.disabled = MAPA.busy || (Number(ttl.value) === cur.ttlH && Number(ev.value) === cur.minEvery); };
+    ttl.addEventListener('change', dirty); ev.addEventListener('change', dirty);
+    limCard.replaceChildren(
+      head(MAPA_IC.sliders, 'Limieten', `Nu: posities blijven ${mapHours(cur.ttlH)} staan, automatisch verversen ${cur.minEvery === 1 ? 'hooguit eens per minuut' : 'hooguit elke ' + mapMins(cur.minEvery)}.`),
+      h('div', { class: 'mapa-grid' },
+        h('label', { class: 'intro-lbl' }, h('small', { text: 'Bewaartijd: hoe lang een gedeelde positie blijft staan' }), ttl),
+        h('label', { class: 'intro-lbl' }, h('small', { text: 'Minimale verversing: hoe vaak automatisch verversen hooguit mag' }), ev)),
       h('p', { class: 'hint', text: 'Gebruikers zien snellere keuzes dan niet meer, en de server slaat te snelle automatische posities over. Handmatig delen blijft gewoon werken. Een kortere bewaartijd geldt meteen, ook voor posities die er al staan.' }),
       h('div', { class: 'map-acts' }, save));
   };
-  const paintStats = () => {
-    const st = MAPA.stats, n = (x) => nlNum(x || 0);
-    const rows = st ? [
-      ['Kaart aan (toestemming gegeven)', n(st.users_on)], ['Delen nu een positie', n(st.sharing_now)], ['Deelden in het afgelopen uur', n(st.shared_last_hour)],
-      ['Automatisch verversen', n(st.auto_users) + ' mensen, ' + n(st.auto_devices) + ' apparaten'],
-      ['Delen met', 'bepaalde mensen ' + n(st.modes?.people) + ' · alle vrienden ' + n(st.modes?.everyone) + ' · lijst ' + n(st.modes?.list) + ' · niemand ' + n(st.modes?.nobody)],
-      ['Toegestane vrienden (totaal)', n(st.allowed)], ['Deellijsten', n(st.lists)], ['Plaatsen', n(st.places)],
-      ['Aankomst-/vertrekmeldingen', n(st.watches_active) + ' actief, ' + n(st.watches_pending) + ' gevraagd']
-    ] : [];
-    statBox.replaceChildren(
-      h('div', { class: 'map-hd' }, h('b', { class: 'qst-t', text: 'Gebruik' }), h('button', { class: 'ghost sm', type: 'button', text: MAPA.busy ? 'Bezig…' : (st ? 'Vernieuwen' : 'Laden'), disabled: MAPA.busy, onclick: () => call({ action: 'stats' }) })),
-      st ? h('dl', { class: 'mapa-dl' }, ...rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])) : h('p', { class: 'hint', text: 'Alleen aantallen: nooit wie of waar.' }),
-      st ? h('small', { class: 'hint', text: 'Bijgewerkt om ' + tf.format(new Date(st.at || Date.now())) + '. Alleen aantallen: nooit wie of waar.' }) : null);
-  };
+
+  // 4. gevarenzone
   const paintWipe = () => {
-    wipeBox.replaceChildren(
-      h('b', { class: 'qst-t', text: 'Alle posities wissen' }),
-      h('p', { class: 'cl-d', text: 'Wist de positie van iedereen (ook van moderators) en zet automatisch verversen overal uit, zodat posities niet meteen terugkomen. Toestemming, deellijsten, plaatsen en meldingen blijven staan. Handig bij een probleem.' }),
+    wipeCard.replaceChildren(
+      head(MAPA_IC.warn, 'Alle posities wissen', 'Wist de positie van iedereen (ook van moderators) en zet automatisch verversen overal uit, zodat posities niet meteen terugkomen. Toestemming, deellijsten, plaatsen en meldingen blijven staan. Handig bij een probleem.'),
       h('div', { class: 'map-acts' }, h('button', { class: 'glow sm danger', type: 'button', text: 'Wis alle posities', disabled: MAPA.busy, onclick: async () => {
         if (!confirm('Echt de positie van iedereen wissen? Dit kan niet ongedaan worden gemaakt.')) return;
         const r = await call({ action: 'wipe-positions' });
-        if (r) toast((r.wiped === 1 ? '1 positie' : nlNum(r.wiped || 0) + ' posities') + ' gewist' + (r.auto_off ? '; automatisch verversen staat bij ' + nlNum(r.auto_off) + (r.auto_off === 1 ? ' persoon' : ' mensen') + ' uit.' : '.'));
+        if (r) { toast((r.wiped === 1 ? '1 positie' : nlNum(r.wiped || 0) + ' posities') + ' gewist' + (r.auto_off ? '; automatisch verversen staat bij ' + nlNum(r.auto_off) + (r.auto_off === 1 ? ' persoon' : ' mensen') + ' uit.' : '.')); call({ action: 'people' }); }
       } })));
   };
-  const errEl = h('p', { class: 'map-err', role: 'alert' });
-  const paint = () => { paintLimits(); paintStats(); paintWipe(); errEl.textContent = MAPA.err; errEl.hidden = !MAPA.err; };
-  MAP.subs.add(paintLimits);
+  const paint = () => {
+    if (!box.isConnected && box.dataset.on) { MAP.subs.delete(paint); return; }   // pagina weg: niet meer bijwerken
+    paintStatus(); paintPeople(); paintLimits(); paintWipe(); errEl.textContent = MAPA.err; errEl.hidden = !MAPA.err;
+  };
+  MAP.subs.add(paint);
   paint();
-  if (!MAPA.stats && !MAPA.busy) call({ action: 'stats' });
-  return h('div', { class: 'mapa-pg' }, buildMapSwitch(), errEl, limBox, statBox, wipeBox);
+  box.append(errEl, statusCard, peopleCard, limCard, wipeCard);
+  requestAnimationFrame(() => { box.dataset.on = '1'; });
+  if (!MAPA.busy) refresh();
+  return box;
 }
 
 /* =====================  Sparks (v0.37, stap 1: fundament)  =====================
@@ -11428,7 +11535,7 @@ const ADM_SECS = [
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
-  { id: 'map', title: 'Kaart', d: 'Zichtbaarheid van Kaart', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet en of Kaart werkt. Standaard alleen moderators. Locatie is persoonsgegevens, dus zet dit pas aan als je er klaar voor bent.' },
+  { id: 'map', title: 'Kaart', d: 'Wie Kaart gebruikt, cijfers en limieten', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet, wie Kaart gebruikt en hoe, en de limieten. Locatie is persoonsgegevens: je ziet hier nooit wáár iemand is.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: ADM_TABLE, sub: 'Welke functie bij welk abonnement hoort. Dit is de tabel die gebruikers zien bij de abonnementen.' },

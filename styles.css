@@ -2689,6 +2689,50 @@ html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] 
 .mapa-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; margin: 0; font-size: 14px; }
 .mapa-dl dt { opacity: .8; min-width: 0; } .mapa-dl dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .mapa-pg { display: flex; flex-direction: column; gap: 14px; max-width: 760px; } .mapa-pg .map-err[hidden] { display: none; }
+/* pb165: Admin -> Kaart */
+.mapa2 .map-err[hidden] { display: none; } .mapa2 .hint { margin: 0; }
+.mapa2 .up-check { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+.mapa2 .up-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--p); }
+.mapa2 .up-check:has(input:checked) { border-color: color-mix(in srgb, var(--p) 60%, transparent); background: color-mix(in srgb, var(--p) 12%, transparent); }
+.mapa2 .up-check .item-text { min-width: 0; } .mapa2 .up-check b, .mapa2 .up-check small { display: block; white-space: normal; } .mapa2 .up-check small { color: var(--muted); }
+.mapa2 .intro-lbl { margin: 0; } .mapa2 .intro-lbl > small { color: var(--muted); }
+.mapa2 .ov-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.mapa-mix { display: grid; gap: 8px; } .mapa-mix > small { color: var(--muted); }
+.mapa-bar { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--card); }
+.mapa-bar i { display: block; min-width: 4px; }
+.mapa-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.mapa-leg span { display: inline-flex; align-items: center; gap: 6px; } .mapa-leg b { color: var(--text); font-variant-numeric: tabular-nums; }
+.mapa-leg i { width: 10px; height: 10px; border-radius: 3px; }
+.mm-everyone { background: var(--ok); } .mm-people { background: var(--p); } .mm-list { background: var(--k); } .mm-nobody { background: var(--muted); }
+.mapa-small { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); } .mapa-small b { color: var(--text); font-variant-numeric: tabular-nums; }
+.mapa-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mapa-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mapa-search { position: relative; flex: 1 1 220px; min-width: 0; }
+.mapa-search > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; color: var(--muted); pointer-events: none; } .mapa-search svg { width: 17px; height: 17px; }
+.mapa-search .inp { margin: 0; padding-left: 38px; width: 100%; }
+.mapa-count { color: var(--muted); }
+.mapa-list { display: flex; flex-direction: column; gap: 8px; }
+.mapa-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); min-width: 0; }
+.mapa-row.live { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.mapa-main { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.mapa-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; } .mapa-name b { font-size: 15px; } .mapa-name small { color: var(--muted); font-size: 12.5px; }
+.mapa-mod { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--p); background: color-mix(in srgb, var(--p) 14%, transparent); }
+.mapa-st { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.mapa-st.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.mapa-st.on::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.mapa-st.idle { color: var(--text); }
+.mapa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mapa-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 9px; background: var(--soft, rgba(255, 255, 255, .05)); border: 1px solid var(--line); font-size: 12.5px; }
+.mapa-chip small { color: var(--muted); font-size: 11.5px; }
+.mapa-stop { flex: none; align-self: center; }
+.mapa-empty { margin: 0; padding: 18px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
+.mapa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.mapa-danger { border-color: color-mix(in srgb, var(--bad, #ff5a6e) 35%, var(--line)); }
+.mapa-danger .adm-card-h .set-ic { color: var(--bad, #ff5a6e); }
+@media (max-width: 640px) {
+  .mapa-row { flex-wrap: wrap; } .mapa-stop { flex: 1 1 100%; }
+  .mapa2 .mod-seg { width: 100%; overflow-x: auto; flex-wrap: nowrap; display: flex; scrollbar-width: none; } .mapa2 .mod-seg-b { flex: 0 0 auto; white-space: nowrap; }
+}
 
 /* Kaart stap 3: kaartweergave, markers, vriendenlijst */
 .map-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
