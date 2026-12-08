@@ -17,7 +17,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=2.1.5t';
-import { createVoice, VIC } from './voice.js?v=2.1.5t';
+import { createVoice, VIC } from './voice.js?v=2.2.2t';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -9399,6 +9399,30 @@ async function siaOpen(sid, cid, older, sub) {   // sub (pb179): { post } of { t
   }
   SIA.busy = false; SIA.paint?.();
 }
+// pb180: meeluisteren in een spraakkanaal
+function siaListen(d, ch) {
+  const go = async () => {
+    closeDialog();
+    if (CALLS.inCall()) { toast('Beëindig eerst je gesprek.'); return; }
+    try {
+      const r = await pbCall('/api/inspect-listen', { sid: SIA.sid, cid: d.cid });
+      await VOICE.join(SIA.sid, d.cid, { listen: true, until: r.until, name: ch?.name || 'spraak', sname: d.server?.name || '' });
+    } catch (e) { toast(e?.message || 'Meeluisteren lukte niet.'); }
+    SIA.paint?.();
+  };
+  openDialog(h('h3', { text: 'Meeluisteren?' }),
+    h('p', { class: 'sub', text: `Je luistert mee in “${ch?.name || 'spraakkanaal'}”: je hoort iedereen en ziet gedeelde schermen. Je microfoon blijft uit.` }),
+    h('div', { class: 'ins-rule' },
+      h('p', { text: 'Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding. In de lijst sta je als “Moderator”, zonder je naam of profielfoto.' }),
+      h('p', { text: 'Het meeluisteren stopt vanzelf na 15 minuten (of eerder als de inspectie afloopt).' })),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Meeluisteren' })));
+}
+function siaListenEnd(sid, cid) {
+  pbCall('/api/inspect-listen', { sid, cid, on: false }).catch(() => {});
+  if (SIA.d && SIA.sid === sid && SIA.cid === cid) siaOpen(sid, cid);
+}
 function siaStart(s) {
   const go = async () => {
     closeDialog(); SIA.busy = true; SIA.paint?.();
@@ -9490,6 +9514,23 @@ function buildServersAdmin() {
     let msgs;
     if (d.kind === 'posts' || d.kind === 'tickets') {
       msgs = h('div', { class: 'sia-msgs sia-items' }, ...(d.items?.length ? d.items.map(itemRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen posts in dit kanaal.' : 'Nog geen tickets in dit kanaal.' })]));
+    } else if (d.kind === 'voice') {
+      // pb180: spraakkanaal: wie zit erin, en meeluisteren (max. 15 minuten, de anderen zien een balk en krijgen een melding)
+      const lis = VOICE.listening(), here = !!lis && lis.sid === SIA.sid && lis.cid === d.cid;
+      if (here) msgs = h('div', { class: 'sia-msgs sia-voice' }, VOICE.room({ id: SIA.sid, name: sv.name, members: [] }, { id: d.cid, name: cur?.name || 'spraak' }, { canJoin: false, canMod: false, canActOn: () => false }));
+      else {
+        const ppl = d.items || [];
+        msgs = h('div', { class: 'sia-msgs sia-voice' },
+          ppl.length ? h('div', { class: 'sia-vlist' }, ...ppl.map(p => h('div', { class: 'sia-vp' },
+            p.mod ? h('span', { class: 'avatar vmod-av', style: '--s:34px', html: I.shield }) : avatar(p.uid, p.name, 34, true),
+            h('b', { text: p.name + (p.me ? ' (jij)' : '') }),
+            h('small', { text: [p.mod ? 'luistert mee' : '', p.muted ? 'gedempt' : '', p.deaf ? 'geluid uit' : '', p.sharing ? 'deelt scherm' : ''].filter(Boolean).join(' · ') }))))
+            : h('p', { class: 'hint', text: 'Er zit nu niemand in dit spraakkanaal.' }),
+          h('div', { class: 'sia-vacts' },
+            h('button', { class: 'glow', type: 'button', disabled: SIA.busy || !ppl.some(p => !p.me && !p.mod), html: VIC.speaker + '<span>Meeluisteren</span>', onclick: () => siaListen(d, cur) }),
+            h('button', { class: 'ghost sm', type: 'button', disabled: SIA.busy, text: 'Vernieuwen', onclick: () => siaOpen(SIA.sid, d.cid) })),
+          h('small', { class: 'hint', text: lis ? 'Je luistert nu al mee in een ander kanaal; dat stopt dan.' : 'Hooguit 15 minuten, zonder microfoon. Je hoort het geluid en ziet gedeelde schermen. Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding; jouw naam zien ze niet.' }));
+      }
     } else if (d.kind === 'thread' && d.thread) {
       const t = d.thread;
       msgs = h('div', { class: 'sia-msgs' },
@@ -13245,7 +13286,9 @@ const VOICE = createVoice({
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
   inCall: () => CALLS.inCall(),
   onChange: () => scheduleSidebar(),
-  goTo: (sid, cid) => gotoVoice(sid, cid, false)
+  goTo: (sid, cid) => gotoVoice(sid, cid, false),
+  openListen: () => toast('Je luistert mee via Admin → Servers.'),   // pb180
+  onListenEnd: (sid, cid) => siaListenEnd(sid, cid)
 });
 const CALLS = createCalls({
   inVoice: () => VOICE.active(),
