@@ -1077,6 +1077,7 @@ function openForumRoom(s, ch) {
   const p = FO_PENDING; FO_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Ideeënkanalen werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, FORUM.open(s, ch, { post: p || null }));
+  markSeenChan(s.id, ch.id);   // pb179: nieuwe posts gezien
 }
 function goForum(sid, cid, pid, tries = 0) {
   if (!S.me) return;
@@ -2968,7 +2969,7 @@ function fillServerSidebar(list, foot) {
       anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
     for (const ch of chanList(s)) {
       if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice || tix || fo ? 0 : chanUnread(s.id, ch.id), mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanUnread(s.id, ch.id),   /* pb179: ook ideeën- en ticketkanalen krijgen het witte streepje */ mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
       list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
         'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
         onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
@@ -5412,7 +5413,7 @@ function markServerRead(sid) {
   toast('Alles in deze server is als gelezen gemarkeerd.');
 }
 function srvUnreadInfo(sid) {
-  let any = false, mentions = TICKETS.unread(sid) + FORUM.unread(sid);
+  let any = TICKETS.unread(sid) > 0, mentions = TICKETS.unread(sid) + FORUM.unread(sid);   // pb179: nieuw ticket = ook een streepje bij de server
   for (const [k, m] of Object.entries(SU.ids)) {
     if (!k.startsWith(sid + '/') || !m.size || !suLive(k)) continue;
     any = true;
@@ -5439,7 +5440,7 @@ function markSeenChan(sid, cid) {
   if (had) renderUnread();
   { const tag = ntTag(`server:${sid}:${cid}`); if (NT.has(tag)) ntClose(tag); }   // pb128
 }
-function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); }
+function seenOpenChan() { const c = S.chat; if (c?.type === 'server' && isOpenChan(c.id, c.cid)) markSeenChan(c.id, c.cid); const v = S.activeServer && S.activeChannel; if (v && forumOpenNow(S.activeServer, S.activeChannel)) markSeenChan(S.activeServer, S.activeChannel); }
 window.addEventListener('focus', seenOpenChan);
 document.addEventListener('visibilitychange', seenOpenChan);
 
@@ -5532,16 +5533,17 @@ function syncSrvMsgs() {
     if (!list.some(c => c.id === GENERAL)) list.push({ id: GENERAL, name: 'algemeen', type: 'text' });
     for (const ch of list) {
       if (want.size >= SU_MAX) break;
-      if (ch.type !== 'voice' && ch.type !== 'tickets' && ch.type !== 'forum' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id });
+      if (ch.type !== 'voice' && ch.type !== 'tickets' && canView(s, ch)) want.set(chKey(s.id, ch.id), { sid: s.id, cid: ch.id, forum: ch.type === 'forum' });   // pb179: ideeënkanaal: nieuwe posts
     }
   }
   let changed = false;
   for (const k of Object.keys(SU.msgUnsub)) {
     if (!want.has(k)) { SU.msgUnsub[k](); delete SU.msgUnsub[k]; delete SU.ids[k]; changed = true; }
   }
-  for (const [key, { sid, cid }] of want) {
+  for (const [key, { sid, cid, forum }] of want) {
     if (SU.msgUnsub[key]) continue;
     SU.ids[key] = new Map();
+    if (forum) { SU.msgUnsub[key] = watchForumNew(key, sid, cid); changed = true; continue; }
     let primed = false;
     const q = query(chanMsgCol(sid, cid), where('createdAt', '>', Timestamp.fromMillis(lastReadChan(key))), orderBy('createdAt', 'desc'), limit(SU_LIMIT));
     SU.msgUnsub[key] = onSnapshot(q, snap => {
@@ -5577,6 +5579,24 @@ function syncSrvMsgs() {
   if (changed) renderUnread();
   maybeSupport();
 }
+
+/* pb179: ideeënkanaal: een nieuwe post van iemand anders sinds je het kanaal voor het laatst open had = wit streepje (net als een nieuw bericht).
+   Reacties op je eigen posts blijven via de teller (FORUM.unread) gaan. */
+function watchForumNew(key, sid, cid) {
+  const q = query(collection(db, 'servers', sid, 'channels', cid, 'posts'), where('createdAt', '>', lastReadChan(key)), limit(SU_LIMIT));
+  return onSnapshot(q, snap => {
+    const m = SU.ids[key]; if (!m) return;
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed') { m.delete(ch.doc.id); continue; }
+      const d = ch.doc.data();
+      if (d.uid === S.me?.uid) continue;
+      const t = Number(d.createdAt) || Date.now();
+      if (t > lastReadChan(key)) m.set(ch.doc.id, { t, m: false });
+    }
+    if (forumOpenNow(sid, cid)) markSeenChan(sid, cid); else renderUnread();
+  }, () => {});
+}
+const forumOpenNow = (sid, cid) => S.tab === 'servers' && S.activeServer === sid && FORUM.isOpen(sid, cid) && isVisible() && document.hasFocus();
 
 /* =====================  abonnementen: Infinitum / Infinitum+ / Infinitum Prime  =====================
    - Functies per versie: Firestore -> features -> <id> { name, free, plus, prime, order }  (true = vinkje, false = kruis, tekst = die tekst)
@@ -9367,15 +9387,15 @@ async function siaLoad() {
   catch (e) { SIA.err = e?.message || 'Laden lukte niet.'; }
   SIA.busy = false; SIA.paint?.();
 }
-async function siaOpen(sid, cid, older) {
+async function siaOpen(sid, cid, older, sub) {   // sub (pb179): { post } of { ticket } = één post/ticket in een ideeën- of ticketkanaal openen
   SIA.busy = true; SIA.paint?.();
   try {
-    const r = await pbCall('/api/inspect-data', { sid, cid: cid || '', before: older ? SIA.d?.cursor || '' : '' });
+    const r = await pbCall('/api/inspect-data', { sid, cid: cid || '', before: older ? SIA.d?.cursor || '' : '', ...(sub || {}) });
     if (older && SIA.d && SIA.d.cid === r.cid) r.messages = [...r.messages, ...SIA.d.messages];
     SIA.d = r; SIA.sid = sid; SIA.cid = r.cid; SIA.err = ''; SIA.older = !!older;
   } catch (e) {
     toast(e?.message || 'Laden lukte niet.');
-    if (!older) { SIA.d = null; SIA.sid = ''; siaLoad(); }
+    if (!older && !sub) { SIA.d = null; SIA.sid = ''; siaLoad(); }
   }
   SIA.busy = false; SIA.paint?.();
 }
@@ -9395,15 +9415,26 @@ function siaStart(s) {
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
       h('button', { class: 'glow', type: 'button', onclick: go, text: 'Inspecteren' })));
 }
+// pb179: ook posts, reacties, tickets en ticketberichten (m.coll); een post of ticket neemt alles eronder mee
+const SIA_WHAT = { forumPosts: ['Post', 'De post van @{n} en alle reacties eronder worden voor iedereen verwijderd.', 'Post verwijderd.'], forumComments: ['Reactie', 'De reactie van @{n} wordt voor iedereen verwijderd.', 'Reactie verwijderd.'],
+  tickets: ['Ticket', 'Het ticket van @{n} en alle berichten erin worden verwijderd.', 'Ticket verwijderd.'], ticketMessages: ['Bericht', 'Het bericht van @{n} in dit ticket wordt verwijderd.', 'Bericht verwijderd.'] };
 function siaDelete(m) {
-  openDialog(h('h3', { text: 'Bericht verwijderen?' }),
-    h('p', { class: 'sub', text: `Het bericht van @${m.name || 'onbekend'} wordt voor iedereen verwijderd. Dit kun je niet ongedaan maken.` }),
-    m.text ? h('p', { class: 'ins-quote', text: m.text.length > 300 ? m.text.slice(0, 300) + '…' : m.text }) : null,
+  const w = SIA_WHAT[m.coll] || ['Bericht', 'Het bericht van @{n} wordt voor iedereen verwijderd.', 'Bericht verwijderd.'];
+  const quote = m.title ? m.title + (m.text ? ' — ' + m.text : '') : m.text;
+  openDialog(h('h3', { text: w[0] + ' verwijderen?' }),
+    h('p', { class: 'sub', text: w[1].replace('{n}', m.name || 'onbekend') + ' Dit kun je niet ongedaan maken.' }),
+    quote ? h('p', { class: 'ins-quote', text: quote.length > 300 ? quote.slice(0, 300) + '…' : quote }) : null,
     h('div', { class: 'dlg-actions' },
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
       h('button', { class: 'glow danger', type: 'button', text: 'Verwijderen', onclick: async () => {
         closeDialog();
-        try { await pbCall('/api/inspect-delete', { sid: SIA.sid, mid: m.id }); if (SIA.d) SIA.d.messages = SIA.d.messages.filter(x => x.id !== m.id); toast('Bericht verwijderd.'); SIA.paint?.(); }
+        try {
+          await pbCall('/api/inspect-delete', { sid: SIA.sid, mid: m.id, coll: m.coll || 'channelMessages' });
+          toast(w[2]);
+          if (SIA.d?.thread?.id === m.id) { await siaOpen(SIA.sid, SIA.cid); return; }   // de open post/het open ticket is weg: terug naar de lijst
+          if (SIA.d) { SIA.d.messages = SIA.d.messages.filter(x => x.id !== m.id); if (SIA.d.items) SIA.d.items = SIA.d.items.filter(x => x.id !== m.id); }
+          SIA.paint?.();
+        }
         catch (e) { toast(e?.message || 'Verwijderen lukte niet.'); }
       } })));
 }
@@ -9445,19 +9476,42 @@ function buildServersAdmin() {
     const chans = h('div', { class: 'sia-chans', role: 'list' }, ...d.channels.map(c => h('button', {
       class: 'sia-ch' + (c.cid === d.cid ? ' on' : '') + (sv.member && c.hidden ? ' hid' : ''), type: 'button', role: 'listitem', disabled: SIA.busy,
       title: sv.member && c.hidden ? 'Verborgen voor jou: dit kanaal zie je normaal niet' : c.name, onclick: () => siaOpen(SIA.sid, c.cid) },
-      h('span', { class: 'sia-ci', html: c.type === 'voice' ? VIC.speaker : c.type === 'announce' ? I.megaphone : I.hash }), h('span', { class: 'sia-cn', text: c.name }),
+      h('span', { class: 'sia-ci', html: chIcon(c) }), h('span', { class: 'sia-cn', text: c.name }),
       sv.member && c.hidden ? h('span', { class: 'sia-hid', html: VIC.eyeOff, title: 'Verborgen voor jou' }) : null)));
     const cur = d.channels.find(c => c.cid === d.cid);
-    const msgs = h('div', { class: 'sia-msgs' },
-      d.more ? h('button', { class: 'ghost sm sia-more', type: 'button', disabled: SIA.busy, text: 'Oudere berichten laden', onclick: () => siaOpen(SIA.sid, d.cid, true) }) : null,
-      ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: cur ? 'Geen berichten in dit kanaal.' : 'Deze server heeft nog geen kanalen.' })]));
+    const fo = cur?.type === 'forum', tix = cur?.type === 'tickets';
+    // pb179: ideeën- en ticketkanalen: eerst de lijst met posts/tickets, klik = openen met reacties/berichten
+    const itemRow = (it) => h('div', { class: 'sia-item' },
+      h('button', { class: 'sia-it-main', type: 'button', disabled: SIA.busy, onclick: () => siaOpen(SIA.sid, d.cid, false, fo ? { post: it.id } : { ticket: it.id }) },
+        h('b', { text: it.title }),
+        it.text ? h('small', { class: 'sia-it-txt', text: it.text }) : null,
+        h('small', { text: `@${it.name || 'onbekend'} · ${it.createdAt ? siaWhen(it.createdAt) : ''} · ${it.count} ${fo ? (it.count === 1 ? 'reactie' : 'reacties') : (it.count === 1 ? 'bericht' : 'berichten')}` + (it.status ? ' · ' + it.status : '') })),
+      h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(it) }));
+    let msgs;
+    if (d.kind === 'posts' || d.kind === 'tickets') {
+      msgs = h('div', { class: 'sia-msgs sia-items' }, ...(d.items?.length ? d.items.map(itemRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen posts in dit kanaal.' : 'Nog geen tickets in dit kanaal.' })]));
+    } else if (d.kind === 'thread' && d.thread) {
+      const t = d.thread;
+      msgs = h('div', { class: 'sia-msgs' },
+        h('button', { class: 'ghost sm sia-tback', type: 'button', html: I.back + (fo ? 'Alle posts' : 'Alle tickets'), onclick: () => siaOpen(SIA.sid, d.cid) }),
+        h('div', { class: 'sia-thread' },
+          h('div', { class: 'sia-mh' }, h('b', { text: t.title }), h('small', { text: `@${t.name || 'onbekend'} · ${t.createdAt ? siaWhen(t.createdAt) : ''}` + (t.status ? ' · ' + t.status : '') }),
+            h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(t) })),
+          t.text ? h('p', { class: 'sia-txt', text: t.text }) : null,
+          ...(t.images || []).map(u => safeImg(u)).filter(Boolean).map(u => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: u, alt: 'Afbeelding', loading: 'lazy' })))),
+        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen reacties.' : 'Nog geen berichten in dit ticket.' })]));
+    } else {
+      msgs = h('div', { class: 'sia-msgs' },
+        d.more ? h('button', { class: 'ghost sm sia-more', type: 'button', disabled: SIA.busy, text: 'Oudere berichten laden', onclick: () => siaOpen(SIA.sid, d.cid, true) }) : null,
+        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: cur ? 'Geen berichten in dit kanaal.' : 'Deze server heeft nog geen kanalen.' })]));
+    }
     box.replaceChildren(card(I.shield, 'Inspectie: ' + sv.name, `van @${sv.ownerName} · ${sv.members} ${sv.members === 1 ? 'lid' : 'leden'}` + (sv.member ? ' · jij bent lid: verborgen kanalen hebben een oogje' : ''),
       h('div', { class: 'sia-bar' }, back, h('span', { class: 'sia-st live', text: 'Nog ' + siaLeft(d.until) + ' om te kijken' })),
       h('div', { class: 'sia-view' }, chans,
         h('div', { class: 'sia-pane' },
-          cur ? h('div', { class: 'sia-ph' }, h('span', { html: cur.type === 'voice' ? VIC.speaker : I.hash }), h('b', { text: cur.name }), sv.member && cur.hidden ? h('small', { class: 'sia-hidtag', text: 'verborgen voor jou' }) : null) : null,
+          cur ? h('div', { class: 'sia-ph' }, h('span', { html: chIcon(cur) }), h('b', { text: cur.name }), sv.member && cur.hidden ? h('small', { class: 'sia-hidtag', text: 'verborgen voor jou' }) : null) : null,
           msgs))));
-    if (!SIA.busy) { const el = box.querySelector('.sia-msgs'); if (el) el.scrollTop = SIA.older ? 0 : el.scrollHeight; }   // na 'oudere berichten' bovenaan blijven
+    if (!SIA.busy) { const el = box.querySelector('.sia-msgs'); if (el) el.scrollTop = SIA.older || (d.kind && d.kind !== 'msgs') ? 0 : el.scrollHeight; }   // na 'oudere berichten' bovenaan blijven
   };
   const paint = () => {
     if (!box.isConnected && box.childNodes.length) { clearInterval(SIA.tick); return; }

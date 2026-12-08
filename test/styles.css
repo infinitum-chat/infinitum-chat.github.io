@@ -4677,3 +4677,16 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .sia-msg:hover .sia-del, .sia-del:focus-visible { opacity: 1; }
 @media (hover: none) { .sia-del { opacity: 1; } }
 @media (max-width: 760px) { .sia-view { grid-template-columns: 1fr; min-height: 0; align-content: start; } .sia-chans { flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; } .sia-ch { flex: none; } }
+/* pb179 (test): inspectie van ideeën- en ticketkanalen */
+.sia-items { gap: 6px; }
+.sia-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 4px 6px 4px 4px; }
+.sia-item:hover { background: var(--soft-h); }
+.sia-it-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sia-it-main b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-it-main small { color: var(--muted); font-size: 12.5px; max-width: 100%; }
+.sia-it-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sia-item .sia-del { opacity: .8; }
+.sia-tback { align-self: flex-start; margin-bottom: 6px; }
+.sia-tback svg { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+.sia-thread { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); }
+.sia-thread .sia-mh { align-items: center; } .sia-thread .sia-mh .sia-del { margin-left: auto; opacity: .8; }
