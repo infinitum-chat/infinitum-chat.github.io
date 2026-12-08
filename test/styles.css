@@ -3398,6 +3398,8 @@ html.pop-doc, html.pop-doc body { height: 100%; }
 .cb-tile b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-av { display: grid; position: relative; }
 .cb-muted { display: inline-grid; color: #e5384c; }
+.cb-sub { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }   /* v2.2.1: muziek (en dempen) onder je eigen naam */
+.cb-sub:empty { display: none; }
 .cb-muted svg { width: 18px; height: 18px; }
 .cb-note { text-align: center; }
 .call-big > .vol-row { display: none; align-self: center; width: min(380px, 100%); }
