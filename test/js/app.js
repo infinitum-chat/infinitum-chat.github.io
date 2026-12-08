@@ -31,7 +31,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.0.4';
+const APP_VERSION = 'v2.1.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -1136,7 +1136,7 @@ function openChat(type, id) {
     let text = ta.value.trim();
     const c = S.chat;
     if (!c) return;
-    if (c.att?.length && !c.editing) { sendAttachments(c, ta); return; }   // v2.0.5 pb171 (test): bijlagen (zoals Discord)
+    if (c.att?.length && !c.editing) { sendAttachments(c, ta); return; }   // v2.1.0 pb171: bijlagen (zoals Discord)
     if (!text) return;
     if (hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* emojilijst niet te laden: tekst blijft zoals getypt */ } }   // :sob: -> 😭 (ook bij geplakte tekst)
     emojiPicker.close();
@@ -1156,7 +1156,7 @@ function openChat(type, id) {
     if (ta.value.trim()) pingTyping();
     if (type === 'server') mentionSuggest(ta);
   });
-  ta.addEventListener('paste', e => {   // v2.0.5 pb171 (test): foto's en bestanden plakken (Ctrl+V) -> bijlagen boven de typbalk
+  ta.addEventListener('paste', e => {   // v2.1.0 pb171: foto's en bestanden plakken (Ctrl+V) -> bijlagen boven de typbalk
     const fs = [...(e.clipboardData?.files || [])];
     if (fs.length) { e.preventDefault(); addAttachments(fs); }
   });
@@ -1228,7 +1228,7 @@ function openChat(type, id) {
     if (l.scrollTop < 120 && !(c0.noMoreUntil > Date.now())) c0.more?.();
   }, { passive: true });
 
-  chatDropZone();   // v2.0.5 pb171 (test): foto's en bestanden naar het gesprek slepen
+  chatDropZone();   // v2.1.0 pb171: foto's en bestanden naar het gesprek slepen
   if (matchMedia('(min-width: 801px)').matches) ta.focus();
   applyModLock();
   if (type === 'server') applyComposerAccess();
@@ -1743,14 +1743,14 @@ function emojiOnlyCount(text) {
 }
 // v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
 function msgEmbeds(m) {
-  if (m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
+  if (m.noEmbed || m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
   const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
   return el;
 }
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
   const out = [];
-  // v2.0.5 pb171 (test): zoals Discord: eerst de tekst, daaronder de bijlage
+  // v2.1.0 pb171: zoals Discord: eerst de tekst, daaronder de bijlage
   if (m.file) { if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(fileCard(m.file)); return out; }
   if (m.image) { if (!isMediaText(m.text)) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(imageEl(m.image, m)); return out; }
   out.push(richText(m.text, srv, m));
@@ -2048,7 +2048,7 @@ function openPhotoSend(file) {
   cap.focus();
 }
 
-/* =====================  v2.0.5 pb170 (test): bestanden versturen  =====================
+/* =====================  v2.1.0 pb170: bestanden versturen  =====================
    Vanaf Infinitum+ (10 MB), Prime 20 MB, moderators 100 MB (en iets meer mag: tot 110 MB). Het bestand gaat naar PocketBase (POST /api/chat-file),
    daarna een gewoon bericht met file: { id }; de server vult naam, grootte, verloopdatum en adres in. Na 3 dagen is het bestand weg. */
 const FILE_TEXT = '📎 Bestand';
@@ -2074,7 +2074,7 @@ function pickAnyFile() {
 const DL_BUSY = new Set();
 function downloadChatFile(f) {
   const u = fileUrl(f); if (!u) return;
-  // v2.0.5 pb172 (test): PocketBase zet een willekeurige code achter de bestandsnaam. Daarom halen we het bestand zelf op
+  // v2.1.0 pb172: PocketBase zet een willekeurige code achter de bestandsnaam. Daarom halen we het bestand zelf op
   // en slaan het op onder de oorspronkelijke naam. Lukt ophalen niet, dan gewoon via de link (met de naam van PocketBase).
   const name = String(f.name || 'bestand').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 200) || 'bestand';
   const save = (href) => { const a = h('a', { href, download: name, rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); };
@@ -2099,7 +2099,7 @@ function downloadChatFile(f) {
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
       h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); go(); }, text: 'Toch downloaden' })));
 }
-// v2.0.5 pb173 (test): audio en video uit een bestand meteen in de chat afspelen (zonder downloaden)
+// v2.1.0 pb173: audio en video uit een bestand meteen in de chat afspelen (zonder downloaden)
 const AUDIO_EXT = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|weba)$/i, VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i;
 const PLAY_I = svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>'), PAUSE_I = svg('<path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" stroke="none"/>');
 const fmtDur = (t) => { t = Math.max(0, Math.floor(+t || 0)); const m = Math.floor(t / 60), s = t % 60; return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(s).padStart(2, '0') : m + ':' + String(s).padStart(2, '0'); };
@@ -2200,7 +2200,7 @@ function openFileSend(file) {
   cap.focus();
 }
 
-/* =====================  v2.0.5 pb171 (test): bijlagen zoals Discord  =====================
+/* =====================  v2.1.0 pb171: bijlagen zoals Discord  =====================
    Sleep, plak (Ctrl+V) of kies via het plusje foto's en bestanden: ze komen als bijlagen boven de typbalk (met voorbeeld en een kruisje).
    Bij versturen gaat elke bijlage als eigen bericht (de server kent één foto of bestand per bericht); je tekst staat bij de eerste.
    Foto's gaan zoals altijd naar Cloudinary (voor iedereen), andere bestanden naar PocketBase (vanaf Infinitum+, zie hierboven). */
@@ -2451,7 +2451,7 @@ function showMsgMenu(el, x, y) {
     { icon: I.fwd, label: 'Doorsturen', run: () => openForward(m) }
   ];
   if (m.invite) items.splice(2, 2);   // geen tekst om te kopiëren of door te sturen
-  else if (m.file) {   // v2.0.5 pb170 (test): een bestand kun je niet doorsturen (het verloopt), wel downloaden
+  else if (m.file) {   // v2.1.0 pb170: een bestand kun je niet doorsturen (het verloopt), wel downloaden
     if (m.text === FILE_TEXT) items.splice(2, 2); else items.splice(3, 1);   // zonder bericht erbij: niets te kopiëren
     const u = fileUrl(m.file);
     if (u && !fileExpired(m.file)) items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
@@ -2463,6 +2463,11 @@ function showMsgMenu(el, x, y) {
     if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
   }
   if (m.uid === S.me.uid && !m.invite && !m.image && !m.file) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
+  // v2.1.1 pb175: linkvoorbeelden weghalen (of terugzetten), voor iedereen. Afzender; in een server ook wie berichten mag beheren en moderators
+  if (BACKEND === 'pocketbase' && (m.uid === S.me.uid || (S.chat.type === 'server' && (canModerateHere() || isMod())))) {
+    if (m.noEmbed) items.push({ icon: I.link, label: 'Embeds terugzetten', run: () => setNoEmbed(m, false) });
+    else if (el.querySelector('.embeds:not([hidden]) .emb')) items.push({ icon: I.link, label: 'Embeds verwijderen', run: () => setNoEmbed(m, true) });
+  }
   if (m.uid === S.me.uid || canModerateHere()) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => deleteMessage(m.id) });
   if (m.uid !== S.me.uid) {   // v0.18: melden en blokkeren
     items.push({ icon: I.flag, label: 'Bericht melden', danger: true, run: () => openReportMessage(m) });
@@ -2470,6 +2475,16 @@ function showMsgMenu(el, x, y) {
   }
   openCtx(x, y, items);
   return true;
+}
+// v2.1.1 pb175: linkvoorbeelden van een bericht weghalen of terugzetten (de server controleert wie het mag; iedereen ziet het daarna zo)
+async function setNoEmbed(m, on) {
+  const c = S.chat;
+  if (!c) return;
+  try {
+    await pbCall('/api/message-noembed', { coll: c.type === 'server' ? 'channelMessages' : 'dmMessages', id: m.id, on });
+    m.noEmbed = on;
+    if (S.chat === c) renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
+  } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
 }
 // v1.2: dubbelklikken opent hetzelfde menu als de rechtermuisknop, overal waar een rechtermuisknopmenu is.
 // We sturen een nagemaakt 'contextmenu'-event naar hetzelfde element; opent er een menu (preventDefault), dan halen we de tekstselectie weg.
@@ -3154,7 +3169,7 @@ function attachBtn(type, id, ta) {
     const typed = ta.value.trim();
     SCHED.openNew(t, { text: typed, onDone: () => { if (ta.isConnected && ta.value.trim() === typed) { ta.value = ''; ta.dispatchEvent(new Event('input')); } } });
   };
-  // v2.0.5 pb170 (test): een bestand versturen (vanaf Infinitum+, moderators tot ~100 MB)
+  // v2.1.0 pb170: een bestand versturen (vanaf Infinitum+, moderators tot ~100 MB)
   const upFile = async () => {
     if (ta.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
     if (fileLimit() <= 0) { askUpgrade('plus', 'Bestanden versturen'); return; }
@@ -9109,7 +9124,7 @@ async function plnaCall(body, msg) {
 }
 const plnaLocal = (ms) => { const d = new Date(ms - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 const plnaMs = (v) => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
-/* =====================  v2.0.5 pb174 (test): Admin -> Bestanden  =====================
+/* =====================  v2.1.0 pb174: Admin -> Bestanden  =====================
    Alle geüploade bestanden (POST /api/files-admin): tellers, zoeken en filteren, gevaarlijke bestanden apart,
    bekijken/afspelen, naar het bericht, langer bewaren en verwijderen. DM-bestanden: alleen naam, grootte, wie en wanneer (privacy). */
 const FLA = { d: null, err: '', busy: false, paint: null, f: { q: '', user: '', kind: 'all', where: 'all', risky: false, sort: 'new', page: 1 } };
@@ -12221,7 +12236,7 @@ const ADM_SECS = [
   { id: 'mod', title: 'Moderatie', d: 'Rapporten, straffen, logboek en spam', ic: I.shield, sub: 'Alles over moderatie op één plek: wat er openstaat, iemand direct modereren, wie nu een straf heeft, en daaronder Rapporten, Mensen, Logboek en Spam.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
   { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
-  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen (test). Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
+  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen. Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand via een aanvraag kreeg, blijft altijd staan.' },
@@ -12601,7 +12616,7 @@ function renderAdmin() {
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else if (sec.id === 'plans') body.append(buildPlansAdmin());
-  else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.0.5 pb174 (test)
+  else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
