@@ -3571,6 +3571,14 @@ html.pop-doc.has-pfs body { padding: 0; }
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 @keyframes rar-border { to { background-position: 300% 0; } }
 .shop-card.owned { opacity: .8; }
+/* v2.1.1 pb176: items per abonnement (Plus / Prime) */
+.shop-tags { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.tier-tag { padding: 1px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; white-space: nowrap; }
+.tier-tag.tier-plus { color: #7cc4ff; background: rgba(124, 196, 255, .14); border: 1px solid rgba(124, 196, 255, .45); }
+.tier-tag.tier-prime { color: #ffd166; background: rgba(255, 209, 102, .14); border: 1px solid rgba(255, 209, 102, .5); }
+.shop-card.locked .shop-art { filter: saturate(.75); }
+.tier-btn.tier-plus { color: #7cc4ff; border-color: rgba(124, 196, 255, .45); }
+.tier-btn.tier-prime { color: #ffd166; border-color: rgba(255, 209, 102, .5); }
 .shop-card.equipped { border-color: var(--ok); }
 .shop-card .qst-t { font-size: 15px; }
 .shop-art { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rar, #888) 30%, transparent), color-mix(in srgb, var(--rar, #888) 6%, transparent) 70%); }

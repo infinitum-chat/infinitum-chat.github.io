@@ -8558,6 +8558,32 @@ const RARITY = [
 ];
 const rarRank = (id) => Math.max(0, RARITY.findIndex(r => r.id === id));
 const rarName = (id) => (RARITY.find(r => r.id === id) || RARITY[0]).t;
+/* v2.1.1 pb176: elk item hoort bij een abonnement (Gratis, Infinitum+, Prime), met per abonnement een laagste en hoogste zeldzaamheid
+   (instellingen in Admin -> Sparks > Editor; de server rekent alles na). Kopen kan alleen met dat abonnement of hoger. */
+const SHOP_TIERS = [{ id: 'free', t: 'Gratis' }, { id: 'plus', t: 'Infinitum+' }, { id: 'prime', t: 'Prime' }];
+const TIER_RAR_DEF = { free: [0, 2], plus: [3, 4], prime: [5, 6] };
+const tierRg = (rg) => (rg && rg.free && rg.plus && rg.prime ? rg : TIER_RAR_DEF);
+const tierRars = (rg, t) => { const r = tierRg(rg)[t] || [0, 6]; return RARITY.slice(r[0], r[1] + 1); };
+const tierFits = (rg, t, rar) => tierRars(rg, t).some(r => r.id === rar);
+const tierForRar = (rg, rar) => (SHOP_TIERS.find(t => tierFits(rg, t.id, rar)) || SHOP_TIERS[2]).id;
+const tierShort = (t) => (t === 'plus' ? 'Plus' : t === 'prime' ? 'Prime' : 'Gratis');
+const tierTag = (t) => (t === 'plus' || t === 'prime' ? h('span', { class: 'tier-tag tier-' + t, text: tierShort(t) }) : null);
+const tierRange = (rg, t) => { const l = tierRars(rg, t); return l.length ? (l.length === 1 ? l[0].t : l[0].t + ' t/m ' + l[l.length - 1].t) : '—'; };
+/* een keuze voor abonnement + zeldzaamheid (de zeldzaamheid alleen binnen het abonnement). allowed = zeldzaamheden die überhaupt mogen (editor). */
+function tierPicker(rg, tier, rar, onChange, allowed) {
+  const ts = h('select', { class: 'inp', 'aria-label': 'Abonnement' }, ...SHOP_TIERS.map(t => h('option', { value: t.id, text: t.t + ' (' + tierRange(rg, t.id) + ')' })));
+  const rs = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' });
+  const fill = (want) => {
+    const list = tierRars(rg, ts.value).filter(r => !allowed || allowed.includes(r.id));
+    rs.replaceChildren(...list.map(r => h('option', { value: r.id, text: r.t })));
+    rs.value = list.some(r => r.id === want) ? want : (list[0]?.id || '');
+  };
+  ts.value = SHOP_TIERS.some(t => t.id === tier) && tierFits(rg, tier, rar) ? tier : tierForRar(rg, rar || 'common');
+  fill(rar);
+  ts.onchange = () => { fill(rs.value); onChange?.(ts.value, rs.value); };
+  rs.onchange = () => onChange?.(ts.value, rs.value);
+  return { ts, rs, tier: () => ts.value, rar: () => rs.value };
+}
 const SHOP_CATS = [
   { id: 'profile_theme', t: "Profielthema's", ic: I.user },
   { id: 'site_theme', t: 'Website-kleurenschema’s', ic: I.palette },
@@ -8626,6 +8652,7 @@ const shopBy = (it) => it.creator ? h('small', { class: 'shop-by', text: 'door '
 function shopBuyState(it) {
   const bal = SHOP.data?.balance || 0;
   if (shopOwned(it.id)) return { can: false, owned: true, text: 'In bezit' };
+  if (it.tier && it.tier !== 'free' && !tierAtLeast(it.tier)) return { can: false, tier: it.tier, text: 'Alleen ' + tierShort(it.tier), why: it.tier === 'plus' ? 'Vanaf Infinitum+.' : 'Alleen met Prime.' };   // pb176
   const pay = shopPay(it);
   if (bal < pay) return { can: false, text: 'Te weinig Sparks', why: 'Je komt ' + spaSparks(pay - bal) + ' tekort.' };
   return { can: true, text: pay === 0 ? 'Gratis nemen' : 'Kopen' };
@@ -8706,12 +8733,12 @@ function fxTryEnd(quiet) {
 function openShopPreview(it) {
   const st = shopBuyState(it), bal = SHOP.data?.balance || 0;
   const pay = shopPay(it);
-  const go = h('button', { class: 'glow', type: 'button', text: st.can ? st.text + (pay ? ' voor ' + spaSparks(pay) : '') : st.text, disabled: !st.can || SHOP.busy });
-  go.onclick = async () => { go.disabled = true; if (!await shopBuy(it, closeDialog)) go.disabled = false; };
+  const go = h('button', { class: 'glow', type: 'button', text: st.can ? st.text + (pay ? ' voor ' + spaSparks(pay) : '') : st.tier ? 'Bekijk ' + TIERS[st.tier].name : st.text, disabled: !(st.can || st.tier) || SHOP.busy });
+  go.onclick = async () => { if (st.tier) { askUpgrade(st.tier, 'Dit item'); return; } go.disabled = true; if (!await shopBuy(it, closeDialog)) go.disabled = false; };   // pb176: zonder het abonnement: naar de upgrade
   openDialog(
     h('div', { class: 'shop-pv rar-' + it.rarity },
       shopArt(it, true),
-      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), h('span', { class: 'shop-cat', text: shopCat(it.category).t })),
+      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t })),
       h('h3', { text: it.name }),
       it.description ? h('p', { class: 'sub', text: it.description }) : null,
       it.creator ? h('p', { class: 'shop-pv-by', text: 'Ontworpen door ' + (it.creator === S.me?.uid ? 'jou' : it.creatorName || 'een gebruiker') + '. De maker krijgt een deel van wat je betaalt.' }) : null,
@@ -8726,12 +8753,12 @@ function openShopPreview(it) {
 
 function shopCard(it) {
   const st = shopBuyState(it);
-  const buy = h('button', { class: (st.can ? 'glow' : 'ghost') + ' sm', type: 'button', text: st.text, disabled: !st.can || SHOP.busy, title: st.why || '' });
+  const buy = h('button', { class: (st.can ? 'glow' : 'ghost') + ' sm' + (st.tier ? ' tier-btn tier-' + st.tier : ''), type: 'button', text: st.text, disabled: !(st.can || st.tier) || SHOP.busy, title: st.why || '' });
   buy.onclick = (ev) => { ev.stopPropagation(); openShopPreview(it); };
-  return h('div', { class: 'panel shop-card rar-' + it.rarity + (st.owned ? ' owned' : ''), role: 'button', tabindex: '0', 'aria-label': it.name + ', ' + rarName(it.rarity) + ', ' + shopPrice(it.price),
+  return h('div', { class: 'panel shop-card rar-' + it.rarity + (st.owned ? ' owned' : '') + (st.tier ? ' locked' : ''), role: 'button', tabindex: '0', 'aria-label': it.name + ', ' + rarName(it.rarity) + ', ' + shopPrice(it.price),
     onclick: () => openShopPreview(it), onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openShopPreview(it); } } },
     shopArt(it),
-    h('div', { class: 'qst-top' }, rarTag(it.rarity), shopPriceEl(it)),
+    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), shopPriceEl(it)),
     h('b', { class: 'qst-t', text: it.name }),
     it.off || it.creator ? h('div', { class: 'shop-meta' }, shopOffTag(it), shopBy(it)) : null,
     h('div', { class: 'shop-foot' }, st.owned ? h('span', { class: 'qst-ok', html: I.check + '<span>In bezit</span>' }) : st.why ? h('small', { class: 'shop-short', text: st.why }) : h('span'), buy));
@@ -9374,7 +9401,7 @@ async function shpaSave(body, msg, after) {
 function shpaForm(it) {
   const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Gouden rand', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = it?.name || '';
   const cat = h('select', { class: 'inp', 'aria-label': 'Categorie' }, ...SHOP_CATS.map(c => h('option', { value: c.id, text: c.t }))); cat.value = it?.category || SHOP_CATS[0].id;
-  const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.map(r => h('option', { value: r.id, text: r.t }))); rar.value = it?.rarity || 'common';
+  const tp = tierPicker(SHPA.data?.tiers, it?.tier, it?.rarity || 'common', () => paintPrev()), rar = tp.rs;   // pb176: eerst het abonnement, dan een zeldzaamheid die daarbij past
   const price = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs in Sparks' }); price.value = it ? String(it.price) : '';
   const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = it?.description || '';
   const data = h('textarea', { class: 'inp mono shpa-data', rows: 4, spellcheck: 'false', placeholder: '{ }', 'aria-label': 'Effect-data (JSON)' });
@@ -9404,7 +9431,7 @@ function shpaForm(it) {
     tpl.hidden = !FX_TEMPLATES[cat.value];
     help.textContent = (FX_HELP[cat.value] ? 'Effect-data: ' + FX_HELP[cat.value] : 'Voor deze categorie doet de effect-data nog niets; dat komt in een volgende stap.') + (d === null ? ' (Nu geen geldige JSON.)' : '');
   };
-  rar.onchange = paintPrev; cat.onchange = paintPrev; data.addEventListener('input', paintPrev);
+  cat.onchange = paintPrev; data.addEventListener('input', paintPrev);
   file.onchange = async () => {
     const f = file.files[0]; file.value = '';
     if (!f) return;
@@ -9427,13 +9454,13 @@ function shpaForm(it) {
       if (!eff || typeof eff !== 'object' || Array.isArray(eff)) { toast('Effect-data moet een JSON-object zijn, bijv. { "kleur": "#ff00aa" }.'); return; }
     }
     go.disabled = cancel.disabled = true;
-    const ok = await shpaSave({ action: 'save', id: it?.id, name: n, category: cat.value, price: pr, rarity: rar.value, image, description: desc.value.trim(), data: eff, active: on.checked },
+    const ok = await shpaSave({ action: 'save', id: it?.id, name: n, category: cat.value, price: pr, rarity: rar.value, tier: tp.tier(), image, description: desc.value.trim(), data: eff, active: on.checked },
       it ? 'Item opgeslagen.' : 'Item aangemaakt.', () => { SHPA.edit = null; });
     if (!ok) go.disabled = cancel.disabled = false;
   };
   return h('div', { class: 'panel spa-form shpa-form' },
     h('div', { class: 'shpa-top' }, h('div', { class: 'shpa-img' }, prev, h('div', { class: 'spa-acts' }, up, rm), file),
-      h('div', { class: 'shpa-main' }, spaField('Naam', name), h('div', { class: 'spa-row' }, spaField('Categorie', cat), spaField('Zeldzaamheid', rar), spaField('Prijs (Sparks)', price)))),
+      h('div', { class: 'shpa-main' }, spaField('Naam', name), h('div', { class: 'spa-row' }, spaField('Categorie', cat), spaField('Abonnement', tp.ts), spaField('Zeldzaamheid', rar), spaField('Prijs (Sparks)', price)))),
     spaField('Omschrijving', desc),
     spaField('Effect-data (JSON; mag leeg)', data), h('div', { class: 'shpa-fx' }, help, tpl),
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
@@ -9448,7 +9475,7 @@ function shpaCard(it) {
     onclick: () => { if (confirm(`Item “${it.name}” verwijderen?`)) shpaSave({ action: 'delete', id: it.id }, 'Item verwijderd.'); } });
   return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
     shopArt(it),
-    h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
     h('b', { class: 'qst-t', text: it.name }),
     it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
     it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
@@ -10567,7 +10594,7 @@ async function draftSave(E, over) {
     } else v[k] = x;
   }
   for (const [k, P] of Object.entries(proj)) if (P) { try { sp[k] = await studio().serialize(P); } catch {} }
-  const rec = { id: E.did, uid: S.me.uid, at: Date.now(), cat: E.cat, name: E.name || '', description: E.description || '', rarity: E.rarity, price: E.price, v, arts, proj: sp };
+  const rec = { id: E.did, uid: S.me.uid, at: Date.now(), cat: E.cat, name: E.name || '', description: E.description || '', rarity: E.rarity, tier: E.tier, price: E.price, v, arts, proj: sp };
   try {
     await draftTx('readwrite', s => s.put(rec));
     const all = await draftList();
@@ -10585,7 +10612,7 @@ async function draftOpen(d) {
     if (!a && d.arts?.[k]) a = { ...d.arts[k], u: URL.createObjectURL(d.arts[k].u) };
     if (a) v[k] = a;
   }
-  return { cat: d.cat, v, proj, name: d.name, description: d.description, rarity: d.rarity, price: d.price, did: d.id };
+  return { cat: d.cat, v, proj, name: d.name, description: d.description, rarity: d.rarity, tier: d.tier, price: d.price, did: d.id };
 }
 function buildCreate() {
   const box = h('div', { class: 'qst cr' });
@@ -10616,18 +10643,18 @@ function buildCreate() {
       const votes = s.status === 'pending' ? (s.yes + s.no ? 'Bekeken door ' + (s.yes + s.no) + ' moderator' + (s.yes + s.no === 1 ? '' : 's') : 'Nog niet bekeken') : '';
       return h('div', { class: 'panel shop-card cr-sub rar-' + s.rarity },
         crArt(s.category, s.data),
-        h('div', { class: 'qst-top' }, rarTag(s.rarity), h('span', { class: 'lg-chip' + cls, text: lbl })),
+        h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(s.rarity), tierTag(s.tier)), h('span', { class: 'lg-chip' + cls, text: lbl })),
         h('b', { class: 'qst-t', text: s.name }),
         h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · ' + shopPrice(s.price) + (votes ? ' · ' + votes : '') }),
         s.status === 'rejected' && s.note ? h('p', { class: 'cr-why', text: 'Reden: ' + s.note }) : null,
         h('div', { class: 'cl-act' },
           s.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', text: 'Intrekken', disabled: CR.busy, onclick: () => crAct({ action: 'withdraw', id: s.id }, 'Ontwerp ingetrokken.', paint) }) : null,
           s.status === 'rejected' || s.status === 'withdrawn' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw bewerken', disabled: full,
-            onclick: () => crStudio({ cat: s.category, v: crFrom(s.category, s.data), proj: {}, name: s.name, description: s.description, rarity: s.rarity, price: s.price }, paint) }) : null));
+            onclick: () => crStudio({ cat: s.category, v: crFrom(s.category, s.data), proj: {}, name: s.name, description: s.description, rarity: s.rarity, tier: s.tier, price: s.price }, paint) }) : null));
     };
     const itemCard = (it) => h('div', { class: 'panel shop-card rar-' + it.rarity + (it.active ? '' : ' off') },
       crArt(it.category, it.data),
-      h('div', { class: 'qst-top' }, rarTag(it.rarity), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
+      h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
       h('b', { class: 'qst-t', text: it.name }),
       h('small', { class: 'shop-cat', text: nlNum(it.sold) + ' keer verkocht · ' + spaSparks(it.earned) + ' verdiend' + (it.active ? '' : ' · staat uit') }));
     box.replaceChildren(...[
@@ -11227,6 +11254,7 @@ function crStudio(E0, paint) {
     E = E1; CR.edit = E; E.proj = E.proj || {}; step = 1;
     CR.openEl = (k) => openSlot(k);   // pb153b: Tekenen op een onderdeel (vanuit het paneel Onderdelen)
     if (!CR.data.rarities.includes(E.rarity)) E.rarity = CR.data.rarities[0] || 'common';
+    if (!tierFits(CR.data.settings.tiers, E.tier, E.rarity)) E.tier = tierForRar(CR.data.settings.tiers, E.rarity);   // pb176
     drawFx(); showPage(); openSlot(slots()[0][0]);
   }
   // naar stap n; bij het verlaten van stap 1 de tekening ophalen (en de basiskleur laten volgen)
@@ -11253,7 +11281,10 @@ function crStudio(E0, paint) {
     name.addEventListener('input', () => { E.name = name.value; draftSoon(); });
     const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 3, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = E.description || '';
     desc.addEventListener('input', () => { E.description = desc.value; draftSoon(); });
-    const rar = h('select', { class: 'inp', 'aria-label': 'Zeldzaamheid' }, ...RARITY.filter(r => CR.data.rarities.includes(r.id)).map(r => h('option', { value: r.id, text: r.t }))); rar.value = E.rarity;
+    // pb176: eerst voor wie het is (Gratis, Infinitum+ of Prime), dan een zeldzaamheid die daarbij hoort
+    const tp = tierPicker(st.tiers, E.tier, E.rarity, (t, r) => { E.tier = t; E.rarity = r; setRange(); showP(true); }, CR.data.rarities);
+    E.tier = tp.tier(); E.rarity = tp.rar();
+    const tierHint = h('small', { class: 'hint', text: 'Gratis: iedereen kan het kopen. Infinitum+ of Prime: alleen leden met dat abonnement (Prime kan ook Plus-items kopen). Hoe hoger het abonnement, hoe zeldzamer.' });
     const price = h('input', { type: 'range', class: 'vol-range', step: 1, 'aria-label': 'Prijs' });
     const pLabel = h('span', { class: 'cr-l' }), pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
     const setRange = () => { range = crRange(st, E.cat, E.rarity); price.min = range[0]; price.max = range[1]; price.value = Math.min(range[1], Math.max(range[0], E.price || range[0])); pLabel.textContent = 'Prijs (' + shopPrice(range[0]) + ' tot ' + shopPrice(range[1]) + ')'; };
@@ -11263,12 +11294,11 @@ function crStudio(E0, paint) {
       if (user) draftSoon();
       earn.textContent = 'Per verkoop krijg jij ' + spaSparks(Math.floor(p * st.royalty / 100)) + ' (' + st.royalty + '%). Zelf betaal je ' + shopPrice(Math.round(p * (100 - st.discount) / 100)) + '.';
     };
-    rar.addEventListener('change', () => { E.rarity = rar.value; setRange(); showP(true); });   // pb126: elke zeldzaamheid heeft zijn eigen prijsgrenzen
     price.addEventListener('input', () => showP(true)); setRange(); showP(false);
     setTimeout(() => { if (name.isConnected && !name.value) name.focus(); }, 0);
     return h('div', { class: 'crs-pg' }, preview(),
       h('div', { class: 'panel cr-pane' }, h('b', { text: 'Gegevens' }),
-        crRow('Naam', name), crRow('Omschrijving', desc), crRow('Zeldzaamheid', rar),
+        crRow('Naam', name), crRow('Omschrijving', desc), crRow('Voor wie', tp.ts), crRow('Zeldzaamheid', tp.rs), tierHint,
         h('label', { class: 'cr-f' }, pLabel, price, pOut), earn,
         h('small', { class: 'hint cr-draft-note', text: 'Je ontwerp wordt automatisch bewaard bij Concepten (alleen in deze browser).' })));
   }
@@ -11285,7 +11315,7 @@ function crStudio(E0, paint) {
       catch (e) { toast(e?.message || 'Uploaden van je tekening mislukte.'); send.disabled = false; send.textContent = 'Insturen'; return; }
       send.textContent = 'Insturen…';
       const me = E;
-      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, price: p, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
+      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, tier: E.tier, price: p, data }, 'Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.', () => {});
       if (!ok) { send.disabled = false; send.textContent = 'Insturen'; return; }
       clearTimeout(saveT); CR.edit = null;
       if (me.did) await draftDel(me.did);
@@ -11296,7 +11326,7 @@ function crStudio(E0, paint) {
     return h('div', { class: 'crs-pg' }, preview(),
       h('div', { class: 'panel cr-pane' }, h('b', { text: 'Klaar om in te sturen?' }),
         h('div', { class: 'crs-sum' },
-          line('Naam', n || '—'), line('Soort', crCat(E.cat).t), line('Zeldzaamheid', rarT), line('Prijs', shopPrice(p)),
+          line('Naam', n || '—'), line('Soort', crCat(E.cat).t), line('Voor wie', SHOP_TIERS.find(t => t.id === E.tier)?.t || 'Gratis'), line('Zeldzaamheid', rarT), line('Prijs', shopPrice(p)),
           line('Jij krijgt per verkoop', spaSparks(Math.floor(p * st.royalty / 100))), line('Tekening', drawn.length ? drawn.join(' en ') : 'Geen, alleen kleuren')),
         n.length < 2 ? h('p', { class: 'cr-why' }, 'Je ontwerp heeft nog geen naam. ', h('button', { class: 'ghost sm', type: 'button', text: 'Naam geven', onclick: () => go(2) })) : null,
         vak ? h('p', { class: 'cr-why' }, (vak === 1 ? 'Er staat nog 1 leeg vak' : 'Er staan nog ' + vak + ' lege vakken') + ' in je ontwerp. Lege vakken komen niet in het item: vul ze, of haal ze weg als je ze niet nodig hebt. ',
@@ -11515,18 +11545,19 @@ function buildCreatorAdmin() {
       return h('div', { class: 'panel cr-rv rar-' + s.rarity },
         h('div', { class: 'cr-rv-art' }, crArt(s.category, s.data, true)),
         h('div', { class: 'cr-rv-main' },
-          h('div', { class: 'qst-top' }, rarTag(s.rarity), h('span', { class: 'qst-rw', text: shopPrice(s.price) })),
+          h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(s.rarity), tierTag(s.tier)), h('span', { class: 'qst-rw', text: shopPrice(s.price) })),
           h('b', { class: 'qst-t', text: s.name }),
           h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · door ' + s.makerName + ' · ' + dayLabel(new Date(s.at)).toLowerCase() }),
           s.description ? h('p', { class: 'cr-why', text: s.description }) : null,
           (() => {   // pb126: zeldzaamheid en prijs aanpassen (de maker krijgt een melding)
-            const sel = h('select', { class: 'inp sm', 'aria-label': 'Zeldzaamheid' }, ...RARITY.map(r => h('option', { value: r.id, text: r.t }))); sel.value = s.rarity;
+            const tp = tierPicker(d.settings.tiers, s.tier, s.rarity, () => show()), sel = tp.rs;   // pb176: abonnement + zeldzaamheid
+            tp.ts.classList.add('sm'); sel.classList.add('sm');
             const pi = h('input', { class: 'inp sm', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs' }); pi.value = String(s.price);
             const hint = h('small', { class: 'hint' });
             const show = () => { const r = crRange(d.settings, s.category, sel.value); hint.textContent = 'Normaal bij deze zeldzaamheid: ' + shopPrice(r[0]) + ' tot ' + shopPrice(r[1]) + '.'; };
-            sel.addEventListener('change', show); show();
-            return h('div', { class: 'cr-rv-edit' }, sel, pi, h('button', { class: 'ghost sm', type: 'button', text: 'Aanpassen', disabled: RV.busy,
-              onclick: () => { const v = Number(pi.value); if (!Number.isInteger(v) || v < 0) { toast('Vul een prijs in (een heel getal).'); pi.focus(); return; } rvSave({ action: 'edit', id: s.id, rarity: sel.value, price: v }, 'Aangepast. De maker krijgt een melding.'); } }), hint);
+            show();
+            return h('div', { class: 'cr-rv-edit' }, tp.ts, sel, pi, h('button', { class: 'ghost sm', type: 'button', text: 'Aanpassen', disabled: RV.busy,
+              onclick: () => { const v = Number(pi.value); if (!Number.isInteger(v) || v < 0) { toast('Vul een prijs in (een heel getal).'); pi.focus(); return; } rvSave({ action: 'edit', id: s.id, rarity: sel.value, tier: tp.tier(), price: v }, 'Aangepast. De maker krijgt een melding.'); } }), hint);
           })(),
           h('div', { class: 'cr-votes' }, ...(s.votes.length ? s.votes.map(v => h('span', { class: 'lg-chip' + (v.v === 'approve' ? ' ok' : ' bad'), title: v.note || '', text: (v.by === me ? 'Jij' : v.byName) + ': ' + (v.v === 'approve' ? 'voor' : 'tegen') + (v.v === 'reject' && v.note ? ' (' + v.note + ')' : '') })) : [h('small', { text: 'Nog geen stemmen.' })])),
           mine ? h('small', { class: 'hint', text: 'Jouw eigen ontwerp: telt als jouw goedkeuring. De volgende moderator beslist (bij 1-1 de derde).' })
@@ -11541,10 +11572,15 @@ function buildCreatorAdmin() {
     const pr = Object.fromEntries(SHOP_CATS.map(c => [c.id, [num(st.prices[c.id][0], 'Minimumprijs ' + c.t), num(st.prices[c.id][1], 'Maximumprijs ' + c.t)]]));
     // pb126: per zeldzaamheid: mogen makers hem kiezen, en voor welke prijs
     const rr = Object.fromEntries(RARITY.map(r => { const x = st.rarities?.[r.id] || { on: r.id !== 'sparkling', min: 0, max: 100000 }; const cb = h('input', { type: 'checkbox', 'aria-label': r.t + ' mag gekozen worden' }); cb.checked = x.on; return [r.id, [cb, num(x.min, 'Minimumprijs ' + r.t), num(x.max, 'Maximumprijs ' + r.t)]]; }));
+    // pb176: per abonnement de laagste en hoogste zeldzaamheid (een oudere server stuurt `tiers` niet mee: dan staat dit er niet)
+    const rarSel = (v, label) => { const x = h('select', { class: 'inp', 'aria-label': label }, ...RARITY.map((r, i) => h('option', { value: String(i), text: r.t }))); x.value = String(v); return x; };
+    const tr = st.tiers ? Object.fromEntries(SHOP_TIERS.map(t => [t.id, [rarSel(st.tiers[t.id][0], 'Laagste zeldzaamheid ' + t.t), rarSel(st.tiers[t.id][1], 'Hoogste zeldzaamheid ' + t.t)]])) : null;
+    if (tr) tr.free[0].disabled = true;   // Gratis begint altijd bij Common
     const saveSt = h('button', { class: 'glow sm', type: 'button', text: 'Instellingen opslaan', disabled: RV.busy, onclick: () => {
       const prices = Object.fromEntries(SHOP_CATS.map(c => [c.id, pr[c.id].map(i => Number(i.value))]));
       const rarities = Object.fromEntries(RARITY.map(r => [r.id, { on: rr[r.id][0].checked, min: Number(rr[r.id][1].value), max: Number(rr[r.id][2].value) }]));
-      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices, ...(st.rarities ? { rarities } : {}) }, 'Instellingen van de editor opgeslagen.');
+      const tiers = tr ? Object.fromEntries(SHOP_TIERS.map(t => [t.id, tr[t.id].map(x => Number(x.value))])) : null;
+      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices, ...(st.rarities ? { rarities } : {}), ...(tiers ? { tiers } : {}) }, 'Instellingen van de editor opgeslagen.');
     } });
     box.replaceChildren(...[
       h('p', { class: 'hint', text: 'Gebruikers kunnen bij Sparks -> Maken zelf items ontwerpen. Een ontwerp komt pas in de shop als twee moderators het goedkeuren; zijn ze het oneens, dan beslist een derde. Een moderator die zelf iets instuurt, keurt het daarmee al goed: de volgende moderator beslist (bij afkeuren de derde). Bij afkeuren krijgt de maker de reden in zijn meldingen.' }),
@@ -11559,6 +11595,9 @@ function buildCreatorAdmin() {
         st.rarities ? h('small', { class: 'hint', text: 'Zeldzaamheden die makers mogen kiezen (iedereen, niet alleen moderators), met de prijs per zeldzaamheid. Een maker kiest zijn prijs waar de grenzen van de categorie en de zeldzaamheid overlappen; overlappen ze niet, dan gelden die van de zeldzaamheid.' }) : null,
         st.rarities ? h('div', { class: 'cr-set-grid rar' }, h('b', { text: 'Zeldzaamheid' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
           ...RARITY.flatMap(r => [h('label', { class: 'cr-set-rar' }, rr[r.id][0], rarTag(r.id)), rr[r.id][1], rr[r.id][2]])) : null,
+        tr ? h('small', { class: 'hint', text: 'Abonnementen: elk item in de shop (ook die van moderators) is voor Gratis, Infinitum+ of Prime. Kies per abonnement de laagste en hoogste zeldzaamheid. Kopen kan alleen met dat abonnement of hoger, en zonder abonnement kan niemand iets boven het maximum van Gratis kopen. Wat iemand al heeft, houdt hij.' }) : null,
+        tr ? h('div', { class: 'cr-set-grid' }, h('b', { text: 'Abonnement' }), h('b', { text: 'Laagste' }), h('b', { text: 'Hoogste' }),
+          ...SHOP_TIERS.flatMap(t => [h('span', { text: t.t }), tr[t.id][0], tr[t.id][1]])) : null,
         h('div', { class: 'intro-acts' }, saveSt)),
       h('h4', { class: 'spa-dec-h', text: 'AI-ontwerper' }), aiBox,
       d.decided.length ? h('h4', { class: 'spa-dec-h', text: 'Laatst beslist' }) : null,
