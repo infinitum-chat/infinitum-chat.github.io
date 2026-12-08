@@ -666,10 +666,10 @@ export function createCalls(X) {
   }
 
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
-  // v1.2.3: knoppen in de grote weergave (los venster): dezelfde als in een spraakkanaal, met een kort woord erbij
-  const bigBtn = (cls, icon, label, on, short) => {
+  // v1.2.3: knoppen in de grote weergave (los venster): dezelfde als in een spraakkanaal; v2.1.2: alleen het icoon, de tekst staat in de tooltip
+  const bigBtn = (cls, icon, label, on) => {
     const k = cls.split(' ')[0], look = k === 'no' ? 'glow danger' : k === 'ok' ? 'glow' : 'ghost';
-    return h('button', { class: look + ' cb-b ' + cls, type: 'button', html: icon + '<span>' + (short || label) + '</span>', title: label, 'aria-label': label, onclick: on });
+    return h('button', { class: look + ' cb-b vr-ib ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   };
 
   // volledig scherm (v0.31): echt waar het kan; op de telefoon (iPhone) en in het pop-outvenster een nep-volledig-scherm (zie fs.js)
@@ -751,7 +751,7 @@ export function createCalls(X) {
     const big = kind === 'big' || kind === 'inline';
     paintDock(c);
     const acts = h('div', { class: 'call-acts' + (big ? ' vr-acts' : '') });
-    // v1.2.3: in de grote weergave dezelfde knoppen als in een spraakkanaal (met tekst erbij)
+    // v1.2.3: in de grote weergave dezelfde knoppen als in een spraakkanaal (v2.1.2: alleen icoontjes)
     const B = big ? bigBtn : btn;
     if (incoming) {
       acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));

@@ -1140,6 +1140,8 @@ export function createVoice(X) {
         return tile;
       });
       const acts = h('div', { class: 'vr-acts' });
+      // v2.1.2: de knoppen onderaan zijn alleen een icoon; wat ze doen staat in de tooltip (en aria-label)
+      const ib = (cls, icon, label, extra, on) => h('button', { class: cls + ' vr-ib', type: 'button', html: icon, title: label, 'aria-label': label, ...extra, onclick: on });
       let stage = null;
       if (here) {
         const list = sharers(c);
@@ -1160,15 +1162,15 @@ export function createVoice(X) {
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
-        if (canShare() && c.status === 'connected' && !c.dj) acts.append(h('button', { class: 'ghost' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Delen stoppen' : 'Scherm delen') + '</span>', onclick: (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)) }));
-        if (c.sharing && c.screen && !c.dj) acts.append(h('button', { class: 'ghost', type: 'button', html: VIC.tune + '<span>Stream beheren</span>', onclick: (e) => changeShareQuality(e.currentTarget.ownerDocument) }));
-        if (c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(h('button', { class: 'ghost' + (c.dj ? ' on' : ''), type: 'button', disabled: !!c.djBusy, html: VIC.dj + '<span>' + (c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set') + '</span>', onclick: (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument)) }));
+        if (canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
+        if (c.sharing && c.screen && !c.dj) acts.append(ib('ghost', VIC.tune, 'Stream beheren', {}, (e) => changeShareQuality(e.currentTarget.ownerDocument)));
+        if (c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(
-          h('button', { class: 'ghost', type: 'button', html: (c.muted || c.srvMuted ? VIC.micOff : VIC.mic) + '<span>' + (c.muted ? 'Microfoon aan' : 'Dempen') + '</span>', onclick: toggleMute }),
-          h('button', { class: 'ghost', type: 'button', html: (c.deaf ? VIC.headOff : VIC.head) + '<span>' + (c.deaf ? 'Geluid aan' : 'Geluid uit') + '</span>', onclick: toggleDeaf }),
-          h('button', { class: 'glow danger', type: 'button', html: VIC.leave + '<span>Verlaten</span>', onclick: () => leave() }));
+          ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
+          ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
+          ib('glow danger', VIC.leave, 'Verlaten', {}, () => leave()));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)
-        if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => h('button', { class: 'ghost vr-popb', type: 'button', html: icon + '<span>' + short + '</span>', title: label, onclick: on })));
+        if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => ib('ghost vr-popb', icon, label, {}, on)));
       } else {
         const full = ppl.length >= limit;
         acts.append(h('button', { class: 'glow', type: 'button', disabled: !ctx.canJoin || full, html: VIC.speaker + '<span>' + (c ? 'Verplaatsen naar dit kanaal' : 'Deelnemen') + '</span>',
