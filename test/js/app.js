@@ -2947,13 +2947,42 @@ function selectServer(id) {
   S.activeServer = id; S.activeChannel = null; syncChannels();
   renderSidebar(); showMain();
 }
+// v2.2.1: de servers staan op één rij die je naar links en rechts scrolt (geen nieuwe regel meer). Pijltjes laten zien dat er nog meer is
+// (en scrollen met een klik); het muiswiel scrolt de rij ook opzij, zodat het op een computer net zo makkelijk gaat als op een telefoon.
+function srvRailWrap(rail) {
+  const nav = (dir) => h('button', { class: 'srv-nav ' + dir, type: 'button', tabindex: -1, html: I.back, title: dir === 'l' ? 'Naar links' : 'Naar rechts', 'aria-label': dir === 'l' ? 'Servers naar links' : 'Servers naar rechts',
+    onclick: () => rail.scrollBy({ left: (dir === 'l' ? -1 : 1) * Math.max(120, rail.clientWidth * .8), behavior: 'smooth' }) });
+  const L = nav('l'), R = nav('r'), wrap = h('div', { class: 'srv-rail-wrap' }, rail, L, R);
+  const upd = () => {
+    const max = rail.scrollWidth - rail.clientWidth;
+    S.srvScroll = rail.scrollLeft;
+    wrap.classList.toggle('can-l', rail.scrollLeft > 2);
+    wrap.classList.toggle('can-r', rail.scrollLeft < max - 2);
+  };
+  rail.addEventListener('scroll', upd, { passive: true });
+  rail.addEventListener('wheel', (e) => {   // gewoon scrollen (omhoog/omlaag) schuift de rij opzij, zolang er iets te schuiven is
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || rail.scrollWidth <= rail.clientWidth) return;
+    const max = rail.scrollWidth - rail.clientWidth, next = Math.max(0, Math.min(max, rail.scrollLeft + e.deltaY));
+    if (next === rail.scrollLeft) return;   // aan het eind: laat de pagina zelf verder scrollen
+    e.preventDefault(); rail.scrollLeft = next;
+  }, { passive: false });
+  try { new ResizeObserver(upd).observe(rail); } catch {}
+  // na opnieuw tekenen dezelfde plek houden; de actieve server altijd in beeld
+  requestAnimationFrame(() => {
+    rail.scrollLeft = S.srvScroll || 0;
+    const a = rail.querySelector('.srv-ic.active');
+    if (a) { const r = rail.getBoundingClientRect(), b = a.getBoundingClientRect(); if (b.left < r.left + 24 || b.right > r.right - 24) rail.scrollLeft += b.left - r.left - (r.width - b.width) / 2; }
+    upd();
+  });
+  return wrap;
+}
 function fillServerSidebar(list, foot) {
   $('#sideTitle').textContent = 'Servers';
   const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
   if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Of maak zelf een server met het plusje.' }));
   // v2.2.1: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
   const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: 'Server maken', 'aria-label': 'Server maken', onclick: openCreateServer }, h('span', { class: 'srv-add-in', html: I.plus }));
-  list.append(h('div', { class: 'srv-rail' }, servers.map(s => {
+  const rail = h('div', { class: 'srv-rail' }, servers.map(s => {
     const u = srvUnreadInfo(s.id);
     return h('button', {
       class: 'srv-ic' + (S.activeServer === s.id ? ' active' : '') + (u.any ? ' has-unread' : ''), type: 'button', title: s.name,
@@ -2962,7 +2991,8 @@ function fillServerSidebar(list, foot) {
       oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); openCtx(e.clientX, e.clientY, [{ icon: I.check || I.eye, label: 'Alles als gelezen markeren', run: () => markServerRead(s.id) }]); }
     }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
       u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
-  }), addSrv));
+  }), addSrv);
+  list.append(srvRailWrap(rail));
   const s = serverInfo(S.activeServer);
   if (s) {
     const n = s.members.length;

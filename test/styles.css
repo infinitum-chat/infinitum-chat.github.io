@@ -1145,7 +1145,21 @@ dialog.bgs { width: min(640px, calc(94 * var(--vw1, 1vw))); }
 .bgp-tile.prime.active { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255, 209, 102, .35); }
 
 /* =====================  servers 2.0: serverbalk, kanalen, rollen, mentions  ===================== */
-.srv-rail { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 6px 10px; }
+.srv-rail { display: flex; flex-wrap: nowrap; gap: 8px; padding: 4px 14px 10px; overflow-x: auto; overflow-y: hidden; scroll-behavior: auto; scrollbar-width: none; overscroll-behavior-x: contain; }   /* v2.2.1: één rij, opzij scrollen */
+.srv-rail::-webkit-scrollbar { display: none; }
+.srv-rail > .srv-ic { flex: none; }
+.srv-rail-wrap { position: relative; }
+/* v2.2.1: pijltjes + vervaagde rand als er nog servers links of rechts zijn */
+.srv-nav { position: absolute; top: 4px; bottom: 10px; z-index: 2; display: none; align-items: center; width: 40px; padding: 0; border: 0; color: var(--text); cursor: pointer; }
+.srv-nav svg { width: 26px; height: 26px; padding: 4px; border-radius: 50%; background: var(--panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); box-sizing: content-box; transition: background .15s, border-color .15s; }
+.srv-nav:hover svg { border-color: var(--p); background: rgb(var(--p-rgb) / .25); }
+.srv-nav.l { left: 0; justify-content: flex-start; background: none; }
+.srv-nav.r { right: 0; justify-content: flex-end; background: none; }
+.srv-nav.r svg { transform: scaleX(-1); }
+.srv-rail-wrap.can-l .srv-nav.l, .srv-rail-wrap.can-r .srv-nav.r { display: flex; }
+.srv-rail-wrap.can-l .srv-rail { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 56px); mask-image: linear-gradient(90deg, transparent 0, #000 56px); }
+.srv-rail-wrap.can-r .srv-rail { -webkit-mask-image: linear-gradient(270deg, transparent 0, #000 56px); mask-image: linear-gradient(270deg, transparent 0, #000 56px); }
+.srv-rail-wrap.can-l.can-r .srv-rail { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); }
 .srv-ic { position: relative; display: grid; place-items: center; padding: 3px; border: 2px solid transparent; border-radius: 18px; background: transparent; transition: border-color .15s, transform .15s; }
 .srv-ic:hover { transform: translateY(-1px); }
 .srv-ic.active { border-color: var(--p); box-shadow: 0 0 0 3px rgb(var(--p-rgb) / .25); }
