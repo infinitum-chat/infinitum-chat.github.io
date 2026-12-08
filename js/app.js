@@ -11835,14 +11835,21 @@ function openPlans() {
 }
 $('#premiumBtn').addEventListener('click', openPlans);
 
-/* =====================  Welkomstvideo (v1.0)  =====================
+/* =====================  Welkomstvideo (v1.0, pb161)  =====================
    config/intro = { enabled, url, rev }. Is hij aan en heb je (url + rev) nog niet gezien, dan krijg je de video één keer te zien.
-   Nieuwe link of "Opnieuw tonen" (rev + 1) in Admin -> Video: iedereen ziet hem weer. Wat je zag staat in localStorage (per browser). */
+   Nieuwe link of "Opnieuw tonen" (rev + 1) in Admin -> Video: iedereen ziet hem weer.
+   pb161: ingelogd onthoudt de server (POST /api/intro, collectie introViews) per account dat je hem zag, dus ook op een ander apparaat of na het wissen van je browser.
+   Nog niet ingelogd: per browser (localStorage); log je daarna in, dan gaat dat mee naar je account. */
 const INTRO_KEY = 'infinitum-intro-seen';
-const INTRO = { shown: false, waiting: false };
+const INTRO = { shown: false, busy: false };
 const introUrlOk = (u) => /^https:\/\/[^\s"'<>]{4,290}$/.test(String(u || ''));
 const introTag = (c) => `${c.url}#${Math.max(0, Math.floor(Number(c.rev) || 0))}`;
 const introSeen = () => { try { return localStorage.getItem(INTRO_KEY) || ''; } catch { return ''; } };
+const introMine = () => spaPb() && !!auth.currentUser && S.started;   // ingelogd met een PocketBase-sessie: de server onthoudt het
+const introMark = (tag) => {
+  try { localStorage.setItem(INTRO_KEY, tag); } catch {}
+  if (introMine()) pbCall('/api/intro', { action: 'seen', tag }).catch(() => {});
+};
 function openIntro(url, preview, label = 'Welkomstvideo', onClose) {
   document.querySelector('.intro-wrap')?.remove();
   let closed = false;
@@ -11864,39 +11871,90 @@ function openIntro(url, preview, label = 'Welkomstvideo', onClose) {
   document.body.append(wrap);
   if (btn) btn.focus(); else frame.focus();
 }
+// Wordt aangeroepen bij het openen van de pagina en na het inloggen (startListeners).
 async function introCheck() {
-  if (INTRO.shown || INTRO.waiting) return;
-  let c = null;
-  try { const s = await getDoc(doc(db, 'config', 'intro')); c = s.exists() ? s.data() : null; } catch { return; }   // niet leesbaar zonder inloggen? Dan na het inloggen opnieuw
-  if (!c || c.enabled !== true || !introUrlOk(c.url) || introSeen() === introTag(c)) return;
-  INTRO.waiting = true;
-  const go = () => {   // eerst het cookievenster afhandelen
-    if (document.querySelector('.cookie-wrap')) { setTimeout(go, 700); return; }
-    INTRO.waiting = false; INTRO.shown = true;
-    try { localStorage.setItem(INTRO_KEY, introTag(c)); } catch {}
+  if (INTRO.busy) return;
+  INTRO.busy = true;
+  try {
+    try { await auth.authStateReady?.(); } catch {}   // eerst weten of je ingelogd bent, anders zou een ingelogde gebruiker de video op een nieuw apparaat nog eens zien
+    if (auth.currentUser && !S.started) return;      // ingelogd maar de sessie loopt nog op: startListeners roept dit straks opnieuw aan
+    let c = null;
+    try { const s = await getDoc(doc(db, 'config', 'intro')); c = s.exists() ? s.data() : null; } catch { return; }   // niet leesbaar zonder inloggen? Dan na het inloggen opnieuw
+    if (!c || c.enabled !== true || !introUrlOk(c.url)) return;
+    const tag = introTag(c), local = introSeen() === tag;
+    if (introMine()) {
+      let r = null;
+      try { r = await pbCall('/api/intro', { action: 'me' }); } catch {}
+      if (r?.seen) { try { localStorage.setItem(INTRO_KEY, tag); } catch {} return; }   // al gezien (misschien op een ander apparaat)
+      if (local || INTRO.shown) { introMark(tag); return; }                               // net in deze browser gezien (voor het inloggen): naar je account
+    } else if (local || INTRO.shown) return;
+    await new Promise((res) => { const wait = () => document.querySelector('.cookie-wrap') ? setTimeout(wait, 700) : res(); wait(); });   // eerst het cookievenster afhandelen
+    if (INTRO.shown) return;
+    INTRO.shown = true;
+    introMark(tag);
     openIntro(c.url, false);
-  };
-  go();
+  } finally { INTRO.busy = false; }
 }
+
+/* Admin -> Video (pb161): status, cijfers (wie hem zag), instellen en opnieuw tonen. */
+const INTRO_IC = { play: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>'),
+  set: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  redo: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>') };
 function buildIntroAdmin() {
-  const box = h('div', { class: 'panel intro-adm' });
-  let cur = { enabled: false, url: '', rev: 0 }, saving = false, loaded = false;
+  const box = h('div', { class: 'adm-cards intro-adm2' });
+  let cur = { enabled: false, url: '', rev: 0 }, saving = false, loaded = false, stats = null, statsErr = false;
+  const loadStats = async () => {
+    if (!spaPb()) return;
+    try { stats = await pbCall('/api/intro', { action: 'stats' }); statsErr = false; } catch { statsErr = true; }
+    paint();
+  };
   const save = async (next, msg) => {
     if (saving) return; saving = true; paint();
     try {
       await setDoc(doc(db, 'config', 'intro'), { enabled: next.enabled, url: next.url, rev: next.rev, updatedAt: serverTimestamp(), by: S.me.uid });
       cur = next; toast(msg);
     } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-    saving = false; paint();
+    saving = false; paint(); loadStats();
   };
+  const ago = (ms) => fmtWhen({ toDate: () => new Date(ms) });
   const paint = () => {
+    const live = cur.enabled && introUrlOk(cur.url);
+    const state = !loaded ? ['Laden…', ''] : live ? ['Aan', 'on'] : cur.url ? ['Uit', 'off'] : ['Geen video', 'off'];
+    const pill = h('span', { class: 'intro-pill ' + state[1], text: state[0] });
+
+    // 1. status en cijfers
+    const tiles = [];
+    if (spaPb() && stats && !statsErr) {
+      const pct = stats.accounts ? Math.round(stats.seen / stats.accounts * 100) : 0;
+      const tile = (n, t, d, tone) => h('div', { class: 'ov-tile ' + tone }, h('b', { text: String(n) }), h('span', { text: t }), h('small', { text: d }));
+      tiles.push(h('div', { class: 'ov-tiles intro-tiles' },
+        tile(stats.seen, 'Hebben hem gezien', stats.accounts ? `${pct}% van ${stats.accounts} accounts` : 'deze video', 'ok'),
+        tile(Math.max(0, stats.accounts - stats.seen), 'Nog niet gezien', live ? 'krijgen hem bij hun volgende bezoek' : 'video staat uit', live ? 'warn' : ''),
+        tile(stats.ever, 'Ooit een video gezien', 'ook een eerdere link of versie', '')));
+      tiles.push(h('div', { class: 'intro-bar', role: 'img', 'aria-label': `${pct}% heeft de video gezien` }, h('i', { style: `width:${pct}%` })));
+      if (stats.recent?.length) tiles.push(h('div', { class: 'intro-recent' }, h('small', { text: 'Laatst bekeken door' }),
+        h('div', { class: 'intro-ppl' }, ...stats.recent.map(p => h('span', { class: 'intro-p' }, avatar(p.uid, p.name, 22, true), h('b', { text: p.name }), h('small', { text: ago(p.at) }))))));
+    } else if (spaPb() && statsErr) tiles.push(h('p', { class: 'hint', text: 'De cijfers konden niet geladen worden. Staat de nieuwste serverversie erop?' }));
+    else if (spaPb() && loaded) tiles.push(h('p', { class: 'hint', text: 'Cijfers laden…' }));
+    const statusCard = h('div', { class: 'adm-card' },
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.play }),
+        h('span', { class: 'item-text' }, h('b', { text: 'Welkomstvideo' }), h('small', { text: live ? 'Wie hem nog niet zag, krijgt hem één keer te zien.' : 'Niemand krijgt nu een video te zien.' })), pill),
+      ...(cur.url ? [h('div', { class: 'intro-cur' }, h('small', { text: 'Huidige link' }), h('a', { href: cur.url, target: '_blank', rel: 'noopener noreferrer', text: cur.url }),
+        h('small', { class: 'intro-ver', text: `versie ${cur.rev + 1}` }))] : []),
+      ...tiles);
+
+    // 2. instellen
     const cb = h('input', { type: 'checkbox' }); cb.checked = cur.enabled; cb.disabled = saving || !loaded;
     const url = h('input', { class: 'inp', type: 'url', maxlength: 290, placeholder: 'https://… (leeg laten = geen video)', autocomplete: 'off', 'aria-label': 'Link naar de video' }); url.value = cur.url; url.disabled = saving || !loaded;
     const sub = h('small');
-    const subText = () => { sub.textContent = !url.value.trim() ? 'Geen link ingevuld: niemand krijgt een video te zien.' : cb.checked ? 'Aan (na opslaan): iedereen die hem nog niet zag, krijgt hem te zien.' : 'Uit: niemand krijgt de video te zien.'; };
+    const go = h('button', { class: 'glow', type: 'button', text: saving ? 'Opslaan…' : 'Opslaan', disabled: saving || !loaded });
+    const subText = () => {
+      const u = url.value.trim();
+      sub.textContent = !u ? 'Geen link ingevuld: niemand krijgt een video te zien.' : cb.checked ? 'Aan: iedereen die hem nog niet zag, krijgt hem te zien.' : 'Uit: niemand krijgt de video te zien.';
+      go.disabled = saving || !loaded || (cb.checked === cur.enabled && u === cur.url);
+    };
     cb.addEventListener('change', subText); url.addEventListener('input', subText); subText();
     const bad = (u) => u !== '' && !introUrlOk(u);
-    const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', disabled: saving || !loaded });
     go.onclick = () => {
       const u = url.value.trim();
       if (bad(u)) { toast('De link moet met https:// beginnen.'); return; }
@@ -11905,18 +11963,27 @@ function buildIntroAdmin() {
       save({ enabled: on, url: u, rev: cur.rev }, !u ? 'Opgeslagen. Geen link: niemand krijgt een video.' : u !== cur.url && on ? 'Opgeslagen. Nieuwe link: iedereen ziet de video opnieuw.' : 'Opgeslagen.');
     };
     const prev = h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { const u = url.value.trim(); if (!introUrlOk(u)) { toast('Vul eerst een geldige https-link in.'); return; } openIntro(u, true); } });
-    const again = h('button', { class: 'ghost', type: 'button', text: 'Opnieuw tonen aan iedereen', disabled: saving || !loaded || !cur.enabled || !introUrlOk(cur.url),
-      title: 'Iedereen die de video al zag, krijgt hem nog een keer', onclick: () => save({ ...cur, rev: cur.rev + 1 }, 'Klaar: iedereen ziet de video opnieuw.') });
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Wie voor het eerst op Infinitum komt, ziet deze video één keer. Verander je de link, dan zien ook mensen die de vorige al zagen de nieuwe. Laat je de link leeg, dan krijgt niemand een video.' }),
-      h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Video tonen aan nieuwe bezoekers' }), sub)),
-      h('label', { class: 'intro-lbl' }, h('small', { text: 'Link' }), url),
-      h('div', { class: 'intro-acts' }, go, prev, again),
-      h('p', { class: 'hint', text: 'Wat iemand al zag, wordt per browser onthouden. Wist iemand zijn browsergegevens, dan ziet hij de video weer.' }));
+    const setCard = h('div', { class: 'adm-card' },
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.set }),
+        h('span', { class: 'item-text' }, h('b', { text: 'Instellen' }), h('small', { text: 'Verander je de link, dan zien ook mensen die de vorige al zagen de nieuwe.' }))),
+      h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Video tonen aan wie hem nog niet zag' }), sub)),
+      h('label', { class: 'intro-lbl' }, h('small', { text: 'Link naar de video' }), url),
+      h('div', { class: 'intro-acts' }, go, prev));
+
+    // 3. opnieuw tonen
+    const again = h('button', { class: 'ghost', type: 'button', text: 'Opnieuw tonen aan iedereen', disabled: saving || !loaded || !live,
+      onclick: () => { if (!confirm('Iedereen, ook wie de video al zag, krijgt hem bij het volgende bezoek nog een keer te zien. Doorgaan?')) return; save({ ...cur, rev: cur.rev + 1 }, 'Klaar: iedereen ziet de video opnieuw.'); } });
+    const againCard = h('div', { class: 'adm-card' },
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.redo }),
+        h('span', { class: 'item-text' }, h('b', { text: 'Opnieuw tonen' }), h('small', { text: 'Video aangepast maar de link is hetzelfde gebleven? Laat hem dan iedereen nog een keer zien.' }))),
+      h('div', { class: 'intro-acts' }, again),
+      h('p', { class: 'hint intro-note', text: 'Wat iemand zag, wordt per account op de server onthouden: ook op een ander apparaat of na het wissen van de browser ziet hij hem niet nog eens. Bezoekers die nog niet ingelogd zijn: per browser, en bij het inloggen gaat dat mee naar hun account.' }));
+    box.replaceChildren(statusCard, setCard, againCard);
   };
   paint();
   getDoc(doc(db, 'config', 'intro')).then(s => { if (s.exists()) { const d = s.data(); cur = { enabled: d.enabled === true, url: String(d.url || ''), rev: Math.max(0, Math.floor(Number(d.rev) || 0)) }; } loaded = true; paint(); })
     .catch(() => { loaded = true; paint(); });
+  loadStats();
   return box;
 }
 
