@@ -1743,7 +1743,7 @@ function emojiOnlyCount(text) {
 }
 // v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
 function msgEmbeds(m) {
-  if (m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
+  if (m.noEmbed || m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
   const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
   return el;
 }
@@ -2463,6 +2463,11 @@ function showMsgMenu(el, x, y) {
     if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
   }
   if (m.uid === S.me.uid && !m.invite && !m.image && !m.file) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
+  // v2.1.1 pb175: linkvoorbeelden weghalen (of terugzetten), voor iedereen. Afzender; in een server ook wie berichten mag beheren en moderators
+  if (BACKEND === 'pocketbase' && (m.uid === S.me.uid || (S.chat.type === 'server' && (canModerateHere() || isMod())))) {
+    if (m.noEmbed) items.push({ icon: I.link, label: 'Embeds terugzetten', run: () => setNoEmbed(m, false) });
+    else if (el.querySelector('.embeds:not([hidden]) .emb')) items.push({ icon: I.link, label: 'Embeds verwijderen', run: () => setNoEmbed(m, true) });
+  }
   if (m.uid === S.me.uid || canModerateHere()) items.push({ icon: I.trash, label: 'Verwijderen', danger: true, run: () => deleteMessage(m.id) });
   if (m.uid !== S.me.uid) {   // v0.18: melden en blokkeren
     items.push({ icon: I.flag, label: 'Bericht melden', danger: true, run: () => openReportMessage(m) });
@@ -2470,6 +2475,16 @@ function showMsgMenu(el, x, y) {
   }
   openCtx(x, y, items);
   return true;
+}
+// v2.1.1 pb175: linkvoorbeelden van een bericht weghalen of terugzetten (de server controleert wie het mag; iedereen ziet het daarna zo)
+async function setNoEmbed(m, on) {
+  const c = S.chat;
+  if (!c) return;
+  try {
+    await pbCall('/api/message-noembed', { coll: c.type === 'server' ? 'channelMessages' : 'dmMessages', id: m.id, on });
+    m.noEmbed = on;
+    if (S.chat === c) renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
+  } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
 }
 // v1.2: dubbelklikken opent hetzelfde menu als de rechtermuisknop, overal waar een rechtermuisknopmenu is.
 // We sturen een nagemaakt 'contextmenu'-event naar hetzelfde element; opent er een menu (preventDefault), dan halen we de tekstselectie weg.
