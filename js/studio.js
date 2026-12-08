@@ -1724,7 +1724,7 @@ export function createStudio(D) {
     const extraSlot = h('div', { class: 'stu-extra' }, o.extra || null);
     const side = h('div', { class: 'stu-side' },
       h('div', { class: 'stu-sec stu-pv' }, h('h4', { text: 'Voorbeeld' }), pvBox, h('small', { class: 'stu-hint', text: 'Zo ziet iedereen het straks.' })),
-      addBox, objBox, extraSlot, colBox, tplBox, layBox, animBox);
+      colBox, addBox, objBox, extraSlot, tplBox, layBox, animBox);   // pb167: Kleur bovenaan (stond onder de lange lijst met opmaak, daardoor leek kleur kiezen niet te kunnen)
     const root = h('div', { class: 'stu' + (hosted ? ' stu-in' : ''), role: hosted ? 'region' : 'dialog', 'aria-modal': hosted ? null : 'true', 'aria-label': 'Tekenstudio: ' + (o.title || '') },
       top, h('div', { class: 'stu-body' }, tools, h('div', { class: 'stu-center' }, opts, wrap), side), timeline);
 

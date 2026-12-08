@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.0.10';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+import { createStudio } from './studio.js?v=2.0.11';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -8925,10 +8925,11 @@ const EL_KIND = {
 const EL_DEF = {
   profile_theme: [['kaart', 'Kaart', 'root', ['']], ['banner', 'Banner', 'box', ['.pf-banner', '.pt-mini-ban']], ['avatar', 'Avatar', 'box', ['.pf-row > .avatar', '.pt-mini-av']],
     ['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], ['status', 'Status', 'txt', ['.pf-state', '.pt-mini-txt > small']], ['bio', 'Bio', 'txt', ['.pf-bio']],
-    ['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], ['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], ['badges', 'Badges', 'box', ['.pf-sec:not(.pf-links) .chips > *', '.pt-mini-chip + .pt-mini-chip']],
+    ['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], ['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], ['badges', 'Badges', 'box', ['.pf-badges .chips > *', '.pt-mini-chip + .pt-mini-chip']],
     ['knoppen', 'Knoppen', 'both', ['.dlg-actions button']],
     // pb166: alles los te slepen. Deze staan ná kopjes/knoppen: wat je hier instelt wint (en bij aanklikken in Alles krijg je deze, de kleinste)
-    ['links', 'Links', 'box', ['.pf-links .chips > *']], ['kopbadges', 'Kopje Badges', 'txt', ['.pf-sec:not(.pf-links) h4']], ['koplinks', 'Kopje Links', 'txt', ['.pf-links h4']],
+    ['links', 'Links', 'box', ['.pf-links .chips > *']], ['kopbadges', 'Kopje Badges', 'txt', ['.pf-badges h4']], ['kopmuziek', 'Kopje Muziek', 'txt', ['.pf-music h4']], ['koplinks', 'Kopje Links', 'txt', ['.pf-links h4']],
+    ['vakmuziek', 'Vak Muziek', 'box', ['.pf-music']], ['vakbadges', 'Vak Badges', 'box', ['.pf-badges']], ['vaklinks', 'Vak Links', 'box', ['.pf-links']],   // pb167: het hele blok (met het vak erachter)
     ['potlood', 'Potlood (bewerken)', 'box', ['.pf-edit']], ['uitleg', 'Uitlegtekst', 'txt', ['.pf-hint']],
     ['bericht', 'Knop Bericht', 'both', ['.dlg-actions .pf-msg']], ['vriend', 'Knop Vriend', 'both', ['.dlg-actions .pf-friend']], ['sluiten', 'Knop Sluiten', 'both', ['.dlg-actions .pf-close']]],
   site_theme: [['zijbalk', 'Zijbalk', 'box', ['.sidebar'], ['.sch-side']], ['kopbalk', 'Kopbalk', 'both', ['.topbar', '.chat-head'], ['.sch-top']],
@@ -9700,7 +9701,7 @@ function crSceneProfile(cat, data) {
       const el = b ? h('button', { class: 'badge sb-badge', type: 'button' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: 'Sparks' }), h('small', { text: '1.250 · #12' })) : null;
       if (el) sbStyle(el, b);
       if (old) { if (el) old.replaceWith(el); else old.remove(); }
-      else if (el) { const chips = din.querySelector('.pf-sec:not(.pf-links) .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
+      else if (el) { const chips = din.querySelector('.pf-badges .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
     }
     return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
   });
