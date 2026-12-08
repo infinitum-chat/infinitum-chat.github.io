@@ -1,6 +1,10 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.0.4', title: 'Infinitum 2.0.4', items: [
+    { tag: 'verbeterd', t: 'Het beheerpaneel van ons team is vernieuwd: overzichtelijker, sneller en beter beveiligd.' },
+    { tag: 'verbeterd', t: 'Meldingen die je bij ons doet, worden sneller en zorgvuldiger afgehandeld.' },
+  ] },
   { v: 'v2.0.3', title: 'Infinitum 2.0.3', items: [
     { tag: 'nieuw', t: 'Bellen zoals Discord: zit je in een gesprek of spraakkanaal, dan staat onderin de zijbalk een klein balkje met wie je verbonden bent, een dempknop en een ophangknop. Klik op de naam om meteen naar het gesprek te gaan. Het versleepbare kaartje is weg.' },
     { tag: 'nieuw', t: 'Ga je naar de chat met degene met wie je belt, dan staat het gesprek bovenin de chat (de helft) met alle knoppen. Daaronder kun je gewoon verder chatten.' },
