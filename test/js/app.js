@@ -2071,9 +2071,27 @@ function pickAnyFile() {
     inp.click();
   });
 }
+const DL_BUSY = new Set();
 function downloadChatFile(f) {
   const u = fileUrl(f); if (!u) return;
-  const go = () => { const a = h('a', { href: u + '?download=1', download: String(f.name || 'bestand'), rel: 'noopener', target: '_blank' }); document.body.append(a); a.click(); a.remove(); };
+  // v2.0.5 pb172 (test): PocketBase zet een willekeurige code achter de bestandsnaam. Daarom halen we het bestand zelf op
+  // en slaan het op onder de oorspronkelijke naam. Lukt ophalen niet, dan gewoon via de link (met de naam van PocketBase).
+  const name = String(f.name || 'bestand').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 200) || 'bestand';
+  const save = (href) => { const a = h('a', { href, download: name, rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); };
+  const go = async () => {
+    if (DL_BUSY.has(u)) return;
+    DL_BUSY.add(u);
+    const slow = setTimeout(() => toast('“' + name + '” wordt gedownload…'), 600);
+    try {
+      const r = await fetch(u, { mode: 'cors', credentials: 'omit' });
+      if (!r.ok) throw new Error('status ' + r.status);
+      const url = URL.createObjectURL(await r.blob());
+      save(url); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      console.warn('[bestand] zelf ophalen mislukt, via de link:', e);
+      const a = h('a', { href: u + '?download=1', download: name, rel: 'noopener', target: '_blank' }); document.body.append(a); a.click(); a.remove();
+    } finally { clearTimeout(slow); DL_BUSY.delete(u); }
+  };
   if (!f.risky) { go(); return; }
   openDialog(h('h3', { text: 'Pas op met dit bestand' }),
     h('p', { class: 'sub', text: '“' + String(f.name || 'bestand') + '” is een soort bestand dat je computer of telefoon kan besmetten (bijvoorbeeld een programma of script). Open het alleen als je de afzender vertrouwt en weet wat het is.' }),
