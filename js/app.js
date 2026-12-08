@@ -26,7 +26,7 @@ import { createStudio } from './studio.js?v=2.0.11';   // v2.0.0 pb125: de teken
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
-import { createEmbeds } from './embed.js?v=1.3.4';
+import { createEmbeds } from './embed.js?v=2.0.5';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
@@ -12487,7 +12487,9 @@ const SCHED = createSched({
 const EMB = createEmbeds({   // v1.3.4: linkvoorbeelden
   h,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
-  token: () => auth.currentUser.getIdToken()
+  token: () => auth.currentUser.getIdToken(),
+  // v2.0.5: geeft de Worker een fout (bijv. 404: /embed bestaat daar nog niet), dan ziet een moderator dat één keer
+  onProblem: (status) => { if (isMod() && (status === 404 || status === 401 || status === 403)) toast(status === 404 ? 'Linkvoorbeelden: de Worker kent /embed niet. Zet de nieuwste worker.js online.' : 'Linkvoorbeelden: de Worker weigert (inloggen mislukt, ' + status + ').'); }
 });
 const GIFS = createGifs({
   h, S, toast, pbCall, db, collection, query, where, orderBy, limit, onSnapshot,
