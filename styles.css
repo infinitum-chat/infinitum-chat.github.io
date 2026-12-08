@@ -1505,6 +1505,9 @@ dialog.legal-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
   padding: var(--sat, env(safe-area-inset-top, 0px)) 0 var(--sab, env(safe-area-inset-bottom, 0px)); animation: pop .2s ease both;
   --text: #fff; --muted: #cdbbec; --line: rgba(255, 255, 255, .16); --soft-h: rgba(255, 255, 255, .13);
 }
+/* pb163: GUI-schaal onder (of boven) 100%: Safari rekent inset: 0 niet om met de zoom op <html>, waardoor er onderaan (en rechts) een gat bleef
+   waar je de pagina eronder zag. Met de schermmaat in app-pixels (--vw1/--vh1 uit js/zoom.js) vult het venster altijd het hele scherm. */
+html[data-z] .stk-cam, html[data-z] .stk-view { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); }
 .stk-cam-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
 .stk-cam-top b { font: 800 16px/1 'Syne', var(--font); letter-spacing: .04em; text-transform: uppercase; }
 .stk-cspace { width: 40px; }
