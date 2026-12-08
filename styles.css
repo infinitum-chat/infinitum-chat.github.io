@@ -4577,6 +4577,21 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .fc-audio.on .fa-bar b, .fa-bar:hover b, .fa-bar:focus-visible b { opacity: 1; }
 .fa-time { flex: none; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .fc-audio.bad .fa-play, .fc-audio.bad .fa-bar { opacity: .4; pointer-events: none; }
+/* v2.1.6: volume met een verticale schuif boven het luidsprekertje */
+.fa-vol { position: relative; flex: none; display: flex; }
+.fa-vb { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: .8; cursor: pointer; }
+.fa-vb:hover, .fa-vol.open .fa-vb { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+.fa-vb svg { width: 18px; height: 18px; }
+.fa-vpop { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 20; display: flex; justify-content: center; width: 36px; padding: 14px 0; transform: translateX(-50%);
+  border-radius: 12px; background: rgb(var(--sf-rgb, 18 22 54) / .97); backdrop-filter: blur(14px); color: var(--text); border: 1px solid var(--line); box-shadow: 0 10px 28px rgb(0 0 0 / .45); opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s; }
+.fa-vpop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }   /* brug: de muis kan van de knop naar de schuif zonder dat hij dichtgaat */
+@media (hover: hover) and (pointer: fine) { .fa-vol:hover .fa-vpop, .fa-vol:focus-within .fa-vpop { opacity: 1; visibility: visible; } }
+.fa-vol.open .fa-vpop { opacity: 1; visibility: visible; }
+.fa-vbar { position: relative; width: 6px; height: 96px; border-radius: 6px; cursor: pointer; background: color-mix(in srgb, currentColor 18%, transparent); touch-action: none; }
+.fa-vbar::before { content: ''; position: absolute; inset: -6px -12px; }
+.fa-vbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; border-radius: inherit; background: var(--p); }
+.fa-vbar b { position: absolute; left: 50%; bottom: 100%; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.fc-audio.bad .fa-vol { opacity: .4; pointer-events: none; }
 .fc-video { padding-top: 6px; }
 .fc-video video { display: block; width: 100%; max-height: 320px; border-radius: 10px; background: #000; }
 .file-card.has-player { max-width: 420px; width: 100%; }

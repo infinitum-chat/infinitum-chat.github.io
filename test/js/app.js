@@ -2126,8 +2126,51 @@ function audioPlayer(src, name) {
   au.addEventListener('timeupdate', paint); au.addEventListener('loadedmetadata', paint); au.addEventListener('durationchange', paint);
   au.addEventListener('play', () => set(true)); au.addEventListener('pause', () => set(false)); au.addEventListener('ended', () => { set(false); au.currentTime = 0; paint(); });
   au.addEventListener('error', () => { wrap.classList.add('bad'); time.textContent = 'Kan niet afspelen'; });
-  const wrap = h('div', { class: 'fc-media fc-audio', onclick: (e) => e.stopPropagation() }, au, btn, bar, time);
+  const wrap = h('div', { class: 'fc-media fc-audio', onclick: (e) => e.stopPropagation() }, au, btn, bar, time, fileVolume(au));
   return wrap;
+}
+/* v2.1.6: volume bij een geluidsbestand. Een luidsprekertje met erboven een verticale schuif: met een muis verschijnt hij als je erover gaat
+   (klikken = geluid aan/uit), op een telefoon tik je op het luidsprekertje. Het volume geldt voor alle geluidsbestanden en wordt onthouden. */
+const FA_VOL = 'inf.fileVol';
+const faVolGet = () => { const v = parseFloat(localStorage.getItem(FA_VOL)); return isFinite(v) ? Math.min(1, Math.max(0, v)) : 1; };
+function fileVolume(au) {
+  au.volume = faVolGet();
+  const fill = h('i'), knob = h('b');
+  const bar = h('div', { class: 'fa-vbar', role: 'slider', tabindex: 0, 'aria-label': 'Volume', 'aria-orientation': 'vertical', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fill, knob);
+  const btn = h('button', { class: 'fa-vb', type: 'button' });
+  const box = h('div', { class: 'fa-vol' }, btn, h('div', { class: 'fa-vpop' }, bar));
+  const hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const paint = () => {
+    const v = au.muted ? 0 : au.volume, pct = Math.round(v * 100);
+    fill.style.height = pct + '%'; knob.style.bottom = pct + '%'; bar.setAttribute('aria-valuenow', pct);
+    btn.innerHTML = v === 0 ? VIC.volumeOff : VIC.volume;
+    const t = hover ? (v === 0 ? 'Geluid aan' : 'Dempen') + ' (volume ' + pct + '%)' : 'Volume (' + pct + '%)';
+    btn.title = t; btn.setAttribute('aria-label', t);
+  };
+  const setVol = (v) => { v = Math.min(1, Math.max(0, Math.round(v * 100) / 100)); au.volume = v; au.muted = false; try { localStorage.setItem(FA_VOL, String(v)); } catch { /* privé-venster */ }
+    for (const el of PLAYERS.values()) { const a = el.querySelector('audio'); if (a && a !== au) a.volume = v; }   // de andere geluidsbestanden ook
+    paint(); };
+  const fromY = (e) => { const r = bar.getBoundingClientRect(); if (r.height) setVol((r.bottom - e.clientY) / r.height); };
+  bar.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); e.preventDefault(); fromY(e); bar.setPointerCapture(e.pointerId);
+    const mv = (ev) => fromY(ev), up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  });
+  bar.addEventListener('keydown', (e) => {
+    const d = { ArrowUp: .1, ArrowRight: .1, ArrowDown: -.1, ArrowLeft: -.1 }[e.key];
+    if (d) { e.preventDefault(); setVol((au.muted ? 0 : au.volume) + d); }
+  });
+  // telefoon: tikken opent/sluit de schuif; tikken ergens anders sluit hem
+  const outside = (e) => { if (!box.contains(e.target)) { box.classList.remove('open'); document.removeEventListener('pointerdown', outside, true); } };
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    if (hover) { if (au.muted || au.volume === 0) { au.muted = false; if (au.volume === 0) setVol(faVolGet() || .5); } else au.muted = true; paint(); return; }
+    const on = box.classList.toggle('open');
+    if (on) document.addEventListener('pointerdown', outside, true); else document.removeEventListener('pointerdown', outside, true);
+  };
+  au.addEventListener('volumechange', paint);
+  paint();
+  return box;
 }
 function videoPlayer(src) {
   const v = h('video', { controls: true, preload: 'metadata', playsinline: true, src: src + '#t=0.1' });
