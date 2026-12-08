@@ -4544,6 +4544,14 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .att-x:hover { background: #e5484d; }
 .att-x svg { width: 15px; height: 15px; }
 .att-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--p); transition: width .2s; }
+/* v2.1.2: linkvoorbeeld boven de typbalk vóór het versturen (kruisje = zonder voorbeeld versturen) */
+.emb-pre { position: relative; margin: 0 16px; padding: 10px 46px 10px 10px; border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--soft); animation: rise .2s ease both; max-height: 260px; overflow: auto; }
+.emb-pre[hidden] { display: none; }
+.emb-pre .embeds { margin-top: 0; }
+.emb-pre .emb-pre-x { top: 8px; right: 8px; }
+.cbar:not([hidden]) + .emb-pre { border-radius: 0; border-top: 1px dashed var(--line); }
+.emb-pre:not([hidden]) + .att-tray { border-radius: 0; border-top: 1px dashed var(--line); }
+.emb-pre:not([hidden]) + .att-tray[hidden] + .composer { padding-top: 6px; }
 .att-it.busy { opacity: .85; }
 .drop-ov { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgb(6 8 20 / .6); backdrop-filter: blur(3px); pointer-events: none; animation: rise .15s ease both; }
 .drop-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 34px; border-radius: 18px; border: 2px dashed var(--p); background: var(--panel); text-align: center; }
