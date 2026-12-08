@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=2.0.13';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=1.3.4';
-import { createVoice, VIC } from './voice.js?v=2.0.8';
+import { createCalls } from './call.js?v=2.1.2';
+import { createVoice, VIC } from './voice.js?v=2.1.2';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -1146,15 +1146,16 @@ function openChat(type, id) {
       if (old && old.text !== text) await editMessage(id, text);
       return;
     }
-    const reply = c.replyTo;
+    const reply = c.replyTo, noEmb = !!c.embOff;
     ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
-    try { await sendMessage(text, reply); }
-    catch (e) { ta.value = text; if (S.chat === c) { c.replyTo = reply; paintCompose(); } toast(fbErr(e)); }
+    try { await sendMessage(text, reply, false, c, null, noEmb); }
+    catch (e) { ta.value = text; if (S.chat === c) { c.replyTo = reply; c.embOff = noEmb; paintCompose(); } toast(fbErr(e)); }
   };
   ta.addEventListener('input', () => {
     ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
     if (ta.value.trim()) pingTyping();
     if (type === 'server') mentionSuggest(ta);
+    clearTimeout(embPreT); embPreT = setTimeout(paintEmbPre, 350);   // v2.1.2: linkvoorbeeld boven de typbalk
   });
   ta.addEventListener('paste', e => {   // v2.1.0 pb171: foto's en bestanden plakken (Ctrl+V) -> bijlagen boven de typbalk
     const fs = [...(e.clipboardData?.files || [])];
@@ -1178,6 +1179,7 @@ function openChat(type, id) {
     h('div', { class: 'typing', id: 'typingBar', 'aria-live': 'polite' }),
     h('div', { class: 'sched-bar', id: 'schedBar', hidden: true }),
     h('div', { class: 'cbar', id: 'cbar', hidden: true }),
+    h('div', { class: 'emb-pre', id: 'embPre', hidden: true }),
     h('div', { class: 'att-tray', id: 'attTray', hidden: true }),
     h('div', { class: 'composer' },
       attachBtn(type, id, ta),
@@ -1681,7 +1683,7 @@ if (IS_MOBILE) document.addEventListener('mousedown', (e) => {
   e.preventDefault();
 }, true);
 
-async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null) {
+async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null, noEmbed = false) {
   const c = target; if (!c) return;
   const lock = modStatus(); if (lock) throw new Error(modLockText(lock));   // v0.12: time-out of ban (v0.18: ook spam-time-out)
   const spam = spamCheck(text, c, extra, fwd);   // v0.18: spamdetectie
@@ -1691,6 +1693,7 @@ async function sendMessage(text, reply, fwd = false, target = S.chat, extra = nu
   if (c.type === 'server' && !fwd && !extra?.invite) { const mn = await parseMentions(serverInfo(c.id), text); if (mn) data.mentions = mn; }
   if (fwd) data.fwd = true;
   if (extra) Object.assign(data, extra);   // { invite } of { image }
+  if (noEmbed && BACKEND === 'pocketbase') data.noEmbed = true;   // v2.1.2: linkvoorbeeld weggeklikt vóór het versturen
   if (reply) data.replyTo = { id: String(reply.id), uid: String(reply.uid), name: String(reply.name).slice(0, 20), text: String(reply.text).slice(0, 100), ...(reply.snap ? { snap: true } : {}) };   // snap: reactie op een streakr
   const msgRef = doc(c.col);
   batch.set(msgRef, data);
@@ -2265,7 +2268,7 @@ async function sendAttachments(c, ta) {
   c.attBusy = true;
   let text = ta.value.trim();
   if (text && hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* laat zo */ } }
-  const reply = c.replyTo;
+  const reply = c.replyTo, noEmb = !!c.embOff;
   ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
   let first = true;
   try {
@@ -2276,7 +2279,7 @@ async function sendAttachments(c, ta) {
       if (a.img) {
         const pi = await prepareImage(a.file); tick(.5);
         const link = await uploadMedia(pi.blob, pi.type); tick(1);
-        await sendMessage(cap || IMG_TEXT, first ? reply : null, false, c, { image: { url: link, w: pi.w, h: pi.h } });
+        await sendMessage(cap || IMG_TEXT, first ? reply : null, false, c, { image: { url: link, w: pi.w, h: pi.h } }, first && noEmb);
       } else {
         const fd = new FormData();
         fd.append('scope', c.type === 'dm' ? 'dm' : 'chan');
@@ -2284,14 +2287,14 @@ async function sendAttachments(c, ta) {
         fd.append('file', a.file, a.file.name || 'bestand');
         a.up = pbUpload('/api/chat-file', fd, tick);
         const j = await a.up.promise; a.up = null; tick(1);
-        await sendMessage(cap || FILE_TEXT, first ? reply : null, false, c, { file: { id: String(j.id), name: String(j.name || ''), size: +j.size || 0, risky: !!j.risky, exp: +j.exp || 0, path: String(j.path || '') } });
+        await sendMessage(cap || FILE_TEXT, first ? reply : null, false, c, { file: { id: String(j.id), name: String(j.name || ''), size: +j.size || 0, risky: !!j.risky, exp: +j.exp || 0, path: String(j.path || '') } }, first && noEmb);
       }
       first = false;
       dropAtt(c, a.id);
     }
   } catch (e) {
     for (const a of c.att || []) a.p = -1;
-    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; paintCompose(); }   // er is nog niets verstuurd: tekst terug
+    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; c.embOff = noEmb; paintCompose(); }   // er is nog niets verstuurd: tekst terug
     if (S.chat === c) paintAtt();
     if (!e?.aborted) toast(e?.message || fbErr(e));
   } finally { c.attBusy = false; }
@@ -2362,6 +2365,26 @@ function paintCompose() {
       h('span', { class: 'cbar-t' }, h('b', { text: 'Reageren op ' + c.replyTo.name }), h('small', { text: c.replyTo.text })), x);
   } else bar.replaceChildren();
   bar.hidden = !(c.editing || c.replyTo);
+  paintEmbPre();
+}
+/* v2.1.2: het linkvoorbeeld al vóór het versturen, boven de typbalk (net als bijlagen). Met het kruisje gaat het bericht zonder voorbeeld
+   (noEmbed, zie pb175); dat geldt tot het bericht weg is of er geen link meer in staat. Alleen in PocketBase-modus (daar bestaat noEmbed). */
+let embPreT = 0;
+function paintEmbPre() {
+  clearTimeout(embPreT);
+  const box = $('#embPre'), ta = $('#msgInput'), c = S.chat;
+  if (!box || !ta || !c) return;
+  const text = ta.value.trim();
+  const links = BACKEND === 'pocketbase' && !c.editing && text && /https?:\/\/|www\./i.test(text) ? EMB.linksOf(text, richText(text)) : [];
+  if (!links.length) c.embOff = false;
+  if (!links.length || c.embOff) { box.hidden = true; box.replaceChildren(); box._key = ''; return; }
+  const key = links.join(' ');
+  if (box._key === key) return;   // zelfde links: laten staan (geen geflikker bij elke letter)
+  box._key = key;
+  const blk = EMB.block(text, richText(text), () => { box.hidden = blk.hidden || !blk.querySelector('.emb'); });
+  box.replaceChildren(blk, h('button', { class: 'att-x emb-pre-x', type: 'button', title: 'Zonder linkvoorbeeld versturen', 'aria-label': 'Zonder linkvoorbeeld versturen', html: I.x,
+    onclick: () => { c.embOff = true; paintEmbPre(); ta.focus({ preventScroll: true }); } }));
+  box.hidden = blk.hidden || !blk.querySelector('.emb');
 }
 function cancelCompose() {
   const c = S.chat, ta = $('#msgInput');

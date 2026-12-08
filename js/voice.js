@@ -63,7 +63,7 @@ export const VIC = {
   shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
   grid: svg('<rect x="3" y="3" width="8" height="8" rx="1.500"/><rect x="13" y="3" width="8" height="8" rx="1.500"/><rect x="3" y="13" width="8" height="8" rx="1.500"/><rect x="13" y="13" width="8" height="8" rx="1.500"/>'),
   focus: svg('<rect x="3" y="3" width="18" height="12" rx="2"/><rect x="3" y="18" width="5" height="3" rx="1"/><rect x="10" y="18" width="5" height="3" rx="1"/><rect x="17" y="18" width="4" height="3" rx="1"/>'),
-  leave: svg('<g transform="rotate(135 12 12)"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></g>')
+  leave: svg('<g transform="translate(12 12) scale(.8) translate(-12 -11.18) rotate(135 12 12)" stroke-width="2.5"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></g>')
 };
 
 export function createVoice(X) {
@@ -1140,6 +1140,8 @@ export function createVoice(X) {
         return tile;
       });
       const acts = h('div', { class: 'vr-acts' });
+      // v2.1.2: de knoppen onderaan zijn alleen een icoon; wat ze doen staat in de tooltip (en aria-label)
+      const ib = (cls, icon, label, extra, on) => h('button', { class: cls + ' vr-ib', type: 'button', html: icon, title: label, 'aria-label': label, ...extra, onclick: on });
       let stage = null;
       if (here) {
         const list = sharers(c);
@@ -1160,15 +1162,15 @@ export function createVoice(X) {
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
-        if (canShare() && c.status === 'connected' && !c.dj) acts.append(h('button', { class: 'ghost' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Delen stoppen' : 'Scherm delen') + '</span>', onclick: (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)) }));
-        if (c.sharing && c.screen && !c.dj) acts.append(h('button', { class: 'ghost', type: 'button', html: VIC.tune + '<span>Stream beheren</span>', onclick: (e) => changeShareQuality(e.currentTarget.ownerDocument) }));
-        if (c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(h('button', { class: 'ghost' + (c.dj ? ' on' : ''), type: 'button', disabled: !!c.djBusy, html: VIC.dj + '<span>' + (c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set') + '</span>', onclick: (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument)) }));
+        if (canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
+        if (c.sharing && c.screen && !c.dj) acts.append(ib('ghost', VIC.tune, 'Stream beheren', {}, (e) => changeShareQuality(e.currentTarget.ownerDocument)));
+        if (c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(
-          h('button', { class: 'ghost', type: 'button', html: (c.muted || c.srvMuted ? VIC.micOff : VIC.mic) + '<span>' + (c.muted ? 'Microfoon aan' : 'Dempen') + '</span>', onclick: toggleMute }),
-          h('button', { class: 'ghost', type: 'button', html: (c.deaf ? VIC.headOff : VIC.head) + '<span>' + (c.deaf ? 'Geluid aan' : 'Geluid uit') + '</span>', onclick: toggleDeaf }),
-          h('button', { class: 'glow danger', type: 'button', html: VIC.leave + '<span>Verlaten</span>', onclick: () => leave() }));
+          ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
+          ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
+          ib('glow danger', VIC.leave, 'Verlaten', {}, () => leave()));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)
-        if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => h('button', { class: 'ghost vr-popb', type: 'button', html: icon + '<span>' + short + '</span>', title: label, onclick: on })));
+        if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => ib('ghost vr-popb', icon, label, {}, on)));
       } else {
         const full = ppl.length >= limit;
         acts.append(h('button', { class: 'glow', type: 'button', disabled: !ctx.canJoin || full, html: VIC.speaker + '<span>' + (c ? 'Verplaatsen naar dit kanaal' : 'Deelnemen') + '</span>',
