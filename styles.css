@@ -4583,7 +4583,7 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
    (de grens is de breedte van het gesprek zelf: #msgList is daarvoor een container; elders geldt de schermbreedte) */
 .msgs { container-type: inline-size; }
 .file-card { width: max-content; max-width: min(100%, 640px, 100cqw - 100px); }
-.file-card.has-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; width: max-content; min-width: min(360px, 100cqw - 100px); max-width: min(640px, 100cqw - 100px); }
+.file-card.has-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 12px; width: max-content; min-width: min(360px, 100cqw - 100px); max-width: min(640px, 100cqw - 100px); }
 .file-card.has-player .fc-media { grid-column: 1 / -1; width: 0; min-width: 100%; }   /* de speler bepaalt de breedte niet, de naam wel */
 
 /* v2.1.0 pb174: Admin -> Bestanden */
