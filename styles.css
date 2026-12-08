@@ -2853,6 +2853,12 @@ select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding
 
 /* ---------- v1.0.55: pincode voor Admin ---------- */
 .pin-wrap { display: flex; justify-content: center; padding: calc(6 * var(--vh1, 1vh)) 0 0; }
+/* pb162: Admin vergrendeld: de pincode krijgt de hele pagina (geen zijbalk), ook op de telefoon */
+.app[data-lock] { grid-template-columns: minmax(0, 1fr); }
+.app[data-lock] .sidebar { display: none; }
+.app[data-lock] .main { display: flex; }
+.pin-page { display: flex; flex-direction: column; justify-content: center; min-height: 100%; }
+.pin-page .pin-wrap { padding: 0 0 calc(4 * var(--vh1, 1vh)); }
 .pin-card { width: min(380px, 100%); padding: 30px 26px 24px; text-align: center; animation: pop .3s ease both; }
 .pin-card h3 { margin: 14px 0 4px; font-size: 22px; }
 .pin-card .sub { margin: 0 0 18px; }
