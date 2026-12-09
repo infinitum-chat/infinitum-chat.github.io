@@ -167,7 +167,8 @@ code { background:rgba(255,255,255,.1); padding:1px 6px; border-radius:6px; font
 .clog li li { display:flex; gap:10px; align-items:baseline; color:#d6d9f6; }
 .tag { flex:none; font:800 11px/1 var(--font); text-transform:uppercase; letter-spacing:.05em; padding:4px 8px; border-radius:6px; }
 .tag.nieuw { background:rgba(74,222,128,.18); color:#86efac; } .tag.verbeterd { background:rgba(56,189,248,.18); color:#7dd3fc; } .tag.fix { background:rgba(255,200,87,.18); color:#fde08a; }
-.more { margin:22px 0 0 26px; }
+.more { margin:22px 0 0 26px; color:inherit; cursor:pointer; }
+.clog > li[hidden] { display:none; }
 
 /* support */
 .faq { display:grid; gap:12px; }
