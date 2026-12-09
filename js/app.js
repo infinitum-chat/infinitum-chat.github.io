@@ -3787,7 +3787,7 @@ const PEER_TTL  = 190000;   // andere tabbladen van jezelf (zelfde browser)
 const IDLE_AFTER = IS_MOBILE ? Infinity : 5 * 60000;
 const LABEL = { online: 'Online', idle: 'Inactief', dnd: 'Niet storen', offline: 'Offline' };
 const MODES = [
-  ['auto', 'Online', 'Automatisch: online als je de site bekijkt, inactief op de achtergrond'],
+  ['auto', 'Online', IS_MOBILE ? 'Automatisch: online als je de app bekijkt, offline op de achtergrond' : 'Automatisch: online als je de site bekijkt, inactief op de achtergrond'],
   ['idle', 'Inactief', 'Je staat als inactief, ook als je de site bekijkt'],
   ['dnd', 'Niet storen', 'Anderen zien dat je even niet gestoord wilt worden'],
   ['invisible', 'Onzichtbaar', 'Je lijkt offline voor anderen']
@@ -3972,8 +3972,9 @@ function reconcile() {
     pres.timer = setTimeout(reconcile, 60000);
     return;
   }
-  const state = manualState() || (anyVis ? 'online' : 'idle');
-  const gap = pres.fails >= 3 ? HEARTBEAT : MIN_GAP;
+  // telefoon: app op de achtergrond = meteen offline (inactief alleen als je dat zelf als status kiest); pc: inactief
+  const state = manualState() || (anyVis ? 'online' : IS_MOBILE ? 'offline' : 'idle');
+  const gap = pres.fails >= 3 ? HEARTBEAT : IS_MOBILE && state === 'offline' ? 15500 : MIN_GAP;   // offline op de telefoon zo snel als de server toestaat (15 s)
   let wait;
   if (state !== pres.published) wait = pres.lastAt + gap - now;              // echte wijziging
   else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
