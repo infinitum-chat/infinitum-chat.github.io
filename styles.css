@@ -4749,3 +4749,10 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .shpa-all-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .shpa-all-h .inp { width: auto; min-width: 170px; } .shpa-all-h input[type=search] { flex: 1; min-width: 160px; }
 .shpa-del-it { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; } .shpa-del-it > :first-child { width: 120px; flex: none; border-radius: 12px; overflow: hidden; }
 .shpa-del-opts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+/* pb186: menu met drie puntjes op de admin-kaartjes */
+.card-top-r { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.card-more { width: 30px; height: 30px; margin: -6px -6px -6px 0; } .card-more svg { width: 18px; height: 18px; }
+.spa-eco { display: flex; flex-direction: column; gap: 8px; padding: 16px; } .spa-eco .cl-d, .spa-eco .hint { margin: 0; }
+.spa-eco-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 22px; }
+.spa-eco-h { display: block; margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.spa-eco-r { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; } .spa-eco-r b { white-space: nowrap; font-variant-numeric: tabular-nums; }
