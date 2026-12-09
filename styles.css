@@ -4871,7 +4871,9 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
   .ssn-upsell { flex-wrap: wrap; padding: 14px; } .ssn-upsell-t { flex-basis: calc(100% - 56px); } .ssn-upsell .glow.sm { width: 100%; }
   .ssn-track { flex-direction: column; gap: 8px; overflow: visible; padding: 4px 0 6px; }
   .ssn-rows, .ssn-col { width: auto; grid-template-rows: none; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .ssn-rows { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--ring, #0c1028); border-radius: 10px; }
+  .ssn-rows { position: sticky; top: -18px; z-index: 2; margin: 0 -14px; padding: 12px 14px 10px; border-radius: 0;   /* plakt tegen de bovenrand van de pagina, zonder gat */
+    background: color-mix(in srgb, var(--ring, #0c1028) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line); box-shadow: 0 10px 20px -14px rgba(0,0,0,.8); }
   .ssn-rows span { justify-content: center; font-size: 11px; } .ssn-rows span:first-child { font-size: 0; }
   .ssn-lvw::before { left: 50%; right: auto; top: -4px; bottom: -4px; width: 4px; height: auto; margin: 0 0 0 -2px; }
   .ssn-rows + .ssn-col .ssn-lvw::before { left: 50%; top: 50%; } .ssn-col.last .ssn-lvw::before { right: auto; bottom: 50%; }
