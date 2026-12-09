@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.2.2', title: 'Infinitum 2.2.2', items: [
+    { tag: 'nieuw', t: 'Bij het bewerken van je profiel kun je nu badges verbergen en zelf de volgorde kiezen: met de pijltjes of door ze te slepen.' },
+    { tag: 'verbeterd', t: 'Staat Infinitum op je telefoon op de achtergrond, dan sta je nu meteen op offline in plaats van inactief. Inactief op je telefoon kan alleen nog als je dat zelf als status kiest.' },
+    { tag: 'fix', t: 'Nieuwe berichten en wie er online is, komen weer meteen binnen. Viel de verbinding even weg, dan moest je soms eerst uit en in een chat om een bericht te zien.' },
+    { tag: 'verbeterd', t: 'Valt de verbinding weg, bijvoorbeeld door slecht internet, dan maakt Infinitum vanzelf weer verbinding en wordt alles bijgewerkt.' },
+  ] },
   { v: 'v2.2.1', title: 'Infinitum 2.2.1', items: [
     { tag: 'nieuw', t: 'Events werken nu: loopt er een event, dan zie je het bovenaan bij Sparks > Quests, met hoe lang het nog duurt. Bij dubbele Sparks krijg je 2x zoveel voor quests en uitgenodigde vrienden; bij extra quests staan die erbij zolang het event loopt.' },
     { tag: 'nieuw', t: 'Sommige quests gelden alleen deze maand, of komen elke maand terug zodat je ze opnieuw kunt halen. Je ziet bij een quest hoe lang je er nog over hebt.' },
@@ -9,7 +15,6 @@ export const CHANGELOG = [
     { tag: 'verbeterd', t: 'De Kaart staat nu altijd aan voor iedereen.' },
     { tag: 'verbeterd', t: 'Een server maken doe je nu met het plusje achter je servers, net als bij Discord. De grote knop onderaan is weg.' },
     { tag: 'verbeterd', t: 'Heb je veel servers, dan staan ze op één rij die je opzij scrolt, ook met je muiswiel. Pijltjes laten zien dat er links of rechts nog meer servers zijn.' },
-    { tag: 'fix', t: 'Nieuwe berichten en wie er online is, komen weer meteen binnen. Viel de verbinding even weg, dan moest je soms eerst uit en in een chat om een bericht te zien.' },
     { tag: 'fix', t: 'Ophangen en weer terugkomen in een gesprek lukt nu elke keer. Vanaf de tweede keer bleef het eerder soms hangen op verbinden.' },
     { tag: 'verbeterd', t: 'Het groene randje om de ander als die praat, staat er nu altijd.' },
     { tag: 'verbeterd', t: 'Net als bij Discord: hangt de ander op, dan verdwijnt die uit het gesprek. Komt die terug, dan staat die er meteen weer bij.' },
