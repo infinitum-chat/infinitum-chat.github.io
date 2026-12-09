@@ -705,7 +705,7 @@ function startListeners() {
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     SPK.subs.forEach(f => f());
   }, () => {});
-  // Kaart-schakelaar: config/map { modOnly } (standaard true = alleen moderators; false = iedereen). Alleen PocketBase.
+  // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
   S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
     MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
     MAP.cfg = s.exists() ? s.data() : {};   // stap 10: ook de limieten (ttlH, minEvery) uit Admin -> Kaart
@@ -817,7 +817,7 @@ function renderTabs() {
   // Sparks: moderators zien de tab altijd; andere gebruikers alleen als een moderator dat aanzet (Admin -> Sparks, config/sparks)
   const spk = document.querySelector('.tab[data-tab="sparks"]');
   if (spk) spk.hidden = !sparksVisible();
-  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: zelfde regel als Sparks (config/map)
+  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: altijd zichtbaar voor iedereen (pb183)
   if (mp) mp.hidden = !mapVisible();
   const n = S.me ? incoming().length : 0;
   const bd = $('#reqBadge'); bd.hidden = !n; bd.textContent = n;
@@ -6639,10 +6639,10 @@ function renderSparks() {
 
 /* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
-   De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
+   pb183: Kaart staat altijd aan voor iedereen; de oude schakelaar config/map { modOnly } (van vóór de release) telt niet meer, ook niet op de server.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
 const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '', pausing: false, stopGen: 0, plEdit: null, plBusy: false, plGeo: false, plErr: '', pick: false, wBusy: false, wFriend: '', wPlace: '' };
-const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const mapVisible = () => !!S.me && BACKEND === 'pocketbase';   // v2.2.1 pb183: Kaart staat altijd aan voor iedereen (de schakelaar "alleen moderators" is weg)
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
   { id: 'privacy', title: 'Privacy', d: 'Wat wordt bewaard en alles wissen', ic: I.lock, sub: 'Locatie is gevoelige informatie. Hier zie je wat Infinitum bewaart en wis je het met één klik.' }
@@ -8027,35 +8027,9 @@ function renderMap() {
   }, 30000);
 }
 
-// Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
+// Admin -> Kaart zonder PocketBase (pb183: de schakelaar "Kaart tonen aan iedereen" is weg; Kaart staat altijd aan voor iedereen)
 function buildMapSwitch() {
-  const box = h('div', { class: 'panel' });
-  let saving = false;
-  const paint = () => {
-    if (BACKEND !== 'pocketbase') { box.replaceChildren(h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' })); return; }
-    const everyone = MAP.modOnly === false;
-    const cb = h('input', { type: 'checkbox' });
-    cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint();
-    });
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Kaart is nog in aanbouw. Standaard zien alleen moderators het tabblad. Staat het uit, dan werkt het ook niet aan de serverkant: er wordt dan geen locatie gedeeld, ontvangen of bewaard. Zet je het uit nadat het aan stond, dan worden alle posities van gewone gebruikers meteen gewist.' }),
-      h('label', { class: 'up-check rs-opt' }, cb,
-        h('span', { class: 'item-text' },
-          h('b', { text: 'Kaart tonen aan iedereen' }),
-          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad.' }))));
-  };
-  MAP.subs.add(paint);
-  paint();
-  return box;
+  return h('div', { class: 'panel' }, h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' }));
 }
 
 /* Stap 10: Admin -> Kaart. Naast de schakelaar: limieten (bewaartijd en minimale verversing), gebruiksinzicht (alleen aantallen) en "Wis alle posities".
@@ -8101,24 +8075,11 @@ function buildMapAdmin() {
 
   // 1. status: schakelaar en cijfers
   const paintStatus = () => {
-    const everyone = MAP.modOnly === false, st = MAPA.stats, n = (x) => nlNum(x || 0);
-    const cb = h('input', { type: 'checkbox' }); cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint(); refresh();
-    });
+    const st = MAPA.stats, n = (x) => nlNum(x || 0);
     const tile = (v, t, d, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: v }), h('span', { text: t }), h('small', { text: d }));
     const kids = [
-      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Standaard alleen voor moderators.',
-        h('span', { class: 'intro-pill ' + (everyone ? 'on' : 'off'), text: everyone ? 'Voor iedereen' : 'Alleen moderators' })),
-      h('label', { class: 'up-check' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Kaart tonen aan iedereen' }),
-        h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad en kunnen het gebruiken. Zet je het uit nadat het aan stond, dan worden de posities van gewone gebruikers meteen gewist.' })))
+      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Staat aan voor iedereen.',   // pb183: geen schakelaar meer
+        h('span', { class: 'intro-pill on', text: 'Voor iedereen' }))
     ];
     if (st) {
       kids.push(h('div', { class: 'ov-tiles' },
