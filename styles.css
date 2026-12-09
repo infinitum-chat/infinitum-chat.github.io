@@ -4765,7 +4765,24 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 
 /* v2.2.1 pb190: Seasons (season pass) */
 .ssn { --ssn: #a78bfa; }
-.ssn-none { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ssn-none { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 24px 26px;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(167,139,250,.18), transparent 60%), var(--panel); border-color: rgba(167,139,250,.28); }
+.ssn-hero { width: 68px; height: 68px; display: grid; place-items: center; border-radius: 22px; margin-bottom: 6px; color: #fff;
+  background: linear-gradient(135deg, #a78bfa, #f0abfc); box-shadow: 0 12px 34px -10px rgba(240,171,252,.6); }
+.ssn-hero svg { width: 32px; height: 32px; }
+.ssn-none-t { font-size: 20px; }
+.ssn-none-d { margin: 0; max-width: 460px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ssn-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 620px; margin: 16px 0 6px; }
+.ssn-step { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.ssn-step-t { display: flex; flex-direction: column; gap: 3px; }
+.ssn-step b { font-size: 14px; }
+.ssn-step small { color: var(--muted); font-size: 12px; }
+.ssn-step-ic { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; margin-bottom: 4px; color: #f0abfc; background: rgba(240,171,252,.12); }
+.ssn-step-ic svg { width: 20px; height: 20px; }
+.ssn-soon { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--muted); background: var(--soft); border: 1px solid var(--line); }
+.ssn-soon > span:first-child { display: grid; width: 16px; height: 16px; color: #a78bfa; }
+.ssn-soon svg { width: 16px; height: 16px; }
+@media (max-width: 560px) { .ssn-steps { grid-template-columns: 1fr; } .ssn-step { flex-direction: row; text-align: left; gap: 12px; padding: 12px 14px; } .ssn-step-ic { margin: 0; flex: none; } .ssn-none { padding: 28px 16px 20px; } }
 .ssn-head { padding: 16px 18px; border-color: color-mix(in srgb, var(--ssn, #a78bfa) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--ssn, #a78bfa) 16%, transparent), transparent 70%); }
 .ssn-head .ssn-name { font-size: 20px; }
 .ssn-head .gauge-bar i { background: linear-gradient(90deg, var(--ssn, #a78bfa), #f0abfc); }
