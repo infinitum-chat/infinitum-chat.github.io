@@ -2547,7 +2547,8 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .qst-ev-when, .qst-when { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .qst-tag.on { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 .qst-rw.x2 { color: var(--ok); } .qst-rw s { margin-right: 6px; color: var(--muted); font-weight: 500; }
-.spa-all { display: flex; flex-direction: column; gap: 26px; max-width: 980px; } .spa-part { display: flex; flex-direction: column; gap: 12px; } .spa-part .qst-h { margin: 0; }
+.spa-all { display: flex; flex-direction: column; gap: 26px; } .spa-all > .spa-part { max-width: 980px; }
+.spa-all > .spa-tabs { align-self: flex-start; max-width: 100%; box-sizing: border-box; }   /* de balk zo lang als de tabbladen, alleen scrollen als er echt geen plek is */ .spa-part { display: flex; flex-direction: column; gap: 12px; } .spa-part .qst-h { margin: 0; }
 /* pb157: Admin -> Sparks met tabbladen */
 .spa-all { gap: 14px; }
 .spa-tabs { position: sticky; top: -1px; z-index: 3; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); backdrop-filter: blur(14px); }
@@ -4764,7 +4765,7 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .spa-eco-r { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; } .spa-eco-r b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* v2.2.1 pb190: Seasons (season pass) */
-.ssn { --ssn: #a78bfa; }
+.ssn { --ssn: #a78bfa; margin-top: 18px; }   /* ruimte tussen de uitleg bovenaan en de season */
 .ssn-none { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 24px 26px;
   background: radial-gradient(120% 90% at 50% 0%, rgba(167,139,250,.18), transparent 60%), var(--panel); border-color: rgba(167,139,250,.28); }
 .ssn-hero { width: 68px; height: 68px; display: grid; place-items: center; border-radius: 22px; margin-bottom: 6px; color: #fff;
