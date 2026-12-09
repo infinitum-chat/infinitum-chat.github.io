@@ -3752,9 +3752,9 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
 .pf-track.ms .pf-prog .pf-bar i { background: var(--ms-ac); }
 .pf-track.ms .pf-prog.paused .pf-bar i { background: var(--ms-mu); }
 /* equalizer: vier balkjes; bewegen alleen terwijl er iets speelt */
-.ms-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; width: 16px; height: 14px; margin-left: auto; }
+.ms-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; min-width: 16px; height: 14px; margin-left: auto; }   /* pb181: elk streepje kan los breder (Sparks-editor) */
 .ms-eq + .pf-go { margin-left: 0; }
-.ms-eq i { flex: 1; height: 100%; border-radius: 1px; background: var(--ms-ac); transform-origin: bottom; transform: scaleY(.35); animation: ms-eq 1s ease-in-out infinite alternate; }
+.ms-eq i { flex: none; width: 2.5px; height: 100%; border-radius: 1px; background: var(--ms-ac); transform-origin: bottom; transform: scaleY(.35); animation: ms-eq 1s ease-in-out infinite alternate; }
 .ms-eq i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; } .ms-eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; } .ms-eq i:nth-child(4) { animation-duration: .85s; animation-delay: -.15s; }
 @keyframes ms-eq { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
 .ms-eq.paused i, .pf-track:has(.pf-prog.paused) .ms-eq i { animation: none; transform: scaleY(.25); }
@@ -4435,8 +4435,15 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .stu-lb-c .cr-col { width: 28px; height: 24px; }
 .stu-lb-dk { font-weight: 800; } .stu-lb-sc { font-style: italic; }
 .stu-lb-dk, .stu-lb-sc { min-width: 30px; justify-content: center; }
-.stu-lb-gr { display: inline-flex; align-items: center; gap: 4px; }
-.stu-lb-gr output { min-width: 40px; text-align: center; font-size: 12px; }
+/* pb181: alle eigenschappen van Onderdelen ook in de balk */
+.stu-lb-cw { display: inline-flex; align-items: center; gap: 1px; }
+.stu-lb-c.off .cr-col { opacity: .45; }
+.stu-lb-x { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted, #9aa0c0); font-size: 14px; line-height: 1; cursor: pointer; }
+.stu-lb-x:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.stu-lb-x[hidden] { display: none; }
+.stu-lb-o { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.stu-lb-o small { opacity: .7; }
+.stu-livebar .stu-lb-n { width: 62px; padding-right: 4px; }
 
 /* pb155: Preview van een item in de echte app (de editor gaat even opzij; bovenaan een balk met Terug) */
 html.fx-try .crs { display: none !important; }
