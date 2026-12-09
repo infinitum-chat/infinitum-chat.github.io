@@ -9447,28 +9447,47 @@ function buildSeason() {
     }
     const s = d.season, now = Date.now(), max = s.levels.length, lv = d.level, per = s.xpPerLevel;
     const inLv = lv >= max ? per : d.xp - lv * per, pct = Math.max(0, Math.min(100, Math.round(inLv / per * 100)));
+    if (s.color) box.style.setProperty('--ssn', s.color); else box.style.removeProperty('--ssn');
     const cell = (l, row) => {
       const r = s.levels[l - 1][row], got = d.claimed[row].includes(l), reached = lv >= l, lockedP = row === 'premium' && !d.premium;
-      if (!r) return h('div', { class: 'ssn-cell empty' });
-      return h('div', { class: 'ssn-cell' + (got ? ' got' : reached && !lockedP ? ' ready' : '') + (row === 'premium' ? ' prem' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') },
-        h('span', { class: 'ssn-ic', html: ssnIcon(r) }), h('small', { class: 'ssn-rw', text: ssnReward(r) }),
-        got ? h('span', { class: 'ssn-ok', html: I.check }) : reached && !lockedP ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
-          : h('span', { class: 'ssn-lock', html: I.lock, title: lockedP ? 'Voor Infinitum+ en Prime' : 'Nog niet bereikt' }));
+      if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
+      return h('div', { class: 'ssn-cell k-' + r.kind + (got ? ' got' : reached && !lockedP ? ' ready' : reached ? ' reached' : '') + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') },
+        l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : null,
+        h('span', { class: 'ssn-ic', html: ssnIcon(r) }), h('b', { class: 'ssn-rw', text: ssnReward(r) }),
+        got ? h('span', { class: 'ssn-ok' }, h('span', { html: I.check }), 'Opgehaald') : reached && !lockedP ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
+          : h('span', { class: 'ssn-lock', title: lockedP ? 'Voor Infinitum+ en Prime' : 'Nog niet bereikt' }, h('span', { html: I.lock }), lockedP ? 'Premium' : 'Niveau ' + l));
     };
-    const cols = s.levels.map((x, i) => h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') },
-      h('b', { class: 'ssn-lv', text: String(i + 1) }), cell(i + 1, 'free'), cell(i + 1, 'premium')));
-    const track = h('div', { class: 'ssn-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', { text: 'Gratis' }), h('span', { class: 'prem', text: 'Premium' })), ...cols);
+    const cols = s.levels.map((x, i) => h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') + (i + 1 === max ? ' last' : '') },
+      h('div', { class: 'ssn-lvw' }, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')));
+    const track = h('div', { class: 'ssn-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
     const ready = s.levels.reduce((n, x, i) => n + (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0), 0);
+    const sum = (row) => s.levels.reduce((n, x) => n + (x[row]?.kind === 'sparks' ? Number(x[row].amount) || 0 : 0), 0);
+    const count = (row) => s.levels.filter(x => x[row]).length;
+    const nextL = lv < max ? s.levels[lv] : null, nextR = nextL ? (nextL.free || (d.premium ? nextL.premium : null)) : null;
+    const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
+    const ring = h('div', { class: 'ssn-ring', style: '--pct:' + (lv >= max ? 100 : Math.round(lv / max * 100)) }, h('div', {}, h('small', { text: 'Niveau' }), h('b', { text: String(lv) }), h('small', { text: 'van ' + max })));
     box.replaceChildren(
-      h('div', { class: 'panel ssn-head', style: s.color ? '--ssn:' + s.color : '' },
-        h('div', { class: 'qst-top' }, h('b', { class: 'ssn-name', text: s.name }), h('span', { class: 'lg-chip' + (s.live ? ' ok' : ''), text: s.live ? 'nog ' + qstLeft(s.end - now) : 'Afgelopen' })),
-        s.description ? h('p', { class: 'cl-d', text: s.description }) : null,
-        h('div', { class: 'ssn-lvl' }, h('b', { text: 'Niveau ' + lv + ' van ' + max }), h('small', { text: lv >= max ? 'Pass af! ' + nlNum(d.xp) + ' XP' : nlNum(inLv) + ' / ' + nlNum(per) + ' XP naar niveau ' + (lv + 1) })),
-        h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(per), 'aria-valuenow': String(inLv) }, h('i', { style: 'width:' + pct + '%' })),
-        h('p', { class: 'hint', text: s.live ? 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event). ' + (ready ? ready + (ready === 1 ? ' beloning ligt' : ' beloningen liggen') + ' klaar.' : '')
-          : 'Deze season is voorbij. Je kunt je beloningen nog ophalen tot ' + new Date(s.claimUntil).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) + '.' }),
-        !d.premium ? h('p', { class: 'hint ssn-up' }, 'De Premium-rij is voor Infinitum+ en Prime. ', h('button', { class: 'linkish', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null),
-      track, nextP);
+      h('div', { class: 'panel ssn-head' },
+        h('div', { class: 'ssn-glow' }),
+        h('div', { class: 'ssn-top' }, ring,
+          h('div', { class: 'ssn-info' },
+            h('div', { class: 'ssn-chips' }, h('span', { class: 'ssn-badge', text: s.live ? 'Season loopt' : 'Season voorbij' }), h('span', { class: 'lg-chip' + (s.live ? ' ok' : ''), text: s.live ? 'nog ' + qstLeft(s.end - now) : 'Afgelopen' })),
+            h('b', { class: 'ssn-name', text: s.name }),
+            s.description ? h('p', { class: 'ssn-desc', text: s.description }) : null,
+            h('div', { class: 'ssn-lvl' }, h('b', { text: lv >= max ? 'Pass helemaal af!' : 'Op weg naar niveau ' + (lv + 1) }), h('small', { text: lv >= max ? nlNum(d.xp) + ' XP verdiend' : nlNum(inLv) + ' / ' + nlNum(per) + ' XP' })),
+            h('div', { class: 'gauge-bar ssn-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(per), 'aria-valuenow': String(inLv) }, h('i', { style: 'width:' + pct + '%' })),
+            nextR ? h('p', { class: 'ssn-nextr' }, 'Nog ', h('b', { text: nlNum(per - inLv) + ' XP' }), ' tot je volgende beloning: ', h('b', { class: 'ssn-nextr-r', text: ssnReward(nextR) })) : null)),
+        h('div', { class: 'ssn-stats' },
+          stat(ready ? String(ready) : '0', ready === 1 ? 'beloning klaar om op te halen' : 'beloningen klaar om op te halen'),
+          stat('✦ ' + nlNum(sum('free') + (d.premium ? sum('premium') : 0)), 'Sparks te verdienen in deze pass'),
+          stat(String(count('free') + count('premium')), 'beloningen in totaal')),
+        !s.live ? h('p', { class: 'hint', text: 'Deze season is voorbij. Je kunt je beloningen nog ophalen tot ' + new Date(s.claimUntil).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) + '.' }) : null),
+      !d.premium ? h('div', { class: 'ssn-upsell' }, h('span', { class: 'ssn-upsell-ic', html: I.crown }),
+        h('span', { class: 'ssn-upsell-t' }, h('b', { text: 'Ontgrendel de Premium-rij' }), h('small', { text: 'Met Infinitum+ of Prime krijg je er ' + count('premium') + ' beloningen bij' + (sum('premium') ? ', waaronder ✦ ' + nlNum(sum('premium')) + ' Sparks' : '') + '.' })),
+        h('button', { class: 'glow sm', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null,
+      track,
+      s.live ? h('p', { class: 'hint ssn-foot', text: 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event).' }) : null,
+      nextP || '');
     requestAnimationFrame(() => { const n = track.querySelector('.ssn-col.next'); if (n) track.scrollLeft = n.offsetLeft - track.clientWidth / 2 + n.offsetWidth / 2; });
   };
   SSN.paint = paint;
