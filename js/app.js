@@ -9434,8 +9434,17 @@ function buildSeason() {
     const d = SSN.data;
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSN.err || 'Laden…' }));
     const nextP = d.next ? h('p', { class: 'hint', text: 'Volgende season: ' + d.next.name + ', begint ' + new Date(d.next.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' }) : null;
-    if (!d.season) return box.replaceChildren(h('div', { class: 'panel ssn-none' }, h('span', { class: 'set-ic', html: I.season }), h('b', { text: 'Er loopt nu geen season' }),
-      h('p', { class: 'cl-d', text: 'Een season is een periode met een eigen pass: met elke quest die je haalt, ga je omhoog en verdien je beloningen.' }), nextP));
+    if (!d.season) {
+      const step = (ic, t, x) => h('div', { class: 'ssn-step' }, h('span', { class: 'ssn-step-ic', html: ic }), h('span', { class: 'ssn-step-t' }, h('b', { text: t }), h('small', { text: x })));
+      const nx = d.next ? h('div', { class: 'ssn-soon' }, h('span', { html: I.calendar }), h('span', {}, 'Volgende season: ', h('b', { text: d.next.name }), ', begint ' + new Date(d.next.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.'))
+        : h('div', { class: 'ssn-soon' }, h('span', { html: I.calendar }), h('span', { text: 'Zodra er een season is ingepland, zie je hier wanneer hij begint.' }));
+      return box.replaceChildren(h('div', { class: 'panel ssn-none' },
+        h('span', { class: 'ssn-hero', html: I.season }),
+        h('b', { class: 'ssn-none-t', text: 'Er loopt nu geen season' }),
+        h('p', { class: 'ssn-none-d', text: 'Een season is een periode met een eigen pass. Met elke quest die je haalt, ga je omhoog en verdien je beloningen.' }),
+        h('div', { class: 'ssn-steps' }, step(I.quests, 'Doe quests', 'Elke quest geeft XP'), step(I.up, 'Stijg in niveau', 'Genoeg XP = niveau omhoog'), step(I.star, 'Haal beloningen', 'Sparks, items en meer')),
+        nx));
+    }
     const s = d.season, now = Date.now(), max = s.levels.length, lv = d.level, per = s.xpPerLevel;
     const inLv = lv >= max ? per : d.xp - lv * per, pct = Math.max(0, Math.min(100, Math.round(inLv / per * 100)));
     const cell = (l, row) => {
