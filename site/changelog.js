@@ -2,6 +2,9 @@
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
   { v: 'v2.2.1', title: 'Infinitum 2.2.1', items: [
+    { tag: 'nieuw', t: 'Nodig je een vriend uit en maakt die via jouw link een account? Dan krijg je een melding dat je er Sparks voor hebt gekregen.' },
+    { tag: 'nieuw', t: 'De shop heeft nu 10 nieuwe items per categorie: profielthema\'s, kleurenschema\'s, randen, badges, chatwolken, muziekskins en sidebar-animaties.' },
+    { tag: 'verbeterd', t: 'De Kaart staat nu altijd aan voor iedereen.' },
     { tag: 'verbeterd', t: 'Een server maken doe je nu met het plusje achter je servers, net als bij Discord. De grote knop onderaan is weg.' },
     { tag: 'verbeterd', t: 'Heb je veel servers, dan staan ze op één rij die je opzij scrolt, ook met je muiswiel. Pijltjes laten zien dat er links of rechts nog meer servers zijn.' },
     { tag: 'fix', t: 'Nieuwe berichten en wie er online is, komen weer meteen binnen. Viel de verbinding even weg, dan moest je soms eerst uit en in een chat om een bericht te zien.' },
