@@ -2539,6 +2539,14 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .qst-bar i { background: linear-gradient(90deg, var(--p), var(--k)); }
 .qst-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .qst-foot small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .qst-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--ok); } .qst-ok svg { width: 15px; height: 15px; }
+/* pb185: events en maandquests op de Quests-pagina */
+.qst-ev { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-color: color-mix(in srgb, var(--k) 40%, var(--line)); }
+.qst-ev.live { background: linear-gradient(120deg, color-mix(in srgb, var(--p) 18%, transparent), color-mix(in srgb, var(--k) 14%, transparent)); border-color: color-mix(in srgb, var(--p) 60%, transparent); }
+.qst-ev-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--p) 22%, transparent); color: var(--text); } .qst-ev-ic svg { width: 20px; height: 20px; }
+.qst-ev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .qst-ev-main .cl-d { margin: 0; }
+.qst-ev-when, .qst-when { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.qst-tag.on { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+.qst-rw.x2 { color: var(--ok); } .qst-rw s { margin-right: 6px; color: var(--muted); font-weight: 500; }
 .spa-all { display: flex; flex-direction: column; gap: 26px; max-width: 980px; } .spa-part { display: flex; flex-direction: column; gap: 12px; } .spa-part .qst-h { margin: 0; }
 /* pb157: Admin -> Sparks met tabbladen */
 .spa-all { gap: 14px; }
@@ -4734,3 +4742,10 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .sia-voice .vroom { min-height: 0; }
 .sia-voice:has(.vroom.has-streams) { max-height: none; }
 .sia-voice .vroom.has-streams { flex: none; height: min(760px, 78vh, calc(56vw + 300px)); }   /* pb180: het gedeelde scherm groot genoeg om mee te kijken */
+/* pb185: Admin -> Sparks: maandplanner, kant-en-klare quests, Alle items */
+.spa-qseg { align-self: flex-start; flex-wrap: wrap; }
+.spa-month { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .spa-month b { min-width: 150px; text-align: center; font-size: 16px; text-transform: capitalize; }
+.spa-when { display: flex; flex-direction: column; gap: 8px; } .spa-when .spa-row { max-width: 260px; }
+.shpa-all-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .shpa-all-h .inp { width: auto; min-width: 170px; } .shpa-all-h input[type=search] { flex: 1; min-width: 160px; }
+.shpa-del-it { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; } .shpa-del-it > :first-child { width: 120px; flex: none; border-radius: 12px; overflow: hidden; }
+.shpa-del-opts { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
