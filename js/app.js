@@ -9466,7 +9466,7 @@ function buildSeason() {
     const nextL = lv < max ? s.levels[lv] : null, nextR = nextL ? (nextL.free || (d.premium ? nextL.premium : null)) : null;
     const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
     const ring = h('div', { class: 'ssn-ring', style: '--pct:' + (lv >= max ? 100 : Math.round(lv / max * 100)) }, h('div', {}, h('small', { text: 'Niveau' }), h('b', { text: String(lv) }), h('small', { text: 'van ' + max })));
-    box.replaceChildren(
+    box.replaceChildren(...[   // replaceChildren maakt van null de tekst "null": lege delen eruit filteren
       h('div', { class: 'panel ssn-head' },
         h('div', { class: 'ssn-glow' }),
         h('div', { class: 'ssn-top' }, ring,
@@ -9487,7 +9487,7 @@ function buildSeason() {
         h('button', { class: 'glow sm', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null,
       track,
       s.live ? h('p', { class: 'hint ssn-foot', text: 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event).' }) : null,
-      nextP || '');
+      nextP].filter(Boolean));
     requestAnimationFrame(() => { const n = track.querySelector('.ssn-col.next'); if (n) track.scrollLeft = n.offsetLeft - track.clientWidth / 2 + n.offsetWidth / 2; });
   };
   SSN.paint = paint;
