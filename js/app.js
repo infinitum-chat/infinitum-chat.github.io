@@ -2365,7 +2365,11 @@ function chatDropZone() {
 function openForward(m) {
   const text = String(m.text || '');
   // v0.14: foto's doorsturen (voor iedereen): alleen het adres wordt gekopieerd, het bestand zelf blijft één keer bij Cloudinary staan
-  const extra = m.image && safeMedia(m.image.url) ? { image: { url: m.image.url, w: Math.round(+m.image.w) || 0, h: Math.round(+m.image.h) || 0 } } : null;
+  let extra = m.image && safeMedia(m.image.url) ? { image: { url: m.image.url, w: Math.round(+m.image.w) || 0, h: Math.round(+m.image.h) || 0 } } : null;
+  // v2.2.2 pb193: een bestand doorsturen. Het doorgestuurde bericht wijst naar hetzelfde bestand op de server (dus het verloopt tegelijk met het origineel).
+  // `from` zegt waar het originele bericht staat; de server controleert dat je dat mag zien en vult de rest zelf in.
+  const fileFwd = !!(m.file && S.chat && m.id);
+  if (fileFwd) { const sc = S.chat; extra = { file: { id: String(m.file.id), from: { scope: sc.type === 'dm' ? 'dm' : 'chan', ref: sc.type === 'dm' ? sc.id : sc.id + '_' + (sc.cid || GENERAL), mid: String(m.id) } } }; }
   const rows = [];
   const send = async (type, id, name) => {
     let cid = null;
@@ -2384,9 +2388,9 @@ function openForward(m) {
       avatar(sv.id, sv.name, 36), h('span', { class: 'item-text' }, h('b', { text: sv.name }), h('small', { text: 'Server' }))));
   }
   openDialog(
-    h('h3', { text: 'Bericht doorsturen' }),
-    extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
-    extra && !isMediaText(text) ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
+    h('h3', { text: fileFwd ? 'Bestand doorsturen' : 'Bericht doorsturen' }),
+    fileFwd ? fileCardBase(m.file) : extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
+    extra && !isMediaText(text) && text !== FILE_TEXT ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
     h('div', { class: 'fwd-list' }, rows.length ? rows : h('p', { class: 'hint', text: 'Je hebt nog geen chats om naar door te sturen.' })),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
 }
@@ -2521,10 +2525,17 @@ function showMsgMenu(el, x, y) {
     { icon: I.fwd, label: 'Doorsturen', run: () => openForward(m) }
   ];
   if (m.invite) items.splice(2, 2);   // geen tekst om te kopiëren of door te sturen
-  else if (m.file) {   // v2.1.0 pb170: een bestand kun je niet doorsturen (het verloopt), wel downloaden
+  else if (m.file) {   // v2.1.0 pb170: een bestand downloaden; v2.2.2 pb193: en doorsturen (zelfde abonnement en grootte als bij versturen)
     if (m.text === FILE_TEXT) items.splice(2, 2); else items.splice(3, 1);   // zonder bericht erbij: niets te kopiëren
     const u = fileUrl(m.file);
-    if (u && !fileExpired(m.file)) items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
+    if (u && !fileExpired(m.file)) {
+      if (BACKEND === 'pocketbase') {
+        const lim = fileLimit();
+        items.push({ icon: I.fwd, label: lim ? 'Bestand doorsturen' : 'Bestand doorsturen · Infinitum+', run: () => !lim ? askUpgrade('plus', 'Bestanden doorsturen')
+          : (+m.file.size || 0) > lim ? toast('Dit bestand is ' + fmtBytes(m.file.size) + '. Je mag hooguit ' + fileLimitText() + ' doorsturen.') : openForward(m) });
+      }
+      items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
+    }
   }
   else if (m.image) {
     items.splice(2, 1);   // foto: niet kopiëren, wel doorsturen + downloaden (Infinitum+)
