@@ -4246,6 +4246,7 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 
 /* pb137: Sparks-pagina's (shop, inventory, quests, maken, leaderboard) gebruiken op een groot scherm de volle breedte */
 .sparkspg .qst, .sparkspg .shop { max-width: none; }
+.sparkspg > .lb, .sparkspg > .pln { margin-top: 18px; }   /* ruimte tussen de uitleg bovenaan en de inhoud (zoals bij Seasons) */
 .shop-tools { flex-wrap: nowrap; } .shop-tools .shop-cats { flex: 1 1 0; min-width: 0; } .shop-tools .shop-sortl { flex: none; }
 @media (max-width: 640px) { .shop-tools { flex-wrap: wrap; } .shop-tools .shop-cats { flex-basis: 100%; } }
 
