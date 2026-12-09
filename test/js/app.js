@@ -10018,6 +10018,9 @@ const EL_DEF = {
   sidebar_anim: [['rij', 'Je chat', 'root', ['']], ['avatar', 'Avatar', 'box', ['.avatar']], ['naam', 'Naam', 'txt', ['.item-text > b']], ['bericht', 'Laatste bericht', 'txt', ['.item-text > small']]],
   sparks_badge: [['badge', 'Badge', 'root', ['']], ['icoon', 'Icoon', 'box', ['.bd-ic']], ['naam', 'Naam', 'txt', ['> b']], ['saldo', 'Saldo', 'txt', ['> small']]]
 };
+// pb181c: onderdelen die binnen een ander onderdeel vallen. In Alles kies je het geheel (één blokje); op het tekenvlak van dat geheel klik en sleep je ze los.
+const EL_SUB = { music_skin: { equalizer: ['streep1', 'streep2', 'streep3', 'streep4'] } };
+const EL_SUBOF = Object.fromEntries(Object.entries(EL_SUB).map(([c, m]) => [c, Object.fromEntries(Object.entries(m).flatMap(([p, l]) => l.map(x => [x, p])))]));
 // pb153b: onderdelen waar je in de grote editor op kunt tekenen. pb155: [breedte, hoogte] = de echte maat van het onderdeel (CSS-pixels, zoals in het
 // voorbeeld); het tekenvlak is groter: er zit EL_PADF ruimte omheen (EL_PAD), en wat je daar tekent steekt op het echte item buiten het onderdeel uit.
 // Zelfde onderdelen als EL_ART in creator53.js (de server kijkt alleen naar welke onderdelen het zijn).
@@ -10850,7 +10853,11 @@ function crScene(cat, opt = {}) {
     r.style.setProperty('--vh1', H / 100 + 'px'); r.style.setProperty('--vw1', W / 100 + 'px');
     for (const k of ['--app-h', '--ios-h']) r.style.setProperty(k, H + 'px');
     r.style.setProperty('--app-top', '0px');
-    r.style.colorScheme = frame.style.colorScheme = opt.only ? 'normal' : getComputedStyle(m).colorScheme;   // pb181b: alleen het onderdeel: geen kleurschema, dan blijft het documentje altijd doorzichtig   // (zelfde als de pagina, anders tekent de browser het documentje ondoorzichtig)
+    // pb181c: het documentje is alleen doorzichtig als het iframe en het document hetzelfde kleurschema hebben. 'normal' kan dat niet garanderen: op het
+    // iframe volgt het de pagina (meta "dark light", dus donker als je computer donker staat), in het documentje is het licht. Dan tekent Chrome het wit.
+    let cs = opt.only ? 'light' : getComputedStyle(m).colorScheme;
+    if (!cs || cs === 'normal' || cs.includes(' ')) cs = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    r.style.setProperty('color-scheme', cs, 'important'); frame.style.colorScheme = cs;   // (zelfde als de pagina, anders tekent de browser het documentje ondoorzichtig)
     if (cat !== 'site_theme') return;
     for (const k of SCH_VARS) r.style.removeProperty(k);
     for (const c of [...r.classList]) if (c.startsWith('tyel-')) r.classList.remove(c);
@@ -10876,7 +10883,7 @@ function crScene(cat, opt = {}) {
     doc.body.replaceChildren();
     if (!SCENE_SIZE[cat]) W = Math.max(320, Math.min(W0, innerWidth));   // profiel: op een telefoon is je profiel ook smaller, dus de echte breedte van je scherm
     rootAttrs();
-    if (opt.only) for (const n of [doc.documentElement, doc.body]) { n.style.setProperty('background', 'transparent', 'important'); n.style.setProperty('color-scheme', 'normal', 'important'); }   // pb181b: nooit een dichte achtergrond over je tekening
+    if (opt.only) for (const n of [doc.documentElement, doc.body]) n.style.setProperty('background', 'transparent', 'important');   // pb181b: nooit een dichte achtergrond over je tekening
     doc.body.append(content);
     if (!H0) { H = Math.ceil(content.getBoundingClientRect().height + 48); doc.documentElement.style.setProperty('--vh1', H / 100 + 'px'); }
     frame.style.width = W + 'px'; frame.style.height = H + 'px';
@@ -11341,7 +11348,7 @@ function crStudio(E0, paint) {
     if (!t || !allSc) return null;
     let best = null;
     for (const [id, n] of allSc.targets()) {
-      if (!n.contains(t)) continue;
+      if (!n.contains(t) || EL_SUBOF[E.cat]?.[id]) continue;   // pb181c: streepjes horen bij de equalizer (één blokje)
       const r = n.getBoundingClientRect(), a = r.width * r.height;
       if (!best || a <= best[2]) best = [id, n, a];   // pb166: even groot (kopjes / Kopje Badges): het onderdeel dat later in de lijst staat, het preciezere
     }
@@ -11409,28 +11416,34 @@ function crStudio(E0, paint) {
     const api = stus[k], S2 = elBoxes[k] || ART_SLOT[slots().find(x => x[0] === k)?.[1]];
     if (!api?.stage || !S2?.el) return;
     const id = S2.el, def = EL_DEF[E.cat].find(d => d[0] === id), b = S2.box;
-    const holder = h('div', { class: 'stu-live', tabindex: '0', role: 'button', 'aria-label': def[1] + ': klik om op te maken', title: def[1] + ': klik (met het gereedschap Onderdelen) om lettertype, kleur en grootte te kiezen',
+    const holder = h('div', { class: 'stu-live', tabindex: '0', role: 'button', 'aria-label': def[1] + ': klik om op te maken', title: def[1] + (EL_SUB[E.cat]?.[id] ? ': klik (met het gereedschap Onderdelen) op een streepje om het los aan te passen of te slepen, of ernaast voor het geheel' : ': klik (met het gereedschap Onderdelen) om lettertype, kleur en grootte te kiezen'),
       style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px` });
     const bar = h('div', { class: 'stu-livebar', role: 'toolbar', 'aria-label': 'Opmaak van ' + def[1].toLowerCase() }); bar.hidden = true;
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'dblclick']) bar.addEventListener(t, (e) => e.stopPropagation());
     api.stage.append(holder); api.wrap.append(bar);
     let on = false;
-    const cur = () => E.v.el?.[id] || {};
-    const setEl = (key, v) => {
+    // pb181c: tid = wat je hier aan het opmaken bent: het onderdeel zelf, of een stukje erin (een streepje van de equalizer)
+    const subs = EL_SUB[E.cat]?.[id] || [];
+    let tid = id;
+    const tdef = () => EL_DEF[E.cat].find(d => d[0] === tid);
+    const mark = h('i', { class: 'stu-live-mark', 'aria-hidden': 'true' }); mark.hidden = true;
+    const cur = () => E.v.el?.[tid] || {};
+    const setEl = (key, v, more) => {
       E.v.el = E.v.el || {};
-      const s0 = { ...cur() };
+      const s0 = { ...cur(), ...(more || {}) };
       if (v === undefined) delete s0[key]; else s0[key] = v;
-      if (Object.keys(s0).length) E.v.el[id] = s0; else delete E.v.el[id];
-      E.elSel = id; fx?.draw(); fxChanged();
+      if (Object.keys(s0).length) E.v.el[tid] = s0; else delete E.v.el[tid];
+      E.elSel = tid; fx?.draw(); fxChanged();
     };
     // pb156: het onderdeel komt uit de echte weergave (scène met alleen dat onderdeel zichtbaar), verschoven en vergroot tot het precies in het vak valt
     const sc = crScene(E.cat, { only: true, onPaint: () => placeIn() });
     sc.el.classList.add('stu-live-sc');
-    holder.append(sc.el);
+    holder.append(sc.el, mark);
     function placeIn() {
       const t = sc.targets().find(([i]) => i === id)?.[1];
-      holder.classList.toggle('uit', !!cur().uit);   // pb181b: verborgen: geen (reuzen)weergave, alleen een melding in het vak
-      if (!t || cur().uit) { sc.el.style.visibility = 'hidden'; return drawBar(); }
+      const hid = !!E.v.el?.[id]?.uit;
+      holder.classList.toggle('uit', hid);   // pb181b: verborgen: geen (reuzen)weergave, alleen een melding in het vak
+      if (!t || hid) { sc.el.style.visibility = 'hidden'; mark.hidden = true; return drawBar(); }
       t.classList.add('stu-live-on');
       const ts = t.style;
       for (const x of ['translate', 'scale', 'rotate', 'border-image', 'animation']) ts.setProperty(x, 'none', 'important');   // (plek en grootte gelden voor het hele onderdeel met tekening)
@@ -11439,7 +11452,27 @@ function crStudio(E0, paint) {
       sc.fit(1);
       sc.el.style.visibility = '';
       sc.el.style.transform = `translate(${b.w / 2 - (r.left + tw / 2) * f}px, ${b.h / 2 - (r.top + th / 2) * f}px) scale(${f})`;
-      drawBar();
+      drawMark(); drawBar();
+    }
+    // pb181c: de stukjes (streepjes) op het scherm, en een kader om het gekozen stukje
+    function subRects() {
+      const fr = sc.frame.getBoundingClientRect(), z = fr.width / (sc.frame.offsetWidth || 1);
+      return sc.targets().filter(([i]) => subs.includes(i)).map(([i, n]) => { const r = n.getBoundingClientRect(), p = n.parentElement.getBoundingClientRect(), dy = parseFloat(getComputedStyle(n).translate.split(' ')[1]) || 0;   // (hoogte van de hele kolom: het streepje zelf springt op en neer)
+        return [i, { l: fr.left + r.left * z, t: fr.top + (p.top + dy) * z, w: r.width * z, h: p.height * z }, z]; });
+    }
+    function subAt(x, y) {
+      let best = null;
+      for (const [i, r, z] of subRects()) {
+        const dx = Math.max(r.l - x, 0, x - r.l - r.w), dy = Math.max(r.t - y, 0, y - r.t - r.h), d = Math.hypot(dx, dy);
+        if (d <= 6 && (!best || d < best[1])) best = [i, d, z];   // (een paar pixels speling: de streepjes zijn smal)
+      }
+      return best;
+    }
+    function drawMark() {
+      const r = tid !== id && on && subRects().find(([i]) => i === tid)?.[1];
+      mark.hidden = !r; if (!r) return;
+      const hr = holder.getBoundingClientRect(), k = hr.width / b.w || 1;
+      Object.assign(mark.style, { left: (r.l - hr.left) / k + 'px', top: (r.t - hr.top) / k + 'px', width: r.w / k + 'px', height: r.h / k + 'px' });
     }
     function draw() { sc.render(crData(E.cat, E.v)); }
     // pb181b: een eenvoudige balk met alleen de belangrijkste dingen van dit soort onderdeel (zelfde waarden als Onderdelen rechts; Meer… = de rest daar).
@@ -11447,12 +11480,12 @@ function crStudio(E0, paint) {
     let barSync = null;
     function drawBar() {
       if (!on) { bar.hidden = true; return; }
-      if (!barSync) barSync = buildBar(LIVE_KEYS.filter(k => EL_KIND[def[2]].includes(k)));
+      if (!barSync) barSync = buildBar(LIVE_KEYS.filter(k => EL_KIND[tdef()[2]].includes(k)));
       barSync(); bar.hidden = false; place();
     }
     function buildBar(keys) {
       const syncs = [], idle = (n) => document.activeElement !== n;
-      const kids = [h('b', { class: 'stu-lb-t', text: def[1] })];
+      const def = tdef(), kids = [h('b', { class: 'stu-lb-t', text: def[1] })];
       for (const key of keys) {
         const [t, label, a, b, step, unit] = EL_P[key];
         if (t === 'bool') {
@@ -11484,7 +11517,7 @@ function crStudio(E0, paint) {
         }
       }
       kids.push(h('button', { class: 'ghost sm', type: 'button', text: 'Meer…', title: 'Alle instellingen van dit onderdeel (rechts bij Onderdelen)',
-        onclick: () => { if (E.elSel !== id) { E.elSel = id; fx?.draw(); } fxBox.querySelector('.cr-el')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }));
+        onclick: () => { if (E.elSel !== tid) { E.elSel = tid; fx?.draw(); } fxBox.querySelector('.cr-el')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }));
       bar.replaceChildren(...kids);
       return () => syncs.forEach(f => f());
     }
@@ -11501,10 +11534,33 @@ function crStudio(E0, paint) {
     function sel(v) {
       if (on === v) return;
       on = v; holder.classList.toggle('on', v);
-      if (v && E.elSel !== id) { E.elSel = id; fx?.draw(); }   // pb181: rechts bij Onderdelen staat dan hetzelfde onderdeel als in de balk
-      drawBar();
+      if (v && E.elSel !== tid) { E.elSel = tid; fx?.draw(); }   // pb181: rechts bij Onderdelen staat dan hetzelfde onderdeel als in de balk
+      drawMark(); drawBar();
     }
-    holder.addEventListener('pointerdown', (e) => { if (api.tool() !== 'obj') return; e.stopPropagation(); e.preventDefault(); sel(true); });
+    function pick(t) { if (t === tid) return; tid = t; barSync = null; if (on) { E.elSel = tid; fx?.draw(); } drawMark(); drawBar(); }
+    // pb181c: klik op een streepje = dat streepje (slepen verplaatst het); ergens anders in het vak = het hele onderdeel
+    let drag = null, dragRaf = 0;
+    holder.addEventListener('pointerdown', (e) => {
+      if (api.tool() !== 'obj') return;
+      e.stopPropagation(); e.preventDefault();
+      const hit = subs.length ? subAt(e.clientX, e.clientY) : null;
+      pick(hit ? hit[0] : id); sel(true);
+      if (!hit) return;
+      const s0 = cur();
+      drag = { sx: e.clientX, sy: e.clientY, x0: s0.x || 0, y0: s0.y || 0, z: hit[2], moved: false };
+      holder.setPointerCapture(e.pointerId);
+    });
+    holder.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      e.stopPropagation();
+      const c = (v) => Math.max(-1000, Math.min(1000, Math.round(v)));
+      const x = c(drag.x0 + (e.clientX - drag.sx) / drag.z), y = c(drag.y0 + (e.clientY - drag.sy) / drag.z);
+      if (!drag.moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 3) return;
+      drag.moved = true; drag.x = x; drag.y = y;
+      cancelAnimationFrame(dragRaf); dragRaf = requestAnimationFrame(() => setEl('x', drag?.x || undefined, { y: drag?.y }));
+    });
+    const dragEnd = () => { drag = null; };
+    holder.addEventListener('pointerup', dragEnd); holder.addEventListener('pointercancel', dragEnd);
     holder.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sel(!on); } });
     api.wrap.addEventListener('pointerdown', (e) => { if (!holder.contains(e.target)) sel(false); });
     lives[k] = { draw, place, tool: (t) => { if (t !== 'obj') sel(false); } };
