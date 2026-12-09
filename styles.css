@@ -4897,3 +4897,18 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .ssa-pick .inp { min-width: 0; flex: 1; }
 .ssa-pick input[type=number] { max-width: 90px; }
 @media (max-width: 640px) { .ssa-lv { grid-template-columns: 24px 1fr; } .ssa-lv > :last-child { grid-column: 2; } .ssa-lv-h { display: none; } }
+/* pb191: Profiel bewerken -> badges verbergen en de volgorde kiezen */
+.bd-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.bd-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); transition: opacity .15s, background .15s; }
+.bd-row.drag { opacity: .45; }
+.bd-row.off .bd-chip { opacity: .35; filter: grayscale(.8); }
+.bd-grip { color: var(--muted); font-size: 12px; letter-spacing: -2px; cursor: grab; user-select: none; }
+.bd-chip { flex: 1; min-width: 0; display: flex; }
+.bd-chip > * { max-width: 100%; white-space: nowrap; overflow: hidden; }
+.bd-acts { display: flex; gap: 2px; flex: none; }
+.bd-acts .icon-btn { width: 30px; height: 30px; }
+.bd-acts .icon-btn svg { width: 16px; height: 16px; }
+.bd-acts .icon-btn:disabled { opacity: .3; }
+.bd-eye.off { color: var(--muted); position: relative; }
+.bd-eye.off::after { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 2px; background: currentColor; transform: rotate(-35deg); border-radius: 2px; }
+@media (hover: none) { .bd-grip { display: none; } }

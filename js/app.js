@@ -702,6 +702,7 @@ function startListeners() {
   S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
     SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
     SPK.badge = s.exists() ? s.data().badge !== false : true;   // Sparks stap 16
+    SPK.seasonBadges = s.exists() ? s.data().seasonBadges !== false : true;   // pb191: season-badges op profielen
     renderTabs();
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     SPK.subs.forEach(f => f());
@@ -774,7 +775,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
@@ -5036,7 +5037,22 @@ const AUTO_BADGES = [
   { id: 'prime', auto: 'prime', name: 'Prime', description: 'Heeft Prime', color: '#b07cff', icon: 'diamond', order: 92 }
 ];
 const badgeDefs = () => [...BADGES, ...AUTO_BADGES.filter(d => !BADGES.some(b => b.id === d.id || b.auto === d.auto))];
-function badgeChips(uid, prof) {
+/* pb191: je kunt badges verbergen en de volgorde kiezen (Profiel bewerken). Bewaard in users.badgePrefs { order: [sleutel], hidden: [sleutel] }.
+   Sleutel = het id van de badge, of 'music' / 'streakr' / 'sparks' voor de drie automatische badges van muziek, Streakr en Sparks.
+   Admin -> Sparks > Algemeen kan alle season-badges (id 'season-...') voor iedereen verbergen: config/sparks.seasonBadges = false. */
+const badgePrefsOf = (prof) => {
+  const bp = prof?.badgePrefs && typeof prof.badgePrefs === 'object' ? prof.badgePrefs : {};
+  const ok = (a) => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 80) : [];
+  return { order: ok(bp.order), hidden: ok(bp.hidden) };
+};
+function badgeChips(uid, prof, all) {   // all = true: ook verborgen badges (alleen voor de editor), als [{ key, el }]
+  const items = badgeItems(uid, prof), pr = badgePrefsOf(prof);
+  const pos = (k) => { const i = pr.order.indexOf(k); return i < 0 ? 1e6 : i; };
+  const sorted = items.map((x, i) => ({ ...x, i })).sort((a, b) => pos(a.key) - pos(b.key) || a.i - b.i);
+  if (all) return sorted.map(x => ({ key: x.key, el: x.el, hidden: pr.hidden.includes(x.key) }));
+  return sorted.filter(x => !pr.hidden.includes(x.key)).map(x => x.el);
+}
+function badgeItems(uid, prof) {
   const out = [];
   const list = badgeDefs().map(badgeFix).sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99) || String(a.name).localeCompare(String(b.name)));
   for (const b of list) {
@@ -5049,19 +5065,20 @@ function badgeChips(uid, prof) {
       if (!t) continue;
       extra = dateFmt.format(t);
     } else if (!(Array.isArray(b.users) && b.users.includes(uid))) continue;
+    if (SPK.seasonBadges === false && String(b.id).startsWith('season-')) continue;   // pb191: Admin verbergt alle season-badges
     const color = HEX_RE.test(b.color) ? b.color : '#7c5cff';
     const ic = BADGE_ICONS.includes(b.icon)
       ? h('span', { class: 'bd-ic', html: I[b.icon] })
       : h('span', { class: 'bd-ic', text: String(b.icon || '★').slice(0, 4) });
-    out.push(h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
-      ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null));
+    out.push({ key: String(b.id), el: h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
+      ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null) });
   }
   const mus = LFM.badge(uid, prof);   // v0.36: muziekbadge (vanaf 1 nummer dat Infinitum registreerde); klikken toont uren en nummers
-  if (mus) out.push(mus);
+  if (mus) out.push({ key: 'music', el: mus });
   const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
-  if (stk) out.push(stk);
+  if (stk) out.push({ key: 'streakr', el: stk });
   const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
-  if (sb) out.push(sb);
+  if (sb) out.push({ key: 'sparks', el: sb });
   return out;
 }
 
@@ -5071,7 +5088,32 @@ function openProfileEditor() {
     avatar: safeImg(p.avatar), banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
     links: (p.links || []).filter(l => parseLink(l))
   };
-  const myBadges = badgeChips(uid, p);
+  const myBadges = badgeChips(uid, p, true);   // pb191: alle badges, ook verborgen, in jouw volgorde
+  const bdHidden = new Set(myBadges.filter(x => x.hidden).map(x => x.key));
+  const bdList = h('div', { class: 'bd-edit' });
+  const renderBadges = () => bdList.replaceChildren(...myBadges.map((x, i) => {
+    const hid = bdHidden.has(x.key), chip = x.el.cloneNode(true);
+    const mv = (dir) => { const j = i + dir; if (j < 0 || j >= myBadges.length) return; [myBadges[i], myBadges[j]] = [myBadges[j], myBadges[i]]; renderBadges(); bdList.children[j]?.querySelector(dir < 0 ? '.bd-up' : '.bd-down')?.focus(); };
+    return h('div', { class: 'bd-row' + (hid ? ' off' : ''), draggable: 'true', 'data-i': String(i) },
+      h('span', { class: 'bd-grip', 'aria-hidden': 'true', text: '⋮⋮' }),
+      h('span', { class: 'bd-chip', inert: '' }, chip),
+      h('span', { class: 'bd-acts' },
+        h('button', { class: 'icon-btn sm bd-up', type: 'button', html: I.up, title: 'Omhoog', 'aria-label': 'Omhoog', disabled: i === 0, onclick: () => mv(-1) }),
+        h('button', { class: 'icon-btn sm bd-down', type: 'button', html: I.down, title: 'Omlaag', 'aria-label': 'Omlaag', disabled: i === myBadges.length - 1, onclick: () => mv(1) }),
+        h('button', { class: 'icon-btn sm bd-eye' + (hid ? ' off' : ''), type: 'button', html: I.eye, title: hid ? 'Tonen' : 'Verbergen', 'aria-label': hid ? 'Tonen' : 'Verbergen', 'aria-pressed': String(hid),
+          onclick: () => { hid ? bdHidden.delete(x.key) : bdHidden.add(x.key); renderBadges(); } })));
+  }));
+  // slepen met de muis (op telefoon: de pijltjes)
+  let dragI = -1;
+  bdList.addEventListener('dragstart', e => { const r = e.target.closest?.('.bd-row'); if (!r) return; dragI = Number(r.dataset.i); r.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ''); } catch { } });
+  bdList.addEventListener('dragover', e => { if (dragI >= 0) e.preventDefault(); });
+  bdList.addEventListener('drop', e => {
+    e.preventDefault(); const r = e.target.closest?.('.bd-row'); if (!r || dragI < 0) return;
+    const to = Number(r.dataset.i); if (to !== dragI) { const [m] = myBadges.splice(dragI, 1); myBadges.splice(to, 0, m); }
+    dragI = -1; renderBadges();
+  });
+  bdList.addEventListener('dragend', () => { dragI = -1; bdList.querySelectorAll('.drag').forEach(x => x.classList.remove('drag')); });
+  renderBadges();
   const lockedUntil = (p.usernameChangedAt?.toMillis?.() || 0) + 7 * 864e5;
   const locked = lockedUntil > Date.now();
   const err = h('p', { class: 'err' });
@@ -5155,6 +5197,10 @@ function openProfileEditor() {
     try {
       const batch = writeBatch(db);
       const upd = { status: statusInp.value.trim().slice(0, 40), bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
+      if (BACKEND === 'pocketbase' && myBadges.length) {   // pb191: volgorde en verborgen badges (oude, al bewaarde sleutels van badges die je nu niet hebt blijven achteraan staan)
+        const keys = myBadges.map(x => x.key), old = badgePrefsOf(p);
+        upd.badgePrefs = { order: [...keys, ...old.order.filter(k => !keys.includes(k))].slice(0, 80), hidden: [...bdHidden, ...old.hidden.filter(k => !keys.includes(k))].slice(0, 80) };
+      }
       if (rename) {
         const oldL = p.usernameLower || name.toLowerCase(), lower = newName.toLowerCase();
         if (lower !== oldL) {
@@ -5182,7 +5228,9 @@ function openProfileEditor() {
       swatches, rmBanner),
     plus ? null : h('p', { class: 'hint pf-plus' }, 'Met Infinitum+ gebruik je ook een afbeelding als banner. ',
       h('button', { class: 'linkish', type: 'button', text: 'Bekijk Infinitum+', onclick: () => openPlans() })),
-    myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, myBadges)) : null,
+    myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }),
+      BACKEND === 'pocketbase' ? h('p', { class: 'sub', text: 'Sleep of gebruik de pijltjes voor de volgorde. Met het oogje verberg je een badge op je profiel; je houdt hem gewoon.' }) : null,
+      BACKEND === 'pocketbase' ? bdList : h('div', { class: 'chips' }, myBadges.map(x => x.el))) : null,
     LFM.profileBlock(uid, p),
     h('label', { class: 'lbl', text: 'Gebruikersnaam' }), nameInp, nameNote,
     h('label', { class: 'lbl', text: 'Status' }), statusInp,
@@ -8210,7 +8258,7 @@ function buildMapAdmin() {
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
    Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
    Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
-const SPK = { last: 0, modOnly: true, badge: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
+const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
@@ -8222,7 +8270,10 @@ function buildSparksAdmin() {
     if (saving) return;
     saving = true; paint();
     try {
-      await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
+      if ('seasonBadges' in patch) {   // pb191: rechtstreeks naar de server (die bewaart de andere schakelaars zoals ze waren)
+        const r = await pbCall('/api/sparks-config', { seasonBadges: patch.seasonBadges });
+        SPK.seasonBadges = r?.data ? r.data.seasonBadges !== false : patch.seasonBadges; SPK.subs.forEach(f => f());
+      } else await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
       toast(msg);
     } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
     saving = false; paint();
@@ -8235,6 +8286,9 @@ function buildSparksAdmin() {
     const cb2 = h('input', { type: 'checkbox' });   // Sparks stap 16
     cb2.checked = badge; cb2.disabled = saving;
     cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
+    const cb3 = h('input', { type: 'checkbox' });   // pb191
+    cb3.checked = SPK.seasonBadges !== false; cb3.disabled = saving;
+    cb3.addEventListener('change', () => save({ seasonBadges: cb3.checked }, cb3.checked ? 'Season-badges staan weer op profielen.' : 'Season-badges zijn nu bij iedereen verborgen.'));
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
       h('label', { class: 'tog' },
@@ -8244,7 +8298,11 @@ function buildSparksAdmin() {
       h('label', { class: 'tog' },
         h('span', { class: 'tog-text' },
           h('b', { text: 'Sparks-badge op profielen tonen' }),
-          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')));
+          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')),
+      h('label', { class: 'tog' },
+        h('span', { class: 'tog-text' },
+          h('b', { text: 'Season-badges op profielen tonen' }),
+          h('small', { text: SPK.seasonBadges !== false ? 'Aan: wie een season-badge haalde, ziet die op zijn profiel (tenzij hij hem zelf verbergt).' : 'Uit: season-badges staan bij niemand op het profiel; iedereen houdt ze wel en ze komen terug als je dit weer aanzet.' })), cb3, h('i')));
   };
   SPK.subs.add(paint);
   paint();
@@ -8856,7 +8914,7 @@ function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = [];
   // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
   const PARTS = [
-    ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks-badge op profielen staat.', buildSparksAdmin],
+    ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks- en season-badges op profielen staan.', buildSparksAdmin],
     ['quests', 'Quests', I.quests, 'Opdrachten waarmee iedereen Sparks verdient.', buildSparksQuestsAdmin],
     ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
     ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
