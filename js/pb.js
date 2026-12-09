@@ -288,6 +288,7 @@ export function createPB(env) {
   /* ================= realtime (SSE) ================= */
   const RT = {
     es: null, cid: '', topics: new Map(), reconnect: new Set(), inflight: false, dirty: false, timer: null, retryT: null, failN: 0, late: false, revived: false, waiters: [],
+    seen: 0, opened: 0, deadT: null, backN: 0,   // v2.2.1 pb182: wanneer we voor het laatst iets hoorden, en het opnieuw verbinden na een dode verbinding
     sub(topic, fn) {
       let set = this.topics.get(topic);
       if (!set) { set = new Set(); this.topics.set(topic, set); if (this.es) this.listen(topic); }
@@ -297,9 +298,14 @@ export function createPB(env) {
     },
     open() {
       if (!ES || this.es) return;
-      this.es = new ES(BASE + '/api/realtime');
+      const es = this.es = new ES(BASE + '/api/realtime');
+      this.opened = this.seen = now();
+      // v2.2.1 pb182: kreeg de browser een fout terug (PocketBase even weg, herstart, proxy), dan stopt EventSource voorgoed (readyState 2) en kwamen er
+      // nooit meer berichten of online-statussen binnen tot je de pagina herlaadde. Nu: zelf opnieuw verbinden, steeds iets later (1 s tot 30 s).
+      if (es.addEventListener) es.addEventListener('error', () => { if (es === this.es && es.readyState === 2) this.later(); });
       this.es.addEventListener('PB_CONNECT', (ev) => {
         let id = ''; try { id = JSON.parse(ev.data).clientId || ''; } catch (_) {}
+        this.seen = now(); this.backN = 0;
         const again = !!this.cid || this.revived; this.revived = false; this.cid = id; this.failN = 0; this.pushSubs();
         if (again) this.settled().then(() => { for (const f of this.reconnect) { try { f(); } catch (_) {} } });   // pas opnieuw laden als de abonnementen weer actief zijn
       });
@@ -307,6 +313,7 @@ export function createPB(env) {
     },
     listen(topic) {
       this.es.addEventListener(topic, (ev) => {
+        this.seen = now();
         let d = null; try { d = JSON.parse(ev.data); } catch (_) { return; }
         const set = this.topics.get(topic); if (set && d) for (const f of [...set]) { try { f(d); } catch (e) { console.error(e); } }
       });
@@ -331,7 +338,8 @@ export function createPB(env) {
         if (cid !== this.cid) { this.pushSubs(); return; }   // ondertussen opnieuw verbonden: met het nieuwe id opnieuw beginnen
         if (!ok) {
           this.failN++; this.late = true;
-          if (this.failN <= 8 && !this.timer) { this.retryT = setTimeout(() => { this.retryT = null; this.flush(); }, Math.min(8000, 400 * this.failN * this.failN)); }
+          if (this.failN <= 3 && !this.timer) { this.retryT = setTimeout(() => { this.retryT = null; this.flush(); }, Math.min(8000, 400 * this.failN * this.failN)); }
+          else if (!this.timer) this.later();   // pb182: blijft het mislukken (de server kent deze verbinding niet meer), dan een nieuwe verbinding in plaats van opgeven
           if (!this.retryT) this.release();
           return;
         }
@@ -350,8 +358,18 @@ export function createPB(env) {
       });
     },
     // de verbinding kan stil dood zijn gegaan (telefoon op de achtergrond, wifi weg): opnieuw verbinden en alles bijwerken
-    revive() { if (!this.es) return; try { this.es.close(); } catch (_) {} this.es = null; this.cid = ''; this.revived = true; this.open(); },
-    close() { if (this.es) { try { this.es.close(); } catch (_) {} } this.es = null; this.cid = ''; if (this.retryT) { clearTimeout(this.retryT); this.retryT = null; } },
+    revive() { if (!this.es) return; if (this.deadT) { clearTimeout(this.deadT); this.deadT = null; } try { this.es.close(); } catch (_) {} this.es = null; this.cid = ''; this.revived = true; this.open(); },
+    // pb182: opnieuw verbinden na een korte pauze (1, 2, 4 ... hoogstens 30 seconden), zodat een server die even weg is niet overspoeld wordt
+    later() { if (this.deadT || !this.es) return; const ms = Math.min(30000, 1000 * 2 ** Math.min(5, this.backN++)); this.deadT = setTimeout(() => { this.deadT = null; this.revive(); }, ms); },
+    // pb182: de wachter (elke 30 s, alleen als de pagina zichtbaar is). PocketBase verbreekt een stille verbinding na 5 minuten zelf, waarna de browser
+    // opnieuw verbindt (en wij weer PB_CONNECT horen). Horen we 6,5 minuut niets, of kwam er na het verbinden nooit een PB_CONNECT, dan is de verbinding
+    // ongemerkt dood (wifi gewisseld, laptop dicht geweest): dan zelf opnieuw verbinden en alles bijwerken.
+    watch() {
+      if (!this.es || this.deadT || (typeof document !== 'undefined' && document.hidden)) return;
+      const t = now();
+      if (this.es.readyState === 2 || t - this.seen > 390000 || (!this.cid && t - this.opened > 20000)) this.revive();
+    },
+    close() { if (this.es) { try { this.es.close(); } catch (_) {} } this.es = null; this.cid = ''; if (this.retryT) { clearTimeout(this.retryT); this.retryT = null; } if (this.deadT) { clearTimeout(this.deadT); this.deadT = null; } },
   };
   if (typeof document !== 'undefined' && document.addEventListener && typeof addEventListener === 'function') {
     let hiddenAt = 0;
@@ -360,6 +378,7 @@ export function createPB(env) {
       else { const was = hiddenAt; hiddenAt = 0; if (was && Date.now() - was > 20000) RT.revive(); }
     });
     addEventListener('online', () => RT.revive());
+    const w = setInterval(() => RT.watch(), 30000); if (w && w.unref) w.unref();   // pb182
   }
 
   // alle luisteraars per collectie, zodat een eigen wijziging meteen zichtbaar is (zonder op de server te wachten)
