@@ -8339,6 +8339,7 @@ function buildQuests() {
       ...evs.map(v => qstEvent(v, now)),
       inv ? (inv.update(d), inv.el) : null,
       !d.quests.length ? h('p', { class: 'hint', text: 'Er zijn nu geen quests. Kom later nog eens kijken.' }) : null,
+      d.next && d.next.at > now ? h('p', { class: 'hint qst-next', text: '✦ Over ' + qstLeft(d.next.at - now) + ' ' + (d.next.n === 1 ? 'komt er een nieuwe quest' : 'komen er ' + d.next.n + ' nieuwe quests') + ' bij (' + new Date(d.next.at).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + ').' }) : null,   // pb189: het maandpakket komt per week
       evQ.length ? h('h3', { class: 'qst-h', text: 'Event-quests' + (new Set(evQ.map(q => q.event)).size === 1 ? ': ' + evName(evQ[0].event) : '') }) : null,
       evQ.length ? h('div', { class: 'qst-list' }, ...evQ.map(card)) : null,
       evQ.length && todo.length ? h('h3', { class: 'qst-h', text: 'Quests' }) : null,
@@ -8446,7 +8447,10 @@ const spaNote = (err) => h('p', { class: 'hint', text: spaPb() ? (err || 'Laden�
 const spaMonthName = (m) => { const [y, mo] = String(m).split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); };
 const spaMonthAdd = (m, n) => { const [y, mo] = String(m).split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const spaThisMonth = () => SPA.data?.month || new Date().toISOString().slice(0, 7);
-const spaWhenQ = (q) => q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : '';
+// pb189: weken in de maand (week 1 vanaf de 1e, 2 vanaf de 8e, 3 vanaf de 15e, 4 vanaf de 22e); 0 = de hele maand
+const SPA_WEEK_DAY = [1, 1, 8, 15, 22];
+const spaWeekName = (w) => w ? 'Week ' + w + ' (vanaf de ' + SPA_WEEK_DAY[w] + 'e)' : 'Hele maand';
+const spaWhenQ = (q) => { const b = q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : ''; return b && q.week ? b + ' · ' + spaWeekName(q.week).toLowerCase() : b; };
 const spaInMonth = (q, m) => !q.event && (q.monthly ? (!q.month || q.month <= m) : q.month === m);
 // pb186: één knop met drie puntjes in plaats van een rij knoppen op een kaartje
 const cardMenu = (label, items) => h('button', { class: 'icon-btn card-more', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + label,
@@ -8458,13 +8462,17 @@ function spaConfirm(title, text, yes, onYes) {
       h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); onYes(); }, text: yes })));
 }
 // maand + elke maand: dezelfde twee velden in het questformulier, het presetvenster en de maandplanner
-function spaWhenFields(month, monthly) {
+function spaWhenFields(month, monthly, week) {
   const m = h('input', { class: 'inp', type: 'month', 'aria-label': 'Maand (leeg = altijd)' }); m.value = month || '';
   const ev = h('input', { type: 'checkbox' }); ev.checked = !!monthly;
+  const wk = h('select', { class: 'inp', 'aria-label': 'Week' }, ...[0, 1, 2, 3, 4].map(w => h('option', { value: String(w), text: spaWeekName(w) }))); wk.value = String(week || 0);   // pb189
+  const sync = () => { wk.disabled = !ev.checked && !/^\d{4}-\d{2}$/.test(m.value); };
+  m.addEventListener('input', sync); ev.addEventListener('change', sync); sync();
   const el = h('div', { class: 'spa-when' },
-    h('div', { class: 'spa-row' }, spaField('Maand (leeg = altijd)', m)),
-    h('label', { class: 'up-check rs-opt' }, ev, h('span', { class: 'item-text' }, h('b', { text: 'Elke maand opnieuw' }), h('small', { text: 'Iedereen kan hem elke maand weer halen. Met een maand erbij: vanaf die maand.' }))));
-  return { el, get: () => ({ month: /^\d{4}-\d{2}$/.test(m.value) ? m.value : '', monthly: ev.checked }) };
+    h('div', { class: 'spa-row' }, spaField('Maand (leeg = altijd)', m), spaField('Komt erbij in', wk)),
+    h('label', { class: 'up-check rs-opt' }, ev, h('span', { class: 'item-text' }, h('b', { text: 'Elke maand opnieuw' }), h('small', { text: 'Iedereen kan hem elke maand weer halen. Met een maand erbij: vanaf die maand.' }))),
+    h('small', { class: 'hint', text: 'Met een week komt de quest pas vanaf die week in de maand erbij en loopt hij tot het eind van de maand. Alleen met een maand of elke maand.' }));
+  return { el, get: () => { const month = /^\d{4}-\d{2}$/.test(m.value) ? m.value : '', monthly = ev.checked; return { month, monthly, week: month || monthly ? Number(wk.value) : 0 }; } };
 }
 
 // formulier voor een nieuwe (q = null) of bestaande quest; evId = het event waar een nieuwe extra quest bij hoort ('' = gewone quest)
@@ -8478,9 +8486,9 @@ function spaQuestForm(q, evId) {
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
   type.addEventListener('change', onType); onType();
   const on = h('input', { type: 'checkbox' }); on.checked = q ? !!q.active : !!SPA.newMonth;
-  const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly);   // pb185 (extra quests van een event lopen met het event mee)
+  const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly, q ? q.week : SPA.newWeek);   // pb185 (extra quests van een event lopen met het event mee)
   const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.newMonth = ''; SPA.paint?.(); } });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.paint?.(); } });
   go.onclick = async () => {
     const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
     if (!t) { toast('Geef de quest een titel.'); return; }
@@ -8488,7 +8496,7 @@ function spaQuestForm(q, evId) {
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
     go.disabled = cancel.disabled = true;
     const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
-      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; });
+      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; });
     if (!ok) go.disabled = cancel.disabled = false;
   };
   return h('div', { class: 'panel spa-form' },
@@ -8499,12 +8507,21 @@ function spaQuestForm(q, evId) {
     h('div', { class: 'intro-acts' }, go, cancel));
 }
 
+// pb189: kiezen in welke week van de maand een quest erbij komt
+function spaWeekPick(q) {
+  openDialog(h('h3', { text: '“' + q.title + '” verplaatsen' }),
+    h('p', { class: 'cl-d', text: 'In welke week van de maand komt deze quest erbij? Hij loopt daarna tot het eind van de maand.' + (q.type === 'streak' && q.target > 7 ? ' Let op: een streak van ' + q.target + ' dagen is in een latere week misschien niet meer te halen.' : '') }),
+    h('div', { class: 'spa-weeks' }, ...[0, 1, 2, 3, 4].map(w => h('button', { class: (w === (q.week || 0) ? 'glow' : 'ghost') + ' sm', type: 'button', text: spaWeekName(w),
+      onclick: async () => { closeDialog(); if (w !== (q.week || 0)) await spaSave({ action: 'quest-week', id: q.id, week: w }, 'Staat nu in: ' + spaWeekName(w).toLowerCase() + '.'); } }))),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+}
 function spaQuestCard(q) {
   if (SPA.edit === q.id) return spaQuestForm(q, q.event);
   const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
   const menu = cardMenu(q.title, [
     { icon: q.active ? I.x : I.check, label: q.active ? 'Zet uit' : 'Zet aan', run: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') },
     { icon: I.pencil, label: 'Bewerken', run: () => { SPA.edit = q.id; SPA.paint?.(); } },
+    !q.event && (q.month || q.monthly) ? { icon: I.calendar, label: 'Andere week', run: () => spaWeekPick(q) } : null,   // pb189
     { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
       spaConfirm('Quest verwijderen?', `“${q.title}” gaat weg. Al verdiende Sparks blijven bij de gebruikers staan.`, 'Verwijderen', () => spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.')) }]);
   const when = spaWhenQ(q);
@@ -8607,8 +8624,14 @@ function buildSparksQuestsAdmin() {
       body = [nav,
         h('p', { class: 'hint', text: 'Quests die in ' + spaMonthName(month) + ' meedoen: die alleen in deze maand staan, en die elke maand terugkomen. Daarnaast ' + (always === 1 ? 'staat er 1 quest' : 'staan er ' + always + ' quests') + ' altijd aan (zie Alle quests).' }),
         SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' },
-          h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest in ' + spaMonthName(month).split(' ')[0], onclick: () => { SPA.edit = 'new'; SPA.newMonth = month; paint(); } })),
-        inM.length ? h('div', { class: 'qst-list' }, ...inM.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er staat nog niets ingepland in deze maand.' }),
+          h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest in ' + spaMonthName(month).split(' ')[0], onclick: () => { SPA.edit = 'new'; SPA.newMonth = month; SPA.newWeek = 0; paint(); } }),
+          qs.some(q => q.monthly) ? h('button', { class: 'ghost sm', type: 'button', text: 'Verdeel over de weken', title: 'Verdeel alle quests die elke maand terugkomen over de 4 weken',
+            onclick: () => spaConfirm('Verdelen over de weken?', 'Alle quests die elke maand terugkomen, worden eerlijk verdeeld over week 1 tot 4 (elke week ongeveer evenveel Sparks). Lange streaks blijven vooraan. Daarna kun je per quest nog een andere week kiezen.', 'Verdelen', () => spaSave({ action: 'spread' }, 'Verdeeld over de weken.')) }) : null),
+        // pb189: per week: wat de hele maand meedoet, en wat er in week 1 tot 4 bijkomt
+        ...(inM.length ? [0, 1, 2, 3, 4].flatMap(w => { const l = inM.filter(q => (q.week || 0) === w); if (!l.length) return [];
+          const sum = l.filter(q => q.active).reduce((a, q) => a + q.reward, 0);
+          return [h('h4', { class: 'qst-h spa-wk-h' }, h('span', { text: spaWeekName(w) }), h('small', { text: (l.length === 1 ? '1 quest' : l.length + ' quests') + ' · ' + spaSparks(sum) })), h('div', { class: 'qst-list' }, ...l.map(spaQuestCard))]; })
+          : [h('p', { class: 'hint', text: 'Er staat nog niets ingepland in deze maand.' })]),
         presets.length ? h('h4', { class: 'qst-h', text: 'Kant-en-klaar inplannen in ' + spaMonthName(month).split(' ')[0] }) : null,
         presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, month))) : null];
     } else if (view === 'presets') {
@@ -8617,7 +8640,7 @@ function buildSparksQuestsAdmin() {
         spaEconomy(presets, qs),
         SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' },
           h('button', { class: 'glow sm', type: 'button', text: packN ? 'Maandpakket inplannen (' + packN + ')' : 'Maandpakket staat al aan', disabled: !packN, title: 'Zet alle quests van het maandpakket aan; ze komen elke maand terug',
-            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en staan meteen aan. Ze komen elke maand terug, zodat iedereen ze elke maand opnieuw kan halen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, '', () => { const d = SPA.data || {}, f = d.failed || [];   // pb188: zeggen wat er wel en niet lukte
+            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en komen elke maand terug. Ze komen in stukjes: verdeeld over de 4 weken van de maand (de 1e, 8e, 15e en 22e komen er nieuwe bij). In de Maandplanner kun je per quest een andere week kiezen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, '', () => { const d = SPA.data || {}, f = d.failed || [];   // pb188: zeggen wat er wel en niet lukte
               toast(f.length ? (d.made ? d.made + (d.made === 1 ? ' quest staat' : ' quests staan') + ' aan. ' : '') + 'Niet gelukt: ' + f.join(', ') + '.' : 'Maandpakket staat aan.'); })) }),
           h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
         presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, ''))) : h('p', { class: 'hint', text: 'Er zijn geen kant-en-klare quests.' })];
