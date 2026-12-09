@@ -2602,6 +2602,54 @@ document.addEventListener('contextmenu', e => {
   document.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('touchcancel', cancel, { passive: true });
 }
+// v2.2.2: telefoon: een bericht naar links vegen = erop reageren (zoals WhatsApp). Het bericht schuift mee en rechts verschijnt het pijltje;
+// ver genoeg (SWIPE_AT) en loslaten = reageren. Alleen een duidelijk horizontale beweging telt, verticaal scrollen blijft gewoon werken.
+{
+  const SWIPE_AT = 60, SWIPE_MAX = 90;
+  let sw = null;   // { el, x, y, on: true als het een veeg is, dx, ic, hit }
+  const reset = () => {
+    if (!sw) return;
+    const { el, ic } = sw; sw = null;
+    el.style.transition = 'transform .18s ease'; el.style.transform = '';
+    setTimeout(() => { el.style.transition = ''; ic?.remove(); el.classList.remove('swiping'); }, 190);
+  };
+  document.addEventListener('touchstart', e => {
+    if (sw) reset();
+    const el = e.target.closest?.('#msgList .msg');
+    if (!el || !S.chat || e.touches.length !== 1 || !el.dataset.mid || $('#msgInput')?.disabled) return;
+    if (e.target.closest('input, textarea, video, iframe, canvas, .fa-bar, .leaflet-container, .emb-scroll')) return;
+    const p = e.touches[0];
+    if (p.clientX > innerWidth - 16) return;   // rand van het scherm: terug-gebaar van de telefoon
+    sw = { el, x: p.clientX, y: p.clientY, on: false, dx: 0, ic: null, hit: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const p = e.touches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y;
+    if (!sw.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // verticaal: gewoon scrollen
+      if (dx > -14 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      sw.on = true;   // vanaf hier volgt het bericht je vinger
+      sw.el.classList.add('swiping');
+      sw.ic = h('span', { class: 'swipe-rep', html: I.reply, 'aria-hidden': 'true' }); sw.el.append(sw.ic);
+    }
+    if (e.cancelable) e.preventDefault();   // niet tegelijk scrollen
+    const d = Math.max(-SWIPE_MAX, Math.min(0, dx));
+    sw.dx = d; sw.el.style.transform = `translateX(${d}px)`;
+    const k = Math.min(1, -d / SWIPE_AT);
+    sw.ic.style.opacity = String(k); sw.ic.style.transform = `translateY(-50%) scale(${0.6 + 0.4 * k})`;
+    const hit = -d >= SWIPE_AT;
+    if (hit && !sw.hit) navigator.vibrate?.(10);
+    sw.hit = hit; sw.ic.classList.toggle('hit', hit);
+  }, { passive: false });
+  const end = () => {
+    if (!sw) return;
+    const { el, on, hit } = sw;
+    if (on && hit) { const m = S.chat?.byId?.[el.dataset.mid]; if (m) startReply(m); }
+    reset();
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
+}
 
 async function copyText(t) {
   const text = String(t ?? '');

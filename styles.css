@@ -4938,3 +4938,11 @@ button.badge.ssn-badge:focus-visible { outline: 2px solid var(--c); outline-offs
 .qst-ssn-go { flex: none; }
 @media (max-width: 560px) { .qst-ssn { flex-wrap: wrap; } .qst-ssn-go { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .nav-live i { animation: none; } }
+
+/* v2.2.2: telefoon: bericht naar links vegen om te reageren */
+.msg .swipe-rep { position: absolute; right: -40px; top: 50%; transform: translateY(-50%) scale(.6); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,.1); color: var(--text); opacity: 0; pointer-events: none; transition: background .15s; }
+.msg .swipe-rep svg { width: 16px; height: 16px; }
+.msg .swipe-rep.hit { background: var(--p); color: #fff; }
+.msg.swiping { will-change: transform; }
+@media (hover: none) { .msgs { overflow-x: hidden; } }
