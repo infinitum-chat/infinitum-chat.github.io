@@ -8444,6 +8444,9 @@ const spaMonthAdd = (m, n) => { const [y, mo] = String(m).split('-').map(Number)
 const spaThisMonth = () => SPA.data?.month || new Date().toISOString().slice(0, 7);
 const spaWhenQ = (q) => q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : '';
 const spaInMonth = (q, m) => !q.event && (q.monthly ? (!q.month || q.month <= m) : q.month === m);
+// pb186: één knop met drie puntjes in plaats van een rij knoppen op een kaartje
+const cardMenu = (label, items) => h('button', { class: 'icon-btn card-more', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + label,
+  onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openCtx(r.right - 210 * ZM.z, r.bottom + 6, items.filter(Boolean)); } });
 function spaConfirm(title, text, yes, onYes) {
   openDialog(h('h3', { text: title }), h('p', { class: 'cl-d', text }),
     h('div', { class: 'dlg-actions' },
@@ -8495,19 +8498,18 @@ function spaQuestForm(q, evId) {
 function spaQuestCard(q) {
   if (SPA.edit === q.id) return spaQuestForm(q, q.event);
   const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
-  const tog = h('button', { class: 'ghost sm', type: 'button', text: q.active ? 'Zet uit' : 'Zet aan',
-    onclick: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') });
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.edit = q.id; SPA.paint?.(); } });
-  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () =>
-    spaConfirm('Quest verwijderen?', `“${q.title}” gaat weg. Al verdiende Sparks blijven bij de gebruikers staan.`, 'Verwijderen', () => spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.')) });
+  const menu = cardMenu(q.title, [
+    { icon: q.active ? I.x : I.check, label: q.active ? 'Zet uit' : 'Zet aan', run: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') },
+    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.edit = q.id; SPA.paint?.(); } },
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Quest verwijderen?', `“${q.title}” gaat weg. Al verdiende Sparks blijven bij de gebruikers staan.`, 'Verwijderen', () => spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.')) }]);
   const when = spaWhenQ(q);
   return h('div', { class: 'panel spa-card' + (q.active ? '' : ' off') },
-    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' }), menu)),
     h('b', { class: 'qst-t', text: q.title }),
     when ? h('small', { class: 'qst-when', text: when }) : null,
     q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })),
-    h('div', { class: 'cl-act' }, tog, edit, del));
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })));
 }
 
 /* pb185: kant-en-klare quests (op de server, collectie questPresets): gebruiken (altijd, in een maand of elke maand), bewerken, verwijderen, nieuwe maken */
@@ -8518,6 +8520,7 @@ function spaPresetForm(p) {
   const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = p ? String(p.target) : '';
   const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = p ? String(p.reward) : '';
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; }; type.addEventListener('change', onType); onType();
+  const mon = h('input', { type: 'checkbox' }); mon.checked = !!p?.monthly;
   const go = h('button', { class: 'glow sm', type: 'button', text: p ? 'Opslaan' : 'Toevoegen' });
   const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.pEdit = null; SPA.paint?.(); } });
   go.onclick = async () => {
@@ -8526,15 +8529,34 @@ function spaPresetForm(p) {
     if (!Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
     go.disabled = true;
-    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r }, p ? 'Opgeslagen.' : 'Kant-en-klare quest toegevoegd.', () => { SPA.pEdit = null; })) go.disabled = false;
+    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, monthly: mon.checked }, p ? 'Opgeslagen.' : 'Kant-en-klare quest toegevoegd.', () => { SPA.pEdit = null; })) go.disabled = false;
   };
   return h('div', { class: 'panel spa-form' }, spaField('Titel', title), spaField('Omschrijving', desc),
     h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    h('label', { class: 'up-check rs-opt' }, mon, h('span', { class: 'item-text' }, h('b', { text: 'Hoort bij het maandpakket' }), h('small', { text: 'Gaat mee met “Maandpakket inplannen” en komt dan elke maand terug.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
+}
+/* pb186: hoe de Sparks rondgaan. Het maandpakket (presets met "maandpakket") komt elke maand terug; zo verdient iemand die gewoon actief is
+   genoeg om Plus te betalen of items te kopen. Plus 600 en Prime 1500 per maand zijn de standaardprijzen (Admin -> Sparks > Plus & Prime). */
+function spaEconomy(presets, quests) {
+  const pack = presets.filter(p => p.monthly), sum = pack.reduce((a, p) => a + p.reward, 0);
+  const live = quests.filter(q => q.monthly && q.active && !q.event).reduce((a, q) => a + q.reward, 0);
+  const row = (a, b) => h('div', { class: 'spa-eco-r' }, h('span', { text: a }), h('b', { text: b }));
+  return h('div', { class: 'panel spa-eco' },
+    h('b', { class: 'qst-t', text: 'Hoe de Sparks rondgaan' }),
+    h('p', { class: 'cl-d', text: 'Het maandpakket komt elke maand terug. Wie gewoon actief is, haalt zo genoeg om Plus te betalen of items te kopen; voor Prime of de duurste items moet je fanatiek zijn of sparen.' }),
+    h('div', { class: 'spa-eco-g' },
+      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Verdienen per maand' }),
+        row('Af en toe (makkelijke quests)', '≈ ✦ 240'), row('Gewoon actief (+ normale quests)', '≈ ✦ 600'), row('Fanatiek (alles)', '≈ ✦ ' + nlNum(sum || 1070)),
+        row('Uitgenodigde vriend', 'per vriend (Uitnodigen)'), row('Event met dubbele Sparks', '2x zoveel')),
+      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Uitgeven (standaardprijzen)' }),
+        row('Infinitum+ per maand', '✦ 600 (jaar: ~432/mnd)'), row('Prime per maand', '✦ 1.500 (jaar: ~1.080/mnd)'),
+        row('Common / Uncommon', '✦ 25–80 · een paar dagen'), row('Rare / Epic', '✦ 120–250 · 1–2 weken'), row('Mythic / Legendary', '✦ 450–800 · 1 maand'), row('Sparkling', '✦ 1.500 · 2–3 maanden'))),
+    h('p', { class: 'hint', text: 'Maandpakket: ' + pack.length + ' quests, samen ✦ ' + nlNum(sum) + ' per maand. Nu aan als maandquest: ✦ ' + nlNum(live) + '. Tip: zet de streak-hersteller (Shop) op ongeveer ✦ 150–200, dan kan ook iemand die af en toe online is er een kopen.' }));
 }
 // venster: een kant-en-klare quest inplannen (month = de maand die al gekozen is in de maandplanner)
 function spaPresetUse(p, month) {
-  const w = spaWhenFields(month || '', false);
+  const w = spaWhenFields(month || '', !month && !!p.monthly);   // pb186: presets uit het maandpakket staan standaard op elke maand
   const go = h('button', { class: 'glow', type: 'button', text: 'Inplannen', onclick: async () => {
     go.disabled = true; const v = w.get();
     if (await spaSave({ action: 'preset-use', id: p.id, ...v }, v.monthly ? 'Quest komt nu elke maand terug.' : v.month ? 'Quest ingepland in ' + spaMonthName(v.month) + '.' : 'Quest staat nu aan.')) closeDialog(); else go.disabled = false;
@@ -8548,15 +8570,16 @@ function spaPresetCard(p, month) {
   if (SPA.pEdit === p.id) return spaPresetForm(p);
   const t = QST_TYPES[p.type] || { label: p.type, unit: '' };
   return h('div', { class: 'panel spa-card' },
-    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, p.monthly ? h('span', { class: 'lg-chip', title: 'Hoort bij het maandpakket', text: 'Maand' }) : null,
+      month ? null : cardMenu(p.title, [
+        { icon: I.pencil, label: 'Bewerken', run: () => { SPA.pEdit = p.id; SPA.paint?.(); } },
+        { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+          spaConfirm('Kant-en-klare quest verwijderen?', `“${p.title}” gaat uit de lijst. Quests die je er al mee maakte blijven bestaan.`, 'Verwijderen', () => spaSave({ action: 'preset-delete', id: p.id }, 'Verwijderd.')) }]))),
     h('b', { class: 'qst-t', text: p.title }),
     p.description ? h('p', { class: 'cl-d', text: p.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + t.unit })),
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
     h('div', { class: 'cl-act' },
-      h('button', { class: 'glow sm', type: 'button', text: month ? 'In ' + spaMonthName(month).split(' ')[0] : 'Inplannen', onclick: () => spaPresetUse(p, month) }),
-      month ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.pEdit = p.id; SPA.paint?.(); } }),
-      month ? null : h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () =>
-        spaConfirm('Kant-en-klare quest verwijderen?', `“${p.title}” gaat uit de lijst. Quests die je er al mee maakte blijven bestaan.`, 'Verwijderen', () => spaSave({ action: 'preset-delete', id: p.id }, 'Verwijderd.')) })));
+      h('button', { class: 'glow sm', type: 'button', text: month ? 'In ' + spaMonthName(month).split(' ')[0] : 'Inplannen', onclick: () => spaPresetUse(p, month) })));
 }
 
 function buildSparksQuestsAdmin() {
@@ -8585,8 +8608,13 @@ function buildSparksQuestsAdmin() {
         presets.length ? h('h4', { class: 'qst-h', text: 'Kant-en-klaar inplannen in ' + spaMonthName(month).split(' ')[0] }) : null,
         presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, month))) : null];
     } else if (view === 'presets') {
+      const packN = presets.filter(p => p.monthly && !qs.some(q => q.monthly && q.title === p.title)).length;
       body = [h('p', { class: 'hint', text: 'Klaar gemaakte quests. Met Inplannen maak je er een echte quest van: altijd, in één maand of elke maand opnieuw. Deze lijst staat op de server; je kunt hem aanpassen.' }),
-        SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
+        spaEconomy(presets, qs),
+        SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' },
+          h('button', { class: 'glow sm', type: 'button', text: packN ? 'Maandpakket inplannen (' + packN + ')' : 'Maandpakket staat al aan', disabled: !packN, title: 'Zet alle quests van het maandpakket aan; ze komen elke maand terug',
+            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en staan meteen aan. Ze komen elke maand terug, zodat iedereen ze elke maand opnieuw kan halen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, 'Maandpakket staat aan.')) }),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
         presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, ''))) : h('p', { class: 'hint', text: 'Er zijn geen kant-en-klare quests.' })];
     } else {
       body = [h('p', { class: 'hint', text: 'Quests zijn voor iedereen hetzelfde. Een nieuwe quest staat standaard uit: zet hem aan als hij klaar is. Verwijder je een quest, dan blijven al verdiende Sparks bij de gebruikers staan.' }),
@@ -8627,19 +8655,19 @@ function spaEventCard(ev, quests) {
   if (SPA.evEdit === ev.id) return spaEventForm(ev);
   const now = Date.now(), st = now < ev.start ? ['Gepland', 'warn'] : now < ev.end ? ['Bezig', 'ok'] : ['Afgelopen', ''];
   const extra = ev.bonus === 'extra_quests';
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.evEdit = ev.id; SPA.paint?.(); } });
-  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () =>
-    spaConfirm('Event verwijderen?', `“${ev.name}” gaat weg.` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.', 'Verwijderen', () => spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.')) });
+  const menu = cardMenu(ev.name, [
+    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.evEdit = ev.id; SPA.paint?.(); } },
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Event verwijderen?', `“${ev.name}” gaat weg.` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.', 'Verwijderen', () => spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.')) }]);
   return h('div', { class: 'panel spa-ev' },
-    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
     h('p', { class: 'cl-d', text: spaWhen(ev.start) + ' tot ' + spaWhen(ev.end) }),
     h('div', {}, h('span', { class: 'qst-tag', text: SPA_BONUS[ev.bonus] || ev.bonus })),
     extra ? h('div', { class: 'spa-evq' },
       h('h4', { class: 'qst-h', text: 'Extra quests' }),
       quests.length ? h('div', { class: 'qst-list' }, ...quests.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Dit event heeft nog geen extra quests.' }),
       SPA.edit === 'new:' + ev.id ? spaQuestForm(null, ev.id)
-        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null,
-    h('div', { class: 'cl-act' }, edit, del));
+        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null);
 }
 
 function buildSparksEventsAdmin() {
@@ -9895,21 +9923,22 @@ function shpaForm(it) {
 }
 function shpaCard(it, all) {
   if (SHPA.edit === it.id) return shpaForm(it);
-  const tog = h('button', { class: 'ghost sm', type: 'button', text: it.active ? 'Zet uit' : 'Zet aan',
-    onclick: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') });
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SHPA.edit = it.id; SHPA.paint?.(); } });
-  // pb185: verwijderen en Preview alleen bij Alle items
-  const del = all ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => shpaDelete(it) }) : null;
-  const pv = all ? h('button', { class: 'ghost sm', type: 'button', text: 'Preview', onclick: () => shpaPreview(it) }) : null;
+  // pb185: verwijderen en Preview alleen bij Alle items; pb186: alles in het menu met de drie puntjes
+  const menu = cardMenu(it.name, [
+    all ? { icon: I.eye, label: 'Preview', run: () => shpaPreview(it) } : null,
+    { icon: it.active ? I.x : I.check, label: it.active ? 'Uit de shop halen' : 'In de shop zetten', run: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') },
+    { icon: I.pencil, label: 'Bewerken', run: () => { SHPA.edit = it.id; SHPA.paint?.(); } },
+    { icon: I.diamond, label: it.sale ? 'Korting aanpassen' : 'Korting geven', run: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } },
+    all ? { icon: I.trash, label: 'Verwijderen', danger: true, run: () => shpaDelete(it) } : null]);
   return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
     shopArt(it),
-    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' }), menu)),
     h('b', { class: 'qst-t', text: it.name }),
     it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
     it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
     h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
     SHPA.sale === it.id ? shpaSaleForm(it) : null,
-    h('div', { class: 'cl-act' }, pv, tog, edit, h('button', { class: 'ghost sm', type: 'button', text: it.sale ? 'Korting' : 'Korting geven', onclick: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } }), del));
+    all ? h('div', { class: 'cl-act' }, h('button', { class: 'ghost sm', type: 'button', text: 'Preview', onclick: () => shpaPreview(it) })) : null);
 }
 /* pb185: Alle items: even naar een item kijken (groot voorbeeld + Preview in de echte app) en verwijderen.
    Heeft iemand het item al, dan vraagt het venster of je het zeker weet en of de kopers hun Sparks terugkrijgen. */
