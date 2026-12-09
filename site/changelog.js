@@ -2,6 +2,8 @@
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
   { v: 'v2.2.1', title: 'Infinitum 2.2.1', items: [
+    { tag: 'nieuw', t: 'Events werken nu: loopt er een event, dan zie je het bovenaan bij Sparks > Quests, met hoe lang het nog duurt. Bij dubbele Sparks krijg je 2x zoveel voor quests en uitgenodigde vrienden; bij extra quests staan die erbij zolang het event loopt.' },
+    { tag: 'nieuw', t: 'Sommige quests gelden alleen deze maand, of komen elke maand terug zodat je ze opnieuw kunt halen. Je ziet bij een quest hoe lang je er nog over hebt.' },
     { tag: 'nieuw', t: 'Nodig je een vriend uit en maakt die via jouw link een account? Dan krijg je een melding dat je er Sparks voor hebt gekregen.' },
     { tag: 'nieuw', t: 'De shop heeft nu 10 nieuwe items per categorie: profielthema\'s, kleurenschema\'s, randen, badges, chatwolken, muziekskins en sidebar-animaties.' },
     { tag: 'verbeterd', t: 'De Kaart staat nu altijd aan voor iedereen.' },
