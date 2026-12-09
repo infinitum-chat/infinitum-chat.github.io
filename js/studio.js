@@ -1426,6 +1426,7 @@ export function createStudio(D) {
         if (P.grid) kids.push(range(t === 'text' ? 'Grootte' : 'Dikte', 1, 8, 1, st.bsize, v => { st.bsize = v; textBox?.live(); }, v => v + (v === 1 ? ' blokje' : ' blokjes')));
         else kids.push(range(t === 'text' ? 'Grootte' : 'Dikte', 1, P.px ? 16 : Math.max(32, Math.round(Math.min(W, H) / 3)), 1, st.size, v => { st.size = v; textBox?.live(); }, v => v + ' px'));
       }
+      if (['pen', 'spray', 'fill', 'line', 'rect', 'oval', 'text', 'stamp', 'grad'].includes(t)) kids.push(topCols);   // pb181: de kleur ook hier
       if (!['pick', 'move', 'sel'].includes(t)) kids.push(range('Dekking', 5, 100, 5, Math.round(st.alpha * 100), v => { st.alpha = v / 100; }, v => v + '%'));
       if (t === 'rect' || t === 'oval' || t === 'stamp') kids.push(toggle('Gevuld', st.filled, v => { st.filled = v; }));
       if (t === 'stamp') {
@@ -1497,14 +1498,28 @@ export function createStudio(D) {
 
     // kleuren
     const colBox = h('div', { class: 'stu-sec' });
+    // pb181: de kleurvakjes worden één keer gemaakt en daarna alleen bijgewerkt (een vakje vervangen sluit de kleurenkiezer, ook tijdens het slepen).
+    // Dezelfde twee kleuren staan rechts bij Kleur én in de balk bovenaan (bij het tekengereedschap).
+    const swIns = [];
+    const swIn = (second, cls) => {
+      const i = h('input', { type: 'color', class: 'stu-sw' + (second ? ' two' : '') + (cls ? ' ' + cls : ''), value: second ? st.c2 : st.c1, title: second ? 'Tweede kleur (verloop)' : 'Kleur', 'aria-label': second ? 'Tweede kleur' : 'Kleur' });
+      i.addEventListener('input', () => { if (second) st.c2 = i.value; else st.c1 = i.value; syncCols(); });
+      i.addEventListener('change', () => setColor(i.value, second));
+      swIns.push([i, second]); return i;
+    };
+    function syncCols() { for (const [i, second] of swIns) { const v = second ? st.c2 : st.c1; if (document.activeElement !== i && i.value !== v) i.value = v; } }
+    const topCols = h('span', { class: 'stu-o stu-topcols', role: 'group', 'aria-label': 'Kleur' }, h('span', { text: 'Kleur' }), swIn(false, 'sm'),
+      h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: 'Kleuren wisselen (X)', 'aria-label': 'Kleuren wisselen', onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true, 'sm'));
+    const palBox = h('div', { class: 'stu-pal' }), recBox = h('div', { class: 'stu-pal recent' });
+    colBox.append(h('h4', { text: 'Kleur' }),
+      h('div', { class: 'stu-cols' }, swIn(false), h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: 'Kleuren wisselen (X)', 'aria-label': 'Kleuren wisselen', onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true)),
+      palBox, recBox, h('small', { class: 'stu-hint', text: 'Rechtsklik op een kleurtje zet hem als tweede kleur.' }));
     function drawColors() {
-      const sw = (c, second) => { const i = h('input', { type: 'color', class: 'stu-sw' + (second ? ' two' : ''), value: c, title: second ? 'Tweede kleur (verloop)' : 'Kleur', 'aria-label': second ? 'Tweede kleur' : 'Kleur' }); i.addEventListener('input', () => { if (second) st.c2 = i.value; else st.c1 = i.value; }); i.addEventListener('change', () => setColor(i.value, second)); return i; };
       const chip = (c) => h('button', { class: 'stu-chip', type: 'button', style: 'background:' + c, title: c, 'aria-label': 'Kleur ' + c, onclick: () => setColor(c), oncontextmenu: (e) => { e.preventDefault(); setColor(c, true); } });
-      colBox.replaceChildren(h('h4', { text: 'Kleur' }),
-        h('div', { class: 'stu-cols' }, sw(st.c1), h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: 'Kleuren wisselen (X)', 'aria-label': 'Kleuren wisselen', onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), sw(st.c2, true)),
-        h('div', { class: 'stu-pal' }, ...PALETTE.map(chip)),
-        ...(recent.length ? [h('div', { class: 'stu-pal recent' }, h('small', { text: 'Laatst gebruikt' }), ...recent.map(chip))] : []),
-        h('small', { class: 'stu-hint', text: 'Rechtsklik op een kleurtje zet hem als tweede kleur.' }));
+      syncCols();
+      if (!palBox.firstChild) palBox.replaceChildren(...PALETTE.map(chip));
+      recBox.hidden = !recent.length;
+      recBox.replaceChildren(...(recent.length ? [h('small', { text: 'Laatst gebruikt' }), ...recent.map(chip)] : []));
     }
 
     // sjablonen
