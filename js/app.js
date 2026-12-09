@@ -5040,6 +5040,23 @@ const badgeDefs = () => [...BADGES, ...AUTO_BADGES.filter(d => !BADGES.some(b =>
 /* pb191: je kunt badges verbergen en de volgorde kiezen (Profiel bewerken). Bewaard in users.badgePrefs { order: [sleutel], hidden: [sleutel] }.
    Sleutel = het id van de badge, of 'music' / 'streakr' / 'sparks' voor de drie automatische badges van muziek, Streakr en Sparks.
    Admin -> Sparks > Algemeen kan alle season-badges (id 'season-...') voor iedereen verbergen: config/sparks.seasonBadges = false. */
+/* pb192: de season-badge: één badge voor alle seasons waarvan iemand de badge haalde. Klikken (net als bij Muziek) toont de lijst. */
+const ssnName = (b) => String(b.name || 'Season').replace(/^Season:\s*/i, '');
+function ssnBadge(list) {
+  const n = list.length, c = list.map(b => HEX_RE.test(b.color) ? b.color : '#a78bfa');
+  const el = h('button', { class: 'badge ssn-badge', type: 'button', style: `--c:${c[c.length - 1]}`, title: 'Klik om te zien van welke seasons', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
+    h('span', { class: 'bd-ic', html: I.season }), h('b', { text: 'Seasons' }), n > 1 ? h('small', { text: String(n) }) : h('small', { text: ssnName(list[0]) }));
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    LFM.openPanel(el, () => h('div', { class: 'who cm-menu mus-pop ssn-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Season-badges' },
+      h('div', { class: 'who-h', text: n === 1 ? '1 season-pass gehaald' : n + ' season-passes gehaald' }),
+      h('div', { class: 'ssn-pop-list' }, ...list.map((b, i) => h('div', { class: 'ssn-pop-i', style: `--c:${c[i]}` },
+        h('span', { class: 'ssn-pop-ic', html: I.season }),
+        h('span', { class: 'ssn-pop-t' }, h('b', { text: ssnName(b) }), b.description ? h('small', { text: String(b.description) }) : null)))),
+      h('div', { class: 'cm-why' }, h('span', { text: 'Je krijgt een season-badge als beloning in de season pass (Sparks → Seasons).' }))));
+  });
+  return el;
+}
 const badgePrefsOf = (prof) => {
   const bp = prof?.badgePrefs && typeof prof.badgePrefs === 'object' ? prof.badgePrefs : {};
   const ok = (a) => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 80) : [];
@@ -5054,6 +5071,7 @@ function badgeChips(uid, prof, all) {   // all = true: ook verborgen badges (all
 }
 function badgeItems(uid, prof) {
   const out = [];
+  let seasons = null;
   const list = badgeDefs().map(badgeFix).sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99) || String(a.name).localeCompare(String(b.name)));
   for (const b of list) {
     let extra = '';
@@ -5065,7 +5083,11 @@ function badgeItems(uid, prof) {
       if (!t) continue;
       extra = dateFmt.format(t);
     } else if (!(Array.isArray(b.users) && b.users.includes(uid))) continue;
-    if (SPK.seasonBadges === false && String(b.id).startsWith('season-')) continue;   // pb191: Admin verbergt alle season-badges
+    if (String(b.id).startsWith('season-')) {   // pb192: alle season-badges samen als één badge "Seasons" (op de plek van de eerste); klikken toont welke
+      if (SPK.seasonBadges === false) continue;   // pb191: Admin verbergt alle season-badges
+      if (!seasons) { seasons = []; out.push({ key: 'seasons', el: null, seasons }); }
+      seasons.push(b); continue;
+    }
     const color = HEX_RE.test(b.color) ? b.color : '#7c5cff';
     const ic = BADGE_ICONS.includes(b.icon)
       ? h('span', { class: 'bd-ic', html: I[b.icon] })
@@ -5073,6 +5095,8 @@ function badgeItems(uid, prof) {
     out.push({ key: String(b.id), el: h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
       ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null) });
   }
+  const si = out.find(x => x.key === 'seasons');
+  if (si) si.el = ssnBadge(si.seasons);
   const mus = LFM.badge(uid, prof);   // v0.36: muziekbadge (vanaf 1 nummer dat Infinitum registreerde); klikken toont uren en nummers
   if (mus) out.push({ key: 'music', el: mus });
   const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
@@ -6610,7 +6634,7 @@ function togglePage(tab) {
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
   const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : 0 }))
-    : S.tab === 'sparks' ? SPARK_SECS.map(x => ({ ...x, badge: 0 }))
+    : S.tab === 'sparks' ? SPARK_SECS.map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
   list.replaceChildren(...items.map(x => h('button', {
@@ -6619,7 +6643,8 @@ function buildPageNav(list, foot) {
   },
     h('span', { class: 'set-ic', html: x.ic }),
     h('span', { class: 'item-text' }, h('b', { text: x.title }), h('small', { text: x.d })),
-    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge) }) : null)));
+    x.live ? h('span', { class: 'nav-live', title: 'Er loopt nu een season' }, h('i'), 'Live') : null,
+    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge), title: x.live ? 'Beloningen klaar om op te halen' : null }) : null)));
   foot.replaceChildren();
 }
 
@@ -6689,6 +6714,7 @@ function renderSparks() {
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
     sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
+  if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();   // pb192: voor "Live" in de zijbalk en het season-blok bij de quests (ook met een oudere server)
 }
 
 /* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
@@ -8396,6 +8422,7 @@ function buildQuests() {
         h('span', {}, h('b', { text: '✦ ' + nlNum(d.balance) }), ' Sparks'),
         Number.isFinite(d.streak) ? h('span', { class: 'qst-streak' }, h('b', { text: nlNum(d.streak) }), d.streak === 1 ? ' dag streak' : ' dagen streak') : null,
         h('span', {}, h('b', { text: nlNum(d.quests_completed) }), d.quests_completed === 1 ? ' quest voltooid' : ' quests voltooid')),
+      (() => { const sn = ssnNow(); return sn ? qstSeason(sn, now) : null; })(),   // pb192
       ...evs.map(v => qstEvent(v, now)),
       inv ? (inv.update(d), inv.el) : null,
       !d.quests.length ? h('p', { class: 'hint', text: 'Er zijn nu geen quests. Kom later nog eens kijken.' }) : null,
@@ -8425,6 +8452,7 @@ async function questsSync() {
   } catch (e) { if (!QST.data) QST.err = e?.message || 'Quests laden mislukt.'; }
   QST.busy = false;
   if (questsOpen()) QST.paint?.();
+  if (S.tab === 'sparks') renderSidebar();   // pb192: "Live" bij Seasons
 }
 const SPK_EVERY = 10 * 60000;   // last_online_at hooguit elke 10 min bijwerken
 const sparksBalance = (d) => Math.max(0, Math.floor(Number(d?.sparks_balance) || 0));   // nooit onder 0
@@ -9463,22 +9491,57 @@ function buildLeaderboard() {
 
 /* v2.2.1 pb190: Sparks -> Seasons (season pass). Een season loopt van start tot einde; elke quest die je dan haalt geeft XP (evenveel als de Sparks).
    Elke paar XP een niveau met een beloning in de gratis rij en in de Premium-rij (Plus of Prime). Je haalt ze zelf op. Alles via POST /api/seasons (lib/seasons190.js). */
-const SSN = { data: null, err: '', busy: false, paint: null };
+const SSN = { data: null, err: '', busy: false, paint: null, at: 0 };
 const SSN_KIND = { sparks: 'Sparks', item: 'Item', plus: 'Plus-dagen', prime: 'Prime-dagen', badge: 'Season-badge' };
 const ssnReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) : r.kind === 'item' ? (r.info?.name || 'Item') : r.kind === 'badge' ? 'Season-badge'
   : r.days + (r.days === 1 ? ' dag ' : ' dagen ') + (r.kind === 'plus' ? 'Plus' : 'Prime');
 const ssnIcon = (r) => !r ? '' : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'badge' ? I.star : I.star;
 async function ssnLoad() {
   if (!spaPb()) return;
-  try { SSN.data = await pbCall('/api/seasons', { action: 'get' }); SSN.err = ''; }
-  catch (e) { SSN.err = e?.status === 404 ? 'Seasons staan nog niet op de server.' : (e?.message || 'Laden mislukt.'); }
+  try { SSN.data = await pbCall('/api/seasons', { action: 'get' }); SSN.err = ''; SSN.at = Date.now(); }
+  catch (e) { SSN.err = e?.status === 404 ? 'Seasons staan nog niet op de server.' : (e?.message || 'Laden mislukt.'); SSN.at = Date.now(); }
   SSN.paint?.();
+  if (S.tab === 'sparks') renderSidebar();   // pb192: "Live" bij Seasons in de zijbalk
+  if (questsOpen()) QST.paint?.();
+}
+/* pb192: hoe het nu met de season staat (voor de zijbalk en het blok bij de quests): uit de season-pagina (SSN) of anders uit de quests-sync (QST).
+   { name, color, start, end, live, level, max, xp, xpPerLevel, ready } of { name, start, live: false, soon: true } of null */
+function ssnNow() {
+  const d = SSN.data, now = Date.now();
+  const q0 = QST.data?.season;
+  if (q0 && QST.at >= (SSN.at || 0)) return q0.live && q0.end && now >= q0.end ? { ...q0, live: false } : q0;   // het nieuwste wint
+  if (d && d.season) {
+    const s = d.season, max = s.levels.length, lv = Math.min(max, d.level || 0);
+    const ready = s.levels.reduce((n, x, i) => n + (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0), 0);
+    return { name: s.name, color: s.color, start: s.start, end: s.end, live: !!s.live && now < s.end, level: lv, max, xp: d.xp, xpPerLevel: s.xpPerLevel, ready };
+  }
+  const q = QST.data?.season;
+  if (q) return q.live && q.end && now >= q.end ? { ...q, live: false } : q;
+  if (d && d.next && d.next.start < now + 14 * 864e5) return { name: d.next.name, start: d.next.start, live: false, soon: true };
+  return null;
+}
+// pb192: het season-blok op de Quests-pagina (net als een event)
+function qstSeason(v, now) {
+  const live = v.live;
+  return h('div', { class: 'panel qst-ev qst-ssn' + (live ? ' live' : ''), style: v.color ? '--ssn:' + v.color : null },
+    h('span', { class: 'qst-ev-ic', html: I.season }),
+    h('div', { class: 'qst-ev-main' },
+      h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag' + (live ? ' on' : ''), text: live ? 'Season loopt nu' : v.soon ? 'Binnenkort' : 'Season voorbij' }),
+        h('small', { class: 'qst-ev-when', text: live ? 'nog ' + qstLeft(v.end - now) : v.soon ? 'begint over ' + qstLeft(v.start - now) : 'beloningen ophalen kan nog even' })),
+      h('b', { class: 'qst-t', text: v.name }),
+      v.soon ? h('p', { class: 'cl-d', text: 'Tijdens deze season geeft elke quest die je haalt ook XP voor de season pass, met beloningen per niveau.' })
+        : h('div', { class: 'qst-ssn-row' },
+          h('span', { class: 'qst-ssn-lv' }, h('b', { text: 'Niveau ' + v.level }), ' van ' + v.max),
+          h('div', { class: 'gauge-bar qst-ssn-bar' }, h('i', { style: 'width:' + (v.level >= v.max ? 100 : Math.max(0, Math.min(100, Math.round(((v.xp || 0) - v.level * (v.xpPerLevel || 1)) / (v.xpPerLevel || 1) * 100)))) + '%' })),
+          v.ready ? h('span', { class: 'qst-ssn-ready', text: v.ready === 1 ? '1 beloning klaar' : v.ready + ' beloningen klaar' }) : null),
+      !v.soon ? h('p', { class: 'cl-d', text: live ? 'Elke quest die je haalt geeft ook XP voor de season pass.' : 'Deze season is afgelopen.' }) : null),
+    !v.soon ? h('button', { class: 'glow sm qst-ssn-go', type: 'button', text: v.ready ? 'Ophalen' : 'Naar de pass', onclick: () => { NAV.sparks = 'season'; renderSidebar(); showMain('main'); } }) : null);
 }
 async function ssnClaim(level, row) {
   if (SSN.busy) return;
   SSN.busy = true; SSN.paint?.();
   try {
-    const r = await pbCall('/api/seasons', { action: 'claim', level, row }); SSN.data = r;
+    const r = await pbCall('/api/seasons', { action: 'claim', level, row }); SSN.data = r; SSN.at = Date.now();
     if (QST.data && Number.isFinite(r.balance)) QST.data.balance = r.balance;
     if (SHOP.data && Number.isFinite(r.balance)) SHOP.data.balance = r.balance;
     toast('Opgehaald: ' + (r.got || 'beloning') + '.');
