@@ -8617,7 +8617,8 @@ function buildSparksQuestsAdmin() {
         spaEconomy(presets, qs),
         SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' },
           h('button', { class: 'glow sm', type: 'button', text: packN ? 'Maandpakket inplannen (' + packN + ')' : 'Maandpakket staat al aan', disabled: !packN, title: 'Zet alle quests van het maandpakket aan; ze komen elke maand terug',
-            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en staan meteen aan. Ze komen elke maand terug, zodat iedereen ze elke maand opnieuw kan halen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, 'Maandpakket staat aan.')) }),
+            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en staan meteen aan. Ze komen elke maand terug, zodat iedereen ze elke maand opnieuw kan halen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, '', () => { const d = SPA.data || {}, f = d.failed || [];   // pb188: zeggen wat er wel en niet lukte
+              toast(f.length ? (d.made ? d.made + (d.made === 1 ? ' quest staat' : ' quests staan') + ' aan. ' : '') + 'Niet gelukt: ' + f.join(', ') + '.' : 'Maandpakket staat aan.'); })) }),
           h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
         presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, ''))) : h('p', { class: 'hint', text: 'Er zijn geen kant-en-klare quests.' })];
     } else {
