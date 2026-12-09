@@ -133,6 +133,7 @@ const I = {
   leaderboard: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>'),
   inventory: svg('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
   shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  season: svg('<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M10 9.5l1.2 1.4 1.8-.4-.9 1.5.9 1.5-1.8-.4L10 14.5"/>'),   // pb190: season pass (kaartje)
   calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
   plusTilt: svg('<g transform="rotate(15 12 12)"><path d="M12 4v16M4 12h16"/></g>'),
@@ -6000,9 +6001,9 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
-const NT_SPARKS = ['quest_done', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
+const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -6016,6 +6017,7 @@ const NT_FILTERS = [
 // v0.37 Sparks: menu in de zijbalk (voorlopig lege pagina's met een titel)
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
+  { id: 'season', title: 'Seasons', d: 'De season pass: beloningen voor je quests', ic: I.season, sub: 'Een season loopt een tijdje. Elke quest die je dan haalt geeft XP; met genoeg XP ga je een niveau omhoog en haal je een beloning op. De Premium-rij is voor Infinitum+ en Prime.' },
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
   { id: 'plans', title: 'Plus & Prime', d: 'Koop Plus of Prime met Sparks', ic: I.star, sub: 'Koop Infinitum+ of Infinitum Prime met je Sparks: voor een week, een maand of langer. Hoe langer, hoe voordeliger. Je kiest zelf of het vanzelf verlengt.' },
   { id: 'create', title: 'Maken', d: 'Ontwerp je eigen item', ic: I.palette, sub: 'Ontwerp je eigen item voor de shop en verdien Sparks als iemand het koopt.' },
@@ -6605,8 +6607,8 @@ function inboxRender() {
     const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -6637,7 +6639,7 @@ function renderSparks() {
   const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
 }
 
@@ -8324,7 +8326,7 @@ function buildQuests() {
           h('span', { class: 'qst-rw' + (q.baseReward ? ' x2' : ''), title: q.baseReward ? 'Dubbel door het event (normaal ' + nlNum(q.baseReward) + ')' : 'Beloning' },
             q.baseReward ? h('s', { text: nlNum(q.baseReward) }) : null, '✦ ' + nlNum(q.reward) + (q.reward === 1 ? ' Spark' : ' Sparks'))),
         h('b', { class: 'qst-t', text: q.title }),
-        !q.done && q.ends ? h('small', { class: 'qst-when', text: (q.event ? 'Event · ' : q.monthly ? 'Deze maand · ' : 'Alleen deze maand · ') + 'nog ' + qstLeft(q.ends - now) }) : null,
+        !q.done && q.ends ? h('small', { class: 'qst-when', text: (q.event ? 'Event · ' : q.season ? 'Season · ' : q.monthly ? 'Deze maand · ' : 'Alleen deze maand · ') + 'nog ' + qstLeft(q.ends - now) }) : null,
         q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
         h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(q.target), 'aria-valuenow': String(q.done ? q.target : q.progress) }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'qst-foot' },
@@ -8450,7 +8452,7 @@ const spaThisMonth = () => SPA.data?.month || new Date().toISOString().slice(0, 
 // pb189: weken in de maand (week 1 vanaf de 1e, 2 vanaf de 8e, 3 vanaf de 15e, 4 vanaf de 22e); 0 = de hele maand
 const SPA_WEEK_DAY = [1, 1, 8, 15, 22];
 const spaWeekName = (w) => w ? 'Week ' + w + ' (vanaf de ' + SPA_WEEK_DAY[w] + 'e)' : 'Hele maand';
-const spaWhenQ = (q) => { const b = q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : ''; return b && q.week ? b + ' · ' + spaWeekName(q.week).toLowerCase() : b; };
+const spaWhenQ = (q) => { if (q.season) return 'Season-quest: ' + ((SSA.data?.seasons || []).find(x => x.id === q.season)?.name || 'alleen tijdens de season'); const b = q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : ''; return b && q.week ? b + ' · ' + spaWeekName(q.week).toLowerCase() : b; };
 const spaInMonth = (q, m) => !q.event && (q.monthly ? (!q.month || q.month <= m) : q.month === m);
 // pb186: één knop met drie puntjes in plaats van een rij knoppen op een kaartje
 const cardMenu = (label, items) => h('button', { class: 'icon-btn card-more', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + label,
@@ -8713,14 +8715,151 @@ function buildSparksEventsAdmin() {
   return box;
 }
 
+/* v2.2.1 pb190: Admin -> Sparks > Seasons. Seasons inplannen (start, einde, XP per niveau, beloningen per niveau in de gratis en de Premium-rij).
+   Bij elke season rekent de server uit of er genoeg quests zijn om de hele pass te halen; zo niet: een waarschuwing en "Automatisch aanvullen"
+   (season-quests uit de kant-en-klare lijst). Alles via POST /api/seasons-admin (lib/seasons190.js). */
+const SSA = { data: null, err: '', busy: false, edit: null, items: null, paints: [] };
+const ssaPaint = () => SSA.paints.forEach(f => f());
+async function ssaLoad() {
+  if (!spaPb()) return;
+  try { SSA.data = await pbCall('/api/seasons-admin', { action: 'list' }); SSA.err = ''; }
+  catch (e) { SSA.err = e?.status === 404 ? 'De server kent seasons nog niet: zet eerst de server-update pb190 op PocketBase.' : (e?.message || 'Laden mislukt.'); }
+  if (!SSA.items) { try { SSA.items = (await pbCall('/api/shop-admin', { action: 'list' }))?.items || []; } catch { SSA.items = []; } }
+  ssaPaint();
+}
+async function ssaAct(body, msg) {
+  if (SSA.busy) return null;
+  SSA.busy = true;
+  try { const r = await pbCall('/api/seasons-admin', body); SSA.data = r; SSA.busy = false; ssaPaint(); if (msg) toast(typeof msg === 'function' ? msg(r) : msg); return r; }
+  catch (e) { SSA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return null; }
+}
+const ssaCheckText = (c) => c.ok ? 'Genoeg quests: er is ' + nlNum(c.max) + ' XP te halen, de hele pass kost ' + nlNum(c.need) + ' XP.'
+  : 'Te weinig quests: er is maar ' + nlNum(c.max) + ' XP te halen, de hele pass kost ' + nlNum(c.need) + ' XP (' + nlNum(c.short) + ' tekort).';
+const ssaFillMsg = (r) => { const f = r.filled || { made: 0, short: 0 }; return (f.made ? f.made + (f.made === 1 ? ' season-quest' : ' season-quests') + ' toegevoegd. ' : 'Geen quests meer om toe te voegen. ') + (f.short ? 'Nog ' + nlNum(f.short) + ' XP tekort: maak de pass korter of voeg zelf quests toe.' : 'Er zijn nu genoeg quests.'); };
+const ssaDefLevels = (n) => Array.from({ length: n }, (x, i) => ({ free: i === n - 1 ? { kind: 'badge' } : { kind: 'sparks', amount: 25 + 5 * i }, premium: (i + 1) % 5 === 0 ? { kind: 'plus', days: 3 } : { kind: 'sparks', amount: 50 + 10 * i } }));
+// één beloning kiezen: soort + bedrag/dagen/item
+function ssaRewardPick(r, label) {
+  const kind = h('select', { class: 'inp', 'aria-label': label + ': soort' }, h('option', { value: '', text: 'Niets' }), ...Object.keys(SSN_KIND).map(k => h('option', { value: k, text: SSN_KIND[k] })));
+  const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': label + ': aantal' });
+  const item = h('select', { class: 'inp', 'aria-label': label + ': item' }, ...(SSA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + (it.active ? '' : ' (uit de shop)') })));
+  kind.value = r?.kind || ''; num.value = r?.amount || r?.days || '';
+  if (r?.kind === 'item') item.value = r.item;
+  const sync = () => { num.hidden = !['sparks', 'plus', 'prime'].includes(kind.value); item.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
+  kind.addEventListener('change', sync); sync();
+  return { el: h('div', { class: 'ssa-pick' }, kind, num, item), get: () => {
+    const k = kind.value, n = Number(num.value);
+    if (!k) return null;
+    if (k === 'sparks') return { kind: k, amount: n };
+    if (k === 'plus' || k === 'prime') return { kind: k, days: n };
+    if (k === 'item') return { kind: k, item: item.value };
+    return { kind: k };
+  } };
+}
+function ssaForm(s) {
+  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Winterseason', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = s?.name || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 300, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = s?.description || '';
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() + 1);
+  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(s ? s.start : t0.getTime());
+  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(s ? s.end : t0.getTime() + 21 * 864e5);
+  const color = h('input', { class: 'inp ssa-color', type: 'color', 'aria-label': 'Kleur' }); color.value = s?.color || '#a78bfa';
+  const xpl = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'XP per niveau' }); xpl.value = String(s?.xpPerLevel || 100);
+  const count = h('input', { class: 'inp', type: 'number', min: 1, max: 100, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal niveaus' });
+  let levels = s ? s.levels.map(l => ({ ...l })) : ssaDefLevels(10), picks = [];
+  count.value = String(levels.length);
+  const lvBox = h('div', { class: 'ssa-levels' }), res = h('p', { class: 'hint ssa-check' });
+  const read = () => picks.map(p => ({ free: p.free.get(), premium: p.premium.get() }));
+  const paintLv = () => {
+    picks = levels.map((l, i) => ({ free: ssaRewardPick(l.free, 'Niveau ' + (i + 1) + ' gratis'), premium: ssaRewardPick(l.premium, 'Niveau ' + (i + 1) + ' Premium') }));
+    lvBox.replaceChildren(h('div', { class: 'ssa-lv ssa-lv-h' }, h('span', { text: '#' }), h('small', { text: 'Gratis' }), h('small', { text: 'Premium (Plus/Prime)' })),
+      ...picks.map((p, i) => h('div', { class: 'ssa-lv' }, h('b', { text: String(i + 1) }), p.free.el, p.premium.el)));
+  };
+  count.addEventListener('change', () => {
+    const n = Math.max(1, Math.min(100, Math.floor(Number(count.value) || 1))); count.value = String(n);
+    levels = read(); const def = ssaDefLevels(n);
+    levels = n <= levels.length ? levels.slice(0, n) : levels.concat(def.slice(levels.length));
+    paintLv(); check();
+  });
+  paintLv();
+  const body = () => ({ id: s?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(), xpPerLevel: Number(xpl.value), levels: read() });
+  const valid = (b) => {
+    if (!b.name) return 'Geef de season een naam.';
+    if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
+    if (b.end <= b.start) return 'Het einde moet na de start liggen.';
+    if (!Number.isInteger(b.xpPerLevel) || b.xpPerLevel < 1) return 'XP per niveau is een geheel getal vanaf 1.';
+    const bad = b.levels.findIndex(l => [l.free, l.premium].some(r => r && ((r.kind === 'sparks' && !(r.amount >= 1)) || ((r.kind === 'plus' || r.kind === 'prime') && !(r.days >= 1)) || (r.kind === 'item' && !r.item))));
+    return bad >= 0 ? 'Niveau ' + (bad + 1) + ': vul het aantal of het item in.' : '';
+  };
+  let lastShort = 0;
+  const showRes = (c) => { lastShort = c.ok ? 0 : c.short; res.className = 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'); res.textContent = (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c); fillBtn.hidden = c.ok; };
+  let ct = 0;
+  const check = () => { clearTimeout(ct); ct = setTimeout(async () => {
+    const b = body(); if (valid(b)) return;
+    try { const r = await pbCall('/api/seasons-admin', { ...b, action: 'check' }); showRes(r.checked); } catch (e) { res.className = 'hint ssa-check warn'; res.textContent = e?.message || 'Controleren lukte niet.'; }
+  }, 400); };
+  [start, end, xpl].forEach(x => x.addEventListener('change', check)); name.addEventListener('input', check);
+  lvBox.addEventListener('change', check);
+  const save = async (fill) => {
+    const b = body(), err = valid(b); if (err) { toast(err); return; }
+    go.disabled = fillBtn.disabled = true;
+    const r = await ssaAct({ ...b, action: 'save', fill: !!fill }, (r) => r.filled ? 'Season opgeslagen. ' + ssaFillMsg(r) : r.checked && !r.checked.ok ? 'Season opgeslagen, maar: ' + ssaCheckText(r.checked) : 'Season opgeslagen.');
+    if (r) { SSA.edit = null; ssaPaint(); } else go.disabled = fillBtn.disabled = false;
+  };
+  const go = h('button', { class: 'glow sm', type: 'button', text: s ? 'Opslaan' : 'Season inplannen', onclick: () => save(false) });
+  const fillBtn = h('button', { class: 'ghost sm', type: 'button', text: 'Opslaan en automatisch aanvullen', hidden: true, title: 'Maakt season-quests uit de kant-en-klare lijst tot er genoeg XP te halen is', onclick: () => save(true) });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SSA.edit = null; ssaPaint(); } });
+  check();
+  return h('div', { class: 'panel spa-form ssa-form' },
+    h('div', { class: 'spa-row' }, spaField('Naam', name), spaField('Kleur', color)), spaField('Omschrijving', desc),
+    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde', end)),
+    h('div', { class: 'spa-row' }, spaField('XP per niveau', xpl), spaField('Aantal niveaus', count)),
+    h('small', { class: 'hint', text: 'XP: elke quest die iemand tijdens de season haalt, geeft evenveel XP als hij Sparks oplevert. Premium-beloningen zijn voor wie Plus of Prime heeft.' }),
+    lvBox, res,
+    h('div', { class: 'intro-acts' }, go, fillBtn, cancel));
+}
+function ssaCard(s) {
+  if (SSA.edit === s.id) return ssaForm(s);
+  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
+  const c = s.check;
+  const menu = cardMenu(s.name, [
+    { icon: I.pencil, label: 'Bewerken', run: () => { SSA.edit = s.id; ssaPaint(); } },
+    !c.ok && s.status !== 'ended' ? { icon: I.quests, label: 'Automatisch aanvullen', run: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) } : null,
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Season verwijderen?', `“${s.name}” gaat weg.` + (s.players ? ` ${s.players === 1 ? '1 persoon heeft' : s.players + ' mensen hebben'} al XP: die voortgang gaat ook weg (opgehaalde beloningen blijven).` : '') + ' Season-quests gaan uit.', 'Verwijderen',
+        () => ssaAct({ action: 'delete', id: s.id, force: s.players > 0 }, 'Season verwijderd.')) }]);
+  return h('div', { class: 'panel spa-ev ssa-card', style: s.color ? '--ssn:' + s.color : '' },
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: s.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
+    h('p', { class: 'cl-d', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + s.levels.length + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' + (s.players ? ' · ' + s.players + (s.players === 1 ? ' speler' : ' spelers') : '') }),
+    h('p', { class: 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'), text: (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c) + (c.seasonQuests ? ' (' + c.seasonQuests + ' season-quests)' : '') }),
+    !c.ok && s.status !== 'ended' ? h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) })) : null);
+}
+function buildSeasonsAdmin() {
+  const box = h('div', { class: 'spa' });
+  SSA.edit = null;
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(spaNote(''));
+    const d = SSA.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSA.err || 'Laden…' }));
+    const list = d.seasons || [];
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Een season is een periode met een eigen pass. Er hoeft er niet altijd een te lopen, en ze mogen niet overlappen. Bij het inplannen kijkt de server of er genoeg quests zijn om de hele pass te halen.' }),
+      SSA.edit === 'new' ? ssaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe season', onclick: () => { SSA.edit = 'new'; paint(); } })),
+      list.length ? h('div', { class: 'spa-evs' }, ...list.slice().reverse().map(ssaCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen seasons.' }));
+  };
+  SSA.paints.push(() => { if (box.isConnected || !SSA.data) paint(); });
+  paint();
+  ssaLoad();
+  return box;
+}
+
 // v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
 function buildSparksAllAdmin() {
-  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null;
+  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = [];
   // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
   const PARTS = [
     ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks-badge op profielen staat.', buildSparksAdmin],
     ['quests', 'Quests', I.quests, 'Opdrachten waarmee iedereen Sparks verdient.', buildSparksQuestsAdmin],
     ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
+    ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
     ['uitnodigen', 'Uitnodigen', I.user, 'Hoeveel Sparks je krijgt voor een uitgenodigde vriend.', buildSparksInviteAdmin],
     ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
     ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
@@ -9261,6 +9400,71 @@ function buildLeaderboard() {
   };
   paint();
   if (!LB.data) lbLoad()?.then(() => { if (box.isConnected) paint(); });
+  return box;
+}
+
+/* v2.2.1 pb190: Sparks -> Seasons (season pass). Een season loopt van start tot einde; elke quest die je dan haalt geeft XP (evenveel als de Sparks).
+   Elke paar XP een niveau met een beloning in de gratis rij en in de Premium-rij (Plus of Prime). Je haalt ze zelf op. Alles via POST /api/seasons (lib/seasons190.js). */
+const SSN = { data: null, err: '', busy: false, paint: null };
+const SSN_KIND = { sparks: 'Sparks', item: 'Item', plus: 'Plus-dagen', prime: 'Prime-dagen', badge: 'Season-badge' };
+const ssnReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) : r.kind === 'item' ? (r.info?.name || 'Item') : r.kind === 'badge' ? 'Season-badge'
+  : r.days + (r.days === 1 ? ' dag ' : ' dagen ') + (r.kind === 'plus' ? 'Plus' : 'Prime');
+const ssnIcon = (r) => !r ? '' : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'badge' ? I.star : I.star;
+async function ssnLoad() {
+  if (!spaPb()) return;
+  try { SSN.data = await pbCall('/api/seasons', { action: 'get' }); SSN.err = ''; }
+  catch (e) { SSN.err = e?.status === 404 ? 'Seasons staan nog niet op de server.' : (e?.message || 'Laden mislukt.'); }
+  SSN.paint?.();
+}
+async function ssnClaim(level, row) {
+  if (SSN.busy) return;
+  SSN.busy = true; SSN.paint?.();
+  try {
+    const r = await pbCall('/api/seasons', { action: 'claim', level, row }); SSN.data = r;
+    if (QST.data && Number.isFinite(r.balance)) QST.data.balance = r.balance;
+    if (SHOP.data && Number.isFinite(r.balance)) SHOP.data.balance = r.balance;
+    toast('Opgehaald: ' + (r.got || 'beloning') + '.');
+  } catch (e) { toast(e?.message || 'Ophalen lukte niet.'); }
+  SSN.busy = false; SSN.paint?.();
+}
+function buildSeason() {
+  const box = h('div', { class: 'qst ssn' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Seasons werken alleen met PocketBase.' }));
+    const d = SSN.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSN.err || 'Laden…' }));
+    const nextP = d.next ? h('p', { class: 'hint', text: 'Volgende season: ' + d.next.name + ', begint ' + new Date(d.next.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' }) : null;
+    if (!d.season) return box.replaceChildren(h('div', { class: 'panel ssn-none' }, h('span', { class: 'set-ic', html: I.season }), h('b', { text: 'Er loopt nu geen season' }),
+      h('p', { class: 'cl-d', text: 'Een season is een periode met een eigen pass: met elke quest die je haalt, ga je omhoog en verdien je beloningen.' }), nextP));
+    const s = d.season, now = Date.now(), max = s.levels.length, lv = d.level, per = s.xpPerLevel;
+    const inLv = lv >= max ? per : d.xp - lv * per, pct = Math.max(0, Math.min(100, Math.round(inLv / per * 100)));
+    const cell = (l, row) => {
+      const r = s.levels[l - 1][row], got = d.claimed[row].includes(l), reached = lv >= l, lockedP = row === 'premium' && !d.premium;
+      if (!r) return h('div', { class: 'ssn-cell empty' });
+      return h('div', { class: 'ssn-cell' + (got ? ' got' : reached && !lockedP ? ' ready' : '') + (row === 'premium' ? ' prem' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') },
+        h('span', { class: 'ssn-ic', html: ssnIcon(r) }), h('small', { class: 'ssn-rw', text: ssnReward(r) }),
+        got ? h('span', { class: 'ssn-ok', html: I.check }) : reached && !lockedP ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
+          : h('span', { class: 'ssn-lock', html: I.lock, title: lockedP ? 'Voor Infinitum+ en Prime' : 'Nog niet bereikt' }));
+    };
+    const cols = s.levels.map((x, i) => h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') },
+      h('b', { class: 'ssn-lv', text: String(i + 1) }), cell(i + 1, 'free'), cell(i + 1, 'premium')));
+    const track = h('div', { class: 'ssn-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', { text: 'Gratis' }), h('span', { class: 'prem', text: 'Premium' })), ...cols);
+    const ready = s.levels.reduce((n, x, i) => n + (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0), 0);
+    box.replaceChildren(
+      h('div', { class: 'panel ssn-head', style: s.color ? '--ssn:' + s.color : '' },
+        h('div', { class: 'qst-top' }, h('b', { class: 'ssn-name', text: s.name }), h('span', { class: 'lg-chip' + (s.live ? ' ok' : ''), text: s.live ? 'nog ' + qstLeft(s.end - now) : 'Afgelopen' })),
+        s.description ? h('p', { class: 'cl-d', text: s.description }) : null,
+        h('div', { class: 'ssn-lvl' }, h('b', { text: 'Niveau ' + lv + ' van ' + max }), h('small', { text: lv >= max ? 'Pass af! ' + nlNum(d.xp) + ' XP' : nlNum(inLv) + ' / ' + nlNum(per) + ' XP naar niveau ' + (lv + 1) })),
+        h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(per), 'aria-valuenow': String(inLv) }, h('i', { style: 'width:' + pct + '%' })),
+        h('p', { class: 'hint', text: s.live ? 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event). ' + (ready ? ready + (ready === 1 ? ' beloning ligt' : ' beloningen liggen') + ' klaar.' : '')
+          : 'Deze season is voorbij. Je kunt je beloningen nog ophalen tot ' + new Date(s.claimUntil).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) + '.' }),
+        !d.premium ? h('p', { class: 'hint ssn-up' }, 'De Premium-rij is voor Infinitum+ en Prime. ', h('button', { class: 'linkish', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null),
+      track, nextP);
+    requestAnimationFrame(() => { const n = track.querySelector('.ssn-col.next'); if (n) track.scrollLeft = n.offsetLeft - track.clientWidth / 2 + n.offsetWidth / 2; });
+  };
+  SSN.paint = paint;
+  paint();
+  ssnLoad();
   return box;
 }
 
