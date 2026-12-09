@@ -4438,6 +4438,9 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .stu-lb-gr { display: inline-flex; align-items: center; gap: 4px; }
 .stu-lb-gr output { min-width: 40px; text-align: center; font-size: 12px; }
 .stu-lb-gr small { font-size: 12px; }
+/* pb181c: het gekozen streepje op het tekenvlak van de equalizer */
+.stu-live-mark { position: absolute; pointer-events: none; outline: calc(2px / var(--z, 1)) solid #fbbf24; outline-offset: calc(2px / var(--z, 1)); border-radius: calc(2px / var(--z, 1)); }
+.stu-live-mark[hidden] { display: none; }
 /* pb181b: een verborgen onderdeel op zijn tekenvlak */
 .stu-live.uit::after { content: 'Verborgen: zet het weer aan bij Onderdelen'; position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
   font-size: calc(12px / var(--z, 1)); color: #c9cdf0; border: calc(1.5px / var(--z, 1)) dashed rgba(201, 205, 240, .5); border-radius: inherit; }
