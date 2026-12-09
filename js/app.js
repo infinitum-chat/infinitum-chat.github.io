@@ -6000,12 +6000,15 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
+const NT_SPARKS = ['quest_done', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
+const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
   { id: 'unread', title: 'Ongelezen', d: 'Nog niet gelezen', ic: I.eye },
   { id: 'sub', title: 'Abonnement', d: 'Aanvragen en besluiten', ic: I.star },
+  { id: 'sparks', title: 'Sparks', d: 'Quests, beloningen en de shop', ic: I.diamond },
   { id: 'profile', title: 'Profiel', d: 'Wijzigingen door een moderator', ic: I.user },
   { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en meldingen', ic: I.shield },
   { id: 'map', title: 'Kaart', d: 'Aankomst, vertrek en verzoeken', ic: I.pin }
@@ -6019,7 +6022,7 @@ const SPARK_SECS = [
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
-const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n));
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n)) || (f === 'sparks' && ntIsSparks(n));
 
 const notifDoc = (uid, type, title, text) => ({
   uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
@@ -6530,6 +6533,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
+        if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
@@ -6598,11 +6602,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' || n.type === 'invite_reward' || String(n.type).startsWith('plan_') ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if (n.type === 'invite_reward' && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if (n.type === 'invite_reward' && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -8544,13 +8548,13 @@ function spaEconomy(presets, quests) {
   const row = (a, b) => h('div', { class: 'spa-eco-r' }, h('span', { text: a }), h('b', { text: b }));
   return h('div', { class: 'panel spa-eco' },
     h('b', { class: 'qst-t', text: 'Hoe de Sparks rondgaan' }),
-    h('p', { class: 'cl-d', text: 'Het maandpakket komt elke maand terug. Wie gewoon actief is, haalt zo genoeg om Plus te betalen of items te kopen; voor Prime of de duurste items moet je fanatiek zijn of sparen.' }),
+    h('p', { class: 'cl-d', text: 'Het maandpakket komt elke maand terug. Wie gewoon actief is, haalt zo genoeg om Plus te betalen of items te kopen; wie (bijna) alles haalt, kan Prime betalen. Voor de duurste items moet je sparen.' }),
     h('div', { class: 'spa-eco-g' },
       h('div', {}, h('small', { class: 'spa-eco-h', text: 'Verdienen per maand' }),
-        row('Af en toe (makkelijke quests)', '≈ ✦ 240'), row('Gewoon actief (+ normale quests)', '≈ ✦ 600'), row('Fanatiek (alles)', '≈ ✦ ' + nlNum(sum || 1070)),
+        row('Af en toe (makkelijke quests)', '≈ ✦ 240'), row('Gewoon actief (+ normale quests)', '≈ ✦ 640'), row('Fanatiek (alles)', '≈ ✦ ' + nlNum(sum || 1200)),
         row('Uitgenodigde vriend', 'per vriend (Uitnodigen)'), row('Event met dubbele Sparks', '2x zoveel')),
       h('div', {}, h('small', { class: 'spa-eco-h', text: 'Uitgeven (standaardprijzen)' }),
-        row('Infinitum+ per maand', '✦ 600 (jaar: ~432/mnd)'), row('Prime per maand', '✦ 1.500 (jaar: ~1.080/mnd)'),
+        row('Infinitum+ per maand', '✦ 600 (jaar: ~432/mnd)'), row('Prime per maand', '✦ 1.000 (jaar: ~720/mnd)'),
         row('Common / Uncommon', '✦ 25–80 · een paar dagen'), row('Rare / Epic', '✦ 120–250 · 1–2 weken'), row('Mythic / Legendary', '✦ 450–800 · 1 maand'), row('Sparkling', '✦ 1.500 · 2–3 maanden'))),
     h('p', { class: 'hint', text: 'Maandpakket: ' + pack.length + ' quests, samen ✦ ' + nlNum(sum) + ' per maand. Nu aan als maandquest: ✦ ' + nlNum(live) + '. Tip: zet de streak-hersteller (Shop) op ongeveer ✦ 150–200, dan kan ook iemand die af en toe online is er een kopen.' }));
 }
