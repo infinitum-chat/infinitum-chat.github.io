@@ -498,6 +498,13 @@ textarea.inp { resize: vertical; min-height: 78px; line-height: 1.4; }
 .pf-links .note { min-height: 0; }
 .pf-bio { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pf-state { display: flex; align-items: center; gap: 7px; margin: 2px 0 0; color: var(--muted); }
+/* v2.3.0: op welk apparaat en besturingssysteem iemand zit (onder de status) */
+.pf-dev { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.pf-dev[hidden] { display: none; }
+.pf-dev-ic { flex: none; display: inline-block; background: currentColor; opacity: .85; }
+.pf-dev-ic[data-dev="mobile"] { width: 9px; height: 15px; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; }
+.pf-dev-ic[data-dev="laptop"] { width: 18px; height: 12px; -webkit-mask: var(--laptop) center / contain no-repeat; mask: var(--laptop) center / contain no-repeat; }
+.pf-dev-ic[data-dev="desktop"] { width: 16px; height: 14px; -webkit-mask: var(--desktop) center / contain no-repeat; mask: var(--desktop) center / contain no-repeat; }
 .pf-sec { margin-top: 18px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .chips:empty { display: none; }
@@ -3697,7 +3704,7 @@ html.pop-doc.has-pfs body { padding: 0; }
 .pt-pat-sterren::before { background: radial-gradient(circle, var(--pc) 0 1.2px, transparent 1.8px) 0 0 / 38px 38px, radial-gradient(circle, var(--pc) 0 .9px, transparent 1.4px) 19px 13px / 54px 54px, radial-gradient(circle, color-mix(in srgb, var(--pt-accent) 60%, transparent) 0 1.6px, transparent 2.4px) 7px 29px / 90px 90px; opacity: .8; }
 .pt-pat-golven::before { background: radial-gradient(circle at 50% 100%, transparent 9px, var(--pc) 10px 11.5px, transparent 12.5px) 0 0 / 30px 15px; opacity: .45; }
 .pt h4 { color: var(--pt-accent); }
-.pt .pf-state, .pt .hint { color: var(--muted); }
+.pt .pf-state, .pt .pf-dev, .pt .hint { color: var(--muted); }
 .pt .chip, .pt .badge { color: var(--text); }
 .pt.pt-light .avatar.big { box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
 .pt-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 3px; padding: 0 9px 9px; border-radius: 10px; overflow: hidden; font-size: 11px; line-height: 1.2; text-align: left; }
@@ -4381,9 +4388,11 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .pt-av-midden .pf-row { justify-content: center; margin-left: 0; }
 .pt-av-midden .pf-row .pf-edit { position: absolute; right: 0; bottom: 0; }
 .pt-av-midden .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: center; }
+.pt-av-midden .pf-row ~ .pf-dev { justify-content: center; }
 .pt-av-rechts .pf-row { flex-direction: row-reverse; margin: -44px 16px 12px 0; }
 .pt-av-rechts .pf-row .pf-edit { margin: 0 auto 6px 16px; }
 .pt-av-rechts .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: right; }
+.pt-av-rechts .pf-row ~ .pf-dev { justify-content: flex-end; }
 .pt-av-midden .pt-mini-av { align-self: center; } .pt-av-midden .pt-mini-txt { align-items: center; text-align: center; }
 .pt-av-rechts .pt-mini-av { align-self: flex-end; } .pt-av-rechts .pt-mini-txt { align-items: flex-end; text-align: right; }
 /* plek van de hoes en van het badge-icoon */

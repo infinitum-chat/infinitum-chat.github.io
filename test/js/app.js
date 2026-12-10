@@ -54,6 +54,20 @@ const devKindChanged = () => DK.subs.forEach(f => { try { f(); } catch {} });
 function devKindAuto(k, src) { if (k === DK.auto && src === DK.src) return; DK.auto = k; DK.src = src; devKindChanged(); }
 function setDevKindPref(k) { try { DK_OK(k) ? localStorage.setItem(DK_KEY, k) : localStorage.removeItem(DK_KEY); } catch {} devKindChanged(); }
 window.addEventListener('storage', (e) => { if (e.key === DK_KEY) devKindChanged(); });   // gekozen in een ander tabblad
+// v2.3.0: welk besturingssysteem (te zien op je profiel, tenzij je dat uitzet in Instellingen -> Privacy). De desktop-app weet het zeker.
+const MY_OS = (() => {
+  const app = window.infinitumDesktop?.isDesktop ? window.infinitumDesktop.platform : '';
+  if (app === 'darwin') return 'macos'; if (app === 'win32') return 'windows'; if (app === 'linux') return 'linux';
+  const ua = navigator.userAgent || '', pf = navigator.userAgentData?.platform || '';
+  if (/Android/i.test(ua + pf)) return 'android';
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';   // iPad in desktopmodus
+  if (/\bCrOS\b/.test(ua) || /Chrome OS/i.test(pf)) return 'chromeos';
+  if (/Win/i.test(pf) || /Windows/.test(ua)) return 'windows';
+  if (/mac/i.test(pf) || /Macintosh|Mac OS X/.test(ua)) return 'macos';
+  if (/Linux/i.test(pf) || /Linux|X11/.test(ua)) return 'linux';
+  return '';
+})();
+const OS_NAME = { windows: 'Windows', macos: 'macOS', linux: 'Linux', chromeos: 'ChromeOS', ios: 'iOS', android: 'Android' };
 (async () => {
   if (IS_MOBILE) return;
   const app = window.infinitumDesktop;
@@ -674,6 +688,7 @@ function startListeners() {
     Object.assign(CFG, next);
     if (lfmChanged) LFM.refresh();   // op een ander apparaat gekoppeld/ontkoppeld
     cacheLook(); applyAppearance(); applyPerf(); applyProfileClick(); syncReadWatch(); syncPcWatch(); renderSidebar();
+    devKindChanged();   // v2.3.0: apparaat/OS laten zien, gewijzigd op een ander apparaat
     if (S.tab === 'settings') renderSettings();
   }, e => console.error(e));
 
@@ -3829,10 +3844,18 @@ const MODE_KEYS = new Set(MODES.map(m => m[0]));
 
 const P = { data: {}, mob: {}, unsub: {} };   // presence van anderen: data = pc (presence/<uid>), mob = telefoon (presence/<uid>_m)
 const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijst)
+// v2.3.0: wat anderen van je apparaat zien (Instellingen -> Privacy; standaard allebei aan)
+const showDev = () => CFG.privacy.showDev !== false;
+const showOs = () => CFG.privacy.showOs !== false;
+const myPresExtra = () => {
+  const o = { os: showOs() ? MY_OS : '', hideDev: !showDev() };
+  if (!IS_MOBILE) o.kind = showDev() ? devKind() : '';
+  return o;
+};
 DK.subs.add(() => { if (pres.on) reconcile(); if (S.me) renderPresence(); });   // v2.3.0: laptop/computer veranderd -> opnieuw doorgeven en eigen icoontje bijwerken
 const pres = {
   on: false, id: '', settings: { mode: 'auto', until: 0 }, peers: new Map(),
-  published: null, kind: '', lastAt: 0, fails: 0, timer: 0, ping: 0, tick: 0, bc: null, unsubSet: null, lastInput: 0, lastVis: null
+  published: null, sig: '', lastAt: 0, fails: 0, timer: 0, ping: 0, tick: 0, bc: null, unsubSet: null, lastInput: 0, lastVis: null
 };
 let membersView = null, watchT = 0;
 
@@ -3861,13 +3884,29 @@ function presState(uid) {
 }
 // 'mobile' als de beste status van een telefoon komt (en niet van een pc)
 // v2.3.0: 'mobile', 'laptop', 'desktop' of '' (onbekende pc: gewoon een bolletje). Offline: het apparaat waar iemand het laatst op zat.
-const pcKind = (p) => DK_OK(p?.kind) ? p.kind : '';
+// Wil iemand niet laten zien op welk apparaat hij zit (hideDev, Instellingen -> Privacy), dan ook geen telefoon-icoontje: gewoon een bolletje.
+const pcKind = (p) => !p?.hideDev && DK_OK(p?.kind) ? p.kind : '';
 const lastMs = (p) => p?.lastSeen?.toMillis?.() || 0;
-function presDevice(uid) {
-  if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : devKind();
+function presSrc(uid) {   // het record dat telt: de beste status, of (offline) het laatst gebruikte apparaat
   const pc = P.data[uid], mob = P.mob[uid], a = docState(pc), b = docState(mob);
-  if (a === 'offline' && b === 'offline') return mob && lastMs(mob) > lastMs(pc) ? 'mobile' : pcKind(pc);
-  return RANK[b] < RANK[a] ? 'mobile' : pcKind(pc);
+  const m = a === 'offline' && b === 'offline' ? !!mob && lastMs(mob) > lastMs(pc) : RANK[b] < RANK[a];
+  return { p: m ? mob : pc, m };
+}
+function presDevice(uid) {
+  if (uid === S.me?.uid) return !showDev() ? '' : IS_MOBILE ? 'mobile' : devKind();
+  const { p, m } = presSrc(uid);
+  return m ? (p && !p.hideDev ? 'mobile' : '') : pcKind(p);
+}
+// v2.3.0: op het profiel: "Laptop · macOS", "Telefoon · Android"; offline "Laatst op: ...". Niets bekend of alles verborgen: geen regel.
+const DEV_NAME = { mobile: 'Telefoon', laptop: 'Laptop', desktop: 'Computer' };
+function paintPfDev(el) {
+  const uid = el.dataset.uid, me = uid === S.me?.uid, src = me ? null : presSrc(uid);
+  const dev = presDevice(uid), os = me ? (showOs() ? MY_OS : '') : (OS_NAME[src.p?.os] ? src.p.os : '');
+  const txt = [DEV_NAME[dev], OS_NAME[os]].filter(Boolean).join(' · ');
+  el.hidden = !txt;
+  if (!txt) { el.replaceChildren(); return; }
+  const off = !me && presState(uid) === 'offline';
+  el.replaceChildren(dev ? h('i', { class: 'pf-dev-ic', 'data-dev': dev }) : '', h('span', { text: (off ? 'Laatst op: ' : '') + txt }));
 }
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
@@ -3915,6 +3954,7 @@ function renderPresence() {
     if (el && s) el.textContent = srvMetaText(s);
   }
   document.querySelectorAll('.pf-state[data-uid]').forEach(paintPfState);
+  document.querySelectorAll('.pf-dev[data-uid]').forEach(paintPfDev);
   membersView?.render();
   LFM.paintAll();
 }
@@ -3985,8 +4025,8 @@ function onPeer(e) {
 async function writeState(state) {
   pres.published = state; pres.lastAt = Date.now();
   try {
-    const kind = devKind(); pres.kind = kind;
-    await setDoc(doc(db, 'presence', S.me.uid + (IS_MOBILE ? '_m' : '')), IS_MOBILE ? { state, lastSeen: serverTimestamp() } : { state, kind, lastSeen: serverTimestamp() });
+    const ex = myPresExtra(); pres.sig = JSON.stringify(ex);
+    await setDoc(doc(db, 'presence', S.me.uid + (IS_MOBILE ? '_m' : '')), { state, ...ex, lastSeen: serverTimestamp() });
     pres.fails = 0;
   } catch (e) {
     console.error(e);
@@ -4014,7 +4054,7 @@ function reconcile() {
   const state = manualState() || (anyVis ? 'online' : 'idle');
   const gap = pres.fails >= 3 ? HEARTBEAT : MIN_GAP;
   let wait;
-  if (state !== pres.published || (!IS_MOBILE && devKind() !== pres.kind)) wait = pres.lastAt + gap - now;   // echte wijziging (of laptop/computer veranderd)
+  if (state !== pres.published || JSON.stringify(myPresExtra()) !== pres.sig) wait = pres.lastAt + gap - now;   // echte wijziging (of apparaat/OS/privacy veranderd)
   else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
   else wait = pres.lastAt + HEARTBEAT - now;                                  // hartslag
   if (wait <= 0) { writeState(state); wait = state === 'offline' ? Infinity : HEARTBEAT; }
@@ -4032,7 +4072,7 @@ function startPresence() {
   if (pres.on || !S.me) return;
   Object.assign(pres, {
     on: true, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    settings: { mode: 'auto', until: 0 }, peers: new Map(), published: null, kind: '', lastAt: 0, fails: 0, lastInput: Date.now(), lastVis: null
+    settings: { mode: 'auto', until: 0 }, peers: new Map(), published: null, sig: '', lastAt: 0, fails: 0, lastInput: Date.now(), lastVis: null
   });
   if (IDLE_AFTER < Infinity) for (const ev of INPUT_EVENTS) window.addEventListener(ev, onInput, { passive: true, capture: true });
   try { pres.bc = new BroadcastChannel('infinitum-presence-' + S.me.uid); pres.bc.onmessage = onPeer; }
@@ -4205,7 +4245,7 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -4219,6 +4259,7 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
+  for (const k of ['showDev', 'showOs']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
@@ -4249,7 +4290,8 @@ function saveSetNow() {
   if (!S.me) return;
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
-    privacy: { readReceipts: CFG.privacy.readReceipts }, notif: { ...CFG.notif }
+    // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -4724,6 +4766,16 @@ function renderSettings() {
       cb, h('i'));
   })();
 
+  // v2.3.0: laten zien op welk soort apparaat en welk besturingssysteem je zit (icoontje bij je foto en de regel op je profiel)
+  const privTog = (key, title, sub) => {
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = CFG.privacy[key] !== false;
+    cb.addEventListener('change', () => { CFG.privacy[key] = cb.checked; saveSet(); devKindChanged(); });
+    return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: sub })), cb, h('i'));
+  };
+  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.');
+  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.');
+
   // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
   const item = (keys, wide, ...kids) => {
     const el = h('div', { class: 'set-item' + (wide ? ' wide' : '') }, ...kids);
@@ -4767,7 +4819,9 @@ function renderSettings() {
     sec('apparaten', 'Apparaten', item('apparaten sessies ingelogd uitloggen telefoon pc', true, devicesBox()),
       IS_MOBILE ? null : item('laptop computer pc apparaat soort icoontje status batterij', true, devKindBox())),
     sec('privacy', 'Privacy',
-      item('privacy leesbewijzen oogje gelezen', false, rrTog)),
+      item('privacy leesbewijzen oogje gelezen', false, rrTog),
+      item('privacy apparaat telefoon laptop computer pc icoontje verbergen', false, devTog),
+      item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog)),
     sec('meldingen', 'Meldingen',
       item('', false, tog('desktop', 'Bureaubladmeldingen', 'Een melding van je browser als de site op de achtergrond staat.', askDesktop)),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
@@ -4810,7 +4864,7 @@ const SET_SECS = [
   { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Spotify of Apple Music via de desktopapp' },
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
-  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen' },
+  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat en OS' },
   { id: 'meldingen', title: 'Meldingen', ic: I.bell, d: 'Geluid, bureaublad en servers' },
   { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
   { id: 'app', title: 'App', ic: I.phone, d: 'Installeren en pushmeldingen' },
@@ -5254,6 +5308,7 @@ function pfNodes(uid, d, o = {}) {
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: 'Profiel bewerken', 'aria-label': 'Profiel bewerken', onclick: () => openProfileEditor() }) : null),   // v0.36
     h('h3', { text: d.username }),
     (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
+    (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
     LFM.profileBlock(uid, d),
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
@@ -12153,7 +12208,8 @@ function devKindBox() {
     const pref = devKindPref();
     btns.forEach((el, i) => el.classList.toggle('active', KINDS[i][0] === pref));
     const name = (k) => k === 'laptop' ? 'een laptop' : 'een computer';
-    note.textContent = pref ? 'Je hebt zelf gekozen: ' + name(pref) + '.'
+    note.textContent = !showDev() ? 'Je laat niet zien op welk apparaat je zit (Instellingen → Privacy), dus anderen zien een bolletje.'
+      : pref ? 'Je hebt zelf gekozen: ' + name(pref) + '.'
       : DK.auto ? 'Herkend als ' + name(DK.auto) + ' (' + (DK_SRC[DK.src] || 'automatisch') + '). Klopt dat niet? Kies hierboven zelf.'
       : 'Deze browser zegt niet of dit een laptop of een computer is, dus je ziet nu een bolletje. Kies hierboven zelf.';
   };
