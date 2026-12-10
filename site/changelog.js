@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.3.1', title: 'Infinitum 2.3.1', items: [
+    { tag: 'nieuw', t: 'Bij een profielfoto zie je nu of iemand op een telefoon, laptop of computer zit, in plaats van alleen een bolletje. Is iemand offline, dan zie je een grijs icoontje van het apparaat waar hij het laatst op zat.' },
+    { tag: 'nieuw', t: 'Op iemands profiel staat op welk apparaat en welk besturingssysteem hij zit, bijvoorbeeld "Laptop · macOS" of "Telefoon · Android".' },
+    { tag: 'nieuw', t: 'In Instellingen → Privacy kies je zelf of anderen je apparaat en je besturingssysteem mogen zien.' },
+    { tag: 'verbeterd', t: 'Herkent Infinitum je laptop of computer niet goed? In Instellingen → Apparaten kies je zelf of dit apparaat een laptop of een computer is.' },
+  ] },
   { v: 'v2.3.0', title: 'Infinitum 2.3.0', items: [
     { tag: 'nieuw', t: 'Je kunt nu bestanden doorsturen naar een ander gesprek of kanaal (vanaf Infinitum+). Je ziet dat het bestand is doorgestuurd, en het verloopt tegelijk met het origineel.' },
     { tag: 'nieuw', t: 'Op je telefoon veeg je een bericht opzij om erop te reageren, net als bij WhatsApp: een bericht van een ander naar rechts, je eigen bericht naar links.' },

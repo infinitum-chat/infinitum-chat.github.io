@@ -31,7 +31,7 @@ import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.2.1';
+const APP_VERSION = 'v2.3.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -3905,13 +3905,14 @@ function paintPfDev(el) {
   const txt = [DEV_NAME[dev], OS_NAME[os]].filter(Boolean).join(' · ');
   el.hidden = !txt;
   if (!txt) { el.replaceChildren(); return; }
-  const off = !me && presState(uid) === 'offline';
-  el.replaceChildren(dev ? h('i', { class: 'pf-dev-ic', 'data-dev': dev }) : '', h('span', { text: (off ? 'Laatst op: ' : '') + txt }));
+  const st = presState(uid), off = !me && st === 'offline';
+  // het icoontje in de kleur van de status (grijs = echt offline), zoals bij de profielfoto
+  el.replaceChildren(dev ? h('i', { class: 'sdot pf-dev-ic s-' + st, 'data-dev': dev }) : '', h('span', { text: (off ? 'Laatst op: ' : '') + txt }));
 }
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
   const uid = el.dataset.uid, st = presState(uid), txt = el.dataset.st || '';
-  const ic = sIcon(st), dev = st !== 'offline' && presDevice(uid); if (dev) ic.dataset.dev = dev;
+  const ic = sIcon(st);   // v2.3.0: het apparaat staat nu op een eigen regel eronder (paintPfDev), hier alleen de status
   el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
   el.hidden = !txt;
 }
