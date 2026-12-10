@@ -4659,7 +4659,7 @@ function pushItem(item, permNote) {
   const on = !!localStorage.getItem(PUSH_FLAG) && 'Notification' in window && Notification.permission === 'granted';
   cb.checked = on;
   if (!pushReady()) note.textContent = 'Nog niet ingesteld: de beheerder moet eerst de VAPID-sleutel in js/firebase.js plakken (zie README).';
-  else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie hierboven).';
+  else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie App, onderaan de instellingen).';
   cb.addEventListener('change', async () => {
     if (PUSH.busy) { cb.checked = !cb.checked; return; }
     PUSH.busy = true; cb.disabled = true; note.textContent = '';
@@ -4901,7 +4901,19 @@ function renderSettings() {
       item('privacy leesbewijzen oogje gelezen', false, rrTog),
       item('privacy apparaat telefoon laptop computer pc icoontje verbergen', false, devTog),
       item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog)),
-    sec('meldingen', 'Meldingen',
+    // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
+    // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
+    IS_MOBILE ? sec('meldingen', 'Meldingen',
+      pushItem(item, permNote),
+      item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
+      item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
+      item('', false, tog('mention', 'Vermeldingen', 'Een melding als iemand jou, een rol van jou of @everyone tagt.')),
+      item('', false, tog('requests', 'Verzoeken', 'Een melding bij een vriendschapsverzoek, een abonnementsaanvraag (moderators), als jouw aanvraag is beoordeeld, en bij Kaart: aankomst en vertrek van vrienden die je volgt.')),
+      item('', false, tog('preview', 'Berichttekst tonen', 'Uit = je ziet alleen dat er een bericht is, niet wat erin staat.')),
+      item('pc computer telefoon push stil', false, tog('pcQuiet', 'Stil als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je hier geen meldingen. Ga je van je pc af, dan komen ze weer gewoon binnen.')),
+      item('', false, tog('sound', 'Geluid', 'Een kort geluidje bij een melding terwijl je Infinitum open hebt.')),
+      item('niet storen', true, h('p', { class: 'perm-note', text: 'Staat je status op "Niet storen", dan krijg je geen meldingen.' })))
+    : sec('meldingen', 'Meldingen',
       item('', false, tog('desktop', 'Bureaubladmeldingen', 'Een melding van je browser als de site op de achtergrond staat.', askDesktop)),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
       item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
@@ -4913,7 +4925,7 @@ function renderSettings() {
       item('testmelding toestemming niet storen', true, dnd)),
     sec('spraak', 'Spraak & geluid',
       item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h))),
-    sec('app', 'App & pushmeldingen', appItem(item), pushItem(item, permNote)),
+    IS_MOBILE ? sec('app', 'App', appItem(item)) : null,
     sec('juridisch', 'Voorwaarden en privacy',
       item('algemene voorwaarden privacybeleid huisregels cookies juridisch', true,
         h('div', { class: 'set-legal' }, LEGAL_DOCS.map(d => h('a', { href: '#', 'data-legal': d.id, text: d.title })),
@@ -4944,9 +4956,9 @@ const SET_SECS = [
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat en OS' },
-  { id: 'meldingen', title: 'Meldingen', ic: I.bell, d: 'Geluid, bureaublad en servers' },
+  { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
   { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
-  { id: 'app', title: 'App', ic: I.phone, d: 'Installeren en pushmeldingen' },
+  { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
   { id: 'juridisch', title: 'Voorwaarden', ic: I.lock, d: 'Voorwaarden, privacy en cookies' }
 ];
 const SET_UI = { q: '', active: 'weergave' };
@@ -4992,7 +5004,7 @@ function buildSettingsNav(list, foot) {
   const search = h('input', { class: 'inp set-search', type: 'search', placeholder: 'Zoeken in instellingen…', autocomplete: 'off', 'aria-label': 'Zoeken in instellingen' });
   search.value = SET_UI.q;
   search.addEventListener('input', () => { SET_UI.q = search.value; filterSettings(); });
-  list.replaceChildren(search, ...SET_SECS.map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
+  list.replaceChildren(search, ...SET_SECS.filter(c => IS_MOBILE || c.id !== 'app').map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
     h('span', { class: 'set-ic', html: c.ic }),
     h('span', { class: 'item-text' }, h('b', { text: c.title }), h('small', { text: c.d })))));
   foot.replaceChildren(h('button', { class: 'ghost set-credits', type: 'button', 'data-sec': 'credits', text: 'Credits', onclick: () => goSection('credits') }));
