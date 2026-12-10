@@ -2722,12 +2722,13 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
 {
   let bk = null;   // { x, y, t, btn, main, on }
   const backBtn = () => [...document.querySelectorAll('#main .back')].find(b => b.offsetParent !== null && !b.disabled);
-  const lift = (main) => {   // de pagina los van de indeling boven de lijst leggen
-    const r = main.getBoundingClientRect();
-    Object.assign(main.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: '40', display: 'flex', boxShadow: '-14px 0 30px -12px rgba(0, 0, 0, .6)' });
-    const app = $('#app'); bk.chat = app.dataset.chat || ''; app.dataset.view = 'list'; app.dataset.chat = '';   // met tabbalk, zoals de lijst er straks uitziet
+  const lift = (main) => {   // de pagina los van de indeling boven de lijst leggen, binnen de app (die precies het scherm is)
+    const app = $('#app'), r = main.getBoundingClientRect(), ar = app.getBoundingClientRect();
+    Object.assign(main.style, { position: 'absolute', gridArea: 'auto', top: (r.top - ar.top) + 'px', left: (r.left - ar.left) + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: '40', display: 'flex', boxShadow: '-14px 0 30px -12px rgba(0, 0, 0, .6)' });
+    app.style.overflow = 'hidden';   // wat rechts uit beeld schuift, maakt de pagina niet breder (anders zoomt iOS uit)
+    bk.chat = app.dataset.chat || ''; app.dataset.view = 'list'; app.dataset.chat = '';   // met tabbalk, zoals de lijst er straks uitziet
   };
-  const drop = (main) => { for (const k of ['position', 'top', 'left', 'width', 'height', 'zIndex', 'display', 'boxShadow', 'transform', 'transition']) main.style[k] = ''; };
+  const drop = (main) => { for (const k of ['position', 'gridArea', 'top', 'left', 'width', 'height', 'zIndex', 'display', 'boxShadow', 'transform', 'transition']) main.style[k] = ''; $('#app').style.overflow = ''; };
   document.addEventListener('touchstart', e => {
     bk = null;
     if (e.touches.length !== 1 || $('#app')?.dataset.view !== 'main') return;
@@ -2744,7 +2745,6 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
       if (Math.abs(dy) > 12 && Math.abs(dy) > dx) { bk = null; return; }   // verticaal: gewoon scrollen
       if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
       bk.on = true;
-      if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();   // toetsenbord weg
       lift(bk.main);
     }
     if (e.cancelable) e.preventDefault();
@@ -2759,7 +2759,7 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
     main.style.transition = 'transform .2s ease';
     main.style.transform = go ? `translateX(${innerWidth}px)` : '';
     setTimeout(() => {
-      if (go) { navigator.vibrate?.(10); btn.click(); }
+      if (go) { navigator.vibrate?.(10); if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur(); btn.click(); }
       else Object.assign($('#app').dataset, { view: 'main', chat });
       drop(main);
     }, 200);
