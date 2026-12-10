@@ -2723,7 +2723,7 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
   let bk = null;   // { x, y, t, btn, main, on }
   const backBtn = () => [...document.querySelectorAll('#main .back')].find(b => b.offsetParent !== null && !b.disabled);
   const lift = (main) => {   // de pagina los van de indeling boven de lijst leggen, binnen de app (die precies het scherm is)
-    const app = $('#app'), r = main.getBoundingClientRect(), ar = app.getBoundingClientRect();
+    const app = $('#app'), r = zrect(main), ar = zrect(app);   // in app-pixels: anders klopt het niet bij een andere GUI-schaal
     Object.assign(main.style, { position: 'absolute', gridArea: 'auto', top: (r.top - ar.top) + 'px', left: (r.left - ar.left) + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: '40', display: 'flex', boxShadow: '-14px 0 30px -12px rgba(0, 0, 0, .6)' });
     app.style.overflow = 'hidden';   // wat rechts uit beeld schuift, maakt de pagina niet breder (anders zoomt iOS uit)
     bk.chat = app.dataset.chat || ''; app.dataset.view = 'list'; app.dataset.chat = '';   // met tabbalk, zoals de lijst er straks uitziet
@@ -2748,7 +2748,7 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
       lift(bk.main);
     }
     if (e.cancelable) e.preventDefault();
-    bk.main.style.transform = `translateX(${Math.max(0, dx)}px)`;
+    bk.main.style.transform = `translateX(${zp(Math.max(0, dx))}px)`;   // vinger in schermpixels -> app-pixels
   }, { passive: false });
   const end = e => {
     if (!bk) return;
@@ -2757,7 +2757,7 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
     const dx = (e.changedTouches?.[0]?.clientX ?? x) - x, fast = dx > 60 && dx / Math.max(1, Date.now() - t) > .5;
     const go = e.type === 'touchend' && (dx > innerWidth * .33 || fast);
     main.style.transition = 'transform .2s ease';
-    main.style.transform = go ? `translateX(${innerWidth}px)` : '';
+    main.style.transform = go ? `translateX(${zvw()}px)` : '';
     setTimeout(() => {
       if (go) { navigator.vibrate?.(10); if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur(); btn.click(); }
       else Object.assign($('#app').dataset, { view: 'main', chat });
