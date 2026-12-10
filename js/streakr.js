@@ -697,7 +697,17 @@ export function createStreakr(X) {
       if (X.tierAtLeast('prime') || shop || ST.bought) kids.unshift(h('span', { class: 'stk-restores', title: (X.tierAtLeast('prime') ? 'Herstellers: 3 als Prime-lid, +1 bij 100, 300, 500, 700… dagen streak' : 'Herstellers') + (ST.bought ? `; ${ST.bought} gekocht met Sparks` : ''), text: `Herstellers: ${restoresLeft()}` }));
       tools.replaceChildren(...kids);
     }
+    fillStats(friends);
     fillTop();
+  }
+
+  // v2.3.0: drie tellers bovenaan (actieve streaks, langste streak, nieuwe streakrs)
+  function fillStats(friends) {
+    const box = $('#stkStats'); if (!box) return;
+    let alive = 0, best = 0, fresh = 0;
+    for (const f of friends) { const n = aliveCount(f.id); if (n > 0) alive++; if (n > best) best = n; fresh += unopenedFrom(X.otherId(f)).length; }
+    const stat = (cls, n, label, fl) => h('div', { class: 'stk-stat ' + cls }, h('b', {}, String(n), fl ? flameImg() : null), h('small', { text: label }));
+    box.replaceChildren(stat('alive', alive, alive === 1 ? 'Actieve streak' : 'Actieve streaks'), stat('best', best, 'Langste streak', true), stat('fresh' + (fresh ? ' on' : ''), fresh, fresh === 1 ? 'Nieuwe streakr' : 'Nieuwe streakrs'));
   }
 
   function fillTop() {
@@ -719,10 +729,10 @@ export function createStreakr(X) {
       h('div', { class: 'stk-scroll' }, h('div', { class: 'stk-wrap' },
         h('div', { class: 'stk-head' }, flameImg('big'), h('h2', { class: 'stk-logo', text: 'STREAKR' }), h('div', { class: 'stk-tools', id: 'stkTools' })),
         h('p', { class: 'stk-sub', text: 'Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x).' }),
-        h('h3', { class: 'stk-h top', text: 'Top 10' }),
-        h('div', { id: 'stkTop', class: 'stk-topstrip' }),
-        h('h3', { class: 'stk-h', text: 'Jouw streaks' }),
-        h('div', { id: 'stkList', class: 'stk-list' })))));
+        h('div', { id: 'stkStats', class: 'stk-stats' }),
+        // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); smal blijft alles onder elkaar
+        h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: 'Top 10' }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
+        h('section', { class: 'stk-main' }, h('h3', { class: 'stk-h', text: 'Jouw streaks' }), h('div', { id: 'stkList', class: 'stk-list' }))))));
     fill();
     loadTop().then(() => { if (S.tab === 'streakr') fillTop(); });
   }

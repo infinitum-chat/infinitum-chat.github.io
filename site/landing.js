@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=39';
+import { CHANGELOG } from './changelog.js?v=40';
 
 document.documentElement.classList.add('js');
 const $ = (id) => document.getElementById(id);
