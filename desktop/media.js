@@ -57,11 +57,12 @@ const PS_SCRIPT = [
   '      if ($null -ne $p) { $title = [string]$p.Title; $artist = [string]$p.Artist }',
   '      if ($title) { $cache[$id] = @($title, $artist) } elseif ($cache.ContainsKey($id)) { $title = $cache[$id][0]; $artist = $cache[$id][1] }',
   '      if (-not $title) { continue }',
-  '      $i = $s.GetPlaybackInfo()',
+  // 1.1.23: de afspeelstatus apart: lukt die even niet (Apple Music), dan gaat de sessie toch mee (status leeg) i.p.v. helemaal weg
+  "      $st = ''; try { $st = [string]$s.GetPlaybackInfo().PlaybackStatus } catch { }",
   '      $pos = 0; $dur = 0; $age = 0; $tl = $null',
   '      try { $tl = $s.GetTimelineProperties(); $pos = [int64]$tl.Position.TotalMilliseconds; $dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds } catch { }',
   '      if ($null -ne $tl) { try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { } }',
-  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; status = [string]$i.PlaybackStatus; pos = $pos; dur = $dur; age = $age }',
+  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; status = $st; pos = $pos; dur = $dur; age = $age }',
   '    } catch { }',
   '  }',
   "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + '}')",
@@ -94,8 +95,16 @@ function appKind(id) {
   return s.includes('spotify') ? 'spotify' : 'apple-music';
 }
 
-// Windows: antwoord van het script (een JSON-regel) -> lijst met kandidaten
-function parseWinLine(line) {
+// Windows: antwoord van het script (een JSON-regel) -> lijst met kandidaten.
+// 1.1.23: `mem` (per app wat we de vorige keer zagen) en `now` maken het robuust voor Apple Music op Windows:
+//  - die meldt tijdens het spelen soms geen "Playing" maar "Changing", "Opened", "Stopped" of niets. Is het hetzelfde nummer en loopt
+//    de positie door (of speelde hij net nog), dan speelt hij gewoon (anders verdween je muziek na een paar seconden tot je op pauze drukte);
+//  - die werkt de positie wel bij, maar niet de tijd van die positie (LastUpdatedTime). Dan telden we de tijd dubbel en liep het nummer
+//    veel te snel. Loopt de positie zelf al mee, dan tellen we niets meer op.
+const LIVE_TOL_MS = 1200;      // zoveel mag de eigen positie afwijken van de verstreken tijd om als "loopt mee" te tellen
+const KEEP_MS = 20000;         // zo lang na de laatste keer "Playing"/bewegende positie geldt een onduidelijke status nog als spelen
+function parseWinLine(line, mem, now) {
+  const t = typeof now === 'number' ? now : Date.now();
   let j; try { j = JSON.parse(line); } catch { return { error: null, list: null }; }
   if (!j || typeof j !== 'object') return { error: null, list: null };
   if (j.err) return { error: { code: j.err, msg: clean(j.msg, 200) }, list: null };
@@ -104,18 +113,31 @@ function parseWinLine(line) {
   for (const s of arr) {
     if (!s || !WIN_APP.test(String(s.app || ''))) continue;
     const status = String(s.status || '');
-    const playing = status === 'Playing', paused = status === 'Paused';
-    if (!playing && !paused) continue;
+    let playing = status === 'Playing', paused = status === 'Paused';
     const title = clean(s.title, 120), kind = appKind(s.app);
     let artist = clean(s.artist, 120);
     // 1.1.13: Apple Music op Windows geeft "Artiest \u2014 Album" door als artiest. Alleen de artiest houden.
     if (kind === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
     if (!title || !artist || isAd(title)) continue;
     const dur = Math.max(0, Math.floor(Number(s.dur) || 0));
-    let pos = Math.max(0, Math.floor(Number(s.pos) || 0));
+    const raw = Math.max(0, Math.floor(Number(s.pos) || 0));
+    let pos = raw;
+    const key = String(s.app), prev = mem ? mem.get(key) : null;
+    const same = !!prev && prev.title === title && prev.artist === artist;
+    const step = same ? raw - prev.raw : 0, dt = same ? t - prev.t : 0;
+    const moving = same && step > 300 && dt > 0;                                  // de positie zelf loopt door
+    const live = moving && Math.abs(step - dt) < LIVE_TOL_MS;                     // ... en precies zo snel als de tijd: hij loopt mee
+    if (!playing && !paused) {
+      // onduidelijke status: hetzelfde nummer dat net nog speelde (of waarvan de positie doorloopt) speelt nog
+      if (same && (moving || (prev.playing && t - prev.playAt < KEEP_MS))) playing = true;
+      else if (same && prev.paused) paused = true;
+      else continue;
+    }
+    if (mem) mem.set(key, { title, artist, raw, t, playing, paused, playAt: playing && (status === 'Playing' || moving) ? t : (same ? prev.playAt : 0) });
     const age = Number(s.age);
-    // de positie is een momentopname van LastUpdatedTime: bij spelen tellen we de tijd sindsdien erbij
-    if (playing && Number.isFinite(age) && age > 0 && age < 6 * 3600000) pos += age;
+    // de positie is een momentopname van LastUpdatedTime: bij spelen tellen we de tijd sindsdien erbij,
+    // behalve als de positie zelf al meeloopt (Apple Music) of de tijd onzin is (ouder dan het hele nummer)
+    if (playing && !live && Number.isFinite(age) && age > 0 && age < 6 * 3600000 && !(dur > 0 && age > dur)) pos += age;
     if (dur > 0) pos = clamp(pos, 0, dur);
     list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur });
   }
@@ -283,7 +305,7 @@ function create(opts) {
     let p;
     try { p = spawnF(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
     catch (e) { fail('init', 'PowerShell kon niet gestart worden.'); return; }
-    child = p; let buf = '', gotAny = false;
+    child = p; let buf = '', gotAny = false; const mem = new Map(); let lastSig = '';
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (d) => {
       buf += d;
@@ -291,7 +313,11 @@ function create(opts) {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line) continue;
-        const r = parseWinLine(line);
+        const r = parseWinLine(line, mem, nowF());
+        // 1.1.23: wat Windows meldt (alleen bij een verandering) in media-log.txt, zodat we kunnen zien wat Apple Music/Spotify doorgeven
+        if (r.list) { let raw = []; try { raw = [].concat(JSON.parse(line).sessions || []).map((x) => (x && String(x.app).replace(/^.*[\\!]/, '').slice(0, 40) + ':' + (x.status || '-') + ':' + (x.title ? 't' : '-'))); } catch { /* */ }
+          const sig = raw.join(' ') + ' => ' + r.list.map((x) => x.app + (x.playing ? ' speelt' : ' pauze')).join(', ');
+          if (sig !== lastSig) { lastSig = sig; log('win ' + sig); } }
         if (r.error) { fail('init', 'Windows gaf geen toegang tot de mediabediening (' + r.error.msg + ').'); continue; }
         if (!r.list) continue;
         gotAny = true; good();
@@ -309,7 +335,7 @@ function create(opts) {
     p.on('exit', gone); p.on('error', () => { fail('init', 'PowerShell kon niet gestart worden.'); gone(); });
   }
 
-  // logbestand (alleen Mac): <gebruikersmap van de app>/media-log.txt, blijft klein
+  // logbestand (Mac, en vanaf 1.1.23 ook Windows): <gebruikersmap van de app>/media-log.txt, blijft klein
   const logFile = path.join(dir, 'media-log.txt'); let logN = 0;
   function log(line) {
     try {
