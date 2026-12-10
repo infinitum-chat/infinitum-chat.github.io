@@ -2665,6 +2665,7 @@ document.addEventListener('contextmenu', e => {
   document.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('touchcancel', cancel, { passive: true });
 }
+const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
 // v2.2.2: telefoon: een bericht vegen = erop reageren (zoals WhatsApp): een bericht van een ander naar rechts, je eigen bericht naar links.
 // Het bericht schuift mee en aan de kant waar het vandaan komt verschijnt het pijltje;
 // ver genoeg (SWIPE_AT) en loslaten = reageren. Alleen een duidelijk horizontale beweging telt, verticaal scrollen blijft gewoon werken.
@@ -2683,7 +2684,7 @@ document.addEventListener('contextmenu', e => {
     if (!el || !S.chat || e.touches.length !== 1 || !el.dataset.mid || $('#msgInput')?.disabled) return;
     if (e.target.closest('input, textarea, video, iframe, canvas, .fa-bar, .leaflet-container, .emb-scroll')) return;
     const p = e.touches[0];
-    if (p.clientX < 16 || p.clientX > innerWidth - 16) return;   // rand van het scherm: terug-gebaar van de telefoon
+    if (p.clientX < BACK_EDGE || p.clientX > innerWidth - 16) return;   // rand van het scherm: terug-gebaar (van de telefoon of van ons, zie hieronder)
     sw = { el, x: p.clientX, y: p.clientY, dir: el.classList.contains('mine') ? -1 : 1, on: false, ic: null, hit: false };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -2713,6 +2714,52 @@ document.addEventListener('contextmenu', e => {
   };
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', reset, { passive: true });
+}
+
+// telefoon: vanaf de linkerrand naar rechts vegen = terug (zoals WhatsApp), net als op het pijltje tikken.
+// De pagina schuift mee met je vinger; ver genoeg (of snel genoeg) en loslaten = terug, anders schuift hij terug.
+{
+  let bk = null;   // { x, y, t, btn, main, on }
+  const backBtn = () => [...document.querySelectorAll('#main .back')].find(b => b.offsetParent !== null && !b.disabled);
+  const settle = (main, go) => {
+    main.style.transition = 'transform .2s ease, opacity .2s ease';
+    main.style.transform = go ? `translateX(${innerWidth}px)` : ''; main.style.opacity = go ? '0' : '';
+    setTimeout(() => { main.style.transition = ''; main.style.transform = ''; main.style.opacity = ''; }, go ? 0 : 210);
+  };
+  document.addEventListener('touchstart', e => {
+    bk = null;
+    if (e.touches.length !== 1 || $('#app')?.dataset.view !== 'main') return;
+    const p = e.touches[0];
+    if (p.clientX > BACK_EDGE || document.querySelector('dialog[open], .ctx')) return;
+    const btn = backBtn(), main = $('#main');
+    if (!btn || !main) return;
+    bk = { x: p.clientX, y: p.clientY, t: Date.now(), btn, main, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!bk) return;
+    const p = e.touches[0], dx = p.clientX - bk.x, dy = p.clientY - bk.y;
+    if (!bk.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > dx) { bk = null; return; }   // verticaal: gewoon scrollen
+      if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+      bk.on = true;
+      if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();   // toetsenbord weg
+    }
+    if (e.cancelable) e.preventDefault();
+    const d = Math.max(0, dx);
+    bk.main.style.transform = `translateX(${d}px)`;
+    bk.main.style.opacity = String(1 - Math.min(.5, d / innerWidth * .6));
+  }, { passive: false });
+  const end = e => {
+    if (!bk) return;
+    const { on, main, btn, x, t } = bk; bk = null;
+    if (!on) return;
+    const dx = (e.changedTouches?.[0]?.clientX ?? x) - x, fast = dx > 60 && dx / Math.max(1, Date.now() - t) > .5;
+    const go = e.type === 'touchend' && (dx > innerWidth * .33 || fast);
+    settle(main, go);
+    if (go) { navigator.vibrate?.(10); btn.click(); }
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', end, { passive: true });
 }
 
 async function copyText(t) {
