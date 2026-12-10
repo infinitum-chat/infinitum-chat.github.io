@@ -42,6 +42,40 @@ const IS_MOBILE = (() => {
   // alleen als de hoofdaanwijzer een vinger is (een touch-laptop met muis/touchpad blijft een pc)
   return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 })();
+/* v2.3.0: wat voor pc is dit, een laptop of een computer? Dan zien anderen een laptop- of computer-icoontje in plaats van een bolletje.
+   1) wat je zelf kiest (Instellingen -> Apparaten, per apparaat bewaard), 2) de desktop-app weet het precies (vanaf 1.1.22),
+   3) ChromeOS is altijd een laptop, 4) de batterij: een computer zonder accu meldt altijd "aan de lader, 100%". Lukt niets: '' (gewoon een bolletje). */
+const DK_KEY = 'infinitum-devkind', DK_BAT = 'infinitum-devkind-bat';
+const DK = { auto: '', src: '', subs: new Set() };
+const DK_OK = (k) => k === 'laptop' || k === 'desktop';
+const devKindPref = () => { try { const v = localStorage.getItem(DK_KEY); return DK_OK(v) ? v : ''; } catch { return ''; } };
+const devKind = () => IS_MOBILE ? '' : devKindPref() || DK.auto;
+const devKindChanged = () => DK.subs.forEach(f => { try { f(); } catch {} });
+function devKindAuto(k, src) { if (k === DK.auto && src === DK.src) return; DK.auto = k; DK.src = src; devKindChanged(); }
+function setDevKindPref(k) { try { DK_OK(k) ? localStorage.setItem(DK_KEY, k) : localStorage.removeItem(DK_KEY); } catch {} devKindChanged(); }
+window.addEventListener('storage', (e) => { if (e.key === DK_KEY) devKindChanged(); });   // gekozen in een ander tabblad
+(async () => {
+  if (IS_MOBILE) return;
+  const app = window.infinitumDesktop;
+  if (typeof app?.deviceKind === 'function') {
+    try { const k = await app.deviceKind(); if (DK_OK(k)) return devKindAuto(k, 'app'); } catch {}
+  }
+  if (/\bCrOS\b/.test(navigator.userAgent || '')) return devKindAuto('laptop', 'chromeos');
+  let seen = false; try { seen = localStorage.getItem(DK_BAT) === '1'; } catch {}
+  if (seen) devKindAuto('laptop', 'battery');
+  if (typeof navigator.getBattery !== 'function') return;
+  try {
+    const b = await navigator.getBattery();
+    const look = () => {
+      // zonder accu: altijd opladen, 100%, en nooit leeg. Een laptop die vol aan de lader hangt ziet er hetzelfde uit; zodra hij iets anders meldt, weten we het (en onthouden we het)
+      const mains = b.charging && b.level >= 1 && b.dischargingTime === Infinity;
+      if (!mains) { try { localStorage.setItem(DK_BAT, '1'); } catch {} seen = true; }
+      devKindAuto(seen ? 'laptop' : 'desktop', 'battery');
+    };
+    look();
+    for (const ev of ['chargingchange', 'levelchange', 'dischargingtimechange']) b.addEventListener(ev, look);
+  } catch {}
+})();
 // v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
 const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
 // PocketBase-beheer van dit project en het logo ervan (witte versie, wordt op een donker vlak getoond)
@@ -3795,9 +3829,10 @@ const MODE_KEYS = new Set(MODES.map(m => m[0]));
 
 const P = { data: {}, mob: {}, unsub: {} };   // presence van anderen: data = pc (presence/<uid>), mob = telefoon (presence/<uid>_m)
 const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijst)
+DK.subs.add(() => { if (pres.on) reconcile(); if (S.me) renderPresence(); });   // v2.3.0: laptop/computer veranderd -> opnieuw doorgeven en eigen icoontje bijwerken
 const pres = {
   on: false, id: '', settings: { mode: 'auto', until: 0 }, peers: new Map(),
-  published: null, lastAt: 0, fails: 0, timer: 0, ping: 0, tick: 0, bc: null, unsubSet: null, lastInput: 0, lastVis: null
+  published: null, kind: '', lastAt: 0, fails: 0, timer: 0, ping: 0, tick: 0, bc: null, unsubSet: null, lastInput: 0, lastVis: null
 };
 let membersView = null, watchT = 0;
 
@@ -3825,21 +3860,26 @@ function presState(uid) {
   return RANK[b] < RANK[a] ? b : a;
 }
 // 'mobile' als de beste status van een telefoon komt (en niet van een pc)
+// v2.3.0: 'mobile', 'laptop', 'desktop' of '' (onbekende pc: gewoon een bolletje). Offline: het apparaat waar iemand het laatst op zat.
+const pcKind = (p) => DK_OK(p?.kind) ? p.kind : '';
+const lastMs = (p) => p?.lastSeen?.toMillis?.() || 0;
 function presDevice(uid) {
-  if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : 'desktop';
-  return RANK[docState(P.mob[uid])] < RANK[docState(P.data[uid])] ? 'mobile' : 'desktop';
+  if (uid === S.me?.uid) return IS_MOBILE ? 'mobile' : devKind();
+  const pc = P.data[uid], mob = P.mob[uid], a = docState(pc), b = docState(mob);
+  if (a === 'offline' && b === 'offline') return mob && lastMs(mob) > lastMs(pc) ? 'mobile' : pcKind(pc);
+  return RANK[b] < RANK[a] ? 'mobile' : pcKind(pc);
 }
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
   const uid = el.dataset.uid, st = presState(uid), txt = el.dataset.st || '';
-  const ic = sIcon(st); if (st !== 'offline' && presDevice(uid) === 'mobile') ic.dataset.dev = 'mobile';
+  const ic = sIcon(st), dev = st !== 'offline' && presDevice(uid); if (dev) ic.dataset.dev = dev;
   el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
   el.hidden = !txt;
 }
 function setDot(d) {
   const uid = d.dataset.uid, st = presState(uid);
   d.className = 'dot s-' + st;
-  d.dataset.dev = st !== 'offline' && presDevice(uid) === 'mobile' ? 'mobile' : '';   // telefoon-icoontje i.p.v. bolletje
+  d.dataset.dev = presDevice(uid);   // telefoon-, laptop- of computer-icoontje i.p.v. bolletje (offline grijs: het laatst gebruikte apparaat)
 }
 const sIcon = (st) => h('i', { class: 'sdot s-' + st });   // simpel gekleurd rondje
 function pbadge(uid) { const st = presState(uid); return h('span', { class: 'pbadge s-' + st, 'data-uid': uid, text: LABEL[st] }); }
@@ -3945,7 +3985,8 @@ function onPeer(e) {
 async function writeState(state) {
   pres.published = state; pres.lastAt = Date.now();
   try {
-    await setDoc(doc(db, 'presence', S.me.uid + (IS_MOBILE ? '_m' : '')), { state, lastSeen: serverTimestamp() });
+    const kind = devKind(); pres.kind = kind;
+    await setDoc(doc(db, 'presence', S.me.uid + (IS_MOBILE ? '_m' : '')), IS_MOBILE ? { state, lastSeen: serverTimestamp() } : { state, kind, lastSeen: serverTimestamp() });
     pres.fails = 0;
   } catch (e) {
     console.error(e);
@@ -3973,7 +4014,7 @@ function reconcile() {
   const state = manualState() || (anyVis ? 'online' : 'idle');
   const gap = pres.fails >= 3 ? HEARTBEAT : MIN_GAP;
   let wait;
-  if (state !== pres.published) wait = pres.lastAt + gap - now;              // echte wijziging
+  if (state !== pres.published || (!IS_MOBILE && devKind() !== pres.kind)) wait = pres.lastAt + gap - now;   // echte wijziging (of laptop/computer veranderd)
   else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
   else wait = pres.lastAt + HEARTBEAT - now;                                  // hartslag
   if (wait <= 0) { writeState(state); wait = state === 'offline' ? Infinity : HEARTBEAT; }
@@ -3991,7 +4032,7 @@ function startPresence() {
   if (pres.on || !S.me) return;
   Object.assign(pres, {
     on: true, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    settings: { mode: 'auto', until: 0 }, peers: new Map(), published: null, lastAt: 0, fails: 0, lastInput: Date.now(), lastVis: null
+    settings: { mode: 'auto', until: 0 }, peers: new Map(), published: null, kind: '', lastAt: 0, fails: 0, lastInput: Date.now(), lastVis: null
   });
   if (IDLE_AFTER < Infinity) for (const ev of INPUT_EVENTS) window.addEventListener(ev, onInput, { passive: true, capture: true });
   try { pres.bc = new BroadcastChannel('infinitum-presence-' + S.me.uid); pres.bc.onmessage = onPeer; }
@@ -4723,7 +4764,8 @@ function renderSettings() {
       item('profiel foto banner bio links tip', false, h('p', { class: 'hint', text: 'Tip: klik op je profielfoto linksboven om je foto, banner, bio en links aan te passen.' }))),
     LFM.settingsSec(sec, item),
     sec('account', 'Account', ...accountItems(item)),
-    sec('apparaten', 'Apparaten', item('apparaten sessies ingelogd uitloggen telefoon pc', true, devicesBox())),
+    sec('apparaten', 'Apparaten', item('apparaten sessies ingelogd uitloggen telefoon pc', true, devicesBox()),
+      IS_MOBILE ? null : item('laptop computer pc apparaat soort icoontje status batterij', true, devKindBox())),
     sec('privacy', 'Privacy',
       item('privacy leesbewijzen oogje gelezen', false, rrTog)),
     sec('meldingen', 'Meldingen',
@@ -12095,6 +12137,28 @@ async function deviceKicked() {
   if (uid) { try { await deleteDoc(devRef(uid, DEV.id)); } catch {} }
   await signOut(auth);
   $('#aErr').textContent = 'Je bent op dit apparaat uitgelogd vanaf een ander apparaat.';
+}
+
+// v2.3.0: zelf kiezen of deze pc een laptop of een computer is (als het automatisch fout gaat). Geldt alleen op dit apparaat.
+const DK_SRC = { app: 'door de desktop-app', chromeos: 'omdat dit ChromeOS is', battery: 'via de batterij' };
+function devKindBox() {
+  const KINDS = [['', 'Automatisch'], ['laptop', 'Laptop'], ['desktop', 'Computer']];
+  const note = h('p', { class: 'hint' });
+  const btns = KINDS.map(([k, t]) => h('button', { class: 'opt', type: 'button', onclick: () => setDevKindPref(k) }, t));
+  const box = h('div', {}, h('p', { class: 'set-lbl', text: 'Dit apparaat is een' }), h('div', { class: 'opts' }, btns), note,
+    h('p', { class: 'hint', text: 'Anderen zien bij je profielfoto een laptop- of computer-icoontje in plaats van een bolletje. Ben je offline, dan zien ze een grijs icoontje van het apparaat waar je het laatst op zat.' }));
+  const mark = () => {
+    if (!box.isConnected && box.dataset.ok) { DK.subs.delete(mark); return; }
+    box.dataset.ok = '1';
+    const pref = devKindPref();
+    btns.forEach((el, i) => el.classList.toggle('active', KINDS[i][0] === pref));
+    const name = (k) => k === 'laptop' ? 'een laptop' : 'een computer';
+    note.textContent = pref ? 'Je hebt zelf gekozen: ' + name(pref) + '.'
+      : DK.auto ? 'Herkend als ' + name(DK.auto) + ' (' + (DK_SRC[DK.src] || 'automatisch') + '). Klopt dat niet? Kies hierboven zelf.'
+      : 'Deze browser zegt niet of dit een laptop of een computer is, dus je ziet nu een bolletje. Kies hierboven zelf.';
+  };
+  DK.subs.add(mark); mark();
+  return box;
 }
 
 function devicesBox() {
