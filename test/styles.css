@@ -501,10 +501,7 @@ textarea.inp { resize: vertical; min-height: 78px; line-height: 1.4; }
 /* v2.3.0: op welk apparaat en besturingssysteem iemand zit (onder de status) */
 .pf-dev { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--muted); font-size: 13px; }
 .pf-dev[hidden] { display: none; }
-.pf-dev-ic { flex: none; display: inline-block; background: currentColor; opacity: .85; }
-.pf-dev-ic[data-dev="mobile"] { width: 9px; height: 15px; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; }
-.pf-dev-ic[data-dev="laptop"] { width: 18px; height: 12px; -webkit-mask: var(--laptop) center / contain no-repeat; mask: var(--laptop) center / contain no-repeat; }
-.pf-dev-ic[data-dev="desktop"] { width: 16px; height: 14px; -webkit-mask: var(--desktop) center / contain no-repeat; mask: var(--desktop) center / contain no-repeat; }
+.pf-dev-ic { flex: none; }   /* kleur en vorm komen van .sdot.s-... en .sdot[data-dev] */
 .pf-sec { margin-top: 18px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .chips:empty { display: none; }
