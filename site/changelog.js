@@ -1,6 +1,12 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.3.0', title: 'Infinitum 2.3.0', items: [
+    { tag: 'nieuw', t: 'Je kunt nu bestanden doorsturen naar een ander gesprek of kanaal (vanaf Infinitum+). Je ziet dat het bestand is doorgestuurd, en het verloopt tegelijk met het origineel.' },
+    { tag: 'nieuw', t: 'Op je telefoon veeg je een bericht opzij om erop te reageren, net als bij WhatsApp: een bericht van een ander naar rechts, je eigen bericht naar links.' },
+    { tag: 'verbeterd', t: 'Heb je Infinitum niet open op de voorgrond, dan stoppen de animaties even. Zo gebruikt de app minder van je computer of telefoon.' },
+    { tag: 'verbeterd', t: 'Infinitum start sneller: je ongelezen berichten worden nu in één keer opgehaald in plaats van per gesprek en kanaal.' },
+  ] },
   { v: 'v2.2.2', title: 'Infinitum 2.2.2', items: [
     { tag: 'nieuw', t: 'Bij het bewerken van je profiel kun je nu badges verbergen en zelf de volgorde kiezen: met de pijltjes of door ze te slepen.' },
     { tag: 'verbeterd', t: 'Staat Infinitum op je telefoon op de achtergrond, dan sta je nu meteen op offline in plaats van inactief. Inactief op je telefoon kan alleen nog als je dat zelf als status kiest.' },
