@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   platform: process.platform,
   retry: () => ipcRenderer.send('retry-load'),
   focus: () => ipcRenderer.send('focus-window'),
+  // 1.1.22: 'laptop', 'desktop' of '' (weet het niet)
+  deviceKind: () => ipcRenderer.invoke('device-kind'),
   // 1.1.17: getal op het Dock-icoon (Mac) of de taakbalk (Windows); 0 = weg
   setBadge: (n) => {
     n = Math.max(0, Math.floor(Number(n) || 0));

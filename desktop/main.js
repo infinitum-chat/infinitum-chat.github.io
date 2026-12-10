@@ -10,6 +10,7 @@ const mediaLib = require('./media.js');
 const macLocation = require('./mac-location.js');
 const djTapLib = require('./dj-tap.js');
 const macWindow = require('./mac-window.js');
+const deviceKind = require('./device-kind.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -210,6 +211,8 @@ ipcMain.handle('media-dj-probe', async (e) => {
 const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices' };
 // 1.1.10: positie op de Mac rechtstreeks van CoreLocation (zie mac-location.js); alleen voor de Infinitum-site
 ipcMain.handle('mac-location-get', (e, opts) => (process.platform === 'darwin' && mediaOk(e) ? macLocation.getPosition(opts) : { ok: false, code: 2, message: 'niet beschikbaar' }));
+// 1.1.22: laptop of computer? (device-kind.js); de site toont dan het goede icoontje bij je profielfoto
+ipcMain.handle('device-kind', (e) => (mediaOk(e) ? deviceKind.detect() : ''));
 ipcMain.on('open-location-settings', (e) => { const u = LOCATION_SETTINGS[process.platform]; if (mediaOk(e) && u) shell.openExternal(u).catch(() => {}); });
 // 1.1.14: DJ-set op de Mac: geluid van rekordbox (alleen MASTER, zonder cue) via het hulpje infinitum-tap; alleen voor de Infinitum-site
 let djTap = null;

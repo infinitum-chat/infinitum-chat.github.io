@@ -1056,6 +1056,19 @@ body::after {
   filter: drop-shadow(0 0 1px #0b1030) drop-shadow(0 0 1.5px #0b1030);
 }
 :root[data-theme="light"] .dot[data-dev="mobile"] { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff); }
+/* v2.3.0: laptop- en computer-icoontje (pc); offline krijgen ze (net als de telefoon) de grijze offline-kleur */
+:root {
+  --laptop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M4.6 0h14.8A1.6 1.6 0 0 1 21 1.6V12H3V1.6A1.6 1.6 0 0 1 4.6 0zM0 13h24v1.2a1.8 1.8 0 0 1-1.8 1.8H1.8A1.8 1.8 0 0 1 0 14.2z'/%3E%3C/svg%3E");
+  --desktop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20'%3E%3Cpath d='M2 0h18a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zM9 15h4v3H9zM5.5 18h11a1 1 0 0 1 0 2h-11a1 1 0 0 1 0-2z'/%3E%3C/svg%3E");
+}
+.dot[data-dev="laptop"], .dot[data-dev="desktop"] {
+  --dw: max(13px, calc(var(--s, 40px) * .32));
+  border: 0; border-radius: 0; right: -5px; bottom: -3px;
+  filter: drop-shadow(0 0 1px #0b1030) drop-shadow(0 0 1.5px #0b1030);
+}
+.dot[data-dev="laptop"] { width: calc(var(--dw) * 1.6); height: calc(var(--dw) * 1.07); -webkit-mask: var(--laptop) center / contain no-repeat; mask: var(--laptop) center / contain no-repeat; }
+.dot[data-dev="desktop"] { width: calc(var(--dw) * 1.38); height: calc(var(--dw) * 1.25); -webkit-mask: var(--desktop) center / contain no-repeat; mask: var(--desktop) center / contain no-repeat; }
+:root[data-theme="light"] .dot[data-dev="laptop"], :root[data-theme="light"] .dot[data-dev="desktop"] { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff); }
 
 @media (max-width: 800px) {
   /* de app vult gewoon het hele scherm; geen JS-hoogte meer (dat gaf het lege stuk onderaan) */
@@ -3525,6 +3538,8 @@ html.pop-doc.has-pfs body { padding: 0; }
 .pf-av .pf-cta { line-height: 1.4; bottom: 9px; padding: 2px 9px; font-size: 11px; }
 /* profiel: telefoon-icoontje in plaats van het bolletje als iemand (alleen) op de telefoon zit */
 .sdot[data-dev="mobile"] { width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }
+.sdot[data-dev="laptop"] { width: 17px; height: 11px; border-radius: 0; -webkit-mask: var(--laptop) center / contain no-repeat; mask: var(--laptop) center / contain no-repeat; vertical-align: -1px; }
+.sdot[data-dev="desktop"] { width: 15px; height: 14px; border-radius: 0; -webkit-mask: var(--desktop) center / contain no-repeat; mask: var(--desktop) center / contain no-repeat; vertical-align: -2px; }
 /* v1.3.3: muziek in de DM-lijst: een eigen regel onder naam en bericht, tot de rechterrand (ook onder de streak, het aantal en het speldje door) */
 .item { flex-wrap: wrap; row-gap: 0; align-content: center; --ig: 12px; }
 .item > .item-act { flex: 0 0 calc(100% - 42px - var(--ig)); margin: 1px 0 0 calc(42px + var(--ig)); min-width: 0; }
