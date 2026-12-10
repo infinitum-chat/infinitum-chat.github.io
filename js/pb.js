@@ -439,8 +439,46 @@ export function createPB(env) {
     const { ad, S } = resolveCol(sp.col);
     let recs;
     if (ad.poll) recs = await pollFetch(ad, S, sp);
-    else recs = await pbList(ad, listParams(ad, S, sp));
+    else {
+      const one = () => pbList(ad, listParams(ad, S, sp));
+      const b = batchItem(ad, S, sp);
+      recs = await (b ? batchGet(b, one) : one());
+    }
     return { ad, S, recs };
+  }
+
+  /* v2.2.2 pb194: de nieuwste berichten van veel gesprekken en kanalen tegelijk (ongelezen tellen bij het opstarten en na opnieuw verbinden).
+     Komen er binnen een paar ms meerdere van zulke vragen, dan gaan ze samen in één POST /api/unread-batch in plaats van één aanvraag per gesprek.
+     Kent de server die route nog niet (404), of lukt er één niet, dan gewoon los zoals vroeger. */
+  const BATCH = { q: [], t: 0, off: false, MAX: 100 };
+  function batchItem(ad, S, sp) {
+    if (BATCH.off || (ad.pb !== 'dmMessages' && ad.pb !== 'channelMessages')) return null;
+    if (!sp.limit || sp.limit > 50 || sp.orders.length !== 1 || sp.orders[0].field !== 'createdAt' || sp.orders[0].dir !== 'desc') return null;
+    let after = 0;
+    for (const w of sp.wheres) { if (w.field !== 'createdAt' || w.op !== '>' || !isTs(w.value)) return null; after = Math.max(after, w.value.toMillis()); }
+    const sc = ad.scope(S);
+    return ad.pb === 'dmMessages' ? { c: 'dm', ref: sc.chat, after, n: sp.limit } : { c: 'chan', ref: sc.chan, after, n: sp.limit };
+  }
+  function batchGet(item, one) {
+    return new Promise((res, rej) => {
+      BATCH.q.push({ item, one, res, rej });
+      if (!BATCH.t) BATCH.t = setTimeout(batchFlush, 15);
+    });
+  }
+  function batchFlush() {
+    const all = BATCH.q; BATCH.q = []; BATCH.t = 0;
+    const alone = (x) => x.one().then(x.res, x.rej);
+    if (all.length < 2 || BATCH.off) { all.forEach(alone); return; }
+    for (let i = 0; i < all.length; i += BATCH.MAX) {
+      const part = all.slice(i, i + BATCH.MAX);
+      rawFetch('POST', '/api/unread-batch', { items: part.map((x) => x.item) }).then((r) => {
+        const out = (r && Array.isArray(r.results)) ? r.results : [];
+        part.forEach((x, k) => { const y = out[k]; if (y && Array.isArray(y.items)) x.res(y.items); else alone(x); });
+      }, (e) => {
+        if (e && (e.status === 404 || e.status === 405)) BATCH.off = true;   // oudere server zonder deze route
+        part.forEach(alone);
+      });
+    }
   }
   function buildDocs(ad, S, sp, recs) {
     let arr = recs.map((r) => ({ id: ad.fid ? ad.fid(r, S) : r.id, data: fromPB(ad, S, r) }));
