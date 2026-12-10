@@ -6,6 +6,7 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Op je telefoon veeg je een bericht opzij om erop te reageren, net als bij WhatsApp: een bericht van een ander naar rechts, je eigen bericht naar links.' },
     { tag: 'verbeterd', t: 'Heb je Infinitum niet open op de voorgrond, dan stoppen de animaties even. Zo gebruikt de app minder van je computer of telefoon.' },
     { tag: 'verbeterd', t: 'Infinitum start sneller: je ongelezen berichten worden nu in één keer opgehaald in plaats van per gesprek en kanaal.' },
+    { tag: 'verbeterd', t: 'De Streakr-pagina is vernieuwd: op de computer staat de Top 10 nu naast je streaks, helemaal zichtbaar zonder te scrollen, en bovenaan zie je je actieve streaks, je langste streak en nieuwe streakrs.' },
   ] },
   { v: 'v2.2.2', title: 'Infinitum 2.2.2', items: [
     { tag: 'nieuw', t: 'Bij het bewerken van je profiel kun je nu badges verbergen en zelf de volgorde kiezen: met de pijltjes of door ze te slepen.' },
