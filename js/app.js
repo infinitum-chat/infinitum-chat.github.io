@@ -3988,8 +3988,9 @@ function paintPfDev(el) {
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
   const uid = el.dataset.uid, st = presState(uid), txt = el.dataset.st || '';
-  const ic = sIcon(st);   // v2.3.0: het apparaat staat nu op een eigen regel eronder (paintPfDev), hier alleen de status
-  el.replaceChildren(...(st === 'offline' ? [] : [ic]), txt);
+  // v2.3.1: staat het apparaat-icoontje (in de statuskleur) al op de regel eronder (paintPfDev), dan hier geen bolletje: anders staat de status er dubbel
+  const dot = st !== 'offline' && !presDevice(uid);
+  el.replaceChildren(...(dot ? [sIcon(st)] : []), txt);
   el.hidden = !txt;
 }
 function setDot(d) {
