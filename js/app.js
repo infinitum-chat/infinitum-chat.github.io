@@ -2717,15 +2717,17 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
 }
 
 // telefoon: vanaf de linkerrand naar rechts vegen = terug (zoals WhatsApp), net als op het pijltje tikken.
-// De pagina schuift mee met je vinger; ver genoeg (of snel genoeg) en loslaten = terug, anders schuift hij terug.
+// Tijdens het vegen ligt de lijst er al onder (de weergave staat even op 'list' en de pagina zweeft erboven),
+// zodat er bij loslaten niets ineens in beeld springt. Ver genoeg (of snel genoeg) = terug, anders schuift hij terug.
 {
   let bk = null;   // { x, y, t, btn, main, on }
   const backBtn = () => [...document.querySelectorAll('#main .back')].find(b => b.offsetParent !== null && !b.disabled);
-  const settle = (main, go) => {
-    main.style.transition = 'transform .2s ease, opacity .2s ease';
-    main.style.transform = go ? `translateX(${innerWidth}px)` : ''; main.style.opacity = go ? '0' : '';
-    setTimeout(() => { main.style.transition = ''; main.style.transform = ''; main.style.opacity = ''; }, go ? 0 : 210);
+  const lift = (main) => {   // de pagina los van de indeling boven de lijst leggen
+    const r = main.getBoundingClientRect();
+    Object.assign(main.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: '40', display: 'flex', boxShadow: '-14px 0 30px -12px rgba(0, 0, 0, .6)' });
+    const app = $('#app'); bk.chat = app.dataset.chat || ''; app.dataset.view = 'list'; app.dataset.chat = '';   // met tabbalk, zoals de lijst er straks uitziet
   };
+  const drop = (main) => { for (const k of ['position', 'top', 'left', 'width', 'height', 'zIndex', 'display', 'boxShadow', 'transform', 'transition']) main.style[k] = ''; };
   document.addEventListener('touchstart', e => {
     bk = null;
     if (e.touches.length !== 1 || $('#app')?.dataset.view !== 'main') return;
@@ -2743,20 +2745,24 @@ const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
       if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
       bk.on = true;
       if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();   // toetsenbord weg
+      lift(bk.main);
     }
     if (e.cancelable) e.preventDefault();
-    const d = Math.max(0, dx);
-    bk.main.style.transform = `translateX(${d}px)`;
-    bk.main.style.opacity = String(1 - Math.min(.5, d / innerWidth * .6));
+    bk.main.style.transform = `translateX(${Math.max(0, dx)}px)`;
   }, { passive: false });
   const end = e => {
     if (!bk) return;
-    const { on, main, btn, x, t } = bk; bk = null;
+    const { on, main, btn, x, t, chat } = bk; bk = null;
     if (!on) return;
     const dx = (e.changedTouches?.[0]?.clientX ?? x) - x, fast = dx > 60 && dx / Math.max(1, Date.now() - t) > .5;
     const go = e.type === 'touchend' && (dx > innerWidth * .33 || fast);
-    settle(main, go);
-    if (go) { navigator.vibrate?.(10); btn.click(); }
+    main.style.transition = 'transform .2s ease';
+    main.style.transform = go ? `translateX(${innerWidth}px)` : '';
+    setTimeout(() => {
+      if (go) { navigator.vibrate?.(10); btn.click(); }
+      else Object.assign($('#app').dataset, { view: 'main', chat });
+      drop(main);
+    }, 200);
   };
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', end, { passive: true });
