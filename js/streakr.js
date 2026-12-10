@@ -49,7 +49,10 @@ const IC = {
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   chat: svg('<path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
   send: svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'),
-  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  undo: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/>'),
+  minus: svg('<path d="M6 12h12"/>'),
+  plus: svg('<path d="M12 6v12M6 12h12"/>')
 };
 
 export function createStreakr(X) {
@@ -643,15 +646,21 @@ export function createStreakr(X) {
     return `⏳ stuur vandaag een streakr · ${when}`;
   }
 
+  // v2.3.0: één nette herstel-knop (icoon + tekst) voor de pagina
+  const restoreBtn = (f, n, cls, text, title) => {
+    const b = h('button', { class: 'stk-restore' + (cls ? ' ' + cls : ''), type: 'button', title, onclick: (e) => { e.stopPropagation(); restore(f); } });
+    b.append(h('span', { class: 'stk-ric', html: IC.undo, 'aria-hidden': 'true' }), h('span', { text }));
+    return b;
+  };
   function stateEl(f, st, uid, name) {
     const out = [];
     if (st.kind === 'alive') {
       out.push(h('span', { class: 'stk-count' + (st.count >= 100 ? ' hot' : ''), title: `${st.count} dagen streak` }, String(st.count), flameImg()));
       if (st.gap === 1 && hoursLeft() <= SAND_H) out.push(h('span', { class: 'stk-risk', text: riskText(st, uid, name) }));
-      if (st.lost > 0) out.push(h('button', { class: 'stk-restore sm', type: 'button', text: `+${st.lost} herstellen`, onclick: (e) => { e.stopPropagation(); restore(f); } }));
+      if (st.lost > 0) out.push(restoreBtn(f, st.lost, 'sm', `+${st.lost} herstellen`, `${st.lost} dagen van je vorige streak erbij tellen`));
     } else if (st.kind === 'lost') {
-      out.push(h('span', { class: 'stk-tag red', text: 'Streak afgelopen!' }));
-      out.push(h('button', { class: 'stk-restore', type: 'button', text: 'Herstellen', title: `${st.lost} dagen herstellen`, onclick: (e) => { e.stopPropagation(); restore(f); } }));
+      out.push(h('span', { class: 'stk-tag red', text: 'Afgelopen' }));
+      out.push(restoreBtn(f, st.lost, '', `${st.lost} dagen herstellen`, `Je streak van ${st.lost} dagen terugzetten`));
     } else out.push(h('span', { class: 'stk-tag dim', text: 'Begin een streak!' }));
     return h('div', { class: 'stk-state' }, out);
   }
@@ -690,12 +699,8 @@ export function createStreakr(X) {
     list.replaceChildren(...(friends.length ? friends.map(rowEl) : [h('p', { class: 'stk-empty' }, 'Je hebt nog geen vrienden. Voeg iemand toe bij ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); X.setTab('friends'); } }, 'Friends'), ' om streaks te starten.')]));
     const tools = $('#stkTools');
     if (tools) {
-      const kids = [h('button', { class: 'glow sm', type: 'button', onclick: () => openCamera(), html: IC.cam + 'Nieuwe streakr' })];
-      // pb136: herstellers (gratis met Prime + gekocht) en kopen met Sparks
-      const shop = X.sparksOn?.();
-      if (shop) kids.unshift(h('button', { class: 'ghost sm stk-buy', type: 'button', text: 'Kopen met Sparks', title: 'Streak-herstellers kopen in de Sparks-shop', onclick: () => X.goRestorerShop() }));
-      if (X.tierAtLeast('prime') || shop || ST.bought) kids.unshift(h('span', { class: 'stk-restores', title: (X.tierAtLeast('prime') ? 'Herstellers: 3 als Prime-lid, +1 bij 100, 300, 500, 700… dagen streak' : 'Herstellers') + (ST.bought ? `; ${ST.bought} gekocht met Sparks` : ''), text: `Herstellers: ${restoresLeft()}` }));
-      tools.replaceChildren(...kids);
+      // v2.3.0: alleen de knop voor een nieuwe streakr; je herstellers (pb136) staan nu als teller onder de uitleg
+      tools.replaceChildren(h('button', { class: 'glow sm', type: 'button', onclick: () => openCamera(), html: IC.cam + 'Nieuwe streakr' }));
     }
     fillStats(friends);
     fillTop();
@@ -707,7 +712,19 @@ export function createStreakr(X) {
     let alive = 0, best = 0, fresh = 0;
     for (const f of friends) { const n = aliveCount(f.id); if (n > 0) alive++; if (n > best) best = n; fresh += unopenedFrom(X.otherId(f)).length; }
     const stat = (cls, n, label, fl) => h('div', { class: 'stk-stat ' + cls }, h('b', {}, String(n), fl ? flameImg() : null), h('small', { text: label }));
-    box.replaceChildren(stat('alive', alive, alive === 1 ? 'Actieve streak' : 'Actieve streaks'), stat('best', best, 'Langste streak', true), stat('fresh' + (fresh ? ' on' : ''), fresh, fresh === 1 ? 'Nieuwe streakr' : 'Nieuwe streakrs'));
+    const tiles = [stat('alive', alive, alive === 1 ? 'Actieve streak' : 'Actieve streaks'), stat('best', best, 'Langste streak', true), stat('fresh' + (fresh ? ' on' : ''), fresh, fresh === 1 ? 'Nieuwe streakr' : 'Nieuwe streakrs')];
+    // pb136: herstellers (gratis met Prime + gekocht) en kopen met Sparks, als vierde teller
+    const shop = X.sparksOn?.();
+    if (X.tierAtLeast('prime') || shop || ST.bought) {
+      const n = restoresLeft();
+      const t = h('div', { class: 'stk-stat rest' + (n ? '' : ' empty'), title: (X.tierAtLeast('prime') ? 'Herstellers: 3 als Prime-lid, +1 bij 100, 300, 500, 700… dagen streak' : 'Herstellers') + (ST.bought ? `; ${ST.bought} gekocht met Sparks` : '') },
+        h('b', {}, h('span', { class: 'stk-ric', html: IC.undo, 'aria-hidden': 'true' }), String(n)),
+        h('span', { class: 'stk-stat-foot' }, h('small', { text: n === 1 ? 'Hersteller' : 'Herstellers' }),
+          shop ? h('button', { class: 'stk-buy', type: 'button', text: 'Kopen', title: 'Streak-herstellers kopen in de Sparks-shop met Sparks', onclick: () => X.goRestorerShop() }) : null));
+      tiles.push(t);
+    }
+    box.style.setProperty('--n', tiles.length);
+    box.replaceChildren(...tiles);
   }
 
   function fillTop() {
@@ -814,12 +831,6 @@ export function createStreakr(X) {
     let cur = null, rows = [], busy = false, seq = 0;
 
     const whoName = (d, uid) => { const o = (d.users || []).find(u => u !== uid); return X.PROF[o]?.username || d.names?.[o] || o || 'Onbekend'; };
-    const statusText = (d) => {
-      const raw = stateFrom(d, true), win = stateFrom(d, false);
-      if (raw.kind === 'alive') return `Loopt: ${raw.count} dagen` + (raw.lost > 0 ? ` · +${raw.lost} herstelbaar${win.lost > 0 ? '' : ' (alleen via moderator)'}` : '');
-      if (raw.kind === 'lost') return `Afgelopen: ${raw.lost} dagen · ` + (win.kind === 'lost' ? 'gebruiker kan nog herstellen' : `langer dan ${RESTORE_DAYS} dagen geleden, alleen via moderator`);
-      return 'Geen streak';
-    };
     async function load(uid) {
       const my = ++seq; cur = uid;
       out.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
@@ -839,30 +850,44 @@ export function createStreakr(X) {
         busy = false; await load(cur);
       } catch (e) { busy = false; btns.forEach(b => { b.disabled = false; }); X.toast(e?.code ? X.fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
     }
+    // v2.3.0: een rij per streak, alles op vaste plekken: wie + status, vlammetje, dagen (- / + / typen, Opslaan pas als je iets verandert), herstellen
     function card(r) {
-      const raw = stateFrom(r, true), shown = raw.kind === 'alive' ? raw.count : 0;
-      const num = h('input', { class: 'inp stk-num', type: 'number', min: 0, max: 100000, step: 1, value: String(shown), 'aria-label': 'Aantal dagen' });
-      const save = h('button', { class: 'glow sm', type: 'button', text: 'Aantal opslaan' });
+      const raw = stateFrom(r, true), win = stateFrom(r, false), shown = raw.kind === 'alive' ? raw.count : 0;
+      const num = h('input', { class: 'stk-ad-in', type: 'number', min: 0, max: 100000, step: 1, value: String(shown), inputmode: 'numeric', 'aria-label': 'Aantal dagen' });
+      const save = h('button', { class: 'glow sm stk-ad-save', type: 'button', text: 'Opslaan', disabled: true });
       const btns = [save];
-      save.onclick = () => {
-        const n = Math.floor(Number(num.value));
+      const val = () => Math.floor(Number(num.value));
+      const sync = () => { const n = val(); save.disabled = busy || !Number.isFinite(n) || n === shown; };
+      const bump = (d) => { const n = Math.max(0, Math.min(100000, (Number.isFinite(val()) ? val() : shown) + d)); num.value = String(n); sync(); };
+      const doSave = () => {
+        const n = val();
         if (!Number.isFinite(n) || n < 0 || n > 100000) { X.toast('Vul een aantal dagen in tussen 0 en 100000.'); return; }
-        if (n === shown) { X.toast('Dat is al het aantal.'); return; }
+        if (n === shown) return;
         apply(r, 'set', n, btns);
       };
-      const acts = [h('label', { class: 'stk-ad-num' }, h('small', { text: 'Dagen' }), num), save];
+      num.addEventListener('input', sync);
+      num.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSave(); } else if (e.key === 'Escape') { num.value = String(shown); sync(); } });
+      save.onclick = doSave;
+      const minus = h('button', { class: 'stk-ad-stepb', type: 'button', html: IC.minus, 'aria-label': 'Een dag minder', onclick: () => bump(-1) });
+      const plus = h('button', { class: 'stk-ad-stepb', type: 'button', html: IC.plus, 'aria-label': 'Een dag meer', onclick: () => bump(1) });
+      btns.push(minus, plus);
+      const edit = h('div', { class: 'stk-ad-edit' }, h('div', { class: 'stk-ad-step' }, minus, num, h('span', { class: 'stk-ad-unit', text: 'dagen' }), plus), save);
+      let fix;
       if (raw.lost > 0) {
-        const rs = h('button', { class: 'stk-restore', type: 'button', text: `Herstellen (+${raw.lost})`, title: 'Kost de gebruiker geen hersteller en kan ook na 3 dagen' });
-        btns.push(rs); rs.onclick = () => apply(r, 'restore', 0, btns); acts.push(rs);
-      }
+        fix = h('button', { class: 'stk-restore', type: 'button', title: 'Kost de gebruiker geen hersteller en kan ook na 3 dagen' },
+          h('span', { class: 'stk-ric', html: IC.undo, 'aria-hidden': 'true' }), h('span', { text: `+${raw.lost} herstellen` }));
+        btns.push(fix); fix.onclick = () => apply(r, 'restore', 0, btns);
+      } else fix = h('span', { class: 'stk-ad-nofix', text: raw.kind === 'alive' ? 'Niets te herstellen' : '' });
       // pb158: een kaart per streak: wie, hoeveel dagen (met vlammetje), de status en de knoppen
       const other = (r.users || []).find(u => u !== cur);
       const state = raw.kind === 'alive' ? 'aan' : raw.kind === 'lost' ? 'uit' : 'geen';
+      const pill = raw.kind === 'alive' ? ['ok', 'Loopt'] : raw.kind === 'lost' ? (win.kind === 'lost' ? ['warn', 'Afgelopen · kan zelf nog herstellen'] : ['bad', 'Afgelopen · alleen via jou']) : ['dim', 'Geen streak'];
+      const extra = [raw.kind === 'alive' && raw.lost > 0 ? `+${raw.lost} herstelbaar` + (win.lost > 0 ? '' : ' (alleen via jou)') : '', raw.kind === 'lost' ? `was ${raw.lost} dagen` : '', r.best ? `record ${r.best}` : ''].filter(Boolean).join(' · ');
       return h('div', { class: 'stk-ad-row is-' + state },
         X.avatar(other, whoName(r, cur), 40, true, true),
-        h('div', { class: 'stk-ad-who' }, h('b', { text: whoName(r, cur) }), h('small', { text: statusText(r) + (r.best ? ` · record ${r.best}` : '') })),
+        h('div', { class: 'stk-ad-who' }, h('b', { text: whoName(r, cur) }), h('span', { class: 'stk-ad-st' }, h('span', { class: 'stk-ad-pill ' + pill[0], text: pill[1] }), extra ? h('small', { text: extra }) : null)),
         h('span', { class: 'stk-ad-count', title: raw.kind === 'alive' ? `${raw.count} dagen` : 'Geen lopende streak' }, h('b', { text: String(shown) }), h('img', { src: FLAME, alt: '' })),
-        h('div', { class: 'stk-ad-acts' }, acts));
+        edit, fix);
     }
     function paintRows() {
       if (!cur) { out.replaceChildren(); return; }
