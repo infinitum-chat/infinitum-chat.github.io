@@ -22,7 +22,7 @@ import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.2.4';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+// v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
@@ -94,6 +94,20 @@ UI_SCALE.apply();
   // niet in- of uitzoomen (iPhone: knijpen en dubbeltikken)
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
+/* v2.2.2: prestatiemodus. Staat Infinitum niet op de voorgrond (ander venster of app actief, tabblad op de achtergrond, geminimaliseerd),
+   dan krijgt <html> de klasse perf-idle en staan alle CSS-animaties stil (draaiende randen, bewegende streepjes, twinkelende sterretjes...).
+   Zo rekent de browser niet elk beeldje opnieuw terwijl je er niet naar kijkt. Klik je terug in de app, dan lopen ze gewoon verder.
+   Geluid, gesprekken, streams en meldingen gaan gewoon door: dit raakt alleen de animaties. */
+{
+  const root = document.documentElement;
+  const set = () => root.classList.toggle('perf-idle', document.hidden || !document.hasFocus());
+  let t = 0;
+  const soon = () => { clearTimeout(t); t = setTimeout(set, 120); };   // even wachten: bij klikken in een venster van de app zelf (iframe, los venster) springt de focus kort weg
+  addEventListener('blur', soon); addEventListener('focus', set); addEventListener('pageshow', set);
+  document.addEventListener('visibilitychange', set);
+  document.addEventListener('pointerdown', () => { if (root.classList.contains('perf-idle')) set(); }, true);
+  set();
 }
 const INST = { ev: null };
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -11277,7 +11291,12 @@ const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: 
 // pb125: welke kleuren onder een tekening liggen (achtergrond en tweede kleur): die volgen de tekening, voor leesbare tekst
 const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
 let STU = null;
-const studio = () => STU || (STU = createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T }));
+// v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
+let STU_P = null;
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.4')
+  .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
+  .catch(e => { STU_P = null; throw e; }));
+const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
 const ED_STATUS = { pending: ['In behandeling', ''], approved: ['In de shop', ' ok'], rejected: ['Afgekeurd', ' bad'], withdrawn: ['Ingetrokken', ''] };
 const crRand = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
 // het ontwerp (zoals de editor het bijhoudt) -> effect-data voor de server; de kleurenring wordt kleur/kleur2 (+ kleuren bij 3 of meer)
@@ -11593,6 +11612,11 @@ function buildCreate() {
   const paint = () => {
     if (!box.isConnected && box.dataset.on) return;
     box.dataset.on = '1';
+    if (spaPb() && !STU) {   // v2.2.2: eerst de tekenstudio laden
+      box.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
+      studioLoad().then(() => { if (box.isConnected) paint(); }, () => { if (box.isConnected) box.replaceChildren(h('p', { class: 'hint', text: 'De editor kon niet laden. Controleer je internet en probeer het opnieuw.' })); });
+      return;
+    }
     if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'De editor werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
     const d = CR.data;
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: CR.err || 'Laden…' }));

@@ -4947,3 +4947,6 @@ button.badge.ssn-badge:focus-visible { outline: 2px solid var(--c); outline-offs
 .msg .swipe-rep.hit { background: var(--p); color: #fff; }
 .msg.swiping { will-change: transform; }
 @media (hover: none) { .msgs { overflow-x: hidden; } }
+
+/* v2.2.2: prestatiemodus (zie app.js): staat de app niet op de voorgrond, dan staan alle animaties stil */
+html.perf-idle *, html.perf-idle *::before, html.perf-idle *::after { animation-play-state: paused !important; }
