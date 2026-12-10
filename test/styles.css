@@ -1484,6 +1484,47 @@ dialog.legal-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
 .stk-top-card .stk-top-names { align-items: center; max-width: 100%; text-align: center; }
 .stk-top-card .stk-top-names b { font-size: 13px; max-width: 132px; }
 
+/* v2.3.0: Streakr-pagina mooier, en op een breed scherm (pc) alles naast elkaar zodat je niet meer door de Top 10 hoeft te scrollen */
+.stk-scroll { container-type: inline-size; }
+.stk-head { position: relative; }
+.stk-head::before { content: ''; position: absolute; left: -40px; top: -60px; width: 320px; height: 200px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgb(255 122 47 / .22), transparent); filter: blur(6px); }
+.stk-logo { background: linear-gradient(100deg, #ffd27a, #ff7a2f 45%, #ff3b8d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 6px; }
+.stk-stats:empty { display: none; }
+.stk-stat { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(135deg, rgb(255 122 47 / .1), transparent 70%), var(--soft, rgba(255, 255, 255, .05)); }
+.stk-stat b { display: inline-flex; align-items: center; gap: 6px; font: 800 26px/1 'Syne', var(--font); font-variant-numeric: tabular-nums; }
+.stk-stat b img { height: 24px; width: auto; }
+.stk-stat small { color: var(--muted); font-size: 12.5px; }
+.stk-stat.fresh.on { border-color: #ffb45a; background: linear-gradient(135deg, rgb(255 122 47 / .25), rgb(255 59 141 / .12)), var(--soft, rgba(255, 255, 255, .05)); }
+.stk-stat.fresh.on b { color: #ffb45a; }
+.stk-row:hover { background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.stk-row:has(.stk-count.hot) { border-color: rgb(255 178 58 / .45); }
+.stk-top-card.p1 { border-color: rgb(240 169 58 / .7); box-shadow: 0 0 20px -8px rgb(240 169 58 / .8); }
+.stk-top-card.p2 { border-color: rgb(174 182 204 / .6); }
+.stk-top-card.p3 { border-color: rgb(196 122 66 / .6); }
+@container (max-width: 520px) {
+  .stk-stats { gap: 8px; } .stk-stat { padding: 10px 12px; } .stk-stat b { font-size: 21px; } .stk-stat b img { height: 19px; }
+}
+/* breed: Jouw streaks links, Top 10 rechts als lijst (alle 10 zichtbaar, blijft staan tijdens scrollen) */
+@container (min-width: 820px) {
+  .stk-wrap { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-rows: auto auto auto 1fr; column-gap: 28px; align-items: start; }
+  .stk-wrap > * { grid-column: 1; }
+  .stk-sub { max-width: 760px; }
+  .stk-side { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 0; padding: 4px 16px 14px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(180deg, rgb(255 122 47 / .08), transparent 140px), var(--soft, rgba(255, 255, 255, .04)); }
+  .stk-side .stk-h.top { margin-top: 14px; }
+  .stk-side .stk-topstrip { display: grid; gap: 6px; overflow: visible; padding: 10px 0 0; }
+  .stk-side .stk-top-card { width: auto; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; }
+  .stk-side .stk-top-card .stk-rank { position: static; flex: none; }
+  .stk-side .stk-top-card .stk-pair { margin-top: 0; }
+  .stk-side .stk-top-card .stk-pair .avatar + .avatar { margin-left: -7px; }
+  .stk-side .stk-top-card .stk-pair .avatar { width: 32px !important; height: 32px !important; }
+  .stk-side .stk-top-card .stk-top-names { align-items: flex-start; text-align: left; }
+  .stk-side .stk-top-card .stk-top-names b { max-width: 100%; }
+  .stk-side .stk-top-card .stk-count { margin-left: auto; flex: none; }
+  .stk-side .stk-top-card.p1 { background: linear-gradient(90deg, rgb(255 224 138 / .14), transparent 70%), var(--soft, rgba(255, 255, 255, .05)); }
+}
+@container (min-width: 1200px) { .stk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* streakr-blokje in de chat */
 .msg.stk-msg .stk-chat { display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px 9px 10px; border: 0; border-radius: 16px; color: #fff; text-align: left; font: inherit; }
 .stk-chat img { height: 26px; width: auto; flex: none; }
