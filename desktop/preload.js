@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   // 1.1.17: kijk je echt naar Infinitum? (main.js; false als het venster verborgen is, de focus kwijt is, of op de Mac op een ander bureaublad staat)
   onAttention: (cb) => { ipcRenderer.on('attention', (_e, on) => { try { cb(!!on); } catch (e) {} }); },
   pipFullscreen: (on) => ipcRenderer.send('pip-fullscreen', !!on),
+  // 1.1.24: het venster zelf volledig scherm (de website toont het element dan over het hele venster), en horen als je het zelf verlaat
+  setFullscreen: (on) => ipcRenderer.send('set-fullscreen', !!on),
+  onFullscreenLeft: (cb) => { ipcRenderer.on('fullscreen-left', () => { try { cb(); } catch (e) {} }); },
   // 1.1.12: kan het geluid van de computer mee met schermdelen? Windows altijd; Mac vanaf macOS 15 (via het keuzevenster van macOS)
   shareAudio: (() => { try { return process.platform === 'win32' || (process.platform === 'darwin' && parseInt(String(process.getSystemVersion()).split('.')[0], 10) >= 15); } catch (e) { return process.platform === 'win32'; } })(),
   googleLogin: () => ipcRenderer.send('google-login'),

@@ -4,7 +4,7 @@
    maximaliseren kan; het blijft niet vanzelf bovenaan. (Het "altijd bovenaan"-venster is weg.)
    Het venster hoort bij dezelfde pagina (zelfde herkomst): de app bouwt de inhoud gewoon zelf en zet die in het venster.
    De achtergrond van de app (afbeelding + wazig glas) komt mee. */
-import { watchDoc } from './fs-idle.js?v=1.2.20';
+import { watchDoc } from './fs-idle.js?v=2.4.1';
 export const BIG = { w: 960, h: 640 };
 
 const coarseOnly = () => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } };

@@ -42,12 +42,13 @@ function pseudoOff(el) {
   note(el);
 }
 
-/** zet volledig scherm aan of uit voor dit element */
-export function toggleFs(el) {
+/** zet volledig scherm aan of uit voor dit element (v2.4.1: { pseudo: true } = altijd het nep-volledig-scherm) */
+export function toggleFs(el, opts) {
   if (!el) return;
   const d = el.ownerDocument;
   if (el.classList.contains('pfs')) return pseudoOff(el);
   if (d.fullscreenElement) { try { d.exitFullscreen(); } catch {} return; }
+  if (opts && opts.pseudo) return pseudoOn(el);
   const real = d === document && document.fullscreenEnabled && typeof el.requestFullscreen === 'function';
   if (!real) return pseudoOn(el);
   let p;
