@@ -5050,8 +5050,8 @@ button.badge.ssn-badge:focus-visible { outline: 2px solid var(--c); outline-offs
 .msg.swiping { will-change: transform; }
 @media (hover: none) { .msgs { overflow-x: hidden; } }
 
-/* v2.2.2: prestatiemodus (zie app.js): staat de app niet op de voorgrond, dan staan alle animaties stil */
-html.perf-idle *, html.perf-idle *::before, html.perf-idle *::after { animation-play-state: paused !important; }
+/* v2.2.2: prestatiemodus (zie app.js): staat de app niet op de voorgrond, dan staan de herhalende animaties stil.
+   v2.4.1: dat doet app.js nu zelf per animatie; eenmalige animaties (een nieuw bericht dat binnenkomt) lopen gewoon af */
 
 /* =====================  v2.3.1: camera in gesprekken en spraakkanalen  ===================== */
 /* het camerabeeld staat in het vak van die persoon, in plaats van de profielfoto; je eigen beeld gespiegeld (zoals in een spiegel) */
