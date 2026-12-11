@@ -628,7 +628,9 @@ export function createLastfm(X) {
   const fmtN = (n) => Number(n).toLocaleString('nl-NL');
   function fmtTime(ms) {
     const min = Math.floor(Math.max(0, ms) / 60000);
-    return min < 60 ? min + ' min' : (min / 60).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' uur';
+    if (min < 60) return min + ' min';
+    const hr = min / 60;   // v2.4.1: vanaf 100 uur hele uren (geen "123,5 uur")
+    return (hr >= 100 ? Math.floor(hr) : hr).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' uur';
   }
   function statsPanel(n, ms) {
     return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Muziek geluisterd via Infinitum' },

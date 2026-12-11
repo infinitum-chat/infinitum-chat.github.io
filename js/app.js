@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.0.3f';
+import { createLastfm } from './lastfm.js?v=2.4.1';
 import './fs-idle.js?v=1.2.20';
 import { createCalls } from './call.js?v=2.4.1';
 import { createVoice, VIC } from './voice.js?v=2.4.1';
@@ -26,7 +26,7 @@ import { createPolls } from './polls.js?v=1.2.18';
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
-import { createEmbeds } from './embed.js?v=2.0.5';
+import { createEmbeds } from './embed.js?v=2.4.1';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-instellingen
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
