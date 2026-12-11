@@ -1545,6 +1545,7 @@ function renderMessages(msgs) {
   const nearBottom = c.first || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
   const keepTop = list.scrollTop;
   const lastNew = msgs[msgs.length - 1];
+  quoteSrc = new Map(msgs.map(x => [x.id, x]));   // v2.4.1: de berichten van nu, voor de citaten (zie quoteEl)
   const sentByMe = !!lastNew && lastNew.uid === S.me.uid && c.lastId && lastNew.id !== c.lastId;   // net zelf verstuurd: altijd naar onder
   const shown = c.shown || (c.shown = new Set());
   loadProfiles(msgs.flatMap(m => [m.uid, ...(m.mentions?.users || [])]));
@@ -2542,14 +2543,17 @@ async function editMessage(id, text) {
   try { await updateDoc(doc(S.chat.col, id), { text, editedAt: serverTimestamp() }); }
   catch (e) { toast(fbErr(e)); }
 }
+let quoteSrc = new Map();
 function quoteEl(r) {
   if (r.snap) {   // reactie op een streakr: "Gereageerd op streakr", klik = naar het streakr-blokje in de chat
     const who = r.uid === S.me?.uid ? 'Jouw streakr' : 'Streakr van ' + String(PROF[r.uid]?.username || r.name || 'Onbekend');
     return h('button', { class: 'quote snap', type: 'button', title: 'Naar de streakr', onclick: () => STK.jumpToSnap(r.id) },
       h('b', {}, h('img', { class: 'quote-fl', src: 'assets/streakr-flame.svg', alt: '' }), 'Gereageerd op streakr'), h('span', { class: 'quote-t', text: who }));
   }
+  // v2.4.1: is het originele bericht later bewerkt, dan de tekst van nu (staat het nog in de geladen chat); anders wat er bij het reageren stond
+  const o = quoteSrc.get(r.id) || S.chat?.byId?.[r.id], txt = o && typeof o.text === 'string' && o.uid === r.uid ? snippet(o.text) : String(r.text || '');
   return h('button', { class: 'quote', type: 'button', title: 'Naar het originele bericht', onclick: () => jumpTo(r.id) },
-    h('b', { text: String(r.name || 'Onbekend') }), h('span', { class: 'quote-t', text: String(r.text || '') }));
+    h('b', { text: String(r.name || 'Onbekend') }), h('span', { class: 'quote-t', text: txt }));
 }
 function jumpTo(id) {
   const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(String(id))}"]`);
