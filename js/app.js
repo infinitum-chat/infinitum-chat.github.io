@@ -2273,9 +2273,54 @@ function videoPlayer(src) {
   const wrap = h('div', { class: 'fc-media fc-video', onclick: (e) => e.stopPropagation() }, v);
   return wrap;
 }
+/* v2.4.1: een HTML-bestand bekijken zonder te downloaden, in een nieuw tabblad (desktop-app of als dat niet lukt: over de app heen).
+   Veilig: de pagina draait in een afgeschermd frame (sandbox, zonder allow-same-origin) en mag niets van internet laden of versturen (CSP).
+   Scripts in het bestand werken wel, maar kunnen niet bij Infinitum of je account. Plaatjes/lettertypes van internet laden dus niet. */
+const HTML_EXT = /\.html?$/i;
+const HTML_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'unsafe-inline' data: blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'";
+const HTML_BUSY = new Set();
+async function viewHtmlFile(f) {
+  const u = fileUrl(f); if (!u || HTML_BUSY.has(u)) return;
+  const name = String(f.name || 'bestand.html').slice(0, 200);
+  // tabblad meteen openen (anders blokkeert de browser het als pop-up), daarna vullen
+  const desk = !!window.infinitumDesktop?.isDesktop;
+  let w = desk ? null : window.open('about:blank', '_blank');
+  HTML_BUSY.add(u);
+  let text;
+  try {
+    const r = await fetch(u, { mode: 'cors', credentials: 'omit' });
+    if (!r.ok) throw new Error('status ' + r.status);
+    text = await r.text();
+  } catch (e) { console.warn('[html] ophalen mislukt:', e); w?.close(); toast('Dit bestand kon niet geopend worden.'); return; }
+  finally { HTML_BUSY.delete(u); }
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + HTML_CSP + '">';
+  const m = /^\s*<!doctype[^>]*>/i.exec(text), src = m ? m[0] + meta + text.slice(m[0].length) : meta + text;
+  const frame = (d) => { const fr = d.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts allow-modals'); fr.setAttribute('referrerpolicy', 'no-referrer'); fr.title = name; fr.srcdoc = src; return fr; };
+  try {
+    if (w && !w.closed) {
+      const d = w.document; d.title = name;
+      const st = d.createElement('style'); st.textContent = 'html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}';
+      d.head.append(st); d.body.replaceChildren(frame(d));
+      return;
+    }
+  } catch (e) { console.warn('[html] tabblad vullen mislukt:', e); }
+  w?.close?.();
+  // geen tabblad: over de app heen tonen
+  const box = h('div', { class: 'html-view', role: 'dialog', 'aria-label': name },
+    h('div', { class: 'hv-bar' },
+      h('b', { text: name, title: name }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Downloaden', onclick: () => downloadChatFile(f) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.x, title: 'Sluiten', 'aria-label': 'Sluiten', onclick: () => close() })),
+    frame(document));
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  document.addEventListener('keydown', key);
+  document.body.append(box);
+}
 function fileCard(f) {
   const card = fileCardBase(f);
   const name = String(f?.name || ''), u = f?.id && !fileExpired(f) ? fileUrl(f) : '';
+  if (u && HTML_EXT.test(name)) card.querySelector('.fc-dl')?.before(h('button', { class: 'ghost sm fc-open', type: 'button', text: 'Openen', title: 'Bekijken in je browser zonder te downloaden', 'aria-label': 'Openen: ' + name, onclick: (e) => { e.stopPropagation(); viewHtmlFile(f); } }));
   if (!u || f.risky) return card;
   const kind = AUDIO_EXT.test(name) ? 'a' : VIDEO_EXT.test(name) ? 'v' : '';
   if (!kind) return card;
