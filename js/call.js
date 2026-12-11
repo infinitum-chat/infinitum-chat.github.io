@@ -21,7 +21,7 @@ import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.0';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.1';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';

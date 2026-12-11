@@ -31,7 +31,7 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
 import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.0';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.1';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -1356,15 +1356,16 @@ export function createVoice(X) {
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
+        // v2.4.1: dezelfde volgorde als bij bellen: microfoon, camera, scherm delen
+        if (!c.listen) acts.append(withArrow(h, ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute), 'Microfoon kiezen', () => micRows(c)));
+        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(withArrow(h, ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())), 'Camera-instellingen', camMenuRows));   // v2.3.1 (v2.4.0: pijltje)
         // v2.4.0: tijdens het delen een pijltje met de kwaliteit en een ander venster (was de knop "Stream beheren")
         if (!c.listen && canShare() && c.status === 'connected' && !c.dj) {
           const sb = ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)));
           acts.append(c.sharing && c.screen ? withArrow(h, sb, 'Stream beheren', () => shareRows(c)) : sb);
         }
-        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(withArrow(h, ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())), 'Camera-instellingen', camMenuRows));   // v2.3.1 (v2.4.0: pijltje)
         if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(...[
-          c.listen ? null : withArrow(h, ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute), 'Microfoon kiezen', () => micRows(c)),
           ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
           ib('glow danger', VIC.leave, c.listen ? 'Stoppen met meeluisteren' : 'Verlaten', {}, () => { const l = c.listen; leave(); if (l) X.onListenEnd?.(c.sid, c.cid); })].filter(Boolean));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)
