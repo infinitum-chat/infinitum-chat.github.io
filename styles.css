@@ -5052,3 +5052,32 @@ button.badge.ssn-badge:focus-visible { outline: 2px solid var(--c); outline-offs
 
 /* v2.2.2: prestatiemodus (zie app.js): staat de app niet op de voorgrond, dan staan alle animaties stil */
 html.perf-idle *, html.perf-idle *::before, html.perf-idle *::after { animation-play-state: paused !important; }
+
+/* =====================  v2.3.1: camera in gesprekken en spraakkanalen  ===================== */
+/* het camerabeeld staat in het vak van die persoon, in plaats van de profielfoto; je eigen beeld gespiegeld (zoals in een spiegel) */
+.cam-v { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; border-radius: inherit; }
+.cam-v.self { transform: scaleX(-1); }
+.has-cam { position: relative; overflow: hidden; border-radius: 16px; aspect-ratio: 16 / 9; box-shadow: 0 0 0 3px transparent; transition: box-shadow .12s; }
+.has-cam.speaking { box-shadow: 0 0 0 3px #43d17a, 0 0 18px rgba(67, 209, 122, .5); }
+/* spraakkanaal: een vak met camera is breder */
+.vt.cam-on { width: 240px; }
+.vt.cam-on .vt-av { width: 100%; }
+.vt.cam-on .vt-badge { right: 6px; bottom: 6px; }
+.vroom.has-streams .vt.cam-on { width: 150px; }
+/* gesprek (grote weergave en in de chat) */
+.cb-tile.cam-on { padding: 10px; min-width: 260px; }
+.cb-tile.cam-on > .has-cam { width: 320px; max-width: 100%; }
+.cb-inline .cb-tile.cam-on > .has-cam { width: 220px; }
+.call-big.has-video .cb-tile.cam-on { padding: 6px; }
+.call-big.has-video .cb-tile.cam-on > .has-cam { width: 120px; border-radius: 10px; }
+/* het kleine kaartje (inkomend, volledig scherm) */
+.call-av.has-cam { width: 112px; border-radius: 12px; }
+@media (max-width: 800px) {
+  .vt.cam-on { width: 46%; max-width: 220px; }
+  .cb-tile.cam-on { min-width: 0; }
+  .cb-tile.cam-on > .has-cam, .cb-inline .cb-tile.cam-on > .has-cam { width: 100%; }
+  /* in de chat (telefoon): de vakken naast elkaar, zodat ze in het halve scherm passen */
+  .cb-inline .cb-tiles:has(.cam-on) { flex-wrap: nowrap; gap: 8px; width: 100%; }
+  .cb-inline .cb-tiles:has(.cam-on) > .cb-tile { flex: 1 1 0; min-width: 0; padding: 8px; gap: 4px; }
+  .cb-inline .cb-tiles:has(.cam-on) > .cb-tile:not(.cam-on) .avatar { width: 56px !important; height: 56px !important; }
+}
