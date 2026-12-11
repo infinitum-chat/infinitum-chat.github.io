@@ -3976,8 +3976,9 @@ const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijs
 // v2.3.0: wat anderen van je apparaat zien (Instellingen -> Privacy; standaard allebei aan)
 const showDev = () => CFG.privacy.showDev !== false;
 const showOs = () => CFG.privacy.showOs !== false;
+const showLast = () => CFG.privacy.showLast !== false;   // v2.3.1: anderen zien wanneer je het laatst online was
 const myPresExtra = () => {
-  const o = { os: showOs() ? MY_OS : '', hideDev: !showDev() };
+  const o = { os: showOs() ? MY_OS : '', hideDev: !showDev(), hideLast: !showLast() };
   if (!IS_MOBILE) o.kind = showDev() ? devKind() : '';
   return o;
 };
@@ -4032,11 +4033,23 @@ function paintPfDev(el) {
   const uid = el.dataset.uid, me = uid === S.me?.uid, src = me ? null : presSrc(uid);
   const dev = presDevice(uid), os = me ? (showOs() ? MY_OS : '') : (OS_NAME[src.p?.os] ? src.p.os : '');
   const txt = [DEV_NAME[dev], OS_NAME[os]].filter(Boolean).join(' · ');
-  el.hidden = !txt;
-  if (!txt) { el.replaceChildren(); return; }
   const st = presState(uid), off = !me && st === 'offline';
+  // v2.3.1: offline: "Laatst online om 14:32, op Laptop · Windows" (wil iemand dat niet laten zien, hideLast: alleen "Laatst op: ...")
+  const last = off && !src.p?.hideLast ? lastMs(src.p) : 0;
+  const line = last ? 'Laatst online ' + lastWhen(last) + (txt ? ', op ' + txt : '') : (off && txt ? 'Laatst op: ' : '') + txt;
+  el.hidden = !line;
+  if (!line) { el.replaceChildren(); return; }
   // het icoontje in de kleur van de status (grijs = echt offline), zoals bij de profielfoto
-  el.replaceChildren(dev ? h('i', { class: 'sdot pf-dev-ic s-' + st, 'data-dev': dev }) : '', h('span', { text: (off ? 'Laatst op: ' : '') + txt }));
+  el.replaceChildren(dev ? h('i', { class: 'sdot pf-dev-ic s-' + st, 'data-dev': dev }) : '', h('span', { text: line }));
+}
+// "om 14:32", "gisteren om 14:32", "op dinsdag om 14:32" (deze week) of "op 3 dec om 14:32"
+function lastWhen(ms) {
+  const d = new Date(ms), now = new Date(), t = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(now) - day(d)) / 864e5);
+  if (diff <= 0) return 'om ' + t;
+  if (diff === 1) return 'gisteren om ' + t;
+  if (diff < 7) return 'op ' + d.toLocaleDateString('nl-NL', { weekday: 'long' }) + ' om ' + t;
+  return 'op ' + d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }) + ' om ' + t;
 }
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
@@ -4377,7 +4390,7 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -4391,7 +4404,7 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
-  for (const k of ['showDev', 'showOs']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
+  for (const k of ['showDev', 'showOs', 'showLast']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
@@ -4423,7 +4436,7 @@ function saveSetNow() {
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
-    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}) }, notif: { ...CFG.notif }
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -4907,6 +4920,7 @@ function renderSettings() {
   };
   const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.');
   const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.');
+  const lastTog = privTog('showLast', 'Laatst online laten zien', 'Ben je offline, dan zien anderen op je profiel wanneer je het laatst online was, bijvoorbeeld "Laatst online om 14:32, op Laptop".');
 
   // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
   const item = (keys, wide, ...kids) => {
@@ -4953,7 +4967,8 @@ function renderSettings() {
     sec('privacy', 'Privacy',
       item('privacy leesbewijzen oogje gelezen', false, rrTog),
       item('privacy apparaat telefoon laptop computer pc icoontje verbergen', false, devTog),
-      item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog)),
+      item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog),
+      item('privacy laatst online gezien tijd offline verbergen', false, lastTog)),
     // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
     // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
     IS_MOBILE ? sec('meldingen', 'Meldingen',
@@ -5008,7 +5023,7 @@ const SET_SECS = [
   { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Spotify of Apple Music via de desktopapp' },
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
-  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat en OS' },
+  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat, OS en laatst online' },
   { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
   { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
   { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
