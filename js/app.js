@@ -433,6 +433,15 @@ const DEFAULT_FEATURES = [
 
 const pairId = (a, b) => [a, b].sort().join('_');
 const accepted = () => S.friendships.filter(f => f.status === 'accepted');
+// v2.4.1: vriendschapsverzoek accepteren: meteen de chat met die persoon openen, bovenaan de lijst met directe berichten
+const NEW_FRIEND = new Map();
+async function acceptFriend(f, name) {
+  await updateDoc(doc(db, 'friendships', f.id), { status: 'accepted' });
+  NEW_FRIEND.set(f.id, Date.now());
+  toast(`Jij en ${name} zijn nu vrienden!`);
+  for (let i = 0; i < 40 && !accepted().some(x => x.id === f.id); i++) await new Promise(r => setTimeout(r, 100));   // wachten tot de vriendschap binnen is
+  if (accepted().some(x => x.id === f.id)) { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
+}
 const incoming = () => S.friendships.filter(f => f.status === 'pending' && f.requester !== S.me.uid);
 const outgoing = () => S.friendships.filter(f => f.status === 'pending' && f.requester === S.me.uid);
 const otherId = (f) => f.users.find(u => u !== S.me.uid);
@@ -1001,7 +1010,8 @@ function fillSidebar(list, foot) {
   if (S.tab === 'servers') { fillServerSidebar(list, foot); return; }
 
   $('#sideTitle').textContent = 'Directe berichten';
-  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  // v2.4.1: een nieuwe vriend (nog geen berichten) telt vanaf het verzoek of het accepteren, niet als "nooit": dan staat hij bovenaan
+  const when = (f) => Math.max(S.meta[f.id]?.lastAt?.toMillis?.() || 0, NEW_FRIEND.get(f.id) || 0, S.meta[f.id]?.lastAt ? 0 : f.createdAt?.toMillis?.() || 0);
   const pins = pinnedIds();
   const friends = [...accepted()].sort((a, b) => {
     const pa = pins.indexOf(a.id), pb = pins.indexOf(b.id);
@@ -2989,7 +2999,7 @@ function renderRequestLists() {
     h('div', { class: 'row-actions' },
       h('button', {
         class: 'btn-ok', type: 'button', text: 'Accepteren',
-        onclick: async () => { try { await updateDoc(doc(db, 'friendships', f.id), { status: 'accepted' }); toast(`Jij en ${otherName(f)} zijn nu vrienden!`); } catch (e) { toast(fbErr(e)); } }
+        onclick: async () => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }
       }),
       h('button', { class: 'icon-btn', type: 'button', html: I.ban, title: 'Blokkeren', 'aria-label': 'Gebruiker blokkeren', onclick: () => confirmBlock(otherId(f), otherName(f)) }),
       h('button', {
@@ -5628,7 +5638,7 @@ async function openProfile(uid) {
     const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
     if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
     else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
-      try { await updateDoc(doc(db, 'friendships', pend.id), { status: 'accepted' }); toast(`Jij en ${d.username} zijn nu vrienden!`); closeDialog(); } catch (e) { toast(fbErr(e)); } } });
+      try { closeDialog(); await acceptFriend(pend, d.username); } catch (e) { toast(fbErr(e)); } } });
     else friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Vriend toevoegen', onclick: async () => {
       friendBtn.disabled = true; friendBtn.textContent = 'Versturen…';
       const r = await addFriend(d.username); toast(r.text);
