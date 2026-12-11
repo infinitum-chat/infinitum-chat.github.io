@@ -20,17 +20,18 @@ import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.
 import { BACKEND } from './db.js?v=1.0.19';
 import { createPip } from './pip.js?v=1.2.20';
 import { dockSet } from './dock.js?v=2.0.8';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
+import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.3c';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
-import { sfx } from './sfx.js?v=2.3.2';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner } from './camera.js?v=2.3.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.0';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -352,7 +353,7 @@ export function createVoice(X) {
       }
       Promise.all(jobs);
     } else if (me) deleteDoc(doc(presCol(c.sid, c.cid), me)).catch(() => {});
-    cleanup(c);
+    cleanup(c); closeArrowMenu();   // v2.4.0
     if (msg) X.toast(msg);
   }
   function cleanup(c) {
@@ -792,18 +793,47 @@ export function createVoice(X) {
     await tuneShare(c);   // eerst echt instellen, dan pas melden welke modus er aanstaat
     pushState(c); paintCard(); emit();
   }
-  // v0.32: je stream beheren terwijl je deelt (kwaliteit of bron). Geen stop/start, geen nieuwe verbinding en geen herschilderen van kaart of kijkers.
-  async function changeShareQuality(doc) {
-    const c = state.cur; if (!c || !c.sharing || !c.screen) return;
-    const res = await askShareMode(doc, c.screen.getVideoTracks()[0]);
-    if (!res || state.cur !== c || !c.sharing || !c.screen) return;
-    if (res === 'source') return switchSource(c);
-    if (res === c.shareMode) return;
-    c.shareMode = res;
+  // v0.32: je stream beheren terwijl je deelt (kwaliteit). Geen stop/start, geen nieuwe verbinding en geen herschilderen van kaart of kijkers.
+  // v2.4.0: via het pijltje naast de deelknop
+  async function applyShareMode(c, res) {
+    if (res === c.shareMode || !c.screen) return;
+    c.shareMode = res; setMode(res);
     const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
     await retuneLive(tr, [...c.peers.values()].map(p => p.vsender), res, Math.max(1, c.peers.size));
     pushState(c);   // v0.33: de kijkers zien het label meteen veranderen
     X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
+  }
+  const shareRows = (c) => [
+    { head: 'Je deelt nu' }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
+    { label: 'Ander venster of scherm kiezen', icon: VIC.screen, run: () => { if (state.cur === c && c.sharing) switchSource(c); } },
+    { sep: true }, { head: 'Kwaliteit van de stream' },
+    ...['sharp', 'smooth'].map(m => ({ label: MODE_TEXT[m], sub: MODE_SUB[m], checked: (c.shareMode || 'sharp') === m, run: () => { if (state.cur === c && c.sharing) applyShareMode(c, m); } }))
+  ];
+  // v2.4.0: een andere microfoon kiezen in het kanaal (pijltje naast de microfoonknop). Met filters wisselt audio-fx.js de microfoon zelf
+  // onder het spoor door; anders een nieuwe microfoon en die via replaceTrack bij iedereen in de plaats van de oude
+  async function micRows(c) {
+    const mics = await listMics(), cur = loadFx().device;
+    const sel = cur && mics.some(m => m.id === cur) ? cur : (mics.find(m => m.id === 'default') || mics[0])?.id;
+    return [{ head: 'Microfoon' }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: 'Geen microfoon gevonden.' }])];
+  }
+  async function switchMic(c, id) {
+    const want = id === 'default' ? '' : id;
+    if (state.cur !== c || c.listen || want === loadFx().device) return;
+    const r = await saveFx({ device: want });
+    if (r !== 'restart' || state.cur !== c || !c.fx) return X.toast('Je gebruikt nu een andere microfoon.');
+    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : 'Deze microfoon kon niet worden gestart.'); }
+    if (state.cur !== c) { fx.stop(); return; }
+    const oldT = c.stream?.getAudioTracks()[0], nt = fx.stream.getAudioTracks()[0];
+    if (nt) nt.enabled = !c.muted && !c.srvMuted;
+    for (const p of c.peers.values()) {
+      const snd = p.pc.getSenders().find(x => x.track && x.track === oldT) || p.pc.getTransceivers?.()[0]?.sender;
+      try { await snd?.replaceTrack(nt || null); } catch {}
+    }
+    const old = c.fx; c.fx = fx; c.stream = fx.stream;
+    try { old?.stop(); } catch {}
+    if (fx.note) X.toast(fx.note);
+    watchLevel(c, S.me.uid, c.stream);
+    X.toast('Je gebruikt nu een andere microfoon.');
   }
   // v0.32: andere bron (scherm, venster of tabblad) zonder te stoppen. De nieuwe track neemt via replaceTrack de plek in van de oude op dezelfde
   // verbindingen: geen nieuwe onderhandeling, dus kijkers houden hun verbinding en zien het nieuwe beeld meteen. Annuleren laat de oude bron doorlopen.
@@ -1326,12 +1356,15 @@ export function createVoice(X) {
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
-        if (!c.listen && canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
-        if (c.sharing && c.screen && !c.dj) acts.append(ib('ghost', VIC.tune, 'Stream beheren', {}, (e) => changeShareQuality(e.currentTarget.ownerDocument)));
-        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())));   // v2.3.1
+        // v2.4.0: tijdens het delen een pijltje met de kwaliteit en een ander venster (was de knop "Stream beheren")
+        if (!c.listen && canShare() && c.status === 'connected' && !c.dj) {
+          const sb = ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)));
+          acts.append(c.sharing && c.screen ? withArrow(h, sb, 'Stream beheren', () => shareRows(c)) : sb);
+        }
+        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(withArrow(h, ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())), 'Camera-instellingen', camMenuRows));   // v2.3.1 (v2.4.0: pijltje)
         if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(...[
-          c.listen ? null : ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
+          c.listen ? null : withArrow(h, ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute), 'Microfoon kiezen', () => micRows(c)),
           ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
           ib('glow danger', VIC.leave, c.listen ? 'Stoppen met meeluisteren' : 'Verlaten', {}, () => { const l = c.listen; leave(); if (l) X.onListenEnd?.(c.sid, c.cid); })].filter(Boolean));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)

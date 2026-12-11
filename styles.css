@@ -5136,3 +5136,27 @@ html.perf-idle *, html.perf-idle *::before, html.perf-idle *::after { animation-
   .cam-pip[data-corner="bl"], .cam-pip[data-corner="br"] { bottom: 120px; }
   .call-big .cb-tiles .call-vid.mini { max-width: 160px; }
 }
+
+/* v2.4.0: pijltje naast microfoon, camera en stream (zie arrow-menu.js): een rondje rechtsonder op de knop, klik = menu */
+.arr-wrap { position: relative; display: inline-flex; flex: none; }
+.arr-b, .vr-acts .arr-wrap > button.arr-b, .call-acts .arr-wrap > button.arr-b {
+  position: absolute; right: -4px; bottom: -4px; z-index: 1; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0;
+  border: 2px solid var(--ring); border-radius: 50%; background: #343a78; color: var(--text); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: background .15s, transform .15s;
+}
+.arr-b svg, .vr-acts .arr-wrap > .arr-b svg { width: 11px; height: 11px; margin: 0; }
+.arr-b:hover, .arr-b:focus-visible { background: rgb(var(--p-rgb) / .9); color: #fff; outline: none; transform: scale(1.08); }
+.arr-b.on { background: rgb(var(--p-rgb)); color: #fff; }
+.arr-b.on svg { transform: rotate(180deg); }
+:root[data-theme="light"] .arr-b { background: #e6e8f2; }
+.arr-menu { min-width: 240px; max-width: min(340px, calc(100vw - 16px)); max-height: min(420px, calc(100vh - 16px)); overflow: auto; }
+.arr-head { padding: 8px 12px 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.arr-note { padding: 2px 12px 8px; color: var(--text); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr-sep { height: 1px; margin: 5px 6px; background: var(--line); }
+.arr-i { align-items: flex-start; }
+.arr-ck { flex: none; margin-top: 1px; color: rgb(var(--p-rgb)); }
+.arr-i.sel { background: rgb(var(--p-rgb) / .12); }
+.arr-t { display: flex; flex-direction: column; min-width: 0; }
+.arr-t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr-t small { color: var(--muted); font-size: 12px; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .arr-b, .arr-b svg { transition: none; } }

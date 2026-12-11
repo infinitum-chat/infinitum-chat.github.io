@@ -1,6 +1,18 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v2.4.0', title: 'Infinitum 2.4.0', items: [
+    { tag: 'nieuw', t: 'Je kunt nu je camera aanzetten in gesprekken en spraakkanalen, ook terwijl je je scherm deelt.' },
+    { tag: 'nieuw', t: 'Klik op een camera om hem groot te maken, of zet hem op volledig scherm. Kijk je een stream op volledig scherm, dan staat de camera klein in een hoekje: klik erop om te wisselen, of sleep hem naar een andere hoek.' },
+    { tag: 'nieuw', t: 'Bij Instellingen → Spraak & geluid kies je welke camera je gebruikt, de kwaliteit en of je jezelf gespiegeld ziet. Je ziet er meteen een voorbeeld van.' },
+    { tag: 'nieuw', t: 'Naast je microfoon, camera en (tijdens het delen) je scherm staat een pijltje. Daarmee kies je tijdens een gesprek een andere microfoon of camera, de kwaliteit van je stream of een ander venster om te delen.' },
+    { tag: 'nieuw', t: 'Je hoort een geluidje als iemand zijn camera aan- of uitzet.' },
+    { tag: 'nieuw', t: 'Op iemands profiel zie je wanneer hij het laatst online was en op welk apparaat. In Instellingen → Privacy kun je dat voor jezelf uitzetten.' },
+    { tag: 'nieuw', t: 'Op je telefoon veeg je vanaf de linkerrand naar rechts om terug te gaan.' },
+    { tag: 'verbeterd', t: 'Of iemand online, inactief of offline is, zie je nu veel sneller. Sluit iemand Infinitum, dan staat hij meteen op offline.' },
+    { tag: 'verbeterd', t: 'In Instellingen stel je meldingen nu apart in voor je telefoon en je computer.' },
+    { tag: 'fix', t: 'Op een profiel staat geen dubbel statusbolletje meer als het apparaat-icoontje er al onder staat.' },
+  ] },
   { v: 'v2.3.1', title: 'Infinitum 2.3.1', items: [
     { tag: 'nieuw', t: 'Bij een profielfoto zie je nu of iemand op een telefoon, laptop of computer zit, in plaats van alleen een bolletje. Is iemand offline, dan zie je een grijs icoontje van het apparaat waar hij het laatst op zat.' },
     { tag: 'nieuw', t: 'Op iemands profiel staat op welk apparaat en welk besturingssysteem hij zit, bijvoorbeeld "Laptop · macOS" of "Telefoon · Android".' },

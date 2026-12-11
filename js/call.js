@@ -14,13 +14,14 @@ import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { createPip } from './pip.js?v=1.2.20';
 import { dockSet } from './dock.js?v=2.0.8';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
 import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
-import { sfx } from './sfx.js?v=2.3.2';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner } from './camera.js?v=2.3.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
+import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
+import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.0';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -517,19 +518,22 @@ export function createCalls(X) {
     sendMode(c);
     paintCard();
   }
-  // v0.32: je stream beheren terwijl je deelt (kwaliteit of bron), zonder stoppen, zonder nieuwe verbinding en zonder de kaart opnieuw te tekenen
-  async function changeShareQuality(doc) {
-    const c = state.c; if (!c || !c.sharing || !c.screen) return;
-    const res = await askShareMode(doc, c.screen.getVideoTracks()[0]);
-    if (!res || state.c !== c || !c.sharing || !c.screen) return;
-    if (res === 'source') return switchSource(c);
-    if (res === c.shareMode) return;
-    c.shareMode = res;
+  // v0.32: je stream beheren terwijl je deelt (kwaliteit), zonder stoppen, zonder nieuwe verbinding en zonder de kaart opnieuw te tekenen
+  // v2.4.0: via het pijltje naast de deelknop
+  async function applyShareMode(c, res) {
+    if (res === c.shareMode || !c.screen) return;
+    c.shareMode = res; setMode(res);
     const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
     await retuneLive(tr, [c.vsender], res, 1);
     sendMode(c);   // v0.33
     X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
   }
+  const shareRows = (c) => [
+    { head: 'Je deelt nu' }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
+    { label: 'Ander venster of scherm kiezen', icon: IC.screen, run: () => { if (state.c === c && c.sharing) switchSource(c); } },
+    { sep: true }, { head: 'Kwaliteit van de stream' },
+    ...['sharp', 'smooth'].map(m => ({ label: MODE_TEXT[m], sub: MODE_SUB[m], checked: (c.shareMode || 'sharp') === m, run: () => { if (state.c === c && c.sharing) applyShareMode(c, m); } }))
+  ];
   // andere bron via replaceTrack op dezelfde verbinding: de ander ziet het nieuwe beeld meteen; annuleren laat de oude bron doorlopen
   async function switchSource(c) {
     let ms;
@@ -840,6 +844,30 @@ export function createCalls(X) {
     if (c.muted) { c.meSpk = false; }
     paintCard();
   }
+  // v2.4.0: een andere microfoon kiezen tijdens het gesprek (pijltje naast de microfoonknop). Met filters wisselt audio-fx.js de microfoon
+  // zelf onder het spoor door; zonder filters (of als dat niet lukt) een nieuwe microfoon en die via replaceTrack in de plaats van de oude
+  async function micRows(c) {
+    const mics = await listMics(), cur = loadFx().device;
+    const sel = cur && mics.some(m => m.id === cur) ? cur : (mics.find(m => m.id === 'default') || mics[0])?.id;
+    return [{ head: 'Microfoon' }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: 'Geen microfoon gevonden.' }])];
+  }
+  async function switchMic(c, id) {
+    const want = id === 'default' ? '' : id;
+    if (state.c !== c || want === loadFx().device) return;
+    const r = await saveFx({ device: want });
+    if (r !== 'restart' || state.c !== c || !c.fx) return X.toast('Je gebruikt nu een andere microfoon.');
+    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : 'Deze microfoon kon niet worden gestart.'); }
+    if (state.c !== c) { fx.stop(); return; }
+    const oldT = c.stream?.getAudioTracks()[0], nt = fx.stream.getAudioTracks()[0];
+    if (nt) nt.enabled = !c.muted;
+    const snd = c.pc?.getSenders().find(s => s.track && s.track === oldT) || c.pc?.getTransceivers?.()[0]?.sender;
+    try { await snd?.replaceTrack(nt || null); } catch { fx.stop(); return X.toast('Een andere microfoon kiezen is niet gelukt.'); }
+    const old = c.fx; c.fx = fx; c.stream = fx.stream;
+    try { old?.stop(); } catch {}
+    if (fx.note) X.toast(fx.note);
+    clearInterval(c.mTimer); c.mTimer = null; watchSelf(c);
+    X.toast('Je gebruikt nu een andere microfoon.');
+  }
   function paintDock(c) {
     if (!c || (c.role === 'callee' && c.status === 'incoming')) { dockSet('call', null); return; }
     const popped = pip.active();
@@ -852,7 +880,7 @@ export function createCalls(X) {
 
   function paintCard() {
     const c = state.c;
-    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
+    if (!c) { closeArrowMenu(); card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
     const inPip = pip.active(), incoming = c.role === 'callee' && c.status === 'incoming';
     // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
     const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
@@ -871,12 +899,15 @@ export function createCalls(X) {
       const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
       const sh = canShare() && (c.status === 'connected' || c.sharing)   // pb145: ook als je alleen bent kun je het delen stoppen
         ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
-      const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
       const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
       // v2.3.1: camera aan/uit (ook als je alleen bent: dan kun je hem uitzetten, of alvast aanzetten voor als de ander terugkomt)
       const cm = canCam() && (c.status === 'connected' || c.alone || c.cam)
         ? B('cam' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', () => (c.cam ? stopCam() : startCam()), 'Camera') : null;
-      acts.append(...(sh ? [m, cm, sh] : [m, cm]).filter(Boolean), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+      // v2.4.0: pijltjes: andere microfoon, camera (en kwaliteit), en tijdens het delen de kwaliteit en een ander venster
+      const mA = withArrow(h, m, 'Microfoon kiezen', () => micRows(c));
+      const cmA = cm && withArrow(h, cm, 'Camera-instellingen', camMenuRows);
+      const shA = sh && c.sharing && c.screen ? withArrow(h, sh, 'Stream beheren', () => shareRows(c)) : sh;
+      acts.append(...(sh ? [mA, cmA, shA] : [mA, cmA]).filter(Boolean), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
     }
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
     const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;

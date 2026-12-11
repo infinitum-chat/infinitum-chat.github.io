@@ -38,6 +38,21 @@ export async function listCams() {
   catch { return []; }
 }
 
+// v2.4.0: de regels voor het pijltje naast de cameraknop (zie arrow-menu.js): welke camera, kwaliteit en spiegelen
+export async function camMenuRows() {
+  const pr = camPrefs(), cams = await listCams();
+  const cur = pr.id && cams.some(c => c.id === pr.id) ? pr.id : '';
+  return [
+    { head: 'Camera' },
+    ...(cams.length ? cams.map((c, i) => ({ label: c.label, checked: cur ? c.id === cur : i === 0, run: () => { if (c.id !== camPrefs().id) setCamPrefs({ id: c.id }); } }))
+      : [{ note: 'Geen camera gevonden.' }]),
+    { sep: true }, { head: 'Kwaliteit' },
+    ...Object.entries(CAM_Q).map(([k, q]) => ({ label: q.t, sub: q.s, checked: pr.q === k, run: () => { if (camPrefs().q !== k) setCamPrefs({ q: k }); } })),
+    { sep: true },
+    { label: 'Jezelf gespiegeld zien', checked: pr.mirror, run: () => setCamPrefs({ mirror: !camPrefs().mirror }) }
+  ];
+}
+
 // de camera openen (de gekozen camera en kwaliteit; anders de voorkant op een telefoon); gooit een fout met een Nederlandse uitleg
 export async function openCam() {
   const pr = camPrefs(), q = CAM_Q[pr.q];
