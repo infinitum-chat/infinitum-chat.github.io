@@ -19,7 +19,7 @@ import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
-import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
+import { sfx } from './sfx.js?v=2.3.2';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
 import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner } from './camera.js?v=2.3.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
@@ -590,6 +590,7 @@ export function createCalls(X) {
     on = !!on;
     if (!!c.remoteCam === on) return;
     c.remoteCam = on;
+    if (c === state.c && c.status === 'connected' && !c.alone) sfx(on ? 'camOn' : 'camOff');   // v2.3.2: de ander zet zijn camera aan of uit
     if (on) camOf(c).play().catch(() => {});
     paintCard();
   }
@@ -608,7 +609,7 @@ export function createCalls(X) {
     c.cam = ms;
     myCamOf(c).srcObject = ms;
     tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
-    sendCam(c);
+    sendCam(c); sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
     paintCard();
   }
   function stopCam() {
@@ -617,7 +618,7 @@ export function createCalls(X) {
     c.cam = null;
     try { if (c.myv) c.myv.srcObject = null; } catch {}
     if (!c.alone) { try { c.csender?.replaceTrack(null); } catch {} }
-    sendCam(c);
+    sendCam(c); sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
     paintCard();
   }
   // je had je camera aan terwijl je alleen was: in de nieuwe verbinding gaat hij weer mee

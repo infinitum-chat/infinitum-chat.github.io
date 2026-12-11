@@ -29,7 +29,7 @@ import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openD
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
-import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1
+import { sfx } from './sfx.js?v=2.3.2';   // v2.2.1
 import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner } from './camera.js?v=2.3.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
@@ -132,7 +132,11 @@ export function createVoice(X) {
       for (const id of old.keys()) if (id !== me && !next.has(id) && cur.heard?.has(id)) left = true;
       for (const [id, v] of next) { const o = old.get(id); if (o && !o.sharing && v.sharing) shareOn = true; }
       for (const [id, o] of old) { const v = next.get(id); if (o.sharing && (!v || !v.sharing)) shareOff = true; }
-      if (shareOn) sfx('shareOn'); else if (shareOff) sfx('shareOff'); else if (left) sfx('leave');
+      // v2.3.2: iemand anders zet zijn camera aan of uit (je eigen camera: zie startCam/stopCam)
+      let camOn = false, camOff = false;
+      for (const [id, v] of next) { const o = old.get(id); if (id !== me && o && !o.cam && v.cam) camOn = true; }
+      for (const [id, o] of old) { const v = next.get(id); if (id !== me && o.cam && v && !v.cam) camOff = true; }
+      if (shareOn) sfx('shareOn'); else if (shareOff) sfx('shareOff'); else if (left) sfx('leave'); else if (camOn) sfx('camOn'); else if (camOff) sfx('camOff');
       // v1.3.4: iemand begint een DJ-set: jij wordt publiek (microfoon uit, één keer; je kunt hem gewoon weer aanzetten)
       for (const [id, v] of next) { const o = old.get(id); if (id !== me && o && !o.dj && v.dj) djStarted(cur, v); }
     }
@@ -653,7 +657,7 @@ export function createVoice(X) {
     for (const p of c.peers.values()) if (p.csender) { try { await p.csender.replaceTrack(tr); } catch {} }
     tuneCams(c);
     tr.onended = () => { if (state.cur === c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
-    pushState(c); paintRooms(); paintCard();
+    pushState(c); paintRooms(); paintCard(); sfx('camOn');   // v2.3.2
     // wie een oudere versie heeft, krijgt je camera niet te zien
     const old = [...c.peers.values()].filter(p => p.connected && !p.csender).map(p => people(c.sid, c.cid).find(q => q.uid === p.uid)?.name).filter(Boolean);
     if (old.length) X.toast(old.join(', ') + (old.length === 1 ? ' heeft' : ' hebben') + ' een oudere versie van Infinitum en ziet je camera niet (pagina verversen helpt).');
@@ -664,7 +668,7 @@ export function createVoice(X) {
     c.cam = null;
     try { if (c.myv) c.myv.srcObject = null; } catch {}
     for (const p of c.peers.values()) { try { p.csender?.replaceTrack(null); } catch {} }
-    pushState(c); paintRooms(); paintCard();
+    pushState(c); paintRooms(); paintCard(); sfx('camOff');   // v2.3.2
   }
   // v2.3.2: een andere camera of kwaliteit gekozen bij Instellingen: een camera die aan staat meteen omzetten (spiegelen: alleen opnieuw tekenen)
   window.addEventListener('inf-cam-prefs', async (e) => {
