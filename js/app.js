@@ -4003,11 +4003,41 @@ const manualExpiry = () => (activeManual() && pres.settings.until) || 0;
 
 /* --- weergave --- */
 const RANK = { online: 0, dnd: 1, idle: 2, offline: 3 };
+// v2.4.1: loopt de klok van deze computer voor (of achter), dan leek een hartslag te oud en stond iemand ineens op offline terwijl hij er
+// gewoon was (op je telefoon wel online). We leren het verschil met de klok van de server uit verse hartslagen die binnenkomen: zo'n
+// hartslag is net gezet, dus "nu - lastSeen" is ongeveer het klokverschil (de kleinste van de laatste 20, die heeft de minste vertraging).
+const SKEW = { list: [], v: 0 };
+function noteSkew(prev, p) {
+  const ls = p?.lastSeen?.toMillis?.(), was = prev?.lastSeen?.toMillis?.();
+  if (!ls || !was || ls === was) return;   // eerste keer laden of niets nieuws: dat zegt niets over de klok
+  const d = Date.now() - ls; if (Math.abs(d) > 600000) return;
+  SKEW.list.push(d); if (SKEW.list.length > 20) SKEW.list.shift();
+  const m = Math.min(...SKEW.list); SKEW.v = Math.abs(m) > 5000 ? m : 0;
+}
+const ageOf = (p) => { const ls = p?.lastSeen?.toMillis?.(); return ls ? Date.now() - SKEW.v - ls : 0; };
 function docState(p) {
   if (!p || p.state === 'offline') return 'offline';
-  const ls = p.lastSeen?.toMillis?.();
-  if (ls && Date.now() - ls > STALE) return 'offline';
+  if (ageOf(p) > STALE) return 'offline';
   return p.state;
+}
+// v2.4.1: lijkt een hartslag verlopen, haal het record dan eerst zelf op voordat we iemand op offline laten staan (een gemiste update
+// tijdens bijv. een gesprek liet iemand anders onterecht offline staan). Per record hooguit 1 keer per minuut, en alleen kort na het verlopen.
+const presChk = {};
+function recheckStale() {
+  const now = Date.now();
+  for (const u of Object.keys(P.unsub)) {
+    for (const [key, map] of [[u, P.data], [u + '_m', P.mob]]) {
+      const p = map[u], age = ageOf(p);
+      if (!p || p.state === 'offline' || age <= STALE || age > STALE * 8 || now - (presChk[key] || 0) < 60000) continue;
+      presChk[key] = now;
+      getDoc(doc(db, 'presence', key)).then(s => {
+        if (!P.unsub[u]) return;
+        const d = s.exists() ? s.data() : null, cur = map[u];
+        if ((d?.lastSeen?.toMillis?.() || 0) <= (cur?.lastSeen?.toMillis?.() || 0) && d?.state === cur?.state) return;
+        map[u] = d; renderPresence();
+      }).catch(() => {});
+    }
+  }
 }
 function presState(uid) {
   if (uid === S.me?.uid) return manualState() || 'online';
@@ -4130,9 +4160,9 @@ function syncPresenceWatch() {
   for (const u of want) {
     if (P.unsub[u]) continue;
     const offP = onSnapshot(doc(db, 'presence', u),
-      s => { P.data[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+      s => { const d = s.exists() ? s.data() : null; noteSkew(P.data[u], d); P.data[u] = d; renderPresence(); }, () => {});
     const offM = onSnapshot(doc(db, 'presence', u + '_m'),
-      s => { P.mob[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+      s => { const d = s.exists() ? s.data() : null; noteSkew(P.mob[u], d); P.mob[u] = d; renderPresence(); }, () => {});
     const offU = onSnapshot(doc(db, 'users', u),
       s => { PROF[u] = s.exists() ? s.data() : null; onProfChange(u); }, () => {});
     P.unsub[u] = () => { offP(); offM(); offU(); };
@@ -4242,7 +4272,7 @@ function startPresence() {
   announce();
   liveStart();
   pres.ping = setInterval(announce, 60000);
-  pres.tick = setInterval(renderPresence, 10000);        // verlopen hartslagen -> offline tonen (pb200: elke 10 s)
+  pres.tick = setInterval(() => { recheckStale(); renderPresence(); }, 10000);        // verlopen hartslagen -> offline tonen (pb200: elke 10 s)
 }
 
 function stopPresence() {
