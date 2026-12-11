@@ -20,6 +20,7 @@ import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
 import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam } from './camera.js?v=2.3.1';   // v2.3.1: camera
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -155,6 +156,7 @@ export function createCalls(X) {
     if (offerer) {   // de opnemer gebruikt de verbindingen uit de oproep (zie accept)
       c.vsender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
       c.asender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;   // tweede audiospoor: alleen het geluid van het gedeelde scherm (v0.29, net als in spraakkanalen)
+      c.csender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;   // v2.3.1: tweede videospoor: de camera (los van scherm delen, zie camera.js)
     }
     try {
       const dc = pc.createDataChannel('ctl', { negotiated: true, id: 0 });
@@ -170,7 +172,19 @@ export function createCalls(X) {
       mdc.onopen = () => sendMode(c);
       mdc.onmessage = (ev) => { if (c === state.c) setRemoteMode(c, ev.data); };
     } catch {}
+    // v2.3.1: een derde vast datakanaal (id 2) meldt of de camera van de ander aan staat (ook apart, zodat oudere versies er niets van merken)
+    try {
+      const cdc = pc.createDataChannel('cam', { negotiated: true, id: 2 });
+      c.cdc = cdc;
+      cdc.onopen = () => { try { cdc.send(c.cam ? 'cam:1' : 'cam:0'); } catch {} };
+      cdc.onmessage = (ev) => { if (c === state.c) setRemoteCam(c, ev.data === 'cam:1'); };
+    } catch {}
     pc.ontrack = (ev) => {
+      // v2.3.1: het tweede videospoor is de camera, het eerste het gedeelde scherm
+      if (ev.track.kind === 'video' && ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'video').indexOf(ev.transceiver) === 1) {
+        camOf(c).srcObject = new MediaStream([ev.track]); camOf(c).play().catch(() => {});
+        return;
+      }
       if (ev.track.kind === 'video') { c.video.srcObject = new MediaStream([ev.track]); c.video.play().catch(() => {}); return; }
       // het tweede audiospoor is het geluid van het gedeelde scherm, het eerste is de microfoon
       if (ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio').indexOf(ev.transceiver) === 1) {
@@ -318,6 +332,7 @@ export function createCalls(X) {
     stopSpeaking(c);
     try { c.audio.srcObject = null; if (c.saudio) c.saudio.srcObject = null; } catch {}
     setRemoteShare(c, false);
+    c.remoteCam = false; c.cdc = null; try { if (c.cvideo) c.cvideo.srcObject = null; } catch {}   // v2.3.1 (je eigen camera blijft aan, net als delen)
     try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
     c.leftAt = Number(d.leftAt) || Date.now();
     c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
@@ -334,6 +349,10 @@ export function createCalls(X) {
     else c.vsender = null;
     const at = pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio')[1];
     if (at) { at.direction = 'sendrecv'; c.asender = at.sender; }
+    // v2.3.1: het tweede videospoor (camera). Belt iemand met een oudere versie, dan is het er niet en kan de camera in dit gesprek niet.
+    const ct = pc.getTransceivers().filter(t => t.receiver.track.kind === 'video')[1];
+    if (ct) { ct.direction = 'sendrecv'; c.csender = ct.sender; }
+    else c.csender = null;
   }
   // v2.0.3 pb145: deelde je je scherm terwijl je alleen was, dan gaat het beeld (en geluid) mee in de nieuwe verbinding
   async function reattachShare(c) {
@@ -354,6 +373,7 @@ export function createCalls(X) {
       await pc.setRemoteDescription({ type: 'offer', sdp: r.offer.sdp });
       asAnswerer(c, pc);
       await reattachShare(c);
+      await reattachCam(c);   // v2.3.1
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc, c.relay);
       if (c !== state.c || c.pc !== pc) return;
@@ -538,6 +558,51 @@ export function createCalls(X) {
     try { c.dc?.readyState === 'open' && c.dc.send('share:0'); } catch {}
     sendMode(c);   // 'none'
     paintCard();
+  }
+
+  /* ---------- v2.3.1: camera ---------- */
+  // het beeld van de camera van de ander, en dat van jezelf (gespiegeld, zoals in een spiegel)
+  const camOf = (c) => c.cvideo || (c.cvideo = camVideo(h));
+  const myCamOf = (c) => c.myv || (c.myv = camVideo(h, true));
+  function setRemoteCam(c, on) {
+    on = !!on;
+    if (!!c.remoteCam === on) return;
+    c.remoteCam = on;
+    if (on) camOf(c).play().catch(() => {});
+    paintCard();
+  }
+  const sendCam = (c) => { try { c.cdc?.readyState === 'open' && c.cdc.send(c.cam ? 'cam:1' : 'cam:0'); } catch {} };
+  async function startCam() {
+    const c = state.c; if (!c || c.cam || c.camBusy || (c.status !== 'connected' && !c.alone)) return;
+    if (!c.csender && !c.alone) return X.toast(`De camera kan niet in dit gesprek: ${c.peer.name} heeft een oudere versie van Infinitum. Vraag ${c.peer.name} de pagina te verversen en bel opnieuw.`);
+    c.camBusy = true; paintCard();
+    let ms;
+    try { ms = await openCam(); }
+    catch (e) { c.camBusy = false; paintCard(); return X.toast(e.message); }
+    c.camBusy = false;
+    if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
+    const tr = ms.getVideoTracks()[0];
+    if (c.csender && !c.alone) { try { await c.csender.replaceTrack(tr); await tuneCam(c.csender, 1); } catch { ms.getTracks().forEach(t => t.stop()); paintCard(); return X.toast('De camera aanzetten is niet gelukt.'); } }
+    c.cam = ms;
+    myCamOf(c).srcObject = ms;
+    tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
+    sendCam(c);
+    paintCard();
+  }
+  function stopCam() {
+    const c = state.c; if (!c || !c.cam) return;
+    try { c.cam.getTracks().forEach(t => { t.onended = null; t.stop(); }); } catch {}
+    c.cam = null;
+    try { if (c.myv) c.myv.srcObject = null; } catch {}
+    if (!c.alone) { try { c.csender?.replaceTrack(null); } catch {} }
+    sendCam(c);
+    paintCard();
+  }
+  // je had je camera aan terwijl je alleen was: in de nieuwe verbinding gaat hij weer mee
+  async function reattachCam(c) {
+    if (!c.cam) return;
+    if (!c.csender) { stopCam(); return; }
+    try { await c.csender.replaceTrack(c.cam.getVideoTracks()[0] || null); await tuneCam(c.csender, 1); } catch {}
   }
 
   /* ---------- groen randje als de ander praat ---------- */
@@ -778,7 +843,10 @@ export function createCalls(X) {
         ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
       const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
       const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
-      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+      // v2.3.1: camera aan/uit (ook als je alleen bent: dan kun je hem uitzetten, of alvast aanzetten voor als de ander terugkomt)
+      const cm = canCam() && (c.status === 'connected' || c.alone || c.cam)
+        ? B('cam' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', () => (c.cam ? stopCam() : startCam()), 'Camera') : null;
+      acts.append(...(sh ? [m, cm, sh] : [m, cm]).filter(Boolean), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
     }
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
     const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
@@ -821,13 +889,16 @@ export function createCalls(X) {
       // v1.2.3: grote weergave: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden. Zelfde kop en knoppen als een spraakkanaal.
       // v2.0.2 pb144: ook bovenin de chat met die persoon (de helft van de chat, zoals Discord)
       const meName = S.profile?.username || S.me?.displayName || 'Jij';
-      const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
-        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true)),
-        h('b', { text: name }), sub);
+      // v2.3.1: staat iemands camera aan, dan staat dat beeld in het vak in plaats van de profielfoto
+      const tile = (cls, uid, name, sub, avCls, cam) => {
+        const av = h('div', { class: avCls + (cam ? ' has-cam' : '') }, cam ? null : X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true));
+        if (cam) showCam(av, cam);
+        return h('div', { class: 'cb-tile ' + cls + (cam ? ' cam-on' : '') }, av, h('b', { text: name }), sub);
+      };
       // v2.2.1: zoals Discord: wie ophing staat er niet meer bij (komt die terug, dan staat die er weer)
-      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
+      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''), c.remoteCam ? camOf(c) : null);
       // v2.2.1: ook bij jezelf staat wat je luistert
-      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''), c.cam ? myCamOf(c) : null);
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
       card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
       card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
@@ -849,7 +920,7 @@ export function createCalls(X) {
       card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
       card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
       place(card, [
-        h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+        (() => { const cm = c.remoteCam && !c.alone ? camOf(c) : null, av = h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') + (cm ? ' has-cam' : '') }, cm ? null : X.avatar(c.peer.uid, c.peer.name, 64, true, true)); if (cm) showCam(av, cm); return av; })(),   // v2.3.1: camera van de ander
         h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
         acts, vrow, vwrap]);
       const parent = fsOn ? c.fsBox : document.body;
@@ -871,6 +942,8 @@ export function createCalls(X) {
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
+      try { c.cam?.getTracks().forEach(t => { t.onended = null; t.stop(); }); c.cam = null; } catch {}   // v2.3.1
+      try { for (const v of [c.cvideo, c.myv]) if (v) { v.srcObject = null; v.remove(); } } catch {}
       try { c.pc?.close(); } catch {}
       try { exitFs(c.fsBox); quietExit(c.vw); c.vw?.remove(); c.video.srcObject = null; c.fsBox?.remove(); c.fsBox = null; } catch {}
       try { c.vol?.destroy(); c.audio.srcObject = null; c.audio.remove(); } catch {}

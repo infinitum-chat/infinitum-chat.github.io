@@ -13,7 +13,8 @@
                                                   de gegevens worden in één keer verstuurd (geen losse ICE-berichten) en bij verlaten gewist.
 
    Scherm delen (net als bij bellen): elke verbinding heeft vanaf het begin een (lege) videoverbinding; het scherm wordt er later alleen
-   ingezet (replaceTrack), dus zonder opnieuw te onderhandelen. `sharing` in het aanwezigheidsdocument meldt wie deelt. */
+   ingezet (replaceTrack), dus zonder opnieuw te onderhandelen. `sharing` in het aanwezigheidsdocument meldt wie deelt.
+   v2.3.1: de camera gaat op dezelfde manier over een tweede (lege) videoverbinding; `cam` in het aanwezigheidsdocument meldt wiens camera aan staat. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
@@ -29,6 +30,7 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.19';
 import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam } from './camera.js?v=2.3.1';   // v2.3.1: camera
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -112,6 +114,7 @@ export function createVoice(X) {
       next.set(d.id, {
         uid: d.id, name: v.mod ? 'Moderator' : String(v.name || 'Iemand').slice(0, 20), mod: !!v.mod, muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,   // pb180: mod = een moderator van Infinitum luistert mee
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
+        cam: !!v.cam && !v.mod,   // v2.3.1: camera aan
         dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
         // v0.34: een document dat al lang niet meer is bijgewerkt (achtergebleven na een crash) telt meteen niet meer mee, ook niet de eerste 100 s na het laden
         at, seen: prev && prev.at === at ? prev.seen : (!prev && ref - at > STALE_MS + 60000 ? now - (ref - at) : now), joined: prev ? prev.joined : at
@@ -356,6 +359,7 @@ export function createVoice(X) {
     for (const uid of [...c.peers.keys()]) dropPeer(c, uid);
     try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
     try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
+    try { c.cam?.getTracks().forEach(t => { t.onended = null; t.stop(); }); c.cam = null; if (c.myv) { c.myv.srcObject = null; c.myv.remove(); } } catch {}   // v2.3.1
     if (c.dj) useOutput(null);
     try { c.dj?.stop(); } catch {} c.dj = null;
     clearInterval(c.rbPoll);
@@ -382,14 +386,21 @@ export function createVoice(X) {
     const audio = h('audio', { autoplay: true, playsinline: true }); audio.muted = c.deaf; c.box.append(audio);
     const video = h('video', { autoplay: true, playsinline: true, muted: true });
     const saudio = h('audio', { autoplay: true, playsinline: true }); c.box.append(saudio);   // geluid van het gedeelde scherm (v0.27)
-    const p = { uid, pc, nonce, role, created: Date.now(), sent: false, audio, video, saudio, vsender: null, asender: null, remoteVideo: false, connected: false };
+    const p = { uid, pc, nonce, role, created: Date.now(), sent: false, audio, video, saudio, vsender: null, asender: null, csender: null, cvideo: camVideo(h), remoteVideo: false, connected: false };
     for (const t of c.stream.getTracks()) pc.addTrack(t, c.stream);
     // de beller (offer) maakt de videoverbinding aan, de ander gebruikt die na het binnenkomen van het aanbod (zie onOffer)
     if (role === 'offer') {
       p.vsender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
       p.asender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;   // tweede audiospoor: alleen het geluid van het gedeelde scherm (de microfoon is het eerste)
+      p.csender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;   // v2.3.1: tweede videospoor: de camera
     }
     pc.ontrack = (ev) => {
+      // v2.3.1: het tweede videospoor is de camera, het eerste het gedeelde scherm
+      if (ev.track.kind === 'video' && ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'video').indexOf(ev.transceiver) === 1) {
+        p.cvideo.srcObject = new MediaStream([ev.track]); p.cvideo.play().catch(() => {});
+        paintRooms();
+        return;
+      }
       if (ev.track.kind === 'video') {
         p.remoteVideo = true; video.srcObject = new MediaStream([ev.track]); video.play().catch(() => {});
         paintCard(); paintRooms();
@@ -433,6 +444,7 @@ export function createVoice(X) {
     try { p.pc.close(); } catch {}
     try { p.vol?.destroy(); p.audio.srcObject = null; p.audio.remove(); } catch {}
     try { p.video.srcObject = null; p.video.remove(); } catch {}
+    try { p.cvideo.srcObject = null; p.cvideo.remove(); } catch {}   // v2.3.1
     try { p.svol?.destroy(); p.saudio.srcObject = null; p.saudio.remove(); } catch {}
     if (c.watching === uid) c.watching = null;
     c.levels.delete(uid); c.speaking.delete(uid);
@@ -495,6 +507,7 @@ export function createVoice(X) {
     const p = newPeer(c, uid, nonce, 'offer');
     try {
       await attachShare(c, p);
+      await attachCam(c, p);   // v2.3.1
       await p.pc.setLocalDescription(await p.pc.createOffer());
       await gathered(p.pc, c.relay);
       if (c.peers.get(uid) !== p) return;
@@ -524,7 +537,10 @@ export function createVoice(X) {
       if (vt) { vt.direction = 'sendrecv'; p.vsender = vt.sender; }
       const at = p.pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio')[1];
       if (at) { at.direction = 'sendrecv'; p.asender = at.sender; }
+      const ct = p.pc.getTransceivers().filter(t => t.receiver.track.kind === 'video')[1];   // v2.3.1: camera (ontbreekt bij een oudere versie)
+      if (ct) { ct.direction = 'sendrecv'; p.csender = ct.sender; }
       await attachShare(c, p);
+      await attachCam(c, p);
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await gathered(p.pc, c.relay);
       if (c.peers.get(v.from) !== p) return;
@@ -551,7 +567,7 @@ export function createVoice(X) {
   // v0.33: shareMode is wat de verzenders nu echt gebruiken (readActiveMode), leeg als je niet deelt of het niet te zien is
   async function pushState(c) {
     const mode = c.dj ? 'dj' : c.sharing && c.screen ? readActiveMode(c.screen.getVideoTracks()[0], [...c.peers.values()].map(p => p.vsender)) : '';
-    const ref = doc(presCol(c.sid, c.cid), S.me.uid), base = { muted: c.muted, deaf: c.deaf, sharing: !!c.sharing, at: serverTimestamp() };
+    const ref = doc(presCol(c.sid, c.cid), S.me.uid), base = { muted: c.muted, deaf: c.deaf, sharing: !!c.sharing, cam: !!c.cam, at: serverTimestamp() };   // v2.3.1: cam
     try { await updateDoc(ref, { ...base, shareMode: mode }); }
     catch { try { await updateDoc(ref, base); } catch {} }   // regels nog niet bijgewerkt? Dan blijven dempen/delen werken, alleen zonder label
   }
@@ -612,6 +628,50 @@ export function createVoice(X) {
     a.lvl = Math.max(pk, a.lvl * 0.8);   // snel omhoog, rustig omlaag
     const pct = Math.round(Math.min(1, Math.sqrt(a.lvl)) * 100) + '%';
     for (const d of docs()) for (const el of d.querySelectorAll('.dj-meter > i')) el.style.width = pct;
+  }
+
+  /* ---------- v2.3.1: camera ---------- */
+  // over de tweede videoverbinding van iedere deelnemer; hoe meer mensen, hoe minder beeld per verbinding (je stuurt het naar iedereen apart)
+  const tuneCams = (c) => Promise.all([...c.peers.values()].map(p => tuneCam(p.csender, c.peers.size)));
+  async function attachCam(c, p) {
+    if (!c.cam || !p.csender) return;
+    try { await p.csender.replaceTrack(c.cam.getVideoTracks()[0]); } catch {}
+    tuneCams(c);
+  }
+  async function startCam() {
+    const c = state.cur; if (!c || c.cam || c.camBusy || c.listen || c.status !== 'connected') return;
+    c.camBusy = true; paintRooms();
+    let ms;
+    try { ms = await openCam(); }
+    catch (e) { c.camBusy = false; paintRooms(); return X.toast(e.message); }
+    c.camBusy = false;
+    if (state.cur !== c) { ms.getTracks().forEach(t => t.stop()); return; }
+    const tr = ms.getVideoTracks()[0];
+    c.cam = ms;
+    (c.myv || (c.myv = camVideo(h, true))).srcObject = ms;
+    for (const p of c.peers.values()) if (p.csender) { try { await p.csender.replaceTrack(tr); } catch {} }
+    tuneCams(c);
+    tr.onended = () => { if (state.cur === c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
+    pushState(c); paintRooms(); paintCard();
+    // wie een oudere versie heeft, krijgt je camera niet te zien
+    const old = [...c.peers.values()].filter(p => p.connected && !p.csender).map(p => people(c.sid, c.cid).find(q => q.uid === p.uid)?.name).filter(Boolean);
+    if (old.length) X.toast(old.join(', ') + (old.length === 1 ? ' heeft' : ' hebben') + ' een oudere versie van Infinitum en ziet je camera niet (pagina verversen helpt).');
+  }
+  function stopCam() {
+    const c = state.cur; if (!c || !c.cam) return;
+    try { c.cam.getTracks().forEach(t => { t.onended = null; t.stop(); }); } catch {}
+    c.cam = null;
+    try { if (c.myv) c.myv.srcObject = null; } catch {}
+    for (const p of c.peers.values()) { try { p.csender?.replaceTrack(null); } catch {} }
+    pushState(c); paintRooms(); paintCard();
+  }
+  // het camerabeeld dat in iemands vak hoort (null = de profielfoto): jezelf, of iemand van wie we het beeld echt binnenkrijgen
+  function camFor(c, p) {
+    if (!c) return null;
+    if (p.uid === S.me?.uid) return c.cam ? c.myv : null;   // jezelf: meteen (niet wachten op de server)
+    if (!p.cam) return null;
+    const pr = c.peers.get(p.uid);
+    return pr && pr.cvideo.srcObject ? pr.cvideo : null;
   }
 
   /* ---------- scherm delen ---------- */
@@ -1039,6 +1099,7 @@ export function createVoice(X) {
       p.srvMuted ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt door moderator' }) : p.muted && !p.deaf ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt' }) : null,
       p.deaf ? h('i', { class: 'vside-i', html: VIC.headOff, title: 'Geluid uit' }) : null,
       p.sharing ? h('i', { class: 'vside-i live', html: VIC.screen, title: 'Deelt scherm' }) : null,
+      p.cam ? h('i', { class: 'vside-i live', html: CAM_IC.cam, title: 'Camera aan' }) : null,   // v2.3.1
       p.dj ? h('i', { class: 'vside-i live', html: VIC.dj, title: 'DJ-set' }) : null)));
   }
 
@@ -1135,9 +1196,13 @@ export function createVoice(X) {
       const wide = here && sharers(c).length > 0 && !away;
       const tiles = ppl.map(p => {
         const me = p.uid === S.me.uid, spk = !!(c && key(c.sid, c.cid) === k && c.speaking.has(p.uid));
-        const tile = h('div', { class: 'vt' + (!me ? ' vt-menu' : ''), tabindex: me ? null : 0 },
-          h('div', { class: 'vt-av' + (spk ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k }, p.mod ? modAv(wide ? 44 : 76) : X.avatar(p.uid, p.name, wide ? 44 : 76, true, true),
-            p.srvMuted || (p.muted && !p.deaf) ? h('i', { class: 'vt-badge', html: VIC.micOff }) : p.deaf ? h('i', { class: 'vt-badge', html: VIC.headOff }) : null),
+        // v2.3.1: camera aan: dat beeld in plaats van de profielfoto (alleen als je zelf in dit kanaal zit; in het losse venster staat het daar)
+        const cam = here && !away ? camFor(c, p) : null;
+        const av = h('div', { class: 'vt-av' + (spk ? ' speaking' : '') + (cam ? ' has-cam' : ''), 'data-vuid': p.uid, 'data-vcid': k }, cam ? null : p.mod ? modAv(wide ? 44 : 76) : X.avatar(p.uid, p.name, wide ? 44 : 76, true, true),
+            p.srvMuted || (p.muted && !p.deaf) ? h('i', { class: 'vt-badge', html: VIC.micOff }) : p.deaf ? h('i', { class: 'vt-badge', html: VIC.headOff }) : null);
+        if (cam) showCam(av, cam);
+        const tile = h('div', { class: 'vt' + (!me ? ' vt-menu' : '') + (cam ? ' cam-on' : ''), tabindex: me ? null : 0 },
+          av,
           h('b', { text: p.name + (me ? ' (jij)' : '') }),
           p.mod ? h('small', { class: 'vt-modtag', text: 'luistert mee' }) : X.musicBadge(p.uid, 'inl'),
           p.sharing ? h('span', { class: 'vt-live', html: VIC.screen + '<span>Live</span>' }) : null,
@@ -1170,6 +1235,7 @@ export function createVoice(X) {
         } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
         if (!c.listen && canShare() && c.status === 'connected' && !c.dj) acts.append(ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))));
         if (c.sharing && c.screen && !c.dj) acts.append(ib('ghost', VIC.tune, 'Stream beheren', {}, (e) => changeShareQuality(e.currentTarget.ownerDocument)));
+        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())));   // v2.3.1
         if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(...[
           c.listen ? null : ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute),
