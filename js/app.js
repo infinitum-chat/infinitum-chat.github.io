@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=2.3.2';
-import { createVoice, VIC } from './voice.js?v=2.3.2';
+import { createCalls } from './call.js?v=2.3.3';
+import { createVoice, VIC } from './voice.js?v=2.3.3';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -3954,9 +3954,10 @@ function ssMemberRoles(s, uid) {
    - presence/{uid}          { state, lastSeen }   publiek leesbaar voor ingelogde gebruikers (per uid, niet opvraagbaar als lijst)
    - presenceSettings/{uid}  { mode, until }       alleen jijzelf (handmatige status, until = 0 betekent voor altijd)
    Schrijven gebeurt zuinig: alleen bij een echte statuswijziging (met minimale tussentijd) of als hartslag. */
-const HEARTBEAT = IS_MOBILE ? 60000 : 120000;   // pc: elke 2 min een hartslag; telefoon elke minuut (de pushserver slaat een push over zolang de app open staat: hartslag < 100 s oud)
-const MIN_GAP   = 20000;    // nooit vaker dan 1 write per 20 s (rules staan 15 s toe)
-const STALE     = 270000;   // geen hartslag in 4,5 min -> bij anderen offline
+// pb200: betere server, dus alles gaat veel sneller (was: hartslag elke 1-2 min, wijziging na 20 s, offline na 4,5 min)
+const HEARTBEAT = 30000;    // elke 30 s een hartslag (pc en telefoon; de pushserver slaat een push over zolang de app open staat: hartslag < 100 s oud)
+const MIN_GAP   = 3500;     // een wijziging (online/inactief) gaat binnen 3,5 s door (rules staan 1 keer per 3 s toe)
+const STALE     = 75000;    // geen hartslag in 75 s -> bij anderen offline (sluit je netjes af, dan meteen: zie presenceBye)
 const PEER_TTL  = 190000;   // andere tabbladen van jezelf (zelfde browser)
 // v0.14: op de pc tel je ook als "weg" zodra je 5 minuten niets doet (muis, toetsen, scrollen), ook al blijft het tabblad open staan.
 // Daardoor krijg je dan weer meldingen op je telefoon (de pushserver kijkt alleen of je pc 'online' is) en zien vrienden je als inactief.
@@ -4198,7 +4199,7 @@ function reconcile() {
   }
   // telefoon: app op de achtergrond = meteen offline (inactief alleen als je dat zelf als status kiest); pc: inactief
   const state = manualState() || (anyVis ? 'online' : IS_MOBILE ? 'offline' : 'idle');
-  const gap = pres.fails >= 3 ? HEARTBEAT : IS_MOBILE && state === 'offline' ? 15500 : MIN_GAP;   // offline op de telefoon zo snel als de server toestaat (15 s)
+  const gap = pres.fails >= 3 ? HEARTBEAT : state === 'offline' ? 1500 : MIN_GAP;   // offline zo snel als de server toestaat (pb200: 1 s)
   let wait;
   if (state !== pres.published || JSON.stringify(myPresExtra()) !== pres.sig) wait = pres.lastAt + gap - now;   // echte wijziging (of apparaat/OS/privacy veranderd)
   else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
@@ -4211,7 +4212,15 @@ function reconcile() {
 }
 
 const onVis = () => { const wasIdle = userIdle(); if (isVisible()) pres.lastInput = Date.now(); announce(); reconcile(); renderPresence(); if (IS_MOBILE || wasIdle) liveActive(); else liveBeat(); };
-const onHide = () => pres.bc?.postMessage({ id: pres.id, bye: true });
+// pb200: Infinitum gaat dicht. Is dit het laatste open tabblad (van dit toestel), dan meteen offline via een beacon (overleeft het sluiten),
+// in plaats van te wachten tot je hartslag verloopt. Andere tabbladen nemen het anders over (zie onPeer).
+function presenceBye() {
+  if (!pres.on || !S.me || BACKEND !== 'pocketbase' || pres.published === 'offline') return;
+  const now = Date.now();
+  if ([...pres.peers.values()].some(p => now - p.t < PEER_TTL)) return;
+  pbBeacon('/api/presence-bye', { dev: IS_MOBILE ? 'm' : 'pc' });
+}
+const onHide = (e) => { pres.bc?.postMessage({ id: pres.id, bye: true }); if (e?.type === 'pagehide' && !e.persisted) presenceBye(); };
 const onShow = (e) => { if (e.persisted) { pres.published = null; announce(); reconcile(); } };
 
 function startPresence() {
@@ -4233,7 +4242,7 @@ function startPresence() {
   announce();
   liveStart();
   pres.ping = setInterval(announce, 60000);
-  pres.tick = setInterval(renderPresence, 30000);        // verlopen hartslagen -> offline tonen
+  pres.tick = setInterval(renderPresence, 10000);        // verlopen hartslagen -> offline tonen (pb200: elke 10 s)
 }
 
 function stopPresence() {

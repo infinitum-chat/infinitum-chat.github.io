@@ -4,7 +4,8 @@
 let sfxCtx = null;
 const SFX = { join: [[523, 0], [784, .11]], leave: [[784, 0], [523, .11]], mute: [[440, 0], [330, .09]], unmute: [[330, 0], [440, .09]],
   deaf: [[392, 0], [294, .09], [220, .18]], undeaf: [[220, 0], [294, .09], [392, .18]],
-  shareOn: [[659, 0], [880, .08], [1175, .16]], shareOff: [[1175, 0], [880, .08], [659, .16]] };   // v0.34: iemand begint of stopt met delen
+  shareOn: [[659, 0], [880, .08], [1175, .16]], shareOff: [[1175, 0], [880, .08], [659, .16]],   // v0.34: iemand begint of stopt met delen
+  camOn: [[988, 0], [1319, .07]], camOff: [[1319, 0], [988, .07]] };   // v2.3.2: iemand zet zijn camera aan of uit (kort en hoog, anders dan binnenkomen/delen)
 export function sfx(kind) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext, seq = SFX[kind]; if (!AC || !seq) return;
