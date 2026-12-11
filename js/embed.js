@@ -11,7 +11,7 @@
    Alles wordt als DOM-knopen opgebouwd (nooit als HTML): wat een website als titel opgeeft kan geen script bevatten. */
 
 import { zrect } from './zoom.js?v=1.2.18';
-import { toggleFs, isFs } from './fs.js?v=1.0.19';
+import { toggleFs, isFs } from './fs.js?v=2.4.1';
 
 const MAX_LINKS = 3;
 const CACHE = new Map(), CACHE_MAX = 400;
@@ -179,6 +179,8 @@ export function createEmbeds(D) {
   let live = null;   // { yt, mid, anchor, box, raf }
   const FS_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
   const FS_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
+  // verlaat je in de desktop-app zelf volledig scherm (Esc op de Mac, F11), dan ook de video terug in de chat
+  try { window.infinitumDesktop?.onFullscreenLeft?.(() => { if (live && isFs(live.box)) toggleFs(live.box); }); } catch { /* niets */ }
   function stopYt() {
     if (!live) return;
     const L = live; live = null;
@@ -191,12 +193,15 @@ export function createEmbeds(D) {
     stopYt();
     const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0&fs=1', title: e.title || 'YouTube-video',
       allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
+    // v2.4.1: in de desktop-app maakt de app het venster zelf volledig scherm en vult de video dat venster (echt volledig scherm van
+    // een element werkte daar niet); elders gewoon volledig scherm van de browser
+    const desk = window.infinitumDesktop?.setFullscreen ? window.infinitumDesktop : null;
     const fsb = h('button', { type: 'button', class: 'emb-fs', title: 'Volledig scherm', 'aria-label': 'Volledig scherm', html: FS_IC,
-      onclick: (ev) => { ev.stopPropagation(); toggleFs(box); } });
+      onclick: (ev) => { ev.stopPropagation(); toggleFs(box, desk ? { pseudo: true } : null); } });
     const close = h('button', { type: 'button', class: 'emb-x', title: 'Video sluiten', 'aria-label': 'Video sluiten', text: '×',
       onclick: (ev) => { ev.stopPropagation(); stopYt(); } });
     const box = h('div', { class: 'emb-float' }, f, fsb, close);
-    box.addEventListener('fullscreenchange', () => { const on = isFs(box); fsb.innerHTML = on ? FS_OFF : FS_IC; fsb.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; fsb.setAttribute('aria-label', fsb.title); place(); });
+    box.addEventListener('fullscreenchange', () => { const on = isFs(box); if (desk) desk.setFullscreen(on); fsb.innerHTML = on ? FS_OFF : FS_IC; fsb.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; fsb.setAttribute('aria-label', fsb.title); place(); });
     document.body.append(box);
     media.classList.add('emb-live');
     live = { yt: e.yt, mid: media.closest('[data-mid]')?.dataset.mid || '', anchor: media, box, raf: 0 };

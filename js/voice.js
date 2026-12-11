@@ -18,10 +18,10 @@
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.19';
-import { createPip } from './pip.js?v=1.2.20';
+import { createPip } from './pip.js?v=2.4.1';
 import { dockSet } from './dock.js?v=2.0.8';
 import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
-import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=1.0.19';
+import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=2.4.1';
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
 import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';

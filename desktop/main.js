@@ -192,6 +192,17 @@ function createWindow() {
 ipcMain.on('retry-load', () => { win?.loadURL(START_URL); });
 let pipWin = null;
 ipcMain.on('pip-fullscreen', (_e, on) => { if (pipWin && !pipWin.isDestroyed()) pipWin.setFullScreen(!!on); });
+// 1.1.24: de website vraagt het venster volledig scherm te maken (bijv. een YouTube-video in de chat). Stond het venster al op volledig
+// scherm (F11), dan laten we dat bij het terugzetten zo. Verlaat je volledig scherm zelf (Esc op de Mac, F11), dan hoort de website dat.
+const pageFs = new WeakSet();
+ipcMain.on('set-fullscreen', (e, on) => {
+  const w = BrowserWindow.fromWebContents(e.sender); if (!w || w.isDestroyed()) return;
+  if (on) {
+    if (w.isFullScreen()) return;
+    pageFs.add(w); w.setFullScreen(true);
+    w.once('leave-full-screen', () => { if (pageFs.has(w)) { pageFs.delete(w); try { e.sender.send('fullscreen-left'); } catch {} } });
+  } else if (pageFs.has(w)) { pageFs.delete(w); w.setFullScreen(false); }
+});
 // ---- muziekstatus (pb61): Spotify en Apple Music uitlezen, alleen als de site erom vraagt en alleen voor de Infinitum-pagina ----
 let mediaCtl = null;
 const mediaOk = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents && isAppPage(e.sender.getURL());
@@ -266,14 +277,16 @@ function setupPermissions() {
   for (const u of ['https://firestore.googleapis.com', 'https://identitytoolkit.googleapis.com', 'https://www.gstatic.com']) { try { ses.preconnect({ url: u, numSockets: 1 }); } catch {} }
   ses.setUserAgent(cleanUA());
   const OK = new Set(['media', 'display-capture', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'pointerLock', 'mediaKeySystem', 'geolocation']);
+  // 1.1.24: volledig scherm mag ook een ingesloten speler (YouTube in de chat) vragen, zolang het venster zelf Infinitum toont
+  const fsOk = (perm, wc) => perm === 'fullscreen' && !!wc && isAppPage(wc.getURL());
   ses.setPermissionRequestHandler(async (wc, perm, cb, details) => {
-    const ok = OK.has(perm) && isAppPage(details?.requestingUrl || wc.getURL());
+    const ok = (OK.has(perm) && isAppPage(details?.requestingUrl || wc.getURL())) || fsOk(perm, wc);
     if (ok && perm === 'media') return cb(await ensureMacMedia(details?.mediaTypes || []));
     // 1.1.9: op de Mac eerst macOS zelf om toestemming vragen (Electron doet dat niet); null = niet beschikbaar, dan gewoon toestaan
     if (ok && perm === 'geolocation' && process.platform === 'darwin') { const r = await macLocation.request().catch(() => null); return cb(r !== false); }
     cb(ok);
   });
-  ses.setPermissionCheckHandler((wc, perm, origin) => OK.has(perm) && isAppPage(origin || wc.getURL()));
+  ses.setPermissionCheckHandler((wc, perm, origin) => (OK.has(perm) && isAppPage(origin || wc?.getURL())) || fsOk(perm, wc));
 
   // schermdelen: eigen keuzevenster (zonder dit opent Electron niets). Op Windows kan het geluid van het scherm mee.
   // 1.1.12: op de Mac (macOS 15 of nieuwer) het keuzevenster van macOS zelf: alleen daarmee kan het geluid van je Mac mee
