@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=2.3.1';
-import { createVoice, VIC } from './voice.js?v=2.3.1';
+import { createCalls } from './call.js?v=2.3.2';
+import { createVoice, VIC } from './voice.js?v=2.3.2';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -28,6 +28,7 @@ import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
 import { createEmbeds } from './embed.js?v=2.0.5';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
+import { buildCamSettings } from './camera.js?v=2.3.2';   // v2.3.2: camera-instellingen
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
@@ -4992,7 +4993,8 @@ function renderSettings() {
       item('pc computer telefoon push stil', false, tog('pcQuiet', 'Geen meldingen op telefoon als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je op je telefoon geen meldingen, ook niet als je op onzichtbaar of offline staat. Ga je van je pc af (5 minuten niets doen), dan krijg je op je telefoon één melding met hoeveel berichten je nog open hebt staan, en daarna komen nieuwe berichten gewoon binnen.', async (on) => { CFG.notif.pcQuiet = on; syncPcWatch(); return true; })),
       item('testmelding toestemming niet storen', true, dnd)),
     sec('spraak', 'Spraak & geluid',
-      item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h))),
+      item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h)),
+      item('camera webcam video beeld kwaliteit spiegelen gespiegeld bellen spraakkanaal', true, h('p', { class: 'set-lbl', text: 'Camera' }), buildCamSettings(h))),   // v2.3.2
     IS_MOBILE ? sec('app', 'App', appItem(item)) : null,
     sec('juridisch', 'Voorwaarden en privacy',
       item('algemene voorwaarden privacybeleid huisregels cookies juridisch', true,
@@ -5025,7 +5027,7 @@ const SET_SECS = [
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat, OS en laatst online' },
   { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
-  { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
+  { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, camera, ruisonderdrukking en gevoeligheid' },
   { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
   { id: 'juridisch', title: 'Voorwaarden', ic: I.lock, d: 'Voorwaarden, privacy en cookies' }
 ];
