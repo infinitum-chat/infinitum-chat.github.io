@@ -145,12 +145,27 @@ UI_SCALE.apply();
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 }
 /* v2.2.2: prestatiemodus. Staat Infinitum niet op de voorgrond (ander venster of app actief, tabblad op de achtergrond, geminimaliseerd),
-   dan krijgt <html> de klasse perf-idle en staan alle CSS-animaties stil (draaiende randen, bewegende streepjes, twinkelende sterretjes...).
+   dan krijgt <html> de klasse perf-idle en staan de herhalende CSS-animaties stil (draaiende randen, bewegende streepjes, twinkelende sterretjes...).
    Zo rekent de browser niet elk beeldje opnieuw terwijl je er niet naar kijkt. Klik je terug in de app, dan lopen ze gewoon verder.
    Geluid, gesprekken, streams en meldingen gaan gewoon door: dit raakt alleen de animaties. */
 {
-  const root = document.documentElement;
-  const set = () => root.classList.toggle('perf-idle', document.hidden || !document.hasFocus());
+  // v2.4.1: alleen animaties die blijven herhalen gaan stil. Eenmalige animaties (een nieuw bericht dat binnenschuift, een menu dat opent)
+  // lopen gewoon af; die bleven eerst op hun eerste beeldje staan (onzichtbaar), waardoor je een leeg gat zag tot je terugklikte.
+  const root = document.documentElement, held = new Set();
+  const loops = (a) => { try { return a.effect?.getTiming().iterations === Infinity; } catch { return false; } };
+  const hold = (a) => { if (a.playState === 'running' && loops(a)) { a.pause(); held.add(a); } };
+  const set = () => {
+    const idle = document.hidden || !document.hasFocus();
+    if (idle === root.classList.contains('perf-idle')) return;
+    root.classList.toggle('perf-idle', idle);
+    if (idle) { try { document.getAnimations().forEach(hold); } catch {} }
+    else { for (const a of held) { try { if (a.playState === 'paused') a.play(); } catch {} } held.clear(); }
+  };
+  // een herhalende animatie die begint terwijl de app op de achtergrond staat (bijv. bij een nieuw bericht): meteen ook stil
+  document.addEventListener('animationstart', (e) => {
+    if (!root.classList.contains('perf-idle')) return;
+    try { e.target.getAnimations({ subtree: !!e.pseudoElement }).filter(a => a.animationName === e.animationName).forEach(hold); } catch {}
+  }, true);
   let t = 0;
   const soon = () => { clearTimeout(t); t = setTimeout(set, 120); };   // even wachten: bij klikken in een venster van de app zelf (iframe, los venster) springt de focus kort weg
   addEventListener('blur', soon); addEventListener('focus', set); addEventListener('pageshow', set);
