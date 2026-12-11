@@ -195,13 +195,13 @@ export function createEmbeds(D) {
       allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
     // v2.4.1: in de desktop-app maakt de app het venster zelf volledig scherm en vult de video dat venster (echt volledig scherm van
     // een element werkte daar niet); elders gewoon volledig scherm van de browser
-    const desk = window.infinitumDesktop?.setFullscreen ? window.infinitumDesktop : null;
+    const desk = window.infinitumDesktop?.isDesktop ? window.infinitumDesktop : null;   // oudere app (zonder setFullscreen): vult alleen het venster
     const fsb = h('button', { type: 'button', class: 'emb-fs', title: 'Volledig scherm', 'aria-label': 'Volledig scherm', html: FS_IC,
       onclick: (ev) => { ev.stopPropagation(); toggleFs(box, desk ? { pseudo: true } : null); } });
     const close = h('button', { type: 'button', class: 'emb-x', title: 'Video sluiten', 'aria-label': 'Video sluiten', text: '×',
       onclick: (ev) => { ev.stopPropagation(); stopYt(); } });
     const box = h('div', { class: 'emb-float' }, f, fsb, close);
-    box.addEventListener('fullscreenchange', () => { const on = isFs(box); if (desk) desk.setFullscreen(on); fsb.innerHTML = on ? FS_OFF : FS_IC; fsb.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; fsb.setAttribute('aria-label', fsb.title); place(); });
+    box.addEventListener('fullscreenchange', () => { const on = isFs(box); desk?.setFullscreen?.(on); fsb.innerHTML = on ? FS_OFF : FS_IC; fsb.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; fsb.setAttribute('aria-label', fsb.title); place(); });
     document.body.append(box);
     media.classList.add('emb-live');
     live = { yt: e.yt, mid: media.closest('[data-mid]')?.dataset.mid || '', anchor: media, box, raf: 0 };
