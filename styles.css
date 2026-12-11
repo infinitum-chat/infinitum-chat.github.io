@@ -5128,7 +5128,12 @@ html.perf-idle *, html.perf-idle *::before, html.perf-idle *::after { animation-
 .cam-prev-box { position: relative; width: min(100%, 360px); aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 10px; }
 .cam-prev-box > video { position: absolute; inset: 0; }
 .cam-prev-off { color: var(--muted); }
-.cam-set > .tog { margin-top: 16px; }
+.cam-set-r > .tog { margin-top: 16px; }
+/* v2.4.1: voorbeeld links, instellingen rechts */
+.cam-set { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 8px 24px; align-items: start; }
+.cam-set-r > .set-lbl:first-child { margin-top: 0; }
+.cam-set-l .cam-prev-box { width: 100%; }
+@media (max-width: 900px) { .cam-set { grid-template-columns: minmax(0, 1fr); } .cam-set-l .cam-prev-box { width: min(100%, 360px); } }
 .cam-prev-off svg { width: 34px; height: 34px; }
 @media (max-width: 800px) {
   .vr-camrow { flex-direction: column; }

@@ -181,10 +181,11 @@ export function buildCamSettings(h) {
     const btn = h('button', { class: 'ghost sm' + (test ? ' on' : ''), type: 'button', disabled: busy, onclick: () => (test ? stopTest() : startTest()) }, busy ? 'Camera starten…' : test ? 'Test stoppen' : 'Camera testen');
     const cb = h('input', { type: 'checkbox' }); cb.checked = pr.mirror;
     cb.addEventListener('change', () => set({ mirror: cb.checked }));
-    root.replaceChildren(...[
+    // v2.4.1: links het voorbeeld, rechts de instellingen (op een smal scherm onder elkaar)
+    root.replaceChildren(h('div', { class: 'cam-set-l' }, ...[
       box,
       h('div', { class: 'fx-test-row' }, btn),
-      err ? h('p', { class: 'perm-note', text: err }) : null,
+      err ? h('p', { class: 'perm-note', text: err }) : null].filter(Boolean)), h('div', { class: 'cam-set-r' }, ...[
       lbl('Welke camera'),
       sel,
       !cams.some(c => c.label && !/^Camera \d+$/.test(c.label)) ? h('p', { class: 'hint fx-hint', text: 'Zie je de namen van je camera\'s niet? Druk eerst op "Camera testen" en geef toestemming.' }) : null,
@@ -192,7 +193,7 @@ export function buildCamSettings(h) {
       h('div', { class: 'opts fx-opts' }, Object.entries(CAM_Q).map(([k, q]) => h('button', { class: 'opt fx-opt' + (pr.q === k ? ' active' : ''), type: 'button', 'aria-pressed': pr.q === k ? 'true' : 'false', onclick: () => set({ q: k }) },
         h('span', { class: 'fx-opt-t' }, h('b', { text: q.t }), h('small', { text: q.s }))))),
       h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Jezelf gespiegeld zien' }), h('small', { text: 'Zo zie je jezelf zoals in een spiegel. De anderen zien je altijd gewoon, niet gespiegeld.' })), cb, h('i')),
-      h('p', { class: 'hint fx-hint', text: 'Deze instellingen gelden op dit toestel. Staat je camera aan in een gesprek of spraakkanaal, dan past hij zich meteen aan.' })].filter(Boolean));
+      h('p', { class: 'hint fx-hint', text: 'Deze instellingen gelden op dit toestel. Staat je camera aan in een gesprek of spraakkanaal, dan past hij zich meteen aan.' })].filter(Boolean)));
   }
   listCams().then(l => { cams = l; paint(); });
   paint();
