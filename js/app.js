@@ -16,8 +16,8 @@ import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.0.3f';
 import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=2.3.3';
-import { createVoice, VIC } from './voice.js?v=2.3.3';
+import { createCalls } from './call.js?v=2.4.0';
+import { createVoice, VIC } from './voice.js?v=2.4.0';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
@@ -28,11 +28,11 @@ import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
 import { createEmbeds } from './embed.js?v=2.0.5';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
-import { buildCamSettings } from './camera.js?v=2.3.2';   // v2.3.2: camera-instellingen
+import { buildCamSettings } from './camera.js?v=2.4.0';   // v2.3.2: camera-instellingen
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.3.1';
+const APP_VERSION = 'v2.4.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
