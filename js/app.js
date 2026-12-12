@@ -8657,8 +8657,51 @@ const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, subs: new
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
+/* v2.4.1 pb202: Alles resetten (Sparks-saldo, items, quests en eventueel de season-voortgang van iedereen). Kiezen wat, dan een venster met hoeveel er
+   weggaat en RESET typen. De server doet het in één keer (POST /api/sparks-reset, lib/sparksreset202.js). */
+function sparksResetBox() {
+  const opt = (k, t, d, on) => { const cb = h('input', { type: 'checkbox', 'data-k': k }); cb.checked = on; return h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d }))); };
+  const opts = [
+    opt('sparks', 'Sparks van iedereen naar 0', 'Het saldo gaat naar 0. Dit staat ook in het logboek.', true),
+    opt('items', 'Items: niemand heeft meer iets', 'Alle gekochte en verdiende items gaan uit ieders inventory en worden afgelegd. De items blijven gewoon in de shop.', true),
+    opt('quests', 'Quests voltooid naar 0', 'Iedereen begint weer bij 0: ook de voortgang van quests die nog bezig zijn begint opnieuw.', true),
+    opt('seasons', 'Season-voortgang', 'XP en opgehaalde beloningen in de seasons. Season-badges blijven.', false)];
+  const pick = () => Object.fromEntries(opts.map(l => { const cb = l.querySelector('input'); return [cb.dataset.k, cb.checked]; }));
+  const go = h('button', { class: 'glow danger sm', type: 'button', text: 'Resetten…', onclick: async () => {
+    const o = pick();
+    if (!Object.values(o).some(Boolean)) { toast('Kies wat je wilt resetten.'); return; }
+    go.disabled = true;
+    let c; try { c = await pbCall('/api/sparks-reset', { action: 'count' }); } catch (e) { toast(e?.status === 404 ? 'De server kent dit nog niet: zet eerst de server-update pb202 op PocketBase.' : (e?.message || 'Laden mislukt.')); go.disabled = false; return; }
+    go.disabled = false;
+    const lines = [o.sparks && `${nlNum(c.sparks)} ${c.sparks === 1 ? 'persoon' : 'mensen'} met samen ✦ ${nlNum(c.total)} Sparks gaan naar 0`,
+      o.items && `${nlNum(c.items)} ${c.items === 1 ? 'item' : 'items'} gaan uit de inventory`,
+      o.quests && `${nlNum(c.quests)} voltooide ${c.quests === 1 ? 'quest gaat' : 'quests gaan'} weg`,
+      o.seasons && `${nlNum(c.seasons)} season-${c.seasons === 1 ? 'voortgang gaat' : 'voortgangen gaan'} weg`].filter(Boolean);
+    const inp = h('input', { class: 'inp', placeholder: 'Typ RESET', autocomplete: 'off', 'aria-label': 'Typ RESET om te bevestigen' });
+    const yes = h('button', { class: 'glow danger', type: 'button', text: 'Alles resetten', disabled: true, onclick: async () => {
+      yes.disabled = true;
+      try {
+        const r = await pbCall('/api/sparks-reset', { action: 'reset', ...o, confirm: 'RESET' });
+        closeDialog(); QST.data = null; SHOP.data = null; SSN.data = null; LB.data = null;
+        toast('Gereset: ' + [o.sparks && '✦ ' + nlNum(r.done.total) + ' Sparks weg', o.items && nlNum(r.done.items) + ' items', o.quests && nlNum(r.done.quests) + ' quests', o.seasons && nlNum(r.done.seasons) + ' season-voortgangen'].filter(Boolean).join(', ') + '.');
+      } catch (e) { toast(e?.message || 'Resetten mislukt.'); yes.disabled = inp.value.trim() !== 'RESET'; }
+    } });
+    inp.addEventListener('input', () => { yes.disabled = inp.value.trim() !== 'RESET'; });
+    openDialog(h('h3', { text: 'Weet je het zeker?' }),
+      h('p', { class: 'cl-d', text: 'Dit geldt voor iedereen en kan niet ongedaan worden gemaakt:' }),
+      h('ul', { class: 'rs-list' }, ...lines.map(t => h('li', { text: t }))),
+      spaField('Typ RESET om te bevestigen', inp),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), yes));
+    setTimeout(() => inp.focus(), 50);
+  } });
+  return h('div', { class: 'panel spa-reset' },
+    h('b', { text: 'Alles resetten' }),
+    h('small', { class: 'hint', text: 'Voor een nieuwe start: kies wat er voor iedereen terug naar 0 gaat. Je ziet eerst hoeveel er weggaat en moet het bevestigen.' }),
+    ...opts, h('div', { class: 'spa-acts' }, go));
+}
 function buildSparksAdmin() {
   const box = h('div', { class: 'spa-gen' });
+  const resetBox = spaPb() ? sparksResetBox() : null;   // pb202: één keer bouwen, zodat de vinkjes blijven staan
   let saving = false;
   // config/sparks wordt in zijn geheel geschreven: beide schakelaars gaan altijd samen mee
   const save = async (patch, msg) => {
@@ -8697,7 +8740,7 @@ function buildSparksAdmin() {
       h('label', { class: 'tog' },
         h('span', { class: 'tog-text' },
           h('b', { text: 'Season-badges op profielen tonen' }),
-          h('small', { text: SPK.seasonBadges !== false ? 'Aan: wie een season-badge haalde, ziet die op zijn profiel (tenzij hij hem zelf verbergt).' : 'Uit: season-badges staan bij niemand op het profiel; iedereen houdt ze wel en ze komen terug als je dit weer aanzet.' })), cb3, h('i')));
+          h('small', { text: SPK.seasonBadges !== false ? 'Aan: wie een season-badge haalde, ziet die op zijn profiel (tenzij hij hem zelf verbergt).' : 'Uit: season-badges staan bij niemand op het profiel; iedereen houdt ze wel en ze komen terug als je dit weer aanzet.' })), cb3, h('i')), resetBox || '');
   };
   SPK.subs.add(paint);
   paint();
