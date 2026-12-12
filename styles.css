@@ -1149,6 +1149,8 @@ body::after {
 :root[data-bg="kristal"] body { background-image: url(assets/bg-kristal.svg); }
 :root[data-bg="melkweg"] body { background-image: url(assets/bg-melkweg.svg); }
 :root[data-bg="aarde"] body { background-image: url(assets/bg-aarde.svg); }
+:root[data-bg="mars"] body { background-image: url(assets/bg-mars.svg); }
+:root[data-bg="maan"] body { background-image: url(assets/bg-maan.svg); }
 :root[data-bg="custom"] body { background-image: var(--bg-custom, url(assets/hero-background.svg)); }
 :root[data-bg="nevel"] body::after { background-image: url(assets/bg-nevel.svg); }
 :root[data-bg="neon"] body::after { background-image: url(assets/bg-neon.svg); }
@@ -1156,6 +1158,8 @@ body::after {
 :root[data-bg="kristal"] body::after { background-image: url(assets/bg-kristal.svg); }
 :root[data-bg="melkweg"] body::after { background-image: url(assets/bg-melkweg.svg); }
 :root[data-bg="aarde"] body::after { background-image: url(assets/bg-aarde.svg); }
+:root[data-bg="mars"] body::after { background-image: url(assets/bg-mars.svg); }
+:root[data-bg="maan"] body::after { background-image: url(assets/bg-maan.svg); }
 :root[data-bg="custom"] body::after { background-image: var(--bg-custom, url(assets/hero-background.svg)); }
 
 .bg-note { margin: 10px 0 0; }
@@ -1173,6 +1177,8 @@ dialog.bgs { width: min(640px, calc(94 * var(--vw1, 1vw))); }
 .bgp-head img { width: 22px; height: 22px; }
 .bgp-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .bgp-grid.one { grid-template-columns: 1fr; }
+.bgp-grid.one { grid-template-columns: 1fr; }
+.bgp-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bgp-tile { position: relative; }
 .bgp-tile .bg-thumb { position: relative; }
 .bgp-tile.locked .bg-thumb { filter: saturate(.55) brightness(.7); }
@@ -2801,6 +2807,8 @@ html[data-perf="1"] .toast, html[data-perf="1"] .mn-pop, html[data-perf="1"] .em
 /* achtergrond blijft gewoon zichtbaar; alleen de bewegende (Prime: Gouden Melkweg en Aarde) gebruiken een stilstaande kopie */
 html[data-perf="1"][data-bg="melkweg"] body, html[data-perf="1"][data-bg="melkweg"] body::after { background-image: url(assets/bg-melkweg-static.svg); }
 html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
+html[data-perf="1"][data-bg="mars"] body, html[data-perf="1"][data-bg="mars"] body::after { background-image: url(assets/bg-mars-static.svg); }
+html[data-perf="1"][data-bg="maan"] body, html[data-perf="1"][data-bg="maan"] body::after { background-image: url(assets/bg-maan-static.svg); }
 
 .app-card .app-vid { margin-top: 10px; }
 
