@@ -4600,6 +4600,10 @@ function perfSlow() {
 const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
 function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
 function setPerfPref(v) { CFG.perf = v; saveSet(); applyPerf(); }
+// Prime-achtergronden stilzetten zonder de lichte modus (per apparaat, localStorage)
+const BGSTILL_KEY = 'infinitum-bgstill';
+const bgStill = () => { try { return localStorage.getItem(BGSTILL_KEY) === '1'; } catch { return false; } };
+function setBgStill(on) { try { on ? localStorage.setItem(BGSTILL_KEY, '1') : localStorage.removeItem(BGSTILL_KEY); } catch {} document.documentElement.dataset.bgstill = on ? '1' : ''; }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyPerf);
 applyPerf();
 
@@ -4889,6 +4893,15 @@ async function pickCustomBg(after) {
   toast('Je eigen achtergrond staat aan.');
 }
 
+function bgStillTog() {
+  const cb = h('input', { type: 'checkbox' });
+  cb.checked = bgStill();
+  const small = h('small');
+  const txt = () => { small.textContent = cb.checked ? 'Aan: de Prime-achtergronden staan stil, ook zonder de lichte modus. Geldt op dit apparaat.' : 'Uit: de sterren fonkelen en de planeten bewegen langzaam. Geldt op dit apparaat.'; };
+  txt();
+  cb.addEventListener('change', () => { setBgStill(cb.checked); txt(); });
+  return h('label', { class: 'tog bg-still' }, h('span', { class: 'tog-text' }, h('b', { text: 'Prime-achtergronden zonder animaties' }), small), cb, h('i'));
+}
 function openBgPicker(after) {
   const tiles = [];
   const paint = () => tiles.forEach(([b, el]) => el.classList.toggle('active', CFG.bg === b.id));
@@ -5069,7 +5082,7 @@ function renderSettings() {
       item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns),
         SCH.uid && SCH.uid === S.me?.uid ? h('p', { class: 'hint', text: `Je gebruikt nu het kleurenschema “${SCH.name}” uit de Sparks-shop. Dat gaat voor op het thema en de achtergrond hier; leg het af in Sparks → Inventory om deze weer te gebruiken.` }) : null),
       item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
-      item('achtergrond eigen upload plus prime meer ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs),
+      item('achtergrond eigen upload plus prime meer animaties stilzetten bewegen ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs, bgStillTog()),
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
         h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
         h('div', { class: 'opts' }, perfBtns),

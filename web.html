@@ -27,6 +27,7 @@
       var pm = localStorage.getItem('infinitum-perf') || 'auto', cn = navigator.connection || {};
       var slow = !!cn.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
       document.documentElement.dataset.perf = (pm === 'on' || (pm === 'auto' && slow)) ? '1' : '';
+      document.documentElement.dataset.bgstill = localStorage.getItem('infinitum-bgstill') === '1' ? '1' : '';   /* Prime-achtergronden stil (per apparaat) */
       document.documentElement.dataset.bg = ['cosmos', 'aurora', 'sunset', 'ocean', 'nevel', 'neon', 'bergen', 'kristal', 'melkweg', 'aarde', 'mars', 'maan', 'custom'].indexOf(s.bg) > -1 ? s.bg : 'cosmos';
       /* kleurenschema uit de Sparks-shop (v1.3.4, stap 11): de kopie van de vorige keer; de app controleert hem na het inloggen */
       var sc = JSON.parse(localStorage.getItem('infinitum-scheme') || 'null');
@@ -43,8 +44,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.33">
-  <script type="module" src="js/app.js?v=2.2.53"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.34">
+  <script type="module" src="js/app.js?v=2.2.54"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->

@@ -2809,6 +2809,11 @@ html[data-perf="1"][data-bg="melkweg"] body, html[data-perf="1"][data-bg="melkwe
 html[data-perf="1"][data-bg="aarde"] body, html[data-perf="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
 html[data-perf="1"][data-bg="mars"] body, html[data-perf="1"][data-bg="mars"] body::after { background-image: url(assets/bg-mars-static.svg); }
 html[data-perf="1"][data-bg="maan"] body, html[data-perf="1"][data-bg="maan"] body::after { background-image: url(assets/bg-maan-static.svg); }
+html[data-bgstill="1"][data-bg="melkweg"] body, html[data-bgstill="1"][data-bg="melkweg"] body::after { background-image: url(assets/bg-melkweg-static.svg); }
+html[data-bgstill="1"][data-bg="aarde"] body, html[data-bgstill="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
+html[data-bgstill="1"][data-bg="mars"] body, html[data-bgstill="1"][data-bg="mars"] body::after { background-image: url(assets/bg-mars-static.svg); }
+html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maan"] body::after { background-image: url(assets/bg-maan-static.svg); }
+.tog.bg-still { margin-top: 12px; }
 
 .app-card .app-vid { margin-top: 10px; }
 
