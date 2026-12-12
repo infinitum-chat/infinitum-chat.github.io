@@ -32,7 +32,7 @@ import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-inst
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.4.0';
+const APP_VERSION = 'v3.0.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -791,8 +791,10 @@ function startListeners() {
     SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
     SPK.badge = s.exists() ? s.data().badge !== false : true;   // Sparks stap 16
     SPK.seasonBadges = s.exists() ? s.data().seasonBadges !== false : true;   // pb191: season-badges op profielen
+    SPK.create = s.exists() ? s.data().create !== false : true;   // pb203: tabblad Maken voor gewone gebruikers
     renderTabs();
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
+    else if (S.tab === 'sparks' && NAV.sparks === 'create' && !createVisible()) { NAV.sparks = 'quests'; setTab('sparks'); }
     SPK.subs.forEach(f => f());
   }, () => {});
   // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
@@ -863,7 +865,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
@@ -7003,7 +7005,7 @@ function togglePage(tab) {
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
   const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : 0 }))
-    : S.tab === 'sparks' ? SPARK_SECS.map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
+    : S.tab === 'sparks' ? sparkSecs().map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
   list.replaceChildren(...items.map(x => h('button', {
@@ -7078,7 +7080,7 @@ function renderInbox() {
 }
 
 function renderSparks() {
-  const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
+  const sec = sparkSecs().find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
     sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
@@ -8653,8 +8655,10 @@ function buildMapAdmin() {
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
    Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
    Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
-const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
+const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, create: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const createVisible = () => isMod() || SPK.create !== false;   // pb203: tabblad Maken (moderators altijd)
+const sparkSecs = () => SPARK_SECS.filter(x => x.id !== 'create' || createVisible());
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
 /* v2.4.1 pb202: Alles resetten (Sparks-saldo, items, quests en eventueel de season-voortgang van iedereen). Kiezen wat, dan een venster met hoeveel er
@@ -8708,9 +8712,11 @@ function buildSparksAdmin() {
     if (saving) return;
     saving = true; paint();
     try {
-      if ('seasonBadges' in patch) {   // pb191: rechtstreeks naar de server (die bewaart de andere schakelaars zoals ze waren)
-        const r = await pbCall('/api/sparks-config', { seasonBadges: patch.seasonBadges });
-        SPK.seasonBadges = r?.data ? r.data.seasonBadges !== false : patch.seasonBadges; SPK.subs.forEach(f => f());
+      if ('seasonBadges' in patch || 'create' in patch) {   // pb191: rechtstreeks naar de server (die bewaart de andere schakelaars zoals ze waren)
+        const r = await pbCall('/api/sparks-config', patch);
+        if ('seasonBadges' in patch) SPK.seasonBadges = r?.data ? r.data.seasonBadges !== false : patch.seasonBadges;
+        if ('create' in patch) SPK.create = r?.data ? r.data.create !== false : patch.create;   // pb203
+        SPK.subs.forEach(f => f());
       } else await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
       toast(msg);
     } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
@@ -8726,6 +8732,9 @@ function buildSparksAdmin() {
     cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
     const cb3 = h('input', { type: 'checkbox' });   // pb191
     cb3.checked = SPK.seasonBadges !== false; cb3.disabled = saving;
+    const cb4 = h('input', { type: 'checkbox' });   // pb203
+    cb4.checked = SPK.create !== false; cb4.disabled = saving;
+    cb4.addEventListener('change', () => save({ create: cb4.checked }, cb4.checked ? 'Iedereen ziet het tabblad Maken weer.' : 'Het tabblad Maken is nu alleen nog zichtbaar voor moderators.'));
     cb3.addEventListener('change', () => save({ seasonBadges: cb3.checked }, cb3.checked ? 'Season-badges staan weer op profielen.' : 'Season-badges zijn nu bij iedereen verborgen.'));
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
@@ -8737,6 +8746,10 @@ function buildSparksAdmin() {
         h('span', { class: 'tog-text' },
           h('b', { text: 'Sparks-badge op profielen tonen' }),
           h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')),
+      spaPb() ? h('label', { class: 'tog' },
+        h('span', { class: 'tog-text' },
+          h('b', { text: 'Maken tonen aan iedereen' }),
+          h('small', { text: SPK.create !== false ? 'Aan: iedereen die Sparks ziet, ziet ook het tabblad Maken.' : 'Uit: alleen moderators zien het tabblad Maken. De rest van Sparks blijft gewoon zichtbaar.' })), cb4, h('i')) : '',
       h('label', { class: 'tog' },
         h('span', { class: 'tog-text' },
           h('b', { text: 'Season-badges op profielen tonen' }),

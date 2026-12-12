@@ -1,6 +1,18 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.0.0', title: 'Infinitum 3.0.0', items: [
+    { tag: 'nieuw', t: 'Het Kerst & Oud en Nieuw-season: van 19 december tot en met 5 januari verdien je met quests XP voor nieuwe kerst- en nieuwjaarsitems. Het Oud en Nieuw-deel gaat open op 27 december; je XP telt al die tijd gewoon door.' },
+    { tag: 'nieuw', t: 'Sommige season-beloningen zijn exclusief: die krijg je alleen tijdens het season. De andere items komen na het season ook in de shop.' },
+    { tag: 'nieuw', t: 'Stuurt iemand je een HTML-bestand, dan open je het met de knop Openen meteen in je browser, zonder het eerst te downloaden.' },
+    { tag: 'nieuw', t: 'Accepteer je een vriendschapsverzoek, dan gaat de chat met je nieuwe vriend meteen open en staat hij bovenaan je lijst.' },
+    { tag: 'verbeterd', t: 'Reageer je op een bericht dat later is bewerkt, dan zie je in het citaat de nieuwe tekst.' },
+    { tag: 'verbeterd', t: 'Een YouTube-filmpje in de chat speelt door als je een bericht stuurt, en kan op volledig scherm, ook in de desktop-app.' },
+    { tag: 'verbeterd', t: 'In een spraakkanaal staan de knoppen voor microfoon, camera en scherm delen nu naast elkaar, en de camera-instellingen staan naast het voorbeeld.' },
+    { tag: 'verbeterd', t: 'Staat Infinitum op de achtergrond, dan komen nieuwe berichten gewoon binnen; alleen herhalende animaties staan even stil.' },
+    { tag: 'verbeterd', t: 'De muziekbadge toont vanaf 100 uur hele uren, zonder komma.' },
+    { tag: 'fix', t: 'Je staat niet meer onterecht op offline als de klok van je computer afwijkt of als er een update werd gemist.' },
+  ] },
   { v: 'v2.4.0', title: 'Infinitum 2.4.0', items: [
     { tag: 'nieuw', t: 'Je kunt nu je camera aanzetten in gesprekken en spraakkanalen, ook terwijl je je scherm deelt.' },
     { tag: 'nieuw', t: 'Klik op een camera om hem groot te maken, of zet hem op volledig scherm. Kijk je een stream op volledig scherm, dan staat de camera klein in een hoekje: klik erop om te wisselen, of sleep hem naar een andere hoek.' },
