@@ -4494,7 +4494,9 @@ const BGS = [
   { id: 'bergen',  name: 'Bergen',        file: 'bg-bergen.svg',       tier: 'plus' },
   { id: 'kristal', name: 'Kristal',       file: 'bg-kristal.svg',      tier: 'plus' },
   { id: 'melkweg', name: 'Gouden Melkweg', file: 'bg-melkweg.svg',     tier: 'prime' },
-  { id: 'aarde',   name: 'Aarde',          file: 'bg-aarde.svg',        tier: 'prime' }
+  { id: 'aarde',   name: 'Aarde',          file: 'bg-aarde.svg',        tier: 'prime' },
+  { id: 'mars',    name: 'Mars',           file: 'bg-mars.svg',         tier: 'prime' },
+  { id: 'maan',    name: 'Maan',           file: 'bg-maan.svg',         tier: 'prime' }
 ];
 const CUSTOM_BG = { id: 'custom', name: 'Eigen achtergrond', tier: 'plus' };   // eigen upload (Infinitum+), staat als afbeelding in settings/{uid}.customBg
 const CUSTOM_KEY = 'infinitum-custombg';   // lokale kopie, zodat je eigen achtergrond direct zichtbaar is
@@ -4913,7 +4915,7 @@ function openBgPicker(after) {
     h('h3', { text: 'Meer achtergronden' }),
     h('p', { class: 'sub', text: 'Kies een ingebouwde achtergrond. Vergrendelde achtergronden horen bij een abonnement.' }),
     group('plus', 'Infinitum+', BGS.filter(b => b.tier === 'plus')),
-    group('prime', 'Infinitum Prime', BGS.filter(b => b.tier === 'prime'), 'one'),
+    group('prime', 'Infinitum Prime', BGS.filter(b => b.tier === 'prime'), 'two'),   // 2 bij 2
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
   dlg.classList.add('wide', 'bgs');
   paint();
