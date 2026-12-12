@@ -9196,17 +9196,20 @@ const ssaDefLevels = (n) => Array.from({ length: n }, (x, i) => ({ free: i === n
 function ssaRewardPick(r, label) {
   const kind = h('select', { class: 'inp', 'aria-label': label + ': soort' }, h('option', { value: '', text: 'Niets' }), ...Object.keys(SSN_KIND).map(k => h('option', { value: k, text: SSN_KIND[k] })));
   const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': label + ': aantal' });
-  const item = h('select', { class: 'inp', 'aria-label': label + ': item' }, ...(SSA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + (it.active ? '' : ' (uit de shop)') })));
+  const item = h('select', { class: 'inp', 'aria-label': label + ': item' }, ...(SSA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + (!it.active ? ' (uit de shop)' : it.shopFrom > Date.now() ? ' (shop vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + ')' : '') })));
+  // pb201: wat er met het item in de shop gebeurt (wordt bij opslaan toegepast)
+  const shop = h('select', { class: 'inp', 'aria-label': label + ': shop', title: 'Wat er met dit item in de shop gebeurt' },
+    h('option', { value: '', text: 'Shop: niet aanraken' }), h('option', { value: 'after', text: 'Na de season in de shop' }), h('option', { value: 'excl', text: 'Exclusief (nooit in de shop)' }));
   kind.value = r?.kind || ''; num.value = r?.amount || r?.days || '';
-  if (r?.kind === 'item') item.value = r.item;
-  const sync = () => { num.hidden = !['sparks', 'plus', 'prime'].includes(kind.value); item.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
+  if (r?.kind === 'item') { item.value = r.item; shop.value = r.shop || ''; }
+  const sync = () => { num.hidden = !['sparks', 'plus', 'prime'].includes(kind.value); item.hidden = shop.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
   kind.addEventListener('change', sync); sync();
-  return { el: h('div', { class: 'ssa-pick' }, kind, num, item), get: () => {
+  return { el: h('div', { class: 'ssa-pick' }, kind, num, item, shop), get: () => {
     const k = kind.value, n = Number(num.value);
     if (!k) return null;
     if (k === 'sparks') return { kind: k, amount: n };
     if (k === 'plus' || k === 'prime') return { kind: k, days: n };
-    if (k === 'item') return { kind: k, item: item.value };
+    if (k === 'item') return shop.value ? { kind: k, item: item.value, shop: shop.value } : { kind: k, item: item.value };
     return { kind: k };
   } };
 }
@@ -9222,6 +9225,23 @@ function ssaForm(s) {
   let levels = s ? s.levels.map(l => ({ ...l })) : ssaDefLevels(10), picks = [];
   count.value = String(levels.length);
   const lvBox = h('div', { class: 'ssa-levels' }), res = h('p', { class: 'hint ssa-check' });
+  // pb201: delen met een slot, en na hoeveel dagen de niet-exclusieve items in de shop komen
+  const shopAfter = h('input', { class: 'inp', type: 'number', min: 0, max: 90, step: 1, inputmode: 'numeric', 'aria-label': 'Dagen na de season tot de shop' }); shopAfter.value = String(s?.shopAfter ?? 2);
+  let partRows = [];
+  const ptBox = h('div', { class: 'ssa-parts' });
+  const partRow = (p) => {
+    const nm = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Oud en Nieuw', 'aria-label': 'Naam van het deel' }); nm.value = p?.name || '';
+    const from = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Vanaf niveau' }); from.value = String(p?.from || 1);
+    const opens = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Open vanaf' }); opens.value = p?.opens ? spaLocal(p.opens) : '';
+    const closes = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Sluit op' }); closes.value = p?.closes ? spaLocal(p.closes) : '';
+    const row = { get: () => ({ name: nm.value.trim(), from: Math.floor(Number(from.value) || 0), opens: opens.value ? new Date(opens.value).getTime() : 0, closes: closes.value ? new Date(closes.value).getTime() : 0 }) };
+    row.el = h('div', { class: 'ssa-part' }, spaField('Naam', nm), spaField('Vanaf niveau', from), spaField('Op slot tot (leeg = meteen open)', opens), spaField('Ophalen kan tot (leeg = tot het einde)', closes),
+      h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Deel weghalen', 'aria-label': 'Deel weghalen', onclick: () => { partRows = partRows.filter(x => x !== row); paintParts(); } }));
+    return row;
+  };
+  const paintParts = () => ptBox.replaceChildren(...partRows.map(r => r.el),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Deel toevoegen', onclick: () => { const last = partRows[partRows.length - 1]?.get(); partRows.push(partRow({ from: last ? last.from + 1 : 1 })); paintParts(); } }));
+  partRows = (s?.parts || []).map(partRow); paintParts();
   const read = () => picks.map(p => ({ free: p.free.get(), premium: p.premium.get() }));
   const paintLv = () => {
     picks = levels.map((l, i) => ({ free: ssaRewardPick(l.free, 'Niveau ' + (i + 1) + ' gratis'), premium: ssaRewardPick(l.premium, 'Niveau ' + (i + 1) + ' Premium') }));
@@ -9235,14 +9255,18 @@ function ssaForm(s) {
     paintLv(); check();
   });
   paintLv();
-  const body = () => ({ id: s?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(), xpPerLevel: Number(xpl.value), levels: read() });
+  const body = () => ({ id: s?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(), xpPerLevel: Number(xpl.value), levels: read(),
+    parts: partRows.map(r => r.get()), shopAfter: Math.floor(Number(shopAfter.value) || 0) });
   const valid = (b) => {
     if (!b.name) return 'Geef de season een naam.';
     if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
     if (b.end <= b.start) return 'Het einde moet na de start liggen.';
     if (!Number.isInteger(b.xpPerLevel) || b.xpPerLevel < 1) return 'XP per niveau is een geheel getal vanaf 1.';
     const bad = b.levels.findIndex(l => [l.free, l.premium].some(r => r && ((r.kind === 'sparks' && !(r.amount >= 1)) || ((r.kind === 'plus' || r.kind === 'prime') && !(r.days >= 1)) || (r.kind === 'item' && !r.item))));
-    return bad >= 0 ? 'Niveau ' + (bad + 1) + ': vul het aantal of het item in.' : '';
+    if (bad >= 0) return 'Niveau ' + (bad + 1) + ': vul het aantal of het item in.';
+    const pb = b.parts.findIndex((p, i) => !p.name || p.from < 1 || p.from > b.levels.length || (i && p.from <= b.parts[i - 1].from) || (p.opens && p.closes && p.closes <= p.opens));
+    if (pb >= 0) return 'Deel ' + (pb + 1) + ': geef een naam, een niveau dat bestaat (hoger dan het deel ervoor) en laat het na de opening sluiten.';
+    return !(b.shopAfter >= 0 && b.shopAfter <= 90) ? 'Dagen tot de shop: 0 tot 90.' : '';
   };
   let lastShort = 0;
   const showRes = (c) => { lastShort = c.ok ? 0 : c.short; res.className = 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'); res.textContent = (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c); fillBtn.hidden = c.ok; };
@@ -9269,6 +9293,12 @@ function ssaForm(s) {
     h('div', { class: 'spa-row' }, spaField('XP per niveau', xpl), spaField('Aantal niveaus', count)),
     h('small', { class: 'hint', text: 'XP: elke quest die iemand tijdens de season haalt, geeft evenveel XP als hij Sparks oplevert. Premium-beloningen zijn voor wie Plus of Prime heeft.' }),
     lvBox, res,
+    h('b', { class: 'ssa-sub', text: 'Delen met een slot' }),
+    h('small', { class: 'hint', text: 'Een deel begint bij een niveau en loopt tot het volgende deel. XP telt altijd door, maar de beloningen van een deel kun je pas ophalen als het open is (en niet meer na de sluitdatum). Geen delen = alles meteen open.' }),
+    ptBox,
+    h('b', { class: 'ssa-sub', text: 'Shop' }),
+    h('div', { class: 'spa-row' }, spaField('Niet-exclusieve items in de shop: dagen na het einde', shopAfter)),
+    h('small', { class: 'hint', text: 'Kies bij elk item in de pass: "Na de season in de shop" (eerst alleen in de pass, daarna te koop), "Exclusief" (nooit in de shop) of "niet aanraken". Dit wordt toegepast als je opslaat.' }),
     h('div', { class: 'intro-acts' }, go, fillBtn, cancel));
 }
 function ssaCard(s) {
@@ -9284,6 +9314,10 @@ function ssaCard(s) {
   return h('div', { class: 'panel spa-ev ssa-card', style: s.color ? '--ssn:' + s.color : '' },
     h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: s.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
     h('p', { class: 'cl-d', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + s.levels.length + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' + (s.players ? ' · ' + s.players + (s.players === 1 ? ' speler' : ' spelers') : '') }),
+    (s.parts || []).length ? h('p', { class: 'cl-d', text: 'Delen: ' + s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || s.levels.length + 1) - 1;
+      return p.name + ' (niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ', op slot tot ' + spaWhen(p.opens) : '') + (p.closes ? ', ophalen tot ' + spaWhen(p.closes) : '') + ')'; }).join(' · ') }) : null,
+    (() => { const n = s.levels.reduce((a, l) => a + [l.free, l.premium].filter(r => r?.kind === 'item' && r.shop).length, 0);
+      return n ? h('p', { class: 'cl-d', text: 'Shop: niet-exclusieve items ' + (s.shopAfter ? s.shopAfter + (s.shopAfter === 1 ? ' dag' : ' dagen') + ' na het einde' : 'meteen na het einde') + ' in de shop (' + spaWhen(s.end + (s.shopAfter || 0) * 864e5) + ').' }) : null; })(),
     h('p', { class: 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'), text: (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c) + (c.seasonQuests ? ' (' + c.seasonQuests + ' season-quests)' : '') }),
     !c.ok && s.status !== 'ended' ? h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) })) : null);
 }
@@ -9865,6 +9899,13 @@ const SSN_KIND = { sparks: 'Sparks', item: 'Item', plus: 'Plus-dagen', prime: 'P
 const ssnReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) : r.kind === 'item' ? (r.info?.name || 'Item') : r.kind === 'badge' ? 'Season-badge'
   : r.days + (r.days === 1 ? ' dag ' : ' dagen ') + (r.kind === 'plus' ? 'Plus' : 'Prime');
 const ssnIcon = (r) => !r ? '' : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'badge' ? I.star : I.star;
+/* v2.4.1 pb201: delen van de pass met een slot (zoals Kerst en daarna Oud en Nieuw). Een deel begint bij niveau `from`; de beloningen haal je op
+   vanaf `opens` (0 = meteen) en niet meer vanaf `closes` (0 = tot de season ophalen-tijd voorbij is). XP telt gewoon door. */
+const ssnPart = (s, l) => { let p = null; for (const x of s?.parts || []) if (x.from <= l) p = x; return p; };
+const ssnShut = (s, l, now) => { const p = ssnPart(s, l); return !!(p && p.opens && now < p.opens); };
+const ssnGone = (s, l, now) => { const p = ssnPart(s, l); return !!(p && p.closes && now >= p.closes); };
+const ssnOpenable = (s, l, now) => !ssnShut(s, l, now) && !ssnGone(s, l, now);
+const ssnDay = (t) => new Date(t).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
 async function ssnLoad() {
   if (!spaPb()) return;
   try { SSN.data = await pbCall('/api/seasons', { action: 'get' }); SSN.err = ''; SSN.at = Date.now(); }
@@ -9881,7 +9922,7 @@ function ssnNow() {
   if (q0 && QST.at >= (SSN.at || 0)) return q0.live && q0.end && now >= q0.end ? { ...q0, live: false } : q0;   // het nieuwste wint
   if (d && d.season) {
     const s = d.season, max = s.levels.length, lv = Math.min(max, d.level || 0);
-    const ready = s.levels.reduce((n, x, i) => n + (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0), 0);
+    const ready = s.levels.reduce((n, x, i) => n + (!ssnOpenable(s, i + 1, now) ? 0 : (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0)), 0);
     return { name: s.name, color: s.color, start: s.start, end: s.end, live: !!s.live && now < s.end, level: lv, max, xp: d.xp, xpPerLevel: s.xpPerLevel, ready };
   }
   const q = QST.data?.season;
@@ -9940,17 +9981,29 @@ function buildSeason() {
     if (s.color) box.style.setProperty('--ssn', s.color); else box.style.removeProperty('--ssn');
     const cell = (l, row) => {
       const r = s.levels[l - 1][row], got = d.claimed[row].includes(l), reached = lv >= l, lockedP = row === 'premium' && !d.premium;
+      const shut = ssnShut(s, l, now), gone = !got && ssnGone(s, l, now), pt = ssnPart(s, l);   // pb201: deel nog op slot / voorbij
       if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
-      return h('div', { class: 'ssn-cell k-' + r.kind + (got ? ' got' : reached && !lockedP ? ' ready' : reached ? ' reached' : '') + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') },
-        l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : null,
+      const can = reached && !lockedP && !shut && !gone;
+      return h('div', { class: 'ssn-cell k-' + r.kind + (got ? ' got' : can ? ' ready' : reached ? ' reached' : '') + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : '') + (shut ? ' shut' : '') + (gone ? ' gone' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') + (r.shop === 'excl' ? ' · exclusief: komt nooit in de shop' : '') },
+        l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : r.shop === 'excl' ? h('span', { class: 'ssn-tag excl', text: 'Exclusief' }) : null,
         h('span', { class: 'ssn-ic', html: ssnIcon(r) }), h('b', { class: 'ssn-rw', text: ssnReward(r) }),
-        got ? h('span', { class: 'ssn-ok' }, h('span', { html: I.check }), 'Opgehaald') : reached && !lockedP ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
+        got ? h('span', { class: 'ssn-ok' }, h('span', { html: I.check }), 'Opgehaald') : can ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
+          : shut && !lockedP ? h('span', { class: 'ssn-lock', title: pt.name + ' gaat open op ' + ssnDay(pt.opens) }, h('span', { html: I.lock }), 'Opent ' + new Date(pt.opens).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }))
+          : gone ? h('span', { class: 'ssn-lock', title: pt.name + ' is voorbij' }, h('span', { html: I.lock }), 'Voorbij')
           : h('span', { class: 'ssn-lock', title: lockedP ? 'Voor Infinitum+ en Prime' : 'Nog niet bereikt' }, h('span', { html: I.lock }), lockedP ? 'Premium' : 'Niveau ' + l));
     };
-    const cols = s.levels.map((x, i) => h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') + (i + 1 === max ? ' last' : '') },
-      h('div', { class: 'ssn-lvw' }, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')));
+    const cols = s.levels.map((x, i) => { const pt = ssnPart(s, i + 1), first = pt && pt.from === i + 1, shut = ssnShut(s, i + 1, now);
+      return h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') + (i + 1 === max ? ' last' : '') + (shut ? ' shut' : '') + (first && i ? ' part-start' : '') },
+        h('div', { class: 'ssn-lvw' }, first ? h('span', { class: 'ssn-part' + (shut ? ' shut' : ''), title: pt.name, html: shut ? I.lock : '' }, pt.name) : null, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')); });
+    // pb201: de delen met hun slot boven de pass
+    const parts = (s.parts || []).length ? h('div', { class: 'ssn-parts' }, ...s.parts.map((p, i) => {
+      const to = (s.parts[i + 1]?.from || max + 1) - 1, shut = p.opens && now < p.opens, gone = p.closes && now >= p.closes;
+      return h('div', { class: 'ssn-pt' + (shut ? ' shut' : gone ? ' gone' : ' open') },
+        h('span', { class: 'ssn-pt-ic', html: shut || gone ? I.lock : I.check }),
+        h('span', { class: 'ssn-pt-t' }, h('b', { text: p.name }), h('small', { text: 'Niveau ' + p.from + (to > p.from ? '–' + to : '') + ' · ' + (shut ? 'op slot tot ' + ssnDay(p.opens) : gone ? 'voorbij' : p.closes ? 'ophalen t/m ' + ssnDay(p.closes - 1) : 'open') })));
+    })) : null;
     const track = h('div', { class: 'ssn-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
-    const ready = s.levels.reduce((n, x, i) => n + (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0), 0);
+    const ready = s.levels.reduce((n, x, i) => n + (!ssnOpenable(s, i + 1, now) ? 0 : (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0)), 0);
     const sum = (row) => s.levels.reduce((n, x) => n + (x[row]?.kind === 'sparks' ? Number(x[row].amount) || 0 : 0), 0);
     const count = (row) => s.levels.filter(x => x[row]).length;
     const nextL = lv < max ? s.levels[lv] : null, nextR = nextL ? (nextL.free || (d.premium ? nextL.premium : null)) : null;
@@ -9975,6 +10028,7 @@ function buildSeason() {
       !d.premium ? h('div', { class: 'ssn-upsell' }, h('span', { class: 'ssn-upsell-ic', html: I.crown }),
         h('span', { class: 'ssn-upsell-t' }, h('b', { text: 'Ontgrendel de Premium-rij' }), h('small', { text: 'Met Infinitum+ of Prime krijg je er ' + count('premium') + ' beloningen bij' + (sum('premium') ? ', waaronder ✦ ' + nlNum(sum('premium')) + ' Sparks' : '') + '.' })),
         h('button', { class: 'glow sm', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null,
+      parts,
       track,
       s.live ? h('p', { class: 'hint ssn-foot', text: 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event).' }) : null,
       nextP].filter(Boolean));
@@ -10671,18 +10725,23 @@ function shpaForm(it) {
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
 }
+// pb201: aan, uit, of aan maar pas later in de shop (shopFrom, bijv. na een season)
+const shpaLater = (it) => it.active && it.shopFrom > Date.now();
+const shpaChip = (it) => shpaLater(it) ? h('span', { class: 'lg-chip warn', title: 'Staat aan, maar komt pas op ' + new Date(it.shopFrom).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' in de shop', text: 'Vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) })
+  : h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' });
 function shpaCard(it, all) {
   if (SHPA.edit === it.id) return shpaForm(it);
   // pb185: verwijderen en Preview alleen bij Alle items; pb186: alles in het menu met de drie puntjes
   const menu = cardMenu(it.name, [
     all ? { icon: I.eye, label: 'Preview', run: () => shpaPreview(it) } : null,
     { icon: it.active ? I.x : I.check, label: it.active ? 'Uit de shop halen' : 'In de shop zetten', run: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') },
+    shpaLater(it) ? { icon: I.check, label: 'Meteen in de shop zetten', run: () => shpaSave({ action: 'save', id: it.id, name: it.name, category: it.category, price: it.price, rarity: it.rarity, image: it.image || '', description: it.description || '', data: it.data || {}, active: true, shopFrom: 0 }, 'Item staat nu in de shop.') } : null,
     { icon: I.pencil, label: 'Bewerken', run: () => { SHPA.edit = it.id; SHPA.paint?.(); } },
     { icon: I.diamond, label: it.sale ? 'Korting aanpassen' : 'Korting geven', run: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } },
     all ? { icon: I.trash, label: 'Verwijderen', danger: true, run: () => shpaDelete(it) } : null]);
   return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
     shopArt(it),
-    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' }), menu)),
+    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, shpaChip(it), menu)),
     h('b', { class: 'qst-t', text: it.name }),
     it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
     it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
@@ -10696,7 +10755,7 @@ function shpaPreview(it) {
   openDialog(
     h('div', { class: 'shop-pv rar-' + it.rarity },
       shopArt(it, true),
-      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t }), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
+      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t }), shpaChip(it)),
       h('h3', { text: it.name }),
       it.description ? h('p', { class: 'sub', text: it.description }) : null,
       h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }), h('small', { text: ' · ' + (it.owners === 1 ? '1 eigenaar' : nlNum(it.owners || 0) + ' eigenaren') })),

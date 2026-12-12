@@ -4993,6 +4993,35 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
   .ssn-rw { font-size: 14px; }
   .ssn-col.last { margin-top: 8px; } .ssn-col.last .ssn-lvw::before { top: -12px; }
 }
+/* v2.4.1 pb201: delen van de pass met een slot (bijv. Kerst en daarna Oud en Nieuw) en exclusieve beloningen */
+.ssn-parts { display: flex; flex-wrap: wrap; gap: 10px; }
+.ssn-pt { flex: 1 1 220px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.ssn-pt-ic { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; color: #4ade80; background: rgba(74,222,128,.14); }
+.ssn-pt-ic svg { width: 16px; height: 16px; }
+.ssn-pt.shut { border-color: rgba(251,191,36,.3); } .ssn-pt.shut .ssn-pt-ic { color: #fbbf24; background: rgba(251,191,36,.14); }
+.ssn-pt.gone { opacity: .6; } .ssn-pt.gone .ssn-pt-ic { color: var(--muted); background: rgba(255,255,255,.06); }
+.ssn-pt-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .ssn-pt-t small { color: var(--muted); }
+.ssn-track:has(.ssn-part) { padding-top: 30px; }
+.ssn-part { position: absolute; top: -26px; left: -2px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  padding: 2px 9px; border-radius: 999px; color: #fff; background: color-mix(in srgb, var(--ssn, #a78bfa) 45%, transparent); }
+.ssn-part:empty { display: none; }
+.ssn-part svg { width: 11px; height: 11px; }
+.ssn-part.shut { color: #1a1030; background: #fbbf24; }
+.ssn-col.part-start { margin-left: 12px; }
+.ssn-col.shut .ssn-lv { border-style: dashed; }
+.ssn-cell.shut { opacity: .78; } .ssn-cell.shut .ssn-lock { color: #fbbf24; font-weight: 600; }
+.ssn-cell.gone { opacity: .45; }
+.ssn-tag.excl { background: linear-gradient(90deg, #fca5a5, #fbbf24); }
+@media (max-width: 640px) {
+  .ssn-track:has(.ssn-part) { padding-top: 4px; }
+  .ssn-col:has(.ssn-part) { margin-top: 30px; } .ssn-col.part-start { margin-left: 0; }
+  .ssn-part { top: -28px; left: 0; }
+}
+.ssa-sub { display: block; margin-top: 10px; }
+.ssa-parts { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ssa-part { width: 100%; display: grid; grid-template-columns: minmax(0, 1.2fr) 110px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.ssa-pick { flex-wrap: wrap; } .ssa-pick select { flex-basis: 140px; }
+@media (max-width: 760px) { .ssa-part { grid-template-columns: minmax(0, 1fr) 110px; } .ssa-part > .icon-btn { justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .ssn-glow, .ssn-bar i::after, .ssn-col.next .ssn-lv, .ssn-cell.ready { animation: none; } }
 /* admin */
 .ssa-card { border-left: 3px solid var(--ssn, #a78bfa); }
