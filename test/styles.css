@@ -5548,3 +5548,7 @@ span.disc-tag { cursor: default; }
   .ev-dates { grid-template-columns: 1fr; gap: 0; }
   .disc-grid { grid-template-columns: 1fr; max-height: none; }
 }
+
+/* pb212: meldingen (toasts) ook boven een open venster: #toasts wordt dan een popover; zonder de standaardopmaak van een popover */
+#toasts:popover-open { inset: auto 18px 18px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; width: auto; height: auto; }
+@media (max-width: 800px) { #toasts:popover-open { inset: calc(10px + var(--sat, env(safe-area-inset-top, 0px))) 12px auto 12px; } }

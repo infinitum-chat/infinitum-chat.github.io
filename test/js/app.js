@@ -330,11 +330,17 @@ function dayLabel(d) {
   return df.format(d);
 }
 
+// pb212: een melding moet ook boven een open venster (zoals de serverinstellingen op volledig scherm) te zien zijn.
+// Een open <dialog> ligt in de 'top layer' boven alles; #toasts als popover opnieuw openen legt hem daar weer bovenop.
+function toastsOnTop(tb) {
+  if (!tb.showPopover || !document.querySelector('dialog[open]')) return;
+  try { if (!tb.popover) tb.popover = 'manual'; if (tb.matches(':popover-open')) tb.hidePopover(); tb.showPopover(); } catch {}
+}
 function toast(text) {
   const t = h('div', { class: 'toast', text });
   // v0.33: in volledig scherm ligt #toasts achter de stream; dan komt de melding in het fullscreen-element zelf
   const fe = document.fullscreenElement || document.querySelector('.pfs');
-  if (fe) { t.classList.add('in-fs'); fe.append(t); } else $('#toasts').append(t);
+  if (fe) { t.classList.add('in-fs'); fe.append(t); } else { const tb = $('#toasts'); tb.append(t); toastsOnTop(tb); }
   setTimeout(() => t.remove(), 3800);
 }
 
@@ -3527,7 +3533,7 @@ function chanRow(s, ch) {
    - Events: bovenaan de kanalenlijst (vastgepinde events als kaartje), meedoen met één knop, een melding vóór en bij het begin.
      Een event in een kanaal staat ook bij dat kanaal. Alles loopt via de server (/api/srv-*, zie pb_hooks/lib/srv211.js). */
 const srvApi = (route, body) => pbCall('/api/' + route, body);
-const srvErr = (e) => e?.message || 'Er ging iets mis.';
+const srvErr = (e) => e?.status === 404 && /not found|wasn't found|niet gevonden/i.test(e?.message || '') ? 'Dit werkt pas na de server-update pb211 (PocketBase).' : (e?.message || 'Er ging iets mis.');
 const spaSrv = () => BACKEND === 'pocketbase';
 // wachten tot een server in je lijst staat (na lid worden via de server), dan openen
 function openServerSoon(sid, n = 0) {
