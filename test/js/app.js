@@ -266,6 +266,7 @@ const I = {
   users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),   // pb210
   userPlus: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   compass: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
@@ -2841,7 +2842,11 @@ function openCtx(x, y, items) {
     class: 'ctx-i' + (it.danger ? ' danger' : '') + (it.accent ? ' accent' : ''), type: 'button', role: 'menuitem', disabled: !!it.disabled,
     onclick: e => { e.stopPropagation(); closeCtx(); it.run(); }
   }, h('span', { class: 'ctx-ic', html: it.icon }), it.label)));
-  document.body.append(ctxEl);
+  // pb212: staat er een venster open (zoals de serverinstellingen), dan hoort het menu ín dat venster (de rest van de pagina is dan niet klikbaar)
+  // en als popover erbovenop (anders zit het erachter)
+  const top = [...document.querySelectorAll('dialog[open]')].pop();
+  (top || document.body).append(ctxEl);
+  if (top && ctxEl.showPopover) { try { ctxEl.popover = 'manual'; ctxEl.showPopover(); } catch {} }
   // x, y zijn schermcoördinaten (clientX/Y); v1.2.3: omrekenen naar app-pixels, anders staat het menu bij een andere GUI-schaal ernaast
   placeFixed(ctxEl, x, y);
   // pb138: typ je op een telefoon, dan houdt het invoerveld de focus (anders gaat het toetsenbord dicht)
@@ -3292,7 +3297,9 @@ const PERMS = [
   ['manageMessages', 'Berichten beheren', 'Berichten van anderen verwijderen'],
   ['kick', 'Leden verwijderen', 'Leden uit de server zetten'],
   ['mentionAll', '@everyone en rollen vermelden', 'Iedereen of een hele rol in één keer taggen'],
-  ['manageEvents', 'Events beheren', 'Events maken, bewerken, vastpinnen en afgelasten']   // pb211
+  ['manageEvents', 'Events beheren', 'Events maken, bewerken, vastpinnen en afgelasten'],   // pb211
+  ['timeout', 'Leden een time-out geven', 'Leden tijdelijk laten zwijgen: geen berichten en geen spraak in deze server'],   // pb212
+  ['ban', 'Leden verbannen', 'Leden uit de server zetten en blokkeren, zodat ze niet terug kunnen komen']   // pb212
 ];
 const PERM_KEYS = PERMS.map(p => p[0]);
 const ACL_KEYS = ['view', 'send', 'manage'];
@@ -3316,7 +3323,9 @@ const srvSuper = (s) => !!s && isSupUid(s, S.me.uid);
 const heldRoles = (s, uid) => ((s.mroles && s.mroles[uid]) || []).filter(r => s.roles?.[r] && r !== 'everyone');
 const myRoleIds = (s, uid = S.me.uid) => [...heldRoles(s, uid), 'everyone'];
 const hasPerm = (s, p, uid = S.me.uid) => !!s && (isSupUid(s, uid) || myRoleIds(s, uid).some(r => (s.permIdx?.[p] || []).includes(r) || (s.permIdx?.admin || []).includes(r)));
-const anyManage = (s) => ['manageServer', 'manageChannels', 'manageRoles', 'kick'].some(p => hasPerm(s, p));
+const anyManage = (s) => ['manageServer', 'manageChannels', 'manageRoles', 'kick', 'timeout', 'ban'].some(p => hasPerm(s, p));
+// pb212: time-out in deze server (s.timeouts = { uid: tot wanneer }; alleen de server schrijft dit)
+const srvTimeoutUntil = (s, uid = S.me.uid) => { const t = +(s?.timeouts?.[uid] || 0); return t > Date.now() ? t : 0; };
 const topPos = (s, uid) => isSupUid(s, uid) ? Infinity : Math.max(0, ...heldRoles(s, uid).map(r => s.roles[r].pos || 0));
 const topRole = (s, uid) => heldRoles(s, uid).map(r => s.roles[r]).sort((a, b) => (b.pos || 0) - (a.pos || 0))[0] || null;
 const safeColor = (c) => HEX_RE.test(c || '') ? c : '';
@@ -3345,7 +3354,7 @@ function chanById(s, cid) {
 }
 const aclHit = (s, list) => Array.isArray(list) && list.some(t => t === 'everyone' || t === 'u:' + S.me.uid || myRoleIds(s).includes(t));
 const canView = (s, ch) => hasPerm(s, 'admin') || !ch.acl?.view || aclHit(s, ch.acl.view);
-const canSend = (s, ch) => hasPerm(s, 'admin') || (canView(s, ch) && (!ch.acl?.send || aclHit(s, ch.acl.send)));
+const canSend = (s, ch) => hasPerm(s, 'admin') || (!srvTimeoutUntil(s) && canView(s, ch) && (!ch.acl?.send || aclHit(s, ch.acl.send)));
 const canMod = (s, ch) => hasPerm(s, 'manageMessages') || aclHit(s, ch.acl?.manage);
 const sendableChannel = (s) => { const l = chanList(s).filter(c => canSend(s, c)); return (l.find(c => c.id === GENERAL) || l[0])?.id || null; };
 function canModerateHere() { const c = S.chat; if (c?.type !== 'server') return false; const s = serverInfo(c.id), ch = chanById(s, c.cid); return !!s && !!ch && canMod(s, ch); }
@@ -3394,9 +3403,10 @@ function srvChanged() {
 function applyComposerAccess() {
   const c = S.chat; if (c?.type !== 'server') return;
   const s = serverInfo(c.id), ch = chanById(s, c.cid), ta = $('#msgInput'); if (!s || !ch || !ta) return;
-  const lock = modStatus(), ok = canSend(s, ch) && !lock;
+  const lock = modStatus(), ok = canSend(s, ch) && !lock, to = hasPerm(s, 'admin') ? 0 : srvTimeoutUntil(s);
   ta.disabled = !ok;
-  ta.placeholder = lock ? modLockText(lock) : ok ? `Bericht in #${ch.name}` : 'Je mag in dit kanaal geen berichten sturen.';
+  ta.placeholder = lock ? modLockText(lock) : to ? 'Je hebt een time-out in deze server tot ' + new Date(to).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ok ? `Bericht in #${ch.name}` : 'Je mag in dit kanaal geen berichten sturen.';
+  clearTimeout(applyComposerAccess.t); if (to) applyComposerAccess.t = setTimeout(applyComposerAccess, Math.min(to - Date.now() + 500, 2 ** 31 - 1));   // pb212: na de time-out weer open
   $('.composer')?.classList.toggle('locked', !ok);
   const b = $('.composer .send'); if (b) b.disabled = !ok;
 }
@@ -3623,8 +3633,9 @@ function ssListing(s) {
   const c = SLST[s.id];
   if (!c?.data) { slLoad(s.id); return h('p', { class: 'hint', text: c?.err || 'Laden…' }); }
   const d = c.data;
-  const st = ssDraft('listing', () => ({ on: !!d.on, desc: d.desc || '', tags: [...(d.tags || [])], joinMode: d.joinMode || 'open' }));
-  const desc = h('textarea', { class: 'inp sl-desc', maxlength: 300, rows: 4, placeholder: 'Waar gaat je server over? Voor wie is hij?', oninput: () => { st.desc = desc.value; cnt.textContent = desc.value.length + '/300'; } });
+  const st = ssDraft('listing', () => (c.saveErr = '', { on: !!d.on, desc: d.desc || '', tags: [...(d.tags || [])], joinMode: d.joinMode || 'open' }));
+  const desc = h('textarea', { class: 'inp sl-desc', maxlength: 300, rows: 4, placeholder: 'Waar gaat je server over? Voor wie is hij?', oninput: () => { st.desc = desc.value; cnt.textContent = desc.value.length + '/300'; if (err.textContent && (!st.on || st.desc.trim().length >= 10)) err.textContent = ''; } });
+  const err = h('p', { class: 'err sl-err', role: 'alert', text: c.saveErr || '' });   // pb212: fout bij opslaan staat ook op de pagina zelf
   desc.value = st.desc;
   const cnt = h('small', { class: 'hint sl-cnt', text: st.desc.length + '/300' });
   const tagIn = h('input', { class: 'inp sl-tagin', maxlength: 20, placeholder: st.tags.length >= 5 ? 'Hooguit 5 tags' : 'Tag toevoegen, bijv. gaming', disabled: st.tags.length >= 5 });
@@ -3639,13 +3650,17 @@ function ssListing(s) {
   const mode = (k, t, sub) => h('button', { class: 'cc-kind' + (st.joinMode === k ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(st.joinMode === k), onclick: () => { st.joinMode = k; renderSS(); } },
     h('span', { class: 'ch-ic', html: k === 'open' ? I.userPlus : I.lock }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: sub })), h('i', { class: 'cc-radio' }));
   ssView.bar = { key: 'listing', save: async () => {
+    const fail = (m) => { c.saveErr = m; err.textContent = m; toast(m); if (m.includes('beschrijving')) desc.focus(); return false; };
+    if (st.on && st.desc.trim().length < 10) return fail('Schrijf een beschrijving van minstens 10 tekens, zodat mensen weten waar je server over gaat.');
+    c.saveErr = '';
     try {
       const r = await srvApi('srv-listing', { sid: s.id, action: 'save', data: { on: st.on, desc: st.desc.trim(), tags: st.tags, joinMode: st.joinMode } });
       c.data = r.data; c.requests = r.requests ?? c.requests;
       st.desc = st.desc.trim();
+      err.textContent = '';
       toast(r.data.on && r.data.status === 'pending' ? 'Opgeslagen. Een moderator kijkt er zo snel mogelijk naar.' : 'Opgeslagen.');
       return true;
-    } catch (e) { toast(srvErr(e)); return false; }
+    } catch (e) { return fail(srvErr(e)); }
   } };
   const stat = d.on || d.status === 'hidden' ? SL_STATUS[d.status] : null;
   return h('div', { class: 'sl' },
@@ -3653,7 +3668,7 @@ function ssListing(s) {
     stat ? h('div', { class: 'sl-status ' + stat[0] }, h('b', { text: stat[1] + (d.reason && (d.status === 'rejected' || d.status === 'hidden') ? ': ' + d.reason : (d.status === 'rejected' || d.status === 'hidden') ? '.' : '') }),
       d.status === 'rejected' ? h('small', { text: 'Pas de beschrijving of tags aan en sla op om het opnieuw te vragen.' }) : null) : null,
     tgl('Laat mijn server zien bij Servers zoeken', 'Na het aanzetten keurt een moderator van Infinitum je server eerst goed. Pas je later de beschrijving of tags aan, dan kijkt die er opnieuw naar.', st.on, (on) => { st.on = on; }),
-    h('span', { class: 'set-lbl', text: 'Beschrijving' }), desc, cnt,
+    h('span', { class: 'set-lbl', text: 'Beschrijving' }), desc, cnt, err,
     h('span', { class: 'set-lbl', text: 'Tags (hooguit 5)' }),
     h('div', { class: 'sl-tags' }, st.tags.map(tg => h('span', { class: 'disc-tag on' }, tg, h('button', { class: 'sl-tagx', type: 'button', 'aria-label': 'Tag ' + tg + ' weghalen', html: I.x, onclick: () => { st.tags = st.tags.filter(x => x !== tg); renderSS(); } }))), tagIn,
       h('button', { class: 'ghost sm', type: 'button', text: 'Toevoegen', disabled: st.tags.length >= 5, onclick: addTag })),
@@ -3813,7 +3828,7 @@ function openEvents(s, focusId) {
       const ch = e.chan ? chanList(sv).find(c => c.id === e.chan) : null;
       return h('div', { class: 'ev-item' + (evLive(e) ? ' live' : '') + (e.id === focusId ? ' focus' : ''), 'data-ev': e.id },
         h('div', { class: 'ev-item-h' }, h('small', { class: 'ev-when', text: evWhen(e, true) }), e.pinned ? h('span', { class: 'ev-pinned', html: I.pin, title: 'Vastgepind' }) : null,
-          can ? h('button', { class: 'icon-btn', type: 'button', html: I.more, 'aria-label': 'Meer', onclick: (k) => { const r = zsrect(k.currentTarget); openCtx(r.left, r.bottom + 4, evMenu(sv, e)); } }) : null),
+          can ? h('button', { class: 'icon-btn', type: 'button', html: I.more, 'aria-label': 'Meer', onclick: (k) => { k.stopPropagation(); const r = zsrect(k.currentTarget); openCtx(r.left, r.bottom + 4, evMenu(sv, e)); } }) : null),
         h('b', { class: 'ev-title', text: e.title }),
         e.desc ? h('p', { class: 'ev-desc', text: e.desc }) : null,
         h('div', { class: 'ev-meta' },
@@ -3967,6 +3982,7 @@ function memberMenuItems(s, uid) {
     S.chat?.type === 'server' && S.chat.id === s.id && !$('#msgInput')?.disabled ? { icon: I.at, label: 'Vermelden', run: () => mentionInsert(name) } : null,
     { sep: true },
     (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? { icon: I.shield, label: 'Rollen', run: () => openServerSettings('members', { kind: 'mroles', id: uid }, s.id) } : null,
+    ...modMenuItems(s, uid, name),   // pb212: time-out en verbannen
     act && hasPerm(s, 'kick') && !s.official ? { icon: I.logout, label: `${name} uit de server zetten`, danger: true, run: () => kickMember(s, uid, name) } : null,
     me ? null : { sep: true },
     me ? null : { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }
@@ -3980,6 +3996,87 @@ function mentionInsert(name) {
 async function kickMember(s, uid, name) {
   if (!confirm(`${name} uit de server zetten?`)) return;
   await upd(s, { members: arrayRemove(uid), [`mroles.${uid}`]: deleteField() }, name + ' is uit de server gezet.');
+}
+/* --- pb212: time-out en verbannen (de server controleert alles opnieuw: /api/srv-mod) --- */
+const MOD_DURS = [[1, '60 seconden'], [5, '5 minuten'], [10, '10 minuten'], [60, '1 uur'], [1440, '1 dag'], [10080, '1 week']];
+const modApi = (body) => srvApi('srv-mod', body);
+function modMenuItems(s, uid, name) {
+  if (!spaSrv() || uid === S.me.uid || !canActOn(s, uid)) return [];
+  const to = srvTimeoutUntil(s, uid), out = [];
+  if (hasPerm(s, 'timeout') && !hasPerm(s, 'admin', uid))
+    out.push(to ? { icon: I.clock, label: 'Time-out opheffen', run: () => liftTimeout(s, uid, name) } : { icon: I.clock, label: 'Time-out geven…', run: () => openTimeoutDialog(s, uid, name) });
+  if (hasPerm(s, 'ban') && !s.official) out.push({ icon: I.ban, label: `${name} verbannen…`, danger: true, run: () => openBanDialog(s, uid, name) });
+  return out;
+}
+const durLabel = (m) => (MOD_DURS.find(d => d[0] === m) || [0, m + ' minuten'])[1];
+function openTimeoutDialog(s, uid, name) {
+  let min = 10;
+  const chips = h('div', { class: 'mod-durs', role: 'radiogroup', 'aria-label': 'Hoe lang' });
+  const paint = () => chips.replaceChildren(...MOD_DURS.map(([m, t]) => h('button', { class: 'disc-tag' + (m === min ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(m === min), text: t, onclick: () => { min = m; paint(); } })));
+  paint();
+  const why = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (niet verplicht, ' + name + ' ziet dit)' });
+  const err = h('p', { class: 'err' });
+  const go = async (e) => {
+    const b = e.currentTarget; b.disabled = true; err.textContent = '';
+    try {
+      const r = await modApi({ sid: s.id, action: 'timeout', uid, minutes: min, reason: why.value.trim() });
+      (s.timeouts ||= {})[uid] = r.until; closeSub(); toast(`${name} heeft een time-out van ${durLabel(min)}.`); modRefresh(s);
+    } catch (x) { err.textContent = srvErr(x); b.disabled = false; }
+  };
+  openSub(h('h3', { text: 'Time-out geven' }),
+    h('p', { class: 'sub', text: `${name} kan zolang geen berichten sturen, niet reageren en niet praten in spraakkanalen van ${s.name}. Lezen kan wel.` }),
+    h('span', { class: 'set-lbl', text: 'Hoe lang?' }), chips,
+    h('span', { class: 'set-lbl', text: 'Reden' }), why, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Time-out geven' })));
+}
+async function liftTimeout(s, uid, name) {
+  try { await modApi({ sid: s.id, action: 'untimeout', uid }); if (s.timeouts) delete s.timeouts[uid]; toast(`De time-out van ${name} is opgeheven.`); modRefresh(s); }
+  catch (x) { toast(srvErr(x)); }
+}
+function openBanDialog(s, uid, name) {
+  const why = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (niet verplicht)' });
+  const err = h('p', { class: 'err' });
+  const go = async (e) => {
+    const b = e.currentTarget; b.disabled = true; err.textContent = '';
+    try { await modApi({ sid: s.id, action: 'ban', uid, reason: why.value.trim() }); delete BANS[s.id]; closeSub(); toast(`${name} is verbannen uit ${s.name}.`); modRefresh(s); }
+    catch (x) { err.textContent = srvErr(x); b.disabled = false; }
+  };
+  openSub(h('h3', { text: `${name} verbannen?` }),
+    h('p', { class: 'sub', text: `${name} wordt uit ${s.name} gezet en kan niet meer lid worden, ook niet met een uitnodiging of via Servers zoeken. Je kunt dit later terugdraaien bij Serverinstellingen → Bans.` }),
+    h('span', { class: 'set-lbl', text: 'Reden' }), why, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' }), h('button', { class: 'glow danger', type: 'button', onclick: go, text: 'Verbannen' })));
+}
+// na een actie: instellingen en ledenlijst opnieuw tekenen (de echte wijziging komt ook via de realtime-update van de server)
+const modRefresh = (s) => { if (ssView?.sid === s.id) renderSS(); if (S.chat?.type === 'server' && S.chat.id === s.id) applyComposerAccess(); try { memPaneRender?.(); } catch {} };
+
+/* --- Serverinstellingen: Bans --- */
+const BANS = {};   // sid -> { items, err }
+async function bansLoad(sid) {
+  try { const r = await modApi({ sid, action: 'bans' }); BANS[sid] = { items: r.items || [] }; }
+  catch (e) { BANS[sid] = { items: [], err: srvErr(e) }; }
+  if (ssView?.sid === sid) renderSS();
+}
+function ssBans(s) {
+  const c = BANS[s.id];
+  if (!c) { BANS[s.id] = { loading: true }; bansLoad(s.id); }
+  if (!c?.items) return h('p', { class: 'hint', text: 'Laden…' });
+  const unban = async (b, btn) => {
+    if (!confirm(`De ban van ${b.name} opheffen? Diegene kan dan weer lid worden.`)) return;
+    btn.disabled = true;
+    try { await modApi({ sid: s.id, action: 'unban', uid: b.uid }); c.items = c.items.filter(x => x.uid !== b.uid); toast(`De ban van ${b.name} is opgeheven.`); }
+    catch (e) { toast(srvErr(e)); }
+    renderSS();
+  };
+  return h('div', {},
+    h('p', { class: 'hint', text: 'Verbannen mensen kunnen niet meer lid worden van deze server. Verbannen doe je via het menu bij een lid (rechtermuisknop of de drie puntjes).' }),
+    c.err ? h('p', { class: 'err', text: c.err }) : null,
+    c.items.length ? h('div', { class: 'ss-list' }, c.items.map(b => h('div', { class: 'ss-item' },
+      avatar(b.uid, b.name, 36, true),
+      h('span', { class: 'item-text' }, h('b', { text: b.name }),
+        h('small', { text: [b.reason ? 'Reden: ' + b.reason : 'Geen reden', b.byName ? 'door ' + b.byName : '', b.at ? new Date(b.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : ''].filter(Boolean).join(' · ') })),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Ban opheffen', onclick: (e) => unban(b, e.currentTarget) }))))
+      : h('p', { class: 'hint ss-empty', text: 'Er is niemand verbannen.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Vernieuwen', onclick: () => { delete BANS[s.id]; renderSS(); } })));
 }
 async function deleteChannel(s, ch) {
   if (!confirm(`Kanaal #${ch.name} verwijderen? De berichten zijn dan weg.`)) return false;
@@ -4184,7 +4281,8 @@ function memPaneRender() {
     const el = h('div', { class: 'mp-row' + (off ? ' off' : ''), role: 'button', tabindex: 0, 'data-uid': u, onclick: () => openProfile(u), onkeydown: (e) => { if (e.key === 'Enter') openProfile(u); } },
       dotted(u, n, 34),
       h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : LFM.actEl(u, 'row-act')),
-      isSupUid(s, u) ? h('span', { class: 'mp-crown', title: s.official ? 'Moderator' : 'Eigenaar', html: I.crown }) : null);
+      isSupUid(s, u) ? h('span', { class: 'mp-crown', title: s.official ? 'Moderator' : 'Eigenaar', html: I.crown }) : null,
+      srvTimeoutUntil(s, u) ? h('span', { class: 'mp-to', title: 'Time-out tot ' + new Date(srvTimeoutUntil(s, u)).toLocaleString('nl-NL'), html: I.clock }) : null);   // pb212
     ctxOn(el, (x, y) => openCtx(x, y, memberMenuItems(s, u)));
     return el;
   };
@@ -4657,7 +4755,8 @@ function openServerSettings(tab, sub, sid = S.activeServer) {
 }
 const ssTabs = (s) => [
   hasPerm(s, 'manageServer') && ['overview', 'Overzicht', I.gear], hasPerm(s, 'manageRoles') && ['roles', 'Rollen', I.shield],
-  hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden', I.users],
+  hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles') || hasPerm(s, 'timeout') || hasPerm(s, 'ban')) && ['members', 'Leden', I.users],
+  spaSrv() && !s.official && hasPerm(s, 'ban') && ['bans', 'Bans', I.shield],   // pb212
   // pb211: zoeken & adverteren en aanvragen (alleen met PocketBase, niet bij de officiële server)
   spaSrv() && !s.official && hasPerm(s, 'manageServer') && ['listing', 'Zoeken & adverteren', I.compass],
   spaSrv() && !s.official && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', 'Aanvragen' + (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : ''), I.userPlus]
@@ -4696,7 +4795,7 @@ function renderSS() {
   if (chanMode && !ch) { ssView.sub = null; ssView.draft = null; renderSS(); return; }   // het kanaal is intussen verwijderd
   ssView.bar = null;   // een editor zet hier { key, save, reset } als er iets op te slaan valt
   const body = sub ? (sub.kind === 'chan' ? ssChannelEditor(s, sub.id) : sub.kind === 'role' ? ssRoleEditor(s, sub.id) : ssMemberRoles(s, sub.id))
-    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests }[ssView.tab](s);
+    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests, bans: ssBans }[ssView.tab](s);
   const old = dlg.querySelector('.ssf-main'), scroll = old ? old.scrollTop : 0;
   const viewKey = ssView.tab + '|' + (sub ? sub.kind + ':' + sub.id + ':' + ssView.ctab : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
   const navBtn = (label, icon, on, run, danger) => h('button', { class: 'ssf-tab' + (on ? ' on' : '') + (danger ? ' danger' : ''), type: 'button', 'aria-current': on ? 'page' : null, onclick: () => ssGo(run) },
@@ -4981,7 +5080,69 @@ function ssRoleEditor(s, rid) {
     h('span', { class: 'set-lbl', text: 'Rechten' }),
     PERMS.map(([k, t, d]) => tgl(t, d, st.perms.includes(k), (on) => { st.perms = on ? [...new Set([...st.perms, k])] : st.perms.filter(x => x !== k); },
       k === 'admin' && !iAmAdmin ? true : false)),
-    k_note(iAmAdmin), h('div', { class: 'dlg-actions' }, del, make));
+    k_note(iAmAdmin), rid && !isEv ? roleMembers(s, rid) : null, h('div', { class: 'dlg-actions' }, del, make));
+}
+// pb212: in de rol-editor zie je wie de rol heeft en geef je hem snel aan leden (zelfde regels als bij een lid → Rollen)
+const roleGivable = (s, rid) => { const r = s.roles?.[rid]; return !!r && hasPerm(s, 'manageRoles') && (srvSuper(s) || (r.pos || 0) < topPos(s, S.me.uid)) && (hasPerm(s, 'admin') || !(r.perms || []).includes('admin')); };
+const roleTouchable = (s, u) => canActOn(s, u) || srvSuper(s);
+async function setRoleFor(s, rid, uids, on) {
+  const data = {};
+  for (const u of uids) {
+    const cur = (s.mroles && s.mroles[u]) || [], next = on ? [...new Set([...cur, rid])] : cur.filter(x => x !== rid);
+    data[`mroles.${u}`] = next.length ? next : deleteField();
+  }
+  return Object.keys(data).length ? upd(s, data) : true;
+}
+const RM_ASKED = new Set();
+function roleMembers(s, rid) {
+  const r = s.roles[rid], can = roleGivable(s, rid);
+  const holders = s.members.filter(u => heldRoles(s, u).includes(rid));
+  const miss = holders.filter(u => !NAME[u] && !PROF[u]?.username && !RM_ASKED.has(u));   // namen één keer ophalen (anders blijft hij opnieuw tekenen)
+  if (miss.length) { miss.forEach(u => RM_ASKED.add(u)); Promise.all(miss.map(nameOf)).then(() => { if (ssView?.sub?.id === rid) renderSS(); }); }
+  return h('div', { class: 'rm' },
+    h('div', { class: 'rm-head' }, h('span', { class: 'set-lbl', text: `Leden met deze rol (${holders.length})` }),
+      can ? h('button', { class: 'ghost sm', type: 'button', html: I.userPlus + 'Leden toevoegen', onclick: () => openRoleAdd(s, rid) }) : null),
+    holders.length ? h('div', { class: 'rm-list' }, holders.slice(0, 200).map(u => {
+      const n = NAME[u] || PROF[u]?.username || '…';
+      return h('div', { class: 'rm-row' }, dotted(u, n, 28), h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') })),
+        can && roleTouchable(s, u) ? h('button', { class: 'icon-btn', type: 'button', html: I.x, title: 'Rol weghalen', 'aria-label': `Rol ${r.name} weghalen bij ${n}`,
+          onclick: async (e) => { e.currentTarget.disabled = true; if (await setRoleFor(s, rid, [u], false)) toast(`${n} heeft de rol ${r.name} niet meer.`); renderSS(); } }) : null);
+    })) : h('p', { class: 'hint', text: can ? 'Nog niemand heeft deze rol. Klik op Leden toevoegen.' : 'Nog niemand heeft deze rol.' }),
+    !can ? h('p', { class: 'hint', text: 'Je kunt deze rol niet aan leden geven: hij staat even hoog of hoger dan jouw eigen hoogste rol.' }) : null);
+}
+function openRoleAdd(s, rid) {
+  const r = s.roles[rid], pick = new Set();
+  const list = h('div', { class: 'rm-pick' }), err = h('p', { class: 'err' });
+  const q = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een lid op naam…', 'aria-label': 'Zoek een lid' });
+  const btn = h('button', { class: 'glow', type: 'button', text: 'Toevoegen', disabled: true });
+  const cands = () => s.members.filter(u => !heldRoles(s, u).includes(rid) && roleTouchable(s, u));
+  const fill = async () => {
+    const qq = q.value.trim().toLowerCase();
+    let uids = cands();
+    if (qq) {
+      const hit = uids.filter(u => (NAME[u] || PROF[u]?.username || '').toLowerCase().includes(qq));
+      if (!hit.length && qq.length >= 2) { const u = await uidByName(s, qq); uids = u && uids.includes(u) ? [u] : []; } else uids = hit;
+    }
+    uids = uids.slice(0, 100);
+    await Promise.all(uids.map(nameOf));
+    list.replaceChildren(...(uids.length ? uids.map(u => {
+      const n = NAME[u] || PROF[u]?.username || '…';
+      const cb = h('input', { type: 'checkbox', checked: pick.has(u), onchange: () => { cb.checked ? pick.add(u) : pick.delete(u); upBtn(); } });
+      return h('label', { class: 'rm-opt' }, cb, dotted(u, n, 28), h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') })));
+    }) : [h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Iedereen die jij deze rol mag geven, heeft hem al.' })]));
+  };
+  const upBtn = () => { btn.disabled = !pick.size; btn.textContent = pick.size ? `Toevoegen (${pick.size})` : 'Toevoegen'; };
+  let t = 0; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fill, 200); });
+  btn.onclick = async () => {
+    btn.disabled = true; err.textContent = '';
+    const n = pick.size;
+    if (await setRoleFor(s, rid, [...pick], true)) { closeSub(); toast(n === 1 ? `Rol ${r.name} gegeven.` : `Rol ${r.name} gegeven aan ${n} leden.`); renderSS(); }
+    else { err.textContent = 'Opslaan is niet gelukt.'; upBtn(); }
+  };
+  openSub(h('h3', { text: 'Leden toevoegen' }), h('p', { class: 'sub', text: 'Rol ' + r.name }), q, list, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' }), btn));
+  fill();
+  if (!IS_MOBILE) q.focus();
 }
 const k_note = (a) => a ? null : h('p', { class: 'hint', text: 'Alleen een beheerder kan het recht “Beheerder” aan een rol geven of weghalen.' });
 
@@ -5003,7 +5164,9 @@ function ssMembers(s) {
       return h('div', { class: 'row ss-mrow' }, dotted(u, n, 38),
         h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') }), h('span', { class: 'ss-chips' }, rankTag(s, u), heldRoles(s, u).map(r => roleChip(s, r)))),
         (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? h('button', { class: 'ghost sm', type: 'button', text: 'Rollen', onclick: () => ssGo(() => { ssView.sub = { kind: 'mroles', id: u }; }) }) : null,
-        act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => kickMember(s, u, n) }) : null);
+        srvTimeoutUntil(s, u) ? h('span', { class: 'mp-to', title: 'Time-out tot ' + new Date(srvTimeoutUntil(s, u)).toLocaleString('nl-NL'), html: I.clock }) : null,
+        act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => kickMember(s, u, n) }) : null,
+        modMenuItems(s, u, n).filter(x => x && !x.sep).length ? h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor ' + n, onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); openCtx(r.left, r.bottom + 4, modMenuItems(s, u, n).filter(x => x && !x.sep)); } }) : null);
     }));
     if (!uids.length) box.replaceChildren(h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Geen leden.' }));
   };
