@@ -5221,7 +5221,7 @@ function ssRoles(s) {
       const editable = id === 'everyone' ? hasPerm(s, 'manageRoles') : (srvSuper(s) || (r.pos || 0) < me);
       return h('div', { class: 'ss-item' },
         h('span', { class: 'rdot', style: safeColor(r.color) ? `background:${r.color}` : null }),
-        h('span', { class: 'item-text' }, h('b', { text: id === 'everyone' ? '@everyone' : r.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'} · ${(r.perms || []).length} rechten` })),
+        h('span', { class: 'item-text' }, h('b', { text: id === 'everyone' ? '@everyone' : r.name }), h('small', {}, `${n} ${n === 1 ? 'lid' : 'leden'} · ${(r.perms || []).length} rechten`, r.auto === true && id !== 'everyone' && spaSrv() ? h('span', { class: 'rl-autotag', title: 'Nieuwe leden krijgen deze rol automatisch', text: 'Automatisch' }) : null)),
         id !== 'everyone' && mv >= 0 ? [h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: mv === 0, 'aria-label': 'Omhoog', onclick: () => swap(id, -1) }),
           h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: mv === movable.length - 1, 'aria-label': 'Omlaag', onclick: () => swap(id, 1) })] : null,
         id !== 'everyone' && editable ? h('button', { class: 'ghost sm rl-mem', type: 'button', html: I.userPlus + 'Leden', title: 'Leden deze rol geven of afnemen', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id }; ssView.rtab = 'mem'; }) }) : null,   // pb213
@@ -5231,7 +5231,7 @@ function ssRoles(s) {
 }
 function ssRoleEditor(s, rid) {
   const roles = rolesOf(s), cur = rid ? roles[rid] : null, isEv = rid === 'everyone';
-  const st = ssDraft('role:' + (rid || ''), () => ({ rid, name: cur?.name || '', color: safeColor(cur?.color) || COLORS[0], perms: [...(cur?.perms || [])] }));
+  const st = ssDraft('role:' + (rid || ''), () => ({ rid, name: cur?.name || '', color: safeColor(cur?.color) || COLORS[0], perms: [...(cur?.perms || [])], auto: cur?.auto === true }));
   const iAmAdmin = hasPerm(s, 'admin');
   const name = h('input', { class: 'inp', maxlength: 20, value: st.name, disabled: isEv, placeholder: 'rolnaam (zonder spaties)', oninput: () => { st.name = name.value; } });
   const color = h('input', { type: 'color', value: st.color, class: 'ss-color', onchange: () => { st.color = color.value; renderSS(); } });
@@ -5244,6 +5244,7 @@ function ssRoleEditor(s, rid) {
     st.newId = id;
     if (!rid && Object.keys(roles).length >= 24) { toast('Maximaal 24 rollen per server.'); return false; }
     const role = { name: isEv ? 'everyone' : nm, color: isEv ? '' : st.color, perms: st.perms.filter(p => PERM_KEYS.includes(p)), pos: cur?.pos ?? 10 };
+    if (!isEv && st.auto && spaSrv() && !role.perms.includes('admin')) role.auto = true;   // pb216: nieuwe leden krijgen deze rol automatisch (de server geeft hem)
     const data = {};
     if (!rid) {
       // een nieuwe rol komt onderaan; alle rollen krijgen een eigen volgnummer zodat omhoog/omlaag schuiven altijd werkt
@@ -5288,7 +5289,9 @@ function ssRoleEditor(s, rid) {
   if (hasMem && ssView.rtab === 'mem') return h('div', {}, rtabs, roleMembers(s, rid));
   return h('div', {}, rtabs,
     isEv ? h('p', { class: 'hint', text: '@everyone is iedereen in de server. Rechten die je hier aanzet, gelden voor alle leden.' }) : [name,
-      h('div', { class: 'ss-row' }, color, COLORS.map(c => h('button', { type: 'button', class: 'ss-sw' + (c === st.color ? ' on' : ''), style: `background:${c}`, 'aria-label': c, onclick: () => { st.color = c; renderSS(); } })))],
+      h('div', { class: 'ss-row' }, color, COLORS.map(c => h('button', { type: 'button', class: 'ss-sw' + (c === st.color ? ' on' : ''), style: `background:${c}`, 'aria-label': c, onclick: () => { st.color = c; renderSS(); } }))),
+      // pb216: automatisch geven aan wie de server joint
+      spaSrv() ? h('div', { class: 'rl-auto' }, tgl('Automatisch geven aan nieuwe leden', 'Wie lid wordt van de server (met een uitnodiging of via Servers zoeken), krijgt deze rol meteen. Een rol met het recht Beheerder kan dat niet.', st.auto, (on) => { st.auto = on; })) : null],
     h('span', { class: 'set-lbl', text: 'Rechten' }),
     PERMS.map(([k, t, d]) => tgl(t, d, st.perms.includes(k), (on) => { st.perms = on ? [...new Set([...st.perms, k])] : st.perms.filter(x => x !== k); },
       k === 'admin' && !iAmAdmin ? true : false)),
