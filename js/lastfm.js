@@ -632,13 +632,15 @@ export function createLastfm(X) {
     const hr = min / 60;   // v2.4.1: vanaf 100 uur hele uren (geen "123,5 uur")
     return (hr >= 100 ? Math.floor(hr) : hr).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' uur';
   }
-  function statsPanel(n, ms) {
+  const mpOn = () => !!(X.mpOn && X.mpOn() && X.openMusicProfile);   // pb222: muziekprofiel (eerst alleen op de testsite)
+  function statsPanel(n, ms, uid) {
     return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Muziek geluisterd via Infinitum' },
       h('div', { class: 'who-h', text: 'Geluisterd via Infinitum' }),
       h('div', { class: 'mus-stats' },
         h('div', { class: 'mus-s' }, h('b', { text: fmtTime(ms) }), h('small', { text: 'luistertijd' })),
         h('div', { class: 'mus-s' }, h('b', { text: fmtN(n) }), h('small', { text: n === 1 ? 'nummer' : 'nummers' }))),
-      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). Een nummer telt mee als je er minstens de helft van hebt geluisterd. De tijd is bij benadering.' })));
+      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen muziek die Infinitum heeft geregistreerd (via je gekoppelde muziekdienst). Een nummer telt mee als je er minstens de helft van hebt geluisterd. De tijd is bij benadering.' })),
+      uid && mpOn() ? h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Meer: muziekprofiel', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(uid); } }) : null);
   }
   function badge(uid, prof) {
     const m = prof && prof.music, n = Math.floor(Number(m && m.n)) || 0;
@@ -646,7 +648,7 @@ export function createLastfm(X) {
     const ms = Math.max(0, Number(m.ms) || 0);
     const el = h('button', { class: 'badge music-badge', type: 'button', style: '--c:#ff62d3', title: 'Klik om te zien hoeveel er is geluisterd', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
       h('span', { class: 'bd-ic', text: NOTE }), h('b', { text: 'Muziek' }));
-    el.addEventListener('click', e => { e.stopPropagation(); openPanel(el, () => statsPanel(n, ms)); });
+    el.addEventListener('click', e => { e.stopPropagation(); openPanel(el, () => statsPanel(n, ms, uid)); });
     return el;
   }
   // het nummer als kaartje: hoes, titel, artiest en drie puntjes. Klikken ergens op het kaartje opent het menuutje.
@@ -667,11 +669,13 @@ export function createLastfm(X) {
     const iv = setInterval(() => { if (bar.isConnected) { waits = 99; paint(); } else if (waits === 99 || ++waits > 6) clearInterval(iv); }, 1000);
     return bar;
   }
-  function trackCard(a, onOpen, uid) {
-    const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': okLink(a.u) ? null : 'menu', 'aria-expanded': okLink(a.u) ? null : 'false', title: okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
-      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
-    card.addEventListener('click', e => { e.stopPropagation(); openMenu(card, a, onOpen); });
-    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openMenu(card, a, onOpen); } });
+  function trackCard(a, onOpen, uid, noProf) {
+    const prof = !noProf && uid && mpOn();   // pb222: het kaartje opent het muziekprofiel (daar staan de links bij het nummer)
+    const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': prof ? 'dialog' : okLink(a.u) ? null : 'menu', 'aria-expanded': prof || okLink(a.u) ? null : 'false', title: prof ? 'Klik voor het muziekprofiel, met de songtekst' : okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
+      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), prof ? h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u203A' }) : okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
+    const go = () => { if (prof) { closeMenu(); X.openMusicProfile(uid, X.profileBack ? X.profileBack(uid) : null); } else openMenu(card, a, onOpen); };
+    card.addEventListener('click', e => { e.stopPropagation(); go(); });
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } });
     if (uid && X.skinTrack) X.skinTrack(card, uid, a);   // Sparks stap 14: muziekstatus-skin van deze persoon (app.js)
     return card;
   }
@@ -956,5 +960,8 @@ export function createLastfm(X) {
     document.body.append(card);
   }
 
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel };   // openPanel: ook voor de Sparks-badge (stap 16)
+  // pb222: voor het muziekprofiel: het kaartje (zonder door te linken naar het profiel) en de positie in het nummer nu (ms), of null als die niet bekend is
+  const mpCard = (a, uid) => trackCard(a, undefined, uid, true);
+  const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf };   // openPanel: ook voor de Sparks-badge (stap 16)
 }
