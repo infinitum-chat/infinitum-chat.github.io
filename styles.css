@@ -5559,6 +5559,33 @@ span.disc-tag { cursor: default; }
 .mp-to svg { width: 100%; height: 100%; }
 .mod-durs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .sl-err:empty { display: none; }
+/* pb215: woordfilter */
+.am-err:empty { display: none; }
+.am-words { max-height: 260px; overflow-y: auto; padding: 2px 0; }
+.am-words .am-in { flex: 1 1 180px; width: auto; min-width: 0; }
+.am-clear { font-size: 12.5px; margin-top: 4px; align-self: flex-start; }
+.am-help { display: block; margin-top: 6px; line-height: 1.45; }
+.am-help b { color: var(--text); font-weight: 600; }
+.am-try-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+.am-try-box .am-try { flex: 1 1 220px; width: auto; min-width: 0; }
+.am-tryout { font-weight: 600; }
+.am-tryout.ok { color: var(--ok, #43d17a); }
+.am-tryout.bad { color: var(--bad, #ff6a86); }
+.am-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.am-role .am-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rc, var(--muted)); flex: none; }
+.am .set-lbl { display: block; margin-top: 16px; }
+.am small.hint { display: block; margin-top: 6px; }
+.am-log-h { display: flex; align-items: baseline; gap: 12px; margin-top: 16px; }
+.am-log-h .set-lbl { margin: 0 auto 0 0; }
+.am-log-h .link-btn { font-size: 12.5px; }
+.am-log-h .am-del { color: #ff7b8e; }
+.am-log .item-text { min-width: 0; flex: 1; }
+.ssf .am-log .ss-item { flex-wrap: nowrap; }
+.am-log b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.am-act { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.am-act.timeout { color: var(--warn, #ffb547); border-color: color-mix(in srgb, var(--warn, #ffb547) 45%, transparent); }
+.am-act.kick, .am-act.ban { color: var(--bad, #ff6a86); border-color: color-mix(in srgb, var(--bad, #ff6a86) 45%, transparent); }
+.am-quote { display: block; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rm { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .rm-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
 .rm-head .set-lbl { margin: 0; }
