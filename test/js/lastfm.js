@@ -17,7 +17,6 @@ import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
 const ART_OK = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;   // hoezen die we willen tonen (de desktopapp levert die van Apple/iTunes)
-const QUIET_CLEAR = 25000;   // pas wissen als er 25 s niets meer speelt (v1.3.3: was 8 s; Apple Music op Windows meldt soms even niets, ook als hij gewoon speelt)
 const WATCH_EVERY = 20000;   // elke 20 s: Onzichtbaar controleren en het tijdstip verversen
 const PAUSE_MAX = 900000;    // pauze langer dan 15 min = status weg
 const SEEK_TOL = 3000;       // zoveel afwijking van de verwachte positie = er is gesprongen (dan meteen bijwerken)
@@ -145,9 +144,9 @@ export function createLastfm(X) {
   // pb225: `force` = jij zette de muziekstatus uit of staat op Onzichtbaar: dan altijd wissen. Anders (hier speelt niets meer, uitloggen) alleen als de status
   // die nu op de server staat van dit apparaat is. Speelt er op een ander apparaat (of in de desktopapp naast een browser met de extensie) wel muziek,
   // dan bleef dit apparaat die status anders steeds wissen, en verdween hij overal behalve in je eigen instellingen.
-  async function clear(force) {
+  async function clear(force, keepCnt) {
     const had = st.last || S.profile?.activity, pub = st.pub;
-    st.last = null; st.miss = 0; st.cnt = null;
+    st.last = null; st.miss = 0; if (!keepCnt) st.cnt = null;   // pb234: keepCnt = muziekapp meldt even niets: komt hij terug, dan telt het nummer gewoon door
     if (!S.me || !had) return;
     if (S.profile?.activity?.src === 'sp') return;   // pb147: die status is van de server (Spotify), niet van dit apparaat: laten staan
     const cur = S.profile?.activity;
@@ -221,8 +220,8 @@ export function createLastfm(X) {
       st.now = { t: r.title, a: r.artist, i: r.art, v: 3, dbg: '', pl: r.pl };
       setState('playing', ''); publish(r, listen(r, Date.now()));
     } else {
-      st.raw = null; st.now = null; st.pausedAt = 0; setState('quiet', '');
-      if (!st.quietTimer) st.quietTimer = setTimeout(() => { st.quietTimer = 0; if (st.state === 'quiet') clear(); }, QUIET_CLEAR);
+      const was = st.state; st.raw = null; st.now = null; st.pausedAt = 0; setState('quiet', '');
+      if (was !== 'quiet') clear(false, true);   // pb234: muziekapp dicht of speelt niets meer: meteen overal weg, net als in je instellingen (speelt hij weer, dan zet publish hem meteen terug)
     }
   }
   // elke 20 s: Onzichtbaar volgen, te lange pauze opruimen en het tijdstip verversen (publish schrijft hooguit elke 2,5 min)
