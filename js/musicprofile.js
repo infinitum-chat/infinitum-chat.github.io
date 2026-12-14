@@ -108,52 +108,107 @@ export function createMusicProfile(X) {
   const MP = { uid: '', period: '4w', data: null, err: '', loading: false, more: {}, timer: 0, key: '', back: null, seen: 0 };
 
   /* ---------- nu: kaartje + songtekst ---------- */
-  function lyricsBox(a, uid, raf) {   // pb224: uid en raf (requestAnimationFrame van het venster waar hij in staat, ook het zwevende venster)
-    uid = uid || MP.uid; raf = raf || ((f) => requestAnimationFrame(f));
-    const box = h('div', { class: 'mp-lyr', 'aria-live': 'off' }, h('p', { class: 'hint', text: 'Songtekst zoeken…' }));
-    const show = (L0) => {
-      if (!box.isConnected) return;
+  /* pb226: songtekst zoals bij Apple Music. Achter de tekst een bewegende, wazige achtergrond in de kleuren van de hoes (geen hoes: kleuren die bij het
+     nummer horen), grote vette regels, de huidige regel helder en de andere zachter en een beetje wazig (hoe verder weg, hoe meer), woorden die
+     vloeiend volkleuren terwijl ze gezongen worden, en pulserende puntjes bij een stuk zonder tekst. Ook in het zwevende venster en op volledig scherm.
+     opt.pip = in het zwevende venster (geen volledig-schermknop: dat kan zo'n venster niet). */
+  const hueOf = (str, k) => { let x = 2166136261 + k * 7919; for (let i = 0; i < str.length; i++) x = Math.imul(x ^ str.charCodeAt(i), 16777619); return Math.abs(x) % 360; };
+  const artOk = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]{1,300}$/.test(u);
+  const FS_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const FSX_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  function lyricsBox(a, uid, raf, opt) {   // pb224: uid en raf (requestAnimationFrame van het venster waar hij in staat, ook het zwevende venster)
+    uid = uid || MP.uid; raf = raf || ((f) => requestAnimationFrame(f)); opt = opt || {};
+    const box = h('div', { class: 'mp-lyr am' + (opt.pip ? ' pip' : ''), 'aria-live': 'off' });
+    const doc = () => box.ownerDocument || document;
+    const isFs = () => box.classList.contains('fs') || doc().fullscreenElement === box;
+    const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn', type: 'button' });
+    const paintFs = () => { if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
+    const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
+    function fsOff() {
+      if (doc().fullscreenElement === box) doc().exitFullscreen().catch(() => {});
+      box.classList.remove('fs'); doc().removeEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.();
+    }
+    function fsOn() {
+      const pseudo = () => { box.classList.add('fs'); doc().addEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.(); };
+      if (box.requestFullscreen && doc().fullscreenEnabled) box.requestFullscreen().then(() => { paintFs(); box.mpRecenter?.(); }, pseudo); else pseudo();   // iPhone: geen echt volledig scherm voor zoiets, dan over het hele venster
+    }
+    if (fsBtn) { fsBtn.addEventListener('click', () => (isFs() ? fsOff() : fsOn())); box.addEventListener('fullscreenchange', () => { paintFs(); setTimeout(() => box.mpRecenter?.(), 60); }); paintFs(); }
+    const amb = h('div', { class: 'mp-amb', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+    const track = h('div', { class: 'mp-lyr-track' });
+    const kind = h('p', { class: 'mp-kind' });
+    const body = h('div', { class: 'mp-lyr-body' });
+    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, fsBtn), body);
+    function setLook(x) {
+      const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
+      [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
+      const HV = ['var(--h1)', 'var(--h2)', 'var(--h3)', 'calc(var(--h1) + 40)'];   // laadt de hoes niet, dan blijven de kleuren van het nummer
+      amb.querySelectorAll('i').forEach((el, k) => { el.style.backgroundImage = (art ? 'url("' + art + '"), ' : '') + 'radial-gradient(circle, hsl(' + HV[k] + ' 80% 55%), transparent 68%)'; el.dataset.k = String(k); });
+      amb.classList.toggle('noart', !art);
+      const noArt = () => h('span', { class: 'mp-lt-art mp-noart', text: '♪' });
+      track.replaceChildren(art ? h('img', { class: 'mp-lt-art', src: art, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(noArt()) }) : noArt(),
+        h('div', { class: 'mp-lt-t' }, h('b', { text: x.t }), h('small', { text: x.a + (uid === S.me?.uid ? '' : ' · ' + nameOf(uid)) })));
+    }
+    const show = (L0, x) => {
+      if (!box.isConnected || x !== a) return;
       const L = L0.kind === 'lines' ? estimateWords(L0) : L0;
       const src = h('small', { class: 'mp-src' }, 'Songtekst via ', h('a', { href: 'https://lrclib.net', target: '_blank', rel: 'noopener', text: 'LRCLIB' }));
-      if (L.kind === 'instrumental') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: '♪ Instrumentaal nummer: geen songtekst.' })); return; }
-      if (L.kind === 'none') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Geen songtekst beschikbaar voor dit nummer.' })); return; }
-      if (L.kind === 'error') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Songtekst ophalen lukte niet (LRCLIB is niet bereikbaar). Probeer het later nog eens.' })); return; }
-      if (L.kind === 'plain') { box.replaceChildren(h('p', { class: 'mp-kind', text: 'Songtekst (loopt niet mee)' }), h('div', { class: 'mp-plain', text: L.text }), src); return; }
+      const note = (t) => { kind.textContent = ''; body.replaceChildren(h('p', { class: 'mp-lyr-note', text: t })); };
+      if (L.kind === 'instrumental') return note('♪ Instrumentaal nummer: geen songtekst.');
+      if (L.kind === 'none') return note('Geen songtekst beschikbaar voor dit nummer.');
+      if (L.kind === 'error') return note('Songtekst ophalen lukte niet (LRCLIB is niet bereikbaar). Probeer het later nog eens.');
+      if (L.kind === 'plain') { kind.textContent = 'Songtekst (loopt niet mee)'; body.replaceChildren(h('div', { class: 'mp-plain', text: L.text }), src); return; }
       const live = Number(a.d) > 0 && X.posOf && X.posOf(uid, a) !== null;
+      // tot wanneer duurt elk woord (voor het volkleuren): tot het volgende woord, of het einde van de regel
+      const ends = L.lines.map((ln, i) => {
+        if (!ln.words) return null;
+        const next = L.lines.slice(i + 1).find((y) => y.t > ln.t), lineEnd = next ? next.t : ln.words[ln.words.length - 1].t + 1500;
+        return ln.words.map((w, k) => Math.max(w.t + 120, Math.min(k + 1 < ln.words.length ? ln.words[k + 1].t : lineEnd, w.t + 2500)));
+      });
       const rows = L.lines.map((ln) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
-        ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : (ln.text || '♪')));
+        ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'))));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
-      if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected) show(U); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
-      let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen
-      const mark = () => { userAt = Date.now(); };
+      if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected && x === a) show(U, x); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
+      let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen (en dan alles scherp)
+      const mark = () => { userAt = Date.now(); wrap.classList.add('free'); clearTimeout(wrap.freeT); wrap.freeT = setTimeout(() => wrap.classList.remove('free'), 4000); };
       wrap.addEventListener('wheel', mark, { passive: true }); wrap.addEventListener('touchmove', mark, { passive: true });
-      box.replaceChildren(h('p', { class: 'mp-kind', text: live ? (L.kind === 'words' ? 'Songtekst · loopt woord voor woord mee' : 'Songtekst · loopt woord voor woord mee (geschat: LRCLIB heeft alleen tijden per regel)') : 'Songtekst (geen afspeelpositie bekend, dus hij loopt niet mee)' }), wrap, src);
+      kind.textContent = live ? (L.kind === 'words' ? 'Loopt woord voor woord mee' : 'Loopt woord voor woord mee (geschat: LRCLIB heeft alleen tijden per regel)') : 'Geen afspeelpositie bekend, dus hij loopt niet mee';
+      body.replaceChildren(wrap, src);
       if (!live) return;
       let cur = -1;
+      const center = (smooth) => {
+        if (cur < 0 || Date.now() - userAt <= 4000) return;
+        const r = rows[cur].getBoundingClientRect(), w = wrap.getBoundingClientRect();   // pb223: plek gemeten binnen de songtekst zelf
+        wrap.scrollTo({ top: Math.max(0, wrap.scrollTop + (r.top - w.top) - (wrap.clientHeight - r.height) / 2.4), behavior: smooth ? 'smooth' : 'auto' });
+      };
+      box.mpRecenter = () => center(false);
       const tick = () => {
         if (!wrap.isConnected) return;
         const p = X.posOf(uid, a);
         if (p === null) return;
         let i = -1; for (let k = 0; k < L.lines.length; k++) { if (L.lines[k].t <= p + 150) i = k; else break; }
         if (i !== cur) {
-          if (cur >= 0) rows[cur].classList.remove('on');
-          rows.forEach((r, k) => r.classList.toggle('past', k < i));
-          if (i >= 0) {
-            rows[i].classList.add('on');
-            if (Date.now() - userAt > 4000) {   // pb223: plek gemeten binnen de songtekst zelf (offsetTop telde vanaf het venster, dus hij scrolde steeds verder mis)
-              const r = rows[i].getBoundingClientRect(), w = wrap.getBoundingClientRect();
-              const top = wrap.scrollTop + (r.top - w.top) - (wrap.clientHeight - r.height) / 2;
-              wrap.scrollTo({ top: Math.max(0, top), behavior: cur < 0 ? 'auto' : 'smooth' });
-            }
-          }
-          cur = i;
+          rows.forEach((r, k) => { r.classList.toggle('past', k < i); r.classList.toggle('on', k === i); r.style.setProperty('--d', String(Math.min(4, Math.abs(k - Math.max(0, i))))); });
+          const was = cur; cur = i; center(was >= 0);
         }
-        if (i >= 0 && L.lines[i].words) { const ws = rows[i].children; L.lines[i].words.forEach((w, k) => ws[k] && ws[k].classList.toggle('sung', w.t <= p + 150)); }
+        if (i >= 0 && L.lines[i].words) {
+          const ws = rows[i].children, en = ends[i];
+          L.lines[i].words.forEach((w, k) => {
+            const el = ws[k]; if (!el) return;
+            const f = Math.max(0, Math.min(1, (p + 150 - w.t) / Math.max(1, en[k] - w.t)));
+            el.style.setProperty('--p', f.toFixed(3)); el.classList.toggle('sung', f > 0);
+          });
+        }
         raf(tick);
       };
       raf(tick);
     };
-    lyricsOf(a).then(show);
+    function load(x) {
+      a = x; box.mpKey = x.t + '|' + x.a; box.mpRecenter = null;
+      setLook(x); kind.textContent = ''; body.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Songtekst zoeken…' }));
+      lyricsOf(x).then((L) => show(L, x));
+    }
+    box.mpSet = load;   // pb226: ander nummer terwijl de songtekst op volledig scherm staat: in hetzelfde vak wisselen (dan blijft het volledig scherm)
+    load(a);
     return box;
   }
   function nowSec(uid) {
@@ -191,10 +246,7 @@ export function createMusicProfile(X) {
     if (a) PIP.seen = Date.now();
     w.document.title = a ? a.t + ' – ' + a.a : 'Songtekst · ' + nameOf(PIP.uid);
     const body = h('div', { class: 'mp-pipv mp-now', 'data-uid': PIP.uid },
-      h('div', { class: 'mp-pip-h' },
-        a && a.i ? h('img', { class: 'mp-pip-art', src: a.i, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-pip-art mp-noart', text: '♪' }),
-        h('div', { class: 'mp-pip-t' }, h('b', { text: a ? a.t : nameOf(PIP.uid) }), h('small', { text: a ? a.a + (PIP.uid === S.me?.uid ? '' : ' · ' + nameOf(PIP.uid)) : 'luistert nu niets' }))),
-      a ? lyricsBox(a, PIP.uid, (f) => w.requestAnimationFrame(f)) : h('p', { class: 'hint', text: nameOf(PIP.uid) + ' luistert nu niets (of laat het niet zien).' }));
+      a ? lyricsBox(a, PIP.uid, (f) => w.requestAnimationFrame(f), { pip: true }) : h('p', { class: 'hint mp-pip-none', text: nameOf(PIP.uid) + ' luistert nu niets (of laat het niet zien).' }));
     w.document.body.replaceChildren(body);
   }
   async function openPip(uid) {
@@ -297,6 +349,8 @@ export function createMusicProfile(X) {
       const a = X.activityOf(MP.uid), k = a ? a.t + '|' + a.a : '';
       if (a) MP.seen = Date.now();
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
+      const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
+      if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
       if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; }
     }, 2000);
   }
