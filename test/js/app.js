@@ -265,6 +265,8 @@ const I = {
   ban: svg('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
   users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),   // pb210
   userPlus: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+  compass: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')
@@ -3264,6 +3266,16 @@ const dlg = $('#dlg');
 const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
+// pb211: een tweede venster bovenop de serverinstellingen (verplaatsen, categorie, kanaal maken, event…), zodat je niet uit de instellingen valt
+let dlg2 = null;
+const subOver = () => !!(ssView && dlg.open);
+const openSub = (...nodes) => {
+  if (!subOver()) return openDialog(...nodes);
+  if (!dlg2) { dlg2 = h('dialog', { id: 'dlg2', class: 'sub-dlg' }); document.body.append(dlg2); dlg2.addEventListener('click', e => { if (e.target === dlg2) dlg2.close(); }); }
+  dlg2.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes));
+  if (!dlg2.open) dlg2.showModal();
+};
+const closeSub = () => { if (dlg2?.open) dlg2.close(); else closeDialog(); };
 
 const OFFICIAL = 'official', GENERAL = 'general';
 const PERMS = [
@@ -3273,7 +3285,8 @@ const PERMS = [
   ['manageRoles', 'Rollen beheren', 'Rollen maken, aanpassen, verwijderen en toewijzen'],
   ['manageMessages', 'Berichten beheren', 'Berichten van anderen verwijderen'],
   ['kick', 'Leden verwijderen', 'Leden uit de server zetten'],
-  ['mentionAll', '@everyone en rollen vermelden', 'Iedereen of een hele rol in één keer taggen']
+  ['mentionAll', '@everyone en rollen vermelden', 'Iedereen of een hele rol in één keer taggen'],
+  ['manageEvents', 'Events beheren', 'Events maken, bewerken, vastpinnen en afgelasten']   // pb211
 ];
 const PERM_KEYS = PERMS.map(p => p[0]);
 const ACL_KEYS = ['view', 'send', 'manage'];
@@ -3425,7 +3438,9 @@ function fillServerSidebar(list, foot) {
   const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
   if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Of maak zelf een server met het plusje.' }));
   // v2.2.1: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
-  const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: 'Server maken', 'aria-label': 'Server maken', onclick: openCreateServer }, h('span', { class: 'srv-add-in', html: I.plus }));
+  // pb211: het plusje geeft de keuze "Server maken" of "Servers zoeken"
+  const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: spaSrv() ? 'Server maken of zoeken' : 'Server maken', 'aria-label': spaSrv() ? 'Server maken of zoeken' : 'Server maken', 'aria-haspopup': spaSrv() ? 'menu' : null,
+    onclick: (e) => { e.stopPropagation(); openAddServer(addSrv); } }, h('span', { class: 'srv-add-in', html: I.plus }));
   const rail = h('div', { class: 'srv-rail' }, servers.map(s => {
     const u = srvUnreadInfo(s.id);
     const b = h('button', {
@@ -3455,6 +3470,7 @@ function fillServerSidebar(list, foot) {
     h('span', { class: 'srv-chev', html: I.down }));
   ctxOn(head, (x, y) => openCtx(x, y, srvMenuItems(s)));
   list.append(head);
+  const evs = evSide(s); if (evs) list.append(evs);   // pb211: events bovenaan de kanalenlijst
   const chans = h('div', { class: 'chan-tree' });
   const mng = hasPerm(s, 'manageChannels'), cats = BACKEND === 'pocketbase';
   for (const g of chanTree(s)) {
@@ -3483,7 +3499,7 @@ function fillServerSidebar(list, foot) {
 // één kanaal in de zijbalk (met de deelnemers eronder bij een spraakkanaal)
 function chanRow(s, ch) {
   const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanUnread(s.id, ch.id),   /* pb179: ook ideeën- en ticketkanalen krijgen het witte streepje */ mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
-  const mng = hasPerm(s, 'manageChannels');
+  const mng = hasPerm(s, 'manageChannels'), evCh = spaSrv() ? evForChan(s.id, ch.id) : null;
   const act = (cls, icon, title, run) => h('span', { class: 'ch-act ' + cls, role: 'button', tabindex: 0, title, 'aria-label': title, html: icon,
     onclick: (e) => { e.stopPropagation(); run(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); run(); } } });
   const row = h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button', 'data-cid': ch.id,
@@ -3492,6 +3508,8 @@ function chanRow(s, ch) {
     h('span', { class: 'ch-ic', html: chIcon(ch) }),
     h('span', { class: 'item-text' }, h('b', { text: ch.name })),
     ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
+    evCh ? h('span', { class: 'ch-ev' + (evLive(evCh) ? ' live' : ''), title: (evLive(evCh) ? 'Nu bezig: ' : 'Event: ') + evCh.title + ' · ' + evWhen(evCh), onclick: (e) => { e.stopPropagation(); openEvents(s, evCh.id); } },
+      evLive(evCh) ? h('span', { text: 'LIVE' }) : h('span', { class: 'ev-ic', html: I.calendar })) : null,   // pb211: er is een event in dit kanaal
     mn ? h('span', { class: 'unread', text: unreadText(mn) }) : null,
     // pb210: bij aanwijzen (zoals Discord) uitnodigen en de kanaalinstellingen
     h('span', { class: 'ch-acts' }, s.official ? null : act('ch-inv', I.userPlus, 'Uitnodigen', () => openInvite(s, voice ? ch : null)),
@@ -3501,6 +3519,359 @@ function chanRow(s, ch) {
   const out = [row];
   if (voice) { const vl = VOICE.sideList(s.id, ch.id); if (vl) out.push(vl); }
   return out;
+}
+
+/* =====================  pb211: servers zoeken en adverteren, aanvragen, events  =====================
+   - Het plusje onder je servers: "Server maken" of "Servers zoeken" (servers die adverteren en door een moderator zijn goedgekeurd).
+   - Serverinstellingen: "Zoeken & adverteren" (aan/uit, beschrijving, tags, direct lid worden of aanvragen) en "Aanvragen".
+   - Events: bovenaan de kanalenlijst (vastgepinde events als kaartje), meedoen met één knop, een melding vóór en bij het begin.
+     Een event in een kanaal staat ook bij dat kanaal. Alles loopt via de server (/api/srv-*, zie pb_hooks/lib/srv211.js). */
+const srvApi = (route, body) => pbCall('/api/' + route, body);
+const srvErr = (e) => e?.message || 'Er ging iets mis.';
+const spaSrv = () => BACKEND === 'pocketbase';
+// wachten tot een server in je lijst staat (na lid worden via de server), dan openen
+function openServerSoon(sid, n = 0) {
+  if (S.servers.some(x => x.id === sid)) { openServerById(sid); return; }
+  if (n < 40) setTimeout(() => openServerSoon(sid, n + 1), 150);
+}
+function openAddServer(btn) {
+  if (!spaSrv()) { openCreateServer(); return; }
+  const r = zsrect(btn);
+  openCtx(r.right + 6, r.top, [
+    { icon: I.plus, label: 'Server maken', run: openCreateServer },
+    { icon: I.compass, label: 'Servers zoeken', accent: true, run: () => openDiscover() }
+  ]);
+}
+
+/* --- Servers zoeken --- */
+const DISC = { q: '', tag: '', items: null, tags: [], busy: new Set(), err: '' };
+function openDiscover() {
+  DISC.items = null; DISC.err = '';
+  const q = h('input', { class: 'inp disc-q', type: 'search', placeholder: 'Zoek op naam, onderwerp of tag…', value: DISC.q, 'aria-label': 'Servers zoeken' });
+  const tagsEl = h('div', { class: 'disc-tags' }), grid = h('div', { class: 'disc-grid', 'aria-live': 'polite' });
+  let t = 0;
+  const load = async () => {
+    try { const r = await srvApi('srv-discover', { q: DISC.q, tag: DISC.tag }); DISC.items = r.items || []; DISC.tags = r.tags || DISC.tags; DISC.err = ''; }
+    catch (e) { DISC.items = []; DISC.err = srvErr(e); }
+    paint();
+  };
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { DISC.q = q.value.trim(); load(); }, 300); });
+  const act = async (it, kind) => {
+    DISC.busy.add(it.sid); paint();
+    try {
+      const r = await srvApi('srv-join', { sid: it.sid, action: kind });
+      if (r.state === 'member') { it.member = true; toast('Je zit nu in ' + it.name + '.'); closeDialog(); openServerSoon(it.sid); }
+      else if (r.state === 'requested') { it.requested = true; toast('Aanvraag verstuurd. Je krijgt een melding als je erin mag.'); }
+      else it.requested = false;
+    } catch (e) { toast(srvErr(e)); }
+    DISC.busy.delete(it.sid); paint();
+  };
+  const card = (it) => {
+    const busy = DISC.busy.has(it.sid);
+    const btn = it.member ? h('button', { class: 'ghost sm', type: 'button', text: 'Openen', onclick: () => { closeDialog(); openServerById(it.sid); } })
+      : it.requested ? h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Aangevraagd · intrekken', title: 'Je aanvraag intrekken', onclick: () => act(it, 'cancel') })
+      : h('button', { class: 'glow sm', type: 'button', disabled: busy, text: it.joinMode === 'request' ? 'Aanvragen' : 'Lid worden', onclick: () => act(it, 'join') });
+    return h('div', { class: 'disc-card' },
+      h('div', { class: 'disc-top' }, srvAvatar({ name: it.name, icon: it.icon }, 48),
+        h('span', { class: 'item-text' }, h('b', { text: it.name, title: it.name }), h('small', { text: `${it.members} ${it.members === 1 ? 'lid' : 'leden'}` + (it.joinMode === 'request' ? ' · op aanvraag' : '') }))),
+      h('p', { class: 'disc-desc', text: it.desc }),
+      it.tags.length ? h('div', { class: 'disc-ctags' }, it.tags.map(tg => h('button', { class: 'disc-tag', type: 'button', text: tg, onclick: () => { DISC.tag = DISC.tag === tg ? '' : tg; load(); } }))) : null,
+      h('div', { class: 'disc-act' }, btn));
+  };
+  const paint = () => {
+    if (!grid.isConnected && DISC.items !== null) return;
+    tagsEl.replaceChildren(...(DISC.tags.length ? [h('button', { class: 'disc-tag' + (!DISC.tag ? ' on' : ''), type: 'button', text: 'Alles', onclick: () => { DISC.tag = ''; load(); } }),
+      ...DISC.tags.map(tg => h('button', { class: 'disc-tag' + (DISC.tag === tg ? ' on' : ''), type: 'button', text: tg, onclick: () => { DISC.tag = DISC.tag === tg ? '' : tg; load(); } }))] : []));
+    grid.replaceChildren(...(DISC.items === null ? [h('p', { class: 'hint', text: 'Laden…' })]
+      : DISC.items.length ? DISC.items.map(card)
+      : [h('p', { class: 'hint disc-empty', text: DISC.err || (DISC.q || DISC.tag ? 'Niets gevonden. Probeer een ander woord of een andere tag.' : 'Er staan nog geen servers bij Servers zoeken. Zet jouw server erbij via Serverinstellingen → Zoeken & adverteren.') })]));
+  };
+  openDialog(h('div', { class: 'disc-head' }, h('span', { class: 'disc-ic', html: I.compass }), h('span', { class: 'item-text' }, h('h3', { text: 'Servers zoeken' }), h('small', { text: 'Vind een server die bij je past.' }))),
+    q, tagsEl, grid,
+    h('p', { class: 'hint disc-foot', text: 'Eigen server erbij zetten? Ga naar Serverinstellingen → Zoeken & adverteren. Een moderator van Infinitum keurt hem eerst goed.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
+  dlg.classList.add('wide', 'disc');
+  paint(); load();
+  if (!IS_MOBILE) q.focus();
+}
+
+/* --- Serverinstellingen: Zoeken & adverteren --- */
+const SLST = {};   // sid -> { data, requests, loading }
+async function slLoad(sid, force) {
+  const c = SLST[sid] || (SLST[sid] = {});
+  if (c.loading || (c.data && !force)) return c;
+  c.loading = true;
+  try { const r = await srvApi('srv-listing', { sid, action: 'get' }); c.data = r.data; c.requests = r.requests || 0; c.err = ''; }
+  catch (e) { c.err = srvErr(e); }
+  c.loading = false;
+  if (ssView?.sid === sid) renderSS();
+  return c;
+}
+const SL_STATUS = {
+  pending: ['wait', 'Wacht op goedkeuring door een moderator van Infinitum.'],
+  approved: ['ok', 'Je server staat bij Servers zoeken.'],
+  rejected: ['bad', 'Niet goedgekeurd'],
+  hidden: ['bad', 'Verborgen door een moderator']
+};
+function ssListing(s) {
+  const c = SLST[s.id];
+  if (!c?.data) { slLoad(s.id); return h('p', { class: 'hint', text: c?.err || 'Laden…' }); }
+  const d = c.data;
+  const st = ssDraft('listing', () => ({ on: !!d.on, desc: d.desc || '', tags: [...(d.tags || [])], joinMode: d.joinMode || 'open' }));
+  const desc = h('textarea', { class: 'inp sl-desc', maxlength: 300, rows: 4, placeholder: 'Waar gaat je server over? Voor wie is hij?', oninput: () => { st.desc = desc.value; cnt.textContent = desc.value.length + '/300'; } });
+  desc.value = st.desc;
+  const cnt = h('small', { class: 'hint sl-cnt', text: st.desc.length + '/300' });
+  const tagIn = h('input', { class: 'inp sl-tagin', maxlength: 20, placeholder: st.tags.length >= 5 ? 'Hooguit 5 tags' : 'Tag toevoegen, bijv. gaming', disabled: st.tags.length >= 5 });
+  const addTag = () => {
+    const v = tagIn.value.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!v) return;
+    if (!/^[a-z0-9à-ÿ][a-z0-9à-ÿ \-]{0,18}[a-z0-9à-ÿ]$/.test(v)) { toast('Een tag is 2 tot 20 tekens (letters, cijfers, spatie of -).'); return; }
+    if (!st.tags.includes(v) && st.tags.length < 5) st.tags.push(v);
+    renderSS(); dlg.querySelector('.sl-tagin')?.focus();
+  };
+  tagIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } });
+  const mode = (k, t, sub) => h('button', { class: 'cc-kind' + (st.joinMode === k ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(st.joinMode === k), onclick: () => { st.joinMode = k; renderSS(); } },
+    h('span', { class: 'ch-ic', html: k === 'open' ? I.userPlus : I.lock }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: sub })), h('i', { class: 'cc-radio' }));
+  ssView.bar = { key: 'listing', save: async () => {
+    try {
+      const r = await srvApi('srv-listing', { sid: s.id, action: 'save', data: { on: st.on, desc: st.desc.trim(), tags: st.tags, joinMode: st.joinMode } });
+      c.data = r.data; c.requests = r.requests ?? c.requests;
+      st.desc = st.desc.trim();
+      toast(r.data.on && r.data.status === 'pending' ? 'Opgeslagen. Een moderator kijkt er zo snel mogelijk naar.' : 'Opgeslagen.');
+      return true;
+    } catch (e) { toast(srvErr(e)); return false; }
+  } };
+  const stat = d.on || d.status === 'hidden' ? SL_STATUS[d.status] : null;
+  return h('div', { class: 'sl' },
+    h('p', { class: 'hint', text: 'Niet verplicht. Zet je server bij Servers zoeken, zodat mensen hem kunnen vinden via het plusje onder hun servers.' }),
+    stat ? h('div', { class: 'sl-status ' + stat[0] }, h('b', { text: stat[1] + (d.reason && (d.status === 'rejected' || d.status === 'hidden') ? ': ' + d.reason : (d.status === 'rejected' || d.status === 'hidden') ? '.' : '') }),
+      d.status === 'rejected' ? h('small', { text: 'Pas de beschrijving of tags aan en sla op om het opnieuw te vragen.' }) : null) : null,
+    tgl('Laat mijn server zien bij Servers zoeken', 'Na het aanzetten keurt een moderator van Infinitum je server eerst goed. Pas je later de beschrijving of tags aan, dan kijkt die er opnieuw naar.', st.on, (on) => { st.on = on; }),
+    h('span', { class: 'set-lbl', text: 'Beschrijving' }), desc, cnt,
+    h('span', { class: 'set-lbl', text: 'Tags (hooguit 5)' }),
+    h('div', { class: 'sl-tags' }, st.tags.map(tg => h('span', { class: 'disc-tag on' }, tg, h('button', { class: 'sl-tagx', type: 'button', 'aria-label': 'Tag ' + tg + ' weghalen', html: I.x, onclick: () => { st.tags = st.tags.filter(x => x !== tg); renderSS(); } }))), tagIn,
+      h('button', { class: 'ghost sm', type: 'button', text: 'Toevoegen', disabled: st.tags.length >= 5, onclick: addTag })),
+    h('span', { class: 'set-lbl', text: 'Hoe worden mensen lid?' }),
+    h('div', { class: 'cc-kinds', role: 'radiogroup' }, mode('open', 'Direct lid worden', 'Iedereen die je server vindt, kan meteen lid worden.'), mode('request', 'Aanvragen', 'Mensen vragen het aan; jij keurt goed bij Aanvragen.')),
+    h('small', { class: 'hint', text: 'Dit geldt voor Servers zoeken. Een uitnodiging van een lid werkt altijd.' }));
+}
+
+/* --- Serverinstellingen: Aanvragen --- */
+const SREQ = {};   // sid -> { items, err }
+async function reqLoad(sid) {
+  try { const r = await srvApi('srv-requests', { sid, action: 'list' }); SREQ[sid] = { items: r.items || [] }; }
+  catch (e) { SREQ[sid] = { items: [], err: srvErr(e) }; }
+  if (ssView?.sid === sid) renderSS();
+}
+function ssRequests(s) {
+  const c = SREQ[s.id];
+  if (!c) { SREQ[s.id] = { loading: true }; reqLoad(s.id); }
+  if (!c?.items) return h('p', { class: 'hint', text: 'Laden…' });
+  const answer = async (q, action, btn) => {
+    btn.disabled = true;
+    try { const r = await srvApi('srv-requests', { sid: s.id, action, id: q.id }); SREQ[s.id] = { items: r.items || [] }; toast(action === 'accept' ? q.name + ' zit nu in de server.' : 'Aanvraag geweigerd.'); }
+    catch (e) { toast(srvErr(e)); }
+    renderSS();
+  };
+  return h('div', {},
+    h('p', { class: 'hint', text: 'Hier zie je wie via Servers zoeken lid wil worden (als je server op “Aanvragen” staat).' }),
+    c.err ? h('p', { class: 'err', text: c.err }) : null,
+    c.items.length ? h('div', { class: 'ss-list' }, c.items.map(q => h('div', { class: 'ss-item' },
+      avatar(q.uid, q.name, 36, true),
+      h('span', { class: 'item-text' }, h('b', { text: q.name }), h('small', { text: q.at ? 'vroeg het ' + new Date(q.at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' aan' : '' })),
+      h('button', { class: 'glow sm', type: 'button', text: 'Accepteren', onclick: (e) => answer(q, 'accept', e.currentTarget) }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Weigeren', onclick: (e) => answer(q, 'reject', e.currentTarget) }))))
+      : h('p', { class: 'hint ss-empty', text: 'Er zijn geen aanvragen.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Vernieuwen', onclick: () => { delete SREQ[s.id]; renderSS(); } })));
+}
+
+/* --- Admin → Servers: advertenties keuren --- */
+const SLA = { items: null, filter: 'pending', busy: false, err: '' };
+function buildListingAdmin() {
+  const box = h('div', { class: 'adm-card sla' });
+  const load = async (action, sid, reason) => {
+    SLA.busy = true; paint();
+    try { const r = await srvApi('srv-listing-admin', action === 'list' ? { action } : { action, sid, reason }); SLA.items = r.items || []; SLA.err = ''; }
+    catch (e) { SLA.err = srvErr(e); if (!SLA.items) SLA.items = []; }
+    SLA.busy = false; paint();
+  };
+  const ask = (it, action) => {
+    const reason = prompt(action === 'reject' ? `Waarom wordt “${it.name}” niet goedgekeurd? (de eigenaar ziet dit)` : `Waarom wordt “${it.name}” verborgen? (de eigenaar ziet dit)`, '');
+    if (reason === null) return;
+    load(action, it.sid, reason.trim());
+  };
+  const tabs = [['pending', 'Wachtend'], ['approved', 'Goedgekeurd'], ['rejected', 'Afgewezen'], ['hidden', 'Verborgen']];
+  const paint = () => {
+    const list = (SLA.items || []).filter(x => x.status === SLA.filter);
+    const n = (k) => (SLA.items || []).filter(x => x.status === k).length;
+    box.classList.toggle('busy', SLA.busy);
+    box.replaceChildren(
+      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.compass }), h('span', { class: 'item-text' }, h('b', { text: 'Servers zoeken: advertenties' }), h('small', { text: 'Keur goed welke servers bij Servers zoeken staan. De eigenaar krijgt een melding.' }))),
+      h('div', { class: 'sla-tabs' }, tabs.map(([k, t]) => h('button', { class: 'disc-tag' + (SLA.filter === k ? ' on' : ''), type: 'button', text: t + (SLA.items ? ' (' + n(k) + ')' : ''), onclick: () => { SLA.filter = k; paint(); } }))),
+      SLA.err ? h('p', { class: 'err', text: SLA.err }) : null,
+      h('div', { class: 'fla-list' }, SLA.items === null ? h('p', { class: 'hint', text: 'Laden…' }) : list.length ? list.map(it => h('div', { class: 'fla-row sla-row' },
+        srvAvatar({ name: it.name, icon: it.icon }, 40),
+        h('div', { class: 'fla-main' }, h('b', { text: it.name }),
+          h('small', { text: `van @${it.ownerName} · ${it.members} ${it.members === 1 ? 'lid' : 'leden'} · ${it.joinMode === 'request' ? 'op aanvraag' : 'direct lid worden'}` + (it.reason ? ' · reden: ' + it.reason : '') }),
+          h('p', { class: 'sla-desc', text: it.desc }),
+          it.tags.length ? h('div', { class: 'disc-ctags' }, it.tags.map(tg => h('span', { class: 'disc-tag', text: tg }))) : null),
+        h('div', { class: 'fla-acts' },
+          it.status !== 'approved' ? h('button', { class: 'glow sm', type: 'button', disabled: SLA.busy, text: 'Goedkeuren', onclick: () => load('approve', it.sid) }) : null,
+          it.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', disabled: SLA.busy, text: 'Afwijzen', onclick: () => ask(it, 'reject') }) : null,
+          it.status === 'approved' ? h('button', { class: 'ghost sm danger', type: 'button', disabled: SLA.busy, text: 'Verbergen', onclick: () => ask(it, 'hide') }) : null)))
+        : h('p', { class: 'hint', text: SLA.filter === 'pending' ? 'Er wacht niets op goedkeuring.' : 'Niets in deze lijst.' })));
+  };
+  paint(); load('list');
+  return box;
+}
+
+/* --- Events --- */
+const EVT = {};   // sid -> { items, canManage, at, loading }
+const canEvents = (s) => hasPerm(s, 'manageEvents') || hasPerm(s, 'manageServer');
+async function evLoad(sid, force) {
+  if (!spaSrv() || !sid) return;
+  const c = EVT[sid] || (EVT[sid] = { items: [], at: 0 });
+  if (c.loading || (!force && Date.now() - c.at < 55000)) return;
+  c.loading = true;
+  try { const r = await srvApi('srv-event', { sid, action: 'list' }); const was = JSON.stringify(c.items); c.items = r.items || []; c.canManage = !!r.canManage; c.at = Date.now(); if (was !== JSON.stringify(c.items)) evChanged(sid); }
+  catch { c.at = Date.now(); }
+  c.loading = false;
+}
+function evChanged(sid) { if (S.tab === 'servers' && S.activeServer === sid) scheduleSidebar(); if (EVD.open && EVD.sid === sid) EVD.paint?.(); }
+setInterval(() => { if (S.me && S.tab === 'servers' && S.activeServer && document.visibilityState === 'visible') evLoad(S.activeServer); }, 60000);
+const evList = (sid) => (EVT[sid]?.items || []).filter(e => (e.end || e.start + 2 * 3600e3) > Date.now());
+const evLive = (e) => e.start <= Date.now();
+function evWhen(e, long) {
+  if (evLive(e)) return 'Nu bezig' + (e.end ? ' · tot ' + new Date(e.end).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '');
+  const d = new Date(e.start), now = new Date(), tm = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), diff = Math.round((day - today) / 864e5);
+  const dd = diff === 0 ? 'Vandaag' : diff === 1 ? 'Morgen' : d.toLocaleDateString('nl-NL', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
+  const mins = Math.round((e.start - Date.now()) / 60000);
+  return dd + ' ' + tm + (mins < 60 ? ' · over ' + Math.max(1, mins) + ' min' : '');
+}
+// event in dit kanaal (bezig of nog niet begonnen): voor het icoontje in de kanalenlijst
+const evForChan = (sid, cid) => evList(sid).filter(e => e.chan === cid).sort((a, b) => a.start - b.start)[0] || null;
+async function evAct(s, body, okMsg) {
+  try { const r = await srvApi('srv-event', { sid: s.id, ...body }); const c = EVT[s.id] || (EVT[s.id] = {}); c.items = r.items || []; c.canManage = !!r.canManage; c.at = Date.now(); evChanged(s.id); if (okMsg) toast(okMsg); return true; }
+  catch (e) { toast(srvErr(e)); return false; }
+}
+const evGoing = (s, e) => evAct(s, { action: e.me ? 'leave' : 'join', id: e.id }, e.me ? 'Je doet niet meer mee.' : 'Je doet mee! Je krijgt een melding als het begint.');
+// de rij "Events" en de vastgepinde events bovenaan de kanalenlijst
+function evSide(s) {
+  if (!spaSrv()) return null;
+  evLoad(s.id);
+  const list = evList(s.id), live = list.filter(evLive).length, can = canEvents(s);
+  if (!list.length && !can) return null;
+  const row = h('button', { class: 'item ev-row', type: 'button', onclick: () => openEvents(s) },
+    h('span', { class: 'ch-ic', html: I.calendar }), h('span', { class: 'item-text' }, h('b', { text: 'Events' })),
+    live ? h('span', { class: 'ev-live', text: live + ' bezig' }) : list.length ? h('span', { class: 'ev-n', text: String(list.length) }) : null);
+  ctxOn(row, (x, y) => openCtx(x, y, [{ icon: I.calendar, label: 'Alle events', run: () => openEvents(s) }, can ? { icon: I.plus, label: 'Event maken', run: () => openEventForm(s, null) } : null]));
+  const pins = list.filter(e => e.pinned).slice(0, 3).map(e => {
+    const ch = e.chan ? chanList(s).find(c => c.id === e.chan) : null;
+    const card = h('div', { class: 'ev-pin' + (evLive(e) ? ' live' : ''), role: 'button', tabindex: 0, onclick: () => openEvents(s, e.id), onkeydown: (k) => { if (k.target === card && (k.key === 'Enter' || k.key === ' ')) { k.preventDefault(); openEvents(s, e.id); } } },
+      h('small', { class: 'ev-when' }, evLive(e) ? h('i', { class: 'ev-dot' }) : h('span', { class: 'ev-ic', html: I.calendar }), h('span', { text: evWhen(e) })),
+      h('b', { class: 'ev-title', text: e.title }),
+      ch ? h('small', { class: 'ev-ch' }, h('span', { class: 'ev-ic', html: chIcon(ch) }), h('span', { text: ch.name })) : null,
+      h('div', { class: 'ev-pin-f' }, h('small', { text: e.going + (e.going === 1 ? ' doet mee' : ' doen mee') }),
+        h('button', { class: (e.me ? 'ghost' : 'glow') + ' sm', type: 'button', text: e.me ? 'Je doet mee ✓' : 'Ik doe mee', onclick: (k) => { k.stopPropagation(); evGoing(s, e); } })));
+    ctxOn(card, (x, y) => openCtx(x, y, evMenu(s, e)));
+    return card;
+  });
+  return h('div', { class: 'ev-side' }, row, pins);
+}
+function evMenu(s, e) {
+  const can = canEvents(s), ch = e.chan ? chanList(s).find(c => c.id === e.chan) : null;
+  return [
+    { icon: e.me ? I.x : I.check, label: e.me ? 'Niet meer meedoen' : 'Ik doe mee', accent: !e.me, run: () => evGoing(s, e) },
+    ch && ch.type !== 'voice' ? { icon: chIcon(ch), label: 'Naar #' + ch.name, run: () => { S.activeChannel = ch.id; renderSidebar(); showMain(); } } : null,
+    can ? { sep: true } : null,
+    can ? { icon: I.pencil, label: 'Event bewerken', run: () => openEventForm(s, e) } : null,
+    can ? { icon: I.pin, label: e.pinned ? 'Losmaken' : 'Vastpinnen bovenaan', run: () => evAct(s, { action: 'pin', id: e.id, on: !e.pinned }, e.pinned ? 'Losgemaakt.' : 'Vastgepind bovenaan de kanalenlijst.') } : null,
+    can ? { icon: I.trash, label: 'Event afgelasten', danger: true, run: () => evCancel(s, e) } : null
+  ];
+}
+async function evCancel(s, e) {
+  if (!confirm(`Event “${e.title}” afgelasten? Wie meedoet krijgt een melding.`)) return;
+  await evAct(s, { action: 'cancel', id: e.id }, 'Event afgelast.');
+}
+// het venster met alle events van de server
+const EVD = { open: false, sid: '', paint: null };
+function openEvents(s, focusId) {
+  evLoad(s.id, true);
+  const box = h('div', { class: 'ev-list' });
+  EVD.open = true; EVD.sid = s.id;
+  EVD.paint = () => {
+    if (!box.isConnected) { EVD.open = false; return; }
+    const sv = serverInfo(s.id) || s, list = evList(s.id), can = canEvents(sv);
+    box.replaceChildren(...(list.length ? list.map(e => {
+      const ch = e.chan ? chanList(sv).find(c => c.id === e.chan) : null;
+      return h('div', { class: 'ev-item' + (evLive(e) ? ' live' : '') + (e.id === focusId ? ' focus' : ''), 'data-ev': e.id },
+        h('div', { class: 'ev-item-h' }, h('small', { class: 'ev-when', text: evWhen(e, true) }), e.pinned ? h('span', { class: 'ev-pinned', html: I.pin, title: 'Vastgepind' }) : null,
+          can ? h('button', { class: 'icon-btn', type: 'button', html: I.more, 'aria-label': 'Meer', onclick: (k) => { const r = zsrect(k.currentTarget); openCtx(r.left, r.bottom + 4, evMenu(sv, e)); } }) : null),
+        h('b', { class: 'ev-title', text: e.title }),
+        e.desc ? h('p', { class: 'ev-desc', text: e.desc }) : null,
+        h('div', { class: 'ev-meta' },
+          ch ? h('button', { class: 'link-btn ev-chlink', type: 'button', onclick: () => { closeSub(); if (ch.type !== 'voice') { S.activeServer = sv.id; S.activeChannel = ch.id; renderSidebar(); showMain(); } } }, h('span', { class: 'ev-ic', html: chIcon(ch) }), h('span', { text: ch.name })) : null,
+          h('small', { text: 'door @' + (e.creatorName || 'iemand') + ' · ' + e.going + (e.going === 1 ? ' doet mee' : ' doen mee') })),
+        h('div', { class: 'ev-acts' }, h('button', { class: (e.me ? 'ghost' : 'glow') + ' sm', type: 'button', text: e.me ? 'Je doet mee ✓ (afmelden)' : 'Ik doe mee', onclick: () => evGoing(sv, e) })));
+    }) : [h('p', { class: 'hint', text: can ? 'Er zijn nog geen events gepland. Maak er een!' : 'Er zijn nog geen events gepland.' })]));
+    if (focusId) { box.querySelector('.ev-item.focus')?.scrollIntoView({ block: 'nearest' }); focusId = null; }
+  };
+  openSub(h('div', { class: 'disc-head' }, h('span', { class: 'disc-ic', html: I.calendar }), h('span', { class: 'item-text' }, h('h3', { text: 'Events' }), h('small', { text: s.name }))),
+    box,
+    h('div', { class: 'dlg-actions' }, canEvents(s) ? h('button', { class: 'glow', type: 'button', html: I.plus + '<span>Event maken</span>', onclick: () => openEventForm(s, null) }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Sluiten' })));
+  EVD.paint();
+}
+const EV_REMIND = [[0, 'Alleen als het begint'], [5, '5 minuten van tevoren'], [15, '15 minuten van tevoren'], [60, '1 uur van tevoren'], [1440, '1 dag van tevoren']];
+const dtLocal = (ms) => { if (!ms) return ''; const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+function openEventForm(s, ev) {
+  if (!canEvents(s)) return;
+  const sv = serverInfo(s.id) || s;
+  const def = new Date(Date.now() + 3600e3); def.setMinutes(0, 0, 0);
+  const title = h('input', { class: 'inp', maxlength: 80, value: ev?.title || '', placeholder: 'Bijv. Spelavond' });
+  const desc = h('textarea', { class: 'inp', maxlength: 1000, rows: 3, placeholder: 'Wat gaan jullie doen? (niet verplicht)' }); desc.value = ev?.desc || '';
+  const start = h('input', { class: 'inp', type: 'datetime-local', value: dtLocal(ev?.start || def.getTime()) });
+  const end = h('input', { class: 'inp', type: 'datetime-local', value: dtLocal(ev?.end || 0) });
+  const chans = chanList(sv).filter(c => canView(sv, c));
+  const chan = h('select', { class: 'inp' }, h('option', { value: '', text: 'Geen kanaal' }), chans.map(c => h('option', { value: c.id, text: (c.type === 'voice' ? '🔊 ' : '# ') + c.name })));
+  chan.value = ev?.chan || '';
+  const remind = h('select', { class: 'inp' }, EV_REMIND.map(([v, t]) => h('option', { value: String(v), text: t })));
+  remind.value = String(ev ? ev.remind : 15);
+  let pinned = ev ? !!ev.pinned : false;
+  const fromList = EVD.open && EVD.sid === sv.id;   // na opslaan of annuleren terug naar de lijst met events
+  const err = h('p', { class: 'err' });
+  const go = async (e) => {
+    const t = title.value.trim(), st = start.value ? new Date(start.value).getTime() : 0, en = end.value ? new Date(end.value).getTime() : 0;
+    if (!t) { err.textContent = 'Geef het event een titel.'; title.focus(); return; }
+    if (!st) { err.textContent = 'Kies wanneer het event begint.'; return; }
+    if (en && en <= st) { err.textContent = 'Het einde moet na het begin liggen.'; return; }
+    const b = e.currentTarget; b.disabled = true;
+    const ok = await evAct(sv, { action: ev ? 'update' : 'create', id: ev?.id, data: { title: t, desc: desc.value.trim(), start: st, end: en, chan: chan.value, remind: +remind.value, pinned } }, ev ? 'Event opgeslagen.' : 'Event gemaakt.');
+    b.disabled = false;
+    if (ok) { if (fromList) openEvents(sv); else closeSub(); }
+  };
+  openSub(h('h3', { text: ev ? 'Event bewerken' : 'Event maken' }), h('p', { class: 'sub', text: sv.name }),
+    h('span', { class: 'set-lbl', text: 'Titel' }), title,
+    h('span', { class: 'set-lbl', text: 'Beschrijving' }), desc,
+    h('div', { class: 'ev-dates' }, h('label', {}, h('span', { class: 'set-lbl', text: 'Begint' }), start), h('label', {}, h('span', { class: 'set-lbl', text: 'Eindigt (niet verplicht)' }), end)),
+    h('span', { class: 'set-lbl', text: 'Waar?' }), chan,
+    h('span', { class: 'set-lbl', text: 'Melding voor wie meedoet' }), remind,
+    h('small', { class: 'hint', text: 'Als het begint krijgt iedereen die meedoet altijd een melding.' }),
+    tgl('Vastpinnen bovenaan de kanalenlijst', 'Iedereen ziet het event dan als kaartje boven de kanalen (hooguit 3).', pinned, (on) => { pinned = on; }),
+    err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: () => fromList ? openEvents(sv) : closeSub(), text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: ev ? 'Opslaan' : 'Event maken' })));
+  if (!IS_MOBILE) title.focus();
+}
+// een servermelding (event, aanvraag, advertentie) aanklikken
+function srvNoteOpen(n, tries = 0) {
+  const sid = String(n.open || '').split(':')[1];
+  if (!sid) { goPage('inbox'); return; }
+  if (!serverInfo(sid)) { if (tries < 15) setTimeout(() => srvNoteOpen(n, tries + 1), 300); else toast('Je zit niet (meer) in deze server.'); return; }
+  applyOpen(n.open);
+  if (n.type === 'srv_join_req') setTimeout(() => openServerSettings('requests', null, sid), 50);
+  else if (n.type === 'srv_listing') setTimeout(() => openServerSettings('listing', null, sid), 50);
+  else if (n.type === 'srv_event') evLoad(sid, true);
 }
 
 /* =====================  pb210: servers zoals Discord  =====================
@@ -3548,6 +3919,8 @@ function srvMenuItems(s) {
     anyManage(s) ? { icon: I.gear, label: 'Serverinstellingen', run: () => openServerSettings(null, null, s.id) } : null,
     mng ? { icon: I.plus, label: 'Kanaal maken', run: () => openCreateChannel(s, '') } : null,
     mng && BACKEND === 'pocketbase' ? { icon: I.folder, label: 'Categorie maken', run: () => openCatDialog(s, null) } : null,
+    spaSrv() && canEvents(s) ? { icon: I.calendar, label: 'Event maken', run: () => openEventForm(s, null) } : null,
+    spaSrv() ? { icon: I.calendar, label: 'Events', run: () => openEvents(s) } : null,
     { sep: true },
     { icon: I.copy, label: 'Server-ID kopiëren', run: () => copyText(s.id) },
     { sep: true },
@@ -3618,12 +3991,12 @@ function openCatDialog(s, cat) {
     if (!cat && list.length >= 50) { err.textContent = 'Een server heeft hooguit 50 categorieën.'; return; }
     const id = cat?.id || 'c' + Math.random().toString(36).slice(2, 10);
     const pos = cat ? cat.pos : (list.length ? Math.max(...list.map(c => c.pos)) + 1 : 0);
-    if (await upd(cur, { [`cats.${id}`]: { name, pos } }, cat ? 'Categorie opgeslagen.' : 'Categorie gemaakt.')) closeDialog();
+    if (await upd(cur, { [`cats.${id}`]: { name, pos } }, cat ? 'Categorie opgeslagen.' : 'Categorie gemaakt.')) closeSub();
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  openDialog(h('h3', { text: cat ? 'Categorie bewerken' : 'Categorie maken' }),
+  openSub(h('h3', { text: cat ? 'Categorie bewerken' : 'Categorie maken' }),
     h('p', { class: 'sub', text: 'Met categorieën zet je kanalen bij elkaar, zoals “Algemeen” of “Spraak”. Je kunt ze in- en uitklappen. Ze zijn niet verplicht.' }),
-    inp, err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: cat ? 'Opslaan' : 'Categorie maken' })));
+    inp, err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: cat ? 'Opslaan' : 'Categorie maken' })));
   inp.focus();
 }
 async function deleteCat(s, cat) {
@@ -3636,16 +4009,16 @@ async function deleteCat(s, cat) {
 function openMoveChan(s, ch) {
   const cur = serverInfo(s.id) || s, now = chanParent(cur, ch);
   const pick = (to) => {
-    closeDialog();
+    closeSub();
     if (to === now) return;
     const groups = chanTree(cur).map(g => ({ cat: g.cat, chans: g.chans.filter(c => c.id !== ch.id) }));
     groups.find(g => (g.cat ? g.cat.id : '') === to)?.chans.push(ch);
     saveTree(cur, groups);
   };
-  openDialog(h('h3', { text: 'Kanaal verplaatsen' }), h('p', { class: 'sub', text: '#' + ch.name + ' naar:' }),
+  openSub(h('h3', { text: 'Kanaal verplaatsen' }), h('p', { class: 'sub', text: '#' + ch.name + ' naar:' }),
     h('div', { class: 'mv-list' }, [{ id: '', name: 'Geen categorie (bovenaan)' }, ...catList(cur)].map(c => h('button', { class: 'item' + (c.id === now ? ' active' : ''), type: 'button', onclick: () => pick(c.id) },
       h('span', { class: 'ch-ic', html: c.id ? I.folder : I.hash }), h('span', { class: 'item-text' }, h('b', { text: c.name })), c.id === now ? h('small', { text: 'nu' }) : null))),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' })));
 }
 // de hele volgorde opslaan: groups = [{ cat, chans }] (cat null = zonder categorie); alleen wat echt verandert gaat naar de server
 async function saveTree(s, groups) {
@@ -3734,7 +4107,7 @@ function openCreateChannel(s, parent) {
     const body = { name: nm, type: kind, pos, ...(kind === 'voice' ? { userLimit: 8 } : {}), ...(kind === 'announce' ? { showAuthor: true } : {}), ...(acl ? { acl } : {}), ...(par ? { parent: par } : {}), createdAt: serverTimestamp() };
     try {
       const ref = await addDoc(collection(db, 'servers', sv.id, 'channels'), body);
-      closeDialog(); toast('Kanaal #' + nm + ' gemaakt.');
+      closeSub(); toast('Kanaal #' + nm + ' gemaakt.');
       if (par && CATCOL.has(catKey(sv.id, par))) toggleCat(sv.id, par, false);
       // pas als het nieuwe kanaal binnen is (hooguit 3 s wachten): privé = meteen kiezen wie hem mag zien, anders er meteen heen
       const then = (n = 0) => {
@@ -3749,12 +4122,12 @@ function openCreateChannel(s, parent) {
   };
   name.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   const catName = parent ? catList(cur()).find(c => c.id === parent)?.name : '';
-  openDialog(h('h3', { text: 'Kanaal maken' }), h('p', { class: 'sub', text: catName ? 'in ' + catName : s.name }),
+  openSub(h('h3', { text: 'Kanaal maken' }), h('p', { class: 'sub', text: catName ? 'in ' + catName : s.name }),
     h('span', { class: 'set-lbl', text: 'Soort kanaal' }), kinds,
     h('span', { class: 'set-lbl', text: 'Kanaalnaam' }), h('div', { class: 'cc-name' }, h('span', { class: 'ch-ic', html: I.hash }), name),
     catSel ? [h('span', { class: 'set-lbl', text: 'Categorie' }), catSel] : null,
     tgl('Privékanaal', 'Alleen geselecteerde rollen en leden (en beheerders) zien dit kanaal. Na het maken kies je wie.', false, (on) => { priv = on; }),
-    err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Kanaal maken' })));
+    err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeSub, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Kanaal maken' })));
   name.focus();
 }
 
@@ -4278,7 +4651,10 @@ function openServerSettings(tab, sub, sid = S.activeServer) {
 }
 const ssTabs = (s) => [
   hasPerm(s, 'manageServer') && ['overview', 'Overzicht', I.gear], hasPerm(s, 'manageRoles') && ['roles', 'Rollen', I.shield],
-  hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden', I.users]
+  hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden', I.users],
+  // pb211: zoeken & adverteren en aanvragen (alleen met PocketBase, niet bij de officiële server)
+  spaSrv() && !s.official && hasPerm(s, 'manageServer') && ['listing', 'Zoeken & adverteren', I.compass],
+  spaSrv() && !s.official && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', 'Aanvragen' + (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : ''), I.userPlus]
 ].filter(Boolean);
 // concept (draft) van wat je aan het wijzigen bent: `base` is hoe het was, zodat we zien of er iets veranderd is
 const ssSnap = (d) => JSON.stringify(d, (k, v) => (k === 'key' || k === 'base' || k === 'pend') ? undefined : v);
@@ -4314,7 +4690,7 @@ function renderSS() {
   if (chanMode && !ch) { ssView.sub = null; ssView.draft = null; renderSS(); return; }   // het kanaal is intussen verwijderd
   ssView.bar = null;   // een editor zet hier { key, save, reset } als er iets op te slaan valt
   const body = sub ? (sub.kind === 'chan' ? ssChannelEditor(s, sub.id) : sub.kind === 'role' ? ssRoleEditor(s, sub.id) : ssMemberRoles(s, sub.id))
-    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers }[ssView.tab](s);
+    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests }[ssView.tab](s);
   const old = dlg.querySelector('.ssf-main'), scroll = old ? old.scrollTop : 0;
   const viewKey = ssView.tab + '|' + (sub ? sub.kind + ':' + sub.id + ':' + ssView.ctab : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
   const navBtn = (label, icon, on, run, danger) => h('button', { class: 'ssf-tab' + (on ? ' on' : '') + (danger ? ' danger' : ''), type: 'button', 'aria-current': on ? 'page' : null, onclick: () => ssGo(run) },
@@ -7692,6 +8068,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
+        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
@@ -7765,8 +8142,8 @@ function inboxRender() {
     const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -11277,6 +11654,7 @@ function siaDelete(m) {
 }
 function buildServersAdmin() {
   const box = h('div', { class: 'adm-cards sia' });
+  const lsa = spaSrv() ? buildListingAdmin() : null;   // pb211: advertenties voor Servers zoeken keuren
   let qT = 0;
   const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op servernaam of maker…', value: SIA.q, 'aria-label': 'Zoek servers' });
   qIn.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { SIA.q = qIn.value.trim(); siaLoad(); }, 350); });
@@ -11375,7 +11753,7 @@ function buildServersAdmin() {
     const list = SIA.list;
     const rows = !list ? [h('p', { class: 'hint', text: SIA.err || 'Laden…' })]
       : list.length ? list.map(srvRow) : [h('p', { class: 'hint', text: SIA.q ? 'Geen servers gevonden.' : 'Er zijn nog geen servers.' })];
-    box.replaceChildren(card(SIA_ICON, 'Alle servers' + (list ? ' — ' + list.length : ''), 'Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd.',
+    box.replaceChildren(lsa || '', card(SIA_ICON, 'Alle servers' + (list ? ' — ' + list.length : ''), 'Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd.',
       qIn, h('div', { class: 'fla-list' }, ...rows)));
   };
   SIA.paint = () => { const f = document.activeElement === qIn; paint(); if (f) qIn.focus(); };
