@@ -363,7 +363,7 @@ function watch(name, q, next) {
 }
 
 function fbErr(e) {
-  if (e?.pb) return e.message;   // PocketBase: de server geeft zelf een Nederlandse uitleg
+  if (e?.pb) { if (SRV_GONE_RE.test(e.message || '')) refreshServers(true); return e.message; }   // PocketBase: de server geeft zelf een Nederlandse uitleg (pb215: eruit gezet? lijst bijwerken)
   const c = e?.code || '';
   if (c.includes('permission-denied')) return 'Firestore weigerde dit verzoek (permission-denied). Probeer het zo nog eens. Blijft dit gebeuren, controleer dan of de nieuwste firestore.rules zijn gepubliceerd.';
   if (c.includes('not-found')) return 'Je Firestore-database bestaat nog niet (not-found). Maak hem aan in de Firebase Console: Build → Firestore Database → Database maken.';
@@ -710,6 +710,34 @@ async function startSession(user) {
 }
 
 /* =====================  realtime  ===================== */
+// pb215: wie uit een server wordt gezet of verbannen, krijgt daar geen live-update meer van (je mag de server dan niet meer zien).
+// Daarom halen we de lijst dan zelf opnieuw op, zodat de server meteen uit je lijst verdwijnt.
+const SRV_GONE_RE = /uit de server gezet|uit deze server gezet|verbannen uit deze server|verbannen uit de server|Je zit niet in deze server/i;
+let srvRefreshT = 0;
+function watchServers(uid, after) {
+  S.unsub.servers = watch('servers', query(collection(db, 'servers'), where('members', 'array-contains', uid)), snap => {
+    READY.servers = true;
+    S.servers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    ensureOfficial(); syncChannels(); syncSrvUnread();
+    if (!INS.asked && spaPb() && S.servers.some(s => s.ownerId === uid)) { INS.asked = true; setTimeout(inspBootCheck, 4000); }   // pb178
+    if (S.activeServer && !serverInfo(S.activeServer)) {
+      S.activeServer = null; S.activeChannel = null; syncChannels();
+      if (S.tab === 'servers') showMain();
+    } else if (S.chat?.type === 'server') srvChanged();
+    ssView?.render(); scheduleSidebar(); scheduleWatch(); refreshInvites();
+    if (after) { const f = after; after = null; f(); }
+  });
+}
+function refreshServers(kicked) {
+  const uid = S.me?.uid; if (!uid || !S.unsub.servers) return;
+  const was = S.activeServer;
+  clearTimeout(srvRefreshT);
+  srvRefreshT = setTimeout(() => {
+    if (S.me?.uid !== uid) return;
+    try { S.unsub.servers(); } catch {}
+    watchServers(uid, () => { if (kicked && was && !serverInfo(was)) toast('Je zit niet meer in deze server.'); });
+  }, 150);
+}
 function startListeners() {
   const uid = S.me.uid;
   S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { READY.profile = true; S.profile = s.data() || null; PROF[uid] = S.profile; applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
@@ -757,17 +785,7 @@ function startListeners() {
     }
   });
 
-  S.unsub.servers = watch('servers', query(collection(db, 'servers'), where('members', 'array-contains', uid)), snap => {
-    READY.servers = true;
-    S.servers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    ensureOfficial(); syncChannels(); syncSrvUnread();
-    if (!INS.asked && spaPb() && S.servers.some(s => s.ownerId === uid)) { INS.asked = true; setTimeout(inspBootCheck, 4000); }   // pb178
-    if (S.activeServer && !serverInfo(S.activeServer)) {
-      S.activeServer = null; S.activeChannel = null; syncChannels();
-      if (S.tab === 'servers') showMain();
-    } else if (S.chat?.type === 'server') srvChanged();
-    ssView?.render(); scheduleSidebar(); scheduleWatch(); refreshInvites();
-  });
+  watchServers(uid);   // pb215: in een eigen functie, zodat de lijst opnieuw op te halen is
 
   // noodschakelaar: Firestore -> config -> features -> typingIndicators (true/false)
   S.unsub.config = onSnapshot(doc(db, 'config', 'features'), s => {
@@ -8400,7 +8418,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
-        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
+        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
