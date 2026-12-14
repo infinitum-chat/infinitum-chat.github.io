@@ -785,6 +785,7 @@ function startListeners() {
     if (s.exists()) Object.assign(PLANCFG, s.data());
     plansView?.render();
   }, () => {});
+  if (BACKEND === 'pocketbase') lockLoad();   // pb206: vergrendelde chats
   introCheck();   // v1.0: welkomstvideo (als je hem nog niet zag); werkt de eerste keer ook zonder inloggen
   // Sparks-schakelaar: config/sparks { modOnly } (standaard true = alleen moderators; false = iedereen)
   S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
@@ -865,7 +866,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
@@ -1023,7 +1024,7 @@ function fillSidebar(list, foot) {
   if (!friends.length) list.append(h('p', { class: 'hint', text: 'Nog geen vrienden. Voeg iemand toe via het tabblad Friends.' }));
   for (const f of friends) {
     const m = S.meta[f.id], pinned = pins.includes(f.id);
-    const preview = m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';
+    const preview = lockHidesPrev(f.id) ? 'Vergrendelde chat' : m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';   // pb206
     const item = h('button', {
       class: 'item' + (S.activeDm === f.id && S.tab === 'dms' ? ' active' : '') + (unreadOf(f.id) ? ' has-unread' : '') + (pinned ? ' pinned' : ''),
       onclick: () => { if (S.tab === 'dms' && S.activeDm === f.id && chatOpenNow()) { setView('main'); return; }   // pb132: zit je er al in: niet opnieuw laden
@@ -1059,6 +1060,7 @@ function showMain(pageView) {
 }
 function showMainView(pageView) {
   unsubChat();
+  lockTrack();   // pb206: chat verlaten = (na de gekozen tijd) weer op slot
   const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
   if (S.tab === 'admin' && BADGES.length && !isAdmin()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
@@ -1088,8 +1090,197 @@ function showMainView(pageView) {
     if (ch && canView(serverInfo(id), ch)) { TICKETS.close(); FORUM.close(); openChat('server', id); setView('main'); return; }
     S.activeChannel = null; renderEmpty('channel'); setView('list'); autoPickChannel(); return;
   }
+  if (type === 'dm' && id && dmInfo(id) && lockNeeds(id)) { renderChatLock(id); setView('main'); return; }   // pb206: vergrendelde chat: eerst de pincode
   if (id && (type === 'dm' ? dmInfo(id) : serverInfo(id))) { openChat(type, id); setView('main'); }
   else { renderEmpty(type); setView('list'); }
+}
+
+/* =====================  pb206: chats vergrendelen met een pincode  =====================
+   Je stelt één standaardpincode in (bij je account) en kunt een chat ook een eigen code geven. De server (POST /api/chat-lock) bewaart alleen
+   een PBKDF2-hash met zout; de app rekent en controleert zelf. Op een apparaat met Touch ID, Face ID, Windows Hello of vingerafdruk kun je die
+   gebruiken in plaats van de pincode (een WebAuthn-sleutel op dit apparaat, bewaard in localStorage). Vergrendel je een chat, dan krijgt de ander
+   een melding. Per chat kies je of het laatste bericht in de zijbalk en de tekst in meldingen verborgen worden. */
+const lockEmpty = () => ({ pin: null, keep: 'leave', chats: {} });
+const LOCK = { data: lockEmpty(), ready: false, open: new Map(), last: null, fails: 0, until: 0 };   // open: chat -> tot wanneer (ms) hij open blijft
+const LOCK_KEEP = [['leave', 'Tot je de chat verlaat'], ['5m', '5 minuten na het verlaten'], ['app', 'Tot je de app sluit']];
+const chatLocked = (id) => !!LOCK.data.chats?.[id];
+const lockHidesPrev = (id) => !!LOCK.data.chats?.[id]?.prev;
+const lockHidesNotif = (id) => !!LOCK.data.chats?.[id]?.notif;
+const lockNeeds = (id) => BACKEND === 'pocketbase' && chatLocked(id) && !((LOCK.open.get(id) || 0) > Date.now());
+const lockHex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const lockBytes = (hex) => new Uint8Array((hex.match(/../g) || []).map(x => parseInt(x, 16)));
+async function lockHash(code, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  return lockHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: lockBytes(salt), iterations: 150000 }, key, 256));
+}
+async function lockMake(code) { const s = lockHex(crypto.getRandomValues(new Uint8Array(16))); return { s, h: await lockHash(code, s) }; }
+const lockCheck = async (code, c) => !!c && (await lockHash(code, c.s)) === c.h;
+const lockCodeOf = (id) => LOCK.data.chats?.[id]?.own || LOCK.data.pin;
+async function lockLoad() {
+  try { const r = await pbCall('/api/chat-lock', { action: 'get' }); if (r?.data) LOCK.data = { ...lockEmpty(), ...r.data }; } catch {}
+  LOCK.ready = true;
+  scheduleSidebar();
+  if (S.tab === 'dms' && S.activeDm && lockNeeds(S.activeDm)) showMain();   // stond hij al open voordat we het wisten: nu alsnog op slot
+}
+// chat verlaten: afhankelijk van de keuze meteen dicht, na 5 minuten, of pas als je de app sluit
+function lockTrack() {
+  const cur = S.tab === 'dms' ? S.activeDm : null;
+  if (LOCK.last && LOCK.last !== cur && LOCK.open.has(LOCK.last)) {
+    const k = LOCK.data.keep || 'leave';
+    if (k === 'leave') LOCK.open.delete(LOCK.last); else if (k === '5m') LOCK.open.set(LOCK.last, Date.now() + 5 * 60000);
+  }
+  LOCK.last = cur;
+}
+async function lockSave(data) {
+  const r = await pbCall('/api/chat-lock', { action: 'save', data });
+  LOCK.data = { ...lockEmpty(), ...(r?.data || data) };
+  scheduleSidebar();
+}
+/* --- Touch ID / Face ID / Windows Hello / vingerafdruk (per apparaat) --- */
+const BIO_KEY = 'infinitum-lockbio';
+const bioName = () => /Mac/.test(navigator.platform) ? 'Touch ID' : /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Face ID of Touch ID' : /Win/.test(navigator.platform) ? 'Windows Hello' : /Android/.test(navigator.userAgent) ? 'je vingerafdruk' : 'Touch ID of vingerafdruk';
+let BIO_OK = null;
+async function lockBioAvail() {
+  if (BIO_OK !== null) return BIO_OK;
+  try { BIO_OK = !!window.PublicKeyCredential && !!window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { BIO_OK = false; }
+  return BIO_OK;
+}
+const bioMap = () => { try { return JSON.parse(localStorage.getItem(BIO_KEY) || '{}') || {}; } catch { return {}; } };
+const bioId = () => S.me ? bioMap()[S.me.uid] || '' : '';
+function bioStore(id) { const m = bioMap(); if (id) m[S.me.uid] = id; else delete m[S.me.uid]; try { localStorage.setItem(BIO_KEY, JSON.stringify(m)); } catch {} }
+async function bioSetup() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Infinitum' },
+    user: { id: new TextEncoder().encode(S.me.uid), name: S.profile?.username || 'infinitum', displayName: S.profile?.username || 'Infinitum' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+  bioStore(lockHex(cred.rawId));
+}
+async function bioCheck() {
+  const id = bioId(); if (!id) return false;
+  await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: lockBytes(id) }], userVerification: 'required', timeout: 60000 } });
+  return true;
+}
+const lockField = (ph) => h('input', { class: 'inp lock-pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '8', placeholder: ph, 'aria-label': ph });
+const lockPinOk = (v) => /^\d{4,8}$/.test(v);
+
+// het slot-scherm in plaats van de chat
+function renderChatLock(id) {
+  const i = dmInfo(id);
+  const inp = lockField('Pincode'), err = h('p', { class: 'lock-err', role: 'alert' });
+  const open = () => { LOCK.open.set(id, Infinity); LOCK.fails = 0; LOCK.last = id; showMain(); };
+  const go = async () => {
+    if (LOCK.until > Date.now()) { err.textContent = `Te vaak fout. Probeer het over ${Math.ceil((LOCK.until - Date.now()) / 1000)} seconden opnieuw.`; return; }
+    if (!inp.value) { inp.focus(); return; }
+    if (await lockCheck(inp.value, lockCodeOf(id))) return open();
+    inp.value = ''; LOCK.fails++;
+    if (LOCK.fails >= 5) { LOCK.until = Date.now() + 30000; LOCK.fails = 0; err.textContent = 'Te vaak fout. Wacht 30 seconden.'; }
+    else err.textContent = 'Verkeerde pincode.';
+    inp.focus();
+  };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  const bioBtn = h('button', { class: 'ghost', type: 'button', hidden: true, html: I.lock, onclick: async () => { try { if (await bioCheck()) open(); } catch { err.textContent = 'Niet gelukt. Gebruik je pincode.'; } } });
+  bioBtn.append(' Gebruik ' + bioName());
+  if (bioId()) lockBioAvail().then(ok => { if (!ok) return; bioBtn.hidden = false; if (!LOCK.bioTried?.has(id)) { (LOCK.bioTried ||= new Set()).add(id); bioBtn.click(); } });
+  const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeDm = null; renderSidebar(); showMain(); } });
+  $('#main').replaceChildren(h('div', { class: 'chat-lock' },
+    h('div', { class: 'chat-head lock-head' }, back),
+    h('div', { class: 'lock-card' },
+      h('span', { class: 'lock-ic', html: I.lock }),
+      dotted(i.uid, i.name, 64),
+      h('h2', { text: i.name }),
+      h('p', { class: 'sub', text: 'Deze chat is vergrendeld. Vul je ' + (LOCK.data.chats[id]?.own ? 'code voor deze chat' : 'pincode') + ' in om hem te openen.' }),
+      inp, err,
+      h('div', { class: 'lock-acts' }, h('button', { class: 'glow', type: 'button', text: 'Ontgrendelen', onclick: go }), bioBtn))));
+  setTimeout(() => { if (!bioId()) inp.focus(); }, 50);
+}
+
+// instellen, aanpassen of eraf halen (via de drie puntjes in een DM)
+async function openChatLockDlg(id, name) {
+  if (!LOCK.ready) await lockLoad();
+  const cur = LOCK.data.chats[id], hasPin = !!LOCK.data.pin;
+  let use = cur?.own ? 'own' : 'pin';
+  const p1 = lockField('Nieuwe pincode (4 tot 8 cijfers)'), p2 = lockField('Nog een keer');
+  const o1 = lockField('Code voor deze chat (4 tot 8 cijfers)'), o2 = lockField('Nog een keer');
+  const old = lockField('Huidige pincode'), n1 = lockField('Nieuwe pincode'), n2 = lockField('Nog een keer');
+  const err = h('p', { class: 'lock-err', role: 'alert' });
+  const pinBox = h('div', { class: 'lock-sec' }, h('b', { text: 'Je standaardpincode' }), h('small', { text: 'Deze pincode opent al je vergrendelde chats (behalve chats met een eigen code). Hij hoort bij je account, dus werkt op al je apparaten.' }), p1, p2);
+  const ownBox = h('div', { class: 'lock-sec' }, o1, o2);
+  const chgBox = h('div', { class: 'lock-sec', hidden: true }, old, n1, n2);
+  const chgBtn = hasPin ? h('button', { class: 'linkish', type: 'button', text: 'Standaardpincode wijzigen', onclick: () => { chgBox.hidden = !chgBox.hidden; if (!chgBox.hidden) old.focus(); } }) : null;
+  const radio = (v, t, d) => { const r = h('input', { type: 'radio', name: 'lock-use', value: v }); r.checked = use === v; const l = h('label', { class: 'map-mode' + (use === v ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+    r.addEventListener('change', () => { use = v; paint(); }); return l; };
+  const radios = h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Welke code' },
+    radio('pin', 'Standaardpincode', hasPin ? 'De pincode die je al hebt ingesteld.' : 'Stel hieronder je pincode in.'),
+    radio('own', 'Eigen code voor deze chat', 'Alleen deze chat gebruikt deze code.'));
+  const prev = h('input', { type: 'checkbox' }); prev.checked = !!cur?.prev;
+  const ntf = h('input', { type: 'checkbox' }); ntf.checked = !!cur?.notif;
+  const tog = (cb, t, d) => h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: t }), h('small', { text: d })), cb, h('i'));
+  const keep = h('select', { class: 'inp', 'aria-label': 'Open blijven na ontgrendelen' }, LOCK_KEEP.map(([v, t]) => { const o = h('option', { value: v, text: t }); o.selected = (LOCK.data.keep || 'leave') === v; return o; }));
+  const bio = h('input', { type: 'checkbox' }); bio.checked = !!bioId();
+  const bioRow = h('div', { hidden: true }, tog(bio, bioName() + ' gebruiken', 'Op dit apparaat kun je vergrendelde chats ook openen met ' + bioName() + '. Dit geldt alleen voor dit apparaat.'));
+  lockBioAvail().then(ok => { bioRow.hidden = !ok; });
+  const paint = () => {
+    radios.querySelectorAll('.map-mode').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    pinBox.hidden = hasPin || use !== 'pin';
+    ownBox.hidden = use !== 'own' || !!cur?.own && !ownBox.dataset.edit;
+    ownEdit.hidden = !(use === 'own' && cur?.own && !ownBox.dataset.edit);
+  };
+  const ownEdit = h('button', { class: 'linkish', type: 'button', text: 'Andere code voor deze chat instellen', onclick: () => { ownBox.dataset.edit = '1'; paint(); o1.focus(); } });
+  const save = async (btn) => {
+    err.textContent = '';
+    const data = JSON.parse(JSON.stringify(LOCK.data));
+    if (!chgBox.hidden) {
+      if (!(await lockCheck(old.value, LOCK.data.pin))) { err.textContent = 'Je huidige pincode klopt niet.'; return; }
+      if (!lockPinOk(n1.value)) { err.textContent = 'Een pincode heeft 4 tot 8 cijfers.'; return; }
+      if (n1.value !== n2.value) { err.textContent = 'De nieuwe pincodes zijn niet hetzelfde.'; return; }
+      data.pin = await lockMake(n1.value);
+    }
+    if (use === 'pin' && !data.pin) {
+      if (!lockPinOk(p1.value)) { err.textContent = 'Een pincode heeft 4 tot 8 cijfers.'; return; }
+      if (p1.value !== p2.value) { err.textContent = 'De pincodes zijn niet hetzelfde.'; return; }
+      data.pin = await lockMake(p1.value);
+    }
+    let own = null;
+    if (use === 'own') {
+      if (cur?.own && !ownBox.dataset.edit) own = cur.own;
+      else {
+        if (!lockPinOk(o1.value)) { err.textContent = 'Een code heeft 4 tot 8 cijfers.'; return; }
+        if (o1.value !== o2.value) { err.textContent = 'De codes zijn niet hetzelfde.'; return; }
+        own = await lockMake(o1.value);
+      }
+    }
+    data.keep = keep.value;
+    data.chats[id] = { own, prev: prev.checked, notif: ntf.checked };
+    btn.disabled = true;
+    try {
+      if (bio.checked && !bioId() && !bioRow.hidden) { try { await bioSetup(); } catch { toast(bioName() + ' instellen is niet gelukt; je kunt je pincode gebruiken.'); } }
+      if (!bio.checked && bioId()) bioStore('');
+      await lockSave(data);
+      LOCK.open.set(id, Infinity);
+      closeDialog();
+      toast(cur ? 'Vergrendeling opgeslagen.' : `Chat vergrendeld. ${name} krijgt hier een melding van.`);
+    } catch (e) { err.textContent = e?.message || 'Opslaan mislukt.'; btn.disabled = false; }
+  };
+  const off = async (btn) => {
+    const data = JSON.parse(JSON.stringify(LOCK.data)); delete data.chats[id];
+    btn.disabled = true;
+    try { await lockSave(data); LOCK.open.delete(id); closeDialog(); toast('De vergrendeling is eraf.'); } catch (e) { err.textContent = e?.message || 'Niet gelukt.'; btn.disabled = false; }
+  };
+  openDialog(
+    h('h3', { text: cur ? 'Vergrendeling van ' + name : 'Chat met ' + name + ' vergrendelen' }),
+    h('p', { class: 'sub', text: cur ? 'Pas de vergrendeling aan of haal hem eraf.' : 'Om deze chat te openen heb je dan een pincode nodig. ' + name + ' krijgt een melding dat je de chat hebt vergrendeld; voor ' + name + ' verandert er verder niets.' }),
+    radios, pinBox, ownBox, ownEdit, chgBtn, chgBox,
+    tog(prev, 'Laatste bericht verbergen in de zijbalk', 'In de lijst met chats staat dan "Vergrendelde chat" in plaats van het laatste bericht.'),
+    tog(ntf, 'Geen berichttekst in meldingen', 'Je krijgt nog wel een melding, maar zonder wat er in het bericht staat.'),
+    h('label', { class: 'lock-keep' }, h('b', { text: 'Open blijven na ontgrendelen' }), h('small', { text: 'Geldt voor al je vergrendelde chats.' }), keep),
+    bioRow, err,
+    h('div', { class: 'dlg-actions' },
+      cur ? h('button', { class: 'ghost danger', type: 'button', text: 'Vergrendeling eraf', onclick: (e) => off(e.currentTarget) }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', text: cur ? 'Opslaan' : 'Vergrendelen', onclick: (e) => save(e.currentTarget) })));
+  dlg.classList.add('lock-dlg');
+  paint();
 }
 
 function renderEmpty(type) {
@@ -1109,7 +1300,7 @@ function buildHead(type, id) {
   if (type === 'dm') {
     const i = dmInfo(id);
     head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
-      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name); } }));
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
     }).catch(() => {});
@@ -4706,7 +4897,7 @@ function ntSync() {   // bij elke verandering in ongelezen: is een chat met een 
 function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
-  const text = CFG.notif.preview ? body : 'Nieuw bericht';
+  const text = CFG.notif.preview && !(String(open).startsWith('dm:') && lockHidesNotif(String(open).slice(3))) ? body : 'Nieuw bericht';   // pb206: vergrendelde chat zonder tekst
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
     const tag = ntTag(open, kind), opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag, data: { open } };
@@ -6540,7 +6731,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -13464,10 +13655,11 @@ function removeFriend(f) {
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
 }
 // menu bij een persoon (chatkop): profiel, verwijderen, blokkeren, melden
-function openUserMenu(x, y, uid, name) {
+function openUserMenu(x, y, uid, name, dmId) {
   const f = accepted().find(a => otherId(a) === uid);
   openCtx(Math.max(8, x), y, [
     { icon: I.user, label: 'Profiel bekijken', run: () => openProfile(uid) },
+    dmId && BACKEND === 'pocketbase' ? { icon: I.lock, label: chatLocked(dmId) ? 'Vergrendeling…' : 'Chat vergrendelen…', run: () => openChatLockDlg(dmId, name) } : null,   // pb206
     f ? { icon: I.trash, label: 'Vriend verwijderen', danger: true, run: () => removeFriend(f) } : null,
     isBlocked(uid) ? { icon: I.ban, label: 'Deblokkeren', run: () => unblockUser(uid) } : { icon: I.ban, label: 'Blokkeren', danger: true, run: () => confirmBlock(uid, name) },
     { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }

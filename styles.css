@@ -5245,3 +5245,27 @@ dialog.priv-dlg { width: min(480px, calc(94 * var(--vw1, 1vw))); }
 .priv-fr:hover { background: var(--soft-h, rgba(255, 255, 255, .08)); }
 .priv-fr > input { flex: none; }
 .priv-fr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* pb206: vergrendelde chats */
+.chat-lock { display: flex; flex-direction: column; height: 100%; }
+.chat-lock .lock-head { border-bottom: 0; }
+@media (min-width: 801px) { .chat-lock .lock-head { display: none; } }
+.lock-card { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 24px; width: min(360px, 100%); }
+.lock-card h2 { margin: 4px 0 0; }
+.lock-card .sub { margin: 0 0 6px; }
+.lock-ic { width: 34px; height: 34px; color: var(--muted); }
+.lock-ic svg { width: 100%; height: 100%; }
+.lock-pin { text-align: center; letter-spacing: .3em; font-size: 18px; max-width: 220px; }
+.lock-card .lock-pin { width: 100%; }
+.lock-err { min-height: 1.2em; margin: 0; color: var(--dnd, #f87171); font-size: 13px; }
+.lock-acts { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 220px; }
+.lock-acts .ghost svg { width: 16px; height: 16px; vertical-align: -3px; }
+dialog.lock-dlg { width: min(500px, calc(94 * var(--vw1, 1vw))); }
+dialog.lock-dlg .map-modes { margin-bottom: 10px; }
+.lock-sec { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.lock-sec small { color: var(--muted); }
+.lock-sec .lock-pin { max-width: none; text-align: left; letter-spacing: .15em; }
+dialog.lock-dlg .tog { margin: 10px 0; }
+.lock-keep { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; }
+.lock-keep small { color: var(--muted); }
+dialog.lock-dlg .dlg-actions .danger { margin-right: auto; }
