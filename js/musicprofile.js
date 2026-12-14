@@ -125,7 +125,7 @@ export function createMusicProfile(X) {
     const isFs = () => box.classList.contains('fs') || doc().fullscreenElement === box;
     const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-fs', type: 'button' });
     const pipBtn = !opt.pip && pipOk() ? h('button', { class: 'mp-fsbtn mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => { if (isFs()) fsOff(); openPip(uid); } }) : null;   // pb227: naast Volledig scherm
-    const paintFs = () => { if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
+    const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
     const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
     function fsOff() {
       if (doc().fullscreenElement === box) doc().exitFullscreen().catch(() => {});
@@ -138,6 +138,34 @@ export function createMusicProfile(X) {
     if (fsBtn) { fsBtn.addEventListener('click', () => (isFs() ? fsOff() : fsOn())); box.addEventListener('fullscreenchange', () => { paintFs(); setTimeout(() => box.mpRecenter?.(), 60); }); paintFs(); }
     const amb = h('div', { class: 'mp-amb', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
     const track = h('div', { class: 'mp-lyr-track' });
+    // pb232: tijdbalk onder de titel (op volledig scherm), en de titel past: kleiner tot hij op één regel past, pas daarna over twee regels
+    const pFill = h('i'), pT1 = h('span', { text: '0:00' }), pT2 = h('span', { text: '0:00' });
+    const prog = h('div', { class: 'mp-lt-prog', role: 'progressbar', 'aria-label': 'Positie in het nummer' }, h('div', { class: 'mp-lt-bar' }, pFill), h('div', { class: 'mp-lt-times' }, pT1, pT2));
+    const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    function paintProg() {
+      const d = Number(a.d) || 0, p = X.posOf ? X.posOf(uid, a) : null;
+      prog.hidden = !(d > 0) || p === null;
+      if (prog.hidden) return;
+      pFill.style.width = (Math.min(1, p / d) * 100).toFixed(2) + '%'; pT1.textContent = clock(p); pT2.textContent = clock(d);
+      prog.classList.toggle('paused', a.pl === false);
+    }
+    function fitTitle() {
+      const b = track.querySelector('.mp-lt-t b');
+      if (!b) return;
+      b.classList.remove('two'); b.style.removeProperty('font-size');
+      if (!isFs()) return;
+      const max = parseFloat(getComputedStyle(b).fontSize) || 32, min = Math.min(max, 20);
+      let size = max;
+      while (size > min && b.scrollWidth > b.clientWidth + 1) { size -= 1; b.style.fontSize = size + 'px'; }
+      if (b.scrollWidth > b.clientWidth + 1) b.classList.add('two');   // ook op de kleinste maat te lang: twee regels (dan ... aan het eind)
+    }
+    let progN = 0, progSeen = false;
+    const progIv = setInterval(() => {
+      if (!box.isConnected) { if (progSeen || ++progN > 40) clearInterval(progIv); return; }
+      progSeen = true;
+      if (isFs()) paintProg();
+    }, 250);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitTitle()).observe(track);
     const kind = h('p', { class: 'mp-kind' });
     const body = h('div', { class: 'mp-lyr-body' });
     box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, pipBtn, fsBtn)), body);
@@ -149,7 +177,8 @@ export function createMusicProfile(X) {
       amb.classList.toggle('noart', !art);
       const noArt = () => h('span', { class: 'mp-lt-art mp-noart', text: '♪' });
       track.replaceChildren(art ? h('img', { class: 'mp-lt-art', src: art, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(noArt()) }) : noArt(),
-        h('div', { class: 'mp-lt-t' }, h('b', { text: x.t }), h('small', { text: x.a + (uid === S.me?.uid ? '' : ' · ' + nameOf(uid)) })));
+        h('div', { class: 'mp-lt-t' }, h('b', { text: x.t, title: x.t }), h('small', { text: x.a + (uid === S.me?.uid ? '' : ' · ' + nameOf(uid)) }), prog));
+      requestAnimationFrame(fitTitle);
     }
     const show = (L0, x) => {
       if (!box.isConnected || x !== a) return;
@@ -172,7 +201,9 @@ export function createMusicProfile(X) {
       });
       const rows = LN.map((ln, i) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
         ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text
-          : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'), gapEnd[i] - ln.t >= GAP_SHOW ? h('small', { class: 'mp-gapt' }) : null)));
+          : gapEnd[i] - ln.t >= GAP_SHOW
+            ? h('span', { class: 'mp-gap', 'aria-label': 'muziek zonder tekst' }, h('span', { class: 'mp-gapbar' }, h('i')), h('small', { class: 'mp-gapt' }))   // pb232: balkje dat volloopt + hoe lang nog
+            : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'))));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
       if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected && x === a) show(U, x); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
       let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen (en dan alles scherp)
@@ -198,6 +229,7 @@ export function createMusicProfile(X) {
           const was = cur; cur = i; center(was >= 0);
         }
         if (i >= 0 && !LN[i].text && gapEnd[i]) {   // pb227: stuk zonder tekst: hoe lang nog
+          const gb = rows[i].querySelector('.mp-gapbar'); if (gb) gb.style.setProperty('--gp', Math.max(0, Math.min(1, (p - LN[i].t) / Math.max(1, gapEnd[i] - LN[i].t))).toFixed(4));
           const g = rows[i].querySelector('.mp-gapt'); if (g) { const sec = Math.max(0, Math.ceil((gapEnd[i] - p) / 1000)); const t = sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : sec + ' s'; if (g.textContent !== t) g.textContent = t; }
         }
         if (i >= 0 && LN[i].words) {
