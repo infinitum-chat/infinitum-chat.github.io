@@ -228,6 +228,7 @@ const I = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),   // servers verplaatsen
   copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
   more: svg('<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
@@ -3468,9 +3469,45 @@ function srvRailWrap(rail) {
   });
   return wrap;
 }
+// eigen volgorde van je servers (slepen op pc, of Naar links / Naar rechts in het servermenu), bewaard op dit apparaat.
+// Zonder eigen volgorde: de officiële server eerst, daarna op naam. Nieuwe servers komen achteraan.
+const SRVORD = {
+  key: () => 'infinitum-srvorder-' + (S.me?.uid || ''),
+  get() { try { const a = JSON.parse(localStorage.getItem(this.key()) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } },
+  set(a) { try { if (a) localStorage.setItem(this.key(), JSON.stringify(a)); else localStorage.removeItem(this.key()); } catch {} }
+};
+function srvSorted() {
+  const def = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
+  const ord = SRVORD.get(); if (!ord.length) return def;
+  const pos = new Map(ord.map((id, i) => [id, i]));
+  const at = (s, i) => pos.has(s.id) ? pos.get(s.id) : 1e6 + i;
+  return def.map((s, i) => [s, at(s, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
+function srvMove(sid, to) {   // to = de nieuwe plek in de lijst (0 = helemaal links)
+  const ids = srvSorted().map(x => x.id), from = ids.indexOf(sid); if (from < 0) return;
+  ids.splice(from, 1); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, sid);
+  SRVORD.set(ids); renderSidebar();
+}
+let SDRAG = null;
+function srvDrag(el, sid) {
+  if (IS_MOBILE) return;
+  el.draggable = true;
+  const clear = () => document.querySelectorAll('.srv-ic.drop-l, .srv-ic.drop-r').forEach(x => x.classList.remove('drop-l', 'drop-r'));
+  const side = (e) => { const r = el.getBoundingClientRect(); return (e.clientX - r.left) / (r.width || 1) < .5 ? 'l' : 'r'; };
+  el.addEventListener('dragstart', (e) => { SDRAG = sid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', sid); } catch {} el.classList.add('dragging'); closeCtx(); });
+  el.addEventListener('dragend', () => { SDRAG = null; el.classList.remove('dragging'); clear(); });
+  el.addEventListener('dragover', (e) => { if (!SDRAG || SDRAG === sid) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; clear(); el.classList.add('drop-' + side(e)); });
+  el.addEventListener('dragleave', () => el.classList.remove('drop-l', 'drop-r'));
+  el.addEventListener('drop', (e) => {
+    const d = SDRAG; if (!d || d === sid) return;
+    e.preventDefault(); clear();
+    const ids = srvSorted().map(x => x.id).filter(x => x !== d), i = ids.indexOf(sid); if (i < 0) return;
+    srvMove(d, side(e) === 'l' ? i : i + 1);
+  });
+}
 function fillServerSidebar(list, foot) {
   $('#sideTitle').textContent = 'Servers';
-  const servers = [...S.servers].sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || a.name.localeCompare(b.name));
+  const servers = srvSorted();
   if (!servers.length) list.append(h('p', { class: 'hint', text: 'Je zit nog in geen enkele server. Vraag een vriend om je uit te nodigen: je krijgt dan een kaartje in je DM’s met een Join-knop. Of maak zelf een server met het plusje.' }));
   // v2.2.1: "Server maken" is een plusje achter je servers (zoals Discord), voor iedereen hetzelfde; zonder Infinitum+ zie je pas na het klikken dat het een upgrade vraagt
   // pb211: het plusje geeft de keuze "Server maken" of "Servers zoeken"
@@ -3485,6 +3522,7 @@ function fillServerSidebar(list, foot) {
     }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
       u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
     ctxOn(b, (x, y) => openCtx(x, y, srvMenuItems(s)));   // pb210: rechtermuisknop / lang indrukken = het servermenu (zoals Discord)
+    srvDrag(b, s.id);
     return b;
   }), addSrv);
   list.append(srvRailWrap(rail));
@@ -3960,6 +3998,15 @@ function ctxOn(el, open) {
 }
 
 /* --- de menu's --- */
+// verplaatsen in je serverlijst (ook op de telefoon, waar slepen niet kan)
+function srvOrderItems(s) {
+  const ids = srvSorted().map(x => x.id), i = ids.indexOf(s.id);
+  if (i < 0 || ids.length < 2) return [];
+  return [{ sep: true },
+    { icon: I.back, label: 'Naar links', disabled: i === 0, run: () => srvMove(s.id, i - 1) },
+    { icon: I.next, label: 'Naar rechts', disabled: i === ids.length - 1, run: () => srvMove(s.id, i + 1) },
+    SRVORD.get().length ? { icon: I.x, label: 'Standaardvolgorde', run: () => { SRVORD.set(null); renderSidebar(); toast('Je servers staan weer in de standaardvolgorde.'); } } : null];
+}
 function srvMenuItems(s) {
   const own = s.ownerId === S.me.uid, mng = hasPerm(s, 'manageChannels'), u = srvUnreadInfo(s.id);
   return [
@@ -3973,6 +4020,7 @@ function srvMenuItems(s) {
     spaSrv() ? { icon: I.calendar, label: 'Events', run: () => openEvents(s) } : null,
     { sep: true },
     { icon: I.copy, label: 'Server-ID kopiëren', run: () => copyText(s.id) },
+    ...srvOrderItems(s),
     { sep: true },
     s.official ? null : own ? { icon: I.trash, label: 'Server verwijderen', danger: true, run: () => deleteServer(s) } : { icon: I.logout, label: 'Server verlaten', danger: true, run: () => leaveServer(s) }
   ];
