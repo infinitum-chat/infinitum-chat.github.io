@@ -5899,8 +5899,9 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
 .mp-navpop[hidden] { display: none; }
 .mp [data-nav] { scroll-margin-top: 10px; }
 @media (min-width: 1100px) {
-  .mp-body { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.15fr); }
-  .mp-side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+  .mp-body { grid-template-columns: 150px minmax(0, 1.15fr) minmax(0, 1fr); }   /* pb230: statistieken direct naast de kopjes, nu + songtekst rechts */
+  .mp-side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; order: 0; }
+  .mp-body > .mp-r { order: 1; } .mp-body > .mp-l { order: 2; }
 }
 @media (max-width: 1099px) { .mp-navbtn { display: inline-grid; place-items: center; } .mp-navbtn + .mp-close { margin-left: 0; } }
 @media (max-width: 900px) {
