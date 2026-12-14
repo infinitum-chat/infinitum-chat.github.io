@@ -9676,6 +9676,7 @@ function ssaCard(s) {
   const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
   const c = s.check;
   const menu = cardMenu(s.name, [
+    { icon: I.eye, label: 'Inhoud bekijken', run: () => ssaView(s) },   // pb210
     { icon: I.pencil, label: 'Bewerken', run: () => { SSA.edit = s.id; ssaPaint(); } },
     !c.ok && s.status !== 'ended' ? { icon: I.quests, label: 'Automatisch aanvullen', run: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) } : null,
     { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
@@ -9689,7 +9690,83 @@ function ssaCard(s) {
     (() => { const n = s.levels.reduce((a, l) => a + [l.free, l.premium].filter(r => r?.kind === 'item' && r.shop).length, 0);
       return n ? h('p', { class: 'cl-d', text: 'Shop: niet-exclusieve items ' + (s.shopAfter ? s.shopAfter + (s.shopAfter === 1 ? ' dag' : ' dagen') + ' na het einde' : 'meteen na het einde') + ' in de shop (' + spaWhen(s.end + (s.shopAfter || 0) * 864e5) + ').' }) : null; })(),
     h('p', { class: 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'), text: (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c) + (c.seasonQuests ? ' (' + c.seasonQuests + ' season-quests)' : '') }),
-    !c.ok && s.status !== 'ended' ? h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) })) : null);
+    ssaThumbs(s),
+    h('div', { class: 'spa-acts' },
+      h('button', { class: 'ghost sm', type: 'button', html: I.eye + '<span>Inhoud bekijken</span>', onclick: () => ssaView(s) }),   // pb210
+      !c.ok && s.status !== 'ended' ? h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) }) : null));
+}
+/* pb210: wat er in een season zit, al vóór hij begint. Een venster met de pass zoals spelers hem zien (per niveau gratis en Premium, met de delen)
+   en een lijst met alle items. Klik op een item voor het grote voorbeeld en "Preview in de app"; met Terug kom je weer hier. */
+const ssaItem = (r) => r?.kind === 'item' ? (SSA.items || []).find(x => x.id === r.item) || null : null;
+const ssaShopText = (r) => r?.shop === 'excl' ? 'Exclusief' : r?.shop === 'after' ? 'Na de season in de shop' : '';
+// alle items in de pass: [{ it, r, level, row }]
+const ssaItems = (s) => s.levels.flatMap((l, i) => ['free', 'premium'].map(row => ({ r: l[row], level: i + 1, row })).filter(x => x.r?.kind === 'item').map(x => ({ ...x, it: ssaItem(x.r) })));
+// een rijtje knopjes met de items op het kaartje (soort-icoon + naam, in de kleur van de zeldzaamheid)
+function ssaThumbs(s) {
+  const list = ssaItems(s).filter(x => x.it);
+  if (!list.length) return null;
+  const more = list.length - 8;
+  return h('div', { class: 'ssa-thumbs', title: list.map(x => x.it.name).join(', ') },
+    ...list.slice(0, 8).map(x => h('button', { class: 'ssa-thumb rar-' + x.it.rarity, type: 'button', title: x.it.name + ' · ' + rarName(x.it.rarity) + ' · niveau ' + x.level + (x.row === 'premium' ? ' (Premium)' : ''), onclick: () => shpaPreview(x.it, () => ssaView(s, 'items')) },
+      h('span', { class: 'ssa-thumb-ic', html: shopCat(x.it.category).ic }), h('span', { class: 'ssa-thumb-t', text: x.it.name }))),
+    more > 0 ? h('button', { class: 'ssa-thumb more', type: 'button', text: '+' + more + ' meer', 'aria-label': 'Alle items bekijken', onclick: () => ssaView(s, 'items') }) : null);
+}
+function ssaView(s, tab) {
+  tab = tab || 'pass';
+  const back = () => ssaView(s, tab);
+  const items = ssaItems(s), max = s.levels.length, now = Date.now();
+  const sum = (row, k) => s.levels.reduce((n, l) => n + (l[row]?.kind === k ? Number(k === 'sparks' ? l[row].amount : l[row].days) || 0 : 0), 0);
+  const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
+  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
+  const open = (x) => { if (x.it) shpaPreview(x.it, back); else toast('Dit item bestaat niet meer in de shop.'); };
+  const cell = (l, row) => {
+    const r = s.levels[l - 1][row];
+    if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
+    const it = ssaItem(r), lbl = r.kind === 'item' ? (it ? it.name : 'Onbekend item') : ssnReward(r);
+    const shut = ssnShut(s, l, now);
+    return h(r.kind === 'item' ? 'button' : 'div', { class: 'ssn-cell ssa-cell k-' + r.kind + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : '') + (shut ? ' shut' : '') + (it ? ' rar-' + it.rarity : ''),
+      type: r.kind === 'item' ? 'button' : null, title: lbl + (it ? ' · ' + shopCat(it.category).t + ' · klik voor het voorbeeld' : ''),
+      onclick: r.kind === 'item' ? () => open({ it }) : null },
+      l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : r.shop === 'excl' ? h('span', { class: 'ssn-tag excl', text: 'Exclusief' }) : null,
+      it ? shopArt(it) : h('span', { class: 'ssn-ic', html: ssnIcon(r) }),
+      h('b', { class: 'ssn-rw', text: lbl }),
+      it ? h('small', { class: 'ssa-cell-sub', text: rarName(it.rarity) + ' · ' + shopCat(it.category).t }) : null);
+  };
+  const cols = s.levels.map((x, i) => { const pt = ssnPart(s, i + 1), first = pt && pt.from === i + 1, shut = ssnShut(s, i + 1, now);
+    return h('div', { class: 'ssn-col' + (i + 1 === max ? ' last' : '') + (first && i ? ' part-start' : '') },
+      h('div', { class: 'ssn-lvw' }, first ? h('span', { class: 'ssn-part' + (shut ? ' shut' : ''), title: pt.name, html: shut ? I.lock : '' }, pt.name) : null, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')); });
+  const pass = h('div', { class: 'ssn-track ssa-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
+  const list = items.length ? h('div', { class: 'shop-grid ssa-grid' }, ...items.map(x => {
+    const it = x.it, tag = ssaShopText(x.r);
+    return h('button', { class: 'panel shop-card ssa-icard' + (it ? ' rar-' + it.rarity : ' off'), type: 'button', onclick: () => open(x), 'aria-label': (it ? it.name : 'Onbekend item') + ', niveau ' + x.level },
+      it ? shopArt(it) : h('div', { class: 'shop-art' }, h('span', { class: 'shop-art-ic', html: I.inventory })),
+      h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, it ? rarTag(it.rarity) : null, it ? h('span', { class: 'shop-cat', text: shopCat(it.category).t }) : null)),
+      h('b', { class: 'qst-t', text: it ? it.name : 'Onbekend item (weg uit de shop)' }),
+      h('div', { class: 'ssa-imeta' }, h('span', { class: 'lg-chip' + (x.row === 'premium' ? ' warn' : ''), text: 'Niveau ' + x.level + ' · ' + (x.row === 'premium' ? 'Premium' : 'Gratis') }),
+        tag ? h('span', { class: 'lg-chip' + (x.r.shop === 'excl' ? ' excl' : ''), text: tag }) : null));
+  })) : h('p', { class: 'hint', text: 'Er zitten geen items in deze pass, alleen Sparks, dagen Plus/Prime of de season-badge.' });
+  const seg = h('div', { class: 'mod-seg', role: 'tablist' }, ...[['pass', 'Pass'], ['items', 'Items (' + items.length + ')']].map(([id, lbl]) =>
+    h('button', { class: 'mod-seg-b' + (tab === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(tab === id), text: lbl, onclick: () => ssaView(s, id) })));
+  const excl = items.filter(x => x.r.shop === 'excl').length;
+  openDialog(
+    h('div', { class: 'ssa-view', style: s.color ? '--ssn:' + s.color : '' },
+      h('div', { class: 'qst-top' }, h('h3', { text: s.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
+      h('p', { class: 'sub', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + max + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' }),
+      s.description ? h('p', { class: 'cl-d', text: s.description }) : null,
+      h('div', { class: 'ssn-stats ssa-stats' },
+        stat(String(items.length), items.length === 1 ? 'item' : 'items' + (excl ? ' (' + excl + ' exclusief)' : '')),
+        stat('✦ ' + nlNum(sum('free', 'sparks')), 'Sparks gratis'),
+        stat('✦ ' + nlNum(sum('premium', 'sparks')), 'Sparks Premium'),
+        stat(String(sum('free', 'plus') + sum('premium', 'plus') + sum('free', 'prime') + sum('premium', 'prime')), 'dagen Plus/Prime')),
+      (s.parts || []).length ? h('div', { class: 'ssn-parts' }, ...s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || max + 1) - 1, shut = p.opens && now < p.opens;
+        return h('div', { class: 'ssn-pt' + (shut ? ' shut' : ' open') }, h('span', { class: 'ssn-pt-ic', html: shut ? I.lock : I.check }),
+          h('span', { class: 'ssn-pt-t' }, h('b', { text: p.name }), h('small', { text: 'Niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ' · op slot tot ' + ssnDay(p.opens) : '') + (p.closes ? ' · ophalen t/m ' + ssnDay(p.closes - 1) : '') }))); })) : null,
+      seg,
+      tab === 'items' ? list : pass,
+      h('p', { class: 'hint', text: tab === 'items' ? 'Klik op een item voor het grote voorbeeld en "Preview in de app".' : 'Zo zien spelers de pass. Klik op een item voor het grote voorbeeld.' })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
+      h('button', { class: 'glow', type: 'button', text: 'Bewerken', onclick: () => { closeDialog(); SSA.edit = s.id; ssaPaint(); } })));
+  dlg.classList.add('admin');
 }
 function buildSeasonsAdmin() {
   const box = h('div', { class: 'spa' });
@@ -11121,7 +11198,7 @@ function shpaCard(it, all) {
 }
 /* pb185: Alle items: even naar een item kijken (groot voorbeeld + Preview in de echte app) en verwijderen.
    Heeft iemand het item al, dan vraagt het venster of je het zeker weet en of de kopers hun Sparks terugkrijgen. */
-function shpaPreview(it) {
+function shpaPreview(it, back) {   // back: terug naar het venster waar je vandaan kwam (pb210: season-inhoud)
   openDialog(
     h('div', { class: 'shop-pv rar-' + it.rarity },
       shopArt(it, true),
@@ -11130,9 +11207,9 @@ function shpaPreview(it) {
       it.description ? h('p', { class: 'sub', text: it.description }) : null,
       h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }), h('small', { text: ' · ' + (it.owners === 1 ? '1 eigenaar' : nlNum(it.owners || 0) + ' eigenaren') })),
       h('p', { class: 'hint', text: FX_WHAT[it.category] || '' })),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: back || closeDialog, text: back ? 'Terug' : 'Sluiten' }),
       FX_PREVIEW[it.category] ? h('button', { class: 'glow shop-try', type: 'button', text: 'Preview in de app', title: 'Bekijk hoe het er echt uitziet in Infinitum (alleen voor jou)',
-        onclick: () => fxTry(it.category, it.data, it.name, () => shpaPreview(it)) }) : null));
+        onclick: () => fxTry(it.category, it.data, it.name, () => shpaPreview(it, back)) }) : null));
 }
 function shpaDelete(it) {
   const n = it.owners || 0;
