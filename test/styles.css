@@ -2827,6 +2827,12 @@ html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maa
 .map-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
 .map-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .map-status { display: flex; flex-direction: column; gap: 4px; }
 .map-err { margin: 0; color: #ff7a8a; font-size: 13.5px; }
+/* pb219: OwnTracks "Werkt het?" */
+.ot-check { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.ot-check .cl-d { margin: 0; display: flex; gap: 8px; align-items: baseline; } .ot-check .hint { margin: 0; }
+.ot-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #8a8f98; transform: translateY(-1px); }
+.ot-ok .ot-dot { background: #3ecf7a; } .ot-warn .ot-dot { background: #f0b43c; } .ot-bad .ot-dot { background: #ff5a6e; }
+.ot-ok { border-color: rgba(62,207,122,.35); } .ot-warn { border-color: rgba(240,180,60,.4); } .ot-bad { border-color: rgba(255,90,110,.45); }
 /* pb218: OwnTracks (Kaart -> Jij -> Achtergrond) */
 .map-ot .ot-sub { margin-top: 6px; font-size: 13.5px; }
 .ot-setup { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); }
