@@ -5548,3 +5548,27 @@ span.disc-tag { cursor: default; }
   .ev-dates { grid-template-columns: 1fr; gap: 0; }
   .disc-grid { grid-template-columns: 1fr; max-height: none; }
 }
+
+/* pb212: meldingen (toasts) ook boven een open venster: #toasts wordt dan een popover; zonder de standaardopmaak van een popover */
+#toasts:popover-open { inset: auto 18px 18px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; width: auto; height: auto; }
+@media (max-width: 800px) { #toasts:popover-open { inset: calc(10px + var(--sat, env(safe-area-inset-top, 0px))) 12px auto 12px; } }
+
+/* pb212: time-out, verbannen en leden bij een rol */
+.ctx:popover-open { inset: auto; margin: 0; color: var(--text); overflow: visible; }   /* menu boven een open venster (popover), zonder de standaardopmaak */
+.mp-to { width: 15px; height: 15px; flex: none; color: #fbbf24; display: inline-flex; }
+.mp-to svg { width: 100%; height: 100%; }
+.mod-durs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.sl-err:empty { display: none; }
+.rm { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.rm-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+.rm-head .set-lbl { margin: 0; }
+.rm-head button svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+.rm-list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 320px; overflow: auto; }
+.rm-row, .rm-opt { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; min-width: 0; }
+.rm-row:hover, .rm-opt:hover { background: rgba(255,255,255,.05); }
+.rm-row .item-text, .rm-opt .item-text { flex: 1; min-width: 0; }
+.rm-row .item-text b, .rm-opt .item-text b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-pick { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: min(50vh, 360px); overflow: auto; }
+.rm-opt { cursor: pointer; }
+.rm-opt input { width: 18px; height: 18px; flex: none; accent-color: var(--accent, #a78bfa); }
+.ss-mrow .icon-btn { flex: none; }
