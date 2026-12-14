@@ -680,7 +680,7 @@ export function createLastfm(X) {
   }
   function pvPaint() { pvBtns().forEach(pvLook); }
   function pvStop() {
-    if (PV.au) { try { PV.au.pause(); } catch {} }
+    if (PV.au) { try { PV.au.pause(); PV.au.removeAttribute('src'); PV.au.load(); } catch {} }   // pb232: helemaal loslaten: dan gaan de play/pauze-toetsen weer naar je eigen muziek-app
     cancelAnimationFrame(PV.raf); PV.raf = 0;
     PV.k = ''; PV.state = ''; PV.gone = 0; pvPaint();
   }

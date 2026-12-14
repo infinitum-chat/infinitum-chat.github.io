@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.9';
-import { createMusicProfile } from './musicprofile.js?v=1.0.7';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.10';
+import { createMusicProfile } from './musicprofile.js?v=1.0.8';   // pb222
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -2415,6 +2415,13 @@ function downloadChatFile(f) {
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
       h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); go(); }, text: 'Toch downloaden' })));
 }
+// pb232: de play/pauze-toetsen (toetsenbord, koptelefoon, bediening van het systeem) doen niets op Infinitum. Anders zette zo'n toets een fragment,
+// een geluidsbestand uit de chat of iets anders dat hier eerder speelde weer aan. Bellen (microfoon/ophangen) blijft zoals het was.
+(() => {
+  const ms = navigator.mediaSession;
+  if (!ms || typeof ms.setActionHandler !== 'function') return;
+  for (const act of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto']) { try { ms.setActionHandler(act, () => {}); } catch { /* niet ondersteund: overslaan */ } }
+})();
 // v2.1.0 pb173: audio en video uit een bestand meteen in de chat afspelen (zonder downloaden)
 const AUDIO_EXT = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|weba)$/i, VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i;
 const PLAY_I = svg('<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none"/>'), PAUSE_I = svg('<path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" stroke="none"/>');
