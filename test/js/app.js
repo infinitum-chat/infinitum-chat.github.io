@@ -3991,7 +3991,7 @@ function memberMenuItems(s, uid) {
     f ? { icon: I.reply, label: 'Bericht sturen', run: () => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } } : null,
     S.chat?.type === 'server' && S.chat.id === s.id && !$('#msgInput')?.disabled ? { icon: I.at, label: 'Vermelden', run: () => mentionInsert(name) } : null,
     { sep: true },
-    (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? { icon: I.shield, label: 'Rollen', run: () => openServerSettings('members', { kind: 'mroles', id: uid }, s.id) } : null,
+    (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? { icon: I.shield, label: 'Rollen', run: () => openMemberRoles(s, uid) } : null,   // pb214: als popup
     ...modMenuItems(s, uid, name),   // pb212: time-out en verbannen
     act && hasPerm(s, 'kick') && !s.official ? { icon: I.logout, label: `${name} uit de server zetten`, danger: true, run: () => kickMember(s, uid, name) } : null,
     me ? null : { sep: true },
@@ -5182,18 +5182,33 @@ function ssMembers(s) {
       const n = NAME[u] || PROF[u]?.username || '…', act = canActOn(s, u);
       return h('div', { class: 'row ss-mrow' }, dotted(u, n, 38),
         h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') }), h('span', { class: 'ss-chips' }, rankTag(s, u), heldRoles(s, u).map(r => roleChip(s, r)))),
-        (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? h('button', { class: 'ghost sm', type: 'button', text: 'Rollen', onclick: () => ssGo(() => { ssView.sub = { kind: 'mroles', id: u }; }) }) : null,
         srvTimeoutUntil(s, u) ? h('span', { class: 'mp-to', title: 'Time-out tot ' + new Date(srvTimeoutUntil(s, u)).toLocaleString('nl-NL'), html: I.clock }) : null,
         act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => kickMember(s, u, n) }) : null,
-        modMenuItems(s, u, n).filter(x => x && !x.sep).length ? h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor ' + n, onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); openCtx(r.left, r.bottom + 4, modMenuItems(s, u, n).filter(x => x && !x.sep)); } }) : null);
+        memRowMenu(s, u, n).length ? h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor ' + n, onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); openCtx(r.left, r.bottom + 4, memRowMenu(s, u, n)); } }) : null);
     }));
     if (!uids.length) box.replaceChildren(h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Geen leden.' }));
   };
   fillRows();
-  return h('div', {}, h('p', { class: 'hint', text: `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}. Klik met de rechtermuisknop op een lid in de ledenlijst voor meer opties.` }), search, box,
+  return h('div', {}, h('p', { class: 'hint', text: `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}. Rollen, time-out en verbannen vind je onder de drie puntjes bij een lid.` }), search, box,
     s.members.length > 150 && !q ? h('p', { class: 'hint', text: 'De eerste 150 leden worden getoond; gebruik het zoekveld voor de rest.' }) : null);
 }
-function ssMemberRoles(s, uid) {
+// pb214: drie puntjes op de Leden-pagina: Rollen (popup) en time-out/verbannen
+const memRowMenu = (s, u, n) => [
+  (canActOn(s, u) || srvSuper(s)) && hasPerm(s, 'manageRoles') ? { icon: I.shield, label: 'Rollen', run: () => openMemberRoles(s, u) } : null,
+  ...modMenuItems(s, u, n)].filter(x => x && !x.sep);
+// pb214: rollen van een lid in een popup (bovenop de instellingen, of als los venster in de chat)
+function openMemberRoles(s0, uid) {
+  const n = NAME[uid] || PROF[uid]?.username || 'lid';
+  const box = h('div', { class: 'mr-list' });
+  const paint = () => {
+    const s = serverInfo(s0.id) || s0;
+    box.replaceChildren(ssMemberRoles(s, uid, () => { if (ssView?.sid === s.id) renderSS(); }));
+  };
+  paint();
+  openSub(h('div', { class: 'mr-head' }, dotted(uid, n, 40), h('span', { class: 'item-text' }, h('h3', { text: 'Rollen van ' + n }), h('small', { text: s0.name }))),
+    box, h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', onclick: closeSub, text: 'Klaar' })));
+}
+function ssMemberRoles(s, uid, after) {
   const n = NAME[uid] || PROF[uid]?.username || 'lid', mine = topPos(s, S.me.uid), iAmAdmin = hasPerm(s, 'admin');
   const have = new Set(heldRoles(s, uid));
   const avail = Object.entries(s.roles || {}).filter(([id, r]) => id !== 'everyone' && (srvSuper(s) || (r.pos || 0) < mine) && (iAmAdmin || !(r.perms || []).includes('admin')))
@@ -5203,6 +5218,7 @@ function ssMemberRoles(s, uid) {
       on ? have.add(id) : have.delete(id);
       const list = [...have, ...heldRoles(s, uid).filter(x => !avail.some(a => a[0] === x))];
       await upd(s, { [`mroles.${uid}`]: list.length ? [...new Set(list)] : deleteField() });
+      after?.();
     })) : h('p', { class: 'hint', text: 'Er zijn geen rollen die jij mag toewijzen.' }));
 }
 
