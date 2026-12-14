@@ -225,7 +225,7 @@ export function createMusicProfile(X) {
     const a = X.activityOf(uid);
     MP.key = a ? a.t + '|' + a.a : '';
     if (a) MP.seen = Date.now();
-    if (!a) return h('section', { class: 'mp-sec mp-now', 'data-uid': uid, 'data-nav': 'nu' }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
+    if (!a) return h('section', { class: 'mp-sec mp-now mp-none', 'data-uid': uid, 'data-nav': 'nu' }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
     return h('section', { class: 'mp-sec mp-now', 'data-uid': uid, 'data-nav': 'nu' },
       h('div', { class: 'mp-now-h' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' })),
       X.trackCard(a, uid), lyricsBox(a));
@@ -301,14 +301,15 @@ export function createMusicProfile(X) {
   function artFor(t, ar, known) {
     const ph = h('span', { class: 'mp-art mp-noart', text: '♪' });
     const rec = known || ((MP.data && MP.data.recent) || []).find((r) => r.art && r.title === t && r.artist === ar)?.art || '';
-    const put = (u) => {
+    const apple = () => (X.trackArt && t && ar ? X.trackArt(t, ar).then((u) => put(u, true)).catch(() => {}) : null);
+    const put = (u, fromApple) => {
       if (!artOk(u) || !ph.parentNode) return;
       const img = h('img', { class: 'mp-art', src: u, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
-      img.addEventListener('error', () => { if (img.parentNode) img.replaceWith(ph); }, { once: true });
+      img.addEventListener('error', () => { if (!img.parentNode) return; img.replaceWith(ph); if (!fromApple) apple(); }, { once: true });   // pb231: bekende hoes laadt niet: die van Apple
       ph.replaceWith(img);
     };
-    if (rec) Promise.resolve(rec).then(put);
-    else if (X.trackArt && t && ar) X.trackArt(t, ar).then(put).catch(() => {});
+    if (rec) Promise.resolve(rec).then((u) => put(u, false));
+    else apple();
     return ph;
   }
   function pvRow(li) {
@@ -391,16 +392,18 @@ export function createMusicProfile(X) {
     let cur = '', first = '';
     for (const [id] of NAV) {
       const el = navTarget(id);
-      if (!el || (wide && id === 'nu')) continue;
+      if (!el || ((wide || root.classList.contains('idle')) && id === 'nu')) continue;
       first = first || id;
       if (el.getBoundingClientRect().top <= line) cur = id;
     }
     setNavOn(cur || first);
   }
+  // pb231: luistert er niets? Dan geen lege "nu"-kolom: alles in het midden
+  function setIdle() { if (root && nowEl) root.classList.toggle('idle', nowEl.classList.contains('mp-none')); }
   function paintNav() {
     if (!root) return;
-    const wide = twoCols();
-    root.querySelectorAll('.mp-navi').forEach((b) => { b.hidden = !navTarget(b.dataset.go) || (wide && b.dataset.go === 'nu'); });
+    const wide = twoCols(), idle = root.classList.contains('idle');
+    root.querySelectorAll('.mp-navi').forEach((b) => { b.hidden = !navTarget(b.dataset.go) || ((wide || idle) && b.dataset.go === 'nu'); });
     spy();
   }
   function navToggle(open) {
@@ -428,7 +431,7 @@ export function createMusicProfile(X) {
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
       const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
       if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
-      if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; }
+      if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; setIdle(); paintNav(); }
     }, 2000);
   }
   function open(uid, back) {
@@ -455,6 +458,7 @@ export function createMusicProfile(X) {
         h('div', { class: 'mp-r' }, h('div', { class: 'mp-stats-h' }, h('h4', { text: 'Statistieken' }), tabsEl), statsEl)));
     root.addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(spy); }, true);   // pb229: zowel de statistieken-kolom als het hele venster
     root.addEventListener('pointerdown', (e) => { if (navPop && !navPop.hidden && !navPop.contains(e.target) && !navBtn.contains(e.target)) navToggle(false); });
+    setIdle();
     openDialog(root);
     dlg.classList.add('mprof');
     paint(); load(); watchNow();

@@ -528,11 +528,15 @@ export function createLastfm(X) {
   function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); }
 
   // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
-  function artEl(src, cls) {
+  function artEl(src, cls, a) {
     const ph = () => h('span', { class: cls + ' ph', text: NOTE });
     if (!src || !ART_OK.test(src)) return h('span', { class: cls + ' ph web', title: 'Waarom een web-icoon? ' + WHY }, svcIcon('web'));
     const img = h('img', { class: cls, src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' });
-    img.addEventListener('error', () => img.replaceWith(ph()), { once: true });
+    img.addEventListener('error', () => {
+      // pb231: de hoes uit de status laadt niet (verlopen adres)? Dan die van Apple, als het nummer daar bekend is (op de testsite)
+      if (a && mpOn() && !img._apple) { img._apple = true; albumOf(a, true).p.then(v => { if (v && v.art && v.art !== src && img.isConnected) img.src = v.art; else img.replaceWith(ph()); }); return; }
+      img.replaceWith(ph());
+    });
     return img;
   }
 
@@ -575,13 +579,43 @@ export function createLastfm(X) {
   const ALB = new Map();
   const PV_OK = /^https:\/\/[a-z0-9.-]+\.(?:apple|mzstatic)\.com\/[^\s"'<>\\]{1,500}$/i;   // pb228: fragmenten komen alleen van Apple
   const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]|feat\..*$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  /* pb231: iTunes-verzoeken in een rij (hooguit 2 tegelijk). Een muziekprofiel vroeg tientallen hoesjes tegelijk op; Apple remde dat af of het duurde
+     langer dan 4 seconden, en dan bleef het muzieknootje staan (terwijl het fragment later, bij één klik, wel lukte). Nu: in de rij, 10 seconden de tijd,
+     bij een fout nog 2x opnieuw (na 2 en 6 seconden), en wat gevonden is wordt 14 dagen op dit apparaat onthouden. */
+  const IT_Q = [], IT_MAX = 2, IT_KEY = 'inf_itunes_v1', IT_DAYS = 14 * 864e5;
+  let itRun = 0, itMem = null;
+  function itPump() {
+    while (itRun < IT_MAX && IT_Q.length) {
+      const job = IT_Q.shift(); itRun++;
+      fetch(job.url, AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {})
+        .then(r => { if (!r.ok) throw new Error('iTunes ' + r.status); return r.json(); })
+        .then(job.ok, job.no)
+        .finally(() => { itRun--; setTimeout(itPump, 150); });
+    }
+  }
+  const itGet = (url) => new Promise((ok, no) => { IT_Q.push({ url, ok, no }); itPump(); });
+  const pause = (ms) => new Promise(r => setTimeout(r, ms));
+  const itTry = (url) => itGet(url).catch(() => pause(2000).then(() => itGet(url))).catch(() => pause(6000).then(() => itGet(url)));
+  function itStore() {
+    if (itMem) return itMem;
+    try { itMem = JSON.parse(localStorage.getItem(IT_KEY) || '{}') || {}; } catch { itMem = {}; }
+    const now = Date.now();
+    for (const k of Object.keys(itMem)) if (!itMem[k] || !(now - itMem[k].at < IT_DAYS)) delete itMem[k];
+    return itMem;
+  }
+  function itSave(k, v) {
+    const m = itStore(); m[k] = Object.assign({ at: Date.now() }, v);
+    const keys = Object.keys(m); if (keys.length > 400) keys.sort((x, y) => m[x].at - m[y].at).slice(0, keys.length - 400).forEach(x => delete m[x]);
+    try { localStorage.setItem(IT_KEY, JSON.stringify(m)); } catch { /* vol of privémodus: dan alleen voor nu */ }
+  }
   // pb228: any = ook zoeken als er geen hoes is (lijstjes in het muziekprofiel kennen geen hoes); geeft ook het fragment (pv) terug
   function albumOf(a, any) {
     const vid = !any && isVideo(a), k = (vid ? 'v|' : '') + a.a + '|' + a.t;
     if (ALB.has(k)) return ALB.get(k);
     const box = { done: false, v: null };
-    box.p = vid ? Promise.resolve(null) : fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t), AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {})
-      .then(r => { if (!r.ok) throw new Error('iTunes ' + r.status); return r.json(); })   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
+    const mk = (a.a + '|' + a.t).toLowerCase(), known = vid ? null : itStore()[mk];
+    if (known) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
+    box.p = vid ? Promise.resolve(null) : itTry('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t))   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
       .then(j => {
         // beste treffer: precies dezelfde titel gaat voor (anders wint een remix of live-versie met dezelfde naam)
         const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
@@ -594,7 +628,8 @@ export function createLastfm(X) {
         for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } }
         return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '',
           art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>\\]{1,400}$/i.test(hit.artworkUrl100 || '') ? hit.artworkUrl100.replace(/\/100x100bb\./, '/200x200bb.') : '' } : null;
-      }).catch(() => { ALB.delete(k); return null; })
+      }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v); return v; })
+      .catch(() => { ALB.delete(k); return null; })
       .then(v => { box.done = true; box.v = v; return v; });
     ALB.set(k, box);
     return box;
@@ -764,7 +799,7 @@ export function createLastfm(X) {
   function trackCard(a, onOpen, uid, noProf) {
     const prof = !noProf && uid && mpOn();   // pb222: het kaartje opent het muziekprofiel (daar staan de links bij het nummer)
     const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': prof ? 'dialog' : okLink(a.u) ? null : 'menu', 'aria-expanded': prof || okLink(a.u) ? null : 'false', title: prof ? 'Klik voor het muziekprofiel, met de songtekst' : okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
-      artPv(a, artEl(a.i, 'pf-art')), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), prof ? h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u203A' }) : okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
+      artPv(a, artEl(a.i, 'pf-art', a)), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), prof ? h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u203A' }) : okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
     const go = () => { if (prof) { closeMenu(); X.openMusicProfile(uid, X.profileBack ? X.profileBack(uid) : null); } else openMenu(card, a, onOpen); };
     card.addEventListener('click', e => { e.stopPropagation(); go(); });
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } });
