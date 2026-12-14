@@ -59,14 +59,33 @@ export function lyricsOf(a) {
   LYR.set(key, p);
   return p;
 }
+/* pb224: LRCLIB heeft voor de meeste nummers alleen tijden per regel. Dan verdelen we de woorden zelf over de regel (naar lengte),
+   tot de volgende regel begint (hooguit zo lang als zingen ongeveer duurt). Staat er dan "geschat" bij. */
+export function estimateWords(L) {
+  const lines = L.lines.map((ln, i) => {
+    if (!ln.text || ln.words) return ln;
+    const next = L.lines.slice(i + 1).find((x) => x.t > ln.t);
+    const parts = ln.text.match(/\S+\s*/g) || [];
+    const letters = parts.reduce((s, w) => s + w.trim().length + 1, 0);
+    const span = Math.max(400, Math.min(next ? next.t - ln.t - 150 : 4000, Math.max(1200, letters * 85)));
+    let at = ln.t;
+    const words = parts.map((w) => { const x = { t: Math.round(at), w }; at += span * (w.trim().length + 1) / letters; return x; });
+    return Object.assign({}, ln, { words });
+  });
+  return Object.assign({}, L, { kind: 'est', lines });
+}
 /* pb223: LRCLIB geeft bij /get vaak de gewone versie (per regel), terwijl er via /search ook een versie woord voor woord kan zijn.
    Die zoeken we daarna nog; vinden we hem, dan wisselt de songtekst vanzelf (en de volgende keer meteen). */
 const UPG = new Map();
 export function wordsOf(a) {
   const key = (a.t || '') + '|' + (a.a || '');
   if (UPG.has(key)) return UPG.get(key);
-  const p = getJson(LRC + 'search?' + new URLSearchParams({ track_name: a.t, artist_name: a.a })).then((list) => {
-    if (!Array.isArray(list)) return null;
+  // pb224: twee keer zoeken: op titel + artiest, en vrij (q) met een opgeschoonde titel (zonder "feat.", "Remastered", "- Radio Edit" enz.)
+  const clean = String(a.t || '').replace(/\s*[([](?:feat\.?|ft\.?|with|remaster(?:ed)?|\d{4} remaster(?:ed)?|radio edit|explicit|live)[^)\]]*[)\]]/gi, '').replace(/\s+-\s+.*\b(?:remaster(?:ed)?|version|edit|live|mix)\b.*$/i, '').trim() || a.t;
+  const ask = (q) => getJson(LRC + 'search?' + q).catch(() => null);
+  const p = Promise.all([ask(new URLSearchParams({ track_name: a.t, artist_name: a.a })), ask(new URLSearchParams({ q: clean + ' ' + a.a }))]).then(([l1, l2]) => {
+    const list = [].concat(Array.isArray(l1) ? l1 : [], Array.isArray(l2) ? l2 : []);
+    if (!list.length) return null;
     const d = Number(a.d) > 0 ? a.d / 1000 : 0;
     const x = list.filter((y) => y && !y.instrumental && typeof y.syncedLyrics === 'string' && /<\d{1,3}:\d{1,2}/.test(y.syncedLyrics) && (!d || !y.duration || Math.abs(y.duration - d) <= 4))
       .sort((y, z) => (d ? Math.abs((y.duration || d) - d) - Math.abs((z.duration || d) - d) : 0))[0];
@@ -89,29 +108,31 @@ export function createMusicProfile(X) {
   const MP = { uid: '', period: '4w', data: null, err: '', loading: false, more: {}, timer: 0, key: '', back: null, seen: 0 };
 
   /* ---------- nu: kaartje + songtekst ---------- */
-  function lyricsBox(a) {
+  function lyricsBox(a, uid, raf) {   // pb224: uid en raf (requestAnimationFrame van het venster waar hij in staat, ook het zwevende venster)
+    uid = uid || MP.uid; raf = raf || ((f) => requestAnimationFrame(f));
     const box = h('div', { class: 'mp-lyr', 'aria-live': 'off' }, h('p', { class: 'hint', text: 'Songtekst zoeken…' }));
-    const show = (L) => {
-      if (!box.isConnected && MP.key !== a.t + '|' + a.a) return;
+    const show = (L0) => {
+      if (!box.isConnected) return;
+      const L = L0.kind === 'lines' ? estimateWords(L0) : L0;
       const src = h('small', { class: 'mp-src' }, 'Songtekst via ', h('a', { href: 'https://lrclib.net', target: '_blank', rel: 'noopener', text: 'LRCLIB' }));
       if (L.kind === 'instrumental') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: '♪ Instrumentaal nummer: geen songtekst.' })); return; }
       if (L.kind === 'none') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Geen songtekst beschikbaar voor dit nummer.' })); return; }
       if (L.kind === 'error') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Songtekst ophalen lukte niet (LRCLIB is niet bereikbaar). Probeer het later nog eens.' })); return; }
       if (L.kind === 'plain') { box.replaceChildren(h('p', { class: 'mp-kind', text: 'Songtekst (loopt niet mee)' }), h('div', { class: 'mp-plain', text: L.text }), src); return; }
-      const live = Number(a.d) > 0 && X.posOf && X.posOf(MP.uid, a) !== null;
+      const live = Number(a.d) > 0 && X.posOf && X.posOf(uid, a) !== null;
       const rows = L.lines.map((ln) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
         ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : (ln.text || '♪')));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
-      if (L.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected) show(U); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
+      if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected) show(U); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
       let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen
       const mark = () => { userAt = Date.now(); };
       wrap.addEventListener('wheel', mark, { passive: true }); wrap.addEventListener('touchmove', mark, { passive: true });
-      box.replaceChildren(h('p', { class: 'mp-kind', text: live ? (L.kind === 'words' ? 'Songtekst · loopt woord voor woord mee' : 'Songtekst · loopt mee') : 'Songtekst (geen afspeelpositie bekend, dus hij loopt niet mee)' }), wrap, src);
+      box.replaceChildren(h('p', { class: 'mp-kind', text: live ? (L.kind === 'words' ? 'Songtekst · loopt woord voor woord mee' : 'Songtekst · loopt woord voor woord mee (geschat: LRCLIB heeft alleen tijden per regel)') : 'Songtekst (geen afspeelpositie bekend, dus hij loopt niet mee)' }), wrap, src);
       if (!live) return;
       let cur = -1;
       const tick = () => {
         if (!wrap.isConnected) return;
-        const p = X.posOf(MP.uid, a);
+        const p = X.posOf(uid, a);
         if (p === null) return;
         let i = -1; for (let k = 0; k < L.lines.length; k++) { if (L.lines[k].t <= p + 150) i = k; else break; }
         if (i !== cur) {
@@ -128,9 +149,9 @@ export function createMusicProfile(X) {
           cur = i;
         }
         if (i >= 0 && L.lines[i].words) { const ws = rows[i].children; L.lines[i].words.forEach((w, k) => ws[k] && ws[k].classList.toggle('sung', w.t <= p + 150)); }
-        requestAnimationFrame(tick);
+        raf(tick);
       };
-      requestAnimationFrame(tick);
+      raf(tick);
     };
     lyricsOf(a).then(show);
     return box;
@@ -140,7 +161,58 @@ export function createMusicProfile(X) {
     MP.key = a ? a.t + '|' + a.a : '';
     if (a) MP.seen = Date.now();
     if (!a) return h('section', { class: 'mp-sec mp-now', 'data-uid': uid }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
-    return h('section', { class: 'mp-sec mp-now', 'data-uid': uid }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), X.trackCard(a, uid), lyricsBox(a));
+    return h('section', { class: 'mp-sec mp-now', 'data-uid': uid },
+      h('div', { class: 'mp-now-h' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }),
+        pipOk() ? h('button', { class: 'ghost sm mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => openPip(uid) }) : null),
+      X.trackCard(a, uid), lyricsBox(a));
+  }
+
+  /* ---------- pb224: songtekst in een zwevend venster (altijd bovenaan) ----------
+     Chrome en Edge: Document Picture-in-Picture. De desktopapp maakt daar zelf een altijd-bovenaan venster van (desktop/shim.js).
+     Het venster volgt de persoon: ander nummer = nieuwe songtekst. Het loopt op de klok van het venster zelf, dus ook als Infinitum op de achtergrond staat. */
+  const PIP_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor"/></svg>';
+  const pipOk = () => { try { return !!window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function' && !(matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); } catch { return false; } };
+  const PIP = { win: null, uid: '', key: '', seen: 0, timer: 0 };
+  function pipStyles(d) {
+    d.head.querySelectorAll('style[data-inf], link[data-inf]').forEach((n) => n.remove());
+    for (const sh of document.styleSheets) {
+      try { const st = d.createElement('style'); st.dataset.inf = '1'; st.textContent = [...sh.cssRules].map((r) => r.cssText).join('\n'); d.head.append(st); }
+      catch { if (sh.href) { const l = d.createElement('link'); l.dataset.inf = '1'; l.rel = 'stylesheet'; l.href = sh.href; d.head.append(l); } }
+    }
+    for (const at of ['data-theme', 'data-perf']) { const v = document.documentElement.getAttribute(at); if (v) d.documentElement.setAttribute(at, v); }
+    d.documentElement.classList.add('mp-pipdoc');
+    const cs = getComputedStyle(document.body);
+    Object.assign(d.body.style, { margin: '0', color: cs.color, fontFamily: cs.fontFamily });
+  }
+  function pipPaint() {
+    const w = PIP.win; if (!w || w.closed) return;
+    const a = X.activityOf(PIP.uid);
+    PIP.key = a ? a.t + '|' + a.a : '';
+    if (a) PIP.seen = Date.now();
+    w.document.title = a ? a.t + ' – ' + a.a : 'Songtekst · ' + nameOf(PIP.uid);
+    const body = h('div', { class: 'mp-pipv mp-now', 'data-uid': PIP.uid },
+      h('div', { class: 'mp-pip-h' },
+        a && a.i ? h('img', { class: 'mp-pip-art', src: a.i, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-pip-art mp-noart', text: '♪' }),
+        h('div', { class: 'mp-pip-t' }, h('b', { text: a ? a.t : nameOf(PIP.uid) }), h('small', { text: a ? a.a + (PIP.uid === S.me?.uid ? '' : ' · ' + nameOf(PIP.uid)) : 'luistert nu niets' }))),
+      a ? lyricsBox(a, PIP.uid, (f) => w.requestAnimationFrame(f)) : h('p', { class: 'hint', text: nameOf(PIP.uid) + ' luistert nu niets (of laat het niet zien).' }));
+    w.document.body.replaceChildren(body);
+  }
+  async function openPip(uid) {
+    try {
+      if (PIP.win && !PIP.win.closed && PIP.uid === uid) { PIP.win.focus?.(); return; }
+      const w = (PIP.win && !PIP.win.closed) ? PIP.win : await window.documentPictureInPicture.requestWindow({ width: 420, height: 560 });
+      PIP.win = w; PIP.uid = uid;
+      pipStyles(w.document);
+      pipPaint();
+      w.clearInterval(PIP.timer);
+      PIP.timer = w.setInterval(() => {   // klok van het venster zelf: loopt door als Infinitum op de achtergrond staat
+        const a = X.activityOf(PIP.uid), k = a ? a.t + '|' + a.a : '';
+        if (a) PIP.seen = Date.now();
+        else if (PIP.key && Date.now() - PIP.seen < 45000) return;
+        if (k !== PIP.key) pipPaint();
+      }, 2000);
+      w.addEventListener('pagehide', () => { if (PIP.win === w) PIP.win = null; });
+    } catch (e) { toast('Het zwevende venster kon niet open: ' + (e?.message || e)); }
   }
 
   /* ---------- statistieken ---------- */

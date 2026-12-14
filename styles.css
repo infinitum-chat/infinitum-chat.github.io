@@ -5686,6 +5686,15 @@ dialog.mprof .mp { height: 100%; max-width: 1320px; margin: 0 auto; }
 .mp-r { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 6px; }
 .mp-r .mp-stats-h { border-top: 0; padding-top: 0; }
 dialog.mprof .mp-ln { font-size: 22px; } dialog.mprof .mp-lines { gap: 10px; }
+/* pb224: knop "Zwevend venster" en het zwevende venster zelf (Document Picture-in-Picture; desktopapp: altijd bovenaan) */
+.mp-now-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .mp-now-h h4 { margin: 0; }
+.mp-pipbtn { display: inline-flex; align-items: center; gap: 6px; }
+html.mp-pipdoc, html.mp-pipdoc body { height: 100%; overflow: hidden; background: rgb(var(--bg-rgb, 5 8 22)); }
+.mp-pipv { height: 100%; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mp-pip-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mp-pip-art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--soft, rgba(255, 255, 255, .06)); }
+.mp-pip-t { display: flex; flex-direction: column; min-width: 0; } .mp-pip-t b, .mp-pip-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mp-pip-t small { color: var(--muted); }
+.mp-pipv .mp-lyr { flex: 1; min-height: 0; } .mp-pipv .mp-ln { font-size: 22px; } .mp-pipv.mp-now .mp-lines, .mp-pipv.mp-now .mp-plain { gap: 10px; max-height: none; }
 @media (max-width: 900px) {
   dialog.mprof .dlg-in { overflow-y: auto; padding-left: 16px; padding-right: 16px; } dialog.mprof .mp { height: auto; min-height: 100%; }
   .mp-body { display: flex; flex-direction: column; gap: 14px; } .mp-r { overflow: visible; padding-right: 0; }
