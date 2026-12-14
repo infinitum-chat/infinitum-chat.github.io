@@ -5228,3 +5228,16 @@ button.badge.ssn-badge:focus-visible { outline: 2px solid var(--c); outline-offs
 .spa-reset .rs-opt .item-text { display: flex; flex-direction: column; gap: 1px; }
 .spa-reset .rs-opt small { color: var(--muted); }
 .rs-list { margin: 4px 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* pb205: privacy per onderdeel ("Meer opties") */
+.priv-row { display: flex; flex-direction: column; gap: 6px; }
+.priv-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; }
+.priv-who { color: var(--muted); font-size: 13px; }
+dialog.priv-dlg { width: min(480px, calc(94 * var(--vw1, 1vw))); }
+.priv-list { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; max-height: min(320px, calc(40 * var(--vh1, 1vh))); overflow-y: auto; }
+.priv-list > input[type=search] { margin-bottom: 4px; }
+.priv-cnt { color: var(--muted); margin: 0 2px 4px; }
+.priv-fr { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.priv-fr:hover { background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.priv-fr > input { flex: none; }
+.priv-fr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4508,7 +4508,21 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+/* pb205: privacy per onderdeel. aud[key] = { m: 'friends' | 'only' | 'except', u: [uid] }; geen regel = iedereen; schakelaar uit = niemand */
+const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast'];
+const AUD_MODES = ['friends', 'only', 'except'];
+function cleanAud(a) {
+  const o = {};
+  if (!a || typeof a !== 'object') return o;
+  for (const k of PRIV_KEYS) {
+    const x = a[k];
+    if (!x || !AUD_MODES.includes(x.m)) continue;
+    o[k] = { m: x.m };
+    if (x.m !== 'friends') o[k].u = [...new Set((Array.isArray(x.u) ? x.u : []).filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u)))].slice(0, 300);
+  }
+  return o;
+}
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true, aud: {} }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -4523,6 +4537,7 @@ function mergeCfg(r) {
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
   for (const k of ['showDev', 'showOs', 'showLast']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
+  o.privacy.aud = cleanAud(r.privacy?.aud);   // pb205: per onderdeel wie het ziet
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
@@ -4554,7 +4569,7 @@ function saveSetNow() {
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
-    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}) }, notif: { ...CFG.notif }
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -4934,6 +4949,73 @@ function openBgPicker(after) {
   paint();
 }
 
+// pb205: korte tekst onder een privacy-schakelaar
+function privAudText(key) {
+  const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+  if (!on) return 'niemand';
+  const a = CFG.privacy.aud?.[key], n = a?.u?.length || 0;
+  return !a ? 'iedereen' : a.m === 'friends' ? 'alleen vrienden' : a.m === 'only' ? (n === 1 ? '1 vriend' : n + ' vrienden') : 'alle vrienden' + (n ? ' behalve ' + (n === 1 ? '1' : n) : '');
+}
+// pb205: kiezen wie een privacy-onderdeel ziet
+function openPrivAud(key, title, done) {
+  const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+  const cur = CFG.privacy.aud?.[key];
+  let mode = !on ? 'none' : cur ? cur.m : 'all';
+  const picked = { only: new Set(cur?.m === 'only' ? cur.u : []), except: new Set(cur?.m === 'except' ? cur.u : []) };
+  const friends = accepted().map(f => ({ uid: otherId(f), name: otherName(f) })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  const MODES = [
+    ['all', 'Iedereen', 'Iedereen die je kan zien, ook mensen die geen vriend zijn.'],
+    ['friends', 'Alleen vrienden', 'Al je vrienden, ook nieuwe vrienden.'],
+    ['only', 'Alleen deze vrienden…', 'Alleen de vrienden die je hieronder aanvinkt.'],
+    ['except', 'Alle vrienden behalve…', 'Al je vrienden, behalve wie je hieronder aanvinkt.'],
+    ['none', 'Niemand', 'Niemand ziet het. De schakelaar gaat dan uit.']
+  ];
+  const listBox = h('div', { class: 'priv-list' });
+  const q = h('input', { class: 'inp', type: 'search', autocomplete: 'off', placeholder: 'Zoek een vriend…', 'aria-label': 'Zoek een vriend' });
+  const paintList = () => {
+    const set = picked[mode];
+    if (!set) { listBox.replaceChildren(); listBox.hidden = true; return; }
+    listBox.hidden = false;
+    const t = q.value.trim().toLowerCase();
+    const rows = friends.filter(f => !t || f.name.toLowerCase().includes(t)).map(f => {
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = set.has(f.uid);
+      cb.addEventListener('change', () => { cb.checked ? set.add(f.uid) : set.delete(f.uid); count.textContent = cntText(); });
+      return h('label', { class: 'priv-fr' }, cb, avatar(f.uid, f.name, 28, true), h('span', { text: f.name }));
+    });
+    listBox.replaceChildren(q, count, ...(friends.length ? (rows.length ? rows : [h('p', { class: 'hint', text: 'Geen vriend gevonden.' })]) : [h('p', { class: 'hint', text: 'Je hebt nog geen vrienden.' })]));
+  };
+  const cntText = () => { const n = picked[mode]?.size || 0; return mode === 'only' ? (n === 1 ? '1 vriend gekozen' : n + ' vrienden gekozen') : (n === 1 ? '1 vriend uitgezonderd' : n + ' vrienden uitgezonderd'); };
+  const count = h('small', { class: 'priv-cnt' });
+  q.addEventListener('input', paintList);
+  const radios = MODES.map(([id, t, d]) => {
+    const r = h('input', { type: 'radio', name: 'priv-aud', value: id });
+    r.checked = mode === id;
+    const lab = h('label', { class: 'map-mode' + (mode === id ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+    r.addEventListener('change', () => { mode = id; box.querySelectorAll('.map-mode').forEach(x => x.classList.toggle('on', x === lab)); count.textContent = cntText(); paintList(); });
+    return lab;
+  });
+  const box = h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Wie ziet dit' }, radios);
+  const save = () => {
+    if (mode === 'only' && !picked.only.size) { toast('Vink minstens één vriend aan, of kies Niemand.'); return; }
+    delete CFG.privacy.aud[key];
+    if (mode === 'none') CFG.privacy[key] = false;
+    else {
+      CFG.privacy[key] = true;
+      if (mode !== 'all') CFG.privacy.aud[key] = mode === 'friends' ? { m: 'friends' } : { m: mode, u: [...picked[mode]] };
+    }
+    closeDialog(); done();
+  };
+  openDialog(
+    h('h3', { text: title }),
+    h('p', { class: 'sub', text: 'Kies wie dit van je ziet. Een wijziging werkt meteen.' }),
+    box, listBox,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: save, text: 'Opslaan' })));
+  dlg.classList.add('priv-dlg');
+  count.textContent = cntText();
+  paintList();
+}
+
 /* --- instellingenpagina --- */
 function renderSettings() {
   const THEMES = [['dark', 'Donker', I.moon], ['light', 'Licht', I.sun], ['system', 'Systeem', I.monitor]];
@@ -5031,27 +5113,26 @@ function renderSettings() {
       cb, h('i'));
   })();
 
-  const rrTog = (() => {
-    const cb = h('input', { type: 'checkbox' });
-    cb.checked = !!CFG.privacy.readReceipts;
-    cb.addEventListener('change', () => { CFG.privacy.readReceipts = cb.checked; saveSet(); syncReadWatch(); });
-    return h('label', { class: 'tog' },
-      h('span', { class: 'tog-text' },
-        h('b', { text: 'Leesbewijzen' }),
-        h('small', { text: 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.' })),
-      cb, h('i'));
-  })();
-
   // v2.3.0: laten zien op welk soort apparaat en welk besturingssysteem je zit (icoontje bij je foto en de regel op je profiel)
-  const privTog = (key, title, sub) => {
+  // pb205: elk onderdeel heeft "Meer opties": iedereen, alleen vrienden, alleen deze vrienden, alle vrienden behalve ..., niemand (= schakelaar uit)
+  const privTog = (key, title, sub, after) => {
     const cb = h('input', { type: 'checkbox' });
-    cb.checked = CFG.privacy[key] !== false;
-    cb.addEventListener('change', () => { CFG.privacy[key] = cb.checked; saveSet(); devKindChanged(); });
-    return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: sub })), cb, h('i'));
+    const on = () => key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+    cb.checked = on();
+    const who = h('span', { class: 'priv-who' });
+    const paint = () => { cb.checked = on(); who.textContent = 'Zichtbaar voor: ' + privAudText(key); };
+    const apply = () => { saveSet(); after(); paint(); };
+    cb.addEventListener('change', () => { CFG.privacy[key] = cb.checked; delete CFG.privacy.aud[key]; apply(); });
+    paint();
+    return h('div', { class: 'priv-row' },
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: sub })), cb, h('i')),
+      h('div', { class: 'priv-more' }, who,
+        h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
-  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.');
-  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.');
-  const lastTog = privTog('showLast', 'Laatst online laten zien', 'Ben je offline, dan zien anderen op je profiel wanneer je het laatst online was, bijvoorbeeld "Laatst online om 14:32, op Laptop".');
+  const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
+  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
+  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.', devKindChanged);
+  const lastTog = privTog('showLast', 'Laatst online laten zien', 'Ben je offline, dan zien anderen op je profiel wanneer je het laatst online was, bijvoorbeeld "Laatst online om 14:32, op Laptop".', devKindChanged);
 
   // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
   const item = (keys, wide, ...kids) => {
