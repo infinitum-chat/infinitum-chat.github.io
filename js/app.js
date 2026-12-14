@@ -259,6 +259,7 @@ const I = {
   thumbUp: svg('<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3z"/><path d="M7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/>'),
   thumbDown: svg('<path d="M7 14V3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3z"/><path d="M7 14l4 7a2 2 0 0 0 3-2l-1-5h6a2 2 0 0 0 2-2.3l-1.4-7A2 2 0 0 0 17.6 3H7"/>'),
   comment: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),   // pb217: hamburgermenu (serverinstellingen op de telefoon)
   tack: svg('<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>'),
   megaphone: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
   crown: svg('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
@@ -1341,7 +1342,7 @@ function buildHead(type, id) {
     const s = serverInfo(id), ch = chanById(s, S.activeChannel) || { name: 'algemeen', type: 'text' };
     head.append(...[
       srvAvatar(s, 42),
-      h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: ch.type === 'announce' ? I.megaphone : I.hash }), ch.name),
+      h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: srvSimple(s) ? I.comment : ch.type === 'announce' ? I.megaphone : I.hash }), chLabel(s, ch)),
         h('small', { id: 'srvMeta', text: s.name + ' · ' + srvMetaText(s) })),
       // pb210: uitnodigen, instellingen en verlaten zitten nu in het servermenu (zoals Discord); hier alleen de ledenlijst aan/uit
       h('button', { class: 'icon-btn mem-toggle', type: 'button', html: I.users, title: 'Ledenlijst', 'aria-label': 'Ledenlijst tonen of verbergen', 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleMemPane(); } })
@@ -1778,7 +1779,7 @@ function renderMessages(msgs) {
   loadProfiles(msgs.flatMap(m => [m.uid, ...(m.mentions?.users || [])]));
   list.replaceChildren();
   if (c.hasMore) list.append(h('p', { class: 'older', text: 'Oudere berichten laden…' }));
-  if (!msgs.length) list.append(h('p', { class: 'start', text: c.type === 'server' ? 'Dit is het begin van dit kanaal. Zeg hallo!' : 'Dit is het begin van jullie gesprek. Zeg hallo!' }));
+  if (!msgs.length) list.append(h('p', { class: 'start', text: c.type === 'server' ? (srvSimple(serverInfo(c.id)) ? 'Dit is het begin van deze chat. Zeg hallo!' : 'Dit is het begin van dit kanaal. Zeg hallo!') : 'Dit is het begin van jullie gesprek. Zeg hallo!' }));
 
   const lastMine = [...msgs].reverse().find(x => x.uid === S.me.uid && !x.call);   // pb135: een gesprek is geen eigen bericht (geen gelezen-oogje)
   const srvOpen = c.type === 'server' ? serverInfo(c.id) : null, chOpen = srvOpen ? chanById(srvOpen, c.cid) : null;
@@ -3342,7 +3343,11 @@ const isSupUid = (s, uid) => s.official
 const srvSuper = (s) => !!s && isSupUid(s, S.me.uid);
 const heldRoles = (s, uid) => ((s.mroles && s.mroles[uid]) || []).filter(r => s.roles?.[r] && r !== 'everyone');
 const myRoleIds = (s, uid = S.me.uid) => [...heldRoles(s, uid), 'everyone'];
-const hasPerm = (s, p, uid = S.me.uid) => !!s && (isSupUid(s, uid) || myRoleIds(s, uid).some(r => (s.permIdx?.[p] || []).includes(r) || (s.permIdx?.admin || []).includes(r)));
+// pb217: een simpele server is één chat: geen rollen en geen kanalen (kicken, bannen en time-out kan wel)
+const srvSimple = (s) => s?.simple === true;
+const SIMPLE_OFF = ['manageChannels', 'manageRoles'];
+const chLabel = (s, ch) => srvSimple(s) && ch?.id === GENERAL ? s.name : ch?.name;
+const hasPerm = (s, p, uid = S.me.uid) => !!s && !(srvSimple(s) && SIMPLE_OFF.includes(p)) && (isSupUid(s, uid) || myRoleIds(s, uid).some(r => (s.permIdx?.[p] || []).includes(r) || (s.permIdx?.admin || []).includes(r)));
 const anyManage = (s) => ['manageServer', 'manageChannels', 'manageRoles', 'kick', 'timeout', 'ban'].some(p => hasPerm(s, p));
 // pb212: time-out in deze server (s.timeouts = { uid: tot wanneer }; alleen de server schrijft dit)
 const srvTimeoutUntil = (s, uid = S.me.uid) => { const t = +(s?.timeouts?.[uid] || 0); return t > Date.now() ? t : 0; };
@@ -3425,7 +3430,7 @@ function applyComposerAccess() {
   const s = serverInfo(c.id), ch = chanById(s, c.cid), ta = $('#msgInput'); if (!s || !ch || !ta) return;
   const lock = modStatus(), ok = canSend(s, ch) && !lock, to = hasPerm(s, 'admin') ? 0 : srvTimeoutUntil(s);
   ta.disabled = !ok;
-  ta.placeholder = lock ? modLockText(lock) : to ? 'Je hebt een time-out in deze server tot ' + new Date(to).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ok ? `Bericht in #${ch.name}` : 'Je mag in dit kanaal geen berichten sturen.';
+  ta.placeholder = lock ? modLockText(lock) : to ? 'Je hebt een time-out in deze server tot ' + new Date(to).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ok ? (srvSimple(s) ? `Bericht in ${s.name}` : `Bericht in #${ch.name}`) : 'Je mag in dit kanaal geen berichten sturen.';
   clearTimeout(applyComposerAccess.t); if (to) applyComposerAccess.t = setTimeout(applyComposerAccess, Math.min(to - Date.now() + 500, 2 ** 31 - 1));   // pb212: na de time-out weer open
   $('.composer')?.classList.toggle('locked', !ok);
   const b = $('.composer .send'); if (b) b.disabled = !ok;
@@ -3543,7 +3548,7 @@ function fillServerSidebar(list, foot) {
     h('span', { class: 'srv-chev', html: I.down }));
   ctxOn(head, (x, y) => openCtx(x, y, srvMenuItems(s)));
   list.append(head);
-  const evs = evSide(s); if (evs) list.append(evs);   // pb211: events bovenaan de kanalenlijst
+  const evs = srvSimple(s) ? null : evSide(s); if (evs) list.append(evs);   // pb211 (pb217: niet in een simpele server): events bovenaan de kanalenlijst
   const chans = h('div', { class: 'chan-tree' });
   const mng = hasPerm(s, 'manageChannels'), cats = BACKEND === 'pocketbase';
   for (const g of chanTree(s)) {
@@ -3578,8 +3583,8 @@ function chanRow(s, ch) {
   const row = h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button', 'data-cid': ch.id,
     'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
     onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
-    h('span', { class: 'ch-ic', html: chIcon(ch) }),
-    h('span', { class: 'item-text' }, h('b', { text: ch.name })),
+    h('span', { class: 'ch-ic', html: srvSimple(s) ? I.comment : chIcon(ch) }),
+    h('span', { class: 'item-text' }, h('b', { text: chLabel(s, ch) })),
     ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
     evCh ? h('span', { class: 'ch-ev' + (evLive(evCh) ? ' live' : ''), title: (evLive(evCh) ? 'Nu bezig: ' : 'Event: ') + evCh.title + ' · ' + evWhen(evCh), onclick: (e) => { e.stopPropagation(); openEvents(s, evCh.id); } },
       evLive(evCh) ? h('span', { text: 'LIVE' }) : h('span', { class: 'ev-ic', html: I.calendar })) : null,   // pb211: er is een event in dit kanaal
@@ -4016,8 +4021,8 @@ function srvMenuItems(s) {
     anyManage(s) ? { icon: I.gear, label: 'Serverinstellingen', run: () => openServerSettings(null, null, s.id) } : null,
     mng ? { icon: I.plus, label: 'Kanaal maken', run: () => openCreateChannel(s, '') } : null,
     mng && BACKEND === 'pocketbase' ? { icon: I.folder, label: 'Categorie maken', run: () => openCatDialog(s, null) } : null,
-    spaSrv() && canEvents(s) ? { icon: I.calendar, label: 'Event maken', run: () => openEventForm(s, null) } : null,
-    spaSrv() ? { icon: I.calendar, label: 'Events', run: () => openEvents(s) } : null,
+    spaSrv() && !srvSimple(s) && canEvents(s) ? { icon: I.calendar, label: 'Event maken', run: () => openEventForm(s, null) } : null,
+    spaSrv() && !srvSimple(s) ? { icon: I.calendar, label: 'Events', run: () => openEvents(s) } : null,
     { sep: true },
     { icon: I.copy, label: 'Server-ID kopiëren', run: () => copyText(s.id) },
     ...srvOrderItems(s),
@@ -4031,7 +4036,7 @@ function chanMenuItems(s, ch) {
   return [
     voice ? null : { icon: I.check, label: 'Markeren als gelezen', disabled: !un, run: () => { markSeenChan(s.id, ch.id); renderUnread(); renderSidebar(); } },
     s.official ? null : { icon: I.userPlus, label: voice ? 'Uitnodigen voor dit spraakkanaal' : 'Mensen uitnodigen', accent: true, run: () => openInvite(s, voice ? ch : null) },
-    { icon: I.copy, label: 'Kanaalnaam kopiëren', run: () => copyText('#' + ch.name) },
+    srvSimple(s) ? null : { icon: I.copy, label: 'Kanaalnaam kopiëren', run: () => copyText('#' + ch.name) },
     { sep: true },
     mng ? { icon: I.gear, label: 'Kanaal bewerken', run: () => openServerSettings('channels', { kind: 'chan', id: ch.id }, s.id) } : null,
     mng && BACKEND === 'pocketbase' && (cats.length || cur) ? { icon: I.folder, label: 'Verplaatsen naar…', run: () => openMoveChan(s, ch) } : null,
@@ -4504,7 +4509,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('resize', () => { clearTimeout(MP.rt); MP.rt = setTimeout(memPaneSync, 150); });
 
 /* --- servers maken, joinen, verlaten, verwijderen + de officiële server --- */
-const newServerDoc = (name) => { const roles = defaultRoles(); return { name, ownerId: S.me.uid, members: [S.me.uid], createdAt: serverTimestamp(), roles, permIdx: buildIdx(roles), mroles: {} }; };
+const newServerDoc = (name, simple) => { const roles = defaultRoles(); return { name, ownerId: S.me.uid, members: [S.me.uid], createdAt: serverTimestamp(), roles, permIdx: buildIdx(roles), mroles: {}, ...(simple ? { simple: true } : {}) }; };
 /* v2.2.0 pb178: wie een server maakt (of al een server heeft) gaat akkoord dat moderators servers mogen inspecteren. Zie ook Admin -> Servers. */
 const INS = { ok: null, asked: false };
 const INS_TEXT = 'Moderators van Infinitum mogen elke server inspecteren om te controleren of de veiligheidsregels worden nageleefd (bijvoorbeeld geen haat, pesten, oplichting, geweld of ongepaste inhoud). Tijdens een inspectie zien ze alle kanalen en berichten, ook kanalen die verborgen zijn, en kunnen ze berichten verwijderen die de regels breken.';
@@ -4537,19 +4542,35 @@ function openCreateServer() {
       .catch((e) => toast(e?.message || 'Dat lukte niet.'));
     return;
   }
-  const inp = h('input', { class: 'inp', maxlength: 30, placeholder: 'Naam van de server' });
+  if (spaSrv()) openServerKind(); else openServerName(false);
+}
+// pb217: eerst kiezen: een simpele server (één chat) of een volledige server (alles zelf bepalen)
+function openServerKind() {
+  const card = (simple, icon, title, text, list) => h('button', { class: 'sk-card', type: 'button', onclick: () => openServerName(simple) },
+    h('span', { class: 'sk-ic', html: icon }), h('b', { text: title }), h('small', { text }),
+    h('ul', {}, list.map(t => h('li', { text: t }))));
+  openDialog(h('h3', { text: 'Server maken' }), h('p', { class: 'sub', text: 'Wat voor server wil je maken?' }),
+    h('div', { class: 'sk-grid' },
+      card(true, I.comment, 'Simpele server', 'Eén chat met één naam. Snel klaar, niets in te stellen.', ['Eén chat, geen kanalen', 'Geen rollen', 'Wel kicken, verbannen en time-out', 'Later om te zetten naar een volledige server']),
+      card(false, I.gear, 'Volledige server', 'Je bepaalt echt alles zelf.', ['Kanalen en categorieën', 'Rollen en rechten', 'Woordfilter, events en adverteren', 'Kan niet terug naar simpel'])),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+}
+function openServerName(simple) {
+  const inp = h('input', { class: 'inp', maxlength: 30, placeholder: simple ? 'Naam van de chat' : 'Naam van de server' });
   const err = h('p', { class: 'err' });
   const go = async () => {
     const name = inp.value.trim();
     if (!name) { err.textContent = 'Geef de server een naam.'; return; }
     try {
-      const ref = await addDoc(collection(db, 'servers'), newServerDoc(name));
-      closeDialog(); S.activeServer = ref.id; S.activeChannel = null; syncChannels(); renderSidebar(); showMain();
+      const ref = await addDoc(collection(db, 'servers'), newServerDoc(name, simple));
+      closeDialog(); S.activeServer = ref.id; S.activeChannel = simple ? GENERAL : null; syncChannels(); renderSidebar(); showMain();
     } catch (e) { err.textContent = fbErr(e); }
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  openDialog(h('h3', { text: 'Server maken' }), h('p', { class: 'sub', text: 'Een eigen plek met kanalen en rollen. Je krijgt automatisch een kanaal #algemeen en de rollen Beheerder en Moderator.' }), inp, err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Maken' })));
+  openDialog(h('h3', { text: simple ? 'Simpele server maken' : 'Server maken' }),
+    h('p', { class: 'sub', text: simple ? 'Eén chat met deze naam. Je kunt mensen uitnodigen, en kicken, verbannen en een time-out geven.' : 'Een eigen plek met kanalen en rollen. Je krijgt automatisch een kanaal #algemeen en de rollen Beheerder en Moderator.' }), inp, err,
+    h('div', { class: 'dlg-actions' }, spaSrv() ? h('button', { class: 'ghost', type: 'button', onclick: openServerKind, text: 'Terug' }) : h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Maken' })));
   inp.focus();
 }
 async function leaveServer(s) {
@@ -4959,10 +4980,10 @@ const ssTabs = (s) => [
   hasPerm(s, 'manageServer') && ['overview', 'Overzicht', I.gear], hasPerm(s, 'manageRoles') && ['roles', 'Rollen', I.shield],
   hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles') || hasPerm(s, 'timeout') || hasPerm(s, 'ban')) && ['members', 'Leden', I.users],
   spaSrv() && !s.official && hasPerm(s, 'ban') && ['bans', 'Bans', I.shield],   // pb212
-  spaSrv() && hasPerm(s, 'manageServer') && ['automod', 'Woordfilter', I.wordf],   // pb215
+  spaSrv() && !srvSimple(s) && hasPerm(s, 'manageServer') && ['automod', 'Woordfilter', I.wordf],   // pb215 (pb217: niet in een simpele server)
   // pb211: zoeken & adverteren en aanvragen (alleen met PocketBase, niet bij de officiële server)
-  spaSrv() && !s.official && hasPerm(s, 'manageServer') && ['listing', 'Zoeken & adverteren', I.compass],
-  spaSrv() && !s.official && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', 'Aanvragen' + (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : ''), I.userPlus]
+  spaSrv() && !s.official && !srvSimple(s) && hasPerm(s, 'manageServer') && ['listing', 'Zoeken & adverteren', I.compass],
+  spaSrv() && !s.official && !srvSimple(s) && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', 'Aanvragen' + (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : ''), I.userPlus]
 ].filter(Boolean);
 // concept (draft) van wat je aan het wijzigen bent: `base` is hoe het was, zodat we zien of er iets veranderd is
 const ssSnap = (d) => JSON.stringify(d, (k, v) => (k === 'key' || k === 'base' || k === 'pend') ? undefined : v);
@@ -5025,8 +5046,17 @@ function renderSS() {
       const ok = await ssView?.bar?.save();
       if (ok && ssView?.draft) { ssView.draft.base = ssSnap(ssView.draft); renderSS(); } else b.disabled = false;
     } })) : null;
+  // pb217: op de telefoon zit het menu achter een hamburgerknop (in plaats van een balk die je opzij moet schuiven)
+  const navEl = h('nav', { class: 'ssf-nav', 'aria-label': chanMode ? 'Kanaalinstellingen' : 'Serverinstellingen' });
+  const burger = h('button', { class: 'ssf-burger', type: 'button', 'aria-expanded': 'false', 'aria-label': 'Menu', onclick: (e) => {
+    e.stopPropagation();
+    const open = !navEl.classList.contains('open'); navEl.classList.toggle('open', open); burger.setAttribute('aria-expanded', String(open));
+    if (open) dlg.addEventListener('click', function off(ev) { if (navEl.contains(ev.target) && !ev.target.closest('.ssf-tab')) { dlg.addEventListener('click', off, { once: true }); return; } navEl.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); }, { once: true });
+  } }, h('span', { class: 'ssf-ic', html: I.menu }), chanMode ? h('span', { class: 'ch-ic', html: chIcon(ch) }) : srvAvatar(s, 28),
+    h('span', { class: 'item-text' }, h('b', { text: chanMode ? ch.name : s.name }), h('small', { text: title })), h('span', { class: 'ssf-chev', html: I.down }));
+  navEl.append(burger, h('div', { class: 'ssf-nav-in' }, nav));
   dlg.replaceChildren(h('div', { class: 'ssf' },
-    h('nav', { class: 'ssf-nav', 'aria-label': chanMode ? 'Kanaalinstellingen' : 'Serverinstellingen' }, h('div', { class: 'ssf-nav-in' }, nav)),
+    navEl,
     h('div', { class: 'ssf-main' }, h('div', { class: 'ssf-content' }, back, h('h2', { class: 'ssf-title', text: title }), h('div', { class: 'ss-body' }, body))),
     h('button', { class: 'ssf-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten (Esc)', onclick: ssClose }, h('span', { html: I.x }), h('small', { text: 'ESC' })),
     bar));
@@ -5051,7 +5081,21 @@ function ssOverview(s) {
       h('div', { class: 'ss-row' }, h('button', { class: 'ghost sm', type: 'button', text: 'Icoon uploaden', onclick: pick }), st.icon ? h('button', { class: 'link-btn', type: 'button', text: 'Verwijderen', onclick: () => { st.icon = ''; renderSS(); } }) : null),
       h('small', { class: 'hint', text: 'Een vierkante afbeelding werkt het best.' })),
       h('label', { class: 'ss-col' }, h('span', { class: 'set-lbl', text: 'Servernaam' }), name)),
-    s.official ? h('p', { class: 'hint', text: 'Dit is de officiële server: alleen gebruikers met de moderatorbadge beheren hem, en iedereen is er automatisch lid van.' }) : null);
+    s.official ? h('p', { class: 'hint', text: 'Dit is de officiële server: alleen gebruikers met de moderatorbadge beheren hem, en iedereen is er automatisch lid van.' }) : null,
+    srvSimple(s) ? ssUpgrade(s) : null);
+}
+// pb217: een simpele server omzetten naar een volledige server (alleen de eigenaar; niet terug te draaien)
+function ssUpgrade(s) {
+  const own = s.ownerId === S.me.uid;
+  return h('div', { class: 'ss-upg' },
+    h('span', { class: 'sk-ic', html: I.gear }),
+    h('span', { class: 'item-text' }, h('b', { text: 'Simpele server' }),
+      h('small', { text: own ? 'Wil je kanalen, rollen, een woordfilter of events? Zet de server dan om naar een volledige server. Dat kan niet meer terug.' : 'Alleen de eigenaar kan deze server omzetten naar een volledige server.' })),
+    own ? h('button', { class: 'glow sm', type: 'button', text: 'Omzetten naar volledige server', onclick: async () => {
+      if (ssDirty()) { ssShake(); return; }
+      if (!confirm(`"${s.name}" omzetten naar een volledige server?\n\nJe krijgt kanalen, rollen en alle andere instellingen. Dit kan niet meer ongedaan worden gemaakt.`)) return;
+      if (await upd(s, { simple: false }, 'De server is nu een volledige server.')) { S.activeChannel = S.activeChannel || GENERAL; renderSidebar(); }
+    } }) : null);
 }
 
 function ssChannels(s) {
@@ -5385,7 +5429,7 @@ function ssMembers(s) {
     if (!uids.length) box.replaceChildren(h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Geen leden.' }));
   };
   fillRows();
-  return h('div', {}, h('p', { class: 'hint', text: `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}. Rollen, time-out en verbannen vind je onder de drie puntjes bij een lid.` }), search, box,
+  return h('div', {}, h('p', { class: 'hint', text: `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}. ${srvSimple(s) ? 'Time-out' : 'Rollen, time-out'} en verbannen vind je onder de drie puntjes bij een lid.` }), search, box,
     s.members.length > 150 && !q ? h('p', { class: 'hint', text: 'De eerste 150 leden worden getoond; gebruik het zoekveld voor de rest.' }) : null);
 }
 // pb214: drie puntjes op de Leden-pagina: Rollen (popup) en time-out/verbannen
