@@ -517,10 +517,7 @@ export function createLastfm(X) {
     if (!a) { if (el.firstChild) el.textContent = ''; return; }
     setMq(el, line(a));
     el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
-    let pb = el.querySelector(':scope > .pv-btn');   // pb228: afspeelknop over het nootje
-    if (!pvOk(a) || a.dj) { pb?.remove(); return; }
-    if (pb && pb._pvk !== pvKey(a)) { pb.remove(); pb = null; }
-    if (!pb) el.append(pvBtn(a, 'pv-act', 'span'));
+    el.querySelector(':scope > .pv-btn')?.remove();   // pb230: in de smalle muziekregel geen afspeelknop meer (te krap); wel op kaartjes en in het muziekprofiel
   }
   // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
   function actEl(uid, extra) {
