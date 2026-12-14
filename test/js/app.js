@@ -3707,12 +3707,20 @@ function ssRequests(s) {
 }
 
 /* --- Admin → Servers: advertenties keuren --- */
-const SLA = { items: null, filter: 'pending', busy: false, err: '' };
+const SLA = { items: null, filter: 'pending', busy: false, err: '', pending: 0, at: 0, asking: false };
+// pb213: hoeveel servers wachten op goedkeuring (voor de teller op de Admin-knop en bij Admin → Servers); elke 3 minuten of na een melding
+function slaSetCount(n) { if (SLA.pending === n) return; SLA.pending = n; renderPremiumBadge(); if (S.tab === 'admin') scheduleSidebar(); }
+async function slaCount(force) {
+  if (!S.me || !isMod() || !spaSrv() || SLA.asking || (!force && Date.now() - SLA.at < 180000)) return;
+  SLA.asking = true; SLA.at = Date.now();
+  try { const r = await srvApi('srv-listing-admin', { action: 'list' }); slaSetCount((r.items || []).filter(x => x.status === 'pending').length); } catch {}
+  SLA.asking = false;
+}
 function buildListingAdmin() {
   const box = h('div', { class: 'adm-card sla' });
   const load = async (action, sid, reason) => {
     SLA.busy = true; paint();
-    try { const r = await srvApi('srv-listing-admin', action === 'list' ? { action } : { action, sid, reason }); SLA.items = r.items || []; SLA.err = ''; }
+    try { const r = await srvApi('srv-listing-admin', action === 'list' ? { action } : { action, sid, reason }); SLA.items = r.items || []; SLA.err = ''; slaSetCount(SLA.items.filter(x => x.status === 'pending').length); }
     catch (e) { SLA.err = srvErr(e); if (!SLA.items) SLA.items = []; }
     SLA.busy = false; paint();
   };
@@ -3886,6 +3894,8 @@ function openEventForm(s, ev) {
 }
 // een servermelding (event, aanvraag, advertentie) aanklikken
 function srvNoteOpen(n, tries = 0) {
+  // pb213: een moderator-melding (nieuwe server bij Servers zoeken) opent Admin → Servers
+  if (String(n.open || '').startsWith('adm:')) { if (!isMod()) { goPage('inbox'); return; } SLA.filter = 'pending'; SLA.items = null; NAV.admin = 'servers'; SLA.go = true; setTimeout(() => { SLA.go = false; }, 120000); if (S.tab !== 'admin') goPage('admin'); renderSidebar(); showMain('main'); return; }
   const sid = String(n.open || '').split(':')[1];
   if (!sid) { goPage('inbox'); return; }
   if (!serverInfo(sid)) { if (tries < 15) setTimeout(() => srvNoteOpen(n, tries + 1), 300); else toast('Je zit niet (meer) in deze server.'); return; }
@@ -5021,7 +5031,8 @@ function ssRoles(s) {
         h('span', { class: 'item-text' }, h('b', { text: id === 'everyone' ? '@everyone' : r.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'} · ${(r.perms || []).length} rechten` })),
         id !== 'everyone' && mv >= 0 ? [h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: mv === 0, 'aria-label': 'Omhoog', onclick: () => swap(id, -1) }),
           h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: mv === movable.length - 1, 'aria-label': 'Omlaag', onclick: () => swap(id, 1) })] : null,
-        editable ? h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id }; }) }) : null);
+        id !== 'everyone' && editable ? h('button', { class: 'ghost sm rl-mem', type: 'button', html: I.userPlus + 'Leden', title: 'Leden deze rol geven of afnemen', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id }; ssView.rtab = 'mem'; }) }) : null,   // pb213
+        editable ? h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id }; ssView.rtab = 'perm'; }) }) : null);
     }),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Rol maken', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id: null }; }) })));
 }
@@ -5037,6 +5048,7 @@ function ssRoleEditor(s, rid) {
     if (!isEv && (!NAME_RE.test(nm) || ['everyone', 'here'].includes(nm.toLowerCase()))) { toast('Rolnaam: 1–20 tekens, letters/cijfers/_ . - (geen spaties), niet “everyone”.'); return false; }
     if (Object.entries(roles).some(([id, r]) => id !== rid && r.name.toLowerCase() === nm.toLowerCase())) { toast('Die rolnaam bestaat al.'); return false; }
     const id = rid || 'r_' + Math.random().toString(36).slice(2, 9);
+    st.newId = id;
     if (!rid && Object.keys(roles).length >= 24) { toast('Maximaal 24 rollen per server.'); return false; }
     const role = { name: isEv ? 'everyone' : nm, color: isEv ? '' : st.color, perms: st.perms.filter(p => PERM_KEYS.includes(p)), pos: cur?.pos ?? 10 };
     const data = {};
@@ -5054,7 +5066,8 @@ function ssRoleEditor(s, rid) {
   if (rid) ssView.bar = { key: st.key, save };
   const make = rid ? null : h('button', { class: 'glow', type: 'button', text: 'Rol maken', onclick: async (e) => {
     const b = e.currentTarget; b.disabled = true;
-    if (await save()) { ssView.draft = null; ssView.sub = null; renderSS(); } else b.disabled = false;
+    // pb213: na het maken meteen naar de leden van de nieuwe rol, zodat je hem direct kunt geven
+    if (await save()) { ssView.draft = null; ssView.sub = { kind: 'role', id: st.newId }; ssView.rtab = 'mem'; renderSS(); } else b.disabled = false;
   } });
   const del = rid && !isEv ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Rol verwijderen', onclick: async () => {
     if (!confirm(`Rol “${cur.name}” verwijderen? Leden raken deze rol kwijt.`)) return;
@@ -5074,13 +5087,19 @@ function ssRoleEditor(s, rid) {
       }
     }
   } }) : null;
-  return h('div', {},
+  // pb213: een bestaande rol heeft bovenaan twee tabjes: Rechten en Leden (zo vind je het toewijzen meteen)
+  const hasMem = rid && !isEv && roles[rid];
+  const nMem = hasMem ? s.members.filter(u => heldRoles(s, u).includes(rid)).length : 0;
+  const rtabs = hasMem ? h('div', { class: 'rm-tabs', role: 'tablist' },
+    [['perm', 'Weergave & rechten'], ['mem', `Leden (${nMem})`]].map(([k, t]) => h('button', { class: 'rm-tab' + ((ssView.rtab || 'perm') === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String((ssView.rtab || 'perm') === k), text: t, onclick: () => { ssView.rtab = k; renderSS(); } }))) : null;
+  if (hasMem && ssView.rtab === 'mem') return h('div', {}, rtabs, roleMembers(s, rid));
+  return h('div', {}, rtabs,
     isEv ? h('p', { class: 'hint', text: '@everyone is iedereen in de server. Rechten die je hier aanzet, gelden voor alle leden.' }) : [name,
       h('div', { class: 'ss-row' }, color, COLORS.map(c => h('button', { type: 'button', class: 'ss-sw' + (c === st.color ? ' on' : ''), style: `background:${c}`, 'aria-label': c, onclick: () => { st.color = c; renderSS(); } })))],
     h('span', { class: 'set-lbl', text: 'Rechten' }),
     PERMS.map(([k, t, d]) => tgl(t, d, st.perms.includes(k), (on) => { st.perms = on ? [...new Set([...st.perms, k])] : st.perms.filter(x => x !== k); },
       k === 'admin' && !iAmAdmin ? true : false)),
-    k_note(iAmAdmin), rid && !isEv ? roleMembers(s, rid) : null, h('div', { class: 'dlg-actions' }, del, make));
+    k_note(iAmAdmin), h('div', { class: 'dlg-actions' }, del, make));
 }
 // pb212: in de rol-editor zie je wie de rol heeft en geef je hem snel aan leden (zelfde regels als bij een lid → Rollen)
 const roleGivable = (s, rid) => { const r = s.roles?.[rid]; return !!r && hasPerm(s, 'manageRoles') && (srvSuper(s) || (r.pos || 0) < topPos(s, S.me.uid)) && (hasPerm(s, 'admin') || !(r.perms || []).includes('admin')); };
@@ -5101,7 +5120,7 @@ function roleMembers(s, rid) {
   if (miss.length) { miss.forEach(u => RM_ASKED.add(u)); Promise.all(miss.map(nameOf)).then(() => { if (ssView?.sub?.id === rid) renderSS(); }); }
   return h('div', { class: 'rm' },
     h('div', { class: 'rm-head' }, h('span', { class: 'set-lbl', text: `Leden met deze rol (${holders.length})` }),
-      can ? h('button', { class: 'ghost sm', type: 'button', html: I.userPlus + 'Leden toevoegen', onclick: () => openRoleAdd(s, rid) }) : null),
+      can ? h('button', { class: 'glow sm', type: 'button', html: I.userPlus + 'Leden toevoegen', onclick: () => openRoleAdd(s, rid) }) : null),
     holders.length ? h('div', { class: 'rm-list' }, holders.slice(0, 200).map(u => {
       const n = NAME[u] || PROF[u]?.username || '…';
       return h('div', { class: 'rm-row' }, dotted(u, n, 28), h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') })),
@@ -7363,7 +7382,8 @@ function renderPremiumBadge() {
   const btn = $('#adminBtn'), mod = !!S.me && isMod();
   if (btn) {
     btn.hidden = !mod;
-    const n = mod ? needsMe().length + RPT.open.length : 0, el = $('#admBadge');
+    const n = mod ? needsMe().length + RPT.open.length + (SLA.pending || 0) : 0, el = $('#admBadge');
+    if (mod) setTimeout(() => slaCount(), 0);   // pb213
     el.hidden = !n; el.textContent = unreadText(n);
   }
   const ib = $('#inboxBadge');
@@ -8237,7 +8257,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
-        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
+        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
@@ -8264,7 +8284,7 @@ function togglePage(tab) {
 // gedeelde zijbalk voor Admin en Meldingen
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
-  const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : 0 }))
+  const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : x.id === 'servers' ? SLA.pending || 0 : 0 }))
     : S.tab === 'sparks' ? sparkSecs().map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
@@ -15353,7 +15373,8 @@ function renderPinGate() {
     PIN.ok = true; PIN.isDefault = !!r.isDefault;
     if (PIN.isDefault) { NAV.admin = 'pin'; toast('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.'); }
     renderSidebar(); renderAdmin();
-    setView(PIN.isDefault ? 'main' : 'list');   // pb162: na het ontgrendelen op de telefoon eerst de lijst met onderdelen (op de computer staat alles naast elkaar)
+    const viaNote = SLA.go; SLA.go = false;   // pb213: via een melding gekomen -> meteen dat onderdeel
+    setView(PIN.isDefault || viaNote ? 'main' : 'list');   // pb162: na het ontgrendelen op de telefoon eerst de lijst met onderdelen (op de computer staat alles naast elkaar)
   };
   const fail = (e) => {
     busy = false; go.disabled = bioBtn.disabled = false;
