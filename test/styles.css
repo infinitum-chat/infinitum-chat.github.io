@@ -5572,3 +5572,12 @@ span.disc-tag { cursor: default; }
 .rm-opt { cursor: pointer; }
 .rm-opt input { width: 18px; height: 18px; flex: none; accent-color: var(--accent, #a78bfa); }
 .ss-mrow .icon-btn { flex: none; }
+
+/* pb213: rol-editor met tabjes Rechten / Leden, knop Leden in de rollenlijst */
+.rm-tabs { display: flex; gap: 6px; margin-bottom: 14px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); width: fit-content; max-width: 100%; }
+.rm-tab { border: 0; background: none; color: var(--muted, #a7a9c4); font-weight: 600; padding: 8px 14px; border-radius: 9px; cursor: pointer; }
+.rm-tab:hover { color: var(--text); }
+.rm-tab.on { background: rgb(var(--p-rgb, 167 139 250) / .25); color: var(--text); }
+.rm-tabs + .rm { margin-top: 0; padding-top: 0; border-top: 0; }
+.rl-mem svg, .rm-head .glow svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+:root[data-theme="light"] .rm-tabs { background: rgba(0,0,0,.05); }
