@@ -1073,12 +1073,16 @@ body::after {
 .auth-card .app-ver { padding: 14px 0 0; }
 
 /* telefoon-icoontje i.p.v. het bolletje als iemand op de telefoon zit */
-:root { --phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath fill-rule='evenodd' d='M2.5 0h7A2.5 2.5 0 0 1 12 2.5v15A2.5 2.5 0 0 1 9.5 20h-7A2.5 2.5 0 0 1 0 17.5v-15A2.5 2.5 0 0 1 2.5 0zM4 1.7h4v1H4zM4.5 17.3h3v1h-3z'/%3E%3C/svg%3E"); }
+:root {   /* v3.0.0: telefoon in dezelfde stijl als laptop en computer: vorm in de statuskleur, donker scherm met een eilandje en een lichte schittering */
+  --phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Crect width='12' height='20' rx='2.6'/%3E%3C/svg%3E");
+  --phone-scr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath fill='%230b1030' fill-opacity='.62' d='M2.5 1.4h7a1.1 1.1 0 0 1 1.1 1.1v15a1.1 1.1 0 0 1-1.1 1.1h-7a1.1 1.1 0 0 1-1.1-1.1v-15a1.1 1.1 0 0 1 1.1-1.1z'/%3E%3Crect fill='%230b1030' fill-opacity='.9' x='4.4' y='2.3' width='3.2' height='1.1' rx='.55'/%3E%3Cpath fill='%23fff' fill-opacity='.2' d='M2.5 1.4h1.6L1.4 7.6v-5.1a1.1 1.1 0 0 1 1.1-1.1z'/%3E%3C/svg%3E");
+}
 .dot[data-dev="mobile"] {
   --dw: max(13px, calc(var(--s, 40px) * .32));
   width: calc(var(--dw) * .85); height: calc(var(--dw) * 1.42); right: -3px; bottom: -4px;
   border: 0; border-radius: 0;
   -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat;
+  background-image: var(--phone-scr); background-size: 100% 100%;
   filter: drop-shadow(0 0 1px #0b1030) drop-shadow(0 0 1.5px #0b1030);
 }
 :root[data-theme="light"] .dot[data-dev="mobile"] { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff); }
@@ -3603,7 +3607,7 @@ html.pop-doc.has-pfs body { padding: 0; }
 /* profielbewerker: "Wijzig" op je foto had de regelhoogte 0 van de knop eromheen (alleen een streepje achter de tekst) */
 .pf-av .pf-cta { line-height: 1.4; bottom: 9px; padding: 2px 9px; font-size: 11px; }
 /* profiel: telefoon-icoontje in plaats van het bolletje als iemand (alleen) op de telefoon zit */
-.sdot[data-dev="mobile"] { width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }
+.sdot[data-dev="mobile"] { background-image: var(--phone-scr); background-size: 100% 100%; width: 9px; height: 15px; border-radius: 0; -webkit-mask: var(--phone) center / contain no-repeat; mask: var(--phone) center / contain no-repeat; vertical-align: -2px; }
 .sdot[data-dev="laptop"] { background-image: var(--laptop-scr); background-size: 100% 100%; width: 18px; height: 12px; border-radius: 0; -webkit-mask: var(--laptop) center / contain no-repeat; mask: var(--laptop) center / contain no-repeat; vertical-align: -1px; }
 .sdot[data-dev="desktop"] { background-image: var(--desktop-scr); background-size: 100% 100%; width: 16px; height: 14px; border-radius: 0; -webkit-mask: var(--desktop) center / contain no-repeat; mask: var(--desktop) center / contain no-repeat; vertical-align: -2px; }
 /* v1.3.3: muziek in de DM-lijst: een eigen regel onder naam en bericht, tot de rechterrand (ook onder de streak, het aantal en het speldje door) */
