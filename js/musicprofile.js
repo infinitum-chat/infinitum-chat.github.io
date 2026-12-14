@@ -59,6 +59,24 @@ export function lyricsOf(a) {
   LYR.set(key, p);
   return p;
 }
+/* pb223: LRCLIB geeft bij /get vaak de gewone versie (per regel), terwijl er via /search ook een versie woord voor woord kan zijn.
+   Die zoeken we daarna nog; vinden we hem, dan wisselt de songtekst vanzelf (en de volgende keer meteen). */
+const UPG = new Map();
+export function wordsOf(a) {
+  const key = (a.t || '') + '|' + (a.a || '');
+  if (UPG.has(key)) return UPG.get(key);
+  const p = getJson(LRC + 'search?' + new URLSearchParams({ track_name: a.t, artist_name: a.a })).then((list) => {
+    if (!Array.isArray(list)) return null;
+    const d = Number(a.d) > 0 ? a.d / 1000 : 0;
+    const x = list.filter((y) => y && !y.instrumental && typeof y.syncedLyrics === 'string' && /<\d{1,3}:\d{1,2}/.test(y.syncedLyrics) && (!d || !y.duration || Math.abs(y.duration - d) <= 4))
+      .sort((y, z) => (d ? Math.abs((y.duration || d) - d) - Math.abs((z.duration || d) - d) : 0))[0];
+    const L = x ? pick(x) : null;
+    if (L && L.kind === 'words') { LYR.set(key, Promise.resolve(L)); return L; }
+    return null;
+  }).catch(() => null);
+  UPG.set(key, p);
+  return p;
+}
 
 export function createMusicProfile(X) {
   const { h, S, PROF, avatar, toast, openDialog, dlg, pbCall } = X;
@@ -68,12 +86,12 @@ export function createMusicProfile(X) {
   const ago = (ms) => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? 'zojuist' : s < 3600 ? Math.floor(s / 60) + ' min geleden' : s < 86400 ? Math.floor(s / 3600) + ' uur geleden' : Math.floor(s / 86400) + (s < 172800 ? ' dag' : ' dagen') + ' geleden'; };
   const dayText = (d) => d ? new Date(Math.floor(d / 10000), Math.floor(d / 100) % 100 - 1, d % 100).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const nameOf = (uid) => PROF[uid]?.username || 'Iemand';
-  const MP = { uid: '', period: '4w', data: null, err: '', loading: false, more: {}, timer: 0, key: '', back: null };
+  const MP = { uid: '', period: '4w', data: null, err: '', loading: false, more: {}, timer: 0, key: '', back: null, seen: 0 };
 
   /* ---------- nu: kaartje + songtekst ---------- */
   function lyricsBox(a) {
     const box = h('div', { class: 'mp-lyr', 'aria-live': 'off' }, h('p', { class: 'hint', text: 'Songtekst zoeken…' }));
-    lyricsOf(a).then((L) => {
+    const show = (L) => {
       if (!box.isConnected && MP.key !== a.t + '|' + a.a) return;
       const src = h('small', { class: 'mp-src' }, 'Songtekst via ', h('a', { href: 'https://lrclib.net', target: '_blank', rel: 'noopener', text: 'LRCLIB' }));
       if (L.kind === 'instrumental') { box.replaceChildren(h('p', { class: 'mp-lyr-note', text: '♪ Instrumentaal nummer: geen songtekst.' })); return; }
@@ -84,6 +102,10 @@ export function createMusicProfile(X) {
       const rows = L.lines.map((ln) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
         ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : (ln.text || '♪')));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
+      if (L.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected) show(U); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
+      let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen
+      const mark = () => { userAt = Date.now(); };
+      wrap.addEventListener('wheel', mark, { passive: true }); wrap.addEventListener('touchmove', mark, { passive: true });
       box.replaceChildren(h('p', { class: 'mp-kind', text: live ? (L.kind === 'words' ? 'Songtekst · loopt woord voor woord mee' : 'Songtekst · loopt mee') : 'Songtekst (geen afspeelpositie bekend, dus hij loopt niet mee)' }), wrap, src);
       if (!live) return;
       let cur = -1;
@@ -95,21 +117,30 @@ export function createMusicProfile(X) {
         if (i !== cur) {
           if (cur >= 0) rows[cur].classList.remove('on');
           rows.forEach((r, k) => r.classList.toggle('past', k < i));
-          if (i >= 0) { rows[i].classList.add('on'); const top = rows[i].offsetTop - wrap.clientHeight / 2 + rows[i].clientHeight / 2; wrap.scrollTo({ top: Math.max(0, top), behavior: cur < 0 ? 'auto' : 'smooth' }); }
+          if (i >= 0) {
+            rows[i].classList.add('on');
+            if (Date.now() - userAt > 4000) {   // pb223: plek gemeten binnen de songtekst zelf (offsetTop telde vanaf het venster, dus hij scrolde steeds verder mis)
+              const r = rows[i].getBoundingClientRect(), w = wrap.getBoundingClientRect();
+              const top = wrap.scrollTop + (r.top - w.top) - (wrap.clientHeight - r.height) / 2;
+              wrap.scrollTo({ top: Math.max(0, top), behavior: cur < 0 ? 'auto' : 'smooth' });
+            }
+          }
           cur = i;
         }
-        if (i >= 0 && L.lines[i].words) { const ws = rows[i].children; L.lines[i].words.forEach((w, k) => ws[k] && ws[k].classList.toggle('sung', w.t <= p + 100)); }
+        if (i >= 0 && L.lines[i].words) { const ws = rows[i].children; L.lines[i].words.forEach((w, k) => ws[k] && ws[k].classList.toggle('sung', w.t <= p + 150)); }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-    });
+    };
+    lyricsOf(a).then(show);
     return box;
   }
   function nowSec(uid) {
     const a = X.activityOf(uid);
     MP.key = a ? a.t + '|' + a.a : '';
-    if (!a) return h('section', { class: 'mp-sec mp-now' }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
-    return h('section', { class: 'mp-sec mp-now' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), X.trackCard(a, uid), lyricsBox(a));
+    if (a) MP.seen = Date.now();
+    if (!a) return h('section', { class: 'mp-sec mp-now', 'data-uid': uid }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
+    return h('section', { class: 'mp-sec mp-now', 'data-uid': uid }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), X.trackCard(a, uid), lyricsBox(a));
   }
 
   /* ---------- statistieken ---------- */
@@ -192,6 +223,8 @@ export function createMusicProfile(X) {
     MP.timer = setInterval(() => {
       if (!root || !root.isConnected) { clearInterval(MP.timer); return; }
       const a = X.activityOf(MP.uid), k = a ? a.t + '|' + a.a : '';
+      if (a) MP.seen = Date.now();
+      else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
       if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; }
     }, 2000);
   }
@@ -207,10 +240,13 @@ export function createMusicProfile(X) {
       h('div', { class: 'mp-head' },
         MP.back ? h('button', { class: 'icon-btn mp-back', type: 'button', 'aria-label': 'Terug naar het profiel', title: 'Terug', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', onclick: () => MP.back() }) : null,
         avatar(uid, nameOf(uid), 44, true, true),
-        h('div', { class: 'mp-ht' }, h('h3', { text: uid === S.me?.uid ? 'Jouw muziekprofiel' : 'Muziekprofiel van ' + nameOf(uid) }), h('small', { text: 'Wat er geluisterd wordt via Infinitum' }))),
-      nowEl, h('div', { class: 'mp-stats-h' }, h('h4', { text: 'Statistieken' }), tabsEl), statsEl);
+        h('div', { class: 'mp-ht' }, h('h3', { text: uid === S.me?.uid ? 'Jouw muziekprofiel' : 'Muziekprofiel van ' + nameOf(uid) }), h('small', { text: 'Wat er geluisterd wordt via Infinitum' })),
+        h('button', { class: 'icon-btn mp-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>', onclick: () => dlg.close() })),
+      h('div', { class: 'mp-body' },   // pb223: volledig scherm; op een breed scherm links nu + songtekst, rechts de statistieken
+        h('div', { class: 'mp-l' }, nowEl),
+        h('div', { class: 'mp-r' }, h('div', { class: 'mp-stats-h' }, h('h4', { text: 'Statistieken' }), tabsEl), statsEl)));
     openDialog(root);
-    dlg.classList.add('wide', 'mprof');
+    dlg.classList.add('mprof');
     paint(); load(); watchNow();
   }
   return { open };
