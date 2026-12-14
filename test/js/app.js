@@ -9040,6 +9040,47 @@ function otLoad() {
     .catch((e) => { MOT.err = e?.status === 404 ? 'Dit werkt pas na de server-update pb218 (PocketBase).' : (e?.message || 'Dat lukte niet.'); })
     .finally(() => { MOT.loading = false; mapPaint(); });
 }
+/* pb219: "Werkt het?". De server onthoudt wat er met het laatste bericht van OwnTracks gebeurde (of waarom het geweigerd werd);
+   met Controleren kijk je ongeveer een minuut lang mee tot er iets binnenkomt. */
+const OT_NOTE = {
+  ok: ['ok', 'Werkt! OwnTracks gaf je locatie door'],
+  fast: ['ok', 'Werkt! OwnTracks stuurde iets'],
+  old: ['ok', 'Werkt, maar de laatste locatie was te oud en is overgeslagen'],
+  late: ['ok', 'Werkt, maar de laatste locatie was ouder dan wat er al stond en is overgeslagen'],
+  off: ['warn', 'OwnTracks werkt, maar je locatie komt niet op de kaart: Kaart staat uit of je toestemming is verlopen. Zet delen weer aan onder Nu.'],
+  bad: ['warn', 'OwnTracks werkt, maar de laatste locatie was ongeldig.'] };
+const OT_FAIL = {
+  nopass: 'OwnTracks stuurt geen wachtwoord mee. Zet in OwnTracks bij Verbinding "Authentication" aan en vul je gebruikersnaam en wachtwoord in, of maak hieronder een nieuwe instel-link.',
+  badpass: 'Het wachtwoord in OwnTracks klopt niet (meer). Maak hieronder een nieuwe instel-link en stel OwnTracks daarmee opnieuw in.' };
+function otWatchStop() { if (MOT.watch) { clearInterval(MOT.watch.timer); MOT.watch = null; } }
+function otWatch() {
+  otWatchStop();
+  const st = MOT.st || {}, base = { last: st.last_at || 0, fail: st.fail_at || 0 }, until = Date.now() + 60000;
+  const tick = () => {
+    if (!document.querySelector('.map-ot') || Date.now() > until) { otWatchStop(); mapPaint(); return; }
+    pbCall('/api/map-ot', { action: 'get' }).then((r) => {
+      if (!MOT.watch) return;
+      MOT.st = r;
+      if ((r.last_at || 0) > base.last || (r.fail_at || 0) > base.fail) otWatchStop();
+      mapPaint();
+    }).catch(() => {});
+  };
+  MOT.watch = { timer: setInterval(tick, 4000) }; tick(); mapPaint();
+}
+function otCheck(st) {
+  const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  let kind = 'wait', txt = 'Nog niets ontvangen van OwnTracks.';
+  if (st.fail_at && st.fail_at > (st.last_at || 0)) { kind = 'bad'; txt = 'Geweigerd om ' + time(st.fail_at) + ' (' + mapAgo(st.fail_at) + '). ' + (OT_FAIL[st.fail_why] || OT_FAIL.badpass); }
+  else if (st.last_at) {
+    const n = OT_NOTE[st.last_note] || OT_NOTE.ok;
+    kind = n[0]; txt = n[0] === 'ok' ? n[1] + ' om ' + time(st.last_at) + ' (' + mapAgo(st.last_at) + ')' + (st.device ? ' vanaf ' + st.device : '') + '.' : n[1];
+  }
+  return h('div', { class: 'ot-check ot-' + kind, role: 'status', 'aria-live': 'polite' },
+    h('p', { class: 'cl-d' }, h('span', { class: 'ot-dot', 'aria-hidden': 'true' }), h('b', { text: txt })),
+    MOT.watch ? h('p', { class: 'hint', text: 'Wachten op OwnTracks… Tik in OwnTracks op het verstuur-knopje (rechtsboven, pijltje omhoog).' })
+      : h('p', { class: 'hint', text: 'Testen? Open OwnTracks, tik rechtsboven op het verstuur-knopje (pijltje omhoog) en tik hier op Controleren.' }),
+    h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', disabled: !!MOT.watch, text: MOT.watch ? 'Controleren…' : 'Controleren', onclick: otWatch })));
+}
 function otModes(cur, on) {
   return h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Hoe vaak OwnTracks je positie doorgeeft' }, OT_MODES.map((m) => {
     const r = h('input', { type: 'radio', name: 'ot-mode', value: m.id, disabled: MOT.busy, 'data-fk': 'ot-' + m.id }); r.checked = cur === m.id;
@@ -9067,9 +9108,10 @@ function otSetup(cfg) {   // de stappen na het (opnieuw) koppelen: alleen nu is 
       h('p', { class: 'hint', text: 'Zet de stand op "' + (full.monitoring === 2 ? 'Beweging (Move)' : 'Belangrijk (Significant)') + '". Je plaatsen stuurt Infinitum er vanzelf achteraan.' })));
 }
 function mapOtBox() {
+  if (MOT.uid !== S.me?.uid) otWatchStop();
   if (MOT.uid !== S.me?.uid) Object.assign(MOT, { uid: S.me?.uid, st: null, cfg: null, err: '', mode: 'save' });   // ander account op dit apparaat
   if (!MOT.st && !MOT.loading && !MOT.err) otLoad();
-  const st = MOT.st, time = (ms) => new Date(ms).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const st = MOT.st;
   const head = [h('b', { class: 'qst-t', text: 'Op de achtergrond (OwnTracks)' }),
     h('p', { class: 'cl-d', text: 'Infinitum kan als web-app je locatie niet doorgeven als hij dicht is. De gratis app OwnTracks kan dat wel: die stuurt je positie naar Infinitum, ook met de app dicht. Wie hem ziet bepaal je gewoon onder Delen.' })];
   if (!st) return h('div', { class: 'panel map-pnl map-ot' }, ...head, MOT.err ? h('p', { class: 'map-err', role: 'alert', text: MOT.err }) : h('p', { class: 'hint', text: 'Laden…' }));
@@ -9083,8 +9125,7 @@ function mapOtBox() {
   const relink = async () => { if (!confirm('Een nieuwe instel-link maken? De code die OwnTracks nu gebruikt, werkt dan niet meer.')) return; await otCall('link', { mode: st.mode }); };
   const unlink = async () => { if (!confirm('OwnTracks ontkoppelen? Infinitum neemt dan geen posities meer aan van OwnTracks. Je kunt OwnTracks daarna van je telefoon verwijderen.')) return; if (await otCall('unlink')) toast('OwnTracks is ontkoppeld.'); };
   return h('div', { class: 'panel map-pnl map-ot' }, ...head,
-    h('div', { class: 'map-status' }, h('p', { class: 'cl-d' }, h('b', { text: st.last_at ? 'Gekoppeld · laatst bijgewerkt ' + mapAgo(st.last_at) + (st.device ? ' (' + st.device + ')' : '') : 'Gekoppeld · nog niets ontvangen van OwnTracks' })),
-      st.last_at ? h('p', { class: 'hint', text: 'Laatste update: ' + time(st.last_at) + '.' }) : null),
+    h('b', { class: 'ot-sub', text: 'Werkt het?' }), otCheck(st),
     MOT.cfg ? otSetup(MOT.cfg) : null,
     h('b', { class: 'ot-sub', text: 'Hoe vaak?' }), otModes(st.mode, (m) => { if (m !== st.mode) otCall('mode', { mode: m }).then((r) => { if (r && !MOT.cfg) toast('OwnTracks krijgt de nieuwe stand bij zijn volgende update.'); }); }),
     st.pending && !MOT.cfg ? h('p', { class: 'hint', text: 'De nieuwe stand gaat naar OwnTracks zodra die weer iets stuurt. Gebeurt dat niet, maak dan een nieuwe instel-link.' }) : null,
