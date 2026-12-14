@@ -5910,3 +5910,9 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
   .mp-navpop { right: 12px; }
   .mp [data-nav] { scroll-margin-top: 84px; }
 }
+
+/* ---------- pb231: muziekprofiel zonder muziek: geen lege "nu"-kolom, alles in het midden ---------- */
+.mp.idle .mp-body > .mp-l { display: none; }
+dialog.mprof .mp.idle { max-width: 1040px; }
+@media (min-width: 1100px) { .mp.idle .mp-body { grid-template-columns: 150px minmax(0, 1fr); } }
+@media (min-width: 901px) and (max-width: 1099px) { dialog.mprof .mp.idle { max-width: 820px; } .mp.idle .mp-body { grid-template-columns: minmax(0, 1fr); } }
