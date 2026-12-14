@@ -5272,3 +5272,28 @@ dialog.lock-dlg .dlg-actions .danger { margin-right: auto; }
 
 /* pb208: veld voor de emoji of het teken van een quest */
 .spa-param[hidden] { display: none; }
+
+/* pb210: Admin -> Sparks -> Seasons: wat er in een season zit (plaatjes op het kaartje, venster met de pass en alle items) */
+.ssa-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.ssa-thumb { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 5px 10px 5px 6px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--rar, #888) 50%, transparent); background: color-mix(in srgb, var(--rar, #888) 12%, transparent); cursor: pointer; transition: transform .15s, background .15s; }
+.ssa-thumb:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--rar, #888) 22%, transparent); }
+.ssa-thumb-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--rar, var(--muted)); background: rgba(0,0,0,.25); flex: none; } .ssa-thumb-ic svg { width: 13px; height: 13px; }
+.ssa-thumb-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssa-thumb.more { padding: 5px 12px; color: var(--muted); border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.04); }
+.ssa-view { --ssn: #a78bfa; }
+.ssa-view .qst-top h3 { margin: 0; }
+.ssa-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0; }
+.ssa-view .ssn-parts { margin-bottom: 12px; }
+.ssa-view .mod-seg { margin-bottom: 12px; }
+@media (min-width: 641px) { .ssa-track .ssn-col { grid-template-rows: 40px 170px 170px; width: 140px; } }
+button.ssa-cell { font: inherit; color: inherit; cursor: pointer; }
+.ssa-cell .shop-art { width: 100%; max-width: 112px; border-radius: 10px; }
+.ssa-cell .shop-art-ic svg { width: 26px; height: 26px; }
+.ssa-cell .ssn-rw { font-size: 12.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ssa-cell-sub { color: var(--muted); font-size: 11px; }
+.ssa-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); max-height: min(56vh, 560px); overflow-y: auto; padding: 2px; }
+button.ssa-icard { font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.ssa-imeta { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-chip.excl { color: #fda4af; border-color: rgba(253,164,175,.35); }
+@media (max-width: 640px) { .ssa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ssa-cell .shop-art { max-width: 96px; } .ssa-view .ssn-rows { top: -14px; } }
