@@ -2831,6 +2831,7 @@ html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maa
 .ot-check { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
 .ot-check .cl-d { margin: 0; display: flex; gap: 8px; align-items: baseline; } .ot-check .hint { margin: 0; }
 .ot-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #8a8f98; transform: translateY(-1px); }
+.ot-via { display: flex; gap: 8px; align-items: baseline; margin: 0; } .ot-via .ot-dot { background: #3ecf7a; }
 .ot-ok .ot-dot { background: #3ecf7a; } .ot-warn .ot-dot { background: #f0b43c; } .ot-bad .ot-dot { background: #ff5a6e; }
 .ot-ok { border-color: rgba(62,207,122,.35); } .ot-warn { border-color: rgba(240,180,60,.4); } .ot-bad { border-color: rgba(255,90,110,.45); }
 /* pb218: OwnTracks (Kaart -> Jij -> Achtergrond) */
