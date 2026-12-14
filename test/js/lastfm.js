@@ -355,8 +355,8 @@ export function createLastfm(X) {
   function pokeTick() {
     if (!S.me || document.hidden || !X.pbCall) return;
     const now = Date.now(), open = new Set();
-    // een profiel of pop-up met iemands nummer staat open: elke 15 s
-    document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid]').forEach(el => open.add(el.dataset.uid));
+    // een profiel, pop-up of muziekprofiel (pb223) met iemands nummer staat open: elke 15 s
+    document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid], .mp-now[data-uid]').forEach(el => open.add(el.dataset.uid));
     for (const uid of open) { const a = activityOf(uid, null, true); if (a && a.src === 'sp' && now - (POKE.last.get(uid) || 0) >= 15000) poke(uid); }
     // het nummer is volgens de berekening afgelopen: meteen kijken (hooguit 3x per nummer)
     document.querySelectorAll('.act[data-uid]:not([hidden]), .cm[data-uid]:not([hidden])').forEach(el => {
