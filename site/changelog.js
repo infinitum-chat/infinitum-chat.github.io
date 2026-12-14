@@ -1,6 +1,16 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.0.1', title: 'Infinitum 3.0.1', items: [
+    { tag: 'nieuw', t: 'Vergrendel een chat met een pincode via de drie puntjes in een DM. Gebruik één standaardpincode of een eigen code per chat, en ontgrendel met Touch ID, Face ID, Windows Hello of je vingerafdruk als je apparaat dat kan. De ander krijgt een melding dat je de chat hebt vergrendeld.' },
+    { tag: 'nieuw', t: 'Bij een vergrendelde chat kies je zelf hoe lang hij open blijft, of je laatste bericht in de zijbalk verborgen is en of de tekst van berichten in je meldingen staat.' },
+    { tag: 'nieuw', t: 'In Instellingen → Privacy kies je met "Meer opties" per onderdeel wie het mag zien: je leesbewijzen, je apparaat, je besturingssysteem en wanneer je het laatst online was. Kies uit iedereen, alleen vrienden, alleen bepaalde vrienden, alle vrienden behalve een paar, of niemand.' },
+    { tag: 'nieuw', t: 'Twee nieuwe Prime-achtergronden: Mars en de Maan.' },
+    { tag: 'nieuw', t: 'De Prime-achtergronden kun je nu ook zonder animaties gebruiken, ook zonder de lichte modus. Dat stel je per apparaat in bij Instellingen, onder je achtergrond.' },
+    { tag: 'nieuw', t: 'Nieuwe quests: stuur berichten, stuur Streakrs, reageer met emoji, reageer met een bepaalde emoji zoals 🔥, of stuur berichten met een bepaald teken zoals ! of ?. Ze tellen in DM\'s en in servers.' },
+    { tag: 'verbeterd', t: 'In de achtergrondkiezer staan de Prime-achtergronden nu 2 bij 2.' },
+    { tag: 'verbeterd', t: 'Het icoontje voor iemand op een telefoon is vernieuwd en past nu bij die van laptop en computer.' },
+  ] },
   { v: 'v3.0.0', title: 'Infinitum 3.0.0', items: [
     { tag: 'nieuw', t: 'Het Kerst & Oud en Nieuw-season: van 19 december tot en met 5 januari verdien je met quests XP voor nieuwe kerst- en nieuwjaarsitems. Het Oud en Nieuw-deel gaat open op 27 december; je XP telt al die tijd gewoon door.' },
     { tag: 'nieuw', t: 'Sommige season-beloningen zijn exclusief: die krijg je alleen tijdens het season. De andere items komen na het season ook in de shop.' },
