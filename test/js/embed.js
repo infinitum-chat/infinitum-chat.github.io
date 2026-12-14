@@ -5,8 +5,12 @@
    - Geeft een site geen voorbeeld, dan gebeurt er niets (geen leeg kaartje).
    - Hooguit 3 links per bericht. Een link tussen < en > (<https://...>) krijgt geen voorbeeld, net als bij Discord. Links in code of een spoiler ook niet.
    - YouTube: een kaartje met de miniatuur; klik op het afspeelknopje en de video speelt in het kaartje (youtube-nocookie).
+     v2.4.1: de speler zelf "zweeft" boven het kaartje (een eigen laag die meebeweegt). Wordt de chat opnieuw opgebouwd (bijv. als je een
+     bericht stuurt), dan blijft de video gewoon doorspelen in plaats van dicht te gaan en opnieuw te beginnen.
    - Een link naar een plaatje (png, jpg, gif, webp) toont dat plaatje.
    Alles wordt als DOM-knopen opgebouwd (nooit als HTML): wat een website als titel opgeeft kan geen script bevatten. */
+
+import { zrect } from './zoom.js?v=1.2.18';
 
 const MAX_LINKS = 3;
 const CACHE = new Map(), CACHE_MAX = 400;
@@ -156,14 +160,10 @@ export function createEmbeds(D) {
       if (e.img) media.append(pic(e, 'emb-pic', onSize));
       const play = h('button', { type: 'button', class: 'emb-play', 'aria-label': 'Video afspelen', title: 'Afspelen',
         html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' });
-      play.onclick = (ev) => {
-        ev.stopPropagation();
-        const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0', title: e.title || 'YouTube-video',
-          allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
-        media.replaceChildren(f);
-        onSize && onSize();
-      };
+      media.dataset.yt = e.yt;
+      play.onclick = (ev) => { ev.stopPropagation(); startYt(e, media); };
       media.append(play);
+      if (live && live.yt === e.yt) media.classList.add('emb-live');   // deze video speelt al (de chat is opnieuw opgebouwd)
       el.append(media);
     } else if (e.img) {
       el.append(e.big ? pic(e, 'emb-pic', onSize) : (() => { const a = open(e.url); a.className = 'emb-thumb'; a.append(pic(e, '', onSize)); return a; })());
@@ -171,5 +171,48 @@ export function createEmbeds(D) {
     return el;
   }
 
-  return { block, linksOf, fetchEmbed };
+  /* ---------- v2.4.1: zwevende YouTube-speler ---------- */
+  // De iframe staat in een eigen laag in <body> en ligt precies over het kaartje. Een iframe die verplaatst of opnieuw gemaakt wordt,
+  // laadt opnieuw (begint vooraan); deze blijft dus staan. Is het kaartje weg (chat opnieuw opgebouwd), dan zoeken we hetzelfde kaartje
+  // in hetzelfde bericht terug. Bestaat dat niet meer (ander gesprek geopend, bericht weg), dan stopt de video.
+  let live = null;   // { yt, mid, anchor, box, raf }
+  function stopYt() {
+    if (!live) return;
+    const L = live; live = null;
+    cancelAnimationFrame(L.raf);
+    L.box.remove();
+    document.querySelectorAll('.emb-media.emb-live').forEach(m => m.classList.remove('emb-live'));
+  }
+  function startYt(e, media) {
+    stopYt();
+    const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0&fs=1', title: e.title || 'YouTube-video',
+      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
+    const box = h('div', { class: 'emb-float' }, f);   // volledig scherm: met de knop van YouTube zelf
+    document.body.append(box);
+    media.classList.add('emb-live');
+    live = { yt: e.yt, mid: media.closest('[data-mid]')?.dataset.mid || '', anchor: media, box, raf: 0 };
+    const tick = () => { if (!live || live.box !== box) return; place(); if (live && live.box === box) live.raf = requestAnimationFrame(tick); };
+    tick();
+  }
+  function place() {
+    const L = live; if (!L) return;
+    const box = L.box;
+    if (!L.anchor.isConnected) {
+      const found = L.mid ? document.querySelector('[data-mid="' + CSS.escape(L.mid) + '"] .emb-media[data-yt="' + L.yt + '"]') : null;
+      if (!found) return stopYt();
+      L.anchor = found; found.classList.add('emb-live');
+    }
+    if (document.hidden) return;
+    const r = zrect(L.anchor), sc = L.anchor.closest('.msgs, .embeds-preview, .modal, .dialog') || null;
+    if (!r.width) { box.style.visibility = 'hidden'; return; }
+    // alleen het stuk dat in de chat zichtbaar is (niet over de kop of het invoerveld heen)
+    let clip = 'none', vis = 'visible';
+    if (sc) {
+      const c = zrect(sc), t = Math.max(0, c.top - r.top), b = Math.max(0, r.bottom - c.bottom);
+      if (t + b >= r.height) vis = 'hidden'; else if (t || b) clip = `inset(${t}px 0 ${b}px 0 round 8px)`;
+    }
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;clip-path:${clip};visibility:${vis}`;
+  }
+
+  return { block, linksOf, fetchEmbed, stopYt };
 }

@@ -12,14 +12,16 @@
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=1.2.20';
+import { createPip } from './pip.js?v=2.4.1';
 import { dockSet } from './dock.js?v=2.0.8';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote } from './share-quality.js?v=1.2.20';
-import { isFs, toggleFs, exitFs } from './fs.js?v=1.0.19';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
+import { isFs, toggleFs, exitFs } from './fs.js?v=2.4.1';
 import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
 import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic, micHelp } from './audio-fx.js?v=1.3.4';
-import { sfx } from './sfx.js?v=2.2.1';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
+import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
+import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.1';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.19';
@@ -155,6 +157,7 @@ export function createCalls(X) {
     if (offerer) {   // de opnemer gebruikt de verbindingen uit de oproep (zie accept)
       c.vsender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
       c.asender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;   // tweede audiospoor: alleen het geluid van het gedeelde scherm (v0.29, net als in spraakkanalen)
+      c.csender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;   // v2.3.1: tweede videospoor: de camera (los van scherm delen, zie camera.js)
     }
     try {
       const dc = pc.createDataChannel('ctl', { negotiated: true, id: 0 });
@@ -170,7 +173,19 @@ export function createCalls(X) {
       mdc.onopen = () => sendMode(c);
       mdc.onmessage = (ev) => { if (c === state.c) setRemoteMode(c, ev.data); };
     } catch {}
+    // v2.3.1: een derde vast datakanaal (id 2) meldt of de camera van de ander aan staat (ook apart, zodat oudere versies er niets van merken)
+    try {
+      const cdc = pc.createDataChannel('cam', { negotiated: true, id: 2 });
+      c.cdc = cdc;
+      cdc.onopen = () => { try { cdc.send(c.cam ? 'cam:1' : 'cam:0'); } catch {} };
+      cdc.onmessage = (ev) => { if (c === state.c) setRemoteCam(c, ev.data === 'cam:1'); };
+    } catch {}
     pc.ontrack = (ev) => {
+      // v2.3.1: het tweede videospoor is de camera, het eerste het gedeelde scherm
+      if (ev.track.kind === 'video' && ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'video').indexOf(ev.transceiver) === 1) {
+        camOf(c).srcObject = new MediaStream([ev.track]); camOf(c).play().catch(() => {});
+        return;
+      }
       if (ev.track.kind === 'video') { c.video.srcObject = new MediaStream([ev.track]); c.video.play().catch(() => {}); return; }
       // het tweede audiospoor is het geluid van het gedeelde scherm, het eerste is de microfoon
       if (ev.transceiver && pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio').indexOf(ev.transceiver) === 1) {
@@ -318,6 +333,7 @@ export function createCalls(X) {
     stopSpeaking(c);
     try { c.audio.srcObject = null; if (c.saudio) c.saudio.srcObject = null; } catch {}
     setRemoteShare(c, false);
+    c.remoteCam = false; c.cdc = null; try { if (c.cvideo) c.cvideo.srcObject = null; } catch {}   // v2.3.1 (je eigen camera blijft aan, net als delen)
     try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
     c.leftAt = Number(d.leftAt) || Date.now();
     c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
@@ -334,6 +350,10 @@ export function createCalls(X) {
     else c.vsender = null;
     const at = pc.getTransceivers().filter(t => t.receiver.track.kind === 'audio')[1];
     if (at) { at.direction = 'sendrecv'; c.asender = at.sender; }
+    // v2.3.1: het tweede videospoor (camera). Belt iemand met een oudere versie, dan is het er niet en kan de camera in dit gesprek niet.
+    const ct = pc.getTransceivers().filter(t => t.receiver.track.kind === 'video')[1];
+    if (ct) { ct.direction = 'sendrecv'; c.csender = ct.sender; }
+    else c.csender = null;
   }
   // v2.0.3 pb145: deelde je je scherm terwijl je alleen was, dan gaat het beeld (en geluid) mee in de nieuwe verbinding
   async function reattachShare(c) {
@@ -354,6 +374,7 @@ export function createCalls(X) {
       await pc.setRemoteDescription({ type: 'offer', sdp: r.offer.sdp });
       asAnswerer(c, pc);
       await reattachShare(c);
+      await reattachCam(c);   // v2.3.1
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc, c.relay);
       if (c !== state.c || c.pc !== pc) return;
@@ -435,11 +456,11 @@ export function createCalls(X) {
     if (!on) setRemoteMode(c, '');
     c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
     shareAudio(c);
-    if (!on) { exitFs(c.fsBox); c.pipFs = false; }
+    if (!on && !(c.fsCam && fsCamEl(c))) { exitFs(c.fsBox); c.pipFs = false; }   // v2.3.2: stond er een camera groot, dan blijft die op volledig scherm
     if (!on) { try { c.video.pause(); } catch {} }
     else c.video.play().catch(() => {});
     card?.classList.toggle('has-video', c.remoteSharing);
-    if (pip.active() || card?._kind === 'inline') paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling (pb144: ook in de chat)
+    if (pip.active() || card?._kind === 'inline' || (c.fsBox && isFs(c.fsBox))) paintCard();   // v1.2.3: de grote weergave wisselt dan van indeling (pb144: ook in de chat)
   }
   // v0.33: de modus van de ander (zie kanaal 1 hierboven); het label wordt ter plekke bijgewerkt, het beeld loopt door
   const remoteModeOf = (c) => (c.remoteSharing && (c.remoteMode === 'sharp' || c.remoteMode === 'smooth') ? c.remoteMode : '');
@@ -497,19 +518,22 @@ export function createCalls(X) {
     sendMode(c);
     paintCard();
   }
-  // v0.32: je stream beheren terwijl je deelt (kwaliteit of bron), zonder stoppen, zonder nieuwe verbinding en zonder de kaart opnieuw te tekenen
-  async function changeShareQuality(doc) {
-    const c = state.c; if (!c || !c.sharing || !c.screen) return;
-    const res = await askShareMode(doc, c.screen.getVideoTracks()[0]);
-    if (!res || state.c !== c || !c.sharing || !c.screen) return;
-    if (res === 'source') return switchSource(c);
-    if (res === c.shareMode) return;
-    c.shareMode = res;
+  // v0.32: je stream beheren terwijl je deelt (kwaliteit), zonder stoppen, zonder nieuwe verbinding en zonder de kaart opnieuw te tekenen
+  // v2.4.0: via het pijltje naast de deelknop
+  async function applyShareMode(c, res) {
+    if (res === c.shareMode || !c.screen) return;
+    c.shareMode = res; setMode(res);
     const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
     await retuneLive(tr, [c.vsender], res, 1);
     sendMode(c);   // v0.33
     X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
   }
+  const shareRows = (c) => [
+    { head: 'Je deelt nu' }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
+    { label: 'Ander venster of scherm kiezen', icon: IC.screen, run: () => { if (state.c === c && c.sharing) switchSource(c); } },
+    { sep: true }, { head: 'Kwaliteit van de stream' },
+    ...['sharp', 'smooth'].map(m => ({ label: MODE_TEXT[m], sub: MODE_SUB[m], checked: (c.shareMode || 'sharp') === m, run: () => { if (state.c === c && c.sharing) applyShareMode(c, m); } }))
+  ];
   // andere bron via replaceTrack op dezelfde verbinding: de ander ziet het nieuwe beeld meteen; annuleren laat de oude bron doorlopen
   async function switchSource(c) {
     let ms;
@@ -538,6 +562,74 @@ export function createCalls(X) {
     try { c.dc?.readyState === 'open' && c.dc.send('share:0'); } catch {}
     sendMode(c);   // 'none'
     paintCard();
+  }
+
+  /* ---------- v2.3.1: camera ---------- */
+  // v2.3.2: een andere camera of kwaliteit gekozen bij Instellingen: een camera die aan staat meteen omzetten (spiegelen: alleen opnieuw tekenen)
+  window.addEventListener('inf-cam-prefs', async (e) => {
+    const c = state.c; if (!c) return;
+    const d = e.detail || {};
+    if (c.cam && !c.camBusy && (d.id !== undefined || d.q)) {
+      c.camBusy = true;
+      let ms;
+      try { ms = await openCam(); } catch (er) { c.camBusy = false; return X.toast(er.message); }
+      c.camBusy = false;
+      if (state.c !== c || !c.cam) { ms.getTracks().forEach(t => t.stop()); return; }
+      const old = c.cam, tr = ms.getVideoTracks()[0];
+      if (c.csender && !c.alone) { try { await c.csender.replaceTrack(tr); await tuneCam(c.csender, 1); } catch {} }
+      c.cam = ms; myCamOf(c).srcObject = ms;
+      tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };
+      try { old.getTracks().forEach(t => { t.onended = null; t.stop(); }); } catch {}
+    }
+    paintCard();
+  });
+  // het beeld van de camera van de ander, en dat van jezelf (gespiegeld, zoals in een spiegel)
+  const camOf = (c) => c.cvideo || (c.cvideo = camVideo(h));
+  const myCamOf = (c) => c.myv || (c.myv = camVideo(h, true));
+  // v2.3.2: het camerabeeld van de ander ('peer') of van jezelf ('me'), of null als die camera uit staat
+  const camEl = (c, who) => (who === 'me' ? (c.cam ? myCamOf(c) : null) : c.remoteCam && !c.alone ? camOf(c) : null);
+  // welke camera op volledig scherm staat (of in de hoek van de stream): gekozen met het knopje, anders die van de ander
+  const fsCamEl = (c) => camEl(c, c.fsCam || 'peer');
+  function setRemoteCam(c, on) {
+    on = !!on;
+    if (!!c.remoteCam === on) return;
+    c.remoteCam = on;
+    if (c === state.c && c.status === 'connected' && !c.alone) sfx(on ? 'camOn' : 'camOff');   // v2.3.2: de ander zet zijn camera aan of uit
+    if (on) camOf(c).play().catch(() => {});
+    paintCard();
+  }
+  const sendCam = (c) => { try { c.cdc?.readyState === 'open' && c.cdc.send(c.cam ? 'cam:1' : 'cam:0'); } catch {} };
+  async function startCam() {
+    const c = state.c; if (!c || c.cam || c.camBusy || (c.status !== 'connected' && !c.alone)) return;
+    if (!c.csender && !c.alone) return X.toast(`De camera kan niet in dit gesprek: ${c.peer.name} heeft een oudere versie van Infinitum. Vraag ${c.peer.name} de pagina te verversen en bel opnieuw.`);
+    c.camBusy = true; paintCard();
+    let ms;
+    try { ms = await openCam(); }
+    catch (e) { c.camBusy = false; paintCard(); return X.toast(e.message); }
+    c.camBusy = false;
+    if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
+    const tr = ms.getVideoTracks()[0];
+    if (c.csender && !c.alone) { try { await c.csender.replaceTrack(tr); await tuneCam(c.csender, 1); } catch { ms.getTracks().forEach(t => t.stop()); paintCard(); return X.toast('De camera aanzetten is niet gelukt.'); } }
+    c.cam = ms;
+    myCamOf(c).srcObject = ms;
+    tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
+    sendCam(c); sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
+    paintCard();
+  }
+  function stopCam() {
+    const c = state.c; if (!c || !c.cam) return;
+    try { c.cam.getTracks().forEach(t => { t.onended = null; t.stop(); }); } catch {}
+    c.cam = null;
+    try { if (c.myv) c.myv.srcObject = null; } catch {}
+    if (!c.alone) { try { c.csender?.replaceTrack(null); } catch {} }
+    sendCam(c); sfx(c.cam ? 'camOn' : 'camOff');   // v2.3.2
+    paintCard();
+  }
+  // je had je camera aan terwijl je alleen was: in de nieuwe verbinding gaat hij weer mee
+  async function reattachCam(c) {
+    if (!c.cam) return;
+    if (!c.csender) { stopCam(); return; }
+    try { await c.csender.replaceTrack(c.cam.getVideoTracks()[0] || null); await tuneCam(c.csender, 1); } catch {}
   }
 
   /* ---------- groen randje als de ander praat ---------- */
@@ -700,15 +792,22 @@ export function createCalls(X) {
       }
       if (!c.fsBox) {
         c.fsBox = h('div', { class: 'call-fsbox' });
-        c.fsBox.addEventListener('click', (e) => { if (e.target === c.video || e.target === c.fsBox) exitFs(c.fsBox); });
+        c.fsBox.addEventListener('click', (e) => { if (e.target === c.fsMain || e.target === c.fsBox) exitFs(c.fsBox); });   // v2.3.2: het grote beeld (stream of camera)
         c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: () => exitFs(c.fsBox) }));
         document.body.append(c.fsBox);
       }
       toggleFs(c.fsBox);
     } catch {}
   }
-  // in/uit fullscreen: de video en de kaart verhuizen mee
-  document.addEventListener('fullscreenchange', () => { if (state.c) paintCard(); });
+  // in/uit fullscreen: de video en de kaart verhuizen mee (v2.3.2: weer uit volledig scherm = weer de stream groot de volgende keer)
+  document.addEventListener('fullscreenchange', () => { const c = state.c; if (!c) return; if (c.fsBox && !isFs(c.fsBox)) { c.fsCam = null; c.fsSwap = false; } paintCard(); });
+  // v2.3.2: een camera op volledig scherm. Deelt de ander ook zijn scherm, dan staat dat klein in de hoek (klik op de hoek om te wisselen)
+  function camFs(c, who) {
+    if (pip.active()) return;
+    c.fsCam = who; c.fsSwap = !!c.remoteSharing;
+    if (c.fsBox && isFs(c.fsBox)) { paintCard(); return; }
+    enterFs(c);
+  }
 
   // v1.2.3: kinderen op hun plek zetten zonder de rest te verplaatsen. Een <video> die (ook maar even) uit de pagina gehaald en
   // teruggezet wordt, toont kort een zwart beeld; daarom blijven de kaart en het videovlak staan en wordt alleen de rest vernieuwd.
@@ -722,7 +821,7 @@ export function createCalls(X) {
   function vidBox(c) {
     if (c.vw) return c.vw;
     const vw = c.vw = h('div', { class: 'call-vid', title: 'Klik voor volledig scherm' });
-    vw.onclick = () => enterFs(c);
+    vw.onclick = () => { if (vw.classList.contains('mini')) { c.camBig = null; paintCard(); } else enterFs(c); };   // v2.3.2: klein (naast een grote camera): klik = de stream weer groot
     vw.addEventListener('fullscreenchange', () => {   // ook Escape telt
       if (vw._quiet || state.c !== c || !pip.active()) return;
       c.pipFs = isFs(vw);
@@ -745,6 +844,30 @@ export function createCalls(X) {
     if (c.muted) { c.meSpk = false; }
     paintCard();
   }
+  // v2.4.0: een andere microfoon kiezen tijdens het gesprek (pijltje naast de microfoonknop). Met filters wisselt audio-fx.js de microfoon
+  // zelf onder het spoor door; zonder filters (of als dat niet lukt) een nieuwe microfoon en die via replaceTrack in de plaats van de oude
+  async function micRows(c) {
+    const mics = await listMics(), cur = loadFx().device;
+    const sel = cur && mics.some(m => m.id === cur) ? cur : (mics.find(m => m.id === 'default') || mics[0])?.id;
+    return [{ head: 'Microfoon' }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: 'Geen microfoon gevonden.' }])];
+  }
+  async function switchMic(c, id) {
+    const want = id === 'default' ? '' : id;
+    if (state.c !== c || want === loadFx().device) return;
+    const r = await saveFx({ device: want });
+    if (r !== 'restart' || state.c !== c || !c.fx) return X.toast('Je gebruikt nu een andere microfoon.');
+    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : 'Deze microfoon kon niet worden gestart.'); }
+    if (state.c !== c) { fx.stop(); return; }
+    const oldT = c.stream?.getAudioTracks()[0], nt = fx.stream.getAudioTracks()[0];
+    if (nt) nt.enabled = !c.muted;
+    const snd = c.pc?.getSenders().find(s => s.track && s.track === oldT) || c.pc?.getTransceivers?.()[0]?.sender;
+    try { await snd?.replaceTrack(nt || null); } catch { fx.stop(); return X.toast('Een andere microfoon kiezen is niet gelukt.'); }
+    const old = c.fx; c.fx = fx; c.stream = fx.stream;
+    try { old?.stop(); } catch {}
+    if (fx.note) X.toast(fx.note);
+    clearInterval(c.mTimer); c.mTimer = null; watchSelf(c);
+    X.toast('Je gebruikt nu een andere microfoon.');
+  }
   function paintDock(c) {
     if (!c || (c.role === 'callee' && c.status === 'incoming')) { dockSet('call', null); return; }
     const popped = pip.active();
@@ -757,7 +880,7 @@ export function createCalls(X) {
 
   function paintCard() {
     const c = state.c;
-    if (!c) { card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
+    if (!c) { closeArrowMenu(); card?.remove(); card = null; mini?.remove(); mini = null; dockSet('call', null); return; }
     const inPip = pip.active(), incoming = c.role === 'callee' && c.status === 'incoming';
     // Volledig scherm (v0.24): niet de losse video, maar een eigen vlak waar de kaart (dempen, ophangen…) tijdens fullscreen in verhuist
     const fsOn = !!c.fsBox && isFs(c.fsBox) && !inPip;
@@ -776,9 +899,15 @@ export function createCalls(X) {
       const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
       const sh = canShare() && (c.status === 'connected' || c.sharing)   // pb145: ook als je alleen bent kun je het delen stoppen
         ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
-      const shq = c.sharing && c.screen ? B('shq-b', IC.tune, 'Stream beheren (nu: ' + describeSource(c.screen.getVideoTracks()[0]).text + ')', (e) => changeShareQuality(e.currentTarget.ownerDocument), 'Stream beheren') : null;
       const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
-      acts.append(...(sh ? [m, sh] : [m]), ...(shq ? [shq] : []), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+      // v2.3.1: camera aan/uit (ook als je alleen bent: dan kun je hem uitzetten, of alvast aanzetten voor als de ander terugkomt)
+      const cm = canCam() && (c.status === 'connected' || c.alone || c.cam)
+        ? B('cam' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', () => (c.cam ? stopCam() : startCam()), 'Camera') : null;
+      // v2.4.0: pijltjes: andere microfoon, camera (en kwaliteit), en tijdens het delen de kwaliteit en een ander venster
+      const mA = withArrow(h, m, 'Microfoon kiezen', () => micRows(c));
+      const cmA = cm && withArrow(h, cm, 'Camera-instellingen', camMenuRows);
+      const shA = sh && c.sharing && c.screen ? withArrow(h, sh, 'Stream beheren', () => shareRows(c)) : sh;
+      acts.append(...(sh ? [mA, cmA, shA] : [mA, cmA]).filter(Boolean), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
     }
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
     const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
@@ -795,10 +924,27 @@ export function createCalls(X) {
     if (isFs(vw) && (vw.ownerDocument !== doc || !c.remoteSharing)) { const keep = !!c.pipFs; quietExit(vw); c.pipFs = keep; }
     let vwrap = null;
     if (fsOn) {
-      if (c.video.parentNode !== c.fsBox) c.fsBox.prepend(c.video);
-      c.fsBox.querySelector(':scope > .call-cap')?.remove(); c.fsBox.append(scap());
-      applyModeBadge(c.fsBox, remoteModeOf(c));
-      c.fsBox.querySelector(':scope > .cm')?.remove(); c.fsBox.append(X.musicBadge(c.peer.uid));   // v0.36
+      // v2.3.2: groot de stream (of een camera), klein in de hoek de camera (of de stream). Klik op de hoek = wisselen, slepen = andere hoek.
+      const fcam = fsCamEl(c), hasS = !!c.remoteSharing;
+      const mainV = hasS ? (c.fsSwap && fcam ? fcam : c.video) : fcam;
+      const cornerV = hasS && fcam ? (mainV === fcam ? c.video : fcam) : null;
+      c.fsMain = mainV;
+      if (mainV && c.fsBox.firstChild !== mainV) c.fsBox.prepend(mainV);
+      fillCorner(c.corner || (c.corner = cornerBox(h, () => { c.fsSwap = !c.fsSwap; paintCard(); })), c.fsBox, cornerV);
+      for (const n of [...c.fsBox.children]) if (n.tagName === 'VIDEO' && n !== mainV) n.remove();
+      if (mainV && mainV.paused) mainV.play().catch(() => {});
+      c.fsBox.classList.toggle('cam-main', !!mainV && mainV !== c.video);
+      c.fsBox.querySelector(':scope > .call-cap')?.remove(); c.fsBox.querySelector(':scope > .cm')?.remove();
+      if (hasS) {
+        c.fsBox.append(scap());
+        applyModeBadge(c.fsBox, remoteModeOf(c));
+        c.fsBox.append(X.musicBadge(c.peer.uid));   // v0.36
+      } else {
+        applyModeBadge(c.fsBox, '');
+        if (mainV) c.fsBox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.fsCam === 'me' ? 'Jij' : c.peer.name }),
+          h('button', { class: 'vr-s-b', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: (e) => { e.stopPropagation(); exitFs(c.fsBox); } })));
+      }
+      if (!mainV) exitFs(c.fsBox);   // geen stream en de camera is uit: niets meer om te tonen
     } else {
       vwrap = vw;
       if (c.video.parentNode !== vw) vw.prepend(c.video);
@@ -821,15 +967,26 @@ export function createCalls(X) {
       // v1.2.3: grote weergave: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden. Zelfde kop en knoppen als een spraakkanaal.
       // v2.0.2 pb144: ook bovenin de chat met die persoon (de helft van de chat, zoals Discord)
       const meName = S.profile?.username || S.me?.displayName || 'Jij';
-      const tile = (cls, uid, name, sub, avCls) => h('div', { class: 'cb-tile ' + cls },
-        h('div', { class: avCls }, X.avatar(uid, name, c.remoteSharing ? 56 : kind === 'inline' ? 84 : 112, true, true)),
-        h('b', { text: name }), sub);
+      // v2.3.1: staat iemands camera aan, dan staat dat beeld in het vak in plaats van de profielfoto
+      // v2.3.2: klik op een camera = groot; het knopje rechtsboven = volledig scherm
+      if (c.camBig && !camEl(c, c.camBig)) c.camBig = null;
+      const bigWho = c.camBig, bigV = bigWho ? camEl(c, bigWho) : null;
+      const camTile = (who) => (who === bigWho ? null : camEl(c, who));
+      const tile = (cls, uid, name, sub, avCls, cam, who) => {
+        const av = h('div', { class: avCls + (cam ? ' has-cam' : '') }, cam ? null : X.avatar(uid, name, c.remoteSharing || bigV ? 56 : kind === 'inline' ? 84 : 112, true, true));
+        if (cam) {
+          showCam(av, cam);
+          av.title = 'Klik om groot te maken'; av.onclick = () => { c.camBig = who; paintCard(); };
+          if (!inPip) av.append(camFsBtn(h, who === 'me' ? 'jezelf' : c.peer.name, () => camFs(c, who)));
+        }
+        return h('div', { class: 'cb-tile ' + cls + (cam ? ' cam-on' : '') }, av, h('b', { text: name }), sub);
+      };
       // v2.2.1: zoals Discord: wie ophing staat er niet meer bij (komt die terug, dan staat die er weer)
-      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''));
+      const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''), camTile('peer'), 'peer');
       // v2.2.1: ook bij jezelf staat wat je luistert
-      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''));
+      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''), camTile('me'), 'me');
       const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
-      card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
+      card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing || bigV ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
       card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
       const side = kind === 'big'
         ? h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage })
@@ -838,18 +995,31 @@ export function createCalls(X) {
         h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
       const main = card._main || (card._main = h('div', { class: 'cb-main' }));
       // v2.0.3 pb145: in de chat staat een stream groot links en jullie twee rechts ernaast (anders werd de stream heel klein)
-      const tilesEl = h('div', { class: 'cb-tiles' }, ...[peerT, meT].filter(Boolean));
-      const sideCol = kind === 'inline' && c.remoteSharing ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
-      place(main, sideCol ? [vwrap, sideCol] : [c.remoteSharing ? vwrap : null, tilesEl, note]);
+      // v2.3.2: een grote camera staat op de plek van de stream; de stream (als die er is) staat dan klein bij de vakken
+      let cbox = null;
+      if (bigV) {
+        cbox = c.camBox || (c.camBox = h('div', { class: 'cam-big', title: 'Klik om kleiner te maken' }));
+        cbox.onclick = () => { c.camBig = null; paintCard(); };
+        showCam(cbox, bigV);
+        for (const n of [...cbox.children]) if (n !== bigV) n.remove();
+        cbox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: bigWho === 'me' ? meName + ' (jij)' : c.peer.name }),
+          inPip ? null : h('button', { class: 'vr-s-b', type: 'button', html: IC.expand, title: 'Volledig scherm', 'aria-label': 'Volledig scherm', onclick: (e) => { e.stopPropagation(); camFs(c, bigWho); } })));
+      }
+      vw.classList.toggle('mini', !!(bigV && c.remoteSharing));
+      vw.title = bigV && c.remoteSharing ? 'Klik om de stream weer groot te tonen' : c.pipFs ? '' : 'Klik voor volledig scherm';
+      const mainEl = bigV ? cbox : c.remoteSharing ? vwrap : null;
+      const tilesEl = h('div', { class: 'cb-tiles' }, ...[bigV && c.remoteSharing ? vwrap : null, peerT, meT].filter(Boolean));
+      const sideCol = kind === 'inline' && mainEl ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
+      place(main, sideCol ? [mainEl, sideCol] : [mainEl, tilesEl, note]);
       place(card, [top, main, vrow, acts]);
       const host_ = kind === 'big' ? host() : ih;
       if (card.parentNode !== host_ || host_.children.length !== 1) host_.replaceChildren(card);
-      if (kind === 'big' && c.pipFs && c.remoteSharing && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
+      if (kind === 'big' && c.pipFs && c.remoteSharing && !bigV && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
     } else {
       card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
       card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
       place(card, [
-        h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') }, X.avatar(c.peer.uid, c.peer.name, 64, true, true)),
+        (() => { const cm = c.remoteCam && !c.alone && !fsOn ? camOf(c) : null, av = h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') + (cm ? ' has-cam' : '') }, cm ? null : X.avatar(c.peer.uid, c.peer.name, 64, true, true)); if (cm) showCam(av, cm); return av; })(),   // v2.3.1: camera van de ander
         h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
         acts, vrow, vwrap]);
       const parent = fsOn ? c.fsBox : document.body;
@@ -871,6 +1041,8 @@ export function createCalls(X) {
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
       try { c.screen?.getTracks().forEach(t => t.stop()); } catch {}
+      try { c.cam?.getTracks().forEach(t => { t.onended = null; t.stop(); }); c.cam = null; } catch {}   // v2.3.1
+      try { for (const v of [c.cvideo, c.myv]) if (v) { v.srcObject = null; v.remove(); } } catch {}
       try { c.pc?.close(); } catch {}
       try { exitFs(c.fsBox); quietExit(c.vw); c.vw?.remove(); c.video.srcObject = null; c.fsBox?.remove(); c.fsBox = null; } catch {}
       try { c.vol?.destroy(); c.audio.srcObject = null; c.audio.remove(); } catch {}

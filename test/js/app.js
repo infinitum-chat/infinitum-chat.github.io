@@ -12,26 +12,27 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=2.3.0t';
+import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.0.3f';
-import './fs-idle.js?v=1.2.20';
-import { createCalls } from './call.js?v=2.2.2t';
-import { createVoice, VIC } from './voice.js?v=2.2.5t';
+import { createLastfm } from './lastfm.js?v=2.4.1';
+import './fs-idle.js?v=2.4.1';
+import { createCalls } from './call.js?v=2.4.2';
+import { createVoice, VIC } from './voice.js?v=2.4.2';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.3';
 import { createPolls } from './polls.js?v=1.2.18';
-import { createStudio } from './studio.js?v=2.2.8t';   // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf
+// v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
-import { createEmbeds } from './embed.js?v=2.0.5';
+import { createEmbeds } from './embed.js?v=2.4.4';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
+import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-instellingen
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v2.3.1';
+const APP_VERSION = 'v3.0.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -143,6 +144,35 @@ UI_SCALE.apply();
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 }
+/* v2.2.2: prestatiemodus. Staat Infinitum niet op de voorgrond (ander venster of app actief, tabblad op de achtergrond, geminimaliseerd),
+   dan krijgt <html> de klasse perf-idle en staan de herhalende CSS-animaties stil (draaiende randen, bewegende streepjes, twinkelende sterretjes...).
+   Zo rekent de browser niet elk beeldje opnieuw terwijl je er niet naar kijkt. Klik je terug in de app, dan lopen ze gewoon verder.
+   Geluid, gesprekken, streams en meldingen gaan gewoon door: dit raakt alleen de animaties. */
+{
+  // v2.4.1: alleen animaties die blijven herhalen gaan stil. Eenmalige animaties (een nieuw bericht dat binnenschuift, een menu dat opent)
+  // lopen gewoon af; die bleven eerst op hun eerste beeldje staan (onzichtbaar), waardoor je een leeg gat zag tot je terugklikte.
+  const root = document.documentElement, held = new Set();
+  const loops = (a) => { try { return a.effect?.getTiming().iterations === Infinity; } catch { return false; } };
+  const hold = (a) => { if (a.playState === 'running' && loops(a)) { a.pause(); held.add(a); } };
+  const set = () => {
+    const idle = document.hidden || !document.hasFocus();
+    if (idle === root.classList.contains('perf-idle')) return;
+    root.classList.toggle('perf-idle', idle);
+    if (idle) { try { document.getAnimations().forEach(hold); } catch {} }
+    else { for (const a of held) { try { if (a.playState === 'paused') a.play(); } catch {} } held.clear(); }
+  };
+  // een herhalende animatie die begint terwijl de app op de achtergrond staat (bijv. bij een nieuw bericht): meteen ook stil
+  document.addEventListener('animationstart', (e) => {
+    if (!root.classList.contains('perf-idle')) return;
+    try { e.target.getAnimations({ subtree: !!e.pseudoElement }).filter(a => a.animationName === e.animationName).forEach(hold); } catch {}
+  }, true);
+  let t = 0;
+  const soon = () => { clearTimeout(t); t = setTimeout(set, 120); };   // even wachten: bij klikken in een venster van de app zelf (iframe, los venster) springt de focus kort weg
+  addEventListener('blur', soon); addEventListener('focus', set); addEventListener('pageshow', set);
+  document.addEventListener('visibilitychange', set);
+  document.addEventListener('pointerdown', () => { if (root.classList.contains('perf-idle')) set(); }, true);
+  set();
+}
 const INST = { ev: null };
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -181,6 +211,7 @@ const I = {
   leaderboard: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>'),
   inventory: svg('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
   shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+  season: svg('<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M10 9.5l1.2 1.4 1.8-.4-.9 1.5.9 1.5-1.8-.4L10 14.5"/>'),   // pb190: season pass (kaartje)
   calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
   plusTilt: svg('<g transform="rotate(15 12 12)"><path d="M12 4v16M4 12h16"/></g>'),
@@ -232,6 +263,9 @@ const I = {
   crown: svg('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
   flag: svg('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
   ban: svg('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
+  users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/>'),   // pb210
+  userPlus: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>'),
+  folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')
 };
@@ -402,6 +436,15 @@ const DEFAULT_FEATURES = [
 
 const pairId = (a, b) => [a, b].sort().join('_');
 const accepted = () => S.friendships.filter(f => f.status === 'accepted');
+// v2.4.1: vriendschapsverzoek accepteren: meteen de chat met die persoon openen, bovenaan de lijst met directe berichten
+const NEW_FRIEND = new Map();
+async function acceptFriend(f, name) {
+  await updateDoc(doc(db, 'friendships', f.id), { status: 'accepted' });
+  NEW_FRIEND.set(f.id, Date.now());
+  toast(`Jij en ${name} zijn nu vrienden!`);
+  for (let i = 0; i < 40 && !accepted().some(x => x.id === f.id); i++) await new Promise(r => setTimeout(r, 100));   // wachten tot de vriendschap binnen is
+  if (accepted().some(x => x.id === f.id)) { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
+}
 const incoming = () => S.friendships.filter(f => f.status === 'pending' && f.requester !== S.me.uid);
 const outgoing = () => S.friendships.filter(f => f.status === 'pending' && f.requester === S.me.uid);
 const otherId = (f) => f.users.find(u => u !== S.me.uid);
@@ -745,16 +788,20 @@ function startListeners() {
     if (s.exists()) Object.assign(PLANCFG, s.data());
     plansView?.render();
   }, () => {});
+  if (BACKEND === 'pocketbase') lockLoad();   // pb206: vergrendelde chats
   introCheck();   // v1.0: welkomstvideo (als je hem nog niet zag); werkt de eerste keer ook zonder inloggen
   // Sparks-schakelaar: config/sparks { modOnly } (standaard true = alleen moderators; false = iedereen)
   S.unsub.sparksCfg = onSnapshot(doc(db, 'config', 'sparks'), s => {
     SPK.modOnly = s.exists() ? s.data().modOnly !== false : true;
     SPK.badge = s.exists() ? s.data().badge !== false : true;   // Sparks stap 16
+    SPK.seasonBadges = s.exists() ? s.data().seasonBadges !== false : true;   // pb191: season-badges op profielen
+    SPK.create = s.exists() ? s.data().create !== false : true;   // pb203: tabblad Maken voor gewone gebruikers
     renderTabs();
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
+    else if (S.tab === 'sparks' && NAV.sparks === 'create' && !createVisible()) { NAV.sparks = 'quests'; setTab('sparks'); }
     SPK.subs.forEach(f => f());
   }, () => {});
-  // Kaart-schakelaar: config/map { modOnly } (standaard true = alleen moderators; false = iedereen). Alleen PocketBase.
+  // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
   S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
     MAP.modOnly = s.exists() ? s.data().modOnly !== false : true;
     MAP.cfg = s.exists() ? s.data() : {};   // stap 10: ook de limieten (ttlH, minEvery) uit Admin -> Kaart
@@ -822,7 +869,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  SPK.modOnly = true; SPK.badge = true; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
@@ -866,7 +913,7 @@ function renderTabs() {
   // Sparks: moderators zien de tab altijd; andere gebruikers alleen als een moderator dat aanzet (Admin -> Sparks, config/sparks)
   const spk = document.querySelector('.tab[data-tab="sparks"]');
   if (spk) spk.hidden = !sparksVisible();
-  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: zelfde regel als Sparks (config/map)
+  const mp = document.querySelector('.tab[data-tab="map"]');   // Kaart: altijd zichtbaar voor iedereen (pb183)
   if (mp) mp.hidden = !mapVisible();
   const n = S.me ? incoming().length : 0;
   const bd = $('#reqBadge'); bd.hidden = !n; bd.textContent = n;
@@ -969,7 +1016,8 @@ function fillSidebar(list, foot) {
   if (S.tab === 'servers') { fillServerSidebar(list, foot); return; }
 
   $('#sideTitle').textContent = 'Directe berichten';
-  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  // v2.4.1: een nieuwe vriend (nog geen berichten) telt vanaf het verzoek of het accepteren, niet als "nooit": dan staat hij bovenaan
+  const when = (f) => Math.max(S.meta[f.id]?.lastAt?.toMillis?.() || 0, NEW_FRIEND.get(f.id) || 0, S.meta[f.id]?.lastAt ? 0 : f.createdAt?.toMillis?.() || 0);
   const pins = pinnedIds();
   const friends = [...accepted()].sort((a, b) => {
     const pa = pins.indexOf(a.id), pb = pins.indexOf(b.id);
@@ -979,7 +1027,7 @@ function fillSidebar(list, foot) {
   if (!friends.length) list.append(h('p', { class: 'hint', text: 'Nog geen vrienden. Voeg iemand toe via het tabblad Friends.' }));
   for (const f of friends) {
     const m = S.meta[f.id], pinned = pins.includes(f.id);
-    const preview = m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';
+    const preview = lockHidesPrev(f.id) ? 'Vergrendelde chat' : m?.lastText ? (m.lastUid === S.me.uid ? 'Jij: ' : '') + m.lastText : 'Begin een gesprek';   // pb206
     const item = h('button', {
       class: 'item' + (S.activeDm === f.id && S.tab === 'dms' ? ' active' : '') + (unreadOf(f.id) ? ' has-unread' : '') + (pinned ? ' pinned' : ''),
       onclick: () => { if (S.tab === 'dms' && S.activeDm === f.id && chatOpenNow()) { setView('main'); return; }   // pb132: zit je er al in: niet opnieuw laden
@@ -1009,12 +1057,14 @@ function mainKeyOf() {
 function showMain(pageView) {
   const before = mainKey;
   showMainView(pageView);
+  memPaneSync();   // pb210: de ledenlijst rechts (alleen bij een tekstkanaal van een server)
   CALLS.refresh(); dockRefresh();   // v2.0.2 pb144: in de chat met degene met wie je belt staat het gesprek bovenin; het telefoonbalkje volgt mee
   mainKey = mainKeyOf();
   if (mainKey === before) $('#main').getAnimations({ subtree: true }).forEach(a => { if (ENTER_ANIMS.includes(a.animationName)) a.finish(); });
 }
 function showMainView(pageView) {
   unsubChat();
+  lockTrack();   // pb206: chat verlaten = (na de gekozen tijd) weer op slot
   const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
   if (S.tab === 'admin' && BADGES.length && !isAdmin()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
   if (S.tab === 'sparks' && BADGES.length && !sparksVisible()) { S.tab = 'dms'; renderTabs(); renderSidebar(true); }
@@ -1044,8 +1094,197 @@ function showMainView(pageView) {
     if (ch && canView(serverInfo(id), ch)) { TICKETS.close(); FORUM.close(); openChat('server', id); setView('main'); return; }
     S.activeChannel = null; renderEmpty('channel'); setView('list'); autoPickChannel(); return;
   }
+  if (type === 'dm' && id && dmInfo(id) && lockNeeds(id)) { renderChatLock(id); setView('main'); return; }   // pb206: vergrendelde chat: eerst de pincode
   if (id && (type === 'dm' ? dmInfo(id) : serverInfo(id))) { openChat(type, id); setView('main'); }
   else { renderEmpty(type); setView('list'); }
+}
+
+/* =====================  pb206: chats vergrendelen met een pincode  =====================
+   Je stelt één standaardpincode in (bij je account) en kunt een chat ook een eigen code geven. De server (POST /api/chat-lock) bewaart alleen
+   een PBKDF2-hash met zout; de app rekent en controleert zelf. Op een apparaat met Touch ID, Face ID, Windows Hello of vingerafdruk kun je die
+   gebruiken in plaats van de pincode (een WebAuthn-sleutel op dit apparaat, bewaard in localStorage). Vergrendel je een chat, dan krijgt de ander
+   een melding. Per chat kies je of het laatste bericht in de zijbalk en de tekst in meldingen verborgen worden. */
+const lockEmpty = () => ({ pin: null, keep: 'leave', chats: {} });
+const LOCK = { data: lockEmpty(), ready: false, open: new Map(), last: null, fails: 0, until: 0 };   // open: chat -> tot wanneer (ms) hij open blijft
+const LOCK_KEEP = [['leave', 'Tot je de chat verlaat'], ['5m', '5 minuten na het verlaten'], ['app', 'Tot je de app sluit']];
+const chatLocked = (id) => !!LOCK.data.chats?.[id];
+const lockHidesPrev = (id) => !!LOCK.data.chats?.[id]?.prev;
+const lockHidesNotif = (id) => !!LOCK.data.chats?.[id]?.notif;
+const lockNeeds = (id) => BACKEND === 'pocketbase' && chatLocked(id) && !((LOCK.open.get(id) || 0) > Date.now());
+const lockHex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const lockBytes = (hex) => new Uint8Array((hex.match(/../g) || []).map(x => parseInt(x, 16)));
+async function lockHash(code, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  return lockHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: lockBytes(salt), iterations: 150000 }, key, 256));
+}
+async function lockMake(code) { const s = lockHex(crypto.getRandomValues(new Uint8Array(16))); return { s, h: await lockHash(code, s) }; }
+const lockCheck = async (code, c) => !!c && (await lockHash(code, c.s)) === c.h;
+const lockCodeOf = (id) => LOCK.data.chats?.[id]?.own || LOCK.data.pin;
+async function lockLoad() {
+  try { const r = await pbCall('/api/chat-lock', { action: 'get' }); if (r?.data) LOCK.data = { ...lockEmpty(), ...r.data }; } catch {}
+  LOCK.ready = true;
+  scheduleSidebar();
+  if (S.tab === 'dms' && S.activeDm && lockNeeds(S.activeDm)) showMain();   // stond hij al open voordat we het wisten: nu alsnog op slot
+}
+// chat verlaten: afhankelijk van de keuze meteen dicht, na 5 minuten, of pas als je de app sluit
+function lockTrack() {
+  const cur = S.tab === 'dms' ? S.activeDm : null;
+  if (LOCK.last && LOCK.last !== cur && LOCK.open.has(LOCK.last)) {
+    const k = LOCK.data.keep || 'leave';
+    if (k === 'leave') LOCK.open.delete(LOCK.last); else if (k === '5m') LOCK.open.set(LOCK.last, Date.now() + 5 * 60000);
+  }
+  LOCK.last = cur;
+}
+async function lockSave(data) {
+  const r = await pbCall('/api/chat-lock', { action: 'save', data });
+  LOCK.data = { ...lockEmpty(), ...(r?.data || data) };
+  scheduleSidebar();
+}
+/* --- Touch ID / Face ID / Windows Hello / vingerafdruk (per apparaat) --- */
+const BIO_KEY = 'infinitum-lockbio';
+const bioName = () => /Mac/.test(navigator.platform) ? 'Touch ID' : /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Face ID of Touch ID' : /Win/.test(navigator.platform) ? 'Windows Hello' : /Android/.test(navigator.userAgent) ? 'je vingerafdruk' : 'Touch ID of vingerafdruk';
+let BIO_OK = null;
+async function lockBioAvail() {
+  if (BIO_OK !== null) return BIO_OK;
+  try { BIO_OK = !!window.PublicKeyCredential && !!window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { BIO_OK = false; }
+  return BIO_OK;
+}
+const bioMap = () => { try { return JSON.parse(localStorage.getItem(BIO_KEY) || '{}') || {}; } catch { return {}; } };
+const bioId = () => S.me ? bioMap()[S.me.uid] || '' : '';
+function bioStore(id) { const m = bioMap(); if (id) m[S.me.uid] = id; else delete m[S.me.uid]; try { localStorage.setItem(BIO_KEY, JSON.stringify(m)); } catch {} }
+async function bioSetup() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Infinitum' },
+    user: { id: new TextEncoder().encode(S.me.uid), name: S.profile?.username || 'infinitum', displayName: S.profile?.username || 'Infinitum' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+  bioStore(lockHex(cred.rawId));
+}
+async function bioCheck() {
+  const id = bioId(); if (!id) return false;
+  await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: lockBytes(id) }], userVerification: 'required', timeout: 60000 } });
+  return true;
+}
+const lockField = (ph) => h('input', { class: 'inp lock-pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '8', placeholder: ph, 'aria-label': ph });
+const lockPinOk = (v) => /^\d{4,8}$/.test(v);
+
+// het slot-scherm in plaats van de chat
+function renderChatLock(id) {
+  const i = dmInfo(id);
+  const inp = lockField('Pincode'), err = h('p', { class: 'lock-err', role: 'alert' });
+  const open = () => { LOCK.open.set(id, Infinity); LOCK.fails = 0; LOCK.last = id; showMain(); };
+  const go = async () => {
+    if (LOCK.until > Date.now()) { err.textContent = `Te vaak fout. Probeer het over ${Math.ceil((LOCK.until - Date.now()) / 1000)} seconden opnieuw.`; return; }
+    if (!inp.value) { inp.focus(); return; }
+    if (await lockCheck(inp.value, lockCodeOf(id))) return open();
+    inp.value = ''; LOCK.fails++;
+    if (LOCK.fails >= 5) { LOCK.until = Date.now() + 30000; LOCK.fails = 0; err.textContent = 'Te vaak fout. Wacht 30 seconden.'; }
+    else err.textContent = 'Verkeerde pincode.';
+    inp.focus();
+  };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  const bioBtn = h('button', { class: 'ghost', type: 'button', hidden: true, html: I.lock, onclick: async () => { try { if (await bioCheck()) open(); } catch { err.textContent = 'Niet gelukt. Gebruik je pincode.'; } } });
+  bioBtn.append(' Gebruik ' + bioName());
+  if (bioId()) lockBioAvail().then(ok => { if (!ok) return; bioBtn.hidden = false; if (!LOCK.bioTried?.has(id)) { (LOCK.bioTried ||= new Set()).add(id); bioBtn.click(); } });
+  const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeDm = null; renderSidebar(); showMain(); } });
+  $('#main').replaceChildren(h('div', { class: 'chat-lock' },
+    h('div', { class: 'chat-head lock-head' }, back),
+    h('div', { class: 'lock-card' },
+      h('span', { class: 'lock-ic', html: I.lock }),
+      dotted(i.uid, i.name, 64),
+      h('h2', { text: i.name }),
+      h('p', { class: 'sub', text: 'Deze chat is vergrendeld. Vul je ' + (LOCK.data.chats[id]?.own ? 'code voor deze chat' : 'pincode') + ' in om hem te openen.' }),
+      inp, err,
+      h('div', { class: 'lock-acts' }, h('button', { class: 'glow', type: 'button', text: 'Ontgrendelen', onclick: go }), bioBtn))));
+  setTimeout(() => { if (!bioId()) inp.focus(); }, 50);
+}
+
+// instellen, aanpassen of eraf halen (via de drie puntjes in een DM)
+async function openChatLockDlg(id, name) {
+  if (!LOCK.ready) await lockLoad();
+  const cur = LOCK.data.chats[id], hasPin = !!LOCK.data.pin;
+  let use = cur?.own ? 'own' : 'pin';
+  const p1 = lockField('Nieuwe pincode (4 tot 8 cijfers)'), p2 = lockField('Nog een keer');
+  const o1 = lockField('Code voor deze chat (4 tot 8 cijfers)'), o2 = lockField('Nog een keer');
+  const old = lockField('Huidige pincode'), n1 = lockField('Nieuwe pincode'), n2 = lockField('Nog een keer');
+  const err = h('p', { class: 'lock-err', role: 'alert' });
+  const pinBox = h('div', { class: 'lock-sec' }, h('b', { text: 'Je standaardpincode' }), h('small', { text: 'Deze pincode opent al je vergrendelde chats (behalve chats met een eigen code). Hij hoort bij je account, dus werkt op al je apparaten.' }), p1, p2);
+  const ownBox = h('div', { class: 'lock-sec' }, o1, o2);
+  const chgBox = h('div', { class: 'lock-sec', hidden: true }, old, n1, n2);
+  const chgBtn = hasPin ? h('button', { class: 'linkish', type: 'button', text: 'Standaardpincode wijzigen', onclick: () => { chgBox.hidden = !chgBox.hidden; if (!chgBox.hidden) old.focus(); } }) : null;
+  const radio = (v, t, d) => { const r = h('input', { type: 'radio', name: 'lock-use', value: v }); r.checked = use === v; const l = h('label', { class: 'map-mode' + (use === v ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+    r.addEventListener('change', () => { use = v; paint(); }); return l; };
+  const radios = h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Welke code' },
+    radio('pin', 'Standaardpincode', hasPin ? 'De pincode die je al hebt ingesteld.' : 'Stel hieronder je pincode in.'),
+    radio('own', 'Eigen code voor deze chat', 'Alleen deze chat gebruikt deze code.'));
+  const prev = h('input', { type: 'checkbox' }); prev.checked = !!cur?.prev;
+  const ntf = h('input', { type: 'checkbox' }); ntf.checked = !!cur?.notif;
+  const tog = (cb, t, d) => h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: t }), h('small', { text: d })), cb, h('i'));
+  const keep = h('select', { class: 'inp', 'aria-label': 'Open blijven na ontgrendelen' }, LOCK_KEEP.map(([v, t]) => { const o = h('option', { value: v, text: t }); o.selected = (LOCK.data.keep || 'leave') === v; return o; }));
+  const bio = h('input', { type: 'checkbox' }); bio.checked = !!bioId();
+  const bioRow = h('div', { hidden: true }, tog(bio, bioName() + ' gebruiken', 'Op dit apparaat kun je vergrendelde chats ook openen met ' + bioName() + '. Dit geldt alleen voor dit apparaat.'));
+  lockBioAvail().then(ok => { bioRow.hidden = !ok; });
+  const paint = () => {
+    radios.querySelectorAll('.map-mode').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    pinBox.hidden = hasPin || use !== 'pin';
+    ownBox.hidden = use !== 'own' || !!cur?.own && !ownBox.dataset.edit;
+    ownEdit.hidden = !(use === 'own' && cur?.own && !ownBox.dataset.edit);
+  };
+  const ownEdit = h('button', { class: 'linkish', type: 'button', text: 'Andere code voor deze chat instellen', onclick: () => { ownBox.dataset.edit = '1'; paint(); o1.focus(); } });
+  const save = async (btn) => {
+    err.textContent = '';
+    const data = JSON.parse(JSON.stringify(LOCK.data));
+    if (!chgBox.hidden) {
+      if (!(await lockCheck(old.value, LOCK.data.pin))) { err.textContent = 'Je huidige pincode klopt niet.'; return; }
+      if (!lockPinOk(n1.value)) { err.textContent = 'Een pincode heeft 4 tot 8 cijfers.'; return; }
+      if (n1.value !== n2.value) { err.textContent = 'De nieuwe pincodes zijn niet hetzelfde.'; return; }
+      data.pin = await lockMake(n1.value);
+    }
+    if (use === 'pin' && !data.pin) {
+      if (!lockPinOk(p1.value)) { err.textContent = 'Een pincode heeft 4 tot 8 cijfers.'; return; }
+      if (p1.value !== p2.value) { err.textContent = 'De pincodes zijn niet hetzelfde.'; return; }
+      data.pin = await lockMake(p1.value);
+    }
+    let own = null;
+    if (use === 'own') {
+      if (cur?.own && !ownBox.dataset.edit) own = cur.own;
+      else {
+        if (!lockPinOk(o1.value)) { err.textContent = 'Een code heeft 4 tot 8 cijfers.'; return; }
+        if (o1.value !== o2.value) { err.textContent = 'De codes zijn niet hetzelfde.'; return; }
+        own = await lockMake(o1.value);
+      }
+    }
+    data.keep = keep.value;
+    data.chats[id] = { own, prev: prev.checked, notif: ntf.checked };
+    btn.disabled = true;
+    try {
+      if (bio.checked && !bioId() && !bioRow.hidden) { try { await bioSetup(); } catch { toast(bioName() + ' instellen is niet gelukt; je kunt je pincode gebruiken.'); } }
+      if (!bio.checked && bioId()) bioStore('');
+      await lockSave(data);
+      LOCK.open.set(id, Infinity);
+      closeDialog();
+      toast(cur ? 'Vergrendeling opgeslagen.' : `Chat vergrendeld. ${name} krijgt hier een melding van.`);
+    } catch (e) { err.textContent = e?.message || 'Opslaan mislukt.'; btn.disabled = false; }
+  };
+  const off = async (btn) => {
+    const data = JSON.parse(JSON.stringify(LOCK.data)); delete data.chats[id];
+    btn.disabled = true;
+    try { await lockSave(data); LOCK.open.delete(id); closeDialog(); toast('De vergrendeling is eraf.'); } catch (e) { err.textContent = e?.message || 'Niet gelukt.'; btn.disabled = false; }
+  };
+  openDialog(
+    h('h3', { text: cur ? 'Vergrendeling van ' + name : 'Chat met ' + name + ' vergrendelen' }),
+    h('p', { class: 'sub', text: cur ? 'Pas de vergrendeling aan of haal hem eraf.' : 'Om deze chat te openen heb je dan een pincode nodig. ' + name + ' krijgt een melding dat je de chat hebt vergrendeld; voor ' + name + ' verandert er verder niets.' }),
+    radios, pinBox, ownBox, ownEdit, chgBtn, chgBox,
+    tog(prev, 'Laatste bericht verbergen in de zijbalk', 'In de lijst met chats staat dan "Vergrendelde chat" in plaats van het laatste bericht.'),
+    tog(ntf, 'Geen berichttekst in meldingen', 'Je krijgt nog wel een melding, maar zonder wat er in het bericht staat.'),
+    h('label', { class: 'lock-keep' }, h('b', { text: 'Open blijven na ontgrendelen' }), h('small', { text: 'Geldt voor al je vergrendelde chats.' }), keep),
+    bioRow, err,
+    h('div', { class: 'dlg-actions' },
+      cur ? h('button', { class: 'ghost danger', type: 'button', text: 'Vergrendeling eraf', onclick: (e) => off(e.currentTarget) }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow', type: 'button', text: cur ? 'Opslaan' : 'Vergrendelen', onclick: (e) => save(e.currentTarget) })));
+  dlg.classList.add('lock-dlg');
+  paint();
 }
 
 function renderEmpty(type) {
@@ -1065,7 +1304,7 @@ function buildHead(type, id) {
   if (type === 'dm') {
     const i = dmInfo(id);
     head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
-      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name); } }));
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
     }).catch(() => {});
@@ -1075,14 +1314,9 @@ function buildHead(type, id) {
       srvAvatar(s, 42),
       h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: ch.type === 'announce' ? I.megaphone : I.hash }), ch.name),
         h('small', { id: 'srvMeta', text: s.name + ' · ' + srvMetaText(s) })),
-      h('button', { class: 'ghost sm', type: 'button', onclick: openMembers, text: 'Leden' }),
-      s.official ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Uitnodigen', title: 'Vrienden uitnodigen', onclick: () => openInvite(s) }),
-      anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null,
-      s.official ? null : h('button', {
-        class: 'icon-btn', type: 'button', html: s.ownerId === S.me.uid ? I.trash : I.logout,
-        title: s.ownerId === S.me.uid ? 'Server verwijderen' : 'Server verlaten', 'aria-label': s.ownerId === S.me.uid ? 'Server verwijderen' : 'Server verlaten',
-        onclick: () => s.ownerId === S.me.uid ? deleteServer(s) : leaveServer(s)
-      })].filter(Boolean));   // geen null meegeven: append(null) zet de tekst "null" in de kop
+      // pb210: uitnodigen, instellingen en verlaten zitten nu in het servermenu (zoals Discord); hier alleen de ledenlijst aan/uit
+      h('button', { class: 'icon-btn mem-toggle', type: 'button', html: I.users, title: 'Ledenlijst', 'aria-label': 'Ledenlijst tonen of verbergen', 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleMemPane(); } })
+      ].filter(Boolean));   // geen null meegeven: append(null) zet de tekst "null" in de kop
   }
   return head;
 }
@@ -1091,9 +1325,7 @@ function buildHead(type, id) {
 function openVoiceRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: VIC.speaker }), ch.name), h('small', { text: s.name + ' · spraakkanaal' })),
-    h('button', { class: 'ghost sm', type: 'button', text: 'Uitnodigen', title: 'Vrienden uitnodigen voor dit spraakkanaal', onclick: () => openInvite(s, ch) }),
-    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: VIC.speaker }), ch.name), h('small', { text: s.name + ' · spraakkanaal' })));   // pb210: uitnodigen en instellingen: rechtermuisknop of aanwijzen in de zijbalk
   const body = VOICE.room(s, ch, { canJoin: canSend(s, ch), canMod: canMod(s, ch), canActOn: (uid) => canActOn(s, uid) });
   $('#main').replaceChildren(head, body);
 }
@@ -1102,8 +1334,7 @@ let TK_PENDING = '';   // na een melding of de homepage: welk ticket ('new' = fo
 function openTicketRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; TICKETS.close(); renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.ticket }), ch.name), h('small', { text: s.name + ' · tickets' })),
-    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.ticket }), ch.name), h('small', { text: s.name + ' · tickets' })));
   const p = TK_PENDING; TK_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Tickets werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, TICKETS.open(s, ch, { ticket: p && p !== 'new' ? p : null, compose: p === 'new' }));
@@ -1121,8 +1352,7 @@ let FO_PENDING = '';   // na een melding: welke post we openen zodra het kanaal 
 function openForumRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; FORUM.close(); renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.bulb }), ch.name), h('small', { text: s.name + ' · posts' })),
-    hasPerm(s, 'manageChannels') ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Kanaalinstellingen', 'aria-label': 'Kanaalinstellingen', onclick: () => openServerSettings('channels', { kind: 'chan', id: ch.id }) }) : null);
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.bulb }), ch.name), h('small', { text: s.name + ' · posts' })));
   const p = FO_PENDING; FO_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Ideeënkanalen werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, FORUM.open(s, ch, { post: p || null }));
@@ -1513,6 +1743,7 @@ function renderMessages(msgs) {
   const nearBottom = c.first || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
   const keepTop = list.scrollTop;
   const lastNew = msgs[msgs.length - 1];
+  quoteSrc = new Map(msgs.map(x => [x.id, x]));   // v2.4.1: de berichten van nu, voor de citaten (zie quoteEl)
   const sentByMe = !!lastNew && lastNew.uid === S.me.uid && c.lastId && lastNew.id !== c.lastId;   // net zelf verstuurd: altijd naar onder
   const shown = c.shown || (c.shown = new Set());
   loadProfiles(msgs.flatMap(m => [m.uid, ...(m.mentions?.users || [])]));
@@ -2230,9 +2461,54 @@ function videoPlayer(src) {
   const wrap = h('div', { class: 'fc-media fc-video', onclick: (e) => e.stopPropagation() }, v);
   return wrap;
 }
+/* v2.4.1: een HTML-bestand bekijken zonder te downloaden, in een nieuw tabblad (desktop-app of als dat niet lukt: over de app heen).
+   Veilig: de pagina draait in een afgeschermd frame (sandbox, zonder allow-same-origin) en mag niets van internet laden of versturen (CSP).
+   Scripts in het bestand werken wel, maar kunnen niet bij Infinitum of je account. Plaatjes/lettertypes van internet laden dus niet. */
+const HTML_EXT = /\.html?$/i;
+const HTML_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'unsafe-inline' data: blob:; img-src data: blob:; media-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'";
+const HTML_BUSY = new Set();
+async function viewHtmlFile(f) {
+  const u = fileUrl(f); if (!u || HTML_BUSY.has(u)) return;
+  const name = String(f.name || 'bestand.html').slice(0, 200);
+  // tabblad meteen openen (anders blokkeert de browser het als pop-up), daarna vullen
+  const desk = !!window.infinitumDesktop?.isDesktop;
+  let w = desk ? null : window.open('about:blank', '_blank');
+  HTML_BUSY.add(u);
+  let text;
+  try {
+    const r = await fetch(u, { mode: 'cors', credentials: 'omit' });
+    if (!r.ok) throw new Error('status ' + r.status);
+    text = await r.text();
+  } catch (e) { console.warn('[html] ophalen mislukt:', e); w?.close(); toast('Dit bestand kon niet geopend worden.'); return; }
+  finally { HTML_BUSY.delete(u); }
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + HTML_CSP + '">';
+  const m = /^\s*<!doctype[^>]*>/i.exec(text), src = m ? m[0] + meta + text.slice(m[0].length) : meta + text;
+  const frame = (d) => { const fr = d.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts allow-modals'); fr.setAttribute('referrerpolicy', 'no-referrer'); fr.title = name; fr.srcdoc = src; return fr; };
+  try {
+    if (w && !w.closed) {
+      const d = w.document; d.title = name;
+      const st = d.createElement('style'); st.textContent = 'html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}';
+      d.head.append(st); d.body.replaceChildren(frame(d));
+      return;
+    }
+  } catch (e) { console.warn('[html] tabblad vullen mislukt:', e); }
+  w?.close?.();
+  // geen tabblad: over de app heen tonen
+  const box = h('div', { class: 'html-view', role: 'dialog', 'aria-label': name },
+    h('div', { class: 'hv-bar' },
+      h('b', { text: name, title: name }),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Downloaden', onclick: () => downloadChatFile(f) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.x, title: 'Sluiten', 'aria-label': 'Sluiten', onclick: () => close() })),
+    frame(document));
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+  document.addEventListener('keydown', key);
+  document.body.append(box);
+}
 function fileCard(f) {
   const card = fileCardBase(f);
   const name = String(f?.name || ''), u = f?.id && !fileExpired(f) ? fileUrl(f) : '';
+  if (u && HTML_EXT.test(name)) card.querySelector('.fc-dl')?.before(h('button', { class: 'ghost sm fc-open', type: 'button', text: 'Openen', title: 'Bekijken in je browser zonder te downloaden', 'aria-label': 'Openen: ' + name, onclick: (e) => { e.stopPropagation(); viewHtmlFile(f); } }));
   if (!u || f.risky) return card;
   const kind = AUDIO_EXT.test(name) ? 'a' : VIDEO_EXT.test(name) ? 'v' : '';
   if (!kind) return card;
@@ -2412,7 +2688,11 @@ function chatDropZone() {
 function openForward(m) {
   const text = String(m.text || '');
   // v0.14: foto's doorsturen (voor iedereen): alleen het adres wordt gekopieerd, het bestand zelf blijft één keer bij Cloudinary staan
-  const extra = m.image && safeMedia(m.image.url) ? { image: { url: m.image.url, w: Math.round(+m.image.w) || 0, h: Math.round(+m.image.h) || 0 } } : null;
+  let extra = m.image && safeMedia(m.image.url) ? { image: { url: m.image.url, w: Math.round(+m.image.w) || 0, h: Math.round(+m.image.h) || 0 } } : null;
+  // v2.2.2 pb193: een bestand doorsturen. Het doorgestuurde bericht wijst naar hetzelfde bestand op de server (dus het verloopt tegelijk met het origineel).
+  // `from` zegt waar het originele bericht staat; de server controleert dat je dat mag zien en vult de rest zelf in.
+  const fileFwd = !!(m.file && S.chat && m.id);
+  if (fileFwd) { const sc = S.chat; extra = { file: { id: String(m.file.id), from: { scope: sc.type === 'dm' ? 'dm' : 'chan', ref: sc.type === 'dm' ? sc.id : sc.id + '_' + (sc.cid || GENERAL), mid: String(m.id) } } }; }
   const rows = [];
   const send = async (type, id, name) => {
     let cid = null;
@@ -2431,9 +2711,9 @@ function openForward(m) {
       avatar(sv.id, sv.name, 36), h('span', { class: 'item-text' }, h('b', { text: sv.name }), h('small', { text: 'Server' }))));
   }
   openDialog(
-    h('h3', { text: 'Bericht doorsturen' }),
-    extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
-    extra && !isMediaText(text) ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
+    h('h3', { text: fileFwd ? 'Bestand doorsturen' : 'Bericht doorsturen' }),
+    fileFwd ? fileCardBase(m.file) : extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
+    extra && !isMediaText(text) && text !== FILE_TEXT ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
     h('div', { class: 'fwd-list' }, rows.length ? rows : h('p', { class: 'hint', text: 'Je hebt nog geen chats om naar door te sturen.' })),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
 }
@@ -2506,14 +2786,17 @@ async function editMessage(id, text) {
   try { await updateDoc(doc(S.chat.col, id), { text, editedAt: serverTimestamp() }); }
   catch (e) { toast(fbErr(e)); }
 }
+let quoteSrc = new Map();
 function quoteEl(r) {
   if (r.snap) {   // reactie op een streakr: "Gereageerd op streakr", klik = naar het streakr-blokje in de chat
     const who = r.uid === S.me?.uid ? 'Jouw streakr' : 'Streakr van ' + String(PROF[r.uid]?.username || r.name || 'Onbekend');
     return h('button', { class: 'quote snap', type: 'button', title: 'Naar de streakr', onclick: () => STK.jumpToSnap(r.id) },
       h('b', {}, h('img', { class: 'quote-fl', src: 'assets/streakr-flame.svg', alt: '' }), 'Gereageerd op streakr'), h('span', { class: 'quote-t', text: who }));
   }
+  // v2.4.1: is het originele bericht later bewerkt, dan de tekst van nu (staat het nog in de geladen chat); anders wat er bij het reageren stond
+  const o = quoteSrc.get(r.id) || S.chat?.byId?.[r.id], txt = o && typeof o.text === 'string' && o.uid === r.uid ? snippet(o.text) : String(r.text || '');
   return h('button', { class: 'quote', type: 'button', title: 'Naar het originele bericht', onclick: () => jumpTo(r.id) },
-    h('b', { text: String(r.name || 'Onbekend') }), h('span', { class: 'quote-t', text: String(r.text || '') }));
+    h('b', { text: String(r.name || 'Onbekend') }), h('span', { class: 'quote-t', text: txt }));
 }
 function jumpTo(id) {
   const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(String(id))}"]`);
@@ -2523,7 +2806,7 @@ function jumpTo(id) {
 }
 
 let ctxEl = null;
-function closeCtx() { ctxEl?.remove(); ctxEl = null; }
+function closeCtx() { const f = ctxEl?._onClose; ctxEl?.remove(); ctxEl = null; f?.(); }
 // pb139: een zwevend menu (position: fixed) op schermplek x, y zetten, binnen wat je echt ziet.
 // Is op een telefoon het toetsenbord open, dan schuift de browser de pagina omhoog: 'fixed' telt dan niet meer vanaf de
 // bovenkant van het scherm en het zichtbare stuk is kleiner. Dan meten we waar 'top: 0' echt staat en houden we het menu
@@ -2544,8 +2827,10 @@ function placeFixed(el, x, y) {
 }
 function openCtx(x, y, items) {
   closeCtx();
-  ctxEl = h('div', { class: 'ctx', role: 'menu' }, items.map(it => h('button', {
-    class: 'ctx-i' + (it.danger ? ' danger' : ''), type: 'button', role: 'menuitem',
+  // pb210: null wordt overgeslagen, { sep: true } is een scheidingslijn (nooit bovenaan, onderaan of twee achter elkaar), disabled = grijs
+  const list = items.filter(Boolean).filter((it, i, a) => !it.sep || (i > 0 && i < a.length - 1 && !a[i + 1]?.sep));
+  ctxEl = h('div', { class: 'ctx', role: 'menu' }, list.map(it => it.sep ? h('div', { class: 'ctx-sep', role: 'separator' }) : h('button', {
+    class: 'ctx-i' + (it.danger ? ' danger' : '') + (it.accent ? ' accent' : ''), type: 'button', role: 'menuitem', disabled: !!it.disabled,
     onclick: e => { e.stopPropagation(); closeCtx(); it.run(); }
   }, h('span', { class: 'ctx-ic', html: it.icon }), it.label)));
   document.body.append(ctxEl);
@@ -2568,10 +2853,17 @@ function showMsgMenu(el, x, y) {
     { icon: I.fwd, label: 'Doorsturen', run: () => openForward(m) }
   ];
   if (m.invite) items.splice(2, 2);   // geen tekst om te kopiëren of door te sturen
-  else if (m.file) {   // v2.1.0 pb170: een bestand kun je niet doorsturen (het verloopt), wel downloaden
+  else if (m.file) {   // v2.1.0 pb170: een bestand downloaden; v2.2.2 pb193: en doorsturen (zelfde abonnement en grootte als bij versturen)
     if (m.text === FILE_TEXT) items.splice(2, 2); else items.splice(3, 1);   // zonder bericht erbij: niets te kopiëren
     const u = fileUrl(m.file);
-    if (u && !fileExpired(m.file)) items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
+    if (u && !fileExpired(m.file)) {
+      if (BACKEND === 'pocketbase') {
+        const lim = fileLimit();
+        items.push({ icon: I.fwd, label: lim ? 'Bestand doorsturen' : 'Bestand doorsturen · Infinitum+', run: () => !lim ? askUpgrade('plus', 'Bestanden doorsturen')
+          : (+m.file.size || 0) > lim ? toast('Dit bestand is ' + fmtBytes(m.file.size) + '. Je mag hooguit ' + fileLimitText() + ' doorsturen.') : openForward(m) });
+      }
+      items.push({ icon: I.download, label: 'Bestand downloaden', run: () => downloadChatFile(m.file) });
+    }
   }
   else if (m.image) {
     items.splice(2, 1);   // foto: niet kopiëren, wel doorsturen + downloaden (Infinitum+)
@@ -2637,6 +2929,108 @@ document.addEventListener('contextmenu', e => {
   }, { passive: true });
   document.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('touchcancel', cancel, { passive: true });
+}
+const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
+// v2.2.2: telefoon: een bericht vegen = erop reageren (zoals WhatsApp): een bericht van een ander naar rechts, je eigen bericht naar links.
+// Het bericht schuift mee en aan de kant waar het vandaan komt verschijnt het pijltje;
+// ver genoeg (SWIPE_AT) en loslaten = reageren. Alleen een duidelijk horizontale beweging telt, verticaal scrollen blijft gewoon werken.
+{
+  const SWIPE_AT = 60, SWIPE_MAX = 90;
+  let sw = null;   // { el, x, y, dir (1 = naar rechts, -1 = naar links), on: true als het een veeg is, ic, hit }
+  const reset = () => {
+    if (!sw) return;
+    const { el, ic } = sw; sw = null;
+    el.style.transition = 'transform .18s ease'; el.style.transform = '';
+    setTimeout(() => { el.style.transition = ''; ic?.remove(); el.classList.remove('swiping'); }, 190);
+  };
+  document.addEventListener('touchstart', e => {
+    if (sw) reset();
+    const el = e.target.closest?.('#msgList .msg');
+    if (!el || !S.chat || e.touches.length !== 1 || !el.dataset.mid || $('#msgInput')?.disabled) return;
+    if (e.target.closest('input, textarea, video, iframe, canvas, .fa-bar, .leaflet-container, .emb-scroll')) return;
+    const p = e.touches[0];
+    if (p.clientX < BACK_EDGE || p.clientX > innerWidth - 16) return;   // rand van het scherm: terug-gebaar (van de telefoon of van ons, zie hieronder)
+    sw = { el, x: p.clientX, y: p.clientY, dir: el.classList.contains('mine') ? -1 : 1, on: false, ic: null, hit: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const p = e.touches[0], dx = (p.clientX - sw.x) * sw.dir, dy = p.clientY - sw.y;   // dx > 0 = de goede kant op
+    if (!sw.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // verticaal: gewoon scrollen
+      if (dx < 14 || dx < Math.abs(dy) * 1.5) return;
+      sw.on = true;   // vanaf hier volgt het bericht je vinger
+      sw.el.classList.add('swiping');
+      sw.ic = h('span', { class: 'swipe-rep' + (sw.dir > 0 ? ' left' : ''), html: I.reply, 'aria-hidden': 'true' }); sw.el.append(sw.ic);
+    }
+    if (e.cancelable) e.preventDefault();   // niet tegelijk scrollen
+    const d = Math.max(0, Math.min(SWIPE_MAX, dx));
+    sw.el.style.transform = `translateX(${d * sw.dir}px)`;
+    const k = Math.min(1, d / SWIPE_AT);
+    sw.ic.style.opacity = String(k); sw.ic.style.transform = `translateY(-50%) scale(${0.6 + 0.4 * k})`;
+    const hit = d >= SWIPE_AT;
+    if (hit && !sw.hit) navigator.vibrate?.(10);
+    sw.hit = hit; sw.ic.classList.toggle('hit', hit);
+  }, { passive: false });
+  const end = () => {
+    if (!sw) return;
+    const { el, on, hit } = sw;
+    if (on && hit) { const m = S.chat?.byId?.[el.dataset.mid]; if (m) startReply(m); }
+    reset();
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
+}
+
+// telefoon: vanaf de linkerrand naar rechts vegen = terug (zoals WhatsApp), net als op het pijltje tikken.
+// Tijdens het vegen ligt de lijst er al onder (de weergave staat even op 'list' en de pagina zweeft erboven),
+// zodat er bij loslaten niets ineens in beeld springt. Ver genoeg (of snel genoeg) = terug, anders schuift hij terug.
+{
+  let bk = null;   // { x, y, t, btn, main, on }
+  const backBtn = () => [...document.querySelectorAll('#main .back')].find(b => b.offsetParent !== null && !b.disabled);
+  const lift = (main) => {   // de pagina los van de indeling boven de lijst leggen, binnen de app (die precies het scherm is)
+    const app = $('#app'), r = zrect(main), ar = zrect(app);   // in app-pixels: anders klopt het niet bij een andere GUI-schaal
+    Object.assign(main.style, { position: 'absolute', gridArea: 'auto', top: (r.top - ar.top) + 'px', left: (r.left - ar.left) + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: '40', display: 'flex', boxShadow: '-14px 0 30px -12px rgba(0, 0, 0, .6)' });
+    app.style.overflow = 'hidden';   // wat rechts uit beeld schuift, maakt de pagina niet breder (anders zoomt iOS uit)
+    bk.chat = app.dataset.chat || ''; app.dataset.view = 'list'; app.dataset.chat = '';   // met tabbalk, zoals de lijst er straks uitziet
+  };
+  const drop = (main) => { for (const k of ['position', 'gridArea', 'top', 'left', 'width', 'height', 'zIndex', 'display', 'boxShadow', 'transform', 'transition']) main.style[k] = ''; $('#app').style.overflow = ''; };
+  document.addEventListener('touchstart', e => {
+    bk = null;
+    if (e.touches.length !== 1 || $('#app')?.dataset.view !== 'main') return;
+    const p = e.touches[0];
+    if (p.clientX > BACK_EDGE || document.querySelector('dialog[open], .ctx')) return;
+    const btn = backBtn(), main = $('#main');
+    if (!btn || !main) return;
+    bk = { x: p.clientX, y: p.clientY, t: Date.now(), btn, main, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!bk) return;
+    const p = e.touches[0], dx = p.clientX - bk.x, dy = p.clientY - bk.y;
+    if (!bk.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > dx) { bk = null; return; }   // verticaal: gewoon scrollen
+      if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+      bk.on = true;
+      lift(bk.main);
+    }
+    if (e.cancelable) e.preventDefault();
+    bk.main.style.transform = `translateX(${zp(Math.max(0, dx))}px)`;   // vinger in schermpixels -> app-pixels
+  }, { passive: false });
+  const end = e => {
+    if (!bk) return;
+    const { on, main, btn, x, t, chat } = bk; bk = null;
+    if (!on) return;
+    const dx = (e.changedTouches?.[0]?.clientX ?? x) - x, fast = dx > 60 && dx / Math.max(1, Date.now() - t) > .5;
+    const go = e.type === 'touchend' && (dx > innerWidth * .33 || fast);
+    main.style.transition = 'transform .2s ease';
+    main.style.transform = go ? `translateX(${zvw()}px)` : '';
+    setTimeout(() => {
+      if (go) { navigator.vibrate?.(10); if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur(); btn.click(); }
+      else Object.assign($('#app').dataset, { view: 'main', chat });
+      drop(main);
+    }, 200);
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', end, { passive: true });
 }
 
 async function copyText(t) {
@@ -2840,7 +3234,7 @@ function renderRequestLists() {
     h('div', { class: 'row-actions' },
       h('button', {
         class: 'btn-ok', type: 'button', text: 'Accepteren',
-        onclick: async () => { try { await updateDoc(doc(db, 'friendships', f.id), { status: 'accepted' }); toast(`Jij en ${otherName(f)} zijn nu vrienden!`); } catch (e) { toast(fbErr(e)); } }
+        onclick: async () => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }
       }),
       h('button', { class: 'icon-btn', type: 'button', html: I.ban, title: 'Blokkeren', 'aria-label': 'Gebruiker blokkeren', onclick: () => confirmBlock(otherId(f), otherName(f)) }),
       h('button', {
@@ -2867,7 +3261,7 @@ function renderRequestLists() {
    Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
    Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
 const dlg = $('#dlg');
-const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'lightbox', 'lbx'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
 
@@ -2973,6 +3367,7 @@ function srvChanged() {
   const ch = chanById(s, c.cid);
   if (!ch || !canView(s, ch)) { S.activeChannel = null; showMain(); return; }
   $('#chatHead')?.replaceWith(buildHead('server', c.id));
+  memPaneSync();
   applyComposerAccess();
   if (c.byId) renderMessages(Object.values(c.byId).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0)));
   ssView?.render();
@@ -3033,36 +3428,401 @@ function fillServerSidebar(list, foot) {
   const addSrv = h('button', { class: 'srv-ic srv-add', type: 'button', title: 'Server maken', 'aria-label': 'Server maken', onclick: openCreateServer }, h('span', { class: 'srv-add-in', html: I.plus }));
   const rail = h('div', { class: 'srv-rail' }, servers.map(s => {
     const u = srvUnreadInfo(s.id);
-    return h('button', {
+    const b = h('button', {
       class: 'srv-ic' + (S.activeServer === s.id ? ' active' : '') + (u.any ? ' has-unread' : ''), type: 'button', title: s.name,
       'aria-label': s.name + (u.mentions ? `, ${u.mentions} vermelding${u.mentions === 1 ? '' : 'en'}` : u.any ? ', ongelezen berichten' : ''),
-      onclick: () => selectServer(s.id),
-      oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); openCtx(e.clientX, e.clientY, [{ icon: I.check || I.eye, label: 'Alles als gelezen markeren', run: () => markServerRead(s.id) }]); }
+      onclick: () => selectServer(s.id)
     }, srvAvatar(s, 46), s.official ? h('i', { class: 'srv-star', html: I.star }) : null,
       u.mentions ? h('span', { class: 'unread srv-badge', text: unreadText(u.mentions) }) : null);
+    ctxOn(b, (x, y) => openCtx(x, y, srvMenuItems(s)));   // pb210: rechtermuisknop / lang indrukken = het servermenu (zoals Discord)
+    return b;
   }), addSrv);
   list.append(srvRailWrap(rail));
   const s = serverInfo(S.activeServer);
-  if (s) {
-    const n = s.members.length;
-    list.append(h('div', { class: 'srv-head' },
-      h('span', { class: 'item-text' }, h('b', { text: s.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'}${s.official ? ' · Officieel' : ''}` })),
-      anyManage(s) ? h('button', { class: 'icon-btn', type: 'button', html: I.gear, title: 'Serverinstellingen', 'aria-label': 'Serverinstellingen', onclick: () => openServerSettings() }) : null));
-    for (const ch of chanList(s)) {
-      if (!canView(s, ch)) continue;
-      const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanUnread(s.id, ch.id),   /* pb179: ook ideeën- en ticketkanalen krijgen het witte streepje */ mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
-      list.append(h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button',
-        'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
-        onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
-        h('span', { class: 'ch-ic', html: chIcon(ch) }),
-        h('span', { class: 'item-text' }, h('b', { text: ch.name })),
-        ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
-        mn ? h('span', { class: 'unread', text: unreadText(mn) }) : null));
-      if (ch.type === 'voice') { const vl = VOICE.sideList(s.id, ch.id); if (vl) list.append(vl); }
+  if (!s) return;
+  const n = s.members.length;
+  // pb210: de naam van de server is een knop met een pijltje: daaronder klapt hetzelfde menu open (geen losse instellingenknop meer)
+  const head = h('button', { class: 'srv-head srv-drop', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Servermenu',
+    onclick: (e) => {
+      e.stopPropagation();
+      if (head.classList.contains('open')) { closeCtx(); return; }
+      const r = zsrect(head);
+      openCtx(r.left + 6, r.bottom + 4, srvMenuItems(s));
+      head.classList.add('open'); head.setAttribute('aria-expanded', 'true');
+      if (ctxEl) { ctxEl.classList.add('ctx-drop'); ctxEl.style.minWidth = Math.max(220, r.width - 12) / (ZM.z || 1) + 'px'; ctxEl._onClose = () => { head.classList.remove('open'); head.setAttribute('aria-expanded', 'false'); }; }
+    } },
+    h('span', { class: 'item-text' }, h('b', { text: s.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'}${s.official ? ' · Officieel' : ''}` })),
+    h('span', { class: 'srv-chev', html: I.down }));
+  ctxOn(head, (x, y) => openCtx(x, y, srvMenuItems(s)));
+  list.append(head);
+  const chans = h('div', { class: 'chan-tree' });
+  const mng = hasPerm(s, 'manageChannels'), cats = BACKEND === 'pocketbase';
+  for (const g of chanTree(s)) {
+    const vis = g.chans.filter(c => canView(s, c));
+    if (g.cat) {
+      if (!vis.length && !mng) continue;   // een lege categorie zie je alleen als je kanalen mag beheren
+      const col = CATCOL.has(catKey(s.id, g.cat.id));
+      const ch = h('div', { class: 'cat-head' + (col ? ' col' : ''), role: 'button', tabindex: 0, 'aria-expanded': String(!col), 'data-cat': g.cat.id,
+        onclick: () => toggleCat(s.id, g.cat.id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCat(s.id, g.cat.id); } } },
+        h('span', { class: 'cat-chev', html: I.down }), h('span', { class: 'cat-name', text: g.cat.name }),
+        mng ? h('span', { class: 'cat-add', role: 'button', tabindex: 0, title: 'Kanaal maken', 'aria-label': 'Kanaal maken in ' + g.cat.name, html: I.plus,
+          onclick: (e) => { e.stopPropagation(); openCreateChannel(s, g.cat.id); } }) : null);
+      ctxOn(ch, (x, y) => openCtx(x, y, catMenuItems(s, g.cat)));
+      if (mng && cats) chanDrag(ch, s, { kind: 'cat', id: g.cat.id });
+      chans.append(ch);
+      if (col) { for (const c of vis) if (S.activeChannel === c.id) chans.append(...chanRow(s, c)); continue; }   // ingeklapt: alleen het kanaal waar je nu in zit
     }
-    if (hasPerm(s, 'manageChannels')) list.append(h('button', { class: 'ghost sm chan-add', type: 'button', html: I.plus + '<span>Kanaal maken</span>', onclick: () => openServerSettings('channels', { kind: 'chan', id: null }) }));
+    for (const c of vis) chans.append(...chanRow(s, c));
   }
+  list.append(chans);
+  // rechtermuisknop op een lege plek in de kanalenlijst: kanaal of categorie maken (zoals Discord)
+  if (mng) chans.addEventListener('contextmenu', (e) => { if (e.target !== chans) return; e.preventDefault(); openCtx(e.clientX, e.clientY, [
+    { icon: I.plus, label: 'Kanaal maken', run: () => openCreateChannel(s, '') },
+    cats ? { icon: I.folder, label: 'Categorie maken', run: () => openCatDialog(s, null) } : null]); });
 }
+// één kanaal in de zijbalk (met de deelnemers eronder bij een spraakkanaal)
+function chanRow(s, ch) {
+  const voice = ch.type === 'voice', tix = ch.type === 'tickets', fo = ch.type === 'forum', un = voice ? 0 : tix ? TICKETS.unread(s.id, ch.id) : chanUnread(s.id, ch.id),   /* pb179: ook ideeën- en ticketkanalen krijgen het witte streepje */ mn = voice ? 0 : fo ? FORUM.unread(s.id, ch.id) : tix ? TICKETS.unread(s.id, ch.id) : chanMentions(s.id, ch.id);
+  const mng = hasPerm(s, 'manageChannels');
+  const act = (cls, icon, title, run) => h('span', { class: 'ch-act ' + cls, role: 'button', tabindex: 0, title, 'aria-label': title, html: icon,
+    onclick: (e) => { e.stopPropagation(); run(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); run(); } } });
+  const row = h('button', { class: 'item chan' + (S.activeChannel === ch.id ? ' active' : '') + (un ? ' has-unread' : ''), type: 'button', 'data-cid': ch.id,
+    'aria-label': ch.name + (mn ? (tix ? `, ${mn} ticket${mn === 1 ? '' : 's'} met iets nieuws` : fo ? `, ${mn} nieuwe reactie${mn === 1 ? '' : 's'}` : `, ${mn} vermelding${mn === 1 ? '' : 'en'}`) : un ? ', ongelezen' : ''),
+    onclick: () => { if (S.activeChannel === ch.id && chatOpenNow()) { setView('main'); return; } S.activeChannel = ch.id; renderSidebar(); showMain(); } },   // pb132: zit je er al in: niet opnieuw laden
+    h('span', { class: 'ch-ic', html: chIcon(ch) }),
+    h('span', { class: 'item-text' }, h('b', { text: ch.name })),
+    ch.acl?.view ? h('span', { class: 'ch-lock', html: I.lock, title: 'Beperkte rechten' }) : null,
+    mn ? h('span', { class: 'unread', text: unreadText(mn) }) : null,
+    // pb210: bij aanwijzen (zoals Discord) uitnodigen en de kanaalinstellingen
+    h('span', { class: 'ch-acts' }, s.official ? null : act('ch-inv', I.userPlus, 'Uitnodigen', () => openInvite(s, voice ? ch : null)),
+      mng ? act('ch-set', I.gear, 'Kanaal bewerken', () => openServerSettings('channels', { kind: 'chan', id: ch.id }, s.id)) : null));
+  ctxOn(row, (x, y) => openCtx(x, y, chanMenuItems(s, ch)));
+  if (mng && BACKEND === 'pocketbase') chanDrag(row, s, { kind: 'chan', id: ch.id });
+  const out = [row];
+  if (voice) { const vl = VOICE.sideList(s.id, ch.id); if (vl) out.push(vl); }
+  return out;
+}
+
+/* =====================  pb210: servers zoals Discord  =====================
+   - Menu's met de rechtermuisknop (telefoon: lang indrukken) op de server, de servernaam (ook met een klik), een categorie, een kanaal en een lid.
+   - Categorieën (niet verplicht): ze staan in de server (s.cats = { id: { name, pos } }); een kanaal zit erin via `parent` ("" = bovenaan, zonder categorie).
+     Inklappen onthoudt dit apparaat. Wie kanalen mag beheren sleept kanalen en categorieën op hun plek.
+   - De ledenlijst staat rechts naast de chat (groepen per rol, dan online en offline), met een knop in de kop om hem te verbergen. */
+const catList = (s) => Object.entries(s?.cats || {}).filter(([, c]) => c && typeof c === 'object').map(([id, c]) => ({ id, name: String(c.name || ''), pos: +c.pos || 0 }))
+  .sort((a, b) => a.pos - b.pos || a.name.localeCompare(b.name));
+const chanParent = (s, c) => (c.parent && s?.cats?.[c.parent]) ? c.parent : '';
+function chanTree(s) {
+  const list = chanList(s);
+  return [{ cat: null, chans: list.filter(c => !chanParent(s, c)) }, ...catList(s).map(cat => ({ cat, chans: list.filter(c => chanParent(s, c) === cat.id) }))];
+}
+const CATCOL = (() => { try { return new Set(JSON.parse(localStorage.getItem('infinitum-catcol') || '[]')); } catch { return new Set(); } })();
+const catKey = (sid, id) => sid + ':' + id;
+function toggleCat(sid, id, on) {
+  const k = catKey(sid, id), col = on === undefined ? !CATCOL.has(k) : on;
+  if (col) CATCOL.add(k); else CATCOL.delete(k);
+  try { localStorage.setItem('infinitum-catcol', JSON.stringify([...CATCOL].slice(-300))); } catch {}
+  renderSidebar();
+}
+// rechtermuisknop (pc) of lang indrukken (telefoon) -> open(x, y)
+function ctxOn(el, open) {
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); open(e.clientX, e.clientY); });
+  let t = 0, start = null, fired = 0;
+  const cancel = () => { clearTimeout(t); t = 0; };
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const p = e.touches[0]; start = { x: p.clientX, y: p.clientY }; cancel();
+    t = setTimeout(() => { fired = Date.now(); navigator.vibrate?.(15); open(start.x, start.y); }, 450);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => { const p = e.touches[0]; if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel(); }, { passive: true });
+  el.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchcancel', cancel, { passive: true });
+}
+
+/* --- de menu's --- */
+function srvMenuItems(s) {
+  const own = s.ownerId === S.me.uid, mng = hasPerm(s, 'manageChannels'), u = srvUnreadInfo(s.id);
+  return [
+    { icon: I.check, label: 'Alles als gelezen markeren', disabled: !u.any && !u.mentions, run: () => markServerRead(s.id) },
+    { sep: true },
+    s.official ? null : { icon: I.userPlus, label: 'Mensen uitnodigen', accent: true, run: () => openInvite(s) },
+    anyManage(s) ? { icon: I.gear, label: 'Serverinstellingen', run: () => openServerSettings(null, null, s.id) } : null,
+    mng ? { icon: I.plus, label: 'Kanaal maken', run: () => openCreateChannel(s, '') } : null,
+    mng && BACKEND === 'pocketbase' ? { icon: I.folder, label: 'Categorie maken', run: () => openCatDialog(s, null) } : null,
+    { sep: true },
+    { icon: I.copy, label: 'Server-ID kopiëren', run: () => copyText(s.id) },
+    { sep: true },
+    s.official ? null : own ? { icon: I.trash, label: 'Server verwijderen', danger: true, run: () => deleteServer(s) } : { icon: I.logout, label: 'Server verlaten', danger: true, run: () => leaveServer(s) }
+  ];
+}
+function chanMenuItems(s, ch) {
+  const mng = hasPerm(s, 'manageChannels'), voice = ch.type === 'voice', un = voice ? 0 : chanUnread(s.id, ch.id) + (ch.type === 'forum' ? FORUM.unread(s.id, ch.id) : 0);
+  const cats = catList(s), cur = chanParent(s, ch);
+  return [
+    voice ? null : { icon: I.check, label: 'Markeren als gelezen', disabled: !un, run: () => { markSeenChan(s.id, ch.id); renderUnread(); renderSidebar(); } },
+    s.official ? null : { icon: I.userPlus, label: voice ? 'Uitnodigen voor dit spraakkanaal' : 'Mensen uitnodigen', accent: true, run: () => openInvite(s, voice ? ch : null) },
+    { icon: I.copy, label: 'Kanaalnaam kopiëren', run: () => copyText('#' + ch.name) },
+    { sep: true },
+    mng ? { icon: I.gear, label: 'Kanaal bewerken', run: () => openServerSettings('channels', { kind: 'chan', id: ch.id }, s.id) } : null,
+    mng && BACKEND === 'pocketbase' && (cats.length || cur) ? { icon: I.folder, label: 'Verplaatsen naar…', run: () => openMoveChan(s, ch) } : null,
+    mng && ch.id !== GENERAL ? { sep: true } : null,
+    mng && ch.id !== GENERAL ? { icon: I.trash, label: 'Kanaal verwijderen', danger: true, run: () => deleteChannel(s, ch) } : null
+  ];
+}
+function catMenuItems(s, cat) {
+  const mng = hasPerm(s, 'manageChannels'), col = CATCOL.has(catKey(s.id, cat.id));
+  return [
+    { icon: col ? I.down : I.up, label: col ? 'Categorie uitklappen' : 'Categorie inklappen', run: () => toggleCat(s.id, cat.id) },
+    { icon: I.up, label: 'Alle categorieën inklappen', run: () => { for (const c of catList(s)) CATCOL.add(catKey(s.id, c.id)); toggleCat(s.id, cat.id, true); } },
+    mng ? { sep: true } : null,
+    mng ? { icon: I.plus, label: 'Kanaal maken', run: () => openCreateChannel(s, cat.id) } : null,
+    mng ? { icon: I.pencil, label: 'Categorie bewerken', run: () => openCatDialog(s, cat) } : null,
+    mng ? { icon: I.trash, label: 'Categorie verwijderen', danger: true, run: () => deleteCat(s, cat) } : null
+  ];
+}
+function memberMenuItems(s, uid) {
+  const me = uid === S.me.uid, name = NAME[uid] || PROF[uid]?.username || 'lid', f = me ? null : accepted().find(a => otherId(a) === uid);
+  const act = canActOn(s, uid);
+  return [
+    { icon: I.user, label: 'Profiel', run: () => openProfile(uid) },
+    f ? { icon: I.reply, label: 'Bericht sturen', run: () => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } } : null,
+    S.chat?.type === 'server' && S.chat.id === s.id && !$('#msgInput')?.disabled ? { icon: I.at, label: 'Vermelden', run: () => mentionInsert(name) } : null,
+    { sep: true },
+    (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? { icon: I.shield, label: 'Rollen', run: () => openServerSettings('members', { kind: 'mroles', id: uid }, s.id) } : null,
+    act && hasPerm(s, 'kick') && !s.official ? { icon: I.logout, label: `${name} uit de server zetten`, danger: true, run: () => kickMember(s, uid, name) } : null,
+    me ? null : { sep: true },
+    me ? null : { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }
+  ];
+}
+function mentionInsert(name) {
+  const ta = $('#msgInput'); if (!ta || ta.disabled) return;
+  const ins = '@' + name + ' ', pre = ta.value && !/\s$/.test(ta.value) ? ' ' : '';
+  ta.value += pre + ins; ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; ta.dispatchEvent(new Event('input'));
+}
+async function kickMember(s, uid, name) {
+  if (!confirm(`${name} uit de server zetten?`)) return;
+  await upd(s, { members: arrayRemove(uid), [`mroles.${uid}`]: deleteField() }, name + ' is uit de server gezet.');
+}
+async function deleteChannel(s, ch) {
+  if (!confirm(`Kanaal #${ch.name} verwijderen? De berichten zijn dan weg.`)) return false;
+  try { await deleteDoc(doc(db, 'servers', s.id, 'channels', ch.id)); if (S.activeChannel === ch.id) { S.activeChannel = null; showMain(); } return true; } catch (e) { toast(fbErr(e)); return false; }
+}
+
+/* --- categorieën: maken, hernoemen, verwijderen, kanalen verplaatsen --- */
+function openCatDialog(s, cat) {
+  const inp = h('input', { class: 'inp', maxlength: 30, value: cat?.name || '', placeholder: 'Naam van de categorie' });
+  const err = h('p', { class: 'err' });
+  const go = async () => {
+    const name = inp.value.trim().replace(/\s+/g, ' ');
+    if (!name) { err.textContent = 'Geef de categorie een naam.'; return; }
+    const cur = serverInfo(s.id) || s, list = catList(cur);
+    if (!cat && list.length >= 50) { err.textContent = 'Een server heeft hooguit 50 categorieën.'; return; }
+    const id = cat?.id || 'c' + Math.random().toString(36).slice(2, 10);
+    const pos = cat ? cat.pos : (list.length ? Math.max(...list.map(c => c.pos)) + 1 : 0);
+    if (await upd(cur, { [`cats.${id}`]: { name, pos } }, cat ? 'Categorie opgeslagen.' : 'Categorie gemaakt.')) closeDialog();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  openDialog(h('h3', { text: cat ? 'Categorie bewerken' : 'Categorie maken' }),
+    h('p', { class: 'sub', text: 'Met categorieën zet je kanalen bij elkaar, zoals “Algemeen” of “Spraak”. Je kunt ze in- en uitklappen. Ze zijn niet verplicht.' }),
+    inp, err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: cat ? 'Opslaan' : 'Categorie maken' })));
+  inp.focus();
+}
+async function deleteCat(s, cat) {
+  const cur = serverInfo(s.id) || s, inCat = chanList(cur).filter(c => chanParent(cur, c) === cat.id);
+  if (!confirm(`Categorie “${cat.name}” verwijderen?${inCat.length ? ` De ${inCat.length} kanalen erin blijven bestaan en komen bovenaan te staan.` : ''}`)) return;
+  if (!await upd(cur, { [`cats.${cat.id}`]: deleteField() }, 'Categorie verwijderd.')) return;
+  CATCOL.delete(catKey(s.id, cat.id));
+  try { const b = writeBatch(db); let n = 0; for (const c of inCat) if (!c.virtual) { b.update(doc(db, 'servers', s.id, 'channels', c.id), { parent: '' }); n++; } if (n) await b.commit(); } catch (e) { console.warn('Kanalen losmaken mislukt', e); }
+}
+function openMoveChan(s, ch) {
+  const cur = serverInfo(s.id) || s, now = chanParent(cur, ch);
+  const pick = (to) => {
+    closeDialog();
+    if (to === now) return;
+    const groups = chanTree(cur).map(g => ({ cat: g.cat, chans: g.chans.filter(c => c.id !== ch.id) }));
+    groups.find(g => (g.cat ? g.cat.id : '') === to)?.chans.push(ch);
+    saveTree(cur, groups);
+  };
+  openDialog(h('h3', { text: 'Kanaal verplaatsen' }), h('p', { class: 'sub', text: '#' + ch.name + ' naar:' }),
+    h('div', { class: 'mv-list' }, [{ id: '', name: 'Geen categorie (bovenaan)' }, ...catList(cur)].map(c => h('button', { class: 'item' + (c.id === now ? ' active' : ''), type: 'button', onclick: () => pick(c.id) },
+      h('span', { class: 'ch-ic', html: c.id ? I.folder : I.hash }), h('span', { class: 'item-text' }, h('b', { text: c.name })), c.id === now ? h('small', { text: 'nu' }) : null))),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+}
+// de hele volgorde opslaan: groups = [{ cat, chans }] (cat null = zonder categorie); alleen wat echt verandert gaat naar de server
+async function saveTree(s, groups) {
+  try {
+    const batch = writeBatch(db); let i = 0, n = 0;
+    for (const g of groups) for (const c of g.chans) {
+      const parent = g.cat ? g.cat.id : '', ref = doc(db, 'servers', s.id, 'channels', c.id);
+      if (c.virtual) { batch.set(ref, { name: c.name, type: c.type, pos: i, ...(parent ? { parent } : {}), createdAt: serverTimestamp() }); n++; }
+      else if (c.pos !== i || (c.parent || '') !== parent) { batch.update(ref, { pos: i, parent }); n++; }
+      i++;
+    }
+    if (n) await batch.commit();
+    return true;
+  } catch (e) { toast(fbErr(e)); return false; }
+}
+async function saveCatOrder(s, order) {
+  const data = {};
+  order.forEach((c, i) => { if (c.pos !== i) data[`cats.${c.id}`] = { name: c.name, pos: i }; });
+  if (Object.keys(data).length) await upd(s, data);
+}
+// slepen (pc): een kanaal op een ander kanaal (ervoor of erna) of op een categorie (bovenaan erin); een categorie op een andere categorie
+let DRAG = null;
+function chanDrag(el, s, what) {
+  if (IS_MOBILE) return;
+  el.draggable = true;
+  const clear = () => document.querySelectorAll('.drop-before, .drop-after, .drop-into').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into'));
+  el.addEventListener('dragstart', (e) => { DRAG = { sid: s.id, ...what }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', what.id); } catch {} el.classList.add('dragging'); closeCtx(); });
+  el.addEventListener('dragend', () => { DRAG = null; el.classList.remove('dragging'); clear(); });
+  const where = (e) => {
+    if (!DRAG || DRAG.sid !== s.id || DRAG.id === what.id) return null;
+    const r = el.getBoundingClientRect(), y = (e.clientY - r.top) / (r.height || 1);
+    if (DRAG.kind === 'cat') return what.kind === 'cat' ? (y < .5 ? 'before' : 'after') : null;
+    if (what.kind === 'cat') return 'into';
+    return y < .5 ? 'before' : 'after';
+  };
+  el.addEventListener('dragover', (e) => { const w = where(e); if (!w) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; clear(); el.classList.add('drop-' + w); });
+  el.addEventListener('dragleave', () => el.classList.remove('drop-before', 'drop-after', 'drop-into'));
+  el.addEventListener('drop', (e) => {
+    const w = where(e), d = DRAG; if (!w || !d) return;
+    e.preventDefault(); clear();
+    const cur = serverInfo(s.id); if (!cur) return;
+    if (d.kind === 'cat') {
+      const order = catList(cur), from = order.findIndex(c => c.id === d.id); if (from < 0) return;
+      const [it] = order.splice(from, 1); let to = order.findIndex(c => c.id === what.id); if (to < 0) return;
+      order.splice(w === 'after' ? to + 1 : to, 0, it);
+      saveCatOrder(cur, order);
+      return;
+    }
+    const groups = chanTree(cur).map(g => ({ cat: g.cat, chans: [...g.chans] }));
+    let moved = null;
+    for (const g of groups) { const i = g.chans.findIndex(c => c.id === d.id); if (i >= 0) moved = g.chans.splice(i, 1)[0]; }
+    if (!moved) return;
+    if (w === 'into') { groups.find(g => g.cat?.id === what.id)?.chans.unshift(moved); if (CATCOL.has(catKey(s.id, what.id))) toggleCat(s.id, what.id, false); }
+    else for (const g of groups) { const i = g.chans.findIndex(c => c.id === what.id); if (i >= 0) { g.chans.splice(w === 'after' ? i + 1 : i, 0, moved); break; } }
+    saveTree(cur, groups);
+  });
+}
+
+/* --- kanaal maken (zoals Discord: soort kiezen, naam, privé) --- */
+const CH_KINDS = [
+  ['text', 'Tekst', 'Berichten, foto’s, GIF’s en meer'],
+  ['voice', 'Spraak', 'Samen praten, je scherm delen of een DJ-set'],
+  ['announce', 'Nieuws', 'Grote berichten; alleen beheerders sturen'],
+  ['forum', 'Ideeën', 'Posts met duimpjes en reacties'],
+  ['tickets', 'Tickets', 'Leden stellen privé een vraag aan het team']
+];
+function openCreateChannel(s, parent) {
+  if (!hasPerm(s, 'manageChannels')) return;
+  let kind = 'text', priv = false;
+  const name = h('input', { class: 'inp', maxlength: 30, placeholder: 'nieuw-kanaal' });
+  const err = h('p', { class: 'err' });
+  const kinds = h('div', { class: 'cc-kinds', role: 'radiogroup' });
+  const paintKinds = () => kinds.replaceChildren(...CH_KINDS.map(([k, t, d]) => h('button', { class: 'cc-kind' + (k === kind ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(k === kind),
+    onclick: () => { kind = k; paintKinds(); } }, h('span', { class: 'ch-ic', html: chIcon({ type: k }) }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })), h('i', { class: 'cc-radio' }))));
+  paintKinds();
+  const cur = () => serverInfo(s.id) || s;
+  const catSel = BACKEND === 'pocketbase' && catList(cur()).length ? h('select', { class: 'inp' }, h('option', { value: '', text: 'Geen categorie' }), catList(cur()).map(c => h('option', { value: c.id, text: c.name }))) : null;
+  if (catSel) catSel.value = parent || '';
+  const go = async () => {
+    const sv = cur(), nm = name.value.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_\-äëïöüéèà]/g, '').slice(0, 30);
+    if (!nm) { err.textContent = 'Geef het kanaal een naam (letters, cijfers, - of _).'; return; }
+    if (chanList(sv).some(c => c.name === nm)) { err.textContent = 'Die kanaalnaam bestaat al.'; return; }
+    const par = catSel ? catSel.value : (parent || '');
+    const pos = Math.max(0, ...chanList(sv).map(c => +c.pos || 0)) + 1;
+    const acl = priv ? { view: [] } : kind === 'announce' ? { send: [] } : null;
+    const body = { name: nm, type: kind, pos, ...(kind === 'voice' ? { userLimit: 8 } : {}), ...(kind === 'announce' ? { showAuthor: true } : {}), ...(acl ? { acl } : {}), ...(par ? { parent: par } : {}), createdAt: serverTimestamp() };
+    try {
+      const ref = await addDoc(collection(db, 'servers', sv.id, 'channels'), body);
+      closeDialog(); toast('Kanaal #' + nm + ' gemaakt.');
+      if (par && CATCOL.has(catKey(sv.id, par))) toggleCat(sv.id, par, false);
+      // pas als het nieuwe kanaal binnen is (hooguit 3 s wachten): privé = meteen kiezen wie hem mag zien, anders er meteen heen
+      const then = (n = 0) => {
+        const here = chanList(serverInfo(sv.id) || sv).some(c => c.id === ref.id);
+        if (!here && n < 30) { setTimeout(() => then(n + 1), 100); return; }
+        if (!here) return;
+        if (priv) openServerSettings('channels', { kind: 'chan', id: ref.id, tab: 'perm' }, sv.id);
+        else if (kind !== 'voice' && S.activeServer === sv.id) { S.activeChannel = ref.id; renderSidebar(); showMain(); }
+      };
+      then();
+    } catch (e) { err.textContent = fbErr(e); }
+  };
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const catName = parent ? catList(cur()).find(c => c.id === parent)?.name : '';
+  openDialog(h('h3', { text: 'Kanaal maken' }), h('p', { class: 'sub', text: catName ? 'in ' + catName : s.name }),
+    h('span', { class: 'set-lbl', text: 'Soort kanaal' }), kinds,
+    h('span', { class: 'set-lbl', text: 'Kanaalnaam' }), h('div', { class: 'cc-name' }, h('span', { class: 'ch-ic', html: I.hash }), name),
+    catSel ? [h('span', { class: 'set-lbl', text: 'Categorie' }), catSel] : null,
+    tgl('Privékanaal', 'Alleen geselecteerde rollen en leden (en beheerders) zien dit kanaal. Na het maken kies je wie.', false, (on) => { priv = on; }),
+    err, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: go, text: 'Kanaal maken' })));
+  name.focus();
+}
+
+/* --- de ledenlijst rechts (zoals Discord) --- */
+const MP = { on: (() => { try { return localStorage.getItem('infinitum-memlist') !== '0'; } catch { return true; } })(), t: 0, sid: null, drawer: false };
+const memPaneWide = () => matchMedia('(min-width: 1100px)').matches;
+function memPaneSync() {
+  const pane = $('#memPane'); if (!pane) return;
+  const c = S.chat, s = c?.type === 'server' && S.tab === 'servers' ? serverInfo(c.id) : null;
+  const show = !!s && (memPaneWide() ? MP.on : MP.drawer);
+  $('#app').classList.toggle('mem-on', show && memPaneWide());
+  $('#app').classList.toggle('mem-drawer', show && !memPaneWide());
+  pane.hidden = !show;
+  if (!s) MP.drawer = false;
+  document.querySelectorAll('.mem-toggle').forEach(b => { b.classList.toggle('on', show); b.setAttribute('aria-pressed', String(show)); });
+  if (show) { if (MP.sid !== s.id) { MP.sid = s.id; pane.scrollTop = 0; } memPaneRender(); }
+}
+function toggleMemPane() {
+  if (memPaneWide()) { MP.on = !MP.on; try { localStorage.setItem('infinitum-memlist', MP.on ? '1' : '0'); } catch {} }
+  else MP.drawer = !MP.drawer;
+  memPaneSync();
+}
+const memPaneSoon = () => { if (MP.t || $('#memPane')?.hidden !== false) return; MP.t = setTimeout(() => { MP.t = 0; memPaneRender(); }, 250); };
+let mpLoaded = '';
+function memPaneRender() {
+  const pane = $('#memPane'), c = S.chat; if (!pane || pane.hidden || c?.type !== 'server') return;
+  const s = serverInfo(c.id); if (!s) return;
+  const CAP = 300, uids = s.members.slice(0, CAP);
+  const nm = (u) => NAME[u] || PROF[u]?.username || (u === S.me.uid ? S.profile?.username : '') || '…';
+  const rank = { online: 0, dnd: 1, idle: 2, offline: 3 };
+  // groepen: eerst de rollen (hoogste rol van elk online lid, zoals "rollen apart tonen" in Discord), dan Online, dan Offline
+  const roleGroups = new Map(), online = [], offline = [];
+  for (const u of uids) {
+    const st = u === S.me.uid ? 'online' : presState(u);
+    if (st === 'offline') { offline.push(u); continue; }
+    const tr = isSupUid(s, u) ? null : heldRoles(s, u).map(r => [r, s.roles[r]]).sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0))[0];
+    if (tr) { if (!roleGroups.has(tr[0])) roleGroups.set(tr[0], []); roleGroups.get(tr[0]).push(u); } else online.push(u);
+  }
+  const sortU = (a, b) => rank[presState(a)] - rank[presState(b)] || nm(a).localeCompare(nm(b));
+  const own = online.filter(u => isSupUid(s, u));
+  const groups = [
+    ...(own.length ? [[s.official ? 'Moderators' : 'Eigenaar', own, null]] : []),
+    ...[...roleGroups.entries()].sort((a, b) => (s.roles[b[0]].pos || 0) - (s.roles[a[0]].pos || 0)).map(([r, l]) => [s.roles[r].name, l, safeColor(s.roles[r].color)]),
+    ['Online', online.filter(u => !isSupUid(s, u)), null], ['Offline', offline, null]
+  ].filter(g => g[1].length);
+  const row = (u, off) => {
+    const n = nm(u);
+    const el = h('div', { class: 'mp-row' + (off ? ' off' : ''), role: 'button', tabindex: 0, 'data-uid': u, onclick: () => openProfile(u), onkeydown: (e) => { if (e.key === 'Enter') openProfile(u); } },
+      dotted(u, n, 34),
+      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : LFM.actEl(u, 'row-act')),
+      isSupUid(s, u) ? h('span', { class: 'mp-crown', title: s.official ? 'Moderator' : 'Eigenaar', html: I.crown }) : null);
+    ctxOn(el, (x, y) => openCtx(x, y, memberMenuItems(s, u)));
+    return el;
+  };
+  const top = pane.scrollTop;
+  pane.replaceChildren(h('div', { class: 'mp-in' }, groups.map(([t, l, col]) => h('section', { class: 'mp-grp' },
+    h('h4', { class: 'mp-h', style: col ? `--rc:${col}` : null, text: `${t} — ${l.length}` }), l.sort(sortU).map(u => row(u, t === 'Offline' && !col)))),
+    s.members.length > CAP ? h('p', { class: 'hint mp-more', text: `De eerste ${CAP} van ${s.members.length} leden.` }) : null));
+  pane.scrollTop = top;
+  const key = s.id + ':' + uids.length;
+  if (mpLoaded !== key) { mpLoaded = key; Promise.all(uids.map(nameOf)).then(() => memPaneSoon()).catch(() => {}); }
+}
+// telefoon/smal scherm: de ledenlijst schuift als paneel over de chat; tik ernaast om hem te sluiten
+document.addEventListener('click', (e) => {
+  if (!MP.drawer || memPaneWide() || e.target.closest?.('#memPane, .mem-toggle, .ctx, dialog')) return;
+  MP.drawer = false; memPaneSync();
+});
+window.addEventListener('resize', () => { clearTimeout(MP.rt); MP.rt = setTimeout(memPaneSync, 150); });
 
 /* --- servers maken, joinen, verlaten, verwijderen + de officiële server --- */
 const newServerDoc = (name) => { const roles = defaultRoles(); return { name, ownerId: S.me.uid, members: [S.me.uid], createdAt: serverTimestamp(), roles, permIdx: buildIdx(roles), mroles: {} }; };
@@ -3495,30 +4255,10 @@ function mentionKey(e, ta) {
   return false;
 }
 
-/* --- ledenlijst (voor iedereen) --- */
-async function openMembers() {
-  const c = S.chat; if (c?.type !== 'server') return;
-  const s0 = serverInfo(c.id); if (!s0) return;
-  const rank = { online: 0, dnd: 1, idle: 2, offline: 3 }, grp = { owner: 0, admin: 1, mod: 2, '': 3 };
-  const list = h('div', { class: 'mlist' });
-  const render = () => {
-    const s = serverInfo(c.id); if (!s) return;
-    const rows = s.members.slice(0, 200).map(u => ({ u, n: NAME[u] || PROF[u]?.username || (u === S.me.uid ? S.profile?.username : '') || '…', st: presState(u), g: rankOf(s, u) }))
-      .sort((a, b) => grp[a.g] - grp[b.g] || rank[a.st] - rank[b.st] || a.n.localeCompare(b.n));
-    list.replaceChildren(...rows.map(r => h('div', { class: 'row', style: 'cursor:pointer', onclick: () => { closeDialog(); openProfile(r.u); } },
-      dotted(r.u, r.n, 40),
-      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, r.u), text: r.n + (r.u === S.me.uid ? ' (jij)' : '') }), LFM.actEl(r.u, 'row-act')),
-      rankTag(s, r.u))));
-  };
-  membersView = { render };
-  openDialog(h('h3', { text: 'Leden' }), h('p', { class: 'sub', text: s0.name + (s0.members.length > 200 ? ` · eerste 200 van ${s0.members.length}` : '') }), list,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
-  render();
-  await Promise.all(s0.members.slice(0, 200).map(nameOf));
-  if (membersView) render();
-}
-
-/* --- serverinstellingen: overzicht, kanalen, rollen, leden --- */
+/* --- serverinstellingen --- */
+// pb210: volledig scherm zoals Discord: links de onderdelen, rechts de inhoud, rechtsboven sluiten (of Esc). Wijzig je iets, dan komt onderaan
+// een balk "Wijzigingen opslaan / Opnieuw instellen"; zolang die er staat kun je niet weg (de balk schudt dan even).
+// Een kanaal heeft zijn eigen menu links (Overzicht, Rechten, Kanaal verwijderen), net als in Discord.
 let ssView = null;
 const tgl = (label, sub, checked, on, disabled) => {
   const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked; cb.disabled = !!disabled;
@@ -3526,19 +4266,42 @@ const tgl = (label, sub, checked, on, disabled) => {
   return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), sub ? h('small', { text: sub }) : null), cb, h('i'));
 };
 const roleChip = (s, rid) => { const r = s.roles?.[rid]; return r ? h('span', { class: 'rchip', style: safeColor(r.color) ? `--rc:${r.color}` : null, text: r.name }) : null; };
+const chanKindName = (c) => c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : c.type === 'tickets' ? 'Ticketkanaal' : c.type === 'forum' ? 'Ideeënkanaal' : 'Tekstkanaal';
 
-function openServerSettings(tab, sub) {
-  const s = serverInfo(S.activeServer); if (!s || !anyManage(s)) return;
+function openServerSettings(tab, sub, sid = S.activeServer) {
+  const s = serverInfo(sid); if (!s || !anyManage(s)) return;
   const tabs = ssTabs(s);
-  ssView = { sid: s.id, tab: tab && tabs.some(t => t[0] === tab) ? tab : tabs[0][0], sub: sub || null, q: '' };
+  ssView = { sid: s.id, tab: tab && tabs.some(t => t[0] === tab) ? tab : tabs[0][0], sub: sub || null, q: '', ctab: sub?.tab || 'ov' };
   ssView.render = () => renderSS();
-  openDialog(); dlg.classList.add('wide', 'srvset');
+  openDialog(); dlg.classList.add('ssfull');
   renderSS();
 }
 const ssTabs = (s) => [
-  hasPerm(s, 'manageServer') && ['overview', 'Overzicht'], hasPerm(s, 'manageChannels') && ['channels', 'Kanalen'],
-  hasPerm(s, 'manageRoles') && ['roles', 'Rollen'], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden']
+  hasPerm(s, 'manageServer') && ['overview', 'Overzicht', I.gear], hasPerm(s, 'manageRoles') && ['roles', 'Rollen', I.shield],
+  hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles')) && ['members', 'Leden', I.users]
 ].filter(Boolean);
+// concept (draft) van wat je aan het wijzigen bent: `base` is hoe het was, zodat we zien of er iets veranderd is
+const ssSnap = (d) => JSON.stringify(d, (k, v) => (k === 'key' || k === 'base' || k === 'pend') ? undefined : v);
+function ssDraft(key, init) {
+  if (!ssView.draft || ssView.draft.key !== key) { ssView.draft = Object.assign(init(), { key }); ssView.draft.base = ssSnap(ssView.draft); }
+  return ssView.draft;
+}
+const ssDirty = () => !!(ssView?.bar && ssView.draft && ssView.draft.key === ssView.bar.key && ssSnap(ssView.draft) !== ssView.draft.base);
+function ssShake() {
+  const b = dlg.querySelector('.ssf-bar'); if (!b) return;
+  b.hidden = false; b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+}
+// naar een ander onderdeel gaan: niet zolang er nog iets niet is opgeslagen
+function ssGo(run) {
+  if (ssDirty()) { ssShake(); return; }
+  const r = run();
+  if (r && r.then) r.then(() => renderSS()); else renderSS();
+}
+function ssClose() { if (ssDirty()) { ssShake(); return; } closeDialog(); }
+const ssBarCheck = () => { const b = dlg.querySelector('.ssf-bar'); if (b && ssView) b.hidden = !ssDirty(); };
+for (const ev of ['input', 'change', 'click']) dlg.addEventListener(ev, () => { if (ssView) queueMicrotask(ssBarCheck); });
+dlg.addEventListener('cancel', (e) => { if (ssView && ssDirty()) { e.preventDefault(); ssShake(); } });
+
 function renderSS() {
   if (!ssView) return;
   const s = serverInfo(ssView.sid);
@@ -3546,65 +4309,107 @@ function renderSS() {
   const tabs = ssTabs(s);
   if (!tabs.length) { closeDialog(); return; }
   if (!tabs.some(t => t[0] === ssView.tab)) ssView.tab = tabs[0][0];
-  const body = ssView.sub ? (ssView.sub.kind === 'chan' ? ssChannelEditor(s, ssView.sub.id) : ssView.sub.kind === 'role' ? ssRoleEditor(s, ssView.sub.id) : ssMemberRoles(s, ssView.sub.id))
+  const sub = ssView.sub, chanMode = sub?.kind === 'chan' && !!sub.id;
+  const ch = chanMode ? chanList(s).find(c => c.id === sub.id) : null;
+  if (chanMode && !ch) { ssView.sub = null; ssView.draft = null; renderSS(); return; }   // het kanaal is intussen verwijderd
+  ssView.bar = null;   // een editor zet hier { key, save, reset } als er iets op te slaan valt
+  const body = sub ? (sub.kind === 'chan' ? ssChannelEditor(s, sub.id) : sub.kind === 'role' ? ssRoleEditor(s, sub.id) : ssMemberRoles(s, sub.id))
     : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers }[ssView.tab](s);
-  const sel = dlg.querySelector('.ss-body'), scroll = sel ? sel.scrollTop : 0;
-  const viewKey = ssView.tab + '|' + (ssView.sub ? ssView.sub.kind + ':' + ssView.sub.id : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
-  dlg.replaceChildren(h('div', { class: 'dlg-in' },
-    h('h3', { text: 'Serverinstellingen' }), h('p', { class: 'sub', text: s.name }),
-    ssView.sub ? null : h('div', { class: 'seg ss-seg', style: `grid-template-columns:repeat(${tabs.length},1fr)` }, tabs.map(([id, t]) => h('button', { type: 'button', class: id === ssView.tab ? 'active' : '', text: t, onclick: () => { ssView.tab = id; renderSS(); } }))),
-    h('div', { class: 'ss-body' }, body),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: ssView.sub ? 'Terug' : 'Sluiten', onclick: () => { if (ssView.sub) { ssView.sub = null; ssView.draft = null; renderSS(); } else closeDialog(); } }))));
-  const nb = dlg.querySelector('.ss-body'); if (nb && sameView) nb.scrollTop = scroll;   // ook in de kanaal- en roleditor niet naar boven springen
+  const old = dlg.querySelector('.ssf-main'), scroll = old ? old.scrollTop : 0;
+  const viewKey = ssView.tab + '|' + (sub ? sub.kind + ':' + sub.id + ':' + ssView.ctab : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
+  const navBtn = (label, icon, on, run, danger) => h('button', { class: 'ssf-tab' + (on ? ' on' : '') + (danger ? ' danger' : ''), type: 'button', 'aria-current': on ? 'page' : null, onclick: () => ssGo(run) },
+    icon ? h('span', { class: 'ssf-ic', html: icon }) : null, h('span', { text: label }));
+  const nav = chanMode ? [
+    h('div', { class: 'ssf-nav-h' }, h('span', { class: 'ch-ic', html: chIcon(ch) }), h('span', { class: 'item-text' }, h('b', { text: ch.name }), h('small', { text: chanKindName(ch) }))),
+    navBtn('Overzicht', I.gear, ssView.ctab !== 'perm', () => { ssView.ctab = 'ov'; }),
+    navBtn('Rechten', I.lock, ssView.ctab === 'perm', () => { ssView.ctab = 'perm'; }),
+    h('div', { class: 'ssf-sep' }),
+    ch.id !== GENERAL ? navBtn('Kanaal verwijderen', I.trash, false, async () => { if (await deleteChannel(s, ch)) { ssView.sub = null; ssView.draft = null; ssView.tab = 'channels'; } }, true) : null,
+    navBtn('Serverinstellingen', I.back, false, () => { ssView.sub = null; ssView.draft = null; ssView.tab = tabs.some(t => t[0] === 'channels') ? 'channels' : tabs[0][0]; })
+  ] : [
+    h('div', { class: 'ssf-nav-h' }, srvAvatar(s, 30), h('span', { class: 'item-text' }, h('b', { text: s.name }), h('small', { text: 'Serverinstellingen' }))),
+    tabs.map(([id, t, ic]) => navBtn(t, ic, id === ssView.tab, () => { ssView.tab = id; ssView.sub = null; ssView.draft = null; })),
+    !s.official && s.ownerId === S.me.uid ? [h('div', { class: 'ssf-sep' }), navBtn('Server verwijderen', I.trash, false, () => deleteServer(s), true)] : null
+  ];
+  const title = chanMode ? (ssView.ctab === 'perm' ? 'Rechten' : 'Overzicht') : sub?.kind === 'chan' ? 'Nieuw kanaal' : sub?.kind === 'role' ? (sub.id === 'everyone' ? 'Rechten van iedereen' : sub.id ? 'Rol bewerken' : 'Nieuwe rol')
+    : sub?.kind === 'mroles' ? 'Rollen van ' + (NAME[sub.id] || PROF[sub.id]?.username || 'lid') : (tabs.find(t => t[0] === ssView.tab) || [])[1];
+  const back = sub && !chanMode ? h('button', { class: 'link-btn ssf-back', type: 'button', html: I.back + '<span>Terug</span>', onclick: () => ssGo(() => { ssView.sub = null; ssView.draft = null; }) }) : null;
+  const bar = ssView.bar ? h('div', { class: 'ssf-bar', role: 'status', hidden: !ssDirty() }, h('span', { class: 'ssf-bar-t', text: 'Let op: je hebt wijzigingen die nog niet zijn opgeslagen!' }),
+    h('button', { class: 'link-btn', type: 'button', text: 'Opnieuw instellen', onclick: () => { ssView.draft = null; renderSS(); } }),
+    h('button', { class: 'glow sm', type: 'button', text: 'Wijzigingen opslaan', onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const ok = await ssView?.bar?.save();
+      if (ok && ssView?.draft) { ssView.draft.base = ssSnap(ssView.draft); renderSS(); } else b.disabled = false;
+    } })) : null;
+  dlg.replaceChildren(h('div', { class: 'ssf' },
+    h('nav', { class: 'ssf-nav', 'aria-label': chanMode ? 'Kanaalinstellingen' : 'Serverinstellingen' }, h('div', { class: 'ssf-nav-in' }, nav)),
+    h('div', { class: 'ssf-main' }, h('div', { class: 'ssf-content' }, back, h('h2', { class: 'ssf-title', text: title }), h('div', { class: 'ss-body' }, body))),
+    h('button', { class: 'ssf-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten (Esc)', onclick: ssClose }, h('span', { html: I.x }), h('small', { text: 'ESC' })),
+    bar));
+  const nb = dlg.querySelector('.ssf-main'); if (nb && sameView) nb.scrollTop = scroll;   // ook in de kanaal- en roleditor niet naar boven springen
 }
 const upd = async (s, data, ok) => { try { await updateDoc(doc(db, 'servers', s.id), data); if (ok) toast(ok); return true; } catch (e) { toast(fbErr(e)); return false; } };
 
 function ssOverview(s) {
-  const name = h('input', { class: 'inp', maxlength: 30, value: s.name });
-  let icon = s.icon || '';
+  const st = ssDraft('ov', () => ({ name: s.name, icon: s.icon || '' }));
+  const name = h('input', { class: 'inp', maxlength: 30, value: st.name, oninput: () => { st.name = name.value; } });
   const prev = h('span', { class: 'ss-icon' });
-  const paint = () => prev.replaceChildren(srvAvatar({ ...s, icon }, 64));
+  const paint = () => prev.replaceChildren(srvAvatar({ ...s, icon: st.icon }, 84));
   paint();
-  const pick = async () => { const f = await pickFile(); if (!f) return; const r = await openCropper(f, 128, 128, { round: true, maxLen: 30000, title: 'Servericoon bijsnijden' }); if (r) { icon = r; paint(); } };
-  const save = h('button', { class: 'glow', type: 'button', text: 'Opslaan', onclick: async () => {
-    const n = name.value.trim(); if (!n) { toast('Geef de server een naam.'); return; }
-    await upd(s, { name: n, icon: icon || deleteField() }, 'Server opgeslagen.');
-  } });
-  return h('div', {}, h('span', { class: 'set-lbl', text: 'Naam en icoon' }),
-    h('div', { class: 'ss-row' }, prev, h('div', { class: 'ss-col' }, name, h('div', { class: 'ss-row' },
-      h('button', { class: 'ghost sm', type: 'button', text: 'Icoon kiezen', onclick: pick }), h('button', { class: 'ghost sm', type: 'button', text: 'Icoon wissen', onclick: () => { icon = ''; paint(); } })))),
-    h('div', { class: 'dlg-actions' }, save),
-    h('span', { class: 'set-lbl', text: 'Uitnodigen' }),
-    h('div', { class: 'ss-row' }, h('button', { class: 'glow sm', type: 'button', text: 'Vrienden uitnodigen', onclick: () => openInvite(s) })),
-    !s.official && s.ownerId === S.me.uid ? [h('span', { class: 'set-lbl', text: 'Gevaarlijk' }), h('button', { class: 'ghost sm danger', type: 'button', text: 'Server verwijderen', onclick: () => deleteServer(s) })] : null,
+  const pick = async () => { const f = await pickFile(); if (!f) return; const r = await openCropper(f, 128, 128, { round: true, maxLen: 30000, title: 'Servericoon bijsnijden' }); if (r) { st.icon = r; paint(); ssBarCheck(); } };
+  ssView.bar = { key: 'ov', save: async () => {
+    const n = st.name.trim(); if (!n) { toast('Geef de server een naam.'); return false; }
+    st.name = n;
+    return upd(s, { name: n, icon: st.icon || deleteField() }, 'Server opgeslagen.');
+  } };
+  return h('div', {},
+    h('div', { class: 'ss-ov' }, h('div', { class: 'ss-ov-ic' }, prev,
+      h('div', { class: 'ss-row' }, h('button', { class: 'ghost sm', type: 'button', text: 'Icoon uploaden', onclick: pick }), st.icon ? h('button', { class: 'link-btn', type: 'button', text: 'Verwijderen', onclick: () => { st.icon = ''; renderSS(); } }) : null),
+      h('small', { class: 'hint', text: 'Een vierkante afbeelding werkt het best.' })),
+      h('label', { class: 'ss-col' }, h('span', { class: 'set-lbl', text: 'Servernaam' }), name)),
     s.official ? h('p', { class: 'hint', text: 'Dit is de officiële server: alleen gebruikers met de moderatorbadge beheren hem, en iedereen is er automatisch lid van.' }) : null);
 }
 
-async function saveChannelOrder(s, order) {
-  try {
-    const batch = writeBatch(db);
-    order.forEach((c, i) => {
-      const ref = doc(db, 'servers', s.id, 'channels', c.id);
-      if (c.virtual) batch.set(ref, { name: c.name, type: c.type, pos: i, createdAt: serverTimestamp() });
-      else if (c.pos !== i) batch.update(ref, { pos: i });
-    });
-    await batch.commit();
-  } catch (e) { toast(fbErr(e)); }
-}
 function ssChannels(s) {
-  const list = chanList(s);
-  return h('div', {}, h('span', { class: 'set-lbl', text: 'Kanalen' }),
-    list.map((c, i) => h('div', { class: 'ss-item' },
-      h('span', { class: 'ch-ic', html: chIcon(c) }),
-      h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: (c.type === 'announce' ? 'Nieuwskanaal' : c.type === 'voice' ? 'Spraakkanaal' : c.type === 'tickets' ? 'Ticketkanaal (support)' : c.type === 'forum' ? 'Ideeënkanaal (posts)' : 'Tekstkanaal') + (c.acl?.view ? ' · privé' : '') })),
-      h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: i === 0, 'aria-label': 'Omhoog', onclick: () => { const o = [...list]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; saveChannelOrder(s, o); } }),
-      h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: i === list.length - 1, 'aria-label': 'Omlaag', onclick: () => { const o = [...list]; [o[i + 1], o[i]] = [o[i], o[i + 1]]; saveChannelOrder(s, o); } }),
-      h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'chan', id: c.id }; renderSS(); } }),
-      c.id === GENERAL ? null : h('button', { class: 'icon-btn', type: 'button', html: I.trash, 'aria-label': 'Verwijderen', onclick: async () => {
-        if (!confirm(`Kanaal #${c.name} verwijderen?`)) return;
-        try { await deleteDoc(doc(db, 'servers', s.id, 'channels', c.id)); } catch (e) { toast(fbErr(e)); }
-      } }))),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Kanaal maken', onclick: () => { ssView.sub = { kind: 'chan', id: null }; renderSS(); } })));
+  const groups = chanTree(s), cats = catList(s), useCats = BACKEND === 'pocketbase';
+  const move = (gi, i, dir) => { const g = groups.map(x => ({ cat: x.cat, chans: [...x.chans] })), l = g[gi].chans; [l[i], l[i + dir]] = [l[i + dir], l[i]]; saveTree(s, g); };
+  const catMove = (ci, dir) => { const o = [...cats]; [o[ci], o[ci + dir]] = [o[ci + dir], o[ci]]; saveCatOrder(s, o); };
+  const newCat = h('input', { class: 'inp', maxlength: 30, placeholder: 'Nieuwe categorie, bijv. Spraak' });
+  const addCat = async () => {
+    const name = newCat.value.trim().replace(/\s+/g, ' '); if (!name) { newCat.focus(); return; }
+    if (cats.length >= 50) { toast('Een server heeft hooguit 50 categorieën.'); return; }
+    const id = 'c' + Math.random().toString(36).slice(2, 10);
+    if (await upd(s, { [`cats.${id}`]: { name, pos: cats.length ? Math.max(...cats.map(c => c.pos)) + 1 : 0 } }, 'Categorie gemaakt.')) newCat.value = '';
+  };
+  newCat.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
+  const chanItem = (c, gi, i, n) => h('div', { class: 'ss-item' },
+    h('span', { class: 'ch-ic', html: chIcon(c) }),
+    h('span', { class: 'item-text' }, h('b', { text: c.name }), h('small', { text: chanKindName(c) + (c.acl?.view ? ' · privé' : '') })),
+    h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: i === 0, 'aria-label': 'Omhoog', onclick: () => move(gi, i, -1) }),
+    h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: i === n - 1, 'aria-label': 'Omlaag', onclick: () => move(gi, i, 1) }),
+    useCats && (cats.length || chanParent(s, c)) ? h('button', { class: 'icon-btn', type: 'button', html: I.folder, title: 'Verplaatsen naar…', 'aria-label': 'Verplaatsen naar een categorie', onclick: () => openMoveChan(s, c) }) : null,
+    h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => ssGo(() => { ssView.sub = { kind: 'chan', id: c.id }; ssView.ctab = 'ov'; }) }),
+    c.id === GENERAL ? null : h('button', { class: 'icon-btn', type: 'button', html: I.trash, 'aria-label': 'Verwijderen', onclick: () => deleteChannel(s, c) }));
+  const catItem = (cat, ci) => {
+    const nm = h('input', { class: 'inp ss-cat-name', maxlength: 30, value: cat.name, 'aria-label': 'Naam van de categorie' });
+    const save = () => { const v = nm.value.trim().replace(/\s+/g, ' '); if (!v) { nm.value = cat.name; return; } if (v !== cat.name) upd(s, { [`cats.${cat.id}`]: { name: v, pos: cat.pos } }, 'Categorie opgeslagen.'); };
+    nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } });
+    nm.addEventListener('blur', save);
+    return h('div', { class: 'ss-cat' }, h('span', { class: 'ch-ic', html: I.folder }), nm,
+      h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: ci === 0, 'aria-label': 'Categorie omhoog', onclick: () => catMove(ci, -1) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: ci === cats.length - 1, 'aria-label': 'Categorie omlaag', onclick: () => catMove(ci, 1) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.trash, 'aria-label': 'Categorie verwijderen', onclick: () => deleteCat(s, cat) }));
+  };
+  return h('div', {},
+    h('p', { class: 'hint', text: useCats ? 'Zet kanalen bij elkaar in categorieën (niet verplicht). In de zijbalk kun je kanalen en categorieën ook slepen.' : 'De volgorde hier is ook de volgorde in de zijbalk.' }),
+    groups.map((g, gi) => [
+      g.cat ? catItem(g.cat, gi - 1) : cats.length ? h('div', { class: 'ss-cat plain' }, h('b', { text: 'Zonder categorie' })) : null,
+      h('div', { class: g.cat ? 'ss-cat-list' : '' }, g.chans.map((c, i) => chanItem(c, gi, i, g.chans.length)),
+        g.cat && !g.chans.length ? h('p', { class: 'hint ss-empty', text: 'Nog geen kanalen in deze categorie.' }) : null)
+    ]),
+    h('div', { class: 'dlg-actions ss-ch-acts' },
+      useCats ? h('div', { class: 'ss-newcat' }, newCat, h('button', { class: 'ghost', type: 'button', html: I.folder + 'Categorie maken', onclick: addCat })) : null,
+      h('button', { class: 'glow', type: 'button', html: I.plus + 'Kanaal maken', onclick: () => ssGo(() => { ssView.sub = { kind: 'chan', id: null }; }) })));
 }
 
 // naam -> rol of gebruiker (voor de kanaalrechten)
@@ -3619,11 +4424,12 @@ async function resolveTarget(s, raw) {
 const targetLabel = (s, t) => t === 'everyone' ? '@everyone' : t.startsWith('u:') ? '@' + (PROF[t.slice(2)]?.username || NAME[t.slice(2)] || 'gebruiker') : s.roles?.[t] ? '@' + s.roles[t].name : '@(verwijderde rol)';
 
 function ssChannelEditor(s, cid) {
-  const cur = cid ? chanList(s).find(c => c.id === cid) : null;
-  const st = ssView.draft && ssView.draft.cid === cid ? ssView.draft : (ssView.draft = {
+  const cur = cid ? chanList(s).find(c => c.id === cid) : null, useCats = BACKEND === 'pocketbase';
+  const st = ssDraft('chan:' + (cid || ''), () => ({
     cid, name: cur?.name || '', type: cur?.type || 'text', showAuthor: cur?.showAuthor !== false, notifyAll: cur?.notifyAll === true, userLimit: cur?.userLimit || 8,
+    parent: cur ? chanParent(s, cur) : (ssView.sub?.parent || ''),
     acl: { view: cur?.acl?.view ? [...cur.acl.view] : null, send: cur?.acl?.send ? [...cur.acl.send] : null, manage: cur?.acl?.manage ? [...cur.acl.manage] : null }
-  });
+  }));
   const name = h('input', { class: 'inp', maxlength: 30, value: st.name, placeholder: 'kanaalnaam', oninput: () => { st.name = name.value; } });
   const type = h('select', { class: 'inp', onchange: () => { st.type = type.value; if (st.type === 'announce' && st.acl.send === null && !cur) st.acl.send = []; renderSS(); } },
     h('option', { value: 'text', text: 'Tekstkanaal' }), h('option', { value: 'announce', text: 'Nieuwskanaal (grote berichten in het midden, alleen beheerders sturen)' }),
@@ -3631,6 +4437,9 @@ function ssChannelEditor(s, cid) {
     h('option', { value: 'tickets', text: 'Ticketkanaal (support: leden stellen privé een vraag aan het team)' }),
     h('option', { value: 'forum', text: 'Ideeënkanaal (posts met duimpjes en reacties, zoals een forum)' }));
   type.value = st.type;
+  const cats = catList(s);
+  const catSel = useCats && (cats.length || st.parent) ? h('select', { class: 'inp', onchange: () => { st.parent = catSel.value; } }, h('option', { value: '', text: 'Geen categorie' }), cats.map(c => h('option', { value: c.id, text: c.name }))) : null;
+  if (catSel) catSel.value = st.parent;
   const roleOpts = Object.entries(s.roles || {}).filter(([id]) => id !== 'everyone').sort((x, y) => (y[1].pos || 0) - (x[1].pos || 0));
   st.pend = st.pend || {};
   const permBlock = (key, title, offText, onText) => {
@@ -3648,58 +4457,69 @@ function ssChannelEditor(s, cid) {
     const users = list.filter(t => t.startsWith('u:'));
     return h('div', { class: 'ss-perm' }, h('b', { text: title }), sel,
       custom ? [
-        roleOpts.length ? h('small', { class: 'hint', text: 'Kies de rollen:' }) : h('small', { class: 'hint', text: 'Er zijn nog geen rollen; maak ze bij het tabblad Rollen.' }),
+        roleOpts.length ? h('small', { class: 'hint', text: 'Kies de rollen:' }) : h('small', { class: 'hint', text: 'Er zijn nog geen rollen; maak ze bij Rollen in de serverinstellingen.' }),
         roleOpts.map(([id, r]) => tgl(r.name, null, list.includes(id), (on) => { st.acl[key] = on ? [...new Set([...st.acl[key], id])] : st.acl[key].filter(x => x !== id); })),
         users.length ? h('div', { class: 'ss-chips' }, users.map(t => h('span', { class: 'rchip' }, targetLabel(s, t), h('button', { type: 'button', class: 'rchip-x', 'aria-label': 'Verwijderen', text: '×', onclick: () => { st.acl[key] = st.acl[key].filter(x => x !== t); renderSS(); } })))) : null,
         add] : null);
   };
-  const save = h('button', { class: 'glow', type: 'button', text: cid ? 'Opslaan' : 'Maken', onclick: async () => {
+  const save = async () => {
     const nm = st.name.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_\-äëïöüéèà]/g, '').slice(0, 30);
-    if (!nm) { toast('Geef het kanaal een naam (letters, cijfers, - of _).'); return; }
-    if (chanList(s).some(c => c.id !== cid && c.name === nm)) { toast('Die kanaalnaam bestaat al.'); return; }
+    if (!nm) { toast('Geef het kanaal een naam (letters, cijfers, - of _).'); return false; }
+    if (chanList(s).some(c => c.id !== cid && c.name === nm)) { toast('Die kanaalnaam bestaat al.'); return false; }
     for (const k of ['view', 'send', 'manage']) {   // tekst die nog niet met Enter was toegevoegd, alsnog meenemen
       const raw = (st.pend[k] || '').trim();
       if (raw && st.acl[k] !== null) {
         const t = await resolveTarget(s, raw);
-        if (!t || t.id === 'everyone') { toast(`“${raw}” is geen lid of rol van deze server.`); return; }
+        if (!t || t.id === 'everyone') { toast(`“${raw}” is geen lid of rol van deze server.`); return false; }
         if (!st.acl[k].includes(t.id)) st.acl[k].push(t.id);
+        st.pend[k] = '';
       }
     }
-    if (st.acl.view !== null && !st.acl.view.length && !confirm('Er is geen enkele rol of lid gekozen die dit kanaal mag zien: alleen beheerders zien het dan. Doorgaan?')) return;
+    if (st.acl.view !== null && !st.acl.view.length && !confirm('Er is geen enkele rol of lid gekozen die dit kanaal mag zien: alleen beheerders zien het dan. Doorgaan?')) return false;
+    st.name = nm;
     const acl = Object.fromEntries(Object.entries(st.acl).filter(([, v]) => v !== null));
     const hasAcl = Object.keys(acl).length > 0;
     const lim = Math.max(2, Math.min(8, Math.round(+st.userLimit) || 8));
     const vx = st.type === 'voice' ? { userLimit: lim } : (st.notifyAll && st.type !== 'tickets' && st.type !== 'forum' ? { notifyAll: true } : {});
+    const px = useCats && st.parent ? { parent: st.parent } : {};
     try {
       const col = collection(db, 'servers', s.id, 'channels');
-      if (!cid) await addDoc(col, { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: chanList(s).length + 1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
-      else if (cur.virtual) await setDoc(doc(col, cid), { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: -1, ...(hasAcl ? { acl } : {}), createdAt: serverTimestamp() });
-      else await updateDoc(doc(col, cid), { name: nm, type: st.type, notifyAll: st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' && st.notifyAll ? true : deleteField(), showAuthor: st.type === 'announce' ? st.showAuthor : deleteField(), userLimit: st.type === 'voice' ? lim : deleteField(), acl: hasAcl ? acl : deleteField() });
-      ssView.draft = null; ssView.sub = null; renderSS(); toast('Kanaal opgeslagen.');
-    } catch (e) { toast(fbErr(e)); }
-  } });
-  return h('div', {}, h('span', { class: 'set-lbl', text: cid ? 'Kanaal bewerken' : 'Nieuw kanaal' }), name, type,
-    st.type === 'voice' ? [h('span', { class: 'set-lbl', text: 'Spraakkanaal' }),
-      h('label', { class: 'ss-perm' }, h('b', { text: 'Maximaal aantal deelnemers' }),
-        h('input', { class: 'inp', type: 'number', min: 2, max: 8, value: st.userLimit, oninput: (e) => { st.userLimit = e.target.value; } }),
-        h('small', { class: 'hint', text: 'Tussen 2 en 8: het geluid gaat rechtstreeks tussen de deelnemers, dus meer dan 8 is te zwaar voor de toestellen.' }))] : null,
-    st.type === 'announce' ? [h('span', { class: 'set-lbl', text: 'Nieuwskanaal' }),
-      tgl('Toon wie het bericht stuurde', 'Uit = lezers zien alleen het nieuws, zonder naam of foto van de afzender.', st.showAuthor, (on) => { st.showAuthor = on; })] : null,
-    st.type === 'tickets' ? [h('span', { class: 'set-lbl', text: 'Ticketkanaal' }),
-      h('p', { class: 'hint', text: 'Leden openen hier een ticket met hun vraag. Alleen de opener en het team zien een ticket. Het team = de eigenaar en iedereen met een rol die "Beheerder" of "Berichten beheren" heeft. Is de vraag opgelost, dan handelt de opener of het team het ticket af: het gesprek wordt dan verwijderd. "Wie mag dit kanaal bekijken?" bepaalt wie tickets kan openen.' })] : null,
-    st.type === 'forum' ? [h('span', { class: 'set-lbl', text: 'Ideeënkanaal' }),
-      h('p', { class: 'hint', text: 'Leden plaatsen hier een post (titel + tekst), bijvoorbeeld een idee. Iedereen die het kanaal ziet kan duimpje omhoog of omlaag geven en eronder reageren. Wie berichten mag sturen (zie Rechten hieronder) mag posten en reageren. Het team (Berichten beheren) kan een status zetten, vastzetten en verwijderen.' })] : null,
-    st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
-      tgl('Iedereen krijgt bij elk bericht een melding', 'Aan = iedereen die dit kanaal mag zien krijgt een melding bij elk nieuw bericht, ook zonder @vermelding en ook als diegene meldingen voor servers of vermeldingen uit heeft staan (alleen Niet storen blijft gelden).', st.notifyAll, (on) => { st.notifyAll = on; })] : null,
-    h('span', { class: 'set-lbl', text: 'Rechten in dit kanaal' }),
-    permBlock('view', 'Wie mag dit kanaal bekijken?', 'Alle leden', 'Alleen geselecteerde rollen/leden'),
-    st.type === 'voice'
-      ? permBlock('send', 'Wie mag deelnemen en praten?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden')
-      : permBlock('send', 'Wie mag berichten sturen?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden'),
-    st.type === 'voice'
-      ? permBlock('manage', 'Wie mag deelnemers dempen of uit het kanaal zetten?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden')
-      : permBlock('manage', 'Wie mag berichten beheren (verwijderen)?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden'),
-    h('div', { class: 'dlg-actions' }, save));
+      if (!cid) await addDoc(col, { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: Math.max(0, ...chanList(s).map(c => +c.pos || 0)) + 1, ...(hasAcl ? { acl } : {}), ...px, createdAt: serverTimestamp() });
+      else if (cur.virtual) await setDoc(doc(col, cid), { name: nm, type: st.type, ...vx, ...(st.type === 'announce' ? { showAuthor: st.showAuthor } : {}), pos: -1, ...(hasAcl ? { acl } : {}), ...px, createdAt: serverTimestamp() });
+      else await updateDoc(doc(col, cid), { name: nm, type: st.type, notifyAll: st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' && st.notifyAll ? true : deleteField(), showAuthor: st.type === 'announce' ? st.showAuthor : deleteField(), userLimit: st.type === 'voice' ? lim : deleteField(), acl: hasAcl ? acl : deleteField(), ...(useCats ? { parent: st.parent || '' } : {}) });
+      toast(cid ? 'Kanaal opgeslagen.' : 'Kanaal gemaakt.');
+      return true;
+    } catch (e) { toast(fbErr(e)); return false; }
+  };
+  if (cid) ssView.bar = { key: st.key, save };
+  const showOv = !cid || ssView.ctab !== 'perm', showPerm = !cid || ssView.ctab === 'perm';
+  return h('div', {},
+    showOv ? [h('span', { class: 'set-lbl', text: 'Kanaalnaam' }), name, h('span', { class: 'set-lbl', text: 'Soort kanaal' }), type,
+      catSel ? [h('span', { class: 'set-lbl', text: 'Categorie' }), catSel] : null,
+      st.type === 'voice' ? [h('span', { class: 'set-lbl', text: 'Spraakkanaal' }),
+        h('label', { class: 'ss-perm' }, h('b', { text: 'Maximaal aantal deelnemers' }),
+          h('input', { class: 'inp', type: 'number', min: 2, max: 8, value: st.userLimit, oninput: (e) => { st.userLimit = e.target.value; } }),
+          h('small', { class: 'hint', text: 'Tussen 2 en 8: het geluid gaat rechtstreeks tussen de deelnemers, dus meer dan 8 is te zwaar voor de toestellen.' }))] : null,
+      st.type === 'announce' ? [h('span', { class: 'set-lbl', text: 'Nieuwskanaal' }),
+        tgl('Toon wie het bericht stuurde', 'Uit = lezers zien alleen het nieuws, zonder naam of foto van de afzender.', st.showAuthor, (on) => { st.showAuthor = on; })] : null,
+      st.type === 'tickets' ? [h('span', { class: 'set-lbl', text: 'Ticketkanaal' }),
+        h('p', { class: 'hint', text: 'Leden openen hier een ticket met hun vraag. Alleen de opener en het team zien een ticket. Het team = de eigenaar en iedereen met een rol die "Beheerder" of "Berichten beheren" heeft. Is de vraag opgelost, dan handelt de opener of het team het ticket af: het gesprek wordt dan verwijderd. "Wie mag dit kanaal bekijken?" (bij Rechten) bepaalt wie tickets kan openen.' })] : null,
+      st.type === 'forum' ? [h('span', { class: 'set-lbl', text: 'Ideeënkanaal' }),
+        h('p', { class: 'hint', text: 'Leden plaatsen hier een post (titel + tekst), bijvoorbeeld een idee. Iedereen die het kanaal ziet kan duimpje omhoog of omlaag geven en eronder reageren. Wie berichten mag sturen (zie Rechten) mag posten en reageren. Het team (Berichten beheren) kan een status zetten, vastzetten en verwijderen.' })] : null,
+      st.type !== 'voice' && st.type !== 'tickets' && st.type !== 'forum' ? [h('span', { class: 'set-lbl', text: 'Meldingen' }),
+        tgl('Iedereen krijgt bij elk bericht een melding', 'Aan = iedereen die dit kanaal mag zien krijgt een melding bij elk nieuw bericht, ook zonder @vermelding en ook als diegene meldingen voor servers of vermeldingen uit heeft staan (alleen Niet storen blijft gelden).', st.notifyAll, (on) => { st.notifyAll = on; })] : null] : null,
+    showPerm ? [cid ? h('p', { class: 'hint', text: 'Bepaal wie dit kanaal ziet, wie erin mag sturen en wie berichten mag beheren. Beheerders mogen altijd alles.' }) : h('span', { class: 'set-lbl', text: 'Rechten in dit kanaal' }),
+      permBlock('view', 'Wie mag dit kanaal bekijken?', 'Alle leden', 'Alleen geselecteerde rollen/leden'),
+      st.type === 'voice'
+        ? permBlock('send', 'Wie mag deelnemen en praten?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden')
+        : permBlock('send', 'Wie mag berichten sturen?', 'Alle leden die het kanaal zien', 'Alleen geselecteerde rollen/leden'),
+      st.type === 'voice'
+        ? permBlock('manage', 'Wie mag deelnemers dempen of uit het kanaal zetten?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden')
+        : permBlock('manage', 'Wie mag berichten beheren (verwijderen)?', 'Alleen rollen met “Berichten beheren”', 'Ook geselecteerde rollen/leden')] : null,
+    cid ? null : h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: 'Kanaal maken', onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      if (await save()) { ssView.draft = null; ssView.sub = null; renderSS(); } else b.disabled = false;
+    } })));
 }
 
 function ssRoles(s) {
@@ -3710,7 +4530,7 @@ function ssRoles(s) {
     const i = movable.findIndex(x => x[0] === id), j = i + dir; if (j < 0 || j >= movable.length) return;
     await upd(s, { [`roles.${movable[i][0]}.pos`]: movable[j][1].pos, [`roles.${movable[j][0]}.pos`]: movable[i][1].pos });
   };
-  return h('div', {}, h('span', { class: 'set-lbl', text: 'Rollen' }),
+  return h('div', {},
     h('p', { class: 'hint', text: 'Hoger in de lijst = meer gezag. Je kunt alleen rollen beheren die lager staan dan jouw hoogste rol.' }),
     rows.map(([id, r]) => {
       const mv = movable.findIndex(x => x[0] === id), n = id === 'everyone' ? s.members.length : Object.values(s.mroles || {}).filter(a => a.includes(id)).length;
@@ -3720,22 +4540,23 @@ function ssRoles(s) {
         h('span', { class: 'item-text' }, h('b', { text: id === 'everyone' ? '@everyone' : r.name }), h('small', { text: `${n} ${n === 1 ? 'lid' : 'leden'} · ${(r.perms || []).length} rechten` })),
         id !== 'everyone' && mv >= 0 ? [h('button', { class: 'icon-btn', type: 'button', html: I.up, disabled: mv === 0, 'aria-label': 'Omhoog', onclick: () => swap(id, -1) }),
           h('button', { class: 'icon-btn', type: 'button', html: I.down, disabled: mv === movable.length - 1, 'aria-label': 'Omlaag', onclick: () => swap(id, 1) })] : null,
-        editable ? h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => { ssView.sub = { kind: 'role', id }; renderSS(); } }) : null);
+        editable ? h('button', { class: 'icon-btn', type: 'button', html: I.pencil, 'aria-label': 'Bewerken', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id }; }) }) : null);
     }),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Rol maken', onclick: () => { ssView.sub = { kind: 'role', id: null }; renderSS(); } })));
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', html: I.plus + 'Rol maken', onclick: () => ssGo(() => { ssView.sub = { kind: 'role', id: null }; }) })));
 }
 function ssRoleEditor(s, rid) {
   const roles = rolesOf(s), cur = rid ? roles[rid] : null, isEv = rid === 'everyone';
-  const st = ssView.draft && ssView.draft.rid === rid ? ssView.draft : (ssView.draft = { rid, name: cur?.name || '', color: safeColor(cur?.color) || COLORS[0], perms: [...(cur?.perms || [])] });
+  const st = ssDraft('role:' + (rid || ''), () => ({ rid, name: cur?.name || '', color: safeColor(cur?.color) || COLORS[0], perms: [...(cur?.perms || [])] }));
   const iAmAdmin = hasPerm(s, 'admin');
   const name = h('input', { class: 'inp', maxlength: 20, value: st.name, disabled: isEv, placeholder: 'rolnaam (zonder spaties)', oninput: () => { st.name = name.value; } });
   const color = h('input', { type: 'color', value: st.color, class: 'ss-color', onchange: () => { st.color = color.value; renderSS(); } });
-  const save = h('button', { class: 'glow', type: 'button', text: rid ? 'Opslaan' : 'Maken', onclick: async () => {
+  // pb210: een bestaande rol bewaar je met de balk onderaan; een nieuwe rol met de knop Rol maken
+  const save = async () => {
     const nm = st.name.trim();
-    if (!isEv && (!NAME_RE.test(nm) || ['everyone', 'here'].includes(nm.toLowerCase()))) { toast('Rolnaam: 1–20 tekens, letters/cijfers/_ . - (geen spaties), niet “everyone”.'); return; }
-    if (Object.entries(roles).some(([id, r]) => id !== rid && r.name.toLowerCase() === nm.toLowerCase())) { toast('Die rolnaam bestaat al.'); return; }
+    if (!isEv && (!NAME_RE.test(nm) || ['everyone', 'here'].includes(nm.toLowerCase()))) { toast('Rolnaam: 1–20 tekens, letters/cijfers/_ . - (geen spaties), niet “everyone”.'); return false; }
+    if (Object.entries(roles).some(([id, r]) => id !== rid && r.name.toLowerCase() === nm.toLowerCase())) { toast('Die rolnaam bestaat al.'); return false; }
     const id = rid || 'r_' + Math.random().toString(36).slice(2, 9);
-    if (!rid && Object.keys(roles).length >= 24) { toast('Maximaal 24 rollen per server.'); return; }
+    if (!rid && Object.keys(roles).length >= 24) { toast('Maximaal 24 rollen per server.'); return false; }
     const role = { name: isEv ? 'everyone' : nm, color: isEv ? '' : st.color, perms: st.perms.filter(p => PERM_KEYS.includes(p)), pos: cur?.pos ?? 10 };
     const data = {};
     if (!rid) {
@@ -3747,7 +4568,12 @@ function ssRoleEditor(s, rid) {
     }
     const next = { ...roles, [id]: role };
     data[`roles.${id}`] = role; data.permIdx = buildIdx(next);
-    if (await upd(s, data, 'Rol opgeslagen.')) { ssView.draft = null; ssView.sub = null; renderSS(); }
+    return upd(s, data, rid ? 'Rol opgeslagen.' : 'Rol gemaakt.');
+  };
+  if (rid) ssView.bar = { key: st.key, save };
+  const make = rid ? null : h('button', { class: 'glow', type: 'button', text: 'Rol maken', onclick: async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    if (await save()) { ssView.draft = null; ssView.sub = null; renderSS(); } else b.disabled = false;
   } });
   const del = rid && !isEv ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Rol verwijderen', onclick: async () => {
     if (!confirm(`Rol “${cur.name}” verwijderen? Leden raken deze rol kwijt.`)) return;
@@ -3767,13 +4593,13 @@ function ssRoleEditor(s, rid) {
       }
     }
   } }) : null;
-  return h('div', {}, h('span', { class: 'set-lbl', text: isEv ? 'Rechten van iedereen' : rid ? 'Rol bewerken' : 'Nieuwe rol' }),
+  return h('div', {},
     isEv ? h('p', { class: 'hint', text: '@everyone is iedereen in de server. Rechten die je hier aanzet, gelden voor alle leden.' }) : [name,
       h('div', { class: 'ss-row' }, color, COLORS.map(c => h('button', { type: 'button', class: 'ss-sw' + (c === st.color ? ' on' : ''), style: `background:${c}`, 'aria-label': c, onclick: () => { st.color = c; renderSS(); } })))],
     h('span', { class: 'set-lbl', text: 'Rechten' }),
     PERMS.map(([k, t, d]) => tgl(t, d, st.perms.includes(k), (on) => { st.perms = on ? [...new Set([...st.perms, k])] : st.perms.filter(x => x !== k); },
       k === 'admin' && !iAmAdmin ? true : false)),
-    k_note(iAmAdmin), h('div', { class: 'dlg-actions' }, del, save));
+    k_note(iAmAdmin), h('div', { class: 'dlg-actions' }, del, make));
 }
 const k_note = (a) => a ? null : h('p', { class: 'hint', text: 'Alleen een beheerder kan het recht “Beheerder” aan een rol geven of weghalen.' });
 
@@ -3794,16 +4620,13 @@ function ssMembers(s) {
       const n = NAME[u] || PROF[u]?.username || '…', act = canActOn(s, u);
       return h('div', { class: 'row ss-mrow' }, dotted(u, n, 38),
         h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n + (u === S.me.uid ? ' (jij)' : '') }), h('span', { class: 'ss-chips' }, rankTag(s, u), heldRoles(s, u).map(r => roleChip(s, r)))),
-        (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? h('button', { class: 'ghost sm', type: 'button', text: 'Rollen', onclick: () => { ssView.sub = { kind: 'mroles', id: u }; renderSS(); } }) : null,
-        act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: async () => {
-          if (!confirm(`${n} uit de server zetten?`)) return;
-          await upd(s, { members: arrayRemove(u), [`mroles.${u}`]: deleteField() }, n + ' is uit de server gezet.');
-        } }) : null);
+        (act || srvSuper(s)) && hasPerm(s, 'manageRoles') ? h('button', { class: 'ghost sm', type: 'button', text: 'Rollen', onclick: () => ssGo(() => { ssView.sub = { kind: 'mroles', id: u }; }) }) : null,
+        act && hasPerm(s, 'kick') && !s.official ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => kickMember(s, u, n) }) : null);
     }));
     if (!uids.length) box.replaceChildren(h('p', { class: 'hint', text: qq ? 'Geen lid gevonden.' : 'Geen leden.' }));
   };
   fillRows();
-  return h('div', {}, h('span', { class: 'set-lbl', text: `Leden (${s.members.length})` }), search, box,
+  return h('div', {}, h('p', { class: 'hint', text: `${s.members.length} ${s.members.length === 1 ? 'lid' : 'leden'}. Klik met de rechtermuisknop op een lid in de ledenlijst voor meer opties.` }), search, box,
     s.members.length > 150 && !q ? h('p', { class: 'hint', text: 'De eerste 150 leden worden getoond; gebruik het zoekveld voor de rest.' }) : null);
 }
 function ssMemberRoles(s, uid) {
@@ -3811,7 +4634,7 @@ function ssMemberRoles(s, uid) {
   const have = new Set(heldRoles(s, uid));
   const avail = Object.entries(s.roles || {}).filter(([id, r]) => id !== 'everyone' && (srvSuper(s) || (r.pos || 0) < mine) && (iAmAdmin || !(r.perms || []).includes('admin')))
     .sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0));
-  return h('div', {}, h('span', { class: 'set-lbl', text: 'Rollen van ' + n }),
+  return h('div', {},
     avail.length ? avail.map(([id, r]) => tgl(r.name, (r.perms || []).length + ' rechten', have.has(id), async (on) => {
       on ? have.add(id) : have.delete(id);
       const list = [...have, ...heldRoles(s, uid).filter(x => !avail.some(a => a[0] === x))];
@@ -3824,9 +4647,10 @@ function ssMemberRoles(s, uid) {
    - presence/{uid}          { state, lastSeen }   publiek leesbaar voor ingelogde gebruikers (per uid, niet opvraagbaar als lijst)
    - presenceSettings/{uid}  { mode, until }       alleen jijzelf (handmatige status, until = 0 betekent voor altijd)
    Schrijven gebeurt zuinig: alleen bij een echte statuswijziging (met minimale tussentijd) of als hartslag. */
-const HEARTBEAT = IS_MOBILE ? 60000 : 120000;   // pc: elke 2 min een hartslag; telefoon elke minuut (de pushserver slaat een push over zolang de app open staat: hartslag < 100 s oud)
-const MIN_GAP   = 20000;    // nooit vaker dan 1 write per 20 s (rules staan 15 s toe)
-const STALE     = 270000;   // geen hartslag in 4,5 min -> bij anderen offline
+// pb200: betere server, dus alles gaat veel sneller (was: hartslag elke 1-2 min, wijziging na 20 s, offline na 4,5 min)
+const HEARTBEAT = 30000;    // elke 30 s een hartslag (pc en telefoon; de pushserver slaat een push over zolang de app open staat: hartslag < 100 s oud)
+const MIN_GAP   = 3500;     // een wijziging (online/inactief) gaat binnen 3,5 s door (rules staan 1 keer per 3 s toe)
+const STALE     = 75000;    // geen hartslag in 75 s -> bij anderen offline (sluit je netjes af, dan meteen: zie presenceBye)
 const PEER_TTL  = 190000;   // andere tabbladen van jezelf (zelfde browser)
 // v0.14: op de pc tel je ook als "weg" zodra je 5 minuten niets doet (muis, toetsen, scrollen), ook al blijft het tabblad open staan.
 // Daardoor krijg je dan weer meldingen op je telefoon (de pushserver kijkt alleen of je pc 'online' is) en zien vrienden je als inactief.
@@ -3834,7 +4658,7 @@ const PEER_TTL  = 190000;   // andere tabbladen van jezelf (zelfde browser)
 const IDLE_AFTER = IS_MOBILE ? Infinity : 5 * 60000;
 const LABEL = { online: 'Online', idle: 'Inactief', dnd: 'Niet storen', offline: 'Offline' };
 const MODES = [
-  ['auto', 'Online', 'Automatisch: online als je de site bekijkt, inactief op de achtergrond'],
+  ['auto', 'Online', IS_MOBILE ? 'Automatisch: online als je de app bekijkt, offline op de achtergrond' : 'Automatisch: online als je de site bekijkt, inactief op de achtergrond'],
   ['idle', 'Inactief', 'Je staat als inactief, ook als je de site bekijkt'],
   ['dnd', 'Niet storen', 'Anderen zien dat je even niet gestoord wilt worden'],
   ['invisible', 'Onzichtbaar', 'Je lijkt offline voor anderen']
@@ -3847,8 +4671,9 @@ const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijs
 // v2.3.0: wat anderen van je apparaat zien (Instellingen -> Privacy; standaard allebei aan)
 const showDev = () => CFG.privacy.showDev !== false;
 const showOs = () => CFG.privacy.showOs !== false;
+const showLast = () => CFG.privacy.showLast !== false;   // v2.3.1: anderen zien wanneer je het laatst online was
 const myPresExtra = () => {
-  const o = { os: showOs() ? MY_OS : '', hideDev: !showDev() };
+  const o = { os: showOs() ? MY_OS : '', hideDev: !showDev(), hideLast: !showLast() };
   if (!IS_MOBILE) o.kind = showDev() ? devKind() : '';
   return o;
 };
@@ -3871,11 +4696,41 @@ const manualExpiry = () => (activeManual() && pres.settings.until) || 0;
 
 /* --- weergave --- */
 const RANK = { online: 0, dnd: 1, idle: 2, offline: 3 };
+// v2.4.1: loopt de klok van deze computer voor (of achter), dan leek een hartslag te oud en stond iemand ineens op offline terwijl hij er
+// gewoon was (op je telefoon wel online). We leren het verschil met de klok van de server uit verse hartslagen die binnenkomen: zo'n
+// hartslag is net gezet, dus "nu - lastSeen" is ongeveer het klokverschil (de kleinste van de laatste 20, die heeft de minste vertraging).
+const SKEW = { list: [], v: 0 };
+function noteSkew(prev, p) {
+  const ls = p?.lastSeen?.toMillis?.(), was = prev?.lastSeen?.toMillis?.();
+  if (!ls || !was || ls === was) return;   // eerste keer laden of niets nieuws: dat zegt niets over de klok
+  const d = Date.now() - ls; if (Math.abs(d) > 600000) return;
+  SKEW.list.push(d); if (SKEW.list.length > 20) SKEW.list.shift();
+  const m = Math.min(...SKEW.list); SKEW.v = Math.abs(m) > 5000 ? m : 0;
+}
+const ageOf = (p) => { const ls = p?.lastSeen?.toMillis?.(); return ls ? Date.now() - SKEW.v - ls : 0; };
 function docState(p) {
   if (!p || p.state === 'offline') return 'offline';
-  const ls = p.lastSeen?.toMillis?.();
-  if (ls && Date.now() - ls > STALE) return 'offline';
+  if (ageOf(p) > STALE) return 'offline';
   return p.state;
+}
+// v2.4.1: lijkt een hartslag verlopen, haal het record dan eerst zelf op voordat we iemand op offline laten staan (een gemiste update
+// tijdens bijv. een gesprek liet iemand anders onterecht offline staan). Per record hooguit 1 keer per minuut, en alleen kort na het verlopen.
+const presChk = {};
+function recheckStale() {
+  const now = Date.now();
+  for (const u of Object.keys(P.unsub)) {
+    for (const [key, map] of [[u, P.data], [u + '_m', P.mob]]) {
+      const p = map[u], age = ageOf(p);
+      if (!p || p.state === 'offline' || age <= STALE || age > STALE * 8 || now - (presChk[key] || 0) < 60000) continue;
+      presChk[key] = now;
+      getDoc(doc(db, 'presence', key)).then(s => {
+        if (!P.unsub[u]) return;
+        const d = s.exists() ? s.data() : null, cur = map[u];
+        if ((d?.lastSeen?.toMillis?.() || 0) <= (cur?.lastSeen?.toMillis?.() || 0) && d?.state === cur?.state) return;
+        map[u] = d; renderPresence();
+      }).catch(() => {});
+    }
+  }
 }
 function presState(uid) {
   if (uid === S.me?.uid) return manualState() || 'online';
@@ -3903,11 +4758,23 @@ function paintPfDev(el) {
   const uid = el.dataset.uid, me = uid === S.me?.uid, src = me ? null : presSrc(uid);
   const dev = presDevice(uid), os = me ? (showOs() ? MY_OS : '') : (OS_NAME[src.p?.os] ? src.p.os : '');
   const txt = [DEV_NAME[dev], OS_NAME[os]].filter(Boolean).join(' · ');
-  el.hidden = !txt;
-  if (!txt) { el.replaceChildren(); return; }
   const st = presState(uid), off = !me && st === 'offline';
+  // v2.3.1: offline: "Laatst online om 14:32, op Laptop · Windows" (wil iemand dat niet laten zien, hideLast: alleen "Laatst op: ...")
+  const last = off && !src.p?.hideLast ? lastMs(src.p) : 0;
+  const line = last ? 'Laatst online ' + lastWhen(last) + (txt ? ', op ' + txt : '') : (off && txt ? 'Laatst op: ' : '') + txt;
+  el.hidden = !line;
+  if (!line) { el.replaceChildren(); return; }
   // het icoontje in de kleur van de status (grijs = echt offline), zoals bij de profielfoto
-  el.replaceChildren(dev ? h('i', { class: 'sdot pf-dev-ic s-' + st, 'data-dev': dev }) : '', h('span', { text: (off ? 'Laatst op: ' : '') + txt }));
+  el.replaceChildren(dev ? h('i', { class: 'sdot pf-dev-ic s-' + st, 'data-dev': dev }) : '', h('span', { text: line }));
+}
+// "om 14:32", "gisteren om 14:32", "op dinsdag om 14:32" (deze week) of "op 3 dec om 14:32"
+function lastWhen(ms) {
+  const d = new Date(ms), now = new Date(), t = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(now) - day(d)) / 864e5);
+  if (diff <= 0) return 'om ' + t;
+  if (diff === 1) return 'gisteren om ' + t;
+  if (diff < 7) return 'op ' + d.toLocaleDateString('nl-NL', { weekday: 'long' }) + ' om ' + t;
+  return 'op ' + d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }) + ' om ' + t;
 }
 // v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
 function paintPfState(el) {
@@ -3958,6 +4825,7 @@ function renderPresence() {
   document.querySelectorAll('.pf-state[data-uid]').forEach(paintPfState);
   document.querySelectorAll('.pf-dev[data-uid]').forEach(paintPfDev);
   membersView?.render();
+  memPaneSoon();   // pb210: online/offline kan veranderen
   LFM.paintAll();
 }
 
@@ -3986,9 +4854,9 @@ function syncPresenceWatch() {
   for (const u of want) {
     if (P.unsub[u]) continue;
     const offP = onSnapshot(doc(db, 'presence', u),
-      s => { P.data[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+      s => { const d = s.exists() ? s.data() : null; noteSkew(P.data[u], d); P.data[u] = d; renderPresence(); }, () => {});
     const offM = onSnapshot(doc(db, 'presence', u + '_m'),
-      s => { P.mob[u] = s.exists() ? s.data() : null; renderPresence(); }, () => {});
+      s => { const d = s.exists() ? s.data() : null; noteSkew(P.mob[u], d); P.mob[u] = d; renderPresence(); }, () => {});
     const offU = onSnapshot(doc(db, 'users', u),
       s => { PROF[u] = s.exists() ? s.data() : null; onProfChange(u); }, () => {});
     P.unsub[u] = () => { offP(); offM(); offU(); };
@@ -4053,8 +4921,9 @@ function reconcile() {
     pres.timer = setTimeout(reconcile, 60000);
     return;
   }
-  const state = manualState() || (anyVis ? 'online' : 'idle');
-  const gap = pres.fails >= 3 ? HEARTBEAT : MIN_GAP;
+  // telefoon: app op de achtergrond = meteen offline (inactief alleen als je dat zelf als status kiest); pc: inactief
+  const state = manualState() || (anyVis ? 'online' : IS_MOBILE ? 'offline' : 'idle');
+  const gap = pres.fails >= 3 ? HEARTBEAT : state === 'offline' ? 1500 : MIN_GAP;   // offline zo snel als de server toestaat (pb200: 1 s)
   let wait;
   if (state !== pres.published || JSON.stringify(myPresExtra()) !== pres.sig) wait = pres.lastAt + gap - now;   // echte wijziging (of apparaat/OS/privacy veranderd)
   else if (state === 'offline') wait = Infinity;                              // onzichtbaar: geen hartslag nodig
@@ -4067,7 +4936,15 @@ function reconcile() {
 }
 
 const onVis = () => { const wasIdle = userIdle(); if (isVisible()) pres.lastInput = Date.now(); announce(); reconcile(); renderPresence(); if (IS_MOBILE || wasIdle) liveActive(); else liveBeat(); };
-const onHide = () => pres.bc?.postMessage({ id: pres.id, bye: true });
+// pb200: Infinitum gaat dicht. Is dit het laatste open tabblad (van dit toestel), dan meteen offline via een beacon (overleeft het sluiten),
+// in plaats van te wachten tot je hartslag verloopt. Andere tabbladen nemen het anders over (zie onPeer).
+function presenceBye() {
+  if (!pres.on || !S.me || BACKEND !== 'pocketbase' || pres.published === 'offline') return;
+  const now = Date.now();
+  if ([...pres.peers.values()].some(p => now - p.t < PEER_TTL)) return;
+  pbBeacon('/api/presence-bye', { dev: IS_MOBILE ? 'm' : 'pc' });
+}
+const onHide = (e) => { pres.bc?.postMessage({ id: pres.id, bye: true }); if (e?.type === 'pagehide' && !e.persisted) presenceBye(); };
 const onShow = (e) => { if (e.persisted) { pres.published = null; announce(); reconcile(); } };
 
 function startPresence() {
@@ -4089,7 +4966,7 @@ function startPresence() {
   announce();
   liveStart();
   pres.ping = setInterval(announce, 60000);
-  pres.tick = setInterval(renderPresence, 30000);        // verlopen hartslagen -> offline tonen
+  pres.tick = setInterval(() => { recheckStale(); renderPresence(); }, 10000);        // verlopen hartslagen -> offline tonen (pb200: elke 10 s)
 }
 
 function stopPresence() {
@@ -4235,7 +5112,9 @@ const BGS = [
   { id: 'bergen',  name: 'Bergen',        file: 'bg-bergen.svg',       tier: 'plus' },
   { id: 'kristal', name: 'Kristal',       file: 'bg-kristal.svg',      tier: 'plus' },
   { id: 'melkweg', name: 'Gouden Melkweg', file: 'bg-melkweg.svg',     tier: 'prime' },
-  { id: 'aarde',   name: 'Aarde',          file: 'bg-aarde.svg',        tier: 'prime' }
+  { id: 'aarde',   name: 'Aarde',          file: 'bg-aarde.svg',        tier: 'prime' },
+  { id: 'mars',    name: 'Mars',           file: 'bg-mars.svg',         tier: 'prime' },
+  { id: 'maan',    name: 'Maan',           file: 'bg-maan.svg',         tier: 'prime' }
 ];
 const CUSTOM_BG = { id: 'custom', name: 'Eigen achtergrond', tier: 'plus' };   // eigen upload (Infinitum+), staat als afbeelding in settings/{uid}.customBg
 const CUSTOM_KEY = 'infinitum-custombg';   // lokale kopie, zodat je eigen achtergrond direct zichtbaar is
@@ -4247,7 +5126,21 @@ const tierAtLeast = (t) => TIER_RANK[tierKey(S.profile)] >= TIER_RANK[t];
 const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_BG : null);
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+/* pb205: privacy per onderdeel. aud[key] = { m: 'friends' | 'only' | 'except', u: [uid] }; geen regel = iedereen; schakelaar uit = niemand */
+const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast'];
+const AUD_MODES = ['friends', 'only', 'except'];
+function cleanAud(a) {
+  const o = {};
+  if (!a || typeof a !== 'object') return o;
+  for (const k of PRIV_KEYS) {
+    const x = a[k];
+    if (!x || !AUD_MODES.includes(x.m)) continue;
+    o[k] = { m: x.m };
+    if (x.m !== 'friends') o[k].u = [...new Set((Array.isArray(x.u) ? x.u : []).filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u)))].slice(0, 300);
+  }
+  return o;
+}
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true, aud: {} }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -4261,7 +5154,8 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
-  for (const k of ['showDev', 'showOs']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
+  for (const k of ['showDev', 'showOs', 'showLast']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
+  o.privacy.aud = cleanAud(r.privacy?.aud);   // pb205: per onderdeel wie het ziet
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
   if (r.lastfm?.prompt === 'never') o.lastfm.prompt = 'never';
@@ -4293,7 +5187,7 @@ function saveSetNow() {
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
-    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}) }, notif: { ...CFG.notif }
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -4339,6 +5233,10 @@ function perfSlow() {
 const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
 function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
 function setPerfPref(v) { CFG.perf = v; saveSet(); applyPerf(); }
+// Prime-achtergronden stilzetten zonder de lichte modus (per apparaat, localStorage)
+const BGSTILL_KEY = 'infinitum-bgstill';
+const bgStill = () => { try { return localStorage.getItem(BGSTILL_KEY) === '1'; } catch { return false; } };
+function setBgStill(on) { try { on ? localStorage.setItem(BGSTILL_KEY, '1') : localStorage.removeItem(BGSTILL_KEY); } catch {} document.documentElement.dataset.bgstill = on ? '1' : ''; }
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyPerf);
 applyPerf();
 
@@ -4426,7 +5324,7 @@ function ntSync() {   // bij elke verandering in ongelezen: is een chat met een 
 function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
-  const text = CFG.notif.preview ? body : 'Nieuw bericht';
+  const text = CFG.notif.preview && !(String(open).startsWith('dm:') && lockHidesNotif(String(open).slice(3))) ? body : 'Nieuw bericht';   // pb206: vergrendelde chat zonder tekst
   if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
     const tag = ntTag(open, kind), opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag, data: { open } };
@@ -4582,7 +5480,7 @@ function pushItem(item, permNote) {
   const on = !!localStorage.getItem(PUSH_FLAG) && 'Notification' in window && Notification.permission === 'granted';
   cb.checked = on;
   if (!pushReady()) note.textContent = 'Nog niet ingesteld: de beheerder moet eerst de VAPID-sleutel in js/firebase.js plakken (zie README).';
-  else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie hierboven).';
+  else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie App, onderaan de instellingen).';
   cb.addEventListener('change', async () => {
     if (PUSH.busy) { cb.checked = !cb.checked; return; }
     PUSH.busy = true; cb.disabled = true; note.textContent = '';
@@ -4628,6 +5526,15 @@ async function pickCustomBg(after) {
   toast('Je eigen achtergrond staat aan.');
 }
 
+function bgStillTog() {
+  const cb = h('input', { type: 'checkbox' });
+  cb.checked = bgStill();
+  const small = h('small');
+  const txt = () => { small.textContent = cb.checked ? 'Aan: de Prime-achtergronden staan stil, ook zonder de lichte modus. Geldt op dit apparaat.' : 'Uit: de sterren fonkelen en de planeten bewegen langzaam. Geldt op dit apparaat.'; };
+  txt();
+  cb.addEventListener('change', () => { setBgStill(cb.checked); txt(); });
+  return h('label', { class: 'tog bg-still' }, h('span', { class: 'tog-text' }, h('b', { text: 'Prime-achtergronden zonder animaties' }), small), cb, h('i'));
+}
 function openBgPicker(after) {
   const tiles = [];
   const paint = () => tiles.forEach(([b, el]) => el.classList.toggle('active', CFG.bg === b.id));
@@ -4654,10 +5561,77 @@ function openBgPicker(after) {
     h('h3', { text: 'Meer achtergronden' }),
     h('p', { class: 'sub', text: 'Kies een ingebouwde achtergrond. Vergrendelde achtergronden horen bij een abonnement.' }),
     group('plus', 'Infinitum+', BGS.filter(b => b.tier === 'plus')),
-    group('prime', 'Infinitum Prime', BGS.filter(b => b.tier === 'prime'), 'one'),
+    group('prime', 'Infinitum Prime', BGS.filter(b => b.tier === 'prime'), 'two'),   // 2 bij 2
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' })));
   dlg.classList.add('wide', 'bgs');
   paint();
+}
+
+// pb205: korte tekst onder een privacy-schakelaar
+function privAudText(key) {
+  const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+  if (!on) return 'niemand';
+  const a = CFG.privacy.aud?.[key], n = a?.u?.length || 0;
+  return !a ? 'iedereen' : a.m === 'friends' ? 'alleen vrienden' : a.m === 'only' ? (n === 1 ? '1 vriend' : n + ' vrienden') : 'alle vrienden' + (n ? ' behalve ' + (n === 1 ? '1' : n) : '');
+}
+// pb205: kiezen wie een privacy-onderdeel ziet
+function openPrivAud(key, title, done) {
+  const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+  const cur = CFG.privacy.aud?.[key];
+  let mode = !on ? 'none' : cur ? cur.m : 'all';
+  const picked = { only: new Set(cur?.m === 'only' ? cur.u : []), except: new Set(cur?.m === 'except' ? cur.u : []) };
+  const friends = accepted().map(f => ({ uid: otherId(f), name: otherName(f) })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  const MODES = [
+    ['all', 'Iedereen', 'Iedereen die je kan zien, ook mensen die geen vriend zijn.'],
+    ['friends', 'Alleen vrienden', 'Al je vrienden, ook nieuwe vrienden.'],
+    ['only', 'Alleen deze vrienden…', 'Alleen de vrienden die je hieronder aanvinkt.'],
+    ['except', 'Alle vrienden behalve…', 'Al je vrienden, behalve wie je hieronder aanvinkt.'],
+    ['none', 'Niemand', 'Niemand ziet het. De schakelaar gaat dan uit.']
+  ];
+  const listBox = h('div', { class: 'priv-list' });
+  const q = h('input', { class: 'inp', type: 'search', autocomplete: 'off', placeholder: 'Zoek een vriend…', 'aria-label': 'Zoek een vriend' });
+  const paintList = () => {
+    const set = picked[mode];
+    if (!set) { listBox.replaceChildren(); listBox.hidden = true; return; }
+    listBox.hidden = false;
+    const t = q.value.trim().toLowerCase();
+    const rows = friends.filter(f => !t || f.name.toLowerCase().includes(t)).map(f => {
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = set.has(f.uid);
+      cb.addEventListener('change', () => { cb.checked ? set.add(f.uid) : set.delete(f.uid); count.textContent = cntText(); });
+      return h('label', { class: 'priv-fr' }, cb, avatar(f.uid, f.name, 28, true), h('span', { text: f.name }));
+    });
+    listBox.replaceChildren(q, count, ...(friends.length ? (rows.length ? rows : [h('p', { class: 'hint', text: 'Geen vriend gevonden.' })]) : [h('p', { class: 'hint', text: 'Je hebt nog geen vrienden.' })]));
+  };
+  const cntText = () => { const n = picked[mode]?.size || 0; return mode === 'only' ? (n === 1 ? '1 vriend gekozen' : n + ' vrienden gekozen') : (n === 1 ? '1 vriend uitgezonderd' : n + ' vrienden uitgezonderd'); };
+  const count = h('small', { class: 'priv-cnt' });
+  q.addEventListener('input', paintList);
+  const radios = MODES.map(([id, t, d]) => {
+    const r = h('input', { type: 'radio', name: 'priv-aud', value: id });
+    r.checked = mode === id;
+    const lab = h('label', { class: 'map-mode' + (mode === id ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+    r.addEventListener('change', () => { mode = id; box.querySelectorAll('.map-mode').forEach(x => x.classList.toggle('on', x === lab)); count.textContent = cntText(); paintList(); });
+    return lab;
+  });
+  const box = h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Wie ziet dit' }, radios);
+  const save = () => {
+    if (mode === 'only' && !picked.only.size) { toast('Vink minstens één vriend aan, of kies Niemand.'); return; }
+    delete CFG.privacy.aud[key];
+    if (mode === 'none') CFG.privacy[key] = false;
+    else {
+      CFG.privacy[key] = true;
+      if (mode !== 'all') CFG.privacy.aud[key] = mode === 'friends' ? { m: 'friends' } : { m: mode, u: [...picked[mode]] };
+    }
+    closeDialog(); done();
+  };
+  openDialog(
+    h('h3', { text: title }),
+    h('p', { class: 'sub', text: 'Kies wie dit van je ziet. Een wijziging werkt meteen.' }),
+    box, listBox,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), h('button', { class: 'glow', type: 'button', onclick: save, text: 'Opslaan' })));
+  dlg.classList.add('priv-dlg');
+  count.textContent = cntText();
+  paintList();
 }
 
 /* --- instellingenpagina --- */
@@ -4757,26 +5731,26 @@ function renderSettings() {
       cb, h('i'));
   })();
 
-  const rrTog = (() => {
-    const cb = h('input', { type: 'checkbox' });
-    cb.checked = !!CFG.privacy.readReceipts;
-    cb.addEventListener('change', () => { CFG.privacy.readReceipts = cb.checked; saveSet(); syncReadWatch(); });
-    return h('label', { class: 'tog' },
-      h('span', { class: 'tog-text' },
-        h('b', { text: 'Leesbewijzen' }),
-        h('small', { text: 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.' })),
-      cb, h('i'));
-  })();
-
   // v2.3.0: laten zien op welk soort apparaat en welk besturingssysteem je zit (icoontje bij je foto en de regel op je profiel)
-  const privTog = (key, title, sub) => {
+  // pb205: elk onderdeel heeft "Meer opties": iedereen, alleen vrienden, alleen deze vrienden, alle vrienden behalve ..., niemand (= schakelaar uit)
+  const privTog = (key, title, sub, after) => {
     const cb = h('input', { type: 'checkbox' });
-    cb.checked = CFG.privacy[key] !== false;
-    cb.addEventListener('change', () => { CFG.privacy[key] = cb.checked; saveSet(); devKindChanged(); });
-    return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: sub })), cb, h('i'));
+    const on = () => key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
+    cb.checked = on();
+    const who = h('span', { class: 'priv-who' });
+    const paint = () => { cb.checked = on(); who.textContent = 'Zichtbaar voor: ' + privAudText(key); };
+    const apply = () => { saveSet(); after(); paint(); };
+    cb.addEventListener('change', () => { CFG.privacy[key] = cb.checked; delete CFG.privacy.aud[key]; apply(); });
+    paint();
+    return h('div', { class: 'priv-row' },
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: title }), h('small', { text: sub })), cb, h('i')),
+      h('div', { class: 'priv-more' }, who,
+        h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
-  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.');
-  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.');
+  const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
+  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
+  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.', devKindChanged);
+  const lastTog = privTog('showLast', 'Laatst online laten zien', 'Ben je offline, dan zien anderen op je profiel wanneer je het laatst online was, bijvoorbeeld "Laatst online om 14:32, op Laptop".', devKindChanged);
 
   // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
   const item = (keys, wide, ...kids) => {
@@ -4807,7 +5781,7 @@ function renderSettings() {
       item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns),
         SCH.uid && SCH.uid === S.me?.uid ? h('p', { class: 'hint', text: `Je gebruikt nu het kleurenschema “${SCH.name}” uit de Sparks-shop. Dat gaat voor op het thema en de achtergrond hier; leg het af in Sparks → Inventory om deze weer te gebruiken.` }) : null),
       item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
-      item('achtergrond eigen upload plus prime meer ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs),
+      item('achtergrond eigen upload plus prime meer animaties stilzetten bewegen ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs, bgStillTog()),
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
         h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
         h('div', { class: 'opts' }, perfBtns),
@@ -4823,8 +5797,21 @@ function renderSettings() {
     sec('privacy', 'Privacy',
       item('privacy leesbewijzen oogje gelezen', false, rrTog),
       item('privacy apparaat telefoon laptop computer pc icoontje verbergen', false, devTog),
-      item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog)),
-    sec('meldingen', 'Meldingen',
+      item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog),
+      item('privacy laatst online gezien tijd offline verbergen', false, lastTog)),
+    // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
+    // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
+    IS_MOBILE ? sec('meldingen', 'Meldingen',
+      pushItem(item, permNote),
+      item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
+      item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
+      item('', false, tog('mention', 'Vermeldingen', 'Een melding als iemand jou, een rol van jou of @everyone tagt.')),
+      item('', false, tog('requests', 'Verzoeken', 'Een melding bij een vriendschapsverzoek, een abonnementsaanvraag (moderators), als jouw aanvraag is beoordeeld, en bij Kaart: aankomst en vertrek van vrienden die je volgt.')),
+      item('', false, tog('preview', 'Berichttekst tonen', 'Uit = je ziet alleen dat er een bericht is, niet wat erin staat.')),
+      item('pc computer telefoon push stil', false, tog('pcQuiet', 'Stil als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je hier geen meldingen. Ga je van je pc af, dan komen ze weer gewoon binnen.')),
+      item('', false, tog('sound', 'Geluid', 'Een kort geluidje bij een melding terwijl je Infinitum open hebt.')),
+      item('niet storen', true, h('p', { class: 'perm-note', text: 'Staat je status op "Niet storen", dan krijg je geen meldingen.' })))
+    : sec('meldingen', 'Meldingen',
       item('', false, tog('desktop', 'Bureaubladmeldingen', 'Een melding van je browser als de site op de achtergrond staat.', askDesktop)),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
       item('', false, tog('server', 'Servers', 'Een melding bij nieuwe berichten in (niet-officiële) servers.')),
@@ -4835,8 +5822,9 @@ function renderSettings() {
       item('pc computer telefoon push stil', false, tog('pcQuiet', 'Geen meldingen op telefoon als je op de pc zit', 'Zolang je Infinitum op je computer open hebt staan en daar iets doet, krijg je op je telefoon geen meldingen, ook niet als je op onzichtbaar of offline staat. Ga je van je pc af (5 minuten niets doen), dan krijg je op je telefoon één melding met hoeveel berichten je nog open hebt staan, en daarna komen nieuwe berichten gewoon binnen.', async (on) => { CFG.notif.pcQuiet = on; syncPcWatch(); return true; })),
       item('testmelding toestemming niet storen', true, dnd)),
     sec('spraak', 'Spraak & geluid',
-      item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h))),
-    sec('app', 'App & pushmeldingen', appItem(item), pushItem(item, permNote)),
+      item('spraak geluid microfoon ruis ruisonderdrukking krisp discord noise suppression gevoeligheid stem bellen echo volume ai', true, buildVoiceSettings(h)),
+      item('camera webcam video beeld kwaliteit spiegelen gespiegeld bellen spraakkanaal', true, h('p', { class: 'set-lbl', text: 'Camera' }), buildCamSettings(h))),   // v2.3.2
+    IS_MOBILE ? sec('app', 'App', appItem(item)) : null,
     sec('juridisch', 'Voorwaarden en privacy',
       item('algemene voorwaarden privacybeleid huisregels cookies juridisch', true,
         h('div', { class: 'set-legal' }, LEGAL_DOCS.map(d => h('a', { href: '#', 'data-legal': d.id, text: d.title })),
@@ -4866,10 +5854,10 @@ const SET_SECS = [
   { id: 'muziek', title: 'Muziekstatus', ic: I.music, d: 'Spotify of Apple Music via de desktopapp' },
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
-  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat en OS' },
-  { id: 'meldingen', title: 'Meldingen', ic: I.bell, d: 'Geluid, bureaublad en servers' },
-  { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, ruisonderdrukking en gevoeligheid' },
-  { id: 'app', title: 'App', ic: I.phone, d: 'Installeren en pushmeldingen' },
+  { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat, OS en laatst online' },
+  { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
+  { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, camera, ruisonderdrukking en gevoeligheid' },
+  { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
   { id: 'juridisch', title: 'Voorwaarden', ic: I.lock, d: 'Voorwaarden, privacy en cookies' }
 ];
 const SET_UI = { q: '', active: 'weergave' };
@@ -4915,7 +5903,7 @@ function buildSettingsNav(list, foot) {
   const search = h('input', { class: 'inp set-search', type: 'search', placeholder: 'Zoeken in instellingen…', autocomplete: 'off', 'aria-label': 'Zoeken in instellingen' });
   search.value = SET_UI.q;
   search.addEventListener('input', () => { SET_UI.q = search.value; filterSettings(); });
-  list.replaceChildren(search, ...SET_SECS.map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
+  list.replaceChildren(search, ...SET_SECS.filter(c => IS_MOBILE || c.id !== 'app').map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
     h('span', { class: 'set-ic', html: c.ic }),
     h('span', { class: 'item-text' }, h('b', { text: c.title }), h('small', { text: c.d })))));
   foot.replaceChildren(h('button', { class: 'ghost set-credits', type: 'button', 'data-sec': 'credits', text: 'Credits', onclick: () => goSection('credits') }));
@@ -5133,8 +6121,41 @@ const AUTO_BADGES = [
   { id: 'prime', auto: 'prime', name: 'Prime', description: 'Heeft Prime', color: '#b07cff', icon: 'diamond', order: 92 }
 ];
 const badgeDefs = () => [...BADGES, ...AUTO_BADGES.filter(d => !BADGES.some(b => b.id === d.id || b.auto === d.auto))];
-function badgeChips(uid, prof) {
+/* pb191: je kunt badges verbergen en de volgorde kiezen (Profiel bewerken). Bewaard in users.badgePrefs { order: [sleutel], hidden: [sleutel] }.
+   Sleutel = het id van de badge, of 'music' / 'streakr' / 'sparks' voor de drie automatische badges van muziek, Streakr en Sparks.
+   Admin -> Sparks > Algemeen kan alle season-badges (id 'season-...') voor iedereen verbergen: config/sparks.seasonBadges = false. */
+/* pb192: de season-badge: één badge voor alle seasons waarvan iemand de badge haalde. Klikken (net als bij Muziek) toont de lijst. */
+const ssnName = (b) => String(b.name || 'Season').replace(/^Season:\s*/i, '');
+function ssnBadge(list) {
+  const n = list.length, c = list.map(b => HEX_RE.test(b.color) ? b.color : '#a78bfa');
+  const el = h('button', { class: 'badge ssn-badge', type: 'button', style: `--c:${c[c.length - 1]}`, title: 'Klik om te zien van welke seasons', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
+    h('span', { class: 'bd-ic', html: I.season }), h('b', { text: 'Seasons' }), n > 1 ? h('small', { text: String(n) }) : h('small', { text: ssnName(list[0]) }));
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    LFM.openPanel(el, () => h('div', { class: 'who cm-menu mus-pop ssn-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Season-badges' },
+      h('div', { class: 'who-h', text: n === 1 ? '1 season-pass gehaald' : n + ' season-passes gehaald' }),
+      h('div', { class: 'ssn-pop-list' }, ...list.map((b, i) => h('div', { class: 'ssn-pop-i', style: `--c:${c[i]}` },
+        h('span', { class: 'ssn-pop-ic', html: I.season }),
+        h('span', { class: 'ssn-pop-t' }, h('b', { text: ssnName(b) }), b.description ? h('small', { text: String(b.description) }) : null)))),
+      h('div', { class: 'cm-why' }, h('span', { text: 'Je krijgt een season-badge als beloning in de season pass (Sparks → Seasons).' }))));
+  });
+  return el;
+}
+const badgePrefsOf = (prof) => {
+  const bp = prof?.badgePrefs && typeof prof.badgePrefs === 'object' ? prof.badgePrefs : {};
+  const ok = (a) => Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 80) : [];
+  return { order: ok(bp.order), hidden: ok(bp.hidden) };
+};
+function badgeChips(uid, prof, all) {   // all = true: ook verborgen badges (alleen voor de editor), als [{ key, el }]
+  const items = badgeItems(uid, prof), pr = badgePrefsOf(prof);
+  const pos = (k) => { const i = pr.order.indexOf(k); return i < 0 ? 1e6 : i; };
+  const sorted = items.map((x, i) => ({ ...x, i })).sort((a, b) => pos(a.key) - pos(b.key) || a.i - b.i);
+  if (all) return sorted.map(x => ({ key: x.key, el: x.el, hidden: pr.hidden.includes(x.key) }));
+  return sorted.filter(x => !pr.hidden.includes(x.key)).map(x => x.el);
+}
+function badgeItems(uid, prof) {
   const out = [];
+  let seasons = null;
   const list = badgeDefs().map(badgeFix).sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99) || String(a.name).localeCompare(String(b.name)));
   for (const b of list) {
     let extra = '';
@@ -5146,19 +6167,26 @@ function badgeChips(uid, prof) {
       if (!t) continue;
       extra = dateFmt.format(t);
     } else if (!(Array.isArray(b.users) && b.users.includes(uid))) continue;
+    if (String(b.id).startsWith('season-')) {   // pb192: alle season-badges samen als één badge "Seasons" (op de plek van de eerste); klikken toont welke
+      if (SPK.seasonBadges === false) continue;   // pb191: Admin verbergt alle season-badges
+      if (!seasons) { seasons = []; out.push({ key: 'seasons', el: null, seasons }); }
+      seasons.push(b); continue;
+    }
     const color = HEX_RE.test(b.color) ? b.color : '#7c5cff';
     const ic = BADGE_ICONS.includes(b.icon)
       ? h('span', { class: 'bd-ic', html: I[b.icon] })
       : h('span', { class: 'bd-ic', text: String(b.icon || '★').slice(0, 4) });
-    out.push(h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
-      ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null));
+    out.push({ key: String(b.id), el: h('span', { class: 'badge', style: `--c:${color}`, title: String(b.description || b.name || '') },
+      ic, h('b', { text: String(b.name || 'Badge') }), extra ? h('small', { text: extra }) : null) });
   }
+  const si = out.find(x => x.key === 'seasons');
+  if (si) si.el = ssnBadge(si.seasons);
   const mus = LFM.badge(uid, prof);   // v0.36: muziekbadge (vanaf 1 nummer dat Infinitum registreerde); klikken toont uren en nummers
-  if (mus) out.push(mus);
+  if (mus) out.push({ key: 'music', el: mus });
   const stk = STK.badge(uid);   // v0.13: Streakr-badge met je plek in de top 10
-  if (stk) out.push(stk);
+  if (stk) out.push({ key: 'streakr', el: stk });
   const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
-  if (sb) out.push(sb);
+  if (sb) out.push({ key: 'sparks', el: sb });
   return out;
 }
 
@@ -5168,7 +6196,32 @@ function openProfileEditor() {
     avatar: safeImg(p.avatar), banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
     links: (p.links || []).filter(l => parseLink(l))
   };
-  const myBadges = badgeChips(uid, p);
+  const myBadges = badgeChips(uid, p, true);   // pb191: alle badges, ook verborgen, in jouw volgorde
+  const bdHidden = new Set(myBadges.filter(x => x.hidden).map(x => x.key));
+  const bdList = h('div', { class: 'bd-edit' });
+  const renderBadges = () => bdList.replaceChildren(...myBadges.map((x, i) => {
+    const hid = bdHidden.has(x.key), chip = x.el.cloneNode(true);
+    const mv = (dir) => { const j = i + dir; if (j < 0 || j >= myBadges.length) return; [myBadges[i], myBadges[j]] = [myBadges[j], myBadges[i]]; renderBadges(); bdList.children[j]?.querySelector(dir < 0 ? '.bd-up' : '.bd-down')?.focus(); };
+    return h('div', { class: 'bd-row' + (hid ? ' off' : ''), draggable: 'true', 'data-i': String(i) },
+      h('span', { class: 'bd-grip', 'aria-hidden': 'true', text: '⋮⋮' }),
+      h('span', { class: 'bd-chip', inert: '' }, chip),
+      h('span', { class: 'bd-acts' },
+        h('button', { class: 'icon-btn sm bd-up', type: 'button', html: I.up, title: 'Omhoog', 'aria-label': 'Omhoog', disabled: i === 0, onclick: () => mv(-1) }),
+        h('button', { class: 'icon-btn sm bd-down', type: 'button', html: I.down, title: 'Omlaag', 'aria-label': 'Omlaag', disabled: i === myBadges.length - 1, onclick: () => mv(1) }),
+        h('button', { class: 'icon-btn sm bd-eye' + (hid ? ' off' : ''), type: 'button', html: I.eye, title: hid ? 'Tonen' : 'Verbergen', 'aria-label': hid ? 'Tonen' : 'Verbergen', 'aria-pressed': String(hid),
+          onclick: () => { hid ? bdHidden.delete(x.key) : bdHidden.add(x.key); renderBadges(); } })));
+  }));
+  // slepen met de muis (op telefoon: de pijltjes)
+  let dragI = -1;
+  bdList.addEventListener('dragstart', e => { const r = e.target.closest?.('.bd-row'); if (!r) return; dragI = Number(r.dataset.i); r.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ''); } catch { } });
+  bdList.addEventListener('dragover', e => { if (dragI >= 0) e.preventDefault(); });
+  bdList.addEventListener('drop', e => {
+    e.preventDefault(); const r = e.target.closest?.('.bd-row'); if (!r || dragI < 0) return;
+    const to = Number(r.dataset.i); if (to !== dragI) { const [m] = myBadges.splice(dragI, 1); myBadges.splice(to, 0, m); }
+    dragI = -1; renderBadges();
+  });
+  bdList.addEventListener('dragend', () => { dragI = -1; bdList.querySelectorAll('.drag').forEach(x => x.classList.remove('drag')); });
+  renderBadges();
   const lockedUntil = (p.usernameChangedAt?.toMillis?.() || 0) + 7 * 864e5;
   const locked = lockedUntil > Date.now();
   const err = h('p', { class: 'err' });
@@ -5252,6 +6305,10 @@ function openProfileEditor() {
     try {
       const batch = writeBatch(db);
       const upd = { status: statusInp.value.trim().slice(0, 40), bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
+      if (BACKEND === 'pocketbase' && myBadges.length) {   // pb191: volgorde en verborgen badges (oude, al bewaarde sleutels van badges die je nu niet hebt blijven achteraan staan)
+        const keys = myBadges.map(x => x.key), old = badgePrefsOf(p);
+        upd.badgePrefs = { order: [...keys, ...old.order.filter(k => !keys.includes(k))].slice(0, 80), hidden: [...bdHidden, ...old.hidden.filter(k => !keys.includes(k))].slice(0, 80) };
+      }
       if (rename) {
         const oldL = p.usernameLower || name.toLowerCase(), lower = newName.toLowerCase();
         if (lower !== oldL) {
@@ -5279,7 +6336,9 @@ function openProfileEditor() {
       swatches, rmBanner),
     plus ? null : h('p', { class: 'hint pf-plus' }, 'Met Infinitum+ gebruik je ook een afbeelding als banner. ',
       h('button', { class: 'linkish', type: 'button', text: 'Bekijk Infinitum+', onclick: () => openPlans() })),
-    myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, myBadges)) : null,
+    myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }),
+      BACKEND === 'pocketbase' ? h('p', { class: 'sub', text: 'Sleep of gebruik de pijltjes voor de volgorde. Met het oogje verberg je een badge op je profiel; je houdt hem gewoon.' }) : null,
+      BACKEND === 'pocketbase' ? bdList : h('div', { class: 'chips' }, myBadges.map(x => x.el))) : null,
     LFM.profileBlock(uid, p),
     h('label', { class: 'lbl', text: 'Gebruikersnaam' }), nameInp, nameNote,
     h('label', { class: 'lbl', text: 'Status' }), statusInp,
@@ -5340,7 +6399,7 @@ async function openProfile(uid) {
     const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
     if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
     else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
-      try { await updateDoc(doc(db, 'friendships', pend.id), { status: 'accepted' }); toast(`Jij en ${d.username} zijn nu vrienden!`); closeDialog(); } catch (e) { toast(fbErr(e)); } } });
+      try { closeDialog(); await acceptFriend(pend, d.username); } catch (e) { toast(fbErr(e)); } } });
     else friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Vriend toevoegen', onclick: async () => {
       friendBtn.disabled = true; friendBtn.textContent = 'Versturen…';
       const r = await addFriend(d.username); toast(r.text);
@@ -6099,12 +7158,15 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star };
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
+const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
+const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
   { id: 'unread', title: 'Ongelezen', d: 'Nog niet gelezen', ic: I.eye },
   { id: 'sub', title: 'Abonnement', d: 'Aanvragen en besluiten', ic: I.star },
+  { id: 'sparks', title: 'Sparks', d: 'Quests, beloningen en de shop', ic: I.diamond },
   { id: 'profile', title: 'Profiel', d: 'Wijzigingen door een moderator', ic: I.user },
   { id: 'mod', title: 'Moderatie', d: 'Waarschuwingen, time-outs, bans en meldingen', ic: I.shield },
   { id: 'map', title: 'Kaart', d: 'Aankomst, vertrek en verzoeken', ic: I.pin }
@@ -6112,13 +7174,14 @@ const NT_FILTERS = [
 // v0.37 Sparks: menu in de zijbalk (voorlopig lege pagina's met een titel)
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
+  { id: 'season', title: 'Seasons', d: 'De season pass: beloningen voor je quests', ic: I.season, sub: 'Een season loopt een tijdje. Elke quest die je dan haalt geeft XP; met genoeg XP ga je een niveau omhoog en haal je een beloning op. De Premium-rij is voor Infinitum+ en Prime.' },
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
   { id: 'plans', title: 'Plus & Prime', d: 'Koop Plus of Prime met Sparks', ic: I.star, sub: 'Koop Infinitum+ of Infinitum Prime met je Sparks: voor een week, een maand of langer. Hoe langer, hoe voordeliger. Je kiest zelf of het vanzelf verlengt.' },
   { id: 'create', title: 'Maken', d: 'Ontwerp je eigen item', ic: I.palette, sub: 'Ontwerp je eigen item voor de shop en verdien Sparks als iemand het koopt.' },
   { id: 'leaderboard', title: 'Leaderboard', d: 'De top van Infinitum', ic: I.leaderboard, sub: 'De top 20 van heel Infinitum, van altijd: wie de meeste Sparks heeft en wie de meeste quests voltooide.' },
   { id: 'inventory', title: 'Inventory', d: 'Jouw verzamelde items', ic: I.inventory, sub: 'Al je items. Rust ze uit of leg ze af; per categorie is er één tegelijk uitgerust.' }
 ];
-const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n));
+const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n)) || (f === 'sparks' && ntIsSparks(n));
 
 const notifDoc = (uid, type, title, text) => ({
   uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
@@ -6629,6 +7692,7 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
+        if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
@@ -6655,7 +7719,7 @@ function togglePage(tab) {
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
   const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : 0 }))
-    : S.tab === 'sparks' ? SPARK_SECS.map(x => ({ ...x, badge: 0 }))
+    : S.tab === 'sparks' ? sparkSecs().map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
   list.replaceChildren(...items.map(x => h('button', {
@@ -6664,7 +7728,8 @@ function buildPageNav(list, foot) {
   },
     h('span', { class: 'set-ic', html: x.ic }),
     h('span', { class: 'item-text' }, h('b', { text: x.title }), h('small', { text: x.d })),
-    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge) }) : null)));
+    x.live ? h('span', { class: 'nav-live', title: 'Er loopt nu een season' }, h('i'), 'Live') : null,
+    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge), title: x.live ? 'Beloningen klaar om op te halen' : null }) : null)));
   foot.replaceChildren();
 }
 
@@ -6697,11 +7762,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'shop_sub' || String(n.type).startsWith('plan_') ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -6729,19 +7794,20 @@ function renderInbox() {
 }
 
 function renderSparks() {
-  const sec = SPARK_SECS.find(x => x.id === NAV.sparks) || SPARK_SECS[0];
+  const sec = sparkSecs().find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
+  if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();   // pb192: voor "Live" in de zijbalk en het season-blok bij de quests (ook met een oudere server)
 }
 
 /* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
    Kaart laat je later je locatie met vrienden delen. In deze stap staat alleen de basis: de schakelaar (Admin -> Kaart, zoals bij Sparks), het uitlegscherm met toestemming en het wissen van je gegevens.
-   De schakelaar is config/map { modOnly }: standaard true = alleen moderators zien het tabblad; false = iedereen. Staat Kaart voor iemand uit, dan doet ook de server niets voor die persoon.
+   pb183: Kaart staat altijd aan voor iedereen; de oude schakelaar config/map { modOnly } (van vóór de release) telt niet meer, ook niet op de server.
    Alle locatiegegevens staan in collecties die voor de API dicht zijn (locSettings, locPositions, locShares); de app praat alleen met POST /api/map-me (jouw status, toestemming, stoppen). Alleen PocketBase. */
 const MAP = { modOnly: true, subs: new Set(), st: null, busy: false, err: '', geo: false, geoErr: '', tick: 0, ov: null, ovErr: '', ovBusy: false, sel: '', fitted: false, gm: null, allowBusy: {}, focus: '', panel: null, audBusy: false, edit: null, focusFk: '', pausing: false, stopGen: 0, plEdit: null, plBusy: false, plGeo: false, plErr: '', pick: false, wBusy: false, wFriend: '', wPlace: '' };
-const mapVisible = () => !!S.me && BACKEND === 'pocketbase' && (isMod() || MAP.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const mapVisible = () => !!S.me && BACKEND === 'pocketbase';   // v2.2.1 pb183: Kaart staat altijd aan voor iedereen (de schakelaar "alleen moderators" is weg)
 const MAP_SECS = [
   { id: 'map', title: 'Kaart', d: 'Je locatie delen met vrienden', ic: I.pin, sub: 'Deel je locatie alleen met vrienden die jij kiest. Je bepaalt zelf wie, en je kunt altijd stoppen.' },
   { id: 'privacy', title: 'Privacy', d: 'Wat wordt bewaard en alles wissen', ic: I.lock, sub: 'Locatie is gevoelige informatie. Hier zie je wat Infinitum bewaart en wis je het met één klik.' }
@@ -8126,35 +9192,9 @@ function renderMap() {
   }, 30000);
 }
 
-// Admin -> Kaart: dezelfde schakelaar als bij Sparks, maar dan voor Kaart (config/map); uitzetten wist ook de posities van gewone gebruikers
+// Admin -> Kaart zonder PocketBase (pb183: de schakelaar "Kaart tonen aan iedereen" is weg; Kaart staat altijd aan voor iedereen)
 function buildMapSwitch() {
-  const box = h('div', { class: 'panel' });
-  let saving = false;
-  const paint = () => {
-    if (BACKEND !== 'pocketbase') { box.replaceChildren(h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' })); return; }
-    const everyone = MAP.modOnly === false;
-    const cb = h('input', { type: 'checkbox' });
-    cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint();
-    });
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Kaart is nog in aanbouw. Standaard zien alleen moderators het tabblad. Staat het uit, dan werkt het ook niet aan de serverkant: er wordt dan geen locatie gedeeld, ontvangen of bewaard. Zet je het uit nadat het aan stond, dan worden alle posities van gewone gebruikers meteen gewist.' }),
-      h('label', { class: 'up-check rs-opt' }, cb,
-        h('span', { class: 'item-text' },
-          h('b', { text: 'Kaart tonen aan iedereen' }),
-          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad.' }))));
-  };
-  MAP.subs.add(paint);
-  paint();
-  return box;
+  return h('div', { class: 'panel' }, h('p', { class: 'hint', text: 'Kaart werkt alleen met PocketBase.' }));
 }
 
 /* Stap 10: Admin -> Kaart. Naast de schakelaar: limieten (bewaartijd en minimale verversing), gebruiksinzicht (alleen aantallen) en "Wis alle posities".
@@ -8200,24 +9240,11 @@ function buildMapAdmin() {
 
   // 1. status: schakelaar en cijfers
   const paintStatus = () => {
-    const everyone = MAP.modOnly === false, st = MAPA.stats, n = (x) => nlNum(x || 0);
-    const cb = h('input', { type: 'checkbox' }); cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', async () => {
-      if (saving) return;
-      if (!cb.checked && !confirm('Kaart weer uitzetten voor iedereen? Alle posities en deellijsten van gewone gebruikers worden dan gewist.')) { cb.checked = true; return; }
-      saving = true; paint();
-      try {
-        await setDoc(doc(db, 'config', 'map'), { modOnly: !cb.checked, updatedAt: serverTimestamp(), by: S.me.uid });
-        toast(cb.checked ? 'Kaart is nu zichtbaar voor iedereen.' : 'Kaart is nu alleen nog voor moderators. Posities van gewone gebruikers zijn gewist.');
-      } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-      saving = false; paint(); refresh();
-    });
+    const st = MAPA.stats, n = (x) => nlNum(x || 0);
     const tile = (v, t, d, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: v }), h('span', { text: t }), h('small', { text: d }));
     const kids = [
-      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Standaard alleen voor moderators.',
-        h('span', { class: 'intro-pill ' + (everyone ? 'on' : 'off'), text: everyone ? 'Voor iedereen' : 'Alleen moderators' })),
-      h('label', { class: 'up-check' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Kaart tonen aan iedereen' }),
-        h('small', { text: everyone ? 'Aan: alle gebruikers zien het Kaart-tabblad.' : 'Uit: alleen moderators zien het Kaart-tabblad en kunnen het gebruiken. Zet je het uit nadat het aan stond, dan worden de posities van gewone gebruikers meteen gewist.' })))
+      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Staat aan voor iedereen.',   // pb183: geen schakelaar meer
+        h('span', { class: 'intro-pill on', text: 'Voor iedereen' }))
     ];
     if (st) {
       kids.push(h('div', { class: 'ov-tiles' },
@@ -8342,19 +9369,69 @@ function buildMapAdmin() {
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
    Firestore -> sparks -> <uid> { sparks_balance (geheel getal, nooit onder 0), quests_completed (teller), last_online_at }
    Je maakt je eigen document aan met 0 / 0. Saldo en quests kun je zelf niet wijzigen (firestore.rules), alleen last_online_at. */
-const SPK = { last: 0, modOnly: true, badge: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
+const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, create: true, subs: new Set() };   // badge: Sparks-badge op profielen tonen (stap 16; config/sparks.badge)
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
+const createVisible = () => isMod() || SPK.create !== false;   // pb203: tabblad Maken (moderators altijd)
+const sparkSecs = () => SPARK_SECS.filter(x => x.id !== 'create' || createVisible());
 
 // Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
+/* v2.4.1 pb202: Alles resetten (Sparks-saldo, items, quests en eventueel de season-voortgang van iedereen). Kiezen wat, dan een venster met hoeveel er
+   weggaat en RESET typen. De server doet het in één keer (POST /api/sparks-reset, lib/sparksreset202.js). */
+function sparksResetBox() {
+  const opt = (k, t, d, on) => { const cb = h('input', { type: 'checkbox', 'data-k': k }); cb.checked = on; return h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d }))); };
+  const opts = [
+    opt('sparks', 'Sparks van iedereen naar 0', 'Het saldo gaat naar 0. Dit staat ook in het logboek.', true),
+    opt('items', 'Items: niemand heeft meer iets', 'Alle gekochte en verdiende items gaan uit ieders inventory en worden afgelegd. De items blijven gewoon in de shop.', true),
+    opt('quests', 'Quests voltooid naar 0', 'Iedereen begint weer bij 0: ook de voortgang van quests die nog bezig zijn begint opnieuw.', true),
+    opt('seasons', 'Season-voortgang', 'XP en opgehaalde beloningen in de seasons. Season-badges blijven.', false)];
+  const pick = () => Object.fromEntries(opts.map(l => { const cb = l.querySelector('input'); return [cb.dataset.k, cb.checked]; }));
+  const go = h('button', { class: 'glow danger sm', type: 'button', text: 'Resetten…', onclick: async () => {
+    const o = pick();
+    if (!Object.values(o).some(Boolean)) { toast('Kies wat je wilt resetten.'); return; }
+    go.disabled = true;
+    let c; try { c = await pbCall('/api/sparks-reset', { action: 'count' }); } catch (e) { toast(e?.status === 404 ? 'De server kent dit nog niet: zet eerst de server-update pb202 op PocketBase.' : (e?.message || 'Laden mislukt.')); go.disabled = false; return; }
+    go.disabled = false;
+    const lines = [o.sparks && `${nlNum(c.sparks)} ${c.sparks === 1 ? 'persoon' : 'mensen'} met samen ✦ ${nlNum(c.total)} Sparks gaan naar 0`,
+      o.items && `${nlNum(c.items)} ${c.items === 1 ? 'item' : 'items'} gaan uit de inventory`,
+      o.quests && `${nlNum(c.quests)} voltooide ${c.quests === 1 ? 'quest gaat' : 'quests gaan'} weg`,
+      o.seasons && `${nlNum(c.seasons)} season-${c.seasons === 1 ? 'voortgang gaat' : 'voortgangen gaan'} weg`].filter(Boolean);
+    const inp = h('input', { class: 'inp', placeholder: 'Typ RESET', autocomplete: 'off', 'aria-label': 'Typ RESET om te bevestigen' });
+    const yes = h('button', { class: 'glow danger', type: 'button', text: 'Alles resetten', disabled: true, onclick: async () => {
+      yes.disabled = true;
+      try {
+        const r = await pbCall('/api/sparks-reset', { action: 'reset', ...o, confirm: 'RESET' });
+        closeDialog(); QST.data = null; SHOP.data = null; SSN.data = null; LB.data = null;
+        toast('Gereset: ' + [o.sparks && '✦ ' + nlNum(r.done.total) + ' Sparks weg', o.items && nlNum(r.done.items) + ' items', o.quests && nlNum(r.done.quests) + ' quests', o.seasons && nlNum(r.done.seasons) + ' season-voortgangen'].filter(Boolean).join(', ') + '.');
+      } catch (e) { toast(e?.message || 'Resetten mislukt.'); yes.disabled = inp.value.trim() !== 'RESET'; }
+    } });
+    inp.addEventListener('input', () => { yes.disabled = inp.value.trim() !== 'RESET'; });
+    openDialog(h('h3', { text: 'Weet je het zeker?' }),
+      h('p', { class: 'cl-d', text: 'Dit geldt voor iedereen en kan niet ongedaan worden gemaakt:' }),
+      h('ul', { class: 'rs-list' }, ...lines.map(t => h('li', { text: t }))),
+      spaField('Typ RESET om te bevestigen', inp),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), yes));
+    setTimeout(() => inp.focus(), 50);
+  } });
+  return h('div', { class: 'panel spa-reset' },
+    h('b', { text: 'Alles resetten' }),
+    h('small', { class: 'hint', text: 'Voor een nieuwe start: kies wat er voor iedereen terug naar 0 gaat. Je ziet eerst hoeveel er weggaat en moet het bevestigen.' }),
+    ...opts, h('div', { class: 'spa-acts' }, go));
+}
 function buildSparksAdmin() {
   const box = h('div', { class: 'spa-gen' });
+  const resetBox = spaPb() ? sparksResetBox() : null;   // pb202: één keer bouwen, zodat de vinkjes blijven staan
   let saving = false;
   // config/sparks wordt in zijn geheel geschreven: beide schakelaars gaan altijd samen mee
   const save = async (patch, msg) => {
     if (saving) return;
     saving = true; paint();
     try {
-      await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
+      if ('seasonBadges' in patch || 'create' in patch) {   // pb191: rechtstreeks naar de server (die bewaart de andere schakelaars zoals ze waren)
+        const r = await pbCall('/api/sparks-config', patch);
+        if ('seasonBadges' in patch) SPK.seasonBadges = r?.data ? r.data.seasonBadges !== false : patch.seasonBadges;
+        if ('create' in patch) SPK.create = r?.data ? r.data.create !== false : patch.create;   // pb203
+        SPK.subs.forEach(f => f());
+      } else await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
       toast(msg);
     } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
     saving = false; paint();
@@ -8367,6 +9444,12 @@ function buildSparksAdmin() {
     const cb2 = h('input', { type: 'checkbox' });   // Sparks stap 16
     cb2.checked = badge; cb2.disabled = saving;
     cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
+    const cb3 = h('input', { type: 'checkbox' });   // pb191
+    cb3.checked = SPK.seasonBadges !== false; cb3.disabled = saving;
+    const cb4 = h('input', { type: 'checkbox' });   // pb203
+    cb4.checked = SPK.create !== false; cb4.disabled = saving;
+    cb4.addEventListener('change', () => save({ create: cb4.checked }, cb4.checked ? 'Iedereen ziet het tabblad Maken weer.' : 'Het tabblad Maken is nu alleen nog zichtbaar voor moderators.'));
+    cb3.addEventListener('change', () => save({ seasonBadges: cb3.checked }, cb3.checked ? 'Season-badges staan weer op profielen.' : 'Season-badges zijn nu bij iedereen verborgen.'));
     box.replaceChildren(
       h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
       h('label', { class: 'tog' },
@@ -8376,7 +9459,15 @@ function buildSparksAdmin() {
       h('label', { class: 'tog' },
         h('span', { class: 'tog-text' },
           h('b', { text: 'Sparks-badge op profielen tonen' }),
-          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')));
+          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')),
+      spaPb() ? h('label', { class: 'tog' },
+        h('span', { class: 'tog-text' },
+          h('b', { text: 'Maken tonen aan iedereen' }),
+          h('small', { text: SPK.create !== false ? 'Aan: iedereen die Sparks ziet, ziet ook het tabblad Maken.' : 'Uit: alleen moderators zien het tabblad Maken. De rest van Sparks blijft gewoon zichtbaar.' })), cb4, h('i')) : '',
+      h('label', { class: 'tog' },
+        h('span', { class: 'tog-text' },
+          h('b', { text: 'Season-badges op profielen tonen' }),
+          h('small', { text: SPK.seasonBadges !== false ? 'Aan: wie een season-badge haalde, ziet die op zijn profiel (tenzij hij hem zelf verbergt).' : 'Uit: season-badges staan bij niemand op het profiel; iedereen houdt ze wel en ze komen terug als je dit weer aanzet.' })), cb3, h('i')), resetBox || '');
   };
   SPK.subs.add(paint);
   paint();
@@ -8393,8 +9484,13 @@ const QST_TYPES = {
   call_time: { label: 'Bellen', unit: 'min bellen' }, streak: { label: 'Streak', unit: 'dagen streak' }, music_time: { label: 'Muziek', unit: 'min muziek' },
   new_artists: { label: 'Artiesten', unit: 'nieuwe artiesten' }, tracks_listened: { label: 'Nummers', unit: 'nummers' }, invites: { label: 'Uitnodigen', unit: 'uitnodigingen' },
   // Kaart stap 12: de server telt alleen hoe vaak, niet waar
-  place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' }
+  place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' },
+  // pb208: chatten (DM's en servers); bij een emoji- of teken-quest staat de emoji of het teken in q.param
+  messages_sent: { label: 'Berichten', unit: 'berichten' }, streakrs_sent: { label: 'Streakrs', unit: 'Streakrs' }, reactions: { label: 'Reacties', unit: 'reacties' },
+  reaction_emoji: { label: 'Emoji-reactie', unit: 'reacties met', param: 'Emoji' }, msg_char: { label: 'Berichten met teken', unit: 'berichten met', param: 'Teken' }
 };
+// pb208: de eenheid achter het getal, met de emoji of het teken erbij ("reacties met 🔥", "berichten met “!”")
+const qstUnit = (q) => { const t = QST_TYPES[q.type]; if (!t) return ''; if (!t.param) return t.unit; return t.unit + ' ' + (q.type === 'msg_char' ? '“' + (q.param || '?') + '”' : (q.param || '?')); };
 const nlNum = (n) => Number(n).toLocaleString('nl-NL');
 
 /* Sparks stap 6: je persoonlijke uitnodigingslink (adres van de app + ?uitnodiging=<jouw gebruikers-id>) met een kopieerknop en het aantal vrienden dat je uitnodigde.
@@ -8426,6 +9522,19 @@ function buildInviteBox() {
   return { el, update };
 }
 
+// pb185: events en maandquests. "nog 3 dagen", "nog 5 uur", "nog 12 min"
+const qstLeft = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); if (m < 60) return m + ' min'; const hr = Math.round(m / 60); if (hr < 48) return hr + ' uur'; const dg = Math.round(hr / 24); return dg + (dg === 1 ? ' dag' : ' dagen'); };
+const QST_BONUS = { double_sparks: 'Dubbele Sparks voor quests en uitnodigingen', extra_quests: 'Extra quests, alleen zolang het event loopt' };
+function qstEvent(v, now) {
+  const live = v.live || v.start <= now;
+  return h('div', { class: 'panel qst-ev' + (live ? ' live' : '') },
+    h('span', { class: 'qst-ev-ic', html: v.bonus === 'double_sparks' ? I.diamond : I.calendar }),
+    h('div', { class: 'qst-ev-main' },
+      h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag' + (live ? ' on' : ''), text: live ? 'Event loopt nu' : 'Binnenkort' }), h('small', { class: 'qst-ev-when', text: live ? 'nog ' + qstLeft(v.end - now) : 'begint over ' + qstLeft(v.start - now) })),
+      h('b', { class: 'qst-t', text: v.name }),
+      h('p', { class: 'cl-d', text: v.bonus === 'double_sparks' ? (live ? 'Alles wat je nu haalt, levert 2x zoveel Sparks op: quests én uitgenodigde vrienden.' : 'Tijdens dit event krijg je 2x zoveel Sparks voor quests en uitgenodigde vrienden.') : (live ? 'Er staan extra quests klaar. Haal ze voordat het event voorbij is.' : 'Tijdens dit event komen er extra quests bij.') })));
+}
+
 function buildQuests() {
   const box = h('div', { class: 'qst' });
   const inv = S.me ? buildInviteBox() : null;
@@ -8433,19 +9542,23 @@ function buildQuests() {
     const d = QST.data;
     if (BACKEND !== 'pocketbase') return box.replaceChildren(h('p', { class: 'hint', text: 'Quests werken alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: QST.err || 'Quests laden…' }));
-    const todo = d.quests.filter(q => !q.done), fin = d.quests.filter(q => q.done);
+    const now = Date.now() + ((d.now || 0) && QST.at ? d.now - QST.at : 0);   // klokverschil met de server
+    const evs = Array.isArray(d.events) ? d.events : [], evName = (id) => (evs.find(v => v.id === id) || {}).name || 'Event';
+    const evQ = d.quests.filter(q => q.event && !q.done), todo = d.quests.filter(q => !q.done && !q.event), fin = d.quests.filter(q => q.done);
     const card = (q) => {
       const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
       const pct = q.done ? 100 : Math.min(100, Math.floor(q.progress / q.target * 100));
       return h('div', { class: 'panel qst-card' + (q.done ? ' done' : '') },
         h('div', { class: 'qst-top' },
           h('span', { class: 'qst-tag', text: t.label }),
-          h('span', { class: 'qst-rw', title: 'Beloning', text: '✦ ' + nlNum(q.reward) + (q.reward === 1 ? ' Spark' : ' Sparks') })),
+          h('span', { class: 'qst-rw' + (q.baseReward ? ' x2' : ''), title: q.baseReward ? 'Dubbel door het event (normaal ' + nlNum(q.baseReward) + ')' : 'Beloning' },
+            q.baseReward ? h('s', { text: nlNum(q.baseReward) }) : null, '✦ ' + nlNum(q.reward) + (q.reward === 1 ? ' Spark' : ' Sparks'))),
         h('b', { class: 'qst-t', text: q.title }),
+        !q.done && q.ends ? h('small', { class: 'qst-when', text: (q.event ? 'Event · ' : q.season ? 'Season · ' : q.monthly ? 'Deze maand · ' : 'Alleen deze maand · ') + 'nog ' + qstLeft(q.ends - now) }) : null,
         q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
         h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(q.target), 'aria-valuenow': String(q.done ? q.target : q.progress) }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'qst-foot' },
-          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + t.unit }),
+          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + qstUnit(q) }),
           q.done ? h('span', { class: 'qst-ok', html: I.check + '<span>Voltooid</span>' }) : h('small', { text: pct + '%' })));
     };
     box.replaceChildren(...[
@@ -8453,8 +9566,14 @@ function buildQuests() {
         h('span', {}, h('b', { text: '✦ ' + nlNum(d.balance) }), ' Sparks'),
         Number.isFinite(d.streak) ? h('span', { class: 'qst-streak' }, h('b', { text: nlNum(d.streak) }), d.streak === 1 ? ' dag streak' : ' dagen streak') : null,
         h('span', {}, h('b', { text: nlNum(d.quests_completed) }), d.quests_completed === 1 ? ' quest voltooid' : ' quests voltooid')),
+      (() => { const sn = ssnNow(); return sn ? qstSeason(sn, now) : null; })(),   // pb192
+      ...evs.map(v => qstEvent(v, now)),
       inv ? (inv.update(d), inv.el) : null,
       !d.quests.length ? h('p', { class: 'hint', text: 'Er zijn nu geen quests. Kom later nog eens kijken.' }) : null,
+      d.next && d.next.at > now ? h('p', { class: 'hint qst-next', text: '✦ Over ' + qstLeft(d.next.at - now) + ' ' + (d.next.n === 1 ? 'komt er een nieuwe quest' : 'komen er ' + d.next.n + ' nieuwe quests') + ' bij (' + new Date(d.next.at).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + ').' }) : null,   // pb189: het maandpakket komt per week
+      evQ.length ? h('h3', { class: 'qst-h', text: 'Event-quests' + (new Set(evQ.map(q => q.event)).size === 1 ? ': ' + evName(evQ[0].event) : '') }) : null,
+      evQ.length ? h('div', { class: 'qst-list' }, ...evQ.map(card)) : null,
+      evQ.length && todo.length ? h('h3', { class: 'qst-h', text: 'Quests' }) : null,
       todo.length ? h('div', { class: 'qst-list' }, ...todo.map(card)) : null,
       fin.length ? h('h3', { class: 'qst-h', text: 'Voltooid' }) : null,
       fin.length ? h('div', { class: 'qst-list' }, ...fin.map(card)) : null].filter(Boolean));   // (replaceChildren zet null om in de tekst "null")
@@ -8477,6 +9596,7 @@ async function questsSync() {
   } catch (e) { if (!QST.data) QST.err = e?.message || 'Quests laden mislukt.'; }
   QST.busy = false;
   if (questsOpen()) QST.paint?.();
+  if (S.tab === 'sparks') renderSidebar();   // pb192: "Live" bij Seasons
 }
 const SPK_EVERY = 10 * 60000;   // last_online_at hooguit elke 10 min bijwerken
 const sparksBalance = (d) => Math.max(0, Math.floor(Number(d?.sparks_balance) || 0));   // nooit onder 0
@@ -8525,10 +9645,26 @@ function callQuestStart() {
    dus alleen in PocketBase-modus. Elk antwoord van de server is de volledige lijst { quests, events }; het scherm tekent zich daaruit opnieuw.
    Events bestaan alleen als je ze hier maakt (er zit er niets standaard in). Een event heeft een naam, start, einde en een bonus: dubbele Sparks of eigen extra quests.
    Extra quests horen bij één event en staan in dat event; de gewone lijst bij Sparks > Quests toont alleen quests zonder event. */
-const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null };
+const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null, pEdit: null, qView: 'all', qMonth: '', newMonth: '' };
 // v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
 const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
-const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal' };
+const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal',
+  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal' };   // pb208
+/* pb208: het veld voor de emoji (reaction_emoji) of het teken (msg_char); alleen zichtbaar bij die twee typen. Geeft { el, get, sync }. */
+function spaParamField(type, value) {
+  const inp = h('input', { class: 'inp', maxlength: 16, autocomplete: 'off', 'aria-label': 'Emoji of teken' }); inp.value = value || '';
+  const lbl = h('small'), hint = h('small', { class: 'hint' });
+  const el = h('label', { class: 'intro-lbl spa-param' }, lbl, inp, hint);
+  const sync = () => {
+    const t = QST_TYPES[type.value] || {};
+    el.hidden = !t.param;
+    lbl.textContent = t.param || '';
+    inp.placeholder = type.value === 'reaction_emoji' ? 'Bijv. 🔥' : 'Bijv. ! of ?';
+    hint.textContent = type.value === 'reaction_emoji' ? 'Eén emoji. Alleen reacties met deze emoji tellen.' : 'Een teken of stukje tekst (1 tot 10 tekens). Berichten waar dit in staat tellen; hoofdletters maken niet uit.';
+  };
+  type.addEventListener('change', sync); sync();
+  return { el, get: () => (QST_TYPES[type.value] || {}).param ? inp.value.trim() : '', check: () => { const t = QST_TYPES[type.value] || {}; if (t.param && !inp.value.trim()) { toast(type.value === 'reaction_emoji' ? 'Kies een emoji.' : 'Vul een teken in, bijv. ! of ?'); return false; } return true; } };
+}
 const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
 const spaLocal = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
@@ -8555,6 +9691,37 @@ async function spaSave(body, msg, after) {
 }
 const spaField = (label, input) => h('label', { class: 'intro-lbl' }, h('small', { text: label }), input);
 const spaNote = (err) => h('p', { class: 'hint', text: spaPb() ? (err || 'Laden…') : 'Dit werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' });
+// pb185: maanden ("JJJJ-MM"), een eigen bevestigingsvenster (confirm() werkt niet overal) en wanneer een quest meedoet
+const spaMonthName = (m) => { const [y, mo] = String(m).split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); };
+const spaMonthAdd = (m, n) => { const [y, mo] = String(m).split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const spaThisMonth = () => SPA.data?.month || new Date().toISOString().slice(0, 7);
+// pb189: weken in de maand (week 1 vanaf de 1e, 2 vanaf de 8e, 3 vanaf de 15e, 4 vanaf de 22e); 0 = de hele maand
+const SPA_WEEK_DAY = [1, 1, 8, 15, 22];
+const spaWeekName = (w) => w ? 'Week ' + w + ' (vanaf de ' + SPA_WEEK_DAY[w] + 'e)' : 'Hele maand';
+const spaWhenQ = (q) => { if (q.season) return 'Season-quest: ' + ((SSA.data?.seasons || []).find(x => x.id === q.season)?.name || 'alleen tijdens de season'); const b = q.event ? '' : q.monthly ? (q.month ? 'Elke maand vanaf ' + spaMonthName(q.month) : 'Elke maand opnieuw') : q.month ? 'Alleen ' + spaMonthName(q.month) : ''; return b && q.week ? b + ' · ' + spaWeekName(q.week).toLowerCase() : b; };
+const spaInMonth = (q, m) => !q.event && (q.monthly ? (!q.month || q.month <= m) : q.month === m);
+// pb186: één knop met drie puntjes in plaats van een rij knoppen op een kaartje
+const cardMenu = (label, items) => h('button', { class: 'icon-btn card-more', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + label,
+  onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openCtx(r.right - 210 * ZM.z, r.bottom + 6, items.filter(Boolean)); } });
+function spaConfirm(title, text, yes, onYes) {
+  openDialog(h('h3', { text: title }), h('p', { class: 'cl-d', text }),
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
+      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); onYes(); }, text: yes })));
+}
+// maand + elke maand: dezelfde twee velden in het questformulier, het presetvenster en de maandplanner
+function spaWhenFields(month, monthly, week) {
+  const m = h('input', { class: 'inp', type: 'month', 'aria-label': 'Maand (leeg = altijd)' }); m.value = month || '';
+  const ev = h('input', { type: 'checkbox' }); ev.checked = !!monthly;
+  const wk = h('select', { class: 'inp', 'aria-label': 'Week' }, ...[0, 1, 2, 3, 4].map(w => h('option', { value: String(w), text: spaWeekName(w) }))); wk.value = String(week || 0);   // pb189
+  const sync = () => { wk.disabled = !ev.checked && !/^\d{4}-\d{2}$/.test(m.value); };
+  m.addEventListener('input', sync); ev.addEventListener('change', sync); sync();
+  const el = h('div', { class: 'spa-when' },
+    h('div', { class: 'spa-row' }, spaField('Maand (leeg = altijd)', m), spaField('Komt erbij in', wk)),
+    h('label', { class: 'up-check rs-opt' }, ev, h('span', { class: 'item-text' }, h('b', { text: 'Elke maand opnieuw' }), h('small', { text: 'Iedereen kan hem elke maand weer halen. Met een maand erbij: vanaf die maand.' }))),
+    h('small', { class: 'hint', text: 'Met een week komt de quest pas vanaf die week in de maand erbij en loopt hij tot het eind van de maand. Alleen met een maand of elke maand.' }));
+  return { el, get: () => { const month = /^\d{4}-\d{2}$/.test(m.value) ? m.value : '', monthly = ev.checked; return { month, monthly, week: month || monthly ? Number(wk.value) : 0 }; } };
+}
 
 // formulier voor een nieuwe (q = null) of bestaande quest; evId = het event waar een nieuwe extra quest bij hoort ('' = gewone quest)
 function spaQuestForm(q, evId) {
@@ -8566,42 +9733,128 @@ function spaQuestForm(q, evId) {
   const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = q ? String(q.reward) : '';
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
   type.addEventListener('change', onType); onType();
-  const on = h('input', { type: 'checkbox' }); on.checked = !!q?.active;
+  const prm = spaParamField(type, q?.param);   // pb208
+  const on = h('input', { type: 'checkbox' }); on.checked = q ? !!q.active : !!SPA.newMonth;
+  const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly, q ? q.week : SPA.newWeek);   // pb185 (extra quests van een event lopen met het event mee)
   const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.paint?.(); } });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.paint?.(); } });
   go.onclick = async () => {
     const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
     if (!t) { toast('Geef de quest een titel.'); return; }
     if (target.value === '' || !Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+    if (!prm.check()) return;
     go.disabled = cancel.disabled = true;
-    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined) },
-      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; });
+    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
+      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; });
     if (!ok) go.disabled = cancel.disabled = false;
   };
   return h('div', { class: 'panel spa-form' },
     spaField('Titel', title), spaField('Omschrijving', desc),
     h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    prm.el,
+    when?.el,
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Aan' }), h('small', { text: 'Uit: de quest bestaat wel, maar niemand ziet hem.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
 }
 
+// pb189: kiezen in welke week van de maand een quest erbij komt
+function spaWeekPick(q) {
+  openDialog(h('h3', { text: '“' + q.title + '” verplaatsen' }),
+    h('p', { class: 'cl-d', text: 'In welke week van de maand komt deze quest erbij? Hij loopt daarna tot het eind van de maand.' + (q.type === 'streak' && q.target > 7 ? ' Let op: een streak van ' + q.target + ' dagen is in een latere week misschien niet meer te halen.' : '') }),
+    h('div', { class: 'spa-weeks' }, ...[0, 1, 2, 3, 4].map(w => h('button', { class: (w === (q.week || 0) ? 'glow' : 'ghost') + ' sm', type: 'button', text: spaWeekName(w),
+      onclick: async () => { closeDialog(); if (w !== (q.week || 0)) await spaSave({ action: 'quest-week', id: q.id, week: w }, 'Staat nu in: ' + spaWeekName(w).toLowerCase() + '.'); } }))),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+}
 function spaQuestCard(q) {
   if (SPA.edit === q.id) return spaQuestForm(q, q.event);
   const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
-  const tog = h('button', { class: 'ghost sm', type: 'button', text: q.active ? 'Zet uit' : 'Zet aan',
-    onclick: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') });
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.edit = q.id; SPA.paint?.(); } });
-  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => {
-    if (!confirm(`Quest “${q.title}” verwijderen? Al verdiende Sparks blijven bij de gebruikers staan.`)) return;
-    spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.');
-  } });
+  const menu = cardMenu(q.title, [
+    { icon: q.active ? I.x : I.check, label: q.active ? 'Zet uit' : 'Zet aan', run: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') },
+    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.edit = q.id; SPA.paint?.(); } },
+    !q.event && (q.month || q.monthly) ? { icon: I.calendar, label: 'Andere week', run: () => spaWeekPick(q) } : null,   // pb189
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Quest verwijderen?', `“${q.title}” gaat weg. Al verdiende Sparks blijven bij de gebruikers staan.`, 'Verwijderen', () => spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.')) }]);
+  const when = spaWhenQ(q);
   return h('div', { class: 'panel spa-card' + (q.active ? '' : ' off') },
-    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' }), menu)),
     h('b', { class: 'qst-t', text: q.title }),
+    when ? h('small', { class: 'qst-when', text: when }) : null,
     q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })),
-    h('div', { class: 'cl-act' }, tog, edit, del));
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + qstUnit(q) }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })));
+}
+
+/* pb185: kant-en-klare quests (op de server, collectie questPresets): gebruiken (altijd, in een maand of elke maand), bewerken, verwijderen, nieuwe maken */
+function spaPresetForm(p) {
+  const title = h('input', { class: 'inp', maxlength: 60, autocomplete: 'off', 'aria-label': 'Titel' }); title.value = p?.title || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = p?.description || '';
+  const type = h('select', { class: 'inp', 'aria-label': 'Type' }, ...Object.keys(QST_TYPES).map(k => h('option', { value: k, text: QST_TYPES[k].label }))); type.value = p?.type || 'call_time';
+  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = p ? String(p.target) : '';
+  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = p ? String(p.reward) : '';
+  const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; }; type.addEventListener('change', onType); onType();
+  const prm = spaParamField(type, p?.param);   // pb208
+  const mon = h('input', { type: 'checkbox' }); mon.checked = !!p?.monthly;
+  const go = h('button', { class: 'glow sm', type: 'button', text: p ? 'Opslaan' : 'Toevoegen' });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.pEdit = null; SPA.paint?.(); } });
+  go.onclick = async () => {
+    const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
+    if (!t) { toast('Geef de quest een titel.'); return; }
+    if (!Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
+    if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+    if (!prm.check()) return;
+    go.disabled = true;
+    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, monthly: mon.checked }, p ? 'Opgeslagen.' : 'Kant-en-klare quest toegevoegd.', () => { SPA.pEdit = null; })) go.disabled = false;
+  };
+  return h('div', { class: 'panel spa-form' }, spaField('Titel', title), spaField('Omschrijving', desc),
+    h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    prm.el,
+    h('label', { class: 'up-check rs-opt' }, mon, h('span', { class: 'item-text' }, h('b', { text: 'Hoort bij het maandpakket' }), h('small', { text: 'Gaat mee met “Maandpakket inplannen” en komt dan elke maand terug.' }))),
+    h('div', { class: 'intro-acts' }, go, cancel));
+}
+/* pb186: hoe de Sparks rondgaan. Het maandpakket (presets met "maandpakket") komt elke maand terug; zo verdient iemand die gewoon actief is
+   genoeg om Plus te betalen of items te kopen. Plus 600 en Prime 1500 per maand zijn de standaardprijzen (Admin -> Sparks > Plus & Prime). */
+function spaEconomy(presets, quests) {
+  const pack = presets.filter(p => p.monthly), sum = pack.reduce((a, p) => a + p.reward, 0);
+  const live = quests.filter(q => q.monthly && q.active && !q.event).reduce((a, q) => a + q.reward, 0);
+  const row = (a, b) => h('div', { class: 'spa-eco-r' }, h('span', { text: a }), h('b', { text: b }));
+  return h('div', { class: 'panel spa-eco' },
+    h('b', { class: 'qst-t', text: 'Hoe de Sparks rondgaan' }),
+    h('p', { class: 'cl-d', text: 'Het maandpakket komt elke maand terug. Wie gewoon actief is, haalt zo genoeg om Plus te betalen of items te kopen; wie (bijna) alles haalt, kan Prime betalen. Voor de duurste items moet je sparen.' }),
+    h('div', { class: 'spa-eco-g' },
+      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Verdienen per maand' }),
+        row('Af en toe (makkelijke quests)', '≈ ✦ 240'), row('Gewoon actief (+ normale quests)', '≈ ✦ 640'), row('Fanatiek (alles)', '≈ ✦ ' + nlNum(sum || 1200)),
+        row('Uitgenodigde vriend', 'per vriend (Uitnodigen)'), row('Event met dubbele Sparks', '2x zoveel')),
+      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Uitgeven (standaardprijzen)' }),
+        row('Infinitum+ per maand', '✦ 600 (jaar: ~432/mnd)'), row('Prime per maand', '✦ 1.000 (jaar: ~720/mnd)'),
+        row('Common / Uncommon', '✦ 25–80 · een paar dagen'), row('Rare / Epic', '✦ 120–250 · 1–2 weken'), row('Mythic / Legendary', '✦ 450–800 · 1 maand'), row('Sparkling', '✦ 1.500 · 2–3 maanden'))),
+    h('p', { class: 'hint', text: 'Maandpakket: ' + pack.length + ' quests, samen ✦ ' + nlNum(sum) + ' per maand. Nu aan als maandquest: ✦ ' + nlNum(live) + '. Tip: zet de streak-hersteller (Shop) op ongeveer ✦ 150–200, dan kan ook iemand die af en toe online is er een kopen.' }));
+}
+// venster: een kant-en-klare quest inplannen (month = de maand die al gekozen is in de maandplanner)
+function spaPresetUse(p, month) {
+  const w = spaWhenFields(month || '', !month && !!p.monthly);   // pb186: presets uit het maandpakket staan standaard op elke maand
+  const go = h('button', { class: 'glow', type: 'button', text: 'Inplannen', onclick: async () => {
+    go.disabled = true; const v = w.get();
+    if (await spaSave({ action: 'preset-use', id: p.id, ...v }, v.monthly ? 'Quest komt nu elke maand terug.' : v.month ? 'Quest ingepland in ' + spaMonthName(v.month) + '.' : 'Quest staat nu aan.')) closeDialog(); else go.disabled = false;
+  } });
+  openDialog(h('h3', { text: '“' + p.title + '” inplannen' }),
+    h('p', { class: 'cl-d', text: (p.description ? p.description + ' ' : '') + nlNum(p.target) + ' ' + qstUnit(p) + ' · ' + spaSparks(p.reward) }),
+    w.el, h('p', { class: 'hint', text: 'Laat de maand leeg om hem altijd aan te zetten. De quest komt in je lijst en staat meteen aan.' }),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+function spaPresetCard(p, month) {
+  if (SPA.pEdit === p.id) return spaPresetForm(p);
+  const t = QST_TYPES[p.type] || { label: p.type, unit: '' };
+  return h('div', { class: 'panel spa-card' },
+    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, p.monthly ? h('span', { class: 'lg-chip', title: 'Hoort bij het maandpakket', text: 'Maand' }) : null,
+      month ? null : cardMenu(p.title, [
+        { icon: I.pencil, label: 'Bewerken', run: () => { SPA.pEdit = p.id; SPA.paint?.(); } },
+        { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+          spaConfirm('Kant-en-klare quest verwijderen?', `“${p.title}” gaat uit de lijst. Quests die je er al mee maakte blijven bestaan.`, 'Verwijderen', () => spaSave({ action: 'preset-delete', id: p.id }, 'Verwijderd.')) }]))),
+    h('b', { class: 'qst-t', text: p.title }),
+    p.description ? h('p', { class: 'cl-d', text: p.description }) : null,
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + qstUnit(p) }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
+    h('div', { class: 'cl-act' },
+      h('button', { class: 'glow sm', type: 'button', text: month ? 'In ' + spaMonthName(month).split(' ')[0] : 'Inplannen', onclick: () => spaPresetUse(p, month) })));
 }
 
 function buildSparksQuestsAdmin() {
@@ -8610,11 +9863,47 @@ function buildSparksQuestsAdmin() {
   const paint = () => {
     const d = SPA.data;
     if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
-    const qs = d.quests.filter(q => !q.event);
-    box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'Quests zijn voor iedereen hetzelfde. Een nieuwe quest staat standaard uit: zet hem aan als hij klaar is. Verwijder je een quest, dan blijven al verdiende Sparks bij de gebruikers staan.' }),
-      SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest', onclick: () => { SPA.edit = 'new'; paint(); } })),
-      qs.length ? h('div', { class: 'qst-list' }, ...qs.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen quests.' })].filter(Boolean));
+    const qs = d.quests.filter(q => !q.event), presets = d.presets || [];
+    const view = SPA.qView || 'all', month = SPA.qMonth || spaThisMonth();
+    const seg = h('div', { class: 'mod-seg spa-qseg', role: 'tablist' }, ...[['all', 'Alle quests'], ['plan', 'Maandplanner'], ['presets', 'Kant-en-klaar (' + presets.length + ')']].map(([id, lbl]) =>
+      h('button', { class: 'mod-seg-b' + (view === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(view === id), text: lbl, onclick: () => { SPA.qView = id; SPA.edit = null; SPA.pEdit = null; paint(); } })));
+    let body;
+    if (view === 'plan') {
+      const inM = qs.filter(q => spaInMonth(q, month)), always = qs.filter(q => !q.month && !q.monthly && q.active).length;
+      const nav = h('div', { class: 'spa-month' },
+        h('button', { class: 'ghost sm', type: 'button', text: '‹', 'aria-label': 'Vorige maand', onclick: () => { SPA.qMonth = spaMonthAdd(month, -1); paint(); } }),
+        h('b', { text: spaMonthName(month) + (month === spaThisMonth() ? ' (nu)' : '') }),
+        h('button', { class: 'ghost sm', type: 'button', text: '›', 'aria-label': 'Volgende maand', onclick: () => { SPA.qMonth = spaMonthAdd(month, 1); paint(); } }),
+        month !== spaThisMonth() ? h('button', { class: 'ghost sm', type: 'button', text: 'Deze maand', onclick: () => { SPA.qMonth = ''; paint(); } }) : null);
+      body = [nav,
+        h('p', { class: 'hint', text: 'Quests die in ' + spaMonthName(month) + ' meedoen: die alleen in deze maand staan, en die elke maand terugkomen. Daarnaast ' + (always === 1 ? 'staat er 1 quest' : 'staan er ' + always + ' quests') + ' altijd aan (zie Alle quests).' }),
+        SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' },
+          h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest in ' + spaMonthName(month).split(' ')[0], onclick: () => { SPA.edit = 'new'; SPA.newMonth = month; SPA.newWeek = 0; paint(); } }),
+          qs.some(q => q.monthly) ? h('button', { class: 'ghost sm', type: 'button', text: 'Verdeel over de weken', title: 'Verdeel alle quests die elke maand terugkomen over de 4 weken',
+            onclick: () => spaConfirm('Verdelen over de weken?', 'Alle quests die elke maand terugkomen, worden eerlijk verdeeld over week 1 tot 4 (elke week ongeveer evenveel Sparks). Lange streaks blijven vooraan. Daarna kun je per quest nog een andere week kiezen.', 'Verdelen', () => spaSave({ action: 'spread' }, 'Verdeeld over de weken.')) }) : null),
+        // pb189: per week: wat de hele maand meedoet, en wat er in week 1 tot 4 bijkomt
+        ...(inM.length ? [0, 1, 2, 3, 4].flatMap(w => { const l = inM.filter(q => (q.week || 0) === w); if (!l.length) return [];
+          const sum = l.filter(q => q.active).reduce((a, q) => a + q.reward, 0);
+          return [h('h4', { class: 'qst-h spa-wk-h' }, h('span', { text: spaWeekName(w) }), h('small', { text: (l.length === 1 ? '1 quest' : l.length + ' quests') + ' · ' + spaSparks(sum) })), h('div', { class: 'qst-list' }, ...l.map(spaQuestCard))]; })
+          : [h('p', { class: 'hint', text: 'Er staat nog niets ingepland in deze maand.' })]),
+        presets.length ? h('h4', { class: 'qst-h', text: 'Kant-en-klaar inplannen in ' + spaMonthName(month).split(' ')[0] }) : null,
+        presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, month))) : null];
+    } else if (view === 'presets') {
+      const packN = presets.filter(p => p.monthly && !qs.some(q => q.monthly && q.title === p.title)).length;
+      body = [h('p', { class: 'hint', text: 'Klaar gemaakte quests. Met Inplannen maak je er een echte quest van: altijd, in één maand of elke maand opnieuw. Deze lijst staat op de server; je kunt hem aanpassen.' }),
+        spaEconomy(presets, qs),
+        SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' },
+          h('button', { class: 'glow sm', type: 'button', text: packN ? 'Maandpakket inplannen (' + packN + ')' : 'Maandpakket staat al aan', disabled: !packN, title: 'Zet alle quests van het maandpakket aan; ze komen elke maand terug',
+            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en komen elke maand terug. Ze komen in stukjes: verdeeld over de 4 weken van de maand (de 1e, 8e, 15e en 22e komen er nieuwe bij). In de Maandplanner kun je per quest een andere week kiezen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, '', () => { const d = SPA.data || {}, f = d.failed || [];   // pb188: zeggen wat er wel en niet lukte
+              toast(f.length ? (d.made ? d.made + (d.made === 1 ? ' quest staat' : ' quests staan') + ' aan. ' : '') + 'Niet gelukt: ' + f.join(', ') + '.' : 'Maandpakket staat aan.'); })) }),
+          h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
+        presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, ''))) : h('p', { class: 'hint', text: 'Er zijn geen kant-en-klare quests.' })];
+    } else {
+      body = [h('p', { class: 'hint', text: 'Quests zijn voor iedereen hetzelfde. Een nieuwe quest staat standaard uit: zet hem aan als hij klaar is. Verwijder je een quest, dan blijven al verdiende Sparks bij de gebruikers staan.' }),
+        SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest', onclick: () => { SPA.edit = 'new'; SPA.newMonth = ''; paint(); } })),
+        qs.length ? h('div', { class: 'qst-list' }, ...qs.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen quests.' })];
+    }
+    box.replaceChildren(...[seg, ...body].filter(Boolean));
   };
   spaReg(paint); paint(); spaLoad();
   return box;
@@ -8648,21 +9937,19 @@ function spaEventCard(ev, quests) {
   if (SPA.evEdit === ev.id) return spaEventForm(ev);
   const now = Date.now(), st = now < ev.start ? ['Gepland', 'warn'] : now < ev.end ? ['Bezig', 'ok'] : ['Afgelopen', ''];
   const extra = ev.bonus === 'extra_quests';
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SPA.evEdit = ev.id; SPA.paint?.(); } });
-  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', onclick: () => {
-    if (!confirm(`Event “${ev.name}” verwijderen?` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.')) return;
-    spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.');
-  } });
+  const menu = cardMenu(ev.name, [
+    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.evEdit = ev.id; SPA.paint?.(); } },
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Event verwijderen?', `“${ev.name}” gaat weg.` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.', 'Verwijderen', () => spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.')) }]);
   return h('div', { class: 'panel spa-ev' },
-    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
     h('p', { class: 'cl-d', text: spaWhen(ev.start) + ' tot ' + spaWhen(ev.end) }),
     h('div', {}, h('span', { class: 'qst-tag', text: SPA_BONUS[ev.bonus] || ev.bonus })),
     extra ? h('div', { class: 'spa-evq' },
       h('h4', { class: 'qst-h', text: 'Extra quests' }),
       quests.length ? h('div', { class: 'qst-list' }, ...quests.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Dit event heeft nog geen extra quests.' }),
       SPA.edit === 'new:' + ev.id ? spaQuestForm(null, ev.id)
-        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null,
-    h('div', { class: 'cl-act' }, edit, del));
+        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null);
 }
 
 function buildSparksEventsAdmin() {
@@ -8672,7 +9959,7 @@ function buildSparksEventsAdmin() {
     const d = SPA.data;
     if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
     box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'Een event is tijdelijk: het heeft een start, een einde en een bonus. Events bestaan alleen als je ze hier aanmaakt. Let op: de bonus gaat pas gelden in de volgende stap; tot dan worden events alleen bewaard.' }),
+      h('p', { class: 'hint', text: 'Een event is tijdelijk: het heeft een start, een einde en een bonus. Zolang het loopt, ziet iedereen het bovenaan bij Sparks > Quests (de komende 14 dagen staat het er al als "Binnenkort"). Dubbele Sparks: quests en uitgenodigde vrienden leveren 2x zoveel op. Eigen extra quests: die doen alleen mee zolang het event loopt.' }),
       SPA.evEdit === 'new' ? spaEventForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw event', onclick: () => { SPA.evEdit = 'new'; paint(); } })),
       d.events.length ? h('div', { class: 'spa-evs' }, ...d.events.map(ev => spaEventCard(ev, d.quests.filter(q => q.event === ev.id)))) : h('p', { class: 'hint', text: 'Er zijn nog geen events.' })].filter(Boolean));
   };
@@ -8680,17 +9967,266 @@ function buildSparksEventsAdmin() {
   return box;
 }
 
+/* v2.2.1 pb190: Admin -> Sparks > Seasons. Seasons inplannen (start, einde, XP per niveau, beloningen per niveau in de gratis en de Premium-rij).
+   Bij elke season rekent de server uit of er genoeg quests zijn om de hele pass te halen; zo niet: een waarschuwing en "Automatisch aanvullen"
+   (season-quests uit de kant-en-klare lijst). Alles via POST /api/seasons-admin (lib/seasons190.js). */
+const SSA = { data: null, err: '', busy: false, edit: null, items: null, paints: [] };
+const ssaPaint = () => SSA.paints.forEach(f => f());
+async function ssaLoad() {
+  if (!spaPb()) return;
+  try { SSA.data = await pbCall('/api/seasons-admin', { action: 'list' }); SSA.err = ''; }
+  catch (e) { SSA.err = e?.status === 404 ? 'De server kent seasons nog niet: zet eerst de server-update pb190 op PocketBase.' : (e?.message || 'Laden mislukt.'); }
+  if (!SSA.items) { try { SSA.items = (await pbCall('/api/shop-admin', { action: 'list' }))?.items || []; } catch { SSA.items = []; } }
+  ssaPaint();
+}
+async function ssaAct(body, msg) {
+  if (SSA.busy) return null;
+  SSA.busy = true;
+  try { const r = await pbCall('/api/seasons-admin', body); SSA.data = r; SSA.busy = false; ssaPaint(); if (msg) toast(typeof msg === 'function' ? msg(r) : msg); return r; }
+  catch (e) { SSA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return null; }
+}
+const ssaCheckText = (c) => c.ok ? 'Genoeg quests: er is ' + nlNum(c.max) + ' XP te halen, de hele pass kost ' + nlNum(c.need) + ' XP.'
+  : 'Te weinig quests: er is maar ' + nlNum(c.max) + ' XP te halen, de hele pass kost ' + nlNum(c.need) + ' XP (' + nlNum(c.short) + ' tekort).';
+const ssaFillMsg = (r) => { const f = r.filled || { made: 0, short: 0 }; return (f.made ? f.made + (f.made === 1 ? ' season-quest' : ' season-quests') + ' toegevoegd. ' : 'Geen quests meer om toe te voegen. ') + (f.short ? 'Nog ' + nlNum(f.short) + ' XP tekort: maak de pass korter of voeg zelf quests toe.' : 'Er zijn nu genoeg quests.'); };
+const ssaDefLevels = (n) => Array.from({ length: n }, (x, i) => ({ free: i === n - 1 ? { kind: 'badge' } : { kind: 'sparks', amount: 25 + 5 * i }, premium: (i + 1) % 5 === 0 ? { kind: 'plus', days: 3 } : { kind: 'sparks', amount: 50 + 10 * i } }));
+// één beloning kiezen: soort + bedrag/dagen/item
+function ssaRewardPick(r, label) {
+  const kind = h('select', { class: 'inp', 'aria-label': label + ': soort' }, h('option', { value: '', text: 'Niets' }), ...Object.keys(SSN_KIND).map(k => h('option', { value: k, text: SSN_KIND[k] })));
+  const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': label + ': aantal' });
+  const item = h('select', { class: 'inp', 'aria-label': label + ': item' }, ...(SSA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + (!it.active ? ' (uit de shop)' : it.shopFrom > Date.now() ? ' (shop vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + ')' : '') })));
+  // pb201: wat er met het item in de shop gebeurt (wordt bij opslaan toegepast)
+  const shop = h('select', { class: 'inp', 'aria-label': label + ': shop', title: 'Wat er met dit item in de shop gebeurt' },
+    h('option', { value: '', text: 'Shop: niet aanraken' }), h('option', { value: 'after', text: 'Na de season in de shop' }), h('option', { value: 'excl', text: 'Exclusief (nooit in de shop)' }));
+  kind.value = r?.kind || ''; num.value = r?.amount || r?.days || '';
+  if (r?.kind === 'item') { item.value = r.item; shop.value = r.shop || ''; }
+  const sync = () => { num.hidden = !['sparks', 'plus', 'prime'].includes(kind.value); item.hidden = shop.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
+  kind.addEventListener('change', sync); sync();
+  return { el: h('div', { class: 'ssa-pick' }, kind, num, item, shop), get: () => {
+    const k = kind.value, n = Number(num.value);
+    if (!k) return null;
+    if (k === 'sparks') return { kind: k, amount: n };
+    if (k === 'plus' || k === 'prime') return { kind: k, days: n };
+    if (k === 'item') return shop.value ? { kind: k, item: item.value, shop: shop.value } : { kind: k, item: item.value };
+    return { kind: k };
+  } };
+}
+function ssaForm(s) {
+  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Winterseason', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = s?.name || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 300, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = s?.description || '';
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() + 1);
+  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(s ? s.start : t0.getTime());
+  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(s ? s.end : t0.getTime() + 21 * 864e5);
+  const color = h('input', { class: 'inp ssa-color', type: 'color', 'aria-label': 'Kleur' }); color.value = s?.color || '#a78bfa';
+  const xpl = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'XP per niveau' }); xpl.value = String(s?.xpPerLevel || 100);
+  const count = h('input', { class: 'inp', type: 'number', min: 1, max: 100, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal niveaus' });
+  let levels = s ? s.levels.map(l => ({ ...l })) : ssaDefLevels(10), picks = [];
+  count.value = String(levels.length);
+  const lvBox = h('div', { class: 'ssa-levels' }), res = h('p', { class: 'hint ssa-check' });
+  // pb201: delen met een slot, en na hoeveel dagen de niet-exclusieve items in de shop komen
+  const shopAfter = h('input', { class: 'inp', type: 'number', min: 0, max: 90, step: 1, inputmode: 'numeric', 'aria-label': 'Dagen na de season tot de shop' }); shopAfter.value = String(s?.shopAfter ?? 2);
+  let partRows = [];
+  const ptBox = h('div', { class: 'ssa-parts' });
+  const partRow = (p) => {
+    const nm = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Oud en Nieuw', 'aria-label': 'Naam van het deel' }); nm.value = p?.name || '';
+    const from = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Vanaf niveau' }); from.value = String(p?.from || 1);
+    const opens = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Open vanaf' }); opens.value = p?.opens ? spaLocal(p.opens) : '';
+    const closes = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Sluit op' }); closes.value = p?.closes ? spaLocal(p.closes) : '';
+    const row = { get: () => ({ name: nm.value.trim(), from: Math.floor(Number(from.value) || 0), opens: opens.value ? new Date(opens.value).getTime() : 0, closes: closes.value ? new Date(closes.value).getTime() : 0 }) };
+    row.el = h('div', { class: 'ssa-part' }, spaField('Naam', nm), spaField('Vanaf niveau', from), spaField('Op slot tot (leeg = meteen open)', opens), spaField('Ophalen kan tot (leeg = tot het einde)', closes),
+      h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Deel weghalen', 'aria-label': 'Deel weghalen', onclick: () => { partRows = partRows.filter(x => x !== row); paintParts(); } }));
+    return row;
+  };
+  const paintParts = () => ptBox.replaceChildren(...partRows.map(r => r.el),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Deel toevoegen', onclick: () => { const last = partRows[partRows.length - 1]?.get(); partRows.push(partRow({ from: last ? last.from + 1 : 1 })); paintParts(); } }));
+  partRows = (s?.parts || []).map(partRow); paintParts();
+  const read = () => picks.map(p => ({ free: p.free.get(), premium: p.premium.get() }));
+  const paintLv = () => {
+    picks = levels.map((l, i) => ({ free: ssaRewardPick(l.free, 'Niveau ' + (i + 1) + ' gratis'), premium: ssaRewardPick(l.premium, 'Niveau ' + (i + 1) + ' Premium') }));
+    lvBox.replaceChildren(h('div', { class: 'ssa-lv ssa-lv-h' }, h('span', { text: '#' }), h('small', { text: 'Gratis' }), h('small', { text: 'Premium (Plus/Prime)' })),
+      ...picks.map((p, i) => h('div', { class: 'ssa-lv' }, h('b', { text: String(i + 1) }), p.free.el, p.premium.el)));
+  };
+  count.addEventListener('change', () => {
+    const n = Math.max(1, Math.min(100, Math.floor(Number(count.value) || 1))); count.value = String(n);
+    levels = read(); const def = ssaDefLevels(n);
+    levels = n <= levels.length ? levels.slice(0, n) : levels.concat(def.slice(levels.length));
+    paintLv(); check();
+  });
+  paintLv();
+  const body = () => ({ id: s?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(), xpPerLevel: Number(xpl.value), levels: read(),
+    parts: partRows.map(r => r.get()), shopAfter: Math.floor(Number(shopAfter.value) || 0) });
+  const valid = (b) => {
+    if (!b.name) return 'Geef de season een naam.';
+    if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
+    if (b.end <= b.start) return 'Het einde moet na de start liggen.';
+    if (!Number.isInteger(b.xpPerLevel) || b.xpPerLevel < 1) return 'XP per niveau is een geheel getal vanaf 1.';
+    const bad = b.levels.findIndex(l => [l.free, l.premium].some(r => r && ((r.kind === 'sparks' && !(r.amount >= 1)) || ((r.kind === 'plus' || r.kind === 'prime') && !(r.days >= 1)) || (r.kind === 'item' && !r.item))));
+    if (bad >= 0) return 'Niveau ' + (bad + 1) + ': vul het aantal of het item in.';
+    const pb = b.parts.findIndex((p, i) => !p.name || p.from < 1 || p.from > b.levels.length || (i && p.from <= b.parts[i - 1].from) || (p.opens && p.closes && p.closes <= p.opens));
+    if (pb >= 0) return 'Deel ' + (pb + 1) + ': geef een naam, een niveau dat bestaat (hoger dan het deel ervoor) en laat het na de opening sluiten.';
+    return !(b.shopAfter >= 0 && b.shopAfter <= 90) ? 'Dagen tot de shop: 0 tot 90.' : '';
+  };
+  let lastShort = 0;
+  const showRes = (c) => { lastShort = c.ok ? 0 : c.short; res.className = 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'); res.textContent = (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c); fillBtn.hidden = c.ok; };
+  let ct = 0;
+  const check = () => { clearTimeout(ct); ct = setTimeout(async () => {
+    const b = body(); if (valid(b)) return;
+    try { const r = await pbCall('/api/seasons-admin', { ...b, action: 'check' }); showRes(r.checked); } catch (e) { res.className = 'hint ssa-check warn'; res.textContent = e?.message || 'Controleren lukte niet.'; }
+  }, 400); };
+  [start, end, xpl].forEach(x => x.addEventListener('change', check)); name.addEventListener('input', check);
+  lvBox.addEventListener('change', check);
+  const save = async (fill) => {
+    const b = body(), err = valid(b); if (err) { toast(err); return; }
+    go.disabled = fillBtn.disabled = true;
+    const r = await ssaAct({ ...b, action: 'save', fill: !!fill }, (r) => r.filled ? 'Season opgeslagen. ' + ssaFillMsg(r) : r.checked && !r.checked.ok ? 'Season opgeslagen, maar: ' + ssaCheckText(r.checked) : 'Season opgeslagen.');
+    if (r) { SSA.edit = null; ssaPaint(); } else go.disabled = fillBtn.disabled = false;
+  };
+  const go = h('button', { class: 'glow sm', type: 'button', text: s ? 'Opslaan' : 'Season inplannen', onclick: () => save(false) });
+  const fillBtn = h('button', { class: 'ghost sm', type: 'button', text: 'Opslaan en automatisch aanvullen', hidden: true, title: 'Maakt season-quests uit de kant-en-klare lijst tot er genoeg XP te halen is', onclick: () => save(true) });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SSA.edit = null; ssaPaint(); } });
+  check();
+  return h('div', { class: 'panel spa-form ssa-form' },
+    h('div', { class: 'spa-row' }, spaField('Naam', name), spaField('Kleur', color)), spaField('Omschrijving', desc),
+    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde', end)),
+    h('div', { class: 'spa-row' }, spaField('XP per niveau', xpl), spaField('Aantal niveaus', count)),
+    h('small', { class: 'hint', text: 'XP: elke quest die iemand tijdens de season haalt, geeft evenveel XP als hij Sparks oplevert. Premium-beloningen zijn voor wie Plus of Prime heeft.' }),
+    lvBox, res,
+    h('b', { class: 'ssa-sub', text: 'Delen met een slot' }),
+    h('small', { class: 'hint', text: 'Een deel begint bij een niveau en loopt tot het volgende deel. XP telt altijd door, maar de beloningen van een deel kun je pas ophalen als het open is (en niet meer na de sluitdatum). Geen delen = alles meteen open.' }),
+    ptBox,
+    h('b', { class: 'ssa-sub', text: 'Shop' }),
+    h('div', { class: 'spa-row' }, spaField('Niet-exclusieve items in de shop: dagen na het einde', shopAfter)),
+    h('small', { class: 'hint', text: 'Kies bij elk item in de pass: "Na de season in de shop" (eerst alleen in de pass, daarna te koop), "Exclusief" (nooit in de shop) of "niet aanraken". Dit wordt toegepast als je opslaat.' }),
+    h('div', { class: 'intro-acts' }, go, fillBtn, cancel));
+}
+function ssaCard(s) {
+  if (SSA.edit === s.id) return ssaForm(s);
+  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
+  const c = s.check;
+  const menu = cardMenu(s.name, [
+    { icon: I.eye, label: 'Inhoud bekijken', run: () => ssaView(s) },   // pb210
+    { icon: I.pencil, label: 'Bewerken', run: () => { SSA.edit = s.id; ssaPaint(); } },
+    !c.ok && s.status !== 'ended' ? { icon: I.quests, label: 'Automatisch aanvullen', run: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) } : null,
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Season verwijderen?', `“${s.name}” gaat weg.` + (s.players ? ` ${s.players === 1 ? '1 persoon heeft' : s.players + ' mensen hebben'} al XP: die voortgang gaat ook weg (opgehaalde beloningen blijven).` : '') + ' Season-quests gaan uit.', 'Verwijderen',
+        () => ssaAct({ action: 'delete', id: s.id, force: s.players > 0 }, 'Season verwijderd.')) }]);
+  return h('div', { class: 'panel spa-ev ssa-card', style: s.color ? '--ssn:' + s.color : '' },
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: s.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
+    h('p', { class: 'cl-d', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + s.levels.length + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' + (s.players ? ' · ' + s.players + (s.players === 1 ? ' speler' : ' spelers') : '') }),
+    (s.parts || []).length ? h('p', { class: 'cl-d', text: 'Delen: ' + s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || s.levels.length + 1) - 1;
+      return p.name + ' (niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ', op slot tot ' + spaWhen(p.opens) : '') + (p.closes ? ', ophalen tot ' + spaWhen(p.closes) : '') + ')'; }).join(' · ') }) : null,
+    (() => { const n = s.levels.reduce((a, l) => a + [l.free, l.premium].filter(r => r?.kind === 'item' && r.shop).length, 0);
+      return n ? h('p', { class: 'cl-d', text: 'Shop: niet-exclusieve items ' + (s.shopAfter ? s.shopAfter + (s.shopAfter === 1 ? ' dag' : ' dagen') + ' na het einde' : 'meteen na het einde') + ' in de shop (' + spaWhen(s.end + (s.shopAfter || 0) * 864e5) + ').' }) : null; })(),
+    h('p', { class: 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'), text: (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c) + (c.seasonQuests ? ' (' + c.seasonQuests + ' season-quests)' : '') }),
+    ssaThumbs(s),
+    h('div', { class: 'spa-acts' },
+      h('button', { class: 'ghost sm', type: 'button', html: I.eye + '<span>Inhoud bekijken</span>', onclick: () => ssaView(s) }),   // pb210
+      !c.ok && s.status !== 'ended' ? h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) }) : null));
+}
+/* pb210: wat er in een season zit, al vóór hij begint. Een venster met de pass zoals spelers hem zien (per niveau gratis en Premium, met de delen)
+   en een lijst met alle items. Klik op een item voor het grote voorbeeld en "Preview in de app"; met Terug kom je weer hier. */
+const ssaItem = (r) => r?.kind === 'item' ? (SSA.items || []).find(x => x.id === r.item) || null : null;
+const ssaShopText = (r) => r?.shop === 'excl' ? 'Exclusief' : r?.shop === 'after' ? 'Na de season in de shop' : '';
+// alle items in de pass: [{ it, r, level, row }]
+const ssaItems = (s) => s.levels.flatMap((l, i) => ['free', 'premium'].map(row => ({ r: l[row], level: i + 1, row })).filter(x => x.r?.kind === 'item').map(x => ({ ...x, it: ssaItem(x.r) })));
+// een rijtje knopjes met de items op het kaartje (soort-icoon + naam, in de kleur van de zeldzaamheid)
+function ssaThumbs(s) {
+  const list = ssaItems(s).filter(x => x.it);
+  if (!list.length) return null;
+  const more = list.length - 8;
+  return h('div', { class: 'ssa-thumbs', title: list.map(x => x.it.name).join(', ') },
+    ...list.slice(0, 8).map(x => h('button', { class: 'ssa-thumb rar-' + x.it.rarity, type: 'button', title: x.it.name + ' · ' + rarName(x.it.rarity) + ' · niveau ' + x.level + (x.row === 'premium' ? ' (Premium)' : ''), onclick: () => shpaPreview(x.it, () => ssaView(s, 'items')) },
+      h('span', { class: 'ssa-thumb-ic', html: shopCat(x.it.category).ic }), h('span', { class: 'ssa-thumb-t', text: x.it.name }))),
+    more > 0 ? h('button', { class: 'ssa-thumb more', type: 'button', text: '+' + more + ' meer', 'aria-label': 'Alle items bekijken', onclick: () => ssaView(s, 'items') }) : null);
+}
+function ssaView(s, tab) {
+  tab = tab || 'pass';
+  const back = () => ssaView(s, tab);
+  const items = ssaItems(s), max = s.levels.length, now = Date.now();
+  const sum = (row, k) => s.levels.reduce((n, l) => n + (l[row]?.kind === k ? Number(k === 'sparks' ? l[row].amount : l[row].days) || 0 : 0), 0);
+  const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
+  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
+  const open = (x) => { if (x.it) shpaPreview(x.it, back); else toast('Dit item bestaat niet meer in de shop.'); };
+  const cell = (l, row) => {
+    const r = s.levels[l - 1][row];
+    if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
+    const it = ssaItem(r), lbl = r.kind === 'item' ? (it ? it.name : 'Onbekend item') : ssnReward(r);
+    const shut = ssnShut(s, l, now);
+    return h(r.kind === 'item' ? 'button' : 'div', { class: 'ssn-cell ssa-cell k-' + r.kind + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : '') + (shut ? ' shut' : '') + (it ? ' rar-' + it.rarity : ''),
+      type: r.kind === 'item' ? 'button' : null, title: lbl + (it ? ' · ' + shopCat(it.category).t + ' · klik voor het voorbeeld' : ''),
+      onclick: r.kind === 'item' ? () => open({ it }) : null },
+      l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : r.shop === 'excl' ? h('span', { class: 'ssn-tag excl', text: 'Exclusief' }) : null,
+      it ? shopArt(it) : h('span', { class: 'ssn-ic', html: ssnIcon(r) }),
+      h('b', { class: 'ssn-rw', text: lbl }),
+      it ? h('small', { class: 'ssa-cell-sub', text: rarName(it.rarity) + ' · ' + shopCat(it.category).t }) : null);
+  };
+  const cols = s.levels.map((x, i) => { const pt = ssnPart(s, i + 1), first = pt && pt.from === i + 1, shut = ssnShut(s, i + 1, now);
+    return h('div', { class: 'ssn-col' + (i + 1 === max ? ' last' : '') + (first && i ? ' part-start' : '') },
+      h('div', { class: 'ssn-lvw' }, first ? h('span', { class: 'ssn-part' + (shut ? ' shut' : ''), title: pt.name, html: shut ? I.lock : '' }, pt.name) : null, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')); });
+  const pass = h('div', { class: 'ssn-track ssa-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
+  const list = items.length ? h('div', { class: 'shop-grid ssa-grid' }, ...items.map(x => {
+    const it = x.it, tag = ssaShopText(x.r);
+    return h('button', { class: 'panel shop-card ssa-icard' + (it ? ' rar-' + it.rarity : ' off'), type: 'button', onclick: () => open(x), 'aria-label': (it ? it.name : 'Onbekend item') + ', niveau ' + x.level },
+      it ? shopArt(it) : h('div', { class: 'shop-art' }, h('span', { class: 'shop-art-ic', html: I.inventory })),
+      h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, it ? rarTag(it.rarity) : null, it ? h('span', { class: 'shop-cat', text: shopCat(it.category).t }) : null)),
+      h('b', { class: 'qst-t', text: it ? it.name : 'Onbekend item (weg uit de shop)' }),
+      h('div', { class: 'ssa-imeta' }, h('span', { class: 'lg-chip' + (x.row === 'premium' ? ' warn' : ''), text: 'Niveau ' + x.level + ' · ' + (x.row === 'premium' ? 'Premium' : 'Gratis') }),
+        tag ? h('span', { class: 'lg-chip' + (x.r.shop === 'excl' ? ' excl' : ''), text: tag }) : null));
+  })) : h('p', { class: 'hint', text: 'Er zitten geen items in deze pass, alleen Sparks, dagen Plus/Prime of de season-badge.' });
+  const seg = h('div', { class: 'mod-seg', role: 'tablist' }, ...[['pass', 'Pass'], ['items', 'Items (' + items.length + ')']].map(([id, lbl]) =>
+    h('button', { class: 'mod-seg-b' + (tab === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(tab === id), text: lbl, onclick: () => ssaView(s, id) })));
+  const excl = items.filter(x => x.r.shop === 'excl').length;
+  openDialog(
+    h('div', { class: 'ssa-view', style: s.color ? '--ssn:' + s.color : '' },
+      h('div', { class: 'qst-top' }, h('h3', { text: s.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
+      h('p', { class: 'sub', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + max + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' }),
+      s.description ? h('p', { class: 'cl-d', text: s.description }) : null,
+      h('div', { class: 'ssn-stats ssa-stats' },
+        stat(String(items.length), items.length === 1 ? 'item' : 'items' + (excl ? ' (' + excl + ' exclusief)' : '')),
+        stat('✦ ' + nlNum(sum('free', 'sparks')), 'Sparks gratis'),
+        stat('✦ ' + nlNum(sum('premium', 'sparks')), 'Sparks Premium'),
+        stat(String(sum('free', 'plus') + sum('premium', 'plus') + sum('free', 'prime') + sum('premium', 'prime')), 'dagen Plus/Prime')),
+      (s.parts || []).length ? h('div', { class: 'ssn-parts' }, ...s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || max + 1) - 1, shut = p.opens && now < p.opens;
+        return h('div', { class: 'ssn-pt' + (shut ? ' shut' : ' open') }, h('span', { class: 'ssn-pt-ic', html: shut ? I.lock : I.check }),
+          h('span', { class: 'ssn-pt-t' }, h('b', { text: p.name }), h('small', { text: 'Niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ' · op slot tot ' + ssnDay(p.opens) : '') + (p.closes ? ' · ophalen t/m ' + ssnDay(p.closes - 1) : '') }))); })) : null,
+      seg,
+      tab === 'items' ? list : pass,
+      h('p', { class: 'hint', text: tab === 'items' ? 'Klik op een item voor het grote voorbeeld en "Preview in de app".' : 'Zo zien spelers de pass. Klik op een item voor het grote voorbeeld.' })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
+      h('button', { class: 'glow', type: 'button', text: 'Bewerken', onclick: () => { closeDialog(); SSA.edit = s.id; ssaPaint(); } })));
+  dlg.classList.add('admin');
+}
+function buildSeasonsAdmin() {
+  const box = h('div', { class: 'spa' });
+  SSA.edit = null;
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(spaNote(''));
+    const d = SSA.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSA.err || 'Laden…' }));
+    const list = d.seasons || [];
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Een season is een periode met een eigen pass. Er hoeft er niet altijd een te lopen, en ze mogen niet overlappen. Bij het inplannen kijkt de server of er genoeg quests zijn om de hele pass te halen.' }),
+      SSA.edit === 'new' ? ssaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe season', onclick: () => { SSA.edit = 'new'; paint(); } })),
+      list.length ? h('div', { class: 'spa-evs' }, ...list.slice().reverse().map(ssaCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen seasons.' }));
+  };
+  SSA.paints.push(() => { if (box.isConnected || !SSA.data) paint(); });
+  paint();
+  ssaLoad();
+  return box;
+}
+
 // v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
 function buildSparksAllAdmin() {
-  SPA.paints = []; SPA.paint = null;
+  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = [];
   // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
   const PARTS = [
-    ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks-badge op profielen staat.', buildSparksAdmin],
+    ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks- en season-badges op profielen staan.', buildSparksAdmin],
     ['quests', 'Quests', I.quests, 'Opdrachten waarmee iedereen Sparks verdient.', buildSparksQuestsAdmin],
     ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
+    ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
     ['uitnodigen', 'Uitnodigen', I.user, 'Hoeveel Sparks je krijgt voor een uitgenodigde vriend.', buildSparksInviteAdmin],
     ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
-    ['shop', 'Shop', I.shop, 'De items in de shop, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
+    ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
+    ['alleitems', 'Alle items', I.inventory, 'Alle items, ook die uit staan: bekijken met Preview en verwijderen.', buildSparksAllItemsAdmin],   // pb185
     ['editor', 'Editor', I.palette, 'Ontwerpen van gebruikers beoordelen, instellingen en de AI-ontwerper.', buildCreatorAdmin]];
   if (!PARTS.some(p => p[0] === SPA.part)) SPA.part = 'algemeen';
   const bar = h('div', { class: 'spa-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Sparks' });
@@ -8701,7 +10237,7 @@ function buildSparksAllAdmin() {
     PARTS.forEach(([pid], i) => { secs[i].hidden = pid !== id; const t = bar.children[i]; t.classList.toggle('on', pid === id); t.setAttribute('aria-selected', String(pid === id)); });
     requestAnimationFrame(() => { const t = bar.querySelector('.on'); if (t) bar.scrollLeft = t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2; });   // telefoon: het gekozen tabblad in beeld
   };
-  bar.append(...PARTS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', onclick: () => { show(id); bar.closest('.panel, main')?.scrollTo?.({ top: 0 }); } }, h('span', { html: ic }), title)));
+  bar.append(...PARTS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', 'data-part': id, onclick: () => { show(id); bar.closest('.panel, main')?.scrollTo?.({ top: 0 }); } }, h('span', { html: ic }), title)));
   show(SPA.part);
   return h('div', { class: 'spa-all' }, bar, ...secs);
 }
@@ -9227,6 +10763,154 @@ function buildLeaderboard() {
   };
   paint();
   if (!LB.data) lbLoad()?.then(() => { if (box.isConnected) paint(); });
+  return box;
+}
+
+/* v2.2.1 pb190: Sparks -> Seasons (season pass). Een season loopt van start tot einde; elke quest die je dan haalt geeft XP (evenveel als de Sparks).
+   Elke paar XP een niveau met een beloning in de gratis rij en in de Premium-rij (Plus of Prime). Je haalt ze zelf op. Alles via POST /api/seasons (lib/seasons190.js). */
+const SSN = { data: null, err: '', busy: false, paint: null, at: 0 };
+const SSN_KIND = { sparks: 'Sparks', item: 'Item', plus: 'Plus-dagen', prime: 'Prime-dagen', badge: 'Season-badge' };
+const ssnReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) : r.kind === 'item' ? (r.info?.name || 'Item') : r.kind === 'badge' ? 'Season-badge'
+  : r.days + (r.days === 1 ? ' dag ' : ' dagen ') + (r.kind === 'plus' ? 'Plus' : 'Prime');
+const ssnIcon = (r) => !r ? '' : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'badge' ? I.star : I.star;
+/* v2.4.1 pb201: delen van de pass met een slot (zoals Kerst en daarna Oud en Nieuw). Een deel begint bij niveau `from`; de beloningen haal je op
+   vanaf `opens` (0 = meteen) en niet meer vanaf `closes` (0 = tot de season ophalen-tijd voorbij is). XP telt gewoon door. */
+const ssnPart = (s, l) => { let p = null; for (const x of s?.parts || []) if (x.from <= l) p = x; return p; };
+const ssnShut = (s, l, now) => { const p = ssnPart(s, l); return !!(p && p.opens && now < p.opens); };
+const ssnGone = (s, l, now) => { const p = ssnPart(s, l); return !!(p && p.closes && now >= p.closes); };
+const ssnOpenable = (s, l, now) => !ssnShut(s, l, now) && !ssnGone(s, l, now);
+const ssnDay = (t) => new Date(t).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+async function ssnLoad() {
+  if (!spaPb()) return;
+  try { SSN.data = await pbCall('/api/seasons', { action: 'get' }); SSN.err = ''; SSN.at = Date.now(); }
+  catch (e) { SSN.err = e?.status === 404 ? 'Seasons staan nog niet op de server.' : (e?.message || 'Laden mislukt.'); SSN.at = Date.now(); }
+  SSN.paint?.();
+  if (S.tab === 'sparks') renderSidebar();   // pb192: "Live" bij Seasons in de zijbalk
+  if (questsOpen()) QST.paint?.();
+}
+/* pb192: hoe het nu met de season staat (voor de zijbalk en het blok bij de quests): uit de season-pagina (SSN) of anders uit de quests-sync (QST).
+   { name, color, start, end, live, level, max, xp, xpPerLevel, ready } of { name, start, live: false, soon: true } of null */
+function ssnNow() {
+  const d = SSN.data, now = Date.now();
+  const q0 = QST.data?.season;
+  if (q0 && QST.at >= (SSN.at || 0)) return q0.live && q0.end && now >= q0.end ? { ...q0, live: false } : q0;   // het nieuwste wint
+  if (d && d.season) {
+    const s = d.season, max = s.levels.length, lv = Math.min(max, d.level || 0);
+    const ready = s.levels.reduce((n, x, i) => n + (!ssnOpenable(s, i + 1, now) ? 0 : (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0)), 0);
+    return { name: s.name, color: s.color, start: s.start, end: s.end, live: !!s.live && now < s.end, level: lv, max, xp: d.xp, xpPerLevel: s.xpPerLevel, ready };
+  }
+  const q = QST.data?.season;
+  if (q) return q.live && q.end && now >= q.end ? { ...q, live: false } : q;
+  if (d && d.next && d.next.start < now + 14 * 864e5) return { name: d.next.name, start: d.next.start, live: false, soon: true };
+  return null;
+}
+// pb192: het season-blok op de Quests-pagina (net als een event)
+function qstSeason(v, now) {
+  const live = v.live;
+  return h('div', { class: 'panel qst-ev qst-ssn' + (live ? ' live' : ''), style: v.color ? '--ssn:' + v.color : null },
+    h('span', { class: 'qst-ev-ic', html: I.season }),
+    h('div', { class: 'qst-ev-main' },
+      h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag' + (live ? ' on' : ''), text: live ? 'Season loopt nu' : v.soon ? 'Binnenkort' : 'Season voorbij' }),
+        h('small', { class: 'qst-ev-when', text: live ? 'nog ' + qstLeft(v.end - now) : v.soon ? 'begint over ' + qstLeft(v.start - now) : 'beloningen ophalen kan nog even' })),
+      h('b', { class: 'qst-t', text: v.name }),
+      v.soon ? h('p', { class: 'cl-d', text: 'Tijdens deze season geeft elke quest die je haalt ook XP voor de season pass, met beloningen per niveau.' })
+        : h('div', { class: 'qst-ssn-row' },
+          h('span', { class: 'qst-ssn-lv' }, h('b', { text: 'Niveau ' + v.level }), ' van ' + v.max),
+          h('div', { class: 'gauge-bar qst-ssn-bar' }, h('i', { style: 'width:' + (v.level >= v.max ? 100 : Math.max(0, Math.min(100, Math.round(((v.xp || 0) - v.level * (v.xpPerLevel || 1)) / (v.xpPerLevel || 1) * 100)))) + '%' })),
+          v.ready ? h('span', { class: 'qst-ssn-ready', text: v.ready === 1 ? '1 beloning klaar' : v.ready + ' beloningen klaar' }) : null),
+      !v.soon ? h('p', { class: 'cl-d', text: live ? 'Elke quest die je haalt geeft ook XP voor de season pass.' : 'Deze season is afgelopen.' }) : null),
+    !v.soon ? h('button', { class: 'glow sm qst-ssn-go', type: 'button', text: v.ready ? 'Ophalen' : 'Naar de pass', onclick: () => { NAV.sparks = 'season'; renderSidebar(); showMain('main'); } }) : null);
+}
+async function ssnClaim(level, row) {
+  if (SSN.busy) return;
+  SSN.busy = true; SSN.paint?.();
+  try {
+    const r = await pbCall('/api/seasons', { action: 'claim', level, row }); SSN.data = r; SSN.at = Date.now();
+    if (QST.data && Number.isFinite(r.balance)) QST.data.balance = r.balance;
+    if (SHOP.data && Number.isFinite(r.balance)) SHOP.data.balance = r.balance;
+    toast('Opgehaald: ' + (r.got || 'beloning') + '.');
+  } catch (e) { toast(e?.message || 'Ophalen lukte niet.'); }
+  SSN.busy = false; SSN.paint?.();
+}
+function buildSeason() {
+  const box = h('div', { class: 'qst ssn' });
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Seasons werken alleen met PocketBase.' }));
+    const d = SSN.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSN.err || 'Laden…' }));
+    const nextP = d.next ? h('p', { class: 'hint', text: 'Volgende season: ' + d.next.name + ', begint ' + new Date(d.next.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' }) : null;
+    if (!d.season) {
+      const step = (ic, t, x) => h('div', { class: 'ssn-step' }, h('span', { class: 'ssn-step-ic', html: ic }), h('span', { class: 'ssn-step-t' }, h('b', { text: t }), h('small', { text: x })));
+      const nx = d.next ? h('div', { class: 'ssn-soon' }, h('span', { html: I.calendar }), h('span', {}, 'Volgende season: ', h('b', { text: d.next.name }), ', begint ' + new Date(d.next.start).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.'))
+        : h('div', { class: 'ssn-soon' }, h('span', { html: I.calendar }), h('span', { text: 'Zodra er een season is ingepland, zie je hier wanneer hij begint.' }));
+      return box.replaceChildren(h('div', { class: 'panel ssn-none' },
+        h('span', { class: 'ssn-hero', html: I.season }),
+        h('b', { class: 'ssn-none-t', text: 'Er loopt nu geen season' }),
+        h('p', { class: 'ssn-none-d', text: 'Een season is een periode met een eigen pass. Met elke quest die je haalt, ga je omhoog en verdien je beloningen.' }),
+        h('div', { class: 'ssn-steps' }, step(I.quests, 'Doe quests', 'Elke quest geeft XP'), step(I.up, 'Stijg in niveau', 'Genoeg XP = niveau omhoog'), step(I.star, 'Haal beloningen', 'Sparks, items en meer')),
+        nx));
+    }
+    const s = d.season, now = Date.now(), max = s.levels.length, lv = d.level, per = s.xpPerLevel;
+    const inLv = lv >= max ? per : d.xp - lv * per, pct = Math.max(0, Math.min(100, Math.round(inLv / per * 100)));
+    if (s.color) box.style.setProperty('--ssn', s.color); else box.style.removeProperty('--ssn');
+    const cell = (l, row) => {
+      const r = s.levels[l - 1][row], got = d.claimed[row].includes(l), reached = lv >= l, lockedP = row === 'premium' && !d.premium;
+      const shut = ssnShut(s, l, now), gone = !got && ssnGone(s, l, now), pt = ssnPart(s, l);   // pb201: deel nog op slot / voorbij
+      if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
+      const can = reached && !lockedP && !shut && !gone;
+      return h('div', { class: 'ssn-cell k-' + r.kind + (got ? ' got' : can ? ' ready' : reached ? ' reached' : '') + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : '') + (shut ? ' shut' : '') + (gone ? ' gone' : ''), title: ssnReward(r) + (r.kind === 'item' && r.info ? ' (' + shopCat(r.info.category).t + ')' : '') + (r.shop === 'excl' ? ' · exclusief: komt nooit in de shop' : '') },
+        l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : r.shop === 'excl' ? h('span', { class: 'ssn-tag excl', text: 'Exclusief' }) : null,
+        h('span', { class: 'ssn-ic', html: ssnIcon(r) }), h('b', { class: 'ssn-rw', text: ssnReward(r) }),
+        got ? h('span', { class: 'ssn-ok' }, h('span', { html: I.check }), 'Opgehaald') : can ? h('button', { class: 'glow sm', type: 'button', text: 'Ophalen', disabled: SSN.busy, onclick: () => ssnClaim(l, row) })
+          : shut && !lockedP ? h('span', { class: 'ssn-lock', title: pt.name + ' gaat open op ' + ssnDay(pt.opens) }, h('span', { html: I.lock }), 'Opent ' + new Date(pt.opens).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }))
+          : gone ? h('span', { class: 'ssn-lock', title: pt.name + ' is voorbij' }, h('span', { html: I.lock }), 'Voorbij')
+          : h('span', { class: 'ssn-lock', title: lockedP ? 'Voor Infinitum+ en Prime' : 'Nog niet bereikt' }, h('span', { html: I.lock }), lockedP ? 'Premium' : 'Niveau ' + l));
+    };
+    const cols = s.levels.map((x, i) => { const pt = ssnPart(s, i + 1), first = pt && pt.from === i + 1, shut = ssnShut(s, i + 1, now);
+      return h('div', { class: 'ssn-col' + (lv >= i + 1 ? ' on' : '') + (lv === i ? ' next' : '') + (i + 1 === max ? ' last' : '') + (shut ? ' shut' : '') + (first && i ? ' part-start' : '') },
+        h('div', { class: 'ssn-lvw' }, first ? h('span', { class: 'ssn-part' + (shut ? ' shut' : ''), title: pt.name, html: shut ? I.lock : '' }, pt.name) : null, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')); });
+    // pb201: de delen met hun slot boven de pass
+    const parts = (s.parts || []).length ? h('div', { class: 'ssn-parts' }, ...s.parts.map((p, i) => {
+      const to = (s.parts[i + 1]?.from || max + 1) - 1, shut = p.opens && now < p.opens, gone = p.closes && now >= p.closes;
+      return h('div', { class: 'ssn-pt' + (shut ? ' shut' : gone ? ' gone' : ' open') },
+        h('span', { class: 'ssn-pt-ic', html: shut || gone ? I.lock : I.check }),
+        h('span', { class: 'ssn-pt-t' }, h('b', { text: p.name }), h('small', { text: 'Niveau ' + p.from + (to > p.from ? '–' + to : '') + ' · ' + (shut ? 'op slot tot ' + ssnDay(p.opens) : gone ? 'voorbij' : p.closes ? 'ophalen t/m ' + ssnDay(p.closes - 1) : 'open') })));
+    })) : null;
+    const track = h('div', { class: 'ssn-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
+    const ready = s.levels.reduce((n, x, i) => n + (!ssnOpenable(s, i + 1, now) ? 0 : (lv > i && x.free && !d.claimed.free.includes(i + 1) ? 1 : 0) + (lv > i && x.premium && d.premium && !d.claimed.premium.includes(i + 1) ? 1 : 0)), 0);
+    const sum = (row) => s.levels.reduce((n, x) => n + (x[row]?.kind === 'sparks' ? Number(x[row].amount) || 0 : 0), 0);
+    const count = (row) => s.levels.filter(x => x[row]).length;
+    const nextL = lv < max ? s.levels[lv] : null, nextR = nextL ? (nextL.free || (d.premium ? nextL.premium : null)) : null;
+    const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
+    const ring = h('div', { class: 'ssn-ring', style: '--pct:' + (lv >= max ? 100 : Math.round(lv / max * 100)) }, h('div', {}, h('small', { text: 'Niveau' }), h('b', { text: String(lv) }), h('small', { text: 'van ' + max })));
+    box.replaceChildren(...[   // replaceChildren maakt van null de tekst "null": lege delen eruit filteren
+      h('div', { class: 'panel ssn-head' },
+        h('div', { class: 'ssn-glow' }),
+        h('div', { class: 'ssn-top' }, ring,
+          h('div', { class: 'ssn-info' },
+            h('div', { class: 'ssn-chips' }, h('span', { class: 'ssn-badge', text: s.live ? 'Season loopt' : 'Season voorbij' }), h('span', { class: 'lg-chip' + (s.live ? ' ok' : ''), text: s.live ? 'nog ' + qstLeft(s.end - now) : 'Afgelopen' })),
+            h('b', { class: 'ssn-name', text: s.name }),
+            s.description ? h('p', { class: 'ssn-desc', text: s.description }) : null,
+            h('div', { class: 'ssn-lvl' }, h('b', { text: lv >= max ? 'Pass helemaal af!' : 'Op weg naar niveau ' + (lv + 1) }), h('small', { text: lv >= max ? nlNum(d.xp) + ' XP verdiend' : nlNum(inLv) + ' / ' + nlNum(per) + ' XP' })),
+            h('div', { class: 'gauge-bar ssn-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(per), 'aria-valuenow': String(inLv) }, h('i', { style: 'width:' + pct + '%' })),
+            nextR ? h('p', { class: 'ssn-nextr' }, 'Nog ', h('b', { text: nlNum(per - inLv) + ' XP' }), ' tot je volgende beloning: ', h('b', { class: 'ssn-nextr-r', text: ssnReward(nextR) })) : null)),
+        h('div', { class: 'ssn-stats' },
+          stat(ready ? String(ready) : '0', ready === 1 ? 'beloning klaar om op te halen' : 'beloningen klaar om op te halen'),
+          stat('✦ ' + nlNum(sum('free') + (d.premium ? sum('premium') : 0)), 'Sparks te verdienen in deze pass'),
+          stat(String(count('free') + count('premium')), 'beloningen in totaal')),
+        !s.live ? h('p', { class: 'hint', text: 'Deze season is voorbij. Je kunt je beloningen nog ophalen tot ' + new Date(s.claimUntil).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) + '.' }) : null),
+      !d.premium ? h('div', { class: 'ssn-upsell' }, h('span', { class: 'ssn-upsell-ic', html: I.crown }),
+        h('span', { class: 'ssn-upsell-t' }, h('b', { text: 'Ontgrendel de Premium-rij' }), h('small', { text: 'Met Infinitum+ of Prime krijg je er ' + count('premium') + ' beloningen bij' + (sum('premium') ? ', waaronder ✦ ' + nlNum(sum('premium')) + ' Sparks' : '') + '.' })),
+        h('button', { class: 'glow sm', type: 'button', text: 'Bekijk Plus & Prime', onclick: () => { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } })) : null,
+      parts,
+      track,
+      s.live ? h('p', { class: 'hint ssn-foot', text: 'Elke quest die je haalt geeft XP: evenveel als de Sparks (zonder het dubbel van een event).' }) : null,
+      nextP].filter(Boolean));
+    requestAnimationFrame(() => { const n = track.querySelector('.ssn-col.next'); if (n) track.scrollLeft = n.offsetLeft - track.clientWidth / 2 + n.offsetWidth / 2; });
+  };
+  SSN.paint = paint;
+  paint();
+  ssnLoad();
   return box;
 }
 
@@ -9830,7 +11514,9 @@ function buildPlansAdmin() {
 
 /* Admin -> Sparks > Shop: items maken, bewerken, aan/uit zetten en verwijderen (POST /api/shop-admin, alleen moderators).
    Een item verwijderen kan alleen zolang niemand het heeft; anders zet je het uit (wie het kocht houdt het). */
-const SHPA = { data: null, err: '', busy: false, loading: false, edit: null, paint: null };
+const SHPA = { data: null, err: '', busy: false, loading: false, edit: null, paint: null, paints: [], all: { f: 'all', cat: '', q: '' } };
+// pb185: de tabbladen Shop en Alle items gebruiken dezelfde gegevens; elk meldt zijn tekenfunctie aan
+const shpaReg = (paint) => { SHPA.paints.push(paint); SHPA.paint = () => SHPA.paints.forEach(f => f()); };
 async function shpaLoad() {
   if (!spaPb() || SHPA.loading || SHPA.busy) return;
   SHPA.loading = true;
@@ -9913,22 +11599,87 @@ function shpaForm(it) {
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
 }
-function shpaCard(it) {
+// pb201: aan, uit, of aan maar pas later in de shop (shopFrom, bijv. na een season)
+const shpaLater = (it) => it.active && it.shopFrom > Date.now();
+const shpaChip = (it) => shpaLater(it) ? h('span', { class: 'lg-chip warn', title: 'Staat aan, maar komt pas op ' + new Date(it.shopFrom).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' in de shop', text: 'Vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) })
+  : h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' });
+function shpaCard(it, all) {
   if (SHPA.edit === it.id) return shpaForm(it);
-  const tog = h('button', { class: 'ghost sm', type: 'button', text: it.active ? 'Zet uit' : 'Zet aan',
-    onclick: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') });
-  const edit = h('button', { class: 'ghost sm', type: 'button', text: 'Bewerken', onclick: () => { SHPA.edit = it.id; SHPA.paint?.(); } });
-  const del = h('button', { class: 'ghost sm danger', type: 'button', text: 'Verwijderen', disabled: it.owners > 0, title: it.owners ? 'Iemand heeft dit item al: zet het uit in plaats van het te verwijderen.' : '',
-    onclick: () => { if (confirm(`Item “${it.name}” verwijderen?`)) shpaSave({ action: 'delete', id: it.id }, 'Item verwijderd.'); } });
+  // pb185: verwijderen en Preview alleen bij Alle items; pb186: alles in het menu met de drie puntjes
+  const menu = cardMenu(it.name, [
+    all ? { icon: I.eye, label: 'Preview', run: () => shpaPreview(it) } : null,
+    { icon: it.active ? I.x : I.check, label: it.active ? 'Uit de shop halen' : 'In de shop zetten', run: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') },
+    shpaLater(it) ? { icon: I.check, label: 'Meteen in de shop zetten', run: () => shpaSave({ action: 'save', id: it.id, name: it.name, category: it.category, price: it.price, rarity: it.rarity, image: it.image || '', description: it.description || '', data: it.data || {}, active: true, shopFrom: 0 }, 'Item staat nu in de shop.') } : null,
+    { icon: I.pencil, label: 'Bewerken', run: () => { SHPA.edit = it.id; SHPA.paint?.(); } },
+    { icon: I.diamond, label: it.sale ? 'Korting aanpassen' : 'Korting geven', run: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } },
+    all ? { icon: I.trash, label: 'Verwijderen', danger: true, run: () => shpaDelete(it) } : null]);
   return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
     shopArt(it),
-    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' })),
+    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, shpaChip(it), menu)),
     h('b', { class: 'qst-t', text: it.name }),
     it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
     it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
     h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
     SHPA.sale === it.id ? shpaSaleForm(it) : null,
-    h('div', { class: 'cl-act' }, tog, edit, h('button', { class: 'ghost sm', type: 'button', text: it.sale ? 'Korting' : 'Korting geven', onclick: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } }), del));
+    all ? h('div', { class: 'cl-act' }, h('button', { class: 'ghost sm', type: 'button', text: 'Preview', onclick: () => shpaPreview(it) })) : null);
+}
+/* pb185: Alle items: even naar een item kijken (groot voorbeeld + Preview in de echte app) en verwijderen.
+   Heeft iemand het item al, dan vraagt het venster of je het zeker weet en of de kopers hun Sparks terugkrijgen. */
+function shpaPreview(it, back) {   // back: terug naar het venster waar je vandaan kwam (pb210: season-inhoud)
+  openDialog(
+    h('div', { class: 'shop-pv rar-' + it.rarity },
+      shopArt(it, true),
+      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t }), shpaChip(it)),
+      h('h3', { text: it.name }),
+      it.description ? h('p', { class: 'sub', text: it.description }) : null,
+      h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }), h('small', { text: ' · ' + (it.owners === 1 ? '1 eigenaar' : nlNum(it.owners || 0) + ' eigenaren') })),
+      h('p', { class: 'hint', text: FX_WHAT[it.category] || '' })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: back || closeDialog, text: back ? 'Terug' : 'Sluiten' }),
+      FX_PREVIEW[it.category] ? h('button', { class: 'glow shop-try', type: 'button', text: 'Preview in de app', title: 'Bekijk hoe het er echt uitziet in Infinitum (alleen voor jou)',
+        onclick: () => fxTry(it.category, it.data, it.name, () => shpaPreview(it, back)) }) : null));
+}
+function shpaDelete(it) {
+  const n = it.owners || 0;
+  const yes = h('input', { type: 'radio', name: 'shpa-refund', checked: true }), no = h('input', { type: 'radio', name: 'shpa-refund' });
+  const go = h('button', { class: 'glow danger', type: 'button', text: n ? 'Toch verwijderen' : 'Verwijderen', onclick: async () => {
+    go.disabled = true;
+    const refund = n > 0 && yes.checked;
+    const ok = await shpaSave({ action: 'delete', id: it.id, force: n > 0, refund }, n ? (refund ? 'Item verwijderd. De kopers kregen hun Sparks terug.' : 'Item verwijderd, zonder terugbetalen.') : 'Item verwijderd.');
+    if (ok) closeDialog(); else go.disabled = false;
+  } });
+  openDialog(h('h3', { text: n ? 'Weet je zeker dat je dit wilt verwijderen?' : 'Item verwijderen?' }),
+    h('div', { class: 'shpa-del-it' }, shopArt(it), h('b', { text: it.name })),
+    h('p', { class: 'cl-d', text: n
+      ? (n === 1 ? 'Iemand heeft' : nlNum(n) + ' mensen hebben') + ' dit item gekocht. Het verdwijnt ook uit hun inventory (en van hun profiel als ze het uitgerust hebben). Ze krijgen een melding.'
+      : '“' + it.name + '” gaat definitief weg. Nog niemand heeft het gekocht.' }),
+    n ? h('div', { class: 'shpa-del-opts', role: 'radiogroup', 'aria-label': 'Sparks terug?' },
+      h('label', { class: 'up-check rs-opt' }, yes, h('span', { class: 'item-text' }, h('b', { text: 'Ja, ze krijgen hun Sparks terug' }), h('small', { text: 'Iedereen krijgt terug wat die er zelf voor betaalde.' }))),
+      h('label', { class: 'up-check rs-opt' }, no, h('span', { class: 'item-text' }, h('b', { text: 'Nee, ze krijgen niets terug' }), h('small', { text: 'Het item is gewoon weg.' })))) : null,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
+}
+function buildSparksAllItemsAdmin() {
+  const box = h('div', { class: 'spa' });
+  const F = SHPA.all;
+  const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam', autocomplete: 'off', 'aria-label': 'Zoek een item' });
+  search.addEventListener('input', () => { F.q = search.value.trim().toLowerCase(); paint(); });
+  const ctl = h('div', { class: 'shpa-all-h' }), head = h('div', { class: 'shpa-all-h' }, ctl, search);   // (het zoekveld blijft staan, zodat je de focus houdt)
+  const grid = h('div');
+  const paint = () => {
+    const d = SHPA.data;
+    if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
+    const items = d.items, off = items.filter(x => !x.active).length;
+    const chip = (id, lbl, n) => h('button', { class: 'mod-seg-b' + (F.f === id ? ' on' : ''), type: 'button', text: lbl + ' (' + n + ')', onclick: () => { F.f = id; paint(); } });
+    const cat = h('select', { class: 'inp', 'aria-label': 'Categorie' }, h('option', { value: '', text: 'Alle categorieën' }), ...SHOP_CATS.map(c => h('option', { value: c.id, text: c.t }))); cat.value = F.cat;
+    cat.onchange = () => { F.cat = cat.value; paint(); };
+    ctl.replaceChildren(h('div', { class: 'mod-seg' }, chip('all', 'Alles', items.length), chip('on', 'In de shop', items.length - off), chip('off', 'Uit', off)), cat);
+    const list = items.filter(x => (F.f === 'all' || (F.f === 'on') === !!x.active) && (!F.cat || x.category === F.cat) && (!F.q || x.name.toLowerCase().includes(F.q)));
+    grid.replaceChildren(...(list.length ? SHOP_CATS.map(c => { const l = list.filter(x => x.category === c.id); return l.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + l.length }), h('div', { class: 'shop-grid' }, ...l.map(x => shpaCard(x, true)))) : null; }).filter(Boolean)
+      : [h('p', { class: 'hint', text: 'Geen items gevonden.' })]));
+    if (!box.contains(head)) box.replaceChildren(h('p', { class: 'hint', text: 'Alle items, ook die uit staan. Bekijk een item met Preview, of verwijder het. Heeft iemand het al gekocht, dan kies je of die de Sparks terugkrijgt.' }), head, grid);
+  };
+  shpaReg(paint);
+  paint(); shpaLoad();
+  return box;
 }
 // editor: korting voor iedereen op één item, een aantal dagen (of uren) lang; 0% haalt de korting eraf
 function shpaSaleForm(it) {
@@ -9950,18 +11701,19 @@ function buildSparksShopAdmin() {
     const d = SHPA.data;
     if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
     box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'Items voor de shop. Alles is cosmetisch. Er zitten standaard geen items in. Een nieuw item staat standaard uit: zet het aan als het klaar is. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst). De effect-data is voor de volgende stappen, waarin we de categorieën één voor één bouwen.' }),
+      h('p', { class: 'hint', text: 'De items die nu in de shop staan. Alles is cosmetisch. Een nieuw item staat standaard uit: zet het aan bij Alle items als het klaar is. Uitgezette items, Preview en verwijderen vind je bij Alle items. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst).' }),
+      d.items.some(x => !x.active) ? h('p', { class: 'hint' }, (n => n === 1 ? '1 item staat uit. ' : n + ' items staan uit. ')(d.items.filter(x => !x.active).length),
+        h('button', { class: 'linkish', type: 'button', text: 'Naar Alle items', onclick: () => document.querySelector('.spa-tab[data-part="alleitems"]')?.click() })) : null,
       SHPA.srh || (SHPA.srh = srhAdmin()),   // pb136: prijs van een streak-hersteller
       SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } }),
         d.items.some(x => x.data?._test === true) ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Testitems weghalen', onclick: () => {
           const n = d.items.filter(x => x.data?._test === true).length;
-          if (!confirm(`${n === 1 ? 'Het testitem' : 'Alle ' + n + ' testitems'} (met "_test": true in de effect-data) weghalen? Wie er een kocht, krijgt de Sparks terug.`)) return;
-          shpaSave({ action: 'remove-tests' }, 'Testitems weggehaald.');
+          spaConfirm('Testitems weghalen?', `${n === 1 ? 'Het testitem' : 'Alle ' + n + ' testitems'} (met "_test": true in de effect-data) gaan weg. Wie er een kocht, krijgt de Sparks terug.`, 'Weghalen', () => shpaSave({ action: 'remove-tests' }, 'Testitems weggehaald.'));
         } }) : null),
       !d.items.length ? h('p', { class: 'hint', text: 'Er zijn nog geen items.' }) : null,
-      ...SHOP_CATS.map(c => { const list = d.items.filter(x => x.category === c.id); return list.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + list.length }), h('div', { class: 'shop-grid' }, ...list.map(shpaCard))) : null; })].filter(Boolean));
+      ...SHOP_CATS.map(c => { const list = d.items.filter(x => x.category === c.id && (x.active || SHPA.edit === x.id)); return list.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + list.length }), h('div', { class: 'shop-grid' }, ...list.map(x => shpaCard(x, false)))) : null; })].filter(Boolean));
   };
-  SHPA.paint = paint;
+  shpaReg(paint);
   paint(); shpaLoad();
   return box;
 }
@@ -10766,7 +12518,12 @@ const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: 
 // pb125: welke kleuren onder een tekening liggen (achtergrond en tweede kleur): die volgen de tekening, voor leesbare tekst
 const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
 let STU = null;
-const studio = () => STU || (STU = createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T }));
+// v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
+let STU_P = null;
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.4')
+  .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
+  .catch(e => { STU_P = null; throw e; }));
+const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
 const ED_STATUS = { pending: ['In behandeling', ''], approved: ['In de shop', ' ok'], rejected: ['Afgekeurd', ' bad'], withdrawn: ['Ingetrokken', ''] };
 const crRand = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
 // het ontwerp (zoals de editor het bijhoudt) -> effect-data voor de server; de kleurenring wordt kleur/kleur2 (+ kleuren bij 3 of meer)
@@ -11082,6 +12839,11 @@ function buildCreate() {
   const paint = () => {
     if (!box.isConnected && box.dataset.on) return;
     box.dataset.on = '1';
+    if (spaPb() && !STU) {   // v2.2.2: eerst de tekenstudio laden
+      box.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
+      studioLoad().then(() => { if (box.isConnected) paint(); }, () => { if (box.isConnected) box.replaceChildren(h('p', { class: 'hint', text: 'De editor kon niet laden. Controleer je internet en probeer het opnieuw.' })); });
+      return;
+    }
     if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'De editor werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.' }));
     const d = CR.data;
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: CR.err || 'Laden…' }));
@@ -12424,10 +14186,11 @@ function removeFriend(f) {
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
 }
 // menu bij een persoon (chatkop): profiel, verwijderen, blokkeren, melden
-function openUserMenu(x, y, uid, name) {
+function openUserMenu(x, y, uid, name, dmId) {
   const f = accepted().find(a => otherId(a) === uid);
   openCtx(Math.max(8, x), y, [
     { icon: I.user, label: 'Profiel bekijken', run: () => openProfile(uid) },
+    dmId && BACKEND === 'pocketbase' ? { icon: I.lock, label: chatLocked(dmId) ? 'Vergrendeling…' : 'Chat vergrendelen…', run: () => openChatLockDlg(dmId, name) } : null,   // pb206
     f ? { icon: I.trash, label: 'Vriend verwijderen', danger: true, run: () => removeFriend(f) } : null,
     isBlocked(uid) ? { icon: I.ban, label: 'Deblokkeren', run: () => unblockUser(uid) } : { icon: I.ban, label: 'Blokkeren', danger: true, run: () => confirmBlock(uid, name) },
     { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }
