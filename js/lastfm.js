@@ -88,7 +88,9 @@ export function createLastfm(X) {
   // v1.1: `inc` = dit nummer is voor minstens de helft beluisterd en telt nu mee (n + 1, lk = dit nummer). Zonder `inc` loopt alleen de luistertijd door.
   function bump(m, key, now, stop, inc) {
     const o = m && typeof m === 'object' ? m : {};
-    const n = Math.floor(Number(o.n)) || 0, ms = Math.floor(Number(o.ms)) || 0, at = Math.floor(Number(o.at)) || 0, gap = now - at, lk = String(o.lk || '');
+    const n = Math.floor(Number(o.n)) || 0, ms = Math.floor(Number(o.ms)) || 0, at = Math.floor(Number(o.at)) || 0, lk = String(o.lk || '');
+    if (at > now) now = at;   // pb225: een ander apparaat (of de server) loopt iets voor: dan niet terug in de tijd, anders weigert de server de hele muziekstatus
+    const gap = now - at;
     const cont = at > 0 && gap >= 0 && gap <= MUSIC_GAP;
     if (stop) return cont ? { n, ms: ms + Math.min(gap, MUSIC_FLUSH), at: now, lk } : { n, ms, at, lk };
     const add = !!inc && (!cont || lk !== key);
@@ -107,7 +109,8 @@ export function createLastfm(X) {
     const same = ref && ref.t === a.t && ref.a === a.a && (ref.i || '') === (a.i || '') && !!ref.bg === !!a.bg
       && (ref.u || '') === (a.u || '') && (ref.pl === false) === (a.pl === false) && (Number(ref.d) || 0) === (a.d || 0) && Math.abs(posNow(ref, a.at) - (a.d ? a.p : 0)) <= SEEK_TOL
       && (ref.dj || '') === (a.dj || '') && (ref.nt || '') === (a.nt || '') && (ref.na || '') === (a.na || '') && !!ref.nm === !!a.nm;   // v0.36: komt de hoes later binnen, dan meteen bijwerken
-    if (same && !force && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
+    const gone = !mine || mine.k !== 'music';   // pb225: iets (een ander apparaat) heeft je status gewist: meteen terugzetten
+    if (same && !force && !gone && Date.now() - (ref.at || 0) < BEAT) return;   // niets nieuws (ook als een ander apparaat/tabblad/de Worker het al deed)
     st.last = a;
     try {
       // in een transactie: de Worker (achtergrond) en andere apparaten schrijven dezelfde statistiek, zo tellen we nooit dubbel
@@ -122,6 +125,7 @@ export function createLastfm(X) {
         }
         tx.update(meRef(), upd);
       });
+      st.pub = { t: a.t, a: a.a, at: a.at };   // pb225: dit apparaat zette deze status
     } catch (e) {
       st.last = null; console.error(e); if (force && st.cnt) st.cnt.done = false;   // niet gelukt: de volgende meting probeert het nog een keer
       if (a.dj && !st.noDj) { st.noDj = true; return publish(j, force); }   // 1.1.19: de server kent de DJ-velden nog niet: zonder opslaan
@@ -138,11 +142,17 @@ export function createLastfm(X) {
     if (c.done || c.ms < (r.d > 0 ? r.d * COUNT_AT : COUNT_FALLBACK)) return false;
     c.done = true; return true;
   }
-  async function clear() {
-    const had = st.last || S.profile?.activity;
+  // pb225: `force` = jij zette de muziekstatus uit of staat op Onzichtbaar: dan altijd wissen. Anders (hier speelt niets meer, uitloggen) alleen als de status
+  // die nu op de server staat van dit apparaat is. Speelt er op een ander apparaat (of in de desktopapp naast een browser met de extensie) wel muziek,
+  // dan bleef dit apparaat die status anders steeds wissen, en verdween hij overal behalve in je eigen instellingen.
+  async function clear(force) {
+    const had = st.last || S.profile?.activity, pub = st.pub;
     st.last = null; st.miss = 0; st.cnt = null;
     if (!S.me || !had) return;
     if (S.profile?.activity?.src === 'sp') return;   // pb147: die status is van de server (Spotify), niet van dit apparaat: laten staan
+    const cur = S.profile?.activity;
+    if (!force && cur && cur.k === 'music' && !(pub && cur.t === pub.t && cur.a === pub.a && (Number(cur.at) || 0) <= pub.at)) return;   // van een ander apparaat: laten staan
+    st.pub = null;
     try {
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(meRef()), m = snap.exists() ? snap.data().music : null;
@@ -202,7 +212,7 @@ export function createLastfm(X) {
   }
   function applyMedia(md) {
     if (!enabled()) return;
-    if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
+    if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(true); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
     const r = mediaRaw(md);
     if (r) {
       clearTimeout(st.quietTimer); st.quietTimer = 0; st.miss = 0;
@@ -247,7 +257,7 @@ export function createLastfm(X) {
   function refresh() {
     dmStop();
     if (enabled()) { st.miss = 0; st.now = null; dmOpen(); }
-    else { st.now = null; st.raw = null; clear(); setState('off', ''); }
+    else { st.now = null; st.raw = null; clear(true); setState('off', ''); }
   }
   function start() {
     stop();
