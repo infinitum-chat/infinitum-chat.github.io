@@ -202,7 +202,7 @@ export function createMusicProfile(X) {
       const rows = LN.map((ln, i) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
         ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text
           : gapEnd[i] - ln.t >= GAP_SHOW
-            ? h('span', { class: 'mp-gap', 'aria-label': 'muziek zonder tekst' }, h('span', { class: 'mp-gapbar' }, h('i')), h('small', { class: 'mp-gapt' }))   // pb232: balkje dat volloopt + hoe lang nog
+            ? h('span', { class: 'mp-gap', 'aria-label': 'muziek zonder tekst' }, h('span', { class: 'mp-gapn' }, h('i', { text: '♪' })))   // pb233: pulserend nootje, seconden klein in het hoekje
             : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'))));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
       if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected && x === a) show(U, x); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
@@ -229,8 +229,7 @@ export function createMusicProfile(X) {
           const was = cur; cur = i; center(was >= 0);
         }
         if (i >= 0 && !LN[i].text && gapEnd[i]) {   // pb227: stuk zonder tekst: hoe lang nog
-          const gb = rows[i].querySelector('.mp-gapbar'); if (gb) gb.style.setProperty('--gp', Math.max(0, Math.min(1, (p - LN[i].t) / Math.max(1, gapEnd[i] - LN[i].t))).toFixed(4));
-          const g = rows[i].querySelector('.mp-gapt'); if (g) { const sec = Math.max(0, Math.ceil((gapEnd[i] - p) / 1000)); const t = sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : sec + ' s'; if (g.textContent !== t) g.textContent = t; }
+          const g = rows[i].querySelector('.mp-gapn'); if (g) { const sec = Math.max(0, Math.ceil((gapEnd[i] - p) / 1000)); const t = sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : String(sec); if (g.dataset.left !== t) g.dataset.left = t; }   // pb233
         }
         if (i >= 0 && LN[i].words) {
           const ws = rows[i].children, en = ends[i];
