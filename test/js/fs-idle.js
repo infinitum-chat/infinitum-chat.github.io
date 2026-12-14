@@ -4,7 +4,7 @@
    in het losse venster (.call-vid): alleen de klasse 'fs-idle' op het fullscreen-element wordt gezet, de rest regelt de CSS.
    v1.2.3: werkt per document, dus ook in het losse venster (watchDoc, aangeroepen door pip.js). */
 const IDLE_MS = 3000;
-import { fsElement } from './fs.js?v=1.0.19';
+import { fsElement } from './fs.js?v=2.4.1';
 
 const isTarget = (e) => !!e && (e.classList.contains('vr-multi') || e.classList.contains('call-fsbox') || e.classList.contains('call-vid'));
 const watched = new WeakSet();

@@ -4,7 +4,7 @@
    Gedeeld door spraakkanalen (voice.js) en bellen (call.js). */
 const KEY = 'inf.shareMode';
 export const getMode = () => { try { return localStorage.getItem(KEY) === 'smooth' ? 'smooth' : 'sharp'; } catch { return 'sharp'; } };
-const setMode = (m) => { try { localStorage.setItem(KEY, m); } catch {} };
+export const setMode = (m) => { try { localStorage.setItem(KEY, m); } catch {} };
 
 export const PROFILES = {
   sharp:  { fps: { ideal: 15, max: 30 }, hint: 'detail', pref: 'maintain-resolution', maxRate: 2500000, total: 5000000 },
@@ -62,6 +62,8 @@ export function readActiveMode(track, senders) {
   return '';
 }
 export const MODE_TEXT = { sharp: 'Scherp', smooth: 'Vloeiend' };
+// v2.4.0: korte uitleg voor het pijltje naast de deelknop (zie arrow-menu.js)
+export const MODE_SUB = { sharp: 'Tekst blijft goed leesbaar', smooth: 'Tot 60 beelden per seconde' };
 const MODE_HINT = { sharp: 'De streamer gebruikt Scherp: minder beelden per seconde, tekst blijft leesbaar', smooth: 'De streamer gebruikt Vloeiend: meer beelden per seconde, wat minder scherp' };
 /** zet het kleine label "Scherp"/"Vloeiend" op een streamvlak (of haalt het weg als de modus onbekend is); werkt ter plekke, zonder iets
     opnieuw te tekenen en dus zonder het beeld te onderbreken. Ook voor elementen in het pop-outvenster. */

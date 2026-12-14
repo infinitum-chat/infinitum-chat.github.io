@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=34';
+import { CHANGELOG } from './changelog.js?v=44';
 
 document.documentElement.classList.add('js');
 const $ = (id) => document.getElementById(id);
@@ -138,7 +138,7 @@ for (const x of HOW) {
 showHow(OS === 'other' ? 'windows' : OS);
 
 /* ---------- changelog ---------- */
-const clog = $('clog');
+const clog = $('clog'), CL_SHOW = 3;
 CHANGELOG.forEach((r, i) => {
   const li = document.createElement('li'); li.className = 'panel reveal';
   const h = document.createElement('h3'); const v = document.createElement('span'); v.className = 'ver'; v.textContent = r.v; h.append(v, r.title);
@@ -148,7 +148,21 @@ CHANGELOG.forEach((r, i) => {
     l.append(t, document.createTextNode(it.t)); ul.append(l);
   }
   li.append(h, ul); clog.append(li);
+  if (i >= CL_SHOW) li.hidden = true;   // oudere versies pas na "Meer bekijken"
 });
+// alleen de nieuwste 3 versies; "Meer bekijken" toont de rest (en "Minder tonen" klapt weer in)
+const clMore = $('clMore'), clOld = CHANGELOG.length - CL_SHOW;
+if (clOld > 0) {
+  let open = false;
+  const label = () => { clMore.textContent = open ? 'Minder tonen' : `Meer bekijken (${clOld} oudere ${clOld === 1 ? 'versie' : 'versies'})`; clMore.setAttribute('aria-expanded', String(open)); };
+  clMore.hidden = false; label();
+  clMore.addEventListener('click', () => {
+    open = !open;
+    [...clog.children].forEach((li, i) => { if (i >= CL_SHOW) li.hidden = !open; });
+    label();
+    if (!open) $('changelog').scrollIntoView({ behavior: 'smooth' });
+  });
+}
 
 /* ---------- menu, navbalk, onthullen ---------- */
 const nav = $('nav'), burger = $('burger'), links = $('navLinks');

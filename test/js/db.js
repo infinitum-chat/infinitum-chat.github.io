@@ -5,7 +5,7 @@
    De vertaling naar PocketBase staat in js/pb.js. Inloggen blijft Firebase Auth; pbLogin() wisselt het Firebase-token om voor een PocketBase-sessie. */
 
 import * as FS from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { createPB } from './pb.js?v=2.2.1b';
+import { createPB } from './pb.js?v=2.2.2a';
 
 // het adres van je PocketBase (via Tailscale Funnel)
 const PB_URL = 'https://infinitum-db.tail15ab2e.ts.net';
@@ -38,7 +38,7 @@ export async function pbDeleteAccount() { if (!pb) return null; return pb.api('P
 // v0.1: een route op de PocketBase-server aanroepen (alleen in PocketBase-modus; bijv. /api/admin-streak voor moderators)
 export async function pbCall(path, body) { if (!pb) throw new Error('Geen PocketBase.'); return pb.api('POST', path, body); }
 // pb149: zelfde, maar ook bij het sluiten van de pagina (keepalive, zonder antwoord). Geeft false als het niet kon.
-/* v2.0.5 pb170 (test): een bestand naar een PocketBase-route sturen (multipart), met voortgang. Geeft { promise, abort }.
+/* v2.1.0 pb170: een bestand naar een PocketBase-route sturen (multipart), met voortgang. Geeft { promise, abort }.
    onProgress(0..1). Een fout van de server komt terug als Error met zijn melding. */
 export function pbUpload(path, form, onProgress) {
   const xhr = new XMLHttpRequest();
