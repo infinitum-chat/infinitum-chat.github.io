@@ -9057,8 +9057,13 @@ const QST_TYPES = {
   call_time: { label: 'Bellen', unit: 'min bellen' }, streak: { label: 'Streak', unit: 'dagen streak' }, music_time: { label: 'Muziek', unit: 'min muziek' },
   new_artists: { label: 'Artiesten', unit: 'nieuwe artiesten' }, tracks_listened: { label: 'Nummers', unit: 'nummers' }, invites: { label: 'Uitnodigen', unit: 'uitnodigingen' },
   // Kaart stap 12: de server telt alleen hoe vaak, niet waar
-  place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' }
+  place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' },
+  // pb208: chatten (DM's en servers); bij een emoji- of teken-quest staat de emoji of het teken in q.param
+  messages_sent: { label: 'Berichten', unit: 'berichten' }, streakrs_sent: { label: 'Streakrs', unit: 'Streakrs' }, reactions: { label: 'Reacties', unit: 'reacties' },
+  reaction_emoji: { label: 'Emoji-reactie', unit: 'reacties met', param: 'Emoji' }, msg_char: { label: 'Berichten met teken', unit: 'berichten met', param: 'Teken' }
 };
+// pb208: de eenheid achter het getal, met de emoji of het teken erbij ("reacties met 🔥", "berichten met “!”")
+const qstUnit = (q) => { const t = QST_TYPES[q.type]; if (!t) return ''; if (!t.param) return t.unit; return t.unit + ' ' + (q.type === 'msg_char' ? '“' + (q.param || '?') + '”' : (q.param || '?')); };
 const nlNum = (n) => Number(n).toLocaleString('nl-NL');
 
 /* Sparks stap 6: je persoonlijke uitnodigingslink (adres van de app + ?uitnodiging=<jouw gebruikers-id>) met een kopieerknop en het aantal vrienden dat je uitnodigde.
@@ -9126,7 +9131,7 @@ function buildQuests() {
         q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
         h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(q.target), 'aria-valuenow': String(q.done ? q.target : q.progress) }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'qst-foot' },
-          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + t.unit }),
+          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + qstUnit(q) }),
           q.done ? h('span', { class: 'qst-ok', html: I.check + '<span>Voltooid</span>' }) : h('small', { text: pct + '%' })));
     };
     box.replaceChildren(...[
@@ -9216,7 +9221,23 @@ function callQuestStart() {
 const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null, pEdit: null, qView: 'all', qMonth: '', newMonth: '' };
 // v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
 const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
-const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal' };
+const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal',
+  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal' };   // pb208
+/* pb208: het veld voor de emoji (reaction_emoji) of het teken (msg_char); alleen zichtbaar bij die twee typen. Geeft { el, get, sync }. */
+function spaParamField(type, value) {
+  const inp = h('input', { class: 'inp', maxlength: 16, autocomplete: 'off', 'aria-label': 'Emoji of teken' }); inp.value = value || '';
+  const lbl = h('small'), hint = h('small', { class: 'hint' });
+  const el = h('label', { class: 'intro-lbl spa-param' }, lbl, inp, hint);
+  const sync = () => {
+    const t = QST_TYPES[type.value] || {};
+    el.hidden = !t.param;
+    lbl.textContent = t.param || '';
+    inp.placeholder = type.value === 'reaction_emoji' ? 'Bijv. 🔥' : 'Bijv. ! of ?';
+    hint.textContent = type.value === 'reaction_emoji' ? 'Eén emoji. Alleen reacties met deze emoji tellen.' : 'Een teken of stukje tekst (1 tot 10 tekens). Berichten waar dit in staat tellen; hoofdletters maken niet uit.';
+  };
+  type.addEventListener('change', sync); sync();
+  return { el, get: () => (QST_TYPES[type.value] || {}).param ? inp.value.trim() : '', check: () => { const t = QST_TYPES[type.value] || {}; if (t.param && !inp.value.trim()) { toast(type.value === 'reaction_emoji' ? 'Kies een emoji.' : 'Vul een teken in, bijv. ! of ?'); return false; } return true; } };
+}
 const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
 const spaLocal = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
@@ -9285,6 +9306,7 @@ function spaQuestForm(q, evId) {
   const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = q ? String(q.reward) : '';
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
   type.addEventListener('change', onType); onType();
+  const prm = spaParamField(type, q?.param);   // pb208
   const on = h('input', { type: 'checkbox' }); on.checked = q ? !!q.active : !!SPA.newMonth;
   const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly, q ? q.week : SPA.newWeek);   // pb185 (extra quests van een event lopen met het event mee)
   const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
@@ -9294,14 +9316,16 @@ function spaQuestForm(q, evId) {
     if (!t) { toast('Geef de quest een titel.'); return; }
     if (target.value === '' || !Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+    if (!prm.check()) return;
     go.disabled = cancel.disabled = true;
-    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
+    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
       q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; });
     if (!ok) go.disabled = cancel.disabled = false;
   };
   return h('div', { class: 'panel spa-form' },
     spaField('Titel', title), spaField('Omschrijving', desc),
     h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    prm.el,
     when?.el,
     h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Aan' }), h('small', { text: 'Uit: de quest bestaat wel, maar niemand ziet hem.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
@@ -9330,7 +9354,7 @@ function spaQuestCard(q) {
     h('b', { class: 'qst-t', text: q.title }),
     when ? h('small', { class: 'qst-when', text: when }) : null,
     q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })));
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + qstUnit(q) }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })));
 }
 
 /* pb185: kant-en-klare quests (op de server, collectie questPresets): gebruiken (altijd, in een maand of elke maand), bewerken, verwijderen, nieuwe maken */
@@ -9341,6 +9365,7 @@ function spaPresetForm(p) {
   const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = p ? String(p.target) : '';
   const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = p ? String(p.reward) : '';
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; }; type.addEventListener('change', onType); onType();
+  const prm = spaParamField(type, p?.param);   // pb208
   const mon = h('input', { type: 'checkbox' }); mon.checked = !!p?.monthly;
   const go = h('button', { class: 'glow sm', type: 'button', text: p ? 'Opslaan' : 'Toevoegen' });
   const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.pEdit = null; SPA.paint?.(); } });
@@ -9349,11 +9374,13 @@ function spaPresetForm(p) {
     if (!t) { toast('Geef de quest een titel.'); return; }
     if (!Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
+    if (!prm.check()) return;
     go.disabled = true;
-    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, target: n, reward: r, monthly: mon.checked }, p ? 'Opgeslagen.' : 'Kant-en-klare quest toegevoegd.', () => { SPA.pEdit = null; })) go.disabled = false;
+    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, monthly: mon.checked }, p ? 'Opgeslagen.' : 'Kant-en-klare quest toegevoegd.', () => { SPA.pEdit = null; })) go.disabled = false;
   };
   return h('div', { class: 'panel spa-form' }, spaField('Titel', title), spaField('Omschrijving', desc),
     h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
+    prm.el,
     h('label', { class: 'up-check rs-opt' }, mon, h('span', { class: 'item-text' }, h('b', { text: 'Hoort bij het maandpakket' }), h('small', { text: 'Gaat mee met “Maandpakket inplannen” en komt dan elke maand terug.' }))),
     h('div', { class: 'intro-acts' }, go, cancel));
 }
@@ -9383,7 +9410,7 @@ function spaPresetUse(p, month) {
     if (await spaSave({ action: 'preset-use', id: p.id, ...v }, v.monthly ? 'Quest komt nu elke maand terug.' : v.month ? 'Quest ingepland in ' + spaMonthName(v.month) + '.' : 'Quest staat nu aan.')) closeDialog(); else go.disabled = false;
   } });
   openDialog(h('h3', { text: '“' + p.title + '” inplannen' }),
-    h('p', { class: 'cl-d', text: (p.description ? p.description + ' ' : '') + nlNum(p.target) + ' ' + (SPA_UNITS[p.type] || '') + ' · ' + spaSparks(p.reward) }),
+    h('p', { class: 'cl-d', text: (p.description ? p.description + ' ' : '') + nlNum(p.target) + ' ' + qstUnit(p) + ' · ' + spaSparks(p.reward) }),
     w.el, h('p', { class: 'hint', text: 'Laat de maand leeg om hem altijd aan te zetten. De quest komt in je lijst en staat meteen aan.' }),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
 }
@@ -9398,7 +9425,7 @@ function spaPresetCard(p, month) {
           spaConfirm('Kant-en-klare quest verwijderen?', `“${p.title}” gaat uit de lijst. Quests die je er al mee maakte blijven bestaan.`, 'Verwijderen', () => spaSave({ action: 'preset-delete', id: p.id }, 'Verwijderd.')) }]))),
     h('b', { class: 'qst-t', text: p.title }),
     p.description ? h('p', { class: 'cl-d', text: p.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + t.unit }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
+    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + qstUnit(p) }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
     h('div', { class: 'cl-act' },
       h('button', { class: 'glow sm', type: 'button', text: month ? 'In ' + spaMonthName(month).split(' ')[0] : 'Inplannen', onclick: () => spaPresetUse(p, month) })));
 }

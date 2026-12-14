@@ -5269,3 +5269,6 @@ dialog.lock-dlg .tog { margin: 10px 0; }
 .lock-keep { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; }
 .lock-keep small { color: var(--muted); }
 dialog.lock-dlg .dlg-actions .danger { margin-right: auto; }
+
+/* pb208: veld voor de emoji of het teken van een quest */
+.spa-param[hidden] { display: none; }
