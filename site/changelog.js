@@ -1,6 +1,20 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.1.0', title: 'Infinitum 3.1.0', items: [
+    { tag: 'nieuw', t: 'Servers zijn vernieuwd. Klik met de rechtermuisknop (op je telefoon: lang indrukken) op een server, categorie, kanaal of lid voor een menu met alles wat je daar kunt doen.' },
+    { tag: 'nieuw', t: 'Rechts naast de chat staat nu de ledenlijst van de server, ingedeeld per rol en daarna online en offline. Met een knop bovenaan verberg je hem.' },
+    { tag: 'nieuw', t: 'Zet kanalen bij elkaar in categorieën, zoals "Algemeen" of "Spraak". Categorieën klap je in en uit, en wie kanalen mag beheren, sleept kanalen en categorieën op hun plek.' },
+    { tag: 'nieuw', t: 'De serverinstellingen openen op volledig scherm, met links de onderdelen: Overzicht, Rollen, Kanalen, Leden, Bans, Zoeken & adverteren en Aanvragen. Wijzigingen bewaar je met de balk onderaan.' },
+    { tag: 'nieuw', t: 'Servers zoeken: via het plusje onder je servers vind je openbare servers op naam, onderwerp of tag, en word je meteen lid of vraag je het aan.' },
+    { tag: 'nieuw', t: 'Zet je eigen server bij Servers zoeken met een beschrijving en tags. Een moderator van Infinitum keurt hem eerst goed. Kies of mensen direct lid worden of het moeten aanvragen; aanvragen keur je goed bij Aanvragen.' },
+    { tag: 'nieuw', t: 'Events in servers: plan een spelavond, quiz of film in een kanaal. Leden doen mee met één klik en krijgen vooraf een herinnering. Vastgepinde events staan bovenaan in de server, en een kanaal met een event dat nu bezig is, krijgt LIVE.' },
+    { tag: 'nieuw', t: 'Geef een lid een time-out (60 seconden tot 1 week) of verban iemand uit je server, met een reden. Wie een time-out heeft, kan even niets sturen en niet praten in spraakkanalen; wie verbannen is, kan niet terugkomen. Bans hef je op bij Serverinstellingen → Bans.' },
+    { tag: 'nieuw', t: 'Twee nieuwe rechten voor rollen: "Leden een time-out geven" en "Leden verbannen", plus "Events beheren".' },
+    { tag: 'nieuw', t: 'Geef leden snel een rol: bij Rollen heeft elke rol een knop Leden waar je leden zoekt en aanvinkt, en bij een lid open je via de drie puntjes een popup met al zijn rollen.' },
+    { tag: 'verbeterd', t: 'Meldingen verschijnen nu ook bovenop de serverinstellingen, en een fout bij het opslaan staat ook op de pagina zelf.' },
+    { tag: 'verbeterd', t: 'Menu\'s met drie puntjes werken nu ook binnen een open venster.' },
+  ] },
   { v: 'v3.0.1', title: 'Infinitum 3.0.1', items: [
     { tag: 'nieuw', t: 'Vergrendel een chat met een pincode via de drie puntjes in een DM. Gebruik één standaardpincode of een eigen code per chat, en ontgrendel met Touch ID, Face ID, Windows Hello of je vingerafdruk als je apparaat dat kan. De ander krijgt een melding dat je de chat hebt vergrendeld.' },
     { tag: 'nieuw', t: 'Bij een vergrendelde chat kies je zelf hoe lang hij open blijft, of je laatste bericht in de zijbalk verborgen is en of de tekst van berichten in je meldingen staat.' },
