@@ -8856,13 +8856,14 @@ function mapPanelBody(id) {
 }
 function mapMePanel(st) {
   const pos = st.position && st.position.expires_at > Date.now() ? st.position : null;
-  const busy = MAP.busy || MAP.geo;
-  const share = h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
+  const busy = MAP.busy || MAP.geo, ot = (otEnsure(), otWorks());   // pb221: gaat het via OwnTracks, dan geen knop om zelf te delen
+  const share = ot ? null : h('button', { class: 'glow', type: 'button', disabled: busy, text: MAP.geo ? 'Locatie bepalen…' : pos ? 'Werk mijn locatie bij' : 'Deel nu mijn locatie', onclick: mapShare });
   const clear = pos ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Wis mijn positie', onclick: async () => { if (await mapAct('clear')) toast('Je positie is gewist.'); } }) : null;
   const time = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   const nAllow = MAP.ov ? MAP.ov.friends.filter(mapSees).length : 0;
   return h('div', { class: 'panel map-pnl map-me' },
     h('b', { class: 'qst-t', text: 'Jouw locatie' }),
+    ot ? h('p', { class: 'cl-d ot-via' }, h('span', { class: 'ot-dot', 'aria-hidden': 'true' }), h('b', { text: otVia() })) : null,
     pos
       ? h('div', { class: 'map-status' },
           h('p', { class: 'cl-d' }, h('b', { text: 'Gedeeld · ' + mapAgo(pos.ts) + (mapHere() ? ' · bij ' + mapHere().name : '') })),
@@ -8874,7 +8875,7 @@ function mapMePanel(st) {
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
     MAP.geoErr ? mapDeskFix() : null,
     h('div', { class: 'map-acts' }, share, clear),
-    h('p', { class: 'hint', text: 'Je browser vraagt zelf om toestemming voor je locatie. ' + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies bij Delen wie je positie mag zien.') }),
+    h('p', { class: 'hint', text: (ot ? 'Instellingen voor OwnTracks vind je onder Achtergrond. ' : 'Je browser vraagt zelf om toestemming voor je locatie. ') + (nAllow ? (nAllow === 1 ? '1 vriend mag' : nAllow + ' vrienden mogen') + ' je positie zien zolang hij gedeeld is.' : 'Op dit moment ziet niemand je positie. Kies bij Delen wie je positie mag zien.') }),
     h('small', { class: 'qst-inv-n', text: 'Kaart staat aan sinds ' + new Date(st.consented_at || Date.now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Je kunt alles wissen onder Privacy.' }));
 }
 
@@ -9049,14 +9050,19 @@ function otEnsure() {   // de koppeling (opnieuw) ophalen: eerste keer, ander ac
   return MOT.loading || null;
 }
 /* pb220: OwnTracks "werkt" als hij gekoppeld is, de laatste 48 uur iets stuurde dat op de kaart kon, en daarna niet geweigerd werd.
-   Dan is Verversen niet nodig: dat tabje verdwijnt en de app ververst zelf niet meer. Werkt het niet (meer), dan komt alles terug. */
+   Dan is Verversen niet nodig: dat tabje verdwijnt en de app ververst zelf niet meer. Werkt het niet (meer), dan komt alles terug.
+   pb221: dit geldt al zodra je koppelt (ook voor er iets binnenkwam, tot 48 uur lang), op al je apparaten (de server weet het, niet het apparaat).
+   Dan zie je overal "Je locatie gaat via OwnTracks" en verdwijnen ook "Deel nu mijn locatie" en Bijwerken. */
 const OT_STALE_MS = 48 * 3600000;
 function otWorks() {
   const st = MOT.st;
-  if (!st || !st.linked || MOT.uid !== S.me?.uid || !st.last_at || Date.now() - st.last_at > OT_STALE_MS) return false;
-  if (st.fail_at && st.fail_at > st.last_at) return false;
+  if (!st || !st.linked || MOT.uid !== S.me?.uid) return false;
+  if (st.fail_at && st.fail_at > (st.last_at || 0)) return false;
+  if (!st.last_at) return Date.now() - (st.created_at || 0) <= OT_STALE_MS;   // net gekoppeld: wacht op de eerste locatie
+  if (Date.now() - st.last_at > OT_STALE_MS) return false;
   return st.last_note !== 'off' && st.last_note !== 'bad';
 }
+const otVia = () => { const st = MOT.st || {}; return 'Je locatie gaat via OwnTracks' + (st.device ? ' (' + st.device + ')' : '') + (st.last_at ? ' · laatst bijgewerkt ' + mapAgo(st.last_at) : ' · wacht op de eerste locatie') + '.'; };
 /* pb219: "Werkt het?". De server onthoudt wat er met het laatste bericht van OwnTracks gebeurde (of waarom het geweigerd werd);
    met Controleren kijk je ongeveer een minuut lang mee tot er iets binnenkomt. */
 const OT_NOTE = {
@@ -9555,19 +9561,19 @@ function mapMeCard() {
   if (!pos) return null;
   const here = mapHere(), n = MAP.ov ? MAP.ov.friends.filter(mapSees).length : 0, ghost = mapMode() === 'nobody', busy = MAP.busy || MAP.geo;
   const time = new Date(pos.expires_at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-  const every = mapRefCfg().every;
+  const every = mapRefCfg().every, ot = (otEnsure(), otWorks());
   const open = (panel, sub) => { if (sub) mapSetSub(panel, sub); MAP.pick = false; MAP.panel = panel; mapPaint(); const t = mapDrawer && mapDrawer.querySelector('.map-tab.on'); if (t) t.focus({ preventScroll: true }); };   // focus in de zijbalk: dan sluit Escape hem weer
   return h('div', { class: 'panel map-sel map-me-card' },
     avatar(S.me.uid, S.profile?.username || 'Jij', 40, true, true),
     h('div', { class: 'map-sel-t' },
       h('b', { text: 'Jij' + (here ? ' · bij ' + here.name : '') }),
       h('small', { text: 'Gedeeld ' + mapAgo(pos.ts) + ' · verloopt om ' + time + ' · ' + (ghost ? 'spookmodus: niemand ziet je' : n ? (n === 1 ? '1 vriend ziet je' : n + ' vrienden zien je') : 'niemand ziet je') }),
-      h('small', { text: every ? 'Ververst elke ' + every + ' min zolang Infinitum open staat' : 'Ververst alleen als je zelf bijwerkt' })),
+      h('small', { text: ot ? otVia() : every ? 'Ververst elke ' + every + ' min zolang Infinitum open staat' : 'Ververst alleen als je zelf bijwerkt' })),
     MAP.geoErr ? h('p', { class: 'map-err', role: 'alert', text: MAP.geoErr }) : null,
     h('div', { class: 'map-acts' },
-      h('button', { class: 'glow sm', type: 'button', disabled: busy, text: MAP.geo ? 'Bepalen…' : 'Bijwerken', onclick: mapShare }),
+      ot ? null : h('button', { class: 'glow sm', type: 'button', disabled: busy, text: MAP.geo ? 'Bepalen…' : 'Bijwerken', onclick: mapShare }),
       h('button', { class: 'ghost sm', type: 'button', text: 'Wie ziet mij', onclick: () => open('friends', 'who') }),
-      (otEnsure(), otWorks()) ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Verversen', onclick: () => open('me', 'ref') }),   // pb220: niet nodig als OwnTracks werkt
+      ot ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Verversen', onclick: () => open('me', 'ref') }),   // pb220: niet nodig als OwnTracks werkt
       h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Wis', title: 'Je positie wissen', onclick: async () => { if (await mapAct('clear')) { MAP.sel = ''; toast('Je positie is gewist.'); mapPaint(); } } }),
       h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.pausing, text: 'Stop', title: 'Stop alles nu: je positie wissen, automatisch verversen uit en spookmodus aan', onclick: mapPause })));
 }
