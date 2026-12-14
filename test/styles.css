@@ -5929,9 +5929,20 @@ dialog.mprof .mp.idle { max-width: 1040px; }
 .mp-lt-prog.paused .mp-lt-bar i { background: rgb(255 255 255 / .55); }
 .mp-lt-times { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: rgb(255 255 255 / .72); font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) { .mp-lyr.am:fullscreen .mp-lt-prog:not([hidden]), .mp-lyr.am.fs .mp-lt-prog:not([hidden]) { margin-top: 4px; } .mp-lt-times { font-size: 11px; } }
-.mp-gap { display: inline-flex; align-items: center; gap: 12px; padding: 6px 0; }
-.mp-gapbar { position: relative; width: 4.2em; height: .26em; min-height: 5px; border-radius: 99px; background: currentColor; opacity: .35; overflow: hidden; }
-.mp-ln.on .mp-gapbar { opacity: 1; background: rgb(255 255 255 / .25); }
-.mp-gapbar i { position: absolute; inset: 0 auto 0 0; width: calc(var(--gp, 0) * 100%); border-radius: inherit; background: #fff; }
-.mp-ln:not(.on) .mp-gapbar i { width: 0; }
-.mp-gap .mp-gapt { margin-left: 0; }
+/* pb233: stuk zonder tekst: pas zichtbaar als je er bent, pulserend nootje met de seconden klein in het hoekje (zoals de preview-knop) */
+.mp-lines.live .mp-ln.gap:not(.on) { display: none; }
+.mp-lines.live .mp-ln.gap.on { animation: mpGapIn .45s ease both; }
+@keyframes mpGapIn { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
+.mp-gap { display: inline-flex; align-items: center; padding: 6px 0; }
+.mp-gapn { position: relative; display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; font-size: .9em; line-height: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent); }
+.mp-gapn i { font-style: normal; }
+.mp-ln.on .mp-gapn i { animation: mpNote 1.6s ease-in-out infinite; }
+@keyframes mpNote { 0%, 100% { transform: scale(.85); opacity: .65; } 50% { transform: scale(1.12); opacity: 1; } }
+.mp-ln.on .mp-gapn[data-left]::after { content: attr(data-left); position: absolute; right: -.35em; bottom: -.2em; min-width: 15px; padding: 1px 5px; border-radius: 999px;
+  background: #0d0f22; color: #fff; font-size: max(10px, .3em); font-weight: 800; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+@media (prefers-reduced-motion: reduce) { .mp-ln.on .mp-gapn i, .mp-lines.live .mp-ln.gap.on { animation: none; } }
+/* pb233: "geen songtekst" in volledig scherm in het midden van de rechterkant */
+.mp-lyr.am:fullscreen .mp-lyr-body:has(> .mp-lyr-note), .mp-lyr.am.fs .mp-lyr-body:has(> .mp-lyr-note) { grid-row: 1 / 3; justify-content: center; pointer-events: none; }
+.mp-lyr.am:fullscreen .mp-lyr-note, .mp-lyr.am.fs .mp-lyr-note { font-size: clamp(20px, 2.2vw, 34px); font-weight: 700; line-height: 1.3; color: rgb(255 255 255 / .85); }
+@media (max-width: 700px) { .mp-lyr.am:fullscreen .mp-lyr-body:has(> .mp-lyr-note), .mp-lyr.am.fs .mp-lyr-body:has(> .mp-lyr-note) { grid-row: 3; } }
