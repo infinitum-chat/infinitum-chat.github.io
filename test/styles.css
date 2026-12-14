@@ -5581,3 +5581,9 @@ span.disc-tag { cursor: default; }
 .rm-tabs + .rm { margin-top: 0; padding-top: 0; border-top: 0; }
 .rl-mem svg, .rm-head .glow svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 :root[data-theme="light"] .rm-tabs { background: rgba(0,0,0,.05); }
+
+/* pb214: rollen van een lid als popup */
+.mr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.mr-head h3 { margin: 0; }
+.mr-head small { color: var(--muted, #a7a9c4); }
+.mr-list { max-height: min(60vh, 460px); overflow: auto; }
