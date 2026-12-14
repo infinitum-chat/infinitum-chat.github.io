@@ -8727,7 +8727,9 @@ const MAP_SUBS = {
   places: [{ id: 'list', t: 'Mijn plaatsen' }, { id: 'new', t: 'Nieuw' }],
   alerts: [{ id: 'followers', t: 'Volgers' }, { id: 'following', t: 'Ik volg' }, { id: 'ask', t: 'Vragen' }]
 };
-const mapSub = (panel) => { const l = MAP_SUBS[panel]; if (!l) return ''; const v = MAP.sub && MAP.sub[panel]; return l.some(x => x.id === v) ? v : l[0].id; };
+// pb220: werkt OwnTracks, dan is Verversen (handmatig of elke zoveel minuten zolang de app open is) niet nodig: dat tabje verdwijnt dan (zie otWorks)
+const mapSubsOf = (panel) => { const l = MAP_SUBS[panel]; if (panel !== 'me' || !l) return l; otEnsure(); return otWorks() ? l.filter(x => x.id !== 'ref') : l; };
+const mapSub = (panel) => { const l = mapSubsOf(panel); if (!l) return ''; const v = MAP.sub && MAP.sub[panel]; return l.some(x => x.id === v) ? v : l[0].id; };
 function mapSetSub(panel, id) { MAP.sub = Object.assign({}, MAP.sub, { [panel]: id }); }
 function mapGoSub(id) {   // een tabje kiezen (en de focus erop houden)
   if (!MAP.panel || mapSub(MAP.panel) === id) return;
@@ -8759,7 +8761,7 @@ function mapPaint(bg) {
     const fsel = ae && ae.dataset && ae.dataset.fk === fk && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null;
     MAP.focusFk = '';
     const title = gate ? 'Kaart' : MAP_PANELS.find(x => x.id === MAP.panel).label;
-    const subs = gate ? null : MAP_SUBS[MAP.panel], cur = subs ? mapSub(MAP.panel) : '';
+    const subs = gate ? null : mapSubsOf(MAP.panel), cur = subs ? mapSub(MAP.panel) : '';
     const tabs = !subs ? null : h('div', { class: 'map-tabs', role: 'tablist', 'aria-label': title }, ...subs.map((x, i) => {
       const on = x.id === cur, badge = MAP.panel === 'alerts' && x.id === 'followers' && nr;
       return h('button', { class: 'map-tab' + (on ? ' on' : ''), type: 'button', role: 'tab', id: 'map-tab-' + x.id, 'aria-selected': on ? 'true' : 'false', 'aria-controls': 'map-tabpanel', tabindex: on ? '0' : '-1',
@@ -8930,6 +8932,7 @@ async function mapRefTick(onOpen) {
   const now = Date.now();
   if (MAPR.last && now - MAPR.last < 45000) return;   // niet vaker dan eens per 45 seconden proberen (scheelt accu; de server begrenst ook)
   if (!MAP.st) { await mapLoad(); if (!MAP.st || !mapRefWanted()) return; }
+  await otEnsure(); if (otWorks()) return;   // pb220: OwnTracks geeft je locatie al door: de app ververst dan zelf niet
   if (!MAP.st.open || !MAP.st.enabled || !MAP.st.auto) { mapRefSave({ every: 0, open: false }); mapRefArm(); mapPaint(); return; }   // de server weet er niet (meer) van: ergens gewist of gestopt
   const c = mapRefCfg(), ref = Math.max(MAPR.last, MAP.st.position ? MAP.st.position.ts : 0);
   const due = c.every > 0 && (!MAP.st.position || now - ref >= Math.max(c.every, mapMinEvery()) * 60000);   // stap 10: nooit vaker dan Admin -> Kaart toestaat
@@ -9035,10 +9038,24 @@ async function otCall(action, extra) {
   finally { MOT.busy = false; mapPaint(); }
 }
 function otLoad() {
-  if (MOT.loading) return; MOT.loading = true;
-  pbCall('/api/map-ot', { action: 'get' }).then((r) => { MOT.st = r; MOT.mode = r.mode || MOT.mode; })
+  if (MOT.loading) return MOT.loading;
+  return (MOT.loading = pbCall('/api/map-ot', { action: 'get' }).then((r) => { MOT.st = r; MOT.at = Date.now(); MOT.mode = r.mode || MOT.mode; })
     .catch((e) => { MOT.err = e?.status === 404 ? 'Dit werkt pas na de server-update pb218 (PocketBase).' : (e?.message || 'Dat lukte niet.'); })
-    .finally(() => { MOT.loading = false; mapPaint(); });
+    .finally(() => { MOT.loading = null; mapPaint(); }));
+}
+function otEnsure() {   // de koppeling (opnieuw) ophalen: eerste keer, ander account, of als hij ouder is dan een minuut
+  if (MOT.uid !== S.me?.uid) { otWatchStop(); Object.assign(MOT, { uid: S.me?.uid, st: null, cfg: null, err: '', mode: 'save', at: 0 }); }   // ander account op dit apparaat
+  if (!MOT.loading && !MOT.err && (!MOT.st || (!MOT.watch && Date.now() - (MOT.at || 0) > 60000))) return otLoad();
+  return MOT.loading || null;
+}
+/* pb220: OwnTracks "werkt" als hij gekoppeld is, de laatste 48 uur iets stuurde dat op de kaart kon, en daarna niet geweigerd werd.
+   Dan is Verversen niet nodig: dat tabje verdwijnt en de app ververst zelf niet meer. Werkt het niet (meer), dan komt alles terug. */
+const OT_STALE_MS = 48 * 3600000;
+function otWorks() {
+  const st = MOT.st;
+  if (!st || !st.linked || MOT.uid !== S.me?.uid || !st.last_at || Date.now() - st.last_at > OT_STALE_MS) return false;
+  if (st.fail_at && st.fail_at > st.last_at) return false;
+  return st.last_note !== 'off' && st.last_note !== 'bad';
 }
 /* pb219: "Werkt het?". De server onthoudt wat er met het laatste bericht van OwnTracks gebeurde (of waarom het geweigerd werd);
    met Controleren kijk je ongeveer een minuut lang mee tot er iets binnenkomt. */
@@ -9108,9 +9125,7 @@ function otSetup(cfg) {   // de stappen na het (opnieuw) koppelen: alleen nu is 
       h('p', { class: 'hint', text: 'Zet de stand op "' + (full.monitoring === 2 ? 'Beweging (Move)' : 'Belangrijk (Significant)') + '". Je plaatsen stuurt Infinitum er vanzelf achteraan.' })));
 }
 function mapOtBox() {
-  if (MOT.uid !== S.me?.uid) otWatchStop();
-  if (MOT.uid !== S.me?.uid) Object.assign(MOT, { uid: S.me?.uid, st: null, cfg: null, err: '', mode: 'save' });   // ander account op dit apparaat
-  if (!MOT.st && !MOT.loading && !MOT.err) otLoad();
+  otEnsure();
   const st = MOT.st;
   const head = [h('b', { class: 'qst-t', text: 'Op de achtergrond (OwnTracks)' }),
     h('p', { class: 'cl-d', text: 'Infinitum kan als web-app je locatie niet doorgeven als hij dicht is. De gratis app OwnTracks kan dat wel: die stuurt je positie naar Infinitum, ook met de app dicht. Wie hem ziet bepaal je gewoon onder Delen.' })];
@@ -9552,7 +9567,7 @@ function mapMeCard() {
     h('div', { class: 'map-acts' },
       h('button', { class: 'glow sm', type: 'button', disabled: busy, text: MAP.geo ? 'Bepalen…' : 'Bijwerken', onclick: mapShare }),
       h('button', { class: 'ghost sm', type: 'button', text: 'Wie ziet mij', onclick: () => open('friends', 'who') }),
-      h('button', { class: 'ghost sm', type: 'button', text: 'Verversen', onclick: () => open('me', 'ref') }),
+      (otEnsure(), otWorks()) ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Verversen', onclick: () => open('me', 'ref') }),   // pb220: niet nodig als OwnTracks werkt
       h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Wis', title: 'Je positie wissen', onclick: async () => { if (await mapAct('clear')) { MAP.sel = ''; toast('Je positie is gewist.'); mapPaint(); } } }),
       h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.pausing, text: 'Stop', title: 'Stop alles nu: je positie wissen, automatisch verversen uit en spookmodus aan', onclick: mapPause })));
 }
