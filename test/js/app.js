@@ -9057,6 +9057,7 @@ function otSetup(cfg) {   // de stappen na het (opnieuw) koppelen: alleen nu is 
     h('ol', { class: 'ot-steps' },
       h('li', {}, h('b', { text: 'Installeer OwnTracks' }), h('span', { class: 'ot-stores' },
         h('a', { class: 'ghost sm', href: OT_IOS, target: '_blank', rel: 'noopener', text: 'iPhone (App Store)' }), h('a', { class: 'ghost sm', href: OT_AND, target: '_blank', rel: 'noopener', text: 'Android (Play Store)' }))),
+      h('li', {}, h('b', { text: 'iPhone: sta het instellen eerst toe' }), h('small', { text: 'Open OwnTracks → Instellingen → Remote Control. Zet "Allow external configuration" aan en tik op "Continue". Zet daar ook "cmd" en "remoteConfiguration" aan, zodat je stand en plaatsen uit Infinitum meekomen. Op Android hoeft dit niet.' })),
       h('li', {}, h('b', { text: 'Stel OwnTracks in met één tik' }), h('small', { text: mapIsPhone() ? 'Doe dit op de telefoon waar OwnTracks op staat. Lukt het niet, download dan het instellingenbestand en open het met OwnTracks.' : 'Dit werkt alleen op je telefoon: open Kaart daar en maak daar een instel-link, of vul de gegevens hieronder in OwnTracks in.' }),
         h('span', { class: 'ot-stores' }, h('a', { class: 'glow sm', href: link, text: 'Instellen in OwnTracks' }), h('button', { class: 'ghost sm', type: 'button', text: 'Instellingenbestand', onclick: dl }))),
       h('li', {}, h('b', { text: 'Geef OwnTracks toestemming voor je locatie' }), h('small', { text: 'Kies "Altijd" (iPhone) of "Altijd toestaan" (Android), anders werkt het niet als de app dicht is.' }))),
