@@ -14,7 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.1';
+import { createLastfm } from './lastfm.js?v=2.4.2';
+import { createMusicProfile } from './musicprofile.js?v=1.0.0';   // pb222
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -3295,7 +3296,7 @@ function renderRequestLists() {
    Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
    Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
 const dlg = $('#dlg');
-const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
 // pb211: een tweede venster bovenop de serverinstellingen (verplaatsen, categorie, kanaal maken, event…), zodat je niet uit de instellingen valt
@@ -5947,7 +5948,9 @@ const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_B
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
 /* pb205: privacy per onderdeel. aud[key] = { m: 'friends' | 'only' | 'except', u: [uid] }; geen regel = iedereen; schakelaar uit = niemand */
-const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast'];
+const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast', 'musicStats'];   // pb222: musicStats = je muziekprofiel (statistieken)
+// pb222: het muziekprofiel staat eerst alleen op de testsite (/test/)
+const MP_ON = () => /\/test(\/|$)/.test(location.pathname) || window.__mpOn === true;
 const AUD_MODES = ['friends', 'only', 'except'];
 function cleanAud(a) {
   const o = {};
@@ -5974,7 +5977,7 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
-  for (const k of ['showDev', 'showOs', 'showLast']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0
+  for (const k of ['showDev', 'showOs', 'showLast', 'musicStats']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0 (pb222: musicStats)
   o.privacy.aud = cleanAud(r.privacy?.aud);   // pb205: per onderdeel wie het ziet
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
@@ -6007,7 +6010,7 @@ function saveSetNow() {
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
-    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(CFG.privacy.musicStats === false ? { musicStats: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -6618,7 +6621,8 @@ function renderSettings() {
       item('privacy leesbewijzen oogje gelezen', false, rrTog),
       item('privacy apparaat telefoon laptop computer pc icoontje verbergen', false, devTog),
       item('privacy besturingssysteem os windows macos mac linux chromeos ios android iphone verbergen', false, osTog),
-      item('privacy laatst online gezien tijd offline verbergen', false, lastTog)),
+      item('privacy laatst online gezien tijd offline verbergen', false, lastTog),
+      MP_ON() ? item('privacy muziek muziekprofiel statistieken artiesten genres luisteren verbergen', false, privTog('musicStats', 'Muziekprofiel laten zien', 'Anderen zien op je muziekprofiel je statistieken: meest geluisterde artiesten, nummers en genres, je luisterklok en wat je recent luisterde. Wat je nu luistert (en de songtekst) zie je gewoon bij je muziekstatus.', () => {})) : null),
     // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
     // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
     IS_MOBILE ? sec('meldingen', 'Meldingen',
@@ -16278,7 +16282,14 @@ const LFM = createLastfm({
   presState: (u) => presState(u),
   invisible: () => activeManual() === 'invisible',
   rerender: () => { if (S.tab === 'settings') renderSettings(); },
-  skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid)   // Sparks stap 14
+  skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid),   // Sparks stap 14
+  mpOn: () => MP_ON() && BACKEND === 'pocketbase', openMusicProfile: (uid, back) => MPROF.open(uid, back),   // pb222: muziekprofiel
+  profileBack: (uid) => (dlg.open ? () => openProfile(uid) : null)
+});
+/* pb222: muziekprofiel (songtekst via LRCLIB, statistieken van de server) */
+const MPROF = createMusicProfile({
+  h, S, PROF, avatar, toast, openDialog, dlg, pbCall,
+  activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a)
 });
 
 /* =====================  Streakr (v0.13)  ===================== */
