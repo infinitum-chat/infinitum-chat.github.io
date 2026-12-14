@@ -517,6 +517,10 @@ export function createLastfm(X) {
     if (!a) { if (el.firstChild) el.textContent = ''; return; }
     setMq(el, line(a));
     el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
+    let pb = el.querySelector(':scope > .pv-btn');   // pb228: afspeelknop over het nootje
+    if (!pvOk(a) || a.dj) { pb?.remove(); return; }
+    if (pb && pb._pvk !== pvKey(a)) { pb.remove(); pb = null; }
+    if (!pb) el.append(pvBtn(a, 'pv-act', 'span'));
   }
   // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
   function actEl(uid, extra) {
@@ -572,12 +576,14 @@ export function createLastfm(X) {
   // Infinitum kent alleen titel en artiest (+ hoes). Het album zoeken we op bij iTunes (dezelfde bron waar de desktopapp en de extensie
   // de hoes vandaan halen), al zodra het menu opengaat. Lukt dat niet (of is het geen echt nummer), dan kopiëren we titel en artiest.
   const ALB = new Map();
+  const PV_OK = /^https:\/\/[a-z0-9.-]+\.(?:apple|mzstatic)\.com\/[^\s"'<>\\]{1,500}$/i;   // pb228: fragmenten komen alleen van Apple
   const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]|feat\..*$/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  function albumOf(a) {
-    const k = a.a + '|' + a.t;
+  // pb228: any = ook zoeken als er geen hoes is (lijstjes in het muziekprofiel kennen geen hoes); geeft ook het fragment (pv) terug
+  function albumOf(a, any) {
+    const vid = !any && isVideo(a), k = (vid ? 'v|' : '') + a.a + '|' + a.t;
     if (ALB.has(k)) return ALB.get(k);
     const box = { done: false, v: null };
-    box.p = isVideo(a) ? Promise.resolve(null) : fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t), AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {})
+    box.p = vid ? Promise.resolve(null) : fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t), AbortSignal.timeout ? { signal: AbortSignal.timeout(4000) } : {})
       .then(r => (r.ok ? r.json() : null))
       .then(j => {
         // beste treffer: precies dezelfde titel gaat voor (anders wint een remix of live-versie met dezelfde naam)
@@ -589,7 +595,7 @@ export function createLastfm(X) {
         };
         let hit = null, best = 0;
         for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } }
-        return hit && hit.collectionName ? { al: clTxt(hit.collectionName, 120), y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '' } : null;
+        return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '' } : null;
       }).catch(() => null)
       .then(v => { box.done = true; box.v = v; return v; });
     ALB.set(k, box);
@@ -620,6 +626,73 @@ export function createLastfm(X) {
     row.addEventListener('click', (e) => { e.preventDefault(); copyTrack(a, row); });
     return row;
   }
+  /* ---------- pb228: fragment van 30 seconden, zoals bij Spotify gratis ----------
+     Muis op een nummer = afspeelknop (op een telefoon staat de knop er altijd). Het fragment komt van Apple: dezelfde iTunes-zoekopdracht als voor
+     het album bij Kopiëren geeft bij bijna elk nummer een previewUrl van 30 seconden (gratis, zonder account). Er speelt er altijd maar één;
+     nog een keer klikken = stoppen. Staat de knop nergens meer in beeld (venster dicht), dan stopt het fragment. */
+  const PV = { au: null, k: '', state: '', gone: 0 };   // state: '' | 'load' | 'play'
+  const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
+  const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>';
+  const pvKey = (a) => String(a.t || '').toLowerCase().trim() + '|' + String(a.a || '').toLowerCase().trim();
+  const pvBtns = () => document.querySelectorAll('.pv-btn');
+  function pvLook(b) {
+    const on = b._pvk === PV.k && !!PV.state, st = on ? PV.state : '';
+    if (b._st === st) return;
+    b._st = st;
+    b.classList.toggle('on', on); b.classList.toggle('load', st === 'load');
+    b.innerHTML = st === 'play' ? PAUSE_SVG : PLAY_SVG;
+    const t = st ? 'Fragment stoppen' : 'Fragment van 30 seconden afspelen';
+    b.setAttribute('aria-label', t); b.title = t;
+    if (!on) b.style.removeProperty('--pv');
+  }
+  function pvPaint() { pvBtns().forEach(pvLook); }
+  function pvStop() {
+    if (PV.au) { try { PV.au.pause(); } catch {} }
+    PV.k = ''; PV.state = ''; PV.gone = 0; pvPaint();
+  }
+  function pvAudio() {
+    if (PV.au) return PV.au;
+    const au = PV.au = new Audio();
+    au.preload = 'auto'; au.volume = 0.7;
+    au.addEventListener('timeupdate', () => {
+      if (!PV.k) return;
+      const d = Number(au.duration) || 30, p = Math.min(1, (au.currentTime || 0) / d);
+      let seen = false;
+      pvBtns().forEach(b => { if (b._pvk === PV.k) { if (b.getClientRects().length) seen = true; b.style.setProperty('--pv', (p * 360).toFixed(1) + 'deg'); } });
+      if (seen) PV.gone = 0; else if (!PV.gone) PV.gone = Date.now(); else if (Date.now() - PV.gone > 1500) pvStop();   // knop weg (venster dicht): stoppen
+    });
+    au.addEventListener('ended', pvStop);
+    return au;
+  }
+  function pvToggle(a, btn) {
+    const k = pvKey(a);
+    if (PV.k === k && PV.state) { pvStop(); return; }
+    pvStop();
+    PV.k = k; PV.state = 'load'; pvPaint();
+    const au = pvAudio();
+    try { au.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; au.play().catch(() => {}); } catch {}   // Safari: afspelen mag alleen direct na de klik
+    albumOf(a, true).p.then(v => {
+      if (PV.k !== k) return;
+      if (!v || !v.pv) { pvStop(); btn.classList.add('none'); toast('Geen fragment gevonden voor dit nummer.'); return; }
+      au.src = v.pv;
+      au.play().then(() => { if (PV.k === k) { PV.state = 'play'; pvPaint(); } })
+        .catch(() => { if (PV.k === k) { pvStop(); toast('Afspelen lukte niet.'); } });
+    });
+  }
+  // a = { t, a } (titel, artiest). cls = extra klasse. tag 'span' voor een knop in een andere knop (gesprekkenlijst)
+  function pvBtn(a, cls, tag) {
+    const b = h(tag || 'button', { class: 'pv-btn' + (cls ? ' ' + cls : ''), role: tag === 'span' ? 'button' : null, type: tag === 'span' ? null : 'button', tabindex: tag === 'span' ? '-1' : null });
+    b._pvk = pvKey(a); b._pva = { t: a.t, a: a.a, i: a.i };
+    b.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); pvToggle(b._pva, b); });
+    b.addEventListener('pointerdown', e => e.stopPropagation());
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+    pvLook(b);
+    return b;
+  }
+  const pvOk = (a) => !!a && !!a.t && !!a.a && !isVideo(a);
+  // hoesje met de afspeelknop erop
+  const artPv = (a, art) => (pvOk(a) ? h('span', { class: 'pf-artw' }, art, pvBtn(a)) : art);
+
   function openMenu(anchor, a, onOpen) {
     if (okLink(a.u)) { closeMenu(); window.open(a.u, '_blank', 'noopener,noreferrer'); return; }   // pb66: een directe link? Dan meteen naar het nummer, geen menu
     albumOf(a);   // album alvast opzoeken, dan is het er als je op Kopiëren klikt
@@ -683,7 +756,7 @@ export function createLastfm(X) {
   function trackCard(a, onOpen, uid, noProf) {
     const prof = !noProf && uid && mpOn();   // pb222: het kaartje opent het muziekprofiel (daar staan de links bij het nummer)
     const card = h('div', { class: 'pf-track', role: 'button', tabindex: '0', 'aria-haspopup': prof ? 'dialog' : okLink(a.u) ? null : 'menu', 'aria-expanded': prof || okLink(a.u) ? null : 'false', title: prof ? 'Klik voor het muziekprofiel, met de songtekst' : okLink(a.u) ? 'Klik om dit nummer meteen te openen' : isVideo(a) ? 'Waarom een web-icoon? ' + WHY : 'Klik om het nummer te openen' },
-      artEl(a.i, 'pf-art'), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), prof ? h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u203A' }) : okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
+      artPv(a, artEl(a.i, 'pf-art')), h('div', { class: 'pf-track-t' }, mq('b', a.t), mq('small', a.a), progEl(a, uid)), prof ? h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u203A' }) : okLink(a.u) ? null : h('span', { class: 'pf-go', 'aria-hidden': 'true', text: '\u22EF' }));   // v1.2.3: YouTube opent meteen, dus geen puntjes
     const go = () => { if (prof) { closeMenu(); X.openMusicProfile(uid, X.profileBack ? X.profileBack(uid) : null); } else openMenu(card, a, onOpen); };
     card.addEventListener('click', e => { e.stopPropagation(); go(); });
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(); } });
@@ -702,7 +775,7 @@ export function createLastfm(X) {
     const kids = [h('p', { class: 'pf-dj-src', text: DJ_IC + ' Draait in ' + DJN[a.dj] })];
     if (a.nt) kids.push(h('div', { class: 'pf-dj-n' + (a.nm ? ' mix' : ''), title: DJ_WHY },
       h('span', { class: 'pf-dj-l', text: a.nm ? '\u21C4 Mixt naar' : '\u2192 Volgende' }),
-      h('span', { class: 'pf-dj-t' }, mq('b', a.nt), mq('small', a.na))));
+      h('span', { class: 'pf-dj-t' }, mq('b', a.nt), mq('small', a.na)), pvBtn({ t: a.nt, a: a.na }, 'pv-dj')));
     return h('div', { class: 'pf-dj' }, kids);
   }
 
@@ -974,5 +1047,5 @@ export function createLastfm(X) {
   // pb222: voor het muziekprofiel: het kaartje (zonder door te linken naar het profiel) en de positie in het nummer nu (ms), of null als die niet bekend is
   const mpCard = (a, uid) => trackCard(a, undefined, uid, true);
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf };   // openPanel: ook voor de Sparks-badge (stap 16)
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn };   // openPanel: ook voor de Sparks-badge (stap 16)
 }

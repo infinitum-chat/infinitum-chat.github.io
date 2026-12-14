@@ -5827,3 +5827,45 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
 .mp-ln.on .mp-gapt { opacity: .8; }
 .mp-dots { align-items: center; }
 .mp-lyr.am .mp-lines { mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent); }
+
+/* ---------- pb228: fragment van 30 seconden (afspeelknop bij nummers) ---------- */
+.pv-btn { --pv: 0deg; position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: #fff; color: #111; cursor: pointer; box-shadow: 0 2px 10px rgb(0 0 0 / .35); opacity: 0; transform: scale(.85); transition: opacity .15s, transform .15s; }
+.pv-btn svg { width: 55%; height: 55%; position: relative; z-index: 1; }
+.pv-btn.on::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(rgb(var(--p-rgb)) var(--pv), rgb(255 255 255 / .25) 0); z-index: 0;
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); mask: radial-gradient(circle, transparent 62%, #000 63%); }
+.pv-btn.load svg { animation: pvPulse 1s ease-in-out infinite; }
+@keyframes pvPulse { 50% { opacity: .35; } }
+.pv-btn.none { cursor: default; }
+.pv-btn:focus-visible { outline: 2px solid #a99bff; outline-offset: 2px; opacity: 1; transform: none; }
+.pv-btn.on, :hover > .pv-btn:not(.none), :hover > * > .pv-btn:not(.none) { opacity: 1; transform: none; }
+.pv-btn:hover { transform: scale(1.08); }
+/* op het hoesje van een kaartje */
+.pf-artw { position: relative; flex: none; display: block; line-height: 0; }
+.pf-artw > .pv-btn { position: absolute; inset: 0; margin: auto; }
+.pf-track:hover .pf-artw > .pv-btn:not(.none) { opacity: 1; transform: none; }
+.ms-hoes-rechts > .pf-artw { order: 3; }
+.ms-mini .pf-artw > .pv-btn { display: none; }
+/* op het nootje van de muziekregel (gesprekkenlijst, chatkop, ledenlijst, eigen kaart) */
+.act { position: relative; }
+.act > .pv-btn.pv-act { position: absolute; left: -2px; top: 50%; width: 14px; height: 14px; margin-top: -7px; box-shadow: none; background: #a99bff; color: #14112b; }
+.act > .pv-btn.pv-act.on::before { inset: -2px; }
+/* DJ: het volgende nummer */
+.pf-dj-n > .pv-btn { width: 24px; height: 24px; margin-left: auto; }
+.pf-dj-n:hover > .pv-btn { opacity: 1; transform: none; }
+/* lijstjes in het muziekprofiel: knop op de plek van het nummer of op de hoes */
+.mp-row.pv-row { cursor: pointer; }
+.mp-row.pv-row:hover, .mp-row.pv-row:has(.pv-btn.on) { background: rgba(255, 255, 255, .06); }
+.mp-rk { position: relative; }
+.mp-rk > .pv-btn { position: absolute; right: -3px; top: 50%; width: 26px; height: 26px; margin-top: -13px; }
+.mp-row:hover .mp-rk > .mp-rkn, .mp-rk:has(> .pv-btn.on) > .mp-rkn { opacity: 0; }
+.mp-row:hover .mp-rk > .pv-btn:not(.none), .mp-row:hover .mp-artw > .pv-btn:not(.none) { opacity: 1; transform: none; }
+.mp-artw { position: relative; flex: none; line-height: 0; }
+.mp-artw > .pv-btn { position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; }
+/* telefoon (geen muis): de knop staat er altijd, behalve in de smalle muziekregel (daar tik je de chat open) */
+@media (hover: none) {
+  .pf-artw > .pv-btn:not(.none), .mp-artw > .pv-btn:not(.none), .pf-dj-n > .pv-btn:not(.none) { opacity: .92; transform: none; }
+  .mp-rk > .pv-btn:not(.on) { display: none; }
+  .act > .pv-btn.pv-act { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pv-btn.load svg { animation: none; } }

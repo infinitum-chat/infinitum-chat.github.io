@@ -295,6 +295,15 @@ export function createMusicProfile(X) {
       h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((t) => h('small', { text: t }))),
       h('div', { class: 'mp-week', role: 'img', 'aria-label': 'Luistertijd per dag van de week' }, c.week.map((v, i) => h('div', { class: 'mp-wd' + (i === wpeak ? ' top' : '') }, h('small', { text: DAYS[i] }), bar(v / wmax * 100), h('small', { class: 'mp-wv', text: fmtTime(v) })))));
   }
+  // pb228: fragment van 30 seconden: afspeelknop op de plek van het nummer of de hoes (muis erboven), en klikken/tikken op de regel speelt het ook
+  const pvB = (t, ar) => (X.pvBtn && t && ar ? X.pvBtn({ t, a: ar }, 'pv-list') : null);
+  function pvRow(li) {
+    const b = li.querySelector('.pv-btn');
+    if (!b) return li;
+    li.classList.add('pv-row');
+    li.addEventListener('click', (e) => { if (!e.target.closest('a, button')) b.click(); });
+    return li;
+  }
   function statsBody() {
     const d = MP.data;
     if (MP.loading && !d) return [h('p', { class: 'hint', text: 'Laden…' })];
@@ -317,15 +326,15 @@ export function createMusicProfile(X) {
       h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
     out.push(h('section', { class: 'mp-sec' }, h('h4', { text: 'Genres' }),
       d.genres.length ? h('ol', { class: 'mp-list' }, d.genres.map((g) => h('li', { class: 'mp-row mp-g' }, h('span', { class: 'mp-rt' }, h('b', { text: g.name })), h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(g.pct) }), bar(g.pct))))) : null,
-      h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : d.genres.length ? '' : 'Nog geen genres bekend. ') + 'Genres komen van MusicBrainz, verdeeld naar luistertijd.' })));
-    out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => h('li', { class: 'mp-row' },
-      h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
-      h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) })), 'Nog geen nummers in deze periode.'));
+      h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : d.genres.length ? '' : 'Nog geen genres bekend. ') + 'Genres komen van Apple Music en MusicBrainz, samengevoegd tot hoofdgenres en verdeeld naar luistertijd.' })));
+    out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => pvRow(h('li', { class: 'mp-row' },
+      h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 1) }), pvB(x.title, x.artist)), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
+      h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     out.push(h('section', { class: 'mp-sec' }, h('h4', { text: 'Recent geluisterd' }),
-      d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, d.recent.map((r) => h('li', { class: 'mp-row' },
-        r.art ? h('img', { class: 'mp-art', src: r.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-art mp-noart', text: '♪' }),
-        h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) })))) : h('p', { class: 'hint', text: 'Nog niets.' })));
+      d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, d.recent.map((r) => pvRow(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-artw' }, r.art ? h('img', { class: 'mp-art', src: r.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-art mp-noart', text: '♪' }), pvB(r.title, r.artist)),
+        h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) }))))) : h('p', { class: 'hint', text: 'Nog niets.' })));
     if (d.me) out.push(h('section', { class: 'mp-sec mp-own' },
       h('p', { class: 'hint', text: 'Wie dit van je ziet, kies je in Instellingen → Privacy → Muziekprofiel. Wat je nu luistert zie je gewoon bij je muziekstatus.' }),
       h('button', { class: 'ghost sm danger', type: 'button', text: 'Mijn statistieken wissen', onclick: clearMine })));
