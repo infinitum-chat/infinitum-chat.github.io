@@ -5820,3 +5820,10 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
   .mp-lyr.am:fullscreen .mp-lines .mp-ln, .mp-lyr.am.fs .mp-lines .mp-ln { font-size: clamp(26px, 7vw, 40px); }
 }
 @media (max-width: 600px) { .mp-lyr.am .mp-lines .mp-ln { font-size: 21px; } }
+/* pb227: knoppen Zwevend venster + Volledig scherm samen in het songtekstvak; "nog .. s" bij een stuk zonder tekst; meer ruimte boven en onder (regel staat bovenaan) */
+.mp-lyr-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mp-lyr.am .mp-lines { padding: 6% 2px 70%; }
+.mp-gapt { margin-left: 10px; font-size: .5em; font-weight: 700; letter-spacing: 0; opacity: 0; transition: opacity .4s; font-variant-numeric: tabular-nums; align-self: center; }
+.mp-ln.on .mp-gapt { opacity: .8; }
+.mp-dots { align-items: center; }
+.mp-lyr.am .mp-lines { mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 78%, transparent); }

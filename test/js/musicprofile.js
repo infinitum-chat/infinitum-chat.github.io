@@ -114,6 +114,8 @@ export function createMusicProfile(X) {
      opt.pip = in het zwevende venster (geen volledig-schermknop: dat kan zo'n venster niet). */
   const hueOf = (str, k) => { let x = 2166136261 + k * 7919; for (let i = 0; i < str.length; i++) x = Math.imul(x ^ str.charCodeAt(i), 16777619); return Math.abs(x) % 360; };
   const artOk = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]{1,300}$/.test(u);
+  const LINE_AT = 0.2;    // pb227: de regel die nu gezongen wordt staat op 1/5 van boven
+  const GAP_SHOW = 6000;  // pb227: een stuk zonder tekst van minstens zo lang krijgt "nog .. s"
   const FS_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const FSX_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   function lyricsBox(a, uid, raf, opt) {   // pb224: uid en raf (requestAnimationFrame van het venster waar hij in staat, ook het zwevende venster)
@@ -121,7 +123,8 @@ export function createMusicProfile(X) {
     const box = h('div', { class: 'mp-lyr am' + (opt.pip ? ' pip' : ''), 'aria-live': 'off' });
     const doc = () => box.ownerDocument || document;
     const isFs = () => box.classList.contains('fs') || doc().fullscreenElement === box;
-    const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn', type: 'button' });
+    const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-fs', type: 'button' });
+    const pipBtn = !opt.pip && pipOk() ? h('button', { class: 'mp-fsbtn mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => { if (isFs()) fsOff(); openPip(uid); } }) : null;   // pb227: naast Volledig scherm
     const paintFs = () => { if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
     const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
     function fsOff() {
@@ -137,7 +140,7 @@ export function createMusicProfile(X) {
     const track = h('div', { class: 'mp-lyr-track' });
     const kind = h('p', { class: 'mp-kind' });
     const body = h('div', { class: 'mp-lyr-body' });
-    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, fsBtn), body);
+    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, pipBtn, fsBtn)), body);
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
@@ -159,13 +162,17 @@ export function createMusicProfile(X) {
       if (L.kind === 'plain') { kind.textContent = 'Songtekst (loopt niet mee)'; body.replaceChildren(h('div', { class: 'mp-plain', text: L.text }), src); return; }
       const live = Number(a.d) > 0 && X.posOf && X.posOf(uid, a) !== null;
       // tot wanneer duurt elk woord (voor het volkleuren): tot het volgende woord, of het einde van de regel
-      const ends = L.lines.map((ln, i) => {
+      const LN = L.lines.length && L.lines[0].t >= 5000 ? [{ t: 0, text: '', words: null }].concat(L.lines) : L.lines;   // pb227: intro zonder tekst
+      // pb227: tot wanneer duurt een stuk zonder tekst (voor "nog 12 s"): tot de volgende regel, of het einde van het nummer
+      const gapEnd = LN.map((ln, i) => { if (ln.text) return 0; const next = LN.slice(i + 1).find((y) => y.t > ln.t); return next ? next.t : Number(a.d) || 0; });
+      const ends = LN.map((ln, i) => {
         if (!ln.words) return null;
-        const next = L.lines.slice(i + 1).find((y) => y.t > ln.t), lineEnd = next ? next.t : ln.words[ln.words.length - 1].t + 1500;
+        const next = LN.slice(i + 1).find((y) => y.t > ln.t), lineEnd = next ? next.t : ln.words[ln.words.length - 1].t + 1500;
         return ln.words.map((w, k) => Math.max(w.t + 120, Math.min(k + 1 < ln.words.length ? ln.words[k + 1].t : lineEnd, w.t + 2500)));
       });
-      const rows = L.lines.map((ln) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
-        ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'))));
+      const rows = LN.map((ln, i) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
+        ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text
+          : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'), gapEnd[i] - ln.t >= GAP_SHOW ? h('small', { class: 'mp-gapt' }) : null)));
       const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
       if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected && x === a) show(U, x); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
       let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen (en dan alles scherp)
@@ -178,21 +185,24 @@ export function createMusicProfile(X) {
       const center = (smooth) => {
         if (cur < 0 || Date.now() - userAt <= 4000) return;
         const r = rows[cur].getBoundingClientRect(), w = wrap.getBoundingClientRect();   // pb223: plek gemeten binnen de songtekst zelf
-        wrap.scrollTo({ top: Math.max(0, wrap.scrollTop + (r.top - w.top) - (wrap.clientHeight - r.height) / 2.4), behavior: smooth ? 'smooth' : 'auto' });
+        wrap.scrollTo({ top: Math.max(0, wrap.scrollTop + (r.top - w.top) - wrap.clientHeight * LINE_AT), behavior: smooth ? 'smooth' : 'auto' });   // pb227: bovenaan, niet in het midden
       };
       box.mpRecenter = () => center(false);
       const tick = () => {
         if (!wrap.isConnected) return;
         const p = X.posOf(uid, a);
         if (p === null) return;
-        let i = -1; for (let k = 0; k < L.lines.length; k++) { if (L.lines[k].t <= p + 150) i = k; else break; }
+        let i = -1; for (let k = 0; k < LN.length; k++) { if (LN[k].t <= p + 150) i = k; else break; }
         if (i !== cur) {
           rows.forEach((r, k) => { r.classList.toggle('past', k < i); r.classList.toggle('on', k === i); r.style.setProperty('--d', String(Math.min(4, Math.abs(k - Math.max(0, i))))); });
           const was = cur; cur = i; center(was >= 0);
         }
-        if (i >= 0 && L.lines[i].words) {
+        if (i >= 0 && !LN[i].text && gapEnd[i]) {   // pb227: stuk zonder tekst: hoe lang nog
+          const g = rows[i].querySelector('.mp-gapt'); if (g) { const sec = Math.max(0, Math.ceil((gapEnd[i] - p) / 1000)); const t = sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : sec + ' s'; if (g.textContent !== t) g.textContent = t; }
+        }
+        if (i >= 0 && LN[i].words) {
           const ws = rows[i].children, en = ends[i];
-          L.lines[i].words.forEach((w, k) => {
+          LN[i].words.forEach((w, k) => {
             const el = ws[k]; if (!el) return;
             const f = Math.max(0, Math.min(1, (p + 150 - w.t) / Math.max(1, en[k] - w.t)));
             el.style.setProperty('--p', f.toFixed(3)); el.classList.toggle('sung', f > 0);
@@ -217,8 +227,7 @@ export function createMusicProfile(X) {
     if (a) MP.seen = Date.now();
     if (!a) return h('section', { class: 'mp-sec mp-now', 'data-uid': uid }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
     return h('section', { class: 'mp-sec mp-now', 'data-uid': uid },
-      h('div', { class: 'mp-now-h' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }),
-        pipOk() ? h('button', { class: 'ghost sm mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => openPip(uid) }) : null),
+      h('div', { class: 'mp-now-h' }, h('h4', { text: a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' })),
       X.trackCard(a, uid), lyricsBox(a));
   }
 
