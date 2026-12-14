@@ -8651,6 +8651,7 @@ async function mapAct(action, extra) {
   MAP.busy = false;
   if (ok && action === 'stop') { MAP.ov = null; MAP.sel = ''; MAP.fitted = false; MAP.panel = null; MAP.edit = null; MAP.plEdit = null; MAP.pick = false; }
   if (ok && action === 'consent') MAP.panel = 'me';
+  if (ok && action === 'stop') { MOT.st = null; MOT.cfg = null; }   // pb218: Stop alles ontkoppelt ook OwnTracks (dat doet de server)
   if (ok && (action === 'stop' || action === 'clear')) { mapRefSave({ every: 0, open: false }); mapRefArm(); }   // positie gewist of alles gestopt: dan stopt ook het automatisch verversen (de server doet dat voor al je apparaten)
   mapPaint();
   if (ok && action === 'consent') mapOvLoad();
@@ -8722,7 +8723,7 @@ const MAP_PANELS = [
 /* pb119: tabjes bovenaan een zijbalk, zodat je niet door één lange lijst hoeft te scrollen. Korte namen; Privacy is één tekst en heeft er geen. */
 const MAP_SUBS = {
   friends: [{ id: 'who', t: 'Wie' }, { id: 'lists', t: 'Lijsten' }, { id: 'prec', t: 'Precisie' }],
-  me: [{ id: 'now', t: 'Nu' }, { id: 'ref', t: 'Verversen' }, { id: 'extra', t: 'Extra\'s' }],
+  me: [{ id: 'now', t: 'Nu' }, { id: 'ref', t: 'Verversen' }, { id: 'ot', t: 'Achtergrond' }, { id: 'extra', t: 'Extra\'s' }],   // pb218: Achtergrond = OwnTracks
   places: [{ id: 'list', t: 'Mijn plaatsen' }, { id: 'new', t: 'Nieuw' }],
   alerts: [{ id: 'followers', t: 'Volgers' }, { id: 'following', t: 'Ik volg' }, { id: 'ask', t: 'Vragen' }]
 };
@@ -8846,7 +8847,7 @@ function mapPanelBody(id) {
     ];
   }
   const sub = mapSub(id);
-  if (id === 'me') return [sub === 'ref' ? mapRefBox(st) : sub === 'extra' ? mapExtrasBox(st) : mapMePanel(st)];
+  if (id === 'me') return [sub === 'ref' ? mapRefBox(st) : sub === 'ot' ? mapOtBox() : sub === 'extra' ? mapExtrasBox(st) : mapMePanel(st)];
   if (id === 'places') return [mapPlacesPanel(sub)];
   if (id === 'alerts') return [mapAlertsPanel(sub)];
   return [mapFriendsPanel(st, sub)];
@@ -9013,6 +9014,83 @@ function mapRefBox(st) {
     blocked ? h('div', { class: 'map-acts' }, h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Opnieuw testen', onclick: () => { mapRefSave({ works: null }); mapPaint(); } })) : null,
     !phone && !blocked ? h('p', { class: 'hint', text: 'Op een computer werkt dit alleen als hij je locatie echt kan bepalen, meestal een laptop met wifi of gps. Dat testen we meteen als je het aanzet.' }) : null,
     h('p', { class: 'hint', text: (phone ? 'Dit werkt alleen als de app open en zichtbaar is: is het scherm uit of de app dicht, dan wordt er niets bijgewerkt. ' : 'Dit werkt alleen zolang Infinitum open staat en je online bent. ') + 'Je positie blijft ' + mapHours(mapTtlH()) + ' staan en wordt bij elke verversing vervangen. De server neemt hooguit eens per ' + (mapMinEvery() === 1 ? 'minuut' : mapMins(mapMinEvery())) + ' een nieuwe positie aan. Je positie wissen of alles stoppen zet het automatisch verversen overal uit.' }));
+}
+
+/* pb218: live locatie op de achtergrond via OwnTracks (gratis app voor iPhone en Android). Een web-app mag op de achtergrond geen locatie doorgeven;
+   OwnTracks wel. Die stuurt je positie naar onze server (/api/owntracks) met een geheime code die je hier maakt. Daarna gaat alles zoals bij gewoon delen:
+   wie het ziet (Delen), precisie, plaatsen en meldingen. Twee standen: elke ~2 minuten, of zuinig (pas bij ~500 m verplaatsen of als je een plaats verlaat/binnenkomt).
+   De code zie je maar één keer (de server bewaart alleen een hash). Opnieuw instellen maakt een nieuwe code; de oude werkt dan niet meer. */
+const MOT = { st: null, loading: false, busy: false, cfg: null, mode: 'save', err: '' };
+const OT_MODES = [
+  { id: 'move', t: 'Elke ~2 minuten', d: 'Je positie wordt ongeveer elke 2 minuten bijgewerkt, ook als de app dicht is. Kost wat meer batterij.' },
+  { id: 'save', t: 'Zuinig', d: 'Alleen als je ongeveer een halve kilometer verplaatst, of als je een van je plaatsen verlaat of binnenkomt. Bijna geen batterij. Je positie blijft dan 24 uur staan.' }];
+const OT_IOS = 'https://apps.apple.com/app/owntracks/id692424691', OT_AND = 'https://play.google.com/store/apps/details?id=org.owntracks.android';
+const otUrl = () => String(PB_BASE || '').replace(/\/$/, '') + '/api/owntracks';
+function otB64(str) { const b = new TextEncoder().encode(str); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); }
+const otFullCfg = (cfg) => Object.assign({}, cfg, { url: otUrl() });
+async function otCall(action, extra) {
+  MOT.busy = true; MOT.err = ''; mapPaint();
+  try { const r = await pbCall('/api/map-ot', Object.assign({ action }, extra || {})); MOT.st = r; if (r.config) MOT.cfg = r.config; if (action === 'unlink') MOT.cfg = null; return r; }
+  catch (e) { MOT.err = e?.status === 404 ? 'Dit werkt pas na de server-update pb218 (PocketBase).' : (e?.message || 'Dat lukte niet.'); toast(MOT.err); return null; }
+  finally { MOT.busy = false; mapPaint(); }
+}
+function otLoad() {
+  if (MOT.loading) return; MOT.loading = true;
+  pbCall('/api/map-ot', { action: 'get' }).then((r) => { MOT.st = r; MOT.mode = r.mode || MOT.mode; })
+    .catch((e) => { MOT.err = e?.status === 404 ? 'Dit werkt pas na de server-update pb218 (PocketBase).' : (e?.message || 'Dat lukte niet.'); })
+    .finally(() => { MOT.loading = false; mapPaint(); });
+}
+function otModes(cur, on) {
+  return h('div', { class: 'map-modes', role: 'radiogroup', 'aria-label': 'Hoe vaak OwnTracks je positie doorgeeft' }, OT_MODES.map((m) => {
+    const r = h('input', { type: 'radio', name: 'ot-mode', value: m.id, disabled: MOT.busy, 'data-fk': 'ot-' + m.id }); r.checked = cur === m.id;
+    r.addEventListener('change', () => on(m.id));
+    return h('label', { class: 'map-mode' + (cur === m.id ? ' on' : '') }, r, h('span', { class: 'item-text' }, h('b', { text: m.t }), h('small', { text: m.d })));
+  }));
+}
+function otSetup(cfg) {   // de stappen na het (opnieuw) koppelen: alleen nu is de code te zien
+  const full = otFullCfg(cfg), json = JSON.stringify(full, null, 1), link = 'owntracks:///config?inline=' + encodeURIComponent(otB64(JSON.stringify(full)));
+  const dl = () => { const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: 'infinitum.otrc' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const row = (label, val, secret) => h('div', { class: 'ot-row' }, h('span', { class: 'item-text' }, h('small', { text: label }), h('code', { class: secret ? 'ot-secret' : '', text: val })),
+    h('button', { class: 'icon-btn', type: 'button', html: I.copy, title: 'Kopiëren', 'aria-label': label + ' kopiëren', onclick: () => copyText(val) }));
+  return h('div', { class: 'ot-setup' },
+    h('p', { class: 'map-err ot-once', role: 'status', text: 'Je geheime code staat hieronder maar één keer. Stel OwnTracks nu in; later kun je alleen een nieuwe code maken.' }),
+    h('ol', { class: 'ot-steps' },
+      h('li', {}, h('b', { text: 'Installeer OwnTracks' }), h('span', { class: 'ot-stores' },
+        h('a', { class: 'ghost sm', href: OT_IOS, target: '_blank', rel: 'noopener', text: 'iPhone (App Store)' }), h('a', { class: 'ghost sm', href: OT_AND, target: '_blank', rel: 'noopener', text: 'Android (Play Store)' }))),
+      h('li', {}, h('b', { text: 'Stel OwnTracks in met één tik' }), h('small', { text: mapIsPhone() ? 'Doe dit op de telefoon waar OwnTracks op staat. Lukt het niet, download dan het instellingenbestand en open het met OwnTracks.' : 'Dit werkt alleen op je telefoon: open Kaart daar en maak daar een instel-link, of vul de gegevens hieronder in OwnTracks in.' }),
+        h('span', { class: 'ot-stores' }, h('a', { class: 'glow sm', href: link, text: 'Instellen in OwnTracks' }), h('button', { class: 'ghost sm', type: 'button', text: 'Instellingenbestand', onclick: dl }))),
+      h('li', {}, h('b', { text: 'Geef OwnTracks toestemming voor je locatie' }), h('small', { text: 'Kies "Altijd" (iPhone) of "Altijd toestaan" (Android), anders werkt het niet als de app dicht is.' }))),
+    h('details', { class: 'ot-man' }, h('summary', { text: 'Liever met de hand invullen?' }),
+      h('p', { class: 'hint', text: 'In OwnTracks: Instellingen → Verbinding → Modus HTTP. Vul dan in:' }),
+      row('URL', full.url), row('Gebruikersnaam (UserID)', full.username), row('Wachtwoord', full.password, true),
+      h('p', { class: 'hint', text: 'Zet de stand op "' + (full.monitoring === 2 ? 'Beweging (Move)' : 'Belangrijk (Significant)') + '". Je plaatsen stuurt Infinitum er vanzelf achteraan.' })));
+}
+function mapOtBox() {
+  if (MOT.uid !== S.me?.uid) Object.assign(MOT, { uid: S.me?.uid, st: null, cfg: null, err: '', mode: 'save' });   // ander account op dit apparaat
+  if (!MOT.st && !MOT.loading && !MOT.err) otLoad();
+  const st = MOT.st, time = (ms) => new Date(ms).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const head = [h('b', { class: 'qst-t', text: 'Op de achtergrond (OwnTracks)' }),
+    h('p', { class: 'cl-d', text: 'Infinitum kan als web-app je locatie niet doorgeven als hij dicht is. De gratis app OwnTracks kan dat wel: die stuurt je positie naar Infinitum, ook met de app dicht. Wie hem ziet bepaal je gewoon onder Delen.' })];
+  if (!st) return h('div', { class: 'panel map-pnl map-ot' }, ...head, MOT.err ? h('p', { class: 'map-err', role: 'alert', text: MOT.err }) : h('p', { class: 'hint', text: 'Laden…' }));
+  if (!st.linked) {
+    return h('div', { class: 'panel map-pnl map-ot' }, ...head,
+      h('b', { class: 'ot-sub', text: 'Hoe vaak?' }), otModes(MOT.mode, (m) => { MOT.mode = m; mapPaint(); }),
+      MOT.err ? h('p', { class: 'map-err', role: 'alert', text: MOT.err }) : null,
+      h('div', { class: 'map-acts' }, h('button', { class: 'glow', type: 'button', disabled: MOT.busy, text: MOT.busy ? 'Bezig…' : 'Koppel OwnTracks', onclick: () => otCall('link', { mode: MOT.mode }) })),
+      h('p', { class: 'hint', text: 'Je krijgt een geheime code. Daarmee mag alleen jouw OwnTracks jouw positie sturen. Ontkoppelen of "Stop alles" maakt de code meteen ongeldig.' }));
+  }
+  const relink = async () => { if (!confirm('Een nieuwe instel-link maken? De code die OwnTracks nu gebruikt, werkt dan niet meer.')) return; await otCall('link', { mode: st.mode }); };
+  const unlink = async () => { if (!confirm('OwnTracks ontkoppelen? Infinitum neemt dan geen posities meer aan van OwnTracks. Je kunt OwnTracks daarna van je telefoon verwijderen.')) return; if (await otCall('unlink')) toast('OwnTracks is ontkoppeld.'); };
+  return h('div', { class: 'panel map-pnl map-ot' }, ...head,
+    h('div', { class: 'map-status' }, h('p', { class: 'cl-d' }, h('b', { text: st.last_at ? 'Gekoppeld · laatst bijgewerkt ' + mapAgo(st.last_at) + (st.device ? ' (' + st.device + ')' : '') : 'Gekoppeld · nog niets ontvangen van OwnTracks' })),
+      st.last_at ? h('p', { class: 'hint', text: 'Laatste update: ' + time(st.last_at) + '.' }) : null),
+    MOT.cfg ? otSetup(MOT.cfg) : null,
+    h('b', { class: 'ot-sub', text: 'Hoe vaak?' }), otModes(st.mode, (m) => { if (m !== st.mode) otCall('mode', { mode: m }).then((r) => { if (r && !MOT.cfg) toast('OwnTracks krijgt de nieuwe stand bij zijn volgende update.'); }); }),
+    st.pending && !MOT.cfg ? h('p', { class: 'hint', text: 'De nieuwe stand gaat naar OwnTracks zodra die weer iets stuurt. Gebeurt dat niet, maak dan een nieuwe instel-link.' }) : null,
+    MOT.err ? h('p', { class: 'map-err', role: 'alert', text: MOT.err }) : null,
+    h('div', { class: 'map-acts' }, h('button', { class: 'ghost', type: 'button', disabled: MOT.busy, text: 'Nieuwe instel-link', onclick: relink }),
+      h('button', { class: 'ghost danger', type: 'button', disabled: MOT.busy, text: 'Ontkoppelen', onclick: unlink })),
+    h('p', { class: 'hint', text: '"Wis mijn positie" wist alleen wat er nu staat: OwnTracks stuurt daarna gewoon weer. Wil je stoppen, ontkoppel dan (of gebruik "Stop alles"). Nieuwe plaatsen krijgt OwnTracks vanzelf bij zijn volgende update.' }));
 }
 
 /* Stap 3: kaart met vrienden. Een eigen, kleine kaartweergave (geen bibliotheek): OpenStreetMap-tegels, slepen, in- en uitzoomen (knoppen, scrollwiel, twee vingers) en markers met avatars.
