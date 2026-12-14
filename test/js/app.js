@@ -268,6 +268,7 @@ const I = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   compass: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
+  wordf: svg('<path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.3A7.5 7.5 0 1 1 20 11.5z"/><path d="M8.5 8l7 7"/>'),   // pb215: woordfilter
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')
@@ -4088,6 +4089,131 @@ function ssBans(s) {
       : h('p', { class: 'hint ss-empty', text: 'Er is niemand verbannen.' }),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost sm', type: 'button', text: 'Vernieuwen', onclick: () => { delete BANS[s.id]; renderSS(); } })));
 }
+/* --- Serverinstellingen: Woordfilter (pb215, zoals AutoMod in Discord) ---
+   Berichten met een verboden woord komen niet in de chat (de server houdt ze tegen). Na een aantal keer binnen 24 uur kan er een straf volgen. */
+const AMOD = {};   // sid -> { data, err, loading, saveErr }
+const AM_ACT = { none: 'Tegengehouden', timeout: 'Time-out', kick: 'Uit de server gezet', ban: 'Verbannen' };
+const AM_AFTER = [1, 2, 3, 5, 10];
+const amErr = (e) => e?.status === 404 && /not found|wasn't found|niet gevonden/i.test(e?.message || '') ? 'Dit werkt pas na de server-update pb215 (PocketBase).' : srvErr(e);
+async function amLoad(sid, force) {
+  const c = AMOD[sid] || (AMOD[sid] = {});
+  if (c.loading || (c.data && !force)) return c;
+  c.loading = true;
+  try { const r = await srvApi('srv-automod', { sid, action: 'get' }); c.data = r.data; c.err = ''; }
+  catch (e) { c.err = amErr(e); }
+  c.loading = false;
+  if (ssView?.sid === sid) renderSS();
+  return c;
+}
+// dezelfde herkenning als op de server (lib/automod215.js), om een zin te proberen voordat je opslaat
+const AM_LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i' };
+const amBase = (t) => { let x = String(t || '').toLowerCase(); try { x = x.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch {} return x; };
+const amIsW = (c) => /[0-9]/.test(c) || c.toLowerCase() !== c.toUpperCase() || /[぀-ヿ㐀-鿿가-힯]/.test(c);
+const amWords = (x, leet) => { let o = ''; for (const ch of Array.from(x)) { const c = leet && AM_LEET[ch] ? AM_LEET[ch] : ch; o += amIsW(c) ? c : ' '; } return ' ' + o.split(' ').filter(Boolean).join(' ') + ' '; };
+function amPrep(raw) {
+  const t = String(raw || '').trim(), pre = t.startsWith('*'), post = t.endsWith('*') && t.length > 1;
+  const w = amWords(amBase(t.replace(/^\*+|\*+$/g, '')), false).trim();
+  return w ? { mode: pre && post ? 'any' : pre ? 'end' : post ? 'start' : 'word', w, raw: t } : null;
+}
+function amFind(list, text) {
+  if (!text || !list?.length) return '';
+  const b = amBase(text), A = amWords(b, false), B = amWords(b, true);
+  const out = []; for (const w of B.trim().split(' ')) { if (w.length === 1 && out.length && out[out.length - 1].one) out[out.length - 1].w += w; else out.push({ w, one: w.length === 1 }); }
+  const C = ' ' + out.map(x => x.w).join(' ') + ' ';
+  const hit = (T, p) => p.mode === 'word' ? T.includes(' ' + p.w + ' ') : p.mode === 'start' ? T.includes(' ' + p.w) : p.mode === 'end' ? T.includes(p.w + ' ') : T.includes(p.w) || T.replace(/ /g, '').includes(p.w.replace(/ /g, ''));
+  for (const raw of list) { const p = amPrep(raw); if (p && (hit(A, p) || hit(B, p) || hit(C, p))) return p.raw; }
+  return '';
+}
+function ssAutomod(s) {
+  const c = AMOD[s.id];
+  if (!c?.data) { amLoad(s.id); return h('p', { class: c?.err ? 'err' : 'hint', text: c?.err || 'Laden…' }); }
+  const d = c.data;
+  const st = ssDraft('automod', () => (c.saveErr = '', { on: !!d.on, words: [...(d.words || [])], punish: d.punish || 'none', minutes: d.minutes || 10, after: d.after || 1, exempt: [...(d.exempt || [])] }));
+  if (s.official && (st.punish === 'kick' || st.punish === 'ban')) st.punish = 'timeout';
+  const err = h('p', { class: 'err am-err', role: 'alert', text: c.saveErr || '' });
+  const fail = (m) => { c.saveErr = m; err.textContent = m; toast(m); return false; };
+  const full = st.words.length >= 300;
+  const inp = h('input', { class: 'inp am-in', maxlength: 400, placeholder: full ? 'Hooguit 300 woorden' : 'Woord toevoegen, bijv. sukkel of dom*', disabled: full, 'aria-label': 'Woord toevoegen' });
+  const addWords = (raw) => {
+    const have = new Set(st.words.map(w => w.toLowerCase()));
+    let bad = '', n = 0;
+    for (const w0 of String(raw || '').split(/[,\n;]+/)) {
+      const w = w0.trim().replace(/\s+/g, ' ');
+      if (!w) continue;
+      if (Array.from(w).length > 40) { bad = 'Een woord is hooguit 40 tekens.'; continue; }
+      if (!amPrep(w)) { bad = `“${w}” is geen woord (alleen sterretjes of leestekens).`; continue; }
+      if (have.has(w.toLowerCase())) continue;
+      if (st.words.length >= 300) { bad = 'Hooguit 300 woorden.'; break; }
+      st.words.push(w); have.add(w.toLowerCase()); n++;
+    }
+    if (bad) toast(bad);
+    if (n && c.saveErr) c.saveErr = '';
+    renderSS(); dlg.querySelector('.am-in')?.focus();
+  };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addWords(inp.value); } });
+  inp.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') || ''; if (/[,\n;]/.test(t)) { e.preventDefault(); addWords(t); } });   // een hele lijst plakken
+  const radio = (k, t, sub, icon) => h('button', { class: 'cc-kind' + (st.punish === k ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(st.punish === k), onclick: () => { st.punish = k; renderSS(); } },
+    h('span', { class: 'ch-ic', html: icon }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: sub })), h('i', { class: 'cc-radio' }));
+  const chip = (on, text, click, label) => h('button', { class: 'disc-tag' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), 'aria-label': label || null, text, onclick: click });
+  const roles = Object.entries(s.roles || {}).filter(([id]) => id !== 'everyone').sort((a, b) => (b[1].pos || 0) - (a[1].pos || 0));
+  // proberen: zie je meteen of een zin wordt tegengehouden
+  const tryIn = h('input', { class: 'inp am-try', maxlength: 300, placeholder: 'Typ een zin om te proberen…', 'aria-label': 'Zin proberen' });
+  const tryOut = h('small', { class: 'am-tryout', 'aria-live': 'polite' });
+  const tryRun = () => { const t = tryIn.value.trim(), w = t ? amFind(st.words, t) : ''; tryOut.className = 'am-tryout' + (t ? (w ? ' bad' : ' ok') : ''); tryOut.textContent = !t ? '' : w ? `Tegengehouden door “${w}”` : 'Mag gewoon'; };
+  tryIn.addEventListener('input', tryRun);
+  ssView.bar = { key: 'automod', save: async () => {
+    if (st.on && !st.words.length) return fail('Voeg minstens één woord toe, of zet de woordfilter uit.');
+    c.saveErr = '';
+    try {
+      const r = await srvApi('srv-automod', { sid: s.id, action: 'save', data: { on: st.on, words: st.words, punish: st.punish, minutes: st.minutes, after: st.after, exempt: st.exempt } });
+      c.data = r.data; err.textContent = '';
+      toast(r.data.on ? 'Woordfilter opgeslagen.' : 'Opgeslagen. De woordfilter staat uit.');
+      return true;
+    } catch (e) { return fail(amErr(e)); }
+  } };
+  const clearLog = async (btn) => {
+    if (!confirm('Het logboek van de woordfilter wissen?')) return;
+    btn.disabled = true;
+    try { const r = await srvApi('srv-automod', { sid: s.id, action: 'save', data: { on: d.on, words: d.words, punish: d.punish, minutes: d.minutes, after: d.after, exempt: d.exempt, clearLog: true } }); c.data.log = r.data.log || []; toast('Logboek gewist.'); }
+    catch (e) { toast(amErr(e)); }
+    renderSS();
+  };
+  const when = (ms) => new Date(ms).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const log = d.log || [];
+  return h('div', { class: 'sl am' },
+    h('p', { class: 'hint', text: 'Kies woorden die in deze server niet mogen. Een bericht met zo’n woord komt niet in de chat: de schrijver krijgt een melding en het bericht blijft in het tekstvak staan. Dat geldt ook voor bewerken, forumposts, polls en ingeplande berichten.' }),
+    tgl('Woordfilter aan', 'De eigenaar, Beheerders en wie de server mag beheren worden nooit tegengehouden.', st.on, (on) => { st.on = on; if (!on && c.saveErr) { c.saveErr = ''; err.textContent = ''; } }),
+    h('span', { class: 'set-lbl', text: `Verboden woorden (${st.words.length}/300)` }),
+    h('div', { class: 'sl-tags am-words' }, st.words.map(w => h('span', { class: 'disc-tag on' }, w, h('button', { class: 'sl-tagx', type: 'button', 'aria-label': 'Woord ' + w + ' weghalen', html: I.x, onclick: () => { st.words = st.words.filter(x => x !== w); renderSS(); } }))), inp,
+      h('button', { class: 'ghost sm', type: 'button', text: 'Toevoegen', disabled: full, onclick: () => addWords(inp.value) })),
+    st.words.length > 1 ? h('button', { class: 'link-btn am-clear', type: 'button', text: 'Alle woorden weghalen', onclick: () => { if (confirm('Alle woorden uit de lijst weghalen?')) { st.words = []; renderSS(); } } }) : null,
+    h('small', { class: 'hint am-help' }, 'Hoofdletters, accenten en trucjes als d0m, k.u.t of k u t maken niet uit. Met een sterretje: ', h('b', { text: 'dom*' }), ' (begint met), ', h('b', { text: '*hoofd' }), ' (eindigt op), ', h('b', { text: '*dom*' }), ' (komt erin voor). Plak gerust een hele lijst, gescheiden door komma’s.'),
+    err,
+    h('div', { class: 'am-try-box' }, tryIn, tryOut),
+    h('span', { class: 'set-lbl', text: 'Wat gebeurt er daarna?' }),
+    h('div', { class: 'cc-kinds', role: 'radiogroup' },
+      radio('none', 'Alleen tegenhouden', 'Het bericht komt niet in de chat. Verder gebeurt er niets.', I.wordf),
+      radio('timeout', 'Time-out', 'Diegene kan een tijdje niets sturen in deze server.', I.clock),
+      s.official ? null : radio('kick', 'Uit de server zetten', 'Met een nieuwe uitnodiging kan diegene terugkomen.', I.logout),
+      s.official ? null : radio('ban', 'Verbannen', 'Diegene kan niet meer lid worden (opheffen bij Bans).', I.ban)),
+    s.official ? h('small', { class: 'hint', text: 'In de officiële server kan de woordfilter alleen een time-out geven.' }) : null,
+    st.punish === 'timeout' ? [h('span', { class: 'set-lbl', text: 'Hoe lang?' }), h('div', { class: 'am-chips', role: 'group' }, MOD_DURS.map(([m, t]) => chip(st.minutes === m, t, () => { st.minutes = m; renderSS(); })))] : null,
+    st.punish !== 'none' ? [h('span', { class: 'set-lbl', text: 'Na hoeveel keer? (binnen 24 uur)' }),
+      h('div', { class: 'am-chips', role: 'group' }, AM_AFTER.map(n => chip(st.after === n, n === 1 ? 'Meteen' : n + ' keer', () => { st.after = n; renderSS(); }, n === 1 ? 'De eerste keer al' : 'Na ' + n + ' keer'))),
+      h('small', { class: 'hint', text: st.after === 1 ? 'De straf volgt meteen bij het eerste tegengehouden bericht.' : `De eerste ${st.after - 1} keer wordt het bericht alleen tegengehouden (met een waarschuwing hoeveel keer er nog over is).` })] : null,
+    h('span', { class: 'set-lbl', text: 'Rollen die niet worden tegengehouden' }),
+    roles.length ? h('div', { class: 'am-chips', role: 'group' }, roles.map(([id, r]) => { const on = st.exempt.includes(id); return h('button', { class: 'disc-tag am-role' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), style: safeColor(r.color) ? `--rc:${r.color}` : null, onclick: () => { st.exempt = on ? st.exempt.filter(x => x !== id) : st.exempt.concat(id); renderSS(); } }, h('i', { class: 'am-dot' }), r.name); }))
+      : h('small', { class: 'hint', text: 'Deze server heeft nog geen rollen.' }),
+    h('div', { class: 'am-log-h' }, h('span', { class: 'set-lbl', text: 'Logboek' + (log.length ? ' (' + log.length + ')' : '') }),
+      h('button', { class: 'link-btn', type: 'button', text: 'Vernieuwen', onclick: async () => { await amLoad(s.id, true); } }),
+      log.length ? h('button', { class: 'link-btn am-del', type: 'button', text: 'Wissen', onclick: (e) => clearLog(e.currentTarget) }) : null),
+    log.length ? h('div', { class: 'ss-list am-log' }, log.map(l => h('div', { class: 'ss-item' },
+      avatar(l.uid, l.name, 34, true),
+      h('span', { class: 'item-text' }, h('b', {}, l.name, h('span', { class: 'am-act ' + l.act, text: AM_ACT[l.act] || l.act })),
+        h('small', { text: [`“${l.word}”`, l.chan ? '#' + l.chan : '', l.n > 1 && l.act === 'none' ? l.n + 'e keer' : '', when(l.at)].filter(Boolean).join(' · ') }),
+        l.text ? h('small', { class: 'am-quote', text: l.text }) : null))))
+      : h('p', { class: 'hint ss-empty', text: 'Nog niets tegengehouden.' }));
+}
 async function deleteChannel(s, ch) {
   if (!confirm(`Kanaal #${ch.name} verwijderen? De berichten zijn dan weg.`)) return false;
   try { await deleteDoc(doc(db, 'servers', s.id, 'channels', ch.id)); if (S.activeChannel === ch.id) { S.activeChannel = null; showMain(); } return true; } catch (e) { toast(fbErr(e)); return false; }
@@ -4767,6 +4893,7 @@ const ssTabs = (s) => [
   hasPerm(s, 'manageServer') && ['overview', 'Overzicht', I.gear], hasPerm(s, 'manageRoles') && ['roles', 'Rollen', I.shield],
   hasPerm(s, 'manageChannels') && ['channels', 'Kanalen', I.hash], (hasPerm(s, 'kick') || hasPerm(s, 'manageRoles') || hasPerm(s, 'timeout') || hasPerm(s, 'ban')) && ['members', 'Leden', I.users],
   spaSrv() && !s.official && hasPerm(s, 'ban') && ['bans', 'Bans', I.shield],   // pb212
+  spaSrv() && hasPerm(s, 'manageServer') && ['automod', 'Woordfilter', I.wordf],   // pb215
   // pb211: zoeken & adverteren en aanvragen (alleen met PocketBase, niet bij de officiële server)
   spaSrv() && !s.official && hasPerm(s, 'manageServer') && ['listing', 'Zoeken & adverteren', I.compass],
   spaSrv() && !s.official && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', 'Aanvragen' + (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : ''), I.userPlus]
@@ -4805,7 +4932,7 @@ function renderSS() {
   if (chanMode && !ch) { ssView.sub = null; ssView.draft = null; renderSS(); return; }   // het kanaal is intussen verwijderd
   ssView.bar = null;   // een editor zet hier { key, save, reset } als er iets op te slaan valt
   const body = sub ? (sub.kind === 'chan' ? ssChannelEditor(s, sub.id) : sub.kind === 'role' ? ssRoleEditor(s, sub.id) : ssMemberRoles(s, sub.id))
-    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests, bans: ssBans }[ssView.tab](s);
+    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests, bans: ssBans, automod: ssAutomod }[ssView.tab](s);
   const old = dlg.querySelector('.ssf-main'), scroll = old ? old.scrollTop : 0;
   const viewKey = ssView.tab + '|' + (sub ? sub.kind + ':' + sub.id + ':' + ssView.ctab : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
   const navBtn = (label, icon, on, run, danger) => h('button', { class: 'ssf-tab' + (on ? ' on' : '') + (danger ? ' danger' : ''), type: 'button', 'aria-current': on ? 'page' : null, onclick: () => ssGo(run) },
