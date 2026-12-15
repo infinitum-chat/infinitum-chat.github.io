@@ -734,7 +734,7 @@ export function createMusicProfile(X) {
       h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
     const ys = ytSec(d); if (ys) out.push(ys);   // pb238
     const ps = plSec(d); if (ps) out.push(ps);   // pb239
-    { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d.sp_playlists, nameOf(MP.uid))) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
+    { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d, nameOf(MP.uid), MP.uid)) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     out.push(h('section', { class: 'mp-sec', 'data-nav': 'recent' }, h('h4', { text: 'Recent geluisterd' }),
       d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, d.recent.map((r) => pvRow(h('li', { class: 'mp-row' },

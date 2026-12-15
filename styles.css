@@ -6217,3 +6217,13 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 @media (max-width: 760px), (max-aspect-ratio: 1/1) { .mp-lyr.am.l:is(:fullscreen, .fs) .ply-fslib { grid-column: 1; grid-row: 3; } }
 @media (min-width: 761px) and (min-aspect-ratio: 1/1) { .mp-lyr.am.l:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .ply-fslib { grid-row: 2 / -1; } }
 .mp-lyr .ply.fs .ply-lists.on, .mp-lyr .ply.fs .ply-qbtn:is(.on) { background: rgb(255 255 255 / .28); }
+/* pb252: zoekbalk, hoesjes in de lijsten, gedeelde lijsten van anderen met previews */
+.ply-search { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgb(127 127 127 / .3); background: rgb(127 127 127 / .1); color: inherit; font: inherit; font-size: 14px; }
+.ply-search:focus { outline: none; border-color: var(--accent, #7c5cff); }
+.ply-fslib .ply-search { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: #fff; }
+.ply-fslib .ply-search::placeholder { color: rgb(255 255 255 / .6); }
+.ply-plw[hidden], .ply-trow[hidden] { display: none !important; }
+.ply-trow .ply-qart { width: 38px; height: 38px; flex: none; font-size: 14px; }
+.ply-shared .mp-kind { margin: 12px 0 8px; }
+.ply-shared .ply-lhead a.ghost { text-decoration: none; }
+.ply-none { margin: 0 0 12px; }

@@ -496,10 +496,11 @@ function create(opts) {
     if (!(await pgrep('Music'))) return { ok: false, err: 'closed' };
     if (what === 'playlists') {
       const r = await runScript(['tell application "Music"', 'set ps to (every user playlist whose special kind is none)', 'set out to ""',
-        'repeat with p in ps', 'set out to out & (persistent ID of p) & tab & (name of p) & tab & ((count of tracks of p) as text) & linefeed', 'end repeat', 'return out', 'end tell'], 20000);
+        'repeat with p in ps', 'set ft to ""', 'set fa to ""', 'try', 'if (count of tracks of p) > 0 then', 'set ft to name of track 1 of p', 'set fa to artist of track 1 of p', 'end if', 'end try',   // 1.1.28: eerste nummer (voor een hoes)
+        'set out to out & (persistent ID of p) & tab & (name of p) & tab & ((count of tracks of p) as text) & tab & ft & tab & fa & linefeed', 'end repeat', 'return out', 'end tell'], 20000);
       if (r.err) return { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' };
       const items = r.out.split('\n').map((l) => l.split('\t')).filter((f) => f.length >= 3 && PID.test(f[0].trim()))
-        .map((f) => ({ id: f[0].trim(), name: clean(f[1], 120), n: Math.max(0, Math.floor(Number(f[2]) || 0)) })).slice(0, 500);
+        .map((f) => ({ id: f[0].trim(), name: clean(f[1], 120), n: Math.max(0, Math.floor(Number(f[2]) || 0)), ft: clean(f[3], 120), fa: clean(f[4], 120) })).slice(0, 500);
       return { ok: true, items };
     }
     if (what === 'tracks') {
