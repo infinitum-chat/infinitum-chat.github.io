@@ -23,6 +23,9 @@ const isAllowed = (u) => { try { const x = new URL(u); return x.protocol === 'ht
 const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catch { return false; } };
 
 app.commandLine.appendSwitch('enable-gpu-rasterization');   // vlotter tekenen
+// 1.1.25: de play/pauze-toetsen (toetsenbord, koptelefoon) en de mediabediening van Windows/macOS horen niet bij Infinitum. Anders bedienden
+// die de previews en de meekijk-video's (zonder geluid) in plaats van je echte muziek (Spotify, Apple Music). Nu gaan ze gewoon naar die app.
+app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
 // 1.1.7: locatie via de locatiedienst van het systeem zelf. Zonder dit gebruikt Electron de locatiedienst van Google, en die werkt in Electron
 // niet (er is een Google-sleutel voor nodig die alleen Chrome heeft): dan kwam er nooit een locatie. Windows: Windows-locatie (wifi, gps);
 // Mac: Core Location (Locatievoorzieningen). Er wordt geen gok via het IP-adres gedaan; een pc zonder wifi geeft dus meestal geen locatie.
