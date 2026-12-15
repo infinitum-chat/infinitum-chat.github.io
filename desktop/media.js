@@ -53,16 +53,16 @@ const PS_SCRIPT = [
   '      $id = [string]$s.SourceAppUserModelId',
   "      if ($id -notmatch '(?i)spotify|applemusic|itunes') { continue }",
   '      $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])',
-  "      $title = ''; $artist = ''",
-  '      if ($null -ne $p) { $title = [string]$p.Title; $artist = [string]$p.Artist }',
-  '      if ($title) { $cache[$id] = @($title, $artist) } elseif ($cache.ContainsKey($id)) { $title = $cache[$id][0]; $artist = $cache[$id][1] }',
+  "      $title = ''; $artist = ''; $album = ''",
+  '      if ($null -ne $p) { $title = [string]$p.Title; $artist = [string]$p.Artist; $album = [string]$p.AlbumTitle }',   // 1.1.26: album (voor de hoes)
+  '      if ($title) { $cache[$id] = @($title, $artist, $album) } elseif ($cache.ContainsKey($id)) { $title = $cache[$id][0]; $artist = $cache[$id][1]; $album = $cache[$id][2] }',
   '      if (-not $title) { continue }',
   // 1.1.23: de afspeelstatus apart: lukt die even niet (Apple Music), dan gaat de sessie toch mee (status leeg) i.p.v. helemaal weg
   "      $st = ''; try { $st = [string]$s.GetPlaybackInfo().PlaybackStatus } catch { }",
   '      $pos = 0; $dur = 0; $age = 0; $tl = $null',
   '      try { $tl = $s.GetTimelineProperties(); $pos = [int64]$tl.Position.TotalMilliseconds; $dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds } catch { }',
   '      if ($null -ne $tl) { try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { } }',
-  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; status = $st; pos = $pos; dur = $dur; age = $age }',
+  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; album = $album; status = $st; pos = $pos; dur = $dur; age = $age }',
   '    } catch { }',
   '  }',
   "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + '}')",
@@ -115,9 +115,9 @@ function parseWinLine(line, mem, now) {
     const status = String(s.status || '');
     let playing = status === 'Playing', paused = status === 'Paused';
     const title = clean(s.title, 120), kind = appKind(s.app);
-    let artist = clean(s.artist, 120);
-    // 1.1.13: Apple Music op Windows geeft "Artiest \u2014 Album" door als artiest. Alleen de artiest houden.
-    if (kind === 'apple-music' && artist.includes(' \u2014 ')) artist = artist.split(' \u2014 ')[0].trim() || artist;
+    let artist = clean(s.artist, 120), album = clean(s.album, 120);
+    // 1.1.13: Apple Music op Windows geeft "Artiest \u2014 Album" door als artiest. Alleen de artiest houden (1.1.26: en het album onthouden).
+    if (kind === 'apple-music' && artist.includes(' \u2014 ')) { const parts = artist.split(' \u2014 '); artist = parts[0].trim() || artist; if (!album) album = parts.slice(1).join(' \u2014 ').trim(); }
     if (!title || !artist || isAd(title)) continue;
     const dur = Math.max(0, Math.floor(Number(s.dur) || 0));
     const raw = Math.max(0, Math.floor(Number(s.pos) || 0));
@@ -139,7 +139,7 @@ function parseWinLine(line, mem, now) {
     // behalve als de positie zelf al meeloopt (Apple Music) of de tijd onzin is (ouder dan het hele nummer)
     if (playing && !live && Number.isFinite(age) && age > 0 && age < 6 * 3600000 && !(dur > 0 && age > dur)) pos += age;
     if (dur > 0) pos = clamp(pos, 0, dur);
-    list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur });
+    list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur, album });
   }
   return { error: null, list };
 }
@@ -181,37 +181,74 @@ function parseExt(b) {
 }
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+// 1.1.26: zonder toevoegingen als "(feat. X)", "[Remastered 2011]", "- Single", "- Radio Edit" (Apple Music en iTunes schrijven die soms anders)
+const bare = (s) => norm(String(s || '').replace(/\s*[([][^)\]]*[)\]]/g, ' ').replace(/\s+-\s+(single|ep|radio edit|remaster(ed)?( \d{4})?|\d{4} remaster(ed)?).*$/i, ''));
+const artistsOf = (s) => String(s || '').split(/,|;|&| feat\.? | ft\.? | x | and | en | with /i).map(norm).filter(Boolean);
+const near = (x, y, min) => !!x && !!y && (x === y || ((x.includes(y) || y.includes(x)) && Math.min(x.length, y.length) >= min));
+function artistOk(want, got) {
+  const w = artistsOf(want), g = artistsOf(got), gAll = norm(got);
+  return w.some((a) => g.some((b) => near(a, b, 3)) || near(a, gAll, 3));
+}
+const big = (u) => String(u || '').replace(/\/100x100bb\./, '/300x300bb.');
 // hoes zoeken via iTunes Search; alleen een resultaat dat echt op titel en artiest lijkt
 function pickArt(results, title, artist) {
-  const t = norm(title), a = norm(String(artist).split(/,|;|&| feat\.? | ft\.? | x /i)[0]);
-  if (!t || !a || !Array.isArray(results)) return '';
+  const t = norm(title), tb = bare(title);
+  if (!t || !artistsOf(artist).length || !Array.isArray(results)) return '';
   for (const r of results) {
     if (!r || typeof r.artworkUrl100 !== 'string') continue;
-    const rt = norm(r.trackName), ra = norm(r.artistName);
-    const tOk = rt === t || (rt && (rt.includes(t) || t.includes(rt)) && Math.min(rt.length, t.length) >= 4);
-    const aOk = ra === a || (ra && (ra.includes(a) || a.includes(ra)) && Math.min(ra.length, a.length) >= 3);
-    if (!tOk || !aOk) continue;
-    const u = r.artworkUrl100.replace(/\/100x100bb\./, '/300x300bb.');
+    const rt = norm(r.trackName), rb = bare(r.trackName);
+    const tOk = near(rt, t, 4) || (tb && rb && near(rb, tb, 3));
+    if (!tOk || !artistOk(artist, r.artistName)) continue;
+    const u = big(r.artworkUrl100);
     if (ART_OK.test(u)) return u;
   }
   return '';
 }
-async function lookupArt(title, artist, fetchImpl) {
+// 1.1.26: zelfde album = zelfde hoes
+function pickAlbumArt(results, album, artist) {
+  const al = bare(album) || norm(album);
+  if (!al || !Array.isArray(results)) return '';
+  for (const r of results) {
+    if (!r || typeof r.artworkUrl100 !== 'string') continue;
+    const rb = bare(r.collectionName) || norm(r.collectionName);
+    if (!near(rb, al, 3) || !artistOk(artist, r.artistName)) continue;
+    const u = big(r.artworkUrl100);
+    if (ART_OK.test(u)) return u;
+  }
+  return '';
+}
+/* 1.1.26: het nummer werd soms niet gevonden (alleen de eerste 8 treffers, alleen de Amerikaanse winkel, "(feat. ...)" anders geschreven),
+   en een mislukte poging (geen internet) werd onthouden: dan kwam er voor dat nummer nooit meer een hoes. Nu een paar pogingen na elkaar:
+   artiest + titel, ook in de winkel van je eigen land, dan het album, dan alleen de titel. Geeft '' als er echt niets is en null bij een fout
+   (dan wordt het later opnieuw geprobeerd). */
+async function lookupArt(title, artist, fetchImpl, album, country) {
   const f = fetchImpl || (typeof fetch === 'function' ? fetch : null);
-  if (!f) return '';
-  try {
-    const url = 'https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(artist + ' ' + title);
-    const r = await f(url, { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
-    if (!r || !r.ok) return '';
+  if (!f) return null;
+  const cc = /^[A-Za-z]{2}$/.test(country || '') && String(country).toUpperCase() !== 'US' ? '&country=' + String(country).toUpperCase() : '';
+  const get = async (q) => {
+    const r = await f('https://itunes.apple.com/search?media=music&' + q, { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
+    if (!r || !r.ok) throw new Error('http ' + (r && r.status));
     const j = await r.json();
-    return pickArt(j && j.results, title, artist);
-  } catch { return ''; }
+    return (j && j.results) || [];
+  };
+  const tries = [
+    ['entity=song&limit=25&term=' + encodeURIComponent(artist + ' ' + title), (l) => pickArt(l, title, artist)],
+    cc ? ['entity=song&limit=25' + cc + '&term=' + encodeURIComponent(artist + ' ' + title), (l) => pickArt(l, title, artist)] : null,
+    album ? ['entity=album&limit=15&term=' + encodeURIComponent(artist + ' ' + album), (l) => pickAlbumArt(l, album, artist)] : null,
+    album && cc ? ['entity=album&limit=15' + cc + '&term=' + encodeURIComponent(artist + ' ' + album), (l) => pickAlbumArt(l, album, artist)] : null,
+    ['entity=song&limit=25' + cc + '&term=' + encodeURIComponent(String(title).replace(/\s*[([][^)\]]*[)\]]/g, ' ').trim() || title), (l) => pickArt(l, title, artist)],
+  ].filter(Boolean);
+  let failed = false;
+  for (const [q, pick] of tries) {
+    try { const u = pick(await get(q)); if (u) return u; } catch { failed = true; }
+  }
+  return failed ? null : '';
 }
 
 // Alleen doorgeven bij een echte verandering (ander nummer, spelen/pauze, gesprongen in het nummer, ander nummer-lengte).
 // Zo gaat er niet elke seconde een bericht naar de site.
 function createEmitter(send, opts) {
-  const o = opts || {}, now = o.now || Date.now, art = o.lookupArt || lookupArt;
+  const o = opts || {}, now = o.now || Date.now, art = o.lookupArt || ((t, a, al) => lookupArt(t, a, null, al, o.country)), log = o.log || (() => {});
   let last = null, inited = false; const cache = new Map();
   const keyOf = (s) => s.app + '|' + s.title + '|' + s.artist + '|' + (s.url || '') + (s.next ? '|' + s.next.title + '|' + s.next.artist + '|' + (s.mixing ? 1 : 0) : '');
   function feed(s) {
@@ -229,12 +266,21 @@ function createEmitter(send, opts) {
     if (s.next) { m.next = { title: s.next.title, artist: s.next.artist }; m.mixing = !!s.mixing; }   // 1.1.19: DJ-app
     send({ type: 'state', media: m });
     if (cached === undefined && !noArt) {
-      cache.set(s.title + '|' + s.artist, '');
-      Promise.resolve(art(s.title, s.artist)).then((u) => {
+      const ck = s.title + '|' + s.artist;
+      cache.set(ck, '');
+      const look = (tries) => Promise.resolve(art(s.title, s.artist, s.album || '')).then((u) => {
         if (cache.size > 200) cache.clear();
-        cache.set(s.title + '|' + s.artist, u || '');
+        if (u == null) {   // 1.1.26: een fout (geen internet, Apple even niet bereikbaar) niet onthouden: zo nodig over 30 s opnieuw
+          log('hoes: zoeken mislukt (' + s.artist + ' - ' + s.title + ')' + (tries < 3 ? ', over 30 s opnieuw' : ''));
+          if (tries < 3) setTimeout(() => { if (last && last.key === key) look(tries + 1); else cache.delete(ck); }, o.retryMs || 30000);
+          else cache.delete(ck);
+          return;
+        }
+        cache.set(ck, u || '');
+        if (!u) log('hoes: niet gevonden bij Apple voor ' + s.artist + ' - ' + s.title + (s.album ? ' (' + s.album + ')' : ''));
         if (u && last && last.key === key) send({ type: 'state', media: Object.assign({}, m, { playing: last.playing, pos: last.pos, ts: last.ts, art: u }) });
-      }).catch(() => {});
+      }).catch(() => { cache.delete(ck); });
+      look(1);
     }
   }
   return { feed, reset: () => { last = null; inited = false; }, peek: () => last };
@@ -246,7 +292,7 @@ function create(opts) {
   const execF = opts.execFile || execFile, spawnF = opts.spawn || spawn;
   const supported = platform === 'win32' || platform === 'darwin';
   let on = false, child = null, timer = null, restarts = 0, errSent = '';
-  const em = createEmitter((m) => send(m), { lookupArt: opts.lookupArt });
+  const em = createEmitter((m) => send(m), { lookupArt: opts.lookupArt, country: opts.country, log: (l) => log(l) });
   // pb67: twee bronnen: het systeem (Spotify/Apple Music) en de extensie (YouTube). Spelend gaat voor pauze; bij gelijk gaat het systeem voor.
   let osBest = null, ext = null, extTimer = null, srv = null, djBest = null;
   const nowF = opts.now || Date.now;
@@ -405,4 +451,4 @@ function create(opts) {
   };
 }
 
-module.exports = { create, createEmitter, parseExt, EXT_PORT, parseWinLine, parseMacOut, pickBest, pickArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS, OS_GRACE_MS };
+module.exports = { create, createEmitter, parseExt, EXT_PORT, parseWinLine, parseMacOut, pickBest, pickArt, pickAlbumArt, lookupArt, PS_SCRIPT, MAC_APPS, POLL_WIN_MS, SEEK_MS, OS_GRACE_MS };
