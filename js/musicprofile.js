@@ -247,10 +247,11 @@ export function createMusicProfile(X) {
       raf(tick);
     };
     function load(x) {
-      a = x; box.mpKey = x.t + '|' + x.a; box.mpRecenter = null;
+      const same = box.mpKey && box.mpKey === actKey(x) && ytIdOf(x); a = x; box.mpKey = actKey(x); box.mpRecenter = null;
       setLook(x);
       const vid = ytIdOf(x);   // pb239: een YouTube-video heeft geen songtekst: dan de video zelf (zonder geluid, gelijk met die persoon) en een visualizer
       box.classList.toggle('yt', !!vid);
+      if (vid && same && body.querySelector('.mp-ylv')) return;   // pb245: zelfde video (andere titel): de video niet opnieuw laden
       if (vid) { kind.textContent = uid === S.me?.uid ? 'Jouw video, zonder geluid' : 'Kijkt mee met ' + nameOf(uid) + ', zonder geluid'; body.replaceChildren(ytLive(x, uid, vid)); return; }
       kind.textContent = ''; body.replaceChildren(h('p', { class: 'mp-lyr-note', text: 'Songtekst zoeken…' }));
       lyricsOf(x).then((L) => show(L, x));
@@ -261,7 +262,7 @@ export function createMusicProfile(X) {
   }
   function nowSec(uid) {
     const a = X.activityOf(uid);
-    MP.key = a ? a.t + '|' + a.a : '';
+    MP.key = a ? actKey(a) : '';
     if (a) MP.seen = Date.now();
     if (!a) return h('section', { class: 'mp-sec mp-now mp-none', 'data-uid': uid, 'data-nav': 'nu' }, h('h4', { text: 'Nu' }), h('p', { class: 'hint', text: nameOf(uid) + ' luistert nu niets (of laat het niet zien).' }));
     return h('section', { class: 'mp-sec mp-now', 'data-uid': uid, 'data-nav': 'nu' },
@@ -289,7 +290,7 @@ export function createMusicProfile(X) {
   function pipPaint() {
     const w = PIP.win; if (!w || w.closed) return;
     const a = X.activityOf(PIP.uid);
-    PIP.key = a ? a.t + '|' + a.a : '';
+    PIP.key = a ? actKey(a) : '';
     if (a) PIP.seen = Date.now();
     w.document.title = a ? a.t + ' – ' + a.a : 'Songtekst · ' + nameOf(PIP.uid);
     const body = h('div', { class: 'mp-pipv mp-now', 'data-uid': PIP.uid },
@@ -305,7 +306,7 @@ export function createMusicProfile(X) {
       pipPaint();
       w.clearInterval(PIP.timer);
       PIP.timer = w.setInterval(() => {   // klok van het venster zelf: loopt door als Infinitum op de achtergrond staat
-        const a = X.activityOf(PIP.uid), k = a ? a.t + '|' + a.a : '';
+        const a = X.activityOf(PIP.uid), k = a ? actKey(a) : '';
         if (a) PIP.seen = Date.now();
         else if (PIP.key && Date.now() - PIP.seen < 45000) return;
         if (k !== PIP.key) pipPaint();
@@ -397,8 +398,9 @@ export function createMusicProfile(X) {
      gewoon fragment van 30 seconden zet de video stil (en andersom). */
   const YT_LINK = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
   const ytIdOf = (a) => { const m = a && typeof a.u === 'string' ? a.u.match(YT_LINK) : null; return m ? m[1] : ''; };
+  const actKey = (a) => { const v = ytIdOf(a); return v ? 'yt:' + v : a.t + '|' + a.a; };   // pb245
   const ytThumb = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
-  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 };
+  const YTP = { items: new Map(), ids: new Set(), ad: 0, el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 };
   const YT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
   const YT_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>';
   function ytLook() {
@@ -432,14 +434,26 @@ export function createMusicProfile(X) {
     if (!YTP.frame || e.source !== YTP.frame.contentWindow) return;
     const info = ytInfo(e); if (!info) return;
     YTP.heard = true;
-    if (Number(info.duration) > 0) YTP.dur = Number(info.duration);
+    /* pb245: tijdens een advertentie geeft de speler de gegevens van de advertentie door (een andere video, een andere lengte, de tijd in de
+       advertentie). Die negeren we: anders wisselde je status steeds tussen advertentie en video, en kreeg de ander telkens een nieuwe video
+       (met weer een advertentie, en daarna zwart). Titels komen van je afspeellijst of van de video zelf, niet van de speler. */
+    const vd = info.videoData && typeof info.videoData === 'object' ? info.videoData : null;
+    const vId = vd && typeof vd.video_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(vd.video_id) ? vd.video_id : '';
+    if (vId && !YTP.ids.has(vId)) { YTP.ad = Date.now(); return; }
+    if (vId && vId !== (YTP.vid || YTP.id)) {   // afspeellijst: volgende video
+      Object.assign(YTP, { vid: vId, t: 0, dur: 0 });
+      const it = YTP.items.get(vId); YTP.vt = it ? it.title : ''; YTP.va = it ? it.channel : '';
+      const tb = YTP.el?.querySelector('.ytp-t b'), sm = YTP.el?.querySelector('.ytp-t small');
+      if (it && tb) { tb.textContent = it.title || ''; if (sm) sm.textContent = String(it.channel || '').replace(/ - Topic$/, ''); }
+    } else if (vId) YTP.vid = vId;
+    const d = Number(info.duration);
+    if (d > 0) { if (YTP.dur > 0 && d < YTP.dur - 3) { YTP.ad = Date.now(); return; } YTP.dur = Math.max(YTP.dur, d); }   // korter dan de video: advertentie
     if (Number.isFinite(Number(info.currentTime))) { YTP.t = Number(info.currentTime); YTP.at = Date.now(); }   // pb240: voor je muziekstatus
-    if (info.playerState !== undefined) { const was = YTP.state; YTP.state = Number(info.playerState); if (was !== YTP.state && (YTP.state === 1 || YTP.state === 2)) ytTell(); }
-    if (info.videoData && typeof info.videoData === 'object') { const d = info.videoData; if (typeof d.video_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(d.video_id)) { if (YTP.vid && YTP.vid !== d.video_id) YTP.t = 0; YTP.vid = d.video_id; } if (typeof d.title === 'string' && d.title) YTP.vt = d.title; if (typeof d.author === 'string') YTP.va = d.author; }
-    const vd = info.videoData;   // pb239: afspeellijst: de titel van de video die nu speelt
-    if (vd && typeof vd.title === 'string' && vd.title && YTP.el) { const t = YTP.el.querySelector('.ytp-t b'), s2 = YTP.el.querySelector('.ytp-t small'); if (t && YTP.list) { t.textContent = vd.title; if (s2 && typeof vd.author === 'string') s2.textContent = vd.author.replace(/ - Topic$/, ''); } }
-    if (!YTP.seeked && YTP.dur > 20) { YTP.seeked = true; ytCmd('seekTo', [ytStart(YTP.dur), true]); ytCmd('playVideo'); }
+    if (info.playerState !== undefined) { const was = YTP.state; YTP.state = Number(info.playerState); if (was !== YTP.state && (YTP.state === 1 || YTP.state === 2)) ytTell(); if (YTP.state === 1 && was !== 1) ytNoCc(ytCmd); }
+    if (!YTP.seeked && YTP.dur > 20 && Date.now() - (YTP.ad || 0) > 2500) { YTP.seeked = true; ytCmd('seekTo', [ytStart(YTP.dur), true]); ytCmd('playVideo'); }
   });
+  // pb245: geen ondertiteling (het is muziek)
+  const ytNoCc = (cmd) => { cmd('unloadModule', ['captions']); cmd('unloadModule', ['cc']); };
   addEventListener('inf-pv', () => { ytClose(); liveMute(); });   // een gewoon fragment start: video dicht (en live-video's weer zonder geluid)
   // pb239: opt.full = de hele video vanaf het begin (afspeellijst), opt.list = id van de afspeellijst (volgende/vorige in de speler), opt.shuffle
   function ytOpen(v, durMs, opt) {
@@ -447,7 +461,7 @@ export function createMusicProfile(X) {
     if (YTP.id === v.id && !opt.again) { ytClose(); return; }
     ytClose(true); X.pvStop?.(); liveMute();
     const known = !opt.full && Number(durMs) > 20000 ? Math.round(durMs / 1000) : 0;
-    const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '') + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '');
+    const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&cc_load_policy=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '') + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '');
     const frame = h('iframe', { class: 'ytp-frame', src, title: v.title || 'YouTube-video', allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
     frame.addEventListener('load', () => { YTP.heard = false; ytHello(frame, 'mp', () => YTP.heard || YTP.frame !== frame); if (opt.shuffle) setTimeout(() => { ytCmd('setShuffle', [true]); ytCmd('nextVideo'); }, 1200); });
     const el = h('div', { class: 'ytp' + (opt.full ? ' full' : ''), role: 'dialog', 'aria-label': opt.full ? 'Video' : 'Video-preview' },
@@ -456,12 +470,14 @@ export function createMusicProfile(X) {
         h('a', { class: 'ytp-yt', href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener', text: 'YouTube', title: 'Open op YouTube' }),
         h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
       h('div', { class: 'ytp-v' }, frame));
+    const items = Array.isArray(opt.items) ? opt.items.filter((i) => i && typeof i.id === 'string') : [];
+    YTP.items = new Map(items.map((i) => [i.id, i])); YTP.ids = new Set([v.id, ...YTP.items.keys()]); YTP.ad = 0;
     Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 });
     ytHome();
     fwPlace(el, YTP_POS); fwDrag(el, YTP_POS);
     ytLook(); liveSolo();
     // pb240: het venstertje blijft staan op andere pagina's van Infinitum (ook als het muziekprofiel dicht gaat); alleen het kruisje sluit hem
-    YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); }, 1000);
+    YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); if (YTP.n % 5 === 0) ytNoCc(ytCmd); }, 1000);
   }
   /* pb240: waar hoort het venstertje? Bovenop: in het open (modale) venster of in volledig scherm, anders gewoon op de pagina.
      Verplaatsen zonder dat de video opnieuw begint (moveBefore, Chrome/Edge); kan dat niet, dan verder op dezelfde plek in de video. */
@@ -482,10 +498,11 @@ export function createMusicProfile(X) {
   // pb240: wat er speelt doorgeven als je muziekstatus (telt ook mee in je statistieken; zie lastfm.js ownVideo)
   function ytTell() {
     if (!YTP.el || !X.ownVideo || !(YTP.state === 1 || YTP.state === 2 || YTP.state === 3)) return;
-    if (!(YTP.dur > 0) && !YTP.told && ++YTP.wait < 8) return;   // pb244: eerst de lengte afwachten (max. een paar tellen), zodat de ander meteen op de goede plek begint
+    if (!(YTP.dur > 0) && !YTP.told && ++YTP.wait < 8) return;
+    if (Date.now() - (YTP.ad || 0) < 3000) return;   // pb245: er loopt een advertentie: je status laten zoals hij was   // pb244: eerst de lengte afwachten (max. een paar tellen), zodat de ander meteen op de goede plek begint
     const playing = YTP.state !== 2, t = YTP.t > 0 ? YTP.t + (YTP.state === 1 ? (Date.now() - YTP.at) / 1000 : 0) : 0;
     const same = !YTP.vid || YTP.vid === YTP.id;
-    X.ownVideo({ id: YTP.vid || YTP.id, title: YTP.vt || (same ? YTP.v?.title : '') || 'YouTube-video', artist: (YTP.va || (same ? YTP.v?.artist : '') || 'YouTube'),
+    X.ownVideo({ id: YTP.vid || YTP.id, title: (same ? YTP.v?.title : YTP.vt) || 'YouTube-video', artist: (same ? YTP.v?.artist : YTP.va) || 'YouTube',
       d: YTP.dur > 0 ? YTP.dur * 1000 : 0, p: t * 1000, pl: playing });
     YTP.told = true;
   }
@@ -576,7 +593,9 @@ export function createMusicProfile(X) {
         try { const j = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (j && j.event === 'onStateChange' && typeof j.info === 'number') { L.heard = true; L.state = j.info; return; } } catch {}
         const info = ytInfo(e); if (!info) return;
         L.heard = true;
-        if (Number(info.duration) > 0) L.dur = Number(info.duration);   // pb244: (lengte van een advertentie wijkt af)
+        const vd = info.videoData; if (vd && typeof vd.video_id === 'string' && vd.video_id && vd.video_id !== L.vid) { L.adAt = Date.now(); return; }   // pb245: advertentie
+        if (Number(info.duration) > 0 && L.dur > 0 && Number(info.duration) < L.dur - 3) { L.adAt = Date.now(); return; }
+        if (Number(info.duration) > 0) L.dur = Math.max(L.dur, Number(info.duration));   // pb244: (lengte van een advertentie wijkt af)
         if (Number.isFinite(Number(info.currentTime))) { const t = Number(info.currentTime); if (Math.abs(t - L.t) > 0.05) L.tAt = Date.now(); L.t = t; L.at = Date.now(); }
         if (info.playerState !== undefined) L.state = Number(info.playerState);
         return;
@@ -594,12 +613,16 @@ export function createMusicProfile(X) {
   }
   function ytLive(x, uid, vid) {
     const pos = X.posOf ? X.posOf(uid, x) : null;
-    const base = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+    const base = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&cc_load_policy=0&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
     const src = base + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
     const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });   // pb240: klikbaar (advertentie overslaan)
     const snd = h('button', { class: 'mp-fsbtn mp-ylv-snd', type: 'button' });
-    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true, active: true, loadAt: Date.now(), lp: null, lt: 0, tAt: 0, dur: 0 };
-    const cmd = (func, args) => { try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
+    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true, active: true, loadAt: Date.now(), lp: null, lt: 0, tAt: 0, dur: 0, vid, adAt: 0, k: 0, est: pos !== null ? Math.floor(pos / 1000) : 0, estAt: Date.now(), estP: false };
+    // pb245: waar de speler ongeveer is als hij het zelf niet vertelt (begin + verstreken tijd, stil bij pauze)
+    const estNow = () => L.est + (L.estP ? 0 : (Date.now() - L.estAt) / 1000);
+    const estSet = (t, paused) => { L.est = t; L.estAt = Date.now(); L.estP = paused; };
+    const cmd = (func, args) => { try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {}
+      if (func === 'seekTo') estSet(args[0], L.estP); else if (func === 'pauseVideo' && !L.estP) estSet(estNow(), true); else if (func === 'playVideo' && L.estP) estSet(estNow(), false); };
     L.setSound = (on) => {
       L.muted = !on;
       if (on) { LIVE_PICK = L; liveMute(L); ytClose(); X.pvStop?.(); liveSolo(); cmd('unMute'); cmd('setVolume', [100]); } else cmd('mute');
@@ -629,7 +652,7 @@ export function createMusicProfile(X) {
       if (!L.muted) { cmd('unMute'); cmd('setVolume', [100]); }
     });
     // pb242: moet hij toch opnieuw laden (verplaatst naar een ander venster/volledig scherm zonder moveBefore): vanaf waar de ander nu is
-    wrap._fresh = () => { const q = X.posOf ? X.posOf(uid, X.activityOf(uid) || x) : null; frame.src = base + (q !== null ? '&start=' + Math.floor(q / 1000) : ''); };
+    wrap._fresh = () => { const q = X.posOf ? X.posOf(uid, X.activityOf(uid) || x) : null; frame.src = base + (q !== null ? '&start=' + Math.floor(q / 1000) : ''); estSet(q !== null ? Math.floor(q / 1000) : 0, false); };
     LIVE.add(L);
     requestAnimationFrame(liveSolo);
     let seen = false, n = 0;
@@ -638,7 +661,8 @@ export function createMusicProfile(X) {
       seen = true;
       liveSolo();
       if (!L.active) return;   // pb243: staat stil, een andere video speelt
-      const now = X.activityOf(uid), cur = now && now.t === x.t && now.a === x.a ? now : x;
+      if (++L.k % 5 === 1) ytNoCc(cmd);   // pb245: geen ondertiteling
+      const now = X.activityOf(uid), cur = now && ytIdOf(now) === vid ? now : x;   // pb245: zelfde video (ook als de titel wisselt)
       const paused = cur.pl === false;
       wrap.classList.toggle('paused', paused);
       const want = paused ? 'pause' : 'play';
@@ -650,14 +674,16 @@ export function createMusicProfile(X) {
       /* pb244: de echte speler vertelt niet altijd waar hij is. Blind springen (pb243) liet de speler vastlopen als dat tijdens een advertentie
          gebeurde: zwart beeld. Nu: was het tijdstip bij het maken nog niet bekend (in een gesprek verschijnt hij al voordat de lengte van de
          video bekend is), of springt de ander ver, dan de video opnieuw laden vanaf de goede plek (start= werkt ook na een advertentie). */
-      const tNow = Date.now(), exp = L.lp === null ? null : L.lp + (paused ? 0 : tNow - L.lt), far = exp !== null && Math.abs(p - exp) > 10000;
+      const tNow = Date.now(), exp = L.lp === null ? null : L.lp + (paused ? 0 : tNow - L.lt);
       L.lp = p; L.lt = tNow;
       const playing = L.state === 1 || (L.state === -1 && L.t >= 0 && tNow - L.tAt < 1500);
       if (!L.heard || L.t < 0) {
-        if (nopos || far) { L.lp = null; wrap._fresh(); }
+        if (nopos && !L.reloaded) { L.reloaded = true; wrap._fresh(); }   // pb245: alleen één keer (elke keer opnieuw laden = elke keer een advertentie)
+        // de ander springt ver: pas zelf springen als de video al een halve minuut loopt (een advertentie is dan voorbij; springen tijdens een advertentie = zwart)
+        else if (tNow - L.loadAt > 30000 && Math.abs(estNow() - p / 1000) > 5) { cmd('seekTo', [p / 1000 + 0.3, true]); if (!paused) cmd('playVideo'); }
         return;
       }
-      if (!playing) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
+      if (!playing || tNow - L.adAt < 3000) return;   // pb240/pb245: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
       if (L.dur > 0 && Number(cur.d) > 0 && Math.abs(L.dur - Number(cur.d) / 1000) > 3) return;   // pb244: andere lengte = er loopt een advertentie: niet springen
       const have = L.t + (Date.now() - L.at) / 1000;
       // pb242: de eerste keer na het laden altijd precies gelijk zetten, daarna bijspringen vanaf 1,5 s verschil
@@ -698,7 +724,7 @@ export function createMusicProfile(X) {
     if (!pl || MP.plEdit) return h('section', { class: 'mp-sec mp-pl', 'data-nav': 'playlist' }, head,
       pl ? null : h('p', { class: 'hint', text: 'Zet je eigen YouTube-afspeellijst op je muziekprofiel. Jij en iedereen die je muziekprofiel mag zien, kunnen hem hier bekijken.' }), plForm(pl));
     const items = pl.items || [], all = MP.more.pl, list = all ? items : items.slice(0, PL_SHOW);
-    const play = (v, shuffle) => ytOpen({ id: v.id, title: v.title, artist: v.channel || pl.title }, 0, { full: true, list: pl.list, shuffle, again: true });
+    const play = (v, shuffle) => ytOpen({ id: v.id, title: v.title, artist: v.channel || pl.title }, 0, { full: true, list: pl.list, shuffle, again: true, items: (pl.items || []).map((i) => ({ id: i.id, title: i.title, channel: i.channel || pl.title })) });
     const row = (v, i) => {
       const b = h('button', { class: 'pv-btn yt-pv', type: 'button', 'data-yt': v.id });
       b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (YTP.id === v.id) ytClose(); else play(v); });
@@ -868,7 +894,7 @@ export function createMusicProfile(X) {
     clearInterval(MP.timer);
     MP.timer = setInterval(() => {
       if (!root || !root.isConnected) { clearInterval(MP.timer); return; }
-      const a = X.activityOf(MP.uid), k = a ? a.t + '|' + a.a : '';
+      const a = X.activityOf(MP.uid), k = a ? actKey(a) : '';
       if (a) MP.seen = Date.now();
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
       const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
@@ -922,7 +948,7 @@ export function createMusicProfile(X) {
     let key = '', seen = 0, box = null;
     const paint = () => {
       const a = X.activityOf(uid), win = el.ownerDocument.defaultView || window;
-      key = a ? a.t + '|' + a.a : ''; if (a) seen = Date.now();
+      key = a ? actKey(a) : ''; if (a) seen = Date.now();
       box = a ? lyricsBox(a, uid, (f) => win.requestAnimationFrame(f), { pip: true }) : null;
       el.replaceChildren(box || h('p', { class: 'hint mp-pip-none', text: nameOf(uid) + ' luistert nu niets.' }), x, grip || '', size || '');
     };
@@ -933,7 +959,7 @@ export function createMusicProfile(X) {
     const iv = setInterval(() => {
       if (!el.isConnected) { if (was ? ++n > 30 : ++n > 60) clearInterval(iv); return; }   // even weg (opnieuw getekend) mag; lang weg = klaar
       was = true; n = 0;
-      const a = X.activityOf(uid), k = a ? a.t + '|' + a.a : '';
+      const a = X.activityOf(uid), k = a ? actKey(a) : '';
       if (a) seen = Date.now(); else if (key && Date.now() - seen < 45000) return;
       if (k === key) return;
       if (a && box && box.mpSet && !!ytIdOf(a) === box.classList.contains('yt')) { key = k; box.mpSet(a); } else paint();
