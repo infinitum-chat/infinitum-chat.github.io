@@ -445,7 +445,7 @@ export function createLastfm(X) {
     X.pbBeacon('/api/spotify', { action: 'bye', t: a.t, a: a.a });
   });
   async function spStatus() {
-    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false, scope_ok: j.scope_ok === true, share: j.share === true }); }   // pb249: scope_ok, share
+    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false, scope_ok: j.scope_ok === true, share: j.share === true, share_ids: Array.isArray(j.share_ids) ? j.share_ids.slice(0, 50) : [] }); }   // pb249: scope_ok, share; pb251: share_ids
     catch { SP.loaded = true; SP.off = true; }
     paintSp();
     return SP;
