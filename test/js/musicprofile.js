@@ -414,7 +414,7 @@ export function createMusicProfile(X) {
     if (YTP.el) YTP.el.remove();
     if (YTP.told && keep !== true) X.ownVideo?.(null);   // pb240: je muziekstatus weer weg
     Object.assign(YTP, { el: null, frame: null, id: '', dur: 0, seeked: false, list: '', t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
-    ytLook();
+    ytLook(); if (keep !== true) liveSolo();
   }
   /* pb242: de speler vertelt pas waar hij is (infoDelivery) na een 'listening'-bericht. Eén keer bij het laden wordt soms gemist (de speler is
      dan nog niet klaar), en dan wisten we nooit waar de video was: blijven sturen tot hij antwoordt. */
@@ -459,7 +459,7 @@ export function createMusicProfile(X) {
     Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
     ytHome();
     fwPlace(el, YTP_POS); fwDrag(el, YTP_POS);
-    ytLook();
+    ytLook(); liveSolo();
     // pb240: het venstertje blijft staan op andere pagina's van Infinitum (ook als het muziekprofiel dicht gaat); alleen het kruisje sluit hem
     YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); }, 1000);
   }
@@ -572,79 +572,92 @@ export function createMusicProfile(X) {
     win.addEventListener('message', (e) => {
       for (const L of LIVE) {
         if (e.source !== L.frame.contentWindow) continue;
+        try { const j = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (j && j.event === 'onStateChange' && typeof j.info === 'number') { L.heard = true; L.state = j.info; return; } } catch {}
         const info = ytInfo(e); if (!info) return;
         L.heard = true;
-        if (Number.isFinite(Number(info.currentTime))) { L.t = Number(info.currentTime); L.at = Date.now(); }
+        if (Number.isFinite(Number(info.currentTime))) { const t = Number(info.currentTime); if (Math.abs(t - L.t) > 0.05) L.tAt = Date.now(); L.t = t; L.at = Date.now(); }
         if (info.playerState !== undefined) L.state = Number(info.playerState);
         return;
       }
     });
   }
   function liveMute(except) { for (const L of LIVE) if (L !== except && !L.muted) L.setSound(false); }
-  // kleuren uit de miniatuur (lukt alleen als YouTube het plaatje mag laten uitlezen; anders blijven de kleuren van de titel)
-  function vizColors(box, id) {
-    const img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas'); c.width = 16; c.height = 9; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 16, 9);
-        const px = g.getImageData(0, 0, 16, 9).data, bins = new Array(12).fill(0);
-        for (let i = 0; i < px.length; i += 4) {
-          const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
-          if (d < 0.18 || mx < 0.2) continue;   // grijs en donker tellen niet
-          let hh = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4; hh = (hh * 60 + 360) % 360;
-          bins[Math.floor(hh / 30)] += d;
-        }
-        const top = bins.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).filter((x) => x[0] > 0);
-        if (!top.length) return;
-        const hue = (k) => String(top[Math.min(k, top.length - 1)][1] * 30 + 15);
-        box.style.setProperty('--h1', hue(0)); box.style.setProperty('--h2', hue(1)); box.style.setProperty('--h3', hue(2));
-      } catch {}
-    };
-    img.src = 'https://i.ytimg.com/vi/' + id + '/default.jpg';
+  /* pb243: maar één YouTube-video tegelijk. Kijk je zelf een video (venstertje), dan staan alle meekijk-video's stil; anders speelt alleen
+     de nieuwste (of die waar je op 'Hier bekijken' klikte), de rest staat stil met een plaatje ervoor. */
+  let LIVE_PICK = null;
+  function liveSolo() {
+    const vis = [...LIVE].filter((L) => L.frame.isConnected && L.frame.getClientRects().length);
+    const act = YTP.el ? null : vis.includes(LIVE_PICK) ? LIVE_PICK : vis[vis.length - 1] || null;
+    for (const L of LIVE) L.setActive(L === act);
   }
   function ytLive(x, uid, vid) {
     const pos = X.posOf ? X.posOf(uid, x) : null;
     const base = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
     const src = base + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
     const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });   // pb240: klikbaar (advertentie overslaan)
-    const viz = h('div', { class: 'mp-viz', 'aria-hidden': 'true' }, Array.from({ length: 32 }, (_, i) => h('i', { style: '--i:' + i + ';--v:' + (0.35 + ((i * 37) % 23) / 35).toFixed(2) + ';--s:' + (0.55 + ((i * 53) % 17) / 22).toFixed(2) + 's' })));
     const snd = h('button', { class: 'mp-fsbtn mp-ylv-snd', type: 'button' });
-    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true };
+    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true, active: true, loadAt: Date.now(), blind: 0, lp: null, lt: 0, tAt: 0 };
     const cmd = (func, args) => { try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
     L.setSound = (on) => {
       L.muted = !on;
-      if (on) { liveMute(L); ytClose(); X.pvStop?.(); cmd('unMute'); cmd('setVolume', [100]); } else cmd('mute');
+      if (on) { LIVE_PICK = L; liveMute(L); ytClose(); X.pvStop?.(); liveSolo(); cmd('unMute'); cmd('setVolume', [100]); } else cmd('mute');
       snd.innerHTML = (on ? SND_ON : SND_OFF) + '<span>' + (on ? 'Geluid uit' : 'Geluid aan') + '</span>';
       snd.title = on ? 'Geluid van de video uitzetten' : 'Geluid van de video aanzetten';
       wrap.classList.toggle('snd', on);
     };
-    const wrap = h('div', { class: 'mp-ylv' + (pos === null ? ' nopos' : '') }, viz,
-      h('div', { class: 'mp-ylv-v' }, frame),
+    const off = h('button', { class: 'mp-ylv-off', type: 'button', title: 'Deze video hier bekijken' },
+      h('img', { src: ytThumb(vid), alt: '', loading: 'lazy' }), h('span', { class: 'mp-fsbtn' }));
+    off.addEventListener('click', (e) => { e.stopPropagation(); if (YTP.el) ytClose(); LIVE_PICK = L; liveSolo(); });
+    L.setActive = (on) => {
+      if (L.active === on) return;
+      L.active = on; wrap.classList.toggle('off', !on);
+      off.lastChild.textContent = YTP.el ? 'Je kijkt zelf een video · hier bekijken' : 'Speelt ergens anders · hier bekijken';
+      if (!on) { cmd('pauseVideo'); L.sent = 'pause'; if (!L.muted) L.setSound(false); } else { L.sent = ''; L.fresh = true; L.blind = 0; L.loadAt = Date.now(); L.lp = null; }
+    };
+    const wrap = h('div', { class: 'mp-ylv' + (pos === null ? ' nopos' : '') },
+      h('div', { class: 'mp-ylv-v' }, frame, off),
       h('div', { class: 'mp-ylv-bar' }, snd, h('a', { class: 'mp-fsbtn mp-ylv-yt', href: x.u, target: '_blank', rel: 'noopener', text: 'Op YouTube', title: 'Open de video op YouTube' })),
       pos === null ? h('small', { class: 'mp-ylv-note', text: 'Waar in de video ' + (uid === S.me?.uid ? 'je' : nameOf(uid)) + ' is, weten we niet: hij speelt vanaf het begin.' }) : null);
     snd.addEventListener('click', (e) => { e.stopPropagation(); L.setSound(L.muted); });
     L.setSound(false);
     frame.addEventListener('load', () => {   // pb242: ook na opnieuw laden (verplaatst): opnieuw luisteren en meteen weer gelijk zetten
-      Object.assign(L, { t: -1, at: 0, state: -1, heard: false, fresh: true, sent: '' });
+      Object.assign(L, { t: -1, at: 0, state: -1, heard: false, fresh: true, sent: '', loadAt: Date.now(), blind: 0, lp: null });
+      if (!L.active) { cmd('pauseVideo'); L.sent = 'pause'; }
       liveListen(frame.ownerDocument.defaultView); ytHello(frame, 'live', () => L.heard);
       if (!L.muted) { cmd('unMute'); cmd('setVolume', [100]); }
     });
     // pb242: moet hij toch opnieuw laden (verplaatst naar een ander venster/volledig scherm zonder moveBefore): vanaf waar de ander nu is
     wrap._fresh = () => { const q = X.posOf ? X.posOf(uid, X.activityOf(uid) || x) : null; frame.src = base + (q !== null ? '&start=' + Math.floor(q / 1000) : ''); };
     LIVE.add(L);
-    vizColors(wrap, vid);
+    requestAnimationFrame(liveSolo);
     let seen = false, n = 0;
     const iv = setInterval(() => {
-      if (!frame.isConnected) { if (seen || ++n > 20) { clearInterval(iv); LIVE.delete(L); } return; }
+      if (!frame.isConnected) { if (seen || ++n > 20) { clearInterval(iv); LIVE.delete(L); if (L === LIVE_PICK) LIVE_PICK = null; liveSolo(); } return; }
       seen = true;
+      liveSolo();
+      if (!L.active) return;   // pb243: staat stil, een andere video speelt
       const now = X.activityOf(uid), cur = now && now.t === x.t && now.a === x.a ? now : x;
       const paused = cur.pl === false;
       wrap.classList.toggle('paused', paused);
       const want = paused ? 'pause' : 'play';
       if (L.sent !== want || (L.state !== -1 && (paused ? L.state === 1 : L.state === 2))) { L.sent = want; cmd(paused ? 'pauseVideo' : 'playVideo'); }
       const p = X.posOf ? X.posOf(uid, cur) : null;
-      if (p === null || L.t < 0 || L.state !== 1) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
-      const have = L.t + (L.state === 1 ? (Date.now() - L.at) / 1000 : 0);
+      if (p === null) return;
+      wrap.classList.remove('nopos');
+      /* pb243: de echte speler vertelt niet altijd waar hij is (dan bleef hij in een gesprek vanaf het begin spelen, want daar verschijnt hij
+         al voordat de lengte van de video bekend is). Opdrachten komen wel aan: dan zonder antwoord naar de plek van de ander springen,
+         na het laden (2,5 s en 8 s, na een eventuele advertentie), als de ander zelf verder of terug springt en bij pauze/verder. */
+      const tNow = Date.now(), exp = L.lp === null ? null : L.lp + (paused ? 0 : tNow - L.lt), jump = exp !== null && Math.abs(p - exp) > 3000;
+      L.lp = p; L.lt = tNow;
+      const flip = L.pz !== undefined && L.pz !== paused; L.pz = paused;   // pauze of weer verder: ook dan naar de plek van de ander
+      const playing = L.state === 1 || (L.state === -1 && L.t >= 0 && tNow - L.tAt < 1500);
+      if (!L.heard || L.t < 0) {
+        const since = tNow - L.loadAt;
+        if ((since > 2500 && L.blind === 0) || (since > 8000 && L.blind === 1) || ((jump || flip) && L.blind > 0)) { L.blind++; cmd('seekTo', [p / 1000 + 0.3, true]); if (!paused) cmd('playVideo'); }
+        return;
+      }
+      if (!playing) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
+      const have = L.t + (Date.now() - L.at) / 1000;
       // pb242: de eerste keer na het laden altijd precies gelijk zetten, daarna bijspringen vanaf 1,5 s verschil
       if (Math.abs(have - p / 1000) > (L.fresh ? 0.8 : 1.5)) { cmd('seekTo', [p / 1000 + 0.3, true]); L.t = p / 1000 + 0.3; L.at = Date.now(); }
       L.fresh = false;
