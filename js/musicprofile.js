@@ -350,6 +350,39 @@ export function createMusicProfile(X) {
     li.addEventListener('click', (e) => { if (!e.target.closest('a, button')) b.click(); });
     return li;
   }
+  // pb235: icoontje per hoofdgenre (zelfde namen als de server, lib/musicstats222.js MAIN). [kleurtint, svg-paden]. Geen icoon? Dan een vierkantje met de naam erin.
+  const GENRE_IC = {
+    'pop': [320, '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>'],
+    'k-pop': [290, '<path d="M12 3l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.3 6.8 19l1-5.8L3.6 9.1l5.8-.8z"/>'],
+    'rock': [8, '<path d="M20.5 3.5L12.6 11.4M18.8 2.2l3 3"/><path d="M12.6 11.4c-1.4-1.3-3.7-1.2-4.9.3l-.8 1c-.5.6-1.4.8-2.1.5-1.7-.6-3 1.6-1.7 2.9l3.7 3.7c1.3 1.3 3.5 0 2.9-1.7-.3-.7-.1-1.6.5-2.1l1-.8c1.5-1.2 1.6-3.5.4-4.8z"/><circle cx="9" cy="15" r="1"/>'],
+    'metal': [0, '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'],
+    'hiphop/rap': [40, '<rect x="2" y="8" width="20" height="12" rx="2"/><circle cx="7" cy="14" r="3"/><circle cx="17" cy="14" r="3"/><path d="M10.5 11h3M6 8V4.5h12V8"/>'],
+    'r&b/soul': [345, '<path d="M12 20s-7-4.4-9-9a4.5 4.5 0 0 1 9-3 4.5 4.5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>'],
+    'dance': [265, '<circle cx="12" cy="13" r="7.5"/><path d="M12 2v3.5M4.5 13h15M12 5.5c-2.6 2-2.6 13 0 15M12 5.5c2.6 2 2.6 13 0 15M6 9h12M6 17h12"/>'],
+    'punk': [150, '<path d="M8 16L18.5 5.5a2 2 0 0 1 2.8 2.8L10.5 19"/><path d="M5.5 20.5a2.5 2.5 0 1 1 3-3.9"/>'],
+    'elektronisch': [190, '<path d="M2 12h3l2-6 3 12 3-15 3 15 2-6h4"/>'],
+    'alternatief': [220, '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5A6.5 6.5 0 0 0 5.5 12"/>'],
+    'latin': [25, '<ellipse cx="7.5" cy="7" rx="3.8" ry="4.8" transform="rotate(-20 7.5 7)"/><path d="M9.3 11.6L11.5 21"/><ellipse cx="16.5" cy="7" rx="3.8" ry="4.8" transform="rotate(20 16.5 7)"/><path d="M14.7 11.6L12.5 21"/>'],
+    'reggae/afro': [100, '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v11c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4.5 9.5L8 19M19.5 9.5L16 19M12 9v11"/>'],
+    'nederlandstalig': [18, '<path d="M12 13c-3.3 0-5-2.5-5-6V4l2.5 2L12 3l2.5 3L17 4v3c0 3.5-1.7 6-5 6zM12 13v8"/><path d="M12 18c-1.5-2-3.5-3-6-3 0 2.5 2.5 4 6 4M12 18c1.5-2 3.5-3 6-3 0 2.5-2.5 4-6 4"/>'],
+    'schlager': [48, '<path d="M5 9h10v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M8.5 12.5v5M11.5 12.5v5"/><path d="M5 9a2.5 2.5 0 0 1 2.5-4 3 3 0 0 1 5 0A2.5 2.5 0 0 1 15 9"/>'],
+    'jazz': [35, '<path d="M2.5 9.5v5M2.5 12H13l7-5.5v11L13 12"/><path d="M6.5 12V8.5M9.5 12V8.5"/>'],
+    'klassiek': [28, '<path d="M12 2v6M10.5 2h3"/><path d="M12 8c-2 0-3.5 1-3.5 3 0 1 .8 1.5.8 2.5S8 15 8 17c0 2.5 2 4 4 4s4-1.5 4-4c0-2-1.3-2.5-1.3-3.5S15.5 12 15.5 11c0-2-1.5-3-3.5-3z"/><path d="M10.5 15.5h3"/>'],
+    'country': [30, '<path d="M2 15c2 3.2 18 3.2 20 0"/><path d="M6 15.6c0-4 1-9.1 3.5-9.1 1 0 1.5 1 2.5 1s1.5-1 2.5-1c2.5 0 3.5 5.1 3.5 9.1"/>'],
+    'singer-songwriter': [200, '<path d="M4 3.5h10v17H4zM7 8h4M7 11h4M7 14h2.5"/><path d="M18.5 4.5l2 2-6 6h-2v-2z"/>'],
+    'folk': [90, '<circle cx="9" cy="15" r="6"/><circle cx="9" cy="15" r="2"/><path d="M13.2 10.8L21 3M19 2l3 3"/>'],
+    'blues': [215, '<rect x="2" y="8" width="20" height="8" rx="2"/><path d="M2 12h20M6 12v4M10 12v4M14 12v4M18 12v4"/>'],
+    'soundtrack': [250, '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 9l1-4.5 16.5-2L21 7z"/><path d="M8.5 4.2l1.8 4.3M13.8 3.6l1.8 4.3"/>'],
+    'christelijk': [45, '<path d="M12 3v18M7 8h10"/>'],
+    'kindermuziek': [170, '<path d="M12 15c-3.5 0-6-3-6-6.5S8.7 2 12 2s6 3 6 6.5S15.5 15 12 15z"/><path d="M11 15l1 1.5 1-1.5M12 16.5c0 2 2 2.5 1 5.5"/>'],
+    'cabaret': [55, '<path d="M4 5c5 2 11 2 16 0v6a8 8 0 0 1-16 0z"/><path d="M8 10h2M14 10h2M9 14c1.5 1.5 4.5 1.5 6 0"/>'],
+  };
+  function genreIcon(name) {
+    const ic = GENRE_IC[String(name || '').trim().toLowerCase()];
+    if (!ic) return h('span', { class: 'mp-gi mp-gi-txt', 'aria-hidden': 'true' }, h('span', { lang: 'nl', text: name }));   // geen icoon: een vierkantje met de naam erin
+    return h('span', { class: 'mp-gi', style: '--gh:' + ic[0], 'aria-hidden': 'true',
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + ic[1] + '</svg>' });
+  }
   function statsBody() {
     const d = MP.data;
     if (MP.loading && !d) return [h('p', { class: 'hint', text: 'Laden…' })];
@@ -371,7 +404,7 @@ export function createMusicProfile(X) {
       h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
       h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
     out.push(h('section', { class: 'mp-sec', 'data-nav': 'genres' }, h('h4', { text: 'Genres' }),
-      d.genres.length ? h('ol', { class: 'mp-list' }, d.genres.map((g) => h('li', { class: 'mp-row mp-g' }, h('span', { class: 'mp-rt' }, h('b', { text: g.name })), h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(g.pct) }), bar(g.pct))))) : null,
+      d.genres.length ? h('ol', { class: 'mp-list' }, d.genres.map((g) => h('li', { class: 'mp-row mp-g' }, genreIcon(g.name), h('span', { class: 'mp-rt' }, h('b', { text: g.name })), h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(g.pct) }), bar(g.pct))))) : null,
       h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : d.genres.length ? '' : 'Nog geen genres bekend. ') + 'Genres komen van Apple Music en MusicBrainz, samengevoegd tot hoofdgenres en verdeeld naar luistertijd.' })));
     out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => pvRow(h('li', { class: 'mp-row' },
       h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 1) }), pvB(x.title, x.artist)), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
