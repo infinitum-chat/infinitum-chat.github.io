@@ -271,7 +271,21 @@ export function createMusicProfile(X) {
           : gapEnd[i] - ln.t >= GAP_SHOW
             ? h('span', { class: 'mp-gap', 'aria-label': 'muziek zonder tekst' }, h('span', { class: 'mp-gapn' }, h('i', { text: '♪' })))   // pb233: pulserend nootje, seconden klein in het hoekje
             : h('span', { class: 'mp-dots', 'aria-label': 'muziek' }, h('i'), h('i'), h('i'))));
-      const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') }, rows);
+      // pb258: je eigen songtekst: klik op een zin en je muziek springt naar het begin van die zin
+      const seeker = live && uid === S.me?.uid && X.player ? X.player() : null;
+      const wrap = h('div', { class: 'mp-lines' + (live ? ' live' : '') + (seeker ? ' seek' : '') }, rows);
+      let jump = null;
+      if (seeker) rows.forEach((r, i) => {
+        r.title = 'Spring naar deze zin';
+        r.addEventListener('click', (e) => {
+          if (e.button || (doc().getSelection && String(doc().getSelection()).length)) return;
+          const c = seeker.cur();
+          if (!c || !c.can || !c.can.seek) { X.toast && X.toast('Je muziekapp laat niet toe dat je naar een plek in het nummer springt.'); return; }
+          const t = Math.max(0, LN[i].t);
+          jump = { p: t, at: Date.now() }; userAt = 0; wrap.classList.remove('free');
+          seeker.run('seek', t);
+        });
+      });
       if (L0.kind === 'lines') wordsOf(a).then((U) => { if (U && wrap.isConnected && x === a) show(U, x); });   // pb223: liever woord voor woord, als LRCLIB die ook heeft
       let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen (en dan alles scherp)
       const mark = () => { userAt = Date.now(); wrap.classList.add('free'); clearTimeout(wrap.freeT); wrap.freeT = setTimeout(() => wrap.classList.remove('free'), 4000); };
@@ -288,8 +302,12 @@ export function createMusicProfile(X) {
       box.mpRecenter = () => center(false);
       const tick = () => {
         if (!wrap.isConnected) return;
-        const p = X.posOf(uid, a);
+        let p = X.posOf(uid, a);
         if (p === null) return;
+        if (jump) {   // pb258: na een klik meteen de nieuwe plek tonen, tot je muziekapp hem ook doorgeeft
+          const want = jump.p + (a.pl === false ? 0 : Date.now() - jump.at);
+          if (Math.abs(p - want) < 1500 || Date.now() - jump.at > 5000) jump = null; else p = want;
+        }
         let i = -1; for (let k = 0; k < LN.length; k++) { if (LN[k].t <= p + 150) i = k; else break; }
         if (i !== cur) {
           rows.forEach((r, k) => { r.classList.toggle('past', k < i); r.classList.toggle('on', k === i); r.style.setProperty('--d', String(Math.min(4, Math.abs(k - Math.max(0, i))))); });
