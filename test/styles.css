@@ -6200,3 +6200,20 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
   .mp-lyr .ply.fs .ply-row2 { justify-content: space-between; }
   .mp-lyr .ply.fs .ply-vol { max-width: 60%; }
 }
+/* pb251: per afspeellijst delen, en je afspeellijsten op volledig scherm */
+.ply-plw { display: flex; flex-direction: column; min-width: 0; }
+.ply-plshare { display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.ply-plshare input { margin: 0; accent-color: var(--p); } .ply-plshare.off { cursor: default; opacity: .7; }
+.ply-share { font-size: 13px; }
+.mp-lyr .ply-fslib { display: none; }
+.mp-lyr.l .mp-lyr-body { display: none !important; }
+.mp-lyr.l .mp-lyr-top > .mp-kind { visibility: hidden; }
+.mp-lyr.am.l:is(:fullscreen, .fs) .ply-fslib { display: flex; flex-direction: column; gap: 10px; grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; margin: 0; padding: 0 6px 20px 0;
+  background: none; border: 0; box-shadow: none; color: #fff; --muted: rgb(255 255 255 / .7); --line: rgb(255 255 255 / .18); --soft: rgb(255 255 255 / .1); }
+.mp-lyr .ply-fslib h4 { margin: 0; font-size: 20px; }
+.mp-lyr .ply-fslib .ply-pl:hover { background: rgb(255 255 255 / .1); }
+.mp-lyr .ply-fslib .ghost { color: #fff; border-color: rgb(255 255 255 / .3); }
+.mp-lyr .ply-fslib .mp-row { border-color: rgb(255 255 255 / .12); }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) { .mp-lyr.am.l:is(:fullscreen, .fs) .ply-fslib { grid-column: 1; grid-row: 3; } }
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) { .mp-lyr.am.l:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .ply-fslib { grid-row: 2 / -1; } }
+.mp-lyr .ply.fs .ply-lists.on, .mp-lyr .ply.fs .ply-qbtn:is(.on) { background: rgb(255 255 255 / .28); }

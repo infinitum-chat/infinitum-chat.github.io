@@ -128,11 +128,11 @@ export function createMusicProfile(X) {
     const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-fs', type: 'button' });
     const lypBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-lypbtn', type: 'button', title: "Songtekst in een klein venstertje op de pagina dat je kunt verslepen (blijft staan op andere pagina's)", html: LYP_IC + '<span>Los venster</span>', onclick: () => { if (isFs()) fsOff(); lypOpen(uid); } });   // pb241
     const pipBtn = !opt.pip && pipOk() ? h('button', { class: 'mp-fsbtn mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => { if (isFs()) fsOff(); openPip(uid); } }) : null;   // pb227: naast Volledig scherm
-    const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!isFs()) box.classList.remove('q'); /* pb249: wachtrij alleen op volledig scherm */ if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
+    const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!isFs()) box.classList.remove('q', 'l'); /* pb249: wachtrij (pb251: en afspeellijsten) alleen op volledig scherm */ if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
     const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
     function fsOff() {
       if (doc().fullscreenElement === box) doc().exitFullscreen().catch(() => {});
-      box.classList.remove('fs', 'q'); doc().removeEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.();
+      box.classList.remove('fs', 'q', 'l'); doc().removeEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.();
     }
     function fsOn() {
       const pseudo = () => { box.classList.add('fs'); doc().addEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.(); };
@@ -166,7 +166,7 @@ export function createMusicProfile(X) {
     const progIv = setInterval(() => {
       if (!box.isConnected) { if (progSeen || ++progN > 40) clearInterval(progIv); return; }
       progSeen = true;
-      if (isFs()) paintProg(); else if (box.classList.contains('q')) box.classList.remove('q');   // pb249: volledig scherm op een andere manier gesloten: weer de songtekst
+      if (isFs()) paintProg(); else if (box.classList.contains('q') || box.classList.contains('l')) box.classList.remove('q', 'l');   // pb249: volledig scherm op een andere manier gesloten: weer de songtekst
     }, 250);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitTitle()).observe(track);
     const kind = h('p', { class: 'mp-kind' });
@@ -176,8 +176,25 @@ export function createMusicProfile(X) {
     let qEl = null, plyBar = null;
     if (ply) plyBar = ply.bar({ fs: true, queueOn: () => box.classList.contains('q'), onQueue: () => {
       if (!qEl) { qEl = ply.queueEl(); box.append(qEl); }
-      box.classList.toggle('q'); qEl.mpLoad(); plyBar.mpPaint();
+      box.classList.remove('l'); box.classList.toggle('q'); qEl.mpLoad(); plyBar.mpPaint();
+    },
+    // pb251: ook je afspeellijsten op volledig scherm (in plaats van de songtekst)
+    listsOn: () => box.classList.contains('l'), lists: () => {
+      if (!box.querySelector(':scope > .ply-fslib')) box.append(ply.libSec({ fs: true }));
+      box.classList.remove('q'); box.classList.toggle('l'); plyBar.mpPaint();
     } });
+    // pb251: spatie op volledig scherm = alleen afspelen/pauzeren (niet de knop die met Tab is geselecteerd)
+    if (ply) {
+      const onSpace = (e) => {
+        if (!box.isConnected) { doc().removeEventListener('keydown', onSpace, true); doc().removeEventListener('keyup', onSpace, true); return; }
+        if (e.key !== ' ' || !isFs() || e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target, tag = t && t.tagName;
+        if ((tag === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox') || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+        e.preventDefault(); e.stopPropagation();
+        if (e.type === 'keydown' && !e.repeat) ply.run('toggle');
+      };
+      doc().addEventListener('keydown', onSpace, true); doc().addEventListener('keyup', onSpace, true);
+    }
     box.append(amb, plyBar ? h('div', { class: 'mp-lyr-col' }, track, plyBar) : track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body);   // pb250: hoes + knoppen samen (op volledig scherm onder elkaar)
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
