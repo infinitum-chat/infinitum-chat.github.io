@@ -31,9 +31,42 @@ export function parseLrc(txt) {
   out.sort((a, b) => a.t - b.t);
   return { lines: out, words };
 }
+/* pb258: LRCLIB zet de tijden per woord nu in 'lyricsfile' (YAML: lines met text/start_ms/end_ms en words met text/start_ms/end_ms).
+   We lezen alleen dat stukje, zonder YAML-bibliotheek. Een stilte van een paar seconden tussen twee regels krijgt een lege regel (puntjes / nootje). */
+const yStr = (v) => {
+  v = String(v || '').trim();
+  if (v.length >= 2 && v[0] === "'" && v[v.length - 1] === "'") return v.slice(1, -1).replace(/''/g, "'");
+  if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') { try { return JSON.parse(v); } catch { return v.slice(1, -1); } }
+  return v;
+};
+export function parseLyricsFile(txt) {
+  const lines = []; let inLines = false, ln = null, w = null;
+  for (const raw of String(txt || '').split(/\r?\n/)) {
+    if (!inLines) { if (/^lines:\s*$/.test(raw)) inLines = true; continue; }
+    if (/^\S/.test(raw) && !/^-/.test(raw)) break;   // volgende sleutel bovenaan (bv. plain:)
+    const m = raw.match(/^(\s*)(- )?([a-z_]+):\s?(.*)$/);
+    if (!m) continue;
+    const ind = m[1].length + (m[2] ? 2 : 0), key = m[3], val = m[4];
+    if (m[2] && ind <= 2) { ln = { words: [] }; lines.push(ln); w = null; }
+    else if (m[2] && ln) { w = {}; ln.words.push(w); }
+    const tgt = ind >= 4 && w ? w : ln;
+    if (!tgt) continue;
+    if (key === 'text') tgt.text = yStr(val);
+    else if (key === 'start_ms' || key === 'end_ms') { const n = Number(val); if (isFinite(n)) tgt[key] = n; }
+  }
+  const out = [];
+  lines.filter((x) => typeof x.start_ms === 'number').sort((x, y) => x.start_ms - y.start_ms).forEach((x, i, all) => {
+    const words = x.words.filter((y) => typeof y.start_ms === 'number' && y.text).map((y) => (typeof y.end_ms === 'number' ? { t: y.start_ms, w: y.text, e: y.end_ms } : { t: y.start_ms, w: y.text }));
+    out.push({ t: x.start_ms, text: String(x.text || '').trim(), words: words.length ? words : null });
+    const next = all[i + 1];
+    if (typeof x.end_ms === 'number' && next && next.start_ms - x.end_ms >= 3000) out.push({ t: x.end_ms, text: '', words: null });
+  });
+  return { lines: out, words: out.some((x) => x.words) };
+}
 function pick(j) {
   if (!j || typeof j !== 'object') return null;
   if (j.instrumental) return { kind: 'instrumental' };
+  if (j.hasWordSync && j.lyricsfile) { const p = parseLyricsFile(j.lyricsfile); if (p.lines.length && p.words) return { kind: 'words', lines: p.lines, text: j.plainLyrics || '' }; }
   if (j.syncedLyrics) { const p = parseLrc(j.syncedLyrics); if (p.lines.length) return { kind: p.words ? 'words' : 'lines', lines: p.lines, text: j.plainLyrics || '' }; }
   if (j.plainLyrics && String(j.plainLyrics).trim()) return { kind: 'plain', text: String(j.plainLyrics) };
   return null;
@@ -52,7 +85,7 @@ export function lyricsOf(a) {
       if (Array.isArray(list)) {
         const d = Number(a.d) > 0 ? a.d / 1000 : 0;
         const near = list.filter((x) => !d || !x.duration || Math.abs(x.duration - d) <= 4);
-        const rank = (x) => (x.instrumental ? 0 : x.syncedLyrics ? (/<\d/.test(x.syncedLyrics) ? 3 : 2) : x.plainLyrics ? 1 : 0);
+        const rank = (x) => (x.instrumental ? 0 : (x.hasWordSync && x.lyricsfile) || /<\d/.test(x.syncedLyrics || '') ? 3 : x.syncedLyrics ? 2 : x.plainLyrics ? 1 : 0);
         best = pick(near.sort((x, y) => rank(y) - rank(x))[0]);
       } else if (list === undefined) throw new Error('LRCLIB niet bereikbaar');
     }
@@ -89,7 +122,7 @@ export function wordsOf(a) {
     const list = [].concat(Array.isArray(l1) ? l1 : [], Array.isArray(l2) ? l2 : []);
     if (!list.length) return null;
     const d = Number(a.d) > 0 ? a.d / 1000 : 0;
-    const x = list.filter((y) => y && !y.instrumental && typeof y.syncedLyrics === 'string' && /<\d{1,3}:\d{1,2}/.test(y.syncedLyrics) && (!d || !y.duration || Math.abs(y.duration - d) <= 4))
+    const x = list.filter((y) => y && !y.instrumental && ((y.hasWordSync && y.lyricsfile) || (typeof y.syncedLyrics === 'string' && /<\d{1,3}:\d{1,2}/.test(y.syncedLyrics))) && (!d || !y.duration || Math.abs(y.duration - d) <= 4))
       .sort((y, z) => (d ? Math.abs((y.duration || d) - d) - Math.abs((z.duration || d) - d) : 0))[0];
     const L = x ? pick(x) : null;
     if (L && L.kind === 'words') { LYR.set(key, Promise.resolve(L)); return L; }
@@ -249,7 +282,7 @@ export function createMusicProfile(X) {
     }
     const show = (L0, x) => {
       if (!box.isConnected || x !== a) return;
-      const L = L0.kind === 'lines' ? estimateWords(L0) : L0;
+      const L = L0;   // pb258: alleen tijden per regel: de hele regel licht op (geen geschatte woorden meer)
       const src = h('small', { class: 'mp-src' }, 'Songtekst via ', h('a', { href: 'https://lrclib.net', target: '_blank', rel: 'noopener', text: 'LRCLIB' }));
       const note = (t) => { kind.textContent = ''; body.replaceChildren(h('p', { class: 'mp-lyr-note', text: t })); };
       if (L.kind === 'instrumental') return note('♪ Instrumentaal nummer: geen songtekst.');
@@ -264,7 +297,7 @@ export function createMusicProfile(X) {
       const ends = LN.map((ln, i) => {
         if (!ln.words) return null;
         const next = LN.slice(i + 1).find((y) => y.t > ln.t), lineEnd = next ? next.t : ln.words[ln.words.length - 1].t + 1500;
-        return ln.words.map((w, k) => Math.max(w.t + 120, Math.min(k + 1 < ln.words.length ? ln.words[k + 1].t : lineEnd, w.t + 2500)));
+        return ln.words.map((w, k) => (w.e > w.t ? w.e : Math.max(w.t + 120, Math.min(k + 1 < ln.words.length ? ln.words[k + 1].t : lineEnd, w.t + 2500))));   // pb258: eind per woord van LRCLIB als dat er is
       });
       const rows = LN.map((ln, i) => h('p', { class: 'mp-ln' + (ln.text ? '' : ' gap') },
         ln.words ? ln.words.map((w) => h('span', { class: 'mp-w', text: w.w })) : ln.text ? ln.text
@@ -290,7 +323,7 @@ export function createMusicProfile(X) {
       let userAt = 0;   // zelf gescrold: even niet automatisch meescrollen (en dan alles scherp)
       const mark = () => { userAt = Date.now(); wrap.classList.add('free'); clearTimeout(wrap.freeT); wrap.freeT = setTimeout(() => wrap.classList.remove('free'), 4000); };
       wrap.addEventListener('wheel', mark, { passive: true }); wrap.addEventListener('touchmove', mark, { passive: true });
-      kind.textContent = live ? (L.kind === 'words' ? 'Loopt woord voor woord mee' : 'Loopt woord voor woord mee (geschat: LRCLIB heeft alleen tijden per regel)') : 'Geen afspeelpositie bekend, dus hij loopt niet mee';
+      kind.textContent = live ? (L.kind === 'words' ? 'Loopt woord voor woord mee' : 'Loopt per regel mee') : 'Geen afspeelpositie bekend, dus hij loopt niet mee';
       body.replaceChildren(wrap, src);
       if (!live) return;
       let cur = -1;
