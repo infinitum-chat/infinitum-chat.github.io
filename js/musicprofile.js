@@ -408,7 +408,7 @@ export function createMusicProfile(X) {
       const on = !!YTP.id && b.dataset.yt === YTP.id;
       if (b._on === on) return; b._on = on;
       b.classList.toggle('on', on); b.innerHTML = on ? YT_STOP : YT_PLAY;
-      const t = on ? 'Video-preview sluiten' : 'Stukje van de video bekijken'; b.title = t; b.setAttribute('aria-label', t);
+      const t = on ? 'Video-preview sluiten' : 'Op YouTube bekijken'; b.title = t; b.setAttribute('aria-label', t);
     });
   }
   function ytClose(keep) {   // keep === true: er komt meteen een andere video (je status niet eerst wissen)
@@ -455,29 +455,14 @@ export function createMusicProfile(X) {
   // pb245: geen ondertiteling (het is muziek)
   const ytNoCc = (cmd) => { cmd('unloadModule', ['captions']); cmd('unloadModule', ['cc']); };
   addEventListener('inf-pv', () => ytClose());   // een gewoon fragment start: video dicht
-  // pb239: opt.full = de hele video vanaf het begin (afspeellijst), opt.list = id van de afspeellijst (volgende/vorige in de speler), opt.shuffle
+  /* pb248: geen speler in Infinitum meer (zwaar, advertenties, zwart beeld): YouTube opent in je browser. Een stukje uit een video springt
+     ongeveer naar het midden (meestal het refrein); een video uit een afspeellijst opent met de afspeellijst erbij. */
   function ytOpen(v, durMs, opt) {
     opt = opt || {};
-    if (YTP.id === v.id && !opt.again) { ytClose(); return; }
-    ytClose(true); X.pvStop?.();
+    X.pvStop?.();
     const known = !opt.full && Number(durMs) > 20000 ? Math.round(durMs / 1000) : 0;
-    const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&cc_load_policy=0&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '') + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '');
-    const frame = h('iframe', { class: 'ytp-frame', src, title: v.title || 'YouTube-video', allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
-    frame.addEventListener('load', () => { YTP.heard = false; ytHello(frame, 'mp', () => YTP.heard || YTP.frame !== frame); if (opt.shuffle) setTimeout(() => { ytCmd('setShuffle', [true]); ytCmd('nextVideo'); }, 1200); });
-    const el = h('div', { class: 'ytp' + (opt.full ? ' full' : ''), role: 'dialog', 'aria-label': opt.full ? 'Video' : 'Video-preview' },
-      h('div', { class: 'ytp-h' },
-        h('span', { class: 'ytp-t' }, h('b', { text: v.title || '' }), h('small', { text: v.artist || '' })),
-        h('a', { class: 'ytp-yt', href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener', text: 'YouTube', title: 'Open op YouTube' }),
-        h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
-      h('div', { class: 'ytp-v' }, frame));
-    const items = Array.isArray(opt.items) ? opt.items.filter((i) => i && typeof i.id === 'string') : [];
-    YTP.items = new Map(items.map((i) => [i.id, i])); YTP.ids = new Set([v.id, ...YTP.items.keys()]); YTP.ad = 0;
-    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 });
-    ytHome();
-    fwPlace(el, YTP_POS); fwDrag(el, YTP_POS);
-    ytLook();
-    // pb240: het venstertje blijft staan op andere pagina's van Infinitum (ook als het muziekprofiel dicht gaat); alleen het kruisje sluit hem
-    YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); if (YTP.n % 5 === 0) ytNoCc(ytCmd); }, 1000);
+    const url = 'https://www.youtube.com/watch?v=' + v.id + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '') + (known ? '&t=' + ytStart(known) + 's' : '');
+    window.open(url, '_blank', 'noopener');
   }
   /* pb240: waar hoort het venstertje? Bovenop: in het open (modale) venster of in volledig scherm, anders gewoon op de pagina.
      Verplaatsen zonder dat de video opnieuw begint (moveBefore, Chrome/Edge); kan dat niet, dan verder op dezelfde plek in de video. */
