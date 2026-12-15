@@ -6227,3 +6227,14 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-shared .mp-kind { margin: 12px 0 8px; }
 .ply-shared .ply-lhead a.ghost { text-decoration: none; }
 .ply-none { margin: 0 0 12px; }
+/* pb253: een nummer in de wachtrij aanklikken = nu afspelen */
+.ply-qrow.go { cursor: pointer; }
+.ply-qrow.go:focus-visible { outline: 2px solid var(--accent, #7c5cff); outline-offset: -2px; }
+.ply-qn { display: grid; justify-items: end; }
+.ply-qn > span { grid-area: 1 / 1; }
+.ply-qplay { display: none; opacity: 1; }
+.ply-qplay svg { display: block; }
+.ply-qrow.go:hover .ply-qn, .ply-qrow.go:focus-visible .ply-qn { opacity: 1; }
+.ply-qrow.go:hover .ply-qn > span:first-child, .ply-qrow.go:focus-visible .ply-qn > span:first-child { visibility: hidden; }
+.ply-qrow.go:hover .ply-qplay, .ply-qrow.go:focus-visible .ply-qplay { display: block; }
+.ply-qrow.busy { opacity: .5; pointer-events: none; }
