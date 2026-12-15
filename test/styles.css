@@ -6111,3 +6111,80 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .mp-ylv-off .mp-fsbtn { position: relative; background: rgb(0 0 0 / .6); }
 .mp-ylv.off .mp-ylv-off { display: grid; } .mp-ylv.off .mp-ylv-snd { display: none; }
 .mp-ylv:not(.nopos) .mp-ylv-note { display: none; }
+/* pb249: je muziekapp bedienen (player.js): mini-speler in het menu van het muzieknootje, knoppen op volledig scherm, afspeellijsten */
+.ply { display: flex; flex-direction: column; gap: 8px; }
+.ply-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ply-art { width: 46px; height: 46px; flex: none; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--soft, rgba(255, 255, 255, .06)); color: var(--muted); font-size: 20px; }
+.ply-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ply-tt { display: flex; flex-direction: column; min-width: 0; } .ply-tt b, .ply-tt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ply-tt small { color: var(--muted); } .ply-src { font-size: 11px; opacity: .8; }
+.ply-prog { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ply-track { flex: 1; height: 5px; border-radius: 99px; background: rgb(127 127 127 / .3); position: relative; cursor: pointer; overflow: hidden; }
+.ply-track::before { content: ''; position: absolute; inset: -6px 0; }
+.ply-track i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--p); border-radius: inherit; }
+.ply-track.noseek { cursor: default; } .ply-track:focus-visible { outline: 2px solid var(--p); outline-offset: 3px; }
+.ply-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ply-b { border: 0; background: none; color: inherit; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; position: relative; opacity: .85; }
+.ply-b:hover:not(:disabled) { background: rgb(127 127 127 / .18); opacity: 1; } .ply-b:disabled { opacity: .3; cursor: default; }
+.ply-b:focus-visible { outline: 2px solid var(--p); outline-offset: 1px; }
+.ply-b.ply-pp { width: 44px; height: 44px; background: var(--text, #fff); color: var(--bg, #000); opacity: 1; } .ply-b.ply-pp:hover { transform: scale(1.05); background: var(--text, #fff); }
+.ply-b.on { color: var(--p); opacity: 1; } .ply-b.on::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.ply-b.one::before { content: '1'; position: absolute; top: 5px; right: 5px; font-size: 9px; font-weight: 800; line-height: 1; }
+.ply-row2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; } .ply-row2:empty { display: none; }
+.ply-vol { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 120px; color: var(--muted); } .ply-vol[hidden] { display: none; }
+.ply-vol-in { flex: 1; min-width: 60px; accent-color: var(--p); }
+.ply-lists { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.ply-none { display: none; margin: 0; }
+.ply.off > :not(.ply-none) { display: none; } .ply.off .ply-none { display: block; }
+.mus-ply { padding: 4px 2px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+/* volledig scherm (je eigen songtekst) */
+.mp-lyr .ply.fs, .mp-lyr .ply-queue { display: none; }
+.mp-lyr.am:fullscreen, .mp-lyr.am.fs { grid-template-rows: auto minmax(0, 1fr) auto; }
+.mp-lyr.am:fullscreen .ply.fs, .mp-lyr.am.fs .ply.fs { display: flex; grid-column: 2; grid-row: 3; color: #fff; max-width: 640px; width: 100%; justify-self: center; }
+.mp-lyr.am:fullscreen .ply.fs.off, .mp-lyr.am.fs .ply.fs.off { color: rgb(255 255 255 / .7); }
+.mp-lyr .ply.fs .ply-prog { color: rgb(255 255 255 / .75); } .mp-lyr .ply.fs .ply-track { background: rgb(255 255 255 / .25); } .mp-lyr .ply.fs .ply-track i { background: #fff; }
+.mp-lyr .ply.fs .ply-b { color: #fff; } .mp-lyr .ply.fs .ply-b.ply-pp { background: #fff; color: #000; width: 54px; height: 54px; } .mp-lyr .ply.fs .ply-b.on { color: #1ed760; }
+.mp-lyr .ply.fs .ply-b:hover:not(:disabled) { background: rgb(255 255 255 / .14); } .mp-lyr .ply.fs .ply-b.ply-pp:hover { background: #fff; }
+.mp-lyr .ply.fs .ply-vol { color: rgb(255 255 255 / .8); max-width: 220px; } .mp-lyr .ply.fs .ply-vol-in { accent-color: #fff; }
+.mp-lyr .ply.fs .ply-row2 { justify-content: center; }
+.mp-lyr.q .mp-lyr-body { display: none !important; }
+.mp-lyr.am.q:fullscreen .ply-queue, .mp-lyr.am.q.fs .ply-queue { display: flex; grid-column: 2; grid-row: 2; }
+.ply-queue { flex-direction: column; gap: 8px; min-height: 0; color: #fff; }
+.ply-qh { margin: 0; }
+.ply-qlist { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
+.ply-qrow { display: grid; grid-template-columns: 26px 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; }
+.ply-qrow:hover { background: rgb(255 255 255 / .08); }
+.ply-qn { text-align: right; font-size: 13px; opacity: .6; font-variant-numeric: tabular-nums; }
+.ply-qart { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: rgb(255 255 255 / .1); }
+.ply-qt { display: flex; flex-direction: column; min-width: 0; } .ply-qt b, .ply-qt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ply-qt b { font-size: 16px; } .ply-qt small { opacity: .7; }
+.ply-qd { font-size: 13px; opacity: .6; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .mp-lyr.am:fullscreen, .mp-lyr.am.fs { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .mp-lyr.am:fullscreen .ply.fs, .mp-lyr.am.fs .ply.fs { grid-column: 1; grid-row: 4; }
+  .mp-lyr.am.q:fullscreen .ply-queue, .mp-lyr.am.q.fs .ply-queue { grid-column: 1; grid-row: 3; }
+}
+/* afspeellijsten op je muziekprofiel */
+.ply-lib .ply-tabs { align-self: flex-start; margin-bottom: 10px; width: max-content; }
+.ply-pls { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.ply-pl { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: none; min-width: 0; }
+.ply-pl:hover { background: var(--soft, rgba(255, 255, 255, .06)); } .ply-pl:focus-visible { outline: 2px solid var(--p); }
+.ply-pl b, .ply-pl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ply-pl b { font-size: 14px; } .ply-pl small { color: var(--muted); font-size: 12px; }
+.ply-plimg { aspect-ratio: 1; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--soft, rgba(255, 255, 255, .06)); color: var(--muted); margin-bottom: 4px; }
+.ply-plimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ply-plimg.liked { background: linear-gradient(135deg, #450af5, #8e8ee5); color: #fff; }
+.ply-lhead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.ply-lhead img, .ply-lhead .ply-plimg { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; margin: 0; }
+.ply-lacts { display: flex; gap: 8px; flex-wrap: wrap; }
+.ply-trow { align-items: center; }
+.ply-tplay, .ply-tadd { flex: none; }
+.ply-trow .ply-tadd { opacity: 0; } .ply-trow:hover .ply-tadd, .ply-trow:focus-within .ply-tadd { opacity: 1; }
+@media (hover: none) { .ply-trow .ply-tadd { opacity: 1; } }
+.ply-share { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.ply-relink { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft, rgba(255, 255, 255, .06)); margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ply-relink p { margin: 0; }
+.ply-foot { margin: 10px 0 0; }
+.ply-tplay, .ply-tadd { border: 0; background: none; color: inherit; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.ply-tplay:hover:not(:disabled), .ply-tadd:hover { background: rgb(127 127 127 / .18); } .ply-tplay:disabled { opacity: .3; cursor: default; }
+.mp-lyr.q .mp-lyr-top > .mp-kind { visibility: hidden; }
+.ply-plnone { width: 42%; height: 42%; display: grid; place-items: center; } .ply-plnone svg { width: 100%; height: 100%; }
+.mp-lyr.am:fullscreen:has(.ply.fs:not(.off)) .mp-lt-prog, .mp-lyr.am.fs:has(.ply.fs:not(.off)) .mp-lt-prog { display: none; }   /* de tijdbalk staat al bij de knoppen */

@@ -295,6 +295,7 @@ export function createLastfm(X) {
         artEl(a.i, 'mus-tart', a));
     };
     return h('div', { class: 'who cm-menu mus-pop mus-top-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Wie luistert er nu?' },
+      (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null; return m ? h('div', { class: 'mus-ply' }, m) : null; })(),   // pb249: je muziekapp bedienen
       h('div', { class: 'who-h', text: list.length ? 'Luistert nu' : 'Muziek' }),
       list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: 'Niemand luistert nu iets (jij en je vrienden).' }),
       me ? h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Mijn muziekprofiel', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me); } }) : null);
@@ -444,7 +445,7 @@ export function createLastfm(X) {
     X.pbBeacon('/api/spotify', { action: 'bye', t: a.t, a: a.a });
   });
   async function spStatus() {
-    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false }); }
+    try { const j = await spCall({ action: 'status' }); Object.assign(SP, { loaded: true, linked: !!j.linked, clientId: String(j.clientId || ''), err: String(j.err || ''), pending: !!j.pending, off: false, scope_ok: j.scope_ok === true, share: j.share === true }); }   // pb249: scope_ok, share
     catch { SP.loaded = true; SP.off = true; }
     paintSp();
     return SP;
@@ -1288,5 +1289,6 @@ export function createLastfm(X) {
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
   const trackArt = (t, ar) => albumOf({ t, a: ar }, true).p.then(v => (v && v.art) || '');
-  return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt };   // openPanel: ook voor de Sparks-badge (stap 16)
+  return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt,
+    dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
