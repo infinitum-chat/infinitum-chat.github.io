@@ -6094,3 +6094,12 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .cm-stage.drag { animation: none; } .cm-stage.drag .mp-stage-grip { cursor: grabbing; } .cm-stage.drag iframe { pointer-events: none; }
 .cm-stage.free { box-shadow: 0 12px 34px rgb(0 0 0 / .5); }
 .mp-stage .mp-lyr-track { padding-left: 26px; }
+/* pb243: YouTube clean: geen balkjes en geen gekleurde achtergrond, en maar één video tegelijk (de rest stil met een plaatje) */
+.mp-viz { display: none; }
+.mp-lyr.am.yt { background: #0b0c14; } .mp-lyr.am.yt .mp-amb { display: none; }
+.mp-ylv-v { box-shadow: 0 10px 30px rgb(0 0 0 / .4), 0 0 0 1px rgb(255 255 255 / .08); }
+.mp-ylv-off { position: absolute; inset: 0; z-index: 2; display: none; place-items: center; padding: 0; border: 0; background: #000; cursor: pointer; }
+.mp-ylv-off img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.mp-ylv-off .mp-fsbtn { position: relative; background: rgb(0 0 0 / .6); }
+.mp-ylv.off .mp-ylv-off { display: grid; } .mp-ylv.off .mp-ylv-snd { display: none; }
+.mp-ylv:not(.nopos) .mp-ylv-note { display: none; }
