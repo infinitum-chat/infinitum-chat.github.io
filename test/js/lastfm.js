@@ -682,6 +682,11 @@ export function createLastfm(X) {
   // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
   function artEl(src, cls, a) {
     const ph = () => h('span', { class: cls + ' ph', text: NOTE });
+    if ((!src || !ART_OK.test(src)) && a && a.src === 'am' && mpOn()) {   // pb255e: iPhone-knop zonder hoes: zelf opzoeken bij Apple (net als de previews)
+      const box = h('span', { class: cls + ' ph', text: NOTE });
+      albumOf(a, true).p.then(v => { if (v && v.art && ART_OK.test(v.art) && box.isConnected) box.replaceWith(h('img', { class: cls, src: v.art, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' })); });
+      return box;
+    }
     if (!src || !ART_OK.test(src)) return h('span', { class: cls + ' ph web', title: 'Waarom een web-icoon? ' + WHY }, svcIcon('web'));
     const img = h('img', { class: cls, src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' });
     img.addEventListener('error', () => {
