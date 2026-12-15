@@ -298,8 +298,7 @@ export function createLastfm(X) {
       (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null;
         // pb256: meteen je songtekst op volledig scherm
         const fs = mpOn() && me && activityOf(me) ? h('button', { class: 'ghost sm mus-fs', type: 'button', title: 'Volledig scherm (songtekst)', 'aria-label': 'Volledig scherm', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me, null, 'fs'); } }) : null;
-        const top = m && fs ? m.querySelector('.ply-head') : null;   // pb256b: als icoontje rechtsboven, naast de titel
-        if (top) { top.append(fs); return h('div', { class: 'mus-ply' }, m); }
+        // pb256b: icoontje rechtsboven naast de titel (CSS); pb256e: los van de speler, anders verdween het mee als die niets speelt (bv. alleen je iPhone-status)
         return m || fs ? h('div', { class: 'mus-ply' }, m, fs) : null; })(),   // pb249: je muziekapp bedienen
       h('div', { class: 'who-h', text: list.length ? 'Luistert nu' : 'Muziek' }),
       list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: 'Niemand luistert nu iets (jij en je vrienden).' }),
@@ -809,7 +808,9 @@ export function createLastfm(X) {
     const box = { done: false, v: null };
     const mk = (a.a + '|' + a.t).toLowerCase(), known = vid ? null : itStore()[mk];
     if (known && known.miss && Date.now() - known.at < MISS_DAYS) { box.done = true; box.v = null; box.p = Promise.resolve(null); ALB.set(k, box); return box; }   // pb256b: niet gevonden (Apple en Deezer): 3 dagen niet opnieuw vragen
-    if (known && !known.miss) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
+    // pb256e: eerst Apple: hoes van Deezer (Apple blokkeerde toen)? Na een uur weer bij Apple proberen (dan ook het fragment van Apple)
+    const retryApple = known && known.dz && !itPaused() && !(Date.now() - known.at < 3600e3);
+    if (known && !known.miss && !retryApple) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
     // pb255f: niets gevonden met titel + artiest? Dan nog eens met een kalere titel (zonder (feat. ...), [..], - Remastered) en alleen de eerste artiest,
     // en als laatste alleen die titel (de artiest moet dan wel kloppen). Zo vindt hij ook nummers met meerdere artiesten of een lange titel.
     const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
@@ -831,7 +832,7 @@ export function createLastfm(X) {
       }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het bij Deezer na (Deezer zelf mag de browser niet direct vragen)
         if ((v && v.art) || !any || !mpOn() || !X.pbCall) return v;
         return dzGet(a).then(j => {
-          if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art }, !(v && v.pv) && typeof j.pv === 'string' && PV_DZ.test(j.pv) ? { pv: j.pv, pvDz: Date.now() } : {});
+          if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art, dz: 1 }, !(v && v.pv) && typeof j.pv === 'string' && PV_DZ.test(j.pv) ? { pv: j.pv, pvDz: Date.now() } : {});
           if (j && j.ok === false && !j.busy && !itErr && !(v && v.pv)) itSave(mk, { miss: 1 });   // pb256b: echt nergens: onthouden, niet steeds opnieuw vragen
           return v;
         }, () => v);

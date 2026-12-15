@@ -47,7 +47,7 @@ const ERR = {
 };
 const errText = (e) => ERR[e] || 'Dat lukte niet.';
 const clock = (ms) => { const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
-const IMG_OK = /^https:\/\/(?:i\.scdn\.co\/image|is\d-ssl\.mzstatic\.com)\/[^\s"'()<>\\]{1,300}$/;
+const IMG_OK = /^https:\/\/(?:i\.scdn\.co\/image|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net\/images\/cover)\/[^\s"'()<>\\]{1,300}$/;   // pb256e: ook hoezen van Deezer
 const KEY_OPS = { next: 'next', prev: 'prev', seek: 'seek', shuffle: 'shuf', repeat: 'rep', volume: 'vol' };
 
 export function createPlayer(X) {
@@ -236,8 +236,12 @@ export function createPlayer(X) {
         return;
       }
       if (head) {
-        const ai = IMG_OK.test(c.i) ? c.i : '';
-        if (ai !== lastArt) { lastArt = ai; art.replaceChildren(ai ? h('img', { src: ai, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { text: '♪' })); }
+        const ai = IMG_OK.test(c.i) ? c.i : '', want = ai || 'zoek:' + c.t + '|' + c.a;
+        if (want !== lastArt) {
+          lastArt = want; art.replaceChildren(ai ? h('img', { src: ai, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { text: '♪' }));
+          // pb256e: geen hoes van de app (de desktopapp vond hem niet, bv. als Apple even blokkeert)? Zelf opzoeken (Apple, anders Deezer)
+          if (!ai && c.t && c.a && X.trackArt) X.trackArt(c.t, c.a).then((u) => { if (lastArt === want && IMG_OK.test(u || '')) art.replaceChildren(h('img', { src: u, alt: '', referrerpolicy: 'no-referrer' })); }).catch(() => {});
+        }
         tt.textContent = c.t; tt.title = c.t; ta.textContent = c.a;
         src.textContent = (c.app === 'spotify' ? 'Spotify' : 'Apple Music') + (c.src === 'sp' ? (c.dev ? ' · ' + c.dev : ' · via je koppeling') : '');
       }
