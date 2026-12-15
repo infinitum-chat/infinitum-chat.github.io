@@ -15,8 +15,8 @@ import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initC
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.4.18';
-import { createMusicProfile } from './musicprofile.js?v=1.0.24';   // pb222
-import { createPlayer } from './player.js?v=1.0.2';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createMusicProfile } from './musicprofile.js?v=1.0.25';   // pb222
+import { createPlayer } from './player.js?v=1.0.3';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -16311,9 +16311,10 @@ const MPROF = createMusicProfile({
 let PLAYER = null;
 function mpPlayer() {
   if (!(MP_ON() && BACKEND === 'pocketbase')) return null;
-  return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh() }));
+  return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh(), pvBtn: (a, cls) => LFM.pvBtn(a, cls), trackArt: (t, ar) => LFM.trackArt(t, ar) }));   // pb252: previews en hoesjes
 }
-if (MP_ON() && BACKEND === 'pocketbase') $('#inboxBtn')?.before(LFM.topBtn());   // pb240: muzieknootje naast Admin en Meldingen (eerst alleen op de testsite)
+if (MP_ON() && BACKEND === 'pocketbase') $('#inboxBtn')?.before(LFM.topBtn());
+if (MP_ON() && BACKEND === 'pocketbase' && window.infinitumDesktop?.media?.platform === 'darwin') setTimeout(mpPlayer, 4000);   // pb252: op de Mac gedeelde Apple Music-lijsten bijwerken als de Muziek-app open is   // pb240: muzieknootje naast Admin en Meldingen (eerst alleen op de testsite)
 
 /* =====================  Streakr (v0.13)  ===================== */
 const STK = createStreakr({
