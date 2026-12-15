@@ -574,15 +574,16 @@ export function createLastfm(X) {
         h('li', { text: (url ? 'Kopieer de link hierboven (of open deze pagina op je iPhone en kopieer hem daar). ' : '') + 'Open de app Opdrachten op je iPhone en tik op + om een nieuwe opdracht te maken. Geef hem een naam, bijvoorbeeld Infinitum.' }),
         h('li', { text: 'Tik op Voeg taak toe, zoek op "huidig nummer" en kies Haal huidig nummer op (Engels: Get Current Song).' }),
         h('li', { text: 'Voeg de taak Haal details van muziek op toe (Engels: Get Details of Music). Tik op Detail en kies Artiest. Staat er daarna een grijs woord (Muziek), tik erop en kies Huidig nummer, zodat er staat: Haal Artiest op uit Huidig nummer.' }),
-        h('li', { text: 'Voeg die taak nog een keer toe, maar kies nu Duur: Haal Duur op uit Huidig nummer. (Niet Huidige afspeeltijd: dat is hoe ver je in het nummer bent.)' }),
+        h('li', { text: 'Voeg die taak nog een keer toe, maar kies nu Duur: Haal Duur op uit Huidig nummer.' }),
+        h('li', { text: 'Voeg de taak Haal huidige afspeeltijd op toe (zoek op "afspeeltijd"). Dat is hoe ver je in het nummer bent: dan klopt de balk bij anderen precies.' }),
         h('li', { text: 'Voeg de taak Haal inhoud van URL op toe (Engels: Get Contents of URL) en plak je link op de plek van URL.' }),
-        h('li', {}, 'Tik bij die taak op het pijltje. Methode mag op GET blijven. Voeg bij Kopteksten drie velden toe. Typ links de letter; tik rechts en kies in de balk boven het toetsenbord het blauwe blokje (niet zelf typen):',
-          h('ul', {}, field('t', 'Huidig nummer'), field('a', 'Artiest'), field('d', 'Duur')),
-          ' Alle drie de waarden moeten blauw zijn. Staat er witte tekst, dan krijgt Infinitum letterlijk dat woord.'),
+        h('li', {}, 'Tik bij die taak op het pijltje. Methode mag op GET blijven. Voeg bij Kopteksten vier velden toe. Typ links de letter; tik rechts en kies in de balk boven het toetsenbord het blauwe blokje (niet zelf typen):',
+          h('ul', {}, field('t', 'Huidig nummer'), field('a', 'Artiest'), field('d', 'Duur'), field('p', 'Huidige afspeeltijd')),
+          ' Alle vier de waarden moeten blauw zijn. Staat er witte tekst, dan krijgt Infinitum letterlijk dat woord.'),
         h('li', { text: 'Wil je zien dat het gelukt is? Voeg als laatste Toon melding toe (Engels: Show Notification) met Inhoud van URL erin.' }),
         h('li', { text: 'Tik op de opdracht om hem te testen terwijl er muziek speelt in de Muziek-app. De eerste keer vraagt je iPhone of de opdracht Apple Music en de server van Infinitum mag gebruiken: kies Sta toe (of Sta altijd toe). Krijg je de fout MPRequestErrorDomain? Dan speelt er niets in de Muziek-app, of mag Opdrachten er niet bij: zet het aan bij Instellingen > Privacy en beveiliging > Media en Apple Music.' }),
         h('li', { text: 'Zet de knop in je bedieningspaneel: open het bedieningspaneel, tik linksboven op +, kies Voeg een regelaar toe, zoek Opdracht en kies je opdracht. Dat kan vanaf iOS 18. Ook kan het met de actieknop (Instellingen > Actieknop > Opdracht) of door op de achterkant te tikken (Instellingen > Toegankelijkheid > Aanraken > Tik op achterkant).' })),
-      h('p', { class: 'hint', text: 'Je status blijft staan tot het nummer volgens de duur voorbij is; tik bij een nieuw nummer weer op de knop. Speelt er niets als je tikt, dan haalt Infinitum het nummer van je iPhone uit je status. Staat je muziekstatus uit of sta je op Onzichtbaar, dan zet de knop niets. De hoes zoekt Infinitum zelf op bij Apple.' }),
+      h('p', { class: 'hint', text: 'Je status blijft staan tot het nummer volgens de duur voorbij is; tik bij een nieuw nummer weer op de knop. Heb je doorgespoeld? Tik nog eens: dan wordt alleen de plek bijgewerkt. Speelt er niets als je tikt, dan haalt Infinitum het nummer van je iPhone uit je status. Staat je muziekstatus uit of sta je op Onzichtbaar, dan zet de knop niets. De hoes zoekt Infinitum zelf op bij Apple.' }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', onclick: () => { stop(); closeDialog(); amStatus(); } })));
   }
   function openSpSetup() {
