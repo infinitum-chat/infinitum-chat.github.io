@@ -416,6 +416,13 @@ export function createMusicProfile(X) {
     Object.assign(YTP, { el: null, frame: null, id: '', dur: 0, seeked: false, list: '', t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
     ytLook();
   }
+  /* pb242: de speler vertelt pas waar hij is (infoDelivery) na een 'listening'-bericht. Eén keer bij het laden wordt soms gemist (de speler is
+     dan nog niet klaar), en dan wisten we nooit waar de video was: blijven sturen tot hij antwoordt. */
+  function ytHello(frame, id, heard) {
+    let n = 0;
+    const go = () => { if (heard() || !frame.isConnected || ++n > 30) return; try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id, channel: 'widget' }), '*'); } catch {} setTimeout(go, 400); };
+    go();
+  }
   const ytCmd = (func, args) => { try { YTP.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
   // een willekeurig stukje midden in de video (30-55%): daar zit meestal het refrein
   const ytStart = (d) => Math.max(0, Math.floor(d * (0.3 + Math.random() * 0.25)));
@@ -424,6 +431,7 @@ export function createMusicProfile(X) {
   addEventListener('message', (e) => {
     if (!YTP.frame || e.source !== YTP.frame.contentWindow) return;
     const info = ytInfo(e); if (!info) return;
+    YTP.heard = true;
     if (Number(info.duration) > 0) YTP.dur = Number(info.duration);
     if (Number.isFinite(Number(info.currentTime))) { YTP.t = Number(info.currentTime); YTP.at = Date.now(); }   // pb240: voor je muziekstatus
     if (info.playerState !== undefined) { const was = YTP.state; YTP.state = Number(info.playerState); if (was !== YTP.state && (YTP.state === 1 || YTP.state === 2)) ytTell(); }
@@ -441,7 +449,7 @@ export function createMusicProfile(X) {
     const known = !opt.full && Number(durMs) > 20000 ? Math.round(durMs / 1000) : 0;
     const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '') + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '');
     const frame = h('iframe', { class: 'ytp-frame', src, title: v.title || 'YouTube-video', allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
-    frame.addEventListener('load', () => { try { frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'mp' }), '*'); } catch {} if (opt.shuffle) setTimeout(() => { ytCmd('setShuffle', [true]); ytCmd('nextVideo'); }, 1200); });
+    frame.addEventListener('load', () => { YTP.heard = false; ytHello(frame, 'mp', () => YTP.heard || YTP.frame !== frame); if (opt.shuffle) setTimeout(() => { ytCmd('setShuffle', [true]); ytCmd('nextVideo'); }, 1200); });
     const el = h('div', { class: 'ytp' + (opt.full ? ' full' : ''), role: 'dialog', 'aria-label': opt.full ? 'Video' : 'Video-preview' },
       h('div', { class: 'ytp-h' },
         h('span', { class: 'ytp-t' }, h('b', { text: v.title || '' }), h('small', { text: v.artist || '' })),
@@ -565,6 +573,7 @@ export function createMusicProfile(X) {
       for (const L of LIVE) {
         if (e.source !== L.frame.contentWindow) continue;
         const info = ytInfo(e); if (!info) return;
+        L.heard = true;
         if (Number.isFinite(Number(info.currentTime))) { L.t = Number(info.currentTime); L.at = Date.now(); }
         if (info.playerState !== undefined) L.state = Number(info.playerState);
         return;
@@ -595,11 +604,12 @@ export function createMusicProfile(X) {
   }
   function ytLive(x, uid, vid) {
     const pos = X.posOf ? X.posOf(uid, x) : null;
-    const src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
+    const base = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+    const src = base + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
     const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });   // pb240: klikbaar (advertentie overslaan)
     const viz = h('div', { class: 'mp-viz', 'aria-hidden': 'true' }, Array.from({ length: 32 }, (_, i) => h('i', { style: '--i:' + i + ';--v:' + (0.35 + ((i * 37) % 23) / 35).toFixed(2) + ';--s:' + (0.55 + ((i * 53) % 17) / 22).toFixed(2) + 's' })));
     const snd = h('button', { class: 'mp-fsbtn mp-ylv-snd', type: 'button' });
-    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '' };
+    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true };
     const cmd = (func, args) => { try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
     L.setSound = (on) => {
       L.muted = !on;
@@ -614,7 +624,13 @@ export function createMusicProfile(X) {
       pos === null ? h('small', { class: 'mp-ylv-note', text: 'Waar in de video ' + (uid === S.me?.uid ? 'je' : nameOf(uid)) + ' is, weten we niet: hij speelt vanaf het begin.' }) : null);
     snd.addEventListener('click', (e) => { e.stopPropagation(); L.setSound(L.muted); });
     L.setSound(false);
-    frame.addEventListener('load', () => { liveListen(frame.ownerDocument.defaultView); try { frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'live' }), '*'); } catch {} });
+    frame.addEventListener('load', () => {   // pb242: ook na opnieuw laden (verplaatst): opnieuw luisteren en meteen weer gelijk zetten
+      Object.assign(L, { t: -1, at: 0, state: -1, heard: false, fresh: true, sent: '' });
+      liveListen(frame.ownerDocument.defaultView); ytHello(frame, 'live', () => L.heard);
+      if (!L.muted) { cmd('unMute'); cmd('setVolume', [100]); }
+    });
+    // pb242: moet hij toch opnieuw laden (verplaatst naar een ander venster/volledig scherm zonder moveBefore): vanaf waar de ander nu is
+    wrap._fresh = () => { const q = X.posOf ? X.posOf(uid, X.activityOf(uid) || x) : null; frame.src = base + (q !== null ? '&start=' + Math.floor(q / 1000) : ''); };
     LIVE.add(L);
     vizColors(wrap, vid);
     let seen = false, n = 0;
@@ -629,8 +645,10 @@ export function createMusicProfile(X) {
       const p = X.posOf ? X.posOf(uid, cur) : null;
       if (p === null || L.t < 0 || L.state !== 1) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
       const have = L.t + (L.state === 1 ? (Date.now() - L.at) / 1000 : 0);
-      if (Math.abs(have - p / 1000) > 2.5) { cmd('seekTo', [p / 1000, true]); L.t = p / 1000; L.at = Date.now(); }
-    }, 1500);
+      // pb242: de eerste keer na het laden altijd precies gelijk zetten, daarna bijspringen vanaf 1,5 s verschil
+      if (Math.abs(have - p / 1000) > (L.fresh ? 0.8 : 1.5)) { cmd('seekTo', [p / 1000 + 0.3, true]); L.t = p / 1000 + 0.3; L.at = Date.now(); }
+      L.fresh = false;
+    }, 1000);
     return wrap;
   }
 
@@ -877,12 +895,21 @@ export function createMusicProfile(X) {
     opt = opt || {};
     const el = h('div', { class: 'mp-stage', 'data-uid': uid });
     const x = h('button', { class: 'mp-stage-x', type: 'button', title: 'Niet meer tonen', 'aria-label': 'Niet meer tonen', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: (e) => { e.stopPropagation(); opt.onClose?.(); } });
+    // pb242: in een gesprek: verslepen aan het greepje, groter/kleiner aan het hoekje (lastfm.js doet de plek; dubbelklik = weer automatisch)
+    const grip = opt.onGrab ? h('button', { class: 'mp-stage-grip', type: 'button', title: 'Slepen om te verplaatsen (dubbelklik: weer op de automatische plek)', 'aria-label': 'Verplaatsen',
+      html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>' }) : null;
+    const size = opt.onGrab ? h('span', { class: 'mp-stage-rs', title: 'Slepen om groter of kleiner te maken', 'aria-hidden': 'true' }) : null;
+    if (grip) {
+      grip.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button === 0) opt.onGrab(e, 'move'); });
+      grip.addEventListener('dblclick', (e) => { e.stopPropagation(); opt.onGrab(e, 'reset'); });
+      size.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button === 0) opt.onGrab(e, 'size'); });
+    }
     let key = '', seen = 0, box = null;
     const paint = () => {
       const a = X.activityOf(uid), win = el.ownerDocument.defaultView || window;
       key = a ? a.t + '|' + a.a : ''; if (a) seen = Date.now();
       box = a ? lyricsBox(a, uid, (f) => win.requestAnimationFrame(f), { pip: true }) : null;
-      el.replaceChildren(box || h('p', { class: 'hint mp-pip-none', text: nameOf(uid) + ' luistert nu niets.' }), x);
+      el.replaceChildren(box || h('p', { class: 'hint mp-pip-none', text: nameOf(uid) + ' luistert nu niets.' }), x, grip || '', size || '');
     };
     el.mpRepaint = paint;   // naar een ander venster verplaatst (los gespreksvenster): opnieuw, met de klok van dat venster
     ['click', 'dblclick', 'pointerdown'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation()));

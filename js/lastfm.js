@@ -921,6 +921,37 @@ export function createLastfm(X) {
     for (const d of new Set([document, ...[...STG.badges].map((b) => b.ownerDocument)])) d?.querySelectorAll('.cm-show[data-uid], .cm-tog[data-uid]').forEach((x) => { if (x.dataset.uid === uid) x._paint?.(); });
     stageTick();
   }
+  /* pb242: zelf een plek kiezen (slepen) en de grootte (hoekje), per persoon onthouden; dubbelklik op het greepje = weer automatisch */
+  const STG_POS = 'inf-stage-pos';
+  const stPos = () => { try { const o = JSON.parse(localStorage.getItem(STG_POS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  const stPosSet = (uid, v) => { const o = stPos(); if (v) o[uid] = v; else delete o[uid]; try { localStorage.setItem(STG_POS, JSON.stringify(o)); } catch {} };
+  function stageGrab(uid, e, mode) {
+    if (mode === 'reset') { stPosSet(uid, null); stageTick(); return; }
+    const wrap = STG.els.get(uid); if (!wrap) return;
+    e.preventDefault();
+    const doc = wrap.ownerDocument, win = doc.defaultView || window, main = win === window;
+    const P = (v) => (main ? zp(v) : v), VW = () => (main ? zvw() : win.innerWidth), VH = () => (main ? zvh() : win.innerHeight);
+    const r0 = { x: parseFloat(wrap.style.left) || 0, y: parseFloat(wrap.style.top) || 0, w: parseFloat(wrap.style.width) || 240, h: parseFloat(wrap.style.height) || 180 };
+    const sx = P(e.clientX), sy = P(e.clientY), tgt = e.currentTarget;
+    let r = Object.assign({}, r0);
+    try { tgt.setPointerCapture(e.pointerId); } catch {}
+    wrap.classList.add('drag', 'free'); wrap.classList.remove('side', 'low', 'float');
+    const move = (ev) => {
+      const dx = P(ev.clientX) - sx, dy = P(ev.clientY) - sy, vw = VW(), vh = VH();
+      if (mode === 'size') { r.w = Math.max(160, Math.min(r0.w + dx, vw - r0.x - 4)); r.h = Math.max(100, Math.min(r0.h + dy, vh - r0.y - 4)); }
+      else { r.x = Math.max(4, Math.min(r0.x + dx, vw - r0.w - 4)); r.y = Math.max(4, Math.min(r0.y + dy, vh - r0.h - 4)); }
+      Object.assign(wrap.style, { left: Math.round(r.x) + 'px', top: Math.round(r.y) + 'px', width: Math.round(r.w) + 'px', height: Math.round(r.h) + 'px' });
+      wrap.classList.toggle('tiny', Math.min(r.w, r.h) < 150);
+    };
+    const up = () => {
+      tgt.removeEventListener('pointermove', move); tgt.removeEventListener('pointerup', up); tgt.removeEventListener('pointercancel', up);
+      wrap.classList.remove('drag');
+      const vw = VW(), vh = VH();
+      stPosSet(uid, { x: r.x / vw, y: r.y / vh, w: r.w / vw, h: r.h / vh });
+      stageTick();
+    };
+    tgt.addEventListener('pointermove', move); tgt.addEventListener('pointerup', up); tgt.addEventListener('pointercancel', up);
+  }
   function stageRemove(uid) { const w = STG.els.get(uid); if (w) { w.remove(); STG.els.delete(uid); } }
   // waar is plek? Zwarte balken van een stream (video met object-fit: contain), anders een lege hoek van het gesprek
   function slotFor(b, uid) {
@@ -966,9 +997,25 @@ export function createLastfm(X) {
       let { x, y, w, h: hh } = s0;
       if (n > 1) { if (s0.kind === 'low') { w = (s0.w - (n - 1) * 8) / n; x = s0.x + i * (w + 8); } else if (s0.kind === 'side') { hh = (s0.h - (n - 1) * 8) / n; y = s0.y + i * (hh + 8); } else { y = s0.y - i * (s0.h + 10); } }
       let wrap = STG.els.get(p.uid);
-      if (!wrap) { wrap = h('div', { class: 'cm-stage', 'data-uid': p.uid }, X.mpStage(p.uid, { onClose: () => setShown(p.uid, false) })); STG.els.set(p.uid, wrap); }
+      if (!wrap) { wrap = h('div', { class: 'cm-stage', 'data-uid': p.uid }, X.mpStage(p.uid, { onClose: () => setShown(p.uid, false), onGrab: (e, m) => stageGrab(p.uid, e, m) })); STG.els.set(p.uid, wrap); }
+      if (wrap.classList.contains('drag')) return;   // pb242: wordt net versleept
       const host = hostFor(p.b);
-      if (wrap.parentNode !== host) { const moved = wrap.ownerDocument !== host.ownerDocument; host.append(wrap); if (moved) wrap.firstChild?.mpRepaint?.(); }
+      if (wrap.parentNode !== host) {
+        const moved = wrap.ownerDocument !== host.ownerDocument;
+        // pb242: verplaatsen zonder dat de video opnieuw laadt (moveBefore); kan dat niet, dan opnieuw vanaf waar de ander nu is
+        let kept = false;
+        if (!moved && wrap.isConnected && typeof host.moveBefore === 'function') { try { host.moveBefore(wrap, null); kept = true; } catch {} }
+        if (!kept) { wrap.remove(); if (!moved) wrap.querySelectorAll('.mp-ylv').forEach((y) => y._fresh?.()); host.append(wrap); if (moved) wrap.firstChild?.mpRepaint?.(); }
+      }
+      const own = stPos()[p.uid];   // pb242: zelf neergezet
+      if (own && [own.x, own.y, own.w, own.h].every(Number.isFinite)) {
+        const win = host.ownerDocument.defaultView || window, main = win === window, vw = main ? zvw() : win.innerWidth, vh = main ? zvh() : win.innerHeight;
+        w = Math.max(160, Math.min(own.w * vw, vw - 8)); hh = Math.max(100, Math.min(own.h * vh, vh - 8));
+        x = Math.max(4, Math.min(own.x * vw, vw - w - 4)); y = Math.max(4, Math.min(own.y * vh, vh - hh - 4));
+        wrap.className = 'cm-stage free' + (Math.min(w, hh) < 150 ? ' tiny' : '');
+        Object.assign(wrap.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(w) + 'px', height: Math.round(hh) + 'px' });
+        return;
+      }
       wrap.className = 'cm-stage ' + s0.kind + (Math.min(w, hh) < 150 ? ' tiny' : '');
       Object.assign(wrap.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.max(120, Math.round(w)) + 'px', height: Math.max(70, Math.round(hh)) + 'px' });
     });
