@@ -297,7 +297,9 @@ export function createLastfm(X) {
     return h('div', { class: 'who cm-menu mus-pop mus-top-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Wie luistert er nu?' },
       (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null;
         // pb256: meteen je songtekst op volledig scherm
-        const fs = mpOn() && me && activityOf(me) ? h('button', { class: 'ghost sm mus-fs', type: 'button', title: 'Je songtekst op volledig scherm', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Volledig scherm</span>', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me, null, 'fs'); } }) : null;
+        const fs = mpOn() && me && activityOf(me) ? h('button', { class: 'ghost sm mus-fs', type: 'button', title: 'Volledig scherm (songtekst)', 'aria-label': 'Volledig scherm', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me, null, 'fs'); } }) : null;
+        const top = m && fs ? m.querySelector('.ply-head') : null;   // pb256b: als icoontje rechtsboven, naast de titel
+        if (top) { top.append(fs); return h('div', { class: 'mus-ply' }, m); }
         return m || fs ? h('div', { class: 'mus-ply' }, m, fs) : null; })(),   // pb249: je muziekapp bedienen
       h('div', { class: 'who-h', text: list.length ? 'Luistert nu' : 'Muziek' }),
       list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: 'Niemand luistert nu iets (jij en je vrienden).' }),
@@ -768,13 +770,26 @@ export function createLastfm(X) {
     const keys = Object.keys(m); if (keys.length > 400) keys.sort((x, y) => m[x].at - m[y].at).slice(0, keys.length - 400).forEach(x => delete m[x]);
     try { localStorage.setItem(IT_KEY, JSON.stringify(m)); } catch { /* vol of privémodus: dan alleen voor nu */ }
   }
+  /* pb256b: Deezer-hoezen via de server: één tegelijk en met wat ruimte ertussen (anders kan het adres van de server
+     geblokkeerd worden, en dan doet geen enkele hoes het meer). Wat nergens te vinden is wordt 3 dagen onthouden. */
+  const DZ_Q = [], MISS_DAYS = 3 * 864e5;
+  let dzRun = false;
+  function dzPump() {
+    if (dzRun || !DZ_Q.length) return;
+    const job = DZ_Q.shift(); dzRun = true;
+    amCall({ action: 'art', t: String(job.a.t || '').slice(0, 120), a: String(job.a.a || '').slice(0, 120) })
+      .then(job.ok, job.no)
+      .finally(() => setTimeout(() => { dzRun = false; dzPump(); }, 1600));
+  }
+  const dzGet = (a) => new Promise((ok, no) => { if (DZ_Q.length > 40) { no(new Error('te veel')); return; } DZ_Q.push({ a, ok, no }); dzPump(); });
   // pb228: any = ook zoeken als er geen hoes is (lijstjes in het muziekprofiel kennen geen hoes); geeft ook het fragment (pv) terug
   function albumOf(a, any) {
     const vid = !any && isVideo(a), k = (vid ? 'v|' : '') + a.a + '|' + a.t;
     if (ALB.has(k)) return ALB.get(k);
     const box = { done: false, v: null };
     const mk = (a.a + '|' + a.t).toLowerCase(), known = vid ? null : itStore()[mk];
-    if (known) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
+    if (known && known.miss && Date.now() - known.at < MISS_DAYS) { box.done = true; box.v = null; box.p = Promise.resolve(null); ALB.set(k, box); return box; }   // pb256b: niet gevonden (Apple en Deezer): 3 dagen niet opnieuw vragen
+    if (known && !known.miss) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
     // pb255f: niets gevonden met titel + artiest? Dan nog eens met een kalere titel (zonder (feat. ...), [..], - Remastered) en alleen de eerste artiest,
     // en als laatste alleen die titel (de artiest moet dan wel kloppen). Zo vindt hij ook nummers met meerdere artiesten of een lange titel.
     const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
@@ -792,10 +807,13 @@ export function createLastfm(X) {
       .then(hit => {
         return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '',
           art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>\\]{1,400}$/i.test(hit.artworkUrl100 || '') ? hit.artworkUrl100.replace(/\/100x100bb\./, '/200x200bb.') : '' } : null;
-      }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het ook bij Deezer na (Deezer zelf mag de browser niet direct vragen)
+      }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het bij Deezer na (Deezer zelf mag de browser niet direct vragen)
         if ((v && v.art) || !any || !mpOn() || !X.pbCall) return v;
-        return amCall({ action: 'art', t: String(a.t || '').slice(0, 120), a: String(a.a || '').slice(0, 120) })
-          .then(j => (j && typeof j.art === 'string' && ART_OK.test(j.art) ? Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art }) : v), () => v);
+        return dzGet(a).then(j => {
+          if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art });
+          if (j && j.ok === false && !j.busy && !(v && v.pv)) itSave(mk, { miss: 1 });   // pb256b: echt nergens: onthouden, niet steeds opnieuw vragen
+          return v;
+        }, () => v);
       }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v); return v; })
       .catch(() => { ALB.delete(k); return null; })
       .then(v => { box.done = true; box.v = v; return v; });

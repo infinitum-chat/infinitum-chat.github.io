@@ -6270,4 +6270,6 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .mp-lyr .ply.fs .ply-vol-in { background: linear-gradient(to right, #fff 0 var(--v), rgb(255 255 255 / .25) var(--v) 100%); }
 @media (max-width: 700px) { .mp-lyr .ply.fs .ply-vol { max-width: none; } .ply-vol.open .ply-volbox { width: 120px; } }
 /* pb256: knop Volledig scherm in het muziekmenu */
-.mus-fs { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+.mus-fs { display: inline-flex; align-items: center; justify-content: center; margin-top: 8px; padding: 6px 8px; }
+.ply-head .mus-fs { margin: 0 0 0 auto; flex: none; align-self: flex-start; }
+.ply-head .ply-tt { flex: 1 1 auto; }
