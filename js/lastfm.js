@@ -709,6 +709,7 @@ export function createLastfm(X) {
     const k = pvKey(a);
     if (PV.k === k && PV.state) { pvStop(); return; }
     pvStop();
+    try { window.dispatchEvent(new CustomEvent('inf-pv')); } catch {}   // pb238: een video-preview (muziekprofiel) gaat dan dicht
     PV.k = k; PV.state = 'load'; pvPaint();
     const au = pvAudio();
     try { au.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; au.play().catch(() => {}); } catch {}   // Safari: afspelen mag alleen direct na de klik
@@ -1091,5 +1092,5 @@ export function createLastfm(X) {
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
   const trackArt = (t, ar) => albumOf({ t, a: ar }, true).p.then(v => (v && v.art) || '');
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, trackArt };   // openPanel: ook voor de Sparks-badge (stap 16)
+  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt };   // openPanel: ook voor de Sparks-badge (stap 16)
 }
