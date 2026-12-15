@@ -5962,3 +5962,39 @@ dialog.mprof .mp.idle { max-width: 1040px; }
 /* pb237: de actieve zin wordt iets groter (scale vanaf links): ruimte rechts houden, zodat hij nooit wordt afgekapt en er niet horizontaal gescrold kan worden */
 .mp-lines { overflow-x: hidden; }
 .mp-lines .mp-ln { padding-right: 4%; }
+
+/* pb238: smaakmatch met uitsplitsing, luistermoment apart */
+.mp-mparts { display: grid; gap: 8px; margin: 12px 0 4px; }
+.mp-mp { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 10px; }
+.mp-mp small { color: var(--muted); font-weight: 600; } .mp-mp b { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mp-mp .mp-bar { height: 7px; } .mp-mpn { font-size: 12px; color: var(--muted); font-style: italic; }
+.mp-msub { display: grid; gap: 6px; margin-top: 12px; } .mp-msub > small { color: var(--muted); font-weight: 600; }
+.mp-gchip { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; }
+.mp-gchip .mp-gi { width: 20px; height: 20px; border-radius: 6px; } .mp-gchip .mp-gi svg { width: 13px; height: 13px; }
+.mp-gchip .mp-gi-txt { display: none; }
+.mp-moment { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent); }
+.mp-mo-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
+.mp-moment > div { display: grid; gap: 2px; } .mp-moment small { color: var(--muted); }
+/* pb238: YouTube-muziekvideo's */
+.mp-yth { display: flex; align-items: center; gap: 8px; } .mp-ytlogo { display: inline-flex; } .mp-ytlogo svg { width: 22px; height: 22px; }
+.mp-ysub { margin: 14px 0 6px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.mp-ytw { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: #000; }
+.mp-ytw.big { width: 160px; height: 90px; border-radius: 10px; }
+.mp-yti { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mp-ytw > .yt-pv { position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; }
+.mp-ytw.big > .yt-pv { width: 40px; height: 40px; opacity: .95; transform: none; }
+.mp-row:hover .mp-ytw > .yt-pv, .mp-ytw > .yt-pv.on { opacity: 1; transform: none; }
+.yt-pv.on { background: #f00; color: #fff; }
+.mp-ynow { display: flex; align-items: center; gap: 14px; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, .04); }
+.mp-ylive { color: #ff4e45 !important; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+@media (hover: none) { .mp-ytw > .yt-pv { opacity: .92; transform: none; } }
+.ytp { position: fixed; right: 18px; bottom: 18px; z-index: 2147482000; width: min(400px, calc(100vw - 24px)); border-radius: 14px; overflow: hidden; background: #0d0f22; color: #fff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .08); animation: ytpIn .25s ease both; }
+@keyframes ytpIn { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.ytp-h { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; }
+.ytp-t { flex: 1; min-width: 0; display: grid; } .ytp-t b, .ytp-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ytp-t b { font-size: 13px; } .ytp-t small { font-size: 11.5px; color: rgb(255 255 255 / .65); }
+.ytp-yt { flex: none; font-size: 12px; font-weight: 700; color: rgb(255 255 255 / .8); text-decoration: none; padding: 4px 8px; border-radius: 8px; background: rgb(255 255 255 / .08); }
+.ytp-yt:hover { background: rgb(255 255 255 / .16); color: #fff; } .ytp-x { color: #fff; }
+.ytp-v { aspect-ratio: 16 / 9; background: #000; } .ytp-frame { display: block; width: 100%; height: 100%; border: 0; }
+@media (max-width: 600px) { .ytp { right: 12px; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; } .mp-ytw.big { width: 128px; height: 72px; } }
+@media (prefers-reduced-motion: reduce) { .ytp { animation: none; } }

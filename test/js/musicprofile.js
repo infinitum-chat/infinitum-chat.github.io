@@ -383,6 +383,108 @@ export function createMusicProfile(X) {
     return h('span', { class: 'mp-gi', style: '--gh:' + ic[0], 'aria-hidden': 'true',
       html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + ic[1] + '</svg>' });
   }
+  /* ---------- pb238: YouTube-muziekvideo's ----------
+     Wat iemand via de extensie op youtube.com / YouTube Music kijkt (activity.u = de watch-link) staat in een eigen blok: nu aan het kijken,
+     meest bekeken en recent bekeken. De afspeelknop opent een klein venstertje met de video (youtube-nocookie) en springt naar een stukje
+     midden in de video (meestal het refrein; YouTube geeft niet door welk stukje het meest bekeken is). Er speelt er altijd maar één, en een
+     gewoon fragment van 30 seconden zet de video stil (en andersom). */
+  const YT_LINK = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
+  const ytIdOf = (a) => { const m = a && typeof a.u === 'string' ? a.u.match(YT_LINK) : null; return m ? m[1] : ''; };
+  const ytThumb = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0 };
+  const YT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
+  const YT_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>';
+  function ytLook() {
+    document.querySelectorAll('.yt-pv').forEach((b) => {
+      const on = !!YTP.id && b.dataset.yt === YTP.id;
+      if (b._on === on) return; b._on = on;
+      b.classList.toggle('on', on); b.innerHTML = on ? YT_STOP : YT_PLAY;
+      const t = on ? 'Video-preview sluiten' : 'Stukje van de video bekijken'; b.title = t; b.setAttribute('aria-label', t);
+    });
+  }
+  function ytClose() {
+    clearInterval(YTP.timer); YTP.timer = 0;
+    if (YTP.el) YTP.el.remove();
+    YTP.el = null; YTP.frame = null; YTP.id = ''; YTP.dur = 0; YTP.seeked = false;
+    ytLook();
+  }
+  const ytCmd = (func, args) => { try { YTP.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
+  // een willekeurig stukje midden in de video (30-55%): daar zit meestal het refrein
+  const ytStart = (d) => Math.max(0, Math.floor(d * (0.3 + Math.random() * 0.25)));
+  addEventListener('message', (e) => {
+    if (!YTP.frame || e.source !== YTP.frame.contentWindow || !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
+    let j = null; try { j = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    const info = j && j.info;
+    if (!info || typeof info !== 'object') return;
+    if (Number(info.duration) > 0) YTP.dur = Number(info.duration);
+    if (!YTP.seeked && YTP.dur > 20) { YTP.seeked = true; ytCmd('seekTo', [ytStart(YTP.dur), true]); ytCmd('playVideo'); }
+  });
+  addEventListener('inf-pv', () => ytClose());   // een gewoon fragment start: video dicht
+  function ytOpen(v, durMs) {
+    if (YTP.id === v.id) { ytClose(); return; }
+    ytClose(); X.pvStop?.();
+    const known = Number(durMs) > 20000 ? Math.round(durMs / 1000) : 0;
+    const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '');
+    const frame = h('iframe', { class: 'ytp-frame', src, title: v.title || 'YouTube-video', allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+    frame.addEventListener('load', () => { try { frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'mp' }), '*'); } catch {} });
+    const el = h('div', { class: 'ytp', role: 'dialog', 'aria-label': 'Video-preview' },
+      h('div', { class: 'ytp-h' },
+        h('span', { class: 'ytp-t' }, h('b', { text: v.title || '' }), h('small', { text: v.artist || '' })),
+        h('a', { class: 'ytp-yt', href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener', text: 'YouTube', title: 'Open op YouTube' }),
+        h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
+      h('div', { class: 'ytp-v' }, frame));
+    (root?.closest('dialog') || document.body).append(el);   // in het (modale) venster zelf, anders valt het erachter
+    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known });
+    ytLook();
+    // muziekprofiel dicht: video ook dicht
+    YTP.timer = setInterval(() => { if (!root || !root.isConnected || !root.getClientRects().length) ytClose(); }, 700);
+  }
+  function ytBtn(v, durMs, cls) {
+    const b = h('button', { class: 'pv-btn yt-pv' + (cls ? ' ' + cls : ''), type: 'button', 'data-yt': v.id });
+    b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); ytOpen(v, durMs); });
+    b._on = null; requestAnimationFrame(ytLook);
+    return b;
+  }
+  const ytThumbEl = (v, durMs, big) => h('span', { class: 'mp-artw mp-ytw' + (big ? ' big' : '') },
+    h('img', { class: 'mp-yti', src: ytThumb(v.id), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), ytBtn(v, durMs));
+  function ytSec(d) {
+    const a = X.activityOf(MP.uid), nowId = ytIdOf(a), vids = d.videos || [], rec = d.videos_recent || [];
+    if (!nowId && !vids.length && !rec.length) return null;
+    const row = (v, meta) => pvRow(h('li', { class: 'mp-row mp-yrow' }, ytThumbEl(v), h('span', { class: 'mp-rt' }, h('b', { text: v.title }), h('small', { text: v.artist })), h('span', { class: 'mp-rn', text: meta })));
+    return h('section', { class: 'mp-sec mp-yt', 'data-nav': 'youtube' },
+      h('h4', { class: 'mp-yth' }, h('span', { class: 'mp-ytlogo', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#f00"/><path d="M10 8.8l5.6 3.2-5.6 3.2z" fill="#fff"/></svg>' }), 'YouTube-muziekvideo’s'),
+      nowId ? h('div', { class: 'mp-ynow' }, ytThumbEl({ id: nowId, title: a.t, artist: a.a }, a.d, true),
+        h('div', { class: 'mp-rt' }, h('small', { class: 'mp-ylive', text: a.pl === false ? 'Gepauzeerd' : 'Kijkt nu' }), h('b', { text: a.t }), h('small', { text: a.a }))) : null,
+      vids.length ? h('h5', { class: 'mp-ysub', text: 'Meest bekeken' }) : null,
+      vids.length ? h('ol', { class: 'mp-list' }, vids.slice(0, MP.more.yt ? 99 : SHOW).map((v) => row(v, fmtN(v.n) + '× · ' + fmtTime(v.ms)))) : null,
+      vids.length > SHOW ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.yt ? 'Minder tonen' : 'Toon meer (' + vids.length + ')', onclick: () => { MP.more.yt = !MP.more.yt; paint(); } }) : null,
+      rec.length ? h('h5', { class: 'mp-ysub', text: 'Recent bekeken' }) : null,
+      rec.length ? h('ol', { class: 'mp-list' }, rec.map((v) => row(v, ago(v.at)))) : null,
+      h('p', { class: 'hint', text: 'Muziekvideo’s die via de Infinitum-extensie op YouTube of YouTube Music bekeken zijn. De afspeelknop laat een stukje uit het midden zien.' }));
+  }
+
+  /* ---------- pb238: smaakmatch op artiesten, genres en nummers; luistermoment apart ---------- */
+  const CLOCK_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  function matchSec(m) {
+    if (!m.parts) return h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),   // oude server
+      h('div', { class: 'mp-mt' }, h('b', { class: 'mp-mpct', text: m.pct + '%' }), bar(m.pct)),
+      h('p', { class: 'hint', text: m.shared_count ? 'Jullie luisteren allebei naar ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') + '.' : 'Nog geen gedeelde artiesten.' }),
+      m.shared.length ? h('div', { class: 'mp-chips' }, m.shared.map((n) => h('span', { class: 'mp-chip', text: n }))) : null);
+    const part = (lab, v) => h('div', { class: 'mp-mp' + (v == null ? ' none' : '') }, h('small', { text: lab }), v == null ? h('span', { class: 'mp-mpn', text: 'nog onbekend' }) : bar(v), h('b', { text: v == null ? '' : v + '%' }));
+    const gs = m.genres_shared || [], ts = m.tracks_shared || [], mo = m.moment;
+    return h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),
+      h('div', { class: 'mp-mt' }, h('b', { class: 'mp-mpct', text: m.pct + '%' }), bar(m.pct)),
+      h('div', { class: 'mp-mparts' }, part('Artiesten', m.parts.artists), part('Genres', m.parts.genres), part('Nummers', m.parts.tracks)),
+      m.shared.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Allebei: ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') }), h('div', { class: 'mp-chips' }, m.shared.map((n) => h('span', { class: 'mp-chip', text: n })))) : null,
+      gs.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Genres die jullie delen' }), h('div', { class: 'mp-chips' }, gs.map((n) => h('span', { class: 'mp-chip mp-gchip' }, genreIcon(n), n)))) : null,
+      ts.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Nummers die jullie allebei luisteren' }), h('ol', { class: 'mp-list' }, ts.map((x) => pvRow(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-artw' }, artFor(x.title, x.artist), pvB(x.title, x.artist)), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist }))))))) : null,
+      !m.shared.length && !gs.length && !ts.length ? h('p', { class: 'hint', text: 'Nog niets gedeeld.' }) : null,
+      h('p', { class: 'hint', text: 'Artiesten tellen het zwaarst, dan genres, dan dezelfde nummers.' }),
+      mo ? h('div', { class: 'mp-moment' }, h('span', { class: 'mp-mo-ic', html: CLOCK_IC }),
+        h('div', {}, h('b', { text: 'Luistermoment: ' + mo.pct + '%' }),
+          h('small', { text: (mo.pct >= 50 ? 'Jullie luisteren vaak op dezelfde momenten' : mo.pct >= 25 ? 'Jullie luisteren soms op dezelfde momenten' : 'Jullie luisteren meestal op andere momenten') + (mo.when ? ', allebei het meest ' + mo.when : '') + '. Telt niet mee voor de smaakmatch.' }))) : null);
+  }
   function statsBody() {
     const d = MP.data;
     if (MP.loading && !d) return [h('p', { class: 'hint', text: 'Laden…' })];
@@ -396,10 +498,7 @@ export function createMusicProfile(X) {
     const out = [tiles];
     if (d.since) out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre geteld sinds ' + dayText(d.since) + '.' + (d.period === 'all' ? ' Luistertijd en nummers tellen ook alles van daarvoor.' : '') }));
     else out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre wordt vanaf nu geteld. Kom later terug voor de lijstjes.' }));
-    if (d.match) out.push(h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),
-      h('div', { class: 'mp-mt' }, h('b', { class: 'mp-mpct', text: d.match.pct + '%' }), bar(d.match.pct)),
-      h('p', { class: 'hint', text: d.match.shared_count ? 'Jullie luisteren allebei naar ' + d.match.shared_count + (d.match.shared_count === 1 ? ' artiest' : ' artiesten') + '. Hoe meer tijd jullie allebei aan dezelfde artiesten geven, hoe hoger.' : 'Nog geen gedeelde artiesten.' }),
-      d.match.shared.length ? h('div', { class: 'mp-chips' }, d.match.shared.map((n) => h('span', { class: 'mp-chip', text: n }))) : null));
+    if (d.match) out.push(matchSec(d.match));   // pb238
     out.push(listSec('artists', 'Meest geluisterde artiesten', d.artists, (x, i) => h('li', { class: 'mp-row' },
       h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
       h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
@@ -409,6 +508,7 @@ export function createMusicProfile(X) {
     out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => pvRow(h('li', { class: 'mp-row' },
       h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 1) }), pvB(x.title, x.artist)), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
       h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
+    const ys = ytSec(d); if (ys) out.push(ys);   // pb238
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     out.push(h('section', { class: 'mp-sec', 'data-nav': 'recent' }, h('h4', { text: 'Recent geluisterd' }),
       d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, d.recent.map((r) => pvRow(h('li', { class: 'mp-row' },
@@ -434,7 +534,7 @@ export function createMusicProfile(X) {
   /* ---------- pb229: kopjes om snel naartoe te springen ----------
      Breed scherm: een zijbalk met alle kopjes. Smaller (telefoon): een hamburgermenu rechtsboven. Klikken = de pagina schuift naar dat stuk;
      het kopje van het stuk waar je nu bent licht op. "Nu & songtekst" alleen als die niet al naast de statistieken staat. */
-  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['artists', 'Artiesten'], ['genres', 'Genres'], ['tracks', 'Nummers'], ['clock', 'Luisterklok'], ['recent', 'Recent']];
+  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['artists', 'Artiesten'], ['genres', 'Genres'], ['tracks', 'Nummers'], ['youtube', 'YouTube'], ['clock', 'Luisterklok'], ['recent', 'Recent']];
   const NAV_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: nu en statistieken naast elkaar
   let navPop = null, navBtn = null, spyRaf = 0;
@@ -495,7 +595,7 @@ export function createMusicProfile(X) {
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
       const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
       if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
-      if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; setIdle(); paintNav(); }
+      if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; setIdle(); if (MP.data && (ytIdOf(a) || statsEl.querySelector('.mp-ynow'))) paint(); else paintNav(); }   // pb238: ook "Kijkt nu" bij YouTube
     }, 2000);
   }
   function open(uid, back) {

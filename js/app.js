@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.11';
-import { createMusicProfile } from './musicprofile.js?v=1.0.10';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.12';
+import { createMusicProfile } from './musicprofile.js?v=1.0.11';   // pb222
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -16299,7 +16299,7 @@ const LFM = createLastfm({
 /* pb222: muziekprofiel (songtekst via LRCLIB, statistieken van de server) */
 const MPROF = createMusicProfile({
   h, S, PROF, avatar, toast, openDialog, dlg, pbCall,
-  activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), trackArt: (t, ar) => LFM.trackArt(t, ar)
+  activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), pvStop: () => LFM.pvStop(), trackArt: (t, ar) => LFM.trackArt(t, ar)
 });
 
 /* =====================  Streakr (v0.13)  ===================== */
