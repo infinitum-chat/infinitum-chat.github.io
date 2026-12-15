@@ -8563,7 +8563,10 @@ function buildPageNav(list, foot) {
     h('span', { class: 'item-text' }, h('b', { text: x.title }), h('small', { text: x.d })),
     x.live ? h('span', { class: 'nav-live', title: 'Er loopt nu een season' }, h('i'), 'Live') : null,
     x.badge ? h('span', { class: 'unread', text: unreadText(x.badge), title: x.live ? 'Beloningen klaar om op te halen' : null }) : null)));
-  foot.replaceChildren();
+  // pb236: vanuit Admin snel wisselen tussen de echte site en de testsite (zelfde account, zelfde gegevens)
+  const onTest = /\/test(\/|$)/.test(location.pathname);
+  foot.replaceChildren(...(admin ? [h('a', { class: 'ghost set-credits adm-test', href: new URL(onTest ? '../web.html' : 'test/web.html', location.href).href,
+    title: onTest ? 'Terug naar de echte site' : 'Open de testsite: daar staan nieuwe dingen die nog getest worden', text: onTest ? '\u2190 Naar de echte site' : 'Naar de testsite \u2192' })] : []));
 }
 
 const pageHead = (title, sub) => h('div', { class: 'set-head' },
