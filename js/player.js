@@ -38,6 +38,7 @@ const ERR = {
   net: 'Spotify is even niet bereikbaar.',
   forbidden: 'Spotify staat dit niet toe.',
   notfound: 'Spotify kon dit niet vinden.',
+  notmine: 'Spotify laat de nummers van deze lijst hier niet zien (dat mag alleen bij lijsten die je zelf hebt gemaakt). Afspelen en Willekeurig werken wel.',   // pb250
   win: 'Apple Music-afspeellijsten kunnen alleen op een Mac (de Apple Music-app op Windows laat dat niet toe).',
   closed: 'Open eerst de Muziek-app.',
   denied: 'macOS gaf geen toestemming. Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → Automatisering (bij Muziek).',

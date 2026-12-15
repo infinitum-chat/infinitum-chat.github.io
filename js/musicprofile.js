@@ -175,10 +175,10 @@ export function createMusicProfile(X) {
     const ply = !opt.pip && uid === S.me?.uid && X.player ? X.player() : null;
     let qEl = null, plyBar = null;
     if (ply) plyBar = ply.bar({ fs: true, queueOn: () => box.classList.contains('q'), onQueue: () => {
-      if (!qEl) { qEl = ply.queueEl(); box.insertBefore(qEl, plyBar); }
+      if (!qEl) { qEl = ply.queueEl(); box.append(qEl); }
       box.classList.toggle('q'); qEl.mpLoad(); plyBar.mpPaint();
     } });
-    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body, plyBar);
+    box.append(amb, plyBar ? h('div', { class: 'mp-lyr-col' }, track, plyBar) : track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body);   // pb250: hoes + knoppen samen (op volledig scherm onder elkaar)
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));

@@ -6188,3 +6188,15 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .mp-lyr.q .mp-lyr-top > .mp-kind { visibility: hidden; }
 .ply-plnone { width: 42%; height: 42%; display: grid; place-items: center; } .ply-plnone svg { width: 100%; height: 100%; }
 .mp-lyr.am:fullscreen:has(.ply.fs:not(.off)) .mp-lt-prog, .mp-lyr.am.fs:has(.ply.fs:not(.off)) .mp-lt-prog { display: none; }   /* de tijdbalk staat al bij de knoppen */
+/* pb250: op een breed scherm de knoppen onder de hoes (zoals Apple Music), de songtekst of wachtrij rechts over de hele hoogte */
+.mp-lyr-col { display: contents; }
+@media (min-width: 761px) and (min-aspect-ratio: 1/1) {
+  .mp-lyr.am:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .mp-lyr-col { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  .mp-lyr.am:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .mp-lyr-track { align-items: center; gap: 14px; width: min(100%, 50vh); flex: none; }
+  .mp-lyr.am:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .mp-lt-t { width: 100%; align-items: center; text-align: center; }
+  .mp-lyr.am:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .ply.fs { width: min(100%, 50vh); max-width: none; gap: 10px; flex: none; }
+  .mp-lyr.am:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .mp-lyr-body { grid-row: 2 / -1; }
+  .mp-lyr.am.q:is(:fullscreen, .fs):has(.ply.fs:not(.off)) .ply-queue { grid-row: 2 / -1; }
+  .mp-lyr .ply.fs .ply-row2 { justify-content: space-between; }
+  .mp-lyr .ply.fs .ply-vol { max-width: 60%; }
+}
