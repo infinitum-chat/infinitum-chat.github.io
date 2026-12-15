@@ -5959,3 +5959,6 @@ dialog.mprof .mp.idle { max-width: 1040px; }
 /* pb236: knop in de Admin-zijbalk naar de testsite (en terug) */
 .adm-test { display: block; text-align: center; text-decoration: none; color: var(--text); font-weight: 600; }
 .adm-test:hover { color: var(--text); }
+/* pb237: de actieve zin wordt iets groter (scale vanaf links): ruimte rechts houden, zodat hij nooit wordt afgekapt en er niet horizontaal gescrold kan worden */
+.mp-lines { overflow-x: hidden; }
+.mp-lines .mp-ln { padding-right: 4%; }
