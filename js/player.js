@@ -417,6 +417,9 @@ export function createPlayer(X) {
           head.textContent = 'Hierna in Spotify';
           if (!r.items.length) { msg('De wachtrij van Spotify is leeg.'); return; }
           src = 'sp'; list.replaceChildren(...r.items.map(row));
+        } else if (c.app === 'apple-music') {   // pb257b: de Muziek-app geeft zijn echte wachtrij (Volgende) niet door; de rest van de lijst klopte vaak niet (shuffle). Alleen jouw wachtrij.
+          head.textContent = ''; src = '';
+          list.replaceChildren(h('p', { class: 'ply-iqempty', text: 'Apple Music geeft zijn eigen wachtrij niet door. Wat in Jouw wachtrij staat, speelt na dit nummer.' }));
         } else if (mac()) {
           const r = await D().lib({ what: 'upnext' });
           if (!r || !r.ok) { msg(errText(r && r.err)); return; }
@@ -489,8 +492,8 @@ export function createPlayer(X) {
     el.mpIq = () => {
       const n = IQ.items.length;
       cnt.textContent = n ? n + (n === 1 ? ' nummer' : ' nummers') : ''; clear.hidden = !n;
-      list.replaceChildren(...(n ? IQ.items.slice(0, 200).map(row) : [h('p', { class: 'mp-lyr-note', text: 'Nog leeg. Zet nummers erin met ' + '+ bij een nummer in een afspeellijst, of met "Aan wachtrij" bovenaan een lijst. Ze spelen na het nummer dat nu speelt.' })]),
-        ...(n > 200 ? [h('p', { class: 'mp-lyr-note', text: 'En nog ' + (n - 200) + ' nummers.' })] : []));
+      list.replaceChildren(...(n ? IQ.items.slice(0, 200).map(row) : [h('p', { class: 'ply-iqempty', text: 'Nog leeg. Zet nummers erin met + bij een nummer in een afspeellijst.' })]),
+        ...(n > 200 ? [h('p', { class: 'ply-iqempty', text: 'En nog ' + (n - 200) + ' nummers.' })] : []));
     };
     el.mpIq(); IQV.add(el);
     return el;
@@ -780,8 +783,8 @@ export function createPlayer(X) {
     // pb257: tabbladen, zoekbalk en de knoppen van een open lijst blijven bovenaan staan als je naar beneden scrolt
     const lhead = LIB.open && body[0] && body[0].classList && body[0].classList.contains('ply-lhead') ? body.shift() : null;
     const stick = tabEl || tools || lhead ? h('div', { class: 'ply-stick' }, tabEl, tools, lhead) : null;
-    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), stick, ...body,
-      !mac() && LIB.tab === 'sp' && !LIB.open ? h('p', { class: 'hint ply-foot', text: 'Afspelen gaat in de Spotify-app op je pc of telefoon (Spotify Premium nodig). Apple Music-afspeellijsten kunnen alleen in de desktopapp op een Mac.' }) : null);
+    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), stick, h('div', { class: 'ply-body' }, ...body,   // pb257b: op volledig scherm schuift alleen dit (de balk erboven zonder eigen achtergrond)
+      !mac() && LIB.tab === 'sp' && !LIB.open ? h('p', { class: 'hint ply-foot', text: 'Afspelen gaat in de Spotify-app op je pc of telefoon (Spotify Premium nodig). Apple Music-afspeellijsten kunnen alleen in de desktopapp op een Mac.' }) : null));
     if (search) {
       search.addEventListener('input', () => { LIB.q = search.value; filter(el); });
       search.addEventListener('keydown', (e) => e.stopPropagation());   // spatie op volledig scherm is hier gewoon een spatie
