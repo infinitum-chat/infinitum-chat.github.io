@@ -851,6 +851,11 @@ export function createMusicProfile(X) {
     statsEl.replaceChildren(...statsBody());
     paintNav();
     if (MP.go && navTarget(MP.go)) { const g = MP.go; MP.go = ''; requestAnimationFrame(() => goTo(g)); }   // pb249
+    if (MP.go === 'fs') {   // pb256: vanuit het muzieknootje meteen de songtekst op volledig scherm (zodra die er staat)
+      MP.go = ''; let n = 0;
+      const tryFs = () => { const b = root && root.isConnected ? root.querySelector('.mp-lyr.am .mp-fs') : null; if (b) { b.click(); return; } if (++n < 30) setTimeout(tryFs, 100); };
+      requestAnimationFrame(tryFs);
+    }
   }
   function watchNow() {
     clearInterval(MP.timer);

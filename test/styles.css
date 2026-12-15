@@ -6253,3 +6253,21 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .am-uri { margin: 4px 0 8px; }
 .am-steps li { margin-bottom: 6px; }
 .am-steps ul { margin: 6px 0 2px; padding-left: 18px; }
+/* pb256: volume als knop die uitklapt, met een net schuifje */
+.ply-vol { flex: 0 0 auto; min-width: 0; gap: 0; position: relative; }
+.ply-volb { display: inline-flex; align-items: center; gap: 6px; }
+.ply-volb svg { width: 16px; height: 16px; flex: none; }
+.ply-volp { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .8; min-width: 3ch; text-align: left; }
+.ply-volbox { display: inline-flex; align-items: center; width: 0; opacity: 0; overflow: hidden; margin-left: 0; padding: 6px 0; transition: width .25s ease, opacity .2s ease, margin .25s ease; }
+.ply-vol.open .ply-volbox { width: 150px; opacity: 1; margin-left: 10px; overflow: visible; }
+.ply-vol-in { --v: 50%; -webkit-appearance: none; appearance: none; flex: 1; width: 100%; min-width: 0; height: 5px; margin: 0; border-radius: 99px; color: var(--p); cursor: pointer;
+  background: linear-gradient(to right, currentColor 0 var(--v), rgb(128 128 128 / .35) var(--v) 100%); }
+.ply-vol-in::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 5px rgb(0 0 0 / .45); transition: transform .15s; }
+.ply-vol-in:hover::-webkit-slider-thumb, .ply-vol-in:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
+.ply-vol-in::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
+.ply-vol-in::-moz-range-track { background: transparent; }
+.mp-lyr .ply.fs .ply-vol { max-width: none; } .mp-lyr .ply.fs .ply-vol-in { color: #fff; }
+.mp-lyr .ply.fs .ply-vol-in { background: linear-gradient(to right, #fff 0 var(--v), rgb(255 255 255 / .25) var(--v) 100%); }
+@media (max-width: 700px) { .mp-lyr .ply.fs .ply-vol { max-width: none; } .ply-vol.open .ply-volbox { width: 120px; } }
+/* pb256: knop Volledig scherm in het muziekmenu */
+.mus-fs { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
