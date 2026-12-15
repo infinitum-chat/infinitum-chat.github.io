@@ -6061,3 +6061,21 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .mp-pl-own { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .mp-plrow .mp-rk { width: 22px; }
 .ytp.full { width: min(520px, calc(100vw - 24px)); }
+/* pb240: muzieknootje bovenin (naast Admin en Meldingen) met een menuutje: wie luistert er nu */
+.mus-top { padding: 10px 12px; }
+.mus-top .unread { background: #22c55e; }
+.mus-top.live svg { color: #a99bff; animation: musTopBeat 1.6s ease-in-out infinite; }
+@keyframes musTopBeat { 50% { transform: scale(1.12) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .mus-top.live svg { animation: none; } }
+.mus-top-pop { width: 300px; }
+.mus-tlist { display: grid; gap: 2px; max-height: min(60vh, 420px); overflow-y: auto; }
+.mus-trow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mus-trow:hover, .mus-trow:focus-visible { background: var(--soft-h, rgba(255, 255, 255, .08)); }
+.mus-tt { flex: 1; min-width: 0; display: grid; }
+.mus-tt b, .mus-tt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-tt small { color: var(--muted); font-size: 12px; }
+.mus-tart { flex: none; width: 34px; height: 34px; border-radius: 6px; object-fit: cover; display: grid; place-items: center; font-size: 13px; background: rgba(255, 255, 255, .06); }
+.mus-tnone { margin: 2px 8px 8px; }
+/* pb240: video-venstertje verslepen aan de kop */
+.ytp-h { cursor: grab; touch-action: none; user-select: none; }
+.ytp.drag { animation: none; } .ytp.drag .ytp-h { cursor: grabbing; } .ytp.drag .ytp-v { pointer-events: none; }
