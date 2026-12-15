@@ -14,8 +14,9 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.16';
-import { createMusicProfile } from './musicprofile.js?v=1.0.21';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.17';
+import { createMusicProfile } from './musicprofile.js?v=1.0.22';   // pb222
+import { createPlayer } from './player.js?v=1.0.0';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -16293,8 +16294,9 @@ const LFM = createLastfm({
   invisible: () => activeManual() === 'invisible',
   rerender: () => { if (S.tab === 'settings') renderSettings(); },
   skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid),   // Sparks stap 14
-  mpOn: () => MP_ON() && BACKEND === 'pocketbase', openMusicProfile: (uid, back) => MPROF.open(uid, back),   // pb222: muziekprofiel
+  mpOn: () => MP_ON() && BACKEND === 'pocketbase', openMusicProfile: (uid, back, go) => MPROF.open(uid, back, go),   // pb222: muziekprofiel
   mpStage: (uid, o) => MPROF.stage(uid, o),   // pb239: songtekst of video van iemand in een gesprek
+  player: () => mpPlayer(),   // pb249
   avatar, friendIds: () => (S.me ? accepted().map(otherId) : []),   // pb240: muzieknootje bovenin
   profileBack: (uid) => (dlg.open ? () => openProfile(uid) : null)
 });
@@ -16302,8 +16304,15 @@ const LFM = createLastfm({
 const MPROF = createMusicProfile({
   h, S, PROF, avatar, toast, openDialog, dlg, pbCall,
   activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), pvStop: () => LFM.pvStop(), trackArt: (t, ar) => LFM.trackArt(t, ar),
-  ownVideo: (v) => LFM.ownVideo(v)   // pb240: YouTube-video's die je hier kijkt tellen mee als muziek
+  ownVideo: (v) => LFM.ownVideo(v),   // pb240: YouTube-video's die je hier kijkt tellen mee als muziek
+  player: () => mpPlayer()   // pb249
 });
+/* pb249: je muziekapp (Spotify, Apple Music) bedienen vanuit Infinitum en je afspeellijsten (alleen op de testsite) */
+let PLAYER = null;
+function mpPlayer() {
+  if (!(MP_ON() && BACKEND === 'pocketbase')) return null;
+  return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh() }));
+}
 if (MP_ON() && BACKEND === 'pocketbase') $('#inboxBtn')?.before(LFM.topBtn());   // pb240: muzieknootje naast Admin en Meldingen (eerst alleen op de testsite)
 
 /* =====================  Streakr (v0.13)  ===================== */

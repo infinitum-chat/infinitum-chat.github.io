@@ -1,0 +1,378 @@
+/* pb249: je muziekapp bedienen vanuit Infinitum (eerst alleen op de testsite).
+   - Bediening (play/pauze, vorige, volgende, spoelen, shuffle, herhalen, volume): via de desktopapp (1.1.27), die Spotify of Apple Music
+     zelf aanstuurt (Windows: mediabediening van Windows; Mac: AppleScript). Kan de desktopapp iets niet (bijv. het volume op Windows)
+     en is het Spotify, dan via je Spotify-koppeling (de server, Spotify Premium nodig). Zonder desktopapp (website, telefoon) ook via
+     de koppeling, als Spotify ergens aan staat.
+   - Afspeellijsten: Spotify via de koppeling (afspeellijsten, Gelikete nummers, wachtrij, afspelen, aan wachtrij toevoegen), Apple Music
+     alleen op de Mac via de desktopapp (de Apple Music-app op Windows laat dat niet toe). Je openbare Spotify-afspeellijsten kun je delen op
+     je muziekprofiel.
+   Waar het staat: in het menu van het muzieknootje bovenin (mini-speler), op volledig scherm bij je eigen songtekst (knoppen, en de
+   wachtrij in plaats van de songtekst) en op je eigen muziekprofiel (Mijn afspeellijsten). */
+
+const I = (p, w) => '<svg viewBox="0 0 24 24" width="' + (w || 18) + '" height="' + (w || 18) + '" aria-hidden="true" focusable="false">' + p + '</svg>';
+const S_ = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const IC = {
+  play: I('<path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/>', 22),
+  pause: I('<rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/>', 22),
+  prev: I('<path d="M18 6.2v11.6a.8.8 0 0 1-1.25.66L9 13.2v4.3H6.5V6.5H9v4.3l7.75-5.26A.8.8 0 0 1 18 6.2z" fill="currentColor"/>'),
+  next: I('<path d="M6 6.2v11.6a.8.8 0 0 0 1.25.66L15 13.2v4.3h2.5V6.5H15v4.3L7.25 5.54A.8.8 0 0 0 6 6.2z" fill="currentColor"/>'),
+  shuf: I('<path ' + S_ + ' d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
+  rep: I('<path ' + S_ + ' d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>'),
+  vol: I('<path ' + S_ + ' d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7"/>'),
+  q: I('<path ' + S_ + ' d="M3 6h13M3 12h13M3 18h9M19 14v6M16 17h6"/>'),
+  lyr: I('<path ' + S_ + ' d="M4 6h16M4 10h16M4 14h10M4 18h7"/>'),
+  list: I('<path ' + S_ + ' d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  plus: I('<path ' + S_ + ' d="M12 5v14M5 12h14"/>', 16),
+  back: I('<path ' + S_ + ' d="M15 18l-6-6 6-6"/>'),
+  heart: I('<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.3h2c.7-1.1 2.2-2.3 4.3-2.3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/>'),
+};
+const ERR = {
+  premium: 'Dit kan alleen met Spotify Premium.',
+  nodevice: 'Spotify staat nergens aan. Open Spotify op je pc of telefoon en probeer het opnieuw.',
+  relink: 'Koppel Spotify opnieuw (knop hieronder of Instellingen → Muziekstatus) om dit te kunnen.',
+  nolink: 'Koppel eerst Spotify (Instellingen → Muziekstatus).',
+  noapp: 'Er speelt nu niets in Spotify of Apple Music.',
+  off: 'De desktopapp kan je muziekapp nu niet bedienen.',
+  novol: 'Het volume kan hier niet worden aangepast.',
+  busy: 'Spotify krijgt even te veel verzoeken. Probeer het zo opnieuw.',
+  net: 'Spotify is even niet bereikbaar.',
+  forbidden: 'Spotify staat dit niet toe.',
+  notfound: 'Spotify kon dit niet vinden.',
+  win: 'Apple Music-afspeellijsten kunnen alleen op een Mac (de Apple Music-app op Windows laat dat niet toe).',
+  closed: 'Open eerst de Muziek-app.',
+  denied: 'macOS gaf geen toestemming. Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → Automatisering (bij Muziek).',
+};
+const errText = (e) => ERR[e] || 'Dat lukte niet.';
+const clock = (ms) => { const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+const IMG_OK = /^https:\/\/(?:i\.scdn\.co\/image|is\d-ssl\.mzstatic\.com)\/[^\s"'()<>\\]{1,300}$/;
+const KEY_OPS = { next: 'next', prev: 'prev', seek: 'seek', shuffle: 'shuf', repeat: 'rep', volume: 'vol' };
+
+export function createPlayer(X) {
+  const { h } = X;
+  const D = () => (typeof window !== 'undefined' && window.infinitumDesktop && window.infinitumDesktop.media) || null;
+  const mac = () => { const d = D(); return !!(d && d.platform === 'darwin' && d.lib); };
+  const spi = () => (X.spInfo ? X.spInfo() : null) || {};
+  const spLinked = () => !!spi().linked;
+  const spOk = () => !!(spi().linked && spi().scope_ok);
+  const call = (body) => X.pbCall('/api/spotify', body);
+  const P = { sp: null, spAt: 0, spBusy: false, opt: null, poll: 0 };
+  const LIB = { tab: '', sp: null, am: null, open: null, busy: false, err: '' };   // blijft staan als het profiel opnieuw wordt getekend
+
+  function desk() {
+    const m = X.dmMedia ? X.dmMedia() : null;
+    return m && (m.app === 'spotify' || m.app === 'apple-music') && m.title ? m : null;
+  }
+  // wat er nu speelt, en wat je kunt bedienen
+  function cur() {
+    const d = desk(), now = Date.now(), sp = P.sp && P.sp.ok && !P.sp.none ? P.sp : null;
+    let c = null;
+    if (d) {
+      const k = d.ctl || null, can = (k && k.can) || {}, viaSp = d.app === 'spotify' && spOk();
+      const pos = Math.max(0, (Number(d.pos) || 0) + (d.playing !== false ? now - (Number(d.ts) || now) : 0));
+      c = { src: 'desk', app: d.app, t: d.title, a: d.artist, i: d.art || '', d: Number(d.dur) || 0, p: d.dur > 0 ? Math.min(d.dur, pos) : pos, playing: d.playing !== false,
+        shuf: k ? !!k.shuf : !!(viaSp && sp && sp.shuf), rep: k ? k.rep : (viaSp && sp ? sp.rep : 'off'),
+        vol: can.vol ? k.vol : (viaSp && sp && sp.can && sp.can.vol ? sp.vol : null),
+        can: { next: !!can.next || viaSp, prev: !!can.prev || viaSp, seek: !!can.seek || viaSp, shuf: !!can.shuf || viaSp, rep: !!can.rep || viaSp,
+          vol: !!can.vol || !!(viaSp && sp && sp.can && sp.can.vol), rep1: can.rep1 !== false } };
+    } else if (sp && sp.item && spOk()) {
+      const pos = Math.max(0, (Number(sp.p) || 0) + (sp.playing ? now - P.spAt : 0));
+      c = { src: 'sp', app: 'spotify', t: sp.item.t, a: sp.item.a, i: sp.item.i || '', d: sp.item.d || 0, p: sp.item.d ? Math.min(sp.item.d, pos) : pos, playing: !!sp.playing,
+        shuf: !!sp.shuf, rep: sp.rep || 'off', vol: sp.can && sp.can.vol ? sp.vol : null, dev: sp.dev || '',
+        can: { next: sp.can.next !== false, prev: sp.can.prev !== false, seek: sp.can.seek !== false, shuf: sp.can.shuf !== false, rep: sp.can.rep !== false, vol: !!sp.can.vol, rep1: true } };
+    }
+    if (c && P.opt && Date.now() - P.opt.at < 3500 && P.opt.key === c.t + '|' + c.a) {   // net zelf veranderd: dat tonen tot de app het bevestigt
+      const o = P.opt;
+      if ('playing' in o) c.playing = o.playing;
+      if ('shuf' in o) c.shuf = o.shuf;
+      if ('rep' in o) c.rep = o.rep;
+      if ('vol' in o) c.vol = o.vol;
+      if ('p' in o) c.p = o.p + (c.playing ? Date.now() - o.at : 0);
+    }
+    return c;
+  }
+  // Spotify via de koppeling: wat er speelt (alleen zolang er een speler in beeld is)
+  async function spPoll() {
+    if (!spOk() || P.spBusy) return;
+    P.spBusy = true;
+    try { const r = await call({ action: 'player' }); P.sp = r; P.spAt = Date.now(); }
+    catch { /* volgende keer */ }
+    finally { P.spBusy = false; }
+  }
+  function ensurePoll() {
+    if (P.poll) return;
+    spPoll();
+    P.poll = setInterval(() => {
+      if (!document.querySelector('.ply')) { clearInterval(P.poll); P.poll = 0; return; }
+      if (document.hidden) return;
+      const d = desk();
+      if (spOk() && (!d || d.app === 'spotify')) spPoll();   // met de desktopapp alleen voor wat die niet kan (volume)
+    }, 5000);
+  }
+
+  async function run(op, v) {
+    const c = cur(); if (!c) { X.toast(errText('noapp')); return; }
+    const key = c.t + '|' + c.a, o = { key, at: Date.now() };
+    if (op === 'toggle') o.playing = !c.playing;
+    if (op === 'shuffle') o.shuf = !!v;
+    if (op === 'repeat') o.rep = v;
+    if (op === 'volume') o.vol = v;
+    if (op === 'seek') o.p = v;
+    P.opt = o; paintAll();
+    const d = D(), dm = desk(), k = dm && dm.ctl;
+    const deskCan = c.src === 'desk' && d && d.cmd && (op === 'toggle' || (k && k.can && k.can[KEY_OPS[op]]));
+    let r = null;
+    if (deskCan) { try { r = await d.cmd({ op, v }); } catch { r = null; } }
+    if ((!r || !r.ok) && c.app === 'spotify' && spOk()) {
+      const sop = op === 'toggle' ? (c.playing ? 'pause' : 'play') : op;
+      try { r = await call({ action: 'ctl', op: sop, v }); } catch (e) { r = { ok: false, err: 'net' }; }
+      setTimeout(spPoll, 700);
+    } else if (!r && !deskCan) r = { ok: false, err: c.app === 'spotify' ? (spLinked() ? 'relink' : 'nolink') : 'off' };
+    if (!r || !r.ok) { P.opt = null; X.toast(errText(r && r.err)); }
+    paintAll();
+  }
+
+  /* ---------- de knoppen (mini-speler, volledig scherm) ---------- */
+  const BARS = new Set();
+  function paintAll() { for (const b of BARS) { if (!b.el.isConnected) { if (b.seen) BARS.delete(b); continue; } b.seen = true; b.paint(); } }
+  setInterval(() => { if (BARS.size && !document.hidden) paintAll(); }, 500);
+  // opt.head = hoes + titel erbij (mini-speler); opt.onQueue = knop "Wachtrij" (volledig scherm)
+  function bar(opt) {
+    opt = opt || {};
+    const btn = (cls, title, html, fn) => h('button', { class: 'ply-b ' + cls, type: 'button', title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
+    const shuf = btn('ply-shuf', 'Shuffle', IC.shuf, () => { const c = cur(); if (c) run('shuffle', !c.shuf); });
+    const prev = btn('ply-prev', 'Vorige', IC.prev, () => run('prev'));
+    const pp = btn('ply-pp', 'Afspelen', IC.play, () => run('toggle'));
+    const next = btn('ply-next', 'Volgende', IC.next, () => run('next'));
+    const rep = btn('ply-rep', 'Herhalen', IC.rep, () => { const c = cur(); if (!c) return; const order = c.can.rep1 ? ['off', 'list', 'track'] : ['off', 'list']; run('repeat', order[(order.indexOf(c.rep) + 1) % order.length]); });
+    const volIn = h('input', { class: 'ply-vol-in', type: 'range', min: '0', max: '100', step: '1', 'aria-label': 'Volume' });
+    let volT = 0;
+    volIn.addEventListener('input', () => { clearTimeout(volT); const v = Math.round(Number(volIn.value)); P.opt = Object.assign(P.opt && P.opt.key ? P.opt : {}, { key: (cur() || {}).t + '|' + (cur() || {}).a, at: Date.now(), vol: v }); volT = setTimeout(() => run('volume', v), 250); });
+    volIn.addEventListener('click', (e) => e.stopPropagation());
+    const vol = h('label', { class: 'ply-vol', title: 'Volume' }, h('span', { html: IC.vol }), volIn);
+    const fill = h('i'), t1 = h('span', { text: '0:00' }), t2 = h('span', { text: '0:00' });
+    const track = h('div', { class: 'ply-track', role: 'slider', 'aria-label': 'Positie in het nummer', tabindex: '0' }, fill);
+    const prog = h('div', { class: 'ply-prog' }, t1, track, t2);
+    const seekAt = (e) => { const c = cur(); if (!c || !c.can.seek || !(c.d > 0)) return; const r = track.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); run('seek', Math.round(f * c.d)); };
+    track.addEventListener('click', (e) => { e.stopPropagation(); seekAt(e); });
+    track.addEventListener('keydown', (e) => { const c = cur(); if (!c || !c.can.seek) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); run('seek', Math.max(0, Math.min(c.d, c.p + (e.key === 'ArrowRight' ? 10000 : -10000)))); } });
+    const qBtn = opt.onQueue ? h('button', { class: 'mp-fsbtn ply-qbtn', type: 'button', onclick: (e) => { e.stopPropagation(); opt.onQueue(); } }) : null;
+    const listBtn = opt.lists ? h('button', { class: 'ghost sm ply-lists', type: 'button', html: IC.list + '<span>Afspeellijsten</span>', onclick: (e) => { e.stopPropagation(); opt.lists(); } }) : null;
+    const art = h('span', { class: 'ply-art' }), tt = h('b'), ta = h('small'), src = h('small', { class: 'ply-src' });
+    const head = opt.head ? h('div', { class: 'ply-head' }, art, h('div', { class: 'ply-tt' }, tt, ta, src)) : null;
+    const none = h('p', { class: 'hint ply-none' });
+    const el = h('div', { class: 'ply' + (opt.head ? ' mini' : '') + (opt.fs ? ' fs' : '') },
+      head, prog, h('div', { class: 'ply-row' }, shuf, prev, pp, next, rep), h('div', { class: 'ply-row2' }, vol, qBtn, listBtn), none);
+    let lastArt = null;
+    function paint() {
+      const c = cur();
+      el.classList.toggle('off', !c);
+      if (!c) {
+        none.textContent = desk() === null && !D() && !spOk() ? (spLinked() ? 'Koppel Spotify opnieuw om je muziek hier te bedienen.' : 'Open Infinitum in de desktopapp of koppel Spotify om je muziek hier te bedienen.') : 'Er speelt nu niets in Spotify of Apple Music.';
+        return;
+      }
+      if (head) {
+        const ai = IMG_OK.test(c.i) ? c.i : '';
+        if (ai !== lastArt) { lastArt = ai; art.replaceChildren(ai ? h('img', { src: ai, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { text: '♪' })); }
+        tt.textContent = c.t; tt.title = c.t; ta.textContent = c.a;
+        src.textContent = (c.app === 'spotify' ? 'Spotify' : 'Apple Music') + (c.src === 'sp' ? (c.dev ? ' · ' + c.dev : ' · via je koppeling') : '');
+      }
+      pp.innerHTML = c.playing ? IC.pause : IC.play; pp.title = c.playing ? 'Pauzeren' : 'Afspelen'; pp.setAttribute('aria-label', pp.title);
+      next.disabled = !c.can.next; prev.disabled = !c.can.prev;
+      shuf.hidden = !c.can.shuf; shuf.classList.toggle('on', !!c.shuf); shuf.setAttribute('aria-pressed', String(!!c.shuf)); shuf.title = c.shuf ? 'Shuffle uit' : 'Shuffle aan';
+      rep.hidden = !c.can.rep; rep.classList.toggle('on', c.rep !== 'off'); rep.classList.toggle('one', c.rep === 'track');
+      rep.title = c.rep === 'track' ? 'Herhaalt dit nummer (klik: uit)' : c.rep === 'list' ? 'Herhaalt alles (klik: ' + (c.can.rep1 ? 'dit nummer' : 'uit') + ')' : 'Herhalen aan';
+      vol.hidden = !c.can.vol || c.vol == null;
+      if (!vol.hidden && document.activeElement !== volIn) volIn.value = String(c.vol);
+      prog.hidden = !(c.d > 0);
+      if (c.d > 0) { fill.style.width = (Math.min(1, c.p / c.d) * 100).toFixed(2) + '%'; t1.textContent = clock(c.p); t2.textContent = clock(c.d); }
+      track.classList.toggle('noseek', !c.can.seek);
+      if (qBtn) qBtn.innerHTML = opt.queueOn && opt.queueOn() ? IC.lyr + '<span>Songtekst</span>' : IC.q + '<span>Wachtrij</span>';
+    }
+    const b = { el, paint, seen: false };
+    BARS.add(b); paint(); ensurePoll();
+    el.mpPaint = paint;
+    return el;
+  }
+  // mini-speler voor het menu van het muzieknootje (null als er niets te bedienen is)
+  function mini(onLists) {
+    if (!desk() && !spOk()) return null;
+    return bar({ head: true, lists: onLists });
+  }
+
+  /* ---------- wachtrij ---------- */
+  function queueEl() {
+    const list = h('div', { class: 'ply-qlist' }), head = h('p', { class: 'mp-kind ply-qh', text: 'Wachtrij' });
+    const el = h('div', { class: 'ply-queue' }, head, list);
+    let key = '', at = 0, busy = false, seen = false, n = 0;
+    const row = (x, i) => h('div', { class: 'ply-qrow' }, h('span', { class: 'ply-qn', text: String(i + 1) }),
+      x.i && IMG_OK.test(x.i) ? h('img', { class: 'ply-qart', src: x.i, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' }) : h('span', { class: 'ply-qart none', text: '♪' }),
+      h('span', { class: 'ply-qt' }, h('b', { text: x.t }), h('small', { text: x.a })), h('span', { class: 'ply-qd', text: x.d ? clock(x.d) : '' }));
+    const msg = (t) => list.replaceChildren(h('p', { class: 'mp-lyr-note', text: t }));
+    async function load() {
+      const c = cur();
+      if (!c) { msg('Er speelt nu niets.'); return; }
+      busy = true;
+      try {
+        if (c.app === 'spotify') {
+          if (!spOk()) { msg(spLinked() ? 'Koppel Spotify opnieuw (Instellingen → Muziekstatus) om je wachtrij hier te zien.' : 'Koppel Spotify (Instellingen → Muziekstatus) om je wachtrij hier te zien.'); return; }
+          const r = await call({ action: 'queue' });
+          if (!r.ok) { msg(errText(r.err)); return; }
+          head.textContent = 'Wachtrij';
+          if (!r.items.length) { msg('Je wachtrij is leeg.'); return; }
+          list.replaceChildren(...r.items.map(row));
+        } else if (mac()) {
+          const r = await D().lib({ what: 'upnext' });
+          if (!r || !r.ok) { msg(errText(r && r.err)); return; }
+          head.textContent = 'Hierna in ' + (r.list || 'de afspeellijst') + (r.shuffle ? ' (shuffle staat aan: de volgorde kan anders zijn)' : '');
+          if (!r.items.length) { msg('Dit is het laatste nummer van de afspeellijst.'); return; }
+          list.replaceChildren(...r.items.map(row));
+        } else msg('Apple Music op Windows geeft de wachtrij niet door. Op een Mac kan het wel.');
+      } catch (e) { msg('De wachtrij ophalen lukte niet.'); }
+      finally { busy = false; at = Date.now(); }
+    }
+    const iv = setInterval(() => {
+      if (!el.isConnected) { if (seen || ++n > 40) clearInterval(iv); return; }
+      seen = true;
+      if (!el.offsetParent || busy || document.hidden) return;
+      const c = cur(), k = c ? c.t + '|' + c.a : '';
+      if (k !== key || Date.now() - at > 15000) { key = k; load(); }
+    }, 1000);
+    el.mpLoad = () => { key = ''; at = 0; };
+    return el;
+  }
+
+  /* ---------- afspeellijsten (je eigen muziekprofiel) ---------- */
+  function relink() {
+    const s = spi();
+    if (!s.clientId) { X.toast('Koppel Spotify in Instellingen → Muziekstatus.'); return; }
+    call({ action: 'start', clientId: s.clientId, redirect: location.origin + '/spotify.html' }).then((j) => {
+      if (j && j.url) { window.open(j.url, '_blank', 'noopener'); X.toast('Log in bij Spotify en klik op Akkoord. Kom daarna hier terug.'); }
+    }, (e) => X.toast((e && e.message) || 'Dat lukte niet.'));
+    const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); X.spRefresh?.().then(() => { LIB.sp = null; repaintLib(); }); };
+    document.addEventListener('visibilitychange', back);
+  }
+  let libEl = null;
+  function repaintLib() { if (libEl && libEl.isConnected) libEl.replaceWith(libSec()); }
+  const plCard = (p, onclick, href) => {
+    const img = p.img && IMG_OK.test(p.img) ? h('img', { src: p.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'ply-plnone', html: p.liked ? IC.heart : IC.list });
+    const inner = [h('span', { class: 'ply-plimg' + (p.liked ? ' liked' : '') }, img), h('b', { text: p.name }), h('small', { text: p.n ? p.n + (p.n === 1 ? ' nummer' : ' nummers') : '' })];
+    return href ? h('a', { class: 'ply-pl', href, target: '_blank', rel: 'noopener', title: 'Openen in Spotify' }, ...inner) : h('button', { class: 'ply-pl', type: 'button', onclick }, ...inner);
+  };
+  async function loadSp(more) {
+    if (LIB.busy) return; LIB.busy = true; LIB.err = '';
+    try {
+      const off = more && LIB.sp ? LIB.sp.items.length : 0;
+      const r = await call({ action: 'playlists', offset: off });
+      if (!r.ok) LIB.err = errText(r.err);
+      else LIB.sp = off && LIB.sp ? Object.assign(LIB.sp, { items: LIB.sp.items.concat(r.items), total: r.total }) : r;
+    } catch (e) { LIB.err = (e && e.message) || 'Dat lukte niet.'; }
+    finally { LIB.busy = false; repaintLib(); }
+  }
+  async function loadAm() {
+    if (LIB.busy) return; LIB.busy = true; LIB.err = '';
+    try { const r = await D().lib({ what: 'playlists' }); if (!r || !r.ok) LIB.err = errText(r && r.err); else LIB.am = r; }
+    catch { LIB.err = 'Dat lukte niet.'; }
+    finally { LIB.busy = false; repaintLib(); }
+  }
+  async function openList(kind, pl, more) {
+    const o = more && LIB.open ? LIB.open : { kind, pl, items: [], total: 0, err: '' };
+    LIB.open = o; if (!more) repaintLib();
+    try {
+      const off = o.items.length;
+      const r = kind === 'sp' ? await call({ action: 'tracks', id: pl.id, offset: off }) : await D().lib({ what: 'tracks', id: pl.id, offset: off });
+      if (!r || !r.ok) o.err = errText(r && r.err);
+      else { o.items = o.items.concat(r.items); o.total = r.total; }
+    } catch (e) { o.err = (e && e.message) || 'Dat lukte niet.'; }
+    o.loaded = true;
+    if (LIB.open === o) repaintLib();
+  }
+  async function playList(kind, pl, opt) {
+    opt = opt || {};
+    try {
+      const r = kind === 'sp' ? await call({ action: 'play', id: pl.id, uri: opt.uri || '', shuffle: opt.shuffle })
+        : await D().lib({ what: 'play', id: pl.id, index: opt.index || 0, shuffle: opt.shuffle });
+      if (!r || !r.ok) {
+        if (kind === 'sp' && r && r.err === 'premium' && pl.id !== 'liked') { window.open('https://open.spotify.com/playlist/' + pl.id, '_blank', 'noopener'); X.toast('Zonder Premium kan Infinitum niet starten: de afspeellijst opent in Spotify.'); return; }
+        X.toast(errText(r && r.err)); return;
+      }
+      X.toast(opt.uri || opt.index ? 'Speelt af.' : 'Afspeellijst speelt af.');
+      setTimeout(spPoll, 900);
+    } catch (e) { X.toast((e && e.message) || 'Dat lukte niet.'); }
+  }
+  async function addQueue(uri) {
+    try { const r = await call({ action: 'queue_add', uri }); X.toast(r.ok ? 'Toegevoegd aan je wachtrij.' : errText(r.err)); }
+    catch (e) { X.toast((e && e.message) || 'Dat lukte niet.'); }
+  }
+  function tracksView() {
+    const o = LIB.open, kind = o.kind, pl = o.pl;
+    const head = h('div', { class: 'ply-lhead' },
+      h('button', { class: 'ghost sm', type: 'button', html: IC.back + '<span>Terug</span>', onclick: () => { LIB.open = null; repaintLib(); } }),
+      h('b', { text: pl.name }),
+      h('div', { class: 'ply-lacts' },
+        h('button', { class: 'glow sm', type: 'button', html: IC.play.replace(/22/g, '16') + '<span>Afspelen</span>', onclick: () => playList(kind, pl, { shuffle: false }) }),
+        h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, { shuffle: true }) })));
+    if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
+    if (!o.loaded) return [head, h('p', { class: 'hint', text: 'Laden…' })];
+    if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
+    const rows = o.items.map((x, i) => h('li', { class: 'mp-row ply-trow' },
+      h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
+        onclick: () => playList(kind, pl, kind === 'sp' ? { uri: x.uri } : { index: x.i || i + 1 }), disabled: kind === 'sp' && !x.uri }),
+      x.i && kind === 'sp' && IMG_OK.test(x.i) ? h('img', { class: 'ply-qart', src: x.i, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-rk', text: String(i + 1) }),
+      h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
+      h('span', { class: 'mp-rn', text: x.d ? clock(x.d) : '' }),
+      kind === 'sp' && x.uri ? h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij toevoegen', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus, onclick: () => addQueue(x.uri) }) : null));
+    return [head, h('ol', { class: 'mp-list ply-tracks' }, rows),
+      o.items.length < o.total ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden (' + o.items.length + ' van ' + o.total + ')', onclick: () => openList(kind, pl, true) }) : null];
+  }
+  function spTab() {
+    const s = spi();
+    if (!s.linked) return [h('p', { class: 'hint', text: 'Koppel Spotify in Instellingen → Muziekstatus. Daarna zie je hier je afspeellijsten en kun je ze afspelen.' })];
+    if (!s.scope_ok) return [h('div', { class: 'ply-relink' },
+      h('p', { class: 'hint', text: 'Je Spotify-koppeling mag nog alleen zien wat je luistert. Koppel één keer opnieuw en geef Infinitum toestemming om je afspeellijsten te lezen en het afspelen te bedienen.' }),
+      h('button', { class: 'glow sm', type: 'button', text: 'Opnieuw koppelen', onclick: relink }))];
+    if (!LIB.sp && !LIB.err) { loadSp(); return [h('p', { class: 'hint', text: 'Laden…' })]; }
+    const share = h('input', { type: 'checkbox', checked: !!s.share });
+    share.addEventListener('change', async () => {
+      try { const r = await call({ action: 'share', on: share.checked }); if (r.ok) { s.share = r.share; X.toast(r.share ? 'Je openbare afspeellijsten staan nu op je muziekprofiel.' : 'Je afspeellijsten staan niet meer op je muziekprofiel.'); } else { share.checked = !share.checked; X.toast(errText(r.err)); } }
+      catch (e) { share.checked = !share.checked; X.toast((e && e.message) || 'Dat lukte niet.'); }
+    });
+    const out = [h('label', { class: 'ply-share' }, share, h('span', { text: 'Mijn openbare afspeellijsten op mijn muziekprofiel laten zien (wie je muziekprofiel mag zien, ziet ze dan ook)' }))];
+    if (LIB.err) out.push(h('p', { class: 'map-err', text: LIB.err }));
+    if (LIB.sp) {
+      const cards = [];
+      if (LIB.sp.liked != null) cards.push(plCard({ id: 'liked', name: 'Gelikete nummers', n: LIB.sp.liked, liked: true }, () => openList('sp', { id: 'liked', name: 'Gelikete nummers' })));
+      for (const p of LIB.sp.items) cards.push(plCard(p, () => openList('sp', p)));
+      out.push(cards.length ? h('div', { class: 'ply-pls' }, cards) : h('p', { class: 'hint', text: 'Je hebt nog geen afspeellijsten op Spotify.' }));
+      if (LIB.sp.items.length < LIB.sp.total) out.push(h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden', onclick: () => loadSp(true) }));
+    }
+    return out;
+  }
+  function amTab() {
+    if (!mac()) return [h('p', { class: 'hint', text: ERR.win })];
+    if (!LIB.am && !LIB.err) { loadAm(); return [h('p', { class: 'hint', text: 'Laden…' })]; }
+    const out = [];
+    if (LIB.err) out.push(h('p', { class: 'map-err', text: LIB.err }), h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw proberen', onclick: () => { LIB.err = ''; LIB.am = null; repaintLib(); } }));
+    if (LIB.am) out.push(LIB.am.items.length ? h('div', { class: 'ply-pls' }, LIB.am.items.map((p) => plCard(p, () => openList('am', p)))) : h('p', { class: 'hint', text: 'Je hebt nog geen afspeellijsten in de Muziek-app.' }));
+    return out;
+  }
+  function libSec() {
+    const tabs = [];
+    if (spLinked() || !mac()) tabs.push(['sp', 'Spotify']);
+    if (mac()) tabs.push(['am', 'Apple Music']);
+    if (!tabs.some((t) => t[0] === LIB.tab)) LIB.tab = tabs[0][0];
+    const tabEl = tabs.length > 1 ? h('div', { class: 'mp-tabs ply-tabs', role: 'tablist', 'aria-label': 'Muziekapp' }, tabs.map(([id, t]) => h('button', { class: 'mp-tab' + (LIB.tab === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(LIB.tab === id), text: t,
+      onclick: () => { if (LIB.tab !== id) { LIB.tab = id; LIB.open = null; LIB.err = ''; repaintLib(); } } }))) : null;
+    const body = LIB.open ? tracksView() : LIB.tab === 'am' ? amTab() : spTab();
+    libEl = h('section', { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), tabEl, ...body,
+      !mac() && LIB.tab === 'sp' && !LIB.open ? h('p', { class: 'hint ply-foot', text: 'Afspelen gaat in de Spotify-app op je pc of telefoon (Spotify Premium nodig). Apple Music-afspeellijsten kunnen alleen in de desktopapp op een Mac.' }) : null);
+    return libEl;
+  }
+  // de gedeelde afspeellijsten van een ander (alleen openbare; klikken opent ze in Spotify)
+  function sharedSec(list, name) {
+    if (!Array.isArray(list) || !list.length) return null;
+    return h('section', { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Spotify-afspeellijsten van ' + name }),
+      h('div', { class: 'ply-pls' }, list.filter((p) => p && /^[A-Za-z0-9]{22}$/.test(p.id || '')).map((p) => plCard(p, null, 'https://open.spotify.com/playlist/' + p.id))));
+  }
+
+  return { bar, mini, queueEl, libSec, sharedSec, cur, run, available: () => !!(desk() || spOk()) };
+}

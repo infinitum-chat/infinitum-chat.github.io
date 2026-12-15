@@ -128,11 +128,11 @@ export function createMusicProfile(X) {
     const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-fs', type: 'button' });
     const lypBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-lypbtn', type: 'button', title: "Songtekst in een klein venstertje op de pagina dat je kunt verslepen (blijft staan op andere pagina's)", html: LYP_IC + '<span>Los venster</span>', onclick: () => { if (isFs()) fsOff(); lypOpen(uid); } });   // pb241
     const pipBtn = !opt.pip && pipOk() ? h('button', { class: 'mp-fsbtn mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => { if (isFs()) fsOff(); openPip(uid); } }) : null;   // pb227: naast Volledig scherm
-    const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
+    const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!isFs()) box.classList.remove('q'); /* pb249: wachtrij alleen op volledig scherm */ if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
     const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
     function fsOff() {
       if (doc().fullscreenElement === box) doc().exitFullscreen().catch(() => {});
-      box.classList.remove('fs'); doc().removeEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.();
+      box.classList.remove('fs', 'q'); doc().removeEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.();
     }
     function fsOn() {
       const pseudo = () => { box.classList.add('fs'); doc().addEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.(); };
@@ -166,12 +166,19 @@ export function createMusicProfile(X) {
     const progIv = setInterval(() => {
       if (!box.isConnected) { if (progSeen || ++progN > 40) clearInterval(progIv); return; }
       progSeen = true;
-      if (isFs()) paintProg();
+      if (isFs()) paintProg(); else if (box.classList.contains('q')) box.classList.remove('q');   // pb249: volledig scherm op een andere manier gesloten: weer de songtekst
     }, 250);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitTitle()).observe(track);
     const kind = h('p', { class: 'mp-kind' });
     const body = h('div', { class: 'mp-lyr-body' });
-    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body);
+    // pb249: je eigen songtekst op volledig scherm: knoppen voor je muziekapp, en de wachtrij in plaats van de songtekst
+    const ply = !opt.pip && uid === S.me?.uid && X.player ? X.player() : null;
+    let qEl = null, plyBar = null;
+    if (ply) plyBar = ply.bar({ fs: true, queueOn: () => box.classList.contains('q'), onQueue: () => {
+      if (!qEl) { qEl = ply.queueEl(); box.insertBefore(qEl, plyBar); }
+      box.classList.toggle('q'); qEl.mpLoad(); plyBar.mpPaint();
+    } });
+    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body, plyBar);
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
@@ -710,6 +717,7 @@ export function createMusicProfile(X) {
       h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
     const ys = ytSec(d); if (ys) out.push(ys);   // pb238
     const ps = plSec(d); if (ps) out.push(ps);   // pb239
+    { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d.sp_playlists, nameOf(MP.uid))) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     out.push(h('section', { class: 'mp-sec', 'data-nav': 'recent' }, h('h4', { text: 'Recent geluisterd' }),
       d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, d.recent.map((r) => pvRow(h('li', { class: 'mp-row' },
@@ -735,7 +743,7 @@ export function createMusicProfile(X) {
   /* ---------- pb229: kopjes om snel naartoe te springen ----------
      Breed scherm: een zijbalk met alle kopjes. Smaller (telefoon): een hamburgermenu rechtsboven. Klikken = de pagina schuift naar dat stuk;
      het kopje van het stuk waar je nu bent licht op. "Nu & songtekst" alleen als die niet al naast de statistieken staat. */
-  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['artists', 'Artiesten'], ['genres', 'Genres'], ['tracks', 'Nummers'], ['youtube', 'YouTube'], ['playlist', 'Afspeellijst'], ['clock', 'Luisterklok'], ['recent', 'Recent']];
+  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['artists', 'Artiesten'], ['genres', 'Genres'], ['tracks', 'Nummers'], ['youtube', 'YouTube'], ['playlist', 'Afspeellijst'], ['mylists', 'Spotify / Apple Music'], ['clock', 'Luisterklok'], ['recent', 'Recent']];
   const NAV_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: nu en statistieken naast elkaar
   let navPop = null, navBtn = null, spyRaf = 0;
@@ -786,6 +794,7 @@ export function createMusicProfile(X) {
     statsEl.classList.toggle('busy', MP.loading && !!MP.data);
     statsEl.replaceChildren(...statsBody());
     paintNav();
+    if (MP.go && navTarget(MP.go)) { const g = MP.go; MP.go = ''; requestAnimationFrame(() => goTo(g)); }   // pb249
   }
   function watchNow() {
     clearInterval(MP.timer);
@@ -799,10 +808,11 @@ export function createMusicProfile(X) {
       if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; setIdle(); if (MP.data && (ytIdOf(a) || statsEl.querySelector('.mp-ynow'))) paint(); else paintNav(); }   // pb238: ook "Kijkt nu" bij YouTube
     }, 2000);
   }
-  function open(uid, back) {
+  function open(uid, back, go) {
     if (!uid) return;
     if (MP.uid !== uid) Object.assign(MP, { uid, data: null, err: '', more: {}, plEdit: false });
     MP.back = back || null;
+    MP.go = go || '';   // pb249: meteen naar een onderdeel (bijv. 'mylists' vanuit het muziekmenu)
     tabsEl = h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Periode' }, PERIODS.map(([id, t]) =>
       h('button', { class: 'mp-tab', type: 'button', role: 'tab', 'data-p': id, text: t, onclick: () => { if (MP.period !== id) { MP.period = id; MP.data = null; load(); } } })));
     statsEl = h('div', { class: 'mp-stats' });

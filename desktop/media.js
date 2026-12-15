@@ -37,11 +37,32 @@ const PS_SCRIPT = [
   '  function Await($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $null = $t.Wait(3000); if ($t.IsCompleted) { $t.Result } else { $null } }',
   '  $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])',
   '  if ($null -eq $mgr) { throw "geen sessiebeheer" }',
+  "  try { $null = [Windows.Media.MediaPlaybackAutoRepeatMode, Windows.Media, ContentType = WindowsRuntime] } catch { }",
   '} catch {',
   '  Write-Output (\'{"err":"init","msg":\' + (ConvertTo-Json -InputObject ([string]$_.Exception.Message) -Compress) + \'}\')',
   '  exit 2',
   '}',
   '$cache = @{}',
+  // 1.1.27: bediening vanuit Infinitum. De app stuurt per regel een opdracht (JSON) via stdin; we lezen die zonder te wachten (ReadLineAsync).
+  '$sr = New-Object System.IO.StreamReader([Console]::OpenStandardInput())',
+  '$rd = $sr.ReadLineAsync()',
+  'function Run-Cmd($line) {',
+  '  $c = $line | ConvertFrom-Json',
+  '  $s = @($mgr.GetSessions()) | Where-Object { [string]$_.SourceAppUserModelId -eq [string]$c.id } | Select-Object -First 1',
+  '  if ($null -eq $s) { return }',
+  '  $ok = $false',
+  '  switch ([string]$c.op) {',
+  "    'play' { $ok = Await ($s.TryPlayAsync()) ([bool]) }",
+  "    'pause' { $ok = Await ($s.TryPauseAsync()) ([bool]) }",
+  "    'toggle' { $ok = Await ($s.TryTogglePlayPauseAsync()) ([bool]) }",
+  "    'next' { $ok = Await ($s.TrySkipNextAsync()) ([bool]) }",
+  "    'prev' { $ok = Await ($s.TrySkipPreviousAsync()) ([bool]) }",
+  "    'seek' { $ok = Await ($s.TryChangePlaybackPositionAsync([int64]$c.v * 10000)) ([bool]) }",
+  "    'shuffle' { $ok = Await ($s.TryChangeShuffleActiveAsync([bool]$c.v)) ([bool]) }",
+  "    'repeat' { $m = [Windows.Media.MediaPlaybackAutoRepeatMode]::None; if ([string]$c.v -eq 'track') { $m = [Windows.Media.MediaPlaybackAutoRepeatMode]::Track } elseif ([string]$c.v -eq 'list') { $m = [Windows.Media.MediaPlaybackAutoRepeatMode]::List }; $ok = Await ($s.TryChangeAutoRepeatModeAsync($m)) ([bool]) }",
+  '  }',
+  "  Write-Output ('{\"ack\":' + (ConvertTo-Json -InputObject ([string]$c.n) -Compress) + ',\"ok\":' + ([string][bool]$ok).ToLower() + '}')",
+  '}',
   'while ($true) {',
   '  $out = @()',
   '  $list = @()',
@@ -58,15 +79,32 @@ const PS_SCRIPT = [
   '      if ($title) { $cache[$id] = @($title, $artist, $album) } elseif ($cache.ContainsKey($id)) { $title = $cache[$id][0]; $artist = $cache[$id][1]; $album = $cache[$id][2] }',
   '      if (-not $title) { continue }',
   // 1.1.23: de afspeelstatus apart: lukt die even niet (Apple Music), dan gaat de sessie toch mee (status leeg) i.p.v. helemaal weg
-  "      $st = ''; try { $st = [string]$s.GetPlaybackInfo().PlaybackStatus } catch { }",
+  "      $st = ''; $shuf = $null; $rep = ''; $can = ''",
+  '      try { $pi = $s.GetPlaybackInfo(); $st = [string]$pi.PlaybackStatus',
+  // 1.1.27: shuffle, herhalen en welke knoppen de app toestaat (volgende, vorige, spoelen, shuffle, herhalen)
+  '        try { if ($null -ne $pi.IsShuffleActive) { $shuf = [bool]$pi.IsShuffleActive } } catch { }',
+  '        try { if ($null -ne $pi.AutoRepeatMode) { $rep = [string]$pi.AutoRepeatMode } } catch { }',
+  '        try { $k = $pi.Controls; $can = \'\' + [int]$k.IsNextEnabled + [int]$k.IsPreviousEnabled + [int]$k.IsPlaybackPositionEnabled + [int]$k.IsShuffleEnabled + [int]$k.IsRepeatEnabled } catch { }',
+  '      } catch { }',
   '      $pos = 0; $dur = 0; $age = 0; $tl = $null',
   '      try { $tl = $s.GetTimelineProperties(); $pos = [int64]$tl.Position.TotalMilliseconds; $dur = [int64]($tl.EndTime - $tl.StartTime).TotalMilliseconds } catch { }',
   '      if ($null -ne $tl) { try { $age = [int64]([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalMilliseconds } catch { } }',
-  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; album = $album; status = $st; pos = $pos; dur = $dur; age = $age }',
+  '      $out += [pscustomobject]@{ app = $id; title = $title; artist = $artist; album = $album; status = $st; pos = $pos; dur = $dur; age = $age; shuf = $shuf; rep = $rep; can = $can }',
   '    } catch { }',
   '  }',
   "  Write-Output ('{\"sessions\":' + (ConvertTo-Json -InputObject @($out) -Compress) + '}')",
-  '  Start-Sleep -Milliseconds 1500',
+  // 1.1.27: in stapjes van 100 ms wachten, zodat een opdracht meteen wordt uitgevoerd (en daarna meteen de nieuwe stand)
+  '  for ($w = 0; $w -lt 15; $w++) {',
+  '    if ($rd.IsCompleted) {',
+  '      $line = $null; try { $line = $rd.Result } catch { }',
+  '      if ($null -eq $line) { exit 0 }',
+  '      try { Run-Cmd $line } catch { }',
+  '      $rd = $sr.ReadLineAsync()',
+  '      Start-Sleep -Milliseconds 250',
+  '      break',
+  '    }',
+  '    Start-Sleep -Milliseconds 100',
+  '  }',
   '}',
   ''
 ].join('\r\n');
@@ -76,12 +114,12 @@ const MAC_APPS = [
   { name: 'Spotify', app: 'spotify', script: [
     'tell application "Spotify"', 'try',
     'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
-    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text)',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((duration of current track) as text) & tab & (shuffling as text) & tab & (repeating as text) & tab & (sound volume as text)',
     'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] },
   { name: 'Music', app: 'apple-music', script: [
     'tell application "Music"', 'try',
     'set xPlayState to (player state as text)', 'if xPlayState is "stopped" then return ""',
-    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text)',
+    'return xPlayState & tab & (name of current track) & tab & (artist of current track) & tab & ((round ((player position) * 1000)) as text) & tab & ((round ((duration of current track) * 1000)) as text) & tab & (shuffle enabled as text) & tab & (song repeat as text) & tab & (sound volume as text)',
     'on error xErrMsg number xErrNum', 'return "ERR" & tab & (xErrNum as text)', 'end try', 'end tell'] }
 ];
 
@@ -139,7 +177,10 @@ function parseWinLine(line, mem, now) {
     // behalve als de positie zelf al meeloopt (Apple Music) of de tijd onzin is (ouder dan het hele nummer)
     if (playing && !live && Number.isFinite(age) && age > 0 && age < 6 * 3600000 && !(dur > 0 && age > dur)) pos += age;
     if (dur > 0) pos = clamp(pos, 0, dur);
-    list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur, album });
+    const c = String(s.can || ''), rp = String(s.rep || '').toLowerCase();
+    const ctl = { id: String(s.app).slice(0, 200), shuf: s.shuf === true, rep: rp === 'track' ? 'track' : rp === 'list' ? 'list' : 'off',
+      can: { next: c[0] === '1', prev: c[1] === '1', seek: c[2] === '1', shuf: c[3] === '1' && typeof s.shuf === 'boolean', rep: c[4] === '1', vol: false, rep1: true } };   // 1.1.27
+    list.push({ app: kind, title, artist, playing, pos: Math.floor(pos), dur, album, ctl });
   }
   return { error: null, list };
 }
@@ -156,7 +197,14 @@ function parseMacOut(text, app) {
   const dur = Math.max(0, Math.floor(Number(f[4]) || 0));
   let pos = Math.max(0, Math.floor(Number(f[3]) || 0));
   if (dur > 0) pos = clamp(pos, 0, dur);
-  return { app, title, artist, playing, pos, dur };
+  const r = { app, title, artist, playing, pos, dur };
+  // 1.1.27: shuffle, herhalen en volume (op de Mac kan alles: volgende, vorige, spoelen, shuffle, herhalen en volume)
+  if (f.length >= 8) {
+    const rp = String(f[6]).trim().toLowerCase();
+    r.ctl = { shuf: String(f[5]).trim() === 'true', rep: rp === 'one' ? 'track' : (rp === 'all' || rp === 'true') ? 'list' : 'off',
+      vol: clamp(Math.round(Number(f[7]) || 0), 0, 100), can: { next: true, prev: true, seek: true, shuf: true, rep: true, vol: true, rep1: app === 'apple-music' } };
+  }
+  return r;
 }
 
 // meerdere spelers tegelijk: wie speelt wint (eerste in de lijst), anders de eerste die op pauze staat
@@ -245,6 +293,14 @@ async function lookupArt(title, artist, fetchImpl, album, country) {
   return failed ? null : '';
 }
 
+// 1.1.27: wat de site over de bediening te weten krijgt (het id van de Windows-sessie blijft in de app)
+function ctlOut(c) {
+  if (!c || typeof c !== 'object') return null;
+  const can = c.can || {}, o = { shuf: !!c.shuf, rep: ['off', 'list', 'track'].includes(c.rep) ? c.rep : 'off',
+    can: { next: !!can.next, prev: !!can.prev, seek: !!can.seek, shuf: !!can.shuf, rep: !!can.rep, vol: !!can.vol, rep1: can.rep1 !== false } };
+  if (can.vol) o.vol = clamp(Math.round(Number(c.vol) || 0), 0, 100);
+  return o;
+}
 // Alleen doorgeven bij een echte verandering (ander nummer, spelen/pauze, gesprongen in het nummer, ander nummer-lengte).
 // Zo gaat er niet elke seconde een bericht naar de site.
 function createEmitter(send, opts) {
@@ -256,12 +312,14 @@ function createEmitter(send, opts) {
     inited = true;
     const key = keyOf(s), t = now();
     const expected = last && last.key === key ? (last.playing ? last.pos + (t - last.ts) : last.pos) : 0;
-    const changed = !last || last.key !== key || last.playing !== s.playing || last.dur !== s.dur || Math.abs(s.pos - expected) > SEEK_MS;
+    const ctl = ctlOut(s.ctl), cs = ctl ? JSON.stringify(ctl) : '';
+    const changed = !last || last.key !== key || last.playing !== s.playing || last.dur !== s.dur || Math.abs(s.pos - expected) > SEEK_MS || last.cs !== cs;
     if (!changed) return;
     const noArt = s.app === 'youtube' || s.app === 'youtube-music';   // YouTube heeft zijn eigen hoes
     const cached = noArt ? '' : cache.get(s.title + '|' + s.artist);
-    last = { key, playing: s.playing, pos: s.pos, ts: t, dur: s.dur };
+    last = { key, playing: s.playing, pos: s.pos, ts: t, dur: s.dur, cs };
     const m = { app: s.app, title: s.title, artist: s.artist, playing: s.playing, pos: s.pos, dur: s.dur, ts: t, art: cached || s.art || '' };
+    if (ctl) m.ctl = ctl;   // 1.1.27: wat je vanuit Infinitum kunt bedienen
     if (s.url) m.url = s.url;
     if (s.next) { m.next = { title: s.next.title, artist: s.next.artist }; m.mixing = !!s.mixing; }   // 1.1.19: DJ-app
     send({ type: 'state', media: m });
@@ -349,7 +407,7 @@ function create(opts) {
     catch (e) { fail('init', 'Kon het uitleesscript niet klaarzetten.'); return; }
     const exe = (process.env.SystemRoot ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'powershell.exe');
     let p;
-    try { p = spawnF(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
+    try { p = spawnF(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', file], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); }   // 1.1.27: stdin voor de bediening
     catch (e) { fail('init', 'PowerShell kon niet gestart worden.'); return; }
     child = p; let buf = '', gotAny = false; const mem = new Map(); let lastSig = '';
     p.stdout.setEncoding('utf8');
@@ -359,6 +417,7 @@ function create(opts) {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line) continue;
+        if (line.startsWith('{"ack"')) { try { const j = JSON.parse(line), w = acks.get(j.ack); if (w) { acks.delete(j.ack); w(!!j.ok); } } catch { /* */ } continue; }   // 1.1.27
         const r = parseWinLine(line, mem, nowF());
         // 1.1.23: wat Windows meldt (alleen bij een verandering) in media-log.txt, zodat we kunnen zien wat Apple Music/Spotify doorgeven
         if (r.list) { let raw = []; try { raw = [].concat(JSON.parse(line).sessions || []).map((x) => (x && String(x.app).replace(/^.*[\\!]/, '').slice(0, 40) + ':' + (x.status || '-') + ':' + (x.title ? 't' : '-'))); } catch { /* */ }
@@ -389,12 +448,104 @@ function create(opts) {
       fs.appendFileSync(logFile, new Date().toISOString() + ' ' + line + '\n');
     } catch { /* geen log is geen ramp */ }
   }
+  /* ---------- 1.1.27: bediening vanuit Infinitum ----------
+     Altijd voor de app die nu als muziekstatus wordt getoond (Spotify of Apple Music, niet een DJ-app of YouTube).
+     Windows: via de mediabediening van Windows (het PowerShell-script). Mac: AppleScript naar Spotify of de Muziek-app. */
+  const acks = new Map(); let cmdN = 0;
+  const OPS = ['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'shuffle', 'repeat', 'volume'];
+  const MAC_CMD = {
+    spotify: { app: 'Spotify', play: 'play', pause: 'pause', toggle: 'playpause', next: 'next track', prev: 'previous track',
+      seek: (v) => 'set player position to ' + (v / 1000).toFixed(2), shuffle: (v) => 'set shuffling to ' + !!v, repeat: (v) => 'set repeating to ' + (v !== 'off'), volume: (v) => 'set sound volume to ' + v },
+    'apple-music': { app: 'Music', play: 'play', pause: 'pause', toggle: 'playpause', next: 'next track', prev: 'previous track',
+      seek: (v) => 'set player position to ' + (v / 1000).toFixed(2), shuffle: (v) => 'set shuffle enabled to ' + !!v, repeat: (v) => 'set song repeat to ' + (v === 'track' ? 'one' : v === 'list' ? 'all' : 'off'), volume: (v) => 'set sound volume to ' + v }
+  };
+  async function cmd(c) {
+    const op = c && OPS.includes(c.op) ? c.op : '';
+    if (!op || !on) return { ok: false, err: 'off' };
+    const cur = osBest;
+    if (!cur || (cur.app !== 'spotify' && cur.app !== 'apple-music')) return { ok: false, err: 'noapp' };
+    let v = c.v;
+    if (op === 'seek' || op === 'volume') { v = Math.floor(Number(v)); if (!Number.isFinite(v) || v < 0) return { ok: false, err: 'bad' }; if (op === 'volume') v = Math.min(100, v); else if (cur.dur > 0) v = Math.min(v, cur.dur); }
+    if (op === 'shuffle') v = !!v;
+    if (op === 'repeat') v = ['off', 'list', 'track'].includes(v) ? v : 'off';
+    if (platform === 'win32') {
+      if (!child || !child.stdin || !cur.ctl || !cur.ctl.id) return { ok: false, err: 'off' };
+      if (op === 'volume') return { ok: false, err: 'novol' };   // Windows kan het volume van één app niet via de mediabediening
+      const n = 'c' + (++cmdN);
+      const done = new Promise((res) => { acks.set(n, res); setTimeout(() => { if (acks.delete(n)) res(false); }, 5000); });
+      try { child.stdin.write(JSON.stringify({ op, v, id: cur.ctl.id, n }) + '\n'); } catch { acks.delete(n); return { ok: false, err: 'off' }; }
+      const ok = await done;
+      return { ok };
+    }
+    if (platform === 'darwin') {
+      const M = MAC_CMD[cur.app], s = typeof M[op] === 'function' ? M[op](v) : M[op];
+      const r = await runScript(['tell application "' + M.app + '"', s, 'end tell']);
+      setTimeout(() => { if (on) macTick(); }, 250);
+      return { ok: !r.err };
+    }
+    return { ok: false, err: 'unsupported' };
+  }
+  /* 1.1.27: Apple Music-afspeellijsten (alleen Mac: op Windows laat de Apple Music-app dat niet toe).
+     Alleen lezen en afspelen; namen worden nooit in een script gezet (alleen het persistent ID, gecontroleerd). */
+  const PID = /^[0-9A-F]{16}$/;
+  const US = String.fromCharCode(31);
+  const joinList = (name) => ['set AppleScript\'s text item delimiters to (ASCII character 31)', 'set ' + name + 'T to ' + name + ' as text', 'set AppleScript\'s text item delimiters to ""'];
+  async function lib(q) {
+    const what = q && typeof q === 'object' ? String(q.what || '') : '';
+    if (platform !== 'darwin') return { ok: false, err: 'win' };
+    if (!(await pgrep('Music'))) return { ok: false, err: 'closed' };
+    if (what === 'playlists') {
+      const r = await runScript(['tell application "Music"', 'set ps to (every user playlist whose special kind is none)', 'set out to ""',
+        'repeat with p in ps', 'set out to out & (persistent ID of p) & tab & (name of p) & tab & ((count of tracks of p) as text) & linefeed', 'end repeat', 'return out', 'end tell'], 20000);
+      if (r.err) return { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' };
+      const items = r.out.split('\n').map((l) => l.split('\t')).filter((f) => f.length >= 3 && PID.test(f[0].trim()))
+        .map((f) => ({ id: f[0].trim(), name: clean(f[1], 120), n: Math.max(0, Math.floor(Number(f[2]) || 0)) })).slice(0, 500);
+      return { ok: true, items };
+    }
+    if (what === 'tracks') {
+      const id = String(q.id || ''); if (!PID.test(id)) return { ok: false, err: 'bad' };
+      const off = Math.max(0, Math.min(100000, Math.floor(Number(q.offset) || 0)));
+      const r = await runScript(['tell application "Music"', 'set p to (first user playlist whose persistent ID is "' + id + '")', 'set n to count of tracks of p',
+        'if n is 0 or n ≤ ' + off + ' then return (n as text)', 'set b to n', 'if b > ' + (off + 200) + ' then set b to ' + (off + 200),
+        'set ids to persistent ID of tracks ' + (off + 1) + ' thru b of p', 'set nms to name of tracks ' + (off + 1) + ' thru b of p',
+        'set ars to artist of tracks ' + (off + 1) + ' thru b of p', 'set dus to duration of tracks ' + (off + 1) + ' thru b of p',
+        ...joinList('ids'), ...joinList('nms'), ...joinList('ars'), ...joinList('dus'),
+        'return (n as text) & linefeed & idsT & linefeed & nmsT & linefeed & arsT & linefeed & dusT', 'end tell'], 30000);
+      if (r.err) return { ok: false, err: 'osa' };
+      const L = r.out.replace(/\n$/, '').split('\n'), total = Math.max(0, Math.floor(Number(L[0]) || 0));
+      if (L.length < 5) return { ok: true, total, offset: off, items: [] };
+      const ids = L[1].split(US), nms = L[2].split(US), ars = L[3].split(US), dus = L[4].split(US);
+      const items = ids.map((x, i) => ({ id: x.trim(), i: off + i + 1, t: clean(nms[i], 120), a: clean(ars[i], 120), d: Math.max(0, Math.round((Number(String(dus[i]).replace(',', '.')) || 0) * 1000)) }))
+        .filter((x) => PID.test(x.id) && x.t);
+      return { ok: true, total, offset: off, items };
+    }
+    if (what === 'play') {
+      const id = String(q.id || ''); if (!PID.test(id)) return { ok: false, err: 'bad' };
+      const i = Math.max(0, Math.min(100000, Math.floor(Number(q.index) || 0)));
+      const sh = q.shuffle === true ? 'set shuffle enabled to true' : q.shuffle === false ? 'set shuffle enabled to false' : '';
+      const r = await runScript(['tell application "Music"', 'set p to (first user playlist whose persistent ID is "' + id + '")', ...(sh ? [sh] : []),
+        i > 0 ? 'play track ' + i + ' of p' : 'play p', 'end tell'], 10000);
+      setTimeout(() => { if (on) macTick(); }, 400);
+      return { ok: !r.err };
+    }
+    if (what === 'upnext') {   // wat er hierna komt in de afspeellijst die nu speelt (de echte wachtrij "Volgende" geeft de Muziek-app niet door)
+      const r = await runScript(['tell application "Music"', 'set p to current playlist', 'set i to index of current track', 'set n to count of tracks of p',
+        'set out to (name of p) & linefeed & (shuffle enabled as text) & linefeed', 'set b to n', 'if b > i + 25 then set b to i + 25',
+        'repeat with k from (i + 1) to b', 'set t to track k of p', 'set out to out & (name of t) & tab & (artist of t) & tab & ((round ((duration of t) * 1000)) as text) & linefeed', 'end repeat',
+        'return out', 'end tell'], 15000);
+      if (r.err) return { ok: false, err: 'osa' };
+      const L = r.out.split('\n');
+      return { ok: true, list: clean(L[0], 120), shuffle: String(L[1]).trim() === 'true',
+        items: L.slice(2).map((l) => l.split('\t')).filter((f) => f.length >= 3 && f[0]).map((f) => ({ t: clean(f[0], 120), a: clean(f[1], 120), d: Math.max(0, Math.floor(Number(f[2]) || 0)) })) };
+    }
+    return { ok: false, err: 'bad' };
+  }
   let macBusy = false;
   function pgrep(name) { return new Promise((res) => execF('/usr/bin/pgrep', ['-x', name], { timeout: 3000 }, (err) => res(!err))); }
-  function runScript(lines) {
+  function runScript(lines, ms) {
     return new Promise((res) => {
       const args = []; for (const l of lines) args.push('-e', l);
-      execF('/usr/bin/osascript', args, { timeout: 6000 }, (err, out, errOut) => res({ err, out: String(out || ''), errOut: String(errOut || '') }));
+      execF('/usr/bin/osascript', args, { timeout: ms || 6000 }, (err, out, errOut) => res({ err, out: String(out || ''), errOut: String(errOut || '') }));
     });
   }
   async function macTick() {
@@ -431,7 +582,7 @@ function create(opts) {
   }
 
   return {
-    supported, ingest,
+    supported, ingest, cmd, lib,
     djProbe: () => (dj ? dj.probe() : Promise.resolve({ ok: false })),
     djFeed: (s) => { djBest = s; refresh(); },   // voor tests
     start() {

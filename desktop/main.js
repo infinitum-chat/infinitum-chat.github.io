@@ -222,6 +222,9 @@ ipcMain.on('media-start', (e) => {
   mediaCtl.start();
 });
 ipcMain.on('media-stop', (e) => { if (mediaOk(e) && mediaCtl) mediaCtl.stop(); });
+// 1.1.27: je muziekapp bedienen vanuit Infinitum (play/pauze, volgende, spoelen, ...) en op de Mac je Apple Music-afspeellijsten
+ipcMain.handle('media-cmd', async (e, c) => { if (!mediaOk(e) || !mediaCtl || !c || typeof c !== 'object') return { ok: false, err: 'off' }; try { return await mediaCtl.cmd({ op: String(c.op || ''), v: c.v }); } catch { return { ok: false, err: 'fail' }; } });
+ipcMain.handle('media-lib', async (e, q) => { if (!mediaOk(e) || !mediaCtl || !q || typeof q !== 'object') return { ok: false, err: 'off' }; try { return await mediaCtl.lib({ what: String(q.what || ''), id: String(q.id || ''), offset: q.offset, index: q.index, shuffle: q.shuffle }); } catch { return { ok: false, err: 'fail' }; } });
 // 1.1.19: knop "DJ-apps controleren" in de instellingen: wat vindt de app in Serato en rekordbox? (alleen lezen)
 ipcMain.handle('media-dj-probe', async (e) => {
   if (!mediaOk(e)) return { ok: false };
