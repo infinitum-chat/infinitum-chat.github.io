@@ -395,7 +395,7 @@ export function createMusicProfile(X) {
   const YT_LINK = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
   const ytIdOf = (a) => { const m = a && typeof a.u === 'string' ? a.u.match(YT_LINK) : null; return m ? m[1] : ''; };
   const ytThumb = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
-  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0 };
+  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 };
   const YT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
   const YT_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>';
   function ytLook() {
@@ -406,10 +406,11 @@ export function createMusicProfile(X) {
       const t = on ? 'Video-preview sluiten' : 'Stukje van de video bekijken'; b.title = t; b.setAttribute('aria-label', t);
     });
   }
-  function ytClose() {
+  function ytClose(keep) {   // keep === true: er komt meteen een andere video (je status niet eerst wissen)
     clearInterval(YTP.timer); YTP.timer = 0;
     if (YTP.el) YTP.el.remove();
-    YTP.el = null; YTP.frame = null; YTP.id = ''; YTP.dur = 0; YTP.seeked = false; YTP.list = '';
+    if (YTP.told && keep !== true) X.ownVideo?.(null);   // pb240: je muziekstatus weer weg
+    Object.assign(YTP, { el: null, frame: null, id: '', dur: 0, seeked: false, list: '', t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
     ytLook();
   }
   const ytCmd = (func, args) => { try { YTP.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
@@ -421,6 +422,9 @@ export function createMusicProfile(X) {
     if (!YTP.frame || e.source !== YTP.frame.contentWindow) return;
     const info = ytInfo(e); if (!info) return;
     if (Number(info.duration) > 0) YTP.dur = Number(info.duration);
+    if (Number.isFinite(Number(info.currentTime))) { YTP.t = Number(info.currentTime); YTP.at = Date.now(); }   // pb240: voor je muziekstatus
+    if (info.playerState !== undefined) { const was = YTP.state; YTP.state = Number(info.playerState); if (was !== YTP.state && (YTP.state === 1 || YTP.state === 2)) ytTell(); }
+    if (info.videoData && typeof info.videoData === 'object') { const d = info.videoData; if (typeof d.video_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(d.video_id)) { if (YTP.vid && YTP.vid !== d.video_id) YTP.t = 0; YTP.vid = d.video_id; } if (typeof d.title === 'string' && d.title) YTP.vt = d.title; if (typeof d.author === 'string') YTP.va = d.author; }
     const vd = info.videoData;   // pb239: afspeellijst: de titel van de video die nu speelt
     if (vd && typeof vd.title === 'string' && vd.title && YTP.el) { const t = YTP.el.querySelector('.ytp-t b'), s2 = YTP.el.querySelector('.ytp-t small'); if (t && YTP.list) { t.textContent = vd.title; if (s2 && typeof vd.author === 'string') s2.textContent = vd.author.replace(/ - Topic$/, ''); } }
     if (!YTP.seeked && YTP.dur > 20) { YTP.seeked = true; ytCmd('seekTo', [ytStart(YTP.dur), true]); ytCmd('playVideo'); }
@@ -430,7 +434,7 @@ export function createMusicProfile(X) {
   function ytOpen(v, durMs, opt) {
     opt = opt || {};
     if (YTP.id === v.id && !opt.again) { ytClose(); return; }
-    ytClose(); X.pvStop?.(); liveMute();
+    ytClose(true); X.pvStop?.(); liveMute();
     const known = !opt.full && Number(durMs) > 20000 ? Math.round(durMs / 1000) : 0;
     const src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (known ? '&start=' + ytStart(known) : '') + (opt.list ? '&list=' + encodeURIComponent(opt.list) : '');
     const frame = h('iframe', { class: 'ytp-frame', src, title: v.title || 'YouTube-video', allow: 'autoplay; encrypted-media; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
@@ -441,11 +445,61 @@ export function createMusicProfile(X) {
         h('a', { class: 'ytp-yt', href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener', text: 'YouTube', title: 'Open op YouTube' }),
         h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
       h('div', { class: 'ytp-v' }, frame));
-    (root?.closest('dialog') || document.body).append(el);   // in het (modale) venster zelf, anders valt het erachter
-    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '' });
+    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
+    ytPlace(el); ytDrag(el);
+    ytHome();
     ytLook();
-    // muziekprofiel dicht: video ook dicht
-    YTP.timer = setInterval(() => { if (!root || !root.isConnected || !root.getClientRects().length) ytClose(); }, 700);
+    // pb240: het venstertje blijft staan op andere pagina's van Infinitum (ook als het muziekprofiel dicht gaat); alleen het kruisje sluit hem
+    YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); }, 1000);
+  }
+  /* pb240: waar hoort het venstertje? Bovenop: in het open (modale) venster of in volledig scherm, anders gewoon op de pagina.
+     Verplaatsen zonder dat de video opnieuw begint (moveBefore, Chrome/Edge); kan dat niet, dan verder op dezelfde plek in de video. */
+  function ytHome() {
+    const el = YTP.el; if (!el) return;
+    const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => { try { return d.matches(':modal'); } catch { return false; } }).pop();
+    const fs = document.fullscreenElement && document.fullscreenElement !== document.body && !el.contains(document.fullscreenElement) ? document.fullscreenElement : null;
+    const target = fs || modal || document.body;
+    if (el.parentNode === target) return;
+    if (typeof target.moveBefore === 'function' && el.isConnected) { try { target.moveBefore(el, null); return; } catch {} }
+    const t = YTP.t > 0 ? Math.floor(YTP.t + (YTP.state === 1 ? (Date.now() - YTP.at) / 1000 : 0)) : 0;
+    target.append(el);
+    if (t > 0 && YTP.frame) { YTP.seeked = true; YTP.frame.src = YTP.base + '&start=' + t; }
+  }
+  // pb240: wat er speelt doorgeven als je muziekstatus (telt ook mee in je statistieken; zie lastfm.js ownVideo)
+  function ytTell() {
+    if (!YTP.el || !X.ownVideo || !(YTP.state === 1 || YTP.state === 2 || YTP.state === 3)) return;
+    const playing = YTP.state !== 2, t = YTP.t > 0 ? YTP.t + (YTP.state === 1 ? (Date.now() - YTP.at) / 1000 : 0) : 0;
+    const same = !YTP.vid || YTP.vid === YTP.id;
+    X.ownVideo({ id: YTP.vid || YTP.id, title: YTP.vt || (same ? YTP.v?.title : '') || 'YouTube-video', artist: (YTP.va || (same ? YTP.v?.artist : '') || 'YouTube'),
+      d: YTP.dur > 0 ? YTP.dur * 1000 : 0, p: t * 1000, pl: playing });
+    YTP.told = true;
+  }
+  // pb240: slepen aan de kop; de plek wordt onthouden
+  const YTP_POS = 'inf-ytp-pos';
+  function ytClamp(el, x, y) { const r = el.getBoundingClientRect(); return [Math.max(6, Math.min(x, innerWidth - r.width - 6)), Math.max(6, Math.min(y, innerHeight - r.height - 6))]; }
+  function ytPut(el, x, y) { const [cx, cy] = ytClamp(el, x, y); Object.assign(el.style, { left: cx + 'px', top: cy + 'px', right: 'auto', bottom: 'auto' }); }
+  function ytPlace(el) {
+    let pos = null; try { pos = JSON.parse(localStorage.getItem(YTP_POS) || 'null'); } catch {}
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+    requestAnimationFrame(() => { if (!el.isConnected) return; el.style.width = el.getBoundingClientRect().width + 'px'; ytPut(el, pos.x * innerWidth, pos.y * innerHeight); });
+  }
+  addEventListener('resize', () => { const el = YTP.el; if (el && el.style.left) { const r = el.getBoundingClientRect(); ytPut(el, r.left, r.top); } });
+  function ytDrag(el) {
+    const head = el.querySelector('.ytp-h');
+    head.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('a, button')) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      el.style.width = r.width + 'px'; el.classList.add('drag');
+      try { head.setPointerCapture(e.pointerId); } catch {}
+      const move = (ev) => ytPut(el, ev.clientX - dx, ev.clientY - dy);
+      const up = () => {
+        head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
+        el.classList.remove('drag');
+        const q = el.getBoundingClientRect(); try { localStorage.setItem(YTP_POS, JSON.stringify({ x: q.left / innerWidth, y: q.top / innerHeight })); } catch {}
+      };
+      head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+    });
   }
   function ytBtn(v, durMs, cls) {
     const b = h('button', { class: 'pv-btn yt-pv' + (cls ? ' ' + cls : ''), type: 'button', 'data-yt': v.id });

@@ -211,6 +211,7 @@ export function createLastfm(X) {
   }
   function applyMedia(md) {
     if (!enabled()) return;
+    if (ytOwnOn()) return;   // pb240: er speelt een YouTube-video in Infinitum: die is nu je muziekstatus
     if (X.invisible()) { st.now = null; st.raw = null; if (st.state !== 'hidden') { clear(true); setState('hidden', 'Je staat op Onzichtbaar: je muziek wordt nu niet getoond.'); } return; }
     const r = mediaRaw(md);
     if (r) {
@@ -229,7 +230,7 @@ export function createLastfm(X) {
     if (!enabled()) return;
     if (X.invisible()) { if (st.state !== 'hidden') applyMedia(st.dmMedia); return; }
     if (st.state === 'hidden') { applyMedia(st.dmMedia); return; }
-    if (st.state === 'playing' && st.raw) {
+    if (st.state === 'playing' && st.raw && !ytOwnOn()) {
       if (!st.raw.pl && st.pausedAt && Date.now() - st.pausedAt > PAUSE_MAX) { st.raw = null; st.now = null; st.dmMedia = null; st.pausedAt = 0; setState('quiet', ''); clear(); return; }
       publish(st.raw, listen(st.raw, Date.now()));
     }
@@ -251,6 +252,61 @@ export function createLastfm(X) {
     });
   }
   function setState(s, msg) { st.state = s; st.msg = msg; paintStatus(); paintAll(); }
+
+  /* ---------- pb240: YouTube-video's die je in Infinitum kijkt (afspeellijst, preview) tellen mee als muziek ----------
+     De speler (musicprofile.js) meldt elke paar seconden wat er speelt. Dat wordt je muziekstatus (met de link naar de video, zoals bij de extensie)
+     en het telt mee in je statistieken (luistertijd, en een video telt als je de helft hebt gezien). Zolang hij speelt heeft hij voorrang op
+     Spotify/Apple Music via de desktopapp; dicht = je status weg, en speelt er nog iets in je muziekapp, dan komt dat terug.
+     Niet als je muziekstatus uit staat of je op Onzichtbaar staat. */
+  const ytOwnOn = () => !!(st.yt && st.yt.pl !== false);
+  function ownVideo(v) {
+    if (!S.me) return;
+    if (!v || !/^[A-Za-z0-9_-]{11}$/.test(v.id || '')) {
+      if (!st.yt) return;
+      st.yt = null; st.cnt = null;
+      clear(false).then(() => { if (st.dmMedia && enabled()) applyMedia(st.dmMedia); });
+      return;
+    }
+    if (X.invisible() || cfg().show === false) { if (st.yt) ownVideo(null); return; }
+    const d = Number(v.d) > 0 ? Math.floor(v.d) : 0;
+    const r = { title: clTxt(v.title, 120) || 'YouTube-video', artist: clTxt(String(v.artist || '').replace(/ - Topic$/, ''), 120) || 'YouTube',
+      art: 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg', u: 'https://www.youtube.com/watch?v=' + v.id, pl: v.pl !== false,
+      d, p: d ? Math.max(0, Math.min(d, Math.floor(Number(v.p) || 0))) : 0, ts: Date.now() };
+    st.yt = r;
+    publish(r, listen(r, Date.now()));
+  }
+
+  /* ---------- pb240: muzieknootje bovenin (naast Admin en Meldingen) ----------
+     Altijd een menuutje: jij bovenaan (als je iets luistert) en je vrienden die nu luisteren; klikken = hun muziekprofiel. */
+  const NOTE_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+  function listeners() {
+    const me = S.me?.uid, out = [];
+    if (me && activityOf(me)) out.push(me);
+    for (const u of (X.friendIds ? X.friendIds() : [])) if (u && u !== me && !out.includes(u) && activityOf(u)) out.push(u);
+    return out;
+  }
+  function topPanel() {
+    const me = S.me?.uid, list = listeners();
+    const row = (uid) => {
+      const a = activityOf(uid), name = uid === me ? 'Jij' : (PROF[uid]?.username || 'Iemand');
+      return h('button', { class: 'mus-trow', type: 'button', 'data-uid': uid, onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(uid); } },
+        X.avatar ? X.avatar(uid, PROF[uid]?.username || name, 32, true, true) : null,
+        h('span', { class: 'mus-tt' }, h('b', { text: name }), h('small', { text: (a.pl === false ? '⏸ ' : isYt(a) ? '▶ ' : NOTE + ' ') + a.t + ' – ' + a.a })),
+        artEl(a.i, 'mus-tart', a));
+    };
+    return h('div', { class: 'who cm-menu mus-pop mus-top-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Wie luistert er nu?' },
+      h('div', { class: 'who-h', text: list.length ? 'Luistert nu' : 'Muziek' }),
+      list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: 'Niemand luistert nu iets (jij en je vrienden).' }),
+      me ? h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Mijn muziekprofiel', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me); } }) : null);
+  }
+  function topBtn() {
+    const n = h('span', { class: 'unread mus-n', hidden: true });
+    const b = h('button', { class: 'ghost bell-btn mus-top', type: 'button', title: 'Wie luistert er nu?', 'aria-label': 'Wie luistert er nu?', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: NOTE_IC }, n);
+    b.addEventListener('click', (e) => { e.stopPropagation(); openPanel(b, topPanel); });
+    const paint = () => { const c = listeners().length; n.hidden = !c; n.textContent = String(Math.min(c, 99)); b.classList.toggle('live', !!c); b.title = c ? (c === 1 ? '1 luistert er nu' : c + ' luisteren er nu') : 'Muziek: niemand luistert nu'; };
+    b._paint = paint; paint(); setInterval(paint, 4000);
+    return b;
+  }
 
   // aanzetten/uitzetten nadat de instellingen zijn veranderd (koppelen, ontkoppelen, schakelaar)
   function refresh() {
@@ -524,7 +580,7 @@ export function createLastfm(X) {
     paintAct(el);
     return el;
   }
-  function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); }
+  function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); document.querySelectorAll('.mus-top').forEach((b) => b._paint?.()); }   // pb240: ook het nootje bovenin
 
   // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
   function artEl(src, cls, a) {
@@ -1183,5 +1239,5 @@ export function createLastfm(X) {
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
   const trackArt = (t, ar) => albumOf({ t, a: ar }, true).p.then(v => (v && v.art) || '');
-  return { start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt };   // openPanel: ook voor de Sparks-badge (stap 16)
+  return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt };   // openPanel: ook voor de Sparks-badge (stap 16)
 }
