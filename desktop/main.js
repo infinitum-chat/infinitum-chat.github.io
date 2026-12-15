@@ -22,7 +22,8 @@ const isPopupOk = (u) => { if (u === 'about:blank') return true; try { const x =
 const isAllowed = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && ALLOWED_HOSTS.has(x.host); } catch { return false; } };
 const isAppPage = (u) => { try { return new URL(u).origin === APP_ORIGIN; } catch { return false; } };
 
-app.commandLine.appendSwitch('enable-gpu-rasterization');   // vlotter tekenen
+// 1.1.25: niet meer zelf 'enable-gpu-rasterization' aanzetten. Chromium kiest dat zelf per videokaart; geforceerd liep het op sommige
+// Windows-pc's juist trager (haperen, vastlopen).
 // 1.1.25: de play/pauze-toetsen (toetsenbord, koptelefoon) en de mediabediening van Windows/macOS horen niet bij Infinitum. Anders bedienden
 // die de previews en de meekijk-video's (zonder geluid) in plaats van je echte muziek (Spotify, Apple Music). Nu gaan ze gewoon naar die app.
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
@@ -90,10 +91,14 @@ function saveState() {
 
 function createWindow() {
   const st = loadState();
+  /* 1.1.25: Infinitum op de achtergrond (geminimaliseerd, in het systeemvak, achter een ander venster) wordt weer afgeremd, net als een
+     tabblad in Chrome. Eerst stond dat uit (backgroundThrottling: false): dan bleef de pagina ook verborgen alles op volle snelheid tekenen
+     (animaties, video's, tellers) en maakte zo je hele pc trager. Bellen en meldingen werken gewoon door; alleen zolang het losse
+     gespreksvenster open is, staat het afremmen uit (zie did-create-window). */
   win = new BrowserWindow({
     width: st.width || 1280, height: st.height || 820, x: st.x, y: st.y, minWidth: 360, minHeight: 520, show: false, backgroundColor: '#050816',
     title: 'Infinitum', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, v8CacheOptions: 'bypassHeatCheck', backgroundThrottling: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, v8CacheOptions: 'bypassHeatCheck' }
   });
   win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = null; handleDeepLink(l); } });
   win.once('ready-to-show', () => { if (st.max) win.maximize(); win.show(); });
@@ -175,7 +180,9 @@ function createWindow() {
       // stond de pagina nog op "volledig scherm" (bv. na F11 of de knop van het systeem)? dan de knop op de pagina terugzetten
       child.webContents.executeJavaScript("document.documentElement.classList.contains('has-pfs') && [...document.querySelectorAll('button')].find((b) => b.title === 'Volledig scherm sluiten')?.click()").catch(() => {});
     });
-    child.on('closed', () => { if (pipWin === child) pipWin = null; });
+    // 1.1.25: het gespreksvenster wordt getekend door de pagina van het hoofdvenster; zolang het open is mag die niet afgeremd worden
+    wc.setBackgroundThrottling(false);
+    child.on('closed', () => { if (pipWin === child) pipWin = null; if (!pipWin && !wc.isDestroyed()) wc.setBackgroundThrottling(true); });
   });
   let shimCode = '';
   try { shimCode = fs.readFileSync(path.join(__dirname, 'shim.js'), 'utf8'); } catch (e) { console.warn('shim.js:', e.message); }
@@ -246,7 +253,7 @@ ipcMain.on('focus-window', () => { if (win) focusWin(); });
 
 // ---- 1.1.17: kijk je echt naar Infinitum? ----
 // De site geeft geen melding voor de chat die openstaat zolang je meekijkt (document.hasFocus()). In de app is het venster altijd "zichtbaar"
-// (backgroundThrottling uit), en op de Mac houdt het venster de focus als je naar een ander bureaublad veegt terwijl Infinitum in volledig scherm
+// (1.1.25: ook nu het afremmen op de achtergrond weer aan staat, telt alleen of je echt kijkt), en op de Mac houdt het venster de focus als je naar een ander bureaublad veegt terwijl Infinitum in volledig scherm
 // staat. Daarom bepalen we het hier zelf en sturen het naar de pagina (preload.js laat document.hasFocus() dan false geven).
 let attn = null;
 function attention() {
