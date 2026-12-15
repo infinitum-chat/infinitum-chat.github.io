@@ -510,13 +510,16 @@ function create(opts) {
         'if n is 0 or n ≤ ' + off + ' then return (n as text)', 'set b to n', 'if b > ' + (off + 200) + ' then set b to ' + (off + 200),
         'set ids to persistent ID of tracks ' + (off + 1) + ' thru b of p', 'set nms to name of tracks ' + (off + 1) + ' thru b of p',
         'set ars to artist of tracks ' + (off + 1) + ' thru b of p', 'set dus to duration of tracks ' + (off + 1) + ' thru b of p',
-        ...joinList('ids'), ...joinList('nms'), ...joinList('ars'), ...joinList('dus'),
-        'return (n as text) & linefeed & idsT & linefeed & nmsT & linefeed & arsT & linefeed & dusT', 'end tell'], 30000);
+        // 1.1.30: wanneer toegevoegd, als seconden geleden (los van de taal van de Mac)
+        'set nowD to current date', 'set ads to {}', 'repeat with t in (tracks ' + (off + 1) + ' thru b of p)', 'try', 'set end of ads to ((nowD - (date added of t)) as integer)', 'on error', 'set end of ads to -1', 'end try', 'end repeat',
+        ...joinList('ids'), ...joinList('nms'), ...joinList('ars'), ...joinList('dus'), ...joinList('ads'),
+        'return (n as text) & linefeed & idsT & linefeed & nmsT & linefeed & arsT & linefeed & dusT & linefeed & adsT', 'end tell'], 30000);
       if (r.err) return { ok: false, err: 'osa' };
       const L = r.out.replace(/\n$/, '').split('\n'), total = Math.max(0, Math.floor(Number(L[0]) || 0));
       if (L.length < 5) return { ok: true, total, offset: off, items: [] };
-      const ids = L[1].split(US), nms = L[2].split(US), ars = L[3].split(US), dus = L[4].split(US);
-      const items = ids.map((x, i) => ({ id: x.trim(), i: off + i + 1, t: clean(nms[i], 120), a: clean(ars[i], 120), d: Math.max(0, Math.round((Number(String(dus[i]).replace(',', '.')) || 0) * 1000)) }))
+      const ids = L[1].split(US), nms = L[2].split(US), ars = L[3].split(US), dus = L[4].split(US), ads = String(L[5] || '').split(US), now = Date.now();
+      const atOf = (v) => { const sec = Math.floor(Number(v)); return sec >= 0 && sec < 2e9 ? now - sec * 1000 : 0; };
+      const items = ids.map((x, i) => ({ id: x.trim(), i: off + i + 1, t: clean(nms[i], 120), a: clean(ars[i], 120), d: Math.max(0, Math.round((Number(String(dus[i]).replace(',', '.')) || 0) * 1000)), at: atOf(ads[i]) }))
         .filter((x) => PID.test(x.id) && x.t);
       return { ok: true, total, offset: off, items };
     }
@@ -538,6 +541,19 @@ function create(opts) {
       const L = r.out.split('\n');
       return { ok: true, list: clean(L[0], 120), shuffle: String(L[1]).trim() === 'true',
         items: L.slice(2).map((l) => l.split('\t')).filter((f) => f.length >= 3 && f[0]).map((f) => ({ t: clean(f[0], 120), a: clean(f[1], 120), d: Math.max(0, Math.floor(Number(f[2]) || 0)), k: Math.max(0, Math.floor(Number(f[3]) || 0)) })) };
+    }
+    if (what === 'playsorted') {   // 1.1.30: een afspeellijst in een eigen volgorde afspelen, via de hulplijst "Infinitum (gesorteerd)"
+      const id = String(q.id || ''); if (!PID.test(id)) return { ok: false, err: 'bad' };
+      const idx = Array.isArray(q.idx) ? q.idx.map((v) => Math.floor(Number(v))) : [];
+      if (!idx.length || idx.length > 500 || !idx.every((v) => v >= 1 && v <= 100000)) return { ok: false, err: 'bad' };
+      const start = Math.max(1, Math.min(idx.length, Math.floor(Number(q.start) || 1)));
+      const sh = q.shuffle === true ? 'set shuffle enabled to true' : 'set shuffle enabled to false';
+      const r = await runScript(['tell application "Music"', 'set src to (first user playlist whose persistent ID is "' + id + '")',
+        'try', 'set p to (first user playlist whose name is "Infinitum (gesorteerd)")', 'delete every track of p', 'on error',
+        'set p to (make new user playlist with properties {name:"Infinitum (gesorteerd)"})', 'end try',
+        'repeat with k in {' + idx.join(',') + '}', 'duplicate track (contents of k) of src to p', 'end repeat', sh, 'play track ' + start + ' of p', 'end tell'], 60000);
+      setTimeout(() => { if (on) macTick(); }, 400);
+      return r.err ? { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' } : { ok: true };
     }
     if (what === 'jump') {   // 1.1.29: een nummer uit "hierna" afspelen (plek k in de lijst die nu speelt), als het daar nog staat
       const k = Math.floor(Number(q.index) || 0), t = clean(q.t, 120);

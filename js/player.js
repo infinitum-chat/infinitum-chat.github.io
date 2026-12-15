@@ -62,6 +62,31 @@ export function createPlayer(X) {
   const LIB = { tab: '', sp: null, am: null, open: null, busy: false, err: '', q: '', ams: null, amsBusy: false };   // blijft staan als het profiel opnieuw wordt getekend
   const mpCall = (body) => X.pbCall('/api/music-profile', body);   // pb252
 
+  /* pb254: een afspeellijst sorteren (zoals 'Sorteren op' in Spotify). Afspelen volgt die volgorde; de lijst zelf verandert niet. */
+  const SORTS = [['std', 'Eigen volgorde'], ['new', 'Laatst toegevoegd'], ['old', 'Eerst toegevoegd'], ['title', 'Titel (A-Z)'], ['artist', 'Artiest (A-Z)'], ['dur', 'Duur']];
+  const SORT_MAX = 1000;   // zoveel nummers worden hooguit geladen om te sorteren
+  LIB.sort = (() => { try { const v = localStorage.getItem('ply-sort'); return SORTS.some((x) => x[0] === v) ? v : 'std'; } catch { return 'std'; } })();
+  const COLL = typeof Intl !== 'undefined' && Intl.Collator ? new Intl.Collator('nl', { sensitivity: 'base', numeric: true }) : null;
+  const cmpT = (a, b) => (COLL ? COLL.compare(a || '', b || '') : String(a || '').localeCompare(String(b || '')));
+  const SORT_FN = {
+    new: (a, b) => (b.x.at || -1) - (a.x.at || -1),
+    old: (a, b) => (a.x.at || 9e15) - (b.x.at || 9e15),
+    title: (a, b) => cmpT(a.x.t, b.x.t) || cmpT(a.x.a, b.x.a),
+    artist: (a, b) => cmpT(a.x.a, b.x.a) || cmpT(a.x.t, b.x.t),
+    dur: (a, b) => (a.x.d || 0) - (b.x.d || 0),
+  };
+  // [{ x: nummer, n: plek in de lijst }] in de gekozen volgorde
+  function sortItems(items, how) {
+    const l = items.map((x, n) => ({ x, n })), f = SORT_FN[how];
+    return f ? l.sort((a, b) => f(a, b) || a.n - b.n) : l;
+  }
+  function sortSel(onPick) {
+    const el = h('select', { class: 'ply-sort', 'aria-label': 'Sorteren', title: 'Sorteren' }, SORTS.map(([v, t]) => h('option', { value: v, text: t, selected: LIB.sort === v })));
+    el.addEventListener('change', () => { LIB.sort = el.value; try { localStorage.setItem('ply-sort', LIB.sort); } catch { /* privé-venster */ } onPick(); });
+    el.addEventListener('keydown', (e) => e.stopPropagation());   // spatie op volledig scherm
+    return el;
+  }
+
   /* pb252: hoesje bij een nummer. Bekende hoes, anders (zodra hij in beeld komt) via Apple opzoeken. */
   const ART_OK = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]{1,300}$/.test(u);
   const SEEN = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { SEEN.unobserve(e.target); const f = e.target.plyLook; e.target.plyLook = null; if (f) f(); } }, { rootMargin: '200px' }) : null;
@@ -356,16 +381,39 @@ export function createPlayer(X) {
     o.loaded = true;
     if (LIB.open === o) repaintLib();
   }
+  // pb254: om te sorteren zijn alle nummers nodig (hooguit SORT_MAX)
+  async function loadAll(o) {
+    if (o.allBusy) return; o.allBusy = true;
+    try {
+      while (LIB.open === o && !o.err && o.items.length < Math.min(o.total, SORT_MAX)) {
+        const n = o.items.length; await openList(o.kind, o.pl, true);
+        if (o.items.length === n) break;
+      }
+    } finally { o.allBusy = false; if (LIB.open === o) repaintLib(); }
+  }
   async function playList(kind, pl, opt) {
     opt = opt || {};
     try {
-      const r = kind === 'sp' ? await call({ action: 'play', id: pl.id, uri: opt.uri || '', shuffle: opt.shuffle })
+      let r;
+      if (opt.view) {   // pb254: in de gesorteerde volgorde
+        const v = opt.view.slice(0, 500), pos = Math.max(0, Math.min(opt.pos || 0, v.length - 1));
+        if (kind === 'sp') {
+          const uris = v.map((y) => y.x.uri).filter(Boolean);
+          r = await call({ action: 'play', uris, uri: (v[pos] && v[pos].x.uri) || '', shuffle: opt.shuffle });
+        } else {
+          r = await D().lib({ what: 'playsorted', id: pl.id, idx: v.map((y) => y.x.i), start: pos + 1, shuffle: opt.shuffle });
+          if (r && !r.ok && r.err === 'bad') {   // oudere desktopapp: gewone volgorde
+            X.toast('Werk de desktopapp bij om in deze volgorde af te spelen. Nu in de gewone volgorde.');
+            r = await D().lib({ what: 'play', id: pl.id, index: pos ? (v[pos].x.i || 0) : 0, shuffle: opt.shuffle });
+          }
+        }
+      } else r = kind === 'sp' ? await call({ action: 'play', id: pl.id, uri: opt.uri || '', shuffle: opt.shuffle })
         : await D().lib({ what: 'play', id: pl.id, index: opt.index || 0, shuffle: opt.shuffle });
       if (!r || !r.ok) {
         if (kind === 'sp' && r && r.err === 'premium' && pl.id !== 'liked') { window.open('https://open.spotify.com/playlist/' + pl.id, '_blank', 'noopener'); X.toast('Zonder Premium kan Infinitum niet starten: de afspeellijst opent in Spotify.'); return; }
         X.toast(errText(r && r.err)); return;
       }
-      X.toast(opt.uri || opt.index ? 'Speelt af.' : 'Afspeellijst speelt af.');
+      X.toast(opt.uri || opt.index || opt.pos ? 'Speelt af.' : 'Afspeellijst speelt af.');
       setTimeout(spPoll, 900);
     } catch (e) { X.toast((e && e.message) || 'Dat lukte niet.'); }
   }
@@ -375,24 +423,31 @@ export function createPlayer(X) {
   }
   function tracksView() {
     const o = LIB.open, kind = o.kind, pl = o.pl;
+    const sorted = LIB.sort !== 'std' && o.loaded && !o.err && o.items.length > 1;
+    if (sorted && o.items.length < Math.min(o.total, SORT_MAX) && !o.allBusy) setTimeout(() => loadAll(o), 0);
+    const view = sorted ? sortItems(o.items, LIB.sort) : o.items.map((x, n) => ({ x, n }));
+    const playOpt = (o2) => (sorted ? Object.assign({ view, pos: 0 }, o2) : o2);
     const head = h('div', { class: 'ply-lhead' },
       h('button', { class: 'ghost sm', type: 'button', html: IC.back + '<span>Terug</span>', onclick: () => { LIB.open = null; LIB.q = ''; repaintLib(); } }),
       h('b', { text: pl.name }),
       h('div', { class: 'ply-lacts' },
-        h('button', { class: 'glow sm', type: 'button', html: IC.play.replace(/22/g, '16') + '<span>Afspelen</span>', onclick: () => playList(kind, pl, { shuffle: false }) }),
-        h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, { shuffle: true }) })));
+        h('button', { class: 'glow sm', type: 'button', html: IC.play.replace(/22/g, '16') + '<span>Afspelen</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: false })) }),
+        h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: true })) })));
     if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
     if (!o.loaded) return [head, h('p', { class: 'hint', text: 'Laden…' })];
     if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
-    const rows = o.items.map((x, i) => h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
+    const rows = view.map(({ x, n: i }, pos) => h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
       h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
-        onclick: () => playList(kind, pl, kind === 'sp' ? { uri: x.uri } : { index: x.i || i + 1 }), disabled: kind === 'sp' && !x.uri }),
+        onclick: () => playList(kind, pl, sorted ? { view, pos } : kind === 'sp' ? { uri: x.uri } : { index: x.i || i + 1 }), disabled: kind === 'sp' && !x.uri }),
       artEl(x.t, x.a, kind === 'sp' ? x.i : ''),
       h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
       h('span', { class: 'mp-rn', text: x.d ? clock(x.d) : '' }),
       kind === 'sp' && x.uri ? h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij toevoegen', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus, onclick: () => addQueue(x.uri) }) : null));
-    return [head, h('ol', { class: 'mp-list ply-tracks' }, rows),
-      o.items.length < o.total ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden (' + o.items.length + ' van ' + o.total + ')', onclick: () => openList(kind, pl, true) }) : null];
+    const loadingAll = sorted && o.items.length < Math.min(o.total, SORT_MAX);
+    return [head, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
+      sorted && o.total > SORT_MAX && o.items.length >= SORT_MAX ? h('p', { class: 'hint', text: 'Gesorteerd: de eerste ' + SORT_MAX + ' nummers.' }) : null,
+      h('ol', { class: 'mp-list ply-tracks' }, rows),
+      !sorted && o.items.length < o.total ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden (' + o.items.length + ' van ' + o.total + ')', onclick: () => openList(kind, pl, true) }) : null];
   }
   function spTab() {
     const s = spi();
@@ -486,7 +541,7 @@ export function createPlayer(X) {
         if (!p) continue;   // bestaat niet meer: niet meer delen
         const r = await D().lib({ what: 'tracks', id, offset: 0 });
         if (!r || !r.ok) throw new Error(errText(r && r.err));
-        const tracks = r.items.slice(0, 100).map((x) => ({ t: x.t, a: x.a, d: x.d || 0 }));
+        const tracks = r.items.slice(0, 100).map((x) => ({ t: x.t, a: x.a, d: x.d || 0, at: x.at || 0 }));   // pb254: at = toegevoegd op
         let img = p.img && IMG_OK.test(p.img) ? p.img : '';
         const f = tracks[0] || (p.ft ? { t: p.ft, a: p.fa } : null);
         if (!img && f && X.trackArt) { img = await X.trackArt(f.t, f.a).catch(() => '') || ''; if (IMG_OK.test(img)) p.img = img; else img = ''; }
@@ -526,7 +581,8 @@ export function createPlayer(X) {
     // pb252: zoekbalk (afspeellijsten op naam, in een open lijst op titel of artiest)
     const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!LIB.am : !!LIB.sp);
     const search = showQ ? h('input', { class: 'ply-search', type: 'search', value: LIB.q, placeholder: LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', 'aria-label': LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', autocomplete: 'off' }) : null;
-    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), tabEl, search, ...body,
+    const tools = search && LIB.open ? h('div', { class: 'ply-tools' }, search, sortSel(() => repaintLib())) : search;   // pb254: sorteren
+    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), tabEl, tools, ...body,
       !mac() && LIB.tab === 'sp' && !LIB.open ? h('p', { class: 'hint ply-foot', text: 'Afspelen gaat in de Spotify-app op je pc of telefoon (Spotify Premium nodig). Apple Music-afspeellijsten kunnen alleen in de desktopapp op een Mac.' }) : null);
     if (search) {
       search.addEventListener('input', () => { LIB.q = search.value; filter(el); });
@@ -541,7 +597,7 @@ export function createPlayer(X) {
     let n = 0, shown = 0;
     for (const x of root.querySelectorAll('.ply-plw, .ply-trow')) { const ok = !q || (x.dataset.q || '').includes(q); x.hidden = !ok; n++; if (ok) shown++; }
     let none = root.querySelector('.ply-none');
-    if (q && n && !shown) { if (!none) { none = h('p', { class: 'hint ply-none' }); root.querySelector('.ply-search').after(none); } none.textContent = 'Niets gevonden voor "' + LIB.q.trim() + '".' + (LIB.open && LIB.open.items.length < LIB.open.total ? ' Alleen de geladen nummers worden doorzocht.' : ''); }
+    if (q && n && !shown) { if (!none) { none = h('p', { class: 'hint ply-none' }); (root.querySelector('.ply-tools') || root.querySelector('.ply-search')).after(none); } none.textContent = 'Niets gevonden voor "' + LIB.q.trim() + '".' + (LIB.open && LIB.open.items.length < LIB.open.total ? ' Alleen de geladen nummers worden doorzocht.' : ''); }
     else if (none) none.remove();
   }
   /* pb252: de gedeelde afspeellijsten van een ander (Spotify en Apple Music). Klikken opent de nummers met previews, net als de rest van het profiel. */
@@ -550,11 +606,11 @@ export function createPlayer(X) {
     const amD = d && d.am_playlists, am = (amD && Array.isArray(amD.items) ? amD.items : []).filter((p) => p && /^[0-9A-F]{16}$/.test(p.id || ''));
     if (!sp.length && !am.length) return null;
     const sec = h('section', { class: 'mp-sec ply-lib ply-shared', 'data-nav': 'mylists' });
-    const S = { open: null };
+    const S = { open: null, q: '' };
     function paint() {
       if (S.open) { sec.replaceChildren(h('h4', { text: 'Afspeellijsten van ' + name }), ...openView().filter(Boolean)); return; }
       const group = (title, list, src, note) => [h('p', { class: 'mp-kind', text: title }), note ? h('p', { class: 'hint', text: note }) : null,
-        h('div', { class: 'ply-pls' }, list.map((p) => plCard(p, () => { S.open = { src, pl: p, items: null, err: '' }; paint(); load(); })))];
+        h('div', { class: 'ply-pls' }, list.map((p) => plCard(p, () => { S.open = { src, pl: p, items: null, err: '' }; S.q = ''; paint(); load(); })))];
       sec.replaceChildren(...[h('h4', { text: 'Afspeellijsten van ' + name }),
         ...(sp.length ? group('Spotify', sp, 'sp') : []),
         ...(am.length ? group('Apple Music', am, 'am', amD.at ? 'Bijgewerkt ' + when(amD.at) + ' (als de Muziek-app van ' + name + ' open was).' : '') : [])].filter(Boolean));
@@ -577,8 +633,8 @@ export function createPlayer(X) {
       if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
       if (!o.items) return [head, h('p', { class: 'hint', text: 'Laden…' })];
       if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
-      const q = h('input', { class: 'ply-search', type: 'search', placeholder: 'Zoek in deze afspeellijst', 'aria-label': 'Zoek in deze afspeellijst', autocomplete: 'off' });
-      const rows = o.items.map((x) => {
+      const q = h('input', { class: 'ply-search', type: 'search', value: S.q || '', placeholder: 'Zoek in deze afspeellijst', 'aria-label': 'Zoek in deze afspeellijst', autocomplete: 'off' });
+      const rows = sortItems(o.items, LIB.sort).map(({ x }) => {   // pb254: gesorteerd (alleen bekijken)
         const pv = X.pvBtn && x.t && x.a ? X.pvBtn({ t: x.t, a: x.a }, 'pv-list') : null;
         const li = h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
           h('span', { class: 'mp-artw' }, artEl(x.t, x.a, o.src === 'sp' ? x.i : '', 'mp-art'), pv),
@@ -588,8 +644,9 @@ export function createPlayer(X) {
         return li;
       });
       const list = h('ol', { class: 'mp-list ply-tracks' }, rows);
-      q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); for (const r of rows) r.hidden = !!v && !r.dataset.q.includes(v); });
-      return [head, q, list, o.total > o.items.length ? h('p', { class: 'hint', text: 'De eerste ' + o.items.length + ' van ' + o.total + ' nummers.' }) : null];
+      const flt = () => { S.q = q.value; const v = q.value.trim().toLowerCase(); for (const r of rows) r.hidden = !!v && !r.dataset.q.includes(v); };
+      q.addEventListener('input', flt); flt();
+      return [head, h('div', { class: 'ply-tools' }, q, sortSel(() => paint())), list, o.total > o.items.length ? h('p', { class: 'hint', text: 'De eerste ' + o.items.length + ' van ' + o.total + ' nummers.' }) : null];
     }
     paint();
     return sec;

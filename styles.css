@@ -6238,3 +6238,10 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-qrow.go:hover .ply-qn > span:first-child, .ply-qrow.go:focus-visible .ply-qn > span:first-child { visibility: hidden; }
 .ply-qrow.go:hover .ply-qplay, .ply-qrow.go:focus-visible .ply-qplay { display: block; }
 .ply-qrow.busy { opacity: .5; pointer-events: none; }
+/* pb254: sorteren naast de zoekbalk */
+.ply-tools { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+.ply-tools .ply-search { flex: 1; min-width: 0; margin: 0; }
+.ply-sort { flex: none; max-width: 46%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgb(127 127 127 / .3); background: rgb(127 127 127 / .1); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.ply-sort:focus { outline: none; border-color: var(--accent, #7c5cff); }
+.ply-sort option { color: #111; background: #fff; }
+.ply-fslib .ply-sort { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: #fff; }
