@@ -573,13 +573,16 @@ export function createLastfm(X) {
       h('ol', { class: 'hint lfm-steps am-steps' },
         h('li', { text: (url ? 'Kopieer de link hierboven (of open deze pagina op je iPhone en kopieer hem daar). ' : '') + 'Open de app Opdrachten op je iPhone en tik op + om een nieuwe opdracht te maken. Geef hem een naam, bijvoorbeeld Infinitum.' }),
         h('li', { text: 'Tik op Voeg taak toe, zoek op "huidig nummer" en kies Haal huidig nummer op (Engels: Get Current Song).' }),
-        h('li', { text: 'Voeg daaronder de taak Haal inhoud van URL op toe (Engels: Get Contents of URL) en plak je link op de plek van URL.' }),
-        h('li', {}, 'Tik bij die taak op het pijltje (Meer). Methode mag op GET blijven. Voeg bij Kopteksten drie velden toe (of zet Methode op POST en voeg ze toe bij Verzoekhoofdtekst > JSON; dat is het veiligst bij titels met vreemde tekens). Typ links de sleutel; tik rechts, kies Huidig nummer en tik daar nog eens op om te kiezen welk gegeven:',
-          h('ul', {}, field('t', 'Titel (of Naam)'), field('a', 'Artiest'), field('d', 'Duur'))),
+        h('li', { text: 'Voeg de taak Haal details van muziek op toe (Engels: Get Details of Music). Tik op Detail en kies Artiest. Staat er daarna een grijs woord (Muziek), tik erop en kies Huidig nummer, zodat er staat: Haal Artiest op uit Huidig nummer.' }),
+        h('li', { text: 'Voeg die taak nog een keer toe, maar kies nu Duur: Haal Duur op uit Huidig nummer. (Niet Huidige afspeeltijd: dat is hoe ver je in het nummer bent.)' }),
+        h('li', { text: 'Voeg de taak Haal inhoud van URL op toe (Engels: Get Contents of URL) en plak je link op de plek van URL.' }),
+        h('li', {}, 'Tik bij die taak op het pijltje. Methode mag op GET blijven. Voeg bij Kopteksten drie velden toe. Typ links de letter; tik rechts en kies in de balk boven het toetsenbord het blauwe blokje (niet zelf typen):',
+          h('ul', {}, field('t', 'Huidig nummer'), field('a', 'Artiest'), field('d', 'Duur')),
+          ' Alle drie de waarden moeten blauw zijn. Staat er witte tekst, dan krijgt Infinitum letterlijk dat woord.'),
         h('li', { text: 'Wil je zien dat het gelukt is? Voeg als laatste Toon melding toe (Engels: Show Notification) met Inhoud van URL erin.' }),
         h('li', { text: 'Tik op de opdracht om hem te testen terwijl er muziek speelt in de Muziek-app. De eerste keer vraagt je iPhone of de opdracht Apple Music en de server van Infinitum mag gebruiken: kies Sta toe (of Sta altijd toe). Krijg je de fout MPRequestErrorDomain? Dan speelt er niets in de Muziek-app, of mag Opdrachten er niet bij: zet het aan bij Instellingen > Privacy en beveiliging > Media en Apple Music.' }),
         h('li', { text: 'Zet de knop in je bedieningspaneel: open het bedieningspaneel, tik linksboven op +, kies Voeg een regelaar toe, zoek Opdracht en kies je opdracht. Dat kan vanaf iOS 18. Ook kan het met de actieknop (Instellingen > Actieknop > Opdracht) of door op de achterkant te tikken (Instellingen > Toegankelijkheid > Aanraken > Tik op achterkant).' })),
-      h('p', { class: 'hint', text: 'Speelt er niets als je tikt, dan haalt Infinitum het nummer van je iPhone uit je status. Staat je muziekstatus uit of sta je op Onzichtbaar, dan zet de knop niets. De hoes zoekt Infinitum zelf op bij Apple.' }),
+      h('p', { class: 'hint', text: 'Je status blijft staan tot het nummer volgens de duur voorbij is; tik bij een nieuw nummer weer op de knop. Speelt er niets als je tikt, dan haalt Infinitum het nummer van je iPhone uit je status. Staat je muziekstatus uit of sta je op Onzichtbaar, dan zet de knop niets. De hoes zoekt Infinitum zelf op bij Apple.' }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', onclick: () => { stop(); closeDialog(); amStatus(); } })));
   }
   function openSpSetup() {
@@ -647,7 +650,7 @@ export function createLastfm(X) {
     const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
     let a = d && d.activity;
     if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
-    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && Number(a.d) > 0 ? Math.max(STALE, Number(a.d) + 60000) : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer voorbij is (er komt geen verversing)
+    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && Number(a.d) > 0 ? Math.max(0, Number(a.d) - (Number(a.p) || 0)) + 15000 : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer volgens de duur (d) voorbij is (+15 s), er komt geen verversing; zonder duur 5,5 min
     if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
     if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
       a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
