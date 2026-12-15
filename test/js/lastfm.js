@@ -772,17 +772,21 @@ export function createLastfm(X) {
     const box = { done: false, v: null };
     const mk = (a.a + '|' + a.t).toLowerCase(), known = vid ? null : itStore()[mk];
     if (known) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
-    box.p = vid ? Promise.resolve(null) : itTry('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(a.a + ' ' + a.t))   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
-      .then(j => {
-        // beste treffer: precies dezelfde titel gaat voor (anders wint een remix of live-versie met dezelfde naam)
-        const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
-        const score = (r) => {
-          const rt = norm(r.trackName), ra = norm(r.artistName);
-          if (!rt || !ra || !(ra.includes(ar) || ar.includes(ra))) return 0;
-          return low(r.trackName) === low(a.t) ? 3 : rt === t ? 2 : rt.startsWith(t) || t.startsWith(rt) ? 1 : 0;
-        };
-        let hit = null, best = 0;
-        for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } }
+    // pb255f: niets gevonden met titel + artiest? Dan nog eens met een kalere titel (zonder (feat. ...), [..], - Remastered) en alleen de eerste artiest,
+    // en als laatste alleen die titel (de artiest moet dan wel kloppen). Zo vindt hij ook nummers met meerdere artiesten of een lange titel.
+    const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
+    const ar1 = norm(String(a.a || '').split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i)[0]) || ar;
+    const bareT = String(a.t || '').replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+-\s+.*$/, '').replace(/\s+/g, ' ').trim() || a.t;
+    const score = (r) => {
+      const rt = norm(r.trackName), ra = norm(r.artistName);
+      if (!rt || !ra || !(ra.includes(ar) || ar.includes(ra) || ra.includes(ar1) || ar1.includes(ra))) return 0;
+      return low(r.trackName) === low(a.t) ? 3 : rt === t ? 2 : rt.startsWith(t) || t.startsWith(rt) ? 1 : 0;
+    };
+    const pick = (j) => { let hit = null, best = 0; for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } } return hit; };
+    const q = (term) => itTry('https://itunes.apple.com/search?media=music&entity=song&limit=10&term=' + encodeURIComponent(term)).then(pick);
+    const terms = [a.a + ' ' + a.t, ar1 + ' ' + bareT, bareT].filter((x, i, l) => x && x.trim() && l.indexOf(x) === i);
+    box.p = vid ? Promise.resolve(null) : terms.reduce((pr, term) => pr.then((hit) => hit || q(term)), Promise.resolve(null))   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
+      .then(hit => {
         return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '',
           art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>\\]{1,400}$/i.test(hit.artworkUrl100 || '') ? hit.artworkUrl100.replace(/\/100x100bb\./, '/200x200bb.') : '' } : null;
       }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v); return v; })
