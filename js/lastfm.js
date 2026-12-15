@@ -786,6 +786,13 @@ export function createLastfm(X) {
   /* pb256b: Deezer-hoezen via de server: één tegelijk en met wat ruimte ertussen (anders kan het adres van de server
      geblokkeerd worden, en dan doet geen enkele hoes het meer). Wat nergens te vinden is wordt 3 dagen onthouden. */
   const DZ_Q = [], MISS_DAYS = 3 * 864e5;
+  // pb256d: fragment van Deezer (als Apple blokkeert of geen fragment heeft). Dat adres verloopt na een paar minuten: niet bewaren, vlak voor het afspelen vragen
+  const PV_DZ = /^https:\/\/cdnt?-preview(?:-[a-z0-9]+)?\.dzcdn\.net\/[^\s"'<>\\]{1,700}$/, DZ_PV_LIFE = 8 * 60000;
+  const pvFresh = (v) => (v && v.pv && !(v.pvDz && Date.now() - v.pvDz > DZ_PV_LIFE) ? v.pv : '');
+  function pvDeezer(a, v) {
+    if (!v || !mpOn() || !X.pbCall) return Promise.resolve('');   // v = null: Apple en Deezer hadden niets
+    return dzGet(a).then((j) => { if (j && typeof j.pv === 'string' && PV_DZ.test(j.pv)) { v.pv = j.pv; v.pvDz = Date.now(); return j.pv; } return ''; }, () => '');
+  }
   let dzRun = false;
   function dzPump() {
     if (dzRun || !DZ_Q.length) return;
@@ -824,11 +831,11 @@ export function createLastfm(X) {
       }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het bij Deezer na (Deezer zelf mag de browser niet direct vragen)
         if ((v && v.art) || !any || !mpOn() || !X.pbCall) return v;
         return dzGet(a).then(j => {
-          if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art });
+          if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art }, !(v && v.pv) && typeof j.pv === 'string' && PV_DZ.test(j.pv) ? { pv: j.pv, pvDz: Date.now() } : {});
           if (j && j.ok === false && !j.busy && !itErr && !(v && v.pv)) itSave(mk, { miss: 1 });   // pb256b: echt nergens: onthouden, niet steeds opnieuw vragen
           return v;
         }, () => v);
-      }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v); else if (itErr) ALB.delete(k); return v; })   // pb256c: fout bij Apple en niets: later opnieuw
+      }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v.pvDz ? Object.assign({}, v, { pv: '', pvDz: 0 }) : v); else if (itErr) ALB.delete(k); return v; })   // Deezer-fragment niet bewaren (verloopt)   // pb256c: fout bij Apple en niets: later opnieuw
       .catch(() => { ALB.delete(k); return null; })
       .then(v => { box.done = true; box.v = v; return v; });
     ALB.set(k, box);
@@ -915,16 +922,16 @@ export function createLastfm(X) {
     try { window.dispatchEvent(new CustomEvent('inf-pv')); } catch {}   // pb238: een video-preview (muziekprofiel) gaat dan dicht
     PV.k = k; PV.state = 'load'; pvPaint();
     const au = pvAudio(), box = albumOf(a, true);
-    const go = (v) => {
+    const go = (pv) => {
       if (PV.k !== k) return;
-      if (!v || !v.pv) { pvStop(); btn.classList.add('none'); toast('Geen fragment gevonden voor dit nummer.'); return; }
-      au.src = v.pv;
+      if (!pv) { pvStop(); btn.classList.add('none'); toast('Geen fragment gevonden voor dit nummer.'); return; }
+      au.src = pv;
       au.play().then(() => { if (PV.k === k) { PV.state = 'play'; pvPaint(); cancelAnimationFrame(PV.raf); PV.raf = requestAnimationFrame(pvTick); } })
         .catch(() => { if (PV.k === k) { pvStop(); toast('Afspelen lukte niet. Tik nog een keer.'); } });
     };
-    if (box.done) { go(box.v); return; }   // pb255: al bekend: meteen in de klik afspelen (telefoons staan dat altijd toe)
+    if (box.done && pvFresh(box.v)) { go(pvFresh(box.v)); return; }   // pb255: al bekend: meteen in de klik afspelen (telefoons staan dat altijd toe)
     try { au.src = PV_SILENT; au.play().catch(() => {}); } catch {}   // Safari: afspelen mag alleen direct na de klik; zo blijft de speler 'ontgrendeld' tot het fragment er is
-    box.p.then(go);
+    box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then(go);   // pb256d: geen (vers) fragment? Dan bij Deezer
   }
   // pb255: op een telefoon (geen muis om eroverheen te gaan) de fragmenten in beeld alvast rustig opzoeken, dan start een tik meteen
   const PV_TOUCH = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;

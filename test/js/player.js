@@ -375,6 +375,13 @@ export function createPlayer(X) {
     } catch (e) { LIB.err = (e && e.message) || 'Dat lukte niet.'; }
     finally { LIB.busy = false; repaintLib(); }
   }
+  /* pb256d: desktopapp op de Mac uit (of op een andere computer)? Dan de kopie van je Apple Music-afspeellijsten die op je profiel staan (van de server) */
+  async function loadAmOff() {
+    if (LIB.amOffBusy) return; LIB.amOffBusy = true;
+    try { const r = await mpCall({ action: 'am_lists' }); LIB.amOff = r && r.ok && r.lists && Array.isArray(r.lists.items) ? { at: r.lists.at || 0, items: r.lists.items.filter((p) => p && /^[0-9A-F]{16}$/.test(p.id || '')) } : { at: 0, items: [] }; }
+    catch { LIB.amOff = LIB.amOff || null; }
+    finally { LIB.amOffBusy = false; repaintLib(); }
+  }
   async function loadAm() {
     if (LIB.busy) return; LIB.busy = true; LIB.err = '';
     try { const r = await D().lib({ what: 'playlists' }); if (!r || !r.ok) LIB.err = errText(r && r.err); else LIB.am = r; }
@@ -387,8 +394,9 @@ export function createPlayer(X) {
     LIB.open = o; if (!more) repaintLib();
     try {
       const off = o.items.length;
-      const r = kind === 'sp' ? await call({ action: 'tracks', id: pl.id, offset: off }) : await D().lib({ what: 'tracks', id: pl.id, offset: off });
-      if (!r || !r.ok) o.err = errText(r && r.err);
+      const r = kind === 'sp' ? await call({ action: 'tracks', id: pl.id, offset: off }) : kind === 'amoff' ? await mpCall({ action: 'shared_tracks', src: 'am', id: pl.id }) : await D().lib({ what: 'tracks', id: pl.id, offset: off });
+      if (!r || !r.ok) o.err = kind === 'amoff' ? 'Deze afspeellijst staat niet meer op je profiel.' : errText(r && r.err);
+      else if (kind === 'amoff') { o.items = r.items || []; o.total = o.items.length; o.cut = (r.total || 0) > o.items.length ? r.total : 0; }   // pb256d: de kopie (hooguit 100 nummers), in één keer
       else { o.items = o.items.concat(r.items); o.total = r.total; }
     } catch (e) { o.err = (e && e.message) || 'Dat lukte niet.'; }
     o.loaded = true;
@@ -443,21 +451,21 @@ export function createPlayer(X) {
     const head = h('div', { class: 'ply-lhead' },
       h('button', { class: 'ghost sm', type: 'button', html: IC.back + '<span>Terug</span>', onclick: () => { LIB.open = null; LIB.q = ''; repaintLib(); } }),
       h('b', { text: pl.name }),
-      h('div', { class: 'ply-lacts' },
+      kind === 'amoff' ? null : h('div', { class: 'ply-lacts' },   // pb256d: zonder desktopapp kan Apple Music niet afspelen
         h('button', { class: 'glow sm', type: 'button', html: IC.play.replace(/22/g, '16') + '<span>Afspelen</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: false })) }),
         h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: true })) })));
     if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
     if (!o.loaded) return [head, h('p', { class: 'hint', text: 'Laden…' })];
     if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
     const rows = view.map(({ x, n: i }, pos) => h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
-      h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
+      kind === 'amoff' ? (X.pvBtn && x.t && x.a ? X.pvBtn({ t: x.t, a: x.a }, 'pv-list') : null) : h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
         onclick: () => playList(kind, pl, sorted ? { view, pos } : kind === 'sp' ? { uri: x.uri } : { index: x.i || i + 1 }), disabled: kind === 'sp' && !x.uri }),
       artEl(x.t, x.a, kind === 'sp' ? x.i : ''),
       h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
       h('span', { class: 'mp-rn', text: x.d ? clock(x.d) : '' }),
       kind === 'sp' && x.uri ? h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij toevoegen', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus, onclick: () => addQueue(x.uri) }) : null));
     const loadingAll = sorted && o.items.length < Math.min(o.total, SORT_MAX);
-    return [head, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
+    return [head, kind === 'amoff' ? h('p', { class: 'hint', text: 'De kopie op je profiel' + (o.cut ? ' (de eerste ' + o.items.length + ' van ' + o.cut + ' nummers)' : '') + '. Afspelen kan als de desktopapp op je Mac aan staat.' }) : null, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
       sorted && o.total > SORT_MAX && o.items.length >= SORT_MAX ? h('p', { class: 'hint', text: 'Gesorteerd: de eerste ' + SORT_MAX + ' nummers.' }) : null,
       h('ol', { class: 'mp-list ply-tracks' }, rows),
       !sorted && o.items.length < o.total ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden (' + o.items.length + ' van ' + o.total + ')', onclick: () => openList(kind, pl, true) }) : null];
@@ -507,6 +515,9 @@ export function createPlayer(X) {
     return h('label', { class: 'ply-plshare' }, cb, h('span', { text: 'Op mijn profiel' }));
   }
   function amTab() {
+    if (!mac() && LIB.amOff && LIB.amOff.items.length) return [   // pb256d: desktopapp uit: alleen bekijken (met fragmenten)
+      h('p', { class: 'hint ply-share', text: 'De desktopapp op je Mac staat niet aan. Dit zijn je afspeellijsten die op je muziekprofiel staan' + (LIB.amOff.at ? ' (bijgewerkt ' + when(LIB.amOff.at) + ')' : '') + '. Afspelen en kiezen wat op je profiel staat kan met de desktopapp.' }),
+      h('div', { class: 'ply-pls' }, LIB.amOff.items.map((p) => h('div', { class: 'ply-plw', 'data-q': String(p.name || '').toLowerCase() }, plCard(p, () => openList('amoff', p)))))];
     if (!mac()) return [h('p', { class: 'hint', text: ERR.win })];
     if (!LIB.am && !LIB.err) { loadAm(); return [h('p', { class: 'hint', text: 'Laden…' })]; }
     if (!LIB.ams && !LIB.amsBusy) loadAms();
@@ -585,14 +596,16 @@ export function createPlayer(X) {
   function libSec(opt) {
     opt = opt || {};
     const tabs = [];
+    // pb256d: Apple Music eerst (als je die hebt). Zonder de desktopapp op de Mac: de afspeellijsten die op je profiel staan
+    if (!mac() && LIB.amOff === undefined) { LIB.amOff = null; setTimeout(loadAmOff, 0); }
+    if (mac() || (LIB.amOff && LIB.amOff.items.length)) tabs.push(['am', 'Apple Music']);
     if (spLinked() || !mac()) tabs.push(['sp', 'Spotify']);
-    if (mac()) tabs.push(['am', 'Apple Music']);
-    if (!tabs.some((t) => t[0] === LIB.tab)) LIB.tab = tabs[0][0];
+    if (!LIB.tabPicked || !tabs.some((t) => t[0] === LIB.tab)) LIB.tab = tabs[0][0];   // pb256d: zelf gekozen tabblad blijft, anders de eerste (Apple Music)
     const tabEl = tabs.length > 1 ? h('div', { class: 'mp-tabs ply-tabs', role: 'tablist', 'aria-label': 'Muziekapp' }, tabs.map(([id, t]) => h('button', { class: 'mp-tab' + (LIB.tab === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(LIB.tab === id), text: t,
-      onclick: () => { if (LIB.tab !== id) { LIB.tab = id; LIB.open = null; LIB.err = ''; LIB.q = ''; repaintLib(); } } }))) : null;
+      onclick: () => { LIB.tabPicked = true; if (LIB.tab !== id) { LIB.tab = id; LIB.open = null; LIB.err = ''; LIB.q = ''; repaintLib(); } } }))) : null;
     const body = LIB.open ? tracksView() : LIB.tab === 'am' ? amTab() : spTab();
     // pb252: zoekbalk (afspeellijsten op naam, in een open lijst op titel of artiest)
-    const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!LIB.am : !!LIB.sp);
+    const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!(mac() ? LIB.am : LIB.amOff) : !!LIB.sp);
     const search = showQ ? h('input', { class: 'ply-search', type: 'search', value: LIB.q, placeholder: LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', 'aria-label': LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', autocomplete: 'off' }) : null;
     const tools = search && LIB.open ? h('div', { class: 'ply-tools' }, search, sortSel(() => repaintLib())) : search;   // pb254: sorteren
     const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), tabEl, tools, ...body,

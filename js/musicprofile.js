@@ -244,7 +244,8 @@ export function createMusicProfile(X) {
       const noArt = () => h('span', { class: 'mp-lt-art mp-noart', text: '♪' });
       track.replaceChildren(art ? h('img', { class: 'mp-lt-art', src: art, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(noArt()) }) : noArt(),
         h('div', { class: 'mp-lt-t' }, h('b', { text: x.t, title: x.t }), h('small', { text: x.a + (uid === S.me?.uid ? '' : ' · ' + nameOf(uid)) }), prog));
-      requestAnimationFrame(fitTitle);
+      requestAnimationFrame(fitTitle);      // pb256d: geen hoes in de status (bv. de iPhone-knop, of Apple blokkeerde even)? Dan zelf opzoeken (Apple, anders Deezer), net als in de lijstjes
+      if (!art && X.trackArt && x.t && x.a && !ytIdOf(x)) X.trackArt(x.t, x.a).then((u) => { if (artOk(u) && a === x && box.isConnected) setLook(Object.assign({}, x, { i: u })); }).catch(() => {});
     }
     const show = (L0, x) => {
       if (!box.isConnected || x !== a) return;
