@@ -6249,3 +6249,7 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
    De vlekken zijn al vaag getekend (canvas); hier alleen nog het draaien. */
 .mp-amb i, .mp-lyr.am:fullscreen .mp-amb i, .mp-lyr.am.fs .mp-amb i, html[data-perf="1"] .mp-amb i { filter: none; border-radius: 0; background: none; backface-visibility: hidden; }
 .mp-amb i canvas { display: block; width: 100%; height: 100%; }
+/* pb255: Apple Music op je iPhone (link + stappen) */
+.am-uri { margin: 4px 0 8px; }
+.am-steps li { margin-bottom: 6px; }
+.am-steps ul { margin: 6px 0 2px; padding-left: 18px; }
