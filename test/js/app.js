@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.19';
+import { createLastfm } from './lastfm.js?v=2.4.20';
 import { createMusicProfile } from './musicprofile.js?v=1.0.26';   // pb222
 import { createPlayer } from './player.js?v=1.0.5';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
@@ -16288,6 +16288,7 @@ const LFM = createLastfm({
   h, S, PROF, CFG, saveSet, db, doc, updateDoc, deleteField, runTransaction, auth, toast, fbErr, openDialog, closeDialog, dlg,
   pbCall: BACKEND === 'pocketbase' ? pbCall : null,   // pb147: Spotify via de server
   pbBeacon: BACKEND === 'pocketbase' ? pbBeacon : null,   // pb149: bij het sluiten de server laten overnemen
+  pbBase: () => (BACKEND === 'pocketbase' ? PB_ADMIN() : ''),   // pb255: voor de link van de iPhone-opdracht
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
   openIntro: (...a) => openIntro(...a),
   presState: (u) => presState(u),

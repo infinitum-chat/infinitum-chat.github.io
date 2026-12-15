@@ -406,6 +406,7 @@ export function createLastfm(X) {
   const APPROX = 'Ongeveer: Infinitum is dicht, dit komt rechtstreeks van Spotify en kan iets achterlopen (pauze, ander nummer).';
   const APPROX_SHORT = '(ongeveer: komt rechtstreeks van Spotify en kan iets achterlopen)';
   const isApprox = (uid, a) => !!(a && a.src === 'sp' && uid && X.presState(uid) === 'offline');
+  const AM_TIP = '(via de iPhone-knop: de plek in het nummer is geschat)';   // pb255
   function approxEl(uid, a) {
     if (!isApprox(uid, a)) return null;
     return h('p', { class: 'pf-approx', title: APPROX }, h('span', { 'aria-hidden': 'true', text: '\u2248' }), h('span', { text: APPROX }));
@@ -490,6 +491,97 @@ export function createLastfm(X) {
           spStatus();
         } })));
   }
+  /* ---------- pb255: Apple Music op je iPhone (opdracht in de app Opdrachten) ----------
+     Apple laat Infinitum niet meekijken met de Muziek-app op de iPhone. Een opdracht kan wel het huidige nummer naar je persoonlijke link sturen
+     (POST /api/np?k=..., zie de server: lib/amphone255.js). Je tikt erop als er een nieuw nummer begint, bijvoorbeeld vanuit het bedieningspaneel. */
+  const amOn = () => !!(mpOn() && X.pbCall && X.pbBase && X.pbBase());
+  const AM = { loaded: false, off: false, on: false, madeAt: 0, usedAt: 0 };
+  const amCall = (body) => (X.pbCall ? X.pbCall('/api/music-phone', body) : Promise.reject(new Error('Geen server.')));
+  const amLink = (key) => X.pbBase().replace(/\/+$/, '') + '/api/np?k=' + key;
+  const agoTxt = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? 'zojuist' : s < 3600 ? Math.round(s / 60) + ' min geleden' : s < 86400 ? Math.round(s / 3600) + ' uur geleden' : Math.round(s / 86400) + ' dagen geleden'; };
+  async function amStatus() {
+    try { const j = await amCall({ action: 'status' }); Object.assign(AM, { loaded: true, off: false, on: !!j.on, madeAt: Number(j.madeAt) || 0, usedAt: Number(j.usedAt) || 0 }); }
+    catch { AM.loaded = true; AM.off = true; }
+    paintAm();
+    return AM;
+  }
+  function paintAm() {
+    const box = document.getElementById('amBox'); if (!box) return;
+    const kids = [h('p', { class: 'set-lbl', text: 'Apple Music op je iPhone' }),
+      h('p', { class: 'hint', text: 'Apple laat Infinitum niet zelf meekijken met de Muziek-app op je iPhone. Met een knop (een opdracht in de app Opdrachten) zet je het nummer dat speelt wel in je status. Tik erop als er een nieuw nummer begint, bijvoorbeeld vanuit je bedieningspaneel. Het nummer blijft staan tot het volgens de lengte voorbij is.' })];
+    if (!AM.loaded) kids.push(h('p', { class: 'lfm-status', text: 'Bezig met laden…' }));
+    else if (AM.off) kids.push(h('p', { class: 'lfm-status bad', text: 'Dit kan nu niet: de server van Infinitum is niet bereikbaar.' }));
+    else if (AM.on) {
+      kids.push(h('p', { class: 'lfm-status', text: 'Je link staat aan.' + (AM.usedAt ? ' Laatst gebruikt: ' + agoTxt(AM.usedAt) + '.' : ' Nog niet gebruikt.') }));
+      kids.push(h('div', { class: 'lfm-acts' },
+        h('button', { class: 'ghost sm', type: 'button', text: 'Uitleg', onclick: () => openAmSetup('') }),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe link maken', onclick: () => amMake(true) }),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Uitzetten', onclick: amOff })));
+    } else kids.push(h('div', { class: 'lfm-acts' }, h('button', { class: 'btn-ok', type: 'button', text: 'Link maken', onclick: () => amMake(false) })));
+    box.replaceChildren(...kids);
+  }
+  function amMake(again) {
+    const run = async () => {
+      try { const j = await amCall({ action: 'make' }); if (!j || !j.key) throw new Error('Geen link gekregen.'); Object.assign(AM, { loaded: true, off: false, on: true, madeAt: Number(j.madeAt) || Date.now(), usedAt: 0 }); paintAm(); openAmSetup(j.key); }
+      catch (e) { toast('Link maken lukte niet. ' + fbErr(e)); }
+    };
+    if (!again) { run(); return; }
+    openDialog(
+      h('h3', { text: 'Nieuwe link maken?' }),
+      h('p', { class: 'sub', text: 'Je oude link werkt dan niet meer. Plak de nieuwe link daarna in je opdracht (bij Haal inhoud van URL op).' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
+        h('button', { class: 'btn-ok', type: 'button', text: 'Nieuwe link maken', onclick: () => { closeDialog(); run(); } })));
+  }
+  function amOff() {
+    openDialog(
+      h('h3', { text: 'Link uitzetten?' }),
+      h('p', { class: 'sub', text: 'Je opdracht werkt dan niet meer en het nummer van je iPhone verdwijnt uit je status. Je kunt later een nieuwe link maken.' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }),
+        h('button', { class: 'btn-no', type: 'button', text: 'Uitzetten', onclick: async () => {
+          try { await amCall({ action: 'off' }); closeDialog(); toast('De link is uitgezet.'); }
+          catch (e) { toast('Uitzetten lukte niet. ' + fbErr(e)); }
+          amStatus();
+        } })));
+  }
+  // key = de nieuwe sleutel (alleen direct na het maken bekend; de server bewaart hem niet). Leeg = alleen de uitleg.
+  function openAmSetup(key) {
+    const url = key ? amLink(key) : '';
+    const copy = h('button', { class: 'ghost sm', type: 'button', text: 'Kopiëren', onclick: async (e) => {
+      const b = e.currentTarget; try { await navigator.clipboard.writeText(url); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Selecteer en kopieer zelf'; }
+      setTimeout(() => { b.textContent = 'Kopiëren'; }, 1600);
+    } });
+    const linkBox = url
+      ? h('div', { class: 'sp-uri am-uri' }, h('code', { text: url }), copy)
+      : h('p', { class: 'hint', text: 'Je link zie je alleen direct na het maken. Kwijt? Maak een nieuwe link (de oude werkt dan niet meer).' });
+    const msg = h('p', { class: 'lfm-msg', role: 'status', text: url ? 'Deze link is van jou: deel hem met niemand. Wie hem heeft, kan je muziekstatus zetten.' : '' });
+    const field = (k, what) => h('li', {}, h('b', { text: k }), ' → ' + what);
+    const start = AM.usedAt;
+    let poll = 0;
+    const stop = () => { clearInterval(poll); poll = 0; };
+    if (url) poll = setInterval(async () => {
+      if (!msg.isConnected) { stop(); return; }
+      const s = await amStatus();
+      if (s.usedAt && s.usedAt !== start) { stop(); msg.className = 'lfm-msg good'; msg.textContent = 'Gelukt! Infinitum kreeg een nummer van je iPhone. Het staat nu onder je naam.'; }
+    }, 4000);
+    setTimeout(stop, 20 * 60000);
+    openDialog(
+      h('h3', { text: 'Apple Music op je iPhone' }),
+      h('p', { class: 'sub', text: 'Je maakt één keer een opdracht in de app Opdrachten (Shortcuts). Die haalt het nummer op dat in de Muziek-app speelt en stuurt het naar Infinitum. Dat duurt een paar minuten.' }),
+      linkBox, msg,
+      h('ol', { class: 'hint lfm-steps am-steps' },
+        h('li', { text: (url ? 'Kopieer de link hierboven (of open deze pagina op je iPhone en kopieer hem daar). ' : '') + 'Open de app Opdrachten op je iPhone en tik op + om een nieuwe opdracht te maken. Geef hem een naam, bijvoorbeeld Infinitum.' }),
+        h('li', { text: 'Tik op Voeg taak toe, zoek op "huidig nummer" en kies Huidig nummer ophalen (Engels: Get Current Song).' }),
+        h('li', { text: 'Voeg daaronder de taak Haal inhoud van URL op toe (Engels: Get Contents of URL) en plak je link op de plek van URL.' }),
+        h('li', {}, 'Tik bij die taak op het pijltje (Meer). Zet Methode op POST en Verzoekhoofdtekst op JSON. Voeg drie velden toe van het soort Tekst. Typ links de sleutel; tik rechts, kies Huidig nummer en tik daar nog eens op om te kiezen welk gegeven:',
+          h('ul', {}, field('t', 'Titel (of Naam)'), field('a', 'Artiest'), field('d', 'Duur'))),
+        h('li', { text: 'Wil je zien dat het gelukt is? Voeg als laatste Toon melding toe (Engels: Show Notification) met Inhoud van URL erin.' }),
+        h('li', { text: 'Tik op de opdracht om hem te testen terwijl er muziek speelt. De eerste keer vraagt je iPhone of de opdracht Apple Music en de server van Infinitum mag gebruiken: kies Sta toe (of Sta altijd toe).' }),
+        h('li', { text: 'Zet de knop in je bedieningspaneel: open het bedieningspaneel, tik linksboven op +, kies Voeg een regelaar toe, zoek Opdracht en kies je opdracht. Dat kan vanaf iOS 18. Ook kan het met de actieknop (Instellingen > Actieknop > Opdracht) of door op de achterkant te tikken (Instellingen > Toegankelijkheid > Aanraken > Tik op achterkant).' })),
+      h('p', { class: 'hint', text: 'Speelt er niets als je tikt, dan haalt Infinitum het nummer van je iPhone uit je status. Staat je muziekstatus uit of sta je op Onzichtbaar, dan zet de knop niets. De hoes zoekt Infinitum zelf op bij Apple.' }),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'btn-ok', type: 'button', text: 'Klaar', onclick: () => { stop(); closeDialog(); amStatus(); } })));
+  }
   function openSpSetup() {
     const red = spRedirect();
     const copyBtn = (txt) => h('button', { class: 'ghost sm', type: 'button', text: 'Kopiëren', onclick: async (e) => {
@@ -555,7 +647,7 @@ export function createLastfm(X) {
     const d = data || PROF[uid] || (uid === S.me?.uid ? S.profile : null);
     let a = d && d.activity;
     if (!a || a.k !== 'music' || typeof a.t !== 'string' || typeof a.a !== 'string' || !a.t) return null;
-    if (!(Date.now() - Number(a.at || 0) < STALE)) return null;
+    if (!(Date.now() - Number(a.at || 0) < (a.src === 'am' && Number(a.d) > 0 ? Math.max(STALE, Number(a.d) + 60000) : STALE))) return null;   // pb255: van de iPhone-knop: staat tot het nummer voorbij is (er komt geen verversing)
     if (a.u && !okLink(a.u)) { a = Object.assign({}, a); delete a.u; }   // een vreemd adres uit iemands profiel nooit gebruiken
     if ((a.dj && !DJN[a.dj]) || (a.nt != null && !(typeof a.nt === 'string' && typeof a.na === 'string' && a.nt && a.na && DJN[a.dj]))) {   // 1.1.19: DJ-velden alleen als ze kloppen
       a = Object.assign({}, a); if (!DJN[a.dj]) delete a.dj; delete a.nt; delete a.na; delete a.nm;
@@ -572,7 +664,7 @@ export function createLastfm(X) {
     el.hidden = !a;
     if (!a) { if (el.firstChild) el.textContent = ''; return; }
     setMq(el, line(a));
-    el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : '');
+    el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : a.src === 'am' ? ' ' + AM_TIP : '');
     el.querySelector(':scope > .pv-btn')?.remove();   // pb230: in de smalle muziekregel geen afspeelknop meer (te krap); wel op kaartjes en in het muziekprofiel
   }
   // klein regeltje onder een naam (zijbalk, chatkop, ledenlijst, eigen kaart)
@@ -1156,6 +1248,7 @@ export function createLastfm(X) {
         status, h('div', { class: 'lfm-acts' }, acts)),
       item('spotify telefoon server dicht offline developer client id koppelen', true, h('div', { id: 'spBox', class: 'sp-box' }))   // pb147
     ];
+    if (amOn()) items.push(item('apple music iphone telefoon opdracht opdrachten shortcuts bedieningspaneel knop', true, h('div', { id: 'amBox', class: 'sp-box' })));   // pb255 (eerst alleen op de testsite)
     // desktop 1.1.19: DJ-apps (Serato DJ, rekordbox). Werkt vanzelf als de muziekstatus gekoppeld is; met deze knop zie je wat de app vindt.
     if (window.infinitumDesktop?.media?.djProbe) items.push(item('dj serato rekordbox draaien mixen deck controleren', true,
       h('p', { class: 'set-lbl', text: 'DJ-apps' }),
@@ -1189,6 +1282,7 @@ export function createLastfm(X) {
     const el = sec('muziek', 'Muziekstatus', ...items);
     queueMicrotask(paintStatus);
     queueMicrotask(paintSp); spStatus();   // pb147
+    if (amOn()) { queueMicrotask(paintAm); amStatus(); }   // pb255
     return el;
   }
   // 1.1.19: wat vindt de desktopapp in Serato en rekordbox? (de laatste nummers uit hun geschiedenis)
