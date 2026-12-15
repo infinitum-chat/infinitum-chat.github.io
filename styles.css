@@ -6085,3 +6085,12 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 @media (max-width: 600px) { .lyp { left: 12px; right: 12px; width: auto; bottom: calc(12px + 50 * var(--vh1, 1vh)); } }
 .lyp-v { height: min(300px, calc(45 * var(--vh1, 1vh))); }
 .lyp .mp-stage-x { display: none; }
+/* pb242: dingetjes in een gesprek zelf neerzetten (greepje) en groter/kleiner maken (hoekje) */
+.mp-stage-grip { position: absolute; top: 6px; left: 6px; z-index: 5; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; cursor: grab; opacity: 0; touch-action: none; transition: opacity .15s; }
+.mp-stage-rs { position: absolute; right: 0; bottom: 0; z-index: 5; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; opacity: 0; transition: opacity .15s;
+  background: linear-gradient(135deg, transparent 50%, rgb(255 255 255 / .55) 50% 58%, transparent 58% 70%, rgb(255 255 255 / .55) 70% 78%, transparent 78%); }
+.cm-stage:hover .mp-stage-grip, .cm-stage:hover .mp-stage-rs, .cm-stage.drag .mp-stage-grip, .cm-stage.drag .mp-stage-rs, .mp-stage-grip:focus-visible { opacity: .85; }
+@media (hover: none) { .mp-stage-grip, .mp-stage-rs { opacity: .7; } }
+.cm-stage.drag { animation: none; } .cm-stage.drag .mp-stage-grip { cursor: grabbing; } .cm-stage.drag iframe { pointer-events: none; }
+.cm-stage.free { box-shadow: 0 12px 34px rgb(0 0 0 / .5); }
+.mp-stage .mp-lyr-track { padding-left: 26px; }
