@@ -6176,11 +6176,18 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-plimg.liked { background: linear-gradient(135deg, #450af5, #8e8ee5); color: #fff; }
 .ply-lhead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
 /* pb257: tabbladen, zoekbalk en knoppen schuiven mee (anders moet je helemaal terug naar boven om te zoeken) */
-.ply-stick { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; margin: 0 -10px 4px; padding: 8px 10px 2px; background: rgb(var(--sf-rgb, 12 16 40)); border-radius: 0 0 12px 12px; }
+.ply-stick { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; margin: 0 0 4px; padding: 8px 0 2px; background: rgb(var(--sf-rgb, 12 16 40)); }   /* pb257b: niet breder dan de kolom (anders kon je opzij scrollen) */
+dialog.mprof .mp-r { overflow-x: clip; } dialog.mprof .dlg-in { overflow-x: hidden; }   /* clip: maakt van de kolom geen eigen schuifvak (telefoon) */
 .ply-stick > :last-child { margin-bottom: 8px; }
 .ply-stick .ply-tabs { margin-bottom: 8px; }
 @media (max-width: 900px) { dialog.mprof .ply-stick { top: calc(var(--mp-hh, 70px) - 14px - var(--sat, env(safe-area-inset-top, 0px))); } }
-.mp-lyr .ply-fslib .ply-stick { top: 0; background: rgb(14 14 18 / .72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+/* pb257b: volledig scherm: de balk zonder eigen achtergrond (zoals de rest daar); alleen de lijst eronder schuift */
+.ply-body { display: contents; }
+.mp-lyr.am.l:is(:fullscreen, .fs) .ply-fslib { overflow: hidden; padding-bottom: 0; }
+.mp-lyr .ply-fslib .ply-stick { position: static; background: none; margin: 0; padding: 0; border-radius: 0; flex: none; }
+.mp-lyr .ply-fslib .ply-body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 20px 0; }
+.ply-iqempty { margin: 2px 0; font-size: 13px; opacity: .65; }
+.ply-qh:empty { display: none; }
 .ply-lhead img, .ply-lhead .ply-plimg { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; margin: 0; }
 .ply-lacts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ply-trow { align-items: center; }

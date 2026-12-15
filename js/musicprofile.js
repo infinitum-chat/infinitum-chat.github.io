@@ -765,13 +765,14 @@ export function createMusicProfile(X) {
     const out = [tiles];
     if (d.since) out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre geteld sinds ' + dayText(d.since) + '.' + (d.period === 'all' ? ' Luistertijd en nummers tellen ook alles van daarvoor.' : '') }));
     else out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre wordt vanaf nu geteld. Kom later terug voor de lijstjes.' }));
-    if (d.match) out.push(matchSec(d.match));   // pb238
-    out.push(listSec('artists', 'Meest geluisterde artiesten', d.artists, (x, i) => h('li', { class: 'mp-row' },
-      h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
-      h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
     const genresSec = (h('section', { class: 'mp-sec', 'data-nav': 'genres' }, h('h4', { text: 'Genres' }),
       d.genres.length ? h('ol', { class: 'mp-list' }, d.genres.map((g) => h('li', { class: 'mp-row mp-g' }, genreIcon(g.name), h('span', { class: 'mp-rt' }, h('b', { text: g.name })), h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(g.pct) }), bar(g.pct))))) : null,
       h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : d.genres.length ? '' : 'Nog geen genres bekend. ') + 'Genres komen van Apple Music en MusicBrainz, samengevoegd tot hoofdgenres en verdeeld naar luistertijd.' })));
+    if (d.match) out.push(matchSec(d.match));   // pb238
+    out.push(genresSec);   // pb257b: genres onder de smaakmatch
+    out.push(listSec('artists', 'Meest geluisterde artiesten', d.artists, (x, i) => h('li', { class: 'mp-row' },
+      h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
+      h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
     out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => pvRow(h('li', { class: 'mp-row' },
       h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 1) }), pvB(x.title, x.artist)), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
       h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
@@ -782,7 +783,6 @@ export function createMusicProfile(X) {
         h('span', { class: 'mp-artw' }, artFor(r.title, r.artist, r.art), pvB(r.title, r.artist)),
         h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) }))))) : h('p', { class: 'hint', text: 'Nog niets.' }),
       d.recent.length > recent.length || MP.more.recent ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.recent ? 'Minder tonen' : 'Toon meer (' + d.recent.length + ')', onclick: () => { MP.more.recent = !MP.more.recent; paint(); } }) : null));
-    out.push(genresSec);
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d, nameOf(MP.uid), MP.uid)) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
     const ys = ytSec(d); if (ys) out.push(ys);   // pb238
@@ -807,7 +807,7 @@ export function createMusicProfile(X) {
   /* ---------- pb229: kopjes om snel naartoe te springen ----------
      Breed scherm: een zijbalk met alle kopjes. Smaller (telefoon): een hamburgermenu rechtsboven. Klikken = de pagina schuift naar dat stuk;
      het kopje van het stuk waar je nu bent licht op. "Nu & songtekst" alleen als die niet al naast de statistieken staat. */
-  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['artists', 'Artiesten'], ['tracks', 'Nummers'], ['recent', 'Recent'], ['genres', 'Genres'], ['clock', 'Luisterklok'], ['mylists', 'Spotify / Apple Music'], ['youtube', 'YouTube'], ['playlist', 'YouTube-afspeellijst']];   // pb257: zelfde volgorde als de pagina
+  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['genres', 'Genres'], ['artists', 'Artiesten'], ['tracks', 'Nummers'], ['recent', 'Recent'], ['clock', 'Luisterklok'], ['mylists', 'Spotify / Apple Music'], ['youtube', 'YouTube'], ['playlist', 'YouTube-afspeellijst']];   // pb257: zelfde volgorde als de pagina
   const NAV_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: nu en statistieken naast elkaar
   let navPop = null, navBtn = null, spyRaf = 0;
