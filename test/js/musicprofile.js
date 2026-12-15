@@ -500,7 +500,7 @@ export function createMusicProfile(X) {
   function ytLive(x, uid, vid) {
     const pos = X.posOf ? X.posOf(uid, x) : null;
     const src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&modestbranding=1&disablekb=1&iv_load_policy=3&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
-    const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin', tabindex: '-1' });
+    const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });   // pb240: klikbaar (advertentie overslaan)
     const viz = h('div', { class: 'mp-viz', 'aria-hidden': 'true' }, Array.from({ length: 32 }, (_, i) => h('i', { style: '--i:' + i + ';--v:' + (0.35 + ((i * 37) % 23) / 35).toFixed(2) + ';--s:' + (0.55 + ((i * 53) % 17) / 22).toFixed(2) + 's' })));
     const snd = h('button', { class: 'mp-fsbtn mp-ylv-snd', type: 'button' });
     const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '' };
@@ -531,7 +531,7 @@ export function createMusicProfile(X) {
       const want = paused ? 'pause' : 'play';
       if (L.sent !== want || (L.state !== -1 && (paused ? L.state === 1 : L.state === 2))) { L.sent = want; cmd(paused ? 'pauseVideo' : 'playVideo'); }
       const p = X.posOf ? X.posOf(uid, cur) : null;
-      if (p === null || L.t < 0) return;
+      if (p === null || L.t < 0 || L.state !== 1) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
       const have = L.t + (L.state === 1 ? (Date.now() - L.at) / 1000 : 0);
       if (Math.abs(have - p / 1000) > 2.5) { cmd('seekTo', [p / 1000, true]); L.t = p / 1000; L.at = Date.now(); }
     }, 1500);
