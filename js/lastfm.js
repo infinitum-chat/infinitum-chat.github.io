@@ -984,7 +984,9 @@ export function createLastfm(X) {
     const plan = [];
     for (const uid of uids) {
       const bs = [...STG.badges].filter((b) => b.dataset.uid === uid && !b.hidden && b.getClientRects().length);
-      const b = bs.find((x) => !x.classList.contains('inl')) || bs[0];
+      // pb244: staat het gesprek in een apart venster, dan daar (niet bij de deelnemers in het normale venster)
+      const away = bs.filter((x) => x.ownerDocument !== document), pool = away.length ? away : bs;
+      const b = pool.find((x) => !x.classList.contains('inl')) || pool[0];
       const slot = b && activityOf(uid) ? slotFor(b, uid) : null;
       if (!slot) { stageRemove(uid); continue; }
       plan.push({ uid, b, slot });

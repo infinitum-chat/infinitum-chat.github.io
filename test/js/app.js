@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.15';
-import { createMusicProfile } from './musicprofile.js?v=1.0.17';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.16';
+import { createMusicProfile } from './musicprofile.js?v=1.0.18';   // pb222
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';

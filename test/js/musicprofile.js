@@ -398,7 +398,7 @@ export function createMusicProfile(X) {
   const YT_LINK = /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/;
   const ytIdOf = (a) => { const m = a && typeof a.u === 'string' ? a.u.match(YT_LINK) : null; return m ? m[1] : ''; };
   const ytThumb = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
-  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 };
+  const YTP = { el: null, id: '', frame: null, dur: 0, seeked: false, timer: 0, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 };
   const YT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
   const YT_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>';
   function ytLook() {
@@ -413,7 +413,7 @@ export function createMusicProfile(X) {
     clearInterval(YTP.timer); YTP.timer = 0;
     if (YTP.el) YTP.el.remove();
     if (YTP.told && keep !== true) X.ownVideo?.(null);   // pb240: je muziekstatus weer weg
-    Object.assign(YTP, { el: null, frame: null, id: '', dur: 0, seeked: false, list: '', t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
+    Object.assign(YTP, { el: null, frame: null, id: '', dur: 0, seeked: false, list: '', t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 });
     ytLook(); if (keep !== true) liveSolo();
   }
   /* pb242: de speler vertelt pas waar hij is (infoDelivery) na een 'listening'-bericht. Eén keer bij het laden wordt soms gemist (de speler is
@@ -456,7 +456,7 @@ export function createMusicProfile(X) {
         h('a', { class: 'ytp-yt', href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener', text: 'YouTube', title: 'Open op YouTube' }),
         h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
       h('div', { class: 'ytp-v' }, frame));
-    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
+    Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0, wait: 0 });
     ytHome();
     fwPlace(el, YTP_POS); fwDrag(el, YTP_POS);
     ytLook(); liveSolo();
@@ -482,6 +482,7 @@ export function createMusicProfile(X) {
   // pb240: wat er speelt doorgeven als je muziekstatus (telt ook mee in je statistieken; zie lastfm.js ownVideo)
   function ytTell() {
     if (!YTP.el || !X.ownVideo || !(YTP.state === 1 || YTP.state === 2 || YTP.state === 3)) return;
+    if (!(YTP.dur > 0) && !YTP.told && ++YTP.wait < 8) return;   // pb244: eerst de lengte afwachten (max. een paar tellen), zodat de ander meteen op de goede plek begint
     const playing = YTP.state !== 2, t = YTP.t > 0 ? YTP.t + (YTP.state === 1 ? (Date.now() - YTP.at) / 1000 : 0) : 0;
     const same = !YTP.vid || YTP.vid === YTP.id;
     X.ownVideo({ id: YTP.vid || YTP.id, title: YTP.vt || (same ? YTP.v?.title : '') || 'YouTube-video', artist: (YTP.va || (same ? YTP.v?.artist : '') || 'YouTube'),
@@ -575,6 +576,7 @@ export function createMusicProfile(X) {
         try { const j = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (j && j.event === 'onStateChange' && typeof j.info === 'number') { L.heard = true; L.state = j.info; return; } } catch {}
         const info = ytInfo(e); if (!info) return;
         L.heard = true;
+        if (Number(info.duration) > 0) L.dur = Number(info.duration);   // pb244: (lengte van een advertentie wijkt af)
         if (Number.isFinite(Number(info.currentTime))) { const t = Number(info.currentTime); if (Math.abs(t - L.t) > 0.05) L.tAt = Date.now(); L.t = t; L.at = Date.now(); }
         if (info.playerState !== undefined) L.state = Number(info.playerState);
         return;
@@ -596,7 +598,7 @@ export function createMusicProfile(X) {
     const src = base + (pos !== null ? '&start=' + Math.floor(pos / 1000) : '');
     const frame = h('iframe', { class: 'mp-ylv-f', src, title: 'Live: ' + x.t, allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });   // pb240: klikbaar (advertentie overslaan)
     const snd = h('button', { class: 'mp-fsbtn mp-ylv-snd', type: 'button' });
-    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true, active: true, loadAt: Date.now(), blind: 0, lp: null, lt: 0, tAt: 0 };
+    const L = { frame, uid, x, t: -1, at: 0, state: -1, muted: true, sent: '', heard: false, fresh: true, active: true, loadAt: Date.now(), lp: null, lt: 0, tAt: 0, dur: 0 };
     const cmd = (func, args) => { try { frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {} };
     L.setSound = (on) => {
       L.muted = !on;
@@ -612,7 +614,7 @@ export function createMusicProfile(X) {
       if (L.active === on) return;
       L.active = on; wrap.classList.toggle('off', !on);
       off.lastChild.textContent = YTP.el ? 'Je kijkt zelf een video · hier bekijken' : 'Speelt ergens anders · hier bekijken';
-      if (!on) { cmd('pauseVideo'); L.sent = 'pause'; if (!L.muted) L.setSound(false); } else { L.sent = ''; L.fresh = true; L.blind = 0; L.loadAt = Date.now(); L.lp = null; }
+      if (!on) { cmd('pauseVideo'); L.sent = 'pause'; if (!L.muted) L.setSound(false); } else { L.sent = ''; L.fresh = true; L.loadAt = Date.now(); L.lp = null; }
     };
     const wrap = h('div', { class: 'mp-ylv' + (pos === null ? ' nopos' : '') },
       h('div', { class: 'mp-ylv-v' }, frame, off),
@@ -621,7 +623,7 @@ export function createMusicProfile(X) {
     snd.addEventListener('click', (e) => { e.stopPropagation(); L.setSound(L.muted); });
     L.setSound(false);
     frame.addEventListener('load', () => {   // pb242: ook na opnieuw laden (verplaatst): opnieuw luisteren en meteen weer gelijk zetten
-      Object.assign(L, { t: -1, at: 0, state: -1, heard: false, fresh: true, sent: '', loadAt: Date.now(), blind: 0, lp: null });
+      Object.assign(L, { t: -1, at: 0, state: -1, heard: false, fresh: true, sent: '', loadAt: Date.now(), lp: null, dur: 0 });
       if (!L.active) { cmd('pauseVideo'); L.sent = 'pause'; }
       liveListen(frame.ownerDocument.defaultView); ytHello(frame, 'live', () => L.heard);
       if (!L.muted) { cmd('unMute'); cmd('setVolume', [100]); }
@@ -643,20 +645,20 @@ export function createMusicProfile(X) {
       if (L.sent !== want || (L.state !== -1 && (paused ? L.state === 1 : L.state === 2))) { L.sent = want; cmd(paused ? 'pauseVideo' : 'playVideo'); }
       const p = X.posOf ? X.posOf(uid, cur) : null;
       if (p === null) return;
+      const nopos = wrap.classList.contains('nopos');
       wrap.classList.remove('nopos');
-      /* pb243: de echte speler vertelt niet altijd waar hij is (dan bleef hij in een gesprek vanaf het begin spelen, want daar verschijnt hij
-         al voordat de lengte van de video bekend is). Opdrachten komen wel aan: dan zonder antwoord naar de plek van de ander springen,
-         na het laden (2,5 s en 8 s, na een eventuele advertentie), als de ander zelf verder of terug springt en bij pauze/verder. */
-      const tNow = Date.now(), exp = L.lp === null ? null : L.lp + (paused ? 0 : tNow - L.lt), jump = exp !== null && Math.abs(p - exp) > 3000;
+      /* pb244: de echte speler vertelt niet altijd waar hij is. Blind springen (pb243) liet de speler vastlopen als dat tijdens een advertentie
+         gebeurde: zwart beeld. Nu: was het tijdstip bij het maken nog niet bekend (in een gesprek verschijnt hij al voordat de lengte van de
+         video bekend is), of springt de ander ver, dan de video opnieuw laden vanaf de goede plek (start= werkt ook na een advertentie). */
+      const tNow = Date.now(), exp = L.lp === null ? null : L.lp + (paused ? 0 : tNow - L.lt), far = exp !== null && Math.abs(p - exp) > 10000;
       L.lp = p; L.lt = tNow;
-      const flip = L.pz !== undefined && L.pz !== paused; L.pz = paused;   // pauze of weer verder: ook dan naar de plek van de ander
       const playing = L.state === 1 || (L.state === -1 && L.t >= 0 && tNow - L.tAt < 1500);
       if (!L.heard || L.t < 0) {
-        const since = tNow - L.loadAt;
-        if ((since > 2500 && L.blind === 0) || (since > 8000 && L.blind === 1) || ((jump || flip) && L.blind > 0)) { L.blind++; cmd('seekTo', [p / 1000 + 0.3, true]); if (!paused) cmd('playVideo'); }
+        if (nopos || far) { L.lp = null; wrap._fresh(); }
         return;
       }
       if (!playing) return;   // pb240: alleen bijspringen als de video zelf speelt (niet tijdens een advertentie of bij laden)
+      if (L.dur > 0 && Number(cur.d) > 0 && Math.abs(L.dur - Number(cur.d) / 1000) > 3) return;   // pb244: andere lengte = er loopt een advertentie: niet springen
       const have = L.t + (Date.now() - L.at) / 1000;
       // pb242: de eerste keer na het laden altijd precies gelijk zetten, daarna bijspringen vanaf 1,5 s verschil
       if (Math.abs(have - p / 1000) > (L.fresh ? 0.8 : 1.5)) { cmd('seekTo', [p / 1000 + 0.3, true]); L.t = p / 1000 + 0.3; L.at = Date.now(); }
