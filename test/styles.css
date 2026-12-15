@@ -5786,6 +5786,9 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
 .mp-lyr.am .mp-lines.live .mp-ln.on:not(:has(.mp-w)) { color: #fff; text-shadow: 0 0 18px rgb(255 255 255 / .35); }
 .mp-lyr.am .mp-lines.free .mp-ln { filter: none; opacity: .8; }
 .mp-lyr.am .mp-lines:not(.live) .mp-ln { color: rgb(255 255 255 / .9); }
+/* pb258: je eigen songtekst: klik op een zin = daarheen springen */
+.mp-lines.seek .mp-ln { cursor: pointer; }
+@media (hover: hover) { .mp-lines.seek .mp-ln:hover { opacity: .9; filter: none; } .mp-lyr.am .mp-lines.seek .mp-ln:hover { color: rgb(255 255 255 / .8); } }
 .mp-lyr.am .mp-lines.live .mp-ln.on .mp-w { color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(90deg, #fff calc(var(--p, 0) * 120% - 12%), rgb(255 255 255 / .42) calc(var(--p, 0) * 120% + 8%)); }
 .mp-lyr.am .mp-lines.live .mp-ln.on .mp-w.sung { filter: drop-shadow(0 0 7px rgb(255 255 255 / .38)); }
