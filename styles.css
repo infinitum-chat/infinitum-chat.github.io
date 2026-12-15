@@ -5998,3 +5998,66 @@ dialog.mprof .mp.idle { max-width: 1040px; }
 .ytp-v { aspect-ratio: 16 / 9; background: #000; } .ytp-frame { display: block; width: 100%; height: 100%; border: 0; }
 @media (max-width: 600px) { .ytp { right: 12px; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; } .mp-ytw.big { width: 128px; height: 72px; } }
 @media (prefers-reduced-motion: reduce) { .ytp { animation: none; } }
+/* pb239: YouTube-video meekijken (in plaats van "geen songtekst") met een visualizer in de kleuren van de video */
+.mp-ylv { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 4px 0 2px; }
+.mp-ylv-v { position: relative; z-index: 1; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 14px 40px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .1), 0 0 60px hsl(var(--h1, 260) 80% 50% / .35); }
+.mp-ylv-f { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.mp-ylv.paused .mp-ylv-v { filter: saturate(.6) brightness(.8); }
+.mp-ylv-bar { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mp-ylv-yt { text-decoration: none; }
+.mp-ylv.snd .mp-ylv-snd { background: #fff; color: #111; }
+.mp-ylv-note { position: relative; z-index: 1; color: rgb(255 255 255 / .7); text-align: center; font-size: 12px; }
+.mp-viz { position: absolute; left: -16px; right: -16px; bottom: -14px; height: 58%; z-index: 0; display: flex; align-items: flex-end; gap: 3px; opacity: .6; pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 45%); -webkit-mask-image: linear-gradient(transparent, #000 45%); }
+.mp-viz i { flex: 1; height: calc(var(--v, .6) * 100%); border-radius: 4px 4px 0 0; transform-origin: bottom; background: linear-gradient(to top, hsl(var(--h1, 260) 90% 55%), hsl(var(--h2, 320) 95% 68%));
+  animation: mpViz var(--s, .8s) ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -71ms); }
+.mp-viz i:nth-child(3n) { background: linear-gradient(to top, hsl(var(--h2, 320) 90% 55%), hsl(var(--h3, 200) 95% 70%)); }
+@keyframes mpViz { from { transform: scaleY(.12); } to { transform: scaleY(1); } }
+.mp-ylv.paused .mp-viz i { animation-play-state: paused; transform: scaleY(.1); transition: transform .6s; }
+@media (prefers-reduced-motion: reduce) { .mp-viz i { animation: none; transform: scaleY(.45); } }
+html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
+/* in een vak met vaste hoogte (volledig scherm, zwevend venster, in een gesprek): de video zo groot als past */
+.mp-lyr.am.fs .mp-ylv, .mp-lyr.am:fullscreen .mp-ylv, .mp-lyr.am.pip .mp-ylv { container-type: size; width: 100%; }
+.mp-lyr.am.fs .mp-ylv-v, .mp-lyr.am:fullscreen .mp-ylv-v, .mp-lyr.am.pip .mp-ylv-v { width: min(100cqw, calc((100cqh - 54px) * 16 / 9)); }
+.mp-lyr.am.yt .mp-lyr-body { justify-content: center; }
+/* pb239: songtekst/video van iemand in een gesprek (in de zwarte balken van een stream, of rechtsonder) */
+.cm-stage { position: fixed; z-index: 2990; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 34px rgb(0 0 0 / .5); animation: cmStageIn .25s ease-out; }
+.cm-stage.side, .cm-stage.low { box-shadow: none; }
+@keyframes cmStageIn { from { opacity: 0; transform: scale(.97); } }
+.mp-stage { position: relative; height: 100%; display: flex; container-type: size; }
+.mp-stage > .mp-pip-none { margin: auto; padding: 12px; color: #fff; background: rgb(0 0 0 / .5); border-radius: 12px; }
+.mp-stage .mp-lyr.am.pip { flex: 1; min-width: 0; padding: 10px 12px; gap: 6px; }
+.mp-stage .mp-lyr.am.pip .mp-lines .mp-ln { font-size: 19px; }
+.mp-stage .mp-lyr-track { padding-right: 26px; }
+.mp-stage .mp-lt-art { width: 40px; height: 40px; }
+.mp-stage-x { position: absolute; top: 6px; right: 6px; z-index: 5; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; cursor: pointer; opacity: .75; }
+.mp-stage-x:hover, .mp-stage-x:focus-visible { opacity: 1; background: rgb(0 0 0 / .7); }
+.mp-stage { container-name: mpstage; }
+.mp-stage .mp-lyr.am .mp-lyr-top { display: none; }   /* in een gesprek geen uitleg-regel: alleen titel en tekst (of video) */
+.mp-stage .mp-lyr.am.pip .mp-ylv-v { width: min(100cqw, calc((100cqh - 44px) * 16 / 9)); }
+@container mpstage (max-height: 260px) { .mp-stage .mp-lyr.am .mp-lyr-top, .mp-stage .mp-lyr.am .mp-src, .mp-stage .mp-ylv-note { display: none; } .mp-stage .mp-lyr.am.pip .mp-lines .mp-ln { font-size: 16px; } .mp-stage .mp-lyr.am.pip .mp-lines { padding-top: 8%; } }
+@container mpstage (max-height: 180px) { .mp-stage .mp-lyr.am.pip .mp-lyr-track { display: none; } .mp-stage .mp-ylv-bar { display: none; } .mp-stage .mp-viz { opacity: .45; } .mp-stage .mp-lyr.am.pip .mp-ylv-v { width: min(100cqw, calc((100cqh - 6px) * 16 / 9)); } }
+@container mpstage (max-width: 200px) { .mp-stage .mp-lyr.am.pip .mp-lines .mp-ln { font-size: 15px; } .mp-stage .mp-lyr.am .mp-lt-t small { display: none; } }
+/* knop in de pop-up van het nootje, en bij jezelf het knopje naast je eigen nootje */
+.cm-show { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
+.cm-show.on { color: #a99bff; }
+.cm-pair { display: inline-flex; align-items: center; gap: 4px; }
+.cm-pair:has(> .cm[hidden]) { display: none; }
+.vt .cm-pair .cm.inl { margin: 0; }
+.cm-tog { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: rgb(var(--p-rgb) / .14); color: #a99bff; cursor: pointer; }
+.cm-tog:hover, .cm-tog:focus-visible { background: rgb(var(--p-rgb) / .5); color: #fff; }
+.cm-tog.on { background: rgb(var(--p-rgb) / .9); color: #fff; }
+:root[data-theme="light"] .cm-tog:not(.on) { color: #5b3fe0; }
+/* pb239: YouTube-afspeellijst op het muziekprofiel */
+.mp-pl-row { display: flex; gap: 8px; align-items: center; } .mp-pl-in { flex: 1; min-width: 0; }
+.mp-pl-form .hint { margin-top: 6px; }
+.mp-pl-top { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.mp-pl-top .mp-rt { min-width: 0; display: grid; gap: 2px; }
+.mp-pl-top .mp-rt > b { white-space: normal; font-size: 16px; }
+.mp-pl-n { position: absolute; right: 0; top: 0; bottom: 0; width: 42%; display: grid; place-items: center; background: rgb(0 0 0 / .7); color: #fff; font-weight: 800; font-size: 15px; }
+.mp-pl-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mp-pl-acts .sm { display: inline-flex; align-items: center; gap: 6px; } .mp-pl-acts .sm svg { width: 15px; height: 15px; }
+.mp-pl-yt { text-decoration: none; }
+.mp-pl-own { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mp-plrow .mp-rk { width: 22px; }
+.ytp.full { width: min(520px, calc(100vw - 24px)); }

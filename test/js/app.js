@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.12';
-import { createMusicProfile } from './musicprofile.js?v=1.0.11';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.13';
+import { createMusicProfile } from './musicprofile.js?v=1.0.12';   // pb222
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.2';
@@ -16294,6 +16294,7 @@ const LFM = createLastfm({
   rerender: () => { if (S.tab === 'settings') renderSettings(); },
   skinTrack: (card, uid, a) => skinTrack(card, uid, a), skinCm: (el, uid) => skinCm(el, uid),   // Sparks stap 14
   mpOn: () => MP_ON() && BACKEND === 'pocketbase', openMusicProfile: (uid, back) => MPROF.open(uid, back),   // pb222: muziekprofiel
+  mpStage: (uid, o) => MPROF.stage(uid, o),   // pb239: songtekst of video van iemand in een gesprek
   profileBack: (uid) => (dlg.open ? () => openProfile(uid) : null)
 });
 /* pb222: muziekprofiel (songtekst via LRCLIB, statistieken van de server) */

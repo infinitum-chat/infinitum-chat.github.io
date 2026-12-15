@@ -836,7 +836,95 @@ export function createLastfm(X) {
   const popKey = (a) => a.t + '|' + a.a + '|' + (a.i || '') + '|' + (a.pl === false ? 'p' : '') + '|' + (Number(a.d) > 0 ? 'd' : '') + '|' + (a.src || '') + '|' + (a.dj || '') + '|' + (a.nt || '') + '|' + (a.na || '') + '|' + (a.nm ? 'm' : '');
   function fillPop(pop, a, el) {
     pop.dataset.k = popKey(a);
-    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), djEl(a) || '', approxEl(el.dataset.uid, a) || '');   // menuutje open = pop-up blijft staan
+    pop.replaceChildren(trackCard(a, () => { el._pin = true; clearTimeout(el._cmT); }, el.dataset.uid), djEl(a) || '', approxEl(el.dataset.uid, a) || '', stageOk() ? showBtn(el.dataset.uid, a) : '');   // menuutje open = pop-up blijft staan
+  }
+
+  /* ---------- pb239: songtekst of video van iemand tonen in het gesprek ----------
+     In de pop-up van het nootje: "Songtekst tonen" (of "Video tonen" bij YouTube). Bij jezelf staat er een knopje naast je eigen nootje (één klik),
+     en dat blijft onthouden. Plek: in de zwarte balken naast of boven een stream (eerst de stream van die persoon zelf); zijn die er niet
+     (of te smal), dan rechtsonder in een lege hoek van het gesprek. Het muziekprofiel (musicprofile.js) maakt de inhoud. Alleen waar het
+     muziekprofiel aan staat (testsite). */
+  const STG = { on: new Set(), els: new Map(), badges: new Set(), timer: 0 };
+  const STG_ME = 'inf-stage-me';
+  const stageOk = () => mpOn() && typeof X.mpStage === 'function';
+  const meShown = () => { try { return localStorage.getItem(STG_ME) === '1'; } catch { return false; } };
+  const isShown = (uid) => (uid === S.me?.uid ? meShown() : STG.on.has(uid));
+  const LYR_IC = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h11M4 11h16M4 16h9"/><path d="M17 14v6"/><circle cx="15.5" cy="20" r="1.6" fill="currentColor"/></svg>';
+  const isYt = (a) => !!(a && typeof a.u === 'string' && /^https:\/\/(?:www|music)\.youtube\.com\/watch\?v=/.test(a.u));
+  const showText = (uid, a) => (isShown(uid) ? 'Niet meer tonen in het gesprek' : isYt(a) ? 'Video tonen in het gesprek' : 'Songtekst tonen in het gesprek');
+  function showBtn(uid, a) {
+    const b = h('button', { class: 'ghost sm cm-show', type: 'button', 'data-uid': uid });
+    const paint = () => { const on = isShown(uid); b.innerHTML = LYR_IC + '<span></span>'; b.lastChild.textContent = showText(uid, a); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+    b._paint = paint; paint();
+    b.addEventListener('click', (e) => { e.stopPropagation(); setShown(uid, !isShown(uid)); });
+    return b;
+  }
+  function setShown(uid, on) {
+    if (uid === S.me?.uid) { try { if (on) localStorage.setItem(STG_ME, '1'); else localStorage.removeItem(STG_ME); } catch {} }
+    else if (on) STG.on.add(uid); else STG.on.delete(uid);
+    for (const d of new Set([document, ...[...STG.badges].map((b) => b.ownerDocument)])) d?.querySelectorAll('.cm-show[data-uid], .cm-tog[data-uid]').forEach((x) => { if (x.dataset.uid === uid) x._paint?.(); });
+    stageTick();
+  }
+  function stageRemove(uid) { const w = STG.els.get(uid); if (w) { w.remove(); STG.els.delete(uid); } }
+  // waar is plek? Zwarte balken van een stream (video met object-fit: contain), anders een lege hoek van het gesprek
+  function slotFor(b, uid) {
+    const doc = b.ownerDocument, main = (doc.defaultView || window) === window, rect = (el) => (main ? zrect(el) : el.getBoundingClientRect());
+    const vids = [];
+    const own = !b.classList.contains('inl') ? b.parentElement?.querySelector(':scope > video') : null;
+    if (own) vids.push(own);
+    for (const o of STG.badges) if (o.isConnected && o.ownerDocument === doc && !o.classList.contains('inl')) { const v = o.parentElement?.querySelector(':scope > video'); if (v && !vids.includes(v)) vids.push(v); }
+    for (const v of vids) {
+      if (!v.videoWidth || !v.videoHeight || !v.getClientRects().length) continue;
+      const fit = (v.ownerDocument.defaultView || window).getComputedStyle(v).objectFit;
+      if (fit === 'cover' || fit === 'fill') continue;
+      const r = rect(v), sc = Math.min(r.width / v.videoWidth, r.height / v.videoHeight), sx = (r.width - v.videoWidth * sc) / 2, sy = (r.height - v.videoHeight * sc) / 2;
+      if (sx >= 150) return { key: 'v' + vids.indexOf(v) + 's', kind: 'side', x: r.right - sx + 6, y: r.top + 38, w: sx - 12, h: r.height - 84 };   // rechts naast het beeld (boven het label, onder de knoppenbalk vrij)
+      if (sy >= 110) return { key: 'v' + vids.indexOf(v) + 'l', kind: 'low', x: r.left + 8, y: r.top + 36, w: r.width - 16, h: sy - 42 };   // boven het beeld
+    }
+    // geen balken: rechtsonder in het gesprek (het grootste blok rond het nootje)
+    let c = b.parentElement;
+    while (c && c.parentElement && c !== doc.body) { const r = rect(c); if (r.width >= 420 && r.height >= 300) break; c = c.parentElement; }
+    if (!c) return null;
+    const r = rect(c), w = Math.min(340, Math.max(220, r.width * 0.36)), hh = Math.min(300, Math.max(170, r.height * 0.45));
+    return { key: 'f', kind: 'float', x: r.right - w - 12, y: r.bottom - hh - 12, w, h: hh };
+  }
+  function stageTick() {
+    const uids = new Set([...STG.on]); if (S.me?.uid && meShown()) uids.add(S.me.uid);
+    for (const u of [...STG.els.keys()]) if (!uids.has(u)) stageRemove(u);
+    for (const b of [...STG.badges]) if (!b.isConnected) STG.badges.delete(b);
+    if (!uids.size || !stageOk()) { for (const u of [...STG.els.keys()]) stageRemove(u); clearInterval(STG.timer); STG.timer = 0; return; }
+    if (!STG.timer) STG.timer = setInterval(stageTick, 500);
+    const plan = [];
+    for (const uid of uids) {
+      const bs = [...STG.badges].filter((b) => b.dataset.uid === uid && !b.hidden && b.getClientRects().length);
+      const b = bs.find((x) => !x.classList.contains('inl')) || bs[0];
+      const slot = b && activityOf(uid) ? slotFor(b, uid) : null;
+      if (!slot) { stageRemove(uid); continue; }
+      plan.push({ uid, b, slot });
+    }
+    // meer mensen in dezelfde balk/hoek: die delen de ruimte (onder elkaar, of naast elkaar in een brede balk)
+    const groups = {};
+    for (const p of plan) { const k = (p.b.ownerDocument === document ? '' : 'x') + p.slot.key; (groups[k] = groups[k] || []).push(p); }
+    for (const g of Object.values(groups)) g.forEach((p, i) => {
+      const s0 = p.slot, n = g.length;
+      let { x, y, w, h: hh } = s0;
+      if (n > 1) { if (s0.kind === 'low') { w = (s0.w - (n - 1) * 8) / n; x = s0.x + i * (w + 8); } else if (s0.kind === 'side') { hh = (s0.h - (n - 1) * 8) / n; y = s0.y + i * (hh + 8); } else { y = s0.y - i * (s0.h + 10); } }
+      let wrap = STG.els.get(p.uid);
+      if (!wrap) { wrap = h('div', { class: 'cm-stage', 'data-uid': p.uid }, X.mpStage(p.uid, { onClose: () => setShown(p.uid, false) })); STG.els.set(p.uid, wrap); }
+      const host = hostFor(p.b);
+      if (wrap.parentNode !== host) { const moved = wrap.ownerDocument !== host.ownerDocument; host.append(wrap); if (moved) wrap.firstChild?.mpRepaint?.(); }
+      wrap.className = 'cm-stage ' + s0.kind + (Math.min(w, hh) < 150 ? ' tiny' : '');
+      Object.assign(wrap.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.max(120, Math.round(w)) + 'px', height: Math.max(70, Math.round(hh)) + 'px' });
+    });
+  }
+  // bij jezelf: een knopje naast je eigen nootje, één klik = tonen of niet
+  function togBtn(uid) {
+    const b = h('button', { class: 'cm-tog', type: 'button', 'data-uid': uid, html: LYR_IC });
+    const paint = () => { const on = isShown(uid), a = activityOf(uid); const t = on ? 'Niet meer tonen in het gesprek' : isYt(a) ? 'Jouw video tonen in het gesprek' : 'Jouw songtekst tonen in het gesprek'; b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); };
+    b._paint = paint; paint();
+    b.addEventListener('click', (e) => { e.stopPropagation(); setShown(uid, !isShown(uid)); });
+    ['dblclick', 'keydown'].forEach((t) => b.addEventListener(t, (e) => e.stopPropagation()));
+    return b;
   }
   function closePop(el) {
     const pop = el._pop; if (!pop) return;
@@ -889,6 +977,9 @@ export function createLastfm(X) {
     el.addEventListener('mouseleave', () => { if (!el._pin && el._pop) { clearTimeout(el._cmT); el._cmT = setTimeout(() => closePop(el), 250); } });
     paintCm(el);
     requestAnimationFrame(() => { if (el.isConnected) placeCm(el); });
+    STG.badges.add(el);   // pb239: de plek voor de songtekst in het gesprek hangt aan de nootjes
+    if (STG.on.size || meShown()) requestAnimationFrame(stageTick);
+    if (extra && uid === S.me?.uid && stageOk()) return h('span', { class: 'cm-pair' }, el, togBtn(uid));   // pb239: bij jezelf één klik
     return el;
   }
 
