@@ -22,6 +22,7 @@ const END_GRACE = 30000;       // na de lengte van een nummer nog zo lang meetel
 const NOLEN_MAX = 8 * 60000;   // geen lengte bekend: zo lang na de start meetellen
 const END_GONE = 45000;        // Serato zet een eindtijd als een nummer stopt of van het deck gaat: zo lang daarna is het weg
 const LOAD_MAX = 30 * 60000;   // een klaargezet nummer (nog niet gespeeld) ouder dan dit telt niet als "volgende"
+const READ_GAP = 10000;       // 1.1.25: een database hoogstens zo vaak helemaal lezen (rekordbox schrijft tijdens het draaien steeds; elke 3 s alles lezen en ontsleutelen liet de app haperen)
 const PROC_MS = 15000;         // Mac: zo vaak kijken of Serato draait (pas dan de map Muziek lezen, anders vraagt macOS om toestemming)
 
 /* ================= kleine SQLite-lezer (alleen lezen) ================= */
@@ -421,7 +422,8 @@ function create(opts) {
     if (!file) { s.sig = ''; s.list = []; s.file = ''; return; }
     const sig = file + '|' + statSig(file) + '|' + statSig(file + '-wal');
     if (sig === s.sig) return;
-    s.sig = sig; s.file = file;
+    if (s.readAt && now() - s.readAt < READ_GAP && s.file === file) return;   // 1.1.25: later nog eens (de handtekening blijft anders, dus dat gebeurt vanzelf)
+    s.sig = sig; s.file = file; s.readAt = now();
     try { s.list = await reader(file); s.err = ''; s.info = s.list.info || null; }
     catch (e) { s.list = []; s.info = null; s.err = e && e.code === 'key' ? 'key' : String((e && e.message) || e).slice(0, 160); s.sig = ''; }   // volgende keer opnieuw proberen
   }
@@ -463,7 +465,7 @@ function create(opts) {
     // voor de knop "DJ-apps controleren" in de instellingen: wat is er gevonden?
     async probe() {
       seratoUp = true; procAt = now();   // de gebruiker vraagt er zelf om: dan mag de map Muziek gelezen worden
-      for (const s of Object.values(src)) s.sig = '';
+      for (const s of Object.values(src)) { s.sig = ''; s.readAt = 0; }
       await tick();
       const t = now(), fmt = (l) => l.slice().sort((x, y) => y.start - x.start).slice(0, 4).map((e) => ({ title: e.t, artist: e.a, deck: e.deck, played: e.played, ago: Math.round((t - e.start) / 1000), len: Math.round(e.len / 1000) }));
       const rep = (name, label, s, looked) => ({ app: label, found: !!s.file, file: s.file ? winPath(s.file).basename(s.file) : '', path: s.file || '', info: s.info || null,

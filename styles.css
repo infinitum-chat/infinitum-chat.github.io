@@ -6098,6 +6098,14 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .mp-viz { display: none; }
 .mp-lyr.am.yt { background: #0b0c14; } .mp-lyr.am.yt .mp-amb { display: none; }
 .mp-ylv-v { box-shadow: 0 10px 30px rgb(0 0 0 / .4), 0 0 0 1px rgb(255 255 255 / .08); }
+/* pb246: plaatje in plaats van de meekijk-video */
+.mp-ylv-card { display: block; color: #fff; text-decoration: none; cursor: pointer; }
+.mp-ylv-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .25s, filter .25s; }
+.mp-ylv-card:hover img, .mp-ylv-card:focus-visible img { transform: scale(1.03); filter: brightness(.85); }
+.mp-ylv-go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: rgb(0 0 0 / .65); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.mp-ylv-go svg { width: 18px; height: 18px; color: #f33; }
+.mp-ylv-card:hover .mp-ylv-go { background: #e00; } .mp-ylv-card:hover .mp-ylv-go svg { color: #fff; }
+.mp-ylv-t { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: rgb(0 0 0 / .7); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mp-ylv-off { position: absolute; inset: 0; z-index: 2; display: none; place-items: center; padding: 0; border: 0; background: #000; cursor: pointer; }
 .mp-ylv-off img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
 .mp-ylv-off .mp-fsbtn { position: relative; background: rgb(0 0 0 / .6); }
