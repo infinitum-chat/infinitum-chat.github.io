@@ -295,7 +295,10 @@ export function createLastfm(X) {
         artEl(a.i, 'mus-tart', a));
     };
     return h('div', { class: 'who cm-menu mus-pop mus-top-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Wie luistert er nu?' },
-      (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null; return m ? h('div', { class: 'mus-ply' }, m) : null; })(),   // pb249: je muziekapp bedienen
+      (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null;
+        // pb256: meteen je songtekst op volledig scherm
+        const fs = mpOn() && me && activityOf(me) ? h('button', { class: 'ghost sm mus-fs', type: 'button', title: 'Je songtekst op volledig scherm', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Volledig scherm</span>', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me, null, 'fs'); } }) : null;
+        return m || fs ? h('div', { class: 'mus-ply' }, m, fs) : null; })(),   // pb249: je muziekapp bedienen
       h('div', { class: 'who-h', text: list.length ? 'Luistert nu' : 'Muziek' }),
       list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: 'Niemand luistert nu iets (jij en je vrienden).' }),
       me ? h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Mijn muziekprofiel', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me); } }) : null);
@@ -771,7 +774,7 @@ export function createLastfm(X) {
     if (ALB.has(k)) return ALB.get(k);
     const box = { done: false, v: null };
     const mk = (a.a + '|' + a.t).toLowerCase(), known = vid ? null : itStore()[mk];
-    if (known) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
+    if (known) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
     // pb255f: niets gevonden met titel + artiest? Dan nog eens met een kalere titel (zonder (feat. ...), [..], - Remastered) en alleen de eerste artiest,
     // en als laatste alleen die titel (de artiest moet dan wel kloppen). Zo vindt hij ook nummers met meerdere artiesten of een lange titel.
     const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
@@ -789,6 +792,10 @@ export function createLastfm(X) {
       .then(hit => {
         return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '',
           art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>\\]{1,400}$/i.test(hit.artworkUrl100 || '') ? hit.artworkUrl100.replace(/\/100x100bb\./, '/200x200bb.') : '' } : null;
+      }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het ook bij Deezer na (Deezer zelf mag de browser niet direct vragen)
+        if ((v && v.art) || !any || !mpOn() || !X.pbCall) return v;
+        return amCall({ action: 'art', t: String(a.t || '').slice(0, 120), a: String(a.a || '').slice(0, 120) })
+          .then(j => (j && typeof j.art === 'string' && ART_OK.test(j.art) ? Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art }) : v), () => v);
       }).then(v => { if (v && (v.art || v.pv)) itSave(mk, v); return v; })
       .catch(() => { ALB.delete(k); return null; })
       .then(v => { box.done = true; box.v = v; return v; });

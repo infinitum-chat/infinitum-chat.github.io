@@ -200,7 +200,20 @@ export function createPlayer(X) {
     let volT = 0;
     volIn.addEventListener('input', () => { clearTimeout(volT); const v = Math.round(Number(volIn.value)); P.opt = Object.assign(P.opt && P.opt.key ? P.opt : {}, { key: (cur() || {}).t + '|' + (cur() || {}).a, at: Date.now(), vol: v }); volT = setTimeout(() => run('volume', v), 250); });
     volIn.addEventListener('click', (e) => e.stopPropagation());
-    const vol = h('label', { class: 'ply-vol', title: 'Volume' }, h('span', { html: IC.vol }), volIn);
+    // pb256: volume is een knop; klik erop en het schuifje klapt uit (klik ernaast of Esc = weer dicht)
+    const volPct = h('span', { class: 'ply-volp', text: '' });
+    const volBtn = h('button', { class: (opt.fs ? 'mp-fsbtn' : 'ghost sm') + ' ply-volb', type: 'button', title: 'Volume', 'aria-label': 'Volume', 'aria-expanded': 'false', html: IC.vol }, volPct);
+    const volBox = h('span', { class: 'ply-volbox' }, volIn);
+    const vol = h('div', { class: 'ply-vol' }, volBtn, volBox);
+    const volSet = (on) => { vol.classList.toggle('open', on); volBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) setTimeout(() => volIn.focus({ preventScroll: true }), 30); };
+    volBtn.addEventListener('click', (e) => { e.stopPropagation(); volSet(!vol.classList.contains('open')); });
+    const volShow = () => { const v = Math.round(Number(volIn.value)); volPct.textContent = v + '%'; volIn.style.setProperty('--v', v + '%'); };
+    volIn.addEventListener('input', volShow);
+    // Esc via het venster (vóór het menu en volledig scherm): sluit dan alleen het volume
+    const volWin = () => (vol.ownerDocument || document).defaultView || window;
+    const volEsc = (e) => { if (!vol.isConnected) { volWin().removeEventListener('keydown', volEsc, true); return; } if (e.key === 'Escape' && vol.classList.contains('open')) { e.stopImmediatePropagation(); e.preventDefault(); volSet(false); volBtn.focus({ preventScroll: true }); } };
+    const volAway = (e) => { if (!vol.isConnected) { vol.ownerDocument.removeEventListener('pointerdown', volAway, true); return; } if (vol.classList.contains('open') && !vol.contains(e.target)) volSet(false); };
+    queueMicrotask(() => { (vol.ownerDocument || document).addEventListener('pointerdown', volAway, true); volWin().addEventListener('keydown', volEsc, true); });
     const fill = h('i'), t1 = h('span', { text: '0:00' }), t2 = h('span', { text: '0:00' });
     const track = h('div', { class: 'ply-track', role: 'slider', 'aria-label': 'Positie in het nummer', tabindex: '0' }, fill);
     const prog = h('div', { class: 'ply-prog' }, t1, track, t2);
@@ -234,7 +247,7 @@ export function createPlayer(X) {
       rep.hidden = !c.can.rep; rep.classList.toggle('on', c.rep !== 'off'); rep.classList.toggle('one', c.rep === 'track');
       rep.title = c.rep === 'track' ? 'Herhaalt dit nummer (klik: uit)' : c.rep === 'list' ? 'Herhaalt alles (klik: ' + (c.can.rep1 ? 'dit nummer' : 'uit') + ')' : 'Herhalen aan';
       vol.hidden = !c.can.vol || c.vol == null;
-      if (!vol.hidden && document.activeElement !== volIn) volIn.value = String(c.vol);
+      if (!vol.hidden && document.activeElement !== volIn) { volIn.value = String(c.vol); volShow(); }
       prog.hidden = !(c.d > 0);
       if (c.d > 0) { fill.style.width = (Math.min(1, c.p / c.d) * 100).toFixed(2) + '%'; t1.textContent = clock(c.p); t2.textContent = clock(c.d); }
       track.classList.toggle('noseek', !c.can.seek);
