@@ -115,6 +115,45 @@ export function createMusicProfile(X) {
      vloeiend volkleuren terwijl ze gezongen worden, en pulserende puntjes bij een stuk zonder tekst. Ook in het zwevende venster en op volledig scherm.
      opt.pip = in het zwevende venster (geen volledig-schermknop: dat kan zo'n venster niet). */
   const hueOf = (str, k) => { let x = 2166136261 + k * 7919; for (let i = 0; i < str.length; i++) x = Math.imul(x ^ str.charCodeAt(i), 16777619); return Math.abs(x) % 360; };
+  /* pb255: achtergrond van de songtekst. Per vlek: een stukje van de hoes heel klein tekenen en stap voor stap vergroten (dat maakt hem vaag),
+     met een zachte ronde rand. Geen CSS-filter op iets dat beweegt. Laadt de hoes niet, dan zachte vlekken in de kleuren van het nummer. */
+  const AMB_N = 128, AMB_Q = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]];
+  function ambBlob(cv, img, hue, k) {
+    const c = cv.getContext && cv.getContext('2d');
+    if (!c) return;
+    const S = AMB_N;
+    c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, S, S);
+    let ok = false;
+    if (img) {
+      try {
+        const mk = (n) => { const t = document.createElement('canvas'); t.width = t.height = n; const x = t.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; return [t, x]; };
+        const w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height, q = AMB_Q[k % 4];
+        let [src, x] = mk(8), n = 8;
+        x.drawImage(img, q[0] * w, q[1] * hh, w * 0.5, hh * 0.5, 0, 0, 8, 8);
+        while (n < S) { const m = Math.min(S, n * 2); const [t, y] = mk(m); y.drawImage(src, 0, 0, m, m); src = t; n = m; }
+        if ('filter' in c) c.filter = 'saturate(1.8)';
+        c.drawImage(src, 0, 0, S, S);
+        if ('filter' in c) c.filter = 'none';
+        ok = true;
+      } catch { ok = false; }
+    }
+    if (!ok) { const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, 'hsla(' + hue + ', 80%, 55%, 1)'); g.addColorStop(0.68, 'hsla(' + hue + ', 80%, 55%, 0)'); c.fillStyle = g; c.fillRect(0, 0, S, S); }
+    c.globalCompositeOperation = 'destination-in';   // zachte ronde rand
+    const m = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.45, 'rgba(0,0,0,.85)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = m; c.fillRect(0, 0, S, S); c.globalCompositeOperation = 'source-over';
+  }
+  function ambPaint(amb, art, hues) {
+    const cvs = [...amb.querySelectorAll('canvas')], key = art || hues.join(',');
+    if (amb.mpKey === key) return;
+    amb.mpKey = key;
+    const all = (img) => { if (amb.mpKey === key) cvs.forEach((cv, k) => ambBlob(cv, img, hues[k], k)); };
+    all(null);   // eerst de kleuren, de hoes erover zodra hij geladen is
+    if (!art) return;
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer'; img.decoding = 'async';
+    img.onload = () => all(img);
+    img.src = art;
+  }
   const artOk = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]{1,300}$/.test(u);
   const LINE_AT = 0.2;    // pb227: de regel die nu gezongen wordt staat op 1/5 van boven
   const GAP_SHOW = 6000;  // pb227: een stuk zonder tekst van minstens zo lang krijgt "nog .. s"
@@ -139,7 +178,8 @@ export function createMusicProfile(X) {
       if (box.requestFullscreen && doc().fullscreenEnabled) box.requestFullscreen().then(() => { paintFs(); box.mpRecenter?.(); }, pseudo); else pseudo();   // iPhone: geen echt volledig scherm voor zoiets, dan over het hele venster
     }
     if (fsBtn) { fsBtn.addEventListener('click', () => (isFs() ? fsOff() : fsOn())); box.addEventListener('fullscreenchange', () => { paintFs(); setTimeout(() => box.mpRecenter?.(), 60); }); paintFs(); }
-    const amb = h('div', { class: 'mp-amb', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+    // pb255: de vage vlekken worden één keer getekend (canvas) in plaats van met CSS-blur op draaiende vlakken: dat flikkerde in sommige browsers en gaf lijnen op telefoons
+    const amb = h('div', { class: 'mp-amb', 'aria-hidden': 'true' }, ...[0, 1, 2, 3].map(() => h('i', {}, h('canvas', { width: String(AMB_N), height: String(AMB_N) }))));
     const track = h('div', { class: 'mp-lyr-track' });
     // pb232: tijdbalk onder de titel (op volledig scherm), en de titel past: kleiner tot hij op één regel past, pas daarna over twee regels
     const pFill = h('i'), pT1 = h('span', { text: '0:00' }), pT2 = h('span', { text: '0:00' });
@@ -199,8 +239,7 @@ export function createMusicProfile(X) {
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
-      const HV = ['var(--h1)', 'var(--h2)', 'var(--h3)', 'calc(var(--h1) + 40)'];   // laadt de hoes niet, dan blijven de kleuren van het nummer
-      amb.querySelectorAll('i').forEach((el, k) => { el.style.backgroundImage = (art ? 'url("' + art + '"), ' : '') + 'radial-gradient(circle, hsl(' + HV[k] + ' 80% 55%), transparent 68%)'; el.dataset.k = String(k); });
+      ambPaint(amb, art, [hueOf(key, 0), hueOf(key, 1), hueOf(key, 2), hueOf(key, 0) + 40]);   // pb255; laadt de hoes niet, dan de kleuren van het nummer
       amb.classList.toggle('noart', !art);
       const noArt = () => h('span', { class: 'mp-lt-art mp-noart', text: '♪' });
       track.replaceChildren(art ? h('img', { class: 'mp-lt-art', src: art, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(noArt()) }) : noArt(),

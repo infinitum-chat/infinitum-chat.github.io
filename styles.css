@@ -6245,3 +6245,7 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-sort:focus { outline: none; border-color: var(--accent, #7c5cff); }
 .ply-sort option { color: #111; background: #fff; }
 .ply-fslib .ply-sort { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .2); color: #fff; }
+/* pb255: achtergrond van de songtekst zonder CSS-blur op bewegende vlakken (flikkerde in sommige browsers, lijnen op telefoons).
+   De vlekken zijn al vaag getekend (canvas); hier alleen nog het draaien. */
+.mp-amb i, .mp-lyr.am:fullscreen .mp-amb i, .mp-lyr.am.fs .mp-amb i, html[data-perf="1"] .mp-amb i { filter: none; border-radius: 0; background: none; backface-visibility: hidden; }
+.mp-amb i canvas { display: block; width: 100%; height: 100%; }
