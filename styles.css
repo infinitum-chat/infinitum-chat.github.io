@@ -6079,3 +6079,9 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 /* pb240: video-venstertje verslepen aan de kop */
 .ytp-h { cursor: grab; touch-action: none; user-select: none; }
 .ytp.drag { animation: none; } .ytp.drag .ytp-h { cursor: grabbing; } .ytp.drag .ytp-v { pointer-events: none; }
+/* pb241: songtekst in een los, versleepbaar venstertje (zelfde kop als het YouTube-venstertje) */
+.ytp { max-width: calc(100 * var(--vw1, 1vw) - 12px); }
+.lyp { width: min(360px, calc(100 * var(--vw1, 1vw) - 24px)); right: auto; left: 18px; }   /* niet op de video (rechtsonder) */
+@media (max-width: 600px) { .lyp { left: 12px; right: 12px; width: auto; bottom: calc(12px + 50 * var(--vh1, 1vh)); } }
+.lyp-v { height: min(300px, calc(45 * var(--vh1, 1vh))); }
+.lyp .mp-stage-x { display: none; }

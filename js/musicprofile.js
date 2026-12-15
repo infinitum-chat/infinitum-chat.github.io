@@ -5,6 +5,8 @@
      meest geluisterde artiesten (met procent van alle nummers), nummers, genres (MusicBrainz), luisterklok, recent geluisterd en de smaakmatch met jou.
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
+import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.18';   // pb241: GUI-schaal (slepen van de venstertjes)
+
 const LRC = 'https://lrclib.net/api/';
 const PERIODS = [['7d', '7 dagen'], ['4w', '4 weken'], ['12m', '12 maanden'], ['all', 'Altijd']];
 const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -124,6 +126,7 @@ export function createMusicProfile(X) {
     const doc = () => box.ownerDocument || document;
     const isFs = () => box.classList.contains('fs') || doc().fullscreenElement === box;
     const fsBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-fs', type: 'button' });
+    const lypBtn = opt.pip ? null : h('button', { class: 'mp-fsbtn mp-lypbtn', type: 'button', title: "Songtekst in een klein venstertje op de pagina dat je kunt verslepen (blijft staan op andere pagina's)", html: LYP_IC + '<span>Los venster</span>', onclick: () => { if (isFs()) fsOff(); lypOpen(uid); } });   // pb241
     const pipBtn = !opt.pip && pipOk() ? h('button', { class: 'mp-fsbtn mp-pipbtn', type: 'button', title: 'Songtekst in een klein venster dat boven al je andere vensters blijft staan', html: PIP_IC + '<span>Zwevend venster</span>', onclick: () => { if (isFs()) fsOff(); openPip(uid); } }) : null;   // pb227: naast Volledig scherm
     const paintFs = () => { requestAnimationFrame(() => { fitTitle(); paintProg(); }); if (!fsBtn) return; const on = isFs(); fsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; fsBtn.title = on ? 'Volledig scherm sluiten (Esc)' : 'Songtekst op volledig scherm'; };
     const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('fs')) { e.preventDefault(); e.stopPropagation(); fsOff(); } };
@@ -168,7 +171,7 @@ export function createMusicProfile(X) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitTitle()).observe(track);
     const kind = h('p', { class: 'mp-kind' });
     const body = h('div', { class: 'mp-lyr-body' });
-    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, pipBtn, fsBtn)), body);
+    box.append(amb, track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body);
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
@@ -446,21 +449,24 @@ export function createMusicProfile(X) {
         h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: ytClose })),
       h('div', { class: 'ytp-v' }, frame));
     Object.assign(YTP, { el, id: v.id, frame, dur: known, seeked: !!known || !!opt.full, list: opt.list || '', base: src.replace(/&start=\d+/, ''), v, t: -1, at: 0, state: -1, vid: '', vt: '', va: '', told: false, n: 0 });
-    ytPlace(el); ytDrag(el);
     ytHome();
+    fwPlace(el, YTP_POS); fwDrag(el, YTP_POS);
     ytLook();
     // pb240: het venstertje blijft staan op andere pagina's van Infinitum (ook als het muziekprofiel dicht gaat); alleen het kruisje sluit hem
     YTP.timer = setInterval(() => { ytHome(); if (++YTP.n % 4 === 0) ytTell(); }, 1000);
   }
   /* pb240: waar hoort het venstertje? Bovenop: in het open (modale) venster of in volledig scherm, anders gewoon op de pagina.
      Verplaatsen zonder dat de video opnieuw begint (moveBefore, Chrome/Edge); kan dat niet, dan verder op dezelfde plek in de video. */
-  function ytHome() {
-    const el = YTP.el; if (!el) return;
+  function fwTarget(el) {
     const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => { try { return d.matches(':modal'); } catch { return false; } }).pop();
     const fs = document.fullscreenElement && document.fullscreenElement !== document.body && !el.contains(document.fullscreenElement) ? document.fullscreenElement : null;
-    const target = fs || modal || document.body;
-    if (el.parentNode === target) return;
-    if (typeof target.moveBefore === 'function' && el.isConnected) { try { target.moveBefore(el, null); return; } catch {} }
+    return fs || modal || document.body;
+  }
+  const fwMove = (el, target) => { if (typeof target.moveBefore === 'function' && el.isConnected) { try { target.moveBefore(el, null); return true; } catch {} } return false; };
+  function ytHome() {
+    const el = YTP.el; if (!el) return;
+    const target = fwTarget(el);
+    if (el.parentNode === target || fwMove(el, target)) return;
     const t = YTP.t > 0 ? Math.floor(YTP.t + (YTP.state === 1 ? (Date.now() - YTP.at) / 1000 : 0)) : 0;
     target.append(el);
     if (t > 0 && YTP.frame) { YTP.seeked = true; YTP.frame.src = YTP.base + '&start=' + t; }
@@ -474,32 +480,68 @@ export function createMusicProfile(X) {
       d: YTP.dur > 0 ? YTP.dur * 1000 : 0, p: t * 1000, pl: playing });
     YTP.told = true;
   }
-  // pb240: slepen aan de kop; de plek wordt onthouden
-  const YTP_POS = 'inf-ytp-pos';
-  function ytClamp(el, x, y) { const r = el.getBoundingClientRect(); return [Math.max(6, Math.min(x, innerWidth - r.width - 6)), Math.max(6, Math.min(y, innerHeight - r.height - 6))]; }
-  function ytPut(el, x, y) { const [cx, cy] = ytClamp(el, x, y); Object.assign(el.style, { left: cx + 'px', top: cy + 'px', right: 'auto', bottom: 'auto' }); }
-  function ytPlace(el) {
-    let pos = null; try { pos = JSON.parse(localStorage.getItem(YTP_POS) || 'null'); } catch {}
-    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
-    requestAnimationFrame(() => { if (!el.isConnected) return; el.style.width = el.getBoundingClientRect().width + 'px'; ytPut(el, pos.x * innerWidth, pos.y * innerHeight); });
+  /* pb240: slepen aan de kop; de plek wordt onthouden.
+     pb241: alles in app-pixels (GUI-schaal via CSS zoom, zie js/zoom.js): eerst werd de breedte in schermpixels gezet, waardoor het
+     venstertje bij elke sleep kleiner werd (schaal onder 100%) of groter, tot buiten beeld (boven 100%). */
+  const YTP_POS = 'inf-ytp-pos', LYP_POS = 'inf-lyp-pos';
+  function fwPut(el, x, y) {
+    const w = el.offsetWidth, hh = el.offsetHeight;   // zonder de openingsanimatie (scale) en al in app-pixels
+    if (!el.style.width) el.style.width = w + 'px';   // telefoon: links+rechts vast in de css; bij een vaste plek houdt hij zijn breedte
+    const cx = Math.max(6, Math.min(x, zvw() - w - 6)), cy = Math.max(6, Math.min(y, zvh() - hh - 6));
+    Object.assign(el.style, { left: cx + 'px', top: cy + 'px', right: 'auto', bottom: 'auto' });
   }
-  addEventListener('resize', () => { const el = YTP.el; if (el && el.style.left) { const r = el.getBoundingClientRect(); ytPut(el, r.left, r.top); } });
-  function ytDrag(el) {
+  function fwPlace(el, key) {
+    el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true });   // de openingsanimatie maar één keer (niet opnieuw na slepen of verhuizen)
+    let pos = null; try { pos = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+    requestAnimationFrame(() => { if (el.isConnected) fwPut(el, pos.x * zvw(), pos.y * zvh()); });
+  }
+  addEventListener('resize', () => [YTP.el, LYP.el].forEach((el) => { if (el && el.style.left) { const r = zrect(el); fwPut(el, r.left, r.top); } }));
+  let fwZ = 2147482000;
+  function fwDrag(el, key) {
     const head = el.querySelector('.ytp-h');
+    el.addEventListener('pointerdown', () => { el.style.zIndex = String(++fwZ); }, true);   // aangeraakt venstertje bovenop
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('a, button')) return;
       e.preventDefault();
-      const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-      el.style.width = r.width + 'px'; el.classList.add('drag');
+      const r = zrect(el), dx = zp(e.clientX) - r.left, dy = zp(e.clientY) - r.top;
+      el.classList.add('drag');
       try { head.setPointerCapture(e.pointerId); } catch {}
-      const move = (ev) => ytPut(el, ev.clientX - dx, ev.clientY - dy);
+      const move = (ev) => fwPut(el, zp(ev.clientX) - dx, zp(ev.clientY) - dy);
       const up = () => {
         head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
         el.classList.remove('drag');
-        const q = el.getBoundingClientRect(); try { localStorage.setItem(YTP_POS, JSON.stringify({ x: q.left / innerWidth, y: q.top / innerHeight })); } catch {}
+        const q = zrect(el); try { localStorage.setItem(key, JSON.stringify({ x: q.left / zvw(), y: q.top / zvh() })); } catch {}
       };
       head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
     });
+  }
+  /* pb241: songtekst in een los venstertje op de pagina, net als de YouTube-video: versleepbaar, blijft staan op andere pagina's van
+     Infinitum en volgt de persoon (ander nummer = nieuwe songtekst; zie stage). Alleen het kruisje sluit hem. */
+  const LYP_IC = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h7"/></svg>';
+  const LYP = { el: null, uid: '', timer: 0 };
+  function lypClose() {
+    clearInterval(LYP.timer); LYP.timer = 0;
+    if (LYP.el) LYP.el.remove();
+    Object.assign(LYP, { el: null, uid: '' });
+  }
+  function lypOpen(uid) {
+    if (LYP.el && LYP.uid === uid) { lypHome(); return; }
+    lypClose();
+    const el = h('div', { class: 'ytp lyp', role: 'dialog', 'aria-label': 'Songtekst' },
+      h('div', { class: 'ytp-h' },
+        h('span', { class: 'ytp-t' }, h('b', { text: 'Songtekst' }), h('small', { text: nameOf(uid) })),
+        h('button', { class: 'icon-btn ytp-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: lypClose })),
+      h('div', { class: 'lyp-v' }, stage(uid, { onClose: lypClose })));
+    Object.assign(LYP, { el, uid });
+    lypHome();
+    fwPlace(el, LYP_POS); fwDrag(el, LYP_POS);
+    LYP.timer = setInterval(lypHome, 1000);
+  }
+  function lypHome() {
+    const el = LYP.el; if (!el) return;
+    const target = fwTarget(el);
+    if (el.parentNode !== target && !fwMove(el, target)) target.append(el);
   }
   function ytBtn(v, durMs, cls) {
     const b = h('button', { class: 'pv-btn yt-pv' + (cls ? ' ' + cls : ''), type: 'button', 'data-yt': v.id });
