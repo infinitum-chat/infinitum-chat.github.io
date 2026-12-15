@@ -532,12 +532,21 @@ function create(opts) {
     if (what === 'upnext') {   // wat er hierna komt in de afspeellijst die nu speelt (de echte wachtrij "Volgende" geeft de Muziek-app niet door)
       const r = await runScript(['tell application "Music"', 'set p to current playlist', 'set i to index of current track', 'set n to count of tracks of p',
         'set out to (name of p) & linefeed & (shuffle enabled as text) & linefeed', 'set b to n', 'if b > i + 25 then set b to i + 25',
-        'repeat with k from (i + 1) to b', 'set t to track k of p', 'set out to out & (name of t) & tab & (artist of t) & tab & ((round ((duration of t) * 1000)) as text) & linefeed', 'end repeat',
+        'repeat with k from (i + 1) to b', 'set t to track k of p', 'set out to out & (name of t) & tab & (artist of t) & tab & ((round ((duration of t) * 1000)) as text) & tab & (k as text) & linefeed', 'end repeat',   // 1.1.29: plek in de lijst (om erheen te springen)
         'return out', 'end tell'], 15000);
       if (r.err) return { ok: false, err: 'osa' };
       const L = r.out.split('\n');
       return { ok: true, list: clean(L[0], 120), shuffle: String(L[1]).trim() === 'true',
-        items: L.slice(2).map((l) => l.split('\t')).filter((f) => f.length >= 3 && f[0]).map((f) => ({ t: clean(f[0], 120), a: clean(f[1], 120), d: Math.max(0, Math.floor(Number(f[2]) || 0)) })) };
+        items: L.slice(2).map((l) => l.split('\t')).filter((f) => f.length >= 3 && f[0]).map((f) => ({ t: clean(f[0], 120), a: clean(f[1], 120), d: Math.max(0, Math.floor(Number(f[2]) || 0)), k: Math.max(0, Math.floor(Number(f[3]) || 0)) })) };
+    }
+    if (what === 'jump') {   // 1.1.29: een nummer uit "hierna" afspelen (plek k in de lijst die nu speelt), als het daar nog staat
+      const k = Math.floor(Number(q.index) || 0), t = clean(q.t, 120);
+      if (k < 1 || k > 100000) return { ok: false, err: 'bad' };
+      const r = await runScript(['tell application "Music"', 'set p to current playlist', 'if (count of tracks of p) < ' + k + ' then return "gone"',
+        'set t to track ' + k + ' of p', 'if (name of t) is not ' + JSON.stringify(t) + ' then return "gone"', 'play t', 'return "ok"', 'end tell'], 10000);
+      setTimeout(() => { if (on) macTick(); }, 400);
+      if (r.err) return { ok: false, err: 'osa' };
+      return String(r.out).trim() === 'ok' ? { ok: true } : { ok: false, err: 'gone' };
     }
     return { ok: false, err: 'bad' };
   }

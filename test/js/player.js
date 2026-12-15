@@ -232,9 +232,37 @@ export function createPlayer(X) {
     const list = h('div', { class: 'ply-qlist' }), head = h('p', { class: 'mp-kind ply-qh', text: 'Wachtrij' });
     const el = h('div', { class: 'ply-queue' }, head, list);
     let key = '', at = 0, busy = false, seen = false, n = 0;
-    const row = (x, i) => h('div', { class: 'ply-qrow' }, h('span', { class: 'ply-qn', text: String(i + 1) }),
-      artEl(x.t, x.a, x.i),
-      h('span', { class: 'ply-qt' }, h('b', { text: x.t }), h('small', { text: x.a })), h('span', { class: 'ply-qd', text: x.d ? clock(x.d) : '' }));
+    let src = '';   // pb253: 'sp' of 'am': waar de rijen vandaan komen (om erheen te springen)
+    const row = (x, i) => {
+      const r = h('div', { class: 'ply-qrow go', role: 'button', tabindex: '0', title: 'Dit nummer nu afspelen', 'aria-label': 'Nu afspelen: ' + x.t + ' van ' + x.a },
+        h('span', { class: 'ply-qn' }, h('span', { text: String(i + 1) }), h('span', { class: 'ply-qplay', html: IC.play.replace(/22/g, '14') })),
+        artEl(x.t, x.a, x.i),
+        h('span', { class: 'ply-qt' }, h('b', { text: x.t }), h('small', { text: x.a })), h('span', { class: 'ply-qd', text: x.d ? clock(x.d) : '' }));
+      const go = (e) => { e.stopPropagation(); jump(x, i, r); };
+      r.addEventListener('click', go);
+      r.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); });
+      return r;
+    };
+    // pb253: naar een nummer in de wachtrij. Spotify: zo vaak 'volgende' (Spotify kan niet direct springen). Apple Music (Mac): dat nummer van de lijst afspelen.
+    let jumping = false;
+    async function jump(x, i, r) {
+      if (jumping) return;
+      jumping = true; r.classList.add('busy');
+      let res = null;
+      try {
+        if (src === 'sp') res = await call({ action: 'skip', n: i + 1 });
+        else if (src === 'am') {
+          res = x.k ? await D().lib({ what: 'jump', index: x.k, t: x.t }) : { ok: false, err: 'bad' };
+          if (res && !res.ok && res.err === 'bad') {   // oudere desktopapp: zo vaak 'volgende'
+            for (let k = 0; k <= i; k++) { res = await D().cmd({ op: 'next' }); if (!res || !res.ok) break; }
+          }
+        }
+      } catch (e) { res = { ok: false, err: 'net' }; }
+      jumping = false; r.classList.remove('busy');
+      if (res && res.ok) { if (src === 'sp') setTimeout(spPoll, 700); key = ''; at = 0; setTimeout(() => { key = ''; at = 0; }, 1500); }
+      else if (res && res.err === 'gone') { X.toast('De wachtrij is net veranderd. Kies het nummer opnieuw.'); key = ''; at = 0; }
+      else X.toast(errText(res && res.err));
+    }
     const msg = (t) => list.replaceChildren(h('p', { class: 'mp-lyr-note', text: t }));
     async function load() {
       const c = cur();
@@ -247,13 +275,13 @@ export function createPlayer(X) {
           if (!r.ok) { msg(errText(r.err)); return; }
           head.textContent = 'Wachtrij';
           if (!r.items.length) { msg('Je wachtrij is leeg.'); return; }
-          list.replaceChildren(...r.items.map(row));
+          src = 'sp'; list.replaceChildren(...r.items.map(row));
         } else if (mac()) {
           const r = await D().lib({ what: 'upnext' });
           if (!r || !r.ok) { msg(errText(r && r.err)); return; }
           head.textContent = 'Hierna in ' + (r.list || 'de afspeellijst') + (r.shuffle ? ' (shuffle staat aan: de volgorde kan anders zijn)' : '');
           if (!r.items.length) { msg('Dit is het laatste nummer van de afspeellijst.'); return; }
-          list.replaceChildren(...r.items.map(row));
+          src = 'am'; list.replaceChildren(...r.items.map(row));
         } else msg('Apple Music op Windows geeft de wachtrij niet door. Op een Mac kan het wel.');
       } catch (e) { msg('De wachtrij ophalen lukte niet.'); }
       finally { busy = false; at = Date.now(); }
