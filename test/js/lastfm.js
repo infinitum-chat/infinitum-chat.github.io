@@ -722,6 +722,8 @@ export function createLastfm(X) {
   const PV = { au: null, k: '', state: '', gone: 0, raf: 0 };   // state: '' | 'load' | 'play'
   const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
   const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>';
+  // pb255: echt (kort) stil geluid. Het oude was leeg; dan 'ontgrendelde' de iPhone de speler niet en mocht het fragment na het opzoeken niet spelen.
+  const PV_SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
   const pvKey = (a) => String(a.t || '').toLowerCase().trim() + '|' + String(a.a || '').toLowerCase().trim();
   const pvBtns = () => document.querySelectorAll('.pv-btn');
   function pvLook(b) {
@@ -768,15 +770,33 @@ export function createLastfm(X) {
     pvStop();
     try { window.dispatchEvent(new CustomEvent('inf-pv')); } catch {}   // pb238: een video-preview (muziekprofiel) gaat dan dicht
     PV.k = k; PV.state = 'load'; pvPaint();
-    const au = pvAudio();
-    try { au.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; au.play().catch(() => {}); } catch {}   // Safari: afspelen mag alleen direct na de klik
-    albumOf(a, true).p.then(v => {
+    const au = pvAudio(), box = albumOf(a, true);
+    const go = (v) => {
       if (PV.k !== k) return;
       if (!v || !v.pv) { pvStop(); btn.classList.add('none'); toast('Geen fragment gevonden voor dit nummer.'); return; }
       au.src = v.pv;
       au.play().then(() => { if (PV.k === k) { PV.state = 'play'; pvPaint(); cancelAnimationFrame(PV.raf); PV.raf = requestAnimationFrame(pvTick); } })
-        .catch(() => { if (PV.k === k) { pvStop(); toast('Afspelen lukte niet.'); } });
-    });
+        .catch(() => { if (PV.k === k) { pvStop(); toast('Afspelen lukte niet. Tik nog een keer.'); } });
+    };
+    if (box.done) { go(box.v); return; }   // pb255: al bekend: meteen in de klik afspelen (telefoons staan dat altijd toe)
+    try { au.src = PV_SILENT; au.play().catch(() => {}); } catch {}   // Safari: afspelen mag alleen direct na de klik; zo blijft de speler 'ontgrendeld' tot het fragment er is
+    box.p.then(go);
+  }
+  // pb255: op een telefoon (geen muis om eroverheen te gaan) de fragmenten in beeld alvast rustig opzoeken, dan start een tik meteen
+  const PV_TOUCH = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+  const PVQ = { list: [], busy: false, n: 0 };
+  const PV_SEEN = PV_TOUCH && typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { PV_SEEN.unobserve(e.target); PVQ.list.push(e.target); }
+    pvQueue();
+  }, { rootMargin: '100px' }) : null;
+  function pvQueue() {
+    if (PVQ.busy || !PVQ.list.length || PVQ.n >= 60) return;
+    const b = PVQ.list.shift();
+    if (!b.isConnected || !b._pva) { pvQueue(); return; }
+    const box = albumOf(b._pva, true);
+    if (box.done) { pvQueue(); return; }
+    PVQ.busy = true; PVQ.n++;
+    box.p.finally(() => setTimeout(() => { PVQ.busy = false; pvQueue(); }, 3000));   // Apple staat maar zo'n 20 zoekopdrachten per minuut toe
   }
   // a = { t, a } (titel, artiest). cls = extra klasse. tag 'span' voor een knop in een andere knop (gesprekkenlijst)
   function pvBtn(a, cls, tag) {
@@ -787,6 +807,7 @@ export function createLastfm(X) {
     b.addEventListener('pointerenter', () => albumOf(b._pva, true));   // pb229: alvast opzoeken als de muis erop komt, dan start het meteen
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
     pvLook(b);
+    if (PV_SEEN) setTimeout(() => { if (b.isConnected) PV_SEEN.observe(b); }, 0);
     return b;
   }
   const pvOk = (a) => !!a && !!a.t && !!a.a && !isVideo(a) && mpOn();   // pb229: net als het muziekprofiel eerst alleen op de testsite
