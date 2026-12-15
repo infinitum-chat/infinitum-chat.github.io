@@ -690,9 +690,9 @@ export function createLastfm(X) {
     // pb255e: iPhone-knop zonder hoes: zelf opzoeken (Apple, anders Deezer). pb256c: ook andere muziek zonder hoes (bv. de desktopapp als Apple even blokkeert)
     if ((!src || !ART_OK.test(src)) && a && mpOn() && a.t && a.a && (a.src === 'am' || (a.k === 'music' && !a.dj))) {
       const box = h('span', { class: cls + ' ph', text: NOTE });
-      albumOf(a, true).p.then(v => {
+      artLook(a).then(u => {   // pb257: Deezer eerst (Apple is er voor de fragmenten)
         if (!box.isConnected) return;
-        if (v && v.art && ART_OK.test(v.art)) box.replaceWith(h('img', { class: cls, src: v.art, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' }));
+        if (u && ART_OK.test(u)) box.replaceWith(h('img', { class: cls, src: u, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' }));
         else if (a.src !== 'am') box.replaceWith(web());
       });
       return box;
@@ -701,7 +701,7 @@ export function createLastfm(X) {
     const img = h('img', { class: cls, src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async' });
     img.addEventListener('error', () => {
       // pb231: de hoes uit de status laadt niet (verlopen adres)? Dan die van Apple, als het nummer daar bekend is (op de testsite)
-      if (a && mpOn() && !img._apple) { img._apple = true; albumOf(a, true).p.then(v => { if (v && v.art && v.art !== src && img.isConnected) img.src = v.art; else img.replaceWith(ph()); }); return; }
+      if (a && mpOn() && !img._apple) { img._apple = true; artLook(a).then(u => { if (u && u !== src && img.isConnected) img.src = u; else img.replaceWith(ph()); }); return; }
       img.replaceWith(ph());
     });
     return img;
@@ -751,8 +751,15 @@ export function createLastfm(X) {
      bij een fout nog 2x opnieuw (na 2 en 6 seconden), en wat gevonden is wordt 14 dagen op dit apparaat onthouden. */
   const IT_Q = [], IT_MAX = 2, IT_KEY = 'inf_itunes_v1', IT_DAYS = 14 * 864e5;
   let itRun = 0, itMem = null;
+  /* pb257: Apple staat zo'n 20 zoekopdrachten per minuut toe (anders blokkeert het het hele adres). Hoezen voor lijsten komen nu van Deezer;
+     Apple is er voor de fragmenten. Hooguit 4 achter elkaar, daarna 1 per 3,2 seconden. Waar je op klikt gaat voor (vooraan in de rij). */
+  const IT_TOK = { n: 4, at: Date.now() }, IT_EVERY = 3200;
+  let itWait = 0;
   function itPump() {
     while (itRun < IT_MAX && IT_Q.length) {
+      IT_TOK.n = Math.min(4, IT_TOK.n + (Date.now() - IT_TOK.at) / IT_EVERY); IT_TOK.at = Date.now();
+      if (IT_TOK.n < 1) { if (!itWait) itWait = setTimeout(() => { itWait = 0; itPump(); }, Math.ceil((1 - IT_TOK.n) * IT_EVERY)); return; }
+      IT_TOK.n -= 1;
       const job = IT_Q.shift(); itRun++;
       fetch(job.url, AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {})
         .then(r => { if (r.status === 403 || r.status === 429) { itBlock(); throw Object.assign(new Error('iTunes ' + r.status), { blocked: true }); } if (!r.ok) throw new Error('iTunes ' + r.status); return r.json(); })
@@ -765,11 +772,18 @@ export function createLastfm(X) {
   const IT_PAUSE = 'inf_itunes_pause', IT_PAUSE_MS = 30 * 60000;
   const itPaused = () => { try { return Number(localStorage.getItem(IT_PAUSE)) > Date.now(); } catch { return false; } };
   const itBlock = () => { try { localStorage.setItem(IT_PAUSE, String(Date.now() + IT_PAUSE_MS)); } catch { /* privémodus */ } };
-  const itGet = (url) => itPaused() ? Promise.reject(Object.assign(new Error('iTunes pauze'), { blocked: true }))
-    : new Promise((ok, no) => { IT_Q.push({ url, ok, no }); itPump(); });
+  // pb257: box = het opzoeken waar dit bij hoort; box.hot (je klikte erop) = vooraan in de rij
+  const itGet = (url, box) => itPaused() ? Promise.reject(Object.assign(new Error('iTunes pauze'), { blocked: true }))
+    : new Promise((ok, no) => { const job = { url, ok, no, box }; if (box && box.hot) IT_Q.unshift(job); else IT_Q.push(job); itPump(); });
+  const itHot = (box) => {   // pb257: je klikt op het fragment: wat daarvoor al in de rij stond naar voren
+    if (!box || box.hot || box.done) return;
+    box.hot = true;
+    const mine = IT_Q.filter((j) => j.box === box);
+    if (mine.length) { for (const j of mine) IT_Q.splice(IT_Q.indexOf(j), 1); IT_Q.unshift(...mine); }
+  };
   const pause = (ms) => new Promise(r => setTimeout(r, ms));
-  const again = (url, ms) => (e) => (e && e.blocked ? Promise.reject(e) : pause(ms).then(() => itGet(url)));   // geblokkeerd: niet nog eens proberen
-  const itTry = (url) => itGet(url).catch(again(url, 2000)).catch(again(url, 6000));
+  const again = (url, ms, box) => (e) => (e && e.blocked ? Promise.reject(e) : pause(ms).then(() => itGet(url, box)));   // geblokkeerd: niet nog eens proberen
+  const itTry = (url, box) => itGet(url, box).catch(again(url, 2000, box)).catch(again(url, 6000, box));
   function itStore() {
     if (itMem) return itMem;
     try { itMem = JSON.parse(localStorage.getItem(IT_KEY) || '{}') || {}; } catch { itMem = {}; }
@@ -779,7 +793,7 @@ export function createLastfm(X) {
   }
   function itSave(k, v) {
     const m = itStore(); m[k] = Object.assign({ at: Date.now() }, v);
-    const keys = Object.keys(m); if (keys.length > 400) keys.sort((x, y) => m[x].at - m[y].at).slice(0, keys.length - 400).forEach(x => delete m[x]);
+    const keys = Object.keys(m); if (keys.length > 1500) keys.sort((x, y) => m[x].at - m[y].at).slice(0, keys.length - 1500).forEach(x => delete m[x]);   // pb257: 1500 (lange afspeellijsten)
     try { localStorage.setItem(IT_KEY, JSON.stringify(m)); } catch { /* vol of privémodus: dan alleen voor nu */ }
   }
   /* pb256b: Deezer-hoezen via de server: één tegelijk en met wat ruimte ertussen (anders kan het adres van de server
@@ -801,8 +815,54 @@ export function createLastfm(X) {
       .finally(() => setTimeout(() => { dzRun = false; dzPump(); }, 1100));
   }
   const dzGet = (a) => new Promise((ok, no) => { if (DZ_Q.length > 40) { no(new Error('te veel')); return; } DZ_Q.push({ a, ok, no }); dzPump(); });
+  /* pb257: alleen een hoes (lijsten, muziekprofiel, statussen). Eerst wat dit apparaat al weet, dan Deezer via de server in groepjes van 10
+     (voorheen één per seconde: een lange lijst duurde minuten), en alleen wat Deezer niet heeft nog bij Apple. */
+  const ART_MEM = new Map(), DZB = { q: [], t: 0, busy: false, off: 0 };
+  function artLook(a) {
+    const mk = (String(a.a || '') + '|' + String(a.t || '')).toLowerCase();
+    if (ART_MEM.has(mk)) return ART_MEM.get(mk);
+    const known = itStore()[mk], box = ALB.get(a.a + '|' + a.t);
+    const have = (known && !known.miss && ART_OK.test(known.art || '') && known.art) || (box && box.done && box.v && ART_OK.test(box.v.art || '') && box.v.art);
+    let p;
+    if (have) p = Promise.resolve(have);
+    else if (known && known.miss && Date.now() - known.at < MISS_DAYS) p = Promise.resolve('');
+    else if (!mpOn() || !X.pbCall) p = albumOf(a, true).p.then((v) => (v && v.art) || '');
+    else p = dzMany(a).then((u) => {
+      if (u) { const k2 = itStore()[mk]; itSave(mk, Object.assign({}, k2 && !k2.miss ? k2 : {}, { art: u, dz: 1 }, k2 && !k2.miss && k2.pv ? {} : { ao: 1 })); return u; }
+      return albumOf(a, true, true).p.then((v) => (v && v.art) || '');   // Deezer heeft hem niet: Apple
+    }, (e) => {
+      if (e && e.old) return albumOf(a, true).p.then((v) => (v && v.art) || '');   // server nog zonder pb257: zoals vroeger (Apple, dan Deezer los)
+      ART_MEM.delete(mk); return '';   // fout of te druk: later opnieuw
+    });
+    ART_MEM.set(mk, p);
+    return p;
+  }
+  function dzMany(a) {
+    if (Date.now() - DZB.off < 300000) return Promise.reject(Object.assign(new Error('oud'), { old: true }));
+    return new Promise((ok, no) => { if (DZB.q.length > 400) { no(new Error('te veel')); return; } DZB.q.push({ t: String(a.t).slice(0, 120), a: String(a.a).slice(0, 120), ok, no, n: 0 }); dzbKick(); });
+  }
+  function dzbKick() { if (!DZB.busy && !DZB.t && DZB.q.length) DZB.t = setTimeout(dzbRun, 120); }   // even verzamelen wat er tegelijk in beeld komt
+  function dzbRun() {
+    DZB.t = 0;
+    if (DZB.busy || !DZB.q.length) return;
+    const jobs = DZB.q.splice(0, 10); DZB.busy = true;
+    amCall({ action: 'art_many', items: jobs.map((j) => ({ t: j.t, a: j.a })) }).then((r) => {
+      if (r && r.busy) { DZB.q.unshift(...jobs); return 1100; }
+      if (!r || !r.ok || !Array.isArray(r.arts)) throw new Error('art_many');
+      jobs.forEach((j, i) => {
+        const u = r.arts[i];
+        if (u === null) { if (++j.n < 3) DZB.q.push(j); else j.no(new Error('Deezer')); }   // fout bij Deezer: straks nog eens
+        else j.ok(typeof u === 'string' && ART_OK.test(u) && /dzcdn\.net\//.test(u) ? u : '');
+      });
+      return r.arts.some((u) => u === null) ? 4000 : 1050;
+    }).catch((e) => {   // server kent het niet (nog geen pb257) of geeft een fout: 5 minuten de oude manier
+      DZB.off = Date.now(); const all = jobs.concat(DZB.q.splice(0));
+      all.forEach((j) => j.no(Object.assign(new Error('art_many'), { old: true }))); return 1000;
+    })
+      .then((ms) => setTimeout(() => { DZB.busy = false; dzbKick(); }, ms));
+  }
   // pb228: any = ook zoeken als er geen hoes is (lijstjes in het muziekprofiel kennen geen hoes); geeft ook het fragment (pv) terug
-  function albumOf(a, any) {
+  function albumOf(a, any, noDz) {   // pb257: noDz = Deezer is al gevraagd (artLook)
     const vid = !any && isVideo(a), k = (vid ? 'v|' : '') + a.a + '|' + a.t;
     if (ALB.has(k)) return ALB.get(k);
     const box = { done: false, v: null };
@@ -810,7 +870,8 @@ export function createLastfm(X) {
     if (known && known.miss && Date.now() - known.at < MISS_DAYS) { box.done = true; box.v = null; box.p = Promise.resolve(null); ALB.set(k, box); return box; }   // pb256b: niet gevonden (Apple en Deezer): 3 dagen niet opnieuw vragen
     // pb256e: eerst Apple: hoes van Deezer (Apple blokkeerde toen)? Na een uur weer bij Apple proberen (dan ook het fragment van Apple)
     const retryApple = known && known.dz && !itPaused() && !(Date.now() - known.at < 3600e3);
-    if (known && !known.miss && !retryApple) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
+    // pb257: ao = alleen een hoes van Deezer (voor een lijst): voor het fragment dan toch eerst Apple
+    if (known && !known.miss && !retryApple && !known.ao) { const v = { al: known.al || '', y: known.y || '', pv: PV_OK.test(known.pv || '') ? known.pv : '', art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(known.art || '') || (/dzcdn\.net\//.test(known.art || '') && ART_OK.test(known.art)) ? known.art : '' }; box.done = true; box.v = v; box.p = Promise.resolve(v); ALB.set(k, box); return box; }
     // pb255f: niets gevonden met titel + artiest? Dan nog eens met een kalere titel (zonder (feat. ...), [..], - Remastered) en alleen de eerste artiest,
     // en als laatste alleen die titel (de artiest moet dan wel kloppen). Zo vindt hij ook nummers met meerdere artiesten of een lange titel.
     const low = (v) => String(v || '').toLowerCase().trim(), t = norm(a.t), ar = norm(a.a);
@@ -823,14 +884,16 @@ export function createLastfm(X) {
     };
     const pick = (j) => { let hit = null, best = 0; for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } } return hit; };
     let itErr = false;   // pb256c: Apple gaf een fout (of blokkeert): dan toch Deezer proberen, maar 'niet gevonden' niet onthouden
-    const q = (term) => itTry('https://itunes.apple.com/search?media=music&entity=song&limit=10&term=' + encodeURIComponent(term)).then(pick, (e) => { itErr = true; if (e && e.blocked) throw e; return null; });
-    const terms = [a.a + ' ' + a.t, ar1 + ' ' + bareT, bareT].filter((x, i, l) => x && x.trim() && l.indexOf(x) === i);
+    const q = (term) => itTry('https://itunes.apple.com/search?media=music&entity=song&limit=10&term=' + encodeURIComponent(term), box).then(pick, (e) => { itErr = true; if (e && e.blocked) throw e; return null; });
+    const terms = [a.a + ' ' + a.t, ar1 + ' ' + bareT, bareT].filter((x, i, l) => x && x.trim() && l.indexOf(x) === i).slice(0, noDz ? 1 : 3);   // pb257: Deezer had niets: Apple nog één keer (niet drie: Apple telt elke vraag)
     box.p = vid ? Promise.resolve(null) : terms.reduce((pr, term) => pr.then((hit) => hit || q(term)), Promise.resolve(null)).catch(() => null)   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
       .then(hit => {
         return hit ? { al: hit.collectionName ? clTxt(hit.collectionName, 120) : '', y: /^\d{4}/.test(hit.releaseDate || '') ? hit.releaseDate.slice(0, 4) : '', pv: PV_OK.test(hit.previewUrl || '') ? hit.previewUrl : '',
           art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>\\]{1,400}$/i.test(hit.artworkUrl100 || '') ? hit.artworkUrl100.replace(/\/100x100bb\./, '/200x200bb.') : '' } : null;
       }).then(v => {   // pb256: Apple heeft geen hoes? Dan vraagt de server het bij Deezer na (Deezer zelf mag de browser niet direct vragen)
-        if ((v && v.art) || !any || !mpOn() || !X.pbCall) return v;
+        if (!(v && v.art) && known && known.ao && ART_OK.test(known.art || '')) v = Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: known.art, dz: 1 });   // pb257: de hoes van Deezer die we al hadden
+        if (noDz && !v && !itErr) itSave(mk, { miss: 1 });   // pb257: Deezer en Apple hebben hem allebei niet
+        if ((v && v.art) || !any || noDz || !mpOn() || !X.pbCall) return v;
         return dzGet(a).then(j => {
           if (j && typeof j.art === 'string' && ART_OK.test(j.art)) return Object.assign({ al: '', y: '', pv: '' }, v || {}, { art: j.art, dz: 1 }, !(v && v.pv) && typeof j.pv === 'string' && PV_DZ.test(j.pv) ? { pv: j.pv, pvDz: Date.now() } : {});
           if (j && j.ok === false && !j.busy && !itErr && !(v && v.pv)) itSave(mk, { miss: 1 });   // pb256b: echt nergens: onthouden, niet steeds opnieuw vragen
@@ -923,6 +986,7 @@ export function createLastfm(X) {
     try { window.dispatchEvent(new CustomEvent('inf-pv')); } catch {}   // pb238: een video-preview (muziekprofiel) gaat dan dicht
     PV.k = k; PV.state = 'load'; pvPaint();
     const au = pvAudio(), box = albumOf(a, true);
+    itHot(box);   // pb257: dit eerst bij Apple
     const go = (pv) => {
       if (PV.k !== k) return;
       if (!pv) { pvStop(); btn.classList.add('none'); toast('Geen fragment gevonden voor dit nummer.'); return; }
@@ -956,7 +1020,8 @@ export function createLastfm(X) {
     b._pvk = pvKey(a); b._pva = { t: a.t, a: a.a, i: a.i };
     b.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); pvToggle(b._pva, b); });
     b.addEventListener('pointerdown', e => e.stopPropagation());
-    b.addEventListener('pointerenter', () => albumOf(b._pva, true));   // pb229: alvast opzoeken als de muis erop komt, dan start het meteen
+    b.addEventListener('pointerenter', () => { clearTimeout(b._hov); b._hov = setTimeout(() => albumOf(b._pva, true), 250); });   // pb229: alvast opzoeken als de muis erop blijft, dan start het meteen. pb257: niet bij langs schuiven (Apple telt elke vraag)
+    b.addEventListener('pointerleave', () => clearTimeout(b._hov));
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
     pvLook(b);
     if (PV_SEEN) setTimeout(() => { if (b.isConnected) PV_SEEN.observe(b); }, 0);
@@ -1463,7 +1528,7 @@ export function createLastfm(X) {
   const mpCard = (a, uid) => trackCard(a, undefined, uid, true);
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
-  const trackArt = (t, ar) => albumOf({ t, a: ar }, true).p.then(v => (v && v.art) || '');
+  const trackArt = (t, ar) => artLook({ t, a: ar });   // pb257
   return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
