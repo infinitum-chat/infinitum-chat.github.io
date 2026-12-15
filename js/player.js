@@ -25,6 +25,10 @@ const IC = {
   lyr: I('<path ' + S_ + ' d="M4 6h16M4 10h16M4 14h10M4 18h7"/>'),
   list: I('<path ' + S_ + ' d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
   plus: I('<path ' + S_ + ' d="M12 5v14M5 12h14"/>', 16),
+  qadd: I('<path ' + S_ + ' d="M3 6h12M3 12h12M3 18h8M18 13v8M14 17h8"/>', 16),   // pb257: aan de wachtrij
+  top: I('<path ' + S_ + ' d="M5 4h14M12 20V9M7 13l5-5 5 5"/>', 16),
+  x: I('<path ' + S_ + ' d="M6 6l12 12M18 6L6 18"/>', 16),
+  grip: I('<g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>', 16),
   back: I('<path ' + S_ + ' d="M15 18l-6-6 6-6"/>'),
   heart: I('<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.3h2c.7-1.1 2.2-2.3 4.3-2.3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/>'),
 };
@@ -163,6 +167,7 @@ export function createPlayer(X) {
 
   async function run(op, v) {
     const c = cur(); if (!c) { X.toast(errText('noapp')); return; }
+    if (op === 'next' && !(c.app === 'spotify' && IQ.sent)) { const hd = iqHead(c.app); if (hd && (c.app === 'spotify' ? spOk() : mac())) { await iqPlay(hd); return; } }   // pb257: Volgende = het volgende uit je wachtrij
     const key = c.t + '|' + c.a, o = { key, at: Date.now() };
     if (op === 'toggle') o.playing = !c.playing;
     if (op === 'shuffle') o.shuf = !!v;
@@ -182,6 +187,99 @@ export function createPlayer(X) {
     if (!r || !r.ok) { P.opt = null; X.toast(errText(r && r.err)); }
     paintAll();
   }
+
+  /* ---------- pb257: je eigen Infinitum-wachtrij ----------
+     Spotify en de Muziek-app laten niet toe dat een ander hun wachtrij herschikt. Daarom houdt Infinitum er zelf een bij (op dit apparaat):
+     nummers erin zetten (los of een hele afspeellijst), bovenaan zetten, verslepen, weghalen. Zodra een nummer bijna klaar is zet Infinitum
+     het volgende klaar: bij Spotify vlak voor het einde in de wachtrij van Spotify (dan sluit het naadloos aan), bij Apple Music (Mac) speelt de
+     desktopapp het af als het nummer afgelopen is. Werkt zolang Infinitum open is. Een nummer van Spotify wacht tot Spotify speelt (en andersom). */
+  const IQ_KEY = 'inf_q_v1', IQ_MAX = 500, IQ_LEAD = 'inf_q_lead';
+  const IQ = { items: [], sent: null, key: '', left: 1e9, busy: false, hold: 0, me: Math.random().toString(36).slice(2) };
+  const IQV = new Set();   // wachtrij-lijsten in beeld (opnieuw tekenen als hij verandert)
+  const iqSrc = (app) => (app === 'spotify' ? 'sp' : 'am');
+  const iqNorm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const iqSame = (x, c) => iqNorm(x.t) === iqNorm(c.t) && iqNorm(x.a) === iqNorm(c.a);
+  function iqLoad() {
+    try { const j = JSON.parse(localStorage.getItem(IQ_KEY) || 'null'); IQ.items = j && Array.isArray(j.items) ? j.items.filter((x) => x && x.id && x.t && (x.src === 'sp' ? /^spotify:track:[A-Za-z0-9]{22}$/.test(x.uri || '') : x.src === 'am' && x.pl)).slice(0, IQ_MAX) : []; IQ.sent = j && j.sent && IQ.items.some((x) => x.id === j.sent.id) ? j.sent : null; }
+    catch { IQ.items = []; }
+  }
+  function iqSave() {
+    try { localStorage.setItem(IQ_KEY, JSON.stringify({ items: IQ.items, sent: IQ.sent })); } catch { /* vol of privé-venster: alleen voor nu */ }
+    for (const f of [...IQV]) { if (!f.isConnected) { IQV.delete(f); continue; } f.mpIq(); }
+  }
+  iqLoad();
+  if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === IQ_KEY) { iqLoad(); for (const f of IQV) if (f.isConnected) f.mpIq(); } });   // ander tabblad
+  // x = nummer uit een lijst; kind 'sp' of 'am', pl = de afspeellijst, k = plek in die lijst (Apple Music)
+  function iqItem(kind, pl, x, k) {
+    return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), src: kind, t: String(x.t || '').slice(0, 200), a: String(x.a || '').slice(0, 200), d: Number(x.d) || 0,
+      i: kind === 'sp' && IMG_OK.test(x.i || '') ? x.i : '', uri: kind === 'sp' ? x.uri || '' : '', pl: pl && pl.id ? pl.id : '', k: kind === 'am' ? Number(k) || 0 : 0 };
+  }
+  function iqAdd(list, top) {
+    const room = IQ_MAX - IQ.items.length, add = list.filter((x) => x.src === 'am' ? x.pl && x.k : x.uri).slice(0, Math.max(0, room));
+    if (!add.length) { X.toast(room <= 0 ? 'Je wachtrij is vol (' + IQ_MAX + ' nummers).' : 'Dat nummer kan niet in de wachtrij.'); return 0; }
+    IQ.items = top ? add.concat(IQ.items) : IQ.items.concat(add);
+    iqSave();
+    X.toast((add.length === 1 ? '"' + add[0].t + '" staat' : add.length + ' nummers staan') + ' in je wachtrij' + (top ? ' (bovenaan)' : '') + '.' + (add.length < list.length ? ' (Niet alles paste: hooguit ' + IQ_MAX + '.)' : ''));
+    return add.length;
+  }
+  function iqDrop(id) { IQ.items = IQ.items.filter((x) => x.id !== id); if (IQ.sent && IQ.sent.id === id) IQ.sent = null; iqSave(); }
+  function iqMove(id, to) {
+    const i = IQ.items.findIndex((x) => x.id === id); if (i < 0) return;
+    const [x] = IQ.items.splice(i, 1); IQ.items.splice(Math.max(0, Math.min(to, IQ.items.length)), 0, x); iqSave();
+  }
+  const iqHead = (app) => IQ.items.find((x) => x.src === iqSrc(app) && !(IQ.sent && IQ.sent.id === x.id)) || null;
+  // nu afspelen (en uit de wachtrij halen)
+  async function iqPlay(x, quiet) {
+    if (IQ.busy) return false;
+    IQ.busy = true; IQ.hold = Date.now() + 5000;
+    let r = null;
+    try {
+      if (x.src === 'sp') r = await call(x.pl ? { action: 'play', id: x.pl, uri: x.uri } : { action: 'play', uris: [x.uri], uri: x.uri });
+      else if (mac()) r = await D().lib({ what: 'play', id: x.pl, index: x.k });
+      else r = { ok: false, err: 'win' };
+    } catch { r = { ok: false, err: 'net' }; }
+    IQ.busy = false;
+    if (r && r.ok) { iqDrop(x.id); IQ.key = x.t + '|' + x.a; if (x.src === 'sp') setTimeout(spPoll, 900); return true; }
+    if (!quiet) X.toast(errText(r && r.err));
+    return false;
+  }
+  // één tabblad (of de desktopapp) doet het werk, anders komt alles dubbel in Spotify
+  function iqLead() {
+    try {
+      const l = JSON.parse(localStorage.getItem(IQ_LEAD) || 'null'), now = Date.now();
+      if (l && l.me !== IQ.me && now - l.at < 4000 && !document.hasFocus()) return false;
+      if (l && l.me !== IQ.me && now - l.at < 4000 && l.desk && !D()) return false;   // de desktopapp gaat voor
+      localStorage.setItem(IQ_LEAD, JSON.stringify({ me: IQ.me, at: now, desk: !!D() }));
+      return true;
+    } catch { return true; }
+  }
+  async function iqTick() {
+    if (!IQ.items.length || IQ.busy || !iqLead()) return;
+    const d = desk();
+    if (spOk() && (!d || d.app === 'spotify') && !P.spBusy && Date.now() - P.spAt > (IQ.left < 25000 ? 2000 : 5000)) spPoll();   // ook zonder speler in beeld
+    const c = cur();
+    if (!c) return;
+    if (IQ.sent && Date.now() - IQ.sent.at > 15 * 60000) { IQ.sent = null; iqSave(); }
+    const key = c.t + '|' + c.a, left = c.d > 0 ? Math.max(0, c.d - c.p) : 1e9, src = iqSrc(c.app);
+    if (key !== IQ.key) {
+      const near = IQ.left < 9000;   // het vorige nummer was (bijna) afgelopen, niet zelf weggeklikt
+      IQ.key = key; IQ.left = left;
+      const hit = IQ.items.find((x) => x.src === src && iqSame(x, c) && (IQ.sent ? x.id === IQ.sent.id : x === iqHead(c.app)));
+      if (hit) { if (IQ.sent && IQ.sent.id === hit.id) IQ.sent = null; iqDrop(hit.id); return; }   // het klaargezette nummer speelt nu
+      const hd = iqHead(c.app);
+      if (src === 'am' && near && hd && Date.now() > IQ.hold && c.rep !== 'track') await iqPlay(hd, true);   // Apple Music ging zelf verder: toch het nummer uit je wachtrij
+      return;
+    }
+    IQ.left = left;
+    const hd = iqHead(c.app);
+    if (!hd || !c.playing || c.rep === 'track' || Date.now() < IQ.hold) return;
+    if (src === 'sp' && left < 15000 && !IQ.sent && spOk()) {   // vlak voor het einde in de wachtrij van Spotify: naadloos
+      IQ.sent = { id: hd.id, at: Date.now() }; iqSave();
+      try { const r = await call({ action: 'queue_add', uri: hd.uri }); if (!r || !r.ok) { IQ.sent = null; iqSave(); IQ.hold = Date.now() + 20000; } }
+      catch { IQ.sent = null; iqSave(); IQ.hold = Date.now() + 20000; }
+    } else if (src === 'am' && left < 1500 && mac()) await iqPlay(hd, true);
+  }
+  if (typeof window !== 'undefined') setInterval(() => { iqTick().catch(() => {}); }, 1000);
 
   /* ---------- de knoppen (mini-speler, volledig scherm) ---------- */
   const BARS = new Set();
@@ -272,7 +370,8 @@ export function createPlayer(X) {
   /* ---------- wachtrij ---------- */
   function queueEl() {
     const list = h('div', { class: 'ply-qlist' }), head = h('p', { class: 'mp-kind ply-qh', text: 'Wachtrij' });
-    const el = h('div', { class: 'ply-queue' }, head, list);
+    const iq = iqView();   // pb257: je eigen wachtrij eerst, daarna wat er in de app zelf hierna komt
+    const el = h('div', { class: 'ply-queue' }, h('div', { class: 'ply-qscroll' }, iq, head, list));
     let key = '', at = 0, busy = false, seen = false, n = 0;
     let src = '';   // pb253: 'sp' of 'am': waar de rijen vandaan komen (om erheen te springen)
     const row = (x, i) => {
@@ -315,8 +414,8 @@ export function createPlayer(X) {
           if (!spOk()) { msg(spLinked() ? 'Koppel Spotify opnieuw (Instellingen → Muziekstatus) om je wachtrij hier te zien.' : 'Koppel Spotify (Instellingen → Muziekstatus) om je wachtrij hier te zien.'); return; }
           const r = await call({ action: 'queue' });
           if (!r.ok) { msg(errText(r.err)); return; }
-          head.textContent = 'Wachtrij';
-          if (!r.items.length) { msg('Je wachtrij is leeg.'); return; }
+          head.textContent = 'Hierna in Spotify';
+          if (!r.items.length) { msg('De wachtrij van Spotify is leeg.'); return; }
           src = 'sp'; list.replaceChildren(...r.items.map(row));
         } else if (mac()) {
           const r = await D().lib({ what: 'upnext' });
@@ -336,6 +435,64 @@ export function createPlayer(X) {
       if (k !== key || Date.now() - at > 15000) { key = k; load(); }
     }, 1000);
     el.mpLoad = () => { key = ''; at = 0; };
+    return el;
+  }
+
+  /* pb257: je eigen wachtrij: verslepen (greepje, of pijltjestoetsen), bovenaan zetten, weghalen, klikken = nu afspelen */
+  function iqView() {
+    const list = h('div', { class: 'ply-qlist ply-iq' }), cnt = h('small', { class: 'ply-iqn' });
+    const clear = h('button', { class: 'mp-fsbtn ply-iqclr', type: 'button', text: 'Wissen', title: 'Je wachtrij leegmaken', onclick: (e) => { e.stopPropagation(); if (confirm('Je wachtrij leegmaken?')) { IQ.items = []; IQ.sent = null; iqSave(); } } });
+    const el = h('div', { class: 'ply-iqbox' }, h('div', { class: 'ply-iqh' }, h('p', { class: 'mp-kind ply-qh', text: 'Jouw wachtrij' }), cnt, clear), list);
+    function row(x, i) {
+      const sent = IQ.sent && IQ.sent.id === x.id;
+      const grip = h('span', { class: 'ply-iqgrip', role: 'button', tabindex: '0', title: 'Slepen om te verplaatsen (of pijltje omhoog/omlaag)', 'aria-label': 'Verplaatsen: ' + x.t, html: IC.grip });
+      const r = h('div', { class: 'ply-qrow go ply-iqrow' + (sent ? ' sent' : ''), role: 'button', tabindex: '0', title: 'Nu afspelen', 'aria-label': 'Nu afspelen: ' + x.t + ' van ' + x.a, 'data-id': x.id },
+        grip, artEl(x.t, x.a, x.i),
+        h('span', { class: 'ply-qt' }, h('b', { text: x.t }), h('small', { text: x.a + (sent ? ' · staat klaar in Spotify' : ' · ' + (x.src === 'sp' ? 'Spotify' : 'Apple Music')) })),
+        h('span', { class: 'ply-iqacts' },
+          i > 0 ? h('button', { class: 'ply-tadd', type: 'button', title: 'Bovenaan zetten', 'aria-label': 'Bovenaan zetten: ' + x.t, html: IC.top, onclick: (e) => { e.stopPropagation(); iqMove(x.id, 0); } }) : null,
+          h('button', { class: 'ply-tadd', type: 'button', title: 'Uit de wachtrij halen', 'aria-label': 'Uit de wachtrij halen: ' + x.t, html: IC.x, onclick: (e) => { e.stopPropagation(); iqDrop(x.id); } })));
+      const go = (e) => { if (e.target.closest('button, .ply-iqgrip')) return; e.stopPropagation(); iqPlay(x); };
+      r.addEventListener('click', go);
+      r.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === r) go(e); });
+      grip.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault(); e.stopPropagation();
+        const at = IQ.items.findIndex((y) => y.id === x.id); iqMove(x.id, at + (e.key === 'ArrowUp' ? -1 : 1));
+        const g = list.querySelector('[data-id="' + x.id + '"] .ply-iqgrip'); if (g) g.focus();
+      });
+      grip.addEventListener('click', (e) => e.stopPropagation());
+      grip.addEventListener('pointerdown', (e) => drag(e, r, x));
+      return r;
+    }
+    // slepen: de regel schuift mee, de rest maakt plaats
+    function drag(e, r, x) {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const rows = [...list.children], from = rows.indexOf(r), h0 = r.getBoundingClientRect().height + 4, y0 = e.clientY;
+      let to = from;
+      r.classList.add('drag'); try { r.setPointerCapture(e.pointerId); } catch { /* oud */ }
+      const mids = rows.map((q) => { const b = q.getBoundingClientRect(); return b.top + b.height / 2; });
+      const move = (ev) => {
+        const dy = ev.clientY - y0, y = mids[from] + dy;
+        to = from; while (to < rows.length - 1 && y > mids[to + 1]) to++; while (to > 0 && y < mids[to - 1]) to--;
+        r.style.transform = 'translateY(' + dy + 'px)';
+        rows.forEach((q, k) => { if (q !== r) q.style.transform = k > from && k <= to ? 'translateY(' + -h0 + 'px)' : k < from && k >= to ? 'translateY(' + h0 + 'px)' : ''; });
+      };
+      const up = () => {
+        r.removeEventListener('pointermove', move); r.removeEventListener('pointerup', up); r.removeEventListener('pointercancel', up);
+        rows.forEach((q) => { q.style.transform = ''; }); r.classList.remove('drag');
+        if (to !== from) iqMove(x.id, to);
+      };
+      r.addEventListener('pointermove', move); r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
+    }
+    el.mpIq = () => {
+      const n = IQ.items.length;
+      cnt.textContent = n ? n + (n === 1 ? ' nummer' : ' nummers') : ''; clear.hidden = !n;
+      list.replaceChildren(...(n ? IQ.items.slice(0, 200).map(row) : [h('p', { class: 'mp-lyr-note', text: 'Nog leeg. Zet nummers erin met ' + '+ bij een nummer in een afspeellijst, of met "Aan wachtrij" bovenaan een lijst. Ze spelen na het nummer dat nu speelt.' })]),
+        ...(n > 200 ? [h('p', { class: 'mp-lyr-note', text: 'En nog ' + (n - 200) + ' nummers.' })] : []));
+    };
+    el.mpIq(); IQV.add(el);
     return el;
   }
 
@@ -418,6 +575,7 @@ export function createPlayer(X) {
   }
   async function playList(kind, pl, opt) {
     opt = opt || {};
+    IQ.hold = Date.now() + 6000;   // pb257: je kiest zelf iets: de wachtrij niet meteen ertussen
     try {
       let r;
       if (opt.view) {   // pb254: in de gesorteerde volgorde
@@ -442,9 +600,14 @@ export function createPlayer(X) {
       setTimeout(spPoll, 900);
     } catch (e) { X.toast((e && e.message) || 'Dat lukte niet.'); }
   }
-  async function addQueue(uri) {
-    try { const r = await call({ action: 'queue_add', uri }); X.toast(r.ok ? 'Toegevoegd aan je wachtrij.' : errText(r.err)); }
-    catch (e) { X.toast((e && e.message) || 'Dat lukte niet.'); }
+  // pb257: de hele (gesorteerde) lijst in je wachtrij, zonder meteen af te spelen. Eerst alles laden (hooguit IQ_MAX).
+  async function addAll(o, sorted) {
+    if (o.qBusy) return; o.qBusy = true;
+    try {
+      while (LIB.open === o && !o.err && o.items.length < Math.min(o.total, IQ_MAX)) { const n = o.items.length; await openList(o.kind, o.pl, true); if (o.items.length === n) break; }
+      const view = sorted ? sortItems(o.items, LIB.sort) : o.items.map((x, n) => ({ x, n }));
+      iqAdd(view.map(({ x, n }) => iqItem(o.kind, o.pl, x, x.i || n + 1)));
+    } finally { o.qBusy = false; }
   }
   function tracksView() {
     const o = LIB.open, kind = o.kind, pl = o.pl;
@@ -457,7 +620,8 @@ export function createPlayer(X) {
       h('b', { text: pl.name }),
       kind === 'amoff' ? null : h('div', { class: 'ply-lacts' },   // pb256d: zonder desktopapp kan Apple Music niet afspelen
         h('button', { class: 'glow sm', type: 'button', html: IC.play.replace(/22/g, '16') + '<span>Afspelen</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: false })) }),
-        h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: true })) })));
+        h('button', { class: 'ghost sm', type: 'button', html: IC.shuf + '<span>Willekeurig</span>', onclick: () => playList(kind, pl, playOpt({ shuffle: true })) }),
+        o.loaded && !o.err && o.items.length ? h('button', { class: 'ghost sm', type: 'button', title: 'Alle nummers achteraan je wachtrij zetten (speelt niet meteen af)', html: IC.qadd + '<span>Aan wachtrij</span>', onclick: () => addAll(o, sorted) }) : null));
     if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
     if (!o.loaded) return [head, h('p', { class: 'hint', text: 'Laden…' })];
     if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
@@ -467,7 +631,8 @@ export function createPlayer(X) {
       artEl(x.t, x.a, kind === 'sp' ? x.i : ''),
       h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
       h('span', { class: 'mp-rn', text: x.d ? clock(x.d) : '' }),
-      kind === 'sp' && x.uri ? h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij toevoegen', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus, onclick: () => addQueue(x.uri) }) : null));
+      kind === 'amoff' || (kind === 'sp' && !x.uri) ? null : h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij (klik met Shift: bovenaan)', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus,   // pb257: je eigen wachtrij
+        onclick: (e) => iqAdd([iqItem(kind, pl, x, x.i || i + 1)], e.shiftKey) })));
     const loadingAll = sorted && o.items.length < Math.min(o.total, SORT_MAX);
     return [head, kind === 'amoff' ? h('p', { class: 'hint', text: 'De kopie op je profiel' + (o.cut ? ' (de eerste ' + o.items.length + ' van ' + o.cut + ' nummers)' : '') + '. Afspelen kan als de desktopapp op je Mac aan staat.' }) : null, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
       sorted && o.total > SORT_MAX && o.items.length >= SORT_MAX ? h('p', { class: 'hint', text: 'Gesorteerd: de eerste ' + SORT_MAX + ' nummers.' }) : null,
@@ -612,7 +777,10 @@ export function createPlayer(X) {
     const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!(mac() ? LIB.am : LIB.amOff) : !!LIB.sp);
     const search = showQ ? h('input', { class: 'ply-search', type: 'search', value: LIB.q, placeholder: LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', 'aria-label': LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', autocomplete: 'off' }) : null;
     const tools = search && LIB.open ? h('div', { class: 'ply-tools' }, search, sortSel(() => repaintLib())) : search;   // pb254: sorteren
-    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), tabEl, tools, ...body,
+    // pb257: tabbladen, zoekbalk en de knoppen van een open lijst blijven bovenaan staan als je naar beneden scrolt
+    const lhead = LIB.open && body[0] && body[0].classList && body[0].classList.contains('ply-lhead') ? body.shift() : null;
+    const stick = tabEl || tools || lhead ? h('div', { class: 'ply-stick' }, tabEl, tools, lhead) : null;
+    const el = h('section', opt.fs ? { class: 'mp-sec ply-lib ply-fslib' } : { class: 'mp-sec ply-lib', 'data-nav': 'mylists' }, h('h4', { text: 'Mijn afspeellijsten' }), stick, ...body,
       !mac() && LIB.tab === 'sp' && !LIB.open ? h('p', { class: 'hint ply-foot', text: 'Afspelen gaat in de Spotify-app op je pc of telefoon (Spotify Premium nodig). Apple Music-afspeellijsten kunnen alleen in de desktopapp op een Mac.' }) : null);
     if (search) {
       search.addEventListener('input', () => { LIB.q = search.value; filter(el); });
@@ -676,7 +844,8 @@ export function createPlayer(X) {
       const list = h('ol', { class: 'mp-list ply-tracks' }, rows);
       const flt = () => { S.q = q.value; const v = q.value.trim().toLowerCase(); for (const r of rows) r.hidden = !!v && !r.dataset.q.includes(v); };
       q.addEventListener('input', flt); flt();
-      return [head, h('div', { class: 'ply-tools' }, q, sortSel(() => paint())), list, o.total > o.items.length ? h('p', { class: 'hint', text: 'De eerste ' + o.items.length + ' van ' + o.total + ' nummers.' }) : null];
+      // pb257: knoppen en zoekbalk blijven bovenaan bij scrollen
+      return [h('div', { class: 'ply-stick' }, head, h('div', { class: 'ply-tools' }, q, sortSel(() => paint()))), list, o.total > o.items.length ? h('p', { class: 'hint', text: 'De eerste ' + o.items.length + ' van ' + o.total + ' nummers.' }) : null];
     }
     paint();
     return sec;

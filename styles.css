@@ -5676,6 +5676,8 @@ span.disc-tag { cursor: default; }
 /* pb223: volledig scherm. Breed: links nu + songtekst (vult de hoogte), rechts de statistieken (scrollt los). Smal: alles onder elkaar. */
 dialog.mprof { width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; overflow: hidden; background: rgb(var(--sf-rgb, 12 16 40) / .985); }
 dialog.mprof[open] { animation: ssIn .2s ease both; }
+/* pb257: het muziekprofiel vult het hele scherm: de vervaagde achtergrond erachter zie je niet, maar die kostte bij elk beeld veel rekenwerk (haperen, vastlopen) */
+dialog.mprof::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(2 4 14); }
 dialog.mprof .dlg-in { height: 100%; box-sizing: border-box; padding: calc(14px + var(--sat, env(safe-area-inset-top, 0px))) 24px calc(14px + env(safe-area-inset-bottom, 0px)); }
 dialog.mprof .mp { height: 100%; max-width: 1320px; margin: 0 auto; }
 .mp-close { margin-left: auto; flex: none; }
@@ -6173,6 +6175,12 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-plimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ply-plimg.liked { background: linear-gradient(135deg, #450af5, #8e8ee5); color: #fff; }
 .ply-lhead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+/* pb257: tabbladen, zoekbalk en knoppen schuiven mee (anders moet je helemaal terug naar boven om te zoeken) */
+.ply-stick { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; margin: 0 -10px 4px; padding: 8px 10px 2px; background: rgb(var(--sf-rgb, 12 16 40)); border-radius: 0 0 12px 12px; }
+.ply-stick > :last-child { margin-bottom: 8px; }
+.ply-stick .ply-tabs { margin-bottom: 8px; }
+@media (max-width: 900px) { dialog.mprof .ply-stick { top: calc(var(--mp-hh, 70px) - 14px - var(--sat, env(safe-area-inset-top, 0px))); } }
+.mp-lyr .ply-fslib .ply-stick { top: 0; background: rgb(14 14 18 / .72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .ply-lhead img, .ply-lhead .ply-plimg { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; margin: 0; }
 .ply-lacts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ply-trow { align-items: center; }
@@ -6229,6 +6237,20 @@ html[data-perf="1"] .mp-viz i { animation-duration: 1.6s; }
 .ply-none { margin: 0 0 12px; }
 /* pb253: een nummer in de wachtrij aanklikken = nu afspelen */
 .ply-qrow.go { cursor: pointer; }
+/* pb257: je eigen wachtrij boven die van de app; alles in één schuiflijst */
+.ply-qscroll { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
+.ply-qscroll .ply-qlist { overflow: visible; flex: none; padding-right: 0; }
+.ply-iqbox { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid rgb(255 255 255 / .14); }
+.ply-iqh { display: flex; align-items: center; gap: 10px; }
+.ply-iqh .ply-qh { margin: 0; } .ply-iqn { opacity: .65; font-size: 12.5px; flex: 1; }
+.ply-iqclr { padding: 3px 10px; font-size: 12px; } .ply-iqclr[hidden] { display: none; }
+.ply-iqrow { position: relative; transition: transform .15s ease; touch-action: pan-y; }
+.ply-iqrow.drag { transition: none; z-index: 2; background: rgb(255 255 255 / .16); box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.ply-iqrow.sent { opacity: .7; }
+.ply-iqgrip { display: grid; place-items: center; width: 26px; height: 32px; border-radius: 6px; cursor: grab; opacity: .55; touch-action: none; }
+.ply-iqgrip:hover, .ply-iqgrip:focus-visible { opacity: 1; background: rgb(255 255 255 / .1); } .ply-iqrow.drag .ply-iqgrip { cursor: grabbing; }
+.ply-iqacts { display: flex; gap: 2px; }
+.ply-iqacts .ply-tadd { opacity: .7; } .ply-iqacts .ply-tadd:hover { opacity: 1; }
 .ply-qrow.go:focus-visible { outline: 2px solid var(--accent, #7c5cff); outline-offset: -2px; }
 .ply-qn { display: grid; justify-items: end; }
 .ply-qn > span { grid-area: 1 / 1; }
