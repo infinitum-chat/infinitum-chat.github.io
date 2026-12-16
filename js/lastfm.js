@@ -376,6 +376,9 @@ export function createLastfm(X) {
     beatport: { n: 'Beatport', svg: '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#01ff95"/><text x="12" y="17.5" font-size="15" font-weight="800" text-anchor="middle" fill="#000" font-family="Arial,sans-serif">b</text>' },
     web: { n: 'Zoek op het web', svg: '<circle cx="12" cy="12" r="10.5" fill="#3b82f6"/><g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><ellipse cx="12" cy="12" rx="4.4" ry="10.5"/><path d="M1.8 9h20.4M1.8 15h20.4"/></g>' }
   };
+  const EXT_SVG = '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#0f9d8a"/><path fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" d="M7 9h2.2a1.8 1.8 0 1 1 3.6 0H15v2.2a1.8 1.8 0 1 1 0 3.6V17H12.8a1.8 1.8 0 1 0-3.6 0H7v-2.2a1.8 1.8 0 1 0 0-3.6z"/>';   // pb264: browserextensie (puzzelstukje)
+  const DJ_SVG = '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#e8590c"/><g fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><path stroke-linecap="round" d="M17.5 5.5l-3 4"/></g>';   // pb264: DJ-apps (draaitafel)
+  const icn = (svg) => h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + svg + '</svg>' });
   const PC_SVG = '<rect x="1" y="1" width="22" height="22" rx="5.5" fill="#6d5dfc"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="6.5" width="14" height="9" rx="1.5"/><path d="M9.5 18.5h5M12 15.5v3"/></g>';   // muziekstatus: koppeling via deze computer
   const svcIcon = (id) => h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + SVC[id].svg + '</svg>' });
   // Spotify en Apple Music geven niet door WAAR je luistert. Vindt de desktopapp geen hoes bij titel + artiest (iTunes), dan lijkt het
@@ -1346,7 +1349,7 @@ export function createLastfm(X) {
     const box = document.getElementById('musBox'); if (!box) return;
     const sm = (text, onclick) => h('button', { class: 'ghost sm', type: 'button', text, onclick });
     const rows = [], notes = [];
-    if (linked()) rows.push(musRow(h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + PC_SVG + '</svg>' }), pcName(),
+    if (linked()) rows.push(musRow(icn(viaExt() ? EXT_SVG : PC_SVG), pcName(),
       viaExt() ? 'Spotify, Apple Music en YouTube in deze browser' : 'Spotify en Apple Music op deze computer, met pauze en voortgang',
       [h('div', { class: 'lfm-now' }, h('span', { id: 'lfmNowArt', hidden: true }), h('p', { class: 'lfm-status', id: 'lfmStatusLine' }))],
       [sm('Nu controleren', () => { if (enabled()) refresh(); }), sm('Ontkoppelen', disconnect)]));
@@ -1371,47 +1374,61 @@ export function createLastfm(X) {
     paintStatus();
   }
   // één knop "Koppelen": kies hoe
+  /* één knop "Koppelen": kies hoe. pb264: ook de browserextensie en (in de desktopapp) de DJ-apps staan hier; op de pagina zelf staat alleen het overzicht */
   function openPick() {
     const opt = (icon, name, desc, on, go) => h('button', { class: 'mus-opt', type: 'button', onclick: () => { closeDialog(); go(); } }, icon,
       h('span', { class: 'mus-t' }, h('b', {}, name, on ? h('span', { class: 'mus-on', text: 'Gekoppeld' }) : null), h('small', { text: desc })));
-    const pc = h('span', { class: 'svc', html: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + PC_SVG + '</svg>' });
+    const inApp = !!window.infinitumDesktop, found = extPresent();
     openDialog(
       h('h3', { text: 'Hoe wil je koppelen?' }),
       h('p', { class: 'sub', text: 'Kies waar je naar muziek luistert. Je kunt er later nog een bij koppelen.' }),
       h('div', { class: 'mus-opts' },
-        opt(pc, 'Desktopapp of browserextensie', 'Op je computer: Spotify of Apple Music (de app, of in de browser met de extensie), precies met pauze en voortgang. Met de extensie ook YouTube.', linked(), () => openSetup()),
+        inApp || !found ? opt(icn(PC_SVG), 'Desktopapp', 'Spotify en Apple Music (de apps) op je Windows- of Mac-computer, precies met pauze en voortgang.', linked() && !viaExt(), () => openSetup()) : null,
+        opt(icn(EXT_SVG), 'Browserextensie', inApp ? 'Voor YouTube-muziek: de extensie in Chrome, Edge of Brave geeft door wat je afspeelt aan deze desktopapp.' : 'Spotify, Apple Music en YouTube in Chrome, Edge of Brave, met pauze en voortgang.' + (found ? ' Gevonden in deze browser.' : ''),
+          linked() && viaExt(), () => (!inApp && found ? openSetup() : openExt())),
         opt(svcIcon('spotify'), 'Spotify via de server', 'Ook op je telefoon en als Infinitum dicht is. Je maakt één keer een gratis Spotify-app aan.', SP.linked, openSpSetup),
-        amOn() ? opt(svcIcon('apple'), 'Apple Music op je iPhone', 'Met een knop op je iPhone (app Opdrachten). Je zet een kant-en-klare opdracht neer en plakt er je eigen link in.', AM.on, () => (AM.on ? openAmSetup('') : amMake(false))) : null),
+        amOn() ? opt(svcIcon('apple'), 'Apple Music op je iPhone', 'Met een knop op je iPhone (app Opdrachten). Je zet een kant-en-klare opdracht neer en plakt er je eigen link in.', AM.on, () => (AM.on ? openAmSetup('') : amMake(false))) : null,
+        window.infinitumDesktop?.media?.djProbe ? opt(icn(DJ_SVG), 'DJ-apps', 'Serato DJ en rekordbox: het nummer dat draait en waar je naartoe mixt. Gaat vanzelf als de desktopapp gekoppeld is.', false, openDjInfo) : null),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog })));
   }
-  function settingsSec(sec, item) {
-    const items = [
-      item('muziek muziekstatus desktopapp desktop pauze spotify apple music iphone telefoon server opdracht opdrachten shortcuts koppelen gekoppeld tonen zichtbaar', true, h('div', { id: 'musBox', class: 'sp-box mus-box' }))
-    ];
-    // desktop 1.1.19: DJ-apps (Serato DJ, rekordbox). Werkt vanzelf als de muziekstatus gekoppeld is; met deze knop zie je wat de app vindt.
-    if (window.infinitumDesktop?.media?.djProbe) items.push(item('dj serato rekordbox draaien mixen deck controleren', true,
-      h('p', { class: 'set-lbl', text: 'DJ-apps' }),
-      h('p', { class: 'hint', text: 'Draai je in Serato DJ (Lite of Pro) of rekordbox? Dan zet de desktopapp het nummer dat draait in je muziekstatus, met het nummer waar je naartoe mixt. Dat gaat vanzelf als je muziekstatus gekoppeld is.' }),
-      h('div', { class: 'lfm-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'DJ-apps controleren', onclick: openDjProbe }))));
-    // v1.1: browserextensie downloaden + uitleg. In de desktopapp is de extensie alleen nodig voor YouTube; in de browser voor Spotify, Apple Music en YouTube.
+  // pb264: de browserextensie installeren (stond eerst los op de instellingenpagina)
+  function openExt() {
     const inApp = !!window.infinitumDesktop, found = extPresent();
-    const extStatus = h('p', { class: 'lfm-status' + (found || inApp ? '' : ' bad'), id: 'lfmExtLine',
-      text: inApp ? '' : found ? 'Extensie gevonden in deze browser. Je kunt hierboven koppelen.' : 'Extensie niet gevonden in deze browser. Installeer hem met de stappen hieronder en vernieuw daarna deze pagina (Ctrl+Shift+R).' });
-    extStatus.hidden = !extStatus.textContent;
-    items.push(item('extensie browser chrome edge brave download installeren handleiding youtube spotify apple music', true,
-      h('p', { class: 'set-lbl', text: 'Browserextensie' }),
-      h('p', { class: 'hint', text: inApp
+    const st = inApp ? null : h('p', { class: 'lfm-status' + (found ? '' : ' bad'), text: found ? 'Extensie gevonden in deze browser.' : 'Extensie nog niet gevonden in deze browser. Installeer hem met de stappen hieronder en vernieuw daarna deze pagina (Ctrl+Shift+R).' });
+    openDialog(
+      h('h3', { text: 'Browserextensie' }),
+      h('p', { class: 'sub', text: inApp
         ? 'Wil je ook YouTube-muziek tonen? Installeer de Infinitum-extensie in Chrome, Edge of Brave. Die praat met deze desktopapp, ook als de website niet open staat.'
-        : 'Gebruik je Infinitum in de browser? Met de Infinitum-extensie (Chrome, Edge of Brave) ziet Infinitum wat je afspeelt op Spotify, Apple Music en YouTube.' }),
-      extStatus,
+        : 'Met de Infinitum-extensie (Chrome, Edge of Brave) ziet Infinitum wat je afspeelt op Spotify, Apple Music en YouTube in de browser.' }),
+      st,
       h('ol', { class: 'hint lfm-steps' },
         h('li', { text: 'Download het zipbestand met de knop hieronder en pak het uit (rechtermuisknop > Alles uitpakken). Bewaar de map ergens waar hij blijft staan.' }),
         h('li', { text: 'Open chrome://extensions (in Edge: edge://extensions) en zet rechtsboven Ontwikkelaarsmodus aan.' }),
         h('li', { text: 'Klik op Uitgepakte extensie laden en kies de uitgepakte map (met manifest.json erin).' }),
-        h('li', { text: 'Vernieuw Infinitum (Ctrl+Shift+R), start een nummer en klik bovenaan bij Muziekstatus op Koppelen.' })),
+        h('li', { text: inApp ? 'Klaar: speel iets af op YouTube of YouTube Music in die browser.' : 'Vernieuw Infinitum (Ctrl+Shift+R), start een nummer en klik bij Muziekstatus op Koppelen > Browserextensie.' })),
       h('div', { class: 'lfm-acts' },
         h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Extensie downloaden (zip)' }),
-        h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Hele handleiding' }))));
+        h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: 'Hele handleiding' })),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: openPick }),
+        !inApp && found ? h('button', { class: 'btn-ok', type: 'button', text: 'Koppelen', onclick: () => openSetup() }) : null,
+        h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+  }
+  // pb264: DJ-apps (Serato DJ, rekordbox); stond eerst los op de instellingenpagina
+  function openDjInfo() {
+    openDialog(
+      h('h3', { text: 'DJ-apps' }),
+      h('p', { class: 'sub', text: 'Draai je in Serato DJ (Lite of Pro) of rekordbox? Dan zet de desktopapp het nummer dat draait in je muziekstatus, met het nummer waar je naartoe mixt. Dat gaat vanzelf als je muziekstatus via de desktopapp gekoppeld is.' }),
+      linked() ? null : h('p', { class: 'lfm-status bad', text: 'Koppel eerst de desktopapp (Koppelen > Desktopapp).' }),
+      h('div', { class: 'dlg-actions' },
+        h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: openPick }),
+        h('button', { class: 'btn-ok', type: 'button', text: 'DJ-apps controleren', onclick: openDjProbe })));
+  }
+  function settingsSec(sec, item) {
+    const items = [
+      item('muziek muziekstatus desktopapp desktop pauze spotify apple music iphone telefoon server opdracht opdrachten shortcuts koppelen gekoppeld tonen zichtbaar extensie browser chrome edge brave youtube dj serato rekordbox', true, h('div', { id: 'musBox', class: 'sp-box mus-box' }))
+    ];
+    // pb264: de browserextensie en de DJ-apps staan in het keuzemenu bij Koppelen (openPick), niet meer los op deze pagina
     items.push(item('melding koppelen herinnering', false,
       toggle('Melding om muziek te koppelen', 'Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.',
         cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));

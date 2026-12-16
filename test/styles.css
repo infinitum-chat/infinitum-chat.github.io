@@ -6422,3 +6422,21 @@ a.plsh-open { display: inline-grid; place-items: center; text-decoration: none; 
   .plsh-top { gap: 12px; }
   .plsh-cart { width: 60px; height: 60px; }
 }
+
+/* pb264: Sparks geven (kaartje in de DM en het venster) */
+.gift-row { align-self: center; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; padding: 7px 16px; max-width: min(100%, 520px);
+  font-size: 13.5px; color: var(--muted); background: linear-gradient(135deg, rgba(255, 196, 64, .10), rgba(168, 85, 247, .10)); border: 1px solid rgba(255, 196, 64, .35); border-radius: 20px; text-align: center; }
+.gift-row .gf-ic { display: inline-flex; width: 16px; height: 16px; color: #ffc440; flex: none; }
+.gift-row .gf-ic svg { width: 100%; height: 100%; }
+.gift-row .gf-tx { min-width: 0; overflow-wrap: anywhere; }
+.gift-row .gf-n { color: #ffc440; font-weight: 700; }
+.gift-row.gf-me .gf-tx > span:first-child { color: var(--text); }
+.gift-row .gf-note { display: block; margin-top: 2px; color: var(--text); font-style: italic; }
+.gift-row time { font-size: 11.5px; opacity: .75; }
+.pf-gift { display: inline-flex; align-items: center; gap: 6px; }
+.pf-gift svg { width: 16px; height: 16px; color: #ffc440; }
+.spg-bal { margin: 4px 0 10px; font-weight: 600; }
+.spg-n { width: 100%; font-size: 18px; }
+.spg-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.spg-note { width: 100%; }
+.spg-err { margin: 8px 0 0; }

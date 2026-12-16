@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.32';
+import { createLastfm } from './lastfm.js?v=2.4.33';
 import { createMusicProfile } from './musicprofile.js?v=1.0.32';   // pb222
 import { createPlayer } from './player.js?v=1.0.13';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
@@ -1873,6 +1873,11 @@ function renderMessages(msgs) {
       prev = { uid: '__call', d }; shown.add(m.id);
       continue;
     }
+    if (m.gift && c.type === 'dm') {   // pb264: Sparks gegeven (alleen de server zet dit veld)
+      list.append(giftRow(m, d));
+      prev = { uid: '__gift', d }; shown.add(m.id);
+      continue;
+    }
     const grouped = !news && !newDay && !prev.brk && prev.uid === m.uid && d - prev.d < 5 * 60000;
     const mine = m.uid === S.me.uid;
     const srv = c.type === 'server' ? serverInfo(c.id) : null, pinged = !mine && srv && mentionsMe(srv, m);
@@ -1975,6 +1980,17 @@ const callClock = (t0) => {
   const s = Math.max(0, Math.floor((Date.now() - (Number(t0) || Date.now())) / 1000)), hr = Math.floor(s / 3600), mm = String(Math.floor(s / 60) % 60).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
   return hr ? `${hr}:${mm}:${ss}` : `${mm}:${ss}`;
 };
+// pb264: een kaartje in het midden van de DM: "anna gaf je ✦ 50 Sparks" (met het bericht erbij)
+function giftRow(m, d) {
+  const g = m.gift || {}, n = Math.max(0, Math.floor(Number(g.n) || 0)), mine = m.uid === S.me.uid;
+  const who = PROF[m.uid]?.username || m.name || 'Iemand', to = PROF[g.to]?.username || 'je vriend';
+  const amt = h('b', { class: 'gf-n', text: '✦ ' + nlNum(n) + (n === 1 ? ' Spark' : ' Sparks') });
+  return h('div', { class: 'gift-row' + (mine ? '' : ' gf-me'), 'data-mid': m.id },
+    h('span', { class: 'gf-ic', html: I.diamond }),
+    h('span', { class: 'gf-tx' }, h('span', {}, mine ? 'Jij gaf ' + to + ' ' : who + ' gaf je '), amt,
+      g.note ? h('q', { class: 'gf-note', text: String(g.note) }) : null),
+    h('time', { text: tf.format(d) }));
+}
 function callRow(m, d) {
   const k = m.call || {}, mine = m.uid === S.me.uid, who = PROF[m.uid]?.username || m.name || 'Iemand';
   const row = h('div', { class: 'call-row cr-' + (k.st === 'live' ? 'live' : k.st === 'missed' ? 'missed' : 'ended') + (k.st === 'missed' && !mine ? ' cr-me' : ''), 'data-mid': m.id });
@@ -2286,6 +2302,50 @@ function openPlShare(o) {
       fromMp ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: () => MPROF.open(S.me.uid, null, 'mylists') }) : null,
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
   if (!IS_MOBILE && search.isConnected) search.focus();
+}
+/* pb264: Sparks geven aan een vriend (profiel en het plusje in een DM). Geen limiet: je mag alles geven wat je hebt.
+   De server (POST /api/sparks-gift) haalt ze van jou af, zet ze bij je vriend, stuurt een melding en zet een kaartje in jullie DM. */
+const GIFT_MAX = 1000000;
+const giftOk = (uid) => BACKEND === 'pocketbase' && sparksVisible() && !!uid && uid !== S.me?.uid && !isBlocked(uid);
+function openSparksGift(f) {
+  const name = otherName(f);
+  let bal = null, busy = false;
+  const balEl = h('p', { class: 'spg-bal', text: 'Je saldo laden…' });
+  const inp = h('input', { class: 'inp spg-n', type: 'number', min: '1', max: String(GIFT_MAX), step: '1', inputmode: 'numeric', placeholder: 'Hoeveel Sparks?', 'aria-label': 'Aantal Sparks', oninput: () => check() });
+  const note = h('input', { class: 'inp spg-note', type: 'text', maxlength: '100', placeholder: 'Bericht erbij (mag leeg)', 'aria-label': 'Bericht erbij', autocomplete: 'off' });
+  const err = h('p', { class: 'map-err spg-err', hidden: true });
+  const go = h('button', { class: 'btn-ok spg-go', type: 'button', text: 'Geven', disabled: true });
+  const pick = (n) => { inp.value = String(n); check(); };
+  const quick = h('div', { class: 'spg-quick' });
+  const paintQuick = () => quick.replaceChildren(...[10, 50, 100, 500].filter(n => bal === null || n <= bal).map(n => h('button', { class: 'chip-b', type: 'button', text: '✦ ' + nlNum(n), onclick: () => pick(n) })),
+    bal ? h('button', { class: 'chip-b', type: 'button', text: 'Alles (' + nlNum(bal) + ')', onclick: () => pick(bal) }) : null);
+  const amount = () => { const v = inp.value.trim(); return /^\d+$/.test(v) ? Number(v) : NaN; };
+  function check() {
+    const n = amount(), bad = !inp.value.trim() ? '' : !(n >= 1 && n <= GIFT_MAX) ? 'Vul een heel getal in vanaf 1.' : bal !== null && n > bal ? 'Je hebt maar ✦ ' + nlNum(bal) + '.' : '';
+    err.hidden = !bad; err.textContent = bad;
+    go.disabled = busy || !!bad || !(n >= 1) || bal === 0;
+    go.textContent = n >= 1 && !bad ? 'Geef ✦ ' + nlNum(n) : 'Geven';
+  }
+  go.addEventListener('click', async () => {
+    const n = amount(); if (!(n >= 1) || busy) return;
+    busy = true; check(); go.textContent = 'Bezig…';
+    try {
+      const r = await pbCall('/api/sparks-gift', { action: 'give', chat: f.id, amount: n, note: note.value.trim() });
+      closeDialog(); toast('Je gaf ' + name + ' ✦ ' + nlNum(r?.given || n) + ((r?.given || n) === 1 ? ' Spark' : ' Sparks') + '.');
+    } catch (e) { busy = false; err.hidden = false; err.textContent = e?.message || 'Dat lukte niet.'; check(); }
+  });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
+  openDialog(h('h3', { text: 'Sparks geven aan ' + name }),
+    h('p', { class: 'sub', text: 'Je vriend krijgt ze meteen, met een melding en een kaartje in jullie chat. Je kunt alles geven wat je hebt; terugdraaien kan niet.' }),
+    balEl, inp, quick, note, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), go));
+  paintQuick();
+  if (!IS_MOBILE) inp.focus();
+  pbCall('/api/sparks-gift', { action: 'balance' }).then((r) => {
+    bal = Math.max(0, Math.floor(Number(r?.balance) || 0));
+    balEl.textContent = bal ? 'Je hebt ✦ ' + nlNum(bal) + (bal === 1 ? ' Spark.' : ' Sparks.') : 'Je hebt nu geen Sparks om te geven.';
+    paintQuick(); check();
+  }).catch((e) => { balEl.textContent = e?.status === 404 ? 'Sparks geven kan nog niet: de server moet eerst bijgewerkt worden (pb264).' : 'Je saldo kon niet geladen worden.'; });
 }
 const ivAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)), d = Math.floor(m / 1440);
   return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : m < 1440 ? Math.floor(m / 60) + ' uur geleden' : d === 1 ? 'gisteren' : d < 7 ? d + ' dagen geleden' : 'op ' + new Date(ts).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }); };
@@ -4913,12 +4973,16 @@ function attachBtn(type, id, ta) {
   const items = [{ icon: I.image, label: 'Foto versturen', run: photo }, { icon: FILE_ICON, label: 'Bestand uploaden', run: upFile }];
   if (type === 'server') items.push({ icon: POLLS.ICON, label: 'Poll maken', run: poll });
   items.push({ icon: SCHED.ICON, label: 'Bericht inplannen', run: plan });
+  if (type === 'dm') {   // pb264: Sparks geven aan je vriend in deze DM (pas bij het openen van het menu bekeken: Sparks kunnen later aan gaan)
+    const fr = () => accepted().find(x => x.id === id);
+    items.push({ icon: I.diamond, label: 'Sparks geven', when: () => !!fr() && giftOk(otherId(fr())), run: () => { const x = fr(); if (x) openSparksGift(x); } });
+  }
   const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': type === 'server' ? 'Foto, bestand, poll of ingepland bericht toevoegen' : 'Foto, bestand of ingepland bericht toevoegen', 'aria-haspopup': 'menu', html: I.plus,
     onclick: (e) => {
       e.stopPropagation();
       if (ctxEl && b.classList.contains('on')) { closeCtx(); return; }
       const r = zsrect(b);
-      openCtx(r.left, r.top, items);
+      openCtx(r.left, r.top, items.filter(x => !x.when || x.when()));
       if (!ctxEl) return;
       ctxEl.classList.add('add-menu');
       ctxEl.style.top = Math.max(8, zp(r.top) - zrect(ctxEl).height - 8) + 'px';
@@ -7299,6 +7363,7 @@ function pfNodes(uid, d, o = {}) {
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
       f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
+      f && !mine && giftOk(uid) ? h('button', { class: 'ghost pf-gift', type: 'button', html: I.diamond + '<span>Sparks geven</span>', onclick: () => openSparksGift(f) }) : null,   // pb264
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
@@ -8080,9 +8145,9 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
-const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
+const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -8688,7 +8753,7 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
       onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
