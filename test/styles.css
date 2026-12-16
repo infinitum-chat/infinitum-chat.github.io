@@ -4452,6 +4452,13 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .ivp-row .item-text { min-width: 0; }
 .ivp-row button { flex: none; min-width: 104px; }
 .ivp-in { opacity: .6; }
+/* v2.2.135: doorsturen: zoeken, Recent, en bij een server het kanaal kiezen */
+.fwd-row { border-radius: 12px; } .fwd-row:hover, .fwd-row.on { background: var(--soft-h, rgba(255, 255, 255, .06)); } .fwd-row .item-text { min-width: 0; flex: 1; }
+.fwd-chev { flex: none; margin-left: auto; color: var(--muted); font-size: 20px; line-height: 1; transition: transform .15s; } .fwd-row.on .fwd-chev { transform: rotate(90deg); }
+.fwd-chans { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px 46px; padding-left: 8px; border-left: 2px solid var(--line); }
+.fwd-chan { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fwd-chan:hover, .fwd-chan:focus-visible { background: var(--soft-h, rgba(255, 255, 255, .06)); } .fwd-chan:disabled { opacity: .6; cursor: default; }
+.fwd-ch-ic { display: inline-flex; width: 16px; height: 16px; flex: none; color: var(--muted); } .fwd-ch-ic svg { width: 16px; height: 16px; }
 
 /* v2.0.2 pb143: gesprek of spraakkanaal in een los venster: klein balkje onderin de zijbalk (js/dock.js) */
 .side-dock { display: flex; flex-direction: column; gap: 6px; margin: 0 12px 10px; }
