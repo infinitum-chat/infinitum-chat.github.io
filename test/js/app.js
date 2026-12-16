@@ -8757,6 +8757,8 @@ async function mapShare() {
   if (await mapAct('share', Object.assign({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }, await mapExtraBody(c)))) toast('Je locatie is gedeeld.');
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
+// pb259: terug naar de kaart: meteen je vrienden opnieuw laden (dan telt het ook meteen weer als kijken, zie mapOvLoad)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mapBox && mapBox.isConnected && MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); });
 window.addEventListener('pageshow', e => { if (e.persisted) mapRefTick(true); });
 window.addEventListener('online', () => mapRefTick(false));
 let mapBox = null, mapDrawer = null, mapCardEl = null, mapChipEl = null, mapRailBtns = {}, mapStopBtn = null;
@@ -9082,7 +9084,7 @@ function mapRefBox(st) {
 const MOT = { st: null, loading: false, busy: false, cfg: null, mode: 'save', err: '' };
 const OT_MODES = [
   { id: 'move', t: 'Elke ~2 minuten', d: 'Je positie wordt ongeveer elke 2 minuten bijgewerkt, ook als de app dicht is. Kost wat meer batterij.' },
-  { id: 'save', t: 'Zuinig', d: 'Alleen als je ongeveer 200 meter verplaatst (op een iPhone bepaalt iOS dat zelf, meestal rond een halve kilometer), of als je een van je plaatsen verlaat of binnenkomt. Bijna geen batterij. Je positie blijft dan 24 uur staan.' }];
+  { id: 'save', t: 'Zuinig', d: 'Alleen als je ongeveer 200 meter verplaatst (op een iPhone bepaalt iOS dat zelf, meestal rond een halve kilometer), of als je een van je plaatsen verlaat of binnenkomt. Bijna geen batterij. Je positie blijft dan 24 uur staan. Kijkt er iemand op de kaart naar je, dan tijdelijk elke ~2 minuten (vanaf de volgende keer dat OwnTracks iets stuurt).' }];
 const OT_IOS = 'https://apps.apple.com/app/owntracks/id692424691', OT_AND = 'https://play.google.com/store/apps/details?id=org.owntracks.android';
 const otUrl = () => String(PB_BASE || '').replace(/\/$/, '') + '/api/owntracks';
 function otB64(str) { const b = new TextEncoder().encode(str); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); }
@@ -9205,6 +9207,7 @@ function mapOtBox() {
     MOT.cfg ? otSetup(MOT.cfg) : null,
     h('b', { class: 'ot-sub', text: 'Hoe vaak?' }), otModes(st.mode, (m) => { if (m !== st.mode) otCall('mode', { mode: m }).then((r) => { if (r && !MOT.cfg) toast('OwnTracks krijgt de nieuwe stand bij zijn volgende update.'); }); }),
     st.pending && !MOT.cfg ? h('p', { class: 'hint', text: 'De nieuwe stand gaat naar OwnTracks zodra die weer iets stuurt. Gebeurt dat niet, maak dan een nieuwe instel-link.' }) : null,
+    st.watched && st.mode === 'save' ? h('p', { class: 'hint ot-watch', text: 'Er kijkt nu iemand op de kaart naar je. OwnTracks geeft je positie daarom tijdelijk elke ~2 minuten door; kijkt er een paar minuten niemand meer, dan weer zuinig.' }) : null,   // pb259
     MOT.err ? h('p', { class: 'map-err', role: 'alert', text: MOT.err }) : null,
     h('div', { class: 'map-acts' }, h('button', { class: 'ghost', type: 'button', disabled: MOT.busy, text: 'Nieuwe instel-link', onclick: relink }),
       h('button', { class: 'ghost danger', type: 'button', disabled: MOT.busy, text: 'Ontkoppelen', onclick: unlink })),
@@ -9585,7 +9588,8 @@ function mapSelect(uid) {   // pb119: iemand kiezen zoomt naar hem in; een tik o
 async function mapOvLoad() {
   if (BACKEND !== 'pocketbase' || !MAP.st || !MAP.st.open || !MAP.st.enabled || MAP.ovBusy) return;
   MAP.ovBusy = true;
-  try { MAP.ov = await pbCall('/api/map-me', { action: 'overview' }); MAP.ovErr = ''; loadProfiles(MAP.ov.friends.map(f => f.uid)); }
+  // pb259: watch = je kijkt echt (de kaart staat in beeld). Dan geeft OwnTracks van vrienden op Zuinig tijdelijk elke ~2 minuten door (kijkmodus).
+  try { MAP.ov = await pbCall('/api/map-me', { action: 'overview', watch: document.visibilityState === 'visible' }); MAP.ovErr = ''; loadProfiles(MAP.ov.friends.map(f => f.uid)); }
   catch (e) { MAP.ovErr = e?.message || 'Je vrienden laden mislukte.'; }
   MAP.ovBusy = false; mapPaint(true);
 }
