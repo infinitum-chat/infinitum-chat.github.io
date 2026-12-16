@@ -555,6 +555,57 @@ function create(opts) {
       setTimeout(() => { if (on) macTick(); }, 400);
       return r.err ? { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' } : { ok: true };
     }
+    /* 1.1.31: albums in je bibliotheek. De Muziek-app kent geen albums als los ding: we lezen album, albumartiest en titel van alle nummers
+       en groeperen ze hier. Een album heet naar het persistent ID van zijn eerste nummer; voor de nummers en afspelen zoekt het script de
+       andere nummers met hetzelfde album en dezelfde albumartiest (namen komen nooit in het script, alleen het gecontroleerde ID). */
+    if (what === 'albums') {
+      const r = await runScript(['tell application "Music"', 'set lp to library playlist 1', 'set ids to persistent ID of every track of lp', 'set als to album of every track of lp',
+        'set aas to album artist of every track of lp', 'set ars to artist of every track of lp', 'set nms to name of every track of lp',
+        ...joinList('ids'), ...joinList('als'), ...joinList('aas'), ...joinList('ars'), ...joinList('nms'),
+        'return idsT & linefeed & alsT & linefeed & aasT & linefeed & arsT & linefeed & nmsT', 'end tell'], 60000);
+      if (r.err) return { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' };
+      const L = r.out.replace(/\n$/, '').split('\n');
+      if (L.length < 5) return { ok: true, items: [] };
+      const ids = L[0].split(US), als = L[1].split(US), aas = L[2].split(US), ars = L[3].split(US), nms = L[4].split(US);
+      const by = new Map();
+      ids.forEach((x, i) => {
+        const id = String(x).trim(), al = clean(als[i], 120); if (!PID.test(id) || !al) return;
+        const aa = clean(aas[i], 120), ar = clean(ars[i], 120), k = al.toLowerCase() + '|' + aa.toLowerCase();
+        let g = by.get(k);
+        if (!g) by.set(k, (g = { id, name: al, artist: aa, n: 0, ft: clean(nms[i], 120), fa: ar, arts: new Set() }));
+        g.n++; if (ar) g.arts.add(ar);
+      });
+      const items = [...by.values()].map((g) => ({ id: g.id, name: g.name, artist: g.artist || (g.arts.size === 1 ? [...g.arts][0] : g.arts.size ? 'Verschillende artiesten' : ''), n: g.n, ft: g.ft, fa: g.fa }))
+        .filter((g) => g.n >= 2 || g.artist).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000);
+      return { ok: true, items };
+    }
+    if (what === 'albumtracks' || what === 'playalbum') {
+      const id = String(q.id || ''); if (!PID.test(id)) return { ok: false, err: 'bad' };
+      const head = ['tell application "Music"', 'set lp to library playlist 1', 'set t0 to (first track of lp whose persistent ID is "' + id + '")',
+        'set ts to (every track of lp whose album is (album of t0) and album artist is (album artist of t0))'];
+      if (what === 'albumtracks') {
+        const r = await runScript([...head, 'set out to ""', 'repeat with t in ts',
+          'set out to out & (persistent ID of t) & tab & (name of t) & tab & (artist of t) & tab & ((round ((duration of t) * 1000)) as text) & tab & ((disc number of t) as text) & tab & ((track number of t) as text) & linefeed',
+          'end repeat', 'return out', 'end tell'], 30000);
+        if (r.err) return { ok: false, err: 'osa' };
+        const items = r.out.split('\n').map((l) => l.split('\t')).filter((f) => f.length >= 6 && PID.test(f[0].trim()))
+          .map((f) => ({ id: f[0].trim(), t: clean(f[1], 120), a: clean(f[2], 120), d: Math.max(0, Math.floor(Number(f[3]) || 0)), dn: Math.floor(Number(f[4]) || 0), tn: Math.floor(Number(f[5]) || 0) }))
+          .filter((x) => x.t).sort((a, b) => (a.dn || 1) - (b.dn || 1) || (a.tn || 999) - (b.tn || 999)).slice(0, 300);
+        items.forEach((x, i) => { x.i = i + 1; });
+        return { ok: true, total: items.length, offset: 0, items };
+      }
+      // afspelen: in albumvolgorde via de hulplijst "Infinitum (album)", vanaf nummer start (1 = het begin)
+      const start = Math.max(1, Math.min(300, Math.floor(Number(q.start) || 1)));
+      const sh = q.shuffle === true ? 'set shuffle enabled to true' : 'set shuffle enabled to false';
+      const r = await runScript([...head, 'try', 'set p to (first user playlist whose name is "Infinitum (album)")', 'delete every track of p', 'on error',
+        'set p to (make new user playlist with properties {name:"Infinitum (album)"})', 'end try',
+        'set lst to {}', 'repeat with t in ts', 'set end of lst to {((disc number of t) * 1000 + (track number of t)), contents of t}', 'end repeat',
+        'repeat with k from 1 to (count of lst)', 'set best to 0', 'set bv to 999999', 'repeat with j from 1 to (count of lst)', 'set v to item 1 of item j of lst',
+        'if v < bv then', 'set bv to v', 'set best to j', 'end if', 'end repeat', 'duplicate (item 2 of item best of lst) to p', 'set item 1 of item best of lst to 1000000', 'end repeat',
+        sh, 'if (count of tracks of p) < ' + start + ' then return "gone"', 'play track ' + start + ' of p', 'end tell'], 60000);
+      setTimeout(() => { if (on) macTick(); }, 400);
+      return r.err ? { ok: false, err: /-1743|not authori[sz]ed/i.test(r.errOut) ? 'denied' : 'osa' } : { ok: true };
+    }
     if (what === 'jump') {   // 1.1.29: een nummer uit "hierna" afspelen (plek k in de lijst die nu speelt), als het daar nog staat
       const k = Math.floor(Number(q.index) || 0), t = clean(q.t, 120);
       if (k < 1 || k > 100000) return { ok: false, err: 'bad' };

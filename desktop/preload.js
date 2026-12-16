@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
     stop: () => ipcRenderer.send('media-stop'),
     djProbe: () => ipcRenderer.invoke('media-dj-probe'),   // 1.1.19: wat vindt de app in Serato en rekordbox?
     cmd: (c) => ipcRenderer.invoke('media-cmd', c),   // 1.1.27: { op: 'toggle' | 'next' | 'prev' | 'seek' | 'shuffle' | 'repeat' | 'volume', v }
-    lib: (q) => ipcRenderer.invoke('media-lib', q),   // 1.1.27: Mac: { what: 'playlists' | 'tracks' | 'play' | 'upnext', ... }
+    lib: (q) => ipcRenderer.invoke('media-lib', q),   // 1.1.27: Mac: { what: 'playlists' | 'tracks' | 'play' | 'upnext', ... }; 1.1.31: 'albums' | 'albumtracks' | 'playalbum'
     platform: process.platform,
     onMessage: (cb) => { ipcRenderer.on('media-msg', (_e, m) => { try { cb(m); } catch (e) { /* de site had een fout, de app gaat door */ } }); }
   }

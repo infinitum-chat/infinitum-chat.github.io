@@ -16,7 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
 import { createLastfm } from './lastfm.js?v=2.4.32';
 import { createMusicProfile } from './musicprofile.js?v=1.0.32';   // pb222
-import { createPlayer } from './player.js?v=1.0.12';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createPlayer } from './player.js?v=1.0.13';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.3';
@@ -1405,7 +1405,11 @@ function goForum(sid, cid, pid, tries = 0) {
 /* v1.2: de homepage (knop Support) opent web.html#support: naar het ticketkanaal van de officiële server, met het formulier voor een nieuw ticket. */
 let SUPPORT_WANT = /^#support$/i.test(location.hash) || (() => { try { return sessionStorage.getItem('inf-support') === '1'; } catch { return false; } })();
 if (/^#support$/i.test(location.hash)) { try { sessionStorage.setItem('inf-support', '1'); history.replaceState(null, '', location.pathname + location.search); } catch {} }
+// pb263: een link naar een gedeelde afspeellijst (web.html#pl=ID) opent die lijst zodra je bent ingelogd
+let PL_WANT = (location.hash.match(/^#pl=([a-z0-9]{15})$/) || [])[1] || '';
+if (PL_WANT) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} const t = setInterval(() => { if (!PL_WANT) clearInterval(t); else maybeSupport(); }, 1500); }
 function maybeSupport() {
+  if (PL_WANT && S.me) { const id = PL_WANT; PL_WANT = ''; if (mpPlayer()) setTimeout(() => mpPlayer()?.openShared(id), 300); }
   if (!SUPPORT_WANT || !S.me) return;
   const s = serverInfo(OFFICIAL), list = SU.ch[OFFICIAL];
   if (!s || list === undefined) return;   // nog niet geladen
@@ -2103,12 +2107,20 @@ function emojiOnlyCount(text) {
 }
 // v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
 function msgEmbeds(m) {
+  if (plShareId(m.text) && mpPlayer()) return null;   // pb263: een gedeelde afspeellijst heeft zijn eigen kaartje
   if (m.noEmbed || m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
   const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
   return el;
 }
+/* pb263: een gedeelde afspeellijst is een bericht met de link …web.html#pl=ID (zie js/player.js en openPlShare). Met het muziekprofiel
+   aan wordt dat een kaartje met Luisteren en Opslaan; anders blijft het een gewone link. */
+const PL_RE = /https?:\/\/[^\s]+?\/web\.html#pl=([a-z0-9]{15})(?![A-Za-z0-9])/;
+const plShareId = (t) => { const mm = typeof t === 'string' && t.length < 400 ? t.match(PL_RE) : null; return mm ? mm[1] : ''; };
+const plShareLink = (id) => location.origin + location.pathname.replace(/[^/]*$/, '') + 'web.html#pl=' + id;
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
+  const plId = !m.file && !m.image ? plShareId(m.text) : '';
+  if (plId && mpPlayer()) return [mpPlayer().shareCard(plId)];
   const out = [];
   // v2.1.0 pb171: zoals Discord: eerst de tekst, daaronder de bijlage
   if (m.file) { if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(fileCard(m.file)); return out; }
@@ -2238,6 +2250,40 @@ function openInvite(s, vch = null) {
     list,
     h('div', { class: 'dlg-actions' },
       !vch && here && canSend(s, chanById(s, here.cid) || {}) ? h('button', { class: 'ghost', type: 'button', text: 'Kaartje in dit kanaal plaatsen', onclick: async () => { try { await sendInvite(s, here); closeDialog(); } catch (e) { toast(fbErr(e)); } } }) : null,
+      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
+  if (!IS_MOBILE && search.isConnected) search.focus();
+}
+// pb263: een gedeelde afspeellijst naar vrienden sturen (een bericht met de link; bij hen wordt dat een kaartje)
+function openPlShare(o) {
+  const fromMp = dlg.open && dlg.classList.contains('mprof');
+  const sent = new Set(), busy = new Set();
+  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  const link = plShareLink(o.id), text = '🎵 Afspeellijst: ' + String(o.name || '').slice(0, 120) + ' ' + link;
+  const list = h('div', { class: 'fwd-list ivp-list' });
+  const search = h('input', { class: 'inp ivp-search', type: 'search', placeholder: 'Zoek een vriend…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Zoek een vriend', oninput: () => paint() });
+  const row = (f) => {
+    const uid = otherId(f), n = otherName(f), did = sent.has(f.id), wait = busy.has(f.id);
+    return h('div', { class: 'item ivp-row' }, dotted(uid, n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: did ? 'Verstuurd' : when(f) ? 'Gesproken ' + ivAgo(when(f)) : 'Vriend' })),
+      h('button', { class: did ? 'ghost sm' : 'glow sm', type: 'button', disabled: did || wait || isBlocked(uid), text: did ? 'Verstuurd ✓' : wait ? 'Bezig…' : 'Sturen',
+        onclick: async () => {
+          busy.add(f.id); paint();
+          try { await sendMessage(text, null, false, { type: 'dm', id: f.id, cid: null, col: collection(db, 'chats', f.id, 'messages') }, null, true); sent.add(f.id); }
+          catch (e) { toast(fbErr(e)); }
+          busy.delete(f.id); paint();
+        } }));
+  };
+  function paint() {
+    const q = search.value.trim().toLowerCase();
+    const all = accepted().filter(f => !q || otherName(f).toLowerCase().includes(q)).sort((a, b) => when(b) - when(a) || otherName(a).localeCompare(otherName(b)));
+    list.replaceChildren(...(all.length ? all.map(row) : [h('p', { class: 'hint', text: accepted().length ? `Geen vriend gevonden met "${search.value.trim()}".` : 'Je hebt nog geen vrienden. Voeg eerst vrienden toe bij Friends.' })]));
+  }
+  paint();
+  const copy = h('button', { class: 'ghost', type: 'button', text: 'Link kopiëren', onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(link); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Kopiëren lukte niet'; } setTimeout(() => { b.textContent = 'Link kopiëren'; }, 1600); } });
+  openDialog(h('h3', { text: 'Afspeellijst delen' }),
+    h('p', { class: 'sub', text: '"' + (o.name || 'Afspeellijst') + '" (' + (o.n || 0) + ' nummers' + (o.kept && o.n > o.kept ? ', de eerste ' + o.kept + ' gaan mee' : '') + '). Je vriend krijgt een kaartje in jullie chat en kan de lijst opslaan en luisteren met Spotify, Apple Music of YouTube.' }),
+    accepted().length > 6 ? search : null, list,
+    h('div', { class: 'dlg-actions' }, copy,
+      fromMp ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: () => MPROF.open(S.me.uid, null, 'mylists') }) : null,
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
   if (!IS_MOBILE && search.isConnected) search.focus();
 }
@@ -3347,7 +3393,7 @@ function renderRequestLists() {
    Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
    Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
 const dlg = $('#dlg');
-const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof', 'cf-dlg', 'plsh-dlg'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
 // pb211: een tweede venster bovenop de serverinstellingen (verplaatsen, categorie, kanaal maken, event…), zodat je niet uit de instellingen valt
@@ -15317,6 +15363,7 @@ function openUserMenu(x, y, uid, name, dmId) {
    We vragen de server alleen berichten met een bestand of een foto (twee keer de nieuwste CF_MAX); lukt dat filter niet, dan de nieuwste
    1000 berichten en zoeken we zelf. Berichten van mensen die je blokkeerde, laten we weg. */
 const CF_MAX = 200;
+const CF_GO = svg('<path d="M5 12h14M13 6l6 6-6 6"/>');   // pijltje bij Naar bericht
 async function chatFilesLoad(col) {
   const pick = (docs) => docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).filter((m) => (m.file && m.file.name) || (m.image && safeMedia(m.image.url)));
   let out, full = false;
@@ -15343,7 +15390,19 @@ function openChatFiles(type, id, cid, where_) {
   let tab = 'all', data = null;
   const tabs = h('div', { class: 'cf-tabs', role: 'tablist' });
   const body = h('div', { class: 'cf-body' }, h('p', { class: 'sub', text: 'Bezig met laden…' }));
-  const toMsg = (m) => h('button', { class: 'ghost sm cf-go', type: 'button', text: 'Naar bericht', onclick: (e) => { e.stopPropagation(); closeDialog(); setTimeout(() => jumpTo(m.id), 60); } });
+  const toMsg = (m) => h('button', { class: 'ghost sm cf-go', type: 'button', title: 'Naar het bericht in de chat', 'aria-label': 'Naar bericht', onclick: (e) => { e.stopPropagation(); closeDialog(); setTimeout(() => jumpTo(m.id), 60); } }, h('i', { html: CF_GO }), h('span', { text: 'Naar bericht' }));
+  // v3.1.3: één nette rij per bestand (icoon, naam, wie/wanneer/grootte, downloaden, naar bericht), zonder horizontaal scrollen
+  const fileRow = (m) => {
+    const f = m.file, name = String(f?.name || 'bestand').slice(0, 200), gone = fileExpired(f) || !fileUrl(f);
+    const ext = (name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
+    const state = f?.removed ? 'verwijderd door een moderator' : gone ? 'verlopen' : fmtBytes(f.size) + (f.risky ? ' · kan gevaarlijk zijn' : '');
+    return h('div', { class: 'cf-file' + (gone ? ' gone' : '') + (f?.risky ? ' risky' : '') },
+      h('span', { class: 'fc-ic', html: f?.risky ? FILE_WARN : FILE_ICON }, ext ? h('small', { text: ext.toUpperCase() }) : null),
+      h('div', { class: 'cf-txt' }, h('b', { text: name, title: name }), h('small', { text: who(m) + ' · ' + when(m) + ' · ' + state })),
+      h('div', { class: 'cf-acts' },
+        gone ? null : h('button', { class: 'icon-btn', type: 'button', title: 'Downloaden', 'aria-label': 'Downloaden: ' + name, html: I.download, onclick: (e) => { e.stopPropagation(); downloadChatFile(f); } }),
+        toMsg(m)));
+  };
   const paint = () => {
     const count = (k) => (data ? data.list.filter((m) => k === 'all' || kindOf(m) === k).length : 0);
     tabs.replaceChildren(...[['all', 'Alles'], ['file', 'Bestanden'], ['image', "Foto's"]].map(([k, t]) =>
@@ -15358,9 +15417,7 @@ function openChatFiles(type, id, cid, where_) {
     const out = [];
     if (files.length) {
       if (tab === 'all') out.push(h('h4', { class: 'cf-h', text: 'Bestanden' }));
-      out.push(h('div', { class: 'cf-files' }, ...files.map((m) => h('div', { class: 'cf-file' },
-        fileCardBase(m.file),
-        h('div', { class: 'cf-meta' }, h('small', { text: who(m) + ' · ' + when(m) }), toMsg(m))))));
+      out.push(h('div', { class: 'cf-files' }, ...files.map(fileRow)));
     }
     if (pics.length) {
       if (tab === 'all') out.push(h('h4', { class: 'cf-h', text: "Foto's" }));
@@ -16520,7 +16577,8 @@ const MPROF = createMusicProfile({
 let PLAYER = null;
 function mpPlayer() {
   if (!(MP_ON() && BACKEND === 'pocketbase')) return null;
-  return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh(), pvBtn: (a, cls) => LFM.pvBtn(a, cls), trackArt: (t, ar) => LFM.trackArt(t, ar) }));   // pb252: previews en hoesjes
+  return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh(), pvBtn: (a, cls) => LFM.pvBtn(a, cls), trackArt: (t, ar) => LFM.trackArt(t, ar),
+    openDialog, closeDialog, dlgWide: (c) => dlg.classList.add('wide', c), shareTo: (o) => openPlShare(o) }));   // pb263: afspeellijst delen   // pb252: previews en hoesjes
 }
 if (MP_ON() && BACKEND === 'pocketbase') $('#inboxBtn')?.before(LFM.topBtn());
 if (MP_ON() && BACKEND === 'pocketbase' && window.infinitumDesktop?.media?.platform === 'darwin') setTimeout(mpPlayer, 4000);   // pb252: op de Mac gedeelde Apple Music-lijsten bijwerken als de Muziek-app open is   // pb240: muzieknootje naast Admin en Meldingen (eerst alleen op de testsite)
