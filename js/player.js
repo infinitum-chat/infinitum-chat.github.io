@@ -618,6 +618,16 @@ export function createPlayer(X) {
       iqAdd(view.map(({ x, n }) => iqItem(o.kind, o.pl, x, x.i || n + 1)));
     } finally { o.qBusy = false; }
   }
+  // pb258: kopie op je profiel (alleen bekijken): het fragment-knopje op de hoes, zoals bij Recent geluisterd en de gedeelde lijsten
+  function offRow(x) {
+    const pv = X.pvBtn && x.t && x.a ? X.pvBtn({ t: x.t, a: x.a }, 'pv-list') : null;
+    const li = h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
+      h('span', { class: 'mp-artw' }, artEl(x.t, x.a, '', 'mp-art'), pv),
+      h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
+      h('span', { class: 'mp-rn', text: x.d ? clock(x.d) : '' }));
+    if (pv) { li.classList.add('pv-row'); li.addEventListener('click', (e) => { if (!e.target.closest('a, button')) pv.click(); }); }
+    return li;
+  }
   function tracksView() {
     const o = LIB.open, kind = o.kind, pl = o.pl;
     const sorted = LIB.sort !== 'std' && o.loaded && !o.err && o.items.length > 1;
@@ -634,8 +644,8 @@ export function createPlayer(X) {
     if (o.err) return [head, h('p', { class: 'map-err', text: o.err })];
     if (!o.loaded) return [head, h('p', { class: 'hint', text: 'Laden…' })];
     if (!o.items.length) return [head, h('p', { class: 'hint', text: 'Deze afspeellijst is leeg.' })];
-    const rows = view.map(({ x, n: i }, pos) => h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
-      kind === 'amoff' ? (X.pvBtn && x.t && x.a ? X.pvBtn({ t: x.t, a: x.a }, 'pv-list') : null) : h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
+    const rows = view.map(({ x, n: i }, pos) => kind === 'amoff' ? offRow(x) : h('li', { class: 'mp-row ply-trow', 'data-q': (x.t + ' ' + x.a).toLowerCase() },
+      h('button', { class: 'ply-tplay', type: 'button', title: 'Vanaf hier afspelen', 'aria-label': 'Vanaf hier afspelen: ' + x.t, html: IC.play.replace(/22/g, '14'),
         onclick: () => playList(kind, pl, sorted ? { view, pos } : kind === 'sp' ? { uri: x.uri } : { index: x.i || i + 1 }), disabled: kind === 'sp' && !x.uri }),
       artEl(x.t, x.a, kind === 'sp' ? x.i : ''),
       h('span', { class: 'mp-rt' }, h('b', { text: x.t }), h('small', { text: x.a })),
