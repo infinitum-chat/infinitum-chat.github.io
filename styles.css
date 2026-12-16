@@ -5845,6 +5845,8 @@ html[data-perf="1"] .mp-amb i { filter: blur(30px) saturate(1.5); }
 .pv-btn:focus-visible { outline: 2px solid #a99bff; outline-offset: 2px; opacity: 1; transform: none; }
 .pv-btn.on, :hover > .pv-btn:not(.none), :hover > * > .pv-btn:not(.none) { opacity: 1; transform: none; }
 .pv-btn:hover { transform: scale(1.08); }
+/* pb258: in een lijst alleen het knopje van het nummer waar je muis op staat (niet van alle rijen als je over de lijst gaat) */
+:is(ol, ul):hover > li:not(:hover) > .pv-btn:not(.on):not(:focus-visible) { opacity: 0; transform: scale(.85); }
 /* op het hoesje van een kaartje */
 .pf-artw { position: relative; flex: none; display: block; line-height: 0; }
 .pf-artw > .pv-btn { position: absolute; inset: 0; margin: auto; }
