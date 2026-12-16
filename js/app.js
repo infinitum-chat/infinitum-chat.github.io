@@ -7250,7 +7250,6 @@ function pfNodes(uid, d, o = {}) {
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
       f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
-      f && !mine ? mapAskSlot(uid) : null,   // pb260: Vraag locatie (alleen als die vriend het aanzette)
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
@@ -9715,7 +9714,7 @@ function mapExtrasBox(st) {
       const cb = h('input', { type: 'checkbox', disabled: !!MAP.askBusy, 'data-fk': 'ex-ask' }); cb.checked = st.ask_ok === true;
       cb.addEventListener('change', () => mapAskOkSet(cb.checked));
       return h('div', { class: 'map-modes map-ask' }, h('label', { class: 'map-mode' + (cb.checked ? ' on' : '') }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Vrienden mogen om je locatie vragen' }),
-        h('small', { text: 'Vrienden die je positie mogen zien, krijgen een knop "Vraag locatie" op je profiel. Jij krijgt dan een melding; alleen als je op Deel nu tikt, deel je je locatie één keer. Hooguit eens per 10 minuten per vriend.' }))));
+        h('small', { text: 'Vrienden die je positie mogen zien, krijgen een knop "Vraag nieuwe locatie" als ze op de kaart op jou klikken. Jij krijgt dan een melding; alleen als je op Deel nu tikt, deel je je locatie één keer. Hooguit eens per 10 minuten per vriend.' }))));
     })(),
     h('p', { class: 'hint', text: 'Onderweg en stil sinds werken het best met automatisch verversen (hierboven): ze worden bepaald door je laatste twee metingen. Zet je iets uit, dan ziet niemand het meer, meteen.' }));
 }
@@ -10123,14 +10122,8 @@ function mapOpenNotif(n) {
   if (S.tab === 'map') mapMarkers(); else setTab('map');
 }
 /* pb260: "Vraag om je locatie". Vrienden die het mogen (de ander zette het aan bij Kaart -> Extra's en laat jou zijn positie zien) krijgen
-   een knop op het profiel en op de kaart. De ander krijgt een melding; pas als die op Deel nu tikt, wordt de locatie één keer gedeeld. */
+   een knop "Vraag nieuwe locatie" als ze op de kaart op die persoon klikken. De ander krijgt een melding; pas als die op Deel nu tikt, wordt de locatie één keer gedeeld. */
 MAP.asked = MAP.asked || {};
-let mapAskOvAt = 0, mapAskOvP = null;
-function mapAskOv() {   // het overzicht (wie je mag vragen), hooguit eens per minuut opgehaald; telt niet als kijken (watch false)
-  if (MAP.ov && Date.now() - mapAskOvAt < 60000) return Promise.resolve(MAP.ov);
-  if (!mapAskOvP) mapAskOvP = pbCall('/api/map-me', { action: 'overview', watch: false }).then((r) => { MAP.ov = r; mapAskOvAt = Date.now(); return r; }).catch(() => null).finally(() => { mapAskOvP = null; });
-  return mapAskOvP;
-}
 const mapCanAsk = (uid) => !!(MAP.ov && MAP.ov.friends.some((f) => f.uid === uid && f.can_ask));
 async function mapAsk(uid, btn) {
   if (btn) btn.disabled = true;
@@ -10143,18 +10136,12 @@ async function mapAsk(uid, btn) {
 }
 function mapAskPaint(btn, uid) {
   const wait = (MAP.asked[uid] || 0) > Date.now();
-  btn.disabled = wait; btn.textContent = wait ? 'Gevraagd' : 'Vraag locatie';
+  btn.disabled = wait; btn.textContent = wait ? 'Gevraagd' : 'Vraag nieuwe locatie';
   btn.title = wait ? 'Je hebt het net gevraagd. Over een paar minuten kan het weer.' : 'Vraag ' + mapName(uid) + ' om de locatie (je ziet die zodra er op de melding getikt wordt)';
 }
 function mapAskBtn(uid, cls) {
   const b = h('button', { class: cls, type: 'button', onclick: () => mapAsk(uid, b) });
   mapAskPaint(b, uid);
-  return b;
-}
-// op het profiel: eerst verborgen, verschijnt als je deze vriend mag vragen
-function mapAskSlot(uid) {
-  const b = mapAskBtn(uid, 'ghost pf-ask'); b.hidden = true;
-  if (BACKEND === 'pocketbase') mapAskOv().then(() => { b.hidden = !mapCanAsk(uid); });
   return b;
 }
 async function mapAnswerAsk() {
