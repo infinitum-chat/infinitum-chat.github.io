@@ -4076,6 +4076,7 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .map-me-card .map-sel-t small + small { margin-top: 1px; }
 .map-me-card > .map-err { flex: 1 1 100%; margin: 0; }
 .nt-acts { display: flex; gap: 8px; margin-top: 8px; }
+.nt-done { margin: 6px 0 0; font-size: 12.5px; opacity: .7; }   /* pb262: je antwoord op een vraag om je locatie */
 
 /* pb122: groepjes op de kaart. Wie op het scherm op elkaar zou staan, staat samen: tot 3 profielfoto's half over elkaar, bij meer 3 en een +.
    Klik = uitklappen tot een lijstje met namen; klik ernaast (of Escape) = weer in. */
@@ -6329,3 +6330,17 @@ dialog.mprof .mp-r { overflow-x: clip; } dialog.mprof .dlg-in { overflow-x: hidd
 .mus-ply { position: relative; }
 .mus-ply:has(> .ply:not(.off)) > .mus-fs { position: absolute; top: 4px; right: 2px; margin: 0; }   /* pb256e: speler zichtbaar: rechtsboven naast de titel */
 .mus-ply:has(> .mus-fs) > .ply:not(.off) .ply-head { padding-right: 44px; }
+
+/* v3.1.2: Gestuurde bestanden (driepuntjesmenu bovenin een DM of kanaal) */
+.cf-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+.cf-tabs .chip-b.on { background: linear-gradient(135deg, rgb(var(--p-rgb) / .55), rgb(var(--k-rgb) / .35)); border-color: transparent; color: #fff; }
+.cf-body { max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.cf-h { margin: 6px 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.cf-files { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.cf-file .file-card { max-width: none; }
+.cf-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 0 2px; }
+.cf-meta small { opacity: .7; }
+.cf-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.cf-pic { padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: var(--soft); cursor: zoom-in; }
+.cf-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cf-empty, .cf-more { text-align: center; }

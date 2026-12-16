@@ -1349,6 +1349,9 @@ function buildHead(type, id) {
       h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: srvSimple(s) ? I.comment : ch.type === 'announce' ? I.megaphone : I.hash }), chLabel(s, ch)),
         h('small', { id: 'srvMeta', text: s.name + ' · ' + srvMetaText(s) })),
       // pb210: uitnodigen, instellingen en verlaten zitten nu in het servermenu (zoals Discord); hier alleen de ledenlijst aan/uit
+      // v3.1.2: en een driepuntjesmenu met de gestuurde bestanden van dit kanaal
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); const cid = S.activeChannel;
+        openCtx(Math.max(8, r.right - 190 * ZM.z), r.bottom + 6, [{ icon: FILE_ICON, label: 'Gestuurde bestanden', run: () => openChatFiles('server', id, cid, 'In ' + (srvSimple(s) ? s.name : '#' + ch.name)) }]); } }),
       h('button', { class: 'icon-btn mem-toggle', type: 'button', html: I.users, title: 'Ledenlijst', 'aria-label': 'Ledenlijst tonen of verbergen', 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleMemPane(); } })
       ].filter(Boolean));   // geen null meegeven: append(null) zet de tekst "null" in de kop
   }
@@ -8031,7 +8034,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -8567,7 +8570,7 @@ function startInbox(uid) {
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
         if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(d) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -8650,8 +8653,9 @@ function inboxRender() {
         h('b', { text: n.title || 'Melding' }),
         n.text ? h('p', { text: n.text }) : null,
         h('small', { text: `${from} · ${tf.format(d)}` }),
-        ntIsMap(n) ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: n.type === 'place_ask' ? 'Deel nu' : 'Bekijken',   // pb260
-          title: n.type === 'place_ask' ? 'Je locatie één keer delen' : n.type === 'place_req' ? 'Naar Kaart → Meldingen' : 'Op de kaart naar ' + (n.byName || 'deze vriend'),
+        n.type === 'place_ask' ? mapAskActs(n)   // pb262: Deel nu of Afwijzen (of wat je al antwoordde)
+        : ntIsMap(n) && n.type !== 'place_ask_no' ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Bekijken',
+          title: n.type === 'place_req' ? 'Naar Kaart → Meldingen' : 'Op de kaart naar ' + (n.byName || 'deze vriend'),
           onclick: (e) => { e.stopPropagation(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); mapOpenNotif(n); } })) : null),
       h('button', {
         class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Melding verwijderen',
@@ -8754,7 +8758,9 @@ async function mapShare() {
   const c = pos.coords;
   // Windows-pc (geen laptop): geen gps en geen wifi-positie, dus de "locatie" is een grove gok via het IP-adres (kilometers ernaast). Die gebruiken we niet.
   if (mapIsWinPc() && c.accuracy > 2000) { MAP.geoErr = MAP_COARSE(c.accuracy); mapPaint(); return; }
-  if (await mapAct('share', Object.assign({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }, await mapExtraBody(c)))) toast('Je locatie is gedeeld.');
+  const ok = await mapAct('share', Object.assign({ lat: c.latitude, lng: c.longitude, accuracy: c.accuracy }, await mapExtraBody(c)));
+  if (ok) toast('Je locatie is gedeeld.');
+  return !!ok;   // pb262: mapAnswerAsk wil weten of het gelukt is
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mapRefTick(true); });   // stap 5: meteen verversen als je de app opent of ernaar terugkeert
 // pb259: terug naar de kaart: meteen je vrienden opnieuw laden (dan telt het ook meteen weer als kijken, zie mapOvLoad)
@@ -10115,7 +10121,7 @@ async function mapWatchAct(action, extra) {   // een keuze over volgen naar de s
    Een verzoek aan jou: naar Kaart -> Meldingen -> Volgers, want daar kies je of het goed is. */
 function mapOpenNotif(n) {
   if (n.type === 'place_mod') { if (!mapVisible()) { goPage('inbox'); return; } MAP.panel = null; if (S.tab === 'map') mapPaint(); else setTab('map'); return; }   // pb165: een moderator stopte je delen: naar Kaart
-  if (n.type === 'place_ask') { mapAnswerAsk(); return; }   // pb260: iemand vraagt waar je bent: je locatie één keer delen
+  if (n.type === 'place_ask') { mapAnswerAsk(n); return; }   // pb260: iemand vraagt waar je bent: je locatie één keer delen
   if (n.type === 'place_req' || !n.by) { mapOpenAlerts(); return; }
   if (!mapVisible()) { goPage('inbox'); return; }
   MAP.focusUid = n.by; MAP.panel = null;
@@ -10146,7 +10152,8 @@ function mapAskBtn(uid, cls) {
   mapAskPaint(b, uid);
   return b;
 }
-async function mapAnswerAsk() {
+async function mapAnswerAsk(n) {
+  if (n && String(n.open || '').startsWith('ask:')) { toast('Je hebt deze vraag al beantwoord.'); return; }
   if (!mapVisible()) { goPage('inbox'); return; }
   MAP.panel = null;
   if (S.tab !== 'map') setTab('map');
@@ -10154,7 +10161,29 @@ async function mapAnswerAsk() {
   for (let i = 0; i < 60 && (!MAP.st || MAP.busy || MAP.geo); i++) await new Promise((r) => setTimeout(r, 250));
   if (!MAP.st || MAP.busy || MAP.geo) return;
   if (!MAP.st.enabled) { toast('Zet eerst Kaart aan om je locatie te delen.'); return; }
-  await mapShare();
+  if (!(await mapShare())) return;
+  if (n && n.id) mapAskAnswer(n, true);
+}
+/* pb262: je antwoord op "vraagt waar je bent" naar de server: de vrager krijgt dan een melding (gedeeld of afgewezen). */
+async function mapAskAnswer(n, share) {
+  if (MAP.ansBusy) return;
+  MAP.ansBusy = true;
+  try {
+    const r = await pbCall('/api/map-me', { action: 'ask-answer', nid: n.id, share });
+    n.open = share ? 'ask:ok' : 'ask:no'; n.read = true; mapPushIds([r.nid]);
+    toast(share ? (n.title || 'De ander') + ' krijgt een melding dat je je locatie hebt gedeeld.' : 'Afgewezen. ' + (n.title || 'De ander') + ' krijgt daar een melding van.');
+  } catch (e) { toast(e?.status === 404 ? 'Antwoorden werkt pas na de server-update pb262 (PocketBase).' : (e?.message || 'Dat lukte niet.')); }
+  MAP.ansBusy = false;
+  if (S.tab === 'inbox') inboxRender();
+}
+function mapAskActs(n) {
+  const st = String(n.open || '');
+  if (st === 'ask:ok') return h('p', { class: 'nt-done', text: 'Je hebt je locatie gedeeld.' });
+  if (st === 'ask:no') return h('p', { class: 'nt-done', text: 'Je hebt dit afgewezen.' });
+  const read = () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); };
+  return h('div', { class: 'nt-acts' },
+    h('button', { class: 'ghost sm', type: 'button', text: 'Deel nu', title: 'Je locatie één keer delen', onclick: (e) => { e.stopPropagation(); read(); mapOpenNotif(n); } }),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Afwijzen', title: 'Je locatie niet delen', onclick: (e) => { e.stopPropagation(); e.currentTarget.disabled = true; mapAskAnswer(n, false); } }));
 }
 async function mapAskOkSet(on) {
   if (MAP.askBusy) return;
@@ -15277,11 +15306,82 @@ function openUserMenu(x, y, uid, name, dmId) {
   const f = accepted().find(a => otherId(a) === uid);
   openCtx(Math.max(8, x), y, [
     { icon: I.user, label: 'Profiel bekijken', run: () => openProfile(uid) },
+    dmId ? { icon: FILE_ICON, label: 'Gestuurde bestanden', run: () => openChatFiles('dm', dmId, null, 'In je chat met ' + name) } : null,   // v3.1.2: alle bestanden en foto's van deze chat
     dmId && BACKEND === 'pocketbase' ? { icon: I.lock, label: chatLocked(dmId) ? 'Vergrendeling…' : 'Chat vergrendelen…', run: () => openChatLockDlg(dmId, name) } : null,   // pb206
     f ? { icon: I.trash, label: 'Vriend verwijderen', danger: true, run: () => removeFriend(f) } : null,
     isBlocked(uid) ? { icon: I.ban, label: 'Deblokkeren', run: () => unblockUser(uid) } : { icon: I.ban, label: 'Blokkeren', danger: true, run: () => confirmBlock(uid, name) },
     { icon: I.flag, label: 'Gebruiker melden', danger: true, run: () => openReportUser(uid, name) }
   ].filter(Boolean));
+}
+/* v3.1.2: alle bestanden en foto's die in deze chat (DM of kanaal) zijn gestuurd, nieuwste eerst. Uit het driepuntjesmenu bovenin.
+   We vragen de server alleen berichten met een bestand of een foto (twee keer de nieuwste CF_MAX); lukt dat filter niet, dan de nieuwste
+   1000 berichten en zoeken we zelf. Berichten van mensen die je blokkeerde, laten we weg. */
+const CF_MAX = 200;
+async function chatFilesLoad(col) {
+  const pick = (docs) => docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).filter((m) => (m.file && m.file.name) || (m.image && safeMedia(m.image.url)));
+  let out, full = false;
+  try {
+    const got = await Promise.all(['file', 'image'].map((f) => getDocs(query(col, where(f, '!=', null), orderBy('createdAt', 'desc'), limit(CF_MAX)))));
+    full = got.some((g) => g.docs.length >= CF_MAX);
+    out = pick(got.flatMap((g) => g.docs));
+  } catch (_) {
+    const g = await getDocs(query(col, orderBy('createdAt', 'desc'), limit(1000)));
+    full = g.docs.length >= 1000;
+    out = pick(g.docs);
+  }
+  const seen = new Set();
+  const list = out.filter((m) => !seen.has(m.id) && seen.add(m.id) && !isBlocked(m.uid))
+    .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  return { list, full };
+}
+function openChatFiles(type, id, cid, where_) {
+  const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, cid);
+  const df = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = (m) => { const t = m.createdAt?.toMillis?.() || 0; return t ? df.format(new Date(t)) : ''; };
+  const who = (m) => m.uid === S.me.uid ? 'Jij' : PROF[m.uid]?.username || m.name || 'Onbekend';
+  const kindOf = (m) => m.file ? 'file' : 'image';
+  let tab = 'all', data = null;
+  const tabs = h('div', { class: 'cf-tabs', role: 'tablist' });
+  const body = h('div', { class: 'cf-body' }, h('p', { class: 'sub', text: 'Bezig met laden…' }));
+  const toMsg = (m) => h('button', { class: 'ghost sm cf-go', type: 'button', text: 'Naar bericht', onclick: (e) => { e.stopPropagation(); closeDialog(); setTimeout(() => jumpTo(m.id), 60); } });
+  const paint = () => {
+    const count = (k) => (data ? data.list.filter((m) => k === 'all' || kindOf(m) === k).length : 0);
+    tabs.replaceChildren(...[['all', 'Alles'], ['file', 'Bestanden'], ['image', "Foto's"]].map(([k, t]) =>
+      h('button', { class: 'chip-b' + (tab === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(tab === k), text: t + (data ? ' (' + count(k) + ')' : ''), onclick: () => { tab = k; paint(); } })));
+    if (!data) return;
+    const items = data.list.filter((m) => tab === 'all' || kindOf(m) === tab);
+    if (!items.length) {
+      body.replaceChildren(h('p', { class: 'sub cf-empty', text: tab === 'image' ? "Hier zijn nog geen foto's gestuurd." : tab === 'file' ? 'Hier zijn nog geen bestanden gestuurd.' : "Hier zijn nog geen bestanden of foto's gestuurd." }));
+      return;
+    }
+    const files = items.filter((m) => kindOf(m) === 'file'), pics = items.filter((m) => kindOf(m) === 'image');
+    const out = [];
+    if (files.length) {
+      if (tab === 'all') out.push(h('h4', { class: 'cf-h', text: 'Bestanden' }));
+      out.push(h('div', { class: 'cf-files' }, ...files.map((m) => h('div', { class: 'cf-file' },
+        fileCardBase(m.file),
+        h('div', { class: 'cf-meta' }, h('small', { text: who(m) + ' · ' + when(m) }), toMsg(m))))));
+    }
+    if (pics.length) {
+      if (tab === 'all') out.push(h('h4', { class: 'cf-h', text: "Foto's" }));
+      out.push(h('div', { class: 'cf-pics' }, ...pics.map((m) => {
+        const src = safeMedia(m.image.url);
+        return h('button', { class: 'cf-pic', type: 'button', title: who(m) + ' · ' + when(m), 'aria-label': 'Foto van ' + who(m) + ', ' + when(m), onclick: () => openLightbox(src, m) },
+          h('img', { src: thumbUrl(src), alt: '', loading: 'lazy', decoding: 'async' }));
+      })));
+    }
+    if (data.full) out.push(h('p', { class: 'hint cf-more', text: 'Je ziet de nieuwste ' + CF_MAX + ' bestanden en foto\'s van deze chat.' }));
+    body.replaceChildren(...out);
+  };
+  openDialog(h('h3', { text: 'Gestuurde bestanden' }), h('p', { class: 'sub', text: where_ }), tabs, body,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+  dlg.classList.add('wide', 'cf-dlg');
+  paint();
+  chatFilesLoad(col).then((d) => {
+    data = d;
+    loadProfiles([...new Set(d.list.map((m) => m.uid).filter(Boolean))]);
+    if (body.isConnected) paint();
+  }).catch((e) => { if (body.isConnected) body.replaceChildren(h('p', { class: 'err', text: 'Laden lukte niet. ' + fbErr(e) })); });
 }
 function renderBlockList() {
   const box = $('#blockList'); if (!box) return;
