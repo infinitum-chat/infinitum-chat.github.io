@@ -762,8 +762,9 @@ function startListeners() {
     // pb62: staat er in je account nog een oude muziekbron (Last.fm, Discord, ListenBrainz) of 'ook offline tonen'? Eenmalig opruimen.
     const oldL = sd && sd.lastfm;
     if (oldL && !S.lfmCleaned && (oldL.user || oldL.dc || oldL.lb || oldL.bg || (oldL.src && oldL.src !== 'desktop'))) { S.lfmCleaned = true; next.lastfm = { ...next.lastfm, user: '', bg: false }; setTimeout(saveSet, 0); }
-    // account heeft nog geen prestatiekeuze (oudere versie)? Dan blijft de keuze van dit apparaat staan en gaat die naar je account
-    if (!['auto', 'on', 'off'].includes(sd?.perf)) { next.perf = CFG.perf; if (CFG.perf !== 'auto' && !S.perfSeeded) { S.perfSeeded = true; saveSet(); } }
+    // v2.2.136: de prestatiekeuze geldt per apparaat. Alleen met "Op al mijn apparaten" (perfSync) volgt dit apparaat de keuze uit je account;
+    // anders blijft de keuze van dit apparaat staan, ook als hij op een ander apparaat verandert
+    if (!next.perfSync || !['auto', 'on', 'off'].includes(sd?.perf)) next.perf = CFG.perf;
     // v1.0.19: spraak & geluid. Account heeft nog niets? Dan gaan de instellingen van dit apparaat (als die afwijken van de standaard) naar je account.
     if (!next.voicefx) {
       if (!S.fxSeeded) { S.fxSeeded = true; if (fxHasLocal() && !fxIsDefault(loadFx())) { next.voicefx = syncFx(loadFx()); CFG.voicefx = next.voicefx; saveSet(); } }
@@ -6181,7 +6182,7 @@ function cleanAud(a) {
   }
   return o;
 }
-const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true, aud: {} }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
+const DEF_CFG = { theme: 'dark', bg: 'cosmos', perf: 'auto', perfSync: false, voicefx: null, customBg: '', profileClick: true, pins: [], privacy: { readReceipts: true, showDev: true, showOs: true, showLast: true, aud: {} }, lastfm: { user: '', show: true, prompt: 'ask', bg: false, src: '' }, notif: { desktop: false, sound: true, dm: true, server: true, mention: true, requests: true, preview: true, pcQuiet: true } };
 const cloneDef = () => JSON.parse(JSON.stringify(DEF_CFG));
 // bouwt een geldige instellingen-set uit onbekende data (Firestore of de oude localStorage-versie)
 function mergeCfg(r) {
@@ -6191,6 +6192,7 @@ function mergeCfg(r) {
   if (validCustom(r.customBg)) o.customBg = r.customBg;
   if (r.voicefx && typeof r.voicefx === 'object' && !Array.isArray(r.voicefx)) o.voicefx = syncFx(r.voicefx);   // v1.0.19 spraak & geluid (microfoon, ruisonderdrukking)
   if (['auto', 'on', 'off'].includes(r.perf)) o.perf = r.perf;   // v1.0.13 prestatiemodus (lichte modus)
+  if (typeof r.perfSync === 'boolean') o.perfSync = r.perfSync;   // v2.2.136 (pb266): de prestatiekeuze op al je apparaten hetzelfde
   if (BGS.some(b => b.id === r.bg) || (r.bg === 'custom' && o.customBg)) o.bg = r.bg;
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
@@ -6212,7 +6214,7 @@ const CFG = (() => {
     return mergeCfg(r);
   } catch { return cloneDef(); }
 })();
-function resetPrivateCfg() { const d = cloneDef(); CFG.profileClick = d.profileClick; CFG.privacy = d.privacy; CFG.notif = d.notif; CFG.lastfm = d.lastfm; CFG.voicefx = d.voicefx; }
+function resetPrivateCfg() { const d = cloneDef(); CFG.perfSync = d.perfSync; CFG.profileClick = d.profileClick; CFG.privacy = d.privacy; CFG.notif = d.notif; CFG.lastfm = d.lastfm; CFG.voicefx = d.voicefx; }
 
 const cacheLook = () => {
   try { localStorage.setItem(SET_KEY, JSON.stringify({ theme: CFG.theme, bg: CFG.bg })); } catch {}
@@ -6226,7 +6228,7 @@ function saveSetNow() {
   cacheLook();
   if (!S.me) return;
   const data = {
-    theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
+    theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, perfSync: !!CFG.perfSync, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
     privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(CFG.privacy.musicStats === false ? { musicStats: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
   };
@@ -6262,8 +6264,8 @@ function applyAppearance() {
 lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
 
 /* --- prestatiemodus (v1.0.13) ---
-   De keuze (auto / aan / uit) staat in je account (settings/{uid}.perf) en dus op al je apparaten; een lokale kopie in localStorage
-   zorgt dat index.html hem meteen toepast. 'auto' beslist per apparaat: aan bij weinig geheugen/processorkernen,
+   v2.2.136: de keuze (auto / aan / uit) geldt per apparaat (localStorage; index.html past hem meteen toe). Met "Op al mijn apparaten"
+   (settings/{uid}.perfSync, pb266) gaat de keuze van dit apparaat naar je account (settings/{uid}.perf) en volgen al je apparaten die. 'auto' beslist per apparaat: aan bij weinig geheugen/processorkernen,
    databesparing of "minder beweging" in het systeem. Wil je op één apparaat altijd licht draaien, kies dan 'Aan'. */
 const perfPref = () => CFG.perf;
 function perfSlow() {
@@ -6273,7 +6275,8 @@ function perfSlow() {
 }
 const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
 function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
-function setPerfPref(v) { CFG.perf = v; saveSet(); applyPerf(); }
+function setPerfPref(v) { CFG.perf = v; if (CFG.perfSync) saveSet(); else cacheLook(); applyPerf(); }   // v2.2.136: alleen naar je account als hij op al je apparaten geldt
+function setPerfSync(on) { CFG.perfSync = !!on; saveSet(); }   // aan: de keuze van dit apparaat gaat naar je account en geldt overal; uit: elk apparaat houdt zijn eigen keuze
 // Prime-achtergronden stilzetten zonder de lichte modus (per apparaat, localStorage)
 const BGSTILL_KEY = 'infinitum-bgstill';
 const bgStill = () => { try { return localStorage.getItem(BGSTILL_KEY) === '1'; } catch { return false; } };
@@ -6687,7 +6690,7 @@ function renderSettings() {
     onclick: () => { CFG.theme = k; saveSet(); applyAppearance(); mark(); }
   }, h('span', { class: 'opt-ic', html: ic }), t));
 
-  // prestaties (v1.0.13): bewaard in je account
+  // prestaties (v1.0.13): per apparaat, of met de schakelaar op al je apparaten (v2.2.136)
   const PERFS = [['auto', 'Automatisch'], ['on', 'Aan'], ['off', 'Uit']];
   const perfNote = h('p', { class: 'hint' });
   const scaleCard = (() => {
@@ -6711,6 +6714,13 @@ function renderSettings() {
       : perfPref() === 'on' ? 'Lichte modus aan: geen animaties, geen wazige vlakken en een stilstaande achtergrond.' : 'Lichte modus uit: alle animaties en effecten staan aan.';
   };
   const perfBtns = PERFS.map(([k, t]) => h('button', { class: 'opt', type: 'button', onclick: () => { setPerfPref(k); markPerf(); } }, t));
+  const perfSyncTog = (() => {
+    const cb = h('input', { type: 'checkbox' }), small = h('small');
+    const txt = () => { small.textContent = cb.checked ? 'Aan: je keuze geldt op al je apparaten. Verander je hem ergens, dan verandert hij overal.' : 'Uit: elk apparaat heeft zijn eigen keuze. Zet dit aan om de keuze van dit apparaat overal te gebruiken.'; };
+    cb.checked = !!CFG.perfSync; txt();
+    cb.addEventListener('change', () => { setPerfSync(cb.checked); txt(); });
+    return h('label', { class: 'tog perf-sync' }, h('span', { class: 'tog-text' }, h('b', { text: 'Op al mijn apparaten' }), small), cb, h('i'));
+  })();
   markPerf();
 
   // de gratis achtergronden (+ je eigen upload, als je die hebt), met daaronder "meer" en "uploaden"
@@ -6827,7 +6837,8 @@ function renderSettings() {
         h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
         h('div', { class: 'opts' }, perfBtns),
         perfNote,
-        h('p', { class: 'hint', text: 'Wordt bij je account bewaard en geldt op al je apparaten (Automatisch kiest per apparaat). Zet animaties en wazige vlakken uit en laat de bewegende Prime-achtergronden stilstaan, zodat de site soepeler loopt.' }))),
+        h('p', { class: 'hint', text: 'Zet animaties en wazige vlakken uit en laat de bewegende Prime-achtergronden stilstaan, zodat de site soepeler loopt. Automatisch kiest zelf, op basis van dit apparaat.' }),
+        perfSyncTog)),
     sec('profielen', 'Profielen',
       item('profiel foto zijbalk', false, profTog),
       item('profiel foto banner bio links tip', false, h('p', { class: 'hint', text: 'Tip: klik op je profielfoto linksboven om je foto, banner, bio en links aan te passen.' }))),
