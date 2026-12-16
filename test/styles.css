@@ -3044,7 +3044,17 @@ select.map-psel { width: auto; min-width: 0; max-width: 100%; margin: 0; padding
 .map-cardwrap { left: 80px; right: 10px; bottom: 28px; }
 .map-chipwrap > *, .map-cardwrap > * { pointer-events: auto; }
 .map-chip { padding: 7px 14px; border-radius: 999px; font-size: 13px; text-align: center; }
-.map-cardwrap .map-sel { width: 100%; max-width: 460px; background: var(--panel); }
+.map-cardwrap .map-sel { width: 100%; max-width: 520px; background: var(--panel); }
+/* pb261: de knoppen op het kaartje van een vriend altijd op één regel. Op een smal kaartje: korte tekst bij Vraag nieuwe locatie,
+   minder ruimte in de knoppen, en past het dan nog niet (bijv. ook Melding erbij), dan worden ze iets smaller met ... */
+.map-sel-acts { flex: 1 1 100%; flex-wrap: nowrap; gap: 4px; container-type: inline-size; }
+.map-sel-acts > * { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-sel-acts .ask-s { display: none; }
+@container (max-width: 400px) {
+  .map-sel-acts .ask-l { display: none; } .map-sel-acts .ask-s { display: inline; }
+  .map-sel-acts > .sm { padding-left: 6px; padding-right: 6px; font-size: 12px; }
+}
+@container (max-width: 250px) { .map-sel-acts > .sm { padding-left: 5px; padding-right: 5px; font-size: 11.5px; } }
 @media (min-width: 801px) {
   .mapfull.shift-chip .map-chipwrap, .mapfull.shift-card .map-cardwrap { left: 480px; }   /* pb122: alleen opzij als de zijbalk het kaartje anders zou bedekken (zie mapFitOverlay) */
 }
