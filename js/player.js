@@ -548,7 +548,13 @@ export function createPlayer(X) {
   }
   async function loadAm() {
     if (LIB.busy) return; LIB.busy = true; LIB.err = '';
-    try { const r = await D().lib({ what: 'playlists' }); if (!r || !r.ok) LIB.err = errText(r && r.err); else LIB.am = r; }
+    try {
+      const r = await D().lib({ what: 'playlists' });
+      // pb258: Muziek-app dicht: de laatste sync (de kopie op je profiel) laten zien in plaats van een foutmelding
+      if (r && !r.ok && r.err === 'closed') { LIB.amClosed = true; if (!LIB.amOff && !LIB.amOffBusy) loadAmOff(); }
+      else if (!r || !r.ok) LIB.err = errText(r && r.err);
+      else { LIB.am = r; LIB.amClosed = false; }
+    }
     catch { LIB.err = 'Dat lukte niet.'; }
     finally { LIB.busy = false; repaintLib(); }
   }
@@ -637,7 +643,7 @@ export function createPlayer(X) {
       kind === 'amoff' || (kind === 'sp' && !x.uri) ? null : h('button', { class: 'ply-tadd', type: 'button', title: 'Aan je wachtrij (klik met Shift: bovenaan)', 'aria-label': 'Aan je wachtrij toevoegen: ' + x.t, html: IC.plus,   // pb257: je eigen wachtrij
         onclick: (e) => iqAdd([iqItem(kind, pl, x, x.i || i + 1)], e.shiftKey) })));
     const loadingAll = sorted && o.items.length < Math.min(o.total, SORT_MAX);
-    return [head, kind === 'amoff' ? h('p', { class: 'hint', text: 'De kopie op je profiel' + (o.cut ? ' (de eerste ' + o.items.length + ' van ' + o.cut + ' nummers)' : '') + '. Afspelen kan als de desktopapp op je Mac aan staat.' }) : null, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
+    return [head, kind === 'amoff' ? h('p', { class: 'hint', text: 'De kopie op je profiel' + (o.cut ? ' (de eerste ' + o.items.length + ' van ' + o.cut + ' nummers)' : '') + '. Afspelen kan ' + (mac() ? 'als de Muziek-app open is.' : 'als de desktopapp op je Mac aan staat.') }) : null, loadingAll ? h('p', { class: 'hint ply-sorting', text: 'Alle nummers laden om te sorteren… (' + o.items.length + ' van ' + o.total + ')' }) : null,
       sorted && o.total > SORT_MAX && o.items.length >= SORT_MAX ? h('p', { class: 'hint', text: 'Gesorteerd: de eerste ' + SORT_MAX + ' nummers.' }) : null,
       h('ol', { class: 'mp-list ply-tracks' }, rows),
       !sorted && o.items.length < o.total ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden (' + o.items.length + ' van ' + o.total + ')', onclick: () => openList(kind, pl, true) }) : null];
@@ -691,6 +697,13 @@ export function createPlayer(X) {
       h('p', { class: 'hint ply-share', text: 'De desktopapp op je Mac staat niet aan. Dit zijn je afspeellijsten die op je muziekprofiel staan' + (LIB.amOff.at ? ' (bijgewerkt ' + when(LIB.amOff.at) + ')' : '') + '. Afspelen en kiezen wat op je profiel staat kan met de desktopapp.' }),
       h('div', { class: 'ply-pls' }, LIB.amOff.items.map((p) => h('div', { class: 'ply-plw', 'data-q': String(p.name || '').toLowerCase() }, plCard(p, () => openList('amoff', p)))))];
     if (!mac()) return [h('p', { class: 'hint', text: ERR.win })];
+    if (LIB.amClosed && !LIB.am) {   // pb258: Muziek-app staat dicht: de laatste sync
+      const retry = h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw proberen', onclick: () => { LIB.amClosed = false; LIB.err = ''; LIB.am = null; repaintLib(); } });
+      if (!LIB.amOff) return [h('p', { class: 'hint', text: LIB.amOffBusy ? 'Laden…' : 'Je Muziek-app staat niet open en er staan nog geen afspeellijsten op je muziekprofiel. Open de Muziek-app om ze te zien en te kiezen.' }), LIB.amOffBusy ? null : retry];
+      return [h('p', { class: 'hint ply-share ply-amclosed', text: 'Je Muziek-app staat niet open. Dit is de laatste sync' + (LIB.amOff.at ? ' van ' + when(LIB.amOff.at) : '') + ', van toen de Muziek-app open was. Zo ziet iedereen ze ook op je muziekprofiel. Open de Muziek-app om af te spelen of te kiezen wat op je profiel staat.' }),
+        LIB.amOff.items.length ? h('div', { class: 'ply-pls' }, LIB.amOff.items.map((p) => h('div', { class: 'ply-plw', 'data-q': String(p.name || '').toLowerCase() }, plCard(p, () => openList('amoff', p)))))
+          : h('p', { class: 'hint', text: 'Er staan nog geen afspeellijsten op je muziekprofiel.' }), retry];
+    }
     if (!LIB.am && !LIB.err) { loadAm(); return [h('p', { class: 'hint', text: 'Laden…' })]; }
     if (!LIB.ams && !LIB.amsBusy) loadAms();
     const ids = new Set((LIB.ams && LIB.ams.ids) || []);
@@ -746,6 +759,7 @@ export function createPlayer(X) {
       const r = await mpCall({ action: 'am_share', lists });
       if (!r || !r.ok) throw new Error((r && r.message) || 'Dat lukte niet.');
       LIB.ams = { ids: r.ids || [], at: r.at || Date.now() };
+      LIB.amOff = null;   // pb258: de laatste sync is veranderd
       return true;
     } catch (e) { if (!quiet) X.toast((e && e.message) || 'Dat lukte niet.'); return false; }
     finally { LIB.amsBusy = false; repaintLib(); }
@@ -756,6 +770,7 @@ export function createPlayer(X) {
     if (!mac() || document.hidden) return;
     const m = X.dmMedia ? X.dmMedia() : null, open = !!(m && m.app === 'apple-music');
     const was = AMW.open; AMW.open = open;
+    if (open && LIB.amClosed) { LIB.amClosed = false; LIB.err = ''; LIB.am = null; repaintLib(); }   // pb258: Muziek-app weer open: de echte lijsten
     if (!open || was) return;
     if (Date.now() - AMW.at < 120000) return;
     if (!LIB.ams) await loadAms();
@@ -777,7 +792,7 @@ export function createPlayer(X) {
       onclick: () => { LIB.tabPicked = true; if (LIB.tab !== id) { LIB.tab = id; LIB.open = null; LIB.err = ''; LIB.q = ''; repaintLib(); } } }))) : null;
     const body = LIB.open ? tracksView() : LIB.tab === 'am' ? amTab() : spTab();
     // pb252: zoekbalk (afspeellijsten op naam, in een open lijst op titel of artiest)
-    const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!(mac() ? LIB.am : LIB.amOff) : !!LIB.sp);
+    const showQ = LIB.open ? LIB.open.loaded && LIB.open.items.length > 0 : (LIB.tab === 'am' ? !!(mac() && !LIB.amClosed ? LIB.am : LIB.amOff) : !!LIB.sp);
     const search = showQ ? h('input', { class: 'ply-search', type: 'search', value: LIB.q, placeholder: LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', 'aria-label': LIB.open ? 'Zoek in deze afspeellijst' : 'Zoek een afspeellijst', autocomplete: 'off' }) : null;
     const tools = search && LIB.open ? h('div', { class: 'ply-tools' }, search, sortSel(() => repaintLib())) : search;   // pb254: sorteren
     // pb257: tabbladen, zoekbalk en de knoppen van een open lijst blijven bovenaan staan als je naar beneden scrolt
