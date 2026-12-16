@@ -9474,7 +9474,7 @@ function mapSlippy() {
   }
   function setMarkers(list, sel, pick) {
     onPick = pick;
-    const sig = (sel || '') + '|' + list.map(m => [m.id, m.name, m.label || '', m.me ? 1 : 0, m.el ? m.el.outerHTML : ''].join('\u0001')).join('\u0002');
+    const sig = (sel || '') + '|' + list.map(m => [m.id, m.name, m.label || '', m.me ? 1 : 0, m.el ? m.el.outerHTML : '', m.bat || ''].join('\u0001')).join('\u0002');   // pb260: ook de batterij
     if (sig === mkSig) {   // dezelfde mensen: alleen de posities bijwerken, de avatars blijven staan (geen geknipper elke 30 seconden)
       list.forEach((m, i) => { Object.assign(markers[i], { lat: m.lat, lng: m.lng, accuracy: m.accuracy }); });
       kick(); return;
@@ -9484,7 +9484,8 @@ function mapSlippy() {
     for (const m of list) {
       const acc = h('i', { class: 'smap-acc' });
       const pin = m.me ? h('button', { class: 'smap-pin me', type: 'button', 'aria-label': 'Jij: snelle instellingen', title: 'Jij: snelle instellingen', onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el) : h('button', { class: 'smap-pin', type: 'button', 'aria-label': m.label || m.name, title: m.label || m.name, onclick: () => { if (moved > 6) return; if (onPick) onPick(m.id); } }, m.el);
-      const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl', text: m.name }));
+      // pb260: batterij-icoontje achter de naam
+      const node = h('div', { class: 'smap-mk' + (m.id === selId ? ' sel' : '') + (m.me ? ' me' : '') }, acc, pin, h('span', { class: 'smap-lbl' + (m.bat ? ' has-bat' : '') }, h('span', { class: 'smap-lbl-t', text: m.name }), m.bat ? mapBatEl(m.bat, m.batPct) : null));
       markEl.append(node); markers.push({ ...m, node, acc });
     }
     kick();
@@ -9552,11 +9553,11 @@ function mapPoints() {
   const st = MAP.st, now = Date.now(), pts = [];
   const mine = st && st.position && st.position.expires_at > now ? st.position : null;
   const hereP = mine ? mapHere() : null;
-  if (mine) pts.push({ id: S.me.uid, name: hereP ? 'Jij · ' + hereP.name : 'Jij', who: S.profile?.username || 'Jij', me: true, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
+  if (mine) pts.push({ id: S.me.uid, name: hereP ? 'Jij · ' + hereP.name : 'Jij', who: S.profile?.username || 'Jij', me: true, bat: mapBatKey(mine.extras), batPct: mine.extras?.battery, lat: mine.lat, lng: mine.lng, accuracy: mine.accuracy, ts: mine.ts });
   for (const f of (MAP.ov ? MAP.ov.friends : [])) if (f.position && f.position.expires_at > now) {
     const plc = typeof f.position.place === 'string' && f.position.place ? f.position.place : '';   // stap 6: de naam van een gedeelde plaats waar de vriend nu is
     const xt = mapExtraText(f.position.extras);   // stap 8: batterij, onderweg, stil sinds (alleen wat de vriend aanzette)
-    pts.push({ id: f.uid, name: mapName(f.uid) + (plc ? ' · ' + plc : ''), who: mapName(f.uid), place: plc, xt, label: mapName(f.uid) + ', ' + (plc ? 'bij ' + plc + ', ' : '') + mapAgo(f.position.ts) + (f.position.precision && f.position.precision !== 'exact' ? ' (grove positie)' : '') + (xt ? ', ' + xt : ''), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts, prec: f.position.precision || 'exact' });
+    pts.push({ id: f.uid, name: mapName(f.uid) + (plc ? ' · ' + plc : ''), who: mapName(f.uid), place: plc, xt, bat: mapBatKey(f.position.extras), batPct: f.position.extras?.battery, label: mapName(f.uid) + ', ' + (plc ? 'bij ' + plc + ', ' : '') + mapAgo(f.position.ts) + (f.position.precision && f.position.precision !== 'exact' ? ' (grove positie)' : '') + (xt ? ', ' + xt : ''), lat: f.position.lat, lng: f.position.lng, accuracy: f.position.accuracy, ts: f.position.ts, prec: f.position.precision || 'exact' });
   }
   return pts;
 }
@@ -9662,6 +9663,19 @@ function mapStillTime(ms) {
   if (d.toDateString() === now.toDateString()) return t;
   const y = new Date(now); y.setDate(now.getDate() - 1);
   return (d.toDateString() === y.toDateString() ? 'gisteren ' : d.toLocaleDateString('nl-NL', { weekday: 'short' }) + ' ') + t;
+}
+// pb260: batterij als icoontje bij de naam op de kaart (zoals Snapchat): opladen, of 20 / 50 / 70 / 100%. Alleen als de vriend Batterij aanzette.
+function mapBatKey(x) {
+  if (!x || typeof x !== 'object' || typeof x.battery !== 'number' || !(x.battery >= 0 && x.battery <= 100)) return '';
+  if (x.charging) return 'c';
+  return x.battery <= 20 ? '20' : x.battery <= 50 ? '50' : x.battery <= 70 ? '70' : '100';
+}
+function mapBatEl(k, pct) {
+  const fill = { c: 1, 20: .2, 50: .5, 70: .7, 100: 1 }[k], w = (16 * fill).toFixed(1);
+  const bolt = k === 'c' ? '<path class="bt-bolt" d="M11.6 1.6 7.4 6.6h3l-1.2 3.8 4.4-5.2h-3z"/>' : '';
+  const t = k === 'c' ? 'Laadt op' + (typeof pct === 'number' ? ' (' + Math.round(pct) + '%)' : '') : 'Batterij ' + Math.round(pct) + '%';
+  return h('i', { class: 'smap-bat b' + k, title: t, 'aria-label': t, role: 'img',
+    html: '<svg viewBox="0 0 24 12" width="20" height="10" aria-hidden="true"><rect class="bt-body" x=".6" y=".6" width="20" height="10.8" rx="3"/><rect class="bt-tip" x="21.6" y="3.8" width="1.8" height="4.4" rx=".9"/><rect class="bt-fill" x="2.6" y="2.6" width="' + w + '" height="6.8" rx="1.6"/>' + bolt + '</svg>' });
 }
 function mapExtraText(x) {   // "batterij 55% (laadt op) · stil sinds 14:05" of ''
   if (!x || typeof x !== 'object') return '';
