@@ -443,9 +443,11 @@ export function createMusicProfile(X) {
     const hmax = Math.max(1, ...c.hours), wmax = Math.max(1, ...c.week);
     if (!c.hours.some(Boolean)) return null;
     const peak = c.hours.indexOf(Math.max(...c.hours)), wpeak = c.week.indexOf(Math.max(...c.week));
+    // het uur waarin we nu zitten, in een eigen kleur. De server telt de uren in Nederlandse tijd, dus hier ook
+    let now = -1; try { now = Number(new Intl.DateTimeFormat('nl-NL', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Amsterdam' }).format(new Date())) % 24; } catch (e) { now = new Date().getHours(); }
     return h('section', { class: 'mp-sec', 'data-nav': 'clock' }, h('h4', { text: 'Luisterklok' }),
-      h('p', { class: 'hint', text: 'Het meest rond ' + String(peak).padStart(2, '0') + ':00, en op ' + ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'][wpeak] + '.' }),
-      h('div', { class: 'mp-clock', role: 'img', 'aria-label': 'Luistertijd per uur van de dag' }, c.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === peak ? ' top' : ''), title: String(i).padStart(2, '0') + ':00 · ' + fmtTime(v) }, h('i', { style: 'height:' + Math.round(v / hmax * 100) + '%' })))),
+      h('p', { class: 'hint', text: 'Het meest rond ' + String(peak).padStart(2, '0') + ':00, en op ' + ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'][wpeak] + '. Groen is het uur van nu.' }),
+      h('div', { class: 'mp-clock', role: 'img', 'aria-label': 'Luistertijd per uur van de dag' }, c.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === peak ? ' top' : '') + (i === now ? ' now' : ''), title: String(i).padStart(2, '0') + ':00 · ' + fmtTime(v) + (i === now ? ' · nu' : '') }, h('i', { style: 'height:' + Math.round(v / hmax * 100) + '%' })))),
       h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((t) => h('small', { text: t }))),
       h('div', { class: 'mp-week', role: 'img', 'aria-label': 'Luistertijd per dag van de week' }, c.week.map((v, i) => h('div', { class: 'mp-wd' + (i === wpeak ? ' top' : '') }, h('small', { text: DAYS[i] }), bar(v / wmax * 100), h('small', { class: 'mp-wv', text: fmtTime(v) })))));
   }
