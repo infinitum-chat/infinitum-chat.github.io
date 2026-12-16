@@ -2918,6 +2918,17 @@ html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maa
 .smap-mk.sel .smap-pin { border-color: #ff4fa8; box-shadow: 0 0 0 4px rgba(255, 79, 168, .35), 0 2px 8px rgba(0, 0, 0, .45); }
 .smap-pin .avatar { width: 38px; height: 38px; font-size: 16px; }
 .smap-lbl { position: absolute; left: 0; top: 26px; transform: translateX(-50%); max-width: 120px; padding: 1px 7px; border-radius: 9px; background: rgba(10, 12, 25, .86); color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* pb260: batterij bij de naam (opladen, 20, 50, 70, 100%) */
+.smap-lbl.has-bat { display: flex; align-items: center; gap: 4px; max-width: 150px; }
+.smap-lbl-t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.smap-bat { flex: none; display: inline-flex; line-height: 0; }
+.smap-bat svg { display: block; }
+.smap-bat .bt-body { fill: none; stroke: rgb(255 255 255 / .75); stroke-width: 1.2; }
+.smap-bat .bt-tip { fill: rgb(255 255 255 / .75); }
+.smap-bat .bt-fill { fill: #30d158; }
+.smap-bat.b20 .bt-fill { fill: #ff453a; }
+.smap-bat.b50 .bt-fill { fill: #ff9f0a; }
+.smap-bat .bt-bolt { fill: #fff; stroke: rgba(10, 12, 25, .9); stroke-width: .8; stroke-linejoin: round; }
 .smap-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
 .smap-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .25); background: #fff; color: #111; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 .smap-btn:hover { background: #f1f3f5; }
