@@ -9075,12 +9075,12 @@ function mapRefBox(st) {
 
 /* pb218: live locatie op de achtergrond via OwnTracks (gratis app voor iPhone en Android). Een web-app mag op de achtergrond geen locatie doorgeven;
    OwnTracks wel. Die stuurt je positie naar onze server (/api/owntracks) met een geheime code die je hier maakt. Daarna gaat alles zoals bij gewoon delen:
-   wie het ziet (Delen), precisie, plaatsen en meldingen. Twee standen: elke ~2 minuten, of zuinig (pas bij ~500 m verplaatsen of als je een plaats verlaat/binnenkomt).
+   wie het ziet (Delen), precisie, plaatsen en meldingen. Twee standen: elke ~2 minuten, of zuinig (pas bij ~200 m verplaatsen (pb258; iPhone: iOS bepaalt dat, meestal ~500 m) of als je een plaats verlaat/binnenkomt).
    De code zie je maar één keer (de server bewaart alleen een hash). Opnieuw instellen maakt een nieuwe code; de oude werkt dan niet meer. */
 const MOT = { st: null, loading: false, busy: false, cfg: null, mode: 'save', err: '' };
 const OT_MODES = [
   { id: 'move', t: 'Elke ~2 minuten', d: 'Je positie wordt ongeveer elke 2 minuten bijgewerkt, ook als de app dicht is. Kost wat meer batterij.' },
-  { id: 'save', t: 'Zuinig', d: 'Alleen als je ongeveer een halve kilometer verplaatst, of als je een van je plaatsen verlaat of binnenkomt. Bijna geen batterij. Je positie blijft dan 24 uur staan.' }];
+  { id: 'save', t: 'Zuinig', d: 'Alleen als je ongeveer 200 meter verplaatst (op een iPhone bepaalt iOS dat zelf, meestal rond een halve kilometer), of als je een van je plaatsen verlaat of binnenkomt. Bijna geen batterij. Je positie blijft dan 24 uur staan.' }];
 const OT_IOS = 'https://apps.apple.com/app/owntracks/id692424691', OT_AND = 'https://play.google.com/store/apps/details?id=org.owntracks.android';
 const otUrl = () => String(PB_BASE || '').replace(/\/$/, '') + '/api/owntracks';
 function otB64(str) { const b = new TextEncoder().encode(str); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); }
