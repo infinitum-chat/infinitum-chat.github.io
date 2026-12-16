@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.31';
+import { createLastfm } from './lastfm.js?v=2.4.32';
 import { createMusicProfile } from './musicprofile.js?v=1.0.32';   // pb222
 import { createPlayer } from './player.js?v=1.0.12';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
