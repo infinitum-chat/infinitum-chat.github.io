@@ -9609,7 +9609,7 @@ function mapSelCard() {
   return h('div', { class: 'panel map-sel' },
     avatar(sel.id, sel.who || sel.name, 40, true, true),
     h('div', { class: 'map-sel-t' }, h('b', { text: sel.who || sel.name }), h('small', { text: mapAgo(sel.ts) + ' · ' + (sel.place ? 'bij ' + sel.place : mapPosNote(sel.prec, sel.accuracy)) + (sel.xt ? ' · ' + sel.xt : '') })),
-    h('div', { class: 'map-acts' },
+    h('div', { class: 'map-acts map-sel-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
       mapCanAsk(sel.id) ? mapAskBtn(sel.id, 'ghost sm') : null,   // pb260
@@ -10136,7 +10136,9 @@ async function mapAsk(uid, btn) {
 }
 function mapAskPaint(btn, uid) {
   const wait = (MAP.asked[uid] || 0) > Date.now();
-  btn.disabled = wait; btn.textContent = wait ? 'Gevraagd' : 'Vraag nieuwe locatie';
+  btn.disabled = wait;
+  // pb261: op een smal kaartje de korte tekst (zie .map-sel-acts in styles.css), zodat alle knoppen op één regel passen
+  if (wait) btn.textContent = 'Gevraagd'; else btn.replaceChildren(h('span', { class: 'ask-l', text: 'Vraag nieuwe locatie' }), h('span', { class: 'ask-s', text: 'Vraag locatie' }));
   btn.title = wait ? 'Je hebt het net gevraagd. Over een paar minuten kan het weer.' : 'Vraag ' + mapName(uid) + ' om de locatie (je ziet die zodra er op de melding getikt wordt)';
 }
 function mapAskBtn(uid, cls) {
