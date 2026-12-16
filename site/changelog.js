@@ -1,6 +1,16 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.1.1', title: 'Infinitum 3.1.1', items: [
+    { tag: 'nieuw', t: 'Kaart: je locatie kan nu op de achtergrond bijgewerkt worden met de gratis app OwnTracks, ook als Infinitum dicht is. Je koppelt hem bij Kaart → Locatie → Achtergrond; de stappen leggen ook uit wat je op een iPhone moet aanzetten.' },
+    { tag: 'nieuw', t: 'Bij Achtergrond zie je met "Werkt het?" meteen of OwnTracks echt doorkomt: groen met de tijd en het apparaat, en anders wat er mis is en wat je moet doen.' },
+    { tag: 'nieuw', t: 'Kies hoe vaak OwnTracks je locatie stuurt. In de stand Zuinig gebeurt dat als je ongeveer 200 meter verplaatst. Kijkt er een vriend op de kaart naar je, dan wordt het tijdelijk elke ~2 minuten. Zo blijft je locatie actueel en spaar je je batterij.' },
+    { tag: 'nieuw', t: 'Een batterij-icoontje achter de naam op de kaart, net als de plaats waar iemand is: opladen, 20, 50, 70 of 100%. Alleen bij wie Batterij aanzette, ook bij jezelf.' },
+    { tag: 'nieuw', t: 'Vraag nieuwe locatie: klik op de kaart op een vriend en vraag om de locatie. Die vriend krijgt een melding met Deel nu en deelt de locatie dan één keer. Dit werkt alleen als je vriend het zelf aanzette bij Kaart → Extra\'s, en hooguit één keer per 10 minuten.' },
+    { tag: 'verbeterd', t: 'Werkt OwnTracks, dan geldt dat op al je apparaten: onder Nu staat "Je locatie gaat via OwnTracks", en Verversen en Deel nu verdwijnen. Werkt het niet meer, dan komen ze vanzelf terug.' },
+    { tag: 'verbeterd', t: 'Klik je nog een keer op Kaart terwijl de kaart al open is, dan blijft alles staan: je zoom, je plek en de zijbalk.' },
+    { tag: 'verbeterd', t: 'Alle knoppen op het kaartje van een vriend staan nu op één regel, ook op je telefoon.' },
+  ] },
   { v: 'v3.1.0', title: 'Infinitum 3.1.0', items: [
     { tag: 'nieuw', t: 'Servers zijn vernieuwd. Klik met de rechtermuisknop (op je telefoon: lang indrukken) op een server, categorie, kanaal of lid voor een menu met alles wat je daar kunt doen.' },
     { tag: 'nieuw', t: 'Rechts naast de chat staat nu de ledenlijst van de server, ingedeeld per rol en daarna online en offline. Met een knop bovenaan verberg je hem.' },
