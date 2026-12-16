@@ -7250,6 +7250,7 @@ function pfNodes(uid, d, o = {}) {
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
       f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
+      f && !mine ? mapAskSlot(uid) : null,   // pb260: Vraag locatie (alleen als die vriend het aanzette)
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
@@ -8031,7 +8032,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks'];
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -8650,8 +8651,8 @@ function inboxRender() {
         h('b', { text: n.title || 'Melding' }),
         n.text ? h('p', { text: n.text }) : null,
         h('small', { text: `${from} · ${tf.format(d)}` }),
-        ntIsMap(n) ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Bekijken',
-          title: n.type === 'place_req' ? 'Naar Kaart → Meldingen' : 'Op de kaart naar ' + (n.byName || 'deze vriend'),
+        ntIsMap(n) ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: n.type === 'place_ask' ? 'Deel nu' : 'Bekijken',   // pb260
+          title: n.type === 'place_ask' ? 'Je locatie één keer delen' : n.type === 'place_req' ? 'Naar Kaart → Meldingen' : 'Op de kaart naar ' + (n.byName || 'deze vriend'),
           onclick: (e) => { e.stopPropagation(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); mapOpenNotif(n); } })) : null),
       h('button', {
         class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Melding verwijderen',
@@ -9612,6 +9613,7 @@ function mapSelCard() {
     h('div', { class: 'map-acts' },
       h('button', { class: 'ghost sm', type: 'button', text: 'Profiel', onclick: () => openProfile(sel.id) }),
       (() => { const fr = (S.friendships || []).find(x => x.users && x.users.includes(sel.id) && x.status === 'accepted'); return fr ? h('button', { class: 'ghost sm', type: 'button', text: 'Bericht', onclick: () => { S.activeDm = fr.id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); } }) : null; })(),
+      mapCanAsk(sel.id) ? mapAskBtn(sel.id, 'ghost sm') : null,   // pb260
       mapWatchable(sel.id).length ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding', title: 'Een melding vragen als ' + (sel.who || sel.name) + ' bij een plaats aankomt of vertrekt', onclick: () => { MAP.wFriend = sel.id; MAP.wPlace = ''; MAP.panel = 'alerts'; mapSetSub('alerts', 'ask'); mapPaint(); } }) : null,
       sel.prec === 'exact' ? h('a', { class: 'ghost sm map-lnk', href: mapRouteUrl(sel.lat, sel.lng), target: '_blank', rel: 'noopener noreferrer', text: 'Route' }) : null));   // bij een grove positie zou een route je naar het midden van een gebied sturen: dan geen route
 }
@@ -9709,6 +9711,12 @@ function mapExtrasBox(st) {
   return h('div', { class: 'panel map-pnl' }, head,
     h('p', { class: 'cl-d', text: 'Elk apart aan of uit, standaard uit. Alleen vrienden die je positie al zien, zien dit, en alleen bij een positie die je deelt.' }),
     h('div', { class: 'map-modes' }, rows),
+    st.ask_ok === undefined ? null : (() => {   // pb260: vrienden mogen om je locatie vragen
+      const cb = h('input', { type: 'checkbox', disabled: !!MAP.askBusy, 'data-fk': 'ex-ask' }); cb.checked = st.ask_ok === true;
+      cb.addEventListener('change', () => mapAskOkSet(cb.checked));
+      return h('div', { class: 'map-modes map-ask' }, h('label', { class: 'map-mode' + (cb.checked ? ' on' : '') }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Vrienden mogen om je locatie vragen' }),
+        h('small', { text: 'Vrienden die je positie mogen zien, krijgen een knop "Vraag locatie" op je profiel. Jij krijgt dan een melding; alleen als je op Deel nu tikt, deel je je locatie één keer. Hooguit eens per 10 minuten per vriend.' }))));
+    })(),
     h('p', { class: 'hint', text: 'Onderweg en stil sinds werken het best met automatisch verversen (hierboven): ze worden bepaald door je laatste twee metingen. Zet je iets uit, dan ziet niemand het meer, meteen.' }));
 }
 /* Stap 4 (blok 1 en 2): met wie delen. Vier opties (iedereen, een lijst, bepaalde mensen, niemand = spookmodus) en eigen deellijsten.
@@ -10108,10 +10116,63 @@ async function mapWatchAct(action, extra) {   // een keuze over volgen naar de s
    Een verzoek aan jou: naar Kaart -> Meldingen -> Volgers, want daar kies je of het goed is. */
 function mapOpenNotif(n) {
   if (n.type === 'place_mod') { if (!mapVisible()) { goPage('inbox'); return; } MAP.panel = null; if (S.tab === 'map') mapPaint(); else setTab('map'); return; }   // pb165: een moderator stopte je delen: naar Kaart
+  if (n.type === 'place_ask') { mapAnswerAsk(); return; }   // pb260: iemand vraagt waar je bent: je locatie één keer delen
   if (n.type === 'place_req' || !n.by) { mapOpenAlerts(); return; }
   if (!mapVisible()) { goPage('inbox'); return; }
   MAP.focusUid = n.by; MAP.panel = null;
   if (S.tab === 'map') mapMarkers(); else setTab('map');
+}
+/* pb260: "Vraag om je locatie". Vrienden die het mogen (de ander zette het aan bij Kaart -> Extra's en laat jou zijn positie zien) krijgen
+   een knop op het profiel en op de kaart. De ander krijgt een melding; pas als die op Deel nu tikt, wordt de locatie één keer gedeeld. */
+MAP.asked = MAP.asked || {};
+let mapAskOvAt = 0, mapAskOvP = null;
+function mapAskOv() {   // het overzicht (wie je mag vragen), hooguit eens per minuut opgehaald; telt niet als kijken (watch false)
+  if (MAP.ov && Date.now() - mapAskOvAt < 60000) return Promise.resolve(MAP.ov);
+  if (!mapAskOvP) mapAskOvP = pbCall('/api/map-me', { action: 'overview', watch: false }).then((r) => { MAP.ov = r; mapAskOvAt = Date.now(); return r; }).catch(() => null).finally(() => { mapAskOvP = null; });
+  return mapAskOvP;
+}
+const mapCanAsk = (uid) => !!(MAP.ov && MAP.ov.friends.some((f) => f.uid === uid && f.can_ask));
+async function mapAsk(uid, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await pbCall('/api/map-me', { action: 'ask', uid });
+    MAP.asked[uid] = r.retry_at || Date.now() + 600000; mapPushIds([r.nid]);
+    toast('Gevraagd. ' + mapName(uid) + ' krijgt een melding en kan dan de locatie delen.');
+  } catch (e) { toast(e?.status === 404 ? 'Dit werkt pas na de server-update pb260 (PocketBase).' : (e?.message || 'Vragen lukte niet.')); }
+  if (btn) mapAskPaint(btn, uid);
+}
+function mapAskPaint(btn, uid) {
+  const wait = (MAP.asked[uid] || 0) > Date.now();
+  btn.disabled = wait; btn.textContent = wait ? 'Gevraagd' : 'Vraag locatie';
+  btn.title = wait ? 'Je hebt het net gevraagd. Over een paar minuten kan het weer.' : 'Vraag ' + mapName(uid) + ' om de locatie (je ziet die zodra er op de melding getikt wordt)';
+}
+function mapAskBtn(uid, cls) {
+  const b = h('button', { class: cls, type: 'button', onclick: () => mapAsk(uid, b) });
+  mapAskPaint(b, uid);
+  return b;
+}
+// op het profiel: eerst verborgen, verschijnt als je deze vriend mag vragen
+function mapAskSlot(uid) {
+  const b = mapAskBtn(uid, 'ghost pf-ask'); b.hidden = true;
+  if (BACKEND === 'pocketbase') mapAskOv().then(() => { b.hidden = !mapCanAsk(uid); });
+  return b;
+}
+async function mapAnswerAsk() {
+  if (!mapVisible()) { goPage('inbox'); return; }
+  MAP.panel = null;
+  if (S.tab !== 'map') setTab('map');
+  // wachten tot de kaart geladen is (anders slaat mapShare het over)
+  for (let i = 0; i < 60 && (!MAP.st || MAP.busy || MAP.geo); i++) await new Promise((r) => setTimeout(r, 250));
+  if (!MAP.st || MAP.busy || MAP.geo) return;
+  if (!MAP.st.enabled) { toast('Zet eerst Kaart aan om je locatie te delen.'); return; }
+  await mapShare();
+}
+async function mapAskOkSet(on) {
+  if (MAP.askBusy) return;
+  MAP.askBusy = true; mapPaint();
+  try { const r = await pbCall('/api/map-me', { action: 'ask-ok', on }); if (MAP.st) MAP.st.ask_ok = !!r.ask_ok; toast(on ? 'Vrienden kunnen je nu vragen waar je bent.' : 'Vrienden kunnen je niet meer om je locatie vragen.'); }
+  catch (e) { toast(e?.message || 'Dat lukte niet.'); }
+  MAP.askBusy = false; mapPaint();
 }
 function mapOpenAlerts() {   // vanuit een melding (de bel of een melding in de app) naar Kaart -> Meldingen
   if (!mapVisible()) { goPage('inbox'); return; }
