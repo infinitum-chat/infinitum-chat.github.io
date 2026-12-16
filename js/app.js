@@ -2881,29 +2881,87 @@ function openForward(m) {
   // `from` zegt waar het originele bericht staat; de server controleert dat je dat mag zien en vult de rest zelf in.
   const fileFwd = !!(m.file && S.chat && m.id);
   if (fileFwd) { const sc = S.chat; extra = { file: { id: String(m.file.id), from: { scope: sc.type === 'dm' ? 'dm' : 'chan', ref: sc.type === 'dm' ? sc.id : sc.id + '_' + (sc.cid || GENERAL), mid: String(m.id) } } }; }
-  const rows = [];
-  const send = async (type, id, name) => {
-    let cid = null;
-    if (type === 'server') { cid = sendableChannel(serverInfo(id)); if (!cid) { toast('Je mag in deze server nergens berichten sturen.'); return; } }
+  // v2.2.135: met een zoekveld, bovenaan wie/waar je het laatst sprak of naartoe stuurde, en bij een server zelf het kanaal kiezen
+  const RK = 'infinitum-fwd-recent:' + (S.me?.uid || '');
+  const hist = (() => { try { const a = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
+  const remember = (type, id, cid) => { try { localStorage.setItem(RK, JSON.stringify([{ type, id, cid: cid || null, at: Date.now() }, ...hist.filter(x => !(x.type === type && x.id === id))].slice(0, 12))); } catch { /* geen opslag: dan zonder */ } };
+  const chans = {}, open = new Set(), busy = new Set();   // chans: sid -> kanalen waar je mag schrijven (null = nog laden)
+  const send = async (type, id, name, cid = null) => {
+    const k = type + ':' + id; if (busy.has(k)) return;
     const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, cid);
-    try { await sendMessage(text, null, true, { type, id, cid, col }, extra); closeDialog(); toast('Doorgestuurd naar ' + name + '.'); }
-    catch (e) { toast(fbErr(e)); }
+    busy.add(k); paint();
+    try { await sendMessage(text, null, true, { type, id, cid, col }, extra); remember(type, id, cid); closeDialog(); toast('Doorgestuurd naar ' + name + '.'); }
+    catch (e) { toast(fbErr(e)); busy.delete(k); paint(); }
   };
-  for (const f of accepted()) {
-    const n = otherName(f);
-    rows.push(h('button', { class: 'item', type: 'button', onclick: () => send('dm', f.id, n) },
-      dotted(otherId(f), n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: 'Direct bericht' }))));
+  // tekstkanalen (ook nieuwskanalen) waar je mag schrijven; van een server die je nu niet open hebt eerst de kanalen ophalen
+  const writable = (s, list) => list.filter(c => (!c.type || c.type === 'text' || c.type === 'announce') && canSend(s, c));
+  async function loadChans(s) {
+    if (chans[s.id]) return chans[s.id];
+    let list = S.channels[s.id];
+    if (list === undefined) { try { list = (await getDocs(collection(db, 'servers', s.id, 'channels'))).docs.map(d => ({ id: d.id, ...d.data() })); } catch { list = []; } }
+    const all = [...list]; if (!all.some(c => c.id === GENERAL)) all.push({ id: GENERAL, name: 'algemeen', type: 'text', pos: -1, virtual: true });
+    all.sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || String(a.name).localeCompare(String(b.name)));
+    return (chans[s.id] = writable(s, all));
   }
-  for (const sv of [...S.servers].sort((a, b) => a.name.localeCompare(b.name))) {
-    rows.push(h('button', { class: 'item', type: 'button', onclick: () => send('server', sv.id, sv.name) },
-      avatar(sv.id, sv.name, 36), h('span', { class: 'item-text' }, h('b', { text: sv.name }), h('small', { text: 'Server' }))));
+  async function pickServer(s) {
+    if (open.has(s.id)) { open.delete(s.id); paint(); return; }
+    const k = 'server:' + s.id; busy.add(k); paint();
+    const l = await loadChans(s); busy.delete(k);
+    if (!dlg.open || !list.isConnected) return;
+    if (!l.length) { paint(); toast('Je mag in deze server nergens berichten sturen.'); return; }
+    if (l.length === 1) { send('server', s.id, s.name + ' · #' + l[0].name, l[0].id); return; }
+    open.add(s.id); paint();
+    list.querySelector('.fwd-chans')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // de kanalen in beeld
   }
+  const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
+  const usedAt = (type, id) => hist.find(x => x.type === type && x.id === id)?.at || 0;
+  const friendRow = (f, sub) => { const n = otherName(f), wait = busy.has('dm:' + f.id);
+    return h('button', { class: 'item fwd-row', type: 'button', disabled: wait, onclick: () => send('dm', f.id, n) },
+      dotted(otherId(f), n, 36), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: wait ? 'Bezig…' : sub || (when(f) ? 'Gesproken ' + ivAgo(when(f)) : 'Direct bericht') }))); };
+  const serverRow = (sv, last) => {
+    const ic = safeImg(sv.icon), isOpen = open.has(sv.id), wait = busy.has('server:' + sv.id);
+    const lc = last?.cid && chans[sv.id] ? chans[sv.id].find(c => c.id === last.cid) : null;
+    const nodes = [h('button', { class: 'item fwd-row' + (isOpen ? ' on' : ''), type: 'button', disabled: wait, 'aria-expanded': String(isOpen), onclick: () => pickServer(sv) },
+      ic ? h('span', { class: 'avatar', style: `--s:36px;background:center / cover no-repeat url("${ic}")` }) : avatar(sv.id, sv.name, 36),
+      h('span', { class: 'item-text' }, h('b', { text: sv.name }), h('small', { text: wait ? 'Kanalen laden…' : isOpen ? 'Kies een kanaal' : lc ? 'Laatst in #' + lc.name : 'Server' })),
+      h('span', { class: 'fwd-chev', 'aria-hidden': 'true', text: '›' }))];
+    if (isOpen) nodes.push(h('div', { class: 'fwd-chans' }, chans[sv.id].map(c => h('button', { class: 'fwd-chan', type: 'button', disabled: busy.has('server:' + sv.id),
+      onclick: () => send('server', sv.id, sv.name + ' · #' + c.name, c.id) }, h('span', { class: 'fwd-ch-ic', html: chIcon(c) }), h('span', { text: c.name })))));
+    return nodes;
+  };
+  const list = h('div', { class: 'fwd-list ivp-list' });
+  const search = h('input', { class: 'inp ivp-search', type: 'search', placeholder: 'Zoek een vriend of server…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Zoek een vriend of server', oninput: () => paint() });
+  const head = (t) => h('small', { class: 'ivp-head', text: t });
+  function paint() {
+    const q = search.value.trim().toLowerCase(), hit = (n) => !q || String(n || '').toLowerCase().includes(q);
+    const fr = accepted().filter(f => hit(otherName(f))), sv = S.servers.filter(x => hit(x.name));
+    const byName = (a, b) => a.n.localeCompare(b.n);
+    const items = [...fr.map(f => ({ kind: 'dm', f, n: otherName(f), at: Math.max(when(f), usedAt('dm', f.id)) })),
+      ...sv.map(x => ({ kind: 'server', sv: x, n: x.name, at: usedAt('server', x.id), last: hist.find(y => y.type === 'server' && y.id === x.id) }))];
+    const row = (it) => it.kind === 'dm' ? friendRow(it.f) : serverRow(it.sv, it.last);
+    const nodes = [];
+    if (q) { const found = items.sort((a, b) => b.at - a.at || byName(a, b)); if (found.length) nodes.push(head('Gevonden'), ...found.map(row)); }
+    else {
+      const recent = items.filter(it => it.at).sort((a, b) => b.at - a.at).slice(0, 5), inR = new Set(recent);
+      const friends = items.filter(it => it.kind === 'dm' && !inR.has(it)).sort(byName), servers = items.filter(it => it.kind === 'server' && !inR.has(it)).sort(byName);
+      if (recent.length) nodes.push(head('Recent'), ...recent.map(row));
+      if (friends.length) nodes.push(head('Vrienden'), ...friends.map(row));
+      if (servers.length) nodes.push(head('Servers'), ...servers.map(row));
+    }
+    if (!nodes.length) nodes.push(h('p', { class: 'hint', text: q ? `Niets gevonden met "${search.value.trim()}".` : 'Je hebt nog geen chats om naar door te sturen.' }));
+    list.replaceChildren(...nodes.flat());
+  }
+  paint();
+  // van servers die je eerder koos alvast de kanalen ophalen, zodat "Laatst in #kanaal" erbij kan staan
+  for (const x of hist) { const sv = x.type === 'server' && x.cid ? serverInfo(x.id) : null; if (sv) loadChans(sv).then(() => { if (list.isConnected) paint(); }); }
   openDialog(
     h('h3', { text: fileFwd ? 'Bestand doorsturen' : 'Bericht doorsturen' }),
     fileFwd ? fileCardBase(m.file) : extra ? h('img', { class: 'lb-prev', src: thumbUrl(extra.image.url), alt: 'Foto' }) : h('p', { class: 'sub', text: snippet(text, 120) }),
     extra && !isMediaText(text) && text !== FILE_TEXT ? h('p', { class: 'sub', text: snippet(text, 120) }) : null,
-    h('div', { class: 'fwd-list' }, rows.length ? rows : h('p', { class: 'hint', text: 'Je hebt nog geen chats om naar door te sturen.' })),
+    accepted().length + S.servers.length ? search : null,
+    list,
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' })));
+  if (!IS_MOBILE && search.isConnected) search.focus();
 }
 
 async function deleteMessage(id) {
@@ -3539,7 +3597,6 @@ const aclHit = (s, list) => Array.isArray(list) && list.some(t => t === 'everyon
 const canView = (s, ch) => hasPerm(s, 'admin') || !ch.acl?.view || aclHit(s, ch.acl.view);
 const canSend = (s, ch) => hasPerm(s, 'admin') || (!srvTimeoutUntil(s) && canView(s, ch) && (!ch.acl?.send || aclHit(s, ch.acl.send)));
 const canMod = (s, ch) => hasPerm(s, 'manageMessages') || aclHit(s, ch.acl?.manage);
-const sendableChannel = (s) => { const l = chanList(s).filter(c => canSend(s, c)); return (l.find(c => c.id === GENERAL) || l[0])?.id || null; };
 function canModerateHere() { const c = S.chat; if (c?.type !== 'server') return false; const s = serverInfo(c.id), ch = chanById(s, c.cid); return !!s && !!ch && canMod(s, ch); }
 
 function syncChannels() {
