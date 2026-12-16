@@ -938,6 +938,8 @@ function chatOpenNow() {
 }
 function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && !sparksVisible()) t = 'dms'; if (t === 'map' && !mapVisible()) t = 'dms';
   if (t === S.tab && chatOpenNow()) { renderTabs(); renderSidebar(); return; }
+  // pb258: staat de kaart al open, dan nog een keer op Kaart klikken = niets doen (niet opnieuw laden, inzoomen en plek blijven staan)
+  if (t === 'map' && S.tab === 'map' && document.querySelector('#main > .mappg') && $('#app').dataset.view === 'main') { renderTabs(); return; }
   S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
 function renderTabs() {
