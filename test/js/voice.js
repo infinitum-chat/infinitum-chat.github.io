@@ -1190,8 +1190,12 @@ export function createVoice(X) {
     return pip.canWin() ? [mk('pip', VIC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip(), 'Los venster')] : [];
   }
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
+  let hadCall = false;
   function paintCard() {
-    const old = card, c = state.cur; if (!c) { closePip(); exitAnyFs(); old?.remove(); card = null; dockSet('voice', null); return; }
+    // pb259: volledig scherm alleen sluiten als je net uit een gesprek gaat. Dit wordt ook elke 20 s (en bij elke verandering in een spraakkanaal) aangeroepen
+    // zonder gesprek; dan sloot het ook de songtekst (of iets anders) op volledig scherm.
+    const old = card, c = state.cur; if (!c) { closePip(); if (hadCall) { hadCall = false; const f = fsElement(); if (f && !f.closest('.mp-lyr')) exitAnyFs(); } old?.remove(); card = null; dockSet('voice', null); return; }
+    hadCall = true;
     // v2.0.2 pb143/pb144: geen schuifkaartje meer, maar altijd een klein balkje onderin de zijbalk met dempen en verlaten (zie dock.js).
     // Dempen, geluid uit, scherm delen enz. staan op de kanaalpagina (of in het losse venster).
     old?.remove(); card = null;
