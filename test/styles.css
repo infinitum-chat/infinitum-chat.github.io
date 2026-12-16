@@ -2843,7 +2843,7 @@ html[data-bgstill="1"][data-bg="melkweg"] body, html[data-bgstill="1"][data-bg="
 html[data-bgstill="1"][data-bg="aarde"] body, html[data-bgstill="1"][data-bg="aarde"] body::after { background-image: url(assets/bg-aarde-static.svg); }
 html[data-bgstill="1"][data-bg="mars"] body, html[data-bgstill="1"][data-bg="mars"] body::after { background-image: url(assets/bg-mars-static.svg); }
 html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maan"] body::after { background-image: url(assets/bg-maan-static.svg); }
-.tog.bg-still { margin-top: 12px; }
+.tog.bg-still { margin-top: 12px; } .tog.perf-sync { margin-top: 12px; }   /* v2.2.136: prestatiekeuze op al je apparaten */
 
 .app-card .app-vid { margin-top: 10px; }
 
