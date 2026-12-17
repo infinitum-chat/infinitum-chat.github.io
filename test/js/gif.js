@@ -8,6 +8,8 @@ export const GIF_TEXT = '🎞️ GIF';
 const RE = /^https:\/\/(?:media[0-4]?|i)\.giphy\.com\/media\/([A-Za-z0-9]{5,40})\/(?:giphy|200|200w|giphy-downsized)\.(?:gif|webp)$/;
 export const isGifUrl = (u) => typeof u === 'string' && RE.test(u);
 export const gifUrl = (id, size = '200') => `https://media.giphy.com/media/${id}/${size}.webp`;
+/** pb274: het GIPHY-id uit het adres van een verstuurde GIF ('' als het geen GIF is) */
+export const gifIdOf = (u) => { const m = typeof u === 'string' ? u.match(RE) : null; return m ? m[1] : ''; };
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>';
 
@@ -25,9 +27,29 @@ export function createGifs(D) {
     FAV.unsub = onSnapshot(query(collection(db, 'gifFavs'), where('uid', '==', me()), orderBy('at', 'desc'), limit(200)), snap => {
       FAV.list = snap.docs.map(d => { const x = d.data() || {}; return { id: String(x.gid || ''), w: +x.w || 0, h: +x.h || 0, t: String(x.title || '') }; }).filter(g => RE.test(gifUrl(g.id)));
       FAV.ids = new Set(FAV.list.map(g => g.id));
-      for (const p of panes) p.favChanged();
+      changed();
     }, () => {});
   }
+  // pb274: de sterretjes in het paneel en bij de GIF's in de chat bijwerken
+  function changed() {
+    for (const p of panes) p.favChanged();
+    for (const b of document.querySelectorAll('.gif-fav-btn')) paintMsgStar(b);
+  }
+  function paintMsgStar(b) {
+    const on = FAV.ids.has(b.dataset.gid), t = on ? "Uit je favoriete GIF's halen" : "Aan je favoriete GIF's toevoegen";
+    b.classList.toggle('on', on); b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on));
+  }
+  /** pb274: sterretje bij een verstuurde GIF in de chat (net als emoji reageren en reageren bij het bericht) */
+  function msgStar(img) {
+    const id = gifIdOf(img && img.url); if (!id || !me()) return null;
+    watchFavs();
+    const b = h('button', { class: 'icon-btn gif-fav-btn', type: 'button', html: STAR });
+    b.dataset.gid = id; paintMsgStar(b);
+    b.addEventListener('click', (e) => { e.stopPropagation(); toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '' }); });
+    return b;
+  }
+  const isFav = (u) => { const id = gifIdOf(u); return !!id && FAV.ids.has(id); };
+  function toggleFromUrl(img) { const id = gifIdOf(img && img.url); if (id) toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '' }); }
   function stop() { FAV.unsub?.(); FAV.unsub = null; FAV.uid = ''; FAV.list = []; FAV.ids.clear(); }
   async function toggleFav(g) {
     if (FAV.busy.has(g.id)) return;
@@ -35,11 +57,11 @@ export function createGifs(D) {
     FAV.busy.add(g.id);
     // meteen tonen; de live lijst zet het daarna goed
     if (on) { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); } else { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; }
-    for (const p of panes) p.favChanged();
+    changed();
     try { await pbCall('/api/gif-fav', on ? { action: 'remove', id: g.id } : { action: 'add', id: g.id, w: g.w, h: g.h, title: g.t || '' }); if (!on) toast('Toegevoegd aan je favoriete GIF\'s.'); }
     catch (e) {
       if (on) { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; } else { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); }
-      for (const p of panes) p.favChanged();
+      changed();
       toast(e?.message || 'Dat lukte niet.');
     }
     FAV.busy.delete(g.id);
@@ -152,5 +174,5 @@ export function createGifs(D) {
     return api;
   }
 
-  return { panel, stop, watchFavs, GIF_TEXT, isGifUrl, gifUrl };
+  return { panel, stop, watchFavs, msgStar, isFav, toggleFromUrl, GIF_TEXT, isGifUrl, gifUrl };
 }

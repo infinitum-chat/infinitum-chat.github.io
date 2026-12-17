@@ -27,7 +27,7 @@ import { createPolls } from './polls.js?v=1.2.18';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.17';
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.18';
 import { createEmbeds } from './embed.js?v=2.4.4';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-instellingen
@@ -1922,6 +1922,7 @@ function renderMessages(msgs) {
           h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
             onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
+          m.image && isGifUrl(m.image.url) && BACKEND === 'pocketbase' ? GIFS.msgStar(m.image) : null,   // pb274: GIF als favoriet bewaren
           reactionsEl(m)),
         msgEmbeds(m),
         mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
@@ -3179,6 +3180,7 @@ document.addEventListener('click', closeCtx);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
 window.addEventListener('resize', closeCtx);
 document.addEventListener('scroll', closeCtx, true);
+const GIF_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>';   // pb274
 function showMsgMenu(el, x, y) {
   const m = S.chat?.byId?.[el.dataset.mid];
   if (!m) return false;
@@ -3207,6 +3209,8 @@ function showMsgMenu(el, x, y) {
     items.find(i => i.label === 'Doorsturen').label = 'Foto doorsturen';
     if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
   }
+  if (m.image && isGifUrl(m.image.url) && BACKEND === 'pocketbase') { GIFS.watchFavs(); const fav = GIFS.isFav(m.image.url);   // pb274
+    items.splice(2, 0, { icon: GIF_STAR, label: fav ? "Uit favoriete GIF's halen" : "Aan favoriete GIF's toevoegen", run: () => GIFS.toggleFromUrl(m.image) }); }
   if (m.uid === S.me.uid && !m.invite && !m.image && !m.file) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
   // v2.1.1 pb175: linkvoorbeelden weghalen (of terugzetten), voor iedereen. Afzender; in een server ook wie berichten mag beheren en moderators
   if (BACKEND === 'pocketbase' && (m.uid === S.me.uid || (S.chat.type === 'server' && (canModerateHere() || isMod())))) {
