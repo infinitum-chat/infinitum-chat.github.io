@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.1';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
-import { createLastfm } from './lastfm.js?v=2.4.33';
+import { createLastfm } from './lastfm.js?v=2.4.34';
 import { createMusicProfile } from './musicprofile.js?v=1.0.35';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
@@ -1985,6 +1985,7 @@ const callClock = (t0) => {
 };
 // pb264: een kaartje in het midden van de DM: "anna gaf je ✦ 50 Sparks" (met het bericht erbij)
 function giftRow(m, d) {
+  if (m.gift && m.gift.plan) return planGiftRow(m, d);   // pb273: Infinitum+ of Prime cadeau
   const g = m.gift || {}, n = Math.max(0, Math.floor(Number(g.n) || 0)), mine = m.uid === S.me.uid;
   const who = PROF[m.uid]?.username || m.name || 'Iemand', to = PROF[g.to]?.username || 'je vriend';
   const amt = h('b', { class: 'gf-n', text: '✦ ' + nlNum(n) + (n === 1 ? ' Spark' : ' Sparks') });
@@ -1992,6 +1993,36 @@ function giftRow(m, d) {
     h('span', { class: 'gf-ic', html: I.diamond }),
     h('span', { class: 'gf-tx' }, h('span', {}, mine ? 'Jij gaf ' + to + ' ' : who + ' gaf je '), amt,
       g.note ? h('q', { class: 'gf-note', text: String(g.note) }) : null),
+    h('time', { text: tf.format(d) }));
+}
+// pb273: een abonnement als cadeau (zoals Nitro): de ontvanger claimt het binnen 7 dagen, anders gaan de Sparks terug naar de gever
+const PG_NAME = { plus: 'Infinitum+', prime: 'Infinitum Prime' };
+const PG_DONE = new Set();   // net geclaimd (het kaartje van de server komt iets later)
+function planGiftRow(m, d) {
+  const g = m.gift || {}, p = g.plan || {}, mine = m.uid === S.me.uid, tier = p.tier === 'prime' ? 'prime' : 'plus';
+  const who = PROF[m.uid]?.username || m.name || 'Iemand', to = PROF[g.to]?.username || 'je vriend';
+  const exp = Number(g.exp) || 0, left = exp - Date.now();
+  const st = PG_DONE.has(p.id) ? 'claimed' : g.st === 'claimed' ? 'claimed' : g.st === 'expired' || (g.st === 'open' && exp && left <= 0) ? 'expired' : 'open';
+  const days = Math.max(1, Math.ceil(left / 864e5));
+  const what = h('span', { class: 'pg-what' }, h('b', { class: 'pg-tier', text: PG_NAME[tier] }), h('span', { class: 'pg-per', text: ' · ' + (PLN_P[p.period] || ((Number(p.days) || 0) + ' dagen')) }));
+  let foot;
+  if (st === 'claimed') foot = h('span', { class: 'pg-st ok', text: mine ? to + ' heeft het geclaimd ✓' : 'Geclaimd ✓' });
+  else if (st === 'expired') foot = h('span', { class: 'pg-st', text: mine ? 'Niet geclaimd: je Sparks zijn terug' : 'Verlopen' });
+  else if (mine) foot = h('span', { class: 'pg-st', text: 'Wacht tot ' + to + ' het claimt (nog ' + days + (days === 1 ? ' dag' : ' dagen') + ')' });
+  else {
+    const b = h('button', { class: 'glow sm pg-claim', type: 'button', text: 'Claimen' });
+    b.addEventListener('click', async () => {
+      b.disabled = true; b.textContent = 'Bezig…';
+      try { const r = await pbCall('/api/plan-gift', { action: 'claim', id: String(p.id || '') }); PG_DONE.add(p.id); toast('Je hebt nu ' + (r?.msg || PG_NAME[tier] + '.')); const row = b.closest('.pgift'); if (row) row.replaceWith(planGiftRow(m, d)); }
+      catch (e) { b.disabled = false; b.textContent = 'Claimen'; toast(e?.status === 404 ? 'Claimen kan nog niet: de server moet eerst bijgewerkt worden (pb273).' : e?.message || 'Claimen lukte niet.'); }
+    });
+    foot = h('span', { class: 'pg-act' }, b, h('small', { class: 'pg-left', text: 'Nog ' + days + (days === 1 ? ' dag' : ' dagen') + ' om te claimen' }));
+  }
+  return h('div', { class: 'gift-row pgift pg-' + tier + ' pg-s-' + st + (mine ? '' : ' gf-me'), 'data-mid': m.id },
+    h('span', { class: 'pg-ic', html: I.gift }),
+    h('div', { class: 'pg-body' },
+      h('span', { class: 'pg-head', text: mine ? 'Jij gaf ' + to + ' een cadeau' : who + ' geeft je een cadeau' }),
+      what, g.note ? h('q', { class: 'gf-note', text: String(g.note) }) : null, foot),
     h('time', { text: tf.format(d) }));
 }
 function callRow(m, d) {
@@ -2310,8 +2341,17 @@ function openPlShare(o) {
    De server (POST /api/sparks-gift) haalt ze van jou af, zet ze bij je vriend, stuurt een melding en zet een kaartje in jullie DM. */
 const GIFT_MAX = 1000000;
 const giftOk = (uid) => BACKEND === 'pocketbase' && sparksVisible() && !!uid && uid !== S.me?.uid && !isBlocked(uid);
-function openSparksGift(f) {
+function openSparksGift(f, start) {
   const name = otherName(f);
+  const pane = planGiftPane(f, name);   // pb273: Infinitum+ of Prime als cadeau
+  const sparksBox = h('div', { class: 'spg-pane' });
+  const segB = (id, text) => h('button', { class: 'mod-seg-b', type: 'button', 'data-k': id, role: 'tab', text, onclick: () => show(id) });
+  const seg = h('div', { class: 'mod-seg spg-seg', role: 'tablist' }, segB('sparks', '✦ Sparks'), segB('plan', 'Infinitum+ of Prime'));
+  function show(id) {
+    for (const b of seg.children) { const on = b.dataset.k === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+    sparksBox.hidden = id !== 'sparks'; pane.el.hidden = id !== 'plan';
+    if (id === 'plan') pane.load(); else if (!IS_MOBILE) inp.focus();
+  }
   let bal = null, busy = false;
   const balEl = h('p', { class: 'spg-bal', text: 'Je saldo laden…' });
   const inp = h('input', { class: 'inp spg-n', type: 'number', min: '1', max: String(GIFT_MAX), step: '1', inputmode: 'numeric', placeholder: 'Hoeveel Sparks?', 'aria-label': 'Aantal Sparks', oninput: () => check() });
@@ -2338,17 +2378,60 @@ function openSparksGift(f) {
     } catch (e) { busy = false; err.hidden = false; err.textContent = e?.message || 'Dat lukte niet.'; check(); }
   });
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); });
-  openDialog(h('h3', { text: 'Sparks geven aan ' + name }),
-    h('p', { class: 'sub', text: 'Je vriend krijgt ze meteen, met een melding en een kaartje in jullie chat. Je kunt alles geven wat je hebt; terugdraaien kan niet.' }),
+  sparksBox.append(h('p', { class: 'sub', text: 'Je vriend krijgt ze meteen, met een melding en een kaartje in jullie chat. Je kunt alles geven wat je hebt; terugdraaien kan niet.' }),
     balEl, inp, quick, note, err,
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), go));
+  openDialog(h('h3', { text: 'Cadeau voor ' + name }), seg, sparksBox, pane.el);
   paintQuick();
-  if (!IS_MOBILE) inp.focus();
+  show(start === 'plan' ? 'plan' : 'sparks');
   pbCall('/api/sparks-gift', { action: 'balance' }).then((r) => {
     bal = Math.max(0, Math.floor(Number(r?.balance) || 0));
     balEl.textContent = bal ? 'Je hebt ✦ ' + nlNum(bal) + (bal === 1 ? ' Spark.' : ' Sparks.') : 'Je hebt nu geen Sparks om te geven.';
     paintQuick(); check();
   }).catch((e) => { balEl.textContent = e?.status === 404 ? 'Sparks geven kan nog niet: de server moet eerst bijgewerkt worden (pb264).' : 'Je saldo kon niet geladen worden.'; });
+}
+// pb273: het deel van de cadeau-dialoog voor Infinitum+ of Prime (prijzen = zelf kopen, zie POST /api/plan-gift)
+function planGiftPane(f, name) {
+  let info = null, loading = false, busy = false, tier = 'plus', period = '', fail = '';
+  const intro = h('p', { class: 'sub', text: name + ' krijgt een cadeaukaartje in jullie chat en claimt het daar. Claimt ' + name + ' het niet binnen 7 dagen, dan krijg je je Sparks terug. Heeft ' + name + ' het al, dan komt de tijd erbij.' });
+  const balEl = h('p', { class: 'spg-bal', text: 'Prijzen laden…' });
+  const tiers = h('div', { class: 'spg-quick pg-tiers' }), pers = h('div', { class: 'spg-quick pg-pers' });
+  const note = h('input', { class: 'inp spg-note', type: 'text', maxlength: '100', placeholder: 'Bericht erbij (mag leeg)', 'aria-label': 'Bericht erbij', autocomplete: 'off' });
+  const err = h('p', { class: 'map-err spg-err', hidden: true });
+  const go = h('button', { class: 'btn-ok spg-go', type: 'button', text: 'Geven', disabled: true });
+  const el = h('div', { class: 'spg-pane pg-pane', hidden: true }, intro, balEl, tiers, pers, note, err,
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), go));
+  const priceOf = () => info?.prices?.[tier]?.[period] || null;
+  function paint() {
+    if (!info) return;
+    const ps = (info.periods || []).filter(p => info.prices?.[tier]?.[p]);
+    if (!ps.includes(period)) period = ps.includes('m1') ? 'm1' : ps[0] || '';
+    tiers.replaceChildren(...['plus', 'prime'].map(t => h('button', { class: 'chip-b pg-t-' + t + (t === tier ? ' on' : ''), type: 'button', 'aria-pressed': String(t === tier), text: PG_NAME[t], onclick: () => { tier = t; fail = ''; paint(); } })));
+    pers.replaceChildren(...ps.map(p => { const pr = info.prices[tier][p];
+      return h('button', { class: 'chip-b pg-p' + (p === period ? ' on' : ''), type: 'button', 'aria-pressed': String(p === period), onclick: () => { period = p; fail = ''; paint(); } },
+        h('span', { text: PLN_P[p] || p }), h('small', { class: 'pg-price', text: ' ✦ ' + nlNum(pr.pay) + (pr.sale ? ' (−' + pr.sale + '%)' : '') })); }));
+    const pr = priceOf(), bal = Math.max(0, Number(info.balance) || 0);
+    balEl.textContent = 'Je hebt ✦ ' + nlNum(bal) + (bal === 1 ? ' Spark.' : ' Sparks.');
+    const bad = !info.on ? 'Abonnementen met Sparks staan nu uit.' : pr && pr.pay > bal ? 'Je hebt niet genoeg Sparks (✦ ' + nlNum(pr.pay) + ' nodig).' : '';
+    const show = fail || bad; err.hidden = busy || !show; err.textContent = show;
+    go.disabled = busy || !!bad || !pr;
+    go.textContent = busy ? 'Bezig…' : pr ? 'Geef ' + PG_NAME[tier] + ' · ' + (PLN_P[period] || period) + ' (✦ ' + nlNum(pr.pay) + ')' : 'Geven';
+  }
+  async function load() {
+    if (info || loading) return; loading = true;
+    try { info = await pbCall('/api/plan-gift', { action: 'info' }); paint(); }
+    catch (e) { balEl.textContent = e?.status === 404 ? 'Een abonnement geven kan nog niet: de server moet eerst bijgewerkt worden (pb273).' : e?.message || 'De prijzen konden niet geladen worden.'; }
+    loading = false;
+  }
+  go.addEventListener('click', async () => {
+    const pr = priceOf(); if (!pr || busy) return;
+    busy = true; fail = ''; paint();
+    try {
+      await pbCall('/api/plan-gift', { action: 'give', chat: f.id, tier, period, pay: pr.pay, note: note.value.trim() });
+      closeDialog(); toast('Je gaf ' + name + ' ' + PG_NAME[tier] + ' (' + (PLN_P[period] || period) + '). ' + name + ' kan het nu claimen in jullie chat.');
+    } catch (e) { busy = false; fail = e?.message || 'Dat lukte niet.'; info = null; await load(); paint(); }   // opnieuw laden: het saldo of de prijs kan veranderd zijn
+  });
+  return { el, load };
 }
 const ivAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)), d = Math.floor(m / 1440);
   return m < 1 ? 'zojuist' : m < 60 ? m + ' min geleden' : m < 1440 ? Math.floor(m / 60) + ' uur geleden' : d === 1 ? 'gisteren' : d < 7 ? d + ' dagen geleden' : 'op ' + new Date(ts).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }); };
@@ -5035,7 +5118,7 @@ function attachBtn(type, id, ta) {
   items.push({ icon: SCHED.ICON, label: 'Bericht inplannen', run: plan });
   if (type === 'dm') {   // pb264: Sparks geven aan je vriend in deze DM (pas bij het openen van het menu bekeken: Sparks kunnen later aan gaan)
     const fr = () => accepted().find(x => x.id === id);
-    items.push({ icon: I.diamond, label: 'Sparks geven', when: () => !!fr() && giftOk(otherId(fr())), run: () => { const x = fr(); if (x) openSparksGift(x); } });
+    items.push({ icon: I.gift, label: 'Cadeau geven', when: () => !!fr() && giftOk(otherId(fr())), run: () => { const x = fr(); if (x) openSparksGift(x); } });
   }
   const b = h('button', { class: 'icon-btn attach add-btn', type: 'button', title: 'Toevoegen', 'aria-label': type === 'server' ? 'Foto, bestand, poll of ingepland bericht toevoegen' : 'Foto, bestand of ingepland bericht toevoegen', 'aria-haspopup': 'menu', html: I.plus,
     onclick: (e) => {
@@ -7433,7 +7516,7 @@ function pfNodes(uid, d, o = {}) {
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
       f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
-      f && !mine && giftOk(uid) ? h('button', { class: 'ghost pf-gift', type: 'button', html: I.diamond + '<span>Sparks geven</span>', onclick: () => openSparksGift(f) }) : null,   // pb264
+      f && !mine && giftOk(uid) ? h('button', { class: 'ghost pf-gift', type: 'button', html: I.gift + '<span>Cadeau geven</span>', onclick: () => openSparksGift(f) }) : null,   // pb264 (pb273: ook Infinitum+ of Prime)
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
@@ -8215,7 +8298,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -8824,7 +8907,7 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
       onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken

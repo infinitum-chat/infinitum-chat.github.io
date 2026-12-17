@@ -485,7 +485,7 @@ export function createLastfm(X) {
   const amOn = () => !!(mpOn() && X.pbCall && X.pbBase && X.pbBase());
   const AM = { loaded: false, off: false, on: false, madeAt: 0, usedAt: 0 };
   const amCall = (body) => (X.pbCall ? X.pbCall('/api/music-phone', body) : Promise.reject(new Error('Geen server.')));
-  const AM_TPL = 'https://www.icloud.com/shortcuts/f314262415f444edbbba015f418ee121';   // voorbeeldopdracht: alleen je eigen link invullen
+  const AM_TPL = 'https://www.icloud.com/shortcuts/02cca4fe75ce4f91b8f15a4d650e5d64';   // voorbeeldopdracht: alleen je eigen link invullen
   const amLink = (key) => X.pbBase().replace(/\/+$/, '') + '/api/np?k=' + key;
   const agoTxt = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? 'zojuist' : s < 3600 ? Math.round(s / 60) + ' min geleden' : s < 86400 ? Math.round(s / 3600) + ' uur geleden' : Math.round(s / 86400) + ' dagen geleden'; };
   async function amStatus() {
