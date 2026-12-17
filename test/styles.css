@@ -3831,6 +3831,40 @@ html.pop-doc.has-pfs body { padding: 0; }
 .pt-pat-strepen::before { background: repeating-linear-gradient(135deg, var(--pc) 0 2px, transparent 2px 14px); opacity: .4; }
 .pt-pat-ruit::before { background: linear-gradient(var(--pc) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, var(--pc) 1px, transparent 1px) 0 0 / 22px 22px; opacity: .45; }
 .pt-pat-sterren::before { background: radial-gradient(circle, var(--pc) 0 1.2px, transparent 1.8px) 0 0 / 38px 38px, radial-gradient(circle, var(--pc) 0 .9px, transparent 1.4px) 19px 13px / 54px 54px, radial-gradient(circle, color-mix(in srgb, var(--pt-accent) 60%, transparent) 0 1.6px, transparent 2.4px) 7px 29px / 90px 90px; opacity: .8; }
+/* pb270: bewegende patronen. noorderlicht: zachte lichtvlekken (accent en --pt-pc2) die heen en weer schuiven; sneeuw: vlokjes in drie lagen die
+   met hun eigen snelheid vallen (elke laag schuift precies een aantal tegels: naadloos); twinkel: twee groepen sterren die om de beurt oplichten (--pt-tw). */
+@property --pt-tw { syntax: "<percentage>"; inherits: false; initial-value: 60%; }
+.pt-pat-noorderlicht::before {
+  opacity: 1; --pa: var(--pt-accent); --pb: var(--pt-pc2, var(--pt-accent));
+  background-image: radial-gradient(ellipse 55% 13% at 22% 36%, color-mix(in srgb, var(--pa) 60%, transparent), transparent 70%),
+    radial-gradient(ellipse 42% 11% at 58% 46%, color-mix(in srgb, var(--pb) 58%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 12% at 86% 30%, color-mix(in srgb, var(--pa) 45%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 10% at 40% 62%, color-mix(in srgb, var(--pb) 38%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 9% at 75% 78%, color-mix(in srgb, var(--pa) 26%, transparent), transparent 70%);
+  background-size: 200% 100%; animation: ptAurora 16s ease-in-out infinite alternate;
+}
+@keyframes ptAurora { 0% { background-position: 0 0; } 50% { background-position: 50% 3%; } 100% { background-position: 100% 0; } }
+.pt-pat-sneeuw::before {
+  opacity: .9; --fl: color-mix(in srgb, var(--pt-pc2, #ffffff) 85%, transparent); --fl2: color-mix(in srgb, var(--pt-pc2, #ffffff) 45%, transparent);
+  background-image: radial-gradient(circle at 20% 30%, var(--fl) 0 1.8px, transparent 2.4px), radial-gradient(circle at 70% 70%, var(--fl) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 45% 85%, var(--fl2) 0 1.2px, transparent 1.8px), radial-gradient(circle at 85% 20%, var(--fl) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 50% 50%, var(--fl2) 0 2.6px, transparent 3.4px);
+  background-size: 70px 64px, 70px 64px, 47px 43px, 47px 43px, 113px 97px; background-position: 0 0, 0 0, 0 0, 0 0, 30px 10px;
+  animation: ptSneeuw 14s linear infinite;
+}
+@keyframes ptSneeuw { to { background-position: 0 128px, 0 128px, 47px 129px, 47px 129px, 30px 107px; } }
+.pt-pat-twinkel::before {
+  opacity: .95;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--pt-accent) var(--pt-tw), transparent) 0 1.4px, transparent 2px),
+    radial-gradient(circle, color-mix(in srgb, var(--pt-accent) calc(110% - var(--pt-tw)), transparent) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle, color-mix(in srgb, var(--pt-pc2, var(--pt-accent)) calc(var(--pt-tw) * .9), transparent) 0 1.9px, transparent 2.8px),
+    radial-gradient(circle, color-mix(in srgb, var(--pt-pc2, var(--pt-accent)) calc(100% - var(--pt-tw) * .9), transparent) 0 1.5px, transparent 2.2px);
+  background-size: 38px 38px, 54px 54px, 90px 90px, 70px 70px; background-position: 0 0, 19px 13px, 7px 29px, 41px 51px;
+  animation: ptTwinkel 3.2s ease-in-out infinite;
+}
+@keyframes ptTwinkel { 0%, 100% { --pt-tw: 100%; } 50% { --pt-tw: 10%; } }
+html[data-perf="1"] .pt::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pt::before { animation: none; } }
 .pt-pat-golven::before { background: radial-gradient(circle at 50% 100%, transparent 9px, var(--pc) 10px 11.5px, transparent 12.5px) 0 0 / 30px 15px; opacity: .45; }
 .pt h4 { color: var(--pt-accent); }
 .pt .pf-state, .pt .pf-dev, .pt .hint { color: var(--muted); }
@@ -3915,6 +3949,12 @@ select.inp { color: var(--text); }
 }
 .avatar.big.av-bd-vuurwerk::before { inset: calc(-26% - 4px); padding: calc(26% + 4px); }   /* (de grote profielavatar heeft een rand van 4px) */
 .avatar.av-bd-vuurwerk::after { animation: bdFlits var(--bdt, 3s) ease-out infinite; }
+/* pb270: kaars: de gloed en de ring flakkeren onregelmatig, als een vlam */
+.avatar.av-bd-kaars::before { animation: bdKaars var(--bdt, 3s) linear infinite; }
+.avatar.av-bd-kaars::after { animation: bdKaarsRing var(--bdt, 3s) linear infinite; }
+@keyframes bdKaars { 0%, 100% { opacity: 1; transform: scale(1); } 9% { opacity: .65; } 17% { opacity: .95; transform: scale(1.04); } 28% { opacity: .55; transform: scale(.98); }
+  41% { opacity: .9; } 52% { opacity: .7; transform: scale(1.02); } 63% { opacity: 1; transform: scale(1.05); } 74% { opacity: .6; } 86% { opacity: .85; transform: scale(.99); } }
+@keyframes bdKaarsRing { 0%, 100% { filter: brightness(1.15); } 9% { filter: brightness(.85); } 17% { filter: brightness(1.25); } 28% { filter: brightness(.8); } 52% { filter: brightness(1); } 63% { filter: brightness(1.3); } 74% { filter: brightness(.85); } }
 @keyframes bdBoom { 0% { opacity: 0; background-size: 55% 55%; } 6% { opacity: 1; } 45% { opacity: .9; background-size: 100% 100%; } 70%, 100% { opacity: 0; background-size: 114% 114%; } }
 @keyframes bdFlits { 0%, 100% { filter: brightness(1.6) saturate(1.3); } 35% { filter: none; } }
 @keyframes bdPuls { 50% { opacity: .45; } }
@@ -4000,6 +4040,15 @@ html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.
     radial-gradient(circle at 50% 50%, var(--sa-fl2) 0 2.2px, transparent 3px), linear-gradient(180deg, var(--sa1), var(--sa2));
   background-size: 44px 38px, 44px 38px, 29px 26px, 29px 26px, 71px 57px, 100% 100%; background-position: 0 0, 0 0, 0 0, 0 0, 20px 10px, 0 0;
 }
+/* pb270: noorderlicht: drie lichtvlekken (kleur, kleur2) die heen en weer schuiven */
+.sa-noorderlicht::after {
+  background-image: radial-gradient(ellipse 30% 75% at 15% 40%, var(--sa1), transparent 70%), radial-gradient(ellipse 28% 70% at 30% 60%, var(--sa2), transparent 70%),
+    radial-gradient(ellipse 32% 80% at 80% 35%, var(--sa1), transparent 70%);
+  background-size: 200% 100%; background-position: 0 0;
+}
+@keyframes sa-noorderlicht { 50% { background-position: 100% 0; } }
+.sa-noorderlicht.sa-in::after { animation: sa-noorderlicht var(--sat) ease-in-out var(--sa-d, 0s) 1; }
+.sa-noorderlicht:is(:hover, :focus-visible)::after { animation: sa-noorderlicht var(--sat) ease-in-out infinite; }
 @keyframes sa-sneeuw { to { background-position: 0 38px, 0 38px, 29px 52px, 29px 52px, 20px 67px, 0 0; } }
 .sa-sneeuw.sa-in::after { animation: sa-sneeuw var(--sat) linear var(--sa-d, 0s) 1; }
 .sa-sneeuw:is(:hover, :focus-visible)::after { animation: sa-sneeuw var(--sat) linear infinite; }
