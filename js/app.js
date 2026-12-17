@@ -22,7 +22,7 @@ import { createCalls } from './call.js?v=2.4.2';
 import { createVoice, VIC } from './voice.js?v=2.4.3';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
-import { createForum } from './forum.js?v=1.3.3';
+import { createForum } from './forum.js?v=1.3.4';
 import { createPolls } from './polls.js?v=1.2.18';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.17';
@@ -1910,7 +1910,7 @@ function renderMessages(msgs) {
     const eo = !m.invite && !m.image ? emojiOnlyCount(m.text) : 0;
     const media = (m.invite ? ' is-invite has-media' : m.image ? ' has-media' : '') + (eo ? (eo <= 3 ? ' emoji-only' : ' emoji-only emoji-many') : '');
     const bub = h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: I.fwd + 'Doorgestuurd' }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null);
-    if (!media) { bub.dataset.bub = m.uid; paintBubble(bub); }   // Sparks stap 13: de chatwolk-achtergrond van de afzender (niet bij foto's, uitnodigingen en losse emoji)
+    if (!m.invite) { bub.dataset.bub = m.uid; paintBubble(bub); }   // Sparks stap 13: de chatwolk-achtergrond van de afzender; pb271: ook bij foto's, GIF's en losse emoji (een uitnodiging heeft geen wolkje)
     list.append(h('div', { class: `msg ${mine ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}${pinged ? ' mention-me mk-' + pinged : ''}${fresh}`, 'data-mid': m.id, 'data-ts': d.getTime() },
       !mine && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, uname, 34, true)),
       h('div', { class: 'msg-body' },
@@ -13517,7 +13517,8 @@ function bdMini(data, big) {
 
 /* ---------- stap 13: chatwolk-achtergrond ----------
    Effect-data: { kleur, kleur2 (verloop, mag weg), hoek (0-360) }
-   Staat (door de server gezet) in users.cosmetics.chat_bubble en geldt voor jouw berichten in DM's en servers (niet voor foto's, uitnodigingen en losse emoji).
+   Staat (door de server gezet) in users.cosmetics.chat_bubble en geldt voor jouw berichten in DM's, servers en forum-reacties, ook met foto's, GIF's of
+   alleen emoji (pb271; niet bij uitnodigingen en in nieuwskanalen: die hebben geen wolkje).
    Iedereen ziet jouw wolkjes zoals jij ze ziet: vol in de kleur, met een tekstkleur die er leesbaar op is (wit of donker).
    Zonder item blijft alles standaard (je eigen wolkjes in het accent, die van anderen doorzichtig). */
 const CB_MEMO = new WeakMap();
@@ -16636,6 +16637,7 @@ const FORUM = createForum({
   report: ({ uid, name, ctx }) => openReportDialog({ type: 'message', uid, name: String(PROF[uid]?.username || name || 'Onbekend').slice(0, 20), ctx }),
   isBlocked: (u) => isBlocked(u), block: (u, n) => isBlocked(u) ? unblockUser(u) : confirmBlock(u, PROF[u]?.username || n),
   clearNotes: (ids) => { for (const id of ids) deleteDoc(doc(db, 'notifications', id)).catch(() => {}); },
+  paintBubble: (el) => paintBubble(el),   // pb271: de chatwolk van de schrijver, ook in het forum
   onChange: () => { renderUnread(); scheduleSidebar(); }
 });
 // v1.2.2 pb97: polls in serverkanalen (js/polls.js)

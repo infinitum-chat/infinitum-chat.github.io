@@ -448,10 +448,10 @@ export function createForum(D) {
         h('div', { class: 'msg-body' },
           !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), op ? h('span', { class: 'fo-op-tag', text: 'maker' }) : null, h('time', { text: D.tf.format(d) })),
           h('div', { class: 'bwrap' },
-            h('div', { class: 'bubble' },
+            ((b) => { b.dataset.bub = m.uid; D.paintBubble?.(b); return b; })(h('div', { class: 'bubble' },   // pb271: de chatwolk van de schrijver
               m.replyTo ? h('button', { class: 'quote', type: 'button', title: 'Naar het originele bericht', onclick: (e) => { e.stopPropagation(); jumpTo(v, m.replyTo.id); } },
                 h('b', { text: String(m.replyTo.name || 'Iemand') }), h('span', { class: 'quote-t', text: String(m.replyTo.text || '') })) : null,
-              ...rich(m.text), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null),
+              ...rich(m.text), m.editedAt ? h('small', { class: 'edited', text: ' (bewerkt)' }) : null)),
             h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
               onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); react(p, m, r.left, r.bottom + 6); } }),
             !own && canPost(v) ? h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(v, p, m) }) : null,
