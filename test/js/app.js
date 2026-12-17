@@ -13439,12 +13439,13 @@ function schMini(data, big) {
 }
 
 /* ---------- stap 12: profielranden ----------
-   Effect-data: { kleur, kleur2 (verloop, mag weg) of kleuren (lijst van 2-6, rondom), dikte (1-6, bij een avatar van 40px), gloed (0-12), animatie (geen|puls|draai), snelheid (2-20 s) }
+   Effect-data: { kleur, kleur2 (verloop, mag weg) of kleuren (lijst van 2-6, rondom), dikte (1-6, bij een avatar van 40px), gloed (0-12), animatie (geen|puls|draai|vuurwerk), snelheid (2-20 s) }
+   pb269: vuurwerk = vonken in de kleuren die rond de avatar uit elkaar spatten (twee knallen per `snelheid`); de ring flitst mee.
    De rand staat (door de server gezet) in users.cosmetics.profile_border en is dus voor iedereen zichtbaar, overal waar jouw avatar staat:
    alle avatars lopen via avatar()/paintAvatar() (en paintBig op het profiel), dus de rand zit op één plek.
    De rand ligt binnen de avatar (::after met een masker): hij wordt nergens afgeknipt en de maat van de avatar verandert niet.
    Prestaties: per gebruiker wordt de data één keer omgerekend (WeakMap); animatie en gloed alleen vanaf 28px, niet in de prestatiemodus en niet bij "minder beweging". */
-const BD_ANIM = ['geen', 'puls', 'draai'];
+const BD_ANIM = ['geen', 'puls', 'draai', 'vuurwerk'];
 const BD_MEMO = new WeakMap();
 function bdClean(d) {
   if (!d || typeof d !== 'object') return null;
@@ -13458,14 +13459,30 @@ function bdClean(d) {
   BD_MEMO.set(d, r);
   return r;
 }
-const BD_CLS = ['av-bd', 'av-bd-glow', 'av-bd-puls', 'av-bd-draai'];
+const BD_CLS = ['av-bd', 'av-bd-glow', 'av-bd-puls', 'av-bd-draai', 'av-bd-vuurwerk'];
+// pb269: de vonken van het vuurwerk: een buitenste ring (met een staartje naar binnen) en een binnenste ring, om en om in de kleuren
+const BD_FW = new Map();
+function bdBurst(cols, size) {
+  const key = cols.join() + '|' + size;
+  if (BD_FW.has(key)) return BD_FW.get(key);
+  const d = Math.max(1.3, size * .03), out = [], f = (n) => n.toFixed(1);
+  const dot = (r, t, c, s) => `radial-gradient(circle at ${f(50 + r * Math.cos(t))}% ${f(50 + r * Math.sin(t))}%, ${c} 0 ${f(s)}px, transparent ${f(s + 1)}px)`;
+  for (let i = 0; i < 12; i++) {
+    const t = i * Math.PI / 6, c = cols[i % cols.length], c2 = cols[(i + 2) % cols.length];
+    out.push(dot(46, t, c, d), dot(40, t, `color-mix(in srgb, ${c} 55%, transparent)`, d * .7), dot(36, t + Math.PI / 12, c2, d * .75));
+  }
+  const v = out.join(', ');
+  if (BD_FW.size > 200) BD_FW.clear();
+  BD_FW.set(key, v);
+  return v;
+}
 const BD_FIX = new WeakMap();   // voorbeeld-avatars (shop): die houden hun eigen rand, ook als refreshAvatars alles opnieuw tekent
 // de rand van gebruiker `uid` op avatar-element `el` (of weghalen); `data` alleen voor voorbeelden in de shop
 function avBorder(el, uid, data) {
   if (!FX_READY) return;
   if (data === undefined && BD_FIX.has(el)) data = BD_FIX.get(el);
   const b = bdClean(data !== undefined ? data : uid ? PROF[uid]?.cosmetics?.profile_border?.data : null);
-  if (!b || b.art) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt']) el.style.removeProperty(k); } }
+  if (!b || b.art) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt', '--bdfw']) el.style.removeProperty(k); } }
   tyEl(el, 'profile_border', b?.el || null);   // pb153
   artSet(el, 'bd', b?.art || null);   // pb125: een getekende rand ligt over de avatar (in plaats van de gekleurde ring)
   if (!b || b.art) return;
@@ -13473,13 +13490,16 @@ function avBorder(el, uid, data) {
   const w = Math.max(1.5, Math.min(size * .14, b.width * size / 40));
   const moving = size >= 28 && b.anim !== 'geen';
   const st = el.style;
-  st.setProperty('--bd', b.anim === 'draai' || b.ring === 'conic' ? `conic-gradient(from var(--a), ${b.cols.join(', ')}, ${b.cols[0]})` : `linear-gradient(135deg, ${b.cols.join(', ')})`);
+  st.setProperty('--bd', b.anim === 'draai' || b.anim === 'vuurwerk' || b.ring === 'conic' ? `conic-gradient(from var(--a), ${b.cols.join(', ')}, ${b.cols[0]})` : `linear-gradient(135deg, ${b.cols.join(', ')})`);
   st.setProperty('--bd1', b.c1); st.setProperty('--bdw', w.toFixed(1) + 'px');
   st.setProperty('--bdg', Math.round(b.glow * Math.min(1.6, size / 40)) + 'px'); st.setProperty('--bdt', b.speed + 's');
   el.classList.add('av-bd');
-  el.classList.toggle('av-bd-glow', b.glow > 0 && size >= 28);
+  const fw = moving && b.anim === 'vuurwerk';
+  if (fw) st.setProperty('--bdfw', bdBurst(b.cols, size)); else st.removeProperty('--bdfw');
+  el.classList.toggle('av-bd-glow', b.glow > 0 && size >= 28 && !fw);   // (bij vuurwerk zijn de vonken de laag van de gloed)
   el.classList.toggle('av-bd-puls', moving && b.anim === 'puls');
   el.classList.toggle('av-bd-draai', moving && b.anim === 'draai');
+  el.classList.toggle('av-bd-vuurwerk', fw);
 }
 // voorbeeld in de shop: jouw avatar met de rand, groot en klein (zoals in de chatlijst)
 function bdMini(data, big) {
@@ -13606,13 +13626,14 @@ function msMini(data, big) {
   return el;
 }
 /* ---------- stap 15: sidebar-animaties ----------
-   Effect-data: { type (gloed|glinster|verloop|golf), kleur, kleur2 (mag weg), snelheid (1-10 s) }
+   Effect-data: { type (gloed|glinster|verloop|golf|sneeuw), kleur, kleur2 (mag weg), snelheid (1-10 s) }
+   pb269: sneeuw = witte bolletjes (kleur) die over een zachte tint (kleur2) naar beneden dwarrelen.
    Staat (door de server gezet) in users.cosmetics.sidebar_anim. Het effect zit op de ACHTERGROND van jouw chat in de chatlijst van anderen,
    en op je eigen kaart linksboven (zodat je zelf ziet wat anderen zien). Het ligt als doorzichtige laag (::after) over de gewone achtergrond,
    dus "geselecteerd" en hover blijven zichtbaar, en naam en laatste bericht blijven leesbaar (anders past de app de tekstkleur aan).
    Licht voor prestaties en batterij: alleen CSS. Een animatie loopt één keer als de chat voor het eerst verschijnt (SA_SEEN) en daarna alleen
    terwijl iemand er met de muis op staat (of hem met het toetsenbord kiest). Bij "minder beweging" en in de prestatiemodus staat het stil. */
-const SA_TYPES = ['gloed', 'glinster', 'verloop', 'golf'];
+const SA_TYPES = ['gloed', 'glinster', 'verloop', 'golf', 'sneeuw'];
 const SA_MEMO = new WeakMap();
 const SA_SEEN = new Map();   // sleutel -> wanneer het effect voor het eerst verscheen
 function saClean(d) {
@@ -13623,7 +13644,7 @@ function saClean(d) {
   SA_MEMO.set(d, r);
   return r;
 }
-const SA_VARS = ['--sa1', '--sa2', '--sa-hi', '--sa-ln', '--sat', '--sa-d', '--text', '--muted'];
+const SA_VARS = ['--sa1', '--sa2', '--sa-hi', '--sa-ln', '--sat', '--sa-d', '--text', '--muted', '--sa-fl', '--sa-fl2'];
 // a = schone data (of null = gewone achtergrond); key = voor wie de "eerste keer"-animatie geldt
 function saApply(el, a, key) {
   el.classList.remove('sa', ...SA_TYPES.map(t => 'sa-' + t), 'sa-in');
@@ -13638,6 +13659,11 @@ function saApply(el, a, key) {
   st.setProperty('--sa1', rgba(a.c1, al)); st.setProperty('--sa2', rgba(c2, al));
   st.setProperty('--sa-hi', rgba(a.type === 'glinster' && a.c2 ? a.c2 : '#ffffff', light ? .55 : .3));
   st.setProperty('--sa-ln', rgba(a.c1, light ? .5 : .55)); st.setProperty('--sat', a.speed + 's');
+  if (a.type === 'sneeuw') {   // pb269: vlokjes in `kleur` over een lichte tint van `kleur2` (geen grijze waas); op een lichte achtergrond wat donkerder, anders zie je ze niet
+    const tint = a.c2 || a.c1, fl = fxContrast(a.c1, base) < 1.6 ? fxMix(a.c1, light ? '#334155' : '#ffffff', .6) : a.c1;
+    st.setProperty('--sa1', rgba(tint, al * .6)); st.setProperty('--sa2', rgba(tint, al * .25));
+    st.setProperty('--sa-fl', rgba(fl, light ? .8 : .9)); st.setProperty('--sa-fl2', rgba(fl, light ? .45 : .5));
+  }
   // tekst leesbaar houden op de gekleurde achtergrond
   const bgs = [fxMix(base, a.c1, al), fxMix(base, c2, al)], text = cbText() || (light ? FX_DARK : FX_LIGHT);
   if (Math.min(...bgs.map(b => fxContrast(text, b))) < 4.5) st.setProperty('--text', fxReadable(text, bgs));
@@ -13754,10 +13780,10 @@ const FX_TEMPLATES = {
 const FX_HELP = {
   profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren of golven), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
   site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
-  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls of draai) en snelheid (2–20 seconden per rondje). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
+  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls, draai of vuurwerk: vonken in de kleuren die rond de avatar uit elkaar spatten) en snelheid (2–20 seconden per rondje of per knal). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
   chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Iedereen ziet jouw wolkjes in deze kleur.',
   music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
-  sidebar_anim: 'type (gloed, glinster, verloop of golf), kleur, kleur2 (tweede kleur voor verloop en golf, of de glans van glinster; mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. Het kleurt de achtergrond van jouw chat in de chatlijst van anderen, en je eigen kaart linksboven. De kleur ligt er doorzichtig over, zodat naam en laatste bericht leesbaar blijven. Bewegen doet het alleen even als de chat verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
+  sidebar_anim: 'type (gloed, glinster, verloop, golf of sneeuw), kleur, kleur2 (tweede kleur voor verloop en golf, de glans van glinster, of de tint onder de sneeuw (kleur = de vlokjes); mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. Het kleurt de achtergrond van jouw chat in de chatlijst van anderen, en je eigen kaart linksboven. De kleur ligt er doorzichtig over, zodat naam en laatste bericht leesbaar blijven. Bewegen doet het alleen even als de chat verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
   sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
 };
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
@@ -14247,7 +14273,8 @@ const CR_TPL = {
   profile_border: [
     { t: 'Goud', d: { kleuren: ['#fde68a', '#f59e0b', '#b45309'], dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 } },
     { t: 'Regenboog', d: { kleuren: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dikte: 3.5, gloed: 4, animatie: 'draai', snelheid: 4 } },
-    { t: 'IJs', d: { kleuren: ['#e0f2fe', '#7dd3fc', '#818cf8'], dikte: 2.5, gloed: 8, animatie: 'geen', snelheid: 4 } }],
+    { t: 'IJs', d: { kleuren: ['#e0f2fe', '#7dd3fc', '#818cf8'], dikte: 2.5, gloed: 8, animatie: 'geen', snelheid: 4 } },
+    { t: 'Vuurwerk', d: { kleuren: ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#f97316'], dikte: 3, gloed: 0, animatie: 'vuurwerk', snelheid: 3 } }],
   chat_bubble: [
     { t: 'Snoep', d: { kleur: '#f472b6', kleur2: '#a78bfa', hoek: 120, lettertype: 'rond', hoeken: 22 }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .14, s: .5 }]] } },
     { t: 'Nacht', d: { kleur: '#1e1b4b', kleur2: '#312e81', hoek: 135, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#818cf8', hoeken: 16, randdikte: 1, randkleur: '#818cf8' },
@@ -14262,6 +14289,7 @@ const CR_TPL = {
   sidebar_anim: [
     { t: 'Goudglinster', d: { type: 'glinster', kleur: '#f59e0b', kleur2: '#fde68a', snelheid: 3, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#fbbf24' } },
     { t: 'Golf', d: { type: 'golf', kleur: '#06b6d4', kleur2: '#3b82f6', snelheid: 4, lettertype: 'rond' }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .2, s: .6 }]] } },
+    { t: 'Sneeuw', d: { type: 'sneeuw', kleur: '#ffffff', kleur2: '#bae6fd', snelheid: 5 } },
     { t: 'Vuur', d: { type: 'verloop', kleur: '#ef4444', kleur2: '#f97316', snelheid: 3, lettertype: 'dik', teksteffect: 'schaduw', effectkleur: '#7f1d1d' },
       o: { art: [['vorm', { vorm: 'vlam', x: .9, y: .15, w: .07, sq: 1.3, f1: '#facc15', f2: '#f97316', fa: 90, anim: 'puls', as: 2 }]] } }],
   sparks_badge: [
