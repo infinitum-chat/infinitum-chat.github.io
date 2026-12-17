@@ -214,6 +214,7 @@ const I = {
   inventory: svg('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
   shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
   season: svg('<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M10 9.5l1.2 1.4 1.8-.4-.9 1.5.9 1.5-1.8-.4L10 14.5"/>'),   // pb190: season pass (kaartje)
+  gift: svg('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13"/><path d="M12 8S10.5 3.5 7.8 4.2C6 4.7 6.3 7.4 8.4 8M12 8s1.5-4.5 4.2-3.8c1.8.5 1.5 3.2-.6 3.8"/>'),   // pb271: giveaways
   calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
   plusTilt: svg('<g transform="rotate(15 12 12)"><path d="M12 4v16M4 12h16"/></g>'),
@@ -833,6 +834,7 @@ function startListeners() {
     if (S.tab === 'sparks' && !sparksVisible()) setTab('dms');
     else if (S.tab === 'sparks' && NAV.sparks === 'create' && !createVisible()) { NAV.sparks = 'quests'; setTab('sparks'); }
     SPK.subs.forEach(f => f());
+    if (BACKEND === 'pocketbase') gvaPing();   // pb271: online gekomen: gewonnen giveaway-prijzen ophalen
   }, () => {});
   // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
   S.unsub.mapCfg = onSnapshot(doc(db, 'config', 'map'), s => {
@@ -905,7 +907,7 @@ function teardown() {
   SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
-  SHOP.data = null; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
+  SHOP.data = null; GVA.data = null; GVA.at = 0; GVA.pingAt = 0; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
   BLK.list = []; BLK.set = new Set(); BLK.ready = false; RPT.open = []; RPT.done = []; RPT.doneReady = false;
   clearTimeout(MOD.timer); MOD.me = null; SPAM.me = null; SPAM.localUntil = 0; SPAM.hist = []; $('#banScreen')?.remove();
   deviceStop();
@@ -8213,9 +8215,9 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
-const NT_SPARKS = ['quest_done', 'season_level', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
+const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
 const NT_FILTERS = [
   { id: 'all', title: 'Alles', d: 'Alle meldingen', ic: I.bell },
@@ -8230,6 +8232,7 @@ const NT_FILTERS = [
 const SPARK_SECS = [
   { id: 'quests', title: 'Quests', d: 'Opdrachten om Sparks te verdienen', ic: I.quests, sub: 'Voltooi opdrachten en verdien Sparks. Sparks zijn alleen cosmetisch: ze geven geen voordeel in de app.' },
   { id: 'season', title: 'Seasons', d: 'De season pass: beloningen voor je quests', ic: I.season, sub: 'Een season loopt een tijdje. Elke quest die je dan haalt geeft XP; met genoeg XP ga je een niveau omhoog en haal je een beloning op. De Premium-rij is voor Infinitum+ en Prime.' },
+  { id: 'giveaways', title: 'Giveaways', d: 'Doe mee en win cosmetics', ic: I.gift, sub: 'Doe mee aan een giveaway en win cosmetics, Sparks of Plus en Prime. Je doet zelf mee; winnaars krijgen hun prijs zodra ze online komen.' },   // pb271
   { id: 'shop', title: 'Shop', d: 'Besteed je Sparks aan cosmetische items', ic: I.shop, sub: 'Koop cosmetische items met je Sparks. Ze geven geen voordeel in de app; ze maken het alleen mooier.' },
   { id: 'plans', title: 'Plus & Prime', d: 'Koop Plus of Prime met Sparks', ic: I.star, sub: 'Koop Infinitum+ of Infinitum Prime met je Sparks: voor een week, een maand of langer. Hoe langer, hoe voordeliger. Je kiest zelf of het vanzelf verlengt.' },
   { id: 'create', title: 'Maken', d: 'Ontwerp je eigen item', ic: I.palette, sub: 'Ontwerp je eigen item voor de shop en verdien Sparks als iemand het koopt.' },
@@ -8775,7 +8778,7 @@ function togglePage(tab) {
 function buildPageNav(list, foot) {
   const admin = S.tab === 'admin';
   const items = admin ? ADM_SECS.map(x => ({ ...x, badge: x.id === 'requests' ? needsMe().length : x.id === 'mod' ? RPT.open.length : x.id === 'servers' ? SLA.pending || 0 : 0 }))
-    : S.tab === 'sparks' ? sparkSecs().map(x => { const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt
+    : S.tab === 'sparks' ? sparkSecs().map(x => { if (x.id === 'giveaways') return { ...x, badge: gvaBadge(), live: gvaLive(), liveT: 'Er loopt nu een giveaway' }; const sn = x.id === 'season' ? ssnNow() : null; return { ...x, badge: sn?.live ? sn.ready || 0 : 0, live: !!sn?.live }; })   // pb192: Seasons: "Live" zolang er een season loopt; pb271: Giveaways ook
     : S.tab === 'map' ? MAP_SECS.map(x => ({ ...x, badge: 0 }))
     : NT_FILTERS.map(x => ({ ...x, badge: x.id === 'unread' ? unreadInbox() : 0 }));
   list.replaceChildren(...items.map(x => h('button', {
@@ -8784,8 +8787,8 @@ function buildPageNav(list, foot) {
   },
     h('span', { class: 'set-ic', html: x.ic }),
     h('span', { class: 'item-text' }, h('b', { text: x.title }), h('small', { text: x.d })),
-    x.live ? h('span', { class: 'nav-live', title: 'Er loopt nu een season' }, h('i'), 'Live') : null,
-    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge), title: x.live ? 'Beloningen klaar om op te halen' : null }) : null)));
+    x.live ? h('span', { class: 'nav-live', title: x.liveT || 'Er loopt nu een season' }, h('i'), 'Live') : null,
+    x.badge ? h('span', { class: 'unread', text: unreadText(x.badge), title: x.id === 'giveaways' ? 'Giveaways om aan mee te doen of prijzen om te bekijken' : x.live ? 'Beloningen klaar om op te halen' : null }) : null)));
   // pb236: vanuit Admin snel wisselen tussen de echte site en de testsite (zelfde account, zelfde gegevens)
   const onTest = /\/test(\/|$)/.test(location.pathname);
   foot.replaceChildren(...(admin ? [h('a', { class: 'ghost set-credits adm-test', href: new URL(onTest ? '../web.html' : 'test/web.html', location.href).href,
@@ -8824,8 +8827,8 @@ function inboxRender() {
     const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -8857,9 +8860,10 @@ function renderSparks() {
   const sec = sparkSecs().find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
   $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, pageHead(sec.title, sec.sub),
-    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
+    sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'giveaways' ? buildGiveaways() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
-  if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();   // pb192: voor "Live" in de zijbalk en het season-blok bij de quests (ook met een oudere server)
+  if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();
+  if (sec.id !== 'giveaways' && BACKEND === 'pocketbase' && Date.now() - GVA.at > 120000) gvaLoad();   // pb271: het getal bij Giveaways in de zijbalk   // pb192: voor "Live" in de zijbalk en het season-blok bij de quests (ook met een oudere server)
 }
 
 /* =====================  Kaart, stap 1: fundament, privacy en verberg-schakelaar (v1.0.43)  =====================
@@ -11509,14 +11513,236 @@ function buildSeasonsAdmin() {
 }
 
 // v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
+/* pb271: Admin -> Sparks > Giveaways. Een giveaway maken: prijzen (items, ook die uit de shop of exclusief, Sparks, Plus- of Prime-dagen), loting of
+   iedereen wint, wanneer je ziet wat het is (meteen, pas bij de uitslag, of op een moment) met hints, wie mee mag doen, extra lootjes, meldingen,
+   hoeveel dagen een winnaar heeft om online te komen en of de uitslag openbaar is. Deelnemers bekijken, opnieuw loten, nu beëindigen en verwijderen.
+   Alles via POST /api/giveaways-admin (lib/giveaways271.js). */
+const GWA = { data: null, err: '', busy: false, edit: null, items: null, paints: [] };
+const gwaPaint = () => GWA.paints.forEach(f => f());
+async function gwaLoad() {
+  if (!spaPb()) return;
+  try { GWA.data = await pbCall('/api/giveaways-admin', { action: 'list' }); GWA.err = ''; }
+  catch (e) { GWA.err = e?.status === 404 ? 'De server kent giveaways nog niet: zet eerst de server-update pb271 op PocketBase.' : (e?.message || 'Laden mislukt.'); }
+  if (!GWA.items) { try { GWA.items = (await pbCall('/api/shop-admin', { action: 'list' }))?.items || []; } catch { GWA.items = []; } }
+  gwaPaint();
+}
+async function gwaAct(body, msg) {
+  if (GWA.busy) return null;
+  GWA.busy = true;
+  try { const r = await pbCall('/api/giveaways-admin', body); if (r.giveaways) GWA.data = r; GWA.busy = false; gwaPaint(); const m = r.note || (typeof msg === 'function' ? msg(r) : msg); if (m) toast(m); return r; }
+  catch (e) { GWA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return null; }
+}
+const gwaNum = (v, max, label) => { const n = h('input', { class: 'inp', type: 'number', min: 0, max, step: 1, inputmode: 'numeric', 'aria-label': label }); n.value = v ? String(v) : ''; n.placeholder = '0'; return n; };
+const gwaInt = (el) => Math.max(0, Math.floor(Number(el.value) || 0));
+const gwaBox = (label, checked) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked; return { cb, el: h('label', { class: 'gwa-cb' }, cb, h('span', { text: label })) }; };
+function gwaPrizeRow(p, onDel) {
+  const r = p?.reward || { kind: 'item' };
+  const kind = h('select', { class: 'inp', 'aria-label': 'Soort prijs' }, ...Object.keys(GVA_KIND).map(k => h('option', { value: k, text: k === 'plus' ? 'Infinitum+-dagen' : k === 'prime' ? 'Prime-dagen' : GVA_KIND[k] })));
+  const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal' });
+  const item = h('select', { class: 'inp', 'aria-label': 'Item' }, ...(GWA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + ' · ' + rarName(it.rarity) + (!it.active ? ' (uit de shop)' : '') })));
+  const count = h('input', { class: 'inp gwa-count', type: 'number', min: 1, max: 500, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal winnaars', title: 'Zoveel winnaars krijgen deze prijs' });
+  kind.value = r.kind; num.value = r.amount || r.days || ''; count.value = String(p?.count || 1);
+  if (r.kind === 'item' && r.item) item.value = r.item;
+  const sync = () => { num.hidden = kind.value === 'item'; item.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
+  kind.addEventListener('change', sync); sync();
+  const row = { count, get: () => {
+    const k = kind.value, n = Math.floor(Number(num.value) || 0), c = Math.floor(Number(count.value) || 0);
+    const reward = k === 'item' ? { kind: k, item: item.value } : k === 'sparks' ? { kind: k, amount: n } : { kind: k, days: n };
+    return { reward, count: c };
+  } };
+  row.el = h('div', { class: 'gwa-prize' }, h('b', { class: 'gwa-pn' }), kind, num, item, h('label', { class: 'gwa-cnt-l' }, h('small', { text: 'winnaars' }), count),
+    h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Prijs weghalen', 'aria-label': 'Prijs weghalen', onclick: () => onDel(row) }));
+  return row;
+}
+function gwaForm(g) {
+  const c = g?.cfg || {}, done = !!g?.state?.drawn;
+  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Wintergiveaway', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = g?.name || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 400, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = g?.description || '';
+  const color = h('input', { class: 'inp ssa-color', type: 'color', 'aria-label': 'Kleur' }); color.value = g?.color || '#f472b6';
+  const t0 = new Date(); t0.setSeconds(0, 0);
+  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(g ? g.start : t0.getTime());
+  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(g ? g.end : t0.getTime() + 3 * 864e5);
+  // winnen
+  const mode = h('select', { class: 'inp', 'aria-label': 'Wie wint' }, h('option', { value: 'draw', text: 'Loting: een aantal winnaars' }), h('option', { value: 'all', text: 'Iedereen die meedoet wint' }));
+  mode.value = c.mode || 'draw';
+  let rows = [];
+  const pzBox = h('div', { class: 'gwa-prizes' });
+  const del = (row) => { if (rows.length < 2) return toast('Er moet minstens één prijs zijn.'); rows = rows.filter(x => x !== row); paintPz(); };
+  const paintPz = () => {
+    const all = mode.value === 'all';
+    rows.forEach((r, i) => { r.el.querySelector('.gwa-pn').textContent = all ? '•' : (i + 1) + 'e'; r.el.querySelector('.gwa-cnt-l').hidden = all; });
+    pzBox.replaceChildren(...rows.map(r => r.el), rows.length < 10 ? h('button', { class: 'ghost sm', type: 'button', text: 'Prijs toevoegen', onclick: () => { rows.push(gwaPrizeRow({ reward: { kind: 'sparks', amount: 100 }, count: 1 }, del)); paintPz(); } }) : null);
+  };
+  rows = (c.prizes?.length ? c.prizes : [{ reward: { kind: 'item', item: GWA.items?.[0]?.id }, count: 1 }]).map(p => gwaPrizeRow(p, del));
+  mode.addEventListener('change', () => { paintPz(); syncAll(); });
+  paintPz();
+  // onthulling
+  const reveal = h('select', { class: 'inp', 'aria-label': 'Wanneer zie je de prijs' }, h('option', { value: 'open', text: 'Meteen zichtbaar' }), h('option', { value: 'end', text: 'Mysterie tot de uitslag' }), h('option', { value: 'at', text: 'Onthullen op een moment' }));
+  reveal.value = c.reveal || 'open';
+  const revealAt = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Onthullen op' }); revealAt.value = c.revealAt ? spaLocal(c.revealAt) : '';
+  const half = h('button', { class: 'ghost sm', type: 'button', text: 'Halverwege', title: 'Precies tussen de start en het einde', onclick: () => { const a = new Date(start.value).getTime(), b = new Date(end.value).getTime(); if (isFinite(a) && isFinite(b)) revealAt.value = spaLocal(a + Math.round((b - a) / 2)); } });
+  const hCat = gwaBox('Soort en categorie (bijv. "Item · Profielthema")', c.hints?.category), hRar = gwaBox('Zeldzaamheid', c.hints?.rarity);
+  const hText = h('input', { class: 'inp', maxlength: 200, placeholder: 'Eigen hint (mag leeg), bijv. "Iets met sneeuw…"', 'aria-label': 'Eigen hint' }); hText.value = c.hints?.text || '';
+  const atRow = h('div', { class: 'spa-row' }, spaField('Onthullen op', revealAt), h('div', { class: 'gwa-half' }, half));
+  const hintBox = h('div', { class: 'gwa-sub-box' }, h('small', { class: 'hint', text: 'Hints: wat iedereen al vóór de onthulling ziet.' }), h('div', { class: 'gwa-cbs' }, hCat.el, hRar.el), hText);
+  // wie mag meedoen
+  const tiers = c.who?.tiers?.length ? c.who.tiers : ['free', 'plus', 'prime'];
+  const tb = { free: gwaBox('Gratis', tiers.includes('free')), plus: gwaBox('Infinitum+', tiers.includes('plus')), prime: gwaBox('Prime', tiers.includes('prime')) };
+  const minStreak = gwaNum(c.who?.minStreak, 3650, 'Minimale streak'), minDays = gwaNum(c.who?.minDays, 3650, 'Minimale leeftijd van het account');
+  const owned = h('select', { class: 'inp', 'aria-label': 'Als je het item al hebt' }, h('option', { value: 'block', text: 'Kan niet meedoen' }), h('option', { value: 'sparks', text: 'Mag meedoen; bij winst Sparks' }));
+  owned.value = c.owned || 'block';
+  const ownedSparks = gwaNum(c.ownedSparks, 1000000, 'Sparks als je het item al hebt'); ownedSparks.placeholder = 'prijs van het item';
+  const ownedRow = spaField('Sparks bij winst (leeg = de prijs van het item)', ownedSparks);
+  // extra lootjes
+  const bo = c.bonus || {};
+  const bPlus = gwaNum(bo.plus, 100, 'Extra lootjes Infinitum+'), bPrime = gwaNum(bo.prime, 100, 'Extra lootjes Prime');
+  const bSd = gwaNum(bo.streakDays, 3650, 'Streak vanaf dagen'), bS = gwaNum(bo.streak, 100, 'Extra lootjes streak');
+  const bInv = gwaNum(bo.invite, 100, 'Extra lootjes per vriend'), bInvM = gwaNum(bo.inviteMax, 1000, 'Maximaal voor vrienden');
+  const bDay = gwaNum(bo.daily, 100, 'Extra lootjes per dag inchecken'), bDayM = gwaNum(bo.dailyMax, 1000, 'Maximaal voor inchecken');
+  const bonusBox = h('div', { class: 'gwa-sub-box' },
+    h('small', { class: 'hint', text: 'Iedereen heeft 1 lootje. Hoe meer lootjes, hoe groter de kans. Leeg of 0 = uit. Bij "iedereen wint" doen lootjes niets.' }),
+    h('div', { class: 'spa-row' }, spaField('Infinitum+: extra', bPlus), spaField('Prime: extra', bPrime)),
+    h('div', { class: 'spa-row' }, spaField('Streak van minstens (dagen)', bSd), spaField('… geeft extra', bS)),
+    h('div', { class: 'spa-row' }, spaField('Per uitgenodigde vriend die ook meedoet', bInv), spaField('Maximaal (leeg = geen max)', bInvM)),
+    h('div', { class: 'spa-row' }, spaField('Per dag inchecken in het tabje', bDay), spaField('Maximaal (leeg = geen max)', bDayM)));
+  // meldingen, ophalen, uitslag
+  const nStart = gwaBox('Melding als de giveaway begint (voor iedereen die mee mag doen)', c.notify?.start ?? true);
+  const nSoon = gwaBox('Herinnering als hij bijna voorbij is (voor wie nog niet meedoet)', c.notify?.soon);
+  const soonH = gwaNum(c.notify?.soonHours || 24, 720, 'Uren voor het einde');
+  const soonRow = spaField('Herinnering: zoveel uur voor het einde', soonH);
+  const claim = h('input', { class: 'inp', type: 'number', min: 1, max: 60, step: 1, inputmode: 'numeric', 'aria-label': 'Dagen om online te komen' }); claim.value = String(c.claimDays || 3);
+  const pub = gwaBox('Uitslag openbaar (iedereen ziet wie er won)', c.public !== false);
+  const syncAll = () => {
+    const r = reveal.value;
+    atRow.hidden = r !== 'at'; hintBox.hidden = r === 'open';
+    ownedRow.hidden = owned.value !== 'sparks';
+    soonRow.hidden = !nSoon.cb.checked;
+    bonusBox.querySelectorAll('input').forEach(x => { x.disabled = mode.value === 'all'; });
+  };
+  reveal.addEventListener('change', syncAll); owned.addEventListener('change', syncAll); nSoon.cb.addEventListener('change', syncAll); syncAll();
+  const body = () => ({ id: g?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(),
+    cfg: { mode: mode.value, prizes: rows.map(r => r.get()), reveal: reveal.value, revealAt: reveal.value === 'at' ? new Date(revealAt.value).getTime() : 0,
+      hints: { category: hCat.cb.checked, rarity: hRar.cb.checked, text: hText.value.trim() },
+      who: { tiers: Object.keys(tb).filter(k => tb[k].cb.checked), minStreak: gwaInt(minStreak), minDays: gwaInt(minDays) },
+      owned: owned.value, ownedSparks: gwaInt(ownedSparks),
+      bonus: { plus: gwaInt(bPlus), prime: gwaInt(bPrime), streakDays: gwaInt(bSd), streak: gwaInt(bS), invite: gwaInt(bInv), inviteMax: gwaInt(bInvM), daily: gwaInt(bDay), dailyMax: gwaInt(bDayM) },
+      notify: { start: nStart.cb.checked, soon: nSoon.cb.checked, soonHours: gwaInt(soonH) || 24 },
+      claimDays: Math.floor(Number(claim.value) || 0), public: pub.cb.checked } });
+  const valid = (b) => {
+    if (!b.name) return 'Geef de giveaway een naam.';
+    if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
+    if (b.end <= b.start) return 'Het einde moet na de start liggen.';
+    const bad = b.cfg.prizes.findIndex(p => (p.reward.kind === 'item' && !p.reward.item) || (p.reward.kind === 'sparks' && !(p.reward.amount >= 1)) || ((p.reward.kind === 'plus' || p.reward.kind === 'prime') && !(p.reward.days >= 1)) || (b.cfg.mode === 'draw' && !(p.count >= 1)));
+    if (bad >= 0) return 'Prijs ' + (bad + 1) + ': vul het item, het aantal of het aantal winnaars in.';
+    if (b.cfg.reveal === 'at' && !(b.cfg.revealAt > b.start && b.cfg.revealAt < b.end)) return 'Onthullen: kies een moment tussen de start en het einde.';
+    if (!b.cfg.who.tiers.length) return 'Kies minstens één abonnement dat mee mag doen.';
+    if (b.cfg.bonus.streak && !b.cfg.bonus.streakDays) return 'Extra lootjes voor de streak: vul ook in vanaf hoeveel dagen.';
+    if (!(b.cfg.claimDays >= 1 && b.cfg.claimDays <= 60)) return 'Dagen om online te komen: 1 tot 60.';
+    return '';
+  };
+  const go = h('button', { class: 'glow sm', type: 'button', text: g ? 'Opslaan' : 'Giveaway inplannen', onclick: async () => {
+    const b = body(), err = done ? (b.name ? '' : 'Geef de giveaway een naam.') : valid(b); if (err) { toast(err); return; }
+    go.disabled = true;
+    const r = await gwaAct({ ...b, action: 'save' }, g ? 'Giveaway opgeslagen.' : 'Giveaway ingepland.');
+    if (r) { GWA.edit = null; gwaPaint(); } else go.disabled = false;
+  } });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { GWA.edit = null; gwaPaint(); } });
+  const sub = (t) => h('b', { class: 'ssa-sub', text: t });
+  const form = h('div', { class: 'panel spa-form ssa-form gwa-form' },
+    done ? h('p', { class: 'hint ssa-check warn', text: 'De loting is al geweest: alleen de naam, de omschrijving, de kleur en de openbare uitslag kun je nog veranderen.' }) : null,
+    h('div', { class: 'spa-row' }, spaField('Naam', name), spaField('Kleur', color)), spaField('Omschrijving', desc),
+    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde (dan wordt er geloot)', end)),
+    sub('Prijzen'),
+    spaField('Wie wint', mode),
+    h('small', { class: 'hint', text: 'Bij een loting gaat de 1e prijs naar de eerst getrokken winnaar(s), de 2e naar de volgende, enzovoort. Items mogen ook uit de shop of exclusief zijn.' }),
+    pzBox,
+    sub('Onthulling'),
+    spaField('Wanneer zie je wat het is', reveal), atRow, hintBox,
+    h('small', { class: 'hint', text: 'De onthulling en de uitslag krijgen altijd een melding.' }),
+    sub('Wie mag meedoen'),
+    h('div', { class: 'gwa-cbs' }, tb.free.el, tb.plus.el, tb.prime.el),
+    h('div', { class: 'spa-row' }, spaField('Streak van minstens (dagen, leeg = maakt niet uit)', minStreak), spaField('Account minstens (dagen oud)', minDays)),
+    h('div', { class: 'spa-row' }, spaField('Heeft het item al', owned), ownedRow),
+    sub('Extra kansen'), bonusBox,
+    sub('Meldingen en ophalen'),
+    h('div', { class: 'gwa-cbs col' }, nStart.el, nSoon.el), soonRow,
+    h('div', { class: 'spa-row' }, spaField('Dagen om online te komen', claim)),
+    h('small', { class: 'hint', text: 'Een winnaar krijgt de prijs pas als hij de app opent. Lukt dat niet binnen deze dagen, dan gaat de prijs naar een andere deelnemer.' }),
+    h('div', { class: 'gwa-cbs' }, pub.el),
+    h('div', { class: 'intro-acts' }, go, cancel));
+  if (done) form.querySelectorAll('input, select, textarea, .gwa-prizes button').forEach(x => { if (![name, desc, color, pub.cb].includes(x)) x.disabled = true; });
+  return form;
+}
+// deelnemers (met lootjes en wie wat won); opnieuw loten
+async function gwaEntries(g) {
+  let d = null;
+  const body = h('div', { class: 'gwa-ents' }, h('p', { class: 'hint', text: 'Laden…' }));
+  const paint = () => {
+    if (!d) return;
+    const prizeName = (i) => gvaReward(g.prizeInfo?.[i]?.reward) || 'Prijs ' + (i + 1);
+    body.replaceChildren(!d.entries.length ? h('p', { class: 'hint', text: 'Er doet nog niemand mee.' }) : h('div', { class: 'gwa-ent-list' }, ...d.entries.map(e => h('div', { class: 'gwa-ent' + (e.prize >= 0 && !e.lost ? ' won' : '') },
+      h('span', { class: 'item-text' }, h('b', { text: e.name }),
+        h('small', { text: 'Meegedaan ' + spaWhen(e.at) + ' · ' + e.tickets + (e.tickets === 1 ? ' lootje' : ' lootjes') + (e.checkins ? ' · ' + e.checkins + 'x ingecheckt' : '') })),
+      e.prize >= 0 ? h('span', { class: 'gwa-ent-r' },
+        h('span', { class: 'lg-chip ' + (e.lost ? 'bad' : e.claimedAt ? 'ok' : 'warn'), text: e.rerolled ? 'Opnieuw geloot' : e.lost ? 'Te laat' : e.claimedAt ? 'Opgehaald' : 'Wacht tot ' + spaWhen(e.deadline) }),
+        h('small', { text: g.cfg.mode === 'all' ? 'Alle prijzen' : prizeName(e.prize) }),
+        !e.lost && g.cfg.mode !== 'all' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw loten', title: 'Geef deze prijs aan een andere deelnemer (een prijs die al is opgehaald, blijft bij deze persoon)',
+          onclick: () => spaConfirm('Opnieuw loten?', `${e.name} verliest de prijs ${e.claimedAt ? '(die al is opgehaald: die houdt hij)' : ''} en er wordt een nieuwe winnaar getrokken uit de deelnemers die nog niets wonnen.`, 'Opnieuw loten',
+            async () => { const r = await gwaAct({ action: 'reroll', id: g.id, entry: e.id }); if (r?.entries) { d.entries = r.entries; gwaEntries(g); } }) }) : null) : null))));
+  };
+  openDialog(h('h3', { text: 'Deelnemers: ' + g.name }), body, h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+  try { d = await pbCall('/api/giveaways-admin', { action: 'entries', id: g.id }); paint(); }
+  catch (e) { body.replaceChildren(h('p', { class: 'hint', text: e?.message || 'Laden mislukt.' })); }
+}
+function gwaCard(g) {
+  if (GWA.edit === g.id) return gwaForm(g);
+  const st = { planned: ['Gepland', 'warn'], live: ['Loopt', 'ok'], drawing: ['Wordt geloot', 'warn'], ended: ['Afgelopen', ''] }[g.status] || ['', ''];
+  const c = g.cfg;
+  const menu = cardMenu(g.name, [
+    { icon: I.users, label: 'Deelnemers', run: () => gwaEntries(g) },
+    { icon: I.pencil, label: 'Bewerken', run: () => { GWA.edit = g.id; gwaPaint(); } },
+    g.status === 'live' ? { icon: I.clock, label: 'Nu beëindigen en loten', run: () => spaConfirm('Nu beëindigen?', `“${g.name}” stopt nu en de winnaars worden meteen getrokken.`, 'Beëindigen', () => gwaAct({ action: 'end', id: g.id }, 'Giveaway beëindigd: de winnaars zijn getrokken.')) } : null,
+    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
+      spaConfirm('Giveaway verwijderen?', `“${g.name}” gaat weg.` + (g.entrants ? ` ${g.entrants === 1 ? '1 persoon doet' : g.entrants + ' mensen doen'} mee; die deelnames gaan ook weg.` : '') + (g.claimed ? ` Al opgehaalde prijzen blijven.` : ''), 'Verwijderen',
+        () => gwaAct({ action: 'delete', id: g.id, force: g.entrants > 0 }, 'Giveaway verwijderd.')) }].filter(Boolean));
+  const REV = { open: 'Meteen zichtbaar', end: 'Mysterie tot de uitslag', at: 'Onthulling op ' + (c.revealAt ? spaWhen(c.revealAt) : '?') };
+  return h('div', { class: 'panel spa-ev ssa-card gwa-card', style: g.color ? '--ssn:' + g.color : '' },
+    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: g.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
+    h('p', { class: 'cl-d', text: spaWhen(g.start) + ' tot ' + spaWhen(g.end) + ' · ' + (c.mode === 'all' ? 'iedereen wint' : g.winners + (g.winners === 1 ? ' winnaar' : ' winnaars')) + ' · ' + REV[c.reveal] }),
+    h('div', { class: 'gwa-pz' }, ...(g.prizeInfo || []).map((p, i) => h('span', { class: 'lg-chip' }, (c.mode === 'all' ? '' : (i + 1) + 'e: ') + (gvaReward(p.reward) || 'verwijderd item') + (c.mode !== 'all' && p.count > 1 ? ' (' + p.count + 'x)' : '')))),
+    h('p', { class: 'cl-d', text: nlNum(g.entrants) + (g.entrants === 1 ? ' deelnemer' : ' deelnemers') + (g.status === 'ended' ? ' · ' + g.won + ' gewonnen · ' + g.claimed + ' opgehaald' : '') + ' · ' + c.claimDays + (c.claimDays === 1 ? ' dag' : ' dagen') + ' om online te komen' }),
+    h('div', { class: 'spa-acts' },
+      h('button', { class: 'ghost sm', type: 'button', html: I.users + '<span>Deelnemers</span>', onclick: () => gwaEntries(g) }),
+      g.status === 'live' ? h('button', { class: 'ghost sm', type: 'button', text: 'Nu beëindigen', onclick: () => spaConfirm('Nu beëindigen?', `“${g.name}” stopt nu en de winnaars worden meteen getrokken.`, 'Beëindigen', () => gwaAct({ action: 'end', id: g.id }, 'Giveaway beëindigd: de winnaars zijn getrokken.')) }) : null));
+}
+function buildGiveawaysAdmin() {
+  const box = h('div', { class: 'spa' });
+  GWA.edit = null;
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(spaNote(''));
+    const d = GWA.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: GWA.err || 'Laden…' }));
+    const list = d.giveaways || [];
+    box.replaceChildren(
+      h('p', { class: 'hint', text: 'Bij een giveaway doen mensen zelf mee (Sparks → Giveaways). Bij het einde trekt de server de winnaars. Een winnaar krijgt de prijs pas als hij de app opent; komt hij niet op tijd, dan gaat de prijs naar iemand anders.' }),
+      GWA.edit === 'new' ? gwaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe giveaway', onclick: () => { GWA.edit = 'new'; paint(); } })),
+      list.length ? h('div', { class: 'spa-evs' }, ...list.map(gwaCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen giveaways.' }));
+  };
+  GWA.paints.push(() => { if (box.isConnected || !GWA.data) paint(); });
+  paint();
+  gwaLoad();
+  return box;
+}
+
 function buildSparksAllAdmin() {
-  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = [];
+  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = []; GWA.paints = [];
   // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
   const PARTS = [
     ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks- en season-badges op profielen staan.', buildSparksAdmin],
     ['quests', 'Quests', I.quests, 'Opdrachten waarmee iedereen Sparks verdient.', buildSparksQuestsAdmin],
     ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
     ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
+    ['giveaways', 'Giveaways', I.gift, 'Giveaways met cosmetics, Sparks of Plus en Prime: wie mee mag doen, wanneer je ziet wat het is en wie er wint.', buildGiveawaysAdmin],   // pb271
     ['uitnodigen', 'Uitnodigen', I.user, 'Hoeveel Sparks je krijgt voor een uitgenodigde vriend.', buildSparksInviteAdmin],
     ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
     ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
@@ -12205,6 +12431,182 @@ function buildSeason() {
   SSN.paint = paint;
   paint();
   ssnLoad();
+  return box;
+}
+
+/* pb271: Sparks -> Giveaways. Een moderator maakt een giveaway (Admin -> Sparks > Giveaways); je doet er zelf aan mee, zodat de prijs niet naar iemand gaat
+   die nooit online komt. Bij het einde trekt de server de winnaars (of iedereen wint). Je krijgt je prijs pas als je online komt: bij het openen van de app
+   vraagt Infinitum dat aan (ping). Daarna zie je hier een onthulling met een cadeau dat opengaat. Alles via POST /api/giveaways (lib/giveaways271.js). */
+const GVA = { data: null, err: '', busy: false, at: 0, paint: null, pingAt: 0, loading: false };
+const GVA_KIND = { item: 'Item', sparks: 'Sparks', plus: 'Infinitum+', prime: 'Prime' };
+const gvaReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) + ' Sparks' : r.kind === 'item' ? (r.info?.name || 'Item') : r.days + (r.days === 1 ? ' dag ' : ' dagen ') + (r.kind === 'plus' ? 'Infinitum+' : 'Prime');
+const gvaIcon = (r) => !r ? I.gift : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'prime' ? I.crown : I.star;
+const gvaClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60, p = (n) => String(n).padStart(2, '0');
+  return d ? d + 'd ' + p(hh) + 'u ' + p(mm) + 'm' : hh ? hh + 'u ' + p(mm) + 'm ' + p(ss) + 's' : mm + 'm ' + p(ss) + 's'; };
+// het getal bij Giveaways in de zijbalk: giveaways waar je nog aan mee kunt doen + gewonnen prijzen die je nog niet zag
+const gvaBadge = () => (GVA.data?.giveaways || []).reduce((n, g) => n + (g.status === 'live' && !g.joined && !g.block ? 1 : 0) + (g.mine?.claimed && !g.mine.seen ? 1 : 0), 0);
+const gvaLive = () => (GVA.data?.giveaways || []).some(g => g.status === 'live');
+function gvaSet(r) {
+  GVA.data = r; GVA.err = ''; GVA.at = Date.now();
+  GVA.paint?.();
+  if (S.tab === 'sparks') renderSidebar();
+}
+async function gvaLoad() {
+  if (!spaPb() || !S.me || GVA.loading) return;
+  GVA.loading = true;
+  try { gvaSet(await pbCall('/api/giveaways', { action: 'list' })); }
+  catch (e) { GVA.err = e?.status === 404 ? 'Giveaways staan nog niet op de server.' : (e?.message || 'Laden mislukt.'); GVA.at = Date.now(); GVA.paint?.(); }
+  GVA.loading = false;
+}
+// "online komen": bij het openen van de app (en als je na een tijdje terugkomt) krijg je wat je gewonnen hebt
+async function gvaPing() {
+  if (!spaPb() || !S.me || !sparksVisible() || Date.now() - GVA.pingAt < 600000) return;
+  GVA.pingAt = Date.now();
+  try {
+    const r = await pbCall('/api/giveaways', { action: 'ping' });
+    gvaSet(r);
+    if (r.claimed) toast(r.claimed === 1 ? 'Je hebt een giveaway gewonnen! Open Sparks → Giveaways om je prijs te zien.' : 'Je hebt ' + r.claimed + ' giveaways gewonnen! Open Sparks → Giveaways om je prijzen te zien.');
+  } catch { /* oude server of geen verbinding: de volgende keer weer */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gvaPing(); });
+async function gvaAct(body, okMsg) {
+  if (GVA.busy) return null;
+  GVA.busy = true; GVA.paint?.();
+  let r = null;
+  try { r = await pbCall('/api/giveaways', body); GVA.busy = false; gvaSet(r); if (okMsg) toast(okMsg); }
+  catch (e) { GVA.busy = false; GVA.paint?.(); toast(e?.message || 'Dat lukte niet.'); }
+  return r;
+}
+// de prijzen die jij kreeg (bij "iedereen wint" alle prijzen)
+const gvaMine = (g) => g.mode === 'all' ? g.prizes : g.prizes[g.mine?.prize] ? [g.prizes[g.mine.prize]] : [];
+// de onthulling: een cadeau schudt, gaat open, confetti, en dan je prijs
+function gvaCelebrate(g) {
+  const prizes = gvaMine(g), item = prizes.find(p => p.reward?.kind === 'item')?.reward;
+  const colors = ['#f472b6', '#facc15', '#60a5fa', '#34d399', '#a78bfa', '#fb923c'];
+  const conf = h('div', { class: 'gva-conf', 'aria-hidden': 'true' }, ...Array.from({ length: 44 }, (x, i) => h('i', { style: '--x:' + (Math.round(Math.cos(i * 2.4) * (120 + (i * 37) % 160))) + 'px;--y:' + (-(140 + (i * 53) % 190)) + 'px;--r:' + ((i * 97) % 720 - 360) + 'deg;--d:' + ((i % 7) * 0.03).toFixed(2) + 's;background:' + colors[i % colors.length] })));
+  const done = () => closeDialog();   // "gezien" gaat mee als het venster dichtgaat (ook met Esc)
+  const art = item?.info ? shopArt(item.info, true) : h('span', { class: 'gva-win-ic', html: gvaIcon(prizes[0]?.reward) });
+  openDialog(h('div', { class: 'gva-win', style: g.color ? '--gva:' + g.color : null },
+    h('div', { class: 'gva-stage' }, conf,
+      h('div', { class: 'gva-box', 'aria-hidden': 'true' }, h('span', { class: 'gva-lid' }), h('span', { class: 'gva-body' }), h('span', { class: 'gva-rib' })),
+      h('div', { class: 'gva-got' }, art)),
+    h('div', { class: 'gva-win-t' },
+      h('small', { text: g.name }),
+      h('b', { text: 'Gewonnen!' }),
+      h('p', { text: g.mine?.got || prizes.map(p => gvaReward(p.reward)).join(', ') }),
+      h('small', { class: 'hint', text: item ? 'Het item staat in je inventory. Rust het uit wanneer je wilt.' : 'Je prijs is bijgeschreven.' })),
+    h('div', { class: 'dlg-actions' },
+      item ? h('button', { class: 'ghost', type: 'button', text: 'Naar je inventory', onclick: () => { done(); NAV.sparks = 'inventory'; renderSidebar(); showMain('main'); } }) : null,
+      h('button', { class: 'glow', type: 'button', text: 'Top!', onclick: done }))));
+  dlg.addEventListener('close', () => { if (!g.mine?.seen) { g.mine.seen = true; pbCall('/api/giveaways', { action: 'seen', id: g.id }).then(gvaSet).catch(() => {}); } }, { once: true });
+}
+function gvaPrize(p, g) {
+  const r = p.reward, it = r?.kind === 'item' ? r.info : null;
+  const many = g.mode !== 'all' && p.count > 1 ? h('span', { class: 'gva-cnt', text: p.count + 'x' }) : null;
+  const try_ = it && FX_PREVIEW[it.category] ? () => fxTry(it.category, it.data, it.name, () => {}) : null;
+  return h('div', { class: 'gva-prize' + (it ? ' rar-' + it.rarity : ''), title: try_ ? 'Bekijk hoe het eruitziet' : null, role: try_ ? 'button' : null, tabindex: try_ ? '0' : null, onclick: try_,
+    onkeydown: try_ ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try_(); } } : null },
+    it ? shopArt(it) : h('div', { class: 'shop-art gva-art-k k-' + (r?.kind || '') }, h('span', { class: 'shop-art-ic', html: gvaIcon(r) })),
+    h('div', { class: 'gva-prize-t' }, h('b', { text: gvaReward(r) }),
+      h('span', { class: 'gva-prize-m' }, it ? rarTag(it.rarity) : null, h('small', { text: it ? shopCat(it.category).t : GVA_KIND[r?.kind] || '' }), many)));
+}
+function gvaMystery(g, now) {
+  const chips = [];
+  g.prizes.forEach(p => {
+    if (p.kind) chips.push(h('span', { class: 'lg-chip', text: p.kind === 'item' ? (p.category ? shopCat(p.category).t : 'Item') : GVA_KIND[p.kind] }));
+    else if (p.category) chips.push(h('span', { class: 'lg-chip', text: shopCat(p.category).t }));
+    if (p.rarity) chips.push(h('span', { class: 'rar-' + p.rarity }, rarTag(p.rarity)));
+  });
+  return h('div', { class: 'gva-myst' },
+    h('div', { class: 'gva-mbox', 'aria-hidden': 'true' }, h('span', { html: I.gift }), h('b', { text: '?' })),
+    h('div', { class: 'gva-myst-t' },
+      h('b', { text: g.prizes.length > 1 ? 'Geheime prijzen' : 'Geheime prijs' }),
+      h('small', { text: g.reveal === 'at' && g.revealAt > now ? 'Wordt onthuld op ' + spaWhen(g.revealAt) + '.' : 'Je ziet pas bij de uitslag wat het is.' }),
+      chips.length ? h('div', { class: 'gva-hints' }, ...chips) : null,
+      g.hint ? h('p', { class: 'gva-hint' }, h('span', { html: I.bulb }), g.hint) : null));
+}
+function gvaCard(g, now) {
+  const st = { live: ['Loopt nu', 'ok'], soon: ['Binnenkort', 'warn'], drawing: ['Wordt geloot', 'warn'], ended: ['Afgelopen', ''] }[g.status] || ['', ''];
+  const clock = (label, at) => h('div', { class: 'gva-timer' }, h('small', { text: label }), h('b', { class: 'gva-clock', 'data-at': String(at), text: gvaClock(at - now) }));
+  const b = g.bonus || {}, extra = [];
+  if (b.plus) extra.push('Infinitum+ +' + b.plus); if (b.prime) extra.push('Prime +' + b.prime);
+  if (b.streak && b.streakDays) extra.push('streak van ' + b.streakDays + '+ dagen +' + b.streak);
+  if (b.invite) extra.push('per vriend die jij uitnodigde en meedoet +' + b.invite + (b.inviteMax ? ' (max ' + b.inviteMax + ')' : ''));
+  if (b.daily) extra.push('elke dag inchecken +' + b.daily + (b.dailyMax ? ' (max ' + b.dailyMax + ')' : ''));
+  const who = g.who || {}, req = [];
+  if (who.tiers?.length) req.push('alleen ' + who.tiers.map(t => TIERS[t]?.name || t).join(' en '));
+  if (who.minStreak) req.push('streak van minstens ' + who.minStreak + (who.minStreak === 1 ? ' dag' : ' dagen'));
+  if (who.minDays) req.push('account minstens ' + who.minDays + (who.minDays === 1 ? ' dag' : ' dagen') + ' oud');
+  let act = null;
+  if (g.status === 'live') {
+    if (!g.joined) act = g.block ? h('p', { class: 'gva-block' }, h('span', { html: I.lock }), g.block)
+      : h('button', { class: 'glow gva-join', type: 'button', disabled: GVA.busy, html: I.gift + '<span>Meedoen</span>', onclick: () => gvaAct({ action: 'join', id: g.id }, 'Je doet mee! Succes.') });
+    else act = h('div', { class: 'gva-in' },
+      h('span', { class: 'gva-ok' }, h('span', { html: I.check }), 'Je doet mee'),
+      g.mode !== 'all' ? h('span', { class: 'gva-tix', title: 'Hoe meer lootjes, hoe groter je kans' }, h('span', { html: I.ticket }), h('b', { text: String(g.tickets || 1) }), g.tickets === 1 ? ' lootje' : ' lootjes') : null,
+      b.daily ? (g.checkedToday ? h('span', { class: 'lg-chip ok', text: 'Vandaag ingecheckt' })
+        : h('button', { class: 'glow sm', type: 'button', disabled: GVA.busy || (b.dailyMax && g.checkins * b.daily >= b.dailyMax), text: 'Inchecken (+' + b.daily + ')', onclick: () => gvaAct({ action: 'checkin', id: g.id }, 'Ingecheckt: +' + b.daily + (b.daily === 1 ? ' lootje.' : ' lootjes.')) })) : null);
+  } else if (g.status === 'ended' && g.joined) {
+    const m = g.mine || {};
+    act = m.won && m.claimed ? h('div', { class: 'gva-res won' }, h('span', { html: I.gift }), h('span', {}, h('b', { text: 'Gewonnen!' }), ' ' + (m.got || '')),
+      h('button', { class: 'ghost sm', type: 'button', text: 'Bekijk', onclick: () => gvaCelebrate(g) }))
+      : m.won && m.lost ? h('div', { class: 'gva-res' }, h('span', { html: I.clock }), 'Je kwam niet op tijd online; je prijs ging naar iemand anders.')
+      : m.won ? h('div', { class: 'gva-res won' }, h('span', { html: I.gift }), 'Gewonnen! Je krijgt je prijs zodra je de app opnieuw opent.')
+      : h('div', { class: 'gva-res' }, h('span', { html: I.x }), 'Deze keer niet gewonnen. Volgende keer beter!');
+  } else if (g.status === 'drawing') act = h('p', { class: 'hint', text: 'De winnaars worden nu getrokken…' });
+  const res = g.results ? h('div', { class: 'gva-results' },
+    h('b', { class: 'gva-sub', text: 'Uitslag' }),
+    g.results.all != null ? h('p', { class: 'cl-d', text: g.results.all === 1 ? '1 persoon deed mee en won.' : g.results.all + ' mensen deden mee en wonnen allemaal.' })
+      : g.results.winners.length ? h('div', { class: 'gva-wins' }, ...g.results.winners.map(w => h('span', { class: 'gva-w' + (w.uid === S.me?.uid ? ' me' : '') }, h('b', { text: w.name }), h('small', { text: gvaReward(g.prizes[w.prize]?.reward) }))))
+      : h('p', { class: 'cl-d', text: 'Er deed niemand mee.' })) : null;
+  return h('div', { class: 'panel gva-card s-' + g.status + (g.joined ? ' joined' : ''), style: g.color ? '--gva:' + g.color : null },
+    h('div', { class: 'gva-glow' }),
+    h('div', { class: 'qst-top' }, h('span', { class: 'gva-chips' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }),
+      h('span', { class: 'gva-n', title: 'Deelnemers' }, h('span', { html: I.users }), nlNum(g.entrants))),
+      g.status === 'live' ? clock('Nog', g.end) : g.status === 'soon' ? clock('Begint over', g.start) : h('small', { class: 'cl-d', text: spaWhen(g.end) })),
+    h('b', { class: 'gva-name', text: g.name }),
+    g.description ? h('p', { class: 'gva-desc', text: g.description }) : null,
+    g.revealed ? h('div', { class: 'gva-prizes' }, ...g.prizes.map(p => gvaPrize(p, g))) : gvaMystery(g, now),
+    h('div', { class: 'gva-facts' },
+      h('span', {}, h('span', { html: I.star }), g.mode === 'all' ? 'Iedereen die meedoet wint' : g.winners === 1 ? '1 winnaar' : g.winners + ' winnaars'),
+      g.status !== 'ended' ? h('span', {}, h('span', { html: I.clock }), 'Winnaars hebben ' + g.claimDays + (g.claimDays === 1 ? ' dag' : ' dagen') + ' om online te komen') : null,
+      req.length ? h('span', {}, h('span', { html: I.lock }), req.join(' · ')) : null),
+    extra.length && g.status !== 'ended' && g.mode !== 'all' ? h('p', { class: 'gva-extra' }, h('b', { text: 'Extra lootjes: ' }), extra.join(' · ')) : null,
+    act, res);
+}
+function buildGiveaways() {
+  const box = h('div', { class: 'qst gva' });
+  let shown = '', tick = 0;
+  const paint = () => {
+    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Giveaways werken alleen met PocketBase.' }));
+    const d = GVA.data;
+    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: GVA.err || 'Laden…' }));
+    const now = Date.now(), list = d.giveaways || [];
+    const open = list.filter(g => g.status !== 'ended'), old = list.filter(g => g.status === 'ended');
+    box.replaceChildren(...[
+      !list.length ? h('div', { class: 'panel ssn-none gva-none' },
+        h('span', { class: 'ssn-hero gva-hero', html: I.gift }),
+        h('b', { class: 'ssn-none-t', text: 'Er loopt nu geen giveaway' }),
+        h('p', { class: 'ssn-none-d', text: 'Bij een giveaway kun je gratis cosmetics, Sparks of Plus en Prime winnen. Doe mee voordat de tijd om is; winnaars krijgen hun prijs zodra ze online komen.' })) : null,
+      ...open.map(g => gvaCard(g, now)),
+      old.length ? h('h3', { class: 'qst-h', text: 'Afgelopen' }) : null,
+      ...old.map(g => gvaCard(g, now))].filter(Boolean));
+    // een nieuwe prijs: meteen de onthulling (één keer per keer dat je de pagina opent)
+    const fresh = list.find(g => g.mine?.claimed && !g.mine.seen);
+    if (fresh && shown !== fresh.id) { shown = fresh.id; setTimeout(() => { if (box.isConnected && !dlg.open) gvaCelebrate(fresh); else shown = ''; }, 300); }
+  };
+  GVA.paint = paint;
+  paint();
+  if (!GVA.data || Date.now() - GVA.at > 15000) gvaLoad();
+  gvaPing();
+  // de klokjes lopen elke seconde; staat er een op 0, dan opnieuw laden
+  tick = setInterval(() => {
+    if (!box.isConnected) { clearInterval(tick); return; }
+    let reload = false;
+    box.querySelectorAll('.gva-clock[data-at]').forEach(el => { const left = Number(el.dataset.at) - Date.now(); el.textContent = gvaClock(left); if (left <= 0) reload = true; });
+    const ra = (GVA.data?.giveaways || []).some(g => !g.revealed && g.revealAt && g.revealAt <= Date.now());
+    if ((reload || ra) && Date.now() - GVA.at > 5000) gvaLoad();
+  }, 1000);
   return box;
 }
 
