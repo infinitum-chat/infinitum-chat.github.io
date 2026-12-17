@@ -210,6 +210,24 @@ export function createMusicProfile(X) {
       const pseudo = () => { box.classList.add('fs'); doc().addEventListener('keydown', onKey, true); paintFs(); box.mpRecenter?.(); };
       if (box.requestFullscreen && doc().fullscreenEnabled) box.requestFullscreen().then(() => { paintFs(); box.mpRecenter?.(); }, pseudo); else pseudo();   // iPhone: geen echt volledig scherm voor zoiets, dan over het hele venster
     }
+    // pb267: het zwevende venster op volledig scherm (knop hieronder in de desktopapp, of de knop van het systeem): dezelfde weergave als Volledig scherm
+    const pw = opt.pip && opt.win ? opt.win : null;
+    const pfsOk = !!(pw && window.infinitumDesktop && typeof window.infinitumDesktop.pipFullscreen === 'function');   // alleen de desktopapp kan het zwevende venster echt volledig scherm maken
+    const pfsBtn = pfsOk ? h('button', { class: 'mp-fsbtn mp-fs', type: 'button', onclick: () => pw.document.documentElement.classList.toggle('has-pfs') }) : null;
+    if (pw) {
+      const big = () => { try { return !!pw.document.fullscreenElement || pw.document.documentElement.classList.contains('has-pfs') || (pw.innerWidth >= pw.screen.width - 4 && pw.innerHeight >= pw.screen.height - 4); } catch { return false; } };
+      const sync = () => {
+        if (pfsBtn) { const on = pw.document.documentElement.classList.contains('has-pfs'); pfsBtn.innerHTML = (on ? FSX_IC : FS_IC) + '<span>' + (on ? 'Sluiten' : 'Volledig scherm') + '</span>'; pfsBtn.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+        const on = big(); if (on === box.classList.contains('fs')) return;
+        box.classList.toggle('fs', on); box.classList.toggle('pip', !on); paintFs(); box.mpRecenter?.();
+      };
+      const pfsKey = (e) => { if (e.key === 'Escape' && pw.document.documentElement.classList.contains('has-pfs')) { e.preventDefault(); pw.document.documentElement.classList.remove('has-pfs'); } };
+      const mo = new pw.MutationObserver(sync); mo.observe(pw.document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      const onResize = () => sync();
+      pw.addEventListener('resize', onResize); pw.document.addEventListener('keydown', pfsKey, true);
+      const gone = pw.setInterval(() => { if (box.isConnected) return; pw.clearInterval(gone); mo.disconnect(); pw.removeEventListener('resize', onResize); pw.document.removeEventListener('keydown', pfsKey, true); }, 3000);   // ander nummer: nieuw vak, dit opruimen
+      pw.requestAnimationFrame(sync);
+    }
     if (fsBtn) { fsBtn.addEventListener('click', () => (isFs() ? fsOff() : fsOn())); box.addEventListener('fullscreenchange', () => { paintFs(); setTimeout(() => box.mpRecenter?.(), 60); }); paintFs(); }
     // pb255: de vage vlekken worden één keer getekend (canvas) in plaats van met CSS-blur op draaiende vlakken: dat flikkerde in sommige browsers en gaf lijnen op telefoons
     const amb = h('div', { class: 'mp-amb', 'aria-hidden': 'true' }, ...[0, 1, 2, 3].map(() => h('i', {}, h('canvas', { width: String(AMB_N), height: String(AMB_N) }))));
@@ -268,7 +286,7 @@ export function createMusicProfile(X) {
       };
       doc().addEventListener('keydown', onSpace, true); doc().addEventListener('keyup', onSpace, true);
     }
-    box.append(amb, plyBar ? h('div', { class: 'mp-lyr-col' }, track, plyBar) : track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn)), body);   // pb250: hoes + knoppen samen (op volledig scherm onder elkaar)
+    box.append(amb, plyBar ? h('div', { class: 'mp-lyr-col' }, track, plyBar) : track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn, pfsBtn)), body);   // pb250: hoes + knoppen samen (op volledig scherm onder elkaar)
     function setLook(x) {
       const key = x.t + '|' + x.a, art = artOk(x.i) ? x.i.replace(/["\\]/g, '') : '';
       [0, 1, 2].forEach((k) => box.style.setProperty('--h' + (k + 1), String(hueOf(key, k))));
@@ -325,7 +343,16 @@ export function createMusicProfile(X) {
       wrap.addEventListener('wheel', mark, { passive: true }); wrap.addEventListener('touchmove', mark, { passive: true });
       kind.textContent = live ? (L.kind === 'words' ? 'Loopt woord voor woord mee' : 'Loopt per regel mee') : 'Geen afspeelpositie bekend, dus hij loopt niet mee';
       body.replaceChildren(wrap, src);
-      if (!live) return;
+      if (!live) {   // pb267: positie (nog) niet bekend: blijven kijken. Komt hij alsnog binnen (zoals in Infinitum zelf), dan loopt de songtekst gewoon mee
+        const again = () => {
+          if (!body.contains(wrap) || x !== a) return;
+          const n = X.activityOf ? X.activityOf(uid) : null;
+          if (n && actKey(n) === actKey(a) && X.posOf(uid, n) !== null) { a = n; show(L0, a); return; }
+          (doc().defaultView || window).setTimeout(again, 1000);   // klok van het venster waar hij in staat (ook het zwevende venster)
+        };
+        (doc().defaultView || window).setTimeout(again, 1000);
+        return;
+      }
       let cur = -1;
       const center = (smooth) => {
         if (cur < 0 || Date.now() - userAt <= 4000) return;
@@ -409,7 +436,7 @@ export function createMusicProfile(X) {
     if (a) PIP.seen = Date.now();
     w.document.title = a ? a.t + ' – ' + a.a : 'Songtekst · ' + nameOf(PIP.uid);
     const body = h('div', { class: 'mp-pipv mp-now', 'data-uid': PIP.uid },
-      a ? lyricsBox(a, PIP.uid, (f) => w.requestAnimationFrame(f), { pip: true }) : h('p', { class: 'hint mp-pip-none', text: nameOf(PIP.uid) + ' luistert nu niets (of laat het niet zien).' }));
+      a ? lyricsBox(a, PIP.uid, (f) => w.requestAnimationFrame(f), { pip: true, win: w }) : h('p', { class: 'hint mp-pip-none', text: nameOf(PIP.uid) + ' luistert nu niets (of laat het niet zien).' }));
     w.document.body.replaceChildren(body);
   }
   async function openPip(uid) {
