@@ -848,6 +848,20 @@ dialog.plans { width: min(780px, calc(96 * var(--vw1, 1vw))); }
 .emo-btn:hover { background: rgb(var(--p-rgb) / .9); }
 @media (hover: none) { .emo-btn { opacity: .75; transform: none; } }
 :root[data-theme="light"] .emo-btn { background: rgb(var(--sf-rgb, 255 255 255)); }
+/* pb274: een GIF als favoriet bewaren (sterretje naast emoji reageren) */
+.gif-fav-btn {
+  position: absolute; top: -13px; right: 64px; width: 32px; height: 32px; z-index: 2; border-radius: 50%;
+  background: rgb(var(--sf-rgb, 20 24 60) / .94); border: 1px solid var(--line); box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+  opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s;
+}
+.mine .gif-fav-btn { right: auto; left: 28px; }
+.gif-fav-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.gif-fav-btn.on { color: #ffc440; }
+.gif-fav-btn.on svg { fill: currentColor; }
+.msg:hover .gif-fav-btn, .gif-fav-btn:focus-visible { opacity: 1; transform: none; }
+.gif-fav-btn:hover { background: rgb(var(--p-rgb) / .9); }
+@media (hover: none) { .gif-fav-btn { opacity: .75; transform: none; } }
+:root[data-theme="light"] .gif-fav-btn { background: rgb(var(--sf-rgb, 255 255 255)); }
 .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .mine .reacts { justify-content: flex-end; }
 .react {
@@ -1038,7 +1052,7 @@ button, a, summary, label, select { touch-action: manipulation; }
   /* lang indrukken opent ons menu; de iPhone mag niet ook nog tekst selecteren (blauwe handvatten) */
   #msgList .msg, #msgList .msg * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* reageer- en emoji-knoppen weg: dat gaat via het menu bij lang indrukken (op pc blijven ze) */
-  .react-btn, .emo-btn { display: none !important; }
+  .react-btn, .emo-btn, .gif-fav-btn { display: none !important; }
 }
 
 @media (max-width: 800px) {
