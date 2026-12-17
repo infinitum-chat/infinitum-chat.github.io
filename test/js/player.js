@@ -161,8 +161,8 @@ export function createPlayer(X) {
     if (P.poll) return;
     spPoll();
     P.poll = setInterval(() => {
-      if (!document.querySelector('.ply')) { clearInterval(P.poll); P.poll = 0; return; }
-      if (document.hidden) return;
+      if (!document.querySelector('.ply') && !otherWin()) { clearInterval(P.poll); P.poll = 0; return; }
+      if (document.hidden && !otherWin()) return;
       const d = desk();
       if (spOk() && (!d || d.app === 'spotify')) spPoll();   // met de desktopapp alleen voor wat die niet kan (volume)
     }, 5000);
@@ -286,8 +286,10 @@ export function createPlayer(X) {
 
   /* ---------- de knoppen (mini-speler, volledig scherm) ---------- */
   const BARS = new Set();
+  // pb267: staat er een balk in het zwevende venster (een ander document)? Dan ook verversen en peilen als Infinitum zelf op de achtergrond staat
+  const otherWin = () => { for (const b of BARS) if (b.el.isConnected && b.el.ownerDocument !== document) return true; return false; };
   function paintAll() { for (const b of BARS) { if (!b.el.isConnected) { if (b.seen) BARS.delete(b); continue; } b.seen = true; b.paint(); } }
-  setInterval(() => { if (BARS.size && !document.hidden) paintAll(); }, 500);
+  setInterval(() => { if (BARS.size && (!document.hidden || otherWin())) paintAll(); }, 500);
   // opt.head = hoes + titel erbij (mini-speler); opt.onQueue = knop "Wachtrij" (volledig scherm)
   function bar(opt) {
     opt = opt || {};
@@ -436,7 +438,7 @@ export function createPlayer(X) {
     const iv = setInterval(() => {
       if (!el.isConnected) { if (seen || ++n > 40) clearInterval(iv); return; }
       seen = true;
-      if (!el.offsetParent || busy || document.hidden) return;
+      if (!el.offsetParent || busy || el.ownerDocument.hidden) return;   // pb267: het document waar de wachtrij in staat (ook het zwevende venster)
       const c = cur(), k = c ? c.t + '|' + c.a : '';
       if (k !== key || Date.now() - at > 15000) { key = k; load(); }
     }, 1000);

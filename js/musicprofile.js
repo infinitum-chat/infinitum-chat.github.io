@@ -225,7 +225,7 @@ export function createMusicProfile(X) {
       const mo = new pw.MutationObserver(sync); mo.observe(pw.document.documentElement, { attributes: true, attributeFilter: ['class'] });
       const onResize = () => sync();
       pw.addEventListener('resize', onResize); pw.document.addEventListener('keydown', pfsKey, true);
-      const gone = pw.setInterval(() => { if (box.isConnected) return; pw.clearInterval(gone); mo.disconnect(); pw.removeEventListener('resize', onResize); pw.document.removeEventListener('keydown', pfsKey, true); }, 3000);   // ander nummer: nieuw vak, dit opruimen
+      const gone = pw.setInterval(() => { if (box.isConnected) { if (box.classList.contains('fs')) box.querySelector('.ply.fs')?.mpPaint?.(); return; } pw.clearInterval(gone); mo.disconnect(); pw.removeEventListener('resize', onResize); pw.document.removeEventListener('keydown', pfsKey, true); }, 500);   // pb267: ook de knoppen verversen op de klok van het zwevende venster   // ander nummer: nieuw vak, dit opruimen
       pw.requestAnimationFrame(sync);
     }
     if (fsBtn) { fsBtn.addEventListener('click', () => (isFs() ? fsOff() : fsOn())); box.addEventListener('fullscreenchange', () => { paintFs(); setTimeout(() => box.mpRecenter?.(), 60); }); paintFs(); }
@@ -263,7 +263,7 @@ export function createMusicProfile(X) {
     const kind = h('p', { class: 'mp-kind' });
     const body = h('div', { class: 'mp-lyr-body' });
     // pb249: je eigen songtekst op volledig scherm: knoppen voor je muziekapp, en de wachtrij in plaats van de songtekst
-    const ply = !opt.pip && uid === S.me?.uid && X.player ? X.player() : null;
+    const ply = uid === S.me?.uid && X.player ? X.player() : null;   // pb267: ook in het zwevende venster (alleen te zien op volledig scherm, net als Volledig scherm)
     let qEl = null, plyBar = null;
     if (ply) plyBar = ply.bar({ fs: true, queueOn: () => box.classList.contains('q'), onQueue: () => {
       if (!qEl) { qEl = ply.queueEl(); box.append(qEl); }
@@ -276,15 +276,16 @@ export function createMusicProfile(X) {
     } });
     // pb251: spatie op volledig scherm = alleen afspelen/pauzeren (niet de knop die met Tab is geselecteerd)
     if (ply) {
+      const kd = pw ? pw.document : doc();   // pb267: in het zwevende venster de toetsen van dat venster
       const onSpace = (e) => {
-        if (!box.isConnected) { doc().removeEventListener('keydown', onSpace, true); doc().removeEventListener('keyup', onSpace, true); return; }
+        if (!box.isConnected) { kd.removeEventListener('keydown', onSpace, true); kd.removeEventListener('keyup', onSpace, true); return; }
         if (e.key !== ' ' || !isFs() || e.ctrlKey || e.metaKey || e.altKey) return;
         const t = e.target, tag = t && t.tagName;
         if ((tag === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox') || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
         e.preventDefault(); e.stopPropagation();
         if (e.type === 'keydown' && !e.repeat) ply.run('toggle');
       };
-      doc().addEventListener('keydown', onSpace, true); doc().addEventListener('keyup', onSpace, true);
+      kd.addEventListener('keydown', onSpace, true); kd.addEventListener('keyup', onSpace, true);
     }
     box.append(amb, plyBar ? h('div', { class: 'mp-lyr-col' }, track, plyBar) : track, h('div', { class: 'mp-lyr-top' }, kind, h('div', { class: 'mp-lyr-btns' }, lypBtn, pipBtn, fsBtn, pfsBtn)), body);   // pb250: hoes + knoppen samen (op volledig scherm onder elkaar)
     function setLook(x) {
