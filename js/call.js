@@ -299,6 +299,7 @@ export function createCalls(X) {
      "Deelnemen" in de chat (of de belknop). De server houdt bij wie er weg is (calls.left/leftAt) en geeft het aanbod en antwoord van het
      terugkomen door (calls.rejoin: POST /api/call-rejoin en /api/call-rejoin-answer). Na 5 minuten alleen hangt de app op (en anders de server). */
   const PB = BACKEND === 'pocketbase';
+  const DEV = Math.random().toString(36).slice(2, 12);   // pb272: dit tabblad/apparaat (voor overstappen naar een ander apparaat)
   // wijzigingen in het oproepdocument zodra het gesprek loopt (beide kanten)
   function onDoc(c, d) {
     if (c !== state.c) return;
@@ -306,7 +307,9 @@ export function createCalls(X) {
     if (!PB) return onIce(c, d.ice);
     if (d.status !== 'accepted') return;
     const me = S.me?.uid, peer = c.peer.uid, r = d.rejoin;
-    if (c.t0 && Number(d.t0) > 0) c.t0 = Number(d.t0);   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
+    if (c.t0 && Number(d.t0) > 0) c.t0 = Number(d.t0);
+    // pb272: je bent op een ander apparaat in dit gesprek gestapt: hier stoppen (zonder op te hangen)
+    if (!c.rejoining && r && r.take && r.from === me && r.dev && r.dev !== DEV) return finish('Je gaat verder in dit gesprek op een ander apparaat.');   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
     if (c.rejoining) {   // wij komen terug: wachten op het antwoord van wie bleef
       if (d.left !== me && d.left) return finish('Het gesprek is beëindigd.');
       if (r && r.from === me && r.n === c.rjN && r.answer && r.answer.sdp && c.pc && c.pc.signalingState === 'have-local-offer') {
@@ -317,14 +320,14 @@ export function createCalls(X) {
     }
     if (d.left === me) return finish(c.lostAt ? 'De verbinding is verbroken. Je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.' : 'Je hebt het gesprek op een ander apparaat verlaten.');
     if (d.left === peer) {
-      if (!c.alone) goAlone(c, d);
+      if (!c.alone) goAlone(c, d, !!(r && r.take && r.from === peer));   // pb272: stapt de ander over naar een ander apparaat, dan geen "opgehangen"
       if (r && r.from === peer && r.offer && r.offer.sdp && !r.answer && r.n > (c.rjN || 0)) answerRejoin(c, r);
       return;
     }
     onIce(c, d.ice);
   }
   // de ander hing op: jij blijft nog even, zonder verbinding
-  function goAlone(c, d) {
+  function goAlone(c, d, quiet) {
     c.alone = true;
     clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.rjT); c.lostAt = 0; c.pollT = 0;
     // v2.0.3 pb145: je blijft je scherm delen als de ander ophangt; komt die terug, dan ziet die het meteen weer (zie reattachShare)
@@ -340,6 +343,7 @@ export function createCalls(X) {
     clearTimeout(c.aloneT);
     c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
     setStatus('alone'); paintCard();
+    if (quiet) return;
     sfx('leave');   // v2.2.1
     X.toast(`${c.peer.name} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: ${c.peer.name} kan terugkomen.`);
   }
@@ -383,7 +387,7 @@ export function createCalls(X) {
       c.k = ufragOf(r.offer.sdp); c.iceN = 0; c.appliedN = 0;   // herstellen (ICE-herstart) hoort nu bij deze nieuwe verbinding
       c.alone = false; clearTimeout(c.aloneT);
       setStatus('connecting'); paintCard();
-      X.toast(`${c.peer.name} is terug in het gesprek.`);
+      if (!r.take) X.toast(`${c.peer.name} is terug in het gesprek.`);   // pb272: bij overstappen naar een ander apparaat geen melding
       // komt de verbinding niet tot stand, dan telt de ander weer als weg (jij blijft)
       clearTimeout(c.rjT); c.rjT = setTimeout(() => { if (c === state.c && c.pc === pc && pc.connectionState !== 'connected' && !c.alone) giveUp(c); }, REJOIN_MS);
     } catch (e) {
@@ -406,9 +410,11 @@ export function createCalls(X) {
     let d = null;
     try { d = (await getDoc(doc(db, 'calls', id))).data(); } catch {}
     if (state.c) return;
-    if (!d || d.status !== 'accepted' || !d.left || Date.now() - (Number(d.leftAt) || 0) > STAY_MS) return X.toast('Dit gesprek is al afgelopen.');
-    if (d.left !== me) return X.toast('Je zit al in dit gesprek (op een ander apparaat).');
+    if (!d || d.status !== 'accepted' || (d.left && Date.now() - (Number(d.leftAt) || 0) > STAY_MS) || (!d.left && !(Number(d.t0) > 0))) return X.toast('Dit gesprek is al afgelopen.');
+    // pb272: zit je er op een ander apparaat in, dan stap je over naar dit apparaat (het andere apparaat stopt ermee)
+    const take = d.left !== me;
     const role = d.caller === me ? 'caller' : 'callee', peerUid = role === 'caller' ? d.callee : d.caller;
+    if (take && d.left === peerUid) return takeAlone(id, d, role, peerUid, peerName);
     const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
     document.body.append(c.audio);
     audioCtx(c);   // v2.2.1: nu je klikt (zie audioCtx)
@@ -426,13 +432,35 @@ export function createCalls(X) {
       c.k = ufragOf(pc.localDescription.sdp);
       c.rjN = ((d.rejoin && d.rejoin.from === me && Number(d.rejoin.n)) || 0) + 1;
       c.unsub = onSnapshot(doc(db, 'calls', id), s => onDoc(c, s.data()), () => {});
-      await pbCall('/api/call-rejoin', { id, n: c.rjN, sdp: pc.localDescription.sdp });
+      if (take) await pbCall('/api/call-take', { id, n: c.rjN, sdp: pc.localDescription.sdp, dev: DEV });
+      else await pbCall('/api/call-rejoin', { id, n: c.rjN, sdp: pc.localDescription.sdp });
       if (state.c !== c) return;
-      c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, `Terugkomen is niet gelukt: ${c.peer.name} reageert niet. Probeer het zo nog eens.`); }, REJOIN_MS);
+      c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, `${take ? 'Overstappen' : 'Terugkomen'} is niet gelukt: ${c.peer.name} reageert niet. Probeer het zo nog eens.`); }, REJOIN_MS);
       c.audio.play().catch(() => {});
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
     } catch (e) {
-      if (state.c === c) finish((e && e.message) || 'Terugkomen is niet gelukt.');
+      if (state.c === c) finish(e?.status === 404 ? 'Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).' : (e && e.message) || 'Terugkomen is niet gelukt.');
+    }
+  }
+  /* pb272: je zit op een ander apparaat alleen in het gesprek (de ander hing op en kan terugkomen): dat "wachten" gaat verder op dit apparaat.
+     Er is dan nog geen verbinding; komt de ander terug, dan antwoordt dit apparaat. */
+  async function takeAlone(id, d, role, peerUid, peerName) {
+    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'alone', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, alone: true, t0: Number(d.t0) || 0, answered: true, rjN: 0 };
+    document.body.append(c.audio);
+    audioCtx(c);
+    paintCard();
+    try {
+      c.stream = await mic(c);
+      if (state.c !== c) return drop(c);
+      await pbCall('/api/call-take', { id, dev: DEV });
+      if (state.c !== c) return;
+      c.leftAt = Number(d.leftAt) || Date.now();
+      c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
+      c.unsub = onSnapshot(doc(db, 'calls', id), s => onDoc(c, s.data()), () => {});
+      setStatus('alone'); paintCard();
+      try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
+    } catch (e) {
+      if (state.c === c) finish(e?.status === 404 ? 'Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).' : (e && e.message) || 'Overstappen is niet gelukt.');
     }
   }
   // de belknop: kun je nog terug in een gesprek met deze persoon, dan kom je terug in plaats van opnieuw te bellen
@@ -442,7 +470,7 @@ export function createCalls(X) {
     for (const id of [me, peerUid]) {
       try {
         const d = (await getDoc(doc(db, 'calls', id))).data();
-        if (d && d.status === 'accepted' && d.left === me && (d.caller === peerUid || d.callee === peerUid) && Date.now() - (Number(d.leftAt) || 0) < STAY_MS) return id;
+        if (d && d.status === 'accepted' && (d.caller === peerUid || d.callee === peerUid) && (d.left ? Date.now() - (Number(d.leftAt) || 0) < STAY_MS : Number(d.t0) > 0)) return id;   // pb272: ook overstappen van een ander apparaat
       } catch {}
     }
     return '';
@@ -1060,7 +1088,10 @@ export function createCalls(X) {
   }
   // beëindigt het gesprek lokaal (met een korte melding) zonder iets naar de ander te sturen
   function over(c, msg) { if (c.role === 'caller') end(msg); else finish(msg); }
-  function finish(msg) { const had = !!state.c; cleanup(); if (had && msg) X.toast(msg); }
+  function finish(msg) {
+    const had = !!state.c; cleanup(); if (had && msg) X.toast(msg);
+    if (wait && !state.c) { const w = wait; waitClose(); ring(w.id, w.d); }   // pb272: belde er iemand terwijl je in gesprek was: die gaat nu gewoon over
+  }
 
   /* ---------- bellen (beller) ---------- */
   async function startCall(peerUid, peerName, chatId) {
@@ -1133,8 +1164,10 @@ export function createCalls(X) {
   function ring(id, d) {
     // pb135: je zat alleen in een gesprek met deze persoon, en die belt opnieuw: dat oude gesprek is voorbij
     if (state.c && state.c.alone && (state.c.id === id || state.c.peer.uid === d.caller)) finish();
-    if (state.c) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
     if (X.isDnd() || X.isBlocked(d.caller)) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
+    // pb272: zit je al in een gesprek, dan kan iemand anders je toch bellen (wisselgesprek: weigeren, of ophangen en opnemen)
+    if (state.c && state.c.status !== 'incoming' && state.c.id !== id && state.c.peer.uid !== d.caller && (!wait || wait.id === id)) return waitRing(id, d);
+    if (state.c) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
     const c = state.c = { role: 'callee', id, peer: { uid: d.caller, name: d.callerName || 'Iemand' }, chatId: d.chatId, offer: d.offer, status: 'incoming', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
     document.body.append(c.audio);
     c.k = ufragOf(d.offer && d.offer.sdp);
@@ -1183,6 +1216,57 @@ export function createCalls(X) {
     finish();
   }
 
+  /* ---------- pb272: wisselgesprek ----------
+     Belt iemand terwijl je al in een gesprek zit, dan zie je een kaartje (met een zacht piepje): Weigeren, of Ophangen en opnemen.
+     Stopt je gesprek terwijl het nog overgaat, dan gaat de oproep gewoon over. */
+  let wait = null;
+  function waitBeep(w) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = w.ctx = new AC(); ctx.resume?.().catch(() => {});
+      const beep = () => { const t = ctx.currentTime;
+        for (const d of [0, .22]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+          g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.07, t + d + .02); g.gain.linearRampToValueAtTime(0, t + d + .14); o.start(t + d); o.stop(t + d + .16); } };
+      beep(); w.beepT = setInterval(beep, 4000);
+    } catch {}
+  }
+  function waitRing(id, d) {
+    if (wait) return;
+    const name = d.callerName || 'Iemand';
+    const w = wait = { id, d };
+    w.el = h('div', { class: 'call-card call-wait', role: 'dialog', 'aria-label': name + ' belt je', 'data-st': 'incoming' },
+      h('div', { class: 'call-av' }, X.avatar(d.caller, name, 44, true, true)),
+      h('div', { class: 'call-tx' }, h('b', { text: name + ' belt je' }), h('span', { class: 'call-st', text: 'Je zit nu in een ander gesprek' })),
+      h('div', { class: 'call-acts' }, btn('no', IC.hang, 'Weigeren', waitDecline), btn('ok', IC.phone, 'Ophangen en opnemen', waitAccept)));
+    document.body.append(w.el);
+    waitBeep(w);
+    w.t = setTimeout(() => { if (wait === w) waitClose(); }, RING_MS);
+    w.unsub = onSnapshot(doc(db, 'calls', id), s => {   // de beller stopt, of je neemt op een ander apparaat op
+      if (wait !== w) return;
+      const x = s.data();
+      if (!x || x.status !== 'ringing') { waitClose(); if (!x) X.toast(`Gemiste oproep van ${name}.`); }
+    }, () => {});
+  }
+  function waitClose() {
+    const w = wait; if (!w) return; wait = null;
+    w.unsub?.(); clearTimeout(w.t); clearInterval(w.beepT); try { w.ctx?.close(); } catch {}
+    w.el?.remove();
+  }
+  function waitDecline() {
+    const w = wait; if (!w) return;
+    updateDoc(doc(db, 'calls', w.id), { status: 'declined' }).catch(() => {});
+    waitClose();
+  }
+  async function waitAccept() {
+    const w = wait; if (!w) return;
+    waitClose();
+    const old = state.c;
+    if (old) await hangup(`Je hebt opgehangen bij ${old.peer.name} en neemt op.`);
+    if (state.c) return;
+    ring(w.id, w.d);
+    if (state.c && state.c.id === w.id) accept();
+  }
+
   /* ---------- luisteren naar inkomende oproepen ---------- */
   // 1 luisteraar op "oproepen aan mij die nu overgaan": zolang niemand belt kost dit vrijwel niets
   function startListen() {
@@ -1221,7 +1305,7 @@ export function createCalls(X) {
     // v2.0.2 pb144: de pagina is gewisseld (bijv. naar de chat met degene met wie je belt): de gespreksweergave opnieuw plaatsen
     refresh() { if (state.c) paintCard(); },
     start() { state.started = true; startListen(); },
-    stop() { state.started = false; stopListen(); if (state.c) { try { hangup(); } catch { cleanup(); } } cleanup(); },
+    stop() { state.started = false; stopListen(); waitClose(); if (state.c) { try { hangup(); } catch { cleanup(); } } cleanup(); },
     // noodschakelaar (config/features.calls)
     setEnabled(on) {
       on = on !== false; if (on === state.enabled) return; state.enabled = on;
