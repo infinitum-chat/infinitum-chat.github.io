@@ -3904,6 +3904,19 @@ select.inp { color: var(--text); }
 .avatar.av-bd-glow::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 var(--bdg) color-mix(in srgb, var(--bd1) 75%, transparent); }
 .avatar.av-bd-puls::after, .avatar.av-bd-puls::before { animation: bdPuls var(--bdt, 3s) ease-in-out infinite; }
 .avatar.av-bd-draai::after { animation: spin var(--bdt, 4s) linear infinite; }
+/* pb269: vuurwerk: vonken (--bdfw, uit app.js) spatten per --bdt één keer rond de avatar uit elkaar; de ring flitst bij de knal.
+   De vonkenlaag is groter dan de avatar en heeft een gat op de plek van de avatar (masker, net als de ring): ze komen van áchter je foto vandaan.
+   Het uitspatten is de maat van de achtergrond (de vonken zelf blijven even groot). */
+.avatar.av-bd-vuurwerk::before {
+  content: ""; position: absolute; inset: -26%; padding: 26%; pointer-events: none; opacity: 0;
+  background-image: var(--bdfw); background-position: center; background-size: 55% 55%; background-repeat: no-repeat; animation: bdBoom var(--bdt, 3s) cubic-bezier(.2, .7, .3, 1) infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.avatar.big.av-bd-vuurwerk::before { inset: calc(-26% - 4px); padding: calc(26% + 4px); }   /* (de grote profielavatar heeft een rand van 4px) */
+.avatar.av-bd-vuurwerk::after { animation: bdFlits var(--bdt, 3s) ease-out infinite; }
+@keyframes bdBoom { 0% { opacity: 0; background-size: 55% 55%; } 6% { opacity: 1; } 45% { opacity: .9; background-size: 100% 100%; } 70%, 100% { opacity: 0; background-size: 114% 114%; } }
+@keyframes bdFlits { 0%, 100% { filter: brightness(1.6) saturate(1.3); } 35% { filter: none; } }
 @keyframes bdPuls { 50% { opacity: .45; } }
 html[data-perf="1"] .avatar.av-bd::after, html[data-perf="1"] .avatar.av-bd::before { animation: none; }
 html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
@@ -3980,6 +3993,16 @@ html:root .cm.ms.ms:is(:hover, :focus-visible, .on) { box-shadow: inset 0 0 0 1.
 .sa-glinster::after { background: linear-gradient(105deg, var(--sa1) 0 38%, var(--sa-hi) 50%, var(--sa1) 62% 100%); background-size: 260% 100%; background-position: 100% 0; }
 .sa-verloop::after { background: linear-gradient(90deg, var(--sa1), var(--sa2), var(--sa1)); background-size: 200% 100%; background-position: 0 0; }
 .sa-golf::after { background: linear-gradient(180deg, var(--sa1), var(--sa2), var(--sa1), var(--sa2), var(--sa1)); background-size: 100% 300%; background-position: 0 0; }
+/* pb269: sneeuw: bolletjes in drie lagen (elk met een eigen tegelmaat, dus geen zichtbaar patroon) die naar beneden vallen; de onderste laag is de tint */
+.sa-sneeuw::after {
+  background: radial-gradient(circle at 18% 22%, var(--sa-fl) 0 1.5px, transparent 2.1px), radial-gradient(circle at 70% 64%, var(--sa-fl) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 40% 80%, var(--sa-fl2) 0 1px, transparent 1.6px), radial-gradient(circle at 86% 30%, var(--sa-fl) 0 .9px, transparent 1.5px),
+    radial-gradient(circle at 50% 50%, var(--sa-fl2) 0 2.2px, transparent 3px), linear-gradient(180deg, var(--sa1), var(--sa2));
+  background-size: 44px 38px, 44px 38px, 29px 26px, 29px 26px, 71px 57px, 100% 100%; background-position: 0 0, 0 0, 0 0, 0 0, 20px 10px, 0 0;
+}
+@keyframes sa-sneeuw { to { background-position: 0 38px, 0 38px, 29px 52px, 29px 52px, 20px 67px, 0 0; } }
+.sa-sneeuw.sa-in::after { animation: sa-sneeuw var(--sat) linear var(--sa-d, 0s) 1; }
+.sa-sneeuw:is(:hover, :focus-visible)::after { animation: sa-sneeuw var(--sat) linear infinite; }
 @keyframes sa-gloed { 50% { box-shadow: inset 0 0 0 1.5px var(--sa-ln), inset 0 0 22px var(--sa-ln); } }
 @keyframes sa-glinster { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes sa-verloop { from { background-position: 0 0; } to { background-position: 200% 0; } }
@@ -4515,6 +4538,8 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
    tyApply (app.js) zet de klassen en variabelen; text-shadow erft, dus het effect geldt voor alle tekst in het element. */
 .ty-f { --font: var(--ty-f); font-family: var(--ty-f); }
 .ty-gloed { text-shadow: 0 0 6px var(--ty-c), 0 0 14px color-mix(in srgb, var(--ty-c) 60%, transparent); }
+/* pb269: afgekapte regels (...) knippen de gloed anders recht af: wat ruimte eromheen, zonder dat er iets verschuift */
+.ty-gloed :is(.pf-track-t, .pf-dj-t, .pt-mini-txt, .mp-rt, .mp-pip-t, .mp-lt-t) :is(b, small), .ty-gloed .linkbtn span:last-of-type { padding: 8px 12px; margin: -8px -12px; }
 .ty-schaduw { text-shadow: 1px 2px 0 color-mix(in srgb, var(--ty-c) 85%, transparent), 2px 4px 8px rgb(0 0 0 / .35); }
 .ty-omlijning { text-shadow: -1px -1px 0 var(--ty-c), 1px -1px 0 var(--ty-c), -1px 1px 0 var(--ty-c), 1px 1px 0 var(--ty-c), 0 0 2px var(--ty-c); }
 .ty-verloop :is(.pf-row ~ h3, .pt-mini-txt b, .pf-track-t > b, .sb-badge > b, .item-text > b) {
@@ -4526,11 +4551,11 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .pt-av-midden .pf-row { justify-content: center; margin-left: 0; }
 .pt-av-midden .pf-row .pf-edit { position: absolute; right: 0; bottom: 0; }
 .pt-av-midden .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: center; }
-.pt-av-midden .pf-row ~ .pf-dev { justify-content: center; }
+.pt-av-midden .pf-row ~ :is(.pf-dev, .pf-state) { justify-content: center; }   /* pb269: ook de status (een flex-regel) */
 .pt-av-rechts .pf-row { flex-direction: row-reverse; margin: -44px 16px 12px 0; }
 .pt-av-rechts .pf-row .pf-edit { margin: 0 auto 6px 16px; }
 .pt-av-rechts .pf-row ~ :is(h3, .pf-state, .pf-bio) { text-align: right; }
-.pt-av-rechts .pf-row ~ .pf-dev { justify-content: flex-end; }
+.pt-av-rechts .pf-row ~ :is(.pf-dev, .pf-state) { justify-content: flex-end; }
 .pt-av-midden .pt-mini-av { align-self: center; } .pt-av-midden .pt-mini-txt { align-items: center; text-align: center; }
 .pt-av-rechts .pt-mini-av { align-self: flex-end; } .pt-av-rechts .pt-mini-txt { align-items: flex-end; text-align: right; }
 /* plek van de hoes en van het badge-icoon */
