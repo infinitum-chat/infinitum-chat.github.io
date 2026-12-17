@@ -808,6 +808,25 @@ export function createMusicProfile(X) {
       h('p', { class: 'hint', text: 'Muziekvideo’s die via de Infinitum-extensie op YouTube of YouTube Music bekeken zijn. De afspeelknop laat een stukje uit het midden zien.' }));
   }
 
+  /* ---------- pb268: als DJ gedraaid (Serato DJ, rekordbox via de desktopapp) ----------
+     Apart: telt wel mee in de luistertijd, het aantal nummers en de luisterklok, niet bij artiesten, nummers, genres, recent en de smaakmatch. */
+  const DJN = { serato: 'Serato DJ', rekordbox: 'rekordbox' };
+  function djSec(d) {
+    const a = X.activityOf(MP.uid), live = a && DJN[a.dj] ? a : null, top = d.dj || [], rec = d.dj_recent || [];
+    if (!live && !top.length && !rec.length) return null;
+    const row = (x, meta) => pvRow(h('li', { class: 'mp-row' }, h('span', { class: 'mp-artw' }, artFor(x.title, x.artist, x.art), pvB(x.title, x.artist)),
+      h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })), h('span', { class: 'mp-rn', text: meta })));
+    return h('section', { class: 'mp-sec mp-dj', 'data-nav': 'dj' },
+      h('h4', { class: 'mp-yth' }, h('span', { class: 'mp-djlogo', 'aria-hidden': 'true', text: '\u{1F3A7}' }), 'Gedraaid als DJ'),
+      live ? h('div', { class: 'mp-djnow' }, h('small', { class: 'mp-ylive', text: 'Draait nu in ' + DJN[live.dj] }), h('b', { text: live.t }), h('small', { text: live.a })) : null,
+      top.length ? h('h5', { class: 'mp-ysub', text: 'Meest gedraaid' }) : null,
+      top.length ? h('ol', { class: 'mp-list' }, top.slice(0, MP.more.dj ? 99 : SHOW).map((x) => row(x, fmtN(x.n) + '× · ' + fmtTime(x.ms)))) : null,
+      top.length > SHOW ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.dj ? 'Minder tonen' : 'Toon meer (' + top.length + ')', onclick: () => { MP.more.dj = !MP.more.dj; paint(); } }) : null,
+      rec.length ? h('h5', { class: 'mp-ysub', text: 'Recent gedraaid' }) : null,
+      rec.length ? h('ol', { class: 'mp-list' }, rec.map((x) => row(x, ago(x.at) + (DJN[x.app] ? ' · ' + DJN[x.app] : '')))) : null,
+      h('p', { class: 'hint', text: 'Nummers die in Serato DJ of rekordbox gedraaid zijn (met de desktopapp). Ze tellen mee in de luistertijd, het aantal nummers en de luisterklok, maar niet bij artiesten, nummers, genres, recent en de smaakmatch.' }));
+  }
+
   /* ---------- pb238: smaakmatch op artiesten, genres en nummers; luistermoment apart ---------- */
   const CLOCK_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   function matchSec(m) {
@@ -864,6 +883,7 @@ export function createMusicProfile(X) {
       d.recent.length > recent.length || MP.more.recent ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.recent ? 'Minder tonen' : 'Toon meer (' + d.recent.length + ')', onclick: () => { MP.more.recent = !MP.more.recent; paint(); } }) : null));
     const ck = clockSec(d.clock); if (ck) out.push(ck);
     { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d, nameOf(MP.uid), MP.uid)) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
+    const dj = djSec(d); if (dj) out.push(dj);   // pb268
     const ys = ytSec(d); if (ys) out.push(ys);   // pb238
     const ps = plSec(d); if (ps) out.push(ps);   // pb239
     if (d.me) out.push(h('section', { class: 'mp-sec mp-own' },
@@ -886,7 +906,7 @@ export function createMusicProfile(X) {
   /* ---------- pb229: kopjes om snel naartoe te springen ----------
      Breed scherm: een zijbalk met alle kopjes. Smaller (telefoon): een hamburgermenu rechtsboven. Klikken = de pagina schuift naar dat stuk;
      het kopje van het stuk waar je nu bent licht op. "Nu & songtekst" alleen als die niet al naast de statistieken staat. */
-  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['genres', 'Genres'], ['artists', 'Artiesten'], ['tracks', 'Nummers'], ['recent', 'Recent'], ['clock', 'Luisterklok'], ['mylists', 'Spotify / Apple Music'], ['youtube', 'YouTube'], ['playlist', 'YouTube-afspeellijst']];   // pb257: zelfde volgorde als de pagina
+  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['genres', 'Genres'], ['artists', 'Artiesten'], ['tracks', 'Nummers'], ['recent', 'Recent'], ['clock', 'Luisterklok'], ['mylists', 'Spotify / Apple Music'], ['dj', 'DJ'], ['youtube', 'YouTube'], ['playlist', 'YouTube-afspeellijst']];   // pb257: zelfde volgorde als de pagina
   const NAV_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: nu en statistieken naast elkaar
   let navPop = null, navBtn = null, spyRaf = 0;

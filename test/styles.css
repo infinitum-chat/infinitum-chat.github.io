@@ -6040,6 +6040,7 @@ dialog.mprof .mp.idle { max-width: 1040px; }
 .mp-moment > div { display: grid; gap: 2px; } .mp-moment small { color: var(--muted); }
 /* pb238: YouTube-muziekvideo's */
 .mp-yth { display: flex; align-items: center; gap: 8px; } .mp-ytlogo { display: inline-flex; } .mp-ytlogo svg { width: 22px; height: 22px; }
+.mp-djlogo { font-size: 20px; line-height: 1; } .mp-djnow { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--soft, rgba(255, 255, 255, .06)); margin-bottom: 4px; } .mp-djnow small:not(.mp-ylive) { color: var(--muted); }   /* pb268: als DJ gedraaid */
 .mp-ysub { margin: 14px 0 6px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .mp-ytw { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: #000; }
 .mp-ytw.big { width: 160px; height: 90px; border-radius: 10px; }
