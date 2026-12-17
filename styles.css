@@ -6516,6 +6516,8 @@ a.plsh-open { display: inline-grid; place-items: center; text-decoration: none; 
 .gift-row .gf-note { display: block; margin-top: 2px; color: var(--text); font-style: italic; }
 .gift-row time { font-size: 11.5px; opacity: .75; }
 .pf-gift { display: inline-flex; align-items: center; gap: 6px; }
+.dlg-actions:has(.pf-close) { margin-top: 24px; flex-wrap: wrap; }   /* pb272: knoppen in het profiel niet tegen de badges aan */
+@media (max-width: 560px) { .dlg-actions:has(.pf-close) { gap: 10px; } .dlg-actions:has(.pf-close) > * { flex: 1 1 auto; } }
 .pf-gift svg { width: 16px; height: 16px; color: #ffc440; }
 .spg-bal { margin: 4px 0 10px; font-weight: 600; }
 .spg-n { width: 100%; font-size: 18px; }
