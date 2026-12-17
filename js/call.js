@@ -337,6 +337,7 @@ export function createCalls(X) {
     try { c.audio.srcObject = null; if (c.saudio) c.saudio.srcObject = null; } catch {}
     setRemoteShare(c, false);
     c.remoteCam = false; c.cdc = null; try { if (c.cvideo) c.cvideo.srcObject = null; } catch {}   // v2.3.1 (je eigen camera blijft aan, net als delen)
+    clearTimeout(c.fsHoldT); c.fsHold = false;
     try { exitFs(c.fsBox); quietExit(c.vw); } catch {}
     c.leftAt = Number(d.leftAt) || Date.now();
     c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
@@ -484,7 +485,14 @@ export function createCalls(X) {
     if (!on) setRemoteMode(c, '');
     c.sOn = false;   // v0.34: het geluid van een nieuwe stream staat altijd eerst uit (gemute); je zet het zelf aan
     shareAudio(c);
-    if (!on && !(c.fsCam && fsCamEl(c))) { exitFs(c.fsBox); c.pipFs = false; }   // v2.3.2: stond er een camera groot, dan blijft die op volledig scherm
+    // pb273: valt de stream even weg (bijv. de ander kiest een ander venster), dan blijft volledig scherm 15 s staan; komt hij terug, dan loopt alles gewoon door
+    clearTimeout(c.fsHoldT); c.fsHold = false;
+    if (!on && !(c.fsCam && fsCamEl(c))) {
+      if (c.fsBox && isFs(c.fsBox) && !c.alone && c === state.c) {
+        c.fsHold = true;
+        c.fsHoldT = setTimeout(() => { c.fsHold = false; if (c !== state.c || c.remoteSharing) return; if (!(c.fsCam && fsCamEl(c))) exitFs(c.fsBox); paintCard(); }, 15000);
+      } else { exitFs(c.fsBox); c.pipFs = false; }
+    }
     if (!on) { try { c.video.pause(); } catch {} }
     else c.video.play().catch(() => {});
     card?.classList.toggle('has-video', c.remoteSharing);
@@ -820,7 +828,7 @@ export function createCalls(X) {
       }
       if (!c.fsBox) {
         c.fsBox = h('div', { class: 'call-fsbox' });
-        c.fsBox.addEventListener('click', (e) => { if (e.target === c.fsMain || e.target === c.fsBox) exitFs(c.fsBox); });   // v2.3.2: het grote beeld (stream of camera)
+        // pb273: klikken op het beeld sluit volledig scherm niet meer (dat ging per ongeluk, bijv. bij klikken om de knoppen terug te halen); sluiten = de knop of Escape
         c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: () => exitFs(c.fsBox) }));
         document.body.append(c.fsBox);
       }
@@ -953,7 +961,7 @@ export function createCalls(X) {
     let vwrap = null;
     if (fsOn) {
       // v2.3.2: groot de stream (of een camera), klein in de hoek de camera (of de stream). Klik op de hoek = wisselen, slepen = andere hoek.
-      const fcam = fsCamEl(c), hasS = !!c.remoteSharing;
+      const fcam = fsCamEl(c), hasS = !!c.remoteSharing || !!c.fsHold;   // pb273: fsHold = de stream is even weg (zie setRemoteShare)
       const mainV = hasS ? (c.fsSwap && fcam ? fcam : c.video) : fcam;
       const cornerV = hasS && fcam ? (mainV === fcam ? c.video : fcam) : null;
       c.fsMain = mainV;
@@ -1064,7 +1072,7 @@ export function createCalls(X) {
     stopTone(); clearTimeout(ringTimer);
     if (c && (c.t0 || c.alone) && (c.status === 'connected' || c.status === 'alone' || c.status === 'lost')) sfx('leave');   // v2.2.1: jij hangt op, of het gesprek is voorbij
     if (c) {
-      clearInterval(c.tick); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
+      clearInterval(c.tick); clearTimeout(c.fsHoldT); clearTimeout(c.lostT); clearTimeout(c.rT); clearInterval(c.pollT); clearTimeout(c.aloneT); clearTimeout(c.rjT); stopSpeaking(c);
       try { c.ac?.close(); } catch {} c.ac = null;
       c.unsub?.();
       try { c.fx ? c.fx.stop() : c.stream?.getTracks().forEach(t => t.stop()); } catch {}
