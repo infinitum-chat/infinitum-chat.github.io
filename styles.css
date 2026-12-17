@@ -6618,3 +6618,7 @@ html[data-perf="1"] .gva-box, html[data-perf="1"] .gva-conf { display: none; }
 .gwa-ent { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; background: var(--soft); }
 .gwa-ent .item-text { flex: 1 1 200px; } .gwa-ent.won { box-shadow: inset 3px 0 0 var(--ok); }
 .gwa-ent-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .gwa-ent-r small { color: var(--muted); }
+
+/* pb272: wisselgesprek: iemand belt terwijl je al in een gesprek zit (onderaan, zodat het je gesprek niet bedekt) */
+.call-card.call-wait { top: auto; bottom: 18px; z-index: 1150; border-color: rgba(67, 209, 122, .6); animation: pop .25s ease both, callPulse 1.6s ease-in-out .3s infinite; }
+@media (max-width: 800px) { .call-card.call-wait { top: auto; bottom: calc(84px + var(--sab, env(safe-area-inset-bottom, 0px))); } }
