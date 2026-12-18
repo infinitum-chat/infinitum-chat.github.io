@@ -27,7 +27,7 @@ import { createPolls } from './polls.js?v=1.2.18';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.17';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.18';
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.19';
 import { createEmbeds } from './embed.js?v=2.4.4';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.4';
 import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-instellingen
@@ -1922,7 +1922,7 @@ function renderMessages(msgs) {
           h('button', { class: 'icon-btn emo-btn', type: 'button', title: 'Emoji reageren', 'aria-label': 'Emoji reageren', html: I.smile,
             onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openPicker(m, r.left, r.bottom + 6); } }),
           !mine && h('button', { class: 'icon-btn react-btn', type: 'button', title: 'Reageren', 'aria-label': 'Reageren op dit bericht', html: I.reply, onclick: () => startReply(m) }),
-          m.image && isGifUrl(m.image.url) && BACKEND === 'pocketbase' ? GIFS.msgStar(m.image) : null,   // pb274: GIF als favoriet bewaren
+          m.image && BACKEND === 'pocketbase' && GIFS.canFav(m.image.url) ? GIFS.msgStar(m.image) : null,   // pb274: GIF als favoriet bewaren (GIPHY of zelf geüpload)
           reactionsEl(m)),
         msgEmbeds(m),
         mine ? h('div', { class: 'receipt', 'data-mid': m.id }) : null)));
@@ -2122,7 +2122,7 @@ async function sendGif(g) {
   const c = S.chat; if (!c) return;
   if ($('#msgInput')?.disabled) { toast('Je mag hier geen berichten sturen.'); return; }
   const reply = c.replyTo; c.replyTo = null; paintCompose();
-  try { await sendMessage(GIF_TEXT, reply, false, c, { image: { url: gifUrl(g.id), w: Math.round(g.w) || 0, h: Math.round(g.h) || 0 } }); }
+  try { await sendMessage(GIF_TEXT, reply, false, c, { image: { url: g.url && safeMedia(g.url) ? g.url : gifUrl(g.id), w: Math.round(g.w) || 0, h: Math.round(g.h) || 0 } }); }   // pb274: g.url = een zelf geüploade GIF uit je favorieten
   catch (e) { if (S.chat === c && reply) { c.replyTo = reply; paintCompose(); } toast(e?.message || fbErr(e)); }
 }
 
@@ -3209,7 +3209,7 @@ function showMsgMenu(el, x, y) {
     items.find(i => i.label === 'Doorsturen').label = 'Foto doorsturen';
     if (src) items.splice(3, 0, { icon: I.download, label: prime ? 'Foto downloaden' : 'Foto downloaden · Prime', run: () => prime ? downloadImage(src) : askUpgrade('prime', 'Foto’s downloaden') });
   }
-  if (m.image && isGifUrl(m.image.url) && BACKEND === 'pocketbase') { GIFS.watchFavs(); const fav = GIFS.isFav(m.image.url);   // pb274
+  if (m.image && BACKEND === 'pocketbase' && GIFS.canFav(m.image.url)) { GIFS.watchFavs(); const fav = GIFS.isFav(m.image.url);   // pb274
     items.splice(2, 0, { icon: GIF_STAR, label: fav ? "Uit favoriete GIF's halen" : "Aan favoriete GIF's toevoegen", run: () => GIFS.toggleFromUrl(m.image) }); }
   if (m.uid === S.me.uid && !m.invite && !m.image && !m.file) items.push({ icon: I.pencil, label: 'Bewerken', run: () => startEdit(m) });
   // v2.1.1 pb175: linkvoorbeelden weghalen (of terugzetten), voor iedereen. Afzender; in een server ook wie berichten mag beheren en moderators
@@ -17165,7 +17165,8 @@ const EMB = createEmbeds({   // v1.3.4: linkvoorbeelden
 const GIFS = createGifs({
   h, S, toast, pbCall, db, collection, query, where, orderBy, limit, onSnapshot,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
-  token: () => auth.currentUser.getIdToken()
+  token: () => auth.currentUser.getIdToken(),
+  safeMedia: (u) => safeMedia(u)   // pb274: zelf geüploade GIF's als favoriet
 });
 function repaintChat() { const c = S.chat; if (c?.type === 'server' && c.lastMsgs && $('#msgList')) renderMessages(c.lastMsgs); }
 const TICKETS = createTickets({
