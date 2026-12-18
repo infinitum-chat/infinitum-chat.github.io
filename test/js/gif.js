@@ -8,8 +8,14 @@ export const GIF_TEXT = '🎞️ GIF';
 const RE = /^https:\/\/(?:media[0-4]?|i)\.giphy\.com\/media\/([A-Za-z0-9]{5,40})\/(?:giphy|200|200w|giphy-downsized)\.(?:gif|webp)$/;
 export const isGifUrl = (u) => typeof u === 'string' && RE.test(u);
 export const gifUrl = (id, size = '200') => `https://media.giphy.com/media/${id}/${size}.webp`;
-/** pb274: het GIPHY-id uit het adres van een verstuurde GIF ('' als het geen GIF is) */
+/** pb274: het GIPHY-id uit het adres van een verstuurde GIF ('' als het geen GIPHY-GIF is) */
 export const gifIdOf = (u) => { const m = typeof u === 'string' ? u.match(RE) : null; return m ? m[1] : ''; };
+/** pb274: vaste code van een zelf geüploade GIF (zelfde als uploadId in de server, lib/gif37.js) */
+export function uploadId(u) {
+  let a = 0, b = 0;
+  for (let i = 0; i < u.length; i++) { const c = u.charCodeAt(i); a = (a * 31 + c) % 4294967291; b = (b * 131 + c) % 4294967279; }
+  return 'u' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>';
 
@@ -19,13 +25,18 @@ export function createGifs(D) {
   const FAV = { list: [], ids: new Set(), unsub: null, uid: '', busy: new Set() };
   const CACHE = new Map();
   const panes = new Set();   // open panelen (om de sterretjes bij te werken)
+  // pb274: een zelf geüploade GIF (Cloudinary of de Worker, eindigt op .gif); D.safeMedia keurt het adres goed
+  const isUpGif = (u) => typeof u === 'string' && /\.gif$/i.test(u) && !!(D.safeMedia && D.safeMedia(u)) && !RE.test(u);
+  const keyOf = (u) => gifIdOf(u) || (isUpGif(u) ? uploadId(u) : '');
+  const srcOf = (g, size) => (g.url ? g.url : gifUrl(g.id, size));
 
   /* ---------- favorieten (live) ---------- */
   function watchFavs() {
     if (!me() || (FAV.unsub && FAV.uid === me())) return;
     FAV.unsub?.(); FAV.uid = me(); FAV.list = []; FAV.ids.clear();
     FAV.unsub = onSnapshot(query(collection(db, 'gifFavs'), where('uid', '==', me()), orderBy('at', 'desc'), limit(200)), snap => {
-      FAV.list = snap.docs.map(d => { const x = d.data() || {}; return { id: String(x.gid || ''), w: +x.w || 0, h: +x.h || 0, t: String(x.title || '') }; }).filter(g => RE.test(gifUrl(g.id)));
+      FAV.list = snap.docs.map(d => { const x = d.data() || {}; return { id: String(x.gid || ''), w: +x.w || 0, h: +x.h || 0, t: String(x.title || ''), url: String(x.url || '') }; })
+        .filter(g => g.url ? isUpGif(g.url) && uploadId(g.url) === g.id : RE.test(gifUrl(g.id)));   // pb274: ook zelf geüploade GIF's
       FAV.ids = new Set(FAV.list.map(g => g.id));
       changed();
     }, () => {});
@@ -41,15 +52,17 @@ export function createGifs(D) {
   }
   /** pb274: sterretje bij een verstuurde GIF in de chat (net als emoji reageren en reageren bij het bericht) */
   function msgStar(img) {
-    const id = gifIdOf(img && img.url); if (!id || !me()) return null;
+    const id = keyOf(img && img.url); if (!id || !me()) return null;
+    const up = !gifIdOf(img.url);   // pb274: zelf geüpload
     watchFavs();
     const b = h('button', { class: 'icon-btn gif-fav-btn', type: 'button', html: STAR });
     b.dataset.gid = id; paintMsgStar(b);
-    b.addEventListener('click', (e) => { e.stopPropagation(); toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '' }); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '', ...(up ? { url: img.url } : {}) }); });
     return b;
   }
-  const isFav = (u) => { const id = gifIdOf(u); return !!id && FAV.ids.has(id); };
-  function toggleFromUrl(img) { const id = gifIdOf(img && img.url); if (id) toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '' }); }
+  const isFav = (u) => { const id = keyOf(u); return !!id && FAV.ids.has(id); };
+  const canFav = (u) => !!keyOf(u);   // pb274: GIPHY of zelf geüpload
+  function toggleFromUrl(img) { const id = keyOf(img && img.url); if (id) toggleFav({ id, w: +img.w || 0, h: +img.h || 0, t: '', ...(gifIdOf(img.url) ? {} : { url: img.url }) }); }
   function stop() { FAV.unsub?.(); FAV.unsub = null; FAV.uid = ''; FAV.list = []; FAV.ids.clear(); }
   async function toggleFav(g) {
     if (FAV.busy.has(g.id)) return;
@@ -58,8 +71,9 @@ export function createGifs(D) {
     // meteen tonen; de live lijst zet het daarna goed
     if (on) { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); } else { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; }
     changed();
-    try { await pbCall('/api/gif-fav', on ? { action: 'remove', id: g.id } : { action: 'add', id: g.id, w: g.w, h: g.h, title: g.t || '' }); if (!on) toast('Toegevoegd aan je favoriete GIF\'s.'); }
+    try { await pbCall('/api/gif-fav', on ? { action: 'remove', id: g.id } : g.url ? { action: 'add', url: g.url, w: g.w, h: g.h } : { action: 'add', id: g.id, w: g.w, h: g.h, title: g.t || '' }); if (!on) toast('Toegevoegd aan je favoriete GIF\'s.'); }
     catch (e) {
+      if (g.url && !on && /Ongeldige GIF/.test(e?.message || '')) e = new Error('Zelf geüploade GIF\'s bewaren kan nog niet: de server moet eerst bijgewerkt worden (pb274).');
       if (on) { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; } else { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); }
       changed();
       toast(e?.message || 'Dat lukte niet.');
@@ -106,7 +120,7 @@ export function createGifs(D) {
       star.dataset.gid = g.id;
       return h('div', { class: 'gif-t', style: `aspect-ratio:${g.w} / ${g.h}` },
         h('button', { type: 'button', class: 'gif-b', title: g.t || 'GIF', 'aria-label': 'Verstuur GIF' + (g.t ? ': ' + g.t : ''), onclick: () => { close(); onSend(g); } },
-          h('img', { src: gifUrl(g.id, '200w'), alt: g.t || 'GIF', loading: 'lazy', decoding: 'async' })),
+          h('img', { src: srcOf(g, '200w'), alt: g.t || 'GIF', loading: 'lazy', decoding: 'async' })),
         star);
     };
     const add = (list) => {
@@ -174,5 +188,5 @@ export function createGifs(D) {
     return api;
   }
 
-  return { panel, stop, watchFavs, msgStar, isFav, toggleFromUrl, GIF_TEXT, isGifUrl, gifUrl };
+  return { panel, stop, watchFavs, msgStar, isFav, canFav, toggleFromUrl, GIF_TEXT, isGifUrl, gifUrl };
 }
