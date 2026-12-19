@@ -6545,14 +6545,37 @@ async function pushDetach() {
   if (!token || !S.me) return;
   try { await deleteDoc(doc(db, 'pushTokens', token)); } catch {}
 }
-// bij elke start: token vernieuwen en aan het huidige account koppelen
+/* pb275: staan pushmeldingen echt aan op dit toestel? Op sommige Android-telefoons (o.a. Samsung) klopte alleen kijken naar het vlaggetje
+   in localStorage en Notification.permission niet na het opnieuw openen van de app: de schakelaar sprong dan op uit en de testpush deed niets.
+   Nu telt de echte push-abonnering van de service worker (die blijft bestaan tot je zelf uitzet: pushDisable haalt hem weg), en de toestemming
+   volgens de pushdienst zelf (pushManager.permissionState) als Notification.permission iets anders zegt. */
+async function pushPerm() {
+  let p = 'Notification' in window ? Notification.permission : 'default';
+  if (p === 'granted') return p;
+  try { const reg = await navigator.serviceWorker?.getRegistration?.(); const q = await reg?.pushManager?.permissionState?.({ userVisibleOnly: true }); if (q) p = q === 'prompt' ? 'default' : q; } catch {}
+  return p;
+}
+async function pushSub() {
+  try { const reg = await navigator.serviceWorker?.getRegistration?.(); return (await reg?.pushManager?.getSubscription?.()) || null; } catch { return null; }
+}
+async function pushIsOn() {
+  if (!pushReady() || (await pushPerm()) !== 'granted') return false;
+  return !!localStorage.getItem(PUSH_FLAG) || !!(await pushSub());
+}
+// bij elke start (en als de app weer in beeld komt): token vernieuwen en aan het huidige account koppelen
 async function pushRefresh() {
   try {
-    if (!pushReady() || !localStorage.getItem(PUSH_FLAG) || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!(await pushIsOn())) return;
     if (!(await pushSupported())) return;
     await pushRegister();
   } catch (e) { console.warn('Push vernieuwen mislukt:', e); }
 }
+// pb275: Android kan het token wisselen terwijl de app op de achtergrond staat; bij terugkomen (hooguit eens per 10 minuten) opnieuw koppelen
+let pushSeenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !S.me || Date.now() - pushSeenAt < 600000) return;
+  pushSeenAt = Date.now(); pushRefresh();
+});
 
 // naar een gesprek e.d. springen vanuit een melding ("dm:<id>", "server:<id>", "inbox", "requests", "admin")
 let pendingOpen = (() => {
@@ -6612,6 +6635,8 @@ function pushItem(item, permNote) {
   const note = h('p', { class: 'perm-note' });
   const on = !!localStorage.getItem(PUSH_FLAG) && 'Notification' in window && Notification.permission === 'granted';
   cb.checked = on;
+  // pb275: de echte stand ophalen (abonnering + toestemming); staat hij aan maar ontbrak het vlaggetje, dan meteen weer koppelen
+  pushIsOn().then((real) => { if (PUSH.busy || !cb.isConnected) return; cb.checked = real; if (real && !localStorage.getItem(PUSH_FLAG)) pushRefresh(); });
   if (!pushReady()) note.textContent = 'Nog niet ingesteld: de beheerder moet eerst de VAPID-sleutel in js/firebase.js plakken (zie README).';
   else if (isIOS() && !isStandalone()) note.textContent = 'Op iPhone/iPad werken pushmeldingen alleen nadat je Infinitum op je beginscherm hebt gezet (zie App, onderaan de instellingen).';
   cb.addEventListener('change', async () => {
@@ -6625,15 +6650,23 @@ function pushItem(item, permNote) {
   });
   const row = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Pushmeldingen op dit toestel' }), small), cb, h('i'));
   const test = h('button', { class: 'ghost sm', type: 'button', text: 'Testpush via de server sturen', onclick: async () => {
-    if (!PUSH.token && !localStorage.getItem(PUSH_FLAG)) { note.textContent = 'Zet eerst pushmeldingen aan.'; return; }
     if (!PUSH_URL) { note.textContent = 'De pushserver is nog niet ingesteld: de beheerder moet PUSH_URL in js/firebase.js invullen.'; return; }
     note.textContent = 'Bezig…';
+    if ((await pushPerm()) !== 'granted') { cb.checked = false; note.textContent = 'Je telefoon geeft Infinitum nu geen toestemming voor meldingen. Zet meldingen aan bij de instellingen van je telefoon (Apps → Infinitum of je browser → Meldingen) en zet daarna de schakelaar hierboven aan.'; return; }
+    if (!(await pushIsOn())) { note.textContent = 'Zet eerst pushmeldingen aan.'; return; }
+    // pb275: eerst (opnieuw) koppelen, zodat de server het actuele token van dit toestel heeft
+    try { await pushRegister(); cb.checked = true; } catch (e) { note.textContent = 'Dit toestel kon niet gekoppeld worden: ' + (e?.message || 'onbekende fout'); return; }
     const r = await pushPing({ type: 'test' });
     if (!r) note.textContent = 'Geen antwoord van de pushserver. Controleer PUSH_URL en of de Worker draait.';
     else if (!r.ok) note.textContent = 'Niet verstuurd: ' + (r.reason || 'onbekende reden');
     else note.textContent = `Testpush onderweg naar ${r.tokens} toestel${r.tokens === 1 ? '' : 'len'}: je krijgt hem binnen een paar seconden. Sluit de app of vergrendel je scherm voor de echte test.`;
   } });
-  return item('push meldingen notificaties telefoon achtergrond app test', false, row, note, test);
+  // pb275: Samsung (en andere Android-telefoons) zet apps in slaapstand; dan komen meldingen pas binnen als je de app opent
+  const andr = /Android/i.test(navigator.userAgent), sams = /SM-|SAMSUNG|SamsungBrowser/i.test(navigator.userAgent);
+  const tip = andr ? h('p', { class: 'perm-note push-tip', text: sams
+    ? 'Samsung: zet Infinitum (en je browser) bij Instellingen → Batterij → Limieten achtergrondgebruik niet bij "Slapende apps", en zet bij Apps → Infinitum → Batterij op "Onbeperkt". Anders komen meldingen pas als je de app opent.'
+    : 'Komen meldingen pas als je de app opent? Zet bij de instellingen van je telefoon het batterijgebruik van Infinitum (of je browser) op "Onbeperkt".' }) : null;
+  return item('push meldingen notificaties telefoon achtergrond app test samsung batterij', false, row, note, test, tip);
 }
 
 /* --- achtergronden: popup met meer, upgrade-vraag en eigen upload --- */
