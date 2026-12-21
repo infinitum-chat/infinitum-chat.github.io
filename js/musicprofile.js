@@ -1,4 +1,4 @@
-/* pb222: muziekprofiel. Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
+/* pb222: muziekprofiel (v1.1.0: grote zijbalk, elk onderdeel een eigen pagina, overzicht met klikbare blokken). Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
    - wat die persoon nu luistert, met de songtekst van LRCLIB (lrclib.net): woord voor woord als dat kan, anders per regel, anders gewone tekst;
      instrumentaal of geen tekst staat er gewoon bij. Loopt mee met de positie als de bron die doorgeeft (desktopapp/extensie).
    - statistieken (server: POST /api/music-profile) over 7 dagen, 4 weken, 12 maanden of altijd: luistertijd, nummers, artiesten,
@@ -11,6 +11,7 @@ const LRC = 'https://lrclib.net/api/';
 const PERIODS = [['7d', '7 dagen'], ['4w', '4 weken'], ['12m', '12 maanden'], ['all', 'Altijd']];
 const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const SHOW = 10;
+const CLOCK_NOW = false;   // het uur van nu in de luisterklok (staat aan op de testsite)
 
 /* ---------- songteksten ---------- */
 const LYR = new Map();   // "titel|artiest" -> Promise<{ kind, lines?, text? }>
@@ -460,22 +461,70 @@ export function createMusicProfile(X) {
 
   /* ---------- statistieken ---------- */
   const bar = (pct) => h('span', { class: 'mp-bar' }, h('i', { style: 'width:' + Math.max(1.5, Math.min(100, pct)).toFixed(1) + '%' }));
-  function listSec(id, title, items, row, empty) {
-    const all = MP.more[id];
-    const shown = all ? items : items.slice(0, SHOW);
-    return h('section', { class: 'mp-sec', 'data-nav': id }, h('h4', { text: title }),
-      items.length ? h('ol', { class: 'mp-list' }, shown.map(row)) : h('p', { class: 'hint', text: empty }),
-      items.length > SHOW ? h('button', { class: 'ghost sm', type: 'button', text: all ? 'Minder tonen' : 'Toon meer (' + items.length + ')', onclick: () => { MP.more[id] = !all; paint(); } }) : null);
+  /* v1.1.0: luisterklok als eigen pagina: groot, met uitleg als je met de muis (of je vinger) op een staafje gaat */
+  const hh = (i) => String(((i % 24) + 24) % 24).padStart(2, '0') + ':00';
+  const DAYS_L = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const nowHour = () => { try { return Number(new Intl.DateTimeFormat('nl-NL', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Amsterdam' }).format(new Date())) % 24; } catch (e) { return new Date().getHours(); } };   // de server telt de uren in Nederlandse tijd
+  const DAYPARTS = [['Nacht', 0, 6, 'Nachtbraker'], ['Ochtend', 6, 12, 'Ochtendmens'], ['Middag', 12, 18, 'Middagluisteraar'], ['Avond', 18, 24, 'Avondmens']];
+  const sumOf = (l) => l.reduce((s, v) => s + (v || 0), 0);
+  function clockInfo(c) {
+    const sum = sumOf(c.hours), wsum = sumOf(c.week);
+    const peak = c.hours.indexOf(Math.max(...c.hours)), wpeak = c.week.indexOf(Math.max(...c.week)), wlow = c.week.indexOf(Math.min(...c.week));
+    const parts = DAYPARTS.map(([n, a, b, type]) => ({ n, a, b, type, v: sumOf(c.hours.slice(a, b)) }));
+    const best = parts.reduce((x, y) => (y.v > x.v ? y : x));
+    return { sum, wsum, peak, wpeak, wlow, parts, best };
   }
-  function clockSec(c) {
-    const hmax = Math.max(1, ...c.hours), wmax = Math.max(1, ...c.week);
-    if (!c.hours.some(Boolean)) return null;
-    const peak = c.hours.indexOf(Math.max(...c.hours)), wpeak = c.week.indexOf(Math.max(...c.week));
-    return h('section', { class: 'mp-sec', 'data-nav': 'clock' }, h('h4', { text: 'Luisterklok' }),
-      h('p', { class: 'hint', text: 'Het meest rond ' + String(peak).padStart(2, '0') + ':00, en op ' + ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'][wpeak] + '.' }),
-      h('div', { class: 'mp-clock', role: 'img', 'aria-label': 'Luistertijd per uur van de dag' }, c.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === peak ? ' top' : ''), title: String(i).padStart(2, '0') + ':00 · ' + fmtTime(v) }, h('i', { style: 'height:' + Math.round(v / hmax * 100) + '%' })))),
-      h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((t) => h('small', { text: t }))),
-      h('div', { class: 'mp-week', role: 'img', 'aria-label': 'Luistertijd per dag van de week' }, c.week.map((v, i) => h('div', { class: 'mp-wd' + (i === wpeak ? ' top' : '') }, h('small', { text: DAYS[i] }), bar(v / wmax * 100), h('small', { class: 'mp-wv', text: fmtTime(v) })))));
+  const tile = (b, s, cls) => h('div', { class: 'mp-tile' + (cls ? ' ' + cls : '') }, h('b', { text: b }), h('small', { text: s }));
+  // uitleg-wolkje bij [data-tip] (regels gescheiden door \n; de eerste vet)
+  function withTips(el) {
+    const tip = h('div', { class: 'mp-tip', role: 'tooltip' }); tip.hidden = true;
+    el.append(tip); el.classList.add('mp-tipbox');
+    let cur = null;
+    const show = (t) => {
+      if (cur === t && !tip.hidden) return;
+      el.querySelectorAll('[data-tip].hov').forEach((x) => x.classList.remove('hov'));
+      cur = t; t.classList.add('hov');
+      tip.replaceChildren(...t.dataset.tip.split('\n').map((l, i) => h(i ? 'small' : 'b', { text: l })));
+      tip.hidden = false;
+      const r = zrect(t), c = zrect(el), w = tip.offsetWidth;
+      const x = Math.max(w / 2 + 4, Math.min(c.width - w / 2 - 4, r.left - c.left + r.width / 2));
+      tip.style.left = x + 'px'; tip.style.top = (r.top - c.top - 8) + 'px';
+    };
+    const hide = () => { tip.hidden = true; cur = null; el.querySelectorAll('[data-tip].hov').forEach((x) => x.classList.remove('hov')); };
+    el.addEventListener('pointerover', (e) => { const t = e.target.closest('[data-tip]'); if (t && el.contains(t)) show(t); else hide(); });
+    el.addEventListener('pointerdown', (e) => { const t = e.target.closest('[data-tip]'); if (t && el.contains(t)) show(t); });
+    el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); });
+    el.addEventListener('focusin', (e) => { const t = e.target.closest('[data-tip]'); if (t) show(t); });
+    el.addEventListener('focusout', hide);
+    return el;
+  }
+  function clockPage(c, own) {
+    const I = clockInfo(c);
+    if (!I.sum) return [h('p', { class: 'hint', text: 'In deze periode is er nog niets geluisterd.' })];
+    const now = CLOCK_NOW ? nowHour() : -1, hmax = Math.max(...c.hours), wmax = Math.max(1, ...c.week);
+    const pctT = (v, s) => fmtPct(s ? v / s * 100 : 0) + ' van alle luistertijd';
+    const who = own ? 'Je' : nameOf(MP.uid);
+    const hours = withTips(h('div', { class: 'mp-hc-wrap' },
+      h('div', { class: 'mp-hc', role: 'img', 'aria-label': 'Luistertijd per uur van de dag. Het meest rond ' + hh(I.peak) },
+        c.hours.map((v, i) => h('div', { class: 'mp-hc-b' + (i === I.peak ? ' top' : '') + (i === now ? ' now' : '') + (v ? '' : ' zero'), tabindex: '0',
+          'data-tip': hh(i) + ' – ' + hh(i + 1) + (i === I.peak ? ' · piekuur' : '') + (i === now ? ' · nu' : '') + '\n' + fmtTime(v) + ' geluisterd\n' + pctT(v, I.sum) + '\n' + (v === hmax ? 'Het drukste uur' : Math.round(v / hmax * 100) + '% van het drukste uur') },
+          h('i', { style: 'height:' + (v ? Math.max(3, Math.round(v / hmax * 100)) : 0) + '%' })))),
+      h('div', { class: 'mp-hc-x' }, c.hours.map((_, i) => h('small', { text: i % 3 === 0 ? String(i).padStart(2, '0') : '' })))));
+    const week = withTips(h('div', { class: 'mp-wc-wrap' }, h('div', { class: 'mp-wc', role: 'img', 'aria-label': 'Luistertijd per dag van de week' },
+      c.week.map((v, i) => h('div', { class: 'mp-wc-d' + (i === I.wpeak ? ' top' : ''), tabindex: '0', 'data-tip': cap(DAYS_L[i]) + (i === I.wpeak ? ' · drukste dag' : i === I.wlow ? ' · rustigste dag' : '') + '\n' + fmtTime(v) + ' geluisterd\n' + pctT(v, I.wsum) },
+        h('small', { class: 'mp-wc-v', text: fmtTime(v) }), h('span', { class: 'mp-wc-bar' }, h('i', { style: 'height:' + (v ? Math.max(3, Math.round(v / wmax * 100)) : 0) + '%' })), h('small', { class: 'mp-wc-l', text: DAYS[i] }))))));
+    const parts = h('div', { class: 'mp-dparts' }, I.parts.map((p) => h('div', { class: 'mp-dpart' + (p === I.best ? ' top' : '') },
+      h('div', { class: 'mp-dp-t' }, h('b', { text: p.n }), h('small', { text: hh(p.a) + ' – ' + hh(p.b) })), bar(I.sum ? p.v / I.sum * 100 : 0),
+      h('div', { class: 'mp-dp-v' }, h('b', { text: fmtPct(I.sum ? p.v / I.sum * 100 : 0) }), h('small', { text: fmtTime(p.v) })))));
+    return [
+      h('div', { class: 'mp-tiles mp-tiles4' }, tile(hh(I.peak), 'piekuur'), tile(cap(DAYS_L[I.wpeak]), 'drukste dag'), tile(I.best.type, 'luistertype'), tile(cap(DAYS_L[I.wlow]), 'rustigste dag')),
+      h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Per uur van de dag' }),
+        h('p', { class: 'hint', text: who + ' luistert het meest rond ' + hh(I.peak) + '. Ga met je muis op een staafje (of tik erop) voor meer.' + (CLOCK_NOW ? ' Groen is het uur van nu.' : '') }), hours),
+      h('div', { class: 'mp-cols2' },
+        h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Per dag van de week' }), week),
+        h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Dagdelen' }), parts,
+          h('p', { class: 'hint', text: 'Vooral ' + I.best.n.toLowerCase() + ': ' + fmtPct(I.best.v / I.sum * 100) + ' van alle luistertijd valt tussen ' + hh(I.best.a) + ' en ' + hh(I.best.b) + '.' })))];
   }
   // pb228: fragment van 30 seconden: afspeelknop op de plek van het nummer of de hoes (muis erboven), en klikken/tikken op de regel speelt het ook
   const pvB = (t, ar) => (X.pvBtn && t && ar ? X.pvBtn({ t, a: ar }, 'pv-list') : null);
@@ -837,8 +886,7 @@ export function createMusicProfile(X) {
     const part = (lab, v) => h('div', { class: 'mp-mp' + (v == null ? ' none' : '') }, h('small', { text: lab }), v == null ? h('span', { class: 'mp-mpn', text: 'nog onbekend' }) : bar(v), h('b', { text: v == null ? '' : v + '%' }));
     const gs = m.genres_shared || [], ts = m.tracks_shared || [], mo = m.moment;
     return h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),
-      h('div', { class: 'mp-mt' }, h('b', { class: 'mp-mpct', text: m.pct + '%' }), bar(m.pct)),
-      h('div', { class: 'mp-mparts' }, part('Artiesten', m.parts.artists), part('Genres', m.parts.genres), part('Nummers', m.parts.tracks)),
+      h('div', { class: 'mp-match-hero mp-card' }, ring(m.pct, 'smaakmatch'), h('div', { class: 'mp-mparts' }, part('Artiesten', m.parts.artists), part('Genres', m.parts.genres), part('Nummers', m.parts.tracks))),
       m.shared.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Allebei: ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') }), h('div', { class: 'mp-chips' }, m.shared.map((n) => h('span', { class: 'mp-chip', text: n })))) : null,
       gs.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Genres die jullie delen' }), h('div', { class: 'mp-chips' }, gs.map((n) => h('span', { class: 'mp-chip mp-gchip' }, genreIcon(n), n)))) : null,
       ts.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Nummers die jullie allebei luisteren' }), h('ol', { class: 'mp-list' }, ts.map((x) => pvRow(h('li', { class: 'mp-row' },
@@ -850,46 +898,240 @@ export function createMusicProfile(X) {
           h('small', { text: (mo.pct >= 50 ? 'Jullie luisteren vaak op dezelfde momenten' : mo.pct >= 25 ? 'Jullie luisteren soms op dezelfde momenten' : 'Jullie luisteren meestal op andere momenten') + (mo.when ? ', allebei het meest ' + mo.when : '') + '. Telt niet mee voor de smaakmatch.' }))) : null);
   }
   const all257 = (id, l) => (MP.more[id] || l.length <= 25 ? l : l.slice(0, 20));   // pb257: lange lijst: eerst 20 (minder om te tekenen)
-  function statsBody() {
+
+  /* ---------- v1.1.0: elk onderdeel een eigen pagina, met een grote zijbalk zoals bij Instellingen ----------
+     Overzicht = van alles een stukje; klik op een blok en je gaat naar de pagina met alles. "Luistert nu" (met songtekst) heeft een eigen pagina. */
+  const PIC = {
+    overzicht: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    nu: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
+    match: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+    genres: '<path d="M21 12.5A9 9 0 1 1 11.5 3v9.5z"/><path d="M15 3.3A9 9 0 0 1 20.7 9H15z"/>',
+    artists: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/>',
+    tracks: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    recent: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>',
+    clock: '<path d="M4 20V11M9 20V5M14 20v-9M19 20v-5"/>',
+    mylists: '<path d="M4 6h12M4 12h12M4 18h7"/><path d="M18 14v7M14.5 17.5h7"/>',
+    dj: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="5" height="7" rx="2"/><rect x="16.5" y="14" width="5" height="7" rx="2"/>',
+    youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+    playlist: '<path d="M3 6h13M3 11h13M3 16h7"/><path d="M14.5 14.5l6.5 3.5-6.5 3.5z"/>',
+  };
+  const pic = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (PIC[k] || PIC.overzicht) + '</svg>';
+  const PERIOD_T = { '7d': 'de afgelopen 7 dagen', '4w': 'de afgelopen 4 weken', '12m': 'de afgelopen 12 maanden', all: 'altijd' };
+  const NO_PERIOD = { nu: 1, mylists: 1, playlist: 1 };
+  const MORE = 25;   // langere lijsten: eerst zoveel
+  const isMe = () => MP.uid === S.me?.uid;
+  const statsOk = () => !!(MP.data && !MP.data.hidden && MP.data.total);
+  const listsOf = (d) => { const P = X.player ? X.player() : null; if (!P) return false; if (d.me) return true; return !!((Array.isArray(d.sp_playlists) && d.sp_playlists.length) || (d.am_playlists && Array.isArray(d.am_playlists.items) && d.am_playlists.items.length)); };
+  function pageList() {
+    const d = statsOk() ? MP.data : null, a = X.activityOf(MP.uid);
+    const L = [{ id: 'overzicht', t: 'Overzicht', d: d ? fmtTime(d.total.ms) + ' · ' + fmtN(d.total.n) + (d.total.n === 1 ? ' nummer' : ' nummers') : 'Alles in één oogopslag' },
+      { id: 'nu', t: a && ytIdOf(a) ? 'Kijkt nu' : 'Luistert nu', d: a ? a.t + ' · ' + a.a : (isMe() ? 'Je luistert nu niets' : 'Luistert nu niets') }];
+    if (!d) return L;
+    if (d.match) L.push({ id: 'match', t: 'Smaakmatch', d: d.match.pct + '% met jou' });
+    L.push({ id: 'genres', t: 'Genres', d: d.genres[0] ? 'Vooral ' + d.genres[0].name : 'Nog geen genres' });
+    L.push({ id: 'artists', t: 'Artiesten', d: d.artists[0] ? '#1 ' + d.artists[0].name : 'Nog geen artiesten' });
+    L.push({ id: 'tracks', t: 'Nummers', d: d.tracks[0] ? '#1 ' + d.tracks[0].title : 'Nog geen nummers' });
+    L.push({ id: 'recent', t: 'Recent', d: d.recent[0] ? d.recent[0].title + ' · ' + ago(d.recent[0].at) : 'Nog niets' });
+    if (d.clock && d.clock.hours.some(Boolean)) { const ci = clockInfo(d.clock); L.push({ id: 'clock', t: 'Luisterklok', d: 'Piek rond ' + hh(ci.peak) + ' · ' + ci.best.type.toLowerCase() }); }
+    if (listsOf(d)) L.push({ id: 'mylists', t: 'Afspeellijsten', d: d.me ? 'Spotify en Apple Music' : 'Gedeeld uit Spotify en Apple Music' });
+    if ((d.dj && d.dj.length) || (d.dj_recent && d.dj_recent.length) || (a && DJN[a.dj])) L.push({ id: 'dj', t: 'DJ', d: a && DJN[a.dj] ? 'Draait nu in ' + DJN[a.dj] : fmtN((d.dj || []).length) + ((d.dj || []).length === 1 ? ' nummer' : ' nummers') + ' gedraaid' });
+    if ((d.videos && d.videos.length) || (d.videos_recent && d.videos_recent.length) || ytIdOf(a)) L.push({ id: 'youtube', t: 'YouTube', d: ytIdOf(a) ? 'Kijkt nu' : 'Muziekvideo’s' });
+    if (d.playlist || d.me) L.push({ id: 'playlist', t: 'YouTube-afspeellijst', d: d.playlist ? d.playlist.title : 'Nog geen afspeellijst' });
+    return L;
+  }
+  function pageSub(id) {
+    const per = 'Over ' + PERIOD_T[MP.period];
+    const a = X.activityOf(MP.uid);
+    return ({
+      nu: a ? (a.pl === false ? 'Gepauzeerd' : ytIdOf(a) ? 'Kijkt nu naar een muziekvideo' : 'Luistert nu, met de songtekst') : 'Wat er nu speelt, met de songtekst',
+      match: 'Hoeveel jullie muzieksmaak op elkaar lijkt · ' + PERIOD_T[MP.period],
+      genres: 'Verdeeld naar luistertijd · ' + PERIOD_T[MP.period],
+      artists: 'Meest geluisterd · ' + PERIOD_T[MP.period],
+      tracks: 'Meest geluisterd · ' + PERIOD_T[MP.period],
+      recent: 'De laatst geluisterde nummers',
+      clock: 'Wanneer er geluisterd wordt · ' + PERIOD_T[MP.period],
+      mylists: 'Spotify en Apple Music',
+      dj: 'Serato DJ en rekordbox · ' + PERIOD_T[MP.period],
+      youtube: 'Muziekvideo’s via de Infinitum-extensie · ' + PERIOD_T[MP.period],
+      playlist: 'Een eigen afspeellijst van YouTube',
+    })[id] || per;
+  }
+
+  /* --- kleine bouwstenen --- */
+  const gHue = (name) => { const ic = GENRE_IC[String(name || '').trim().toLowerCase()]; return ic ? ic[0] : hueOf(String(name || ''), 3); };
+  function donut(list, cls, center) {
+    let at = 0;
+    const stops = list.filter((g) => g.pct > 0).map((g) => { const a = at; at = Math.min(100, at + g.pct); return 'hsl(' + gHue(g.name) + ' 72% 60%) ' + a.toFixed(2) + '% ' + at.toFixed(2) + '%'; });
+    if (at < 100) stops.push('rgba(255,255,255,.08) ' + at.toFixed(2) + '% 100%');
+    return h('div', { class: 'mp-donut ' + (cls || ''), style: 'background:conic-gradient(' + stops.join(',') + ')' }, h('div', { class: 'mp-donut-c' }, ...(center || [])));
+  }
+  const ring = (pct, label) => h('div', { class: 'mp-ring', style: '--p:' + Math.max(0, Math.min(100, pct)) }, h('div', { class: 'mp-ring-c' }, h('b', { text: pct + '%' }), label ? h('small', { text: label }) : null));
+  const initial = (n) => (String(n || '').trim().match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase();
+  const artAv = (name, cls) => h('span', { class: 'mp-aav ' + (cls || ''), style: '--gh:' + hueOf(String(name || ''), 1), 'aria-hidden': 'true', text: initial(name) });
+  const moreBtn = (id, n, shown) => (n > shown || MP.more[id] ? h('button', { class: 'ghost sm mp-morebtn', type: 'button', text: MP.more[id] ? 'Minder tonen' : 'Alles tonen (' + n + ')', onclick: () => { MP.more[id] = !MP.more[id]; paint(); } }) : null);
+  const daysIn = (d) => { if (d.period === '7d') return 7; if (d.period === '4w') return 28; if (d.period === '12m') return 365; if (!d.since) return 0; const s = new Date(Math.floor(d.since / 10000), Math.floor(d.since / 100) % 100 - 1, d.since % 100); return Math.max(1, Math.round((Date.now() - s) / 864e5)); };
+  function sinceNote(d) {
+    return d.since ? h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre geteld sinds ' + dayText(d.since) + '.' + (d.period === 'all' ? ' Luistertijd en nummers tellen ook alles van daarvoor.' : '') })
+      : h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre wordt vanaf nu geteld. Kom later terug voor de lijstjes.' });
+  }
+
+  /* --- overzicht --- */
+  function ovCard(to, title, more, ...kids) {
+    const c = h('div', { class: 'mp-ov-card mp-card', 'data-to': to, role: 'link', tabindex: '0', title: 'Meer bij ' + title },
+      h('div', { class: 'mp-ov-h' }, h('span', { class: 'mp-ov-ic', html: pic(to) }), h('b', { text: title }), h('span', { class: 'mp-ov-more', text: more + ' ›' })), ...kids);
+    c.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; go(to); });
+    c.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); go(to); } });
+    return c;
+  }
+  function ovNow() {
+    const a = X.activityOf(MP.uid);
+    if (!a) return null;
+    const yt = ytIdOf(a), d = Number(a.d) || 0, p = X.posOf ? X.posOf(MP.uid, a) : null;
+    return ovCard('nu', yt ? 'Kijkt nu' : 'Luistert nu', yt ? 'Video' : 'Songtekst',
+      h('div', { class: 'mp-ov-now' },
+        yt ? h('img', { class: 'mp-art mp-ov-art', src: ytThumb(yt), alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'mp-ov-artw' }, artFor(a.t, a.a, artOk(a.i) ? a.i : '')),
+        h('div', { class: 'mp-rt' }, h('small', { class: 'mp-ylive', text: a.pl === false ? 'Gepauzeerd' : DJN[a.dj] ? 'Draait nu in ' + DJN[a.dj] : yt ? 'Kijkt nu' : 'Nu aan het luisteren' }), h('b', { text: a.t }), h('small', { text: a.a + (a.al ? ' · ' + a.al : '') }),
+          d > 0 && p !== null ? h('span', { class: 'mp-bar mp-ov-prog' }, h('i', { style: 'width:' + (Math.min(1, p / d) * 100).toFixed(1) + '%' })) : null)));
+  }
+  function overview(d) {
+    const out = [];
+    const nowC = ovNow();
+    const days = daysIn(d);
+    out.push(h('div', { class: 'mp-ov-top' + (nowC ? '' : ' solo') }, nowC,
+      h('div', { class: 'mp-tiles mp-tiles4' }, tile(fmtTime(d.total.ms), 'luistertijd'), tile(fmtN(d.total.n), d.total.n === 1 ? 'nummer' : 'nummers'), tile(fmtN(d.artist_count), d.artist_count === 1 ? 'artiest' : 'artiesten'),
+        days ? tile(fmtTime(d.total.ms / days), 'per dag gemiddeld') : tile(d.genres[0] ? d.genres[0].name : '–', 'top-genre'))));
+    out.push(sinceNote(d));
+    const grid = [];
+    if (d.artists.length) {
+      const top = d.artists[0].pct || 1;
+      grid.push(ovCard('artists', 'Top artiesten', 'Alle ' + fmtN(d.artist_count), h('ol', { class: 'mp-list mp-ov-list' }, d.artists.slice(0, 5).map((x, i) => h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-rk', text: String(i + 1) }), artAv(x.name, 'sm'), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') })),
+        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100)))))));
+    }
+    if (d.tracks.length) grid.push(ovCard('tracks', 'Top nummers', 'Alle nummers', h('ol', { class: 'mp-list mp-ov-list' }, d.tracks.slice(0, 5).map((x, i) => h('li', { class: 'mp-row' },
+      h('span', { class: 'mp-rk', text: String(i + 1) }), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })), h('span', { class: 'mp-rn', text: fmtN(x.n) + '×' }))))));
+    if (d.genres.length) grid.push(ovCard('genres', 'Genres', fmtN(d.genres.length) + ' genres', h('div', { class: 'mp-ov-genres' },
+      donut(d.genres, 'sm', [h('b', { text: fmtPct(d.genres[0].pct) }), h('small', { text: d.genres[0].name })]),
+      h('ul', { class: 'mp-legend' }, d.genres.slice(0, 5).map((g) => h('li', { style: '--gh:' + gHue(g.name) }, h('i'), h('span', { text: g.name }), h('b', { text: fmtPct(g.pct) })))))));
+    if (d.clock && d.clock.hours.some(Boolean)) {
+      const ci = clockInfo(d.clock), hmax = Math.max(...d.clock.hours), now = CLOCK_NOW ? nowHour() : -1;
+      grid.push(ovCard('clock', 'Luisterklok', 'Meer info', h('div', { class: 'mp-clock mp-ov-clock', 'aria-hidden': 'true' }, d.clock.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === ci.peak ? ' top' : '') + (i === now ? ' now' : '') }, h('i', { style: 'height:' + Math.round(v / hmax * 100) + '%' })))),
+        h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((t) => h('small', { text: t }))),
+        h('p', { class: 'mp-ov-line', text: 'Piek rond ' + hh(ci.peak) + ' · vooral op ' + DAYS_L[ci.wpeak] + ' · ' + ci.best.type.toLowerCase() })));
+    }
+    if (d.recent.length) grid.push(ovCard('recent', 'Recent geluisterd', 'Alles', h('ol', { class: 'mp-list mp-ov-list' }, d.recent.slice(0, 4).map((r) => h('li', { class: 'mp-row' },
+      artFor(r.title, r.artist, r.art), h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) }))))));
+    if (d.match) {
+      const m = d.match;
+      grid.push(ovCard('match', 'Smaakmatch met jou', 'Bekijk', h('div', { class: 'mp-ov-match' }, ring(m.pct),
+        h('div', { class: 'mp-rt' }, h('b', { text: m.pct >= 60 ? 'Jullie smaak lijkt veel op elkaar' : m.pct >= 30 ? 'Jullie delen best wat muziek' : 'Jullie smaak is heel anders' }),
+          h('small', { text: m.shared_count ? 'Allebei ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') + (m.shared[0] ? ', zoals ' + m.shared.slice(0, 2).join(' en ') : '') : 'Nog geen gedeelde artiesten' })))));
+    }
+    const a = X.activityOf(MP.uid);
+    if ((d.dj && d.dj.length) || (a && DJN[a.dj])) grid.push(ovCard('dj', 'Gedraaid als DJ', 'Bekijk', h('p', { class: 'mp-ov-line', text: a && DJN[a.dj] ? 'Draait nu ' + a.t + ' in ' + DJN[a.dj] : (d.dj[0] ? 'Meest gedraaid: ' + d.dj[0].title + ' (' + fmtN(d.dj[0].n) + '×)' : '') })));
+    if ((d.videos && d.videos.length) || ytIdOf(a)) grid.push(ovCard('youtube', 'YouTube-muziekvideo’s', 'Bekijk', h('p', { class: 'mp-ov-line', text: d.videos && d.videos[0] ? 'Meest bekeken: ' + d.videos[0].title + ' (' + fmtN(d.videos[0].n) + '×)' : 'Kijkt nu een video' })));
+    if (d.playlist) grid.push(ovCard('playlist', 'YouTube-afspeellijst', 'Openen', h('div', { class: 'mp-ov-now' }, d.playlist.items && d.playlist.items[0] ? h('img', { class: 'mp-art mp-ov-art', src: ytThumb(d.playlist.items[0].id), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
+      h('div', { class: 'mp-rt' }, h('b', { text: d.playlist.title }), h('small', { text: fmtN(d.playlist.count || (d.playlist.items || []).length) + ' video’s' })))));
+    out.push(h('div', { class: 'mp-ov-grid' }, grid));
+    if (d.me) out.push(h('section', { class: 'mp-sec mp-own' },
+      h('p', { class: 'hint', text: 'Wie dit van je ziet, kies je in Instellingen → Privacy → Muziekprofiel.' }),
+      h('button', { class: 'ghost sm danger', type: 'button', text: 'Mijn statistieken wissen', onclick: clearMine })));
+    return out;
+  }
+
+  /* --- genres --- */
+  function genresPage(d) {
+    const note = h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : '') + 'Genres komen van Apple Music en MusicBrainz, samengevoegd tot hoofdgenres en verdeeld naar luistertijd. De tijd per genre is een schatting.' });
+    if (!d.genres.length) return [h('p', { class: 'hint', text: 'Nog geen genres bekend.' }), note];
+    const g0 = d.genres[0], top = g0.pct || 1;
+    return [
+      h('div', { class: 'mp-g-hero mp-card' },
+        donut(d.genres, 'big', [genreIcon(g0.name), h('b', { text: g0.name }), h('small', { text: fmtPct(g0.pct) })]),
+        h('div', { class: 'mp-g-hero-t' }, h('small', { class: 'mp-kicker', text: 'Favoriete genre' }), h('h3', { text: g0.name }),
+          h('p', { text: fmtPct(g0.pct) + ' van alle luistertijd, ongeveer ' + fmtTime(d.total.ms * g0.pct / 100) + '.' + (d.genres[1] ? ' Daarna ' + d.genres[1].name + (d.genres[2] ? ' en ' + d.genres[2].name : '') + '.' : '') }),
+          h('ul', { class: 'mp-legend' }, d.genres.slice(0, 6).map((g) => h('li', { style: '--gh:' + gHue(g.name) }, h('i'), h('span', { text: g.name }), h('b', { text: fmtPct(g.pct) })))))),
+      h('div', { class: 'mp-g-grid' }, d.genres.map((g, i) => h('div', { class: 'mp-gcard', style: '--gh:' + gHue(g.name) },
+        h('div', { class: 'mp-gcard-h' }, genreIcon(g.name), h('span', { class: 'mp-gcard-rk', text: '#' + (i + 1) })),
+        h('b', { class: 'mp-gcard-n', text: g.name }),
+        h('div', { class: 'mp-gcard-v' }, h('b', { text: fmtPct(g.pct) }), h('small', { text: '± ' + fmtTime(d.total.ms * g.pct / 100) })),
+        h('span', { class: 'mp-bar' }, h('i', { style: 'width:' + Math.max(2, g.pct / top * 100).toFixed(1) + '%' }))))),
+      note];
+  }
+
+  /* --- artiesten --- */
+  function artistsPage(d) {
+    const L = d.artists;
+    if (!L.length) return [h('p', { class: 'hint', text: 'Nog geen artiesten in deze periode.' })];
+    const top = L[0].pct || 1;
+    const pod = h('div', { class: 'mp-podium' }, L.slice(0, 3).map((x, i) => h('div', { class: 'mp-pod mp-pod' + (i + 1), style: '--gh:' + hueOf(x.name, 1) },
+      h('span', { class: 'mp-pod-rk', text: String(i + 1) }), artAv(x.name, 'big'),
+      h('b', { class: 'mp-pod-n', text: x.name }),
+      h('span', { class: 'mp-pod-pct', text: fmtPct(x.pct) }), h('small', { text: 'van alle nummers' }),
+      h('div', { class: 'mp-pod-s' }, h('span', {}, h('b', { text: fmtN(x.n) }), h('small', { text: x.n === 1 ? 'nummer' : 'nummers' })), h('span', {}, h('b', { text: fmtTime(x.ms) }), h('small', { text: 'luistertijd' }))))));
+    const rest = L.slice(3), shown = MP.more.artists ? rest : rest.slice(0, MORE);
+    return [pod,
+      rest.length ? h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'De rest van de lijst' }), h('ol', { class: 'mp-list mp-biglist', start: '4' }, shown.map((x, i) => h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-rk', text: String(i + 4) }), artAv(x.name), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
+        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100))))), moreBtn('artists', rest.length, MORE)) : null,
+      h('p', { class: 'hint', text: 'Het percentage is het deel van alle geluisterde nummers. ' + fmtN(d.artist_count) + (d.artist_count === 1 ? ' artiest' : ' artiesten') + ' in totaal.' })];
+  }
+
+  /* --- nummers --- */
+  function tracksPage(d) {
+    const L = d.tracks;
+    if (!L.length) return [h('p', { class: 'hint', text: 'Nog geen nummers in deze periode.' })];
+    const top = L[0].n || 1;
+    const big = h('div', { class: 'mp-tcards' }, L.slice(0, 3).map((x, i) => pvRow(h('div', { class: 'mp-tcard' },
+      h('span', { class: 'mp-tcard-art' }, artFor(x.title, x.artist), pvB(x.title, x.artist), h('span', { class: 'mp-tcard-rk', text: String(i + 1) })),
+      h('div', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
+      h('div', { class: 'mp-tcard-s' }, h('span', {}, h('b', { text: fmtN(x.n) + '×' }), h('small', { text: 'geluisterd' })), h('span', {}, h('b', { text: fmtTime(x.ms) }), h('small', { text: 'luistertijd' })))))));
+    const rest = L.slice(3), shown = MP.more.tracks ? rest : rest.slice(0, MORE);
+    return [big,
+      rest.length ? h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'De rest van de lijst' }), h('ol', { class: 'mp-list mp-biglist' }, shown.map((x, i) => pvRow(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 4) }), pvB(x.title, x.artist)), artFor(x.title, x.artist),
+        h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
+        h('span', { class: 'mp-rp' }, h('b', { text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }), bar(x.n / top * 100)))))), moreBtn('tracks', rest.length, MORE)) : null,
+      h('p', { class: 'hint', text: 'Klik op een nummer om 30 seconden te luisteren.' })];
+  }
+
+  /* --- recent: per dag --- */
+  function dayHead(ms) {
+    const d = new Date(ms), t = new Date(); t.setHours(0, 0, 0, 0);
+    const diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    return diff <= 0 ? 'Vandaag' : diff === 1 ? 'Gisteren' : cap(d.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }));
+  }
+  function recentPage(d) {
+    if (!d.recent.length) return [h('p', { class: 'hint', text: 'Nog niets geluisterd.' })];
+    const list = MP.more.recent ? d.recent : d.recent.slice(0, MORE), groups = [];
+    for (const r of list) { const k = dayHead(r.at); if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] }); groups[groups.length - 1].items.push(r); }
+    return [...groups.map((g) => h('section', { class: 'mp-sec mp-card mp-rday' }, h('h4', {}, g.k, h('small', { text: ' · ' + g.items.length + (g.items.length === 1 ? ' nummer' : ' nummers') })),
+      h('ol', { class: 'mp-list mp-recent mp-biglist' }, g.items.map((r) => pvRow(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-rtime', text: new Date(r.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) }),
+        h('span', { class: 'mp-artw' }, artFor(r.title, r.artist, r.art), pvB(r.title, r.artist)),
+        h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) }))))))),
+    moreBtn('recent', d.recent.length, MORE)];
+  }
+
+  function pageBody(id) {
     const d = MP.data;
+    if (id === 'nu') return [nowEl];
     if (MP.loading && !d) return [h('p', { class: 'hint', text: 'Laden…' })];
     if (MP.err) return [h('p', { class: 'map-err', role: 'alert', text: MP.err })];
     if (!d) return [];
-    if (d.hidden) return [h('p', { class: 'hint mp-hidden', text: nameOf(MP.uid) + ' deelt de muziekstatistieken niet met jou.' })];
-    const tiles = h('div', { class: 'mp-tiles', 'data-nav': 'overzicht' },
-      h('div', { class: 'mp-tile' }, h('b', { text: fmtTime(d.total.ms) }), h('small', { text: 'luistertijd' })),
-      h('div', { class: 'mp-tile' }, h('b', { text: fmtN(d.total.n) }), h('small', { text: d.total.n === 1 ? 'nummer' : 'nummers' })),
-      h('div', { class: 'mp-tile' }, h('b', { text: fmtN(d.artist_count) }), h('small', { text: d.artist_count === 1 ? 'artiest' : 'artiesten' })));
-    const out = [tiles];
-    if (d.since) out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre geteld sinds ' + dayText(d.since) + '.' + (d.period === 'all' ? ' Luistertijd en nummers tellen ook alles van daarvoor.' : '') }));
-    else out.push(h('p', { class: 'hint mp-since', text: 'Per artiest, nummer en genre wordt vanaf nu geteld. Kom later terug voor de lijstjes.' }));
-    const genresSec = (h('section', { class: 'mp-sec', 'data-nav': 'genres' }, h('h4', { text: 'Genres' }),
-      d.genres.length ? h('ol', { class: 'mp-list' }, d.genres.map((g) => h('li', { class: 'mp-row mp-g' }, genreIcon(g.name), h('span', { class: 'mp-rt' }, h('b', { text: g.name })), h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(g.pct) }), bar(g.pct))))) : null,
-      h('p', { class: 'hint', text: (d.genres_pending ? 'Van ' + d.genres_pending + (d.genres_pending === 1 ? ' artiest' : ' artiesten') + ' worden de genres nog opgezocht. ' : d.genres.length ? '' : 'Nog geen genres bekend. ') + 'Genres komen van Apple Music en MusicBrainz, samengevoegd tot hoofdgenres en verdeeld naar luistertijd.' })));
-    if (d.match) out.push(matchSec(d.match));   // pb238
-    out.push(genresSec);   // pb257b: genres onder de smaakmatch
-    out.push(listSec('artists', 'Meest geluisterde artiesten', d.artists, (x, i) => h('li', { class: 'mp-row' },
-      h('span', { class: 'mp-rk', text: String(i + 1) }), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
-      h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct))), 'Nog geen artiesten in deze periode.'));
-    out.push(listSec('tracks', 'Meest geluisterde nummers', d.tracks, (x, i) => pvRow(h('li', { class: 'mp-row' },
-      h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(i + 1) }), pvB(x.title, x.artist)), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })),
-      h('span', { class: 'mp-rn', text: fmtN(x.n) + '× · ' + fmtTime(x.ms) }))), 'Nog geen nummers in deze periode.'));
-    // pb257: eerst de gewone muziek (nummers, recent, genres, klok, afspeellijsten), YouTube helemaal onderaan
-    const recent = all257('recent', d.recent);
-    out.push(h('section', { class: 'mp-sec', 'data-nav': 'recent' }, h('h4', { text: 'Recent geluisterd' }),
-      d.recent.length ? h('ol', { class: 'mp-list mp-recent' }, recent.map((r) => pvRow(h('li', { class: 'mp-row' },
-        h('span', { class: 'mp-artw' }, artFor(r.title, r.artist, r.art), pvB(r.title, r.artist)),
-        h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) }))))) : h('p', { class: 'hint', text: 'Nog niets.' }),
-      d.recent.length > recent.length || MP.more.recent ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.recent ? 'Minder tonen' : 'Toon meer (' + d.recent.length + ')', onclick: () => { MP.more.recent = !MP.more.recent; paint(); } }) : null));
-    const ck = clockSec(d.clock); if (ck) out.push(ck);
-    { const P = X.player ? X.player() : null, sl = P ? (d.me ? P.libSec() : P.sharedSec(d, nameOf(MP.uid), MP.uid)) : null; if (sl) out.push(sl); }   // pb249: Spotify/Apple Music-afspeellijsten
-    const dj = djSec(d); if (dj) out.push(dj);   // pb268
-    const ys = ytSec(d); if (ys) out.push(ys);   // pb238
-    const ps = plSec(d); if (ps) out.push(ps);   // pb239
-    if (d.me) out.push(h('section', { class: 'mp-sec mp-own' },
-      h('p', { class: 'hint', text: 'Wie dit van je ziet, kies je in Instellingen → Privacy → Muziekprofiel. Wat je nu luistert zie je gewoon bij je muziekstatus.' }),
-      h('button', { class: 'ghost sm danger', type: 'button', text: 'Mijn statistieken wissen', onclick: clearMine })));
-    return out;
+    if (d.hidden) return [ovNow(), h('p', { class: 'hint mp-hidden', text: nameOf(MP.uid) + ' deelt de muziekstatistieken niet met jou.' })];
+    switch (id) {
+      case 'match': return d.match ? [matchSec(d.match)] : [];
+      case 'genres': return genresPage(d);
+      case 'artists': return artistsPage(d);
+      case 'tracks': return tracksPage(d);
+      case 'recent': return recentPage(d);
+      case 'clock': return clockPage(d.clock, !!d.me);
+      case 'mylists': { const P = X.player ? X.player() : null; return [P ? (d.me ? P.libSec() : P.sharedSec(d, nameOf(MP.uid), MP.uid)) : null]; }
+      case 'dj': return [djSec(d)];
+      case 'youtube': return [ytSec(d)];
+      case 'playlist': return [plSec(d)];
+      default: return overview(d);
+    }
   }
   async function clearMine() {
     if (!confirm('Al je muziekstatistieken per artiest, nummer en genre wissen, en je recent geluisterde nummers? Je totale luistertijd en aantal nummers (de Muziek-badge) blijven staan.')) return;
@@ -903,63 +1145,45 @@ export function createMusicProfile(X) {
     finally { if (uid === MP.uid) { MP.loading = false; paint(); } }
   }
 
-  /* ---------- pb229: kopjes om snel naartoe te springen ----------
-     Breed scherm: een zijbalk met alle kopjes. Smaller (telefoon): een hamburgermenu rechtsboven. Klikken = de pagina schuift naar dat stuk;
-     het kopje van het stuk waar je nu bent licht op. "Nu & songtekst" alleen als die niet al naast de statistieken staat. */
-  const NAV = [['nu', 'Nu & songtekst'], ['overzicht', 'Overzicht'], ['match', 'Smaakmatch'], ['genres', 'Genres'], ['artists', 'Artiesten'], ['tracks', 'Nummers'], ['recent', 'Recent'], ['clock', 'Luisterklok'], ['mylists', 'Spotify / Apple Music'], ['dj', 'DJ'], ['youtube', 'YouTube'], ['playlist', 'YouTube-afspeellijst']];   // pb257: zelfde volgorde als de pagina
-  const NAV_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-  const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: nu en statistieken naast elkaar
-  let navPop = null, navBtn = null, spyRaf = 0;
-  const navTarget = (id) => root && root.querySelector('[data-nav="' + id + '"]');
-  function navList(onGo) {
-    return h('div', { class: 'mp-nav' }, NAV.map(([id, t]) => h('button', { class: 'mp-navi', type: 'button', 'data-go': id, text: t, onclick: () => { onGo?.(); goTo(id); } })));
-  }
-  function setNavOn(id) { root?.querySelectorAll('.mp-navi').forEach((b) => { const on = b.dataset.go === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); }
-  function goTo(id) {
-    const el = navTarget(id);
-    if (!el) return;
-    MP.navAt = Date.now(); setNavOn(id);
-    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  }
-  function spy() {
-    spyRaf = 0;
-    if (!root || !root.isConnected || Date.now() - (MP.navAt || 0) < 800) return;   // net geklikt: dat kopje blijft aan tot het schuiven klaar is
-    const line = root.querySelector('.mp-head').getBoundingClientRect().bottom + 110, wide = twoCols();
-    let cur = '', first = '';
-    for (const [id] of NAV) {
-      const el = navTarget(id);
-      if (!el || ((wide || root.classList.contains('idle')) && id === 'nu')) continue;
-      first = first || id;
-      if (el.getBoundingClientRect().top <= line) cur = id;
-    }
-    setNavOn(cur || first);
-  }
-  // pb231: luistert er niets? Dan geen lege "nu"-kolom: alles in het midden
-  function setIdle() { if (root && nowEl) root.classList.toggle('idle', nowEl.classList.contains('mp-none')); }
-  function paintNav() {
-    if (!root) return;
-    const wide = twoCols(), idle = root.classList.contains('idle');
-    root.querySelectorAll('.mp-navi').forEach((b) => { b.hidden = !navTarget(b.dataset.go) || ((wide || idle) && b.dataset.go === 'nu'); });
-    spy();
-  }
-  function navToggle(open) {
-    if (!navPop) return;
-    open = open === undefined ? navPop.hidden : open;
-    navPop.hidden = !open; navBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) paintNav();
-  }
-
   /* ---------- venster ---------- */
-  let root = null, statsEl = null, nowEl = null, tabsEl = null;
+  let root = null, nowEl = null, tabsEl = null, navEl = null, pageEl = null, headEl = null, bodyEl = null;
+  const scroller = () => (twoCols() ? pageEl : root && root.closest('.dlg-in'));
+  const twoCols = () => matchMedia('(min-width: 901px)').matches;   // zelfde grens als in styles.css: zijbalk naast de pagina
+  function paintNav() {
+    if (!navEl) return;
+    const L = pageList();
+    navEl.replaceChildren(...L.map((p) => {
+      const on = p.id === MP.page;
+      const b = h('button', { class: 'item set-nav mp-pn' + (on ? ' active on' : ''), type: 'button', 'data-go': p.id, onclick: () => go(p.id) },
+        h('span', { class: 'set-ic', html: pic(p.id) }), h('span', { class: 'item-text' }, h('b', { text: p.t }), h('small', { text: p.d })));
+      if (on) b.setAttribute('aria-current', 'page');
+      return b;
+    }));
+  }
+  function go(id) {
+    if (MP.page === id) { const sc = scroller(); if (sc) sc.scrollTop = 0; return; }
+    MP.page = id; paint();
+    const sc = scroller(); if (sc) sc.scrollTop = 0;
+    if (!twoCols()) navEl?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
   function paint() {
     if (!root || !root.isConnected) return;
-    tabsEl.querySelectorAll('button').forEach((b) => { const on = b.dataset.p === MP.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    statsEl.classList.toggle('busy', MP.loading && !!MP.data);
-    statsEl.replaceChildren(...statsBody());
+    // pagina bestaat (nog) niet? Terug naar het overzicht, behalve als de gegevens nog komen
+    if (!MP.loading && !pageList().some((p) => p.id === MP.page)) MP.page = 'overzicht';
     paintNav();
-    if (MP.go && navTarget(MP.go)) { const g = MP.go; MP.go = ''; requestAnimationFrame(() => goTo(g)); }   // pb249
+    const id = MP.page, info = pageList().find((p) => p.id === id) || { t: id === 'mylists' ? 'Afspeellijsten' : 'Overzicht' };
+    tabsEl.querySelectorAll('button').forEach((b) => { const on = b.dataset.p === MP.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    headEl.replaceChildren(...[h('span', { class: 'set-ic mp-pg-ic', html: pic(id) }), h('div', { class: 'mp-pg-t' }, h('h3', { text: info.t }), h('small', { text: pageSub(id) })), NO_PERIOD[id] ? null : tabsEl].filter(Boolean));
+    if (id === 'nu' && (!nowEl || !nowEl.isConnected || nowEl.dataset.uid !== MP.uid)) nowEl = nowSec(MP.uid);
+    const sc = scroller(), keep = sc ? sc.scrollTop : 0;
+    pageEl.dataset.page = id;
+    pageEl.classList.toggle('busy', MP.loading && !!MP.data);
+    bodyEl.replaceChildren(...pageBody(id).filter(Boolean));
+    if (sc) sc.scrollTop = keep;
+    if (MP.go && MP.go !== 'fs' && pageList().some((p) => p.id === MP.go)) { const g = MP.go; MP.go = ''; go(g); }   // pb249: meteen naar een onderdeel (bijv. 'mylists')
     if (MP.go === 'fs') {   // pb256: vanuit het muzieknootje meteen de songtekst op volledig scherm (zodra die er staat)
-      MP.go = ''; let n = 0;
+      MP.go = ''; if (MP.page !== 'nu') { MP.page = 'nu'; paint(); }
+      let n = 0;
       const tryFs = () => { const b = root && root.isConnected ? root.querySelector('.mp-lyr.am .mp-fs') : null; if (b) { b.click(); return; } if (++n < 30) setTimeout(tryFs, 100); };
       requestAnimationFrame(tryFs);
     }
@@ -971,37 +1195,36 @@ export function createMusicProfile(X) {
       const a = X.activityOf(MP.uid), k = a ? actKey(a) : '';
       if (a) MP.seen = Date.now();
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
-      const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
-      if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
-      if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; setIdle(); if (MP.data && (ytIdOf(a) || statsEl.querySelector('.mp-ynow'))) paint(); else paintNav(); }   // pb238: ook "Kijkt nu" bij YouTube
+      if (MP.page === 'nu' && nowEl && nowEl.isConnected) {
+        const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
+        if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
+        if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; paintNav(); headEl.querySelector('.mp-pg-t small').textContent = pageSub('nu'); }
+        return;
+      }
+      if (k !== MP.key) { MP.key = k; paint(); }   // ander nummer: zijbalk, overzicht, DJ en YouTube bijwerken
     }, 2000);
   }
-  function open(uid, back, go) {
+  function open(uid, back, go0) {
     if (!uid) return;
     if (MP.uid !== uid) Object.assign(MP, { uid, data: null, err: '', more: {}, plEdit: false });
     MP.back = back || null;
-    MP.go = go || '';   // pb249: meteen naar een onderdeel (bijv. 'mylists' vanuit het muziekmenu)
+    MP.go = go0 || '';   // pb249: meteen naar een onderdeel (bijv. 'mylists' vanuit het muziekmenu)
+    MP.page = go0 && go0 !== 'fs' ? go0 : go0 === 'fs' ? 'nu' : 'overzicht';
+    const a0 = X.activityOf(uid); MP.key = a0 ? actKey(a0) : ''; if (a0) MP.seen = Date.now();
     tabsEl = h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Periode' }, PERIODS.map(([id, t]) =>
       h('button', { class: 'mp-tab', type: 'button', role: 'tab', 'data-p': id, text: t, onclick: () => { if (MP.period !== id) { MP.period = id; MP.data = null; load(); } } })));
-    statsEl = h('div', { class: 'mp-stats' });
-    nowEl = nowSec(uid);
-    navBtn = h('button', { class: 'icon-btn mp-navbtn', type: 'button', 'aria-label': 'Naar een onderdeel', title: 'Naar een onderdeel', 'aria-expanded': 'false', 'aria-haspopup': 'true', html: NAV_IC, onclick: (e) => { e.stopPropagation(); navToggle(); } });
-    navPop = h('div', { class: 'mp-navpop', hidden: true }, navList(() => navToggle(false)));
-    root = h('div', { class: 'mp' },
+    nowEl = null;
+    navEl = h('nav', { class: 'mp-pnav', 'aria-label': 'Onderdelen van het muziekprofiel' });
+    headEl = h('div', { class: 'mp-pg-h' });
+    bodyEl = h('div', { class: 'mp-pg-b' });
+    pageEl = h('div', { class: 'mp-page' }, headEl, bodyEl);
+    root = h('div', { class: 'mp mp2' },
       h('div', { class: 'mp-head' },
         MP.back ? h('button', { class: 'icon-btn mp-back', type: 'button', 'aria-label': 'Terug naar het profiel', title: 'Terug', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', onclick: () => MP.back() }) : null,
         avatar(uid, nameOf(uid), 44, true, true),
         h('div', { class: 'mp-ht' }, h('h3', { text: uid === S.me?.uid ? 'Jouw muziekprofiel' : 'Muziekprofiel van ' + nameOf(uid) }), h('small', { text: 'Wat er geluisterd wordt via Infinitum' })),
-        navBtn,
-        h('button', { class: 'icon-btn mp-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>', onclick: () => dlg.close() }),
-        navPop),
-      h('div', { class: 'mp-body' },   // pb223: volledig scherm; op een breed scherm links nu + songtekst, rechts de statistieken
-        h('nav', { class: 'mp-side', 'aria-label': 'Onderdelen' }, h('small', { class: 'mp-side-h', text: 'Ga naar' }), navList()),   // pb229
-        h('div', { class: 'mp-l' }, nowEl),
-        h('div', { class: 'mp-r' }, h('div', { class: 'mp-stats-h' }, h('h4', { text: 'Statistieken' }), tabsEl), statsEl)));
-    root.addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(spy); }, true);   // pb229: zowel de statistieken-kolom als het hele venster
-    root.addEventListener('pointerdown', (e) => { if (navPop && !navPop.hidden && !navPop.contains(e.target) && !navBtn.contains(e.target)) navToggle(false); });
-    setIdle();
+        h('button', { class: 'icon-btn mp-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>', onclick: () => dlg.close() })),
+      h('div', { class: 'mp-wrap' }, h('div', { class: 'mp-pside panel' }, navEl), pageEl));
     { const hd = root.querySelector('.mp-head'), put = () => root.style.setProperty('--mp-hh', hd.offsetHeight + 'px');   // pb257: hoogte van de kop (telefoon: de zoekbalk van de afspeellijsten blijft eronder staan)
       if (typeof ResizeObserver === 'function') new ResizeObserver(put).observe(hd); }
     openDialog(root);
