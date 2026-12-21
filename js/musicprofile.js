@@ -882,12 +882,12 @@ export function createMusicProfile(X) {
     if (!m.parts) return h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),   // oude server
       h('div', { class: 'mp-mt' }, h('b', { class: 'mp-mpct', text: m.pct + '%' }), bar(m.pct)),
       h('p', { class: 'hint', text: m.shared_count ? 'Jullie luisteren allebei naar ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') + '.' : 'Nog geen gedeelde artiesten.' }),
-      m.shared.length ? h('div', { class: 'mp-chips' }, m.shared.map((n) => h('span', { class: 'mp-chip', text: n }))) : null);
+      m.shared.length ? h('div', { class: 'mp-chips' }, m.shared.map((n) => h('button', { class: 'mp-chip mp-click', type: 'button', text: n, title: 'Meer over ' + n, onclick: () => openArtist(n) }))) : null);
     const part = (lab, v) => h('div', { class: 'mp-mp' + (v == null ? ' none' : '') }, h('small', { text: lab }), v == null ? h('span', { class: 'mp-mpn', text: 'nog onbekend' }) : bar(v), h('b', { text: v == null ? '' : v + '%' }));
     const gs = m.genres_shared || [], ts = m.tracks_shared || [], mo = m.moment;
     return h('section', { class: 'mp-sec mp-match', 'data-nav': 'match' }, h('h4', { text: 'Smaakmatch met jou' }),
       h('div', { class: 'mp-match-hero mp-card' }, ring(m.pct, 'smaakmatch'), h('div', { class: 'mp-mparts' }, part('Artiesten', m.parts.artists), part('Genres', m.parts.genres), part('Nummers', m.parts.tracks))),
-      m.shared.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Allebei: ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') }), h('div', { class: 'mp-chips' }, m.shared.map((n) => h('span', { class: 'mp-chip', text: n })))) : null,
+      m.shared.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Allebei: ' + m.shared_count + (m.shared_count === 1 ? ' artiest' : ' artiesten') }), h('div', { class: 'mp-chips' }, m.shared.map((n) => h('button', { class: 'mp-chip mp-click', type: 'button', text: n, title: 'Meer over ' + n, onclick: () => openArtist(n) })))) : null,
       gs.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Genres die jullie delen' }), h('div', { class: 'mp-chips' }, gs.map((n) => h('span', { class: 'mp-chip mp-gchip' }, genreIcon(n), n)))) : null,
       ts.length ? h('div', { class: 'mp-msub' }, h('small', { text: 'Nummers die jullie allebei luisteren' }), h('ol', { class: 'mp-list' }, ts.map((x) => pvRow(h('li', { class: 'mp-row' },
         h('span', { class: 'mp-artw' }, artFor(x.title, x.artist), pvB(x.title, x.artist)), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist }))))))) : null,
@@ -947,6 +947,7 @@ export function createMusicProfile(X) {
       match: 'Hoeveel jullie muzieksmaak op elkaar lijkt · ' + PERIOD_T[MP.period],
       genres: 'Verdeeld naar luistertijd · ' + PERIOD_T[MP.period],
       artists: 'Meest geluisterd · ' + PERIOD_T[MP.period],
+      artist: 'Artiest · ' + PERIOD_T[MP.period],
       tracks: 'Meest geluisterd · ' + PERIOD_T[MP.period],
       recent: 'De laatst geluisterde nummers',
       clock: 'Wanneer er geluisterd wordt · ' + PERIOD_T[MP.period],
@@ -1016,6 +1017,116 @@ export function createMusicProfile(X) {
     if (ART_SEEN) { el.mpLook = look; setTimeout(() => { if (el.isConnected && el.mpLook) ART_SEEN.observe(el); }, 0); } else look();
     return el;
   }
+  /* v1.1.2 (pb277): klik op een artiest = een eigen pagina met een grote foto, genres, cijfers, de nummers, populair op Deezer en wie erop lijkt */
+  function artClick(el, name) {
+    if (!name) return el;
+    el.classList.add('mp-click'); el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = 'Meer over ' + name;
+    el.addEventListener('click', (e) => { if (e.target.closest('a, .pv-btn')) return; e.stopPropagation(); openArtist(name); });
+    el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); e.stopPropagation(); openArtist(name); } });
+    return el;
+  }
+  function openArtist(name) {
+    if (MP.page !== 'artist') MP.artBack = MP.page;
+    MP.artist = String(name);
+    MP.page = ''; go('artist');
+  }
+  const AI = new Map();   // uid|artiest -> { srv, dz } (undefined = nog bezig, null = niets)
+  function artistData(name) {
+    const k = MP.uid + '|' + apKey(name);
+    let x = AI.get(k);
+    if (x && Date.now() - x.at < 600000) return x;
+    x = { srv: undefined, dz: undefined, at: Date.now() };
+    AI.set(k, x);
+    const done = () => { if (MP.page === 'artist' && apKey(MP.artist) === apKey(name)) paint(); };
+    if (!pbCall) { x.srv = null; x.dz = null; return x; }
+    pbCall('/api/music-profile', { uid: MP.uid, action: 'artist', name }).then((r) => { x.srv = r && r.ok ? r : null; }).catch(() => { x.srv = null; }).finally(done);
+    const dz = (n) => pbCall('/api/music-phone', { action: 'artist_info', name }).then((r) => {
+      if (r && r.busy && n < 5) return new Promise((ok) => setTimeout(ok, 1100)).then(() => dz(n + 1));
+      x.dz = r && r.ok && r.found ? r : null;
+    }).catch(() => { x.dz = null; });
+    dz(0).finally(done);
+    return x;
+  }
+  function photoEl(name, url, cls) {
+    const el = h('span', { class: 'mp-aav ' + (cls || ''), style: '--gh:' + hueOf(String(name || ''), 1), 'aria-hidden': 'true', text: initial(name) });
+    const put = (u) => {
+      if (!u || !ARTIST_RE.test(u) || el.mpDone) return;
+      el.mpDone = true;
+      const img = h('img', { src: u, alt: '', decoding: 'async', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      img.addEventListener('load', () => el.classList.add('pic'), { once: true });
+      img.addEventListener('error', () => img.remove(), { once: true });
+      el.append(img);
+    };
+    el.mpPut = put;
+    if (url) put(url);
+    return el;
+  }
+  const fmtFans = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('nl-NL', { maximumFractionDigits: n >= 1e7 ? 0 : 1 }) + ' mln' : fmtN(n));
+  const dayShort = (d) => (d ? new Date(Math.floor(d / 10000), Math.floor(d / 100) % 100 - 1, d % 100).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const titleKey = (v) => apKey(String(v || '').replace(/\(.*?\)|\[.*?\]|\s-\s.*$/g, ''));
+  const byArtist = (a, k) => apKey(a) === k || String(a || '').split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i).some((y) => apKey(y) === k);
+  function artistPage(d) {
+    const name = MP.artist, k = apKey(name), who = isMe() ? 'jou' : nameOf(MP.uid);
+    const L = d.artists || [], i = L.findIndex((x) => apKey(x.name) === k), me = i >= 0 ? L[i] : null;
+    const x = artistData(name), s = x.srv, z = x.dz, loading = s === undefined || z === undefined;
+    const genres = (s && s.genres && s.genres.length ? s.genres : me && me.g) || [];
+    const tags = (s && s.tags ? s.tags : []).filter((t) => !genres.some((g) => g.toLowerCase() === t.toLowerCase()));
+    const photo = photoEl(name, '', 'xl');
+    const hero = h('div', { class: 'mp-ar-hero mp-card', style: '--gh:' + hueOf(name, 1) }, h('div', { class: 'mp-ar-bg', 'aria-hidden': 'true' }), photo,
+      h('div', { class: 'mp-ar-t' },
+        h('small', { class: 'mp-kicker', text: me ? '#' + (i + 1) + ' bij ' + who + ' · ' + PERIOD_T[MP.period] : 'Artiest' }),
+        h('h2', { class: 'mp-ar-n', text: (s && s.n && s.name) || (z && z.name) || name }),
+        genres.length ? h('div', { class: 'mp-chips mp-ar-chips' }, genres.map((g) => h('span', { class: 'mp-chip mp-gchip', style: '--gh:' + gHue(g) }, genreIcon(g), g))) : loading ? null : h('small', { class: 'mp-ar-none', text: 'Genres nog niet bekend' }),
+        tags.length ? h('p', { class: 'mp-ar-tags', text: tags.slice(0, 6).join(' · ') }) : null,
+        z && (z.fans || z.albums) ? h('p', { class: 'mp-ar-meta', text: [z.fans ? fmtFans(z.fans) + ' fans op Deezer' : '', z.albums ? fmtN(z.albums) + (z.albums === 1 ? ' album' : ' albums') : ''].filter(Boolean).join(' · ') }) : null));
+    const big = (u) => String(u || '').replace(/\/[0-9]{2,4}x[0-9]{2,4}-/, '/500x500-');
+    const setBg = (u) => { if (u && ARTIST_RE.test(u)) hero.style.setProperty('--ar-bg', 'url("' + u + '")'); };
+    if (z && z.pic) { photo.mpPut(big(z.pic)); setBg(big(z.pic)); } else artistPic(name).then((u) => { if (u) { photo.mpPut(big(u)); setBg(big(u)); } });
+    const tiles = [];
+    if (me) tiles.push(tile('#' + (i + 1), 'in de top'), tile(fmtPct(me.pct), 'van alle nummers'), tile(fmtN(me.n) + '×', 'geluisterd'), tile(fmtTime(me.ms), 'luistertijd'));
+    if (s && s.n) tiles.push(tile(fmtN(s.n) + '×', 'altijd · ' + fmtTime(s.ms)));
+    if (s && s.days) tiles.push(tile(fmtN(s.days), s.days === 1 ? 'dag geluisterd' : 'dagen geluisterd'));
+    if (s && s.first) tiles.push(tile(dayShort(s.first), 'voor het eerst'));
+    if (s && s.last) tiles.push(tile(ago(s.last), 'laatst geluisterd'));
+    const out = [hero];
+    if (!me && !loading && !(s && s.n)) out.push(h('p', { class: 'hint', text: (isMe() ? 'Je hebt' : nameOf(MP.uid) + ' heeft') + ' nog niet naar ' + name + ' geluisterd via Infinitum.' }));
+    else if (!me) out.push(h('p', { class: 'hint', text: 'Niet in de top van ' + PERIOD_T[MP.period] + '.' }));
+    if (tiles.length) out.push(h('div', { class: 'mp-tiles mp-tiles4 mp-ar-tiles' }, tiles));
+    if (s && s.viewer && s.n) {
+      const v = s.viewer, mx = Math.max(s.n, v.n, 1);
+      out.push(h('section', { class: 'mp-sec mp-card mp-ar-cmp' }, h('h4', { text: 'Jij en ' + nameOf(MP.uid) }),
+        h('div', { class: 'mp-ar-cmpr' }, h('small', { text: nameOf(MP.uid) }), bar(s.n / mx * 100), h('b', { text: fmtN(s.n) + '×' })),
+        h('div', { class: 'mp-ar-cmpr mp-ar-you' }, h('small', { text: 'Jij' }), bar(v.n / mx * 100), h('b', { text: fmtN(v.n) + '×' })),
+        h('p', { class: 'hint', text: v.n ? (v.n > s.n ? 'Jij luisterde vaker naar ' + name + '.' : v.n === s.n ? 'Precies even vaak.' : nameOf(MP.uid) + ' luisterde vaker naar ' + name + '.') + ' Alles sinds het begin.' : 'Jij hebt nog niet naar ' + name + ' geluisterd via Infinitum.' })));
+    }
+    const tr = s && s.tracks && s.tracks.length ? s.tracks : (d.tracks || []).filter((t) => byArtist(t.artist, k));
+    if (tr.length) {
+      const tmax = tr[0].n || 1;
+      out.push(h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Meest geluisterde nummers' + (s && s.tracks && s.tracks.length ? ' (altijd)' : '') }),
+        h('ol', { class: 'mp-list mp-biglist' }, tr.map((t, j) => pvRow(h('li', { class: 'mp-row' },
+          h('span', { class: 'mp-rk' }, h('span', { class: 'mp-rkn', text: String(j + 1) }), pvB(t.title, t.artist)), artFor(t.title, t.artist),
+          h('span', { class: 'mp-rt' }, h('b', { text: t.title }), h('small', { text: (apKey(t.artist) === k ? '' : t.artist + ' · ') + fmtTime(t.ms) })),
+          h('span', { class: 'mp-rp' }, h('b', { text: fmtN(t.n) + '×' }), bar(t.n / tmax * 100)))))),
+        s && s.track_count > tr.length ? h('p', { class: 'hint', text: fmtN(s.track_count) + ' verschillende nummers in totaal.' }) : null));
+    }
+    if (z && z.top && z.top.length) {
+      const heard = new Map(tr.map((t) => [titleKey(t.title), t.n]));
+      out.push(h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Populair op Deezer' }),
+        h('ol', { class: 'mp-list mp-biglist' }, z.top.map((t) => { const n = heard.get(titleKey(t.t)); return pvRow(h('li', { class: 'mp-row' },
+          h('span', { class: 'mp-artw' }, artFor(t.t, name, t.art), pvB(t.t, name)), h('span', { class: 'mp-rt' }, h('b', { text: t.t }), h('small', { text: t.al || name })),
+          n ? h('span', { class: 'mp-ar-heard', text: fmtN(n) + '× geluisterd' }) : null)); }))));
+    }
+    const rec = (d.recent || []).filter((r) => byArtist(r.artist, k)).slice(0, 5);
+    if (rec.length) out.push(h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Recent geluisterd' }),
+      h('ol', { class: 'mp-list mp-biglist' }, rec.map((r) => pvRow(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-artw' }, artFor(r.title, r.artist, r.art), pvB(r.title, r.artist)), h('span', { class: 'mp-rt' }, h('b', { text: r.title }), h('small', { text: r.artist })), h('span', { class: 'mp-rn', text: ago(r.at) })))))));
+    if (z && z.related && z.related.length) out.push(h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'Lijkt op' }),
+      h('div', { class: 'mp-ar-rel' }, z.related.map((r) => { const j = L.findIndex((y) => apKey(y.name) === apKey(r.name));
+        return artClick(h('div', { class: 'mp-ar-ri' }, photoEl(r.name, r.pic, 'big'), h('b', { text: r.name }), j >= 0 ? h('small', { class: 'mp-ar-in', text: '#' + (j + 1) + ' bij ' + who }) : null), r.name); }))));
+    if (loading) out.push(h('p', { class: 'hint', text: 'Meer over ' + name + ' laden…' }));
+    out.push(h('p', { class: 'hint', text: 'Foto, fans, populaire nummers en artiesten die erop lijken komen van Deezer; genres van Apple Music en MusicBrainz.' }));
+    return out;
+  }
   const moreBtn = (id, n, shown) => (n > shown || MP.more[id] ? h('button', { class: 'ghost sm mp-morebtn', type: 'button', text: MP.more[id] ? 'Minder tonen' : 'Alles tonen (' + n + ')', onclick: () => { MP.more[id] = !MP.more[id]; paint(); } }) : null);
   const daysIn = (d) => { if (d.period === '7d') return 7; if (d.period === '4w') return 28; if (d.period === '12m') return 365; if (!d.since) return 0; const s = new Date(Math.floor(d.since / 10000), Math.floor(d.since / 100) % 100 - 1, d.since % 100); return Math.max(1, Math.round((Date.now() - s) / 864e5)); };
   function sinceNote(d) {
@@ -1052,9 +1163,9 @@ export function createMusicProfile(X) {
     const grid = [];
     if (d.artists.length) {
       const top = d.artists[0].pct || 1;
-      grid.push(ovCard('artists', 'Top artiesten', 'Alle ' + fmtN(d.artist_count), h('ol', { class: 'mp-list mp-ov-list' }, d.artists.slice(0, 5).map((x, i) => h('li', { class: 'mp-row' },
+      grid.push(ovCard('artists', 'Top artiesten', 'Alle ' + fmtN(d.artist_count), h('ol', { class: 'mp-list mp-ov-list' }, d.artists.slice(0, 5).map((x, i) => artClick(h('li', { class: 'mp-row' },
         h('span', { class: 'mp-rk', text: String(i + 1) }), artAv(x.name, 'sm'), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') })),
-        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100)))))));
+        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100))), x.name)))));
     }
     if (d.tracks.length) grid.push(ovCard('tracks', 'Top nummers', 'Alle nummers', h('ol', { class: 'mp-list mp-ov-list' }, d.tracks.slice(0, 5).map((x, i) => h('li', { class: 'mp-row' },
       h('span', { class: 'mp-rk', text: String(i + 1) }), artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })), h('span', { class: 'mp-rn', text: fmtN(x.n) + '×' }))))));
@@ -1111,17 +1222,19 @@ export function createMusicProfile(X) {
     const L = d.artists;
     if (!L.length) return [h('p', { class: 'hint', text: 'Nog geen artiesten in deze periode.' })];
     const top = L[0].pct || 1;
-    const pod = h('div', { class: 'mp-podium' }, L.slice(0, 3).map((x, i) => h('div', { class: 'mp-pod mp-pod' + (i + 1), style: '--gh:' + hueOf(x.name, 1) },
+    const gOf = (x) => (Array.isArray(x.g) && x.g.length ? x.g : []);
+    const pod = h('div', { class: 'mp-podium' }, L.slice(0, 3).map((x, i) => artClick(h('div', { class: 'mp-pod mp-pod' + (i + 1), style: '--gh:' + hueOf(x.name, 1) },
       h('span', { class: 'mp-pod-rk', text: String(i + 1) }), artAv(x.name, 'big'),
       h('b', { class: 'mp-pod-n', text: x.name }),
+      gOf(x).length ? h('span', { class: 'mp-pod-g', text: gOf(x).slice(0, 2).join(' · ') }) : null,
       h('span', { class: 'mp-pod-pct', text: fmtPct(x.pct) }), h('small', { text: 'van alle nummers' }),
-      h('div', { class: 'mp-pod-s' }, h('span', {}, h('b', { text: fmtN(x.n) }), h('small', { text: x.n === 1 ? 'nummer' : 'nummers' })), h('span', {}, h('b', { text: fmtTime(x.ms) }), h('small', { text: 'luistertijd' }))))));
+      h('div', { class: 'mp-pod-s' }, h('span', {}, h('b', { text: fmtN(x.n) }), h('small', { text: x.n === 1 ? 'nummer' : 'nummers' })), h('span', {}, h('b', { text: fmtTime(x.ms) }), h('small', { text: 'luistertijd' })))), x.name)));
     const rest = L.slice(3), shown = MP.more.artists ? rest : rest.slice(0, MORE);
     return [pod,
-      rest.length ? h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'De rest van de lijst' }), h('ol', { class: 'mp-list mp-biglist', start: '4' }, shown.map((x, i) => h('li', { class: 'mp-row' },
-        h('span', { class: 'mp-rk', text: String(i + 4) }), artAv(x.name), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) })),
-        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100))))), moreBtn('artists', rest.length, MORE)) : null,
-      h('p', { class: 'hint', text: 'Het percentage is het deel van alle geluisterde nummers. ' + fmtN(d.artist_count) + (d.artist_count === 1 ? ' artiest' : ' artiesten') + ' in totaal.' })];
+      rest.length ? h('section', { class: 'mp-sec mp-card' }, h('h4', { text: 'De rest van de lijst' }), h('ol', { class: 'mp-list mp-biglist', start: '4' }, shown.map((x, i) => artClick(h('li', { class: 'mp-row' },
+        h('span', { class: 'mp-rk', text: String(i + 4) }), artAv(x.name), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? ' nummer' : ' nummers') + ' · ' + fmtTime(x.ms) + (gOf(x)[0] ? ' · ' + gOf(x)[0] : '') })),
+        h('span', { class: 'mp-rp' }, h('b', { text: fmtPct(x.pct) }), bar(x.pct / top * 100))), x.name))), moreBtn('artists', rest.length, MORE)) : null,
+      h('p', { class: 'hint', text: 'Klik op een artiest voor meer. Het percentage is het deel van alle geluisterde nummers. ' + fmtN(d.artist_count) + (d.artist_count === 1 ? ' artiest' : ' artiesten') + ' in totaal.' })];
   }
 
   /* --- nummers --- */
@@ -1171,6 +1284,7 @@ export function createMusicProfile(X) {
       case 'match': return d.match ? [matchSec(d.match)] : [];
       case 'genres': return genresPage(d);
       case 'artists': return artistsPage(d);
+      case 'artist': return MP.artist ? artistPage(d) : artistsPage(d);
       case 'tracks': return tracksPage(d);
       case 'recent': return recentPage(d);
       case 'clock': return clockPage(d.clock, !!d.me);
@@ -1201,7 +1315,7 @@ export function createMusicProfile(X) {
     if (!navEl) return;
     const L = pageList();
     navEl.replaceChildren(...L.map((p) => {
-      const on = p.id === MP.page;
+      const on = p.id === MP.page || (MP.page === 'artist' && p.id === 'artists');
       const b = h('button', { class: 'item set-nav mp-pn' + (on ? ' active on' : ''), type: 'button', 'data-go': p.id, onclick: () => go(p.id) },
         h('span', { class: 'set-ic', html: pic(p.id) }), h('span', { class: 'item-text' }, h('b', { text: p.t }), h('small', { text: p.d })));
       if (on) b.setAttribute('aria-current', 'page');
@@ -1217,11 +1331,13 @@ export function createMusicProfile(X) {
   function paint() {
     if (!root || !root.isConnected) return;
     // pagina bestaat (nog) niet? Terug naar het overzicht, behalve als de gegevens nog komen
-    if (!MP.loading && !pageList().some((p) => p.id === MP.page)) MP.page = 'overzicht';
+    if (MP.page === 'artist' && !(MP.artist && statsOk())) MP.page = MP.loading ? 'artist' : 'artists';   // v1.1.2: artiest (geen menu-onderdeel)
+    if (!MP.loading && MP.page !== 'artist' && !pageList().some((p) => p.id === MP.page)) MP.page = 'overzicht';
     paintNav();
-    const id = MP.page, info = pageList().find((p) => p.id === id) || { t: id === 'mylists' ? 'Afspeellijsten' : 'Overzicht' };
+    const id = MP.page, info = id === 'artist' ? { t: MP.artist } : pageList().find((p) => p.id === id) || { t: id === 'mylists' ? 'Afspeellijsten' : 'Overzicht' };
     tabsEl.querySelectorAll('button').forEach((b) => { const on = b.dataset.p === MP.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    headEl.replaceChildren(...[h('span', { class: 'set-ic mp-pg-ic', html: pic(id) }), h('div', { class: 'mp-pg-t' }, h('h3', { text: info.t }), h('small', { text: pageSub(id) })), NO_PERIOD[id] ? null : tabsEl].filter(Boolean));
+    const back = MP.artBack && MP.artBack !== 'artist' ? MP.artBack : 'artists';
+    headEl.replaceChildren(...[id === 'artist' ? h('button', { class: 'icon-btn mp-pg-back', type: 'button', 'aria-label': 'Terug', title: 'Terug', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', onclick: () => go(pageList().some((p) => p.id === back) ? back : 'artists') }) : h('span', { class: 'set-ic mp-pg-ic', html: pic(id) }), h('div', { class: 'mp-pg-t' }, h('h3', { text: info.t }), h('small', { text: pageSub(id) })), NO_PERIOD[id] ? null : tabsEl].filter(Boolean));
     if (id === 'nu' && (!nowEl || !nowEl.isConnected || nowEl.dataset.uid !== MP.uid)) nowEl = nowSec(MP.uid);
     const sc = scroller(), keep = sc ? sc.scrollTop : 0;
     pageEl.dataset.page = id;
@@ -1265,7 +1381,7 @@ export function createMusicProfile(X) {
   if (typeof MutationObserver === 'function') new MutationObserver(() => bgPause(dlg.open && dlg.classList.contains('mprof'))).observe(dlg, { attributes: true, attributeFilter: ['open', 'class'] });
   function open(uid, back, go0) {
     if (!uid) return;
-    if (MP.uid !== uid) Object.assign(MP, { uid, data: null, err: '', more: {}, plEdit: false });
+    if (MP.uid !== uid) Object.assign(MP, { uid, data: null, err: '', more: {}, plEdit: false, artist: '' });
     MP.back = back || null;
     MP.go = go0 || '';   // pb249: meteen naar een onderdeel (bijv. 'mylists' vanuit het muziekmenu)
     MP.page = go0 && go0 !== 'fs' ? go0 : go0 === 'fs' ? 'nu' : 'overzicht';
