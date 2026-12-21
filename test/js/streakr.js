@@ -38,6 +38,7 @@ const BASE_MAX = 1280;                         // grootste kant van de foto die 
 const Q_CLOUD = { side: 1280, q: .85 }, Q_FIRE = { side: 640, q: .45 };
 const SNAP_TTL = 30 * 864e5;
 const CHAT_TTL = 24 * 36e5;                    // een geopend streakr blijft nog 24 uur als blokje in de chat staan
+const REPLAY_TTL = 24 * 36e5;                  // v2.3.2 (pb275): opnieuw kijken kan alleen binnen 24 uur na het eerste openen
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const IC = {
@@ -103,9 +104,10 @@ export function createStreakr(X) {
 
   const unopened = () => ST.snapsIn.filter(s => s.state === 'new' && s.img && (s.views || 0) === 0);
   const unopenedFrom = (uid) => unopened().filter(s => s.from === uid).sort((a, b) => a.t - b.t);
+  const inReplay = (s) => Date.now() - (s.o || s.t) < REPLAY_TTL;
   const replayable = (uid) => {
     const max = maxViews();
-    return ST.snapsIn.filter(s => s.from === uid && s.state === 'opened' && s.img && s.views > 0 && s.views < max).sort((a, b) => b.t - a.t)[0] || null;
+    return ST.snapsIn.filter(s => s.from === uid && s.state === 'opened' && s.img && s.views > 0 && s.views < max && inReplay(s)).sort((a, b) => b.t - a.t)[0] || null;
   };
   const lastOut = (uid) => ST.snapsOut.filter(s => s.to === uid).sort((a, b) => b.t - a.t)[0] || null;
   const ago = (ms) => {
@@ -189,7 +191,7 @@ export function createStreakr(X) {
     for (const s of ST.snapsIn) {
       if (ST.busy.has(s.id)) continue;
       if (now - s.t > SNAP_TTL || (s.state === 'gone' && now - (s.o || s.t) > 2 * 864e5)) { ST.busy.add(s.id); deleteDoc(doc(db, 'snaps', s.id)).catch(() => {}); }
-      else if (s.img && s.views >= max) { ST.busy.add(s.id); updateDoc(doc(db, 'snaps', s.id), { img: '', state: 'gone' }).catch(() => {}); }
+      else if (s.img && (s.views >= max || (s.views > 0 && !inReplay(s)))) { ST.busy.add(s.id); updateDoc(doc(db, 'snaps', s.id), { img: '', state: 'gone' }).catch(() => {}); }
     }
     for (const s of ST.snapsOut) {
       if (ST.busy.has(s.id)) continue;
@@ -308,6 +310,7 @@ export function createStreakr(X) {
     if (document.querySelector('.stk-view') || document.querySelector('.stk-cam')) return;
     const max = maxViews();
     if (!s.img || s.views >= max) { X.toast('Dit streakr kun je niet meer bekijken.'); return; }
+    if (s.views > 0 && !inReplay(s)) { X.toast('Opnieuw kijken kan alleen binnen 24 uur na het openen.'); return; }
     const src = imgSrc(s);
     if (!src) { X.toast('Dit streakr kan niet worden getoond.'); return; }
     const views = (s.views || 0) + 1;
@@ -611,7 +614,7 @@ export function createStreakr(X) {
       root.replaceChildren(topBar('Versturen naar', stepEdit),
         h('div', { class: 'stk-send' }, list),
         h('div', { class: 'stk-cam-foot' }, err,
-          h('p', { class: 'hint', text: (storageMode() === 'cloudinary' ? 'Je vrienden zien de foto in goede kwaliteit' : 'Je vrienden zien de foto in lagere kwaliteit') + ' en kunnen hem 1x bekijken (Infinitum+ 2x, Prime 3x).' }), btn));
+          h('p', { class: 'hint', text: (storageMode() === 'cloudinary' ? 'Je vrienden zien de foto in goede kwaliteit' : 'Je vrienden zien de foto in lagere kwaliteit') + ' en kunnen hem 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.' }), btn));
     }
 
     async function sendSnaps(targets) {
@@ -745,7 +748,7 @@ export function createStreakr(X) {
     $('#main').replaceChildren(h('div', { class: 'stk' },
       h('div', { class: 'stk-scroll' }, h('div', { class: 'stk-wrap' },
         h('div', { class: 'stk-head' }, flameImg('big'), h('h2', { class: 'stk-logo', text: 'STREAKR' }), h('div', { class: 'stk-tools', id: 'stkTools' })),
-        h('p', { class: 'stk-sub', text: 'Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x).' }),
+        h('p', { class: 'stk-sub', text: 'Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.' }),
         h('div', { id: 'stkStats', class: 'stk-stats' }),
         // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); smal blijft alles onder elkaar
         h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: 'Top 10' }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
@@ -765,7 +768,7 @@ export function createStreakr(X) {
       if (s.from !== uid) continue;
       const fresh = s.state === 'new' && s.img && !(s.views > 0);
       if (!fresh && !(s.o && now - s.o < CHAT_TTL)) continue;        // geopend: 24 uur na openen weg
-      items.push({ s, mine: false, fresh, again: !fresh && s.img && s.views > 0 && s.views < max });
+      items.push({ s, mine: false, fresh, again: !fresh && s.img && s.views > 0 && s.views < max && inReplay(s) });
     }
     for (const s of ST.snapsOut) {
       if (s.to !== uid) continue;

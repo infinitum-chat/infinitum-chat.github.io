@@ -12,8 +12,8 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=2.3.1';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.13';
+import { createStreakr } from './streakr.js?v=2.3.2';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.34';
 import { createMusicProfile } from './musicprofile.js?v=1.0.35';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
@@ -943,7 +943,7 @@ function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && 
   if (t === S.tab && chatOpenNow()) { renderTabs(); renderSidebar(); return; }
   // pb258: staat de kaart al open, dan nog een keer op Kaart klikken = niets doen (niet opnieuw laden, inzoomen en plek blijven staan)
   if (t === 'map' && S.tab === 'map' && document.querySelector('#main > .mappg') && $('#app').dataset.view === 'main') { renderTabs(); return; }
-  S.tab = t; renderTabs(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
+  S.tab = t; renderTabs(); applySideW(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
 function renderTabs() {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
@@ -6692,6 +6692,45 @@ async function pickCustomBg(after) {
   toast('Je eigen achtergrond staat aan.');
 }
 
+/* v2.2.150: breedte van de zijbalk (chats, servers, Sparks, instellingen...) zelf slepen. Bewaard op dit apparaat (elk scherm is anders breed).
+   Standaard één breedte voor alles; met "Per onderdeel apart" onthoudt elk tabblad zijn eigen breedte. */
+const SIDEW_KEY = 'infinitum-sidew', SIDEW_DEF = 310, SIDEW_MIN = 260;
+const SIDEW_TABS = { dms: 'Directe berichten', servers: 'Servers', friends: 'Vrienden', streakr: 'Streakr', sparks: 'Sparks', settings: 'Instellingen', inbox: 'Meldingen', admin: 'Admin' };
+const SW = (() => { try { const r = JSON.parse(localStorage.getItem(SIDEW_KEY) || '{}'); return { all: +r.all || SIDEW_DEF, per: r.per === true, tabs: r.tabs && typeof r.tabs === 'object' ? r.tabs : {} }; } catch { return { all: SIDEW_DEF, per: false, tabs: {} }; } })();
+const sideMax = () => Math.max(SIDEW_MIN, Math.min(640, Math.round(innerWidth * .5)));
+const sideClamp = (w) => Math.round(Math.min(sideMax(), Math.max(SIDEW_MIN, +w || SIDEW_DEF)));
+const sideKey = () => SIDEW_TABS[S.tab] ? S.tab : 'dms';
+const sideW = () => sideClamp(SW.per ? (SW.tabs[sideKey()] || SW.all) : SW.all);
+const saveSideW = () => { try { localStorage.setItem(SIDEW_KEY, JSON.stringify(SW)); } catch {} };
+function applySideW() { const app = $('#app'); if (app) app.style.setProperty('--side-w', sideW() + 'px'); }
+function setSideW(w) { w = sideClamp(w); if (SW.per) SW.tabs[sideKey()] = w; else SW.all = w; applySideW(); }
+function initSideGrip() {
+  const app = $('#app'); if (!app || app.querySelector('.side-grip')) return;
+  const g = h('div', { class: 'side-grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Breedte van de zijbalk', title: 'Sleep om de zijbalk breder of smaller te maken (dubbelklik: terug naar standaard)', tabindex: '0' });
+  app.appendChild(g);
+  let x0 = 0, w0 = 0, raf = 0, nx = 0;
+  const move = (e) => { nx = e.clientX; if (!raf) raf = requestAnimationFrame(() => { raf = 0; setSideW(w0 + nx - x0); }); };
+  const up = () => { g.classList.remove('drag'); document.documentElement.classList.remove('side-drag'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); saveSideW(); };
+  g.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); x0 = e.clientX; w0 = $('.sidebar')?.getBoundingClientRect().width || sideW();
+    g.classList.add('drag'); document.documentElement.classList.add('side-drag'); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); });
+  g.addEventListener('dblclick', () => { setSideW(SIDEW_DEF); saveSideW(); });
+  g.addEventListener('keydown', (e) => { const d = e.key === 'ArrowLeft' ? -20 : e.key === 'ArrowRight' ? 20 : 0; if (!d) return; e.preventDefault(); setSideW(sideW() + d); saveSideW(); });
+  addEventListener('resize', applySideW);
+  applySideW();
+}
+function sideWBox() {
+  const cb = h('input', { type: 'checkbox' }); cb.checked = SW.per;
+  const small = h('small');
+  const txt = () => { small.textContent = cb.checked ? 'Aan: elk onderdeel (Directe berichten, Servers, Sparks, Instellingen...) onthoudt zijn eigen breedte.' : 'Uit: de zijbalk is overal even breed.'; };
+  txt();
+  cb.addEventListener('change', () => { SW.per = cb.checked; if (SW.per) { const cur = sideClamp(SW.all); for (const k of Object.keys(SIDEW_TABS)) if (!SW.tabs[k]) SW.tabs[k] = cur; } saveSideW(); applySideW(); txt(); });
+  const reset = h('button', { class: 'ghost sm', type: 'button', text: 'Breedte terugzetten', onclick: () => { SW.all = SIDEW_DEF; SW.tabs = {}; saveSideW(); applySideW(); toast('De zijbalk is weer standaard breed.'); } });
+  return h('div', {},
+    h('p', { class: 'set-lbl', text: 'Breedte van de zijbalk' }),
+    h('p', { class: 'hint', text: 'Ga met je muis op de rand tussen de zijbalk en de rest staan en sleep naar links of rechts. Geldt op dit apparaat.' }),
+    h('label', { class: 'tog side-per' }, h('span', { class: 'tog-text' }, h('b', { text: 'Per onderdeel apart' }), small), cb, h('i')),
+    h('div', { class: 'sw-acts' }, reset));
+}
 function bgStillTog() {
   const cb = h('input', { type: 'checkbox' });
   cb.checked = bgStill();
@@ -6867,10 +6906,10 @@ function renderSettings() {
       h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => pickCustomBg(mark) },
         h('span', { class: 'ic', html: I.upload }), 'Eigen achtergrond uploaden',
         h('span', { class: 'tier-chip', text: 'Plus' })),
-      CFG.customBg ? h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => {
+      ...(CFG.customBg ? [h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => {
         CFG.customBg = ''; if (CFG.bg === 'custom') CFG.bg = 'cosmos';
         saveSet(); applyAppearance(); mark();
-      } }, h('span', { class: 'ic', html: I.trash }), 'Eigen achtergrond verwijderen') : null);
+      } }, h('span', { class: 'ic', html: I.trash }), 'Eigen achtergrond verwijderen')] : []));
   }
   paintBgs();
 
@@ -6954,6 +6993,7 @@ function renderSettings() {
       item('thema donker licht systeem uiterlijk', true, h('p', { class: 'set-lbl', text: 'Thema' }), h('div', { class: 'opts' }, themeBtns),
         SCH.uid && SCH.uid === S.me?.uid ? h('p', { class: 'hint', text: `Je gebruikt nu het kleurenschema “${SCH.name}” uit de Sparks-shop. Dat gaat voor op het thema en de achtergrond hier; leg het af in Sparks → Inventory om deze weer te gebruiken.` }) : null),
       item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
+      IS_MOBILE ? null : item('zijbalk breedte breder smaller slepen sidebar chats servers sparks instellingen apart per onderdeel', true, sideWBox()),
       item('achtergrond eigen upload plus prime meer animaties stilzetten bewegen ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: 'Achtergrond' }), bgGrid, bgNote, bgActs, bgStillTog()),
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
         h('p', { class: 'set-lbl', text: 'Prestaties (lichte modus)' }),
@@ -17211,6 +17251,7 @@ const TICKETS = createTickets({
 });
 
 applyAppearance();
+initSideGrip();
 setMode('login');
 introCheck();
 
