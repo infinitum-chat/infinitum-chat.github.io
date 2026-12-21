@@ -6976,7 +6976,13 @@ button.mp-chip { color: inherit; font: inherit; font-size: 12.5px; } button.mp-c
 .mp-wrc-s { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; } .mp-wrc-s > span { display: flex; flex-direction: column; } .mp-wrc-s b { font-size: 17px; } .mp-wrc-s small { opacity: .75; font-size: 11.5px; }
 .mp-wrc-a { flex-direction: row !important; align-items: center; gap: 8px; } .mp-wrc-a > span { display: flex; flex-direction: column; }
 .mp-wrc-go { align-self: flex-end; font-weight: 700; font-size: 13px; opacity: .9; }
-.mp-wrv { width: min(640px, 92vw); display: flex; flex-direction: column; gap: 14px; }
+.mp-wrv { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.mp-wr { container-type: inline-size; min-width: 0; } .mp-wr b, .mp-wr li, .mp-wr small { overflow-wrap: anywhere; }
+dialog.mpwrv { width: min(680px, calc(94 * var(--vw1, 1vw))); } dialog.mpwrv .dlg-in { overflow-x: hidden; }
+@container (max-width: 560px) {
+  .mp-wr-big b { font-size: 46px; } .mp-wr-t { font-size: 21px; }
+  .mp-wr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mp-wr-cols { grid-template-columns: 1fr; }
+}
 /* hoofdpagina */
 .mp-hub .mp-head { display: flex; align-items: center; gap: 12px; }
 .mp-hub-ic { width: 44px; height: 44px; border-radius: 14px; } .mp-hub-ic svg { width: 24px; height: 24px; }

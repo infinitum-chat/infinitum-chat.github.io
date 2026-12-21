@@ -1397,6 +1397,7 @@ export function createMusicProfile(X) {
   function openWrap(id) {
     const box = h('div', { class: 'mp-wrv' }, loadingP());
     openDialog(box);
+    dlg.classList.add('mpwrv');
     wrapGet(id).then((r) => {
       if (!box.isConnected) return;
       if (!r || !r.ok) { box.replaceChildren(h('h3', { text: 'Maandoverzicht' }), h('p', { class: 'hint', text: 'Dit maandoverzicht is weggehaald.' })); return; }
