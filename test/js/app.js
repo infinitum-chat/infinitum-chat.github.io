@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.2';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.35';
-import { createMusicProfile } from './musicprofile.js?v=1.2.1t';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.36';
+import { createMusicProfile } from './musicprofile.js?v=1.2.2t';   // pb222
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
@@ -5970,6 +5970,7 @@ function renderPresence() {
 }
 
 /* --- presence van anderen volgen: vrienden + de leden van de server die je nu open hebt --- */
+let MP_WATCH = '';
 function scheduleWatch() { clearTimeout(watchT); watchT = setTimeout(syncPresenceWatch, 0); }
 function syncPresenceWatch() {
   if (!S.me) return;
@@ -5987,6 +5988,7 @@ function syncPresenceWatch() {
       }
     }
   }
+  if (MP_WATCH) want.add(MP_WATCH);   // pb279: het open muziekprofiel live volgen, ook als het geen vriend is
   want.delete(S.me.uid);
   for (const u of Object.keys(P.unsub)) {
     if (!want.has(u)) { P.unsub[u](); delete P.unsub[u]; delete P.data[u]; delete P.mob[u]; }
@@ -17321,7 +17323,7 @@ const MPROF = createMusicProfile({
   activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), pvStop: () => LFM.pvStop(), trackArt: (t, ar) => LFM.trackArt(t, ar),
   ownVideo: (v) => LFM.ownVideo(v),   // pb240: YouTube-video's die je hier kijkt tellen mee als muziek
   player: () => mpPlayer(),   // pb249
-  friendIds: () => (S.me ? accepted().map(otherId) : []), shareWrap: (o) => openPlShare({ ...o, wrap: true })   // pb278: hoofdpagina en maandoverzicht delen
+  friendIds: () => (S.me ? accepted().map(otherId) : []), watchUid: (u) => { if (MP_WATCH !== (u || '')) { MP_WATCH = u || ''; scheduleWatch(); } }, shareWrap: (o) => openPlShare({ ...o, wrap: true })   // pb278: hoofdpagina en maandoverzicht delen
 });
 /* pb249: je muziekapp (Spotify, Apple Music) bedienen vanuit Infinitum en je afspeellijsten (alleen op de testsite) */
 let PLAYER = null;

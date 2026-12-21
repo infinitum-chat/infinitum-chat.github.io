@@ -435,6 +435,7 @@ export function createLastfm(X) {
     const now = Date.now(), open = new Set();
     // een profiel, pop-up of muziekprofiel (pb223) met iemands nummer staat open: elke 15 s
     document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid], .mp-now[data-uid]').forEach(el => open.add(el.dataset.uid));
+    document.querySelectorAll('.mp2[data-mpu]').forEach(el => open.add(el.dataset.mpu));   // v2.4.36: muziekprofiel open op elke pagina (niet alleen "Luistert nu")
     try { const pw = window.documentPictureInPicture && window.documentPictureInPicture.window; if (pw) pw.document.querySelectorAll('.mp-now[data-uid]').forEach(el => open.add(el.dataset.uid)); } catch { /* geen zwevend venster */ }   // pb224: songtekst in een zwevend venster
     for (const uid of open) { const a = activityOf(uid, null, true); if (a && a.src === 'sp' && now - (POKE.last.get(uid) || 0) >= 15000) poke(uid); }
     // het nummer is volgens de berekening afgelopen: meteen kijken (hooguit 3x per nummer)
