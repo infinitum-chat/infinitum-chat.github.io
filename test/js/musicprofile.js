@@ -1175,7 +1175,12 @@ export function createMusicProfile(X) {
   const XC = new Map();
   function remote(key, call, ok) {
     let x = XC.get(key);
-    if (x && (x.v === undefined || Date.now() - x.at < 300000)) return x;
+    if (x && (x.v === undefined || x.busy || Date.now() - x.at < 300000)) return x;
+    if (x && x.v) {   // v1.2.2: verouderd maar er staat iets: dat blijven tonen en stil verversen (geen "Laden…")
+      x.busy = true;
+      call().then((r) => { if (ok(r)) x.v = r; }, () => {}).finally(() => { x.busy = false; x.at = Date.now(); if (root && root.isConnected) softPaint(); });
+      return x;
+    }
     x = { v: undefined, at: Date.now() }; XC.set(key, x);
     if (!pbCall) { x.v = null; return x; }
     call().then((r) => { x.v = ok(r) ? r : null; }, () => { x.v = null; }).finally(() => { x.at = Date.now(); if (root && root.isConnected) paint(); else if (hubRoot && hubRoot.isConnected) paintHub(); });
@@ -1714,18 +1719,41 @@ export function createMusicProfile(X) {
   function watchNow() {
     clearInterval(MP.timer);
     MP.timer = setInterval(() => {
-      if (!root || !root.isConnected) { clearInterval(MP.timer); return; }
+      if (!root || !root.isConnected || !dlg.open) { clearInterval(MP.timer); clearTimeout(MP.quietT); X.watchUid?.(''); return; }   // v1.2.2: dicht = stoppen (het venster blijft in de pagina staan)
+      X.watchUid?.(MP.uid);   // v1.2.2: ook iemand die geen vriend is live volgen zolang zijn profiel open staat
       const a = X.activityOf(MP.uid), k = a ? actKey(a) : '';
       if (a) MP.seen = Date.now();
       else if (MP.key && Date.now() - (MP.seen || 0) < 45000) return;   // pb223: even geen verversing is nog geen "luistert niets" (anders viel de muziek steeds weg)
       if (MP.page === 'nu' && nowEl && nowEl.isConnected) {
         const fsBox = nowEl.querySelector('.mp-lyr.fs') || (document.fullscreenElement && nowEl.contains(document.fullscreenElement) ? document.fullscreenElement : null);
         if (fsBox) { if (a && fsBox.mpKey !== k) fsBox.mpSet(a); return; }   // pb226: op volledig scherm blijven, alleen de songtekst wisselt
-        if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; paintNav(); headEl.querySelector('.mp-pg-t small').textContent = pageSub('nu'); }
+        if (k !== MP.key) { const n = nowSec(MP.uid); nowEl.replaceWith(n); nowEl = n; paintNav(); headEl.querySelector('.mp-pg-t small').textContent = pageSub('nu'); quietSoon(); }
         return;
       }
-      if (k !== MP.key) { MP.key = k; paint(); }   // ander nummer: zijbalk, overzicht, DJ en YouTube bijwerken
+      if (k !== MP.key) { MP.key = k; softPaint(); quietSoon(); }   // ander nummer: zijbalk, overzicht, DJ en YouTube bijwerken
     }, 2000);
+  }
+  /* v1.2.2: ander nummer = de cijfers en lijsten (recent, top, aantallen) stil opnieuw ophalen, zonder "Laden…" of verspringen.
+     Even wachten: de server telt het nummer pas mee als het een tijdje speelt. */
+  function quietSoon() {
+    clearTimeout(MP.quietT);
+    MP.quietT = setTimeout(quietLoad, 6000);
+  }
+  async function quietLoad() {
+    if (!root || !root.isConnected || !dlg.open || MP.loading) return;
+    const uid = MP.uid, period = MP.period;
+    let r;
+    try { r = await pbCall('/api/music-profile', { uid, period }); } catch { return; }
+    if (!r || uid !== MP.uid || period !== MP.period || MP.loading || !root || !root.isConnected || !dlg.open) return;
+    MP.data = r;
+    for (const [k, x] of XC) if (k.includes(uid) && x.v !== undefined) x.at = 0;   // nummer-, artiest- en maandpagina's ook vers (op de achtergrond, zie remote)
+    softPaint();
+  }
+  function softPaint() {
+    if (!root || !root.isConnected) return;
+    const ae = document.activeElement;
+    if (MP.page === 'nu' || (ae && bodyEl.contains(ae) && ae.matches('input, textarea'))) { paintNav(); return; }   // songtekst of zoekvak niet onderbreken
+    paint();
   }
   /* v1.1.1: zolang het muziekprofiel open is (het vult het hele scherm), slaat de browser de app erachter over: niet tekenen
      (content-visibility), geen achtergrond, en herhalende animaties buiten het profiel staan stil. Dicht = alles loopt weer. */
@@ -1761,7 +1789,7 @@ export function createMusicProfile(X) {
     });
     bodyEl.addEventListener('keydown', (e) => { const g = e.target.closest && e.target.closest('[data-genre][tabindex]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSub('genre', g.dataset.genre); } });
     pageEl = h('div', { class: 'mp-page' }, headEl, bodyEl);
-    root = h('div', { class: 'mp mp2' },
+    root = h('div', { class: 'mp mp2', 'data-mpu': uid },   // v1.2.2: data-mpu = lastfm.js vraagt zolang het open is steeds het nummer na
       h('div', { class: 'mp-head' },
         MP.back ? h('button', { class: 'icon-btn mp-back', type: 'button', 'aria-label': 'Terug naar het profiel', title: 'Terug', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', onclick: () => MP.back() }) : null,
         avatar(uid, nameOf(uid), 44, true, true),
