@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.2';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.34';
-import { createMusicProfile } from './musicprofile.js?v=1.1.2';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.35';
+import { createMusicProfile } from './musicprofile.js?v=1.2.0';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -1410,9 +1410,12 @@ let SUPPORT_WANT = /^#support$/i.test(location.hash) || (() => { try { return se
 if (/^#support$/i.test(location.hash)) { try { sessionStorage.setItem('inf-support', '1'); history.replaceState(null, '', location.pathname + location.search); } catch {} }
 // pb263: een link naar een gedeelde afspeellijst (web.html#pl=ID) opent die lijst zodra je bent ingelogd
 let PL_WANT = (location.hash.match(/^#pl=([a-z0-9]{15})$/) || [])[1] || '';
+let MW_WANT = (location.hash.match(/^#mw=([a-z0-9]{15})$/) || [])[1] || '';   // pb278: gedeeld maandoverzicht
+if (MW_WANT) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} const t = setInterval(() => { if (!MW_WANT) clearInterval(t); else maybeSupport(); }, 1500); }
 if (PL_WANT) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} const t = setInterval(() => { if (!PL_WANT) clearInterval(t); else maybeSupport(); }, 1500); }
 function maybeSupport() {
   if (PL_WANT && S.me) { const id = PL_WANT; PL_WANT = ''; if (mpPlayer()) setTimeout(() => mpPlayer()?.openShared(id), 300); }
+  if (MW_WANT && S.me) { const id = MW_WANT; MW_WANT = ''; if (mwOn()) setTimeout(() => MPROF.openWrap(id), 300); }
   if (!SUPPORT_WANT || !S.me) return;
   const s = serverInfo(OFFICIAL), list = SU.ch[OFFICIAL];
   if (!s || list === undefined) return;   // nog niet geladen
@@ -2159,6 +2162,7 @@ function emojiOnlyCount(text) {
 // v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
 function msgEmbeds(m) {
   if (plShareId(m.text) && mpPlayer()) return null;   // pb263: een gedeelde afspeellijst heeft zijn eigen kaartje
+  if (mwShareId(m.text) && mwOn()) return null;   // pb278: maandoverzicht ook
   if (m.noEmbed || m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
   const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
   return el;
@@ -2168,10 +2172,17 @@ function msgEmbeds(m) {
 const PL_RE = /https?:\/\/[^\s]+?\/web\.html#pl=([a-z0-9]{15})(?![A-Za-z0-9])/;
 const plShareId = (t) => { const mm = typeof t === 'string' && t.length < 400 ? t.match(PL_RE) : null; return mm ? mm[1] : ''; };
 const plShareLink = (id) => location.origin + location.pathname.replace(/[^/]*$/, '') + 'web.html#pl=' + id;
+// pb278: een gedeeld maandoverzicht van je muziek is een bericht met de link …web.html#mw=ID (een kaartje, zie js/musicprofile.js)
+const MW_RE = /https?:\/\/[^\s]+?\/web\.html#mw=([a-z0-9]{15})(?![A-Za-z0-9])/;
+const mwShareId = (t) => { const mm = typeof t === 'string' && t.length < 400 ? t.match(MW_RE) : null; return mm ? mm[1] : ''; };
+const mwShareLink = (id) => location.origin + location.pathname.replace(/[^/]*$/, '') + 'web.html#mw=' + id;
+const mwOn = () => MP_ON() && BACKEND === 'pocketbase';
 function msgContent(m, srv) {
   if (m.invite) return inviteCard(m.invite);
   const plId = !m.file && !m.image ? plShareId(m.text) : '';
   if (plId && mpPlayer()) return [mpPlayer().shareCard(plId)];
+  const mwId = !m.file && !m.image ? mwShareId(m.text) : '';
+  if (mwId && mwOn()) return [MPROF.wrapCard(mwId)];   // pb278
   const out = [];
   // v2.1.0 pb171: zoals Discord: eerst de tekst, daaronder de bijlage
   if (m.file) { if (m.text !== FILE_TEXT) out.push(h('div', { class: 'cap top' }, richText(m.text, srv, m))); out.push(fileCard(m.file)); return out; }
@@ -2309,7 +2320,7 @@ function openPlShare(o) {
   const fromMp = dlg.open && dlg.classList.contains('mprof');
   const sent = new Set(), busy = new Set();
   const when = (f) => S.meta[f.id]?.lastAt?.toMillis?.() || 0;
-  const link = plShareLink(o.id), text = '🎵 Afspeellijst: ' + String(o.name || '').slice(0, 120) + ' ' + link;
+  const link = o.wrap ? mwShareLink(o.id) : plShareLink(o.id), text = o.wrap ? '🎧 Mijn maand in muziek: ' + String(o.name || '').slice(0, 60) + ' ' + link : '🎵 Afspeellijst: ' + String(o.name || '').slice(0, 120) + ' ' + link;   // pb278: ook een maandoverzicht
   const list = h('div', { class: 'fwd-list ivp-list' });
   const search = h('input', { class: 'inp ivp-search', type: 'search', placeholder: 'Zoek een vriend…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Zoek een vriend', oninput: () => paint() });
   const row = (f) => {
@@ -2330,11 +2341,11 @@ function openPlShare(o) {
   }
   paint();
   const copy = h('button', { class: 'ghost', type: 'button', text: 'Link kopiëren', onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(link); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Kopiëren lukte niet'; } setTimeout(() => { b.textContent = 'Link kopiëren'; }, 1600); } });
-  openDialog(h('h3', { text: 'Afspeellijst delen' }),
-    h('p', { class: 'sub', text: '"' + (o.name || 'Afspeellijst') + '" (' + (o.n || 0) + ' nummers' + (o.kept && o.n > o.kept ? ', de eerste ' + o.kept + ' gaan mee' : '') + '). Je vriend krijgt een kaartje in jullie chat en kan de lijst opslaan en luisteren met Spotify, Apple Music of YouTube.' }),
+  openDialog(h('h3', { text: o.wrap ? 'Maandoverzicht delen' : 'Afspeellijst delen' }),
+    o.wrap ? h('p', { class: 'sub', text: 'Je maand in muziek (' + (o.name || '') + '). Je vriend krijgt een kaartje in jullie chat.' }) : h('p', { class: 'sub', text: '"' + (o.name || 'Afspeellijst') + '" (' + (o.n || 0) + ' nummers' + (o.kept && o.n > o.kept ? ', de eerste ' + o.kept + ' gaan mee' : '') + '). Je vriend krijgt een kaartje in jullie chat en kan de lijst opslaan en luisteren met Spotify, Apple Music of YouTube.' }),
     accepted().length > 6 ? search : null, list,
     h('div', { class: 'dlg-actions' }, copy,
-      fromMp ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: () => MPROF.open(S.me.uid, null, 'mylists') }) : null,
+      fromMp ? h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: () => MPROF.open(S.me.uid, null, o.wrap ? 'wrapped' : 'mylists') }) : null,
       h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Klaar' })));
   if (!IS_MOBILE && search.isConnected) search.focus();
 }
@@ -17301,6 +17312,7 @@ const LFM = createLastfm({
   mpStage: (uid, o) => MPROF.stage(uid, o),   // pb239: songtekst of video van iemand in een gesprek
   player: () => mpPlayer(),   // pb249
   avatar, friendIds: () => (S.me ? accepted().map(otherId) : []),   // pb240: muzieknootje bovenin
+  openMusicHub: () => MPROF.hub(),   // pb278: muziek van iedereen
   profileBack: (uid) => (dlg.open ? () => openProfile(uid) : null)
 });
 /* pb222: muziekprofiel (songtekst via LRCLIB, statistieken van de server) */
@@ -17308,7 +17320,8 @@ const MPROF = createMusicProfile({
   h, S, PROF, avatar, toast, openDialog, dlg, pbCall,
   activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), pvStop: () => LFM.pvStop(), trackArt: (t, ar) => LFM.trackArt(t, ar),
   ownVideo: (v) => LFM.ownVideo(v),   // pb240: YouTube-video's die je hier kijkt tellen mee als muziek
-  player: () => mpPlayer()   // pb249
+  player: () => mpPlayer(),   // pb249
+  friendIds: () => (S.me ? accepted().map(otherId) : []), shareWrap: (o) => openPlShare({ ...o, wrap: true })   // pb278: hoofdpagina en maandoverzicht delen
 });
 /* pb249: je muziekapp (Spotify, Apple Music) bedienen vanuit Infinitum en je afspeellijsten (alleen op de testsite) */
 let PLAYER = null;
