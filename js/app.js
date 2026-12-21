@@ -14,8 +14,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.2';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.37';
-import { createMusicProfile } from './musicprofile.js?v=1.2.2';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.38';
+import { createMusicProfile } from './musicprofile.js?v=1.3.0';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -17324,6 +17324,7 @@ const LFM = createLastfm({
 const MPROF = createMusicProfile({
   h, S, PROF, avatar, toast, openDialog, dlg, pbCall,
   activityOf: (uid) => LFM.activityOf(uid, null, true), trackCard: (a, uid) => LFM.mpCard(a, uid), posOf: (uid, a) => LFM.posOf(uid, a), pvBtn: (a, cls) => LFM.pvBtn(a, cls), pvStop: () => LFM.pvStop(), trackArt: (t, ar) => LFM.trackArt(t, ar),
+  pvUrl: (t, ar) => LFM.pvUrl(t, ar), pvSilent: LFM.pvSilent,   // pb279: fragmenten in het filmpje van het maandoverzicht
   ownVideo: (v) => LFM.ownVideo(v),   // pb240: YouTube-video's die je hier kijkt tellen mee als muziek
   player: () => mpPlayer(),   // pb249
   friendIds: () => (S.me ? accepted().map(otherId) : []), watchUid: (u) => { if (MP_WATCH !== (u || '')) { MP_WATCH = u || ''; scheduleWatch(); } }, shareWrap: (o) => openPlShare({ ...o, wrap: true })   // pb278: hoofdpagina en maandoverzicht delen

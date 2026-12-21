@@ -1366,9 +1366,14 @@ export function createMusicProfile(X) {
     const pick = h('div', { class: 'mp-wr-months', role: 'tablist', 'aria-label': 'Maand' }, months.map((mm) => h('button', { class: 'mp-tab' + (mm === w.month ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(mm === w.month), text: cap(monthName(mm)), onclick: () => { MP.month = mm; paint(); } })));
     const out = [pick];
     if (!w.ms && !w.n) { out.push(h('p', { class: 'hint', text: 'In ' + monthName(w.month) + ' is er nog niets geluisterd.' })); return out; }
-    out.push(wrapCardEl(w, nameOf(MP.uid), MP.uid));
+    const uid = MP.uid, play = () => playMonth(w, uid);
+    out.push(h('button', { class: 'wst-start', type: 'button', onclick: play },   // v1.3.0: het filmpje
+      h('span', { class: 'wst-start-ic', html: WST_PLAY }), h('span', { class: 'mp-rt' }, h('b', { text: 'Bekijk ' + (isMe() ? 'je' : nameOf(uid) + '’s') + ' maand als filmpje' }), h('small', { text: 'Met animaties en de fragmenten van ' + (isMe() ? 'je' : 'de') + ' top nummers' }))));
+    const card = wrapCardEl(w, nameOf(uid), uid);
+    card.classList.add('mp-wr-play'); card.title = 'Filmpje afspelen'; card.addEventListener('click', (e) => { if (!e.target.closest('button, a')) play(); });
+    out.push(card);
     if (isMe()) out.push(h('div', { class: 'mp-wr-act' }, h('button', { class: 'glow', type: 'button', text: 'Delen in een chat', onclick: (e) => shareWrap(w.month, e.currentTarget) }),
-      h('p', { class: 'hint', text: 'Je vriend krijgt een kaartje in jullie chat. Deel je dezelfde maand later nog eens, dan wordt het kaartje bijgewerkt.' })));
+      h('p', { class: 'hint', text: 'Je vriend krijgt een kaartje in jullie chat en kan je filmpje daar afspelen. Deel je dezelfde maand later nog eens, dan wordt het bijgewerkt.' })));
     if (w.month === thisMonth()) out.push(h('p', { class: 'hint', text: 'Deze maand is nog niet voorbij: de cijfers lopen nog op.' }));
     return out;
   }
@@ -1380,6 +1385,278 @@ export function createMusicProfile(X) {
       if (X.shareWrap) X.shareWrap({ id: r.id, month: r.month, name: cap(monthName(r.month)) });
     } catch (e) { toast(e?.message || 'Delen lukte niet.'); }
     if (btn) btn.disabled = false;
+  }
+  /* ---------- v1.3.0: het maandoverzicht als filmpje (zoals Wrapped of Replay) ----------
+     Dia's op volledig scherm met animaties. Bij de nummers en artiesten speelt het fragment van 30 seconden (Apple of Deezer, via lastfm.js).
+     Tik rechts = verder, links = terug, vasthouden = even stil. Aan het eind staat het hele overzicht (de kaart) met opnieuw kijken en delen. */
+  const WST_MUTE = 'inf-wst-mute', WST_HINT = 'inf-wst-hint', WST_VOL = 0.75;
+  const WST_HUES = [275, 325, 205, 160, 18, 300, 250, 340, 190, 40, 265, 285];
+  const dayLong = (d) => new Date(Math.floor(d / 10000), Math.floor(d / 100) % 100 - 1, d % 100).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  const WST_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor"/></svg>';
+  const WST_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>';
+  const WST_SND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const WST_MUTED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/><path d="M22 9l-6 6M16 9l6 6"/></svg>';
+  const WST_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+  const dayType = (p) => (p < 5 ? 'nachtbraker' : p < 12 ? 'ochtendmens' : p < 18 ? 'middagmens' : 'avondmens');
+  // een element dat met de dia binnenkomt (d = vertraging in seconden)
+  const wa = (d, el, kind) => { el.classList.add('wst-a'); if (kind) el.classList.add('wst-' + kind); el.style.setProperty('--d', d + 's'); return el; };
+  // getal dat optelt als de dia begint
+  const wcnt = (to, fmt, cls) => { const el = h('span', { class: 'wst-cnt ' + (cls || ''), text: fmt(0) }); el.wTo = Number(to) || 0; el.wFmt = fmt; return el; };
+  function wstSlides(w, o) {
+    const you = !!o.mine, nm = o.name || 'Iemand';
+    const Jij = you ? 'Je' : nm, Jouw = you ? 'Jouw' : nm + '’s', jouw = you ? 'jouw' : nm + '’s';
+    const A = (w.artists || []).filter((a) => a && a.name), T = (w.tracks || []).filter((t) => t && t.title && t.artist), G = (w.genres || []).filter((g) => g && g.name);
+    const song = (t) => (t ? { t: t.title, a: t.artist } : null);
+    const topOf = (name) => T.find((t) => byArtist(t.artist, apKey(name)));
+    const mon = new Date(Math.floor(w.month / 100), w.month % 100 - 1, 1).toLocaleDateString('nl-NL', { month: 'long' });
+    const busy = w.month === thisMonth();
+    // hoesjes en foto's alvast opzoeken
+    const arts = T.map((t) => (X.trackArt ? X.trackArt(t.title, t.artist).catch(() => '') : Promise.resolve('')));
+    A.slice(0, 5).forEach((a) => artistPic(a.name).catch(() => ''));
+    const L = [];
+    const add = (d, song1, el) => L.push({ d, song: song1, el });
+    // 1. begin
+    add(5200, song(T[Math.min(4, T.length - 1)]), () => h('div', { class: 'wst-intro' },
+      h('div', { class: 'wst-discs', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      wa(0.2, h('small', { class: 'wst-k', text: 'Infinitum · Muziek' })),
+      wa(0.5, h('h2', { class: 'wst-xl', text: you ? 'Hé ' + nameOf(S.me?.uid) + '!' : nm }), 'pop'),
+      wa(1.1, h('p', { class: 'wst-l', text: cap(mon) + (busy ? ' tot nu toe.' : ' zit erop.') })),
+      wa(1.8, h('p', { class: 'wst-m', text: 'Tijd om terug te kijken op ' + jouw + ' maand in muziek.' }))));
+    // 2. luistertijd
+    const perDay = w.days ? w.ms / w.days : 0;
+    add(6500, song(T[Math.min(3, T.length - 1)]), () => h('div', { class: 'wst-time' },
+      wa(0.1, h('p', { class: 'wst-l', text: Jij + ' luisterde' })),
+      wa(0.4, h('div', { class: 'wst-huge' }, wcnt(w.ms, fmtTime)), 'pop'),
+      wa(0.9, h('p', { class: 'wst-m', text: 'muziek. Dat is ' + fmtN(Math.round(w.ms / 60000)) + ' minuten.' })),
+      perDay ? wa(2.2, h('p', { class: 'wst-chip', text: 'Gemiddeld ' + fmtTime(perDay) + ' op een dag dat er muziek aan stond' })) : null,
+      h('div', { class: 'wst-eq', 'aria-hidden': 'true' }, Array.from({ length: 28 }, (_, k) => h('i', { style: '--k:' + k })))));
+    // 3. nummers en artiesten
+    add(6500, null, () => h('div', { class: 'wst-count' },
+      h('div', { class: 'wst-bub', 'aria-hidden': 'true' }, A.concat(A).slice(0, 8).map((a, k) => h('span', { style: '--k:' + k, text: a.name }))),
+      wa(0.1, h('p', { class: 'wst-l', text: 'Dat waren' })),
+      wa(0.3, h('div', { class: 'wst-huge' }, wcnt(w.n, fmtN)), 'pop'),
+      wa(0.7, h('p', { class: 'wst-l', text: w.n === 1 ? 'nummer' : 'nummers' })),
+      wa(1.6, h('p', { class: 'wst-m' }, 'van ', h('b', { text: fmtN(w.artist_count) }), w.artist_count === 1 ? ' artiest' : ' verschillende artiesten,')),
+      wa(2.3, h('p', { class: 'wst-m' }, 'op ', h('b', { text: fmtN(w.days) }), w.days === 1 ? ' dag.' : ' dagen.')),
+      w.new_artists ? wa(3.2, h('p', { class: 'wst-chip', text: fmtN(w.new_artists) + (w.new_artists === 1 ? ' artiest was nieuw' : ' artiesten waren nieuw') + ' voor ' + (you ? 'jou' : nm) + '.' })) : null));
+    // 4. genres
+    if (G.length) {
+      const max = Math.max(...G.map((g) => Number(g.pct) || 0), 1);
+      add(6500, null, () => h('div', { class: 'wst-gen' },
+        wa(0.1, h('p', { class: 'wst-l', text: Jouw + ' geluid' })),
+        wa(0.4, h('h2', { class: 'wst-xl', style: '--gh:' + gHue(G[0].name), text: G[0].name }), 'pop'),
+        h('div', { class: 'wst-bars' }, G.slice(0, 5).map((g, k) => wa(1 + k * 0.25, h('div', { class: 'wst-gbar', style: '--gh:' + gHue(g.name) + ';--w:' + ((Number(g.pct) || 0) / max * 100).toFixed(1) + '%' },
+          h('span', { class: 'wst-gn' }, genreIcon(g.name), h('b', { text: g.name })), h('span', { class: 'wst-gt' }, h('i')), h('small', { text: fmtPct(g.pct) })), 'left')))));
+    }
+    // 5. top artiesten (#5 tot #2)
+    if (A.length > 1) {
+      const rest = A.slice(1, 5).map((a, k) => ({ a, r: k + 2 })).reverse();
+      add(7000, song(topOf(A[1].name)), () => h('div', { class: 'wst-list' },
+        wa(0.1, h('p', { class: 'wst-l', text: Jouw + ' top artiesten' })),
+        h('ol', {}, rest.map((x, k) => wa(0.5 + k * 0.6, h('li', {}, h('b', { class: 'wst-rk', text: '#' + x.r }), artAv(x.a.name, 'wst-av'), h('span', { class: 'wst-rt' }, h('b', { text: x.a.name }), h('small', { text: fmtN(x.a.n) + '× · ' + fmtTime(x.a.ms) }))), 'left'))),
+        wa(0.5 + rest.length * 0.6 + 0.6, h('p', { class: 'wst-m wst-tease', text: 'En op nummer 1…' }))));
+    }
+    // 6. artiest van de maand
+    if (A.length) {
+      const a = A[0], t = topOf(a.name);
+      add(8000, song(t), () => h('div', { class: 'wst-star' },
+        wa(0.1, h('p', { class: 'wst-k', text: 'Artiest van de maand' })),
+        wa(0.4, h('div', { class: 'wst-phw' }, h('i', { class: 'wst-ring' }), h('i', { class: 'wst-ring r2' }), artAv(a.name, 'big wst-ph')), 'zoom'),
+        wa(1.2, h('h2', { class: 'wst-xl', text: a.name }), 'pop'),
+        wa(1.8, h('p', { class: 'wst-m' }, h('b', { text: fmtN(a.n) + '×' }), ' gedraaid · ', h('b', { text: fmtTime(a.ms) }))),
+        w.ms && a.ms ? wa(2.5, h('p', { class: 'wst-chip', text: fmtPct(a.ms / w.ms * 100) + ' van ' + jouw + ' luistertijd' })) : null,
+        t ? wa(3.1, h('p', { class: 'wst-sm', text: '♪ ' + t.title })) : null));
+    }
+    // 7-9. top nummers: #3, #2 en dan #1
+    [2, 1, 0].forEach((k) => {
+      const t = T[k];
+      if (!t) return;
+      add(k ? 6000 : 8000, song(t), () => {
+        const cov = h('div', { class: 'wst-cov' }, h('span', { class: 'wst-note', text: '♪' }));
+        const disc = h('div', { class: 'wst-disc' }, h('i'));
+        arts[k].then((u) => { if (!artOk(u)) return; const img = h('img', { src: u.replace(/\/(100x100|200x200)bb\./, '/600x600bb.'), alt: '', referrerpolicy: 'no-referrer', decoding: 'async' }); img.addEventListener('load', () => cov.classList.add('pic'), { once: true }); img.addEventListener('error', () => img.remove(), { once: true }); cov.append(img); disc.style.setProperty('--art', 'url("' + u.replace(/"/g, '') + '")'); });
+        return h('div', { class: 'wst-trk' + (k ? '' : ' top') },
+          h('b', { class: 'wst-bign', 'aria-hidden': 'true', text: String(k + 1) }),
+          wa(0.1, h('p', { class: 'wst-k', text: k ? 'Nummer ' + (k + 1) + ' van de maand' : Jouw + ' nummer van de maand' })),
+          wa(0.3, h('div', { class: 'wst-rec' }, disc, cov), 'zoom'),
+          wa(1, h('h2', { class: 'wst-xl', text: t.title }), 'pop'),
+          wa(1.4, h('p', { class: 'wst-l', text: t.artist })),
+          wa(2, h('p', { class: 'wst-chip', text: fmtN(t.n) + '× geluisterd' + (t.ms ? ' · ' + fmtTime(t.ms) : '') })),
+          k ? null : h('div', { class: 'wst-conf', 'aria-hidden': 'true' }, Array.from({ length: 24 }, (_, j) => h('i', { style: '--k:' + j }))));
+      });
+    });
+    // 10. beste dag en piekuur
+    if (w.best_day || w.peak >= 0) {
+      add(6500, null, () => h('div', { class: 'wst-day' },
+        w.best_day ? wa(0.1, h('p', { class: 'wst-l', text: Jouw + ' beste dag' })) : null,
+        w.best_day ? wa(0.4, h('h2', { class: 'wst-xl', text: cap(dayLong(w.best_day.day)) }), 'pop') : null,
+        w.best_day ? wa(0.9, h('p', { class: 'wst-m' }, h('b', { text: fmtTime(w.best_day.ms) }), ' muziek op één dag')) : null,
+        w.peak >= 0 ? wa(1.8, h('div', { class: 'wst-clock', style: '--p:' + w.peak }, Array.from({ length: 24 }, (_, j) => h('i', { class: j === w.peak ? 'pk' : '', style: '--k:' + j })),
+          h('span', { class: 'wst-ck' }, h('b', { text: hh(w.peak) }), h('small', { text: 'piekuur' }))), 'zoom') : null,
+        w.peak >= 0 ? wa(2.6, h('p', { class: 'wst-chip', text: (you ? 'Jij bent' : nm + ' is') + ' een ' + dayType(w.peak) + '.' })) : null));
+    }
+    // 11. het hele overzicht
+    add(0, null, () => h('div', { class: 'wst-fin' },
+      wa(0.1, h('p', { class: 'wst-l', text: 'Dat was ' + mon + '.' })),
+      wa(0.3, wrapCardEl(w, nm, o.uid), 'up'),
+      wa(0.7, h('div', { class: 'wst-acts' },
+        h('button', { class: 'glow wst-again', type: 'button', html: WST_PLAY + '<span>Opnieuw kijken</span>', onclick: () => WST && WST.restart() }),
+        o.share ? h('button', { class: 'ghost wst-share', type: 'button', text: 'Delen in een chat', onclick: (e) => { const b = e.currentTarget; WST && WST.close(); o.share(b); } }) : null,
+        o.profile ? h('button', { class: 'ghost wst-prof', type: 'button', text: you ? 'Mijn muziekprofiel' : 'Muziekprofiel van ' + nm, onclick: () => { WST && WST.close(); o.profile(); } }) : null,
+        h('button', { class: 'ghost wst-close2', type: 'button', text: 'Sluiten', onclick: () => WST && WST.close() })))));
+    return L.map((s, k) => Object.assign(s, { hue: WST_HUES[k % WST_HUES.length] }));
+  }
+  let WST = null;
+  function playWrap(w, o) {
+    if (WST) WST.close();
+    try { X.pvStop?.(); } catch {}
+    const slides = wstSlides(w, o || {});
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let i = -1, el = 0, last = 0, paused = false, held = false, raf = 0, cur = null, songK = '', fadeT = 0, closed = false, hasSong = false;
+    // geluid: de speler meteen in de klik 'ontgrendelen' (telefoons), daarna mogen de fragmenten zonder klik spelen
+    const au = new Audio(); au.preload = 'auto'; au.volume = 0;
+    au.muted = localStorage.getItem(WST_MUTE) === '1';
+    try { if (X.pvSilent) { au.src = X.pvSilent; au.play().catch(() => {}); } } catch {}
+    const urls = new Map();
+    const urlOf = (s) => { const k = s.t + '|' + s.a; if (!urls.has(k)) urls.set(k, X.pvUrl ? Promise.resolve(X.pvUrl(s.t, s.a)).catch(() => '') : Promise.resolve('')); return urls.get(k); };
+    slides.reduce((p, s) => (s.song ? p.then(() => urlOf(s.song)) : p), Promise.resolve());   // na elkaar opzoeken (Apple telt elke vraag)
+    function fadeTo(v, ms, then) {
+      clearInterval(fadeT);
+      const from = au.volume, t0 = performance.now();
+      fadeT = setInterval(() => { const p = Math.min(1, (performance.now() - t0) / ms); try { au.volume = Math.max(0, Math.min(1, from + (v - from) * p)); } catch {} if (p >= 1) { clearInterval(fadeT); if (then) then(); } }, 30);
+    }
+    function playSong(sg) {
+      const k = sg.t + '|' + sg.a;
+      if (k === songK) return;
+      songK = k;
+      urlOf(sg).then((u) => {
+        if (closed || songK !== k || !u) return;   // geen fragment: wat er speelt, speelt door
+        fadeTo(0, hasSong ? 300 : 1, () => {
+          if (closed || songK !== k) return;
+          au.src = u; hasSong = true; frame.dataset.song = k;
+          const go = () => { if (closed || songK !== k) return; try { const d = Number(au.duration) || 30; au.currentTime = d > 20 ? 4 : 0; } catch {} if (!paused && !document.hidden) au.play().then(() => fadeTo(WST_VOL, 900)).catch(() => {}); };
+          au.addEventListener('loadedmetadata', go, { once: true });
+          try { au.load(); } catch {}
+        });
+      });
+    }
+    const segs = slides.map(() => h('span', { class: 'wst-seg' }, h('i')));
+    const stage = h('div', { class: 'wst-stage' });
+    const pauseB = h('button', { class: 'wst-btn wst-pause', type: 'button', 'aria-label': 'Pauze', title: 'Pauze (spatie)', html: WST_PAUSE, onclick: () => setPause(!paused) });
+    const muteB = h('button', { class: 'wst-btn wst-mute', type: 'button', onclick: () => { au.muted = !au.muted; try { localStorage.setItem(WST_MUTE, au.muted ? '1' : '0'); } catch {} paintMute(); if (!au.muted && hasSong && !paused) au.play().catch(() => {}); } });
+    const paintMute = () => { muteB.innerHTML = au.muted ? WST_MUTED : WST_SND; const t = au.muted ? 'Geluid aan' : 'Geluid uit'; muteB.title = t; muteB.setAttribute('aria-label', t); };
+    paintMute();
+    const closeB = h('button', { class: 'wst-btn wst-x', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: WST_X, onclick: () => api.close() });
+    let hint = null;
+    try { if (!localStorage.getItem(WST_HINT)) { hint = h('div', { class: 'wst-hint', text: 'Tik rechts voor verder, links voor terug. Vasthouden = even stil.' }); localStorage.setItem(WST_HINT, '1'); } } catch {}
+    const a0 = (w.artists || [])[0];
+    const frame = h('div', { class: 'wst' + (calm ? ' calm' : '') },
+      h('div', { class: 'wst-bg', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('b')),
+      h('div', { class: 'wst-top' }, h('div', { class: 'wst-segs' }, segs),
+        h('div', { class: 'wst-bar' }, h('span', { class: 'wst-who' }, avatar(o.uid, o.name || '', 28, true, true), h('span', {}, h('b', { text: (o.mine ? 'Jouw' : (o.name || 'Iemand') + '’s') + ' maand' }), h('small', { text: cap(monthName(w.month)) + (a0 ? ' · ' + a0.name : '') }))), pauseB, muteB, closeB)),
+      stage, hint);
+    frame.wstAudio = au;
+    const dl = h('dialog', { class: 'wst-dlg', 'aria-label': 'Maandoverzicht als filmpje' }, frame);
+    document.body.append(dl);
+    function count(c) {
+      if (calm) { c.textContent = c.wFmt(c.wTo); return; }
+      const t0 = performance.now(), D = 1700, run = (ts) => { if (!c.isConnected) return; const p = Math.min(1, (ts - t0) / D), e = 1 - Math.pow(1 - p, 3); c.textContent = c.wFmt(c.wTo * e); if (p < 1) requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+    }
+    function show(n, back) {
+      n = Math.max(0, Math.min(slides.length - 1, n));
+      i = n; el = 0;
+      const s = slides[n], node = s.el();
+      node.classList.add('wst-s');
+      const old = cur; cur = node;
+      stage.append(node);
+      requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('on')));
+      if (old) { old.classList.remove('on'); old.classList.add(back ? 'out-r' : 'out'); setTimeout(() => old.remove(), 500); }
+      frame.style.setProperty('--h', s.hue);
+      frame.dataset.slide = String(n);
+      frame.classList.toggle('end', !s.d);
+      segs.forEach((g, k) => { g.firstChild.style.width = k < n || (k === n && !s.d) ? '100%' : '0%'; });
+      node.querySelectorAll('.wst-cnt').forEach(count);
+      if (s.song) playSong(s.song);
+      if (!s.d && hasSong) fadeTo(WST_VOL * 0.45, 1200);   // aan het eind zachter verder
+      else if (s.d && hasSong && !paused && songK) fadeTo(WST_VOL, 600);
+      if (n === slides.length - 1) { const b = node.querySelector('.wst-again'); if (b) setTimeout(() => { if (!closed && (document.activeElement === document.body || dl.contains(document.activeElement))) b.focus({ preventScroll: true }); }, 900); }
+    }
+    const next = () => { if (i < slides.length - 1) show(i + 1); };
+    const prev = () => show(i - (el < 1200 && i > 0 ? 1 : 0), true);
+    function setPause(v) {
+      paused = v; frame.classList.toggle('paused', v);
+      pauseB.innerHTML = v ? WST_PLAY : WST_PAUSE; pauseB.setAttribute('aria-label', v ? 'Verder' : 'Pauze'); pauseB.title = v ? 'Verder (spatie)' : 'Pauze (spatie)';
+      if (v) au.pause(); else if (hasSong) au.play().catch(() => {});
+    }
+    function tick(ts) {
+      if (closed) return;
+      raf = requestAnimationFrame(tick);
+      const dt = last ? Math.min(100, ts - last) : 0; last = ts;
+      const s = slides[i];
+      if (!s || !s.d) return;
+      if (!paused && !held && !document.hidden) el += dt;
+      segs[i].firstChild.style.width = Math.min(100, el / s.d * 100).toFixed(2) + '%';
+      if (el >= s.d) next();
+    }
+    // tikken en vasthouden
+    let downAt = 0, downX = 0, downY = 0, holdT = 0;
+    frame.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || e.target.closest('button, a, input, .wst-top, .mp-wr, .wst-acts')) { downAt = 0; return; }
+      downAt = Date.now(); downX = e.clientX; downY = e.clientY;
+      clearTimeout(holdT); holdT = setTimeout(() => { held = true; frame.classList.add('held'); }, 220);
+    });
+    const up = (e, cancel) => {
+      clearTimeout(holdT);
+      const wasHeld = held; held = false; frame.classList.remove('held');
+      if (!downAt || cancel) { downAt = 0; return; }
+      downAt = 0;
+      if (wasHeld || Math.abs(e.clientX - downX) > 30 || Math.abs(e.clientY - downY) > 30) {
+        if (!wasHeld && e.clientY - downY > 90 && Math.abs(e.clientX - downX) < 60) api.close();   // naar beneden vegen = dicht
+        else if (!wasHeld && Math.abs(e.clientX - downX) > 50) (e.clientX < downX ? next : prev)();   // opzij vegen
+        return;
+      }
+      if (hint) { hint.remove(); hint = null; }
+      const r = frame.getBoundingClientRect();
+      if (e.clientX < r.left + r.width * 0.3) prev(); else next();
+    };
+    frame.addEventListener('pointerup', (e) => up(e));
+    frame.addEventListener('pointercancel', (e) => up(e, true));
+    const onKey = (e) => {
+      if (!dl.open) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (e.key === ' ' && !(e.target.closest && e.target.closest('button, a, input'))) { e.preventDefault(); setPause(!paused); }
+    };
+    document.addEventListener('keydown', onKey, true);   // ook als de focus na een tik op de dia buiten de knoppen staat
+    const onVis = () => { if (closed) return; if (document.hidden) au.pause(); else if (!paused && hasSong) au.play().catch(() => {}); };
+    document.addEventListener('visibilitychange', onVis);
+    const stopPv = () => setPause(true);   // een ander fragment start (bv. in de kaart): het filmpje even stil
+    window.addEventListener('inf-pv', stopPv);
+    const api = {
+      close() {
+        if (closed) return;
+        closed = true; cancelAnimationFrame(raf); clearInterval(fadeT); clearTimeout(holdT);
+        try { au.pause(); au.removeAttribute('src'); au.load(); } catch {}
+        document.removeEventListener('visibilitychange', onVis); document.removeEventListener('keydown', onKey, true); window.removeEventListener('inf-pv', stopPv);
+        try { if (dl.open) dl.close(); } catch {}
+        dl.remove();
+        if (WST === api) WST = null;
+      },
+      restart() { setPause(false); show(0, true); },
+      get i() { return i; }, get paused() { return paused; }, audio: au, slides: slides.length,
+    };
+    dl.addEventListener('close', () => api.close());
+    WST = api;
+    dl.showModal();
+    show(0);
+    raf = requestAnimationFrame(tick);
+    return api;
+  }
+  // het filmpje van een maand van iemand (in het muziekprofiel)
+  function playMonth(w, uid) {
+    const mine = uid === S.me?.uid;
+    playWrap(w, { uid, name: nameOf(uid), mine, share: mine ? (b) => shareWrap(w.month, b) : null });
   }
   // kaartje in een chat (bericht met …web.html#mw=ID)
   const WR = new Map();
@@ -1395,20 +1672,20 @@ export function createMusicProfile(X) {
       el.replaceChildren(h('div', { class: 'mp-wrc-top' }, h('span', { class: 'mp-wrc-ic', html: pic('wrapped') }), h('div', { class: 'mp-rt' }, h('small', { text: 'Maandoverzicht · ' + cap(monthName(w.month || thisMonth())) }), h('b', { text: (r.mine ? 'Jouw' : r.ownerName + '’s') + ' maand in muziek' }))),
         h('div', { class: 'mp-wrc-s' }, h('span', {}, h('b', { text: fmtTime(w.ms) }), h('small', { text: 'geluisterd' })), h('span', {}, h('b', { text: fmtN(w.n) }), h('small', { text: 'nummers' })),
           a0 ? h('span', { class: 'mp-wrc-a' }, artAv(a0.name, 'sm'), h('span', {}, h('b', { text: a0.name }), h('small', { text: 'top artiest' }))) : null),
-        h('span', { class: 'mp-wrc-go', text: 'Bekijken ›' }));
+        h('span', { class: 'mp-wrc-go', html: WST_PLAY + '<span>Filmpje afspelen</span>' }));
     });
     return el;
   }
+  // v1.3.0: een gedeeld maandoverzicht = meteen het filmpje (met aan het eind de kaart)
   function openWrap(id) {
-    const box = h('div', { class: 'mp-wrv' }, loadingP());
-    openDialog(box);
-    dlg.classList.add('mpwrv');
+    const fresh = !WR.has(id);
+    let au = null;
+    if (fresh && X.pvSilent) { try { au = new Audio(X.pvSilent); au.play().catch(() => {}); } catch {} }   // in de klik: geluid mag straks
     wrapGet(id).then((r) => {
-      if (!box.isConnected) return;
-      if (!r || !r.ok) { box.replaceChildren(h('h3', { text: 'Maandoverzicht' }), h('p', { class: 'hint', text: 'Dit maandoverzicht is weggehaald.' })); return; }
-      box.replaceChildren(wrapCardEl(r.wrap || {}, r.ownerName || nameOf(r.owner), r.owner),
-        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: r.mine ? 'Mijn muziekprofiel' : 'Muziekprofiel van ' + (r.ownerName || nameOf(r.owner)), onclick: () => open(r.owner, null, 'wrapped') }),
-          h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: () => dlg.close() })));
+      if (au) { try { au.pause(); } catch {} }
+      if (!r || !r.ok) { WR.delete(id); toast('Dit maandoverzicht is weggehaald.'); return; }
+      const name = r.ownerName || nameOf(r.owner);
+      playWrap(r.wrap || {}, { uid: r.owner, name, mine: !!r.mine, share: r.mine ? (b) => shareWrap((r.wrap || {}).month, b) : null, profile: () => open(r.owner, null, 'wrapped') });
     });
   }
 
