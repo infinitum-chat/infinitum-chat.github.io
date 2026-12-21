@@ -14717,6 +14717,7 @@ function crScene(cat, opt = {}) {
     for (const a of [...r.attributes]) r.removeAttribute(a.name);
     for (const a of m.attributes) r.setAttribute(a.name, a.value);
     r.classList.remove('stu-open', 'fx-try', 'pt-off');
+    r.style.removeProperty('zoom');   // pb280d: de GUI-schaal niet in de scène (die wordt al passend geschaald); anders klopten de kaders en het aanklikken niet
     r.style.setProperty('--vh1', H / 100 + 'px'); r.style.setProperty('--vw1', W / 100 + 'px');
     for (const k of ['--app-h', '--ios-h']) r.style.setProperty(k, H + 'px');
     r.style.setProperty('--app-top', '0px');
@@ -14770,8 +14771,11 @@ function crScene(cat, opt = {}) {
     root: () => doc && (cat === 'site_theme' ? doc.documentElement : doc.querySelector(SCENE_ROOT[cat])),
     targets() { const r = api.root(); return r ? elTargets(r, cat, true) : []; },
     // van een punt op het scherm naar het element in de scène
-    at(x, y) { const fr = frame.getBoundingClientRect(); return doc?.elementFromPoint((x - fr.left) / sc, (y - fr.top) / sc) || null; },
-    rect(n) { const fr = frame.getBoundingClientRect(), r = n.getBoundingClientRect(); return { left: fr.left + r.left * sc, top: fr.top + r.top * sc, width: r.width * sc, height: r.height * sc }; }
+    // pb280d: alles in schermpixels (zoals clientX/Y van de muis), ook met een GUI-schaal (zoom op de pagina): fr = de scène op het scherm, ss = schermpixels per punt in de scène
+    fr() { const r = zrect(frame), z = ZM.z || 1; return { left: r.left * z, top: r.top * z, width: r.width * z, height: r.height * z }; },
+    ss() { return (api.fr().width / W) || sc; },
+    at(x, y) { const fr = api.fr(), k = api.ss(); return doc?.elementFromPoint((x - fr.left) / k, (y - fr.top) / k) || null; },
+    rect(n) { const fr = api.fr(), k = api.ss(), r = n.getBoundingClientRect(); return { left: fr.left + r.left * k, top: fr.top + r.top * k, width: r.width * k, height: r.height * k }; }
   };
   return api;
 }
@@ -15961,7 +15965,7 @@ function crStudio(E0, paint) {
   function drawAll() {
     if (cur !== '*' || !E) return;
     if (!allSc || allSc.cat !== E.cat || !allSc.el.isConnected) {
-      if (!allSc || allSc.cat !== E.cat) allSc = crScene(E.cat, { fit: (W, H) => { const b = allStage.getBoundingClientRect(); return !b.width ? 1 : Math.max(.15, Math.min(2.5, (b.width - 40) / W, (b.height - 40) / H)); }, onPaint: () => requestAnimationFrame(() => {
+      if (!allSc || allSc.cat !== E.cat) allSc = crScene(E.cat, { fit: (W, H) => { const b = zrect(allStage); return !b.width ? 1 : Math.max(.15, Math.min(2.5, (b.width - 40) / W, (b.height - 40) / H)); }, onPaint: () => requestAnimationFrame(() => {
         allMark(); crWarnSoon();
         if (allNew) { allNew = false; }
       }) }), allNew = true;
@@ -15996,7 +16000,7 @@ function crStudio(E0, paint) {
   function idBox(id, local) {
     const ns = allSc.targets().filter(([i]) => i === id).map(([, n]) => n);
     if (!ns.length) return null;
-    const win = ns[0].ownerDocument.defaultView, cs = win.getComputedStyle(ns[0]), sc = local ? 1 : allSc.scale();
+    const win = ns[0].ownerDocument.defaultView, cs = win.getComputedStyle(ns[0]), sc = local ? 1 : allSc.ss();
     const rectOf = local ? (n) => { const q = n.getBoundingClientRect(); return { left: q.left + win.scrollX, top: q.top + win.scrollY, width: q.width, height: q.height }; } : (n) => allSc.rect(n);
     const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
     const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], scl = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [];
@@ -16026,15 +16030,15 @@ function crStudio(E0, paint) {
     return b;
   }
   // pb280b: waar staat (0,0) van het vlak echt? Even meten met een onzichtbaar puntje, zodat kaders en grepen kloppen wat de browser ook doet (schuiven, uitlijnen, randen)
-  function stageO() {
-    const probe = h('i', { class: 'crs-all-box crs-probe', 'aria-hidden': 'true', style: 'left:0;top:0;width:0;height:0;visibility:hidden' });
-    allStage.append(probe); const pr = probe.getBoundingClientRect(); probe.remove();
-    return [-pr.left, -pr.top];
+  function stageO() {   // -> [x0, y0, f]: een plek op het scherm (sx, sy) staat in het vlak op left = (sx - x0) / f (f = de GUI-schaal)
+    const pr = (l) => { const n = h('i', { class: 'crs-all-box crs-probe', 'aria-hidden': 'true', style: `left:${l}px;top:${l}px;width:0;height:0;visibility:hidden` }); allStage.append(n); const r = n.getBoundingClientRect(); n.remove(); return r; };
+    const a = pr(0), b = pr(1000);
+    return [a.left, a.top, ((b.left - a.left) / 1000) || 1];
   }
   // welke greep (s = groter/kleiner, r = draaien) ligt onder dit punt op het scherm, of ''
   function hdlAt(x, y) {
     if (!hdlPts.length || !allSc) return '';
-    const fr = allSc.frame.getBoundingClientRect(), sc = allSc.scale() || 1, px = (x - fr.left) / sc, py = (y - fr.top) / sc;
+    const fr = allSc.fr(), sc = allSc.ss() || 1, px = (x - fr.left) / sc, py = (y - fr.top) / sc;
     let best = '', bd = Infinity;
     for (const p of hdlPts) { const d = Math.hypot(px - p.x, py - p.y); if (d <= p.rad && d < bd) { bd = d; best = p.h; } }
     return best;
@@ -16070,7 +16074,7 @@ function crStudio(E0, paint) {
     if (!ov) { ov = doc.createElement('div'); ov.id = 'crsOv'; ov.setAttribute('aria-hidden', 'true'); }
     if (ov.parentNode !== doc.body || ov !== doc.body.lastElementChild) doc.body.append(ov);
     ov.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none;visibility:visible';
-    const k = 1 / (allSc.scale() || 1), mk = (cls, css) => { const n = doc.createElement('i'); n.className = cls; n.style.cssText = css; ov.append(n); return n; };
+    const k = 1 / (allSc.ss() || 1), mk = (cls, css) => { const n = doc.createElement('i'); n.className = cls; n.style.cssText = css; ov.append(n); return n; };
     ov.replaceChildren();
     const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1), px = 3 * k / sx, py = 3 * k / sy;   // (de rand blijft even dik op het scherm)
       mk('crs-all-box ' + cls, `position:absolute;visibility:visible;left:${r.left - px}px;top:${r.top - py}px;width:${r.width + 2 * px}px;height:${r.height + 2 * py}px;border-radius:${6 * k}px;`
@@ -16162,7 +16166,7 @@ function crStudio(E0, paint) {
       const dx = e.clientX - act.sx, dy = e.clientY - act.sy;
       if (!act.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
       act.moved = true; clearTimeout(longT);
-      for (const id of act.ids) { const [x0, y0] = act.start[id]; allSet(id, 'x', clampXY(x0 + dx / allZoom) || undefined); allSet(id, 'y', clampXY(y0 + dy / allZoom) || undefined); }
+      for (const id of act.ids) { const [x0, y0] = act.start[id]; allSet(id, 'x', clampXY(x0 + dx / allSc.ss()) || undefined); allSet(id, 'y', clampXY(y0 + dy / allSc.ss()) || undefined); }
       allSoon(); return;
     }
     if (act.t === 'scale') { const d = Math.hypot(e.clientX - act.cx, e.clientY - act.cy); allSet(act.id, 'gr', Math.max(40, Math.min(250, Math.round(act.gr0 * d / act.d0 / 5) * 5))); allSoon(); return; }
@@ -16173,7 +16177,7 @@ function crStudio(E0, paint) {
     }
     if (act.t === 'marq') {
       const l = Math.min(act.x0, e.clientX), t = Math.min(act.y0, e.clientY), w = Math.abs(e.clientX - act.x0), hh = Math.abs(e.clientY - act.y0), b = allStage.getBoundingClientRect();
-      const [mx, my] = stageO(); Object.assign(act.el.style, { left: l + mx + 'px', top: t + my + 'px', width: w + 'px', height: hh + 'px' });
+      const [mx, my, mf] = stageO(); Object.assign(act.el.style, { left: (l - mx) / mf + 'px', top: (t - my) / mf + 'px', width: w / mf + 'px', height: hh / mf + 'px' });
       if (w + hh < 6) return;
       const hit = [];
       for (const [id] of EL_DEF[E.cat]) { if (EL_SUBOF[E.cat]?.[id] || elKind(id) === 'root') continue; const r = idRect(id); if (r && r.left < l + w && r.right > l && r.top < t + hh && r.bottom > t) hit.push(id); }
@@ -16237,7 +16241,7 @@ function crStudio(E0, paint) {
     const ids = movable(selIds()); if (ids.length < 2 || !allSc) return toast('Kies eerst minstens twee onderdelen die je kunt verplaatsen (Shift + klik).');
     const rs = ids.map(id => [id, idRect(id)]).filter(x => x[1]);
     const L = Math.min(...rs.map(x => x[1].left)), R = Math.max(...rs.map(x => x[1].right)), T = Math.min(...rs.map(x => x[1].top)), B = Math.max(...rs.map(x => x[1].bottom));
-    const mv = (id, dx, dy) => { const s = E.v.el?.[id] || {}; if (dx) allSet(id, 'x', clampXY((s.x || 0) + dx / allZoom) || undefined); if (dy) allSet(id, 'y', clampXY((s.y || 0) + dy / allZoom) || undefined); };
+    const mv = (id, dx, dy) => { const s = E.v.el?.[id] || {}; if (dx) allSet(id, 'x', clampXY((s.x || 0) + dx / allSc.ss()) || undefined); if (dy) allSet(id, 'y', clampXY((s.y || 0) + dy / allSc.ss()) || undefined); };
     if (k === 'dh' || k === 'dv') {
       const hz = k === 'dh', srt = [...rs].sort((a, b) => hz ? a[1].cx - b[1].cx : a[1].cy - b[1].cy), a0 = hz ? srt[0][1].cx : srt[0][1].cy, a1 = hz ? srt[srt.length - 1][1].cx : srt[srt.length - 1][1].cy;
       srt.forEach(([id, r], i) => { const want = a0 + (a1 - a0) * i / (srt.length - 1); if (hz) mv(id, want - r.cx, 0); else mv(id, 0, want - r.cy); });
