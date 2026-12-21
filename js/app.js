@@ -15992,10 +15992,12 @@ function crStudio(E0, paint) {
   }
   /* pb280: het kader zoals het onderdeel er echt uitziet: de maat zonder verschuiven/schalen/draaien, en die drie daarna op het kader zelf.
      Zo draait en schaalt het kader mee (een rechte rechthoek eromheen klopte niet na draaien). Geeft null als er niets te zien is. */
-  function idBox(id) {
+  // local = in de punten van de scène zelf (voor de kaders die in de scène getekend worden), anders op het scherm
+  function idBox(id, local) {
     const ns = allSc.targets().filter(([i]) => i === id).map(([, n]) => n);
     if (!ns.length) return null;
-    const cs = ns[0].ownerDocument.defaultView.getComputedStyle(ns[0]), sc = allSc.scale();
+    const win = ns[0].ownerDocument.defaultView, cs = win.getComputedStyle(ns[0]), sc = local ? 1 : allSc.scale();
+    const rectOf = local ? (n) => { const q = n.getBoundingClientRect(); return { left: q.left + win.scrollX, top: q.top + win.scrollY, width: q.width, height: q.height }; } : (n) => allSc.rect(n);
     const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
     const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], scl = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [];
     const rot = cs.rotate && cs.rotate !== 'none' ? num(cs.rotate.split(' ').pop(), 0) : 0;
@@ -16004,7 +16006,7 @@ function crStudio(E0, paint) {
     for (const n of ns) for (const k of ['transition', 'translate', 'scale', 'rotate']) n.style.setProperty(k, 'none', 'important');
     let r = null, first = null;
     for (const n of ns) {
-      const q = allSc.rect(n); if (!q.width && !q.height) continue;
+      const q = rectOf(n); if (!q.width && !q.height) continue;
       if (!first) first = q;
       r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
     }
@@ -16023,27 +16025,49 @@ function crStudio(E0, paint) {
     b.tf = `translate(${b.tx}px, ${b.ty}px) rotate(${b.rot}deg) scale(${b.sx}, ${b.sy})`;
     return b;
   }
+  // pb280b: waar staat (0,0) van het vlak echt? Even meten met een onzichtbaar puntje, zodat kaders en grepen kloppen wat de browser ook doet (schuiven, uitlijnen, randen)
+  function stageO() {
+    const probe = h('i', { class: 'crs-all-box crs-probe', 'aria-hidden': 'true', style: 'left:0;top:0;width:0;height:0;visibility:hidden' });
+    allStage.append(probe); const pr = probe.getBoundingClientRect(); probe.remove();
+    return [-pr.left, -pr.top];
+  }
+  // welke greep (s = groter/kleiner, r = draaien) ligt onder dit punt op het scherm, of ''
+  function hdlAt(x, y) {
+    if (!hdlPts.length || !allSc) return '';
+    const fr = allSc.frame.getBoundingClientRect(), sc = allSc.scale() || 1, px = (x - fr.left) / sc, py = (y - fr.top) / sc;
+    let best = '', bd = Infinity;
+    for (const p of hdlPts) { const d = Math.hypot(px - p.x, py - p.y); if (d <= p.rad && d < bd) { bd = d; best = p.h; } }
+    return best;
+  }
   const canK = (id, k) => EL_KIND[elKind(id)]?.includes(k);
   // kaders om de gekozen onderdelen (met grepen als je er één kiest) en om waar de muis is
+  /* pb280b: de kaders en grepen worden in de scène zelf getekend (een laagje bovenop), in dezelfde punten als het onderdeel. Zo zitten ze er altijd precies
+     omheen, hoe de browser de scène ook schaalt of verschuift. De grepen pak je met de muis via hdlPts (ook in punten van de scène). */
+  let hdlPts = [];
   function allMark(hover) {
     if (!allSc || cur !== '*') return;
-    for (const n of allStage.querySelectorAll(':scope > .crs-all-box, :scope > .crs-hdl')) n.remove();
-    const b = allStage.getBoundingClientRect(), ox = -b.left + allStage.scrollLeft, oy = -b.top + allStage.scrollTop;
-    const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1);   // (de rand blijft even dik als het onderdeel geschaald is)
-      allStage.append(h('i', { class: 'crs-all-box ' + cls, 'aria-hidden': 'true', style: `left:${r.left + ox - 3 / sx}px;top:${r.top + oy - 3 / sy}px;width:${r.width + 6 / sx}px;height:${r.height + 6 / sy}px`
-        + (r.tf ? `;transform:${r.tf};transform-origin:${r.ox + 3 / sx}px ${r.oy + 3 / sy}px;border-width:${2 / sx}px ${2 / sy}px` : '') })); };
+    const b = allStage.getBoundingClientRect(), doc = allSc.doc();
+    hdlPts = [];
+    if (!doc?.body) return;
+    let ov = doc.getElementById('crsOv');
+    if (!ov) { ov = doc.createElement('div'); ov.id = 'crsOv'; ov.setAttribute('aria-hidden', 'true'); }
+    if (ov.parentNode !== doc.body || ov !== doc.body.lastElementChild) doc.body.append(ov);
+    ov.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none;visibility:visible';
+    const k = 1 / (allSc.scale() || 1), mk = (cls, css) => { const n = doc.createElement('i'); n.className = cls; n.style.cssText = css; ov.append(n); return n; };
+    ov.replaceChildren();
+    const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1), px = 3 * k / sx, py = 3 * k / sy;   // (de rand blijft even dik op het scherm)
+      mk('crs-all-box ' + cls, `position:absolute;visibility:visible;left:${r.left - px}px;top:${r.top - py}px;width:${r.width + 2 * px}px;height:${r.height + 2 * py}px;border-radius:${6 * k}px;`
+        + `border-width:${2 * k / sy}px ${2 * k / sx}px;transform:${r.tf};transform-origin:${r.ox + px}px ${r.oy + py}px`); };
     const ids = selIds();
-    for (const id of ids) { const r = idBox(id); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
-    if (hover && !ids.includes(hover)) { const r = idBox(hover); if (r) box(r, 'hov'); }
+    for (const id of ids) { const r = idBox(id, true); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
+    if (hover && !ids.includes(hover)) { const r = idBox(hover, true); if (r) box(r, 'hov'); }
     if (ids.length === 1 && !act && !E.lock?.[ids[0]] && !E.v.el?.[ids[0]]?.uit) {   // grepen: hoeken = groter/kleiner, bolletje bovenaan = draaien
-      const id = ids[0], r = idBox(id);
-      if (r && canK(id, 'gr')) for (const [c, fx, fy] of [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]]) {
-        const [x, y] = r.pt(fx, fy);
-        allStage.append(h('i', { class: 'crs-hdl s ' + c, 'data-h': 's', style: `left:${x + ox}px;top:${y + oy}px`, title: 'Sleep om groter of kleiner te maken' }));
-      }
+      const id = ids[0], r = idBox(id, true), coarse = matchMedia('(pointer: coarse)').matches, sz = (coarse ? 22 : 12) * k;
+      const hd = (cls, x, y, rot) => { hdlPts.push({ h: cls[0], x, y, rad: sz * .9 + 4 * k }); mk('crs-hdl ' + cls, `position:absolute;visibility:visible;left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-width:${2 * k}px` + (rot ? `;rotate:${rot}deg` : '')); };
+      if (r && canK(id, 'gr')) for (const [c, fx, fy] of [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]]) { const [x, y] = r.pt(fx, fy); hd('s ' + c, x, y); }
       if (r && canK(id, 'dr')) {   // het bolletje staat boven het midden van de bovenkant, in de richting waarin het onderdeel gedraaid is
-        const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180;
-        allStage.append(h('i', { class: 'crs-hdl r', 'data-h': 'r', style: `left:${x + 26 * Math.sin(a) + ox}px;top:${y - 26 * Math.cos(a) + oy}px;rotate:${r.rot}deg`, title: 'Sleep om te draaien' }));
+        const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180, d = 26 * k;
+        hd('r', x + d * Math.sin(a), y - d * Math.cos(a), r.rot);
       }
     }
     if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
@@ -16074,11 +16098,11 @@ function crStudio(E0, paint) {
       act = id && !E.lock?.[id] && canK(id, 'gr') ? { t: 'pinch', id, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), gr0: E.v.el?.[id]?.gr ?? 100, dr0: E.v.el?.[id]?.dr ?? 0 } : null;
       e.preventDefault(); return;
     }
-    const hdl = e.target.closest?.('.crs-hdl');
+    const hdl = hdlAt(e.clientX, e.clientY);
     if (hdl) {
       const id = selIds()[0], r = idRect(id); if (!r) return;
       e.preventDefault(); allStage.setPointerCapture(e.pointerId);
-      act = hdl.dataset.h === 's' ? { t: 'scale', id, cx: r.cx, cy: r.cy, d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, gr0: E.v.el?.[id]?.gr ?? 100 }
+      act = hdl === 's' ? { t: 'scale', id, cx: r.cx, cy: r.cy, d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, gr0: E.v.el?.[id]?.gr ?? 100 }
         : { t: 'rot', id, cx: r.cx, cy: r.cy, a0: Math.atan2(e.clientY - r.cy, e.clientX - r.cx), dr0: E.v.el?.[id]?.dr ?? 0 };
       return;
     }
@@ -16107,7 +16131,7 @@ function crStudio(E0, paint) {
   });
   allStage.addEventListener('pointermove', (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!act) { const x = allHit(allSc?.at(e.clientX, e.clientY)); allMark(x?.[0]); return; }
+    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY)); allMark(x?.[0]); return; }
     if (act.t === 'pinch') {
       if (pts.size < 2) return;
       const [a, b] = [...pts.values()], d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
@@ -16131,7 +16155,7 @@ function crStudio(E0, paint) {
     }
     if (act.t === 'marq') {
       const l = Math.min(act.x0, e.clientX), t = Math.min(act.y0, e.clientY), w = Math.abs(e.clientX - act.x0), hh = Math.abs(e.clientY - act.y0), b = allStage.getBoundingClientRect();
-      Object.assign(act.el.style, { left: l - b.left + allStage.scrollLeft + 'px', top: t - b.top + allStage.scrollTop + 'px', width: w + 'px', height: hh + 'px' });
+      const [mx, my] = stageO(); Object.assign(act.el.style, { left: l + mx + 'px', top: t + my + 'px', width: w + 'px', height: hh + 'px' });
       if (w + hh < 6) return;
       const hit = [];
       for (const [id] of EL_DEF[E.cat]) { if (EL_SUBOF[E.cat]?.[id] || elKind(id) === 'root') continue; const r = idRect(id); if (r && r.left < l + w && r.right > l && r.top < t + hh && r.bottom > t) hit.push(id); }
