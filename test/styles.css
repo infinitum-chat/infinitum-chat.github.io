@@ -2846,7 +2846,7 @@ a.ghost.sm { color: var(--text); }
 /* ---------- v1.0.13: prestatiemodus (Instellingen -> Weergave -> Prestaties) ----------
    html[data-perf="1"] = zo weinig mogelijk animaties en zware effecten, voor trage apparaten.
    Wordt per apparaat bewaard (localStorage), dus je pc kan mooi blijven terwijl je oude telefoon licht draait. */
-html[data-perf="1"] *:not(.stk-bar), html[data-perf="1"] *::before, html[data-perf="1"] *::after {
+html[data-perf="1"] *:not(.stk-bar, .wst, .wst *), html[data-perf="1"] *:not(.wst *)::before, html[data-perf="1"] *:not(.wst *)::after {   /* v3.2.1: het maandfilmpje (.wst) houdt zijn animaties */
   animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }
 /* geen wazige glasvlakken: die kosten de meeste kracht. Daarom iets vollere achtergronden, zodat tekst leesbaar blijft */
@@ -7028,13 +7028,21 @@ dialog.mpwrv { width: min(680px, calc(94 * var(--vw1, 1vw))); } dialog.mpwrv .dl
 
 /* ===== v1.3.0 (pb279): maandoverzicht als filmpje ===== */
 @property --h { syntax: "<number>"; inherits: true; initial-value: 275; }
-dialog.wst-dlg { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; color: #fff; animation: wstFade .35s ease both; }
+dialog.wst-dlg { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; color: #fff; animation: wstFade .35s ease both; }
 dialog.wst-dlg[open] { display: grid; place-items: center; }
 dialog.wst-dlg::backdrop { background: rgba(2, 3, 10, .86); backdrop-filter: blur(10px); }
 @keyframes wstFade { from { opacity: 0; } to { opacity: 1; } }
-.wst { --h: 275; position: relative; isolation: isolate; overflow: hidden; width: min(100vw, calc(min(100dvh, 920px) * 9 / 16)); height: min(100dvh, 920px); border-radius: 26px; display: flex; flex-direction: column;
+.wst { --h: 275; position: relative; isolation: isolate; overflow: hidden; width: min(calc(100 * var(--vw1, 1vw)), calc(min(calc(100 * var(--vh1, 1dvh)), 920px) * 9 / 16)); height: min(calc(100 * var(--vh1, 1dvh)), 920px); border-radius: 26px; display: flex; flex-direction: column;
   background: hsl(var(--h) 55% 9%); transition: --h 1.1s ease; user-select: none; -webkit-user-select: none; touch-action: manipulation; box-shadow: 0 40px 120px -20px hsl(var(--h) 80% 20% / .8); font-feature-settings: "tnum"; }
-@media (max-width: 600px), (max-height: 560px) { .wst { width: 100vw; height: 100dvh; border-radius: 0; } }
+@media (max-width: 600px), (max-height: 560px) {   /* telefoon: het hele scherm, de knoppen onder de statusbalk/Dynamic Island (GUI-schaal: --vw1/--vh1/--sat uit js/zoom.js) */
+  .wst { width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); border-radius: 0; }
+  .wst-top { padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px); }
+  .wst-s { padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 36px); }
+  .wst-hint { bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 14px); }
+}
+/* tikvlakken: links = terug, rechts = verder (los van de schaal) */
+.wst-z { position: absolute; top: 0; bottom: 0; z-index: 2; -webkit-tap-highlight-color: transparent; } .wst-zl { left: 0; width: 30%; } .wst-zr { right: 0; width: 70%; }
+.wst.end .wst-z { display: none; }
 .wst-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .wst-bg i { position: absolute; width: 85%; aspect-ratio: 1; border-radius: 50%; filter: blur(60px); opacity: .85; mix-blend-mode: screen; animation: wstDrift 14s ease-in-out infinite alternate; }
 .wst-bg i:nth-child(1) { left: -30%; top: -18%; background: hsl(var(--h) 90% 55%); }

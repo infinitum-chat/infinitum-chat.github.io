@@ -1541,7 +1541,7 @@ export function createMusicProfile(X) {
       });
     }
     const segs = slides.map(() => h('span', { class: 'wst-seg' }, h('i')));
-    const stage = h('div', { class: 'wst-stage' });
+    const stage = h('div', { class: 'wst-stage' }, h('div', { class: 'wst-z wst-zl', 'aria-hidden': 'true' }), h('div', { class: 'wst-z wst-zr', 'aria-hidden': 'true' }));
     const pauseB = h('button', { class: 'wst-btn wst-pause', type: 'button', 'aria-label': 'Pauze', title: 'Pauze (spatie)', html: WST_PAUSE, onclick: () => setPause(!paused) });
     const muteB = h('button', { class: 'wst-btn wst-mute', type: 'button', onclick: () => { au.muted = !au.muted; try { localStorage.setItem(WST_MUTE, au.muted ? '1' : '0'); } catch {} paintMute(); if (!au.muted && hasSong && !paused) au.play().catch(() => {}); } });
     const paintMute = () => { muteB.innerHTML = au.muted ? WST_MUTED : WST_SND; const t = au.muted ? 'Geluid aan' : 'Geluid uit'; muteB.title = t; muteB.setAttribute('aria-label', t); };
@@ -1617,8 +1617,7 @@ export function createMusicProfile(X) {
         return;
       }
       if (hint) { hint.remove(); hint = null; }
-      const r = frame.getBoundingClientRect();
-      if (e.clientX < r.left + r.width * 0.3) prev(); else next();
+      if (e.target.closest && e.target.closest('.wst-zl')) prev(); else next();   // v1.3.1: tikvlakken (getBoundingClientRect klopt in Safari niet met de GUI-schaal)
     };
     frame.addEventListener('pointerup', (e) => up(e));
     frame.addEventListener('pointercancel', (e) => up(e, true));
