@@ -15081,7 +15081,17 @@ const CR_TPL = {
       o: { art: [['vorm', { vorm: 'hart', x: .08, y: .1, w: .84, sq: .84, f1: '#f472b6', f2: '#be185d', fa: 135, anim: 'puls', as: 2 }]] } }]
 };
 // de effect-data van een sjabloon (geen sjabloon = de standaardkleuren)
-const crTplData = (cat, tpl) => ({ ...Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test')), ...(tpl?.d || {}) });
+/* pb280: Leeg beginnen is echt leeg: de rustige kleuren van de app zelf, geen patroon, verloop, gloed of animatie (alleen wat de categorie verplicht heeft) */
+const FX_BLANK = {
+  profile_theme: { achtergrond: '#11142e', tekst: '#eceeff', accent: '#a5abd8', patroon: 'geen', banner: '#262b52' },
+  site_theme: { modus: 'donker', achtergrond: '#0b0e24', tekst: '#eceeff', accent: '#7c5cff' },
+  profile_border: { kleur: '#8d93bd', dikte: 1, gloed: 0, animatie: 'geen' },
+  chat_bubble: { kleur: '#262b52' },
+  music_skin: { achtergrond: '#14183a', tekst: '#eceeff', accent: '#8d93bd', equalizer: false },
+  sidebar_anim: { type: 'gloed', kleur: '#8d93bd', snelheid: 6 },
+  sparks_badge: { kleur: '#8d93bd', glans: false }
+};
+const crTplData = (cat, tpl) => tpl ? { ...Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test')), ...(tpl.d || {}) } : { ...(FX_BLANK[cat] || {}) };
 // de tekeningen van een sjabloon als studio-projecten: { veld: project }
 function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor het voorbeeld in de keuzelijst)
   const out = {}, F = studio().FONTS;
@@ -15980,21 +15990,61 @@ function crStudio(E0, paint) {
     }
     return r && { ...r, width: r.right - r.left, height: r.bottom - r.top, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 };
   }
+  /* pb280: het kader zoals het onderdeel er echt uitziet: de maat zonder verschuiven/schalen/draaien, en die drie daarna op het kader zelf.
+     Zo draait en schaalt het kader mee (een rechte rechthoek eromheen klopte niet na draaien). Geeft null als er niets te zien is. */
+  function idBox(id) {
+    const ns = allSc.targets().filter(([i]) => i === id).map(([, n]) => n);
+    if (!ns.length) return null;
+    const cs = ns[0].ownerDocument.defaultView.getComputedStyle(ns[0]), sc = allSc.scale();
+    const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
+    const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], scl = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [];
+    const rot = cs.rotate && cs.rotate !== 'none' ? num(cs.rotate.split(' ').pop(), 0) : 0;
+    const og = cs.transformOrigin.split(' ').map(v => num(v, 0));
+    const keep = ns.map(n => ['translate', 'scale', 'rotate', 'transition'].map(k => [k, n.style.getPropertyValue(k), n.style.getPropertyPriority(k)]));
+    for (const n of ns) for (const k of ['transition', 'translate', 'scale', 'rotate']) n.style.setProperty(k, 'none', 'important');
+    let r = null, first = null;
+    for (const n of ns) {
+      const q = allSc.rect(n); if (!q.width && !q.height) continue;
+      if (!first) first = q;
+      r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
+    }
+    ns.forEach((n, i) => { for (const [k, v, pr] of keep[i]) if (k !== 'transition') { if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); } });
+    void ns[0].offsetWidth;   // eerst de oude stand terug, dan pas de overgang (anders animeert hij van 'none' terug)
+    ns.forEach((n, i) => { const [k, v, pr] = keep[i][3]; if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); });
+    if (!r) return null;
+    const w = r.right - r.left, hh = r.bottom - r.top;
+    const b = { left: r.left, top: r.top, width: w, height: hh, tx: num(tr[0], 0) * sc, ty: num(tr[1], 0) * sc, sx: num(scl[0], 1), sy: num(scl[1] ?? scl[0], 1), rot,
+      ox: first.left - r.left + og[0] * sc, oy: first.top - r.top + og[1] * sc };
+    // een punt (fx, fy in 0..1 van het kader) op het scherm, met alle omzettingen
+    b.pt = (fx, fy) => {
+      const a = b.rot * Math.PI / 180, x = (fx * w - b.ox) * b.sx, y = (fy * hh - b.oy) * b.sy;
+      return [b.left + b.ox + b.tx + x * Math.cos(a) - y * Math.sin(a), b.top + b.oy + b.ty + x * Math.sin(a) + y * Math.cos(a)];
+    };
+    b.tf = `translate(${b.tx}px, ${b.ty}px) rotate(${b.rot}deg) scale(${b.sx}, ${b.sy})`;
+    return b;
+  }
   const canK = (id, k) => EL_KIND[elKind(id)]?.includes(k);
   // kaders om de gekozen onderdelen (met grepen als je er één kiest) en om waar de muis is
   function allMark(hover) {
     if (!allSc || cur !== '*') return;
     for (const n of allStage.querySelectorAll(':scope > .crs-all-box, :scope > .crs-hdl')) n.remove();
     const b = allStage.getBoundingClientRect(), ox = -b.left + allStage.scrollLeft, oy = -b.top + allStage.scrollTop;
-    const box = (r, cls) => allStage.append(h('i', { class: 'crs-all-box ' + cls, 'aria-hidden': 'true', style: `left:${r.left + ox - 3}px;top:${r.top + oy - 3}px;width:${r.width + 6}px;height:${r.height + 6}px` }));
+    const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1);   // (de rand blijft even dik als het onderdeel geschaald is)
+      allStage.append(h('i', { class: 'crs-all-box ' + cls, 'aria-hidden': 'true', style: `left:${r.left + ox - 3 / sx}px;top:${r.top + oy - 3 / sy}px;width:${r.width + 6 / sx}px;height:${r.height + 6 / sy}px`
+        + (r.tf ? `;transform:${r.tf};transform-origin:${r.ox + 3 / sx}px ${r.oy + 3 / sy}px;border-width:${2 / sx}px ${2 / sy}px` : '') })); };
     const ids = selIds();
-    for (const id of ids) { const r = idRect(id); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
-    if (hover && !ids.includes(hover)) { const r = idRect(hover); if (r) box(r, 'hov'); }
+    for (const id of ids) { const r = idBox(id); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
+    if (hover && !ids.includes(hover)) { const r = idBox(hover); if (r) box(r, 'hov'); }
     if (ids.length === 1 && !act && !E.lock?.[ids[0]] && !E.v.el?.[ids[0]]?.uit) {   // grepen: hoeken = groter/kleiner, bolletje bovenaan = draaien
-      const id = ids[0], r = idRect(id);
-      if (r && canK(id, 'gr')) for (const [c, x, y] of [['nw', r.left, r.top], ['ne', r.right, r.top], ['sw', r.left, r.bottom], ['se', r.right, r.bottom]])
+      const id = ids[0], r = idBox(id);
+      if (r && canK(id, 'gr')) for (const [c, fx, fy] of [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]]) {
+        const [x, y] = r.pt(fx, fy);
         allStage.append(h('i', { class: 'crs-hdl s ' + c, 'data-h': 's', style: `left:${x + ox}px;top:${y + oy}px`, title: 'Sleep om groter of kleiner te maken' }));
-      if (r && canK(id, 'dr')) allStage.append(h('i', { class: 'crs-hdl r', 'data-h': 'r', style: `left:${r.cx + ox}px;top:${r.top + oy - 26}px`, title: 'Sleep om te draaien' }));
+      }
+      if (r && canK(id, 'dr')) {   // het bolletje staat boven het midden van de bovenkant, in de richting waarin het onderdeel gedraaid is
+        const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180;
+        allStage.append(h('i', { class: 'crs-hdl r', 'data-h': 'r', style: `left:${x + 26 * Math.sin(a) + ox}px;top:${y - 26 * Math.cos(a) + oy}px;rotate:${r.rot}deg`, title: 'Sleep om te draaien' }));
+      }
     }
     if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
   }
