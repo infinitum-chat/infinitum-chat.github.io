@@ -16043,9 +16043,26 @@ function crStudio(E0, paint) {
   // kaders om de gekozen onderdelen (met grepen als je er één kiest) en om waar de muis is
   /* pb280b: de kaders en grepen worden in de scène zelf getekend (een laagje bovenop), in dezelfde punten als het onderdeel. Zo zitten ze er altijd precies
      omheen, hoe de browser de scène ook schaalt of verschuift. De grepen pak je met de muis via hdlPts (ook in punten van de scène). */
-  let hdlPts = [];
-  function allMark(hover) {
+  let hdlPts = [], markHov = '', markRaf = 0;
+  // pb280c: bewegen er onderdelen (animatie zoals Puls, Zweven of Wiebelen, op het onderdeel of op de kaart eromheen), dan elke frame opnieuw meten,
+  // zodat het kader meebeweegt in plaats van op de plek te blijven waar het onderdeel was toen je het aanklikte
+  const MOVE_AN = /^ty-(an-(puls|zweven|draaien|wiebelen|stuiteren)|ta-(golf|glitch)|hv-schud)$/;
+  function markMoving() {
+    const doc = allSc?.doc(); if (!doc?.getAnimations) return false;
+    return doc.getAnimations().some(a => a.playState === 'running' && MOVE_AN.test(a.animationName || '') && !a.effect?.pseudoElement);
+  }
+  function markLoop() {
+    if (markRaf) return;
+    const tick = () => {
+      markRaf = 0;
+      if (ended || !allSc || cur !== '*' || act || (!selIds().length && !markHov) || !markMoving()) return;
+      allMark(markHov, true);
+    };
+    markRaf = requestAnimationFrame(tick);
+  }
+  function allMark(hover, loop) {
     if (!allSc || cur !== '*') return;
+    markHov = hover || '';
     const b = allStage.getBoundingClientRect(), doc = allSc.doc();
     hdlPts = [];
     if (!doc?.body) return;
@@ -16070,6 +16087,7 @@ function crStudio(E0, paint) {
         hd('r', x + d * Math.sin(a), y - d * Math.cos(a), r.rot);
       }
     }
+    markLoop();
     if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
   }
   const elKind = (id) => (EL_DEF[E.cat].find(d => d[0] === id) || [])[2];
