@@ -7451,3 +7451,5 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
   .crs-top .crs-nav { order: 1; flex: 1 1 100%; justify-content: flex-end; margin-left: 0; }
   .crs-top .crs-modes { order: 2; }
 }
+/* pb280b: kaders en grepen altijd vanaf links-boven geplaatst (niet uitgelijnd door het raster van het vlak) */
+.crs-all-stage > .crs-all-box, .crs-all-stage > .crs-hdl, .crs-all-stage > .crs-marq { justify-self: start; align-self: start; right: auto; bottom: auto; }
