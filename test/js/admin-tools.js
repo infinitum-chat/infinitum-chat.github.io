@@ -507,7 +507,7 @@ export function createAdminTools(D) {
     /* opruimacties */
     const ACTIONS = [
       { id: 'notifs', t: 'Oude meldingen', d: 'Meldingen in de inbox van gebruikers die ouder zijn dan ingesteld. Niemand leest ze nog en ze nemen elke dag ruimte in.', days: [30, 60, 90, 180], def: 60, unit: 'meldingen' },
-      { id: 'snaps', t: 'Bekeken streakrs', d: 'Streakrs die al zijn bekeken en niet meer te openen zijn, maar nog als leeg document in de database staan.', unit: 'streakrs' },
+      { id: 'snaps', t: 'Bekeken streakrs', d: 'Streakrs die al zijn bekeken en niet meer te openen zijn, en geopende streakrs van meer dan 24 uur geleden (opnieuw kijken kan dan niet meer).', unit: 'streakrs' },
       { id: 'spamlog', t: 'Oud spam-logboek', d: 'Regels van de automatische spamdetectie die ouder zijn dan ingesteld. Het moderatielogboek blijft bewaard.', days: [30, 60, 90, 180], def: 90, unit: 'regels' },
       { id: 'orphans', t: 'Weesdocumenten', d: 'Instellingen, aanwezigheid, pushtokens e.d. van accounts die niet meer bestaan. Blijft vaak achter als een account is gewist zonder opruimen.', unit: 'documenten' }
     ];
