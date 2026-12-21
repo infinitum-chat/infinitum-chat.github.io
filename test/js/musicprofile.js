@@ -1558,6 +1558,20 @@ export function createMusicProfile(X) {
     frame.wstAudio = au;
     const dl = h('dialog', { class: 'wst-dlg', 'aria-label': 'Maandoverzicht als filmpje' }, frame);
     document.body.append(dl);
+    // v1.3.2: het scherm blijft aan zolang het filmpje loopt (ook gepauzeerd); bij het eind of dicht mag de telefoon weer slapen
+    let wl = null, wlBusy = false, wlWant = false;
+    async function wake(on) {
+      wlWant = on && !closed;
+      if (wlBusy) return;
+      wlBusy = true;
+      const want = wlWant;
+      try {
+        if (wlWant && !wl && navigator.wakeLock && !document.hidden) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+        if (!wlWant && wl) { const x = wl; wl = null; await x.release(); }
+      } catch {}
+      wlBusy = false;
+      if (wlWant !== want) wake(wlWant);   // intussen veranderd (bv. meteen dicht)
+    }
     function count(c) {
       if (calm) { c.textContent = c.wFmt(c.wTo); return; }
       const t0 = performance.now(), D = 1700, run = (ts) => { if (!c.isConnected) return; const p = Math.min(1, (ts - t0) / D), e = 1 - Math.pow(1 - p, 3); c.textContent = c.wFmt(c.wTo * e); if (p < 1) requestAnimationFrame(run); };
@@ -1575,6 +1589,7 @@ export function createMusicProfile(X) {
       frame.style.setProperty('--h', s.hue);
       frame.dataset.slide = String(n);
       frame.classList.toggle('end', !s.d);
+      wake(!!s.d);
       segs.forEach((g, k) => { g.firstChild.style.width = k < n || (k === n && !s.d) ? '100%' : '0%'; });
       node.querySelectorAll('.wst-cnt').forEach(count);
       if (s.song) playSong(s.song);
@@ -1628,14 +1643,14 @@ export function createMusicProfile(X) {
       else if (e.key === ' ' && !(e.target.closest && e.target.closest('button, a, input'))) { e.preventDefault(); setPause(!paused); }
     };
     document.addEventListener('keydown', onKey, true);   // ook als de focus na een tik op de dia buiten de knoppen staat
-    const onVis = () => { if (closed) return; if (document.hidden) au.pause(); else if (!paused && hasSong) au.play().catch(() => {}); };
+    const onVis = () => { if (closed) return; if (document.hidden) au.pause(); else { if (!paused && hasSong) au.play().catch(() => {}); wake(!!(slides[i] && slides[i].d)); } };   // terug in beeld: de browser liet het scherm-aan los
     document.addEventListener('visibilitychange', onVis);
     const stopPv = () => setPause(true);   // een ander fragment start (bv. in de kaart): het filmpje even stil
     window.addEventListener('inf-pv', stopPv);
     const api = {
       close() {
         if (closed) return;
-        closed = true; cancelAnimationFrame(raf); clearInterval(fadeT); clearTimeout(holdT);
+        closed = true; wake(false); cancelAnimationFrame(raf); clearInterval(fadeT); clearTimeout(holdT);
         try { au.pause(); au.removeAttribute('src'); au.load(); } catch {}
         document.removeEventListener('visibilitychange', onVis); document.removeEventListener('keydown', onKey, true); window.removeEventListener('inf-pv', stopPv);
         try { if (dl.open) dl.close(); } catch {}
