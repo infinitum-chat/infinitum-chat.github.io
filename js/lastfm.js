@@ -431,7 +431,9 @@ export function createLastfm(X) {
     spCall({ action: 'poke', uid }).catch(() => {});
   }
   function pokeTick() {
-    if (!S.me || document.hidden || !X.pbCall) return;
+    if (!S.me || document.hidden) return;
+    document.querySelectorAll('.pf-music[data-live]').forEach(paintPf);   // v2.4.37: ook als er geen melding kwam (bv. je eigen nummer, of het nummer is verlopen)
+    if (!X.pbCall) return;
     const now = Date.now(), open = new Set();
     // een profiel, pop-up of muziekprofiel (pb223) met iemands nummer staat open: elke 15 s
     document.querySelectorAll('.pf-music[data-uid], .cm-pop[data-uid], .mp-now[data-uid]').forEach(el => open.add(el.dataset.uid));
@@ -664,7 +666,7 @@ export function createLastfm(X) {
     paintAct(el);
     return el;
   }
-  function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); document.querySelectorAll('.mus-top').forEach((b) => b._paint?.()); }   // pb240: ook het nootje bovenin
+  function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.pf-music[data-live]').forEach(paintPf); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); document.querySelectorAll('.mus-top').forEach((b) => b._paint?.()); }   // pb240: ook het nootje bovenin
 
   // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
   function artEl(src, cls, a) {
@@ -1085,10 +1087,25 @@ export function createLastfm(X) {
     return card;
   }
   // blok in het profielvenster
-  function profileBlock(uid, data) {
+  // v2.4.37: live = het blok volgt het profiel (ander nummer, pauze, gestopt) zolang het venster open is (zie paintAll)
+  function profileBlock(uid, data, live) {
     const a = activityOf(uid, data, true);
-    if (!a) return null;
-    return h('div', { class: 'pf-sec pf-music', 'data-uid': uid }, h('h4', { text: a.dj ? 'Draait nu' : a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, uid), djEl(a), approxEl(uid, a));
+    if (!a && !live) return null;
+    const box = h('div', { class: 'pf-sec pf-music', 'data-uid': uid });
+    if (live) box.dataset.live = '1';
+    fillPf(box, a);
+    return box;
+  }
+  const pfKey = (a) => (a ? [a.t, a.a, a.pl === false ? 0 : 1, a.dj || '', a.nt || '', a.na || '', a.nm ? 1 : 0, a.i || '', a.src || ''].join('|') : '');
+  function fillPf(box, a) {
+    box.dataset.k = pfKey(a);
+    box.style.display = a ? '' : 'none';
+    if (!a) { box.replaceChildren(); return; }
+    box.replaceChildren(...[h('h4', { text: a.dj ? 'Draait nu' : a.pl === false ? 'Gepauzeerd' : 'Luistert nu naar' }), trackCard(a, undefined, box.dataset.uid), djEl(a), approxEl(box.dataset.uid, a)].filter(Boolean));
+  }
+  function paintPf(box) {
+    const a = activityOf(box.dataset.uid, null, true);
+    if (pfKey(a) !== box.dataset.k) fillPf(box, a);
   }
   // 1.1.19: DJ-app: in welke app, en het nummer waar je naartoe mixt (of dat klaarstaat)
   function djEl(a) {
