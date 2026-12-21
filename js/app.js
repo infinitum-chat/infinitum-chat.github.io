@@ -15,7 +15,7 @@ import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initC
 import { createStreakr } from './streakr.js?v=2.3.2';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.35';
-import { createMusicProfile } from './musicprofile.js?v=1.2.0';   // pb222
+import { createMusicProfile } from './musicprofile.js?v=1.2.1';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -3612,7 +3612,7 @@ function renderRequestLists() {
    Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
    Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
 const dlg = $('#dlg');
-const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof', 'cf-dlg', 'plsh-dlg'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof', 'cf-dlg', 'plsh-dlg', 'mpwrv'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
 // pb211: een tweede venster bovenop de serverinstellingen (verplaatsen, categorie, kanaal maken, event…), zodat je niet uit de instellingen valt
