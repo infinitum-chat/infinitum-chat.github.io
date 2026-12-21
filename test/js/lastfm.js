@@ -1577,6 +1577,15 @@ export function createLastfm(X) {
   const posOf = (uid, a) => { const n = activityOf(uid, null, true), c = n && n.t === a.t && n.a === a.a ? n : a; return Number(c.d) > 0 && c.p !== undefined ? posNow(c, Date.now()) : null; };
   // pb229: hoes van een nummer (meest geluisterde nummers kennen geen hoes): via dezelfde iTunes-zoekopdracht
   const trackArt = (t, ar) => artLook({ t, a: ar });   // pb257
-  return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt,
+  // v2.4.38: het adres van het fragment van 30 s (voor het filmpje van het maandoverzicht); '' = geen fragment
+  function pvUrl(t, ar) {
+    const a = { t, a: ar };
+    if (!t || !ar || !mpOn()) return Promise.resolve('');   // (lijstjes kennen geen hoes: niet pvOk, dat ziet zo'n nummer als video)
+    const box = albumOf(a, true);
+    if (box.done && pvFresh(box.v)) return Promise.resolve(pvFresh(box.v));
+    itHot(box);   // voor in de rij bij Apple (net als een klik op een fragment)
+    return box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then((u) => u || '', () => '');
+  }
+  return { ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
