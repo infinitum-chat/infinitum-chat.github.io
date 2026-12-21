@@ -14,7 +14,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.2';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.36';
+import { createLastfm } from './lastfm.js?v=2.4.37';
 import { createMusicProfile } from './musicprofile.js?v=1.2.2';   // pb222
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
@@ -5970,7 +5970,7 @@ function renderPresence() {
 }
 
 /* --- presence van anderen volgen: vrienden + de leden van de server die je nu open hebt --- */
-let MP_WATCH = '';
+let MP_WATCH = '', PF_WATCH = '';
 function scheduleWatch() { clearTimeout(watchT); watchT = setTimeout(syncPresenceWatch, 0); }
 function syncPresenceWatch() {
   if (!S.me) return;
@@ -5988,7 +5988,8 @@ function syncPresenceWatch() {
       }
     }
   }
-  if (MP_WATCH) want.add(MP_WATCH);   // pb279: het open muziekprofiel live volgen, ook als het geen vriend is
+  if (MP_WATCH) want.add(MP_WATCH);
+  if (PF_WATCH) { if (dlg.open && dlg.querySelector('.pf-music[data-live]')) want.add(PF_WATCH); else PF_WATCH = ''; }   // pb279: het open muziekprofiel live volgen, ook als het geen vriend is
   want.delete(S.me.uid);
   for (const u of Object.keys(P.unsub)) {
     if (!want.has(u)) { P.unsub[u](); delete P.unsub[u]; delete P.data[u]; delete P.mob[u]; }
@@ -7567,7 +7568,7 @@ function openProfileEditor() {
     myBadges.length ? h('div', { class: 'pf-sec' }, h('h4', { text: 'Badges' }),
       BACKEND === 'pocketbase' ? h('p', { class: 'sub', text: 'Sleep of gebruik de pijltjes voor de volgorde. Met het oogje verberg je een badge op je profiel; je houdt hem gewoon.' }) : null,
       BACKEND === 'pocketbase' ? bdList : h('div', { class: 'chips' }, myBadges.map(x => x.el))) : null,
-    LFM.profileBlock(uid, p),
+    LFM.profileBlock(uid, p, true),   // pb279: live
     h('label', { class: 'lbl', text: 'Gebruikersnaam' }), nameInp, nameNote,
     h('label', { class: 'lbl', text: 'Status' }), statusInp,
     h('label', { class: 'lbl', text: 'Bio' }), ta, cnt,
@@ -7599,7 +7600,7 @@ function pfNodes(uid, d, o = {}) {
     (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
-    LFM.profileBlock(uid, d),
+    LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
     mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
@@ -7634,8 +7635,10 @@ async function openProfile(uid) {
       const r = await addFriend(d.username); toast(r.text);
       if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
   }
-  openDialog(...pfNodes(uid, d, { mine, f, friendBtn }));
+  openDialog(...pfNodes(uid, d, { mine, f, friendBtn, live: !(mine && tryActive('music_skin')) }));
   dlg.classList.add('wide');
+  PF_WATCH = mine ? '' : uid; scheduleWatch();
+  if (!dlg.pfW) { dlg.pfW = true; dlg.addEventListener('close', () => { if (PF_WATCH) scheduleWatch(); }); }   // pb279: ook iemand die geen vriend is live volgen zolang het profiel open is
   if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
 
