@@ -13674,9 +13674,11 @@ const ART_LOCAL = /^blob:https?:\/\/[A-Za-z0-9.:\[\]_-]+\/[A-Za-z0-9-]{8,64}$/;
 // per plek: [breedte, hoogte] van het tekenvlak, en of de tekening de plek vult (fill) of bedekt (cover, bijsnijden mag)
 const ART_SLOT = {
   // pb153: 2x zo veel pixels als eerst, zodat je fijn kunt tekenen (oude tekeningen en concepten houden hun eigen maat)
-  pt: { w: 720, h: 960, t: 'Achtergrond van je profiel' }, ban: { w: 1200, h: 400, t: 'Banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
-  bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 320, t: 'Achtergrond van je chatwolkjes' },
-  ms: { w: 1200, h: 360, t: 'Achtergrond van je muziekkaartje' }, sa: { w: 1200, h: 240, t: 'Achtergrond van je chat in de chatlijst' },
+  // pb280f: de vorm van het echte onderdeel (profielkaart, banner, wolkje, kaartje, chat in de lijst), zodat je tekening er helemaal op past.
+  // host = het onderdeel in de scène ('' = het item zelf); een nieuwe tekening meet het echt na (crMeasure). Oude tekeningen houden hun eigen maat (--ar uit het plaatje).
+  pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '' }, ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
+  bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 120, t: 'Achtergrond van je chatwolkjes', host: '' },
+  ms: { w: 1200, h: 212, t: 'Achtergrond van je muziekkaartje', host: '' }, sa: { w: 1200, h: 250, t: 'Achtergrond van je chat in de chatlijst', host: '' },
   sb: { w: 128, h: 128, t: 'Icoon van je Sparks-badge', fill: true, over: true }
 };
 const ART_MEMO = new WeakMap();
@@ -13695,8 +13697,20 @@ function artLayer(a, slot) {
     h('i', { class: 'fx-fr' }, h('i', { class: 'fx-strip' })));
   const st = el.style;
   st.setProperty('--art', `url("${a.u}")`); st.setProperty('--n', a.f); st.setProperty('--fd', (a.f / a.fps).toFixed(3) + 's');
-  st.setProperty('--as', a.s + 's'); st.setProperty('--ar', (S2.w / S2.h).toFixed(4));
+  st.setProperty('--as', a.s + 's'); st.setProperty('--ar', AR_MEMO.get(a.u) || (S2.w / S2.h).toFixed(4));
+  if (!S2.fill && !AR_MEMO.has(a.u)) artDims(a.u, a.f).then(d => { if (d) st.setProperty('--ar', AR_MEMO.get(a.u)); });   // pb280f: de echte verhouding van de tekening
+  if (slot === 'bd') { const wide = (d) => el.classList.toggle('bd-wide', !!d && d[0] >= BD_WIDE); if (DIM_DONE.has(a.u)) wide(DIM_DONE.get(a.u)); else artDims(a.u, a.f).then(wide); }   // pb280f: rand met ruimte eromheen
   return el;
+}
+// [breedte van één frame, hoogte] van een tekening (en de verhouding in AR_MEMO), of null
+const AR_MEMO = new Map(), DIM_MEMO = new Map(), DIM_DONE = new Map(), BD_WIDE = 700;   // BD_WIDE: een rand van 768 breed (de nieuwe maat) heeft ruimte om de avatar
+function artDims(u, f) {
+  if (!DIM_MEMO.has(u)) DIM_MEMO.set(u, new Promise(res => {
+    const im = new Image();
+    im.onload = () => { const fw = im.naturalWidth / Math.max(1, f || 1), hh = im.naturalHeight; if (fw > 0 && hh > 0) { AR_MEMO.set(u, (fw / hh).toFixed(4)); DIM_DONE.set(u, [Math.round(fw), hh]); res([Math.round(fw), hh]); } else res(null); };
+    im.onerror = () => { DIM_DONE.set(u, null); res(null); }; im.src = u;
+  }));
+  return DIM_MEMO.get(u);
 }
 // de tekening van plek `slot` op element `host` zetten, vervangen of (a = null) weghalen
 function artSet(host, slot, a) {
@@ -13886,6 +13900,7 @@ function elDecl(kind, s, pad) {
   else if (s.rk) d.push('border-color:' + s.rk);
   if (s.op !== undefined) d.push('opacity:' + s.op / 100);
   if (s.gr !== undefined) d.push('scale:' + s.gr / 100);
+  if (kind === 'txt' && (s.gr !== undefined || s.dr !== undefined)) d.push('transform-origin:var(--txo, 0 50%)');   // pb280f: tekst groeit vanaf de kant waar hij begint (ook goed bij een langere of kortere naam)
   if (s.x !== undefined || s.y !== undefined) d.push(`translate:${s.x || 0}px ${s.y || 0}px`);
   if (s.dr !== undefined) d.push(`rotate:${s.dr}deg`);
   if (s.br !== undefined) d.push('flex:none', `width:${s.br}px`);   // pb181
@@ -14013,16 +14028,19 @@ function applyProfileTheme(el, t) {
   return el;
 }
 // mini-profielkaart als voorbeeld (shop, inventory, beheer): jouw eigen naam en foto met het thema erop
+// pb280f: in de editor (crArt) een voorbeeldprofiel in plaats van jezelf
+let MINI_DEMO = false;
+const miniMe = () => MINI_DEMO ? { uid: CR_DEMO, name: 'Voorbeeld', demo: true } : { uid: S.me?.uid || 'x', name: S.profile?.username || 'Jij' };
 function ptMini(data, big) {
   const t = ptClean(data);
-  const name = S.profile?.username || 'Jij';
+  const who = miniMe(), name = who.name;
   const ban = h('div', { class: 'pt-mini-ban' });
-  ban.style.background = t?.banner || gradFor((S.me?.uid || 'x') + 'b');
+  ban.style.background = t?.banner || gradFor(who.uid + 'b');
   if (t?.art2) artSet(ban, 'ban', t.art2);
   const card = h('div', { class: 'pt-mini' + (big ? ' big' : '') },
     ban,
-    h('div', { class: 'pt-mini-av' }, avatar(S.me?.uid || 'x', name, big ? 52 : 30, true, true)),
-    h('div', { class: 'pt-mini-txt' }, h('b', { text: name }), h('small', { text: S.profile?.status || 'Online' })),
+    h('div', { class: 'pt-mini-av' }, avatar(who.uid, name, big ? 52 : 30, true, true)),
+    h('div', { class: 'pt-mini-txt' }, h('b', { text: name }), h('small', { text: (!who.demo && S.profile?.status) || 'Online' })),
     h('div', { class: 'pt-mini-chips' }, h('span', { class: 'pt-mini-chip', text: '♪ Muziek' }), big ? h('span', { class: 'pt-mini-chip', text: 'Badge' }) : null));
   if (!t) card.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige thema-data' }));
   return applyProfileTheme(card, t);
@@ -14168,10 +14186,10 @@ function avBorder(el, uid, data) {
   if (!FX_READY) return;
   if (data === undefined && BD_FIX.has(el)) data = BD_FIX.get(el);
   const b = bdClean(data !== undefined ? data : uid ? PROF[uid]?.cosmetics?.profile_border?.data : null);
-  if (!b || b.art) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt', '--bdfw']) el.style.removeProperty(k); } }
+  if (!b) { if (el.classList.contains('av-bd')) { el.classList.remove(...BD_CLS); for (const k of ['--bd', '--bd1', '--bdw', '--bdg', '--bdt', '--bdfw']) el.style.removeProperty(k); } }
   tyEl(el, 'profile_border', b?.el || null);   // pb153
-  artSet(el, 'bd', b?.art || null);   // pb125: een getekende rand ligt over de avatar (in plaats van de gekleurde ring)
-  if (!b || b.art) return;
+  artSet(el, 'bd', b?.art || null);   // pb125: een getekende rand ligt over de avatar (pb280f: en de gekleurde ring blijft eronder staan)
+  if (!b) return;
   const size = parseFloat(el.style.getPropertyValue('--s')) || 40;
   const w = Math.max(1.5, Math.min(size * .14, b.width * size / 40));
   const moving = size >= 28 && b.anim !== 'geen';
@@ -14190,7 +14208,7 @@ function avBorder(el, uid, data) {
 }
 // voorbeeld in de shop: jouw avatar met de rand, groot en klein (zoals in de chatlijst)
 function bdMini(data, big) {
-  const name = S.profile?.username || 'Jij', me = S.me?.uid || 'x';
+  const { name, uid: me } = miniMe();
   const mk = (n) => { const a = avatar(me, name, n, true, true); BD_FIX.set(a, data || null); avBorder(a, null); return a; };
   const el = h('div', { class: 'bd-mini' + (big ? ' big' : '') }, mk(big ? 96 : 54), h('div', { class: 'bd-mini-row' }, mk(big ? 40 : 26), mk(big ? 28 : 20)));
   if (!bdClean(data)) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige rand-data' }));
@@ -14378,7 +14396,7 @@ function saItem(el, uid) {
 }
 // voorbeeld in de shop: een stukje chatlijst met jouw chat (beweegt als je de muis op het voorbeeld zet)
 function saMini(data, big) {
-  const a = saClean(data), name = S.profile?.username || 'Jij', me = S.me?.uid || 'x';
+  const a = saClean(data), { name, uid: me } = miniMe();
   const row = (n, uid, txt, on) => { const r = h('div', { class: 'sa-row' + (on ? ' on' : '') }, avatar(uid, n, big ? 34 : 24, uid === me, true), h('span', { class: 'item-text' }, h('b', { text: n }), h('small', { text: txt }))); if (on) saApply(r, a, null); return r; };
   const el = h('div', { class: 'sa-mini' + (big ? ' big' : '') }, row('anna', 'sa-a', 'Hoi!', false), row(name, me, 'Zo zien anderen jouw chat', true), row('ben', 'sa-b', 'Tot zo', false));
   if (!a) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige animatie-data' }));
@@ -14531,7 +14549,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.6')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.7')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -14607,7 +14625,7 @@ function crRange(st, cat, rar) {
   const lo = Math.max(c[0], r.min), hi = Math.min(c[1], r.max);
   return lo <= hi ? [lo, hi] : [r.min, r.max];
 }
-const crArt = (cat, data, big) => shopArt({ category: cat, data, image: '', rarity: 'common' }, big);
+const crArt = (cat, data, big) => { MINI_DEMO = true; try { return shopArt({ category: cat, data, image: '', rarity: 'common' }, big); } finally { MINI_DEMO = false; } };
 
 /* ---------- pb156: de echte weergave in de editor ----------
    Alles, het voorbeeld rechtsboven, de stap Gegevens en het onderdeel op zijn tekenvlak laten het ontwerp zien zoals het echt in Infinitum staat:
@@ -14621,9 +14639,9 @@ const SCENE_ROOT = { profile_theme: '#dlg > .dlg-in', profile_border: '.pf-row >
   chat_bubble: '.bubble.cr-me', sidebar_anim: '.item.cr-me', site_theme: ':root' };
 // fn() bouwen terwijl jouw profiel even het ontwerp van categorie `cat` draagt (alles gaat in één keer, dus niemand anders ziet het)
 function crWith(cat, data, fn) {
-  const me = S.me?.uid;
-  if (!me || cat === 'site_theme') return fn();
-  const made = !PROF[me], p = PROF[me] || (PROF[me] = { ...(S.profile || {}) });
+  const me = CR_DEMO;   // pb280f: het voorbeeldprofiel, niet jouw eigen profiel
+  if (cat === 'site_theme') return fn();
+  const made = !PROF[me], p = PROF[me] || (PROF[me] = { username: 'Jij' });
   const old = p.cosmetics;
   p.cosmetics = { ...(old || {}), [cat]: { data } };
   try { return fn(); } finally { if (made) delete PROF[me]; else p.cosmetics = old; }
@@ -14658,9 +14676,19 @@ function crSceneItem(uid, name, last, extra) {
   return h('button', { class: 'item' + (extra || ''), type: 'button' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(uid, name, 42, true, true), h('i', { class: 'dot s-online' })),
     h('span', { class: 'item-text' }, h('b', { text: name }), h('small', { text: last })));
 }
+// pb280f: je eigen kaart linksboven (de knoppen van de echte app), maar met het voorbeeldprofiel
+function crMeCard(uid, name) {
+  const c = document.querySelector('.sidebar > .me')?.cloneNode(true);
+  if (!c) return null;
+  c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  c.querySelector('.me-name')?.replaceChildren(name);
+  const av = c.querySelector('.me > span:first-child');
+  if (av) av.replaceChildren(h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(uid, name, 46, true, true), h('i', { class: 'dot s-online' })));
+  return c;
+}
 function crSceneSidebar(cat, data, full) {
-  const me = S.me?.uid || 'x', myName = S.profile?.username || 'Jij', fr = crFriend();
-  const meCard = document.querySelector('.sidebar > .me')?.cloneNode(true) || h('div', { class: 'me' }, h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(me, myName, 46, true, true)), h('div', { class: 'me-text' }, h('span', { class: 'me-name', text: myName })));
+  const me = CR_DEMO, myName = 'Jij', fr = crFriend();
+  const meCard = crMeCard(me, myName) || h('div', { class: 'me' }, h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(me, myName, 46, true, true)), h('div', { class: 'me-text' }, h('span', { class: 'me-name', text: myName })));
   const list = h('div', { class: 'side-list', id: 'sideList' });
   if (cat === 'sidebar_anim') {   // zo zien anderen jouw chat in hun lijst (en jij je eigen kaart linksboven)
     const mine = crSceneItem(me, myName, 'Zo zien anderen jouw chat', ' cr-me');
@@ -14671,7 +14699,7 @@ function crSceneSidebar(cat, data, full) {
     h('div', { class: 'app-ver', text: 'Infinitum' }));
 }
 function crSceneChat(cat, data) {
-  const me = S.me?.uid || 'x', fr = crFriend();
+  const me = CR_DEMO, fr = crFriend();
   const t = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }).format(new Date());
   const bub = (uid, ...kids) => { const b = h('div', { class: 'bubble' }, ...kids); b.dataset.bub = uid; crWith(cat, data, () => paintBubble(b)); return b; };
   const msg = (mine, b, first) => h('div', { class: 'msg ' + (mine ? 'mine' : 'theirs') + (first ? '' : ' grouped') },
@@ -14785,7 +14813,7 @@ async function crMeasure(cat, data, id) {
   document.body.append(probe);
   try {
     await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]);
-    const t = sc.targets().find(([i]) => i === id)?.[1];
+    const t = id ? sc.targets().find(([i]) => i === id)?.[1] : sc.root();   // pb280f: '' = het item zelf
     if (!t) return null;
     for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
     const r = t.getBoundingClientRect();
@@ -15018,11 +15046,13 @@ const CR_UNDER = { pt: ['achtergrond', 'achtergrond2'], ban: ['banner', 'banner2
   ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'], sb: ['kleur', 'kleur2'] };
 const CR_SLOT_T = { pt: 'Achtergrond', ban: 'Banner', sch: 'Achtergrond', bd: 'Rand', cb: 'Wolkje', ms: 'Kaart', sa: 'Je chat', sb: 'Icoon' };
 // pb153b: alle tekenvlakken van een categorie: die van het item zelf (CR_SLOTS) en één per onderdeel (veld '@onderdeel' in het ontwerp)
+// pb280f: een tweede kleur die uit staat: welke kleur er dan echt gebruikt wordt (die tonen we in het vakje)
+const CR_OFF2 = { achtergrond2: 'achtergrond', kleur2: 'kleur', banner2: 'banner', accent2: 'accent', patroonkleur: 'accent', effectkleur: 'accent', randkleur: 'accent', rand: 'accent', paneel: 'achtergrond' };
 const crSlots = (cat) => [...(CR_SLOTS[cat] || []), ...Object.keys(EL_ART[cat] || {}).map(id => ['@' + id, elSlot(cat, id)])];
 function crUnder(slot, v) {
   const es = ART_SLOT[slot]?.el;   // pb153b: onder een onderdeel ligt zijn eigen achtergrond (als je die koos)
   if (es) { const s = v.el?.[es] || {}; return s.bg ? (s.bg2 ? `linear-gradient(135deg, ${s.bg}, ${s.bg2})` : s.bg) : ''; }
-  if (slot === 'bd') { const me = S.me?.uid || 'x', pic = safeImg(PROF[me]?.avatar); return pic ? `center / cover no-repeat url("${pic}")` : gradFor(me); }
+  if (slot === 'bd') return gradFor(CR_DEMO);   // pb280f: het voorbeeld-avatar (zoals in de scène)
   const u = CR_UNDER[slot], a = u && v[u[0]];
   if (!a) return '';
   return v[u[1]] ? `linear-gradient(${typeof v.hoek === 'number' && slot !== 'ban' ? v.hoek : 135}deg, ${a}, ${v[u[1]]})` : a;
@@ -15211,8 +15241,13 @@ function crCtrls(E, on) {
     if (t === 'color') { const i = colorIn(E.v[k], (c, done) => { E.v[k] = c; on(); if (done) sugAll(); }, label, k); return crRow(label, i); }
     if (t === 'color2') {
       const cb = h('input', { type: 'checkbox', 'aria-label': label + ' aan' }); cb.checked = !!E.v[k];
-      const ci = colorIn(E.v[k] || crRand(), (c) => { E.v[k] = c; cb.checked = true; on(); }, label, k);
-      cb.addEventListener('change', () => { E.v[k] = cb.checked ? ci.dataset.v : ''; on(); });
+      // pb280f: staat hij uit, dan het vakje in de kleur die nu echt gebruikt wordt (geen willekeurige kleur); aanzetten kiest een kleur die erbij past
+      const base = () => fxHex(E.v[CR_OFF2[k]] || '', '') || fxHex(E.v.accent || E.v.kleur || E.v.achtergrond || '', '') || '#7c5cff';
+      const ci = colorIn(E.v[k] || base(), (c) => { E.v[k] = c; cb.checked = true; on(); }, label, k);
+      cb.addEventListener('change', () => {
+        if (cb.checked && ci.dataset.v === base()) ci.set(sugs(k)[0] || crRand());
+        E.v[k] = cb.checked ? ci.dataset.v : ''; if (!cb.checked) ci.set(base()); on();
+      });
       return crRow(label, h('span', { class: 'cr-opt' }, cb, ci));
     }
     if (t === 'range') {
@@ -15465,7 +15500,8 @@ function crEl(E, on, o = {}) {
     if (t === 'bool') return null;   // (dik en schuin staan als knopjes bij het lettertype)
     if (t === 'grad') return row(label, crGrad(v, (val) => { setAll(k, val); if (val === undefined) o.redraw?.(); }, { c1: first.bg, c2: first.bg2, palette: pal }));
     if (t === 'color') {
-      const dflt = k === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : k === 'kl' ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff');
+      // pb280f: bij "standaard" de kleur die het onderdeel nu echt heeft (gemeten in de weergave)
+      const dflt = CR.elLook?.(ids[0], k) || (k === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : k === 'kl' ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff'));
       const sw = crColor(v || dflt, (c) => { setAll(k, c); rs.disabled = false; auto.hidden = true; }, { label, palette: pal, sm: true });
       const auto = h('small', { class: 'cr-auto', text: 'standaard' }); auto.hidden = has;
       const rs = reset(k, has);
@@ -15697,7 +15733,6 @@ function crStickerSave(o, n) {
   try { localStorage.setItem(CR_STK_KEY, JSON.stringify(l.slice(0, 40))); toast('Bewaard bij Toevoegen > Mijn stickers.'); } catch { toast('Bewaren lukte niet (te weinig ruimte in je browser).'); }
 }
 function crStickerDel(i) { const l = crStickers(); l.splice(i, 1); try { localStorage.setItem(CR_STK_KEY, JSON.stringify(l)); } catch {} }
-const crAvatarImg = () => { const me = S.me?.uid; return (me && safeImg((PROF[me] || S.profile || {}).avatar)) || null; };
 // pb279: waarschuwingen: slecht leesbaar (met Maak leesbaar), buiten het vak, lijkt op iets uit de shop
 function crWarnCalc(E) {
   const out = [], v = E.v, pair = (a, b) => typeof a === 'string' && typeof b === 'string' && /^#[0-9a-f]{6}$/i.test(a) && /^#[0-9a-f]{6}$/i.test(b);
@@ -15824,7 +15859,8 @@ function crStudio(E0, paint) {
   const undoBtn = h('button', { class: 'icon-btn crs-undo', type: 'button', title: 'Ongedaan maken (Ctrl+Z)', 'aria-label': 'Ongedaan maken', html: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', onclick: () => undo() });
   const redoBtn = h('button', { class: 'icon-btn crs-redo', type: 'button', title: 'Opnieuw (Ctrl+Y)', 'aria-label': 'Opnieuw', html: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="m15 14 5-5-5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', onclick: () => redo() });
   // pb279: Preview opent een venster in de editor (op verschillende plekken, telefoon of computer)
-  const tryBtn = h('button', { class: 'ghost sm crs-try', type: 'button', text: 'Preview', title: 'Bekijk je ontwerp groot, op verschillende plekken in Infinitum', onclick: () => openPreview() });
+  const tryBtn = h('button', { class: 'ghost sm crs-try', type: 'button', title: 'Bekijk je ontwerp groot, op verschillende plekken in Infinitum', 'aria-label': 'Preview', onclick: () => openPreview() },
+    h('span', { class: 'crs-ph', html: I.eye }), h('span', { class: 'crs-lb', text: 'Preview' }));   // pb280f: op de telefoon alleen het oogje
   const helpBtn = h('button', { class: 'icon-btn crs-help', type: 'button', title: 'Hulp en sneltoetsen (?)', 'aria-label': 'Hulp en sneltoetsen', text: '?', onclick: () => openHelp() });
   // pb279: waarschuwingen (slecht leesbaar, buiten het vak): een knopje bovenaan met een menu en "Maak leesbaar"
   const warnBtn = h('button', { class: 'ghost sm crs-warnb', type: 'button', title: 'Dingen die je misschien wilt verbeteren' }); warnBtn.hidden = true;
@@ -15839,7 +15875,7 @@ function crStudio(E0, paint) {
     }, 600);
   }
   const top = h('div', { class: 'crs-top' },
-    h('button', { class: 'ghost sm', type: 'button', text: 'Sluiten', title: 'Je ontwerp blijft bewaard bij Concepten', onclick: () => finish() }),
+    h('button', { class: 'ghost sm crs-x', type: 'button', title: 'Je ontwerp blijft bewaard bij Concepten', 'aria-label': 'Sluiten', onclick: () => finish() }, h('span', { class: 'crs-ph', text: '✕' }), h('span', { class: 'crs-lb', text: 'Sluiten' })),
     catBtn, h('span', { class: 'crs-ur' }, undoBtn, redoBtn), stepsEl, h('div', { class: 'crs-nav' }, warnBtn, helpBtn, tryBtn, prevBtn, nextBtn), h('div', { class: 'crs-modes' }, slotsEl, modeHint));
   const pop = h('div', { class: 'crs-pop' }); pop.hidden = true;
   // Alles (Opmaken): het echte item groot; aanklikken kiest een onderdeel, slepen verplaatst, grepen maken groter en draaien, dubbelklikken = erop tekenen
@@ -15974,11 +16010,15 @@ function crStudio(E0, paint) {
     allSc.render(crData(E.cat, E.v)).then(() => { allZoom = allSc.scale(); });
   }
   const selIds = () => { const l = (E.sel || []).filter(id => EL_DEF[E.cat].some(d => d[0] === id)); return l.length ? l : E.elSel ? [E.elSel] : []; };
-  function allHit(t) {
+  // pb280f: bij tekst telt alleen de tekst zelf (niet de lege ruimte ernaast); x, y = het punt op het scherm
+  const isTxt = (id) => elKind(id) === 'txt';
+  function txtRect(n) { const rg = n.ownerDocument.createRange(); rg.selectNodeContents(n); const q = rg.getBoundingClientRect(); return q.width || q.height ? rg : null; }
+  function allHit(t, x, y) {
     if (!t || !allSc) return null;
     let best = null;
     for (const [id, n] of allSc.targets()) {
       if (!n.contains(t) || EL_SUBOF[E.cat]?.[id]) continue;   // pb181c: streepjes horen bij de equalizer (één blokje)
+      if (x !== undefined && isTxt(id)) { const rg = txtRect(n), q = rg && allSc.rect(rg), m = 6; if (q && (x < q.left - m || x > q.left + q.width + m || y < q.top - m || y > q.top + q.height + m)) continue; }
       const r = n.getBoundingClientRect(), a = r.width * r.height;
       if (!best || a <= best[2]) best = [id, n, a];   // pb166: even groot (kopjes / Kopje Badges): het onderdeel dat later in de lijst staat, het preciezere
     }
@@ -15989,7 +16029,7 @@ function crStudio(E0, paint) {
     let r = null;
     for (const [i, n] of allSc.targets()) {
       if (i !== id) continue;
-      const q = allSc.rect(n); if (!q.width && !q.height) continue;
+      const tr = isTxt(id) && txtRect(n), q = allSc.rect(tr || n); if (!q.width && !q.height) continue;
       r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
     }
     return r && { ...r, width: r.right - r.left, height: r.bottom - r.top, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 };
@@ -16005,19 +16045,24 @@ function crStudio(E0, paint) {
     const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
     const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], scl = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [];
     const rot = cs.rotate && cs.rotate !== 'none' ? num(cs.rotate.split(' ').pop(), 0) : 0;
-    const og = cs.transformOrigin.split(' ').map(v => num(v, 0));
+    let og = cs.transformOrigin.split(' ').map(v => num(v, 0));
     const keep = ns.map(n => ['translate', 'scale', 'rotate', 'transition'].map(k => [k, n.style.getPropertyValue(k), n.style.getPropertyPriority(k)]));
     for (const n of ns) for (const k of ['transition', 'translate', 'scale', 'rotate']) n.style.setProperty(k, 'none', 'important');
     let r = null, first = null;
+    const txt = isTxt(id);
     for (const n of ns) {
-      const q = rectOf(n); if (!q.width && !q.height) continue;
-      if (!first) first = q;
+      const tr = txt && txtRect(n), q = rectOf(tr || n); if (!q.width && !q.height) continue;   // pb280f: bij tekst het kader om de tekst zelf
+      if (!first) first = tr ? rectOf(n) : q;   // (het draaipunt hoort bij het element)
       r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
     }
     ns.forEach((n, i) => { for (const [k, v, pr] of keep[i]) if (k !== 'transition') { if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); } });
     void ns[0].offsetWidth;   // eerst de oude stand terug, dan pas de overgang (anders animeert hij van 'none' terug)
     ns.forEach((n, i) => { const [k, v, pr] = keep[i][3]; if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); });
     if (!r) return null;
+    if (txt) {   // pb280f: tekst draait en schaalt om --txo (de kant waar de tekst begint); zonder schaal of draaiing maakt het draaipunt niet uit
+      const v = (cs.getPropertyValue('--txo').trim() || '0 50%').split(/\s+/), pc = (x) => /%$/.test(x) ? num(x, 0) / 100 : num(x, 0) / 100;
+      og = [pc(v[0]) * first.width / sc, pc(v[1] ?? '50%') * first.height / sc];
+    }
     const w = r.right - r.left, hh = r.bottom - r.top;
     const b = { left: r.left, top: r.top, width: w, height: hh, tx: num(tr[0], 0) * sc, ty: num(tr[1], 0) * sc, sx: num(scl[0], 1), sy: num(scl[1] ?? scl[0], 1), rot,
       ox: first.left - r.left + og[0] * sc, oy: first.top - r.top + og[1] * sc };
@@ -16035,19 +16080,29 @@ function crStudio(E0, paint) {
     const a = pr(0), b = pr(1000);
     return [a.left, a.top, ((b.left - a.left) / 1000) || 1];
   }
+  // pb280f: groter/kleiner aan een hoek: het punt aan de overkant (in punten van de scène, vanaf het draaipunt, zonder schaal) blijft staan
+  function scaleAct(id, c, e) {
+    const b = idBox(id); if (!b || !c) return null;
+    // tekst: horizontaal blijft de kant waar de tekst begint staan (daar ligt het draaipunt, --txo), dan klopt het ook bij een langere of kortere naam
+    const k = allSc.ss() || 1, fx = isTxt(id) ? b.ox / (b.width || 1) : c[1] === 'w' ? 1 : 0, fy = c[0] === 'n' ? 1 : 0, [ax, ay] = b.pt(fx, fy);
+    // u = het ankerpunt t.o.v. het draaipunt, in de eigen richting van het onderdeel en zonder schaal (scène-punten)
+    const u = [(fx * b.width - b.ox) / k, (fy * b.height - b.oy) / k];
+    const st = E.v.el?.[id] || {};
+    return { t: 'scale', id, cx: ax, cy: ay, d0: Math.hypot(e.clientX - ax, e.clientY - ay) || 1, gr0: st.gr ?? 100, u, rot: b.rot || 0, x0: st.x || 0, y0: st.y || 0 };
+  }
   // welke greep (s = groter/kleiner, r = draaien) ligt onder dit punt op het scherm, of ''
   function hdlAt(x, y) {
     if (!hdlPts.length || !allSc) return '';
     const fr = allSc.fr(), sc = allSc.ss() || 1, px = (x - fr.left) / sc, py = (y - fr.top) / sc;
     let best = '', bd = Infinity;
-    for (const p of hdlPts) { const d = Math.hypot(px - p.x, py - p.y); if (d <= p.rad && d < bd) { bd = d; best = p.h; } }
+    for (const p of hdlPts) { const d = Math.hypot(px - p.x, py - p.y); if (d <= p.rad && d < bd) { bd = d; best = p.h; hdlLast = p.c; } }
     return best;
   }
   const canK = (id, k) => EL_KIND[elKind(id)]?.includes(k);
   // kaders om de gekozen onderdelen (met grepen als je er één kiest) en om waar de muis is
   /* pb280b: de kaders en grepen worden in de scène zelf getekend (een laagje bovenop), in dezelfde punten als het onderdeel. Zo zitten ze er altijd precies
      omheen, hoe de browser de scène ook schaalt of verschuift. De grepen pak je met de muis via hdlPts (ook in punten van de scène). */
-  let hdlPts = [], markHov = '', markRaf = 0;
+  let hdlPts = [], markHov = '', markRaf = 0, hdlLast = '';
   // pb280c: bewegen er onderdelen (animatie zoals Puls, Zweven of Wiebelen, op het onderdeel of op de kaart eromheen), dan elke frame opnieuw meten,
   // zodat het kader meebeweegt in plaats van op de plek te blijven waar het onderdeel was toen je het aanklikte
   const MOVE_AN = /^ty-(an-(puls|zweven|draaien|wiebelen|stuiteren)|ta-(golf|glitch)|hv-schud)$/;
@@ -16084,7 +16139,7 @@ function crStudio(E0, paint) {
     if (hover && !ids.includes(hover)) { const r = idBox(hover, true); if (r) box(r, 'hov'); }
     if (ids.length === 1 && !act && !E.lock?.[ids[0]] && !E.v.el?.[ids[0]]?.uit) {   // grepen: hoeken = groter/kleiner, bolletje bovenaan = draaien
       const id = ids[0], r = idBox(id, true), coarse = matchMedia('(pointer: coarse)').matches, sz = (coarse ? 22 : 12) * k;
-      const hd = (cls, x, y, rot) => { hdlPts.push({ h: cls[0], x, y, rad: sz * .9 + 4 * k }); mk('crs-hdl ' + cls, `position:absolute;visibility:visible;left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-width:${2 * k}px` + (rot ? `;rotate:${rot}deg` : '')); };
+      const hd = (cls, x, y, rot) => { hdlPts.push({ h: cls[0], c: cls.split(' ')[1] || '', x, y, rad: sz * .9 + 4 * k }); mk('crs-hdl ' + cls, `position:absolute;visibility:visible;left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-width:${2 * k}px` + (rot ? `;rotate:${rot}deg` : '')); };
       if (r && canK(id, 'gr')) for (const [c, fx, fy] of [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]]) { const [x, y] = r.pt(fx, fy); hd('s ' + c, x, y); }
       if (r && canK(id, 'dr')) {   // het bolletje staat boven het midden van de bovenkant, in de richting waarin het onderdeel gedraaid is
         const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180, d = 26 * k;
@@ -16095,6 +16150,18 @@ function crStudio(E0, paint) {
     if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
   }
   const elKind = (id) => (EL_DEF[E.cat].find(d => d[0] === id) || [])[2];
+  // pb280f: welke kleur heeft onderdeel id nu echt (voor het vakje bij "standaard"); k = bg (achtergrond), rk (rand) of een tekstkleur
+  CR.elLook = (id, k) => {
+    const n = allSc?.targets().find(([i]) => i === id)?.[1]; if (!n) return '';
+    const win = n.ownerDocument.defaultView, rgb = (c) => { const m = /rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+)(%?))?/.exec(c || ''); if (!m) return ''; const a = m[4] === undefined ? 1 : +m[4] / (m[5] ? 100 : 1); return a < .05 ? '' : '#' + [m[1], m[2], m[3]].map(x => Math.round(+x).toString(16).padStart(2, '0')).join(''); };
+    if (k === 'bg') {
+      const of = (cs) => rgb(cs.backgroundColor) || rgb((/rgba?\([^)]*\)/.exec(cs.backgroundImage) || [''])[0]);
+      for (let x = n; x && x.nodeType === 1; x = x.parentElement) { const c = of(win.getComputedStyle(x)) || (x === n ? of(win.getComputedStyle(x, '::before')) || of(win.getComputedStyle(x, '::after')) : ''); if (c) return c; }
+      return '';
+    }
+    const cs = win.getComputedStyle(n);
+    return k === 'rk' ? rgb(cs.borderTopColor) || rgb(cs.color) : rgb(cs.color);
+  };
   function allPick(id, add) {
     let l = selIds();
     if (add) l = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
@@ -16124,11 +16191,11 @@ function crStudio(E0, paint) {
     if (hdl) {
       const id = selIds()[0], r = idRect(id); if (!r) return;
       e.preventDefault(); allStage.setPointerCapture(e.pointerId);
-      act = hdl === 's' ? { t: 'scale', id, cx: r.cx, cy: r.cy, d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, gr0: E.v.el?.[id]?.gr ?? 100 }
+      act = hdl === 's' ? scaleAct(id, hdlLast, e) || { t: 'scale', id, cx: r.cx, cy: r.cy, d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, gr0: E.v.el?.[id]?.gr ?? 100 }
         : { t: 'rot', id, cx: r.cx, cy: r.cy, a0: Math.atan2(e.clientY - r.cy, e.clientX - r.cx), dr0: E.v.el?.[id]?.dr ?? 0 };
       return;
     }
-    const x = allHit(allSc?.at(e.clientX, e.clientY));
+    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY);
     const touch = e.pointerType === 'touch';
     if (!x) {
       if (touch) return;   // (op een telefoon: gewoon schuiven)
@@ -16153,7 +16220,7 @@ function crStudio(E0, paint) {
   });
   allStage.addEventListener('pointermove', (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY)); allMark(x?.[0]); return; }
+    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); allMark(x?.[0]); return; }
     if (act.t === 'pinch') {
       if (pts.size < 2) return;
       const [a, b] = [...pts.values()], d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
@@ -16169,7 +16236,15 @@ function crStudio(E0, paint) {
       for (const id of act.ids) { const [x0, y0] = act.start[id]; allSet(id, 'x', clampXY(x0 + dx / allSc.ss()) || undefined); allSet(id, 'y', clampXY(y0 + dy / allSc.ss()) || undefined); }
       allSoon(); return;
     }
-    if (act.t === 'scale') { const d = Math.hypot(e.clientX - act.cx, e.clientY - act.cy); allSet(act.id, 'gr', Math.max(40, Math.min(250, Math.round(act.gr0 * d / act.d0 / 5) * 5))); allSoon(); return; }
+    if (act.t === 'scale') {
+      const d = Math.hypot(e.clientX - act.cx, e.clientY - act.cy), g = Math.max(40, Math.min(250, Math.round(act.gr0 * d / act.d0 / 5) * 5));
+      allSet(act.id, 'gr', g);
+      if (act.u) {   // pb280f: de hoek aan de overkant blijft staan (bij tekst: de kant waar de tekst begint, zodat het ook klopt bij een langere of kortere naam)
+        const f = act.gr0 / 100 - g / 100, a = act.rot * Math.PI / 180, wx = (act.u[0] * Math.cos(a) - act.u[1] * Math.sin(a)) * f, wy = (act.u[0] * Math.sin(a) + act.u[1] * Math.cos(a)) * f;
+        allSet(act.id, 'x', clampXY(act.x0 + wx) || undefined); allSet(act.id, 'y', clampXY(act.y0 + wy) || undefined);
+      }
+      allSoon(); return;
+    }
     if (act.t === 'rot') {
       let r = act.dr0 + (Math.atan2(e.clientY - act.cy, e.clientX - act.cx) - act.a0) * 180 / Math.PI;
       r = ((r + 540) % 360) - 180; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - Math.round(r / 45) * 45) < 4) r = Math.round(r / 45) * 45;
@@ -16197,14 +16272,14 @@ function crStudio(E0, paint) {
   allStage.addEventListener('pointerup', allUp); allStage.addEventListener('pointercancel', allUp);
   allStage.addEventListener('wheel', (e) => {   // Ctrl + scrollen op een onderdeel = groter of kleiner (gewoon scrollen schuift de pagina)
     if (!e.ctrlKey && !e.metaKey) return;
-    const x = allHit(allSc?.at(e.clientX, e.clientY)); if (!x || !canK(x[0], 'gr') || E.lock?.[x[0]]) return;
+    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); if (!x || !canK(x[0], 'gr') || E.lock?.[x[0]]) return;
     e.preventDefault();
     if (!selIds().includes(x[0])) allPick(x[0]);
     const g = E.v.el?.[x[0]]?.gr ?? 100;
     allSet(x[0], 'gr', Math.max(40, Math.min(250, g + (e.deltaY < 0 ? 5 : -5)))); allSoon();
   }, { passive: false });
   allStage.addEventListener('contextmenu', (e) => {
-    const x = allHit(allSc?.at(e.clientX, e.clientY)); if (!x) return;
+    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); if (!x) return;
     e.preventDefault();
     if (!selIds().includes(x[0])) allPick(x[0]);
     allMenu(e.clientX, e.clientY, x[0]);
@@ -16467,6 +16542,7 @@ function crStudio(E0, paint) {
       ...main.slice(0, 1).map(([k, slot]) => chip(k, CR_SLOT_T[slot] || ART_SLOT[slot].t, 'Tekenen: ' + ART_SLOT[slot].t, SLOT_IC)), ...[elBtn].filter(Boolean));
     modeHint.textContent = !E ? '' : cur === '*' ? 'Klik een onderdeel aan om het op te maken. Sleep om te verplaatsen, trek aan de hoekjes, rechtsklik voor meer. Shift + klik kiest er meer tegelijk.'
       : cur[0] === '@' || slots().find(x => x[0] === cur)?.[1] === 'ban' ? 'Je tekent op ' + (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase() + '; wat buiten het vak komt, steekt straks uit. De rest van het ontwerp zie je eromheen.'
+      : slots().find(x => x[0] === cur)?.[1] === 'sch' ? 'Let op: de zijbalk, de chat en de bovenbalk liggen over de achtergrond heen. Wat je daar tekent, zie je straks alleen tussen en om die panelen (zie het vage ontwerp eroverheen).'   // pb280f
       : 'Je tekent op ' + (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase() + '. Kies links gereedschap; rechts vind je kleuren, toevoegen en lagen.';
     prevBtn.hidden = step === 1; nextBtn.hidden = step === 2 || !E; tryBtn.hidden = !E;
     undoBtn.parentElement.hidden = step !== 1 || !E;
@@ -16628,6 +16704,20 @@ function crStudio(E0, paint) {
         S2 = { ...S2, w: project.w, h: project.h, box: { x: Math.round(p * kx), y: Math.round(p * ky), w: Math.round(cw * kx), h: Math.round(ch * ky) } };
       }
       elBoxes[k] = S2;
+    } else if (slot === 'bd') {
+      // pb280f: het randvlak is groter dan de avatar (768, de avatar 512 in het midden), zodat je óm de avatar kunt tekenen; een oude rand houdt haar maat
+      const d = project ? [project.w, project.h] : c0?.u ? await artDims(c0.u, c0.f) : null;
+      if (me !== E || cur !== k || ended) return;
+      if (!d || d[0] >= BD_WIDE) { const W0 = d ? d[0] : 768, a = Math.round(W0 / 1.5); S2 = { ...S2, w: W0, h: W0, box: { x: Math.round((W0 - a) / 2), y: Math.round((W0 - a) / 2), w: a, h: a } }; }
+      else S2 = { ...S2, w: d[0], h: d[1] };
+      elBoxes[k] = S2;
+    } else if (S2.host !== undefined && !project) {
+      // pb280f: het tekenvlak krijgt de vorm van het echte onderdeel; een oude tekening houdt haar eigen maat
+      const d = c0?.u ? await artDims(c0.u, c0.f) : null, m = d ? null : await crMeasure(E.cat, crData(E.cat, E.v), S2.host);
+      if (me !== E || cur !== k || ended) return;
+      if (d) S2 = { ...S2, w: d[0], h: d[1] };
+      else if (m) S2 = { ...S2, h: Math.max(48, Math.min(S2.w * 2, Math.round(S2.w * m[1] / m[0]))) };
+      elBoxes[k] = S2;
     }
     if (!project && c0?.u) {
       try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, px: S2.px }); }
@@ -16640,7 +16730,7 @@ function crStudio(E0, paint) {
       onPlace: () => { lives[k]?.place(); ctx[k]?.place(); }, onTool: (t) => lives[k]?.tool(t),
       kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',
       guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
-      avatar: slot === 'bd' ? crAvatarImg() : null,   // pb279: je echte avatar onder de rand
+      avatar: null,   // pb280f: onder de rand het voorbeeld-avatar (under), niet je eigen foto
       onEscape: () => { if (popOpen) closePop(); },
       onAutosave: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); },
       // pb279: alles in één geschiedenis: elke stap in de tekening meldt zich hier; Ctrl+Z en de knoppen gaan via de editor
@@ -16653,6 +16743,7 @@ function crStudio(E0, paint) {
       palette: () => crPalOf(me.v),
       bg: () => { if (S2.el) { const s = me.v.el?.[S2.el]; return s?.bg ? [s.bg, s.bg2].filter(Boolean) : []; } const u = CR_UNDER[slot]; return u ? [me.v[u[0]], me.v[u[1]]].filter(Boolean) : []; } });
     E.proj[k] = stus[k].P;
+    if (slot === 'sch' && !E.schNote) { E.schNote = true; toast('Let op: de panelen van de app liggen over deze achtergrond. Je tekening zie je straks alleen tussen en om de panelen.'); }   // pb280f
     mountPanel(k);
     liveMount(k);   // pb155
     ctxMount(k);   // pb279: de rest van het ontwerp om het tekenvlak heen

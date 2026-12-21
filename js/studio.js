@@ -1012,6 +1012,11 @@ export function createStudio(D) {
         if (strokeOn) commitStroke();
         drawSel(); return;
       }
+      // pb280f: kort klikken met vormen en stickers zet er een in een standaardmaat neer; met lijn, rechthoek of ovaal gebeurt dan niets (en geen lege stap in Ongedaan)
+      if (['line', 'rect', 'oval', 'stamp'].includes(d.kind) && Math.hypot(d.x - d.x0, d.y - d.y0) < 3 / st.zoom + 1) {
+        if (d.kind === 'stamp') { const r = Math.round(Math.min(W, H) * .1); shape('stamp', d.x0 - r, d.y0 - r, d.x0 + r, d.y0 + r, false); paint(); }
+        else { strokeOn = false; sx.clearRect(0, 0, W, H); paint(); return; }
+      }
       if (strokeOn) commitStroke();
     }
     // het rondje (of blokje) van de kwast onder de muis
@@ -1318,7 +1323,9 @@ export function createStudio(D) {
     function useTemplate(t) {
       const one = (name, draw, anim) => addLayer(name, (l) => {
         const c = cell(st.fi, l.id), x = c.getContext('2d');
-        draw(x, W, H, st.c1, st.c2);
+        // pb280f: een rand met ruimte eromheen (o.box = de avatar): het sjabloon net om de avatar heen, niet tegen de rand van het vlak
+        if (o.kind === 'border' && o.box) { const b = o.box, m = Math.round(b.w * .12); x.save(); x.translate(b.x - m, b.y - m); draw(x, b.w + 2 * m, b.h + 2 * m, st.c1, st.c2); x.restore(); }
+        else draw(x, W, H, st.c1, st.c2);
         if (G() > 1) { sx.clearRect(0, 0, W, H); sx.drawImage(c, 0, 0); pixelate(G()); x.clearRect(0, 0, W, H); x.drawImage(stroke, 0, 0); sx.clearRect(0, 0, W, H); }
         if (anim) { l.anim = anim; l.as = 3; }
       });
@@ -1399,7 +1406,7 @@ export function createStudio(D) {
     const gridEl = h('div', { class: 'stu-grid', 'aria-hidden': 'true' });
     const under = h('div', { class: 'stu-under' + (o.guide === 'avatar' ? ' round' : ''), style: o.under ? 'background:' + o.under : '' });
     const stage = h('div', { class: 'stu-stage' + (o.box ? ' boxed' : '') }, under, view, gridEl, selCv,
-      o.guide === 'avatar' ? h('div', { class: 'stu-guide' + (o.avatar ? ' pic' : ''), 'aria-hidden': 'true', style: o.avatar ? `background-image:url("${String(o.avatar).replace(/"/g, '%22')}")` : null }, h('span', { text: 'je avatar' })) : null);
+      o.guide === 'avatar' ? h('div', { class: 'stu-avg' + (o.avatar ? ' pic' : ''), 'aria-hidden': 'true', style: o.avatar ? `background-image:url("${String(o.avatar).replace(/"/g, '%22')}")` : null }, h('span', { text: 'je avatar' })) : null);
     // pb155: tekenvlak van een onderdeel: het onderdeel zelf is een vak in het midden (box), met ruimte eromheen om buiten het onderdeel te tekenen
     if (o.box) {
       const b = o.box;
@@ -1458,7 +1465,7 @@ export function createStudio(D) {
         kids.push(h('div', { class: 'stu-shapes', role: 'group', 'aria-label': 'Vorm' }, ...SHAPES.map(([id, name, d]) => h('button', { class: 'stu-shape' + (st.shape === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(st.shape === id),
           html: id === 'emoji' ? '<span>😀</span>' : `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, onclick: () => { st.shape = id; drawOpts(); } }))));
         if (st.shape === 'emoji') { const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': 'Emoji', value: st.emoji }); e.addEventListener('input', () => { st.emoji = e.value.trim() || '⭐'; }); kids.push(h('label', { class: 'stu-o' }, h('span', { text: 'Emoji' }), e)); }
-        kids.push(h('small', { class: 'stu-hint', text: 'Sleep om de vorm te plaatsen.' }));
+        kids.push(h('small', { class: 'stu-hint', text: 'Klik of sleep om de vorm te plaatsen.' }));
       }
       if (t === 'fill') kids.push(range('Tolerantie', 0, 100, 1, st.tol, v => { st.tol = v; }, v => v + '%'));
       if (t === 'text') { kids.push(select('Lettertype', FONTS.map(([n, f]) => [f, n]), st.font, v => withFont(v, () => { st.font = v; textBox?.live(); }))); kids.push(toggle('Vet', st.bold, v => { st.bold = v; textBox?.live(); })); }
