@@ -1,6 +1,22 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.2.0', title: 'Infinitum 3.2.0', items: [
+    { tag: 'nieuw', t: 'Het muziekprofiel is er voor iedereen! Klik op iemands muziek of op het muzieknootje bovenin en zie wat er via Infinitum geluisterd is: luistertijd, top artiesten, top nummers, genres, recent geluisterd en meer. Kies zelf de periode: 7 dagen, 4 weken, 12 maanden of altijd.' },
+    { tag: 'nieuw', t: 'Muziek van iedereen: via het muzieknootje bovenin open je een pagina met jou en je vrienden. Zie wie er nu luistert, de ranglijst van deze week, welke artiesten en nummers populair zijn bij jullie, en open met één klik ieders muziekprofiel.' },
+    { tag: 'nieuw', t: 'Maandoverzicht als filmpje, zoals Wrapped en Replay: dia\'s met animaties langs je luistertijd, genres, top artiesten en top nummers, met de fragmenten van je nummers eronder. Aan het eind staat je hele maand op één kaart. Kijk het zo vaak je wilt opnieuw en deel het in een chat; je vriend speelt het daar af.' },
+    { tag: 'nieuw', t: 'Klik op een artiest voor een eigen pagina met een grote foto, de genres, hoe vaak en hoe lang er geluisterd is, een grafiek per week, de meest gedraaide nummers, wat populair is op Deezer en artiesten die erop lijken.' },
+    { tag: 'nieuw', t: 'Ook nummers en genres hebben een eigen pagina: hoe vaak een nummer per week en per weekdag gedraaid is, en welke vrienden het ook luisteren.' },
+    { tag: 'nieuw', t: 'Smaakmatch en Vergelijken: zie hoeveel jouw smaak op die van een vriend lijkt, en zet jullie luistertijd, artiesten, genres en tijden van de dag naast elkaar.' },
+    { tag: 'nieuw', t: 'Records: je langste reeks dagen met muziek, je beste dag en beste maand, nieuw ontdekte artiesten en de artiest waar je het trouwst naar luistert.' },
+    { tag: 'nieuw', t: 'De luisterklok laat zien op welke uren en dagen er het meest geluisterd wordt: ben je een ochtend- of een avondmens?' },
+    { tag: 'nieuw', t: 'Luister een fragment van 30 seconden van elk nummer in je lijsten, en lees de songtekst live mee terwijl iemand luistert, ook op volledig scherm of in een zwevend venster.' },
+    { tag: 'nieuw', t: 'Koppel je muziek met één knop Koppelen (Spotify, Apple Music en meer), en zie ook wat iemand draait in Serato of rekordbox.' },
+    { tag: 'nieuw', t: 'Deel afspeellijsten in een DM als kaartje, en bewaar albums in je bibliotheek.' },
+    { tag: 'nieuw', t: 'Kies in Instellingen → Privacy wie jouw muziekprofiel mag zien.' },
+    { tag: 'verbeterd', t: 'Het nummer op iemands profiel en in het muziekprofiel werkt zich vanzelf bij als die persoon een ander nummer opzet; je hoeft niets te sluiten.' },
+    { tag: 'verbeterd', t: 'Zoeken in je artiesten en nummers, en artiestfoto\'s laden sneller.' },
+  ] },
   { v: 'v3.1.1', title: 'Infinitum 3.1.1', items: [
     { tag: 'nieuw', t: 'Kaart: je locatie kan nu op de achtergrond bijgewerkt worden met de gratis app OwnTracks, ook als Infinitum dicht is. Je koppelt hem bij Kaart → Locatie → Achtergrond; de stappen leggen ook uit wat je op een iPhone moet aanzetten.' },
     { tag: 'nieuw', t: 'Bij Achtergrond zie je met "Werkt het?" meteen of OwnTracks echt doorkomt: groen met de tijd en het apparaat, en anders wat er mis is en wat je moet doen.' },

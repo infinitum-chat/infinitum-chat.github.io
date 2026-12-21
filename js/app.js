@@ -34,7 +34,7 @@ import { buildCamSettings } from './camera.js?v=2.4.1';   // v2.3.2: camera-inst
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.4';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.17';
 
-const APP_VERSION = 'v3.1.1';
+const APP_VERSION = 'v3.2.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
@@ -6271,8 +6271,8 @@ const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_B
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
 /* pb205: privacy per onderdeel. aud[key] = { m: 'friends' | 'only' | 'except', u: [uid] }; geen regel = iedereen; schakelaar uit = niemand */
 const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast', 'musicStats'];   // pb222: musicStats = je muziekprofiel (statistieken)
-// pb222: het muziekprofiel staat eerst alleen op de testsite (/test/)
-const MP_ON = () => /\/test(\/|$)/.test(location.pathname) || window.__mpOn === true;
+// pb222: het muziekprofiel stond eerst alleen op de testsite (/test/). v3.2.0: voor iedereen aan
+const MP_ON = () => true;
 const AUD_MODES = ['friends', 'only', 'except'];
 function cleanAud(a) {
   const o = {};
