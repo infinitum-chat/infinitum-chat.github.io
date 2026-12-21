@@ -6672,7 +6672,14 @@ html[data-perf="1"] .gva-box, html[data-perf="1"] .gva-conf { display: none; }
 /* ---------- muziekprofiel v1.1.0: grote zijbalk (zoals Instellingen), elk onderdeel een eigen pagina ---------- */
 dialog.mprof .mp.mp2 { max-width: 1480px; }
 .mp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; }
-.mp-pside { min-height: 0; overflow-y: auto; padding: 10px; border-radius: var(--r, 18px); }
+.mp-pside { min-height: 0; overflow-y: auto; padding: 10px; border-radius: var(--r, 18px); background: rgba(255, 255, 255, .035); border: 1px solid var(--line); }   /* geen wazig glas: dat kostte veel rekenwerk */
+/* v1.1.1: muziekprofiel open = de app erachter niet tekenen en de bewegende achtergrond uit (het profiel bedekt alles) */
+html.mp-open .app, html.mp-open #auth { content-visibility: hidden; }
+html.mp-open body::before, html.mp-open body::after { display: none; }
+.mp-aav { position: relative; overflow: hidden; }
+.mp-aav img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity .25s; }
+.mp-aav.pic img { opacity: 1; } .mp-aav.pic { color: transparent; text-shadow: none; }
+.mp-ov-card, .mp-gcard, .mp-pod, .mp-tcard, .mp-rday { content-visibility: auto; contain-intrinsic-size: auto 220px; }   /* buiten beeld: niet tekenen */
 .mp-pnav { display: flex; flex-direction: column; }
 .mp-pn { color: var(--text); font: inherit; cursor: pointer; }
 .mp-pn .item-text small { font-size: 12.5px; }

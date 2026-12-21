@@ -967,7 +967,55 @@ export function createMusicProfile(X) {
   }
   const ring = (pct, label) => h('div', { class: 'mp-ring', style: '--p:' + Math.max(0, Math.min(100, pct)) }, h('div', { class: 'mp-ring-c' }, h('b', { text: pct + '%' }), label ? h('small', { text: label }) : null));
   const initial = (n) => (String(n || '').trim().match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase();
-  const artAv = (name, cls) => h('span', { class: 'mp-aav ' + (cls || ''), style: '--gh:' + hueOf(String(name || ''), 1), 'aria-hidden': 'true', text: initial(name) });
+  /* v1.1.1 (pb276): foto's van artiesten (Deezer, via de server: /api/music-phone artist_pics). Pas opzoeken als het rondje (bijna) in beeld komt;
+     per keer hooguit 10 namen en 1 keer per seconde. Onthouden op dit apparaat (niet gevonden: 3 dagen). Geen foto: de beginletter blijft staan. */
+  const ARTIST_RE = /^https:\/\/(?:e-)?cdns?-images\.dzcdn\.net\/images\/artist\/[0-9a-f]{32}\/[0-9]{2,4}x[0-9]{2,4}-[^\s"'()<>\\]{1,80}$/;
+  const AP_KEY = 'infinitum-artpics', AP_MISS = 3 * 864e5, AP_HIT = 30 * 864e5;
+  const apKey = (n) => String(n || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const AP = { mem: new Map(), q: [], busy: false, t: 0, off: 0, store: null };
+  const apStore = () => { if (AP.store) return AP.store; try { AP.store = JSON.parse(localStorage.getItem(AP_KEY) || '{}') || {}; } catch { AP.store = {}; } return AP.store; };
+  const apSave = () => { try { const s = apStore(), ks = Object.keys(s); if (ks.length > 800) ks.sort((a, b) => s[a].at - s[b].at).slice(0, ks.length - 800).forEach((k) => delete s[k]); localStorage.setItem(AP_KEY, JSON.stringify(s)); } catch {} };
+  function artistPic(name) {
+    const k = apKey(name); if (!k) return Promise.resolve('');
+    if (AP.mem.has(k)) return AP.mem.get(k);
+    const c = apStore()[k];
+    if (c && (c.u ? ARTIST_RE.test(c.u) && Date.now() - c.at < AP_HIT : Date.now() - c.at < AP_MISS)) { const p = Promise.resolve(c.u || ''); AP.mem.set(k, p); return p; }
+    if (!pbCall || Date.now() - AP.off < 600000) return Promise.resolve('');   // server zonder pb276 (of net een fout): even niet
+    const p = new Promise((ok) => { AP.q.push({ k, name: String(name).slice(0, 120), ok }); apKick(); });
+    AP.mem.set(k, p);
+    return p;
+  }
+  function apKick() { if (!AP.busy && !AP.t && AP.q.length) AP.t = setTimeout(apRun, 150); }
+  function apRun() {
+    AP.t = 0;
+    if (AP.busy || !AP.q.length) return;
+    const jobs = AP.q.splice(0, 10); AP.busy = true;
+    let wait = 1100;
+    pbCall('/api/music-phone', { action: 'artist_pics', names: jobs.map((j) => j.name) }).then((r) => {
+      if (r && r.busy) { AP.q.unshift(...jobs); return; }
+      const pics = r && Array.isArray(r.pics) ? r.pics : [];
+      jobs.forEach((j, i) => {
+        const u = pics[i];
+        if (u === null || u === undefined) { AP.mem.delete(j.k); j.ok(''); return; }   // fout bij Deezer: een volgende keer opnieuw
+        const ok = typeof u === 'string' && ARTIST_RE.test(u) ? u : '';
+        apStore()[j.k] = { u: ok, at: Date.now() }; j.ok(ok);
+      });
+      apSave();
+    }).catch(() => { AP.off = Date.now(); jobs.forEach((j) => { AP.mem.delete(j.k); j.ok(''); }); AP.q.splice(0).forEach((j) => { AP.mem.delete(j.k); j.ok(''); }); wait = 0; })
+      .finally(() => { AP.busy = false; if (AP.q.length) AP.t = setTimeout(apRun, wait); });
+  }
+  function artAv(name, cls) {
+    const el = h('span', { class: 'mp-aav ' + (cls || ''), style: '--gh:' + hueOf(String(name || ''), 1), 'aria-hidden': 'true', text: initial(name) });
+    const look = () => artistPic(name).then((u) => {
+      if (!u || !el.isConnected) return;
+      const img = h('img', { src: /big/.test(cls || '') ? u.replace(/\/250x250-/, '/500x500-') : u, alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+      img.addEventListener('load', () => el.classList.add('pic'), { once: true });
+      img.addEventListener('error', () => img.remove(), { once: true });
+      el.append(img);
+    });
+    if (ART_SEEN) { el.mpLook = look; setTimeout(() => { if (el.isConnected && el.mpLook) ART_SEEN.observe(el); }, 0); } else look();
+    return el;
+  }
   const moreBtn = (id, n, shown) => (n > shown || MP.more[id] ? h('button', { class: 'ghost sm mp-morebtn', type: 'button', text: MP.more[id] ? 'Minder tonen' : 'Alles tonen (' + n + ')', onclick: () => { MP.more[id] = !MP.more[id]; paint(); } }) : null);
   const daysIn = (d) => { if (d.period === '7d') return 7; if (d.period === '4w') return 28; if (d.period === '12m') return 365; if (!d.since) return 0; const s = new Date(Math.floor(d.since / 10000), Math.floor(d.since / 100) % 100 - 1, d.since % 100); return Math.max(1, Math.round((Date.now() - s) / 864e5)); };
   function sinceNote(d) {
@@ -1204,6 +1252,17 @@ export function createMusicProfile(X) {
       if (k !== MP.key) { MP.key = k; paint(); }   // ander nummer: zijbalk, overzicht, DJ en YouTube bijwerken
     }, 2000);
   }
+  /* v1.1.1: zolang het muziekprofiel open is (het vult het hele scherm), slaat de browser de app erachter over: niet tekenen
+     (content-visibility), geen achtergrond, en herhalende animaties buiten het profiel staan stil. Dicht = alles loopt weer. */
+  const HELD = new Set();
+  function bgPause(on) {
+    const html = document.documentElement;
+    if (on === html.classList.contains('mp-open')) return;
+    html.classList.toggle('mp-open', on);
+    if (on) { try { document.getAnimations().forEach((a) => { const t = a.effect && a.effect.target; if (a.playState === 'running' && t && !dlg.contains(t) && a.effect.getTiming().iterations === Infinity) { a.pause(); HELD.add(a); } }); } catch {} }
+    else { for (const a of HELD) { try { if (a.playState === 'paused') a.play(); } catch {} } HELD.clear(); }
+  }
+  if (typeof MutationObserver === 'function') new MutationObserver(() => bgPause(dlg.open && dlg.classList.contains('mprof'))).observe(dlg, { attributes: true, attributeFilter: ['open', 'class'] });
   function open(uid, back, go0) {
     if (!uid) return;
     if (MP.uid !== uid) Object.assign(MP, { uid, data: null, err: '', more: {}, plEdit: false });
@@ -1224,7 +1283,7 @@ export function createMusicProfile(X) {
         avatar(uid, nameOf(uid), 44, true, true),
         h('div', { class: 'mp-ht' }, h('h3', { text: uid === S.me?.uid ? 'Jouw muziekprofiel' : 'Muziekprofiel van ' + nameOf(uid) }), h('small', { text: 'Wat er geluisterd wordt via Infinitum' })),
         h('button', { class: 'icon-btn mp-close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>', onclick: () => dlg.close() })),
-      h('div', { class: 'mp-wrap' }, h('div', { class: 'mp-pside panel' }, navEl), pageEl));
+      h('div', { class: 'mp-wrap' }, h('div', { class: 'mp-pside' }, navEl), pageEl));
     { const hd = root.querySelector('.mp-head'), put = () => root.style.setProperty('--mp-hh', hd.offsetHeight + 'px');   // pb257: hoogte van de kop (telefoon: de zoekbalk van de afspeellijsten blijft eronder staan)
       if (typeof ResizeObserver === 'function') new ResizeObserver(put).observe(hd); }
     openDialog(root);
