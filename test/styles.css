@@ -4237,6 +4237,9 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .fx-art { position: absolute; inset: 0; z-index: -1; display: block; pointer-events: none; overflow: hidden; border-radius: inherit; container-type: size; --sc: 1.12; }
 .fx-art.over { z-index: 2; overflow: visible; --sc: 1; }
 .fx-art.fill { --sc: 1; }
+.fx-art.bd-wide { inset: -25%; }   /* pb280f: een rand met ruimte om de avatar (tekenvlak 768, avatar 512 in het midden) */
+/* pb280f: zonder beweging die ruimte nodig heeft past de tekening precies op het vlak (wat je tekent, zie je helemaal) */
+.fx-art.fx-a-geen, .fx-art.fx-a-glans, .fx-art.fx-a-regenboog, .fx-art.fx-a-knipperen { --sc: 1; }
 .fx-fr { position: absolute; left: 50%; top: 50%; display: block; overflow: hidden; translate: -50% -50%; transform: scale(var(--sc));
   width: max(100cqw, calc(100cqh * var(--ar))); height: max(100cqh, calc(100cqw / var(--ar))); }
 .fx-art.fill .fx-fr { width: 100%; height: 100%; }
@@ -4317,8 +4320,9 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .stu-box { position: absolute; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); pointer-events: none;
   outline: calc(1.5px / var(--z, 1)) dashed rgba(255, 255, 255, .6); }
 .stu-box > span { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(3px / var(--z, 1)); font-size: calc(10px / var(--z, 1)); color: #c9cdf0; white-space: nowrap; }
-.stu-guide { position: absolute; inset: 0; border-radius: 30%; outline: 1.5px dashed rgba(255, 255, 255, .55); outline-offset: -1px; pointer-events: none; }
-.stu-guide span { position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%); font-size: 10px; color: #c9cdf0; white-space: nowrap; }
+.stu-avg { position: absolute; inset: 0; border-radius: 30%; outline: 1.5px dashed rgba(255, 255, 255, .55); outline-offset: -1px; pointer-events: none; z-index: 1; }
+.stu-stage.boxed > .stu-avg { inset: auto; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); }   /* pb280f: de avatar in het midden van het randvlak */
+.stu-avg span { position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%); font-size: 10px; color: #c9cdf0; white-space: nowrap; }
 .stu-sym { position: absolute; inset: 0; pointer-events: none; }
 .stu-sym i { position: absolute; display: none; background: rgba(255, 98, 211, .7); }
 .stu-sym i.v { left: 50%; top: 0; bottom: 0; width: 1px; } .stu-sym i.h { top: 50%; left: 0; right: 0; height: 1px; }
@@ -4632,6 +4636,9 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .pt-av-rechts .pf-row ~ :is(.pf-dev, .pf-state) { justify-content: flex-end; }
 .pt-av-midden .pt-mini-av { align-self: center; } .pt-av-midden .pt-mini-txt { align-items: center; text-align: center; }
 .pt-av-rechts .pt-mini-av { align-self: flex-end; } .pt-av-rechts .pt-mini-txt { align-items: flex-end; text-align: right; }
+/* pb280f: tekst die je groter maakt of draait, doet dat vanaf de kant waar hij begint (zie elDecl): links, in het midden of rechts */
+.pt-av-midden .pf-row ~ :is(h3, .pf-state, .pf-bio), .pt-av-midden .pt-mini-txt > * { --txo: 50% 50%; }
+.pt-av-rechts .pf-row ~ :is(h3, .pf-state, .pf-bio), .pt-av-rechts .pt-mini-txt > * { --txo: 100% 50%; }
 /* plek van de hoes en van het badge-icoon */
 .ms-hoes-rechts > .pf-art { order: 3; }
 .ms-hoes-rechts > .pf-go { order: 4; }
@@ -7369,8 +7376,8 @@ dialog.wst-dlg::backdrop { background: rgba(2, 3, 10, .86); backdrop-filter: blu
 .stu-gear-box { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 240px; display: grid; gap: 8px; padding: 10px; background: #161a36; border: 1px solid var(--st-line); border-radius: 12px; box-shadow: 0 12px 30px rgb(0 0 0 / .5); }
 .stu-animbtn.on { background: rgb(124 92 255 / .25); border-color: #7c5cff; }
 .stu-optslot { display: inline-flex; align-items: center; gap: 8px; }
-.stu-guide.pic { background: center / cover no-repeat; outline-color: rgb(255 255 255 / .35); }
-.stu-guide.pic > span { display: none; }
+.stu-avg.pic { background: center / cover no-repeat; outline-color: rgb(255 255 255 / .35); }
+.stu-avg.pic > span { display: none; }
 
 /* voorbeeld, rondleiding, hulp */
 .crv { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr; background: rgb(6 8 22 / .96); backdrop-filter: blur(6px); }
@@ -7454,3 +7461,23 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 }
 /* pb280b: kaders en grepen altijd vanaf links-boven geplaatst (niet uitgelijnd door het raster van het vlak) */
 .crs-all-stage > .crs-all-box, .crs-all-stage > .crs-hdl, .crs-all-stage > .crs-marq { justify-self: start; align-self: start; right: auto; bottom: auto; }
+/* pb280f: paneel-tabs zo breed als hun woord (geen "Toevo…"/"Gesch…"); Sluiten/Preview als icoon op de telefoon; alles past op een smal scherm */
+.crp-tab { flex: 1 1 auto; padding-inline: 3px; }
+.crp-tab span { overflow: visible; text-overflow: clip; }
+.crs-ph { display: none; } .crs-ph svg { width: 17px; height: 17px; display: block; }
+@media (max-width: 520px) {
+  .crs-top { flex-wrap: wrap; row-gap: 6px; }
+  .crs-top .crs-x, .crs-top .crs-try { padding-inline: 9px; }
+  .crs-top .crs-x .crs-lb, .crs-top .crs-try .crs-lb { display: none; }
+  .crs-top .crs-ph { display: block; }
+  .crs-top .crs-cat { flex: 0 1 auto; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crs-top .crs-steps, .crs-top .crs-help { display: none; }
+  .crs-top .crs-nav { order: 1; flex: 0 0 auto; margin-left: auto; gap: 6px; }
+  .crs-top .crs-modes { order: 2; flex: 1 1 100%; }
+  .crs-modes > .crs-slots { flex: 1 1 auto; flex-wrap: wrap; overflow: visible; border-radius: 14px; }
+  .stu-top-mid { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+  .stu-time-acts { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+  .stu-tools { flex-wrap: wrap; justify-content: center; overflow: visible; }
+  .stu-tool { width: 36px; height: 36px; }
+  .stu-opts { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+}
