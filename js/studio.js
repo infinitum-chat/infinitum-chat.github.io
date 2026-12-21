@@ -894,9 +894,9 @@ export function createStudio(D) {
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') endText(false); else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); endText(true); } });
       textBox.live = live;
       wrap.append(box);
-      const r = view.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
-      box.style.left = Math.min(wr.width - 230, Math.max(8, r.left - wr.left + x * st.zoom)) + 'px';
-      box.style.top = Math.min(wr.height - 90, Math.max(8, r.top - wr.top + y * st.zoom + size() * st.zoom + 6)) + 'px';
+      const r = view.getBoundingClientRect(), wr = wrap.getBoundingClientRect(), k = gz();
+      box.style.left = Math.min(wr.width / k - 230, Math.max(8, (r.left - wr.left) / k + x * st.zoom)) + 'px';
+      box.style.top = Math.min(wr.height / k - 90, Math.max(8, (r.top - wr.top) / k + y * st.zoom + size() * st.zoom + 6)) + 'px';
       inp.focus();
     }
     function endText(keep) {
@@ -912,7 +912,10 @@ export function createStudio(D) {
     /* --- aanwijzen op het tekenvlak --- */
     const ptrs = new Map();
     let drag = null, pinch = null, spaceDown = false, sprayT = 0;
-    const toCanvas = (e) => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / st.zoom, (e.clientY - r.top) / st.zoom]; };
+    /* schermpixels per CSS-pixel: met de schaal van de app (zoom op <html>) zijn muis-coordinaten en
+       getBoundingClientRect in schermpixels, maar left/top/translate in CSS-pixels */
+    const gz = () => { const w = wrap.offsetWidth, bw = wrap.getBoundingClientRect().width; return w && bw ? bw / w : 1; };
+    const toCanvas = (e) => { const r = view.getBoundingClientRect(), k = st.zoom * gz(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
     function down(e) {
       if (e.target.closest('.stu-txt')) return;
       wrap.setPointerCapture?.(e.pointerId);
@@ -961,13 +964,13 @@ export function createStudio(D) {
       if (pinch && ptrs.size >= 2) {
         const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
         if (Math.abs(d - pinch.d) > 10 || Math.hypot(cx - pinch.cx, cy - pinch.cy) > 10) pinch.moved = true;
-        const z = clampZ(pinch.z * d / pinch.d), wr = wrap.getBoundingClientRect();
-        const ox = pinch.cx - wr.left, oy = pinch.cy - wr.top;
-        st.px = ox - (ox - pinch.px) * z / pinch.z + (cx - pinch.cx); st.py = oy - (oy - pinch.py) * z / pinch.z + (cy - pinch.cy); st.zoom = z;
+        const z = clampZ(pinch.z * d / pinch.d), wr = wrap.getBoundingClientRect(), k = gz();
+        const ox = (pinch.cx - wr.left) / k, oy = (pinch.cy - wr.top) / k;
+        st.px = ox - (ox - pinch.px) * z / pinch.z + (cx - pinch.cx) / k; st.py = oy - (oy - pinch.py) * z / pinch.z + (cy - pinch.cy) / k; st.zoom = z; st.manual = true;
         place(); return;
       }
       if (!drag) return;
-      if (drag.kind === 'pan') { st.px = drag.px + e.clientX - drag.x; st.py = drag.py + e.clientY - drag.y; place(); return; }
+      if (drag.kind === 'pan') { const k = gz(); st.manual = true; st.px = drag.px + (e.clientX - drag.x) / k; st.py = drag.py + (e.clientY - drag.y) / k; place(); return; }
       const [x, y] = toCanvas(e);
       if (drag.kind === 'obj') { drag.alt = e.altKey; objDrag(drag, x, y, e.shiftKey); return; }
       const px = drag.x, py = drag.y; drag.x = x; drag.y = y;
@@ -1017,17 +1020,17 @@ export function createStudio(D) {
       const brush = ['pen', 'eraser', 'spray'].includes(st.tool) && e.pointerType === 'mouse' && !drag?.kind?.startsWith('pan');
       cursor.hidden = !brush;
       if (!brush) return;
-      const wr = wrap.getBoundingClientRect(), g = G();
+      const wr = wrap.getBoundingClientRect(), g = G(), k = gz();
       if (g && st.tool !== 'spray') {   // het blokje waar je tekent
         const r = view.getBoundingClientRect(), [x, y] = toCanvas(e), n = sizeNow(), s = n * g;
         const bx = Math.floor(x / g) * g - Math.floor((n - 1) / 2) * g, by = Math.floor(y / g) * g - Math.floor((n - 1) / 2) * g;
         cursor.style.width = cursor.style.height = s * st.zoom + 'px'; cursor.style.borderRadius = '0';
-        cursor.style.transform = `translate(${r.left - wr.left + bx * st.zoom}px, ${r.top - wr.top + by * st.zoom}px)`;
+        cursor.style.transform = `translate(${(r.left - wr.left) / k + bx * st.zoom}px, ${(r.top - wr.top) / k + by * st.zoom}px)`;
         return;
       }
       const d = Math.max(4, (g ? sizeNow() * g * 4 : st.size * (st.tool === 'spray' ? 3 : 1)) * st.zoom);
       cursor.style.width = cursor.style.height = d + 'px';
-      cursor.style.transform = `translate(${e.clientX - wr.left - d / 2}px, ${e.clientY - wr.top - d / 2}px)`;
+      cursor.style.transform = `translate(${(e.clientX - wr.left) / k - d / 2}px, ${(e.clientY - wr.top) / k - d / 2}px)`;
       cursor.style.borderRadius = '50%';
     }
 
@@ -1233,15 +1236,15 @@ export function createStudio(D) {
       opt.onPlace?.();   // pb155
     }
     function fit() {
-      const r = wrap.getBoundingClientRect(); if (!r.width) return;
+      const r = { width: wrap.clientWidth, height: wrap.clientHeight }; if (!r.width) return;
       let z = Math.min((r.width - 40) / W, (r.height - 40) / H);
       if ((P.px || P.grid) && z > 1) z = Math.floor(z);
-      st.zoom = clampZ(z); st.px = (r.width - W * st.zoom) / 2; st.py = (r.height - H * st.zoom) / 2; place();
+      st.manual = false; st.zoom = clampZ(z); st.px = (r.width - W * st.zoom) / 2; st.py = (r.height - H * st.zoom) / 2; place();
     }
     function zoomBy(f, cx, cy) {
-      const r = wrap.getBoundingClientRect();
+      const r = { width: wrap.clientWidth, height: wrap.clientHeight };
       const ox = cx ?? r.width / 2, oy = cy ?? r.height / 2, z = clampZ(st.zoom * f);
-      st.px = ox - (ox - st.px) * z / st.zoom; st.py = oy - (oy - st.py) * z / st.zoom; st.zoom = z; place();
+      st.manual = true; st.px = ox - (ox - st.px) * z / st.zoom; st.py = oy - (oy - st.py) * z / st.zoom; st.zoom = z; place();
     }
 
     /* --- lagen --- */
@@ -1415,9 +1418,9 @@ export function createStudio(D) {
     wrap.addEventListener('wheel', (e) => {
       if (e.target.closest('.stu-txt')) return;
       e.preventDefault();
-      const r = wrap.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * .0025), e.clientX - r.left, e.clientY - r.top);
-      else { st.px -= e.deltaX; st.py -= e.deltaY; place(); }
+      const r = wrap.getBoundingClientRect(), k = gz();
+      if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * .0025), (e.clientX - r.left) / k, (e.clientY - r.top) / k);
+      else { st.manual = true; st.px -= e.deltaX / gz(); st.py -= e.deltaY / gz(); place(); }
     }, { passive: false });
 
     const toolBtns = new Map();
@@ -1853,7 +1856,7 @@ export function createStudio(D) {
     done.onclick = () => close(true);
     document.addEventListener('keydown', key, true); document.addEventListener('keyup', keyUp, true);
     if (hosted) o.mount.append(root); else { document.body.append(root); document.documentElement.classList.add('stu-open'); }
-    const ro = new ResizeObserver(() => { if (!st.fitted) { st.fitted = true; fit(); } });
+    const ro = new ResizeObserver(() => { if (!st.manual) fit(); });   // passend houden tot je zelf zoomt of schuift
     ro.observe(wrap);
     setGrid(P.grid || 0);
     guideSym(); setTool(o.tool || 'pen'); drawAdd(); drawObj(); drawColors(); drawLayers(); drawAnim(); drawFrames(); drawTop(); render(); makePreview();
@@ -1874,7 +1877,7 @@ export function createStudio(D) {
       if (closed || !hidden) return;
       hidden = false; root.hidden = false;
       document.addEventListener('keydown', key, true); document.addEventListener('keyup', keyUp, true);
-      requestAnimationFrame(() => { if (!st.fitted) { st.fitted = true; fit(); } });
+      requestAnimationFrame(() => { if (!st.manual) fit(); });
       makePreview();
     }
     const setUnder = (css) => { under.setAttribute('style', css ? 'background:' + css : ''); };

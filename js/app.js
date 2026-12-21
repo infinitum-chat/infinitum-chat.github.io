@@ -14531,7 +14531,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.5')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.6')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -14629,18 +14629,18 @@ function crWith(cat, data, fn) {
   try { return fn(); } finally { if (made) delete PROF[me]; else p.cosmetics = old; }
 }
 const crFriend = () => { const f = accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: 'Sam' }; };
-// je profiel zoals het in een scène staat: met een voorbeeldnummer en -bio als die er niet zijn (anders kun je die onderdelen niet zien)
-function crProfData() {
-  const me = S.me?.uid || 'x', d = { ...(PROF[me] || S.profile || {}) };
-  if (!d.username) d.username = S.profile?.username || 'Jij';
-  if (!d.bio) d.bio = 'Hier staat je bio.';
-  if (!LFM.activityOf?.(me, d, true)) d.activity = { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true };
-  return d;
+// pb280e: in de scènes een voorbeeldprofiel (niet je eigen profiel): alleen het ontwerp dat je maakt staat erop
+const CR_DEMO = 'cr-voorbeeld';
+function crDemoProf(cat, data) {
+  const t = new Date(Date.now() - 400 * 864e5);
+  return { username: 'Voorbeeld', bio: 'Hier staat je bio.', tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
+    activity: { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true },
+    cosmetics: { [cat]: { data } } };
 }
 function crSceneProfile(cat, data) {
-  const me = S.me?.uid || 'x';
-  return crWith(cat, data, () => {
-    const d = crProfData(), din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
+  const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data);
+  return (() => { try {
+    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
     // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
     din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: 'Vriend toevoegen' }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht' }));
     const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
@@ -14652,7 +14652,7 @@ function crSceneProfile(cat, data) {
       else if (el) { const chips = din.querySelector('.pf-badges .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, el))); }
     }
     return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
-  });
+  } finally { if (had) PROF[me] = old; else delete PROF[me]; } })();
 }
 function crSceneItem(uid, name, last, extra) {
   return h('button', { class: 'item' + (extra || ''), type: 'button' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(uid, name, 42, true, true), h('i', { class: 'dot s-online' })),
@@ -16457,15 +16457,16 @@ function crStudio(E0, paint) {
     const sl = slots(), chip = (k, t, tip, ic) => h('button', { class: 'shop-chip crs-mode' + (k === cur ? ' on' : '') + (E?.v[k] ? ' crs-drawn' : ''), type: 'button', 'aria-pressed': String(k === cur),
       html: (ic || '') + '<span>' + t + '</span>', title: tip, onclick: () => openSlot(k) });
     slotsEl.hidden = modeHint.hidden = step !== 1 || !E;
-    const els = sl.filter(([k]) => k[0] === '@'), on = cur[0] === '@' ? els.find(([k]) => k === cur) : null;
+    // pb280e: alleen het eerste vlak (de achtergrond) als knop; de banner en de onderdelen staan onder "Tekenen op…"
+    const main = sl.filter(([k]) => k[0] !== '@'), els = [...main.slice(1), ...sl.filter(([k]) => k[0] === '@')], on = els.find(([k]) => k === cur) || null;
     const elBtn = els.length ? h('button', { class: 'shop-chip crs-mode crs-elmode' + (on ? ' on' : '') + (els.some(([k]) => E?.v[k]) ? ' crs-drawn' : ''), type: 'button', 'aria-haspopup': 'menu',
       html: SLOT_IC + '<span>' + (on ? 'Tekenen op: ' + ART_SLOT[on[1]].t : 'Tekenen op…') + '</span><span class="crs-caret">▾</span>', title: 'Kies een onderdeel om op te tekenen (je tekening komt achter de tekst)',
       onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); crMenu(r.left, r.bottom + 4, els.map(([k, slot]) => [ART_SLOT[slot].t + (E.v[k] ? '  •' : ''), () => openSlot(k), '', false, k === cur]), host); } }) : null;
     slotsEl.replaceChildren(chip('*', 'Opmaken', 'Het hele item: klik een onderdeel aan om het op te maken, sleep het, of trek aan de hoekjes', ALL_IC),
       h('span', { class: 'crs-slots-sep' }),
-      ...sl.filter(([k]) => k[0] !== '@').map(([k, slot]) => chip(k, CR_SLOT_T[slot] || ART_SLOT[slot].t, 'Tekenen: ' + ART_SLOT[slot].t, SLOT_IC)), ...[elBtn].filter(Boolean));
+      ...main.slice(0, 1).map(([k, slot]) => chip(k, CR_SLOT_T[slot] || ART_SLOT[slot].t, 'Tekenen: ' + ART_SLOT[slot].t, SLOT_IC)), ...[elBtn].filter(Boolean));
     modeHint.textContent = !E ? '' : cur === '*' ? 'Klik een onderdeel aan om het op te maken. Sleep om te verplaatsen, trek aan de hoekjes, rechtsklik voor meer. Shift + klik kiest er meer tegelijk.'
-      : cur[0] === '@' ? 'Je tekent op ' + (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase() + '; wat buiten het vak komt, steekt straks uit. De rest van het ontwerp zie je eromheen.'
+      : cur[0] === '@' || slots().find(x => x[0] === cur)?.[1] === 'ban' ? 'Je tekent op ' + (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase() + '; wat buiten het vak komt, steekt straks uit. De rest van het ontwerp zie je eromheen.'
       : 'Je tekent op ' + (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase() + '. Kies links gereedschap; rechts vind je kleuren, toevoegen en lagen.';
     prevBtn.hidden = step === 1; nextBtn.hidden = step === 2 || !E; tryBtn.hidden = !E;
     undoBtn.parentElement.hidden = step !== 1 || !E;
@@ -16662,7 +16663,8 @@ function crStudio(E0, paint) {
   function ctxMount(k) {
     const api = stus[k], slot = slots().find(x => x[0] === k)?.[1], S2 = elBoxes[k] || ART_SLOT[slot];
     if (!api?.stage || !S2 || slot === 'bd' || slot === 'sb') return;
-    const id = S2.el, onTop = !id;   // achtergrond: het item er vaag overheen; onderdeel: het item eromheen
+    // pb280e: de banner is ook een onderdeel van de scène: daar teken je op, de rest van het profiel staat eromheen
+    const id = S2.el || (slot === 'ban' ? 'banner' : ''), onTop = !id;   // achtergrond: het item er vaag overheen; onderdeel: het item eromheen
     const sc = crScene(E.cat, { cls: 'stu-ctx-sc' });
     const lay = h('div', { class: 'stu-ctx' + (onTop ? ' top' : ''), 'aria-hidden': 'true' }, sc.el);
     const tog = h('label', { class: 'stu-chk stu-ctx-tog' }, h('input', { type: 'checkbox', checked: true }), h('span', { text: onTop ? 'Ontwerp eroverheen' : 'Ontwerp eromheen' }));
@@ -16672,14 +16674,20 @@ function crStudio(E0, paint) {
     function place() {
       const root = sc.root(), t = id ? sc.targets().find(([i]) => i === id)?.[1] : root;
       if (!t) { lay.style.visibility = 'hidden'; return; }
-      const b = id ? S2.box : { x: 0, y: 0, w: api.P.w, h: api.P.h };
+      const b = S2.box || { x: 0, y: 0, w: api.P.w, h: api.P.h };
       if (id) for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
-      const r = t.getBoundingClientRect(), f = id ? Math.min(b.w / (r.width || 1), b.h / (r.height || 1)) : Math.max(b.w / (r.width || 1), b.h / (r.height || 1));
       sc.fit(1);
+      // een tekening bedekt zijn vlak (zoals background-size: cover, en iets groter: --sc van .fx-art), dus het vlak ligt passend in het midden van het tekenvlak
+      const art = t.querySelector(':scope > .fx-art'), k = S2.box ? 1 : parseFloat(art && getComputedStyle(art).getPropertyValue('--sc')) || 1.12;
+      const r = t.getBoundingClientRect(), f = Math.min(b.w / (r.width || 1), b.h / (r.height || 1)) / k;
       lay.style.visibility = '';
-      lay.style.setProperty('--hx', (r.left * f) + 'px'); lay.style.setProperty('--hy', (r.top * f) + 'px');
-      lay.style.setProperty('--hw', (r.width * f) + 'px'); lay.style.setProperty('--hh', (r.height * f) + 'px');
-      sc.el.style.transform = `translate(${b.x + b.w / 2 - (r.left + r.width / 2) * f}px, ${b.y + b.h / 2 - (r.top + r.height / 2) * f}px) scale(${f})`;
+      const hw = r.width * f, hh = r.height * f, tx = b.x + b.w / 2 - (r.left + r.width / 2) * f, ty = b.y + b.h / 2 - (r.top + r.height / 2) * f;
+      // de laag zo groot als scène en tekenvlak samen: een masker knipt alles buiten de laag weg (anders zag je de rest van het profiel niet)
+      const [sw, sh] = sc.size(), L = Math.min(0, tx), T = Math.min(0, ty), Rr = Math.max(api.P.w, tx + sw * f), B = Math.max(api.P.h, ty + sh * f);
+      Object.assign(lay.style, { inset: 'auto', left: L + 'px', top: T + 'px', width: (Rr - L) + 'px', height: (B - T) + 'px' });
+      lay.style.setProperty('--hx', (b.x + (b.w - hw) / 2 - L) + 'px'); lay.style.setProperty('--hy', (b.y + (b.h - hh) / 2 - T) + 'px');
+      lay.style.setProperty('--hw', hw + 'px'); lay.style.setProperty('--hh', hh + 'px');
+      sc.el.style.transform = `translate(${tx - L}px, ${ty - T}px) scale(${f})`;
     }
     const draw = () => { if (busy) return; busy = true; sc.render(crData(E.cat, E.v)).then(() => { busy = false; requestAnimationFrame(place); }); };
     sc.el.addEventListener('load', place, true);
