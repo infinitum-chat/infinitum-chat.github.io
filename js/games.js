@@ -2,7 +2,7 @@
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
    - Per computer (localStorage): of herkennen aan staat, zelf toegevoegde programma's en games die je nooit wilt laten zien.
-   - Het plaatje van een game (pb310) komt van Steam of de App Store; de server zoekt het adres op. Is er geen, dan een blokje met de eerste letters.
+   - Het plaatje van een game (pb310) komt van Steam of de App Store; de server zoekt het adres op. Is er geen, dan een blokje met een vraagteken.
    Een server zonder pb306 kent /api/games niet: dan doet dit niets en zie je er ook niets van. */
 const LS = 'inf-games', BEAT = 60000, CACHE = 120000;
 const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6.5h9a5 5 0 0 1 4.9 4l1 4.7a2.6 2.6 0 0 1-4.6 2.1l-1.6-2.1H7.8l-1.6 2.1a2.6 2.6 0 0 1-4.6-2.1l1-4.7a5 5 0 0 1 4.9-4z"/><path d="M8.2 9.2v3.4M6.5 10.9h3.4"/><path d="M15 9.8h.01M17.2 12h.01" stroke-width="2.6"/></svg>';
@@ -15,9 +15,9 @@ export function playTime(ms) {
   return (u < 100 ? (Math.floor(u * 10) / 10).toLocaleString('nl-NL') : nf(Math.floor(u))) + ' uur';
 }
 const slug = (n) => String(n || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u2122\u00ae\u00a9'\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
-// een vaste kleur per game voor het blokje met de eerste letters
+// een vaste kleur per game voor het blokje met het vraagteken
 const hue = (s) => { let n = 0; for (const c of String(s)) n = (n * 31 + c.codePointAt(0)) % 360; return n; };
-const letters = (n) => { const w = String(n).replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase(); };
+const VRAAG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8.6a4.1 4.1 0 1 1 6.3 3.4c-1.5 1-2.3 1.7-2.3 3.2"/><path d="M12 19.6h.01" stroke-width="3.4"/></svg>';   // geen plaatje bekend
 
 export function createGames(X) {
   const { h, S, CFG, toast, pbCall } = X, D = () => window.infinitumDesktop?.games || null;
@@ -52,7 +52,7 @@ export function createGames(X) {
     im.onload = () => el.classList.add('art'); im.onerror = () => { bad.add(u); im.remove(); el.classList.remove('art'); };
     im.src = u; el.append(im);
   }
-  const icon = (n, cls = '', loose) => { const el = h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', text: letters(n) }); if (!loose) { el.dataset.g = n; putArt(el); } return el; };
+  const icon = (n, cls = '', loose) => { const el = h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', html: VRAAG }); if (!loose) { el.dataset.g = n; putArt(el); } return el; };
 
   /* ---------- wat speelt iemand nu ---------- */
   function nowOf(uid) {

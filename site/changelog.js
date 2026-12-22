@@ -1,6 +1,20 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix' */
 export const CHANGELOG = [
+  { v: 'v3.2.1', title: 'Infinitum 3.2.1', items: [
+    { tag: 'nieuw', t: 'Speel je een game met de desktop-app open? Dan zien je vrienden wat je speelt: onder je naam, in de lijst met online mensen en op je profiel, met het plaatje van de game en een klokje dat meeloopt.' },
+    { tag: 'nieuw', t: 'Veel games van onder andere Steam en Epic worden vanzelf herkend. Staat jouw game er niet bij, voeg hem dan zelf toe bij Instellingen → Games.' },
+    { tag: 'nieuw', t: 'Jij bepaalt wie het ziet: standaard alleen je vrienden. Je kunt games ook verbergen, het helemaal uitzetten of je speeltijd wissen.' },
+    { tag: 'nieuw', t: 'Een Games-badge op je profiel. Klik erop voor de totale speeltijd en het aantal games, en kies Games bekijken om te zien hoelang iemand elke game speelde.' },
+    { tag: 'nieuw', t: 'Krijg een melding als een vriend een game start. Je zet dit per vriend aan.' },
+    { tag: 'nieuw', t: 'Game-quests: verdien Sparks met speeltijd, verschillende games, samen spelen of een bepaalde game.' },
+    { tag: 'nieuw', t: 'Tien skins voor je gamestatus in de Sparks-shop, van Handheld tot Hyperspace. In de Sparks-editor maak je er zelf een.' },
+    { tag: 'nieuw', t: 'Het tabje Friends is helemaal opnieuw ontworpen. Op de pc staat rechts Nu bezig: daar zie je meteen wie er speelt of muziek luistert.' },
+    { tag: 'nieuw', t: 'Zoek in je vrienden, wissel tussen Alle, Online, Verzoeken en Geblokkeerd, en nodig iemand uit met je eigen link.' },
+    { tag: 'verbeterd', t: 'Game je en luister je tegelijk muziek? Dan staan ze naast elkaar op één regel. Past het niet, dan schuift de tekst vanzelf voorbij.' },
+    { tag: 'verbeterd', t: 'Wissel je van tabje, dan schuift het streepje eronder soepel mee.' },
+    { tag: 'fix', t: 'Heb je een game weggeklikt, maar staat hij nog in de taakbalk of menubalk? Dan telt hij niet meer als spelen.' },
+  ] },
   { v: 'v3.2.0', title: 'Infinitum 3.2.0', items: [
     { tag: 'nieuw', t: 'Het muziekprofiel is er voor iedereen! Klik op iemands muziek of op het muzieknootje bovenin en zie wat er via Infinitum geluisterd is: luistertijd, top artiesten, top nummers, genres, recent geluisterd en meer. Kies zelf de periode: 7 dagen, 4 weken, 12 maanden of altijd.' },
     { tag: 'nieuw', t: 'Muziek van iedereen: via het muzieknootje bovenin open je een pagina met jou en je vrienden. Zie wie er nu luistert, de ranglijst van deze week, welke artiesten en nummers populair zijn bij jullie, en open met één klik ieders muziekprofiel.' },
