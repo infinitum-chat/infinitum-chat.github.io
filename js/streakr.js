@@ -973,5 +973,5 @@ export function createStreakr(X) {
 
   function onUnfriend(id) { deleteDoc(doc(db, 'streaks', id)).catch(() => {}); }
 
-  return { start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
+  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
 }
