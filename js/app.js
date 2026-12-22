@@ -15482,8 +15482,14 @@ let CR_EL_MORE = false;
 function crEl(E, on, o = {}) {
   const defs = EL_DEF[E.cat]; if (!defs) return null;
   if (!E.v.el || typeof E.v.el !== 'object') E.v.el = {};
-  if (!defs.some(d => d[0] === E.elSel)) E.elSel = defs[0][0];
   const sel = (E.sel || []).filter(id => defs.some(d => d[0] === id));
+  if (E.elSel === '' && !sel.length) {   // pb280l: niets gekozen (klik naast het ontwerp): eerst een onderdeel kiezen
+    const ps = h('select', { class: 'inp sm cr-el-pick', 'aria-label': 'Onderdeel kiezen' }, h('option', { value: '', text: 'Kies een onderdeel…' }),
+      ...defs.filter(d => !EL_SUBOF[E.cat]?.[d[0]]).map(([id, t]) => h('option', { value: id, text: t + (E.v.el[id] ? ' •' : '') })));
+    ps.addEventListener('change', () => { if (ps.value) o.pick?.(ps.value); });
+    return h('div', { class: 'cr-el' }, h('div', { class: 'cr-el-head' }, ps), h('p', { class: 'hint', text: 'Klik een onderdeel aan in je ontwerp om het op te maken, of kies er hierboven een.' }));
+  }
+  if (!defs.some(d => d[0] === E.elSel)) E.elSel = defs[0][0];
   const ids = sel.length > 1 ? sel : [E.elSel];
   const def = (id) => defs.find(d => d[0] === id);
   const st = (id) => E.v.el[id] || {};
@@ -16209,9 +16215,9 @@ function crStudio(E0, paint) {
     const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY);
     const touch = e.pointerType === 'touch';
     if (!x) {
-      if (touch) return;   // (op een telefoon: gewoon schuiven)
+      if (touch) { act = { t: 'tap0', x0: e.clientX, y0: e.clientY }; return; }   // (op een telefoon: gewoon schuiven; een tik zonder schuiven = niets meer gekozen)
       e.preventDefault();
-      if (!e.shiftKey && !e.ctrlKey && !e.metaKey) { E.sel = []; allMark(); }
+      if (!e.shiftKey && !e.ctrlKey && !e.metaKey) allNone();   // pb280l: klik naast het ontwerp = niets meer gekozen
       const b = allStage.getBoundingClientRect();
       act = { t: 'marq', x0: e.clientX, y0: e.clientY, base: e.shiftKey ? selIds() : [], el: h('i', { class: 'crs-marq' }), b };
       allStage.append(act.el); allStage.setPointerCapture(e.pointerId);
@@ -16268,14 +16274,17 @@ function crStudio(E0, paint) {
       const hit = [];
       for (const [id] of EL_DEF[E.cat]) { if (EL_SUBOF[E.cat]?.[id] || elKind(id) === 'root') continue; const r = idRect(id); if (r && r.left < l + w && r.right > l && r.top < t + hh && r.bottom > t) hit.push(id); }
       const l2 = [...new Set([...act.base, ...hit])];
-      E.sel = l2; E.elSel = l2[l2.length - 1] || E.elSel; allMark();
+      E.sel = l2; E.elSel = l2[l2.length - 1] || ''; allMark();
     }
   });
+  // pb280l: niets meer gekozen (klik naast het ontwerp, of Esc)
+  function allNone() { if (!selIds().length) return; E.sel = []; E.elSel = ''; allMark(); refreshPanel('onderdeel'); }
   function allUp(e) {
     pts.delete(e.pointerId); clearTimeout(longT);
     if (twoTap && pts.size === 0) { const quick = e.timeStamp - twoTap.t < 280; twoTap = null; if (quick) { act = null; undo(); return; } }
     if (!act || pts.size) return;
     const a = act; act = null;
+    if (a.t === 'tap0') { if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 10 && e.type === 'pointerup') allNone(); return; }
     if (a.t === 'marq') { a.el.remove(); if (selIds().length) refreshPanel('onderdeel'); allMark(); return; }
     if (a.t === 'drag' && !a.moved) { allMark(); return; }
     clearTimeout(allFx); fxChanged(); refreshPanel('onderdeel'); allMark();
@@ -17062,7 +17071,7 @@ function crStudio(E0, paint) {
     if (e.key === 'Escape') {
       if (document.querySelector('.crc-pop, .crm, .crv, .crh')) return;   // eerst het open venstertje of menu (die sluiten zelf)
       if (popOpen) { e.preventDefault(); E ? closePop() : finish(); return; }
-      if (cur === '*' && selIds().length) { e.preventDefault(); E.sel = []; E.elSel = ''; allMark(); refreshPanel('onderdeel'); }
+      if (cur === '*' && selIds().length) { e.preventDefault(); allNone(); }
       return;
     }
     const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|radio|range|button|color)$/.test(t.type));
