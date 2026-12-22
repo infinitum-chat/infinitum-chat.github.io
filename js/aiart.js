@@ -366,15 +366,15 @@ const D = {
     else if (kind === 'vos') { T('M-8 0 C-20 1 -25 -9 -22 -20 C-19 -31 -8 -38 -2 -47 C-7 -52 -8 -58 -7 -65 L-8 -80 L1 -70 L8 -70 L17 -80 L16 -65 C16 -60 13 -55 7 -48 C12 -40 13 -28 13 -16 C13 -9 14 -4 17 0 Z'); T('M-10 0 C-24 3 -44 0 -47 -14 C-49 -25 -41 -33 -31 -35 C-35 -28 -33 -22 -27 -18 C-22 -14 -16 -10 -10 0 Z'); T('M-31 -35 C-41 -33 -49 -25 -47 -14 C-44 -17 -41 -18 -38 -17 C-39 -24 -36 -30 -31 -35 Z', mix(c1, c2, .55)); }
     else T('M-13 1 C-24 0 -27 -12 -24 -24 C-21 -36 -12 -41 -9 -50 C-12 -55 -13 -61 -12 -67 L-13 -80 L-4 -73 C-1 -74 3 -74 6 -73 L15 -80 L14 -67 C15 -61 14 -55 11 -50 C14 -41 20 -34 22 -22 C24 -12 22 0 12 1 L10 -9 C18 -5 27 -6 30 -13 C33 -21 27 -27 30 -35 C32 -41 38 -40 37 -36 C34 -29 40 -21 36 -11 C32 -1 22 1 8 1 Z');
   },
-  // pb295: een onderwerp uit de silhouettenset (js/aiicons.js): ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 silhouet (donker), c2 licht
-  ding({ bare, x, W, H, X, y, size, c1, c2, kind, R }) {
+  // pb295: een onderwerp uit js/aifig.js: ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 schaduw (donker), c2 licht
+  ding({ bare, x, W, H, X, y, size, c1, c2, kind, R, kl, m }) {
     const s = size; if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
     if (!bare) halo(x, X, y, s * .95, c2, .34);
     if (kind === 'raket') soft(x, s * .02, k => { const a = X - .36 * s, b = y + .36 * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), w = s * .1, u = w * .5, g = k.createLinearGradient(a, b, a - L * .8, b + L * .6); g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; k.beginPath(); k.moveTo(a - u * .4, b - u * .4); k.quadraticCurveTo(a - L * .45, b + L * .3 - u, a - L * .8, b + L * .6 - w * 1.4); k.lineTo(a - L * .8 + w, b + L * .6 + w * 1.4); k.quadraticCurveTo(a - L * .4, b + L * .36 + u, a + u * .4, b + u * .4); k.fill(); });
-    figure(x, kind, X, y, s, c1, c2);
+    figure(x, kind, X, y, s, c1, c2, false, kl, m);
   },
-  figuur({ bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {
-    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); if (kind === 'raceauto') return racer(x, X, y + size * .02, size, c1, c2, bare); figure(x, kind, X, y - size * .46, size, c1, c2, !bare);
+  figuur({ bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind, kl, m }) {
+    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); if (kind === 'raceauto') return racer(x, X, y + size * .02, size, c1, c2, bare); figure(x, kind, X, y - size * .46, size, c1, c2, !bare, kl, m); if (kind === 'vuurtoren' || kind === 'kampvuur') halo(x, X, y - size * (kind === 'kampvuur' ? .4 : .76), size * .7, [255, 214, 130], .5);
   },
   boom({ fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {   // één grote boom op een heuvel; c1 grond en stam, c2 bladeren (kind kaal: zonder)
     mound(x, W, H, X, y, size * .8, c1, c2, N, R, fog); const tips = []; x.strokeStyle = css(c1); x.lineCap = 'round'; const go = (a, b, g, l, w, d) => { const q = [a + Math.cos(g) * l, b + Math.sin(g) * l]; x.lineWidth = Math.max(.6, w); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(g + .22) * l * .5, b + Math.sin(g + .22) * l * .5, ...q); x.stroke(); if (d > 2) tips.push([...q, d]); if (d > 7 || l < size * .02) return; for (let i = 0; i < (R() < .3 ? 3 : 2); i++) go(...q, g + (i ? 1 : -1) * (.24 + R() * .4) + (R() - .5) * .15 + (i > 1 ? -.7 : 0), l * (.7 + R() * .13), w * .66, d + 1); }; go(X, y + size * .04, -Math.PI / 2 + .06, size * .24, size * .07, 0);
@@ -538,25 +538,42 @@ function airliner(x, kind, X, Y, s, c1, c2, R, bare) {
   x.drawImage(q, 0, 0);
   for (const [n, d] of r.prop) { const b = d * n[2], a = b * Math.sin(r.hoek * Math.PI / 180); x.save(); x.translate(n[0], n[1]); x.rotate(-.1); x.fillStyle = css(mix(c2, WHITE, .5), .16); x.strokeStyle = css(mix(c1, WHITE, .3), .35); x.lineWidth = Math.max(.6, b * .025); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, TAU); x.fill(); x.stroke(); for (let i = 0; i < (type === 'atr' ? 6 : 2); i++) { const h = i * TAU / (type === 'atr' ? 6 : 2) + .5; x.strokeStyle = css(mix(c1, BLACK, .3), .6); x.lineWidth = Math.max(.8, b * .07); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(h) * a, Math.sin(h) * b); x.stroke(); } x.restore(); }
 }
-let ICO = null, ODD = [];
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
-export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; } if ((p.id === 'ding' || p.id === 'figuur') && !ICO && !PLANES[p.kind] && p.kind !== 'raceauto') { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
-// een silhouet met licht: donkere vorm, binnenvlakken een tint lichter, een lichtrand van linksboven
-function figure(x, kind, X, Y, s, c1, c2, grond) {
-  const d = ICO && Object.prototype.hasOwnProperty.call(ICO, kind) && ICO[kind]; if (!d) return;
-  const n = Math.max(32, Math.round(s * 1.5)), a = mk(n, n), k = a.getContext('2d', { willReadFrequently: true }), P = new Path2D(d); k.scale(n / 34, n / 34); k.translate(1, 1); k.fill(P, ODD.includes(kind) ? 'evenodd' : 'nonzero');
-  const im = k.getImageData(0, 0, n, n), D8 = im.data, buiten = new Uint8Array(n * n), st = [];   // alles wat je vanaf de rand kunt bereiken is buiten; de rest hoort bij het onderwerp
-  const push = (i, j) => { if (i < 0 || j < 0 || i >= n || j >= n) return; const q = j * n + i; if (!buiten[q] && D8[q * 4 + 3] < 128) { buiten[q] = 1; st.push(q); } };
-  for (let i = 0; i < n; i++) { push(i, 0); push(i, n - 1); push(0, i); push(n - 1, i); } while (st.length) { const q = st.pop(), i = q % n, j = q / n | 0; push(i + 1, j); push(i - 1, j); push(i, j + 1); push(i, j - 1); }
-  let low = 0, x0 = n, x1 = 0, y0 = n; const vol = mk(n, n), v = vol.getContext('2d'), iv = v.createImageData(n, n); for (let q = 0; q < n * n; q++) { const al = buiten[q] ? D8[q * 4 + 3] : 255; iv.data[q * 4 + 3] = al; if (al > 128) { low = Math.max(low, q / n | 0); y0 = Math.min(y0, q / n | 0); x0 = Math.min(x0, q % n); x1 = Math.max(x1, q % n); } } v.putImageData(iv, 0, 0);
-  const kleur = (src, f) => { const c = mk(n, n), y = c.getContext('2d'); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; f(y); y.fillRect(0, 0, n, n); return c; };
-  const binnen = kleur(vol, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .5))); g.addColorStop(1, css(mix(c1, c2, .16))); y.fillStyle = g; });
-  const vorm = kleur(a, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .14))); g.addColorStop(.6, css(c1)); y.fillStyle = g; });
-  const rand = kleur(vol, y => { y.fillStyle = css(mix(c2, WHITE, .25)); }), ry = rand.getContext('2d'); ry.globalCompositeOperation = 'destination-out'; ry.drawImage(vol, n * .011, n * .013);
-  const o = mk(n, n), y = o.getContext('2d'); y.drawImage(binnen, 0, 0); y.drawImage(vorm, 0, 0); y.globalAlpha = .75; y.drawImage(rand, 0, 0);
-  // een lage, brede vorm (raceauto) mag groter: anders blijft er weinig van over
-  const bw = (x1 - x0 + 1) / n, bh = (low - y0 + 1) / n, z = s * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? Y + s * .46 - (low + 1) / n * z + s * .02 : Y - (y0 + low + 1) / 2 / n * z;
-  x.imageSmoothingQuality = 'high'; x.drawImage(o, X - (x0 + x1 + 1) / 2 / n * z, top, z, z);
+export async function ready(p) {
+  if (p.id !== 'ding' && p.id !== 'figuur') return;
+  if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
+  if (PLANES[p.kind] || p.kind === 'raceauto' || FIGS.has(p.kind)) return;
+  const F = (await import('./aifig.js?v=1.0.0')).default; if (!Object.prototype.hasOwnProperty.call(F, p.kind)) return;
+  const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="640" height="640">${F[p.kind]}</svg>`); await im.decode(); FIGS.set(p.kind, im);
+}
+/* pb300: gekleurde figuren (js/aifig.js) met volume. Uit de vorm maken we een hoogtekaart; daarop valt het licht van de scène (c2) van linksboven, de schaduw is c1.
+   kl = eigen kleur voor de hoofdkleur ("rode draak"), m = aantal (de extra zijn kleiner en staan erachter) */
+const FIGS = new Map();
+function relief(kind, n, c1, c2, kl) {
+  const im = FIGS.get(kind); if (!im) return null;
+  const a = mk(n, n), k = a.getContext('2d', { willReadFrequently: true }), pad = n * .03; k.imageSmoothingQuality = 'high'; k.drawImage(im, pad, pad, n - 2 * pad, n - 2 * pad);
+  const D = k.getImageData(0, 0, n, n), d = D.data, A = new Float32Array(n * n), h = new Float32Array(n * n), lum = (r, g, b) => r * .3 + g * .59 + b * .11;
+  let x0 = n, x1 = 0, y0 = n, y1 = 0, opp = 0; for (let q = 0; q < n * n; q++) { A[q] = d[q * 4 + 3] / 255; if (A[q] > .5) { opp++; const i = q % n, j = q / n | 0; x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); } }
+  if (!opp) return null;
+  if (kl) {   // de meest voorkomende sprekende kleur wordt kl, met behoud van licht en donker
+    const T = new Map(); for (let q = 0; q < n * n; q += 3) if (A[q] > .9) { const o = q * 4, l = lum(d[o], d[o + 1], d[o + 2]); if (l < 34) continue; const t = (d[o] >> 4) << 8 | (d[o + 1] >> 4) << 4 | d[o + 2] >> 4; T.set(t, (T.get(t) || 0) + 1 + (Math.max(d[o], d[o + 1], d[o + 2]) - Math.min(d[o], d[o + 1], d[o + 2])) / 200); }
+    const t = [...T].sort((p, q) => q[1] - p[1])[0]?.[0] || 0, b = [(t >> 8) * 16 + 8, (t >> 4 & 15) * 16 + 8, (t & 15) * 16 + 8], bl = Math.max(30, lum(...b)), tint = (r, g, u) => { const m = Math.max(r, g, u), c = m - Math.min(r, g, u); return c < 26 ? -1 : ((m === r ? (g - u) / c : m === g ? 2 + (u - r) / c : 4 + (r - g) / c) * 60 + 360) % 360; }, bh = tint(...b);
+    for (let q = 0; q < n * n; q++) if (A[q]) { const o = q * 4, r = d[o], g = d[o + 1], u = d[o + 2], th = tint(r, g, u), dh = Math.abs(th - bh), zelf = bh >= 0 && th >= 0 ? Math.min(dh, 360 - dh) < 32 : Math.abs(r - b[0]) + Math.abs(g - b[1]) + Math.abs(u - b[2]) < 120; if (!zelf) continue; const f = Math.pow(lum(r, g, u) / bl, .8), z = f > 1 ? mix(kl, WHITE, Math.min(.45, (f - 1) * .6)) : mix(BLACK, kl, Math.max(.35, f)); for (let e = 0; e < 3; e++) d[o + e] = Math.max(z[e], 22); }
+  }
+  const box = (src, r) => { const o = new Float32Array(n * n), t = new Float32Array(n * n), w = 2 * r + 1; for (let j = 0; j < n; j++) { let s = 0; for (let i = -r; i < n; i++) { if (i + r < n) s += src[j * n + i + r]; if (i - r - 1 >= 0) s -= src[j * n + i - r - 1]; if (i >= 0) t[j * n + i] = s / w; } } for (let i = 0; i < n; i++) { let s = 0; for (let j = -r; j < n; j++) { if (j + r < n) s += t[(j + r) * n + i]; if (j - r - 1 >= 0) s -= t[(j - r - 1) * n + i]; if (j >= 0) o[j * n + i] = s / w; } } return o; };
+  for (const [r, w] of [[.01, .8], [.03, 1.6], [.073, 2.6]]) { const R = Math.max(1, Math.round(r * n)), b = box(box(A, R), R); for (let q = 0; q < n * n; q++) h[q] += Math.max(0, b[q] - .35) * w * R * .9 * A[q]; }
+  const e = Math.max(1, Math.round(n / 150)), H = box(box(h, e), e), warm = mix(c2, WHITE, .3), amb = mix(mix(c1, c2, .5), WHITE, .06);
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const q = j * n + i, o = q * 4; if (!d[o + 3]) continue; let nx = -(H[q + 1] - H[q - 1]) * .42, ny = -(H[q + n] - H[q - n]) * .42; const l = Math.hypot(nx, ny, 1), nz = 1 / l; nx /= l; ny /= l;
+    const df = Math.max(0, -nx * .5 - ny * .62 + nz * .6), rim = Math.pow(1 - nz, 1.6) * Math.max(0, nx * .75 - ny * .45), gl = Math.pow(Math.max(0, -nx * .34 - ny * .42 + nz * .84), 26) * .12, hang = 1 - .2 * clamp((j - y0) / (y1 - y0 + 1));
+    for (let t = 0; t < 3; t++) { const b = d[o + t] * .84 + 12; d[o + t] = Math.min(255, b * (amb[t] / 255 * .62 + df * warm[t] / 255 * .92) * hang + rim * warm[t] * .6 + gl * warm[t]); } }
+  k.putImageData(D, 0, 0); return { a, x0, x1, y0, y1 };
+}
+function figure(x, kind, X, Y, s, c1, c2, grond, kl, m) {
+  const n = Math.round(clamp(s * 1.5, 48, 620)), r = relief(kind, n, c1, c2, kl); if (!r) return; const bw = (r.x1 - r.x0 + 1) / n, bh = (r.y1 - r.y0 + 1) / n;
+  const zet = (p, q, u) => { const z = u * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? q + s * .46 - (r.y1 + 1) / n * z + s * .02 : q - (r.y0 + r.y1 + 1) / 2 / n * z; x.imageSmoothingQuality = 'high';
+    if (grond) { x.save(); x.translate(p, q + s * .47); x.scale(1, .13); halo(x, 0, 0, z * bw * .62, mix(c1, BLACK, .5), .55); x.restore(); }   // schaduw op de grond
+    x.drawImage(r.a, p - (r.x0 + r.x1 + 1) / 2 / n * z, top, z, z); };
+  if (m > 2) zet(X + s * .47, Y - (grond ? 0 : s * .26), s * .5); if (m > 1) zet(X - s * .5, Y + (grond ? 0 : s * .2), s * .6); zet(X, Y, s);
 }
 // pb299: "zwevend kasteel": geen heuvel tot onderaan, maar een losse rots in de lucht met brokstukken en wolkenflarden
 let ZWEEF = false;
@@ -575,7 +592,8 @@ function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een licht
   if (ZWEEF) return rock(x, X, y, size, c1, c2, N, R);
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
   const g = x.createLinearGradient(0, y, 0, H); g.addColorStop(0, css(c1)); if (fog) { g.addColorStop(.1, css(mix(c1, fog, .4))); g.addColorStop(.3, css(mix(c1, fog, .86))); g.addColorStop(1, css(fog)); } else g.addColorStop(1, css(mix(c1, BLACK, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, H); for (let a = 0; a <= W + 4; a += 4) x.lineTo(a, h(a)); x.lineTo(W, H); x.fill();
-  x.strokeStyle = css(c1); x.lineCap = 'round'; for (let i = 0; i < W / 3.2; i++) { const a = R() * W, b = h(a), l = size * (.018 + R() * .05); x.lineWidth = Math.max(.5, size * .005); x.beginPath(); x.moveTo(a, b + 2); x.quadraticCurveTo(a, b - l * .6, a + (R() - .4) * l * .8, b - l); x.stroke(); }
+  x.strokeStyle = css(c1); x.lineCap = 'round'; for (let i = 0; i < W / 3.2; i++) { const a = R() * W, b = h(a), l = size * (.018 + R() * .05); x.globalAlpha = fog ? clamp(1.15 - Math.abs(a - X) / (W * .36)) : 1; x.lineWidth = Math.max(.5, size * .005); x.beginPath(); x.moveTo(a, b + 2); x.quadraticCurveTo(a, b - l * .6, a + (R() - .4) * l * .8, b - l); x.stroke(); }
+  x.globalAlpha = 1;
 }
 function flower(x, a, b, r, g, c, core, R) {
   x.save(); x.translate(a, b); x.rotate(g); x.scale(1, .72 + R() * .28);
@@ -597,7 +615,7 @@ export function drawDecor(W, H, p) {
   const f = Object.prototype.hasOwnProperty.call(D, p.id) && D[p.id]; if (!f) return null;
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
-  ZWEEF = !!p.zw; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) });
+  ZWEEF = !!p.zw; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) });
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
   return c;
 }
