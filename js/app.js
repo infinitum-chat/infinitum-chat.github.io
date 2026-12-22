@@ -15652,6 +15652,8 @@ function crPalSwap(v, from, to) {
    een ↺ zet een eigenschap terug op wat het ontwerp al doet. o = { pick(id), act(naam, id), align(soort), ai(id, vraag) } (van de editor). */
 const EL_START = { fs: 100, la: 0, hk: 12, rd: 2, op: 100, gr: 100, x: 0, y: 0, dr: 0, as: 3, br: 2.5, ho: 100, zi: 0 };
 let CR_EL_MORE = false;
+// pb289: wat de AI niet aanpast (zelfde lijst als NO_AI op de server): je profielfoto kies je zelf, je muziekstatus en profielrand zijn eigen ontwerpen
+const EL_NOAI = { profile_theme: ['banner', 'avatar', 'muziek', 'vakmuziek', 'kopmuziek'], profile_border: ['foto'], sidebar_anim: ['avatar'] };
 function crEl(E, on, o = {}) {
   const defs = EL_DEF[E.cat]; if (!defs) return null;
   if (!E.v.el || typeof E.v.el !== 'object') E.v.el = {};
@@ -15752,7 +15754,7 @@ function crEl(E, on, o = {}) {
       det.open = CR_EL_MORE; det.addEventListener('toggle', () => { CR_EL_MORE = det.open; });
       kids.push(det);
     }
-    if (o.ai && ids.length === 1) {   // pb279: AI per onderdeel
+    if (o.ai && ids.length === 1 && !(EL_NOAI[E.cat] || []).includes(ids[0])) {   // pb279: AI per onderdeel
       const q = h('input', { class: 'inp sm', maxlength: 160, placeholder: 'Bijv. maak het neon en laat het zweven', 'aria-label': 'Wat moet de AI met ' + nm(ids[0]).toLowerCase() + ' doen?' });
       const go = h('button', { class: 'ghost sm', type: 'button', text: '✦ Doe maar' });
       const run = async () => { const t = q.value.trim(); if (Array.from(t).length < 3) return q.focus(); go.disabled = true; go.textContent = 'Bezig…'; try { await o.ai(ids[0], t); } finally { go.disabled = false; go.textContent = '✦ Doe maar'; } };
@@ -17201,7 +17203,7 @@ function crStudio(E0, paint) {
     const logBox = h('div', { class: 'cr-lg' },
       h('div', { class: 'cr-lg-head' }, lgOrb, h('div', { class: 'cr-lg-tt', role: 'status' }, lgT, lgS), lgTime), lgList,
       h('details', { class: 'cr-lg-how' }, h('summary', { text: 'Hoe werkt dit?' }),
-        h('p', { text: 'De AI maakt geen plaatje, maar een recept van kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, dus alles blijft aan te passen.' + (cat === 'profile_theme' ? ' De rand om de kaart en de banner laat de AI aan jou over.' : '') }),
+        h('p', { text: 'De AI maakt geen plaatje, maar een recept van kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, dus alles blijft aan te passen.' + (cat === 'profile_theme' ? ' Je profielfoto, je muziekstatus, de banner en de rand om de kaart laat de AI met rust.' : '') }),
         h('p', { text: 'Heeft een model het te druk, dan gaat je vraag vanzelf naar het volgende. Dat kost niets extra.' })));
     const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
     const clock = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
