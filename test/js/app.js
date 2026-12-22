@@ -17190,35 +17190,63 @@ function crStudio(E0, paint) {
     const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: 'Hoe slim' }), lvlName),
       slider, h('div', { class: 'cr-ai-lvl-ends' }, h('small', { text: 'Snel' }), h('small', { text: 'Slim' }), h('small', { text: 'Slimst' })), lvlHint);
     // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
-    const logBox = h('div', { class: 'panel cr-ai-log', 'aria-live': 'polite' });
+    // Één regel per model (in plaats van een regel per gebeurtenis); alleen de tijden lopen elke seconde door, de rest wordt pas opnieuw getekend als er iets verandert
     let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
+    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', logSig = '', logSeen = new Set();
+    const LI = { spark: '<path d="M12 3l1.9 5.6a2.5 2.5 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.5 2.5 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.5 2.5 0 0 0-1.5-1.5L3 12l5.6-1.9a2.5 2.5 0 0 0 1.5-1.5z"/>',
+      ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', skip: '<path d="M7 12h10"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>' };
+    const li = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LI[k] + '</svg>';
+    const lgOrb = h('span', { class: 'cr-lg-orb' }), lgT = h('b'), lgS = h('small'), lgTime = h('span', { class: 'cr-lg-time', 'aria-hidden': 'true' }), lgList = h('ol', { class: 'cr-lg-list' });
+    const logBox = h('div', { class: 'cr-lg' },
+      h('div', { class: 'cr-lg-head' }, lgOrb, h('div', { class: 'cr-lg-tt', role: 'status' }, lgT, lgS), lgTime), lgList,
+      h('details', { class: 'cr-lg-how' }, h('summary', { text: 'Hoe werkt dit?' }),
+        h('p', { text: 'De AI maakt geen plaatje, maar een recept van kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, dus alles blijft aan te passen.' + (cat === 'profile_theme' ? ' De rand om de kaart en de banner laat de AI aan jou over.' : '') }),
+        h('p', { text: 'Heeft een model het te druk, dan gaat je vraag vanzelf naar het volgende. Dat kost niets extra.' })));
     const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
-    const secs = (ms) => Math.max(0, Math.round(ms / 1000)) + ' s';
-    const why = (c) => c === 503 || c === 500 ? 'had het te druk (' + c + ')' : c === 404 ? 'bestaat niet (meer) voor jouw sleutel (404)' : c === 429 ? 'limiet bereikt (429)' : c === 0 ? 'was te traag of niet bereikbaar' : 'gaf een fout (' + c + ')';
+    const clock = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+    const mName = (m) => { const l = /-latest$/.test(m); return String(m || '').replace(/-latest$/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') + (l ? ' (nieuwste)' : ''); };
+    const why = (c) => c === 503 || c === 500 ? 'Te druk' : c === 404 ? 'Niet beschikbaar' : c === 429 ? 'Limiet bereikt' : c === 0 ? 'Te traag' : 'Fout ' + c;
+    // de klok van de server kan anders lopen dan die van jou: reken met het verschil bij de start
+    const tickLog = () => {
+      lgTime.textContent = runT0 ? clock((busy ? Date.now() : runT1) - runT0) : '';
+      const a = lgList.querySelector('[data-at]'); if (a) a.textContent = clock(Date.now() - (runT0 - (prog?.start || 0)) - Number(a.dataset.at));
+    };
     function drawLog() {
       logBtn.textContent = logOpen ? 'Verberg wat er gebeurt' : 'Wat gebeurt er?';
+      logBtn.setAttribute('aria-expanded', String(logOpen));
       logBox.hidden = !logOpen;
       if (!logOpen) return;
-      const rows = [h('b', { text: 'Wat de AI doet' }), h('small', { class: 'hint', text: 'De AI maakt geen plaatje maar een recept: kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, en alles blijft aan te passen.' + (cat === 'profile_theme' ? ' Een rand om de kaart en de banner laat de AI aan jou over.' : '') }),
-        h('small', { class: 'hint', text: 'Deze stand: ' + (LVL_TXT[lvl] || '') })];
-      const st = prog?.steps || [];
-      if (!st.length) rows.push(h('small', { class: 'hint', text: busy ? 'Even wachten op de server…' : 'Nog niets gevraagd. Klik op Ontwerp maken; hier zie je dan stap voor stap wat er gebeurt.' }));
-      const now = Date.now(), t0 = prog?.start || now, ul = h('ol', { class: 'cr-ai-steps' });
-      st.forEach((x, i) => {
-        const last = i === st.length - 1;
-        const txt = x.t === 'start' ? 'Gestart. Modellen in volgorde: ' + (x.models || []).join(' → ') + '.'
-          : x.t === 'try' ? x.m + (x.of > 1 ? ' (' + x.n + ' van ' + x.of + ')' : '') + (last && busy ? ' denkt na… ' + secs(now - x.at) : ' gevraagd.')
-          : x.t === 'fail' ? x.m + ' ' + why(x.code) + ' na ' + x.s + ' s.' + (st[i + 1]?.t === 'try' ? ' Volgende model proberen.' : '')
-          : x.t === 'ok' ? x.m + ' heeft een ontwerp gemaakt in ' + x.s + ' s.'
-          : x.t === 'check' ? 'Ontwerp controleren: wat niet mag of niet klopt, gaat eraf.'
-          : x.t === 'done' ? 'Klaar' + (x.paid ? ': ' + spaSparks(x.paid) + ' betaald.' : ' (gratis).')
-          : x.t === 'time' ? 'De wachttijd is op: we stoppen met proberen.'
-          : x.t === 'error' ? 'Gestopt: ' + (x.msg || 'er ging iets mis.') : '';
-        if (txt) ul.append(h('li', { class: x.t === 'fail' || x.t === 'error' ? 'bad' : x.t === 'ok' || x.t === 'done' ? 'good' : '' }, h('small', { class: 'cr-ai-t', text: '+' + secs(x.at - t0) }), h('span', { text: ' ' + txt })));
+      const st = prog?.steps || [], last = st[st.length - 1], sig = [job, st.length, busy, outcome].join('|');
+      if (sig === logSig) return tickLog();
+      logSig = sig;
+      const models = st.find(x => x.t === 'start')?.models || [], tries = st.filter(x => x.t === 'try'), okS = st.find(x => x.t === 'ok'), doneS = st.find(x => x.t === 'done');
+      const state = busy ? 'busy' : outcome || 'idle';
+      const [t, sub] = state === 'idle' ? ['Klaar om te beginnen', 'Klik op Ontwerp maken, dan zie je hier welk model bezig is.']
+        : state === 'ok' ? ['Je ontwerp is klaar', (okS ? 'Gemaakt door ' + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
+        : state === 'err' ? ['Het is niet gelukt', outMsg]
+        : last?.t === 'check' || last?.t === 'ok' || last?.t === 'done' ? ['Ontwerp controleren', 'Wat niet mag of niet klopt, gaat eraf.']
+        : tries.length ? [mName(tries[tries.length - 1].m) + ' ontwerpt', tries.length > 1 ? 'Poging ' + tries.length + ' van ' + (models.length || tries[0].of) + ', de vorige lukte niet.' : 'Dit kan even duren.']
+        : ['Model kiezen', 'Je vraag gaat naar de server.'];
+      logBox.dataset.state = state;
+      lgOrb.innerHTML = li(state === 'ok' ? 'ok' : state === 'err' ? 'bad' : 'spark');
+      lgT.textContent = t; lgS.textContent = sub;
+      const row = (key, cls, icon, name, right) => {
+        const el = h('li', { class: cls + (logSeen.has(key) ? '' : ' new') }, h('i', { class: 'cr-lg-dot', html: icon ? li(icon) : '' }), h('span', { class: 'cr-lg-n', text: name }), ...right);
+        logSeen.add(key); return el;
+      };
+      const rows = tries.map((x) => {
+        const end = st.slice(st.indexOf(x) + 1).find(y => (y.t === 'ok' || y.t === 'fail') && y.m === x.m);
+        const key = x.m + (end ? end.t : '');
+        if (!end) return busy ? row(key, 'now', '', mName(x.m), [h('em', { text: 'Denkt na' }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: 'Gestopt' })]);
+        return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: 'Ontwerp gemaakt' }), h('time', { text: clock(end.s * 1000) })])
+          : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code ? 'Foutcode ' + end.code : '' }), h('time', { text: clock(end.s * 1000) })]);
       });
-      if (st.length) rows.push(ul);
-      if (busy && prog) rows.push(h('small', { class: 'hint', text: 'Totaal ' + secs(now - t0) + ' bezig.' }));
-      logBox.replaceChildren(...rows);
+      const left = models.length - tries.length;
+      if (okS) rows.push(state === 'busy' ? row('check', 'now', '', 'Controleren', []) : row('checked', state === 'ok' ? 'ok' : 'fail', state === 'ok' ? 'ok' : 'skip', 'Controleren', [h('em', { text: state === 'ok' ? 'In orde' : 'Niet gelukt' })]));
+      else if (busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? 'Nog 1 model achter de hand' : 'Nog ' + left + ' modellen achter de hand', []));
+      lgList.hidden = !rows.length;
+      lgList.replaceChildren(...rows);
+      tickLog();
     }
     const stopPoll = () => { clearTimeout(pollT); clearInterval(tickT); pollT = tickT = 0; };
     const poll = async (id) => {
@@ -17265,14 +17293,15 @@ function crStudio(E0, paint) {
       if (busy || !can() || Array.from(q).length < 3) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
       res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
-      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; drawLog();
-      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) drawLog(); }, 1000);
+      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; logSeen = new Set(); drawLog();
+      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
       try {
         const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl, job } : { action: 'make', category: cat, prompt: q, job });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
         if (r.info) info = r.info;
         const tpl = { t: r.design.name || 'AI-ontwerp', d: r.design.d || {}, o: r.design.o || {} };
-        if (!pop.isConnected || pop.hidden) return;
+        outcome = 'ok';
+        if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
         res.replaceChildren(h('div', { class: 'panel cr-ai-out' }, preview(tpl),
           h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }), h('small', { class: 'hint', text: r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.' }),
             r.backup ? h('small', { class: 'hint', text: 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' }) : null,
@@ -17280,10 +17309,11 @@ function crStudio(E0, paint) {
             h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
               h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
+        outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
         res.replaceChildren(h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: e?.message || 'Dat lukte niet.' }));
       }
       busy = false; make.textContent = 'Ontwerp maken'; showInfo();
-      stopPoll(); const jid = job; poll(jid);   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
+      runT1 = Date.now(); stopPoll(); const jid = job; poll(jid);   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
     };
     make.onclick = run;
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': 'AI-ontwerper' },
