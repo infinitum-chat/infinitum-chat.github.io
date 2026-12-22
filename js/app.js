@@ -13696,8 +13696,66 @@ function artClean(v) {
   if (ART_MEMO.has(v)) return ART_MEMO.get(v);
   const u = typeof v.u === 'string' ? v.u : '';
   const r = ART_URL.test(u) || ART_LOCAL.test(u) ? { u, f: Math.round(fxNum(v.f, 1, 24, 1)), fps: Math.round(fxNum(v.fps, 1, 24, 8)), a: ART_ANIM.includes(v.a) ? v.a : 'geen', s: fxNum(v.s, 1, 20, 4) } : null;
+  if (r && v.m === 'mee') { r.m = 'mee'; const b = ptBandsClean(v.b); if (b) r.b = b; }   // pb284: schuift mee met de onderdelen (alleen de profielachtergrond)
   ART_MEMO.set(v, r);
   return r;
+}
+/* pb284: een profielachtergrond die meeschuift. Bij het insturen meet de editor in het voorbeeldprofiel waar elk onderdeel staat (b):
+   [[onderdeel, begin van zijn strook, bovenkant van het onderdeel], ...] in duizendsten van de breedte van de kaart, van boven naar beneden.
+   In een echt profiel komt elke strook bij de bovenkant van hetzelfde onderdeel; heeft iemand dat onderdeel niet, dan valt de strook weg.
+   Dezelfde lijst staat in creator53.js (server). */
+const PT_ANCH = [['naam', 'h3'], ['staat', '.pf-state'], ['dev', '.pf-dev'], ['bio', '.pf-bio'], ['muziek', '.pf-music'], ['badges', '.pf-badges'], ['links', '.pf-links'], ['knop', '.dlg-actions']];
+const PT_KEYS = ['top', ...PT_ANCH.map(x => x[0])];
+function ptBandsClean(b) {
+  if (!Array.isArray(b) || b.length < 2 || b.length > PT_KEYS.length) return null;
+  const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 5000, seen = new Set();
+  let last = 0;
+  for (const x of b) {
+    if (!Array.isArray(x) || x.length !== 3 || !PT_KEYS.includes(x[0]) || seen.has(x[0]) || !ok(x[1]) || !ok(x[2]) || x[1] < last) return null;
+    seen.add(x[0]); last = x[1];
+  }
+  return b[0][0] === 'top' ? b.map(x => [...x]) : null;
+}
+// waar de onderdelen van een profielkaart staan: { onderdeel: [boven, onder] } in px vanaf de bovenkant van de tekening (zonder schaal of animatie van het venster)
+function ptAnchors(host) {
+  const hr = host.getBoundingClientRect(), s = (hr.width / (host.offsetWidth || 1)) || 1, out = {};
+  for (const [k, q] of PT_ANCH) {
+    const el = host.querySelector(':scope > ' + q);
+    if (!el || el.hidden || !el.offsetHeight) continue;
+    const r = el.getBoundingClientRect();
+    out[k] = [(r.top - hr.top) / s - host.clientTop, (r.bottom - hr.top) / s - host.clientTop];
+  }
+  return out;
+}
+// de stroken meten (in het voorbeeldprofiel van de editor): een strook begint halverwege de ruimte tussen twee onderdelen
+function ptBands(host) {
+  const W = host.clientWidth || 1, A = ptAnchors(host), pm = (y) => Math.max(0, Math.min(5000, Math.round(y * 1000 / W)));
+  const ks = Object.keys(A).sort((x, y) => A[x][0] - A[y][0]), b = [['top', 0, 0]];
+  ks.forEach((k, i) => { const t = A[k][0], y0 = Math.max(b[b.length - 1][1], pm(i ? (A[ks[i - 1]][1] + t) / 2 : t - 8)); b.push([k, y0, pm(t)]); });
+  return b;
+}
+// de stroken in een echte profielkaart neerzetten (en opnieuw als de kaart verandert: muziek, lettertypen, links)
+function ptFlow(host, el, b) {
+  el.classList.add('flow');
+  const one = el.firstElementChild;
+  el.replaceChildren(...b.map(() => h('i', { class: 'fx-band' }, one.cloneNode(true))));
+  const place = () => {
+    if (!el.isConnected) { ro.disconnect(); mo.disconnect(); return; }
+    const W = host.clientWidth; if (!W) return;
+    const A = ptAnchors(host), f = W / 1000;
+    b.forEach(([k, y0, ay], i) => {
+      const band = el.children[i], at = k === 'top' ? 0 : A[k]?.[0];
+      band.style.display = at === undefined ? 'none' : '';
+      if (at === undefined) return;
+      const y1 = i + 1 < b.length ? b[i + 1][1] : 5000;
+      band.style.top = (at + (y0 - ay) * f).toFixed(1) + 'px'; band.style.height = ((y1 - y0) * f).toFixed(1) + 'px';
+      band.firstElementChild.style.top = (-y0 * f).toFixed(1) + 'px';
+    });
+  };
+  const ro = new ResizeObserver(() => place()), watch = () => { for (const c of host.children) ro.observe(c); };
+  const mo = new MutationObserver(() => { watch(); place(); });
+  ro.observe(host); watch(); mo.observe(host, { childList: true });
+  place();
 }
 // de laag met de tekening; slot = een sleutel uit ART_SLOT
 function artLayer(a, slot) {
@@ -13731,6 +13789,8 @@ function artSet(host, slot, a) {
   const el = artLayer(a, slot); el.dataset.k = key;
   if (old) old.replaceWith(el); else host.prepend(el);
   host.classList.add('fx-host');
+  // pb284: meeschuiven alleen in een echte profielkaart (in de editor zie je het voorbeeldprofiel waarin gemeten is: daar is vast hetzelfde)
+  if (slot === 'pt' && a.m === 'mee' && a.b && host.querySelector(':scope > .pf-row') && !host.closest('.cr-scene-dlg')) ptFlow(host, el, a.b);
 }
 
 /* ---------- pb152: opmaak (lettertype, tekst-effect, hoeken, rand, plek) ----------
@@ -14565,7 +14625,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.7')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.8')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -14611,6 +14671,19 @@ function crFrom(cat, d) {
   }
   return v;
 }
+// pb284: schuift de profielachtergrond mee, dan in het voorbeeldprofiel meten waar de onderdelen staan (zie ptBands)
+async function crFlowB(cat, data) {
+  const a = cat === 'profile_theme' && data?.art;
+  if (!a) return data;
+  if (a.m !== 'mee') { if (a.b) { data.art = { ...a }; delete data.art.b; } return data; }
+  const sc = crScene(cat), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
+  document.body.append(probe);
+  try {
+    await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]);
+    const t = sc.root(); if (t) data.art = { ...a, b: ptBands(t) };
+  } catch {} finally { probe.remove(); }
+  return data;
+}
 // pb125: tekeningen die nog alleen in je browser staan (blob:) uploaden; geeft de effect-data met de echte adressen terug
 async function crUpload(cat, v) {
   const data = crData(cat, v);
@@ -14624,7 +14697,7 @@ async function crUpload(cat, v) {
     if (ek) data.el[ek].art = { ...a, u: url }; else data[k] = { ...a, u: url };
     v[k] = { ...a, u: url };   // bij een tweede poging niet opnieuw uploaden
   }
-  return data;
+  return crFlowB(cat, data);
 }
 async function crLoad(force) {
   if (!spaPb() || !S.me || CR.loading || (CR.data && !force)) return;
@@ -14667,7 +14740,7 @@ const crFriend = () => { const f = accepted()[0]; return f ? { uid: otherId(f), 
 const CR_DEMO = 'cr-voorbeeld';
 function crDemoProf(cat, data) {
   const t = new Date(Date.now() - 400 * 864e5);
-  return { username: 'Voorbeeld', bio: 'Hier staat je bio.', tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
+  return { username: 'Voorbeeld', bio: 'Hier staat je bio.', status: 'Hier staat je status.', links: ['voorbeeld.nl'], tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
     activity: { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true },
     cosmetics: { [cat]: { data } } };
 }
@@ -16749,7 +16822,7 @@ function crStudio(E0, paint) {
       elBoxes[k] = S2;
     }
     if (!project && c0?.u) {
-      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, px: S2.px }); }
+      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, m: c0.m, px: S2.px }); }
       catch { keepOld.add(k); toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.'); }
     }
     if (me !== E || cur !== k || ended) return;
@@ -16767,6 +16840,7 @@ function crStudio(E0, paint) {
       hostUndo: true, onPush: (label) => { if (me === E) hDraw(k, label); }, onUndo: () => undo(),
       onObjSel: (on) => { if (on && me === E && cur === k && panel.cur() !== 'toevoeg') panel.show('toevoeg', true); },
       preview: (art) => { pvSc = pvSc || crSceneFit(me.cat, 460); pvSc.render(crData(me.cat, { ...me.v, [k]: art })); return pvSc.el; },   // pb156: de echte weergave
+      flow: slot === 'pt' && !S2.box, onFlow: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); fxChanged(); },   // pb284: vast of meeschuiven
       noAnim: !!S2.el,   // pb153b: op een onderdeel geen "animatie van alles" (het onderdeel zelf beweeg je bij Onderdeel)
       // pb152b: de kleuren van je ontwerp (voor Past erbij) en wat onder dit vlak ligt (voor de leesbaarheid van tekst)
       palette: () => crPalOf(me.v),
@@ -16920,7 +16994,7 @@ function crStudio(E0, paint) {
     const me = E;
     if (step === 1 && stus[cur]) await syncArt(cur);
     if (me !== E) return;
-    crPreview(host, E.cat, crData(E.cat, E.v), (E.name || '').trim() || 'je ontwerp', () => fxTry(E.cat, crData(E.cat, E.v), (E.name || '').trim() || 'je ontwerp', () => {}));
+    crPreview(host, E.cat, crData(E.cat, E.v), (E.name || '').trim() || 'je ontwerp', async () => fxTry(E.cat, await crFlowB(E.cat, crData(E.cat, E.v)), (E.name || '').trim() || 'je ontwerp', () => {}));   // pb284: met de stroken
   }
   const openHelp = () => crHelp(host);
   function openPop() {

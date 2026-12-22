@@ -141,7 +141,7 @@ export function createStudio(D) {
     return { w, h: hh, px: !!px, grid: 0, layers: [newLayer('Laag 1')], frames: [{ cells: new Map() }], fps: 8, a: 'geen', s: 4 };
   }
   function copyProject(P) {
-    const Q = { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(l => ({ anim: 'geen', as: 3, ...l, obj: l.obj ? { ...l.obj } : undefined, _c: undefined })),
+    const Q = { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, m: P.m, layers: P.layers.map(l => ({ anim: 'geen', as: 3, ...l, obj: l.obj ? { ...l.obj } : undefined, _c: undefined })),
       frames: P.frames.map(f => ({ cells: new Map([...f.cells].map(([k, c]) => [k, clone(c)])) })) };
     objSync(Q);
     return Q;
@@ -150,7 +150,7 @@ export function createStudio(D) {
   async function fromImage(url, w, hh, f, extra) {
     const img = await loadImg(url);
     const P = newProject(w, hh, extra.px);
-    Object.assign(P, { fps: extra.fps || 8, a: extra.a || 'geen', s: extra.s || 4 });
+    Object.assign(P, { fps: extra.fps || 8, a: extra.a || 'geen', s: extra.s || 4, m: extra.m === 'mee' ? 'mee' : undefined });
     const n = Math.max(1, Math.min(24, f || 1)), fw = img.naturalWidth / n;
     P.frames = [];
     for (let i = 0; i < n; i++) {
@@ -171,10 +171,10 @@ export function createStudio(D) {
     const frames = [], objs = new Set(P.layers.filter(l => l.obj).map(l => l.id)), imgs = {};
     for (const f of P.frames) { const cells = {}; for (const [k, c] of f.cells) if (!objs.has(k) && !blank(c)) cells[k] = await toBlob(c); frames.push(cells); }
     for (const l of P.layers) if (l.obj && l._img) imgs[l.id] = await toBlob(l._img);   // pb152: de foto van een onderdeel
-    return { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, layers: P.layers.map(({ _c, _img, ...l }) => ({ ...l, obj: l.obj ? { ...l.obj } : undefined })), frames, imgs };
+    return { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, m: P.m, layers: P.layers.map(({ _c, _img, ...l }) => ({ ...l, obj: l.obj ? { ...l.obj } : undefined })), frames, imgs };
   }
   async function deserialize(o) {
-    const P = { w: o.w, h: o.h, px: !!o.px, grid: o.grid || 0, fps: o.fps || 8, a: o.a || 'geen', s: o.s || 4, layers: (o.layers || []).map(l => ({ anim: 'geen', as: 3, ...l })), frames: [] };
+    const P = { w: o.w, h: o.h, px: !!o.px, grid: o.grid || 0, fps: o.fps || 8, a: o.a || 'geen', s: o.s || 4, m: o.m === 'mee' ? 'mee' : undefined, layers: (o.layers || []).map(l => ({ anim: 'geen', as: 3, ...l })), frames: [] };
     if (!P.layers.length) P.layers = [newLayer('Laag 1')];
     for (const cells of o.frames || [{}]) {
       const m = new Map();
@@ -1769,7 +1769,14 @@ export function createStudio(D) {
         h('p', { class: 'stu-hint', text: 'Beweegt je hele tekening. Wil je dat maar één stuk beweegt? Selecteer het en kies "Animatie geven", of geef een laag een animatie bij Lagen.' }),
         h('div', { class: 'stu-anims' }, ...ANIM.map(a => h('button', { class: 'shop-chip' + (P.a === a ? ' on' : ''), type: 'button', text: ANIM_T[a] || a,
           onclick: () => { P.a = a; drawAnim(); schedulePreview(); } }))),
-        ...(P.a !== 'geen' ? [range('Duur', 1, 20, .5, P.s, v => { P.s = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s')] : []));
+        ...(P.a !== 'geen' ? [range('Duur', 1, 20, .5, P.s, v => { P.s = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s')] : []),
+        // pb284: profielachtergrond: vast als behang, of in stroken die meeschuiven met de onderdelen van iemands profiel
+        ...(o.flow ? [h('h4', { text: 'Plek van je tekening' }),
+          h('div', { class: 'stu-anims', role: 'group', 'aria-label': 'Plek van je tekening' }, ...[['', 'Vast (behang)'], ['mee', 'Schuift mee']].map(([v, t]) =>
+            h('button', { class: 'shop-chip' + ((P.m || '') === v ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String((P.m || '') === v), onclick: () => { P.m = v || undefined; drawAnim(); schedulePreview(); o.onFlow?.(); } }))),
+          h('p', { class: 'stu-hint', text: P.m === 'mee'
+            ? 'Je tekening wordt in stroken geknipt, één per onderdeel (naam, status, bio, muziek, badges, links, knoppen). Elke strook schuift mee met zijn onderdeel. Heeft iemand een onderdeel niet (bijvoorbeeld geen links), dan valt die strook weg.'
+            : 'Je tekening ligt vast op de kaart, zoals behang. Staat er bij iemand meer of minder op het profiel, dan schuiven de onderdelen eroverheen. Fijn voor patronen en sfeer.' })] : []));
     }
     let pvT = 0, pvUrl = '';
     function schedulePreview() { clearTimeout(pvT); pvT = setTimeout(makePreview, 350); }
@@ -1926,7 +1933,7 @@ export function createStudio(D) {
   async function artFrom(P) {
     if (isEmpty(P)) return null;
     const pl = plan(P);
-    return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s };
+    return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s, ...(P.m === 'mee' ? { m: 'mee' } : {}) };   // pb284: m = schuift mee met de onderdelen (profielthema)
   }
 
   return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, FONTS,

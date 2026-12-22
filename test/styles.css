@@ -7488,3 +7488,4 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 .fx-try-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; } .fx-try-seg .shop-chip { padding: 4px 10px; font-size: 12px; }   /* pb280o: Zoals jij het ziet / Zoals anderen het zien */
 .fx-try-bar.in { flex-wrap: wrap; }
 .dlg-actions + .pf-hint { margin: 6px 0 0; text-align: center; }   /* pb280o: de uitleg staat nu onder de knoppen */
+.fx-art.flow .fx-band { position: absolute; left: 0; width: 100%; display: block; overflow: hidden; }   /* pb284: een strook die meeschuift met zijn onderdeel */
