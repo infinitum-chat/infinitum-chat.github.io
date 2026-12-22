@@ -15419,7 +15419,7 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', djpaneel: 'Mengpaneel', vormen: 'Vormpjes', zeegang: 'Golven', zeevis: 'Vissen', bij: 'Onderwerp' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.11.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.11.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.11.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -15498,7 +15498,7 @@ async function aiPrep(cat, tpl) {
         if (c && k2 > 1) { const m = document.createElement('canvas'); m.width = W; m.height = H; const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); c = m; }
         if (c && q.st) c = A.applyStyle(c, q.st, q.s1, q.s2, !AI_SOFT.includes(q.id), q.seed);   // pb293: tekenstijl
         it[1]._c = c ? aiLayer(c, c.getContext('2d', { willReadFrequently: true }), W, H, slot === 'pt', tpl.side || aiSide(cat, tpl.d)) : null;
-      } catch { it[1]._c = null; }
+      } catch (e) { it[1]._c = null; tpl.stuk = (tpl.stuk || 0) + 1; console.warn('AI-ontwerper: laag niet geschilderd', it[1].id, e); }
       await new Promise(r => setTimeout(r));   // de app blijft reageren
     }
     if (it[0] !== 'tekening' || it[1]._c) continue;
@@ -17857,6 +17857,13 @@ function crStudio(E0, paint) {
       aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); return sc.render(d); }).then(show, show);
       return pv;
     };
+    // pb309: eerlijk zeggen wat er mist: een oude server, lagen die niet geschilderd konden worden, of iets wat de AI niet getekend kreeg
+    const gaps = (r, tpl) => {
+      const L = r?.mislukt || [], namen = L.length > 1 ? L.slice(0, -1).join(', ') + ' en ' + L[L.length - 1] : L[0];
+      return [info?.cfg && !(info.ver >= 309) ? 'Je server draait nog een oude versie van de AI-ontwerper (pb309 staat er niet op). Daardoor gebruikt hij de nieuwe tekeningen niet.' : '',
+        tpl.stuk ? 'Niet alles kon worden geladen, dus er missen onderdelen in de tekening. Ververs de app en probeer het opnieuw.' : '',
+        L.length ? 'Tekenen lukte nu niet: ' + namen + '. Probeer het zo nog eens.' : ''].filter(Boolean);
+    };
     // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
     function showOut(O) {
       const { tpl, ask } = O.vs[O.i], n = O.vs.length, left = O.left;
@@ -17880,7 +17887,7 @@ function crStudio(E0, paint) {
         h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl, O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), SCENE_ZOOM[cat] ? h('button', { class: 'ghost sm', type: 'button', text: pvAll ? 'Inzoomen' : 'Heel profiel', onclick: (e) => { pvAll = !pvAll; e.currentTarget.textContent = pvAll ? 'Inzoomen' : 'Heel profiel'; const pv = res.querySelector('.cr-ai-pv'); pv.style.minWidth = pv.style.minHeight = ''; pv._zoom?.(!pvAll); } }) : null, vers),
         h('div', { class: 'aio-side' },
           h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? 'Gratis gemaakt' : String(paidT || 'Klaar').replace(/\.$/, '') })), h('h3', { text: tpl.t }),
-            ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : more).filter(Boolean).map(text => h('small', { text }))),
+            ...(ask ? ['Aangepast: ' + ask, ...(O.vs[O.i].gaps || [])] : O.i ? [] : more).filter(Boolean).map(x => h('small', x.warn ? { class: 'aio-warn', text: x.warn } : { text: x }))),
           box,
           h('div', { class: 'aio-act' }, h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) }),
             h('button', { class: 'ghost', type: 'button', title: 'Met dezelfde omschrijving opnieuw beginnen', onclick: () => { ta.value = last; run(); } }, ico('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4.5V11h-6.5"/>'), h('span', { text: 'Nieuw ontwerp' })),
@@ -17898,7 +17905,7 @@ function crStudio(E0, paint) {
           try { const [d, urls] = await aiArt(cat, tpl); image = await aiShot(cat, d) || ''; urls.forEach(u => URL.revokeObjectURL(u)); } catch {}   // zonder plaatje kan het ook
           const r = await pbCall('/api/shop-ai', { action: 'change', job: O.job, run: job, text, v: O.vs[O.i].v, ...(image ? { image } : {}) });
           if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
-          const vs = [...O.vs, { v: r.v, tpl: await aiPrep(cat, aiTpl(cat, r.design, O.size)), ask: text }].slice(-8);   // de server bewaart er ook 8
+          const t2 = await aiPrep(cat, aiTpl(cat, r.design, O.size)), vs = [...O.vs, { v: r.v, tpl: t2, ask: text, gaps: gaps(r, t2).map(warn => ({ warn })) }].slice(-8);   // de server bewaart er ook 8
           outcome = 'ok'; busy = false;
           if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes, from: O.i, fresh: true, draft: '' });
         } catch (e) {
@@ -17953,7 +17960,7 @@ function crStudio(E0, paint) {
         }
         outcome = 'ok';
         if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
-        showOut({ job: me, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.',
+        showOut({ job: me, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.', ...gaps(r, tpl).map(warn => ({ warn })),
           r.backup ? 'Het eerste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' : '', better ? 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' : ''] });
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
         looking = false; outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
