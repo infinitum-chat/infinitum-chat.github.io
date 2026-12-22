@@ -15268,54 +15268,12 @@ function crNew(cat, tpl) {
 /* pb152: sjablonen om mee te beginnen. d = kleuren en opmaak (over FX_TEMPLATES heen), o = onderdelen per tekening-veld (zie CR_SLOTS):
    [soort, eigenschappen] zoals studio().addObj ze kent, met x/y/w/h als deel van het vlak (rel); font = naam uit studio().FONTS; anim/as = animatie van het onderdeel */
 const CR_TPL = {
-  profile_theme: [
-    { t: 'Noorderlicht', d: { achtergrond: '#020617', achtergrond2: '#0f2e2a', hoek: 170, tekst: '#ecfeff', accent: '#34d399', patroon: 'noorderlicht', patroonkleur: '#a78bfa', banner: '#064e3b', banner2: '#4c1d95', lettertype: 'rond', hoeken: 20, plek: 'midden' } },
-    { t: 'Sterrennacht', d: { achtergrond: '#0b1030', achtergrond2: '#2a1458', hoek: 170, tekst: '#ffffff', accent: '#ffd166', patroon: 'sterren', banner: '#1e1b4b', banner2: '#7c3aed', lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#a78bfa', hoeken: 22, plek: 'midden' },
-      o: { art: [['vorm', { vorm: 'maan', x: .6, y: .05, w: .3, sq: true, f1: '#fde68a', fx: 'gloed', fxc: '#fde68a', anim: 'zweven', as: 6 }], ['vorm', { vorm: 'vonk', x: .1, y: .2, w: .1, sq: true, f1: '#ffffff', anim: 'knipperen', as: 2 }],
-        ['vorm', { vorm: 'vonk', x: .8, y: .56, w: .07, sq: true, f1: '#c4b5fd', anim: 'knipperen', as: 3 }]],
-        art2: [['vorm', { vorm: 'vonk', x: .08, y: .3, w: .06, sq: true, f1: '#ffffff', anim: 'knipperen', as: 2 }], ['vorm', { vorm: 'vonk', x: .85, y: .5, w: .05, sq: true, f1: '#fde68a', anim: 'knipperen', as: 3 }]] } },
-    { t: 'Zonsondergang', d: { achtergrond: '#f97316', achtergrond2: '#7c3aed', hoek: 180, tekst: '#ffffff', accent: '#fde047', patroon: 'geen', banner: '#fb923c', banner2: '#db2777', lettertype: 'rond', teksteffect: 'schaduw', effectkleur: '#7c2d12', hoeken: 18 },
-      o: { art: [['vorm', { vorm: 'oval', x: .25, y: .58, w: .5, sq: true, f1: '#fde047', f2: '#fb923c', fa: 90, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, f1: '#6d28d9', f2: '#1e1b4b', fa: 90 }]],
-        art2: [['vak', { soort: 'tekst', txt: 'Je motto', x: .05, y: .3, w: .55, h: .4 }], ['vak', { soort: 'beeld', x: .76, y: .2, s: .6 }]] } },   // pb152b: vakken om zelf in te vullen
-    { t: 'Neon', d: { achtergrond: '#05010f', achtergrond2: '#0f172a', hoek: 160, tekst: '#e0f2fe', accent: '#22d3ee', patroon: 'ruit', banner: '#0891b2', banner2: '#db2777', lettertype: 'mono', teksteffect: 'omlijning', effectkleur: '#db2777', hoeken: 6, randdikte: 2, randkleur: '#22d3ee', plek: 'rechts' },
-      o: { art: [['vorm', { vorm: 'bliksem', x: .6, y: .06, w: .3, sq: 1.4, f1: '#22d3ee', fx: 'gloed', fxc: '#22d3ee', anim: 'knipperen', as: 2 }]],
-        art2: [['tekst', { txt: 'GG', x: .06, y: .3, h: .4, font: 'Dik', f1: '#ffffff', fx: 'gloed', fxc: '#db2777', anim: 'puls', as: 3 }]] } }],
-  site_theme: [
-    { t: 'Oceaan', d: { modus: 'donker', achtergrond: '#03141f', achtergrond2: '#0b3550', hoek: 160, paneel: '#062433', tekst: '#e0f7ff', accent: '#38bdf8', accent2: '#2dd4bf', lettertype: 'rond', hoeken: 20 },
-      o: { art: [['vorm', { vorm: 'oval', x: .9, y: .8, w: .05, sq: true, f1: '#38bdf8', anim: 'zweven', as: 6 }], ['vorm', { vorm: 'oval', x: .94, y: .72, w: .025, sq: true, f1: '#2dd4bf', anim: 'zweven', as: 4 }]] } },
-    { t: 'Bos (licht)', d: { modus: 'licht', achtergrond: '#ecfdf5', achtergrond2: '#d1fae5', hoek: 160, paneel: '#ffffff', tekst: '#064e3b', accent: '#059669', accent2: '#65a30d', lettertype: 'serif', hoeken: 10 } },
-    { t: 'Terminal', d: { modus: 'donker', achtergrond: '#000000', achtergrond2: '#031a09', hoek: 180, paneel: '#020d05', tekst: '#bbf7d0', accent: '#22c55e', accent2: '#a3e635', lettertype: 'mono', hoeken: 2 } }],
   profile_border: [
     { t: 'Goud', d: { kleuren: ['#fde68a', '#f59e0b', '#b45309'], dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 } },
     { t: 'Regenboog', d: { kleuren: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dikte: 3.5, gloed: 4, animatie: 'draai', snelheid: 4 } },
     { t: 'IJs', d: { kleuren: ['#e0f2fe', '#7dd3fc', '#818cf8'], dikte: 2.5, gloed: 8, animatie: 'geen', snelheid: 4 } },
     { t: 'Vuurwerk', d: { kleuren: ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#f97316'], dikte: 3, gloed: 0, animatie: 'vuurwerk', snelheid: 3 } },
-    { t: 'Kaarslicht', d: { kleuren: ['#fde68a', '#f59e0b', '#ea580c'], dikte: 3, gloed: 10, animatie: 'kaars', snelheid: 3 } }],
-  chat_bubble: [
-    { t: 'Snoep', d: { kleur: '#f472b6', kleur2: '#a78bfa', hoek: 120, lettertype: 'rond', hoeken: 22 }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .14, s: .5 }]] } },
-    { t: 'Nacht', d: { kleur: '#1e1b4b', kleur2: '#312e81', hoek: 135, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#818cf8', hoeken: 16, randdikte: 1, randkleur: '#818cf8' },
-      o: { art: [['vorm', { vorm: 'vonk', x: .9, y: .1, w: .06, sq: true, f1: '#ffffff', anim: 'knipperen', as: 2 }], ['vorm', { vorm: 'vonk', x: .04, y: .66, w: .04, sq: true, f1: '#c7d2fe', anim: 'knipperen', as: 3 }]] } },
-    { t: 'Terminal', d: { kleur: '#022c22', kleur2: '#064e3b', hoek: 180, lettertype: 'mono', hoeken: 4, randdikte: 1, randkleur: '#34d399' } }],
-  music_skin: [
-    { t: 'Vinyl', d: { achtergrond: '#111827', achtergrond2: '#1f2937', hoek: 135, tekst: '#f9fafb', accent: '#f43f5e', rand: '#f43f5e', equalizer: true, lettertype: 'dik', hoeken: 18 },
-      o: { art: [['sticker', { emoji: '🎵', x: .86, y: .2, w: .09, sq: true, anim: 'zweven', as: 3 }]] } },
-    { t: 'Zomer', d: { achtergrond: '#fde68a', achtergrond2: '#fb923c', hoek: 135, tekst: '#431407', accent: '#c2410c', rand: '#c2410c', equalizer: true, lettertype: 'rond', teksteffect: 'schaduw', effectkleur: '#fef3c7', hoeken: 24, plek: 'rechts' },
-      o: { art: [['vorm', { vorm: 'oval', x: .02, y: -.3, w: .2, sq: true, f1: '#fef08a', fx: 'gloed', fxc: '#fde047', anim: 'puls', as: 4 }]] } },
-    { t: 'Neon', d: { achtergrond: '#0f0326', achtergrond2: '#3b0764', hoek: 135, tekst: '#fdf4ff', accent: '#e879f9', rand: '#e879f9', equalizer: true, lettertype: 'mono', teksteffect: 'gloed', effectkleur: '#e879f9', hoeken: 8, randdikte: 2 } }],
-  sidebar_anim: [
-    { t: 'Goudglinster', d: { type: 'glinster', kleur: '#f59e0b', kleur2: '#fde68a', snelheid: 3, lettertype: 'serif', teksteffect: 'gloed', effectkleur: '#fbbf24' } },
-    { t: 'Golf', d: { type: 'golf', kleur: '#06b6d4', kleur2: '#3b82f6', snelheid: 4, lettertype: 'rond' }, o: { art: [['vak', { soort: 'beeld', x: .86, y: .2, s: .6 }]] } },
-    { t: 'Sneeuw', d: { type: 'sneeuw', kleur: '#ffffff', kleur2: '#bae6fd', snelheid: 5 } },
-    { t: 'Noorderlicht', d: { type: 'noorderlicht', kleur: '#34d399', kleur2: '#a78bfa', snelheid: 6 } },
-    { t: 'Vuur', d: { type: 'verloop', kleur: '#ef4444', kleur2: '#f97316', snelheid: 3, lettertype: 'dik', teksteffect: 'schaduw', effectkleur: '#7f1d1d' },
-      o: { art: [['vorm', { vorm: 'vlam', x: .9, y: .15, w: .07, sq: 1.3, f1: '#facc15', f2: '#f97316', fa: 90, anim: 'puls', as: 2 }]] } }],
-  sparks_badge: [
-    { t: 'Kristal', d: { kleur: '#06b6d4', kleur2: '#a855f7', glans: true, lettertype: 'mono', hoeken: 6, randdikte: 1, randkleur: '#67e8f9' },
-      o: { art: [['vorm', { vorm: 'diamant', x: .08, y: .12, w: .84, sq: .8, f1: '#67e8f9', f2: '#a855f7', fa: 135, anim: 'glans', as: 3 }]] } },
-    { t: 'Vuur', d: { kleur: '#f97316', kleur2: '#ef4444', glans: false, lettertype: 'dik', teksteffect: 'schaduw', effectkleur: '#450a0a', plek: 'rechts' },
-      o: { art: [['vorm', { vorm: 'vlam', x: .14, y: .06, w: .72, sq: 1.2, f1: '#facc15', f2: '#ef4444', fa: 90, anim: 'puls', as: 2 }]] } },
-    { t: 'Hartje', d: { kleur: '#ec4899', kleur2: '#f472b6', glans: true, lettertype: 'rond', hoeken: 24 },
-      o: { art: [['vorm', { vorm: 'hart', x: .08, y: .1, w: .84, sq: .84, f1: '#f472b6', f2: '#be185d', fa: 135, anim: 'puls', as: 2 }]] } }]
+    { t: 'Kaarslicht', d: { kleuren: ['#fde68a', '#f59e0b', '#ea580c'], dikte: 3, gloed: 10, animatie: 'kaars', snelheid: 3 } }]
 };
 // de effect-data van een sjabloon (geen sjabloon = de standaardkleuren)
 /* pb280: Leeg beginnen is echt leeg: de rustige kleuren van de app zelf, geen patroon, verloop, gloed of animatie (alleen wat de categorie verplicht heeft) */
@@ -15436,7 +15394,7 @@ async function aiPrep(cat, tpl) {
         let c = A.drawDecor(W * k2, H * k2, q);
         if (c && k2 > 1) { const m = document.createElement('canvas'); m.width = W; m.height = H; const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); c = m; }
         if (c && q.st) c = A.applyStyle(c, q.st, q.s1, q.s2, !AI_SOFT.includes(q.id), q.seed);   // pb293: tekenstijl
-        it[1]._c = c ? aiLayer(c, c.getContext('2d', { willReadFrequently: true }), W, H, slot === 'pt', aiSide(cat, tpl.d)) : null;
+        it[1]._c = c ? aiLayer(c, c.getContext('2d', { willReadFrequently: true }), W, H, slot === 'pt', tpl.side || aiSide(cat, tpl.d)) : null;
       } catch { it[1]._c = null; }
       await new Promise(r => setTimeout(r));   // de app blijft reageren
     }
@@ -15602,40 +15560,59 @@ async function aiShot(cat, data) {
 }
 // een nieuw ontwerp vanuit een sjabloon (of leeg): de onderdelen staan meteen in de studio
 // pb279: thema-sjablonen voor elke soort (een stijl met lettertype, deeltjes en tekst-animatie), met labels om te zoeken
-const CR_TPL_THEMES = [
-  { t: 'Kerst', tags: 'feestdagen winter rood groen', dark: true, bg1: '#0b2a1a', bg2: '#5a0f17', c1: '#ef4444', c2: '#22c55e', accent: '#fbbf24', text: '#fff7ed', fx: '#fbbf24', font: 'sierlijk', tfx: 'gloed', r: 18, pt: 'sneeuw', pk: '#ffffff' },
-  { t: 'Valentijn', tags: 'liefde roze harten', dark: false, bg1: '#fff1f2', bg2: '#fbcfe8', c1: '#f43f5e', c2: '#ec4899', accent: '#e11d48', text: '#4c0519', fx: '#fda4af', font: 'surf', tfx: 'geen', r: 24, pt: 'harten', pk: '#f43f5e' },
-  { t: 'Gamer', tags: 'games pixel retro neon', dark: true, bg1: '#050510', bg2: '#151538', c1: '#22d3ee', c2: '#a3e635', accent: '#a3e635', text: '#ecfccb', fx: '#22d3ee', font: 'pixel', tfx: 'gloed', r: 4, pt: 'vonken', pk: '#a3e635', ta: 'glitch' },
-  { t: 'Vaporwave', tags: 'retro roze paars jaren 80', dark: true, bg1: '#1a0533', bg2: '#ff71ce', c1: '#01cdfe', c2: '#b967ff', accent: '#ff71ce', text: '#fffb96', fx: '#01cdfe', font: 'arcade', tfx: 'schaduw', r: 8, ta: 'regenboog' },
-  { t: 'Spookhuis', tags: 'halloween horror eng donker', dark: true, bg1: '#0a0303', bg2: '#3b0a0a', c1: '#f97316', c2: '#a3e635', accent: '#f97316', text: '#fed7aa', fx: '#dc2626', font: 'horror', tfx: 'gloed', r: 6, pt: 'vonken', pk: '#f97316' },
-  { t: 'Feest', tags: 'verjaardag confetti vrolijk kleurrijk', dark: false, bg1: '#fefce8', bg2: '#e0f2fe', c1: '#f472b6', c2: '#38bdf8', accent: '#8b5cf6', text: '#1e1b4b', fx: '#facc15', font: 'bubbel', tfx: 'schaduw', r: 22, pt: 'confetti', pk: '#8b5cf6' },
-  { t: 'Herfst', tags: 'seizoen oranje bladeren warm', dark: true, bg1: '#1c0f05', bg2: '#5c2c0b', c1: '#f59e0b', c2: '#b45309', accent: '#fb923c', text: '#ffedd5', fx: '#f59e0b', font: 'krijt', tfx: 'geen', r: 16, pt: 'blaadjes', pk: '#f59e0b' },
-  { t: 'Muziek', tags: 'noten concert paars', dark: true, bg1: '#0c0a1d', bg2: '#2e1065', c1: '#c084fc', c2: '#f472b6', accent: '#c084fc', text: '#f5f3ff', fx: '#c084fc', font: 'funky', tfx: 'gloed', r: 14, pt: 'noten', pk: '#f0abfc' },
-  { t: 'Onderwater', tags: 'zee oceaan blauw bubbels', dark: true, bg1: '#021526', bg2: '#03506f', c1: '#22d3ee', c2: '#2dd4bf', accent: '#67e8f9', text: '#ecfeff', fx: '#0891b2', font: 'zacht', tfx: 'schaduw', r: 24, pt: 'bubbels', pk: '#a5f3fc' },
-  { t: 'Ruimte', tags: 'sterren heelal sci-fi', dark: true, bg1: '#02010a', bg2: '#1e1b4b', c1: '#818cf8', c2: '#f0abfc', accent: '#a5b4fc', text: '#eef2ff', fx: '#6366f1', font: 'scifi', tfx: 'gloed', r: 10, pt: 'sterren', pk: '#e0e7ff' },
-  { t: 'Straat', tags: 'graffiti stoer geel zwart', dark: true, bg1: '#111111', bg2: '#27272a', c1: '#facc15', c2: '#f43f5e', accent: '#facc15', text: '#fafafa', fx: '#f43f5e', font: 'graffiti', tfx: 'schaduw', r: 4 },
-  { t: 'Chic', tags: 'luxe goud elegant zwart', dark: true, bg1: '#0a0a0a', bg2: '#1c1917', c1: '#d4af37', c2: '#f5e6b3', accent: '#d4af37', text: '#fafaf9', fx: '#d4af37', font: 'chic', tfx: 'geen', r: 2, ta: 'glans' },
-  { t: 'Stripboek', tags: 'strip comic geel rood vrolijk', dark: false, bg1: '#fef08a', bg2: '#fde047', c1: '#ef4444', c2: '#3b82f6', accent: '#ef4444', text: '#111827', fx: '#111827', font: 'strip', tfx: 'omlijning', r: 6 },
-  { t: 'Neonbord', tags: 'neon nacht roze blauw', dark: true, bg1: '#08000f', bg2: '#10002b', c1: '#ff2a6d', c2: '#05d9e8', accent: '#ff2a6d', text: '#ffffff', fx: '#ff2a6d', font: 'neonbuis', tfx: 'gloed', r: 12, ta: 'neon' },
-  { t: 'Terminal', tags: 'hacker code groen computer', dark: true, bg1: '#000000', bg2: '#001a00', c1: '#22c55e', c2: '#16a34a', accent: '#4ade80', text: '#86efac', fx: '#22c55e', font: 'terminal', tfx: 'gloed', r: 0, ta: 'typemachine' },
-  { t: 'Sport', tags: 'voetbal stoer blauw oranje', dark: true, bg1: '#0b1324', bg2: '#1d4ed8', c1: '#f97316', c2: '#ffffff', accent: '#f97316', text: '#ffffff', fx: '#1d4ed8', font: 'sport', tfx: 'schaduw', r: 8 },
-  { t: 'Sprookje', tags: 'magie lief paars pastel', dark: false, bg1: '#f5f3ff', bg2: '#fce7f3', c1: '#a78bfa', c2: '#f9a8d4', accent: '#8b5cf6', text: '#3b0764', fx: '#c4b5fd', font: 'sierlijk', tfx: 'gloed', r: 26, pt: 'vonken', pk: '#a78bfa' },
-  { t: 'Poster', tags: 'strak modern minimaal', dark: false, bg1: '#f4f4f5', bg2: '', c1: '#18181b', c2: '#ef4444', accent: '#ef4444', text: '#18181b', fx: '#ef4444', font: 'poster', tfx: 'geen', r: 0 }
-];
 const CR_TPL_TAGS = [['', 'Alles'], ['donker', 'Donker'], ['licht', 'Licht'], ['beweegt', 'Beweegt'], ['feestdagen', 'Feestdagen'], ['tekening', 'Met tekening']];
-function crTplList(cat) {
-  const base = (CR_TPL[cat] || []).map(t => ({ ...t, tags: (t.tags || '') + (t.o ? ' tekening beweegt' : '') }));
-  const themes = CR_TPL_THEMES.map(p => {
-    const d = {}; crApplyPal(cat, d, p);
-    const root = (EL_DEF[cat] || []).find(x => x[2] === 'root'), nm = (EL_DEF[cat] || []).find(x => x[2] === 'txt' || x[2] === 'rtxt');
-    const el = {};
-    if (root && p.pt && cat !== 'site_theme') el[root[0]] = { pt: p.pt, pk: p.pk };
-    if (nm && p.ta) el[nm[0]] = { ta: p.ta };
-    if (Object.keys(el).length) d.el = { ...(d.el || {}), ...el };
-    return { t: p.t, d, tags: p.tags + (p.pt || p.ta ? ' beweegt' : '') };
-  });
-  return [...base, ...themes].map(t => { const bg = t.d?.achtergrond || t.d?.kleur; const dk = bg && /^#[0-9a-f]{6}$/i.test(bg) ? fxLum(bg) < .3 : false; return { ...t, tags: (t.tags + (dk ? ' donker' : ' licht')).trim() }; });
+const CR_TPL_THUMB = { profile_theme: [360, 520], site_theme: [560, 420], music_skin: [420, 186], chat_bubble: [420, 74], sidebar_anim: [420, 100] };   // zo groot schilderen we het voorbeeld op het kaartje
+let AITPL_P = null;
+const aiTplLoad = () => AITPL_P || (AITPL_P = import('./aitpl.js?v=1.0.0').catch(e => { AITPL_P = null; throw e; }));
+// de geschilderde sjablonen staan in js/aitpl.js; de ringen van een profielrand hebben geen tekening nodig
+async function crTplList(cat) {
+  const base = (CR_TPL[cat] || []).map(t => ({ ...t, tags: 'donker beweegt' })), M = await aiTplLoad();
+  return [...M.THEMES.map(t => ({ t: t.t, p: t.id, k: t.k, tags: (cat === 'site_theme' || cat === 'sparks_badge' || cat === 'chat_bubble' ? t.tags.replace(' beweegt', '') : t.tags) + (cat === 'profile_border' || cat === 'sidebar_anim' ? ' beweegt' : '') })), ...base];
 }
+/* de voorbeelden op de kaartjes zijn vooraf geschilderd (assets/tpl, gemaakt met dezelfde code): ze staan er dan meteen, ook op een telefoon.
+   mini.json: { v, c: { soort: { sjabloon: effect-data } } }; een plaatje heet <soort>-<sjabloon>.webp. Past v niet of ontbreekt er een, dan schilderen we hem hier. */
+let TPLMINI_P = null;
+const TPL_DIR = new URL('/assets/tpl/', location.origin).href;
+const crTplMini = async (cat, id) => {
+  const J = await (TPLMINI_P ||= fetch(TPL_DIR + 'mini.json?v=1.0.0').then(r => r.ok ? r.json() : null).catch(() => null)), d = J?.c?.[cat]?.[id]; if (!d) return null;
+  if (!d.art) return { ...d };
+  try { const r = await fetch(TPL_DIR + cat + '-' + id + '.webp?v=' + J.v); return r.ok ? { ...d, art: { ...d.art, u: URL.createObjectURL(await r.blob()) } } : null; } catch { return null; }
+};
+// een geschilderd sjabloon uitwerken op de gevraagde maat (klein voor het kaartje, echt formaat als je het kiest)
+async function crTplPaint(cat, tpl, size) {
+  if (!tpl?.p) return tpl;
+  const M = await aiTplLoad(), S2 = ART_SLOT[CR_SLOTS[cat][0][1]], z = size || (cat === 'profile_border' ? [BD_WIDE, BD_WIDE] : M.SIZE[cat]) || [S2.w, S2.h];
+  const T = aiTpl(cat, M.design(tpl.p, cat, z[0], z[1]), z); if (cat === 'sidebar_anim') T.side = [.52, .9];   // de tekst heeft de kleur van de app (licht of donker): het schilderij blijft daar weg
+  return aiPrep(cat, T);
+}
+/* het kaartje van de AI-ontwerper: een wens wordt getypt en het schilderij dat erbij hoort verschijnt. De drie scènes zijn echt geschilderd (js/aiart.js);
+   bij minder beweging of de prestatiestand staat er een stil. */
+const CR_AI_DEMO = [['noorderlicht', 'noorderlicht boven de bergen'], ['zonsondergang', 'zonsondergang met palmen'], ['ruimte', 'planeet in een paarse nevel']];
+function crAiCard(cat) {
+  const txt = h('span', { class: 'ait-t' }), pics = h('div', { class: 'ait-pics' }), el = h('div', { class: 'crs-tpl-pv ait', 'aria-hidden': 'true' }, h('div', { class: 'ait-in' }, pics, h('i', { class: 'ait-shine' }), h('div', { class: 'ait-ask' }, h('i', { class: 'ait-star', html: AIT_STAR }), txt)));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', wait = (ms) => new Promise(r => setTimeout(r, ms)), list = calm ? CR_AI_DEMO.slice(0, 1) : CR_AI_DEMO;
+  const pic = async ([id], i) => {
+    const [M, A] = await Promise.all([aiTplLoad(), aiArtLoad()]), W = 400, H = cat === 'profile_theme' ? 500 : 250, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
+    for (const [, p] of M.design(id, cat === 'profile_theme' ? 'profile_theme' : 'site_theme', W, H).o.art) { await A.ready(p); const l = A.drawDecor(W, H, p); if (l) { x.globalAlpha = p.op || 1; x.drawImage(l, 0, 0); } await wait(8); }
+    pics.append(c); return c;
+  };
+  (async () => {
+    await wait(0); const done = [];
+    txt.textContent = list[0][1];
+    try { done.push(await pic(list[0], 0)); } catch { return; }
+    done[0].classList.add('on'); if (calm) return;
+    for (let i = 1; el.isConnected; i++) {
+      await wait(3200); const n = i % list.length; if (!el.isConnected) return;
+      try { done[n] ||= await pic(list[n], n); } catch { return; }
+      if (document.hidden) { i--; continue; }
+      for (let t = txt.textContent; t && el.isConnected; t = t.slice(0, -2)) { txt.textContent = t.slice(0, -2); await wait(16); }
+      for (let k = 1; k <= list[n][1].length && el.isConnected; k++) { txt.textContent = list[n][1].slice(0, k); await wait(38); }
+      await wait(260); done.forEach((c, j) => c?.classList.toggle('on', j === n));
+    }
+  })();
+  return el;
+}
+const AIT_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.1 6.1a2.6 2.6 0 0 0 1.5 1.5l6 2-6 2a2.6 2.6 0 0 0-1.5 1.5L12 21.5l-2.1-5.9a2.6 2.6 0 0 0-1.5-1.5l-6-2 6-2a2.6 2.6 0 0 0 1.5-1.5z"/></svg>';
 function crFromTpl(cat, tpl) {
   const E = crNew(cat, tpl);
   E.proj = crTplProj(cat, tpl);
@@ -17551,48 +17528,79 @@ function crStudio(E0, paint) {
         h('small', { text: (() => { const rs = CR.data.rarities.map(r => crRange(st, c.id, r)); return rs.length ? shopPrice(Math.min(...rs.map(x => x[0]))) + ' tot ' + shopPrice(Math.max(...rs.map(x => x[1]))) : ''; })() }))))));
     pop.querySelector('.cr-cat')?.focus();
   }
-  function closePop() { popOpen = false; pop.hidden = true; pop.replaceChildren(); for (const u of tplUrls.splice(0)) URL.revokeObjectURL(u); }
+  function closePop() { popOpen = false; pop.hidden = true; pop.replaceChildren(); tplWipe(); }
   async function pick(cat) {
     if (E && E.cat === cat) return closePop();
     openTpl(cat);
   }
   // pb152: tweede vraag in de pop-up: met welk sjabloon begin je (of leeg)
-  let tplUrls = [];
+  const tplSeen = new Map();   // geschilderde voorbeelden van de soort die je nu bekijkt: id -> effect-data
+  let tplCat = '', tplUrls = [];
+  const tplWipe = () => { for (const u of tplUrls.splice(0)) URL.revokeObjectURL(u); tplSeen.clear(); };
   function openTpl(cat) {
-    const card = (tpl) => {
-      const pv = h('div', { class: 'crs-tpl-pv' }, crArt(cat, crTplData(cat, tpl)));
-      if (tpl?.o) (async () => {   // het voorbeeld met de onderdelen erop (de tekening wordt even in de browser gemaakt)
-        const d = crTplData(cat, tpl);
-        for (const [k, P] of Object.entries(crTplProj(cat, tpl, true))) { try { const a = await studio().artFrom(P); if (a) { tplUrls.push(a.u); d[k] = a; } } catch {} }
-        if (pv.isConnected) pv.replaceChildren(crArt(cat, d));
-      })();
-      return h('button', { class: 'panel cr-cat crs-tpl' + (tpl ? '' : ' leeg'), type: 'button', onclick: () => choose(tpl) }, pv, h('b', { text: tpl ? tpl.t : 'Leeg beginnen' }),
-        h('small', { text: tpl ? (tpl.o ? 'Kleuren, opmaak en onderdelen' : 'Kleuren en opmaak') : 'Standaardkleuren, niets getekend' }));
+    if (tplCat !== cat) { tplWipe(); tplCat = cat; }
+    let all = [], tag = '', failed = false, busy = false;
+    const live = () => grid.isConnected && !busy;
+    // de voorbeelden worden een voor een geschilderd, en alleen wat je (bijna) ziet: zo blijft een telefoon vlot
+    const queue = []; let run = false;
+    const next = async () => {
+      if (run) return; run = true;
+      while (queue.length && live()) {
+        const [tpl, pv] = queue.shift(); if (!pv.isConnected || tplSeen.has(tpl.p)) { if (tplSeen.has(tpl.p)) show(tpl, pv); continue; }
+        const m = await crTplMini(cat, tpl.p); if (tplCat !== cat) { if (m?.art) URL.revokeObjectURL(m.art.u); break; }
+        if (m) { if (m.art) tplUrls.push(m.art.u); tplSeen.set(tpl.p, m); if (pv.isConnected) show(tpl, pv); continue; }
+        try { const [d, urls] = await aiArt(cat, await crTplPaint(cat, tpl, CR_TPL_THUMB[cat])); if (tplCat !== cat) { urls.forEach(u => URL.revokeObjectURL(u)); break; } tplUrls.push(...urls); tplSeen.set(tpl.p, d); } catch { tplSeen.set(tpl.p, null); }
+        if (pv.isConnected) show(tpl, pv);
+        await new Promise(r => setTimeout(r, 12));
+      }
+      run = false;
     };
-    const choose = (tpl) => useTpl(cat, tpl);
+    const show = (tpl, pv) => { const d = tplSeen.get(tpl.p); pv.classList.remove('wait'); if (d) pv.replaceChildren(crArt(cat, d)); };
+    const eye = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); queue.push([e.target._tpl, e.target]); } next(); }, { rootMargin: '240px' });
+    const card = (tpl) => {
+      const pv = h('div', { class: 'crs-tpl-pv' });
+      if (tpl?.p) {
+        if (tplSeen.get(tpl.p)) show(tpl, pv);
+        else { pv.classList.add('wait'); const w = h('div', { class: 'crs-tpl-wait' }); w.style.background = `linear-gradient(160deg, ${tpl.k[0]}, ${tpl.k[1]})`; pv.append(w); pv._tpl = tpl; eye.observe(pv); }
+      } else pv.append(tpl ? crArt(cat, crTplData(cat, tpl)) : h('div', { class: 'crs-tpl-nul' }, h('i', { text: '+' })));
+      const b = h('button', { class: 'panel cr-cat crs-tpl' + (tpl ? '' : ' leeg'), type: 'button', onclick: () => choose(tpl, b) }, pv, h('b', { text: tpl ? tpl.t : 'Leeg beginnen' }), tpl ? null : h('small', { text: 'Helemaal zelf ontwerpen' }));
+      return b;
+    };
+    const choose = async (tpl, b) => {
+      if (busy) return; busy = true;
+      if (!tpl?.p) return useTpl(cat, tpl);
+      b.classList.add('bezig'); b.setAttribute('aria-busy', 'true'); pop.querySelectorAll('button, input').forEach(x => { x.disabled = true; });
+      let full = null;
+      try { full = await crTplPaint(cat, tpl, (await aiCtx(cat).catch(() => null))?.size); } catch {}
+      if (!b.isConnected) return;   // intussen gesloten
+      if (full) return useTpl(cat, full);
+      busy = false; b.classList.remove('bezig'); b.removeAttribute('aria-busy'); pop.querySelectorAll('button, input').forEach(x => { x.disabled = false; });
+      toast('Dit sjabloon kon niet laden. Probeer het nog eens.');
+    };
     // pb279: zoeken en labels
-    const all = crTplList(cat);
-    let tag = '';
     const q = h('input', { class: 'inp sm', type: 'search', placeholder: 'Zoek een sjabloon (bijv. kerst, neon, zee)', 'aria-label': 'Zoek een sjabloon' });
     const tagRow = h('div', { class: 'cr-chips' });
-    const grid = h('div', { class: 'cr-cats' });
-    const drawTags = () => tagRow.replaceChildren(...CR_TPL_TAGS.filter(([k]) => !k || all.some(t => t.tags.includes(k))).map(([k, t]) => h('button', { class: 'shop-chip' + (k === tag ? ' on' : ''), type: 'button', text: t, onclick: () => { tag = k; drawTags(); drawGrid(); } })));
+    const grid = h('div', { class: 'cr-cats crs-tpls', 'data-cat': cat });
+    const drawTags = () => tagRow.replaceChildren(...CR_TPL_TAGS.filter(([k]) => !k || all.some(t => t.tags.includes(k))).map(([k, t]) => h('button', { class: 'shop-chip' + (k === tag ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(k === tag), onclick: () => { tag = k; drawTags(); drawGrid(); } })));
+    // altijd eerst Leeg beginnen, dan de AI-ontwerper, dan de sjablonen
     const drawGrid = () => {
       const s = q.value.trim().toLowerCase();
       const l = all.filter(t => (!tag || t.tags.includes(tag)) && (!s || (t.t + ' ' + t.tags).toLowerCase().includes(s)));
-      grid.replaceChildren(...(!s && !tag ? [card(null)] : []), ...l.map(card), ai);
-      if (!l.length) grid.prepend(h('p', { class: 'hint', text: 'Geen sjabloon gevonden. Probeer een ander woord, of laat de AI er een maken.' }));
+      eye.disconnect(); queue.length = 0;
+      grid.replaceChildren(leeg, ai, ...l.map(card));
+      if (failed) grid.append(h('p', { class: 'hint crs-tpl-geen', text: 'De sjablonen konden niet laden. Kijk of je internet hebt en open dit nog eens.' }));
+      else if (all.length && !l.length) grid.append(h('p', { class: 'hint crs-tpl-geen', text: 'Geen sjabloon gevonden. Probeer een ander woord, of laat de AI er een maken.' }));
     };
-    q.addEventListener('input', drawGrid); drawTags();
-    const ai = h('button', { class: 'panel cr-cat crs-tpl ai', type: 'button', onclick: () => openAI(cat) }, h('div', { class: 'crs-tpl-pv cr-ai-pv' }, h('span', { text: '✦' })),
-      h('b', { text: 'AI-ontwerper' }), h('small', { text: 'Beschrijf wat je wilt' }));
+    const leeg = card(null), ai = h('button', { class: 'panel cr-cat crs-tpl ai', type: 'button', onclick: () => openAI(cat) }, crAiCard(cat), h('b', { text: 'AI-ontwerper' }), h('small', { text: 'Beschrijf wat je wilt' }));
+    q.addEventListener('input', drawGrid);
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': 'Kies een sjabloon' },
       h('div', { class: 'crs-pop-h' }, h('button', { class: 'ghost sm', type: 'button', text: '← Andere soort', onclick: () => openPop() }), h('b', { text: crCat(cat).t + ': kies een sjabloon' }),
         h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: 'Een sjabloon is een begin: alles (kleuren, opmaak en onderdelen) kun je daarna aanpassen, verslepen of weghalen.' }),
       h('div', { class: 'crs-tpl-find' }, q, tagRow), grid));
     drawGrid();
-    pop.querySelector('.crs-tpl')?.focus();
+    leeg.focus();
+    crTplList(cat).then(l => { all = l; }, () => { failed = true; all = (CR_TPL[cat] || []).map(t => ({ ...t, tags: '' })); }).then(() => { if (grid.isConnected) { drawTags(); drawGrid(); } });
   }
   // een nieuw ontwerp beginnen vanuit een sjabloon (of leeg, of wat de AI maakte)
   async function useTpl(cat, tpl, name) {
