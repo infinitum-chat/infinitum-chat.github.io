@@ -7488,3 +7488,8 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 .fx-try-bar.in { flex-wrap: wrap; }
 .dlg-actions + .pf-hint { margin: 6px 0 0; text-align: center; }   /* pb280o: de uitleg staat nu onder de knoppen */
 .fx-art.flow .fx-band { position: absolute; left: 0; width: 100%; display: block; overflow: hidden; }   /* pb284: een strook die meeschuift met zijn onderdeel */
+.fx-art.flow .fx-edge { position: absolute; left: 0; width: 100%; display: block; overflow: hidden; }   /* pb285: de onderste lijn van een strook, doorgetrokken */
+.fx-art.flow .fx-edge .fx-fr { animation: none; }
+.crv-demo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 8px 14px 0; }   /* pb285: voorbeeldprofiel omzetten */
+.crv-demo .shop-chip { padding: 4px 10px; font-size: 12px; }
+.crv:has(> .crv-demo) { grid-template-rows: auto auto 1fr; }
