@@ -17173,6 +17173,7 @@ function crStudio(E0, paint) {
   }
   /* pb152b: de AI-ontwerper. Je beschrijft wat je wilt; de server vraagt Google Gemini om een ontwerp in dezelfde vorm als een sjabloon
      (kleuren, opmaak en onderdelen), controleert het en rekent pas af als er een bruikbaar ontwerp is. Daarna kun je alles nog aanpassen. */
+  const aiPause = {};   // pb288: stand -> tot wanneer hij even niet kan (na een mislukte poging); blijft staan als je het venster opnieuw opent
   function openAI(cat) {
     popOpen = true; pop.hidden = false;
     let info = null, busy = false, last = '';
@@ -17192,7 +17193,7 @@ function crStudio(E0, paint) {
     // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
     // Één regel per model (in plaats van een regel per gebeurtenis); alleen de tijden lopen elke seconde door, de rest wordt pas opnieuw getekend als er iets verandert
     let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
-    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', logSig = '', logSeen = new Set();
+    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', aiFail = false, logSig = '', logSeen = new Set();
     const LI = { spark: '<path d="M12 3l1.9 5.6a2.5 2.5 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.5 2.5 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.5 2.5 0 0 0-1.5-1.5L3 12l5.6-1.9a2.5 2.5 0 0 0 1.5-1.5z"/>',
       ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', skip: '<path d="M7 12h10"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>' };
     const li = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LI[k] + '</svg>';
@@ -17205,7 +17206,7 @@ function crStudio(E0, paint) {
     const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
     const clock = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
     const mName = (m) => { const l = /-latest$/.test(m); return String(m || '').replace(/-latest$/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') + (l ? ' (nieuwste)' : ''); };
-    const why = (c) => c === 503 || c === 500 ? 'Te druk' : c === 404 ? 'Niet beschikbaar' : c === 429 ? 'Limiet bereikt' : c === 0 ? 'Te traag' : 'Fout ' + c;
+    const why = (c) => c === 503 || c === 500 ? 'Te druk' : c === 404 ? 'Niet beschikbaar' : c === 429 ? 'Limiet bereikt' : c === 0 ? 'Te traag' : c === -1 ? 'Onleesbaar antwoord' : c === -2 ? 'Geweigerd' : 'Fout ' + c;
     // de klok van de server kan anders lopen dan die van jou: reken met het verschil bij de start
     const tickLog = () => {
       lgTime.textContent = runT0 ? clock((busy ? Date.now() : runT1) - runT0) : '';
@@ -17223,7 +17224,7 @@ function crStudio(E0, paint) {
       const state = busy ? 'busy' : outcome || 'idle';
       const [t, sub] = state === 'idle' ? ['Klaar om te beginnen', 'Klik op Ontwerp maken, dan zie je hier welk model bezig is.']
         : state === 'ok' ? ['Je ontwerp is klaar', (okS ? 'Gemaakt door ' + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
-        : state === 'err' ? ['Het is niet gelukt', outMsg]
+        : state === 'err' ? ['Het is niet gelukt', aiFail && tries.length > 1 ? 'Geen van de ' + tries.length + ' modellen kreeg het ontwerp af.' : outMsg]
         : last?.t === 'check' || last?.t === 'ok' || last?.t === 'done' ? ['Ontwerp controleren', 'Wat niet mag of niet klopt, gaat eraf.']
         : tries.length ? [mName(tries[tries.length - 1].m) + ' ontwerpt', tries.length > 1 ? 'Poging ' + tries.length + ' van ' + (models.length || tries[0].of) + ', de vorige lukte niet.' : 'Dit kan even duren.']
         : ['Model kiezen', 'Je vraag gaat naar de server.'];
@@ -17238,12 +17239,13 @@ function crStudio(E0, paint) {
         const end = st.slice(st.indexOf(x) + 1).find(y => (y.t === 'ok' || y.t === 'fail') && y.m === x.m);
         const key = x.m + (end ? end.t : '');
         if (!end) return busy ? row(key, 'now', '', mName(x.m), [h('em', { text: 'Denkt na' }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: 'Gestopt' })]);
+        if (end.t === 'ok' && state === 'err' && aiFail) return row(key + '-bad', 'fail', 'skip', mName(x.m), [h('em', { text: 'Onbruikbaar ontwerp' }), h('time', { text: clock(end.s * 1000) })]);   // wel antwoord, maar geen goed ontwerp
         return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: 'Ontwerp gemaakt' }), h('time', { text: clock(end.s * 1000) })])
-          : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code ? 'Foutcode ' + end.code : '' }), h('time', { text: clock(end.s * 1000) })]);
+          : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code > 0 ? 'Foutcode ' + end.code : '' }), h('time', { text: clock(end.s * 1000) })]);
       });
       const left = models.length - tries.length;
-      if (okS) rows.push(state === 'busy' ? row('check', 'now', '', 'Controleren', []) : row('checked', state === 'ok' ? 'ok' : 'fail', state === 'ok' ? 'ok' : 'skip', 'Controleren', [h('em', { text: state === 'ok' ? 'In orde' : 'Niet gelukt' })]));
-      else if (busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? 'Nog 1 model achter de hand' : 'Nog ' + left + ' modellen achter de hand', []));
+      if (okS && state !== 'err') rows.push(state === 'busy' ? row('check', 'now', '', 'Controleren', []) : row('checked', 'ok', 'ok', 'Controleren', [h('em', { text: 'In orde' })]));
+      else if (!okS && busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? 'Nog 1 model achter de hand' : 'Nog ' + left + ' modellen achter de hand', []));
       lgList.hidden = !rows.length;
       lgList.replaceChildren(...rows);
       tickLog();
@@ -17257,13 +17259,17 @@ function crStudio(E0, paint) {
     };
     const lvlCost = () => (info?.levels || []).find(l => l.n === lvl)?.cost ?? info?.cost;
     slider.addEventListener('input', () => { lvl = Number(slider.value) || 1; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); drawLog?.(); });
-    const can = () => info && info.on && info.left !== 0 && info.balance >= info.cost;
+    const paused = (n) => (aiPause[n] || 0) > Date.now();
+    const costOf = (n) => (info?.levels || []).find(l => l.n === n)?.cost ?? info?.cost ?? 0;
+    const lvlT = (n) => (info?.levels || []).find(l => l.n === n)?.t || ['', 'Snel', 'Slim', 'Slimst'][n];
+    const can = () => info && info.on && info.left !== 0 && info.balance >= lvlCost() && !paused(lvl);
     const showInfo = () => {
       make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 3;
       if (!info) return;
       const multi = Array.isArray(info.levels) && info.levels.length > 1;
       lvlBox.hidden = !multi || !info.on; slider.disabled = busy;
       if (multi) { const L = info.levels.find(l => l.n === lvl); lvlName.textContent = (L?.t || '') + ' · ' + (L?.cost ? spaSparks(L.cost) : 'gratis'); lvlHint.textContent = LVL_TXT[lvl] || ''; }
+      if (paused(lvl) && !busy) { cost.textContent = lvlT(lvl) + ' lukte net niet en heeft pauze tot ' + new Date(aiPause[lvl]).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Een lagere stand kan nu al.'; return; }
       if (multi && lvl > 1) {
         const c = lvlCost();
         cost.textContent = !info.on ? 'De AI-ontwerper staat nu uit.' : info.left === 0 ? 'Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.'
@@ -17293,7 +17299,7 @@ function crStudio(E0, paint) {
       if (busy || !can() || Array.from(q).length < 3) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
       res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
-      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; logSeen = new Set(); drawLog();
+      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
       pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
       try {
         const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl, job } : { action: 'make', category: cat, prompt: q, job });
@@ -17310,7 +17316,18 @@ function crStudio(E0, paint) {
               h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
         outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
-        res.replaceChildren(h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: e?.message || 'Dat lukte niet.' }));
+        try { const g = await pbCall('/api/shop-ai', { action: 'progress', job }); if (g?.progress) prog = g.progress; } catch {}
+        // lag het aan de modellen (en niet aan bijvoorbeeld te weinig Sparks)? Dan deze stand even niet, en een lagere aanbieden
+        const st = prog?.steps || [], er = st.find(x => x.t === 'error');
+        aiFail = st.some(x => x.t === 'try') && er?.ai !== false;
+        const lower = aiFail && info?.levels ? [2, 1].filter(n => n < lvl && !paused(n)) : [];
+        if (lower.length) { aiPause[lvl] = Date.now() + 120000; setTimeout(() => { if (cost.isConnected) showInfo(); }, 120500); }
+        const pick = (n) => { slider.value = String(n); slider.dispatchEvent(new Event('input')); ta.value = last; run(); };
+        res.replaceChildren(lower.length
+          ? h('div', { class: 'cr-ai-fail', role: 'alert' }, h('b', { text: lvlT(lvl) + ' lukte nu niet' }), h('small', { text: 'Het heeft niets gekost. Een lagere stand vraagt minder van de AI en is sneller klaar.' }),
+            h('div', { class: 'cr-ai-fail-b' }, ...lower.map((n) => h('button', { class: 'ghost', type: 'button', disabled: info.balance < costOf(n), onclick: () => pick(n) },
+              h('span', { text: 'Probeer met ' + lvlT(n) }), h('small', { text: costOf(n) ? spaSparks(costOf(n)) : 'gratis' })))))
+          : h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: outMsg }));
       }
       busy = false; make.textContent = 'Ontwerp maken'; showInfo();
       runT1 = Date.now(); stopPoll(); const jid = job; poll(jid);   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
@@ -17322,7 +17339,7 @@ function crStudio(E0, paint) {
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
       ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), lvlBox, cost,
-      h('div', { class: 'dlg-actions' }, logBtn, make), logBox, res));
+      h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox));
     drawLog();
     ta.focus();
     pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; showInfo(); }).catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });

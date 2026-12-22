@@ -4694,6 +4694,11 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai-lvl-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .cr-ai-slider { width: 100%; accent-color: var(--accent, #7c5cff); }
 .cr-ai-lvl-ends { display: flex; justify-content: space-between; color: var(--muted); }
+.cr-ai-fail { display: grid; gap: 4px; margin-top: 10px; padding: 16px 18px; border: 1px solid rgb(255 143 156 / .35); border-radius: var(--r); background: rgb(255 143 156 / .08); }
+.cr-ai-fail > small { color: var(--muted); font-size: 13px; }
+.cr-ai-fail-b { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.cr-ai-fail-b .ghost { flex: 1 1 180px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cr-ai-fail-b small { color: var(--muted); }
 /* "Wat gebeurt er?": kop met status en tijd, daaronder een lijn met één regel per model */
 .cr-lg { --ok: #5ee0a0; --warn: #f0b866; --bad: #ff8f9c; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--r); background: rgb(var(--p-rgb) / .06); overflow: hidden; }
 .cr-lg-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px 18px; }
