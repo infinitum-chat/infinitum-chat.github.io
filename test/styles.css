@@ -7485,3 +7485,6 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 
 /* pb280n: de scènes in de editor zijn smal (iframe < 800px) maar tonen het profiel zoals op een computer (zelfde randen als echt), zodat een tekening overal op dezelfde plek staat */
 .cr-scene-dlg > .dlg-in { padding: 26px; }
+.fx-try-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; } .fx-try-seg .shop-chip { padding: 4px 10px; font-size: 12px; }   /* pb280o: Zoals jij het ziet / Zoals anderen het zien */
+.fx-try-bar.in { flex-wrap: wrap; }
+.dlg-actions + .pf-hint { margin: 6px 0 0; text-align: center; }   /* pb280o: de uitleg staat nu onder de knoppen */
