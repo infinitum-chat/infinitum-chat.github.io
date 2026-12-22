@@ -3921,10 +3921,13 @@ html[data-perf="1"] .pt::before { animation: none; }
 :root[data-scheme] { color-scheme: dark; }
 :root[data-scheme][data-theme="light"] { color-scheme: light; }
 :root[data-scheme] body { background: var(--sch-base) !important; }
+/* pb302: doorzichtige panelen, zodat je de tekening van het schema ziet */
+:root[data-glas] :is(.topbar, .sidebar, .main, .members-pane).panel { background: var(--sch-glas); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-scheme] body::after { background: var(--sch-bg) !important; }
 :root[data-scheme] body::before { display: none; }
 :root[data-scheme] .mine .bubble, :root[data-scheme] .mine .quote b, :root[data-scheme] .tier-chip, :root[data-scheme] .upg-tier, :root[data-scheme] .adm-tab.active,
 :root[data-scheme] .fo-badge, :root[data-scheme] .legal-num, :root[data-scheme] .sc-val, :root[data-scheme] .poll-ic, :root[data-scheme] .poll-opt.on .poll-mark { color: var(--on-p); }
+:root[data-scheme] .mine .bubble a { color: inherit; }
 :root[data-scheme] .seg button.active, :root[data-scheme] .legal-tabs button.active { background: linear-gradient(135deg, var(--g1), var(--g3)); color: var(--on-p); }
 :root[data-scheme] .cm:hover, :root[data-scheme] .cm:focus-visible, :root[data-scheme] .cm.on { background: var(--p); color: var(--on-p); }
 :root[data-scheme][data-theme="light"] .meta b { color: var(--text); }
