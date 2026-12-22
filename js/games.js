@@ -69,9 +69,9 @@ export function createGames(X) {
 
   /* ---------- regeltje onder een naam ---------- */
   function paintLine(el) {
-    const g = nowOf(el.dataset.uid), k = g ? g.n + '|' + artOf(g.n) : ''; if (g) askArt(g.n);
-    el.hidden = !g; if (el.dataset.k === k) return; el.dataset.k = k;
-    el.replaceChildren(...(g ? [artOf(g.n) ? icon(g.n, 'xs') : h('i', { class: 'gam-i', html: IC }), h('span', { text: g.n })] : []));
+    const g = nowOf(el.dataset.uid), k = g ? g.n : '';
+    el.hidden = !g; X.syncActs(el); if (el.dataset.k === k) return; el.dataset.k = k;
+    el.replaceChildren(...(g ? [h('i', { class: 'gam-i', html: IC }), h('span', { text: g.n })] : []));
     el.title = g ? 'Speelt ' + g.n : '';
   }
   function lineEl(uid, cls = '') { const el = h('small', { class: 'gact ' + cls, 'data-uid': uid }); paintLine(el); return el; }

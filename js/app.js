@@ -14,9 +14,9 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.40';
+import { createLastfm } from './lastfm.js?v=2.4.41';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.4';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.5';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -986,12 +986,14 @@ function renderTabs() {
   if (from) tabSlide(from);
 }
 
+// wat je speelt en luistert, naast elkaar op één regel onder een naam (pb313)
+const actsOf = (u, cls) => LFM.actsEl(u, cls, GAMES.lineEl(u));
 function renderUserCard() {
   const p = S.profile;
   $('#meAvatar').replaceChildren(dotted(S.me.uid, p?.username, 46));
   $('#meName').textContent = p?.username || '…';
   const me = $('.sidebar > .me');   // v1.3.3: eigen muziek op een eigen regel over de hele breedte (ook onder de knoppen door), niet meer ingeklemd naast de knoppen
-  if (me && !me.querySelector('.act')) me.append(GAMES.lineEl(S.me.uid, 'me-act'), LFM.actEl(S.me.uid, 'me-act'));
+  if (me && !me.querySelector('.act')) me.append(actsOf(S.me.uid, 'me-act'));
   if (me) saItem(me, S.me.uid);   // Sparks stap 15: je eigen kaart in dezelfde stijl als anderen jouw chat zien
   LFM.paintAll(); GAMES.paintAll(); frSoon();
 }
@@ -1102,7 +1104,7 @@ function fillSidebar(list, foot) {
       unreadBadge(f.id),
       h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
         onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }),
-      GAMES.lineEl(otherId(f), 'item-act'), LFM.actEl(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
+      actsOf(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
     saItem(item, otherId(f));   // Sparks stap 15: de achtergrond van deze chat in de stijl van die persoon
     pinMenu(item, f);
     list.append(item);
@@ -1366,7 +1368,7 @@ function buildHead(type, id) {
 
   if (type === 'dm') {
     const i = dmInfo(id);
-    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), GAMES.lineEl(i.uid, 'head-act'), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
+    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), actsOf(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
@@ -3619,7 +3621,7 @@ function renderFriendList() {
   const row = (f) => {
     const u = otherId(f), n = otherName(f), w = h('div', { class: 'frp-row' + (frOn(u) ? '' : ' off'), 'data-uid': u },
       h('button', { class: 'frp-who', type: 'button', title: 'Profiel van ' + n, onclick: () => openProfile(u) }, dotted(u, n, 44),
-        h('span', { class: 'item-text' }, h('b', { text: n }), GAMES.lineEl(u), LFM.actEl(u), h('small', { class: 'frp-st', text: frStatus(u) }))),
+        h('span', { class: 'item-text' }, h('b', { text: n }), actsOf(u), h('small', { class: 'frp-st', text: frStatus(u) }))),
       STK.chip(f.id, u),
       h('button', { class: 'icon-btn frp-msg', type: 'button', html: I.comment, title: 'Bericht', 'aria-label': 'Bericht aan ' + n, onclick: () => frOpen(f) }),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor ' + n, onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, u, n, f.id); } }));
@@ -4878,7 +4880,7 @@ function memPaneRender() {
     const n = nm(u);
     const el = h('div', { class: 'mp-row' + (off ? ' off' : ''), role: 'button', tabindex: 0, 'data-uid': u, onclick: () => openProfile(u), onkeydown: (e) => { if (e.key === 'Enter') openProfile(u); } },
       dotted(u, n, 34),
-      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : GAMES.lineEl(u, 'row-act'), off ? null : LFM.actEl(u, 'row-act')),
+      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : actsOf(u, 'row-act')),
       isSupUid(s, u) ? h('span', { class: 'mp-crown', title: s.official ? 'Moderator' : 'Eigenaar', html: I.crown }) : null,
       srvTimeoutUntil(s, u) ? h('span', { class: 'mp-to', title: 'Time-out tot ' + new Date(srvTimeoutUntil(s, u)).toLocaleString('nl-NL'), html: I.clock }) : null);   // pb212
     ctxOn(el, (x, y) => openCtx(x, y, memberMenuItems(s, u)));
@@ -19746,7 +19748,7 @@ const GAMES = createGames({
   h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
   presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), now: () => Date.now() - SKEW.v, deviceId: () => deviceId(),
   friends: () => accepted().map(f => ({ uid: otherId(f), name: otherName(f) })), nameOf: (u) => PROF[u]?.username || (u === S.me?.uid ? S.profile?.username : '') || 'deze persoon',
-  openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), closeMenu: () => LFM.closeMenu?.(), skin: (c, u, d) => skinGame(c, u, d), audText: (k) => privAudText(k),
+  openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), closeMenu: () => LFM.closeMenu?.(), syncActs: (el) => LFM.syncActs(el), skin: (c, u, d) => skinGame(c, u, d), audText: (k) => privAudText(k),
   openSettings: () => { goPage('settings'); setTimeout(() => goSection('games'), 60); },
   ready: () => { scheduleSidebar(); if (S.tab === 'settings') renderSettings(); }
 });
