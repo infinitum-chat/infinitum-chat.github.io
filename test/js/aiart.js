@@ -203,10 +203,10 @@ const D = {
       x.globalAlpha = al; x.strokeStyle = css(mix(c, WHITE, .4)); x.lineCap = 'round'; x.lineWidth = r * 1.3; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(g) * l * .5 + r, b + Math.sin(g) * l * .5, a + Math.cos(g) * l, b + Math.sin(g) * l); x.stroke(); x.globalAlpha = 1; halo(x, a, b, r * 7, c, al * .4); }
   },
   regen({ x, W, H, c1, n, R, u }) {
-    x.lineCap = 'round'; for (let i = 0; i < (90 + n * 260) * W * H / 750000; i++) { const d = R(), l = (14 + d * 46) * u, a = R() * (W + 80) - 20, b = R() * H; const g = x.createLinearGradient(a, b, a - l * .18, b + l); g.addColorStop(0, css(c1, 0)); g.addColorStop(1, css(c1, .1 + d * .32)); x.strokeStyle = g; x.lineWidth = (.5 + d * .9) * u; x.beginPath(); x.moveTo(a, b); x.lineTo(a - l * .18, b + l); x.stroke(); }
+    x.lineCap = 'round'; for (let i = 0; i < (90 + n * 260) * DICHT * W * H / 750000; i++) { const d = R(), l = (14 + d * 46) * u, a = R() * (W + 80) - 20, b = R() * H; const g = x.createLinearGradient(a, b, a - l * .18, b + l); g.addColorStop(0, css(c1, 0)); g.addColorStop(1, css(c1, .1 + d * .32)); x.strokeStyle = g; x.lineWidth = (.5 + d * .9) * u; x.beginPath(); x.moveTo(a, b); x.lineTo(a - l * .18, b + l); x.stroke(); }
   },
   sneeuw({ x, W, H, c1, n, R, u }) {
-    const A = W * H / 750000; for (let i = 0; i < (70 + n * 240) * A; i++) { const d = Math.pow(R(), 4), r = (.7 + d * 7) * u; halo(x, R() * W, R() * H, r * 2, c1, (.85 - d * .55) * (.4 + R() * .6)); }
+    const A = W * H * DICHT / 750000; for (let i = 0; i < (70 + n * 240) * A; i++) { const d = Math.pow(R(), 4), r = (.7 + d * 7) * u; halo(x, R() * W, R() * H, r * 2, c1, (.85 - d * .55) * (.4 + R() * .6)); }
   },
   bloesem(k) { petals(k, k.kind === 'bladeren' ? 'blad' : 'bloem'); },
   tak({ x, W, H, X, y, size, c1, c2, n, R, N, kind }) {   // een tak met bloesem of bladeren die van rechts het beeld in groeit, top bij X, y; c1 = bloesem, c2 = tak
@@ -244,7 +244,8 @@ const D = {
     const list = Array.from({ length: 6 + Math.round(n * 16) }, () => [Math.pow(R(), 2.2), R(), R(), R()]).sort((a, b) => a[0] - b[0]);
     for (const [d, a, b, k] of list) { const s = size * (.05 + d * .3), hx = X + (a - .5) * size * 1.9, hy = y + (b - .5) * size * 2, bl = d > .7 ? s * .02 : (1 - d) * s * .06; x.save(); x.translate(hx, hy); x.rotate((k - .5) * .7); x.globalAlpha = .35 + d * .6; if ('filter' in x && bl > .6) x.filter = `blur(${bl.toFixed(1)}px)`; const g = x.createLinearGradient(-s * .4, -s * .5, s * .3, s * .5); g.addColorStop(0, css(mix(c1, WHITE, .3))); g.addColorStop(.5, css(c1)); g.addColorStop(1, css(c2)); x.fillStyle = g; x.beginPath(); x.moveTo(0, s * .46); x.bezierCurveTo(-s * .85, -s * .1, -s * .42, -s * .62, 0, -s * .2); x.bezierCurveTo(s * .42, -s * .62, s * .85, -s * .1, 0, s * .46); x.fill(); x.filter = 'none'; halo(x, -s * .2, -s * .22, s * .17, WHITE, .55); x.restore(); }
   },
-  bliksem({ x, X, y, size, c1, c2, R }) {   // inslag van boven naar X, y
+  bliksem({ bare, x, X, y, size, c1, c2, R }) {   // inslag van boven naar X, y
+    if (bare) { const s = size / 100, g = x.createLinearGradient(X, y - size, X, y), P = [[12, -100], [-34, -44], [-6, -44], [-20, 0], [36, -62], [6, -62], [30, -100]]; g.addColorStop(0, css(mix(c1, WHITE, .5))); g.addColorStop(.45, css(c2)); g.addColorStop(1, css(mix(c2, [255, 120, 20], .5))); x.lineJoin = 'round'; for (const [w, f] of [[9, css(mix(c2, BLACK, .5))], [3, css(mix(c1, WHITE, .4))]]) { x.strokeStyle = f; x.lineWidth = w * s; x.beginPath(); for (const [a, b] of P) x.lineTo(X + a * s, y + b * s * .94 - 3 * s); x.closePath(); x.stroke(); } x.fillStyle = g; x.fill(); return; }   // op een badge: één dikke schicht
     const P = (a, b, c, d, r) => { let p = [[a, b], [c, d]]; while (r > 2) { const q = [p[0]]; for (let i = 1; i < p.length; i++) q.push([(p[i - 1][0] + p[i][0]) / 2 + (R() - .5) * r, (p[i - 1][1] + p[i][1]) / 2 + (R() - .5) * r * .5], p[i]); p = q; r *= .52; } return p; };
     const main = P(X + (R() - .4) * size * .4, y - size, X, y, size * .3), br = [[main, 1]]; for (let i = 0; i < 6; i++) { const s = main[Math.floor(main.length * (.12 + R() * .7))]; br.push([P(s[0], s[1], s[0] + (R() - .5) * size * .6, s[1] + size * (.12 + R() * .3), size * .12), .42]); }
     x.globalCompositeOperation = 'lighter'; halo(x, X, y - size * .5, size * .9, c2, .3); x.lineJoin = x.lineCap = 'round';
@@ -281,7 +282,7 @@ const D = {
     for (let i = 0; i < 260 * W * H / 750000; i++) { const r = (.4 + Math.pow(R(), 8) * 1.5) * u; x.globalAlpha = .25 + R() * .7; x.fillStyle = '#fff'; x.beginPath(); x.arc(R() * W, R() * H, r, 0, TAU); x.fill(); }
   },
   marmer({ x, W, H, c1, c2, N }) {   // steen met fijne aders (c2)
-    const S = 1 / (W * .7); pix(x, 0, 0, W, H, 1.5, (a, b, o) => { const p = a * S, q = b * S, w = N.f(p * 1.4 + 3, q * 1.4 + 8, 4), v = Math.abs(2 * N.f(p * 1.1 + q * .9 + w * 2.2, q * .8 + w * 1.5, 5) - 1), v2 = Math.abs(2 * N.f(p * 3 + w * 1.6 + 7, q * 2.4 + 5, 4) - 1); put(o, mix(mix(c1, w > .5 ? WHITE : BLACK, Math.abs(w - .5) * .38), c2, clamp(ss(.045, .004, v) * .9 + ss(.03, 0, v2) * .3 + ss(.2, 0, v) * .13)), 1); });
+    const S = 1 / (W * (DICHT > 1 ? .3 : .7)); pix(x, 0, 0, W, H, 1.5, (a, b, o) => { const p = a * S, q = b * S, w = N.f(p * 1.4 + 3, q * 1.4 + 8, 4), v = Math.abs(2 * N.f(p * 1.1 + q * .9 + w * 2.2, q * .8 + w * 1.5, 5) - 1), v2 = Math.abs(2 * N.f(p * 3 + w * 1.6 + 7, q * 2.4 + 5, 4) - 1); put(o, mix(mix(c1, w > .5 ? WHITE : BLACK, Math.abs(w - .5) * .38), c2, clamp(ss(.045, .004, v) * .9 + ss(.03, 0, v2) * .3 + ss(.2, 0, v) * .13)), 1); });
   },
   inkt({ x, W, H, c1, c2, N }) {   // inkt of rook die door het vlak kringelt; c1 grond, c2 inkt
     const S = 1 / (W * .8); pix(x, 0, 0, W, H, 2, (a, b, o) => { const p = a * S, q = b * S, w1 = N.f(p * 1.2 + 1, q * 1.2 + 6, 4), w2 = N.f(p * 1.2 + 9, q * 1.2 + 3, 4), r = 1 - Math.abs(2 * N.f(p + w1 * 3.4, q + w2 * 3.4, 5) - 1), v = Math.pow(ss(.45, 1, r), 1.6) * ss(.3, .6, N.f(p * .9 + 30, q * .9, 3)); put(o, mix(c1, c2, v), 1); });
@@ -309,8 +310,8 @@ const D = {
   },
   // pb301: losse vormpjes ("met spiraaltjes"), verspreid zonder overlap: groot en helder rechts en langs de rand, klein en zacht achter de tekst
   vormen({ x, W, H, c1, c2, n, R, u, kind }) {
-    const L = [], tot = Math.round((16 + n * 34) * clamp(W * H / 750000, .3, 1.7)), poly = (k, s, d) => { for (let i = 0; i <= k; i++) { const a = i / k * TAU + d; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * s, Math.sin(a) * s); } };
-    for (let i = 0; i < tot * 40 && L.length < tot; i++) { const a = R() * W, b = R() * H, tekst = (a > W * .04 && a < W * .58 && b > H * .23) || b > H * .84, big = !tekst && L.length < tot * .3, s = (big ? 26 + R() * 30 : 9 + R() * (tekst ? 8 : 15)) * u; if (L.some(q => Math.hypot(q[0] - a, q[1] - b) < (q[2] + s) * 1.25)) continue; L.push([a, b, s, tekst]); }
+    const L = [], tot = Math.round((16 + n * 34) * clamp(W * H / 750000, .3, 1.7) * DICHT), poly = (k, s, d) => { for (let i = 0; i <= k; i++) { const a = i / k * TAU + d; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * s, Math.sin(a) * s); } };
+    for (let i = 0; i < tot * 40 && L.length < tot; i++) { const a = R() * W, b = R() * H, tekst = DICHT > 1 ? a < W * .5 : (a > W * .04 && a < W * .58 && b > H * .23) || b > H * .84, big = !tekst && L.length < tot * .3, s = (big ? 26 + R() * 30 : 9 + R() * (tekst ? 8 : 15)) * u; if (L.some(q => Math.hypot(q[0] - a, q[1] - b) < (q[2] + s) * 1.25)) continue; L.push([a, b, s, tekst]); }
     for (const [a, b, s, tekst] of L) {
       const t = R(), c = mix(c1, c2, t), al = tekst ? .2 + R() * .14 : .5 + R() * .4; x.save(); x.globalAlpha = 1; if (!tekst) halo(x, a, b, s * 1.9, c, .13); x.translate(a, b); x.rotate(kind === 'golf' || kind === 'hart' ? (R() - .5) * .6 : R() * TAU); x.lineCap = x.lineJoin = 'round';
       const g = x.createLinearGradient(-s, -s, s, s); g.addColorStop(0, css(mix(c, WHITE, .35))); g.addColorStop(1, css(mix(c, c2, .5))); x.strokeStyle = x.fillStyle = g; const lijn = (w) => { x.globalAlpha = al * .22; x.lineWidth = w * 3; x.stroke(); x.globalAlpha = al; x.lineWidth = w; x.stroke(); };
@@ -468,6 +469,49 @@ const D = {
       for (let i = 0; i < 120; i++) { const t = i / 120 + R() * .006, l = W * (.022 + Math.pow(R(), 2.2) * .085), w = (.004 + R() * .006), a = at(t - w, -W * .012), b = at(t + w, -W * .012), e = at(t + (R() - .5) * .012, l), m = at(t, -W * .012), g = x.createLinearGradient(m[0], m[1], e[0], e[1]); g.addColorStop(0, css(c1, .95)); g.addColorStop(1, css(mix(c2, WHITE, .5), .9)); x.fillStyle = g; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(e[0], e[1]); x.lineTo(b[0], b[1]); x.fill(); x.fillStyle = css(WHITE, .4); x.beginPath(); x.moveTo(m[0], m[1]); x.lineTo(e[0], e[1]); x.lineTo(b[0], b[1]); x.fill(); }
       return;
     }
+    const lijn = (off, w, c, a, m = 240) => { x.strokeStyle = css(c, a); x.lineWidth = w; x.beginPath(); for (let i = 0; i <= m; i++) { const q = at(i / m, typeof off === 'function' ? off(i / m) : off); x[i ? 'lineTo' : 'moveTo'](q[0], q[1]); } x.closePath(); x.stroke(); };
+    if (kind === 'water') {   // golven die om de foto heen slaan, met schuim en druppels
+      pix(x, 0, 0, W, H, 1, (a, b, o) => {
+        const d = sd(a, b); if (d < -W * .018) return; const g = Math.atan2(b - Y, a - X), e = d / (W * .13), laag = .5 + .5 * Math.sin(g * 9 + N.f(a / W * 5, b / W * 5, 3) * 5 + e * 2.2), rnd = .3 + .4 * laag + .32 * (clamp((b - Y) / h * .5 + .5)), v = rnd - Math.max(0, e); if (v <= 0) return;
+        const w = N.f(a / W * 8 + e * 2, b / W * 14, 4), streep = ss(.52, .6, .5 + .5 * Math.sin(e * 15 - g * 9 + w * 7)), schuim = 1 - ss(.015, .1 + w * .09, v); put(o, mix(mix(mix(c1, BLACK, .3), c1, clamp(e * 1.6 + w * .5)), mix(c2, WHITE, .3), Math.max(streep * .5, schuim * .95)), ss(0, .02, v) * ss(-W * .018, W * .002, d) * .97);
+      });
+      for (let i = 0; i < 70; i++) { const q = at(R(), W * (.06 + Math.pow(R(), 1.6) * .085)), s = W * (.002 + R() * .006); x.fillStyle = css(mix(c2, WHITE, .4 + R() * .5), .85); x.beginPath(); x.ellipse(q[0], q[1], s * .8, s, 0, 0, TAU); x.fill(); x.fillStyle = css(WHITE, .9); x.beginPath(); x.arc(q[0] - s * .25, q[1] - s * .3, s * .28, 0, TAU); x.fill(); }
+      return;
+    }
+    if (kind === 'wolken') {
+      const tuf = []; for (let i = 0; i < 110; i++) { const t = R(), dik = .45 + .55 * Math.pow(.5 + .5 * Math.sin(t * TAU * 5 + 1), 1.2); tuf.push([t, W * (.012 + R() * .045 * dik), W * (.022 + R() * .034) * (.55 + dik * .6)]); }
+      for (const [dx, k] of [[W * .008, 0], [0, 1]]) for (const [t, o2, s] of tuf) { const q = at(t, o2), g = x.createRadialGradient(q[0] - s * .25, q[1] - s * .45 + dx, s * .1, q[0], q[1] + dx, s); g.addColorStop(0, css(k ? c1 : mix(c2, BLACK, .22))); g.addColorStop(.62, css(k ? mix(c1, c2, .35) : mix(c2, BLACK, .25), k ? .95 : .7)); g.addColorStop(1, css(c2, 0)); x.fillStyle = g; x.beginPath(); x.arc(q[0], q[1] + dx, s, 0, TAU); x.fill(); }
+      return;
+    }
+    if (kind === 'sterren') {   // een baan van sterrenstof met heldere sterren erin
+      x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const q = at(i / 46, W * (.02 + Math.sin(i / 46 * TAU * 3) * .012)); halo(x, q[0], q[1], W * .07, i % 3 ? c2 : c1, .16); }
+      for (let i = 0; i < 520; i++) { const t = R(), q = at(t, W * (.022 + (R() + R() + R() - 1.5) * .06 + Math.sin(t * TAU * 3) * .012)), s = W * (.0009 + Math.pow(R(), 5) * .0035); x.fillStyle = css(mix(R() < .5 ? c1 : c2, WHITE, .5), .35 + R() * .6); x.beginPath(); x.arc(q[0], q[1], s, 0, TAU); x.fill(); }
+      x.globalCompositeOperation = 'source-over'; lijn((t) => W * (.022 + Math.sin(t * TAU * 3) * .012), W * .0035, mix(c1, WHITE, .4), .75);
+      for (let i = 0; i < 13; i++) { const t = (i + R() * .7) / 13, q = at(t, W * (.02 + (R() - .3) * .05)), s = W * (.014 + Math.pow(R(), 2) * .032); halo(x, q[0], q[1], s * 2.2, c1, .5); x.save(); x.translate(q[0], q[1]); x.rotate((R() - .5) * .5); const g = x.createRadialGradient(0, 0, 0, 0, 0, s); g.addColorStop(0, css(WHITE)); g.addColorStop(.5, css(mix(c1, WHITE, .45))); g.addColorStop(1, css(c1)); x.fillStyle = g; x.beginPath(); for (let j = 0; j < 8; j++) { const a = j / 8 * TAU - Math.PI / 2, l = j % 2 ? s * .2 : s; x[j ? 'lineTo' : 'moveTo'](Math.cos(a) * l, Math.sin(a) * l); } x.closePath(); x.fill(); x.restore(); }
+      return;
+    }
+    if (kind === 'bliksem') {
+      const vonk = (t0, t1, amp, m) => { const p = []; let o2 = 0; for (let i = 0; i <= m; i++) { o2 = o2 * .55 + (R() - .5) * amp; p.push(at(t0 + (t1 - t0) * i / m, W * .012 + o2)); } return p; }, paden = [[vonk(0, 1, W * .034, 130), 1], [vonk(.4, 1.4, W * .05, 100), .55]];
+      for (let i = 0; i < 26; i++) { const t = R(), q = at(t, W * .015), l = W * (.03 + R() * .1), g = q[2] + (R() - .5) * 1.7, p = [[q[0], q[1]]]; for (let j = 1; j <= 5; j++) p.push([q[0] + Math.cos(g) * l * j / 5 + (R() - .5) * l * .3, q[1] + Math.sin(g) * l * j / 5 + (R() - .5) * l * .3]); paden.push([p, .7]); }
+      x.lineJoin = x.lineCap = 'round'; x.globalCompositeOperation = 'lighter'; for (const [w, a, c] of [[.034, .1, c2], [.016, .26, c2], [.0065, .8, mix(c1, c2, .4)], [.0028, 1, mix(c1, WHITE, .7)]]) for (const [p, k] of paden) { x.strokeStyle = css(c, a * (k < 1 ? .8 : 1)); x.lineWidth = Math.max(.6, W * w * (.5 + k * .5)); x.beginPath(); p.forEach(([a2, b], i) => i ? x.lineTo(a2, b) : x.moveTo(a2, b)); x.stroke(); }
+      return;
+    }
+    if (kind === 'goud') {   // een gegoten lijst met krullen op de hoeken
+      const lood = (off, w) => { for (let i = 0; i < 10; i++) { const t = i / 9, z = Math.sin(t * Math.PI); lijn(off + (t - .5) * w, w / 7, t < .5 ? mix(mix(c1, BLACK, .45), mix(c2, WHITE, .35), z) : mix(mix(c1, BLACK, .6), c1, z), 1); } };
+      lood(W * .012, W * .026); lood(W * .04, W * .01); for (let i = 0; i < 84; i++) { const q = at(i / 84, W * .0275), s = W * .0055, g = x.createRadialGradient(q[0] - s * .4, q[1] - s * .4, 0, q[0], q[1], s); g.addColorStop(0, css(mix(c2, WHITE, .5))); g.addColorStop(.5, css(c1)); g.addColorStop(1, css(mix(c1, BLACK, .55))); x.fillStyle = g; x.beginPath(); x.arc(q[0], q[1], s, 0, TAU); x.fill(); }
+      const krul = (S2, k) => { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40, g = t * 4.6, l = S2 * (1 - t * .86) * .34; p.push([k * (S2 * .62 - Math.cos(g) * l), -S2 * .2 - Math.sin(g) * l * .8 + (1 - t) * S2 * .2]); } return p; };
+      for (let c = 0; c < 4; c++) for (const mid of [0, 1]) {   // hoek en midden van elke zijde
+        const a = c * Math.PI / 2 + (mid ? 0 : Math.PI / 4), o2 = mid ? h + W * .036 : (h - rc) * Math.SQRT2 + rc + W * .036, S2 = W * (mid ? .062 : .1); x.save(); x.translate(X, Y); x.rotate(a); x.translate(0, -o2); x.lineCap = 'round';
+        for (const [w, cl, dy] of [[.17, mix(c1, BLACK, .6), .03], [.12, c1, 0], [.045, mix(c2, WHITE, .3), -.025]]) { x.strokeStyle = css(cl); x.lineWidth = S2 * w; for (const k of [-1, 1]) { x.beginPath(); krul(S2, k).forEach(([p, q], i) => x[i ? 'lineTo' : 'moveTo'](p, q + dy * S2)); x.stroke(); } }
+        for (const g of [-.62, 0, .62]) { x.save(); x.rotate(g); leaf(x, 0, -S2 * .32, S2 * (g ? .28 : .36), 0, mix(c1, c2, g ? .1 : .4)); x.restore(); } halo(x, 0, -S2 * .1, S2 * .3, WHITE, .5); x.restore();
+      }
+      return;
+    }
+    if (kind === 'doorns') {   // gedraaide ranken met doorns en een enkele roos
+      for (let k = 0; k < 3; k++) { const ph = k * 2.1, off = (t) => W * (.014 + Math.sin(t * TAU * 7 + ph) * .017), kl = mix(c1, WHITE, .05 + k * .07); lijn(off, W * .0135, mix(kl, BLACK, .55), 1); lijn((t) => off(t) + W * .0015, W * .009, kl, 1); lijn((t) => off(t) + W * .0035, W * .002, mix(kl, WHITE, .4), .6); for (let i = 0; i < 34; i++) { const t = (i + R() * .6) / 34, uit = R() < .8 ? 1 : -1, q = at(t, off(t)), g = q[2] + (uit < 0 ? Math.PI : 0) + (R() - .5) * .9, l = W * (.016 + R() * .02) * (uit < 0 ? .5 : 1), b = W * .006; x.fillStyle = css(mix(kl, c2, R() * .4)); x.beginPath(); x.moveTo(q[0] - Math.sin(g) * b, q[1] + Math.cos(g) * b); x.quadraticCurveTo(q[0] + Math.cos(g) * l * .4, q[1] + Math.sin(g) * l * .4, q[0] + Math.cos(g + .2) * l, q[1] + Math.sin(g + .2) * l); x.quadraticCurveTo(q[0] + Math.cos(g) * l * .3, q[1] + Math.sin(g) * l * .3, q[0] + Math.sin(g) * b, q[1] - Math.cos(g) * b); x.fill(); } }
+      for (const [t, s] of [[.87, .062], [.93, .042], [.8, .036], [.36, .046], [.42, .03]]) { const q = at(t, W * .02), r = W * s; halo(x, q[0], q[1], r * 1.5, BLACK, .35); for (const g of [.6, 2.6, 4.6]) leaf(x, q[0] + Math.cos(g) * r * .95, q[1] + Math.sin(g) * r * .95, r * .5, g + Math.PI / 2, mix(c1, [70, 110, 70], .5)); for (let l = 0; l < 5; l++) { const rr = r * (1 - l * .19), m = 7 - l; for (let i = 0; i < m; i++) { const g = i / m * TAU + l * .7, a = q[0] + Math.cos(g) * rr * .42, b = q[1] + Math.sin(g) * rr * .42, gr = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], rr); gr.addColorStop(0, css(mix(c2, BLACK, .55))); gr.addColorStop(.75, css(c2)); gr.addColorStop(1, css(mix(c2, WHITE, .3))); x.fillStyle = gr; x.beginPath(); x.ellipse(a, b, rr * .55, rr * .47, g, 0, TAU); x.fill(); } } }
+      return;
+    }
     for (let k = 0; k < 2; k++) { x.strokeStyle = css(mix(kind === 'bladeren' ? c2 : mix(c2, BLACK, .35), WHITE, k * .15)); x.lineWidth = W * (.011 - k * .004); x.beginPath(); for (let i = 0; i <= 200; i++) { const q = at(i / 200, W * .012 + Math.sin(i / 200 * TAU * 11 + k * 2.4) * W * .011); x[i ? 'lineTo' : 'moveTo'](q[0], q[1]); } x.stroke(); }
     const items = []; for (let i = 0; i < 130 + n * 120; i++) { const t = R(), dens = .22 + .78 * Math.pow(.5 + .5 * Math.cos((t - .82) * TAU), 1.4); if (R() < dens) items.push([t, dens]); }   // het volst linksonder, luchtiger naar de andere kant
     for (const pass of [0, 1]) for (const [t, dens] of items) {
@@ -476,6 +520,7 @@ const D = {
     }
   }
 };
+let BAAR = false, DICHT = 1;   // DICHT: op een smalle strook (AI) valt er meer sneeuw, regen en blad, en zijn vormpjes en aders kleiner
 // een heuveltop in silhouet met de top bij X, y; vult alles eronder
 /* pb296: vliegtuigen, echt geschilderd in plaats van een platte vorm. Tekenruimte: 100 eenheden lang, neus rechts, licht van boven. c1 schaduw, c2 licht */
 function plane(x, kind, X, Y, s, c1, c2, R, bare) {
@@ -614,6 +659,7 @@ function rock(x, X, y, size, c1, c2, N, R) {
   for (let i = 0; i < 26; i++) halo(x, X + (R() - .5) * r * 2.5, y + dep * (.74 + R() * .3), size * (.07 + R() * .12), mix(c2, WHITE, .5), .09);
 }
 function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een lichte lucht lost de heuvel op in de nevel, zodat donkere tekst eronder leesbaar blijft
+  if (BAAR) return;   // op een badge: alleen het figuur, zonder heuvel
   if (ZWEEF) return rock(x, X, y, size, c1, c2, N, R);
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
   const g = x.createLinearGradient(0, y, 0, H); g.addColorStop(0, css(c1)); if (fog) { g.addColorStop(.1, css(mix(c1, fog, .4))); g.addColorStop(.3, css(mix(c1, fog, .86))); g.addColorStop(1, css(fog)); } else g.addColorStop(1, css(mix(c1, BLACK, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, H); for (let a = 0; a <= W + 4; a += 4) x.lineTo(a, h(a)); x.lineTo(W, H); x.fill();
@@ -630,7 +676,7 @@ function leaf(x, a, b, r, g, c) {
   x.strokeStyle = css(mix(c, WHITE, .4), .5); x.lineWidth = Math.max(.4, r * .05); x.beginPath(); x.moveTo(0, r * 1.2); x.quadraticCurveTo(r * .06, 0, 0, -r * .85); x.stroke(); x.restore();
 }
 function petals({ x, W, H, c1, c2, n, R, u }, kind) {   // vallende blaadjes met diepte: dichtbij groot en onscherp
-  const list = Array.from({ length: Math.round((14 + n * 44) * W * H / 750000) }, () => R()).sort();
+  const list = Array.from({ length: Math.round((14 + n * 44) * DICHT * W * H / 750000) }, () => R()).sort();
   for (const d0 of list) { const d = Math.pow(d0, 3), r = (4 + d * 17) * u, a = R() * W, b = R() * H, c = mix(R() < .3 ? c2 : c1, WHITE, R() * .25); x.save(); x.globalAlpha = .55 + R() * .4; if ('filter' in x && d > .4) x.filter = `blur(${(d * 3.4 * u).toFixed(1)}px)`; x.translate(a, b); x.rotate(R() * TAU); x.scale(1, .45 + R() * .55);
     if (kind === 'blad') leaf(x, 0, 0, r * 1.3, 0, c); else { const g = x.createLinearGradient(0, r, 0, -r); g.addColorStop(0, css(mix(c, BLACK, .16))); g.addColorStop(1, css(mix(c, WHITE, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, r); x.bezierCurveTo(-r * 1.05, r * .1, -r * .6, -r * 1.05, -r * .1, -r * .86); x.lineTo(0, -r * .66); x.lineTo(r * .1, -r * .86); x.bezierCurveTo(r * .6, -r * 1.05, r * 1.05, r * .1, 0, r); x.fill(); } x.restore(); }
 }
@@ -640,7 +686,7 @@ export function drawDecor(W, H, p) {
   const f = Object.prototype.hasOwnProperty.call(D, p.id) && D[p.id]; if (!f) return null;
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
-  ZWEEF = !!p.zw; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) });
+  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
   return c;
 }
