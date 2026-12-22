@@ -181,8 +181,8 @@ export function createGames(X) {
     const paint = () => {
       if (!box.isConnected && box._was) { if (setBox === paint) setBox = null; return; } if (box.isConnected) box._was = true;
       const d = D();
-      if (!d) { box.replaceChildren(h('p', { class: 'hint', text: window.infinitumDesktop?.isDesktop ? 'Werk de desktop-app bij (1.1.32 of nieuwer), dan ziet Infinitum welke game je speelt.' : 'Games herkennen werkt in de desktop-app van Infinitum (Windows en Mac). Hier kun je wel kiezen wie het ziet.' }),
-        data(S.me.uid)?.total?.length ? h('button', { class: 'ghost sm', type: 'button', text: 'Speeltijd wissen', onclick: () => askWipe() }) : null); return; }
+      if (!d) { box.replaceChildren(...[h('span', { class: 'tog-text' }, h('b', { text: 'Games herkennen' }), h('small', { text: window.infinitumDesktop?.isDesktop ? 'Werk de desktop-app bij (1.1.32 of nieuwer), dan ziet Infinitum welke game je speelt.' : 'Games herkennen werkt in de desktop-app van Infinitum (Windows en Mac). Hier kun je wel kiezen wie het ziet.' })),
+        data(S.me.uid)?.total?.length ? h('button', { class: 'ghost sm', type: 'button', text: 'Speeltijd wissen', onclick: () => askWipe() }) : null].filter(Boolean)); return; }
       const cb = h('input', { type: 'checkbox' }); cb.checked = !local.off; cb.addEventListener('change', () => setOff(!cb.checked));
       const chip = (t, title, fn) => h('span', { class: 'gam-chip' }, h('span', { text: t }), h('button', { type: 'button', html: X.icons.x, title, 'aria-label': title + ': ' + t, onclick: fn }));
       const save = () => { keep(); if (active()) d.start(cfg()); paint(); };
