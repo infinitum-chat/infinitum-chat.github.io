@@ -13778,7 +13778,7 @@ const EL_HV = ['geen', 'groter', 'oplichten', 'omhoog', 'kantelen', 'draaien', '
 const EL_P = {
   uit: ['bool', 'Verbergen'], kl: ['color', 'Kleur'], kl2: ['color', 'Tweede kleur (verloop in de tekst)'], bg: ['color', 'Achtergrond'], bg2: ['color', 'Tweede achtergrondkleur (verloop)'],
   lt: ['font', 'Lettertype'], dk: ['bool', 'Dik'], sc: ['bool', 'Schuin'], la: ['num', 'Letterafstand', -2, 10, 1, ' px'],
-  fx: ['enum', 'Effect', EL_FX], fc: ['color', 'Kleur van het effect'], hk: ['num', 'Ronde hoeken', 0, 60, 1, ' px'], rd: ['num', 'Rand', 0, 8, 1, ' px'], rk: ['color', 'Randkleur'],
+  fx: ['enum', 'Effect', EL_FX], fc: ['color', 'Kleur van het effect'], fs: ['num', 'Sterkte van het effect', 20, 300, 10, '%'], hk: ['num', 'Ronde hoeken', 0, 60, 1, ' px'], rd: ['num', 'Rand', 0, 8, 1, ' px'], rk: ['color', 'Randkleur'],
   op: ['num', 'Dekking', 10, 100, 5, '%'], gr: ['num', 'Grootte', 40, 250, 5, '%'], x: ['num', 'Naar links / rechts', -1000, 1000, 1, ' px'], y: ['num', 'Omhoog / omlaag', -1000, 1000, 1, ' px'],   // pb166: overal heen (was ±150)
   dr: ['num', 'Draaien', -180, 180, 1, '°'], an: ['enum', 'Animatie', EL_AN], as: ['num', 'Snelheid van de animatie', 0.5, 10, 0.5, ' s'],
   br: ['num', 'Breedte', 1, 12, 0.5, ' px'], ho: ['num', 'Hoogte', 20, 200, 5, '%'],   // pb181: voor losse streepjes (equalizer)
@@ -13786,12 +13786,12 @@ const EL_P = {
   vl: ['grad', 'Verloop'], pt: ['enum', 'Deeltjes', EL_PT], pk: ['color', 'Kleur van de deeltjes'], pg: ['num', 'Grootte van de deeltjes', 50, 200, 10, '%']   // pb279
 };
 const EL_KIND = {
-  txt: ['uit', 'kl', 'kl2', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
-  box: ['uit', 'bg', 'bg2', 'vl', 'kl', 'hk', 'rd', 'rk', 'fx', 'fc', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
-  both: ['uit', 'bg', 'bg2', 'vl', 'kl', 'lt', 'dk', 'sc', 'la', 'hk', 'rd', 'rk', 'fx', 'fc', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
-  root: ['bg', 'bg2', 'vl', 'hk', 'rd', 'rk', 'fx', 'fc', 'op', 'an', 'as', 'hv', 'pt', 'pk', 'pg'],
-  rtxt: ['kl', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'ta'],
-  bar: ['uit', 'kl', 'br', 'ho', 'hk', 'fx', 'fc', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as']   // pb181: één streepje (Kleur = de kleur van het streepje)
+  txt: ['uit', 'kl', 'kl2', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'fs', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
+  box: ['uit', 'bg', 'bg2', 'vl', 'kl', 'hk', 'rd', 'rk', 'fx', 'fc', 'fs', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
+  both: ['uit', 'bg', 'bg2', 'vl', 'kl', 'lt', 'dk', 'sc', 'la', 'hk', 'rd', 'rk', 'fx', 'fc', 'fs', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
+  root: ['bg', 'bg2', 'vl', 'hk', 'rd', 'rk', 'fx', 'fc', 'fs', 'op', 'an', 'as', 'hv', 'pt', 'pk', 'pg'],
+  rtxt: ['kl', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'fs', 'ta'],
+  bar: ['uit', 'kl', 'br', 'ho', 'hk', 'fx', 'fc', 'fs', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as']   // pb181: één streepje (Kleur = de kleur van het streepje)
 };
 const EL_ABS = new Set(['potlood']);   // pb279: onderdelen die zelf al los staan (position absolute): voor/achter zonder position: relative
 const EL_DEF = {
@@ -13891,9 +13891,11 @@ function elDecl(kind, s, pad) {
   if (s.dk) d.push('font-weight:800');
   if (s.sc) d.push('font-style:italic');
   if (s.la !== undefined) d.push(`letter-spacing:${s.la}px`);
-  if (s.fx === 'gloed') d.push(boxy ? `box-shadow:0 0 16px ${c}` : `text-shadow:0 0 6px ${c}, 0 0 14px ${c}`);
-  if (s.fx === 'schaduw') d.push(boxy ? `box-shadow:0 8px 22px -6px ${c}` : `text-shadow:2px 2px 0 ${c}, 3px 4px 8px rgb(0 0 0 / .35)`);
-  if (s.fx === 'omlijning') { if (boxy) d.push(`outline:2px solid ${c}`, 'outline-offset:2px'); else d.push(`-webkit-text-stroke:1px ${c}`, 'paint-order:stroke fill'); }
+  // pb280h: fs = sterkte van het effect in % (100 = zoals altijd)
+  const f = (s.fs || 100) / 100, n = (x) => Math.round(x * f * 10) / 10;
+  if (s.fx === 'gloed') d.push(boxy ? `box-shadow:0 0 ${n(16)}px ${f > 1 ? n(3) - 3 : 0}px ${c}` : `text-shadow:0 0 ${n(6)}px ${c}, 0 0 ${n(14)}px ${c}`);
+  if (s.fx === 'schaduw') d.push(boxy ? `box-shadow:0 ${n(8)}px ${n(22)}px -6px ${c}` : `text-shadow:${n(2)}px ${n(2)}px 0 ${c}, ${n(3)}px ${n(4)}px ${n(8)}px rgb(0 0 0 / .35)`);
+  if (s.fx === 'omlijning') { if (boxy) d.push(`outline:${Math.max(1, Math.round(2 * f))}px solid ${c}`, 'outline-offset:2px'); else d.push(`-webkit-text-stroke:${Math.max(.5, Math.round(2 * f) / 2)}px ${c}`, 'paint-order:stroke fill'); }
   if (s.hk !== undefined) d.push(`border-radius:${s.hk}px`);
   if (s.art && s.rd && s.fx !== 'omlijning') d.push(`outline:${s.rd}px solid ${s.rk || 'currentColor'}`, `outline-offset:-${s.rd}px`);   // (een border-image vervangt de rand)
   else if (s.rd !== undefined) d.push(s.rd ? `border:${s.rd}px solid ${s.rk || 'currentColor'}` : 'border:0');
@@ -15470,7 +15472,7 @@ function crPalSwap(v, from, to) {
 }
 /* pb153 + pb279: het paneel Onderdeel: het gekozen onderdeel (of meerdere) opmaken. Eerst de belangrijkste dingen, de rest onder Meer instellingen;
    een ↺ zet een eigenschap terug op wat het ontwerp al doet. o = { pick(id), act(naam, id), align(soort), ai(id, vraag) } (van de editor). */
-const EL_START = { la: 0, hk: 12, rd: 2, op: 100, gr: 100, x: 0, y: 0, dr: 0, as: 3, br: 2.5, ho: 100, zi: 0 };
+const EL_START = { fs: 100, la: 0, hk: 12, rd: 2, op: 100, gr: 100, x: 0, y: 0, dr: 0, as: 3, br: 2.5, ho: 100, zi: 0 };
 let CR_EL_MORE = false;
 function crEl(E, on, o = {}) {
   const defs = EL_DEF[E.cat]; if (!defs) return null;
@@ -15556,7 +15558,7 @@ function crEl(E, on, o = {}) {
     const all = EL_KIND[kinds[0]].filter(k => k !== 'uit' && kinds.every(x => EL_KIND[x].includes(k)));
     const main = (EL_MAIN[kinds[0]] || []).filter(k => all.includes(k));
     // pb280g: met een effect (gloed, schaduw, omlijning) staat de kleur van dat effect er meteen onder
-    if (first.fx && all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc');
+    if (first.fx && all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc', 'fs');   // pb280h: + hoe heftig
     const more = all.filter(k => !main.includes(k) && EL_P[k][0] !== 'bool');
     kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop)));
     if (more.length) {
