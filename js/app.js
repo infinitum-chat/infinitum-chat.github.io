@@ -13854,6 +13854,9 @@ function elTargets(root, cat, real) {
   return out;
 }
 // de schone el van de effect-data (alleen bekende onderdelen en eigenschappen met geldige waarden), of null
+// pb280i: effecten op de avatar horen bij een profielrand, niet bij een profielthema
+const EL_NOFX = { profile_theme: ['avatar'] }, EL_FXK = ['fx', 'fc', 'fs'];
+const elNoFx = (cat, id) => !!EL_NOFX[cat]?.includes(id);
 function elClean(cat, raw) {
   const defs = EL_DEF[cat];
   if (!defs || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -13864,6 +13867,7 @@ function elClean(cat, raw) {
     const o = {};
     if (EL_ART[cat]?.[id] && s.art) { const a = artClean(s.art); if (a) o.art = a; }   // pb153b: de tekening op dit onderdeel
     for (const k of EL_KIND[kind]) {
+      if (elNoFx(cat, id) && EL_FXK.includes(k)) continue;
       const v = s[k], p = EL_P[k]; if (v === undefined || v === null || v === '') continue;
       if (p[0] === 'bool') { if (v === true) o[k] = true; }
       else if (p[0] === 'color') { const c = fxHex(v, ''); if (c) o[k] = c; }
@@ -15555,12 +15559,14 @@ function crEl(E, on, o = {}) {
           ids.length > 2 ? al('dh', 'Gelijk verdelen (naast elkaar)', CR_IC.dh) : null, ids.length > 2 ? al('dv', 'Gelijk verdelen (onder elkaar)', CR_IC.dv) : null) : null));
     }
     const kinds = ids.map(id => def(id)[2]);
-    const all = EL_KIND[kinds[0]].filter(k => k !== 'uit' && kinds.every(x => EL_KIND[x].includes(k)));
+    const noFx = ids.some(id => elNoFx(E.cat, id));
+    const all = EL_KIND[kinds[0]].filter(k => k !== 'uit' && kinds.every(x => EL_KIND[x].includes(k)) && !(noFx && EL_FXK.includes(k)));
     const main = (EL_MAIN[kinds[0]] || []).filter(k => all.includes(k));
     // pb280g: met een effect (gloed, schaduw, omlijning) staat de kleur van dat effect er meteen onder
     if (first.fx && all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc', 'fs');   // pb280h: + hoe heftig
     const more = all.filter(k => !main.includes(k) && EL_P[k][0] !== 'bool');
-    kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop)));
+    const noFxRow = noFx ? row('Effect', h('small', { class: 'hint cr-nofx', text: 'Dit kan hier niet. Voor een effect op je avatar maak je een profielrand.' })) : null;
+    kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop), noFxRow));
     if (more.length) {
       const det = h('details', { class: 'cr-more' }, h('summary', { text: 'Meer instellingen' }), h('div', { class: 'cr-el-props' }, ...more.map(prop)));
       det.open = CR_EL_MORE; det.addEventListener('toggle', () => { CR_EL_MORE = det.open; });
@@ -16438,7 +16444,7 @@ function crStudio(E0, paint) {
     let barSync = null;
     function drawBar() {
       if (!on) { bar.hidden = true; return; }
-      if (!barSync) barSync = buildBar(LIVE_KEYS.filter(k => EL_KIND[tdef()[2]].includes(k)));
+      if (!barSync) barSync = buildBar(LIVE_KEYS.filter(k => EL_KIND[tdef()[2]].includes(k) && !(elNoFx(E.cat, tdef()[0]) && EL_FXK.includes(k))));
       barSync(); bar.hidden = false; place();
     }
     function buildBar(keys) {
