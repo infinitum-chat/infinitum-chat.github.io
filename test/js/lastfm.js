@@ -358,7 +358,7 @@ export function createLastfm(X) {
   }
   const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => {
     const w = Math.round(e.contentRect.width);
-    if (e.target._mqw !== w) { e.target._mqw = w; fit(e.target); }   // alleen bij een andere breedte, anders krijg je een lus
+    if (e.target._mqw !== w) { e.target._mqw = w; fit(e.target.matches('.acts > .mq') ? e.target.parentElement : e.target); }   // alleen bij een andere breedte, anders krijg je een lus
   })) : null;
   function setMq(el, text) {
     let m = el.firstElementChild;
@@ -655,8 +655,9 @@ export function createLastfm(X) {
   function paintAct(el) {
     const a = activityOf(el.dataset.uid);
     el.hidden = !a;
-    if (!a) { if (el.firstChild) el.textContent = ''; return; }
+    if (!a) { if (el.firstChild) el.textContent = ''; syncActs(el); return; }
     setMq(el, line(a));
+    syncActs(el);
     el.title = tip(a) + (isApprox(el.dataset.uid, a) ? ' ' + APPROX_SHORT : a.src === 'am' ? ' ' + AM_TIP : '');
     el.querySelector(':scope > .pv-btn')?.remove();   // pb230: in de smalle muziekregel geen afspeelknop meer (te krap); wel op kaartjes en in het muziekprofiel
   }
@@ -666,6 +667,13 @@ export function createLastfm(X) {
     paintAct(el);
     return el;
   }
+  /* pb313: game en muziek naast elkaar op één regel; past het niet, dan schuift de hele regel heen en weer (net als een lange titel) */
+  function actsEl(uid, extra, game) {
+    const m = h('span', { class: 'mq' }, game, actEl(uid)), el = h('small', { class: 'acts' + (extra ? ' ' + extra : '') }, m);
+    if (RO) { RO.observe(el); RO.observe(m); }
+    syncActs(m); return el;
+  }
+  function syncActs(c) { const el = c.closest('.acts'); if (el) el.hidden = ![...el.firstElementChild.children].some(x => !x.hidden); }
   function paintAll() { document.querySelectorAll('.act[data-uid]').forEach(paintAct); document.querySelectorAll('.pf-music[data-live]').forEach(paintPf); document.querySelectorAll('.cm[data-uid]').forEach(paintCm); document.querySelectorAll('.mus-top').forEach((b) => b._paint?.()); }   // pb240: ook het nootje bovenin
 
   // hoesje: plaatje; geen hoes (lijkt niet op een echt nummer) = web-icoontje; hoes die niet laadt = muzieknootje
@@ -1586,6 +1594,6 @@ export function createLastfm(X) {
     itHot(box);   // voor in de rij bij Apple (net als een klik op een fragment)
     return box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then((u) => u || '', () => '');
   }
-  return { artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
+  return { artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
