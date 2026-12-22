@@ -529,6 +529,7 @@ export function createStudio(D) {
     const hosted = !!o.mount;
     const opt = o;   // pb152b: (binnen drawObj is `o` het onderdeel)
     const P = o.project ? copyProject(o.project) : newProject(o.w, o.h, o.px);
+    if (o.flow && !o.project) P.m = 'mee';   // pb284b: een nieuwe profielachtergrond schuift standaard mee met de onderdelen (een bestaande houdt haar keuze)
     const W = P.w, H = P.h, maxF = Math.min(o.maxFrames || 24, maxFrames(P));
     const sizes = gridSizes(W, H);
     if (P.grid && !sizes.includes(P.grid)) P.grid = 0;
