@@ -1454,10 +1454,16 @@ dialog.legal-dlg { width: min(680px, calc(96 * var(--vw1, 1vw))); }
 .btn-danger { background: rgba(255, 98, 130, .16); border: 1px solid rgba(255, 98, 130, .55); color: #ff8aa0; padding: 10px 16px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
 .btn-danger:hover:not(:disabled) { background: rgba(255, 98, 130, .28); }
 .btn-danger:disabled { opacity: .5; cursor: default; }
-.dev-list { display: grid; gap: 8px; }
+.dev-sum { display: flex; align-items: center; gap: 12px; }
+.dev-sum .ghost, .dev-row .ghost { flex: none; }
+.dev-sum .item-text small { white-space: normal; }
+.dev-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: calc(52 * var(--vh1, 1dvh)); overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; }   /* minmax: anders rekt een lange regel de rij uit en vallen de knoppen buiten beeld */
+dialog:has(> .dlg-in > .dev-list) { width: min(500px, calc(94 * var(--vw1, 1vw))); }
+.dev-note { margin: 12px 0; }
+@media (max-width: 560px) { .dlg-in:has(> .dev-list) { padding: 20px 16px; } }
 .dev-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft, rgba(255,255,255,.05)); }
 .dev-row .item-text { flex: 1; min-width: 0; }
-.dev-row small { display: block; color: var(--muted); }
+.dev-row small { display: block; color: var(--muted); white-space: normal; }
 .dev-now { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(123, 224, 165, .16); color: #7be0a5; white-space: nowrap; }
 .dev-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--soft-h, rgba(255,255,255,.08)); }
 .legal-edit { width: 100%; min-height: 380px; font: inherit; font-size: 14px; line-height: 1.55; resize: vertical; }

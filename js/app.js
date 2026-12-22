@@ -17549,7 +17549,7 @@ function buildCreatorAdmin() {
    Apparaten: sessions/{uid}/devices/{apparaat-id}  { name, createdAt, lastActive, revoked }
    "Uitloggen" op een ander apparaat zet revoked = true; dat apparaat luistert naar zijn eigen document en logt zichzelf uit
    (meteen als het online is, anders zodra de app weer opent). Legal: legal/{terms|privacy|rules} { text, updatedAt, by }. */
-const DEV = { id: null, unsub: null, timer: null, list: [], loaded: false, retry: false, err: '' };
+const DEV = { id: null, unsub: null, timer: null, list: [], loaded: false, retry: false, err: '', paint: null };   // paint: het open apparatenvenster bijwerken
 const deviceId = () => {
   try {
     let id = localStorage.getItem('infinitum-device');
@@ -17617,41 +17617,60 @@ function devKindBox() {
   return box;
 }
 
-function devicesBox() {
-  const box = h('div', { class: 'dev-list' });
-  const uid = S.me.uid;
+// v2.2.122: in Instellingen staat alleen een korte regel met een knop; de hele lijst zit in een eigen venster
+const devIcon = (d) => h('span', { class: 'dev-ic', html: /Android|iOS/.test(d?.name || '') ? I.phone : I.monitor });
+const devOthers = () => DEV.list.filter(d => d.id !== DEV.id && !d.revoked);
+function openDevices() {
+  const uid = S.me.uid, list = h('div', { class: 'dev-list' }), sub = h('p', { class: 'sub' });
+  const all = h('button', { class: 'ghost danger', type: 'button', text: 'Alle andere uitloggen', onclick: async () => {
+    all.disabled = true;
+    try { const b = writeBatch(db); devOthers().forEach(d => b.update(devRef(uid, d.id), { revoked: true })); await b.commit(); } catch (e) { toast(fbErr(e)); }
+    all.disabled = false;
+  } });
   const paint = () => {
-    if (!box.isConnected && box.dataset.ok) return;
-    box.dataset.ok = '1';
-    const list = [...DEV.list].sort((a, b) => (b.lastActive?.toMillis?.() || 0) - (a.lastActive?.toMillis?.() || 0));
-    const others = list.filter(d => d.id !== DEV.id && !d.revoked);
-    const rows = list.map(d => {
+    if (!list.isConnected) { if (DEV.paint === paint) DEV.paint = null; return; }
+    const t = (d) => d.lastActive?.toMillis?.() || 0, n = devOthers().length;
+    const rows = [...DEV.list].sort((a, b) => (b.id === DEV.id) - (a.id === DEV.id) || t(b) - t(a)).map(d => {   // dit apparaat bovenaan
       const me = d.id === DEV.id, last = d.lastActive?.toDate?.();
       const btn = me ? h('span', { class: 'dev-now', text: 'Dit apparaat' })
         : d.revoked ? h('button', { class: 'ghost sm', type: 'button', text: 'Verwijderen', onclick: () => deleteDoc(devRef(uid, d.id)).catch(e => toast(fbErr(e))) })
-        : h('button', { class: 'ghost sm', type: 'button', text: 'Uitloggen', onclick: (ev) => { ev.target.disabled = true; updateDoc(devRef(uid, d.id), { revoked: true }).catch(e => { toast(fbErr(e)); ev.target.disabled = false; }); } });
-      return h('div', { class: 'dev-row' },
-        h('span', { class: 'dev-ic', html: /Android|iOS/.test(d.name || '') ? I.phone : I.monitor }),
+        : h('button', { class: 'ghost sm', type: 'button', text: 'Uitloggen', onclick: (ev) => { const el = ev.currentTarget; el.disabled = true; updateDoc(devRef(uid, d.id), { revoked: true }).catch(e => { toast(fbErr(e)); el.disabled = false; }); } });
+      return h('div', { class: 'dev-row' }, devIcon(d),
         h('span', { class: 'item-text' }, h('b', { text: d.name || 'Onbekend apparaat' }),
-          h('small', { text: d.revoked ? 'Uitloggen aangevraagd; gebeurt zodra het apparaat online is' : (last ? 'Laatst actief: ' + dayLabel(last) + ' ' + tf.format(last) : 'Zojuist') })),
+          h('small', { text: d.revoked ? 'Wordt uitgelogd zodra het online is' : (last ? dayLabel(last) + ' ' + tf.format(last) : 'Zojuist') })),
         btn);
     });
-    box.replaceChildren(...(rows.length ? rows : [h('p', { class: 'hint', text: DEV.err || (DEV.loaded ? 'Dit apparaat wordt aangemeld…' : 'Laden…') })]),
-      ...(others.length ? [h('button', { class: 'ghost sm', type: 'button', text: 'Alle andere apparaten uitloggen', onclick: async () => {
-        try { const b = writeBatch(db); others.forEach(d => b.update(devRef(uid, d.id), { revoked: true })); await b.commit(); } catch (e) { toast(fbErr(e)); }
-      } })] : []),
-      h('p', { class: 'hint', text: 'Een apparaat dat je uitlogt, wordt uitgelogd zodra het online is of de app opent. Denk je dat iemand anders bij je account kan? Wijzig dan ook je wachtwoord.' }));
+    sub.textContent = n ? 'Je bent ook ingelogd op ' + n + (n === 1 ? ' ander apparaat.' : ' andere apparaten.') : 'Je bent nergens anders ingelogd.';
+    all.hidden = !n;
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'hint', text: DEV.err || (DEV.loaded ? 'Dit apparaat wordt aangemeld…' : 'Laden…') })]));
   };
+  openDialog(h('h3', { text: 'Apparaten' }), sub, list,
+    h('p', { class: 'hint dev-note', text: 'Uitloggen gebeurt zodra het apparaat online is of de app opent. Denk je dat iemand anders bij je account kan? Wijzig dan ook je wachtwoord.' }),
+    h('div', { class: 'dlg-actions' }, all, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog })));
+  DEV.paint = paint; paint();
+}
+function devicesBox() {
+  const uid = S.me.uid, ic = h('span', { class: 'dev-sum-ic' }), name = h('b'), info = h('small');
+  const box = h('div', { class: 'dev-sum' }, ic, h('span', { class: 'item-text' }, name, info),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Bekijken', 'aria-label': 'Apparaten bekijken', onclick: openDevices }));
+  const paint = () => {
+    DEV.paint?.();
+    const me = DEV.list.find(d => d.id === DEV.id), n = devOthers().length;
+    ic.replaceChildren(devIcon(me || { name: deviceName() }));
+    name.textContent = me?.name || deviceName();
+    info.textContent = DEV.err || (!DEV.loaded ? 'Laden…' : n ? 'En ' + n + (n === 1 ? ' ander apparaat' : ' andere apparaten') : 'Alleen dit apparaat');
+  };
+  paint();
   S.unsub.devs?.();
   S.unsub.devs = onSnapshot(collection(db, 'sessions', uid, 'devices'), snap => {
-    DEV.list = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); DEV.loaded = true; paint();
+    DEV.list = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); DEV.loaded = true; if (DEV.list.some(d => d.id === DEV.id)) DEV.err = ''; paint();
     // dit apparaat staat er nog niet in (bijv. de aanmelding bij het inloggen mislukte): nu alsnog aanmelden, en een echte fout tonen
     if (!snap.metadata.hasPendingWrites && !DEV.list.some(d => d.id === DEV.id) && !DEV.retry) {
       DEV.retry = true;
       setDoc(devRef(uid, DEV.id || deviceId()), { name: deviceName(), createdAt: serverTimestamp(), lastActive: serverTimestamp(), revoked: false })
         .catch(e => { DEV.err = 'Dit apparaat kon niet worden aangemeld: ' + fbErr(e); paint(); });
     }
-  }, e => box.replaceChildren(h('p', { class: 'hint', text: fbErr(e) })));
+  }, e => { DEV.err = fbErr(e); paint(); });
   return box;
 }
 
