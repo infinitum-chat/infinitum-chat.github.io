@@ -17734,9 +17734,11 @@ function crStudio(E0, paint) {
     };
     ta.addEventListener('input', showInfo);
     // pb290: het ontwerp zoals het er echt uitziet (het voorbeeldprofiel, een chat, …), niet het kleine kaartje uit de shop: dat sneed de tekening af
-    const preview = (tpl) => {
-      const sc = crSceneFit(cat, 460), pv = h('div', { class: 'cr-ai-pv' }, sc.el);
-      aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); sc.render(d); });
+    const preview = (tpl, old, dir) => {   // old, dir: wisselen van versie: het vak houdt zijn maat en het nieuwe ontwerp schuift erin zodra het getekend is
+      const sc = crSceneFit(cat, 460), pv = h('div', { class: 'cr-ai-pv' + (old ? ' load' : '') }, sc.el);
+      if (old) { pv.style.minWidth = old.offsetWidth + 'px'; pv.style.minHeight = old.offsetHeight + 'px'; pv.style.setProperty('--dir', dir || 1); }
+      const show = () => { pv.classList.remove('load'); pv.style.minWidth = pv.style.minHeight = ''; };
+      aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); return sc.render(d); }).then(show, show);
       return pv;
     };
     // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
@@ -17753,12 +17755,13 @@ function crStudio(E0, paint) {
         left ? h('div', { class: 'aio-field' }, q, go) : null,
         left ? h('div', { class: 'aio-tips' }, ...tips.map(([t, v]) => h('button', { type: 'button', text: t, onclick: () => { const o = q.value.trim(); if (!o.toLowerCase().includes(v)) q.value = (o ? o + ', ' + v : v.charAt(0).toUpperCase() + v.slice(1)).slice(0, 200); ready(); q.focus(); } }))) : null, msg);
       msg.textContent = left ? leftT() : n > 1 ? 'Je aanpassingen voor dit ontwerp zijn op.' + (info?.tier === 'plus' ? ' Met Prime kan het 3 keer.' : '') : 'Met Plus kun je de AI elk ontwerp 1 keer laten aanpassen, met Prime 3 keer.';
-      const to = (i) => { if (!busy) showOut({ ...O, i }); };
-      const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': 'Versies' }, h('small', { text: 'Versie' }),
-        ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: i === O.i ? 'on' : '', 'aria-pressed': String(i === O.i), 'aria-label': 'Versie ' + (i + 1) + (x.ask ? ': ' + x.ask : ''), title: x.ask || 'Eerste versie', onclick: () => to(i) }))) : null;
+      const to = (i) => { if (!busy && i !== O.i) showOut({ ...O, i, from: O.i, draft: q.value }); };   // from: daar begint het bolletje
+      if (O.draft) { q.value = O.draft; }
+      const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': 'Versies' }, h('small', { text: 'Versie' }), h('i', { class: 'aio-vb', 'aria-hidden': 'true' }),
+        ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: (i === O.i ? 'on' : '') + (O.fresh && i === O.i ? ' new' : ''), 'aria-pressed': String(i === O.i), 'aria-label': 'Versie ' + (i + 1) + (x.ask ? ': ' + x.ask : ''), title: x.ask || 'Eerste versie', onclick: () => to(i) }))) : null;
       const [paidT, ...more] = O.notes, gratis = /gratis/.test(paidT || '');
       const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') },
-        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), vers),
+        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl, O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), vers),
         h('div', { class: 'aio-side' },
           h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? 'Gratis gemaakt' : String(paidT || 'Klaar').replace(/\.$/, '') })), h('h3', { text: tpl.t }),
             ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : more).filter(Boolean).map(text => h('small', { text }))),
@@ -17781,7 +17784,7 @@ function crStudio(E0, paint) {
           if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
           const vs = [...O.vs, { v: r.v, tpl: await aiPrep(cat, aiTpl(cat, r.design, O.size)), ask: text }].slice(-8);   // de server bewaart er ook 8
           outcome = 'ok'; busy = false;
-          if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes });
+          if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes, from: O.i, fresh: true, draft: '' });
         } catch (e) {
           outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.'; busy = false;
           lock.forEach(b => { b.disabled = false; }); out.classList.remove('busy');
@@ -17790,7 +17793,19 @@ function crStudio(E0, paint) {
         endLog();
       };
       go.onclick = change; q.addEventListener('input', ready); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); change(); } });
-      res.replaceChildren(out);
+      const foc = !!document.activeElement?.closest?.('.aio-vs') && res.contains(document.activeElement);
+      res.replaceChildren(out); ready();
+      if (!vers) return;
+      // het witte bolletje glijdt naar de gekozen versie: eerst rekt het uit tot daar, dan trekt de achterkant bij
+      const bs = [...vers.querySelectorAll('button')], ball = vers.querySelector('.aio-vb'), b = bs[O.i], a = bs[O.from ?? O.i] || b, box2 = (l, r) => ({ left: l + 'px', width: (r - l) + 'px' });
+      const place = () => { ball.style.left = b.offsetLeft + 'px'; ball.style.top = b.offsetTop + 'px'; ball.style.width = b.offsetWidth + 'px'; ball.style.height = b.offsetHeight + 'px'; };
+      place(); new ResizeObserver(place).observe(vers);
+      if (foc) b.focus({ preventScroll: true });
+      if (a === b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const l0 = a.offsetLeft, r0 = l0 + a.offsetWidth, l1 = b.offsetLeft, r1 = l1 + b.offsetWidth, y0 = a.offsetTop + 'px', y1 = b.offsetTop + 'px', k = l1 > l0 ? 1 : -1, sq = k > 0 ? box2(l1 + 5, r1) : box2(l1, r1 - 5);
+      ball.animate(y0 !== y1 ? [{ ...box2(l0, r0), top: y0 }, { ...box2(l1, r1), top: y1 }]
+        : [{ ...box2(l0, r0), easing: 'cubic-bezier(.4,0,.6,1)' }, { ...box2(Math.min(l0, l1), Math.max(r0, r1)), offset: .4, easing: 'cubic-bezier(.3,0,.2,1)' }, { ...sq, offset: .72, easing: 'ease-out' }, box2(l1, r1)], { duration: 460 + Math.min(160, Math.abs(O.i - O.from) * 40) });
+      b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.8)', offset: .45 }, { transform: 'scale(1.18)', offset: .75 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
     }
     const startLog = () => {
       stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();

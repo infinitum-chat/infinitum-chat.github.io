@@ -4806,11 +4806,17 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai-out.busy .aio-busy::before { animation: aioScan 1.6s linear infinite; }
 .cr-ai-out.busy .cr-ai-pv { filter: brightness(.65) saturate(.8); }
 @keyframes aioScan { from { background-position: 140% 0; } to { background-position: -60% 0; } }
-.aio-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 99px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.aio-vs { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 99px; background: color-mix(in srgb, var(--text) 7%, transparent); }
 .aio-vs small { margin-right: 6px; color: var(--muted); }
-.aio-vs button { min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; box-shadow: none; cursor: pointer; transition: background .2s, color .2s; }
-.aio-vs button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.aio-vs button.on { color: #12142b; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.aio-vb { position: absolute; z-index: 0; border-radius: 99px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .25), 0 0 18px color-mix(in srgb, var(--ac) 55%, transparent); pointer-events: none; }
+.aio-vs button { position: relative; z-index: 1; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; box-shadow: none; cursor: pointer; transition: background .2s, color .2s; }
+.aio-vs button:active:not(:disabled) { transform: scale(.9); }
+.aio-vs button.new { animation: aioNew .5s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes aioNew { from { opacity: 0; transform: scale(.3); } }
+.aio-vs button:hover:not(:disabled, .on) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.aio-vs button.on { color: #12142b; background: none; }
+.cr-ai-pv > .cr-scene { transition: opacity .32s, transform .42s cubic-bezier(.2,.8,.2,1); }
+.cr-ai-pv.load > .cr-scene { opacity: 0; transform: translateX(calc(clamp(-1, var(--dir), 1) * 26px)); transition: none; }
 .aio-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .aio-side small { font-size: 13px; line-height: 1.45; color: var(--muted); }
 .aio-head { display: grid; gap: 8px; justify-items: start; }
@@ -4846,7 +4852,7 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .aio-wait i { width: 44px; height: 44px; margin-bottom: 10px; border-radius: 50%; background: conic-gradient(from 0deg, #38c6ff, #8b5cff, #ff5fb4, #ff9a4d, #38c6ff); -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px); mask: radial-gradient(circle, transparent 15px, #000 16px); animation: aioTurn 1.4s linear infinite; }
 @keyframes aioTurn { to { transform: rotate(1turn); } }
 @media (max-width: 620px) { .cr-ai-out { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px; } .aio-tips button { padding: 9px 14px; } .aio-vs button { min-width: 40px; height: 40px; } .aio-send { width: 42px; height: 42px; } }
-@media (prefers-reduced-motion: reduce) { .cr-ai-out, .aio-wait, .aio-wait i, .cr-ai-out .aio-busy::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .cr-ai-pv > .cr-scene { transition: none !important; } .aio-vs button.new, .cr-ai-out, .aio-wait, .aio-wait i, .cr-ai-out .aio-busy::before { animation: none !important; } }
 .cr-ai-set .tog { border-top: 0; padding-top: 0; }
 /* pb152c: meldingen boven de editor en de studio (die liggen op z-index 2000) */
 .stu-open #toasts { z-index: 2100; }
