@@ -2,6 +2,7 @@
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
    - Per computer (localStorage): of herkennen aan staat, zelf toegevoegde programma's en games die je nooit wilt laten zien.
+   - Het plaatje van een game (pb310) komt van Steam of de App Store; de server zoekt het adres op. Is er geen, dan een blokje met de eerste letters.
    Een server zonder pb306 kent /api/games niet: dan doet dit niets en zie je er ook niets van. */
 const LS = 'inf-games', BEAT = 60000, CACHE = 120000, HOUR = 3600000;
 const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6.5h9a5 5 0 0 1 4.9 4l1 4.7a2.6 2.6 0 0 1-4.6 2.1l-1.6-2.1H7.8l-1.6 2.1a2.6 2.6 0 0 1-4.6-2.1l1-4.7a5 5 0 0 1 4.9-4z"/><path d="M8.2 9.2v3.4M6.5 10.9h3.4"/><path d="M15 9.8h.01M17.2 12h.01" stroke-width="2.6"/></svg>';
@@ -30,7 +31,33 @@ export function createGames(X) {
   const local = (() => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; return { off: !!o.off, seen: !!o.seen, own: Array.isArray(o.own) ? o.own : [], hide: Array.isArray(o.hide) ? o.hide : [] }; } catch { return { off: false, seen: false, own: [], hide: [] }; } })();
   const keep = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
   const api = (b) => pbCall('/api/games', b);
-  const icon = (n, cls = '') => h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', text: letters(n) });
+  /* ---------- plaatjes (pb310) ---------- */
+  // naam -> { u: adres of '' (geen plaatje), at }. Alleen namen van games die iemand echt speelt gaan naar de server; programma's uit "Programma toevoegen" nooit (loose).
+  const ART_OK = /^https:\/\/(?:shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+\/|is\d-ssl\.mzstatic\.com\/image\/thumb\/)[^\s"'()<>\\]{1,300}$/, ART_LS = 'inf-game-art';
+  const art = new Map(), want = new Set(), bad = new Set(), tried = new Map(); let artT = 0, artOff = false;
+  try { for (const [n, u, at] of JSON.parse(localStorage.getItem(ART_LS) || '[]')) if (typeof n === 'string' && (u === '' || ART_OK.test(u)) && Date.now() - at < (u ? 7 : 1) * 864e5) art.set(n, { u, at }); } catch {}
+  const artOf = (n) => { const u = art.get(n)?.u; return u && !bad.has(u) ? u : ''; };
+  function askArt(n) {
+    if (artOff || !st.on || art.has(n) || want.has(n) || Date.now() - (tried.get(n)?.at || 0) < (tried.get(n)?.n > 3 ? 600000 : 4000)) return;
+    want.add(n); clearTimeout(artT); artT = setTimeout(getArt, 200);
+  }
+  async function getArt() {
+    const l = [...want].slice(0, 60); if (!l.length) return; l.forEach(n => want.delete(n));
+    let r; try { r = await api({ action: 'icons', names: l }); } catch (e) { if (e?.status === 400 || e?.status === 404) artOff = true; }   // 400: een server zonder pb310
+    let more = false; const at = Date.now();
+    for (const n of l) { const u = r?.icons?.[n]; if (typeof u === 'string') art.set(n, { u: ART_OK.test(u) ? u : '', at }); else { const k = (tried.get(n)?.n || 0) + 1; tried.set(n, { at, n: k }); if (r && k < 4) more = true; } }
+    if (!r) return;
+    try { localStorage.setItem(ART_LS, JSON.stringify([...art].slice(-200).map(([n, v]) => [n, v.u, v.at]))); } catch {}
+    document.querySelectorAll('.gam-ic[data-g]').forEach(putArt); paintAll(); X.changed?.();
+    if (more) setTimeout(() => document.querySelectorAll('.gam-ic[data-g]').forEach(e => putArt(e)), 4500);   // de server zoekt er een paar per keer op
+  }
+  function putArt(el) {
+    const n = el.dataset.g, u = artOf(n); if (!u) { askArt(n); return; } if (el.querySelector('img')) return;
+    const im = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', draggable: 'false' });
+    im.onload = () => el.classList.add('art'); im.onerror = () => { bad.add(u); im.remove(); el.classList.remove('art'); };
+    im.src = u; el.append(im);
+  }
+  const icon = (n, cls = '', loose) => { const el = h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', text: letters(n) }); if (!loose) { el.dataset.g = n; putArt(el); } return el; };
 
   /* ---------- wat speelt iemand nu ---------- */
   function nowOf(uid) {
@@ -40,13 +67,16 @@ export function createGames(X) {
     let g = p.game; if (typeof g === 'string') { try { g = JSON.parse(g); } catch { return null; } }
     return g && typeof g.n === 'string' && g.n ? { n: g.n.slice(0, 60), k: String(g.k || ''), s: Number(g.s) || 0 } : null;
   }
-  const since = (s) => { const m = Math.max(0, X.now() - s); return m < 60000 ? 'net begonnen' : 'al ' + playTime(m); };
+  // hoe lang al, als klokje dat meeloopt: 4:07 of 1:50:13
+  const clockT = (s) => { const t = Math.max(0, Math.floor((X.now() - s) / 1000)), p2 = (n) => String(n).padStart(2, '0'), u = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (u ? u + ':' + p2(m) : m) + ':' + p2(t % 60); };
+  const clock = (s) => h('span', { class: 'gam-clock', 'data-s': String(s), title: 'Zo lang bezig', text: clockT(s) });
+  const tick = () => { if (st.on && !document.hidden) document.querySelectorAll('.gam-clock[data-s]').forEach(e => { const t = clockT(Number(e.dataset.s)); if (e.textContent !== t) e.textContent = t; }); };
 
   /* ---------- regeltje onder een naam ---------- */
   function paintLine(el) {
-    const g = nowOf(el.dataset.uid), k = g ? g.n : '';
+    const g = nowOf(el.dataset.uid), k = g ? g.n + '|' + artOf(g.n) : ''; if (g) askArt(g.n);
     el.hidden = !g; if (el.dataset.k === k) return; el.dataset.k = k;
-    el.replaceChildren(...(g ? [h('i', { class: 'gam-i', html: IC }), h('span', { text: g.n })] : []));
+    el.replaceChildren(...(g ? [artOf(g.n) ? icon(g.n, 'xs') : h('i', { class: 'gam-i', html: IC }), h('span', { text: g.n })] : []));
     el.title = g ? 'Speelt ' + g.n : '';
   }
   function lineEl(uid, cls = '') { const el = h('small', { class: 'gact ' + cls, 'data-uid': uid }); paintLine(el); return el; }
@@ -57,9 +87,8 @@ export function createGames(X) {
     if (box.dataset.k !== k) {
       box.dataset.k = k; box.hidden = !g;
       if (!g) box.replaceChildren();
-      else box.replaceChildren(h('h4', { text: 'Speelt nu' }), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), h('small', { class: 'gam-since' }), both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
+      else box.replaceChildren(h('h4', { text: 'Speelt nu' }), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
     }
-    const s = g && box.querySelector('.gam-since'); if (s) { const t = g.s ? since(g.s) : ''; if (s.textContent !== t) s.textContent = t; }
   }
   function nowBlock(uid) { if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
   function timeRows(l, max) {
@@ -145,7 +174,7 @@ export function createGames(X) {
   const active = () => st.on && S.me && !local.off && !!D();
   async function beat() {
     if (!st.cur || !active() || st.busy) return; st.busy = true; const name = st.cur;
-    try { const r = await api({ action: 'beat', name, dev: X.deviceId() }); if (r.since && st.cur === name) st.since = r.since; } catch { /* volgende minuut weer */ }
+    try { const r = await api({ action: 'beat', name, dev: X.deviceId() }); if (r.since && st.cur === name) st.since = r.since; if (r.key && !art.has(name)) { tried.delete(name); askArt(name); } } catch { /* volgende minuut weer */ }
     st.busy = false; paintAll(); if (st.cur && st.cur !== name) beat();
   }
   function onMsg(m) {
@@ -186,7 +215,7 @@ export function createGames(X) {
       const cb = h('input', { type: 'checkbox' }); cb.checked = !local.off; cb.addEventListener('change', () => setOff(!cb.checked));
       const chip = (t, title, fn) => h('span', { class: 'gam-chip' }, h('span', { text: t }), h('button', { type: 'button', html: X.icons.x, title, 'aria-label': title + ': ' + t, onclick: fn }));
       const save = () => { keep(); if (active()) d.start(cfg()); paint(); };
-      box.replaceChildren(...[h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Games herkennen op deze computer' }), h('small', { text: 'Infinitum kijkt welke game er draait. Alleen de naam van de game gaat naar Infinitum, niet welke andere programma’s je open hebt. Uit = er wordt niets bekeken en je speeltijd en game-quests tellen niet.' })), cb, h('i')),
+      box.replaceChildren(...[h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Games herkennen op deze computer' }), h('small', { text: 'Infinitum kijkt welke game er draait. Alleen de naam van de game gaat naar Infinitum, niet welke andere programma’s je open hebt. Met die naam zoekt Infinitum het plaatje op bij Steam of de App Store. Uit = er wordt niets bekeken en je speeltijd en game-quests tellen niet.' })), cb, h('i')),
         local.off ? null : h('div', { class: 'gam-now' }, st.cur ? icon(st.cur) : h('span', { class: 'gam-i', html: IC }), h('span', { text: st.cur ? 'Nu: ' + st.cur : 'Nu geen game gevonden.' }), st.cur ? h('button', { class: 'ghost sm', type: 'button', text: 'Nooit laten zien', onclick: () => { local.hide.push(st.cur); save(); } }) : null),
         local.own.length ? h('div', { class: 'gam-chips' }, h('small', { text: 'Zelf toegevoegd' }), local.own.map((o, i) => chip(o.n, 'Weghalen', () => { local.own.splice(i, 1); save(); }))) : null,
         local.hide.length ? h('div', { class: 'gam-chips' }, h('small', { text: 'Nooit laten zien' }), local.hide.map((n, i) => chip(n, 'Weer laten zien', () => { local.hide.splice(i, 1); save(); }))) : null,
@@ -198,7 +227,7 @@ export function createGames(X) {
     const list = h('div', { class: 'gam-pick' }, h('p', { class: 'hint', text: 'Programma’s ophalen…' })), name = h('input', { class: 'inp', maxlength: 60, autocomplete: 'off', placeholder: 'Naam van de game', 'aria-label': 'Naam van de game' }); let sel = null;
     const ok = h('button', { class: 'glow', type: 'button', text: 'Toevoegen', disabled: true, onclick: () => { const n = name.value.trim(); if (!sel || !n) return; local.own = local.own.filter(o => o.x !== sel.x).concat({ x: sel.x, n }); local.hide = local.hide.filter(x => x.toLowerCase() !== n.toLowerCase()); X.closeDialog(); save(); toast(n + ' is toegevoegd.'); } });
     name.addEventListener('input', () => { ok.disabled = !sel || !name.value.trim(); });
-    const paint = (l) => list.replaceChildren(...(l.length ? l.map(p => h('button', { class: 'gam-p' + (sel?.x === p.x ? ' on' : ''), type: 'button', 'aria-pressed': String(sel?.x === p.x), onclick: () => { sel = p; name.value = p.n; ok.disabled = !p.n; paint(l); name.focus(); name.select(); } }, icon(p.n), h('span', { class: 'gam-t' }, h('b', { text: p.n }), h('small', { text: p.x })))) : [h('p', { class: 'hint', text: 'Geen programma’s gevonden. Start de game eerst en klik op Vernieuwen.' })]));
+    const paint = (l) => list.replaceChildren(...(l.length ? l.map(p => h('button', { class: 'gam-p' + (sel?.x === p.x ? ' on' : ''), type: 'button', 'aria-pressed': String(sel?.x === p.x), onclick: () => { sel = p; name.value = p.n; ok.disabled = !p.n; paint(l); name.focus(); name.select(); } }, icon(p.n, '', true), h('span', { class: 'gam-t' }, h('b', { text: p.n }), h('small', { text: p.x })))) : [h('p', { class: 'hint', text: 'Geen programma’s gevonden. Start de game eerst en klik op Vernieuwen.' })]));
     const get = async () => { try { paint((await D().running()) || []); } catch { paint([]); } };
     X.openDialog(h('h3', { text: 'Game toevoegen' }), h('p', { class: 'sub', text: 'Wordt je game niet herkend? Start hem, kies hem hieronder en geef hem een naam. Deze lijst blijft op je computer.' }), list, name,
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Vernieuwen', onclick: get }), h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: X.closeDialog }), ok));
@@ -213,7 +242,8 @@ export function createGames(X) {
     if (!st.on) return;
     paintAll(); X.ready?.(); load(uid); sync();
   }
-  function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; st.watch = new Set(); cache.clear(); document.querySelector('.gam-note')?.remove(); }
+  function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; st.watch = new Set(); cache.clear(); want.clear(); artOff = false; document.querySelector('.gam-note')?.remove(); }
   setInterval(() => { if (st.on && !document.hidden) document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }, 15000);
-  return { icon, since, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
+  setInterval(tick, 1000); document.addEventListener('visibilitychange', tick);
+  return { icon, clock, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
 }

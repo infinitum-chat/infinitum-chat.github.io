@@ -16,7 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.39';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2t';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.2';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.3';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
@@ -3635,10 +3635,10 @@ function renderFriendList() {
 function renderFriendSide(fr) {
   const now = $('#frNow'), stk = $('#frStk'); if (!now) return;
   const busy = fr.map(f => { const u = otherId(f); return { f, u, n: otherName(f), g: GAMES.nowOf(u), a: LFM.activityOf(u) }; }).filter(x => x.g || x.a).sort((x, y) => !!y.g - !!x.g);
-  const what = (ic, t, d) => h('div', { class: 'frp-do' }, ic, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+  const what = (ic, t, d) => h('div', { class: 'frp-do' }, ic, h('span', { class: 'item-text' }, h('b', { text: t }), d?.nodeType ? h('small', {}, d) : h('small', { text: d })));
   now.replaceChildren(h('h3', { text: 'Nu bezig' }), ...(busy.length ? busy.slice(0, 8).map(x => h('button', { class: 'frp-now', type: 'button', title: 'Profiel van ' + x.n, onclick: () => openProfile(x.u) },
     h('span', { class: 'frp-now-h' }, dotted(x.u, x.n, 30), h('b', { text: x.n }), h('small', { text: x.g ? 'speelt' : x.a.pl === false ? 'op pauze' : 'luistert' })),
-    x.g ? what(GAMES.icon(x.g.n), x.g.n, x.g.s ? GAMES.since(x.g.s) : 'Speelt nu') : null,
+    x.g ? what(GAMES.icon(x.g.n), x.g.n, x.g.s ? GAMES.clock(x.g.s) : 'Speelt nu') : null,
     x.a ? what(LFM.artEl(x.a.i, 'frp-art', x.a), x.a.t, x.a.a) : null))
     : [h('div', { class: 'frp-calm' }, h('span', { html: I.music }), h('p', { text: fr.length ? 'Even rustig. Speelt een vriend een game of luistert iemand muziek, dan zie je dat hier.' : 'Hier zie je straks welke game je vrienden spelen en naar welke muziek ze luisteren.' }))]));
   const top = fr.map(f => ({ f, n: STK.count(f.id) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
@@ -17726,6 +17726,7 @@ function crStudio(E0, paint) {
   const aiPause = {};   // pb288: stand -> tot wanneer hij even niet kan (na een mislukte poging); blijft staan als je het venster opnieuw opent
   function openAI(cat) {
     popOpen = true; pop.hidden = false;
+    const ver = h('small', { class: 'hint cr-ai-ver' });
     let info = null, busy = false, last = '', ctxP = null;
     const ta = h('textarea', { class: 'inp', maxlength: 300, rows: 3, placeholder: 'Bijv. een rustige oceaan bij nacht met zwevende kwallen en zachte blauwe kleuren', 'aria-label': 'Wat wil je?' });
     const cost = h('p', { class: 'hint cr-ai-cost', text: 'Even kijken wat het kost…' });
@@ -17860,7 +17861,8 @@ function crStudio(E0, paint) {
     // pb309: eerlijk zeggen wat er mist: een oude server, lagen die niet geschilderd konden worden, of iets wat de AI niet getekend kreeg
     const gaps = (r, tpl) => {
       const L = r?.mislukt || [], namen = L.length > 1 ? L.slice(0, -1).join(', ') + ' en ' + L[L.length - 1] : L[0];
-      return [info?.cfg && !(info.ver >= 309) ? 'Je server draait nog een oude versie van de AI-ontwerper (pb309 staat er niet op). Daardoor gebruikt hij de nieuwe tekeningen niet.' : '',
+      return [info?.cfg && !(info.ver >= 311) ? 'Je server draait nog een oude versie van de AI-ontwerper (pb311 staat er niet op). Daardoor kan de tekening ontbreken.' : '',
+        !tpl.stuk && !(tpl.o?.[CR_SLOTS[cat][0][0]] || []).length && cat !== 'profile_border' ? 'De server stuurde alleen kleuren, zonder tekening.' : '',   // pb311
         tpl.stuk ? 'Niet alles kon worden geladen, dus er missen onderdelen in de tekening. Ververs de app en probeer het opnieuw.' : '',
         L.length ? 'Tekenen lukte nu niet: ' + namen + '. Probeer het zo nog eens.' : ''].filter(Boolean);
     };
@@ -17986,10 +17988,11 @@ function crStudio(E0, paint) {
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
       ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens. Bij Slimst en bij het aanpassen gaat er ook een plaatje van je ontwerp (op een voorbeeldprofiel) mee.' }), lvlBox, cost,
-      h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox));
+      h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox, ver));
     drawLog();
     ta.focus();
-    pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; showInfo(); }).catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });
+    pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; if (r.cfg) ver.textContent = 'App ' + (new URL(import.meta.url).searchParams.get('v') || '?') + ' · server pb' + (r.ver || 'ouder dan 309'); showInfo(); })   // pb311: alleen voor moderators
+      .catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });
   }
   // het concept nu bewaren (als je iets hebt gedaan)
   async function saveNow() {
