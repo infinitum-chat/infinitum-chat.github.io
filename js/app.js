@@ -15399,7 +15399,7 @@ function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor h
     const S2 = ART_SLOT[slot], P = studio().newProject(tpl.size?.[0] || S2.w, tpl.size?.[1] || S2.h, S2.px);
     for (const [t, d0] of list) {
       if (t === 'tekening' || t === 'decor') {   // pb290: een eigen tekening van de AI, pb292: een element uit de beeldbibliotheek (aiPrep heeft er al een plaatje van gemaakt)
-        const c = d0._c; if (c) studio().addObj(P, 'foto', { x: c.x, y: c.y, w: c.c.width, h: c.c.height, name: d0.name || (['ding', 'figuur'].includes(d0.id) && d0.kind ? d0.kind[0].toUpperCase() + d0.kind.slice(1) : AI_DECOR[d0.id]) || 'Tekening', op: d0.op, ...(still || !d0.anim ? {} : { anim: d0.anim, as: d0.as }) }, c.c);
+        const c = d0._c; if (c) studio().addObj(P, 'foto', { x: c.x, y: c.y, w: c.c.width, h: c.c.height, name: d0.name || (['ding', 'figuur', 'bij'].includes(d0.id) && d0.kind ? (k => k[0].toUpperCase() + k.slice(1))(d0.kind.split(':').pop()) : AI_DECOR[d0.id]) || 'Tekening', op: d0.op, ...(still || !d0.anim ? {} : { anim: d0.anim, as: d0.as }) }, c.c);
         continue;
       }
       if (t === 'sjabloon') { studio().addPaint?.(P, d0.id, d0.c1, d0.c2); continue; }   // pb287b: geschilderde achtergrond (AI, stand Slimst)
@@ -15416,10 +15416,10 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   regen: 'Regen', sneeuw: 'Sneeuw', bloesem: 'Bloesem', bubbels: 'Bubbels', bokeh: 'Lichtjes', lijnen: 'Lijnen', korrel: 'Korrel', krans: 'Krans',
   nevel: 'Ruimtenevel', marmer: 'Marmer', inkt: 'Inkt', papier: 'Papierlagen', waaiers: 'Waaiers', printplaat: 'Printplaat', meteoren: 'Vallende sterren', vuurvliegjes: 'Vuurvliegjes', confetti: 'Confetti', regenboog: 'Regenboog', waterdruppels: 'Druppels', halftoon: 'Stippenraster',
   stelsel: 'Sterrenstelsel', verduistering: 'Verduistering', lampionnen: 'Lampionnen', ballonnen: 'Luchtballonnen', vlinders: 'Vlinders', vissen: 'Vissen', bloem: 'Bloem', eiland: 'Zwevend eiland', zeilschip: 'Zeilschip', dier: 'Dier', boom: 'Boom', kasteel: 'Kasteel', paddenstoelen: 'Paddenstoelen',
-  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', djpaneel: 'Mengpaneel', vormen: 'Vormpjes' };
+  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', djpaneel: 'Mengpaneel', vormen: 'Vormpjes', zeegang: 'Golven', zeevis: 'Vissen', bij: 'Onderwerp' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.10.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.11.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -17775,6 +17775,7 @@ function crStudio(E0, paint) {
       const [t, sub] = state === 'idle' ? ['Klaar om te beginnen', 'Klik op Ontwerp maken, dan zie je hier welk model bezig is.']
         : state === 'ok' ? [chg ? 'Je aanpassing is klaar' : 'Je ontwerp is klaar', (okS ? (chg ? 'Aangepast door ' : 'Gemaakt door ') + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
         : state === 'err' ? ['Het is niet gelukt', aiFail && tries.length > 1 ? 'Geen van de ' + tries.length + ' modellen kreeg het ontwerp af.' : outMsg]
+        : ['draw', 'dtry', 'dfail'].includes(last?.t) ? ['De AI tekent ' + (st.filter(x => x.t === 'draw').pop()?.naam || 'iets nieuws'), 'Dit bestond nog niet, dus hij tekent het zelf.']
         : last?.t === 'look' ? ['Eigen ontwerp bekijken', 'De AI ziet nu hoe het er echt uitziet.']
         : st.some(x => x.t === 'look') && last?.t === 'try' ? [mName(last.m) + ' verbetert', 'Hij haalt fouten eruit en werkt de tekening bij.']
         : looking ? ['Schermafbeelding maken', 'Daarmee bekijkt de AI zijn eigen ontwerp.']
@@ -17796,6 +17797,8 @@ function crStudio(E0, paint) {
         return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: chg ? 'Aangepast' : 'Ontwerp gemaakt' }), h('time', { text: clock(end.s * 1000) })])
           : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code > 0 ? 'Foutcode ' + end.code : '' }), h('time', { text: clock(end.s * 1000) })]);
       });
+      for (const x of st.filter(x => x.t === 'draw')) { const end = st.slice(st.indexOf(x) + 1).find(y => ['drawn', 'nodraw'].includes(y.t) && y.naam === x.naam), k = 'dr' + x.naam + (end?.t || ''), n = 'Zelf tekenen: ' + x.naam;   // pb308: wat de bibliotheek niet heeft
+        rows.push(!end ? (busy ? row(k, 'now', '', n, [h('em', { text: 'Tekent' }), h('time', { 'data-at': x.at })]) : row(k, 'fail', 'skip', n, [h('em', { text: 'Gestopt' })])) : end.t === 'drawn' ? row(k, 'ok', 'ok', n, [h('em', { text: 'Getekend' }), h('time', { text: clock(end.at - x.at) })]) : row(k, 'fail', 'skip', n, [h('em', { text: 'Lukte niet' })])); }
       const left = models.length - tries.length;
       if (okS && state !== 'err') rows.push(state === 'busy' ? row('check', 'now', '', 'Controleren', []) : row('checked', 'ok', 'ok', 'Controleren', [h('em', { text: 'In orde' })]));
       else if (!okS && busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? 'Nog 1 model achter de hand' : 'Nog ' + left + ' modellen achter de hand', []));
@@ -17933,7 +17936,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
