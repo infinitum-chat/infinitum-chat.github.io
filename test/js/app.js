@@ -13676,7 +13676,7 @@ const ART_SLOT = {
   // pb153: 2x zo veel pixels als eerst, zodat je fijn kunt tekenen (oude tekeningen en concepten houden hun eigen maat)
   // pb280f: de vorm van het echte onderdeel (profielkaart, banner, wolkje, kaartje, chat in de lijst), zodat je tekening er helemaal op past.
   // host = het onderdeel in de scène ('' = het item zelf); een nieuwe tekening meet het echt na (crMeasure). Oude tekeningen houden hun eigen maat (--ar uit het plaatje).
-  pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '', top: true },   // top: pb280m vast aan de bovenkant, zo breed als de kaart ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
+  pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '', top: true /* pb280m: vast aan de bovenkant, zo breed als de kaart */ }, ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
   bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 120, t: 'Achtergrond van je chatwolkjes', host: '' },
   ms: { w: 1200, h: 212, t: 'Achtergrond van je muziekkaartje', host: '' }, sa: { w: 1200, h: 250, t: 'Achtergrond van je chat in de chatlijst', host: '' },
   sb: { w: 128, h: 128, t: 'Icoon van je Sparks-badge', fill: true, over: true }
