@@ -1,4 +1,4 @@
-/* Dj- en muziekapparatuur voor de AI-ontwerper (js/aiart.js), pb303. Eigen tekenwerk, geen plaatjes en geen emoji: elk apparaat is opgebouwd uit losse onderdelen
+/* Dj- en muziekapparatuur voor de AI-ontwerper (js/aiart.js), pb303/pb305. Eigen tekenwerk, geen plaatjes en geen emoji: elk apparaat is opgebouwd uit losse onderdelen
    (jogwheel, draaiknop, fader, pad, scherm, plaat) die ook echt hoogte hebben. Dezelfde onderdelen werken recht van boven (panel: je hele kaart is het mengpaneel)
    en schuin van opzij (item: een apparaat los in beeld). Laadt alleen als een ontwerp het gebruikt. De soorten staan ook in pb_hooks/lib/ai152.js (GEAR): houd die gelijk. */
 const TAU = Math.PI * 2, W3 = [255, 255, 255], Z3 = [0, 0, 0];
@@ -13,8 +13,11 @@ function fel(c) { const m = Math.max(...c), n = Math.min(...c); if (m - n < 24) 
 function kleuren(c1, c2, kl) {
   const rood = c2[0] > c2[1] * 1.8 && c2[0] > c2[2] * 1.8;   // bij rood een warm tweede licht: 132 graden verder is knalgroen
   const a = fel(c2), b = kl && Math.abs(lum(c2) - lum(kl)) + Math.abs(c2[0] - kl[0]) / 255 > .25 && Math.max(...kl) - Math.min(...kl) > 60 ? fel(kl) : rood ? [255, 190, 96] : fel(hue(a, 132)); let k = mix([27, 29, 35], c1, .3); while (lum(k) > .2) k = mix(k, Z3, .2);
-  return { k, a, b, licht: mix(k, W3, .16), donker: mix(k, Z3, .5), groen: [70, 240, 140], oranje: [255, 158, 44], rood: [255, 70, 74] };
+  return { k, a, b, licht: mix(k, W3, .16), donker: mix(k, Z3, .5), groen: [70, 240, 140], oranje: [255, 158, 44], rood: [255, 70, 74], echt: 0 };
 }
+/* pb305: een cdj is in het echt zwart met weinig kleur: neutraal zwarte kast, en alleen de lampjes en het scherm in kleur */
+const zwart = (K) => ({ ...K, k: mix([22, 23, 26], K.k, .22), licht: [58, 60, 66], donker: [9, 9, 11], echt: 1 });
+const HOT = [[255, 62, 62], [40, 214, 220], [150, 226, 60], [226, 228, 232], [60, 226, 96], [255, 206, 50], [66, 120, 255], [226, 240, 70]];
 
 /* ---------- de kijkhoek ----------
    g.op(X, Y, Z, fn): teken fn op het vlak van het apparaat, op hoogte Z. m = hoe dat vlak in beeld ligt, z = waar "omhoog" heen wijst. */
@@ -67,40 +70,72 @@ function toets(g, X, Y, w, h, c, aan, K) {   // klein knopje
   g.op(X, Y, 0, x => { x.fillStyle = 'rgba(0,0,0,.8)'; rr(x, -h * .08, -h * .06, w + h * .16, h * 1.22, h * .24); x.fill(); }); if (aan) gloed(g, X + w / 2, Y + h / 2, 0, w * .95, c, .4);
   blok(g, X, Y, w, h, 0, h * .18, h * .2, K.licht, K.donker); g.op(X, Y, h * .18, x => { const f = aan ? mix(c, W3, .12) : mix(K.k, W3, .1); x.fillStyle = lin(x, 0, 0, 0, h, [[0, mix(f, W3, .25)], [1, mix(f, Z3, .22)]]); rr(x, 0, 0, w, h, h * .2); x.fill(); });
 }
-function start(g, X, Y, r, c, soort, K, aan = 1) {   // ronde play- of cue-knop met lichtring
-  schaduw(g, X, Y, r, .4, .8); rol(g, X, Y, r, 0, r * .22, K.licht, K.donker); if (aan) gloed(g, X, Y, r * .22, r * 1.9, c, .36);
-  g.op(X, Y, r * .22, x => { x.fillStyle = css(mix(K.k, Z3, .55)); cir(x, 0, 0, r); x.fill(); x.strokeStyle = css(aan ? mix(c, W3, .2) : mix(c, Z3, .6)); x.lineWidth = r * .1; x.shadowColor = css(c); x.shadowBlur = aan ? r * .5 * g.px : 0; cir(x, 0, 0, r * .86); x.stroke(); x.shadowBlur = 0; x.fillStyle = lin(x, -r * .5, -r * .6, r * .5, r * .6, [[0, mix(K.k, W3, .26)], [.5, mix(K.k, W3, .07)], [1, mix(K.k, Z3, .4)]]); cir(x, 0, 0, r * .72); x.fill();
-    x.fillStyle = css(mix(c, W3, .35)); if (soort === 'play') { x.beginPath(); x.moveTo(-r * .3, -r * .22); x.lineTo(r * .02, 0); x.lineTo(-r * .3, r * .22); x.fill(); x.fillRect(r * .1, -r * .22, r * .08, r * .44); x.fillRect(r * .25, -r * .22, r * .08, r * .44); } else { x.font = `700 ${r * .42}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CUE', 0, r * .03); } });
+function start(g, X, Y, r, c, soort, K, aan = 1) {   // grote CUE- of PLAY-knop: geborsteld zwart metaal in een brede lichtring
+  schaduw(g, X, Y, r, .3, .8); rol(g, X, Y, r, 0, r * .16, [40, 41, 46], [8, 8, 10]); if (aan) gloed(g, X, Y, r * .16, r * 1.8, c, .24);
+  g.op(X, Y, r * .16, x => { x.fillStyle = '#040405'; cir(x, 0, 0, r); x.fill(); x.strokeStyle = css(aan ? mix(c, W3, .14) : mix(c, Z3, .6)); x.lineWidth = r * .13; x.shadowColor = css(c); x.shadowBlur = aan ? r * .3 * g.px : 0; cir(x, 0, 0, r * .9); x.stroke(); x.shadowBlur = 0; x.fillStyle = metaal(x, [34, 35, 39], [104, 107, 115], -.9); cir(x, 0, 0, r * .8); x.fill(); x.fillStyle = lin(x, 0, -r * .8, 0, r * .8, [[0, W3, .1], [.5, Z3, .05], [1, Z3, .4]]); cir(x, 0, 0, r * .8); x.fill(); x.strokeStyle = css(W3, .25); x.lineWidth = r * .02; cir(x, 0, 0, r * .79); x.stroke();
+    x.fillStyle = css([240, 243, 248], .96); if (soort === 'play') { const d = r * .06; x.beginPath(); x.moveTo(-r * .34 + d, -r * .19); x.lineTo(-r * .02 + d, 0); x.lineTo(-r * .34 + d, r * .19); x.fill(); x.fillRect(r * .06 + d, -r * .19, r * .08, r * .38); x.fillRect(r * .22 + d, -r * .19, r * .08, r * .38); } else { x.font = `700 ${r * .36}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CUE', 0, r * .03); } });
 }
 function meter(g, X, Y, w, h, v, K) { const n = Math.max(8, Math.min(16, Math.round(h * g.px / 5))), q = h / n; g.op(X, Y, 0, x => { x.fillStyle = 'rgba(0,0,0,.75)'; rr(x, -w * .25, -q * .3, w * 1.5, h + q * .4, w * .2); x.fill(); for (let i = 0; i < n; i++) { const t = i / n, on = t < v, c = t > .86 ? K.rood : t > .66 ? K.oranje : K.groen; x.shadowColor = css(c); x.shadowBlur = on ? w * .8 * g.px : 0; x.fillStyle = css(on ? mix(c, W3, .12) : mix(c, Z3, .84)); x.fillRect(0, h - (i + .85) * q, w, q * .66); } }); }
-function golf(x, w, h, R, a, b, K, dicht) {   // geluidsgolf zoals op een dj-scherm: bas, midden en hoog over elkaar, met maatstreepjes
-  const n = Math.round(clamp(dicht || w, 40, 900)), F = [R() * 9, R() * 9, R() * 9]; x.strokeStyle = css(W3, .14); x.lineWidth = w / 700; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(i / 8 * w, 0); x.lineTo(i / 8 * w, h); x.stroke(); }
-  for (const [c, k, q] of [[a, 1, .92], [b, .62, .9], [W3, .3, .85]]) { x.fillStyle = css(c, q); for (let i = 0; i < n; i++) { const t = i / n, slag = Math.pow(1 - (t * 16 % 1), 2.2), zin = .5 + .5 * Math.sin(t * 7 + F[0]), v = clamp((slag * .75 + .25 * Math.abs(Math.sin(t * 131 + F[1])) * Math.abs(Math.sin(t * 53 + F[2]))) * (.45 + .55 * zin) * (.8 + R() * .3)) * k; x.fillRect(t * w, h / 2 - v * h * .46, w / n * .72, v * h * .92); } }
+function golf(x, w, h, R, a, b, K, dicht, o = {}) {   // geluidsgolf zoals op een dj-scherm: bas, midden en hoog over elkaar; elk stuk van het nummer heeft zijn eigen kleur (couplet warm, drop koel)
+  const n = Math.round(clamp(dicht || w, 40, 1100)), F = [R() * 9, R() * 9, R() * 9], maat = o.maten || 14, W0 = mix(W3, b, .16), kn = o.knip ?? .5;
+  for (let i = 0; i < n; i++) { const t = i / n, m = t * maat, slag = Math.pow(1 - m % 1, 1.7), tik = Math.pow(1 - (m * 4 + .5) % 1, 3), zin = .72 + .28 * Math.sin(t * 9 + F[0]), ruis = .55 + .45 * R(), koel = o.heel ? .5 + .5 * Math.sin(t * 11 + F[2]) > .55 : t > kn, L = koel ? a : b;
+    const v = clamp((.36 + .72 * slag + .2 * tik) * zin * ruis + .06), X = t * w, q = w / n * .82, st = (k, c, al = 1) => { const e = v * k * h * .48; x.fillStyle = css(c, al); x.fillRect(X, h / 2 - e, q, e * 2); };
+    st(1, koel ? mix(L, Z3, .12) : L, .96); st(koel ? .66 : .78, koel ? mix(a, W3, .3) : mix(b, W3, .42)); st((koel ? .22 : .46) * (.6 + .6 * tik), koel ? mix(a, W3, .72) : W0); }
 }
-function scherm(g, X, Y, w, h, R, K, o = {}) {
-  g.op(X, Y, 0, x => { x.fillStyle = lin(x, 0, 0, w, h, [[0, mix(K.k, Z3, .65)], [1, mix(K.k, Z3, .85)]]); rr(x, -h * .05, -h * .05, w + h * .1, h * 1.1, h * .07); x.fill(); x.strokeStyle = css(W3, .16); x.lineWidth = h * .012; x.stroke();
-    x.save(); rr(x, 0, 0, w, h, h * .03); x.clip(); x.fillStyle = lin(x, 0, 0, 0, h, [[0, mix(K.a, Z3, .9)], [1, [4, 6, 11]]]); x.fillRect(0, 0, w, h);
-    const f = h * .13, tx = (t, a, b, s, c, al = 'left') => { if (s * g.px < 4) return; x.font = `600 ${s}px "Outfit", Arial, sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; x.fillStyle = css(c); x.fillText(t, a, b); }, n = o.rijen || 1, rh = (h - f * 1.5) / n;
-    tx('DECK ' + (o.nr || 1), h * .06, f * .8, f * .72, mix(K.a, W3, .3)); tx(o.bpm || '128.0', w - h * .06, f * .8, f * .8, W3, 'right'); if (w > h * 1.4) tx('A min', w - h * .75, f * .8, f * .66, K.groen, 'right');
-    for (let i = 0; i < n; i++) { x.save(); x.translate(0, f * 1.5 + i * rh); golf(x, w, rh * (o.lijst ? .5 : .82), R, i % 2 ? K.b : K.a, i % 2 ? K.a : K.b, K, w * g.px / 2); x.fillStyle = css(K.rood); x.fillRect(w * .5 - h * .008, 0, h * .016, rh * (o.lijst ? .5 : .86)); x.restore(); }
-    if (o.lijst) for (let i = 0; i < 4; i++) { const y = h * .6 + i * h * .095; x.fillStyle = css(i === 1 ? K.a : W3, i === 1 ? .3 : .05); x.fillRect(h * .04, y, w - h * .08, h * .078); x.fillStyle = css(W3, i === 1 ? .9 : .45); x.fillRect(h * .1, y + h * .028, w * (.26 + R() * .24), h * .022); x.fillRect(w * .78, y + h * .028, w * .1, h * .022); }
-    x.fillStyle = lin(x, 0, 0, w * .7, h, [[0, W3, .13], [.42, W3, .03], [.43, W3, 0], [1, W3, 0]]); x.fillRect(0, 0, w, h); x.restore(); });
-  gloed(g, X + w / 2, Y + h / 2, 0, w * .62, K.a, .1);
+function scherm(g, X, Y, w, h, R, K, o = {}) {   // het scherm van een speler: titelbalk, overzicht, grote golf met rode streep, tijd en bpm
+  g.op(X, Y, 0, x => { x.fillStyle = lin(x, 0, 0, w, h, [[0, mix(K.k, Z3, .65)], [1, mix(K.k, Z3, .85)]]); rr(x, -h * .05, -h * .05, w + h * .1, h * 1.1, h * .05); x.fill(); x.strokeStyle = css(W3, .16); x.lineWidth = h * .01; x.stroke();
+    x.save(); rr(x, 0, 0, w, h, h * .025); x.clip(); x.fillStyle = '#040508'; x.fillRect(0, 0, w, h);
+    const px = g.px, tx = (t, a, b, s, c, al = 'left', we = 600) => { if (s * px < 3.6) return; x.font = `${we} ${s}px "Outfit", Arial, sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; x.fillStyle = css(c); x.fillText(t, a, b); }, vak = (a, b, c, d, k, al = 1) => { x.fillStyle = css(k, al); rr(x, a, b, c, d, d * .16); x.fill(); };
+    const groot = h * px > 90 && w > h * 1.25, bpm = o.bpm || '124.3', ptr = (y0, y1, X0) => { x.fillStyle = css(K.rood); x.fillRect(X0 - w * .0022, y0, w * .0044, y1 - y0); };
+    if (groot) {   // groot genoeg om alles te lezen
+      const f = h * .1; vak(0, 0, w, f, [22, 24, 30]); vak(w * .012, f * .12, f * .76, f * .76, mix(K.a, Z3, .3)); hoes(x, w * .012 + f * .95, f * .12, f * .76, K); tx('✓ ' + (o.titel || 'Midnight Signal (Original Mix)'), w * .02 + f * 1.9, f * .3, f * .4, W3); tx('07:29   ' + bpm.replace(/\.\d/, '.0') + '   Cm', w * .02 + f * 1.9, f * .74, f * .32, [214, 218, 226]); for (let i = 0; i < 3; i++) { vak(w * (.6 + i * .087), f * .12, w * .078, f * .76, [48, 51, 60]); tx(['BEAT', 'KEY', 'BEAT'][i], w * (.639 + i * .087), f * .33, f * .26, W3, 'center'); tx(['LOOP', 'SHIFT', 'JUMP'][i], w * (.639 + i * .087), f * .68, f * .26, W3, 'center'); }
+      tx('04.1 Bars', w * .1, h * .145, h * .036, K.b); tx('00.1 Bars', w * .1, h * .185, h * .036, K.rood); x.save(); x.translate(w * .23, h * .145); golf(x, w * .75, h * .055, R, K.a, K.b, K, w * px * .4, { maten: 30, heel: 1 }); x.restore();
+      const y0 = h * .27, y1 = h * .6; x.fillStyle = css(W3, .5); for (let i = 1; i < 28; i++) { const q = i % 4 === 2 ? .024 : .011; x.fillStyle = i % 4 === 2 ? css(K.rood, .9) : css(W3, .45); x.fillRect(i / 28 * w, y0 - q * h, w * .0022, q * h); x.fillRect(i / 28 * w, y1 + h * .005, w * .0022, q * h); }
+      x.save(); x.translate(0, y0); golf(x, w, y1 - y0, R, K.a, K.b, K, w * px / 1.7, { knip: .52 }); x.restore(); ptr(y0 - h * .045, y1 + h * .03, w / 2); x.fillStyle = css(K.rood); x.beginPath(); x.moveTo(w * .49, y0 - h * .05); x.lineTo(w * .51, y0 - h * .05); x.lineTo(w * .5, y0 - h * .02); x.fill(); x.fillStyle = css(W3); x.beginPath(); x.moveTo(w * .49, y1 + h * .055); x.lineTo(w * .51, y1 + h * .055); x.lineTo(w * .5, y1 + h * .025); x.fill();
+      const y = h * .74, kl = [150, 156, 168]; x.strokeStyle = css(W3, .8); x.lineWidth = h * .004; rr(x, w * .02, h * .7, w * .06, h * .085, h * .01); x.stroke(); tx('PLAYER', w * .05, h * .675, h * .026, kl, 'center'); tx(String(o.nr || 1), w * .05, h * .744, h * .062, W3, 'center'); tx('TRACK', w * .11, h * .675, h * .026, kl); tx('25', w * .11, h * .744, h * .062, W3); vak(w * .195, h * .7, w * .085, h * .034, K.a); tx('BEAT SYNC', w * .2375, h * .718, h * .022, Z3, 'center', 700); tx('AUTO CUE', w * .2375, h * .765, h * .024, W3, 'center');
+      tx('TIME', w * .47, h * .675, h * .026, kl, 'center'); tx('02:35', w * .505, y, h * .09, W3, 'right'); tx('.000', w * .507, y + h * .008, h * .058, W3); tx('TEMPO', w * .72, h * .675, h * .026, kl, 'center'); tx('+ 0.25%', w * .72, y, h * .058, W3, 'center'); x.strokeStyle = css(W3, .8); rr(x, w * .84, h * .692, w * .14, h * .095, h * .01); x.stroke(); tx('BPM', w * .86, h * .675, h * .026, kl); tx(bpm, w * .97, y + h * .002, h * .072, W3, 'right');
+      x.save(); x.translate(w * .1, h * .86); golf(x, w * .77, h * .085, R, K.a, K.b, K, w * px * .4, { maten: 40, heel: 1 }); x.fillStyle = css(W3, .16); x.fillRect(0, 0, w * .3, h * .085); ptr(-h * .01, h * .1, w * .3); x.restore(); HOT.forEach((c, i) => { x.fillStyle = css(c); x.fillRect(w * (.105 + i * .099), h * .828, w * .012, h * .02); }); tx('KEY', w * .945, h * .86, h * .026, kl, 'center'); tx('Cm', w * .945, h * .91, h * .06, W3, 'center');
+    } else {   // klein: alleen wat je op die maat echt ziet
+      const f = h * .16, n = o.rijen || 1, rh = (h - f * 1.35) / n; vak(0, 0, w, f, [24, 26, 33]); tx(typeof o.nr === 'string' ? o.nr : 'DECK ' + (o.nr || 1), h * .05, f * .54, f * .62, mix(K.a, W3, .35)); tx(bpm, w - h * .05, f * .54, f * .7, W3, 'right'); if (w > h * 1.8) { x.fillStyle = css(W3, .32); x.fillRect(w * .32, f * .4, w * .3, f * .22); }
+      for (let i = 0; i < n; i++) { x.save(); x.translate(0, f * 1.18 + i * rh); golf(x, w, rh * .92, R, K.a, K.b, K, w * px / 1.8, { maten: 8 + i * 2, knip: i % 2 ? .4 : .54 }); ptr(0, rh * .94, w / 2); x.restore(); }
+    }
+    x.fillStyle = lin(x, 0, 0, w * .7, h, [[0, W3, .09], [.42, W3, .02], [.43, W3, 0], [1, W3, 0]]); x.fillRect(0, 0, w, h); x.restore(); });
+  gloed(g, X + w / 2, Y + h / 2, 0, w * .62, K.a, .05);
 }
-function jog(g, X, Y, R0, K, R, o = {}) {   // jogwheel: rand met putjes, lichtring, geborsteld plateau, scherm in het midden
-  const r = R0, alu = mix(K.k, [205, 210, 220], .34), z1 = r * .13;
-  schaduw(g, X, Y, r, .12, .85); g.op(X, Y, 0, x => { x.strokeStyle = css(mix(K.k, Z3, .75)); x.lineWidth = r * .09; cir(x, 0, 0, r * 1.05); x.stroke(); x.strokeStyle = css(W3, .16); x.lineWidth = r * .008; cir(x, 0, 0, r * 1.095); x.stroke(); });
-  rol(g, X, Y, r, 0, z1, mix(alu, Z3, .15), mix(alu, Z3, .7));
-  g.op(X, Y, z1, x => { x.fillStyle = metaal(x, mix(alu, Z3, .35), mix(alu, W3, .28)); cir(x, 0, 0, r); x.fill(); const n = 40; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, q = r * .925, c = Math.cos(a) * q, s = Math.sin(a) * q; x.fillStyle = rad(x, c - r * .008, s - r * .008, 0, r * .044, [[0, Z3, .85], [.7, Z3, .55], [1, W3, .3]]); cir(x, c, s, r * .042); x.fill(); }
-    x.fillStyle = '#050609'; cir(x, 0, 0, r * .845); x.fill(); x.shadowColor = css(K.a); x.shadowBlur = r * .09 * g.px; x.strokeStyle = css(mix(K.a, W3, .3)); x.lineWidth = r * .022; cir(x, 0, 0, r * .825); x.stroke(); x.stroke(); x.shadowBlur = 0; });
-  gloed(g, X, Y, z1, r * 1.25, K.a, .13); const z2 = z1 + r * .035; rol(g, X, Y, r * .79, z1, z2, mix(K.k, W3, .1), mix(K.k, Z3, .6));
-  g.op(X, Y, z2, x => { const p = r * .79, a = mix(K.k, Z3, .3), b = mix(K.k, W3, .3); x.fillStyle = metaal(x, a, b, -.75); cir(x, 0, 0, p); x.fill(); x.strokeStyle = css(Z3, .3); x.lineWidth = Math.max(.35 / g.px, r * .0035); for (let i = 0; i < 26; i++) { cir(x, 0, 0, p * (.5 + i * .0186)); x.stroke(); } x.strokeStyle = css(W3, .28); x.lineWidth = r * .008; cir(x, 0, 0, p * .985); x.stroke();
-    x.strokeStyle = css(W3, .8); x.lineWidth = r * .022; const h = o.hoek ?? (R() * 5 - 2.4); x.beginPath(); x.moveTo(Math.cos(h) * p * .66, Math.sin(h) * p * .66); x.lineTo(Math.cos(h) * p * .95, Math.sin(h) * p * .95); x.stroke();
-    const q = p * .47; x.fillStyle = css(mix(alu, W3, .1)); x.fillStyle = metaal(x, mix(alu, Z3, .4), mix(alu, W3, .35)); cir(x, 0, 0, q * 1.08); x.fill(); x.fillStyle = rad(x, 0, 0, 0, q, [[0, mix(K.a, Z3, .8)], [.75, [5, 7, 12]], [1, [2, 3, 5]]]); cir(x, 0, 0, q); x.fill();
-    for (let i = 0; i < 60; i++) { const w = i / 60 * TAU - Math.PI / 2, on = i < 60 * (o.stand ?? .68); x.strokeStyle = css(on ? K.a : W3, on ? .95 : .14); x.lineWidth = q * .045; x.beginPath(); x.moveTo(Math.cos(w) * q * .8, Math.sin(w) * q * .8); x.lineTo(Math.cos(w) * q * .92, Math.sin(w) * q * .92); x.stroke(); }
-    const n = 84; for (let i = 0; i < n; i++) { const w = i / n * TAU, v = q * (.03 + .15 * Math.abs(Math.sin(i * 1.7) * Math.sin(i * .37 + 1)) + .03 * R()); x.strokeStyle = css(K.b, .85); x.lineWidth = q * .024; x.beginPath(); x.moveTo(Math.cos(w) * (q * .6 - v * .5), Math.sin(w) * (q * .6 - v * .5)); x.lineTo(Math.cos(w) * (q * .6 + v), Math.sin(w) * (q * .6 + v)); x.stroke(); }
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = css(W3, .96); x.font = `700 ${q * .31}px "Outfit", Arial, sans-serif`; x.fillText(o.bpm || '128.0', 0, -q * .03); if (q * g.px > 26) { x.font = `600 ${q * .13}px "Outfit", Arial, sans-serif`; x.fillStyle = css(mix(K.a, W3, .35), .95); x.fillText('BPM', 0, q * .22); x.fillStyle = css(W3, .6); x.fillText('DECK ' + (o.nr || 1), 0, -q * .28); }
-    x.fillStyle = lin(x, -q, -q, q * .4, q * .6, [[0, W3, .2], [.5, W3, .03], [.51, W3, 0], [1, W3, 0]]); cir(x, 0, 0, q); x.fill(); });
+function hoes(x, X, Y, s, K) {   // klein hoesje: zon achter golven
+  x.save(); rr(x, X, Y, s, s, s * .06); x.clip(); hoesvlak(x, X, Y, s, K); x.restore();
+}
+function hoesvlak(x, X, Y, s, K) { const ro = [236, 52, 120]; x.fillStyle = lin(x, X, Y, X + s, Y + s, [[0, mix(ro, Z3, .55)], [.5, ro], [1, mix(K.b, ro, .25)]]); x.fillRect(X, Y, s, s); for (const [a, b, r, c] of [[.68, .3, .24, mix(K.b, W3, .35)], [.2, .9, .5, mix(ro, Z3, .5)], [.82, 1.02, .5, mix(K.a, ro, .35)]]) { x.fillStyle = css(c, .92); cir(x, X + a * s, Y + b * s, r * s); x.fill(); } }
+function jog(g, X, Y, R0, K, R, o = {}) {   // jogwheel: zwarte rubberen rand met vingerputjes, chromen randje, glanzend zwart plateau met groefjes, rond schermpje in het midden
+  const r = R0, z1 = r * .07, rub = K.echt ? [34, 35, 39] : mix(K.k, [44, 46, 52], .6), licht = [214, 219, 228], ring = o.ring ?? !K.echt;
+  schaduw(g, X, Y, r, .1, .9); g.op(X, Y, 0, x => { x.fillStyle = '#030304'; cir(x, 0, 0, r * 1.045); x.fill(); x.strokeStyle = con(x, .1, [[0, licht, .75], [.17, licht, .95], [.32, licht, .25], [.6, licht, .06], [.85, licht, .16], [1, licht, .75]]); x.lineWidth = r * .014; cir(x, 0, 0, r * 1.035); x.stroke(); });
+  rol(g, X, Y, r, 0, z1, mix(rub, W3, .06), mix(rub, Z3, .6));
+  g.op(X, Y, z1, x => { x.fillStyle = con(x, -2.6, [[0, mix(rub, W3, .16)], [.25, mix(rub, Z3, .1)], [.5, mix(rub, Z3, .42)], [.75, mix(rub, Z3, .05)], [1, mix(rub, W3, .16)]]); cir(x, 0, 0, r); x.fill();
+    const n = 30, q = r * .888; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU, c = Math.cos(a) * q, s = Math.sin(a) * q, d = r * .063; x.save(); x.translate(c, s); x.scale(1, 1); x.fillStyle = lin(x, -d, -d, d, d, [[0, Z3, .72], [.55, Z3, .3], [1, W3, .16]]); cir(x, 0, 0, d); x.fill(); x.fillStyle = css(mix(rub, Z3, .3)); cir(x, 0, 0, d * .8); x.fill(); x.fillStyle = lin(x, -d, -d, d, d, [[0, Z3, .5], [.6, W3, .02], [1, W3, .17]]); cir(x, 0, 0, d * .8); x.fill(); x.restore(); }
+    x.fillStyle = '#020203'; cir(x, 0, 0, r * .79); x.fill(); x.strokeStyle = con(x, .4, [[0, licht, .9], [.12, licht, .55], [.3, licht, .18], [.5, licht, .3], [.62, licht, .95], [.72, licht, .4], [.88, licht, .16], [1, licht, .9]]); x.lineWidth = r * .016; cir(x, 0, 0, r * .79); x.stroke();
+    if (ring) { x.shadowColor = css(K.a); x.shadowBlur = r * .07 * g.px; x.strokeStyle = css(mix(K.a, W3, .28)); x.lineWidth = r * .017; cir(x, 0, 0, r * .762); x.stroke(); x.stroke(); x.shadowBlur = 0; } });
+  if (ring) gloed(g, X, Y, z1, r * 1.15, K.a, .1); const z2 = z1 + r * .02;
+  g.op(X, Y, z2, x => { const p = r * .738; x.fillStyle = '#0b0c0e'; cir(x, 0, 0, p); x.fill();
+    x.fillStyle = con(x, -.85, [[0, W3, .26], [.04, W3, .12], [.11, W3, .02], [.38, W3, 0], [.46, W3, .07], [.5, W3, .2], [.545, W3, .07], [.62, W3, 0], [.88, W3, .02], [.96, W3, .13], [1, W3, .26]]); cir(x, 0, 0, p); x.fill();
+    const m = Math.round(clamp(p * .6 * g.px / 2.6, 6, 46)); for (let i = 0; i < m; i++) { const q = p * (.45 + .53 * i / m); x.strokeStyle = css(Z3, .5); x.lineWidth = p * .53 / m * .5; cir(x, 0, 0, q); x.stroke(); } x.strokeStyle = css(W3, .2); x.lineWidth = r * .006; cir(x, 0, 0, p * .992); x.stroke();
+    // midden: lichtboogjes, witte ring en hoes
+    const q = p * .43, b = (r0, a0, a1, l, c, gl) => { x.strokeStyle = css(c); x.lineWidth = l; x.shadowColor = css(c); x.shadowBlur = gl ? q * .16 * g.px : 0; x.beginPath(); x.arc(0, 0, r0, a0, a1); x.stroke(); x.shadowBlur = 0; };
+    x.fillStyle = '#050608'; cir(x, 0, 0, q); x.fill(); x.strokeStyle = css(W3, .14); x.lineWidth = q * .02; x.stroke(); const s = .42; b(q * .87, -s, s, q * .17, K.a, 1); b(q * .87, Math.PI - s, Math.PI + s, q * .17, K.a, 1);
+    if (q * g.px > 34) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 ${q * .1}px Arial, sans-serif`; for (const [t, a, c] of [['MODE', -Math.PI / 2, W3], ['SYNC', Math.PI * .66, W3], ['MASTER', Math.PI * .34, K.oranje], ['SLIP', -Math.PI * .75, K.rood], ['CDJ', -Math.PI * .25, K.a]]) { x.save(); x.translate(Math.cos(a) * q * .87, Math.sin(a) * q * .87); x.rotate(a + (a > 0 ? -Math.PI / 2 : Math.PI / 2)); x.fillStyle = css(c, .9); x.fillText(t, 0, 0); x.restore(); } }
+    b(q * .66, 0, TAU, q * .13, [238, 240, 245]); const h = o.hoek ?? (R() * 5 - 2.4); x.save(); x.rotate(h); x.fillStyle = '#050608'; x.fillRect(q * .54, -q * .045, q * .3, q * .09); x.fillStyle = css(W3); x.fillRect(q * .6, -q * .022, q * .27, q * .044); x.restore();
+    x.save(); cir(x, 0, 0, q * .56); x.clip(); hoesvlak(x, -q * .56, -q * .56, q * 1.12, K); if (q * g.px > 15 && o.bpm !== '') { x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(-q, -q * .15, q * 2, q * .3); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = css(W3); x.font = `800 ${q * .23}px "Outfit", Arial, sans-serif`; x.fillText(o.bpm ?? '124.3', 0, q * .015); } x.restore();
+    x.fillStyle = lin(x, -q, -q, q * .4, q * .6, [[0, W3, .15], [.5, W3, .02], [.51, W3, 0], [1, W3, 0]]); cir(x, 0, 0, q); x.fill(); });
+}
+function hot(g, X, Y, w, h, c, t, K, aan = 1) {   // hot-cue-knop: zwart kapje, gekleurde letter en streepje licht
+  if (aan) gloed(g, X + w / 2, Y + h * .72, 0, w * .75, c, .2); g.op(X, Y, 0, x => { x.fillStyle = '#020203'; rr(x, -h * .1, -h * .1, w + h * .2, h * 1.24, h * .16); x.fill(); x.fillStyle = lin(x, 0, 0, 0, h, [[0, [50, 52, 58]], [.5, [32, 33, 37]], [1, [20, 21, 24]]]); rr(x, 0, 0, w, h, h * .1); x.fill(); x.strokeStyle = css(W3, .24); x.lineWidth = h * .035; x.stroke();
+    x.fillStyle = css(aan ? c : mix(c, Z3, .6)); x.shadowColor = css(c); x.shadowBlur = aan ? h * .3 * g.px : 0; x.fillRect(w * .1, h * .74, w * .8, h * .1); x.shadowBlur = 0; if (h * g.px > 11) { x.font = `700 ${h * .36}px Arial, sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(t, w * .1, h * .3); } });
+}
+function rond(g, X, Y, r, K, o = {}) {   // rond knopje, met of zonder lichtring; o.t = teken erop
+  g.op(X, Y, 0, x => { x.fillStyle = '#020203'; cir(x, r * .05, r * .1, r * 1.16); x.fill(); if (o.c) { x.shadowColor = css(o.c); x.shadowBlur = r * .5 * g.px; x.strokeStyle = css(mix(o.c, W3, .1)); x.lineWidth = r * .17; cir(x, 0, 0, r * .95); x.stroke(); x.shadowBlur = 0; } const q = o.c ? r * .82 : r; x.fillStyle = lin(x, -q, -q, q, q, [[0, [92, 94, 100]], [.4, [44, 45, 50]], [1, [14, 14, 17]]]); cir(x, 0, 0, q); x.fill(); x.fillStyle = metaal(x, [30, 31, 35], [66, 68, 74]); cir(x, 0, 0, q * .84); x.fill();
+    if (o.t && r * g.px > 5) { x.fillStyle = css(o.k || W3, .95); if (o.t === '<' || o.t === '>') { const m = o.t === '<' ? -1 : 1; x.beginPath(); for (const d of [-.32, .12]) { x.moveTo(m * q * d, -q * .26); x.lineTo(m * q * (d + .38), 0); x.lineTo(m * q * d, q * .26); } x.fill(); } else { x.font = `700 ${q * .8}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.t, 0, q * .06); } } });
+}
+function vlakje(g, X, Y, w, h, t, c, K, aan = 0) {   // plat drukknopje met opschrift
+  g.op(X, Y, 0, x => { x.fillStyle = '#020203'; rr(x, -h * .08, -h * .08, w + h * .16, h * 1.2, h * .12); x.fill(); x.fillStyle = aan ? css(mix(c, Z3, .1)) : lin(x, 0, 0, 0, h, [[0, [48, 50, 56]], [1, [24, 25, 29]]]); rr(x, 0, 0, w, h, h * .1); x.fill(); x.strokeStyle = css(W3, .16); x.lineWidth = h * .03; x.stroke(); const l = t.split('|'), f = Math.min(h * (l.length > 1 ? .3 : .42), w / Math.max(...l.map(q => q.length)) * 1.45); if (f * g.px < 3.6) { x.fillStyle = css(aan ? Z3 : c, .8); x.fillRect(w * .2, h * .44, w * .6, h * .12); return; } x.font = `700 ${f}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = css(aan ? Z3 : c); l.forEach((q, i) => x.fillText(q, w / 2, h * (l.length > 1 ? .32 + i * .38 : .53))); });
 }
 function vinyl(g, X, Y, r, K, R, z, o = {}) {   // langspeelplaat: groeven, glans die met het licht meedraait, label
   const N = [15, 15, 18], lab = o.label || K.b; g.op(X, Y, z, x => { x.fillStyle = css(N); cir(x, 0, 0, r); x.fill();
@@ -125,6 +160,37 @@ function kanaal(g, X, Y, h, r, K, R, i, o = {}) {   // één kanaal van de mixer
 const PADK = (K, R) => { const l = [K.a, K.b, K.groen, K.oranje, mix(K.a, K.b, .5), K.a, K.b, K.rood]; return () => l[Math.floor(R() * l.length)]; };
 function pads(g, X, Y, w, h, nx, ny, K, R) { const c = PADK(K, R), q = Math.min(w / nx, h / ny) * .13, a = (w - q * (nx - 1)) / nx, b = (h - q * (ny - 1)) / ny; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pad(g, X + i * (a + q), Y + j * (b + q), a, b, c(), [.95, .5, .18, .75][Math.floor(R() * 4)], K); }
 
+function vel(g, X, Y, w, h, r, K, R) {   // matzwarte bovenplaat met zacht licht van linksboven en een scherp randje
+  g.op(X, Y, 0, x => { x.fillStyle = lin(x, 0, 0, w * .7, h, [[0, mix(K.k, W3, .085)], [.4, mix(K.k, W3, .02)], [1, mix(K.k, Z3, .3)]]); rr(x, 0, 0, w, h, r); x.fill(); x.strokeStyle = lin(x, 0, 0, w, h, [[0, W3, .42], [.4, W3, .16], [1, W3, .08]]); x.lineWidth = .35; rr(x, .17, .17, w - .35, h - .35, r); x.stroke(); });
+}
+function hotrij(g, X, Y, w, h, K, n = 8) { const st = w / n; for (let i = 0; i < n; i++) hot(g, X + i * st + st * .13, Y, st * .74, h, HOT[i], 'ABCDEFGH'[i], K); }
+function tempo(g, X, Y, l, K, v = .5) {   // tempo-schuif: diepe gleuf, breed zwart kapje met wit streepje
+  g.op(X, Y, 0, x => { x.fillStyle = lin(x, -3.300, 0, 3.300, 0, [[0, [12, 12, 14]], [.5, [26, 27, 31]], [1, [12, 12, 14]]]); rr(x, -3.300, -1.6, 6.6, l + 3.2, .5); x.fill(); x.strokeStyle = css(W3, .2); x.lineWidth = .2; x.stroke(); x.fillStyle = '#000'; rr(x, -.55, 0, 1.1, l, .5); x.fill(); x.fillStyle = css(W3, .5); for (let i = 0; i <= 20; i++) x.fillRect(-5 + (i % 5 ? .4 : 0), i / 20 * l - .08, i % 5 ? .7 : 1.1, .16); });
+  const y = Y + l * v; g.op(X, y, 0, x => { x.shadowColor = 'rgba(0,0,0,.9)'; x.shadowBlur = 1.6 * g.px; x.shadowOffsetY = .8 * g.px; x.fillStyle = '#000'; rr(x, -2.6, -2.8, 5.2, 5.6, .3); x.fill(); }); blok(g, X - 2.6, y - 2.8, 5.2, 5.6, 0, 1.4, .3, [70, 72, 78], [10, 10, 12]);
+  g.op(X, y, 1.4, x => { x.fillStyle = lin(x, 0, -2.8, 0, 2.8, [[0, [104, 107, 114]], [.3, [50, 52, 57]], [.45, [14, 14, 16]], [.55, [14, 14, 16]], [.7, [66, 68, 74]], [1, [26, 27, 30]]]); rr(x, -2.6, -2.8, 5.2, 5.6, .3); x.fill(); x.fillStyle = css(W3, .95); x.fillRect(-2.6, -.22, 5.2, .44); });
+}
+function bladerknop(g, X, Y, r, K) { schaduw(g, X, Y, r, .3, .8); rol(g, X, Y, r, 0, r * .5, [70, 72, 78], [10, 10, 12]); g.op(X, Y, r * .5, x => { x.fillStyle = metaal(x, [40, 41, 46], [176, 180, 190]); cir(x, 0, 0, r); x.fill(); x.fillStyle = '#0a0a0c'; cir(x, 0, 0, r * .62); x.fill(); x.shadowColor = css(W3); x.shadowBlur = r * .3 * g.px; x.strokeStyle = css(W3, .9); x.lineWidth = r * .07; cir(x, 0, 0, r * .58); x.stroke(); x.shadowBlur = 0; x.fillStyle = metaal(x, [96, 99, 106], [236, 239, 244], .3); cir(x, 0, 0, r * .48); x.fill(); }); }
+function speler(g, ox, oy, K, R, o = {}) {   // alles wat op een cdj zit
+  const p = (f, X, Y, ...a) => f(g, ox + X, oy + Y, ...a), L = (t, X, Y, h = 1.25, c = [206, 209, 216], al = 'center') => letter(g, ox + X, oy + Y, t, h, c, .85, al), lijn = (X, Y, w, h = .14) => g.op(ox + X, oy + Y, 0, x => { x.fillStyle = css(W3, .42); x.fillRect(0, 0, w, h); });
+  // schermtoren
+  const z = 2.2; if (g.z[1]) blok(g, ox + 12.2, oy, 75.6, 55.6, -4, z, 1, [52, 54, 60], [12, 12, 14]); g.op(ox + 12.2, oy, z, x => { x.fillStyle = lin(x, 0, 0, 60, 56, [[0, [44, 46, 51]], [.5, [27, 28, 32]], [1, [17, 18, 21]]]); rr(x, 0, 0, 75.6, 55.6, .9); x.fill(); x.strokeStyle = lin(x, 0, 0, 75, 55, [[0, W3, .5], [1, W3, .1]]); x.lineWidth = .3; x.stroke(); });
+  const t = { ...g, op: (X, Y, Z, f) => g.op(X, Y, Z + z, f) }; ['SOURCE', 'BROWSE', 'TAG LIST', 'PLAYLIST', 'SEARCH', 'MENU'].forEach((q, i) => vlakje(t, ox + 18.3 + i * 10.92, oy + 3.4, 8.700, 2.6, q, i % 5 ? mix(K.a, W3, .1) : W3, K)); scherm(t, ox + 15.4, oy + 9.2, 69.4, 44.200, R, K, { nr: o.nr || 1, bpm: o.bpm, titel: o.titel });
+  // links
+  for (const [Y, q] of [[23.2, 'USB 1'], [36.7, 'USB 2']]) { L(q, 5.1, Y - 1.500); g.op(ox + 1.8, oy + Y, 0, x => { x.fillStyle = '#030304'; rr(x, 0, 0, 6.6, 5.4, .4); x.fill(); x.strokeStyle = css(W3, .35); x.lineWidth = .2; x.stroke(); x.fillStyle = lin(x, 0, .8, 0, 4.4, [[0, [66, 68, 74]], [1, [24, 25, 28]]]); rr(x, .8, 1, 5, 3.2, .3); x.fill(); x.strokeStyle = css(W3, .6); x.lineWidth = .16; rr(x, 1.700, 1.7, 3.2, 1.6, .2); x.stroke(); }); L('STOP', 5.1, Y + 7.4, 1.1); }
+  p(vlakje, 3, 49, 4.4, 1.8, 'QUANTIZE', K.rood, K, 0); p(vlakje, 3, 53, 4.4, 1.8, 'SLIP', K.rood, K, 1); p(vlakje, 2, 58.2, 6.4, 3.2, 'CALL', W3, K);
+  lijn(16.5, 56.7, 29.5); lijn(54, 56.7, 31); L('HOT CUE', 50, 56.7, 1.4); hotrij(g, ox + 15.6, oy + 58.2, 69, 3.7, K);
+  L('IN/CUE', 5.1, 63.7); L('OUT', 12.4, 63.7); L('RELOOP/EXIT', 21.3, 63.7); p(rond, 5.1, 67, 2.2, K, { c: K.oranje }); p(rond, 12.4, 67, 2.2, K, { c: K.oranje }); p(rond, 21.3, 67, 2.1, K, { t: '•', k: K.oranje }); lijn(24, 67, 4); L('LOOP', 30.6, 67, 1.3);
+  p(rond, 5.1, 74.8, 1.8, K, { t: '4', k: K.oranje }); p(rond, 12.4, 74.8, 1.8, K, { t: '8', k: K.oranje }); lijn(14.8, 74.8, 2.2); L('BEAT LOOP', 21.4, 74.8, 1.3); p(vlakje, 3.2, 80, 3.9, 3.3, '◄', W3, K); p(vlakje, 10.2, 80, 3.9, 3.3, '►', W3, K);
+  g.op(ox + 2.6, oy + 88.8, 0, x => { x.fillStyle = '#040405'; rr(x, 0, 0, 10.8, 5.6, .4); x.fill(); x.strokeStyle = css(W3, .3); x.lineWidth = .18; x.stroke(); x.fillStyle = lin(x, 0, 1.2, 0, 4.4, [[0, [84, 86, 92]], [.5, [36, 37, 41]], [1, [16, 16, 19]]]); rr(x, .8, 1.3, 4.4, 3, .3); x.fill(); }); L('SLIP REV', 10.8, 90.1, .95); L('FWD', 10.8, 91.700, .95); L('REV', 10.8, 93.2, .95, K.rood);
+  L('TRACK SEARCH', 8.2, 98.6); p(rond, 5, 102.2, 2, K, { t: '<' }); p(rond, 11.4, 102.2, 2, K, { t: '>' }); L('SEARCH', 8.2, 106.6); p(rond, 5, 110.1, 2, K, { t: '<' }); p(rond, 11.4, 110.1, 2, K, { t: '>' });
+  p(start, 8.3, 120.9, 5.1, K.oranje, 'cue', K); p(start, 8.3, 134, 5.1, K.groen, 'play', K);
+  // midden
+  p(jog, 49.9, 101.2, 31, K, R, { hoek: -.75, bpm: o.bpm }); [[63.2, 1.3, '<'], [68.5, 1.3, '>'], [74.8, 1.6], [80, 1.3]].forEach(([X, r, q]) => p(rond, X, 67, r, K, { t: q })); L('CUE/LOOP CALL', 65.8, 63.7, 1.1); L('DELETE', 74.8, 63.7, 1.1); L('MEMORY', 81.2, 63.7, 1.1); p(knop, 77.300, 75.6, 2.2, .42, K, { dop: [26, 27, 30] }); L('JOG FEEL', 77.3, 71.4, 1.1);
+  // rechts
+  g.op(ox + 86.9, oy + 24.5, 0, x => { x.fillStyle = '#0a0a0c'; rr(x, 0, 0, 9.6, 23.5, 4); x.fill(); x.strokeStyle = css(W3, .28); x.lineWidth = .2; x.stroke(); }); L('BACK', 91.7, 26.9, 1); L('SHORTCUT', 91.7, 45.7, 1); p(bladerknop, 91.7, 36.3, 5, K); L('VINYL SPEED', 91.8, 54.4, 1.1); p(knop, 91.8, 59.8, 2.6, .3, K, { dop: [26, 27, 30] });
+  p(vlakje, 86.6, 65.4, 5.2, 3.3, 'VINYL|CDJ', K.a, K); L('JOG', 95.6, 66.3, 1.1); L('MODE', 95.6, 68, 1.1); L('INST. DOUBLES', 91.8, 72, 1); p(vlakje, 86.4, 74, 5, 3.2, 'BEAT|SYNC', W3, K); p(vlakje, 92.4, 74, 5, 3.2, 'MASTER', K.oranje, K, 1); p(vlakje, 89, 79.2, 5.4, 2.4, 'KEY SYNC', mix(K.a, W3, .1), K); L('TEMPO', 91.8, 86.9, 1.2); p(rond, 91.8, 89.8, 1.2, K); L('MASTER TEMPO', 91.8, 93.700, 1.1); p(rond, 91.8, 96.500, 1.2, K, { t: '•', k: K.rood }); p(tempo, 92, 102.5, 32.500, K, .5); p(rond, 83.6, 119, 1.5, K); L('CDJ-3000X', 92, 139.4, 1.8, W3);
+}
+
 /* ---------- apparaten (maten in eigen eenheden, linksboven = 0,0) ---------- */
 const APP = {
   djset: { w: 200, h: 104, d: 9, teken(g, K, R, los) {
@@ -141,10 +207,10 @@ const APP = {
     scherm(g, 72.5, 10, 12.5, 11, R, K, { nr: 'FX', bpm: '128' }); ['TIME', 'LEVEL', 'BOOTH'].forEach((t, i) => { knop(g, 78.8, 31 + i * 15.5, i ? 3.6 : 4.4, .35 + R() * .4, K, { led: K.b }); letter(g, 78.8, 38.6 + i * 15.3, t, 1.7, W3); }); toets(g, 73, 74, 11.5, 5.2, K.b, 1, K); letter(g, 78.8, 82, 'FX ON', 1.8, W3);
     fader(g, 21, 95.5, 32, .42, K, { lig: 1, b: 5.6 }); letter(g, 14, 95.5, 'A', 3.2, K.a, 1); letter(g, 60, 95.5, 'B', 3.2, K.b, 1); meter(g, 72, 90, 2, 13, .75, K); meter(g, 76, 90, 2, 13, .66, K); knop(g, 83, 96, 3.2, .7, K, { led: K.a });
   } },
-  cdj: { w: 80, h: 104, d: 10, teken(g, K, R) {
-    kast(g, 80, 104, 10, 4, K, R); for (const [a, b] of [[3.6, 3.6], [76.4, 3.6], [3.6, 100.4], [76.4, 100.4]]) schroef(g, a, b, 1.2); scherm(g, 13, 6, 48, 27, R, K, { nr: 1, lijst: 1 }); for (let i = 0; i < 4; i++) toets(g, 4.2, 7.5 + i * 6.6, 6, 3.6, i % 2 ? K.b : K.a, i === 0, K); knop(g, 69.5, 13, 4.3, .55, K, { led: K.a }); toets(g, 65, 22.5, 9, 3.8, K.b, 1, K); toets(g, 65, 28.6, 9, 3.8, K.a, 0, K);
-    pads(g, 13, 37, 48, 5, 8, 1, K, R); jog(g, 38, 71.5, 25.5, K, R, { nr: 1, stand: .7 }); start(g, 8.4, 80, 4.7, K.oranje, 'cue', K); start(g, 8.4, 93.5, 5.6, K.groen, 'play', K); for (let i = 0; i < 2; i++) toets(g, 4.4, 49 + i * 7, 7, 3.6, K.b, i, K); fader(g, 72, 50, 44, .56, K, { b: 5 }); letter(g, 72, 44.8, 'TEMPO', 2.2, W3); knop(g, 62.5, 45.5, 2.5, .3, K);
-  } },
+  /* pb305: maten van een echte CDJ-3000X (1 = 1 % van de breedte): schermtoren boven, jogwheel midden onder, lussen en CUE/PLAY links, bladerknop en tempo rechts */
+  cdj: { w: 100, h: 142, d: 9, teken(g, K0, R) { const K = zwart(K0);
+    if (g.z[1]) blok(g, 0, 19.5, 100, 122.500, -9, 0, 1.6, mix(K.k, W3, .06), mix(K.k, Z3, .6)); vel(g, 0, 19.5, 100, 122.5, 1.6, K, R); g.op(20, 139, 0, x => { x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(60, 0); x.lineTo(62, 3); x.lineTo(-2, 3); x.fill(); x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, -.25, 60, .25); });
+    speler(g, 0, 0, K, R); } },
   draaitafel: { w: 118, h: 92, d: 9, teken(g, K, R) { kast(g, 118, 92, 9, 3, K, R); draai(g, 47, 46, 39, 101, 18, K, R); start(g, 11, 82, 5, K.a, 'play', K); toets(g, 21, 84.5, 6.5, 3.6, K.a, 1, K); toets(g, 29.5, 84.5, 6.5, 3.6, K.b, 0, K); fader(g, 107, 50, 34, .52, K, { b: 5.2 }); } },
   drumpad: { w: 92, h: 100, d: 11, teken(g, K, R) {
     kast(g, 92, 100, 11, 4, K, R); for (const [a, b] of [[3.8, 3.8], [88.2, 3.8], [3.8, 96.2], [88.2, 96.2]]) schroef(g, a, b, 1.2); scherm(g, 8, 8, 38, 20, R, K, { nr: 1, bpm: '92.0', rijen: 2 }); for (let i = 0; i < 4; i++) { knop(g, 55 + i * 9.4, 13, 3, .2 + R() * .6, K, { led: i % 2 ? K.b : K.a }); toets(g, 51.8 + i * 9.4, 22.6, 6.4, 3.8, i % 2 ? K.b : K.a, R() > .5, K); } pads(g, 8, 34, 60, 58, 4, 4, K, R);
@@ -217,6 +283,10 @@ function bal(x, X, Y, s, K, R) {   // spiegelbal: vlakjes op een echte bol, elk 
 /* Een los apparaat: midden X, Y, ongeveer s breed. bare = klein icoon (recht van voren, zonder schaduw en licht eronder) */
 export function item(x, kind, X, Y, s, c1, c2, kl, R, bare) {
   const K = kleuren(c1, c2, kl), CW = x.canvas.width, A = Object.prototype.hasOwnProperty.call(APP, kind) ? APP[kind] : null;
+  if (bare && kind === 'mixer') {   // piepklein icoon: drie schuiven, een te hard is gekleurd
+    const g = kijk(x, X - s / 2, Y - s / 2, s / 100); vel(g, 3, 3, 94, 94, 16, zwart(K), R); [[22, .3, K.a], [50, .68, K.b], [78, .45, K.groen]].forEach(([a, v, c]) => g.op(a, 0, 0, y => { y.lineCap = 'round'; y.lineWidth = 7; y.strokeStyle = '#000'; y.beginPath(); y.moveTo(0, 17); y.lineTo(0, 83); y.stroke(); y.strokeStyle = css(c); y.beginPath(); y.moveTo(0, 17 + 66 * v); y.lineTo(0, 83); y.stroke(); y.fillStyle = lin(y, 0, 10 + 66 * v, 0, 26 + 66 * v, [[0, W3], [1, [150, 154, 164]]]); rr(y, -11, 9 + 66 * v, 22, 16, 4); y.fill(); y.fillStyle = css(c); y.fillRect(-11, 15.500 + 66 * v, 22, 3.4); })); return;
+  }
+  if (bare && (kind === 'cdj' || kind === 'djset')) { const g = kijk(x, X, Y, s / 100); jog(g, 0, 0, 47, kind === 'djset' ? K : zwart(K), R, { hoek: -.75, bpm: '' }); return; }   // piepklein icoon: alleen het jogwheel is dan nog te herkennen
   if (!A && kind !== 'plaat') { const y = kind === 'discobal' ? Y : Y; if (kind === 'boxen') boxen(x, X, y, s, K, R); else if (kind === 'koptelefoon') hoofdtelefoon(x, X, y, s * .98, K); else if (kind === 'microfoon') mic(x, X, y, s * .95, K); else if (kind === 'discobal') bal(x, X, y, s, K, R); return; }
   const h = bare ? 0 : -.2, ty = bare ? .96 : .66, m = [Math.cos(h), Math.sin(h) * ty, -Math.sin(h) * .98, Math.cos(h) * ty], z = bare ? [0, 0] : [0, -Math.sqrt(1 - ty * ty)], w = A ? A.w : 100, d = A ? A.h : 100, br = Math.abs(m[0]) * w + Math.abs(m[2]) * d, ho = Math.abs(m[1]) * w + Math.abs(m[3]) * d; let q = s * (bare ? .96 : kind === 'djset' || kind === 'synth' ? 1.3 : 1.12) / Math.max(br, ho * (bare ? 1 : 1.1)); q = Math.min(q, CW * .97 / br); if (!bare) X = clamp(X, br * q / 2 + CW * .012, CW - br * q / 2 - CW * .012);
   const g = kijk(x, X - q * (m[0] * w + m[2] * d) / 2, Y - q * (m[1] * w + m[3] * d) / 2 + (bare ? 0 : q * 3), q, m, z);
@@ -225,24 +295,50 @@ export function item(x, kind, X, Y, s, c1, c2, kl, R, bare) {
   vinyl(g, 50, 50, 50, K, R, 0); vinyl(g, 50, 50, 50, K, R, bare ? 0 : 1.6);
 }
 
+/* pb305: een clubopstelling: twee cdj's met de mixer ertussen (heel kleurenschema) */
+const CLUB = { w: 302, h: 142, d: 9, teken(g, K0, R) { const K = zwart(K0), op = (dx, dy = 0) => ({ ...g, op: (X, Y, Z, f) => g.op(X + dx, Y + dy, Z, f) });
+  APP.cdj.teken(op(0), K0, R); APP.cdj.teken(op(202), K0, R); APP.mixer.teken(op(105, 26), K, R); } };
+
 /* De hele kaart als mengpaneel, recht van boven. X, y = het midden van het grote jogwheel, size = de doorsnede: dat staat in het vrije vlak naast de naam.
-   Links daarvan blijft het rustig (daar staat tekst). kind 'draaitafels' = met platen in plaats van jogwheels. */
+   Links daarvan blijft het rustig (daar staat tekst). kind: controller, cdj, mixer, of draaitafels (met platen in plaats van jogwheels). */
 export function panel(x, W, H, p, R) {
-  const K = kleuren(p.c1, p.c2, p.kl), v = p.kind === 'draaitafels';
-  if (W > H * 1.25) {   // breed: het echte apparaat in zijn geheel (kleurenschema), of ingezoomd op één kant (muziekkaartje, wolkje)
-    if (W > H * 2.6) { const s = H / 64, g = kijk(x, 0, 0, s), w = W / s; kast(g, w, 64, 0, 0, K, R, 1); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) knop(g, w - 128 + i * 15, 12 + j * 20, 5, .3 + R() * .5, K, { led: j === 2 ? K.b : K.a }); if (v) draai(g, w - 38, 34, 33, w - 4, 6, K, R); else jog(g, w - 36, 32, 34, K, R);
-      const d = x.createLinearGradient((w - 150) * s, 0, (w - 66) * s, 0); d.addColorStop(0, 'rgba(8,9,13,.5)'); d.addColorStop(.75, 'rgba(8,9,13,.42)'); d.addColorStop(1, 'rgba(8,9,13,0)'); x.fillStyle = d; x.fillRect(0, 0, W, H); return; }   // links loopt tekst over de knoppen
-    const q = Math.max(W / 200, H / 104), g = kijk(x, (W - 200 * q) / 2, (H - 104 * q) / 2, q); APP.djset.teken(g, K, R, 1); return;
+  const K1 = kleuren(p.c1, p.c2, p.kl), v = p.kind === 'draaitafels', cd = p.kind === 'cdj', K = cd ? zwart(K1) : { ...K1, echt: 0 };
+  if (W > H * 2.6) return strook(x, W, H, p, K, R);
+  if (W > H * 1.25) {   // breed: het echte apparaat in zijn geheel (kleurenschema)
+    const A = cd || p.kind === 'mixer' ? CLUB : APP.djset, q = Math.max(W / A.w, H / A.h); x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, W, H); A.teken(kijk(x, (W - A.w * q) / 2, (H - A.h * q) / 2, q), K1, R, 1); return;
   }
-  const u = W / 100, g = kijk(x, 0, 0, u), h = H / u, r = clamp(p.size / u / 2, 12, 30), jx = p.X / u, jy = p.y / u, top = jy - r * 1.08; kast(g, 100, h, 0, 0, K, R, 1);
+  const u = W / 100, g = kijk(x, 0, 0, u), h = H / u, r = clamp(p.size / u / 2, 12, 30), jx = p.X / u, jy = p.y / u, top = jy - r * 1.08; if (cd) { vel(g, -1, -1, 102, h + 2, 0, K, R); } else kast(g, 100, h, 0, 0, K, R, 1);
   // boven (daar ligt de banner voor): scherm; daaronder het deck
-  if (top > 14) { groef(g, 3, 3, 94, top - 6, 1.6); scherm(g, 7, 6.5, 86, Math.max(6, top - 13), R, K, { nr: 1, rijen: 2 }); }
-  if (v) draai(g, jx, jy, r * 1.04, Math.min(91, jx + r * 1.0), jy - r * .9, K, R); else jog(g, jx, jy, r, K, R, { nr: 1, stand: .7, hoek: -2.2 });
-  // onder het deck: links pads en play, rechts twee kanalen met EQ
-  const y0 = jy + r * 1.28, kx = 52, kh = Math.min(h - y0 - 3, 60); groef(g, kx, y0, 45, kh, 1.6); [kx + 9, kx + 34.5].forEach((X, i) => kanaal(g, X, y0 + 1.6, kh - 3, 3.5, K, R, i, { kort: 1, deel: .64 }));
-  const mx = kx + 22; for (let i = 0; i < 3; i++) knop(g, mx, y0 + 6 + i * 9.6, 2.4, .3 + R() * .4, K, { led: K.b }); meter(g, mx - 1.9, y0 + kh * .58, 1.3, kh * .34, .74, K); meter(g, mx + .7, y0 + kh * .58, 1.3, kh * .34, .66, K);
-  const py = y0 + 9; for (let i = 0; i < 4; i++) toets(g, 4.5 + i * 11, y0 + 1.6, 9, 3.4, i % 2 ? K.b : K.a, i === 0, K); pads(g, 4.5, py, 42, 20, 4, 2, K, R); const sy = py + 29; if (sy < h) { start(g, 11, sy, 5.6, K.oranje, 'cue', K); start(g, 26, sy, 5.6, K.groen, 'play', K); knop(g, 40, sy, 4, .62, K, { led: K.a }); }
-  if (sy + 15 < h) { fader(g, 9, sy + 14, 33, .5, K, { lig: 1, b: 4.4 }); }
+  if (top > 14) { if (!cd) groef(g, 3, 3, 94, top - 6, 1.6); scherm(g, 7, 6.5, 86, Math.max(6, top - 13), R, K, { nr: 1, rijen: 2 }); }
+  if (v) draai(g, jx, jy, r * 1.04, Math.min(91, jx + r * 1.0), jy - r * .9, K, R); else jog(g, jx, jy, r, K, R, { nr: 1, stand: .7, hoek: -.75 });
+  const y0 = jy + r * 1.28;
+  if (cd) {   // onder het deck: hot cues, het scherm met de golf, en daaronder CUE, PLAY, lussen en tempo
+    hotrij(g, 3, y0, 94, 5, K); const sh = clamp((h - y0) * .42, 12, 38), sy = y0 + 9.5, by = sy + sh + 13; if (sy + sh < h) scherm(g, 5, sy, 90, sh, R, K, { nr: 1 });
+    if (by < h) { start(g, 12, by, 7, K.oranje, 'cue', K); start(g, 30, by, 7, K.groen, 'play', K); rond(g, 44, by - 4, 2.6, K, { c: K.oranje }); rond(g, 52, by - 4, 2.6, K, { c: K.oranje }); rond(g, 44, by + 4.5, 2.4, K, { t: '<' }); rond(g, 52, by + 4.5, 2.4, K, { t: '>' }); bladerknop(g, 66, by, 6, K); knop(g, 80, by, 3.6, .3, K, { dop: [26, 27, 30] }); const l = h - by; if (l > 4) tempo(g, 92, by - 6, Math.min(32, l + 4), K, .4); }
+  } else {   // links pads en play, rechts twee kanalen met EQ
+    const kx = 52, kh = Math.min(h - y0 - 3, 60); groef(g, kx, y0, 45, kh, 1.6); [kx + 9, kx + 34.5].forEach((X, i) => kanaal(g, X, y0 + 1.6, kh - 3, 3.5, K, R, i, { kort: 1, deel: .64 }));
+    const mx = kx + 22; for (let i = 0; i < 3; i++) knop(g, mx, y0 + 6 + i * 9.6, 2.4, .3 + R() * .4, K, { led: K.b }); meter(g, mx - 1.9, y0 + kh * .58, 1.3, kh * .34, .74, K); meter(g, mx + .7, y0 + kh * .58, 1.3, kh * .34, .66, K);
+    const py = y0 + 9; for (let i = 0; i < 4; i++) toets(g, 4.5 + i * 11, y0 + 1.6, 9, 3.4, i % 2 ? K.b : K.a, i === 0, K); pads(g, 4.5, py, 42, 20, 4, 2, K, R); const sy = py + 29; if (sy < h) { start(g, 11, sy, 5.6, K.oranje, 'cue', K); start(g, 26, sy, 5.6, K.groen, 'play', K); knop(g, 40, sy, 4, .62, K, { led: K.a }); }
+    if (sy + 15 < h) { fader(g, 9, sy + 14, 33, .5, K, { lig: 1, b: 4.4 }); }
+  }
   // hier staan badges, links en knoppen overheen: onderkant rustiger, dan blijft de tekst leesbaar
-  const vl = x.createLinearGradient(0, y0 * u - 8, 0, y0 * u + 60); vl.addColorStop(0, 'rgba(8,9,13,0)'); vl.addColorStop(1, 'rgba(8,9,13,.36)'); x.fillStyle = vl; x.fillRect(0, y0 * u - 8, W, H);
+  const v0 = y0 * u - 14, vl = x.createLinearGradient(0, v0, 0, v0 + 40); vl.addColorStop(0, 'rgba(8,9,13,0)'); vl.addColorStop(1, 'rgba(8,9,13,.64)'); x.fillStyle = vl; x.fillRect(0, v0, W, H);
+}
+/* Smalle strook (muziekkaartje, chatwolk, zijbalk): links het scherm van de speler, waar de titel op staat, met de golf die naar rechts helder wordt; dan het hele jogwheel; daarnaast de knoppen.
+   Het jogwheel staat zo dat het op een telefoon (daar vallen de zijkanten weg) ook nog helemaal in beeld is. */
+function strook(x, W, H, p, K, R) {
+  const s = H / 64, g = kijk(x, 0, 0, s), w = W / s, v = p.kind === 'draaitafels', mix_ = p.kind === 'mixer', r = 27, jx = Math.min(w - 32, w / 2 + 80), vol = jx + r + 6;
+  if (K.echt) vel(g, -1, -1, w + 2, 66, 0, K, R); else kast(g, w, 64, 0, 0, K, R, 1);
+  const sx = -4, sw = jx - r - 5 - sx; g.op(sx, 5, 0, y => { y.fillStyle = '#020204'; rr(y, 0, 0, sw, 54, 3); y.fill(); y.strokeStyle = lin(y, 0, 0, 0, 54, [[0, Z3, .8], [1, W3, .22]]); y.lineWidth = .6; y.stroke(); y.save(); rr(y, .6, .6, sw - 1.2, 52.8, 2.6); y.clip(); y.fillStyle = lin(y, 0, 0, sw, 0, [[0, mix(K.a, Z3, .9)], [1, [4, 5, 9]]]); y.fillRect(0, 0, sw, 54);
+    y.fillStyle = css(W3, .1); for (let X = sw; X > 0; X -= 9) y.fillRect(X, 0, .25, 54); y.save(); y.translate(0, 6); golf(y, sw, 42, R, K.a, K.b, K, sw * s / 2.2, { maten: sw / 16, knip: .8 }); y.restore();
+    y.fillStyle = lin(y, 0, 0, sw, 0, [[0, [4, 5, 9], .93], [.42, [4, 5, 9], .88], [.66, [4, 5, 9], .5], [.86, [4, 5, 9], .06], [1, [4, 5, 9], 0]]); y.fillRect(0, 0, sw, 54);
+    const X = sw * .8; y.fillStyle = css(K.rood); y.shadowColor = css(K.rood); y.shadowBlur = 2 * s; y.fillRect(X - .35, 2, .7, 50); y.shadowBlur = 0; y.beginPath(); y.moveTo(X - 2.4, .8); y.lineTo(X + 2.4, .8); y.lineTo(X, 4.4); y.fill(); y.restore(); });
+  if (v) draai(g, jx - 2, 32, r, jx + r + 4, 9, K, R); else jog(g, jx, 32, r, K, R, { hoek: -.75 });
+  // rechts de knoppen, bovenin: onderin loopt op de muziekkaart de tijdbalk
+  const x0 = v ? vol + 8 : vol, ruim = w - x0;
+  if (ruim < 16) { /* geen plek */ } else if (v) { fader(g, x0 + 12, 8, 30, .45, K, { b: 5.6 }); if (ruim > 38) start(g, x0 + 31, 21, 9, K.a, 'play', K); }
+  else if (mix_ || !K.echt) { const n = Math.min(3, Math.floor(ruim / 18)); for (let i = 0; i < n; i++) { for (let j = 0; j < 2; j++) knop(g, x0 + 10 + i * 17, 9.5 + j * 14.5, 4.5, .3 + R() * .45, K, { led: j ? K.b : K.a }); } if (n > 1) fader(g, x0 + 7, 38.5, n * 17 - 11, .4, K, { lig: 1, b: 5 }); else fader(g, x0 + 10, 34, 24, .6, K, { b: 5.4 }); if (ruim > n * 17 + 12) { meter(g, x0 + n * 17 + 5, 5, 1.8, 36, .8, K); meter(g, x0 + n * 17 + 9, 5, 1.8, 36, .68, K); } }
+  else if (ruim > 42) { start(g, x0 + 11, 17, 9.5, K.oranje, 'cue', K); start(g, x0 + 34, 17, 9.5, K.groen, 'play', K); for (let i = 0; i < 4; i++) hot(g, x0 + 1.5 + i * 11.2, 32.5, 9.4, 7, HOT[[0, 5, 4, 1][i]], 'ABCD'[i], K); if (ruim > 58) tempo(g, x0 + 54, 8, 30, K, .45); }
+  else { start(g, x0 + 10, 18, 8.5, K.oranje, 'cue', K); start(g, x0 + 10, 45, 8.5, K.groen, 'play', K); }
+  if (p.n < .3) { x.fillStyle = 'rgba(8,9,13,.5)'; x.fillRect(0, 0, W, H); }   // chatwolk: je bericht staat eroverheen
 }

@@ -387,7 +387,7 @@ const D = {
     else T('M-13 1 C-24 0 -27 -12 -24 -24 C-21 -36 -12 -41 -9 -50 C-12 -55 -13 -61 -12 -67 L-13 -80 L-4 -73 C-1 -74 3 -74 6 -73 L15 -80 L14 -67 C15 -61 14 -55 11 -50 C14 -41 20 -34 22 -22 C24 -12 22 0 12 1 L10 -9 C18 -5 27 -6 30 -13 C33 -21 27 -27 30 -35 C32 -41 38 -40 37 -36 C34 -29 40 -21 36 -11 C32 -1 22 1 8 1 Z');
   },
   // pb303: de hele kaart als mengpaneel; X, y, size = het jogwheel (in het vrije vlak naast de naam), c1 kast (donker), c2 lampjes, kl tweede kleur lampjes
-  djpaneel({ x, W, H, X, y, size, c1, c2, kl, kind, R }) { if (DJ) DJ.panel(x, W, H, { X, y, size, c1, c2, kl, kind }, R); },
+  djpaneel({ x, W, H, X, y, size, c1, c2, kl, kind, n, R }) { if (DJ) DJ.panel(x, W, H, { X, y, size, c1, c2, kl, kind, n }, R); },
   // pb295: een onderwerp uit js/aifig.js: ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 schaduw (donker), c2 licht
   ding({ bare, x, W, H, X, y, size, c1, c2, kind, R, kl, m }) {
     const s = size; if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
@@ -470,6 +470,13 @@ const D = {
       return;
     }
     const lijn = (off, w, c, a, m = 240) => { x.strokeStyle = css(c, a); x.lineWidth = w; x.beginPath(); for (let i = 0; i <= m; i++) { const q = at(i / m, typeof off === 'function' ? off(i / m) : off); x[i ? 'lineTo' : 'moveTo'](q[0], q[1]); } x.closePath(); x.stroke(); };
+    if (kind === 'jog') {   // pb305: de rand is een jogwheel: zwart rubber met vingerputjes, chromen randje en een lichtring tegen de foto aan
+      const b0 = W * .012, b1 = W * .098, mid = W * .058, d = W * .017, m = 52, vlak = (f) => { for (let i = 0; i < 360; i++) { const p = at(i / 360, 0), q = at((i + 1.35) / 360, 0), k = .5 - .5 * (Math.cos(p[2]) * .55 + Math.sin(p[2]) * .83), a = at(i / 360, b0), e = at(i / 360, b1), g = at((i + 1.35) / 360, b1), l = at((i + 1.35) / 360, b0); x.fillStyle = css(f(k)); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(e[0], e[1]); x.lineTo(g[0], g[1]); x.lineTo(l[0], l[1]); x.fill(); } };
+      x.save(); x.filter = `blur(${W * .012}px)`; lijn(b1 - W * .01, W * .03, BLACK, .6); x.restore(); lijn(b1, W * .012, [6, 6, 8], 1); vlak((k) => mix([22, 23, 26], [78, 81, 90], k)); lijn(mid, W * .05, [255, 255, 255], .03);
+      for (let i = 0; i < m; i++) { const [a, b] = at(i / m, mid), g = (r, st) => { const q = x.createLinearGradient(a - r, b - r, a + r, b + r); st.forEach(([o, c, l]) => q.addColorStop(o, css(c, l))); x.fillStyle = q; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); }; g(d * 1.12, [[0, BLACK, .8], [.55, BLACK, .3], [1, WHITE, .24]]); g(d * .86, [[0, [12, 12, 14], 1], [.6, [36, 37, 42], 1], [1, [74, 77, 86], 1]]); }
+      for (let i = 0; i < 240; i++) { const p = at(i / 240, b1), q = at((i + 1.2) / 240, b1), k = Math.pow(Math.abs(Math.cos(p[2] - .75)), 3); x.strokeStyle = css(mix([70, 72, 80], [238, 241, 248], k), .95); x.lineWidth = W * .0045; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke(); }
+      lijn(b0 - W * .002, W * .022, [4, 4, 6], 1); x.save(); x.shadowColor = css(c1); x.shadowBlur = W * .03; lijn(b0, W * .009, mix(c1, WHITE, .25), 1); lijn(b0, W * .009, mix(c1, WHITE, .4), 1); x.shadowColor = css(c2); x.lineCap = 'round'; for (const t of [.115, .615]) { x.strokeStyle = css(mix(c2, WHITE, .25)); x.lineWidth = W * .011; x.beginPath(); for (let i = 0; i <= 40; i++) { const q = at(t + i / 40 * .1, b0); x[i ? 'lineTo' : 'moveTo'](q[0], q[1]); } x.stroke(); } x.restore(); return;
+    }
     if (kind === 'water') {   // golven die om de foto heen slaan, met schuim en druppels
       pix(x, 0, 0, W, H, 1, (a, b, o) => {
         const d = sd(a, b); if (d < -W * .018) return; const g = Math.atan2(b - Y, a - X), e = d / (W * .13), laag = .5 + .5 * Math.sin(g * 9 + N.f(a / W * 5, b / W * 5, 3) * 5 + e * 2.2), rnd = .3 + .4 * laag + .32 * (clamp((b - Y) / h * .5 + .5)), v = rnd - Math.max(0, e); if (v <= 0) return;
@@ -609,7 +616,7 @@ function airliner(x, kind, X, Y, s, c1, c2, R, bare) {
 let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'boxen', 'synth', 'drumpad', 'plaat', 'koptelefoon', 'microfoon', 'discobal'].includes(k);
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
 export async function ready(p) {
-  if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.0.0'); return; }
+  if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
   if (p.id !== 'ding' && p.id !== 'figuur') return;
   if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
   if (PLANES[p.kind] || p.kind === 'raceauto' || FIGS.has(p.kind)) return;
