@@ -7613,29 +7613,33 @@ function pfNodes(uid, d, o = {}) {
     LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
-    mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     h('div', { class: 'dlg-actions' },
       friendBtn ? (friendBtn.classList.add('pf-friend'), friendBtn) : null,   // pb166: klassen voor de onderdelen (Sparks-editor: los te slepen)
       f && !mine ? h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht', onclick: () => { closeDialog(); S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); } }) : null,
       f && !mine && giftOk(uid) ? h('button', { class: 'ghost pf-gift', type: 'button', html: I.gift + '<span>Cadeau geven</span>', onclick: () => openSparksGift(f) }) : null,   // pb264 (pb273: ook Infinitum+ of Prime)
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
+    // pb280o: onder de knoppen (anderen zien deze zin niet): zo staan de knoppen bij jou, bij anderen en in de editor op dezelfde plek
+    mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
       h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) }))];
 }
-async function openProfile(uid) {
+async function openProfile(uid, o = {}) {
   await STK.loadTop().catch(() => {});
-  const mine = uid === S.me.uid;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
+  // pb280o: o.asOther = je eigen profiel zoals een ander het ziet (Preview van een ontwerp: met Vriend toevoegen en Bericht, die niets doen)
+  const self = uid === S.me.uid, mine = self && !o.asOther;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
   let d = PROF[uid];
   try { const s = await getDoc(doc(db, 'users', uid)); if (s.exists()) d = s.data(); } catch {}
   if (!d) { toast('Profiel niet gevonden.'); return; }
-  if (mine) d = tryProf(d);   // pb155: Preview van een item op je eigen profiel
-  const f = accepted().find(x => otherId(x) === uid), st = presState(uid);
+  if (self) d = tryProf(d);   // pb155: Preview van een item op je eigen profiel
+  const f = self ? null : accepted().find(x => otherId(x) === uid), st = presState(uid);
   const pt = ptOf(d);   // Sparks stap 10: profielthema (voor iedereen zichtbaar)
   // v1.2.2: nog geen vrienden? Dan een knop om een verzoek te sturen (of een binnengekomen verzoek te accepteren)
   let friendBtn = null;
-  if (!mine && !f && !isBlocked(uid)) {
+  const fake = (t, c) => h('button', { class: c, type: 'button', text: t, title: 'Voorbeeld: zo zien anderen deze knop', onclick: () => toast('Dit is een voorbeeld: zo zien anderen deze knop.') });
+  if (o.asOther) friendBtn = fake('Vriend toevoegen', 'btn-ok');
+  else if (!mine && !f && !isBlocked(uid)) {
     const pend = S.friendships.find(x => x.id === pairId(S.me.uid, uid));
     if (pend && pend.requester === S.me.uid) friendBtn = h('button', { class: 'ghost', type: 'button', disabled: true, text: 'Verzoek verstuurd' });
     else if (pend) friendBtn = h('button', { class: 'btn-ok', type: 'button', text: 'Verzoek accepteren', onclick: async () => {
@@ -7645,9 +7649,10 @@ async function openProfile(uid) {
       const r = await addFriend(d.username); toast(r.text);
       if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
   }
-  openDialog(...pfNodes(uid, d, { mine, f, friendBtn, live: !(mine && tryActive('music_skin')) }));
+  openDialog(...pfNodes(uid, d, { mine, f, friendBtn, live: !(self && tryActive('music_skin')) }));
   dlg.classList.add('wide');
-  PF_WATCH = mine ? '' : uid; scheduleWatch();
+  if (o.asOther) { dlg.querySelector('.pf-friend')?.after(fake('Bericht', 'btn-ok pf-msg')); dlg.querySelector('.pf-more')?.setAttribute('inert', ''); }
+  PF_WATCH = self ? '' : uid; scheduleWatch();
   if (!dlg.pfW) { dlg.pfW = true; dlg.addEventListener('close', () => { if (PF_WATCH) scheduleWatch(); }); }   // pb279: ook iemand die geen vriend is live volgen zolang het profiel open is
   if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
@@ -12181,15 +12186,19 @@ function fxTry(cat, data, name, back) {
   }
   closeDialog();
   document.documentElement.classList.add('fx-try');
-  const bar = (inDlg) => h('div', { class: 'fx-try-bar' + (inDlg ? ' in' : ''), role: 'status' }, h('span', { class: 'fx-try-t' }, h('b', { text: 'Preview: ' + (name || shopCat(cat).t) }),
-    h('small', { text: 'Zo ziet het er echt uit. Alleen jij ziet dit; er verandert niets.' })), h('button', { class: 'glow sm fx-try-end', type: 'button', text: 'Terug', onclick: () => fxTryEnd() }));
+  // pb280o: bij een profiel: wisselen tussen hoe jij het ziet en hoe anderen het zien (met Vriend toevoegen en Bericht)
+  const view = (other) => openProfile(me, { asOther: other }).then(() => { if (tryActive(cat) && dlg.open) { dlg.querySelector('.dlg-in')?.append(bar(true, other)); dlg.querySelector('.fx-try-end')?.focus(); } });
+  const seg = (other) => h('span', { class: 'fx-try-seg', role: 'group', 'aria-label': 'Bekijken als' }, ...[[false, 'Zoals jij het ziet'], [true, 'Zoals anderen het zien']].map(([v, t]) =>
+    h('button', { class: 'shop-chip' + (v === other ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(v === other), onclick: () => { if (v !== other) view(v); } })));
+  const bar = (inDlg, other) => h('div', { class: 'fx-try-bar' + (inDlg ? ' in' : ''), role: 'status' }, h('span', { class: 'fx-try-t' }, h('b', { text: 'Preview: ' + (name || shopCat(cat).t) }),
+    h('small', { text: 'Zo ziet het er echt uit. Alleen jij ziet dit; er verandert niets.' })), inDlg ? seg(!!other) : null, h('button', { class: 'glow sm fx-try-end', type: 'button', text: 'Terug', onclick: () => fxTryEnd() }));
   TRY.bar = bar(false);
   document.body.append(TRY.bar);
   document.addEventListener('keydown', tryKey, true);
   if (['profile_theme', 'profile_border', 'sparks_badge', 'music_skin'].includes(cat)) {
     TRY.dlg = true;
     // (het profiel is een venster bovenop alles: daar komt de balk ook in, zodat Terug te bereiken is)
-    openProfile(me).then(() => { if (tryActive(cat) && dlg.open) { dlg.querySelector('.dlg-in')?.append(bar(true));   /* pb280n: onderaan, zodat het profiel op dezelfde plek staat als straks (de tekening ook) */ dlg.querySelector('.fx-try-end')?.focus(); } });
+    view(true);   // pb280n: de balk onderaan, zodat het profiel op dezelfde plek staat als straks; pb280o: eerst zoals anderen het zien
   }
   else if (cat === 'chat_bubble' || cat === 'site_theme') {   // pb156: ook het kleurenschema in een chat, zodat je alle onderdelen ziet (berichten, typvak, kopbalk)
     const f = (S.activeDm && dmInfo(S.activeDm) && S.activeDm) || accepted()[0]?.id;
