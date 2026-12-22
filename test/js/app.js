@@ -7762,7 +7762,7 @@ function pfNodes(uid, d, o = {}) {
           { icon: I.flag, label: 'Melden', danger: true, run: () => openReportUser(uid, d.username) }]); } }),
       h('button', { class: 'icon-btn pf-x', type: 'button', html: I.x, title: 'Sluiten', 'aria-label': 'Sluiten', onclick: closeDialog }))];
 }
-/* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: naam naast de foto, lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
+/* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
    Een profielthema met een tekening, losse onderdelen of een andere plek voor de foto is op de gewone indeling ontworpen: daar blijft die staan. */
 const pfVast = (t) => !!t && !!(t.art || t.ty?.el || (t.plek && t.plek !== 'links'));
 function pfShort(din) {

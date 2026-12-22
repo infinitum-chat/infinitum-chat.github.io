@@ -7917,20 +7917,18 @@ html[data-look] *, html[data-look] *::before, html[data-look] *::after { transit
 .pf-tools .icon-btn:focus-visible, .pf-kort .pf-edit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pf-tools svg, .pf-kort .pf-edit svg { width: 18px; height: 18px; }
 @media (max-width: 760px) { .pf-tools { top: 29px; right: 27px; } }
-/* naam, status en apparaat naast de foto */
-.pf-kort { --pf-l: 118px; }
-.pf-kort:has(> .pf-row .bd-wide) { --pf-l: 130px; }   /* een profielrand met ruimte eromheen */
-.pf-kort > .pf-row { position: static; }
+/* naam, status en apparaat onder de foto, zoals altijd */
+.pf-kort > .pf-row { position: static; margin-bottom: 8px; }
 .pf-kort > .pf-row > .avatar { position: relative; z-index: 1; }
 .pf-kort > .pf-row > .pf-edit { position: absolute; z-index: 5; top: 36px; right: 80px; margin: 0; }
 @media (max-width: 760px) { .pf-kort > .pf-row > .pf-edit { top: 29px; right: 71px; } }
-.pf-kort > .pf-row ~ h3 { margin: -48px 0 0 var(--pf-l); overflow-wrap: anywhere; line-height: 1.25; }
-.pf-kort > .pf-row ~ :is(.pf-state, .pf-dev) { margin: 1px 0 0 var(--pf-l); overflow-wrap: anywhere; }
+.pf-kort > .pf-row ~ h3 { margin-bottom: 2px; overflow-wrap: anywhere; }
+.pf-kort > .pf-bio { margin-top: 8px; }
 .pf-kort .pf-klem { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .pf-meer { margin-top: 2px; font-size: 13px; } .pf-meer[hidden], .pf-nog[hidden], .pf-weg { display: none !important; }
 .pf-nog { align-self: center; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.35; cursor: pointer; }
 .pf-nog:hover { background: var(--soft-h, rgba(255, 255, 255, .12)); } .pf-nog:focus-visible { outline: 2px solid var(--p2, #a99bff); outline-offset: 2px; }
-.pf-kort > .pf-sec { margin-top: 14px; }
+.pf-kort > .pf-sec { margin-top: 12px; }
 .pf-kort > .pf-sec > .chips { margin-top: 7px; }
 .pf-kort > .pf-links { padding: 0; border: 0; border-radius: 0; background: none; }
 /* game en muziek samen: één kopje */
@@ -7951,6 +7949,7 @@ html[data-look] *, html[data-look] *::before, html[data-look] *::after { transit
 .pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-times { display: contents; font-size: 11px; }
 .pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-times > :last-child { order: 2; }
 /* knoppen: Sluiten is het kruisje rechtsboven */
-.pf-kort > .dlg-actions { margin-top: 18px; }
+.pf-kort > .dlg-actions { margin-top: 13px; padding-bottom: 2px; }
+.dlg-in.pf-kort { padding-bottom: 16px; }
 .pf-kort > .dlg-actions > .pf-close { display: none; }
 .pf-kort > .dlg-actions:not(:has(> :not(.pf-close))) { display: none; }
