@@ -13944,6 +13944,9 @@ const EL_DEF = {
 };
 // pb181c: onderdelen die binnen een ander onderdeel vallen. In Alles kies je het geheel (één blokje); op het tekenvlak van dat geheel klik en sleep je ze los.
 const EL_SUB = { music_skin: { equalizer: ['streep1', 'streep2', 'streep3', 'streep4'] } };
+// pb304: in de lijst bij Lagen staan deze ingeklapt onder hun hoofdonderdeel
+const EL_NEST = { profile_theme: { vakmuziek: 'muziek', vakbadges: 'badges', vaklinks: 'links', bericht: 'knoppen', vriend: 'knoppen', sluiten: 'knoppen', kopmuziek: 'kopjes', kopbadges: 'kopjes', koplinks: 'kopjes' },
+  music_skin: { tijdnu: 'tijd', tijdtot: 'tijd', voortgang: 'balk' } };
 const EL_SUBOF = Object.fromEntries(Object.entries(EL_SUB).map(([c, m]) => [c, Object.fromEntries(Object.entries(m).flatMap(([p, l]) => l.map(x => [x, p])))]));
 // pb153b: onderdelen waar je in de grote editor op kunt tekenen. pb155: [breedte, hoogte] = de echte maat van het onderdeel (CSS-pixels, zoals in het
 // voorbeeld); het tekenvlak is groter: er zit EL_PADF ruimte omheen (EL_PAD), en wat je daar tekent steekt op het echte item buiten het onderdeel uit.
@@ -14682,7 +14685,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.12')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.13')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -16049,12 +16052,12 @@ const CR_IC = {
 /* ---------- pb279: hulpjes van de editor: menu, zachte melding, verloop, deeltjes, foto-kleuren, waarschuwingen, voorbeeld, rondleiding, hulp ---------- */
 let CRM = null;
 function crMenuClose() { if (!CRM) return; const m = CRM; CRM = null; m.off(); m.el.remove(); }
-// items: [label, fn, sneltoets, uit, aan] of null (= streepje)
+// items: [label, fn, sneltoets, uit, aan, icoon] of null (= streepje)
 function crMenu(x, y, items, host) {
   crMenuClose();
   const list = items.filter((it, i, l) => it || (i && l[i - 1] && i < l.length - 1));
   const el = h('div', { class: 'crm', role: 'menu' }, ...list.map(it => it ? h('button', { class: 'crm-i' + (it[4] ? ' on' : ''), type: 'button', role: 'menuitem', disabled: !!it[3],
-    onclick: () => { crMenuClose(); it[1](); } }, h('span', { text: it[0] }), it[2] ? h('kbd', { text: it[2] }) : null) : h('hr')));
+    onclick: () => { crMenuClose(); it[1](); } }, it[5] ? h('i', { class: 'crm-ic', html: it[5], 'aria-hidden': 'true' }) : null, h('span', { text: it[0] }), it[2] ? h('kbd', { text: it[2] }) : null) : h('hr')));
   (host || document.body).append(el);
   const r = el.getBoundingClientRect();
   el.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
@@ -16285,20 +16288,28 @@ function crTour(host, force) {
   };
   setTimeout(() => { if (host.isConnected) show(); }, 700);
 }
-function crHelp(host) {
+function crHelp(host, draw) {
   host.querySelector(':scope > .crh')?.remove();
-  const keys = [['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Y of Ctrl + Shift + Z', 'Opnieuw'], ['Klik', 'Onderdeel kiezen (Opmaken)'], ['Shift + klik of slepen over leeg vlak', 'Meer onderdelen tegelijk kiezen'],
+  const keys = [['Klik', 'Onderdeel kiezen'], ['Shift + klik of slepen over leeg vlak', 'Meer onderdelen tegelijk kiezen'],
     ['Pijltjes (Shift = 10 px)', 'Gekozen onderdelen verschuiven'], ['Hoekjes slepen', 'Groter of kleiner'], ['Bolletje erboven slepen', 'Draaien (Shift = per 15°)'], ['Ctrl + scrollen', 'Groter of kleiner'],
     ['Dubbelklik', 'Tekenen op dat onderdeel'], ['Rechtsklik', 'Menu: stijl kopiëren, verbergen, voor/achter…'], ['Ctrl + C / Ctrl + V', 'Stijl kopiëren / plakken'], ['Ctrl + A', 'Alles kiezen'],
-    ['H of Delete', 'Verbergen / tonen'], ['L', 'Vastzetten / losmaken'], ['[ en ]', 'Naar achteren / naar voren'], ['Esc', 'Niets meer kiezen'], ['?', 'Deze hulp']];
-  const touch = [['Knijpen', 'Inzoomen (op een onderdeel: groter/kleiner en draaien)'], ['Twee vingers tikken', 'Ongedaan maken'], ['Lang drukken', 'Menu'], ['Dubbeltikken', 'Tekenen op dat onderdeel']];
+    ['H of Delete', 'Verbergen / tonen'], ['L', 'Vastzetten / losmaken'], ['[ en ]', 'Naar achteren / naar voren'], ['Esc', 'Niets meer kiezen']];
+  const alg = [['Ctrl + Z', 'Ongedaan maken'], ['Ctrl + Y of Ctrl + Shift + Z', 'Opnieuw'], ['?', 'Deze hulp']];
+  const touch = [['Knijpen', 'Inzoomen (op een onderdeel bij Opmaken: groter/kleiner en draaien)'], ['Twee vingers tikken', 'Ongedaan maken'], ['Lang drukken', 'Menu'], ['Dubbeltikken', 'Opmaken: tekenen op dat onderdeel. Tekenen: tekst aanpassen']];
+  // pb304: alle toetsen van de tekenstudio
+  const dTools = [['A', 'Kiezen en verslepen'], ['B', 'Penseel'], ['E', 'Gum'], ['S', 'Spuitbus'], ['G', 'Emmer (vullen)'], ['I', 'Pipet (kleur pakken)'], ['L', 'Lijn'], ['R', 'Rechthoek'], ['O', 'Ovaal'], ['U', 'Verloop'], ['T', 'Tekst'],
+    ['K', 'Vormen en stickers'], ['M', 'Selecteren'], ['V', 'Laag verplaatsen']];
+  const dKeys = [['Klik', 'Tekst, vorm of foto kiezen'], ['Shift + klik of slepen over leeg vlak', 'Meer tegelijk kiezen'], ['Dubbelklik op tekst', 'Tekst aanpassen'], ['Rechtsklik', 'Menu: kopiëren, voor/achter, vastzetten…'],
+    ['Ctrl + C / X / V', 'Kopiëren, knippen en plakken'], ['Ctrl + D', 'Dupliceren'], ['Ctrl + A', 'Alles kiezen'], ['Pijltjes (Shift = 10)', 'Verschuiven'], ['Delete', 'Verwijderen'], ['Alt + slepen', 'Niet vastklikken aan andere onderdelen'],
+    ['X', 'Eerste en tweede kleur wisselen'], ['[ en ]', 'Dunner / dikker'], ['+ en - (of Ctrl + scrollen)', 'In- en uitzoomen'], ['0', 'Passend in beeld'], ['Spatie + slepen', 'Beeld verschuiven'], ['Esc', 'Niets meer kiezen']];
   const close = () => { d.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const tbl = (l) => h('dl', { class: 'crh-l' }, ...l.flatMap(([k, t]) => [h('dt', {}, h('kbd', { text: k })), h('dd', { text: t })]));
   const d = h('div', { class: 'crh', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Hulp en sneltoetsen' },
     h('div', { class: 'panel crh-box' }, h('div', { class: 'crs-pop-h' }, h('b', { text: 'Hulp en sneltoetsen' }), h('button', { class: 'ghost sm', type: 'button', text: 'Sluiten', onclick: close })),
-      h('h4', { class: 'cr-sec', text: 'Toetsenbord en muis' }), tbl(keys), h('h4', { class: 'cr-sec', text: 'Telefoon en tablet' }), tbl(touch),
-      h('p', { class: 'hint', text: 'In de tekenstudio werken ook B (penseel), E (gum), V (verplaatsen) en de spatiebalk (schuiven).' }),
+      h('h4', { class: 'cr-sec', text: 'Overal' }), tbl(alg),
+      ...(draw ? (l) => [...l.slice(4), ...l.slice(0, 4)] : (l) => l)([h('h4', { class: 'cr-sec', text: 'Bij Opmaken' }), tbl(keys), h('h4', { class: 'cr-sec', text: 'Telefoon en tablet' }), tbl(touch),
+        h('h4', { class: 'cr-sec', text: 'Bij tekenen' }), tbl(dKeys), h('h4', { class: 'cr-sec', text: 'Bij tekenen: gereedschap' }), h('div', { class: 'crh-t' }, ...dTools.map(([k, t]) => h('span', {}, h('kbd', { text: k }), t)))]),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Rondleiding opnieuw', onclick: () => { close(); crTour(host, true); } }))));
   d.addEventListener('pointerdown', (e) => { if (e.target === d) close(); });
   host.append(d); document.addEventListener('keydown', key, true);
@@ -16596,7 +16607,7 @@ function crStudio(E0, paint) {
     };
     markRaf = requestAnimationFrame(tick);
   }
-  function allMark(hover, loop) {
+  function allMark(hover, loop, own) {
     if (!allSc || cur !== '*') return;
     markHov = hover || '';
     const b = allStage.getBoundingClientRect(), doc = allSc.doc();
@@ -16613,6 +16624,7 @@ function crStudio(E0, paint) {
         + `border-width:${2 * k / sy}px ${2 * k / sx}px;transform:${r.tf};transform-origin:${r.ox + px}px ${r.oy + py}px`); };
     const ids = selIds();
     for (const id of ids) { const r = idBox(id, true); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
+    if (own) box(own, 'hov');
     if (hover && !ids.includes(hover)) { const r = idBox(hover, true); if (r) box(r, 'hov'); }
     if (ids.length === 1 && !act && !E.lock?.[ids[0]] && !E.v.el?.[ids[0]]?.uit) {   // grepen: hoeken = groter/kleiner, bolletje bovenaan = draaien
       const id = ids[0], r = idBox(id, true), coarse = matchMedia('(pointer: coarse)').matches, sz = (coarse ? 22 : 12) * k;
@@ -16654,6 +16666,36 @@ function crStudio(E0, paint) {
   const movable = (ids) => ids.filter(id => canK(id, 'x') && !E.lock?.[id]);
   const pts = new Map();
   let lastTap = { id: '', t: 0 }, longT = 0, twoTap = null;
+  /* pb304: je eigen tekst, vormen en foto's (uit een tekening) aanklikken in Opmaken: dan ga je naar die tekening, met dat ding gekozen.
+     Alleen als je het daar ook ziet: niet achter een dicht vlak (knop, banner), niet als er tekst van het profiel op ligt, en niet als het (bijna) alles vult. */
+  function ownAt(x, y, hit) {
+    if (!allSc) return null;
+    const doc = allSc.doc(), fr = allSc.fr(), k = allSc.ss(), px = (x - fr.left) / k, py = (y - fr.top) / k; if (!doc) return null;
+    const win = doc.defaultView, dicht = (n, tot) => { for (; n && n !== tot && n.nodeType === 1; n = n.parentElement) { const c = win.getComputedStyle(n), m = /rgba?\([^)]*?(?:[,/]\s*([\d.]+)(%?))?\)$/.exec(c.backgroundColor) || [], a = /^rgba|\//.test(c.backgroundColor) ? +m[1] / (m[2] ? 100 : 1) : 1; if (c.backgroundImage !== 'none' && !/rgba\([^)]*, 0?\.\d+\)/.test(c.backgroundImage) || a > .6) return true; } return false; };
+    for (const el of [...doc.querySelectorAll('.fx-art[data-slot]')].reverse()) {
+      if (el.classList.contains('flow')) continue;
+      const s = slots().find(q => q[1] === el.dataset.slot || ART_SLOT[q[1]]?.el && '@' + ART_SLOT[q[1]].el === '@' + el.dataset.slot); if (!s) continue;
+      const P = stus[s[0]]?.P || E.proj[s[0]], id = ART_SLOT[s[1]]?.el; if (!P || id && E.v.el?.[id]?.dr) continue;
+      const r = el.querySelector('.fx-fr')?.getBoundingClientRect(); if (!r?.width || px < r.left || px > r.right || py < r.top || py > r.bottom) continue;
+      const f = P.w / r.width, X = (px - r.left) * f, Y = (py - r.top) * (P.h / r.height);
+      for (let i = P.layers.length - 1; i >= 0; i--) {
+        const l = P.layers[i], o = l.obj; if (!o || !l.visible || l.locked || o.t === 'vak') continue;
+        const a = -(o.r || 0) * Math.PI / 180, dx = X - o.x - o.w / 2, dy = Y - o.y - o.h / 2;
+        if (Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) > o.w / 2 || Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) > o.h / 2) continue;
+        if (o.w * o.h > P.w * P.h * .4) continue;
+        if (hit && el.parentElement !== hit[1] && !hit[1].contains(el)) { if (/txt/.test(elKind(hit[0])) || hit[1].getBoundingClientRect().width * hit[1].getBoundingClientRect().height < o.w * o.h / f / f * .8 || dicht(doc.elementFromPoint(px, py), el.parentElement)) continue; }
+        return { k: s[0], id: l.id, r: { left: r.left + o.x / f, top: r.top + o.y / f, width: o.w / f, height: o.h / f, ox: o.w / f / 2, oy: o.h / f / 2, tf: `rotate(${o.r || 0}deg)`, sx: 1, sy: 1 } };
+      }
+    }
+    return null;
+  }
+  async function openOwn(w) {
+    await openSlot(w.k);
+    if (cur !== w.k || !stus[w.k]) return;
+    stus[w.k].pick(w.id);
+    if (panel.cur() !== 'toevoeg') panel.show('toevoeg', true);
+    if (!E.ownTip) { E.ownTip = true; crToastSoft('Dit staat in je tekening: hier pas je het aan. Klik op Opmaken om terug te gaan.'); }
+  }
   allStage.addEventListener('pointerdown', (e) => {
     if (e.button === 2) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -16674,6 +16716,8 @@ function crStudio(E0, paint) {
     }
     const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY, true);
     const touch = e.pointerType === 'touch';
+    const own = !e.shiftKey && !e.ctrlKey && !e.metaKey && ownAt(e.clientX, e.clientY, x);
+    if (own) { if (!touch) e.preventDefault(); lastTap = { id: '', t: 0 }; act = { t: 'own', own, x0: e.clientX, y0: e.clientY }; return; }
     if (!x) {
       if (touch) { act = { t: 'tap0', x0: e.clientX, y0: e.clientY }; return; }   // (op een telefoon: gewoon schuiven; een tik zonder schuiven = niets meer gekozen)
       e.preventDefault();
@@ -16697,7 +16741,7 @@ function crStudio(E0, paint) {
   });
   allStage.addEventListener('pointermove', (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); allMark(x?.[0]); return; }
+    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY), own = ownAt(e.clientX, e.clientY, x); if (own) allStage.style.cursor = 'pointer'; allMark(own ? '' : x?.[0], false, own?.r); return; }
     if (act.t === 'pinch') {
       if (pts.size < 2) return;
       const [a, b] = [...pts.values()], d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
@@ -16745,6 +16789,7 @@ function crStudio(E0, paint) {
     if (!act || pts.size) return;
     const a = act; act = null;
     if (a.t === 'tap0') { if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 10 && e.type === 'pointerup') allNone(); return; }
+    if (a.t === 'own') { if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 8 && e.type === 'pointerup') openOwn(a.own); return; }
     if (a.t === 'marq') { a.el.remove(); if (selIds().length) refreshPanel('onderdeel'); allMark(); return; }
     if (a.t === 'drag' && !a.moved) { allMark(); return; }
     clearTimeout(allFx); fxChanged(); refreshPanel('onderdeel'); allMark();
@@ -17083,33 +17128,39 @@ function crStudio(E0, paint) {
     const z = (id) => E.v.el?.[id]?.zi || 0;
     const order = [...defs].map((d, i) => [d, i]).sort((a, b) => (z(b[0][0]) - z(a[0][0])) || (b[1] - a[1])).map(x => x[0]);
     let dragId = '';
-    const rows = order.map(([id, t, kind]) => {
+    const nest = EL_NEST[E.cat] || {}, open = E.nestOpen = E.nestOpen || {}, kidsOf = (id) => order.filter(d => nest[d[0]] === id);
+    const mk = ([id, t]) => {
       const s = E.v.el?.[id] || {}, hid = !!s.uit, lock = !!E.lock?.[id], sel = selIds().includes(id), drawn = !!E.v['@' + id];
-      const row = h('div', { class: 'crs-l-row' + (sel ? ' on' : '') + (hid ? ' off' : ''), role: 'listitem', draggable: canK(id, 'zi') ? 'true' : null, 'data-id': id },
+      const kids = kidsOf(id), isOpen = kids.length && (open[id] || kids.some(d => selIds().includes(d[0])));
+      const row = h('div', { class: 'crs-l-row' + (sel ? ' on' : '') + (hid ? ' off' : '') + (nest[id] ? ' sub' : ''), role: 'listitem', draggable: canK(id, 'zi') ? 'true' : null, 'data-id': id },
         h('button', { class: 'icon-btn sm', type: 'button', html: hid ? CR_IC.eyeOff : CR_IC.eye, disabled: !canK(id, 'uit'), title: hid ? 'Tonen' : 'Verbergen', 'aria-label': (hid ? 'Toon ' : 'Verberg ') + t, onclick: () => elAct('hide', [id]) }),
         h('button', { class: 'icon-btn sm', type: 'button', html: lock ? CR_IC.lock : CR_IC.unlock, disabled: !canK(id, 'x'), title: lock ? 'Losmaken' : 'Vastzetten', 'aria-label': (lock ? 'Maak los: ' : 'Zet vast: ') + t, onclick: () => elAct('lock', [id]) }),
         h('button', { class: 'crs-l-name', type: 'button', onclick: (e) => { allPick(id, e.shiftKey || e.ctrlKey || e.metaKey); if (cur !== '*') openSlot('*'); } },
           h('span', { text: t }), Object.keys(s).length ? h('i', { class: 'crs-l-dot', title: 'Aangepast' }) : null, drawn ? h('small', { text: '✎', title: 'Heeft een tekening' }) : null),
+        kids.length ? h('button', { class: 'crs-l-more', type: 'button', 'aria-expanded': String(!!isOpen), title: isOpen ? 'Inklappen' : 'Losse stukjes laten zien', 'aria-label': (isOpen ? 'Klap in: ' : 'Losse stukjes van ') + t, onclick: () => { open[id] = !isOpen; if (isOpen && kids.some(d => selIds().includes(d[0]))) allPick(id); refreshPanel('lagen'); } }, h('i', { text: kids.length + (kids.some(d => E.v.el?.[d[0]]) ? ' •' : '') }), isOpen ? '▾' : '▸') : null,
         canK(id, 'zi') ? h('span', { class: 'crs-l-z' }, h('button', { class: 'icon-btn sm', type: 'button', text: '↑', title: 'Naar voren', 'aria-label': t + ' naar voren', onclick: () => elAct('front', [id]) }),
           h('button', { class: 'icon-btn sm', type: 'button', text: '↓', title: 'Naar achteren', 'aria-label': t + ' naar achteren', onclick: () => elAct('back', [id]) })) : null);
       row.addEventListener('dragstart', (e) => { dragId = id; e.dataTransfer.effectAllowed = 'move'; row.classList.add('drag'); });
       row.addEventListener('dragend', () => row.classList.remove('drag'));
-      row.addEventListener('dragover', (e) => { if (dragId && canK(id, 'zi')) { e.preventDefault(); row.classList.add('over'); } });
+      row.addEventListener('dragover', (e) => { if (dragId && canK(id, 'zi') && nest[dragId] === nest[id]) { e.preventDefault(); row.classList.add('over'); } });
       row.addEventListener('dragleave', () => row.classList.remove('over'));
       row.addEventListener('drop', (e) => {   // de volgorde in de lijst wordt voor/achter (bovenaan = voorste)
-        e.preventDefault(); row.classList.remove('over'); if (!dragId || dragId === id) return;
-        const l = order.map(d => d[0]).filter(x => canK(x, 'zi') && x !== dragId), at = l.indexOf(id);
+        e.preventDefault(); row.classList.remove('over'); if (!dragId || dragId === id || nest[dragId] !== nest[id]) return;
+        const l = order.map(d => d[0]).filter(x => canK(x, 'zi') && x !== dragId && nest[x] === nest[id]), at = l.indexOf(id);
         l.splice(at, 0, dragId);
         l.forEach((x, i) => allSet(x, 'zi', Math.max(-10, Math.min(10, Math.round((l.length / 2 - i)))) || undefined));
         hNote('Volgorde veranderd'); fxChanged(); refreshPanel('lagen');
       });
-      return row;
-    });
-    const drawings = slots().map(([k, slot]) => h('button', { class: 'crs-l-row crs-l-art' + (k === cur ? ' on' : ''), type: 'button', onclick: () => openSlot(k) },
+      return isOpen ? [row, ...kids.map(mk)] : row;
+    };
+    const rows = order.filter(d => !nest[d[0]] || !order.some(q => q[0] === nest[d[0]])).map(mk).flat(2);
+    const drawn = ([k]) => E.v[k] || k === cur, dOf = (l) => l.map(([k, slot]) => h('button', { class: 'crs-l-row crs-l-art' + (k === cur ? ' on' : ''), type: 'button', onclick: () => openSlot(k) },
       h('span', { html: SLOT_IC }), h('span', { class: 'crs-l-name', text: ART_SLOT[slot].t }), h('small', { text: E.v[k] ? 'getekend' : 'leeg' })));
+    const has = slots().filter(drawn), leeg = slots().filter(q => !drawn(q));
     return [h('h4', { class: 'cr-sec', text: 'Onderdelen' }), h('p', { class: 'hint', text: 'Bovenaan staat wat vooraan ligt. Sleep om de volgorde te veranderen.' }),
       h('div', { class: 'crs-l-list', role: 'list' }, ...rows),
-      h('h4', { class: 'cr-sec', text: 'Tekeningen' }), h('div', { class: 'crs-l-list' }, ...drawings)];
+      h('h4', { class: 'cr-sec', text: 'Tekeningen' }), has.length ? h('div', { class: 'crs-l-list' }, ...dOf(has)) : h('p', { class: 'hint', text: 'Je hebt nog niets getekend.' }),
+      leeg.length ? h('details', { class: 'cr-more', open: !!E.leegOpen, ontoggle: (e) => { E.leegOpen = e.target.open; } }, h('summary', { text: 'Ergens anders op tekenen (' + leeg.length + ')' }), h('div', { class: 'crs-l-list' }, ...dOf(leeg))) : null];
   }
   const tabsAll = () => [['ontwerp', 'Ontwerp', CRP_IC.ontwerp, tabOntwerp], ['onderdeel', 'Onderdeel', CRP_IC.onderdeel, () => crEl(E, onEl, elOpts())],
     ['lagen', 'Lagen', CRP_IC.lagen, tabLagen], ['gesch', 'Geschiedenis', CRP_IC.gesch, histList]];
@@ -17235,7 +17286,9 @@ function crStudio(E0, paint) {
       // pb279: alles in één geschiedenis: elke stap in de tekening meldt zich hier; Ctrl+Z en de knoppen gaan via de editor
       emojiPick: crEmojiPick, myStickers: crStickers, saveSticker: crStickerSave, delSticker: crStickerDel,   // pb279
       hostUndo: true, onPush: (label) => { if (me === E) { hDraw(k, label); ctx[k]?.behind(); } }, onUndo: () => undo(),
-      onObjSel: (on) => { if (on && me === E && cur === k && panel.cur() !== 'toevoeg') panel.show('toevoeg', true); },
+      menu: (x, y, items) => crMenu(x, y, items, host),   // pb304: rechtsklik, lang drukken en Meer gereedschap
+      onObjEdit: () => { if (panel.cur() !== 'toevoeg') panel.show('toevoeg'); else panel.fold(false); },
+      onObjSel: (on) => { if (on && me === E && cur === k && !['toevoeg', 'lagen'].includes(panel.cur())) panel.show('toevoeg', true); },
       preview: (art) => { pvSc = pvSc || crSceneFit(me.cat, Math.round(Math.min(460, innerHeight * .26)), S2.demo); const d = crData(me.cat, { ...me.v, [k]: art }); if (S2.vk) d.art = art || undefined; pvSc.render(d); return pvSc.el; },   // pb286: een variant op zijn eigen voorbeeldprofiel   // pb156: de echte weergave
       flow: slot === 'pt' && !S2.box, onFlow: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); fxChanged(); },   // pb284: vast of meeschuiven
       noAnim: !!S2.el,   // pb153b: op een onderdeel geen "animatie van alles" (het onderdeel zelf beweeg je bij Onderdeel)
@@ -17440,7 +17493,7 @@ function crStudio(E0, paint) {
     if (me !== E) return;
     crPreview(host, E.cat, crData(E.cat, E.v), (E.name || '').trim() || 'je ontwerp', async () => fxTry(E.cat, await crFlowB(E.cat, crData(E.cat, E.v)), (E.name || '').trim() || 'je ontwerp', () => {}));   // pb284: met de stroken
   }
-  const openHelp = () => crHelp(host);
+  const openHelp = () => crHelp(host, cur !== '*');
   function openPop() {
     if (step !== 1) return;
     popOpen = true; pop.hidden = false;
