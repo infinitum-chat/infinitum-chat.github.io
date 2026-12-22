@@ -1,0 +1,22 @@
+name: Desktopapp testen
+
+# Herkent de desktopapp op een echte Mac of een game nog open is? Draait alleen als dat deel verandert.
+on:
+  pull_request:
+    paths: ['desktop/games.js', 'desktop/test/**', '.github/workflows/desktop-test.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nep-game bouwen
+        run: |
+          mkdir -p "$RUNNER_TEMP/Roblox.app/Contents/MacOS"
+          swiftc desktop/test/venster.swift -o "$RUNNER_TEMP/Roblox.app/Contents/MacOS/RobloxPlayer"
+      - name: Vensters testen
+        run: node desktop/test/mac-venster.js "$RUNNER_TEMP"
