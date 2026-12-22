@@ -15028,6 +15028,21 @@ function crSceneFit(cat, maxH, demo) {
   new ResizeObserver(() => sc.fit()).observe(sc.el);
   return sc;
 }
+// pb304: een klein item (muziekkaartje, rand, badge) ingezoomd bekijken; sc.zoom(false) = het hele profiel. [ruimte eromheen, hoogte t.o.v. het item, hoogste vergroting]
+const SCENE_ZOOM = { chat_bubble: [24, 5.5, 2], sidebar_anim: [16, 4.4, 1.9], music_skin: [16, 1.5, 2.2], profile_border: [70, 1.7, 3.2], sparks_badge: [34, 4, 4.2] };
+function crSceneZoom(cat, maxH) {
+  const Z = SCENE_ZOOM[cat]; if (!Z) return crSceneFit(cat, maxH);
+  let near = true;
+  const pw = () => (sc.el.closest('.aio-stage') || sc.el.parentElement?.parentElement)?.clientWidth || 260;   // (de vakken ertussen zijn zo breed als hun inhoud)
+  const sc = crScene(cat, { cls: 'fit', fit: (W, H) => Math.min(1, pw() / W, maxH / H), view: (W, H) => {
+    const q = near && sc.root()?.getBoundingClientRect(); if (!q?.width) return null;
+    const w = Math.min(pw(), 560), s = Math.min(w / (q.width + Z[0] * 2), Z[2]), hh = Math.min(maxH, q.height * Z[1] * s), at = (v, c, full) => Math.min(0, Math.max(v - full * s, v / 2 - c * s));
+    return { s, x: at(w, q.left + q.width / 2, W), y: at(hh, q.top + q.height / 2, H), w, h: hh };
+  } });
+  addEventListener('resize', function f() { if (sc.el.isConnected) sc.fit(); else removeEventListener('resize', f); });
+  sc.zoom = (v) => { near = v; sc.fit(); };
+  return sc;
+}
 /* pb126: concepten. Je ontwerp wordt in deze browser bewaard (IndexedDB), met de lagen en frames uit de tekenstudio: na elke wijziging (na 1,5 s rust),
    bij Klaar in de studio en elke paar seconden terwijl je tekent. Op de pagina Maken staan ze onder Concepten (Verder of Verwijderen); maximaal DRAFT_MAX,
    de oudste valt eraf. Na insturen verdwijnt het concept. Alleen in je eigen browser: niets gaat naar de server. */
@@ -15316,9 +15331,9 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', djpaneel: 'Mengpaneel', vormen: 'Vormpjes' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.8.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.9.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
-const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.75, .3] : [.35, .8]) : cat === 'chat_bubble' || cat === 'sidebar_anim' ? [.35, .8] : null;
+const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
   const img = new Image(); img.width = W; img.height = H;
   await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('tekening')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });   // als plaatje: er kan niets in draaien en niets van buiten laden
@@ -15389,7 +15404,7 @@ async function aiPrep(cat, tpl) {
     if (it[0] === 'decor' && !it[1]._c) {   // pb292
       try {
         const A = await aiArtLoad(), k2 = cat === 'sparks_badge' ? 4 : 1, q = { ...it[1] }; delete q.op;
-        if (k2 > 1) { for (const f of ['x', 'y', 'size']) if (q[f]) q[f] *= k2; q.bare = true; }   // een klein icoon: groot schilderen en verkleinen, zonder gloed (die zou je als vierkant zien)
+        if (k2 > 1) { for (const f of ['x', 'y', 'size']) if (q[f]) q[f] *= k2; q.bare = true; } else if (cat === 'profile_border') q.bare = true;   // een klein icoon: groot schilderen en verkleinen, zonder gloed (die zou je als vierkant zien)
         await A.ready(q);   // pb295: de silhouetten laden pas als een ontwerp er een gebruikt
         let c = A.drawDecor(W * k2, H * k2, q);
         if (c && k2 > 1) { const m = document.createElement('canvas'); m.width = W; m.height = H; const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); c = m; }
@@ -17742,8 +17757,10 @@ function crStudio(E0, paint) {
     };
     ta.addEventListener('input', showInfo);
     // pb290: het ontwerp zoals het er echt uitziet (het voorbeeldprofiel, een chat, …), niet het kleine kaartje uit de shop: dat sneed de tekening af
+    let pvAll = false;   // pb304: bij een klein item: false = ingezoomd op het item, true = het hele profiel
     const preview = (tpl, old, dir) => {   // old, dir: wisselen van versie: het vak houdt zijn maat en het nieuwe ontwerp schuift erin zodra het getekend is
-      const sc = crSceneFit(cat, 460), pv = h('div', { class: 'cr-ai-pv' + (old ? ' load' : '') }, sc.el);
+      const sc = crSceneZoom(cat, 460), pv = h('div', { class: 'cr-ai-pv' + (old ? ' load' : '') }, sc.el);
+      if (sc.zoom) { sc.zoom(!pvAll); pv._zoom = sc.zoom; }
       if (old) { pv.style.minWidth = old.offsetWidth + 'px'; pv.style.minHeight = old.offsetHeight + 'px'; pv.style.setProperty('--dir', dir || 1); }
       const show = () => { pv.classList.remove('load'); pv.style.minWidth = pv.style.minHeight = ''; };
       aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); return sc.render(d); }).then(show, show);
@@ -17768,8 +17785,8 @@ function crStudio(E0, paint) {
       const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': 'Versies' }, h('small', { text: 'Versie' }), h('i', { class: 'aio-vb', 'aria-hidden': 'true' }),
         ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: (i === O.i ? 'on' : '') + (O.fresh && i === O.i ? ' new' : ''), 'aria-pressed': String(i === O.i), 'aria-label': 'Versie ' + (i + 1) + (x.ask ? ': ' + x.ask : ''), title: x.ask || 'Eerste versie', onclick: () => to(i) }))) : null;
       const [paidT, ...more] = O.notes, gratis = /gratis/.test(paidT || '');
-      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') },
-        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl, O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), vers),
+      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') + (['music_skin', 'chat_bubble'].includes(cat) ? ' breed' : '') },
+        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl, O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), SCENE_ZOOM[cat] ? h('button', { class: 'ghost sm', type: 'button', text: pvAll ? 'Inzoomen' : 'Heel profiel', onclick: (e) => { pvAll = !pvAll; e.currentTarget.textContent = pvAll ? 'Inzoomen' : 'Heel profiel'; const pv = res.querySelector('.cr-ai-pv'); pv.style.minWidth = pv.style.minHeight = ''; pv._zoom?.(!pvAll); } }) : null, vers),
         h('div', { class: 'aio-side' },
           h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? 'Gratis gemaakt' : String(paidT || 'Klaar').replace(/\.$/, '') })), h('h3', { text: tpl.t }),
             ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : more).filter(Boolean).map(text => h('small', { text }))),
@@ -17828,7 +17845,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');

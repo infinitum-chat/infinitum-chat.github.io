@@ -4826,6 +4826,7 @@ html[data-perf="1"] :is(.crs-tpl, .crs-tpl-pv > .shop-art, .crs-tpl-wait::after,
 @media (prefers-reduced-motion: reduce) { .cr-lg-orb::before, .cr-lg-dot::before, .cr-lg-list .new { animation: none !important; } }
 /* het resultaat van de AI-ontwerper: links het ontwerp, rechts naam, aanpassen en knoppen. --ac = de accentkleur van het ontwerp */
 .cr-ai-out { --ac: var(--p); position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: radial-gradient(120% 90% at 0 0, color-mix(in srgb, var(--ac) 16%, transparent), transparent 60%), color-mix(in srgb, var(--text) 3%, transparent); }
+.cr-ai-out.breed { grid-template-columns: minmax(0, 1fr); }   /* pb304: een breed, laag item: boven elkaar, dan zie je het groot */
 .cr-ai-out.in { animation: aioIn .45s cubic-bezier(.2,.8,.2,1); }
 @keyframes aioIn { from { opacity: 0; transform: translateY(12px); } }
 .cr-ai-pv { min-width: 0; display: grid; justify-items: center; border-radius: 16px; overflow: hidden; }   /* pb290: de echte weergave */
