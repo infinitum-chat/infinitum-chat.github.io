@@ -514,6 +514,23 @@ export function createStudio(D) {
     objSync(P);
     return l;
   }
+  // pb287b: een sjabloon (geschilderde achtergrond of rand in twee kleuren) als tekenlaag achteraan; voor de AI-ontwerper (stand Slimst)
+  function addPaint(P, id, c1, c2) {
+    const t = TPL_BG.concat(TPL_BD).find(x => x[0] === id);
+    if (!t) return false;
+    const L0 = P.layers[0];
+    if (L0 && !L0.obj && L0.name === 'Laag 1' && P.frames.every(f => { const c = f.cells.get(L0.id); return !c || blank(c); })) { P.layers.shift(); P.frames.forEach(f => f.cells.delete(L0.id)); }
+    const one = (name, draw, anim, at) => {
+      const l = newLayer(name), c = mkCanvas(P.w, P.h);
+      draw(c.getContext('2d'), P.w, P.h, c1, c2);
+      P.frames.forEach((f, i) => f.cells.set(l.id, i ? clone(c) : c));
+      if (anim) { l.anim = anim; l.as = 3; }
+      P.layers.splice(at, 0, l);
+    };
+    if (t[4]) { one(t[1], t[2], '', 0); one(t[1] + ' (beweegt)', t[4], t[3], 1); } else one(t[1], t[2], t[3], 0);
+    objSync(P);
+    return true;
+  }
   // pb152b: alle onderdelen van een project anders opmaken (stijl-knoppen); fn(obj, laag, nummer) past obj aan
   function restyleProject(P, fn) {
     let i = 0;
@@ -1946,6 +1963,6 @@ export function createStudio(D) {
     return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s, ...(P.m === 'mee' ? { m: 'mee', r: P.r || 'gat' } : {}) };   // pb284: m = schuift mee met de onderdelen (profielthema)
   }
 
-  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, FONTS,
+  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, addPaint, FONTS,
     restyleProject, countVak, harmony, smartPalette, contrast, SCENES };
 }

@@ -14673,7 +14673,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.10')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.11')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -15309,7 +15309,10 @@ function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor h
   for (const [k, slot] of CR_SLOTS[cat] || []) {
     const list = tpl?.o?.[k]; if (!list?.length) continue;
     const S2 = ART_SLOT[slot], P = studio().newProject(S2.w, S2.h, S2.px);
-    for (const [t, d0] of list) { const d = { rel: true, ...d0 }; if (d.font) d.font = (F.find(f => f[0] === d.font) || F[0])[1]; if (still) delete d.anim; studio().addObj(P, t, d); }
+    for (const [t, d0] of list) {
+      if (t === 'sjabloon') { studio().addPaint?.(P, d0.id, d0.c1, d0.c2); continue; }   // pb287b: geschilderde achtergrond (AI, stand Slimst)
+      const d = { rel: true, ...d0 }; if (d.font) d.font = (F.find(f => f[0] === d.font) || F[0])[1]; if (still) delete d.anim; studio().addObj(P, t, d);
+    }
     out[k] = P;
   }
   return out;
@@ -17166,6 +17169,7 @@ function crStudio(E0, paint) {
       let a = null; try { a = await studio().artFrom(P); } catch {}
       if (a && E === E1 && !stus[k] && !E1.v[k]) E1.v[k] = a; else if (a) URL.revokeObjectURL(a.u);
     }
+    if (E === E1 && step === 1 && cur === '*') drawAll(true);   // pb287b: de tekening(en) staan nu klaar: het hele ontwerp opnieuw tekenen (anders zag je ze pas later)
   }
   /* pb152b: de AI-ontwerper. Je beschrijft wat je wilt; de server vraagt Google Gemini om een ontwerp in dezelfde vorm als een sjabloon
      (kleuren, opmaak en onderdelen), controleert het en rekent pas af als er een bruikbaar ontwerp is. Daarna kun je alles nog aanpassen. */
@@ -17177,8 +17181,9 @@ function crStudio(E0, paint) {
     const make = h('button', { class: 'glow', type: 'button', text: 'Ontwerp maken', disabled: true });
     const res = h('div', { class: 'cr-ai-res' });
     // pb287: hoe slim de AI is (1 Snel, 2 Slim, 3 Slimst); slimmer = mooier en meer (ook lettertypes, effecten en deeltjes op de onderdelen), maar duurder
-    const LVL_TXT = { 1: 'Snel: kleuren, patroon en een tekening. Het snelst en goedkoopst.', 2: 'Slim: denkt beter na en maakt ook de onderdelen op (naam, knoppen, lettertypes, effecten, deeltjes).',
-      3: 'Slimst: het beste model, met het meeste detail. Duurt langer en kost het meest.' };
+    const LVL_TXT = { 1: 'Snel: kleuren, patroon en een tekening met 14 vormen, 20 stickers en tekst (tot 8 onderdelen). Het snelst en goedkoopst.',
+      2: 'Slim: slimmer model. Alles van Snel, plus: de onderdelen opmaken (naam, knoppen, lettertypes, effecten, deeltjes, tekst-animaties), 10 extra vormen, elke emoji, tot 12 onderdelen.',
+      3: 'Slimst: het slimste model. Alles van Slim, plus: een geschilderde achtergrond (sterrenhemel, golven, vlammen…) als basis en tot 16 onderdelen. Duurt langer.' };
     let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
     const slider = h('input', { type: 'range', min: 1, max: 3, step: 1, class: 'cr-ai-slider', 'aria-label': 'Hoe slim de AI is' }); slider.value = String(lvl);
     const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlHint = h('small', { class: 'hint' });
@@ -17196,7 +17201,7 @@ function crStudio(E0, paint) {
       if (multi && lvl > 1) {
         const c = lvlCost();
         cost.textContent = !info.on ? 'De AI-ontwerper staat nu uit.' : info.left === 0 ? 'Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.'
-          : 'Een ontwerp op deze stand kost ' + spaSparks(c) + '. Je hebt er ' + nlNum(info.balance) + '.' + (info.balance < c ? ' Dat is te weinig.' : '')
+          : (c ? 'Een ontwerp op deze stand kost ' + spaSparks(c) + '. Je hebt er ' + nlNum(info.balance) + '.' + (info.balance < c ? ' Dat is te weinig.' : '') : 'Deze stand is nu gratis voor jou.')
             + (info.left > 0 ? ' Vandaag kun je nog ' + info.left + ' keer.' : '') + ' Je betaalt alleen als er een ontwerp uit komt.';
         return;
       }
@@ -17230,6 +17235,7 @@ function crStudio(E0, paint) {
         if (!pop.isConnected || pop.hidden) return;
         res.replaceChildren(h('div', { class: 'panel cr-ai-out' }, preview(tpl),
           h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }), h('small', { class: 'hint', text: r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.' }),
+            r.backup ? h('small', { class: 'hint', text: 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' }) : null,
             h('small', { class: 'hint', text: 'Bij Gebruiken begin je met dit ontwerp; alles kun je daarna nog aanpassen.' }),
             h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
               h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
