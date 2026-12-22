@@ -13676,7 +13676,7 @@ const ART_SLOT = {
   // pb153: 2x zo veel pixels als eerst, zodat je fijn kunt tekenen (oude tekeningen en concepten houden hun eigen maat)
   // pb280f: de vorm van het echte onderdeel (profielkaart, banner, wolkje, kaartje, chat in de lijst), zodat je tekening er helemaal op past.
   // host = het onderdeel in de scène ('' = het item zelf); een nieuwe tekening meet het echt na (crMeasure). Oude tekeningen houden hun eigen maat (--ar uit het plaatje).
-  pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '' }, ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
+  pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '', top: true },   // top: pb280m vast aan de bovenkant, zo breed als de kaart ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
   bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 120, t: 'Achtergrond van je chatwolkjes', host: '' },
   ms: { w: 1200, h: 212, t: 'Achtergrond van je muziekkaartje', host: '' }, sa: { w: 1200, h: 250, t: 'Achtergrond van je chat in de chatlijst', host: '' },
   sb: { w: 128, h: 128, t: 'Icoon van je Sparks-badge', fill: true, over: true }
@@ -13693,7 +13693,7 @@ function artClean(v) {
 // de laag met de tekening; slot = een sleutel uit ART_SLOT
 function artLayer(a, slot) {
   const S2 = ART_SLOT[slot] || { w: 1, h: 1 };
-  const el = h('i', { class: 'fx-art fx-a-' + a.a + (a.f > 1 ? ' fx-fr-on' : '') + (S2.fill ? ' fill' : '') + (S2.over ? ' over' : '') + (S2.px ? ' px' : ''), 'aria-hidden': 'true', 'data-slot': slot },
+  const el = h('i', { class: 'fx-art fx-a-' + a.a + (a.f > 1 ? ' fx-fr-on' : '') + (S2.fill ? ' fill' : '') + (S2.top ? ' top' : '') + (S2.over ? ' over' : '') + (S2.px ? ' px' : ''), 'aria-hidden': 'true', 'data-slot': slot },
     h('i', { class: 'fx-fr' }, h('i', { class: 'fx-strip' })));
   const st = el.style;
   st.setProperty('--art', `url("${a.u}")`); st.setProperty('--n', a.f); st.setProperty('--fd', (a.f / a.fps).toFixed(3) + 's');
@@ -16788,15 +16788,16 @@ function crStudio(E0, paint) {
       const b = S2.box || { x: 0, y: 0, w: api.P.w, h: api.P.h };
       if (id) for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
       sc.fit(1);
-      // een tekening bedekt zijn vlak (zoals background-size: cover, en iets groter: --sc van .fx-art), dus het vlak ligt passend in het midden van het tekenvlak
-      const art = t.querySelector(':scope > .fx-art'), k = S2.box ? 1 : parseFloat(art && getComputedStyle(art).getPropertyValue('--sc')) || 1.12;
-      const r = t.getBoundingClientRect(), f = Math.min(b.w / (r.width || 1), b.h / (r.height || 1)) / k;
+      // een tekening bedekt zijn vlak (zoals background-size: cover), dus het vlak ligt passend in het midden van het tekenvlak
+      const k = 1;   // pb280m: de tekening is overal precies zo groot als het vlak (geen --sc meer)
+      const r = t.getBoundingClientRect(), top = ART_SLOT[slot]?.top && !S2.box;   // pb280m: profielkaart: de tekening ligt vast aan de bovenkant, zo breed als de kaart
+      const f = (top ? b.w / (r.width || 1) : Math.min(b.w / (r.width || 1), b.h / (r.height || 1))) / k;
       lay.style.visibility = '';
-      const hw = r.width * f, hh = r.height * f, tx = b.x + b.w / 2 - (r.left + r.width / 2) * f, ty = b.y + b.h / 2 - (r.top + r.height / 2) * f;
+      const hw = r.width * f, hh = r.height * f, tx = b.x + b.w / 2 - (r.left + r.width / 2) * f, ty = top ? b.y - r.top * f : b.y + b.h / 2 - (r.top + r.height / 2) * f;
       // de laag zo groot als scène en tekenvlak samen: een masker knipt alles buiten de laag weg (anders zag je de rest van het profiel niet)
       const [sw, sh] = sc.size(), L = Math.min(0, tx), T = Math.min(0, ty), Rr = Math.max(api.P.w, tx + sw * f), B = Math.max(api.P.h, ty + sh * f);
       Object.assign(lay.style, { inset: 'auto', left: L + 'px', top: T + 'px', width: (Rr - L) + 'px', height: (B - T) + 'px' });
-      lay.style.setProperty('--hx', (b.x + (b.w - hw) / 2 - L) + 'px'); lay.style.setProperty('--hy', (b.y + (b.h - hh) / 2 - T) + 'px');
+      lay.style.setProperty('--hx', (b.x + (b.w - hw) / 2 - L) + 'px'); lay.style.setProperty('--hy', (top ? b.y : b.y + (b.h - hh) / 2) - T + 'px');
       lay.style.setProperty('--hw', hw + 'px'); lay.style.setProperty('--hh', hh + 'px');
       sc.el.style.transform = `translate(${tx - L}px, ${ty - T}px) scale(${f})`;
     }

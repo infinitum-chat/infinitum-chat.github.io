@@ -4234,7 +4234,7 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
    Een tekening ligt als laag (.fx-art) in het element: achter de inhoud (z-index -1 binnen .fx-host) of erover (.over: rand, badge-icoon).
    .fx-fr bedekt de plek (zoals background-size: cover) of vult hem (.fill); .fx-strip is de strook met alle frames naast elkaar en schuift per frame door. */
 .fx-host { position: relative; isolation: isolate; }
-.fx-art { position: absolute; inset: 0; z-index: -1; display: block; pointer-events: none; overflow: hidden; border-radius: inherit; container-type: size; --sc: 1.12; }
+.fx-art { position: absolute; inset: 0; z-index: -1; display: block; pointer-events: none; overflow: hidden; border-radius: inherit; container-type: size; --sc: 1; }   /* pb280m: precies zo groot als getekend (was 1.12: dan klopte de plek niet met het tekenvlak) */
 .fx-art.over { z-index: 2; overflow: visible; --sc: 1; }
 .fx-art.fill { --sc: 1; }
 .fx-art.bd-wide { inset: -25%; }   /* pb280f: een rand met ruimte om de avatar (tekenvlak 768, avatar 512 in het midden) */
@@ -4243,6 +4243,7 @@ button.badge.sb-badge:focus-visible { outline: 2px solid var(--c); outline-offse
 .fx-fr { position: absolute; left: 50%; top: 50%; display: block; overflow: hidden; translate: -50% -50%; transform: scale(var(--sc));
   width: max(100cqw, calc(100cqh * var(--ar))); height: max(100cqh, calc(100cqw / var(--ar))); }
 .fx-art.fill .fx-fr { width: 100%; height: 100%; }
+.fx-art.top .fx-fr { top: 0; translate: -50% 0; width: 100cqw; height: calc(100cqw / var(--ar)); }   /* pb280m: profielkaart: vast aan de bovenkant, zo breed als de kaart (overal dezelfde plek) */
 .fx-strip { position: absolute; left: 0; top: 0; display: block; height: 100%; width: calc(var(--n) * 100%); background: var(--art) 0 0 / 100% 100% no-repeat; }
 .fx-art.px .fx-strip { image-rendering: pixelated; }
 .fx-fr-on .fx-strip { animation: fxStrip var(--fd) steps(var(--n)) infinite; }
