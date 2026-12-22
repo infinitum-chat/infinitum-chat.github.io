@@ -14192,7 +14192,8 @@ function schClean(d) {
   const panel = fxHex(d.paneel, fxMix(mid, wantLight ? '#ffffff' : '#000000', wantLight ? .75 : .45));
   const light = fxLum(panel) > .4;   // de werkelijke modus volgt het paneel (daar staat bijna alle tekst op)
   // panelen zijn doorschijnend: tekst moet leesbaar zijn op het paneel zelf én op het paneel boven beide kanten van de achtergrond
-  const surf = [panel, fxMix(bg1, panel, .72), fxMix(bg2, panel, .72)];
+  const glas = d.glas === undefined ? 0 : Math.round(fxNum(d.glas, 10, 60, 26)), al = glas ? 1 - glas / 100 : .72;   // pb302: doorzichtiger, zodat je de tekening erachter ziet
+  const surf = [panel, fxMix(bg1, panel, al), fxMix(bg2, panel, al)];
   const text = fxReadable(fxHex(d.tekst, ''), surf);
   const muted = fxEnsure(fxMix(text, panel, .42), surf, 4.5, text);
   const far = light ? '#000000' : '#ffffff';
@@ -14202,12 +14203,12 @@ function schClean(d) {
   const onP = fxReadable('', [g1, p, g3, k]);
   const deep = light ? fxMix(panel, '#ffffff', .55) : fxMix(fxMix(bg1, panel, .3), '#000000', .55);
   const tx = fxRgbStr(text), perf = document.documentElement.dataset.perf === '1';
-  return { light, base: bg1, bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, vars: {
+  return { light, glas: glas && !perf, base: bg1, bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, vars: {
     '--text': text, '--muted': muted, '--p': p, '--k': k, '--p-rgb': fxRgbStr(p), '--k-rgb': fxRgbStr(k),
     '--g1': g1, '--g2': p, '--g3': g3, '--on-p': onP,
     '--panel': `rgb(${fxRgbStr(panel)} / ${perf ? .95 : light ? .76 : .74})`, '--sf-rgb': fxRgbStr(panel), '--bg-rgb': fxRgbStr(deep),
     '--line': `rgb(${tx} / ${light ? .15 : .1})`, '--soft': `rgb(${tx} / .06)`, '--soft-h': `rgb(${tx} / .12)`,
-    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1, ...schTy(d) }, art: artClean(d.art), el: elClean('site_theme', d.el) };
+    '--field': `rgb(${fxRgbStr(deep)} / ${light ? .92 : .8})`, '--ring': panel, '--sch-bg': `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, '--sch-base': bg1, ...(glas ? { '--sch-glas': `rgb(${fxRgbStr(panel)} / ${al})` } : {}), ...schTy(d) }, art: artClean(d.art), el: elClean('site_theme', d.el) };
 }
 // pb152: lettertype en hoeken van de hele app (alleen als ze gekozen zijn)
 function schTy(d) {
@@ -14216,7 +14217,7 @@ function schTy(d) {
   if (d.hoeken !== undefined) { const r = Math.round(fxNum(d.hoeken, 0, 24, 16)); o['--r'] = r + 'px'; o['--rb'] = Math.round(r * .75) + 'px'; }
   return o;
 }
-const SCH_VARS = ['--text', '--muted', '--p', '--k', '--p-rgb', '--k-rgb', '--g1', '--g2', '--g3', '--on-p', '--panel', '--sf-rgb', '--bg-rgb', '--line', '--soft', '--soft-h', '--field', '--ring', '--sch-bg', '--sch-base', '--font', '--r', '--rb'];
+const SCH_VARS = ['--text', '--muted', '--p', '--k', '--p-rgb', '--k-rgb', '--g1', '--g2', '--g3', '--on-p', '--panel', '--sf-rgb', '--bg-rgb', '--line', '--soft', '--soft-h', '--field', '--ring', '--sch-bg', '--sch-base', '--sch-glas', '--font', '--r', '--rb'];
 // zet het schema van de ingelogde gebruiker op de pagina (of haalt het weg); aangeroepen vanuit applyAppearance, dus na het gewone thema
 function applyScheme() {
   const r = document.documentElement;
@@ -14225,6 +14226,7 @@ function applyScheme() {
   for (const k of SCH_VARS) r.style.removeProperty(k);
   schArt(t?.art || null);
   tyEl(r, 'site_theme', t?.el || null);   // pb153
+  if (t?.glas) r.dataset.glas = '1'; else delete r.dataset.glas;
   if (!t) { delete r.dataset.scheme; return null; }
   for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
   r.dataset.scheme = '1';
@@ -14645,7 +14647,7 @@ const ED_SCHEMA = {
   profile_theme: [['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'],
     ['tekst', 'color', 'Tekst'], ['accent', 'color', 'Accent'], ['patroon', 'enum', 'Patroon', PT_PATTERNS], ['patroonkleur', 'color2', 'Patroonkleur (noorderlicht, sneeuw, twinkel)'], ['banner', 'color', 'Banner'], ['banner2', 'color2', 'Tweede bannerkleur']],
   site_theme: [['modus', 'enum', 'Modus', ['donker', 'licht']], ['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'],
-    ['paneel', 'color2', 'Panelen (zijbalk, menu’s)'], ['tekst', 'color', 'Tekst'], ['accent', 'color', 'Accent (knoppen, je berichten)'], ['accent2', 'color2', 'Tweede accent']],
+    ['paneel', 'color2', 'Panelen (zijbalk, menu’s)'], ['glas', 'range', 'Doorzichtigheid van de panelen', 10, 60, 1, '%'], ['tekst', 'color', 'Tekst'], ['accent', 'color', 'Accent (knoppen, je berichten)'], ['accent2', 'color2', 'Tweede accent']],
   profile_border: [['kleuren', 'ring', 'Kleuren rondom'], ['dikte', 'range', 'Dikte', 1, 6, 0.5, ''], ['gloed', 'range', 'Gloed', 0, 12, 1, ''], ['animatie', 'enum', 'Animatie', BD_ANIM],
     ['snelheid', 'range', 'Snelheid (seconden per rondje)', 2, 20, 0.5, ' s']],
   chat_bubble: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°']],
@@ -14932,6 +14934,7 @@ function crScene(cat, opt = {}) {
     for (const c of [...r.classList]) if (c.startsWith('tyel-')) r.classList.remove(c);
     const t = schClean(data);
     doc.getElementById('schArt')?.remove();
+    if (t?.glas) r.dataset.glas = '1'; else delete r.dataset.glas;
     if (!t) { delete r.dataset.scheme; return; }
     for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
     r.dataset.scheme = '1'; r.dataset.theme = t.light ? 'light' : 'dark';
@@ -15374,12 +15377,28 @@ async function aiPrep(cat, tpl) {
     if (it[1]._c?.edge && ['zweven', 'draaien', 'schudden', 'stuiteren', 'puls'].includes(it[1].anim)) delete it[1].anim;   // zit vast aan de rand: dan zou je bij het bewegen een gat zien
   }
   if (cat === 'profile_theme' && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c)) aiMatch(tpl, k, W, H);
+  if (cat === 'site_theme' && tpl.d?.glas && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c)) aiMatchSite(tpl, k, W, H);
   return tpl;
 }
 /* pb292: de kleuren van de kaart laten kloppen met wat er echt geschilderd is, op het plaatje zelf gemeten:
    - de achtergrond onder en voorbij de scène krijgt de kleur van de onderkant (een lang profiel loopt dan ongemerkt door);
    - de tekst wordt licht of donker, wat het best leest achter je naam en bio; is het daar te druk of te flets, dan komt er een zachte waas achter;
    - knoppen en banner die de AI niet zelf kleurde, krijgen rustige tinten uit de scène (en niet onze standaard roze). */
+// pb302: kleurenschema: het verloop achter de tekening past bij wat er geschilderd is, en de panelen zijn zo doorzichtig als kan zonder dat tekst slecht leest
+function aiMatchSite(tpl, k, W, H) {
+  const c = document.createElement('canvas'); c.width = 96; c.height = Math.round(96 * H / W); const x = c.getContext('2d', { willReadFrequently: true }), d = tpl.d, s = 96 / W;
+  x.fillStyle = fxHex(d.achtergrond, '#11142e'); x.fillRect(0, 0, c.width, c.height);
+  for (const [, p] of tpl.o[k]) if (p._c) { x.globalAlpha = p.op || 1; x.drawImage(p._c.c, p._c.x * s, p._c.y * s, p._c.c.width * s, p._c.c.height * s); }
+  const q = x.getImageData(0, 0, c.width, c.height).data, hx = (v) => '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join(''), px = [];
+  for (let i = 0; i < q.length; i += 4) px.push([q[i], q[i + 1], q[i + 2]]);
+  const avg = (l) => hx([0, 1, 2].map(i => l.reduce((n, v) => n + v[i], 0) / l.length)), n = px.length;
+  d.achtergrond = avg(px.slice(0, Math.floor(n * .3))); d.achtergrond2 = avg(px.slice(Math.floor(n * .65))); d.hoek = 180;
+  const l = px.map(hx).sort((a, b) => fxLum(a) - fxLum(b)), ends = [l[Math.floor(n * .03)], l[Math.floor(n * .97)]];
+  for (; d.glas > 14; d.glas -= 4) {
+    const t = schClean(d), P = '#' + t.vars['--sf-rgb'].trim().split(/[ ,]+/).map(v => (+v).toString(16).padStart(2, '0')).join('');
+    if (ends.every(e => { const b = fxMix(e, P, 1 - d.glas / 100); return fxContrast(t.vars['--text'], b) >= 5.5 && fxContrast(t.vars['--muted'], b) >= 3.6; })) break;
+  }
+}
 function aiMatch(tpl, k, W, H) {
   const c = document.createElement('canvas'); c.width = 72; c.height = Math.round(72 * H / W); const x = c.getContext('2d', { willReadFrequently: true }), d = tpl.d;
   x.fillStyle = fxHex(d.achtergrond, '#11142e'); x.fillRect(0, 0, c.width, c.height);
@@ -17554,7 +17573,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
