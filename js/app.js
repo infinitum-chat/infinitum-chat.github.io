@@ -12,7 +12,7 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=2.3.2';
+import { createStreakr } from './streakr.js?v=2.3.3';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.38';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
@@ -121,6 +121,13 @@ UI_SCALE.apply();
   const vv = window.visualViewport;
   // De app vult normaal gewoon het hele scherm (CSS). Alleen als het toetsenbord open is, krimpt hij mee met het zichtbare vak.
   let base = 0;
+  // GUI-schaal niet 100%: --vh1 komt uit innerHeight, en die krimpt op de iPhone mee met het toetsenbord (en blijft soms zo staan). Schermvullende vensters
+  // (camera, bewerken) werden dan te kort en je zag de chat eronder. De pagina zelf krimpt niet, dus die hoogte telt.
+  const measure = () => {
+    zmeasure(); if (ZM.z === 1) return;
+    const r = document.documentElement, old = r.style.zoom; r.style.zoom = ''; const full = r.clientHeight; r.style.zoom = old;
+    r.style.setProperty('--vh1', Math.max(innerHeight, full) / ZM.z / 100 + 'px');
+  };
   const editing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const fit = () => {
     const r = document.documentElement, hgt = vv ? vv.height : innerHeight;
@@ -135,12 +142,12 @@ UI_SCALE.apply();
     r.style.setProperty('--ios-h', screen.height / z + 'px');
   };
   vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
-  addEventListener('resize', () => { zmeasure(); fit(); });
-  addEventListener('pageshow', () => { zmeasure(); fit(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { zmeasure(); fit(); } });
-  addEventListener('orientationchange', () => { base = 0; setTimeout(() => { zmeasure(); fit(); }, 250); });
+  addEventListener('resize', () => { measure(); fit(); });
+  addEventListener('pageshow', () => { measure(); fit(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { measure(); fit(); } });
+  addEventListener('orientationchange', () => { base = 0; setTimeout(() => { measure(); fit(); }, 250); });
   document.addEventListener('focusin', () => setTimeout(fit, 60));
-  document.addEventListener('focusout', () => { setTimeout(fit, 60); setTimeout(() => { if (!editing()) window.scrollTo(0, 0); fit(); }, 350); });
+  document.addEventListener('focusout', () => { setTimeout(fit, 60); setTimeout(() => { if (!editing()) { window.scrollTo(0, 0); measure(); } fit(); }, 350); });
   fit();
   // niet in- of uitzoomen (iPhone: knijpen en dubbeltikken)
   for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
