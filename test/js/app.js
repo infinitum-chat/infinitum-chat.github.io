@@ -17189,8 +17189,46 @@ function crStudio(E0, paint) {
     const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlHint = h('small', { class: 'hint' });
     const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: 'Hoe slim' }), lvlName),
       slider, h('div', { class: 'cr-ai-lvl-ends' }, h('small', { text: 'Snel' }), h('small', { text: 'Slim' }), h('small', { text: 'Slimst' })), lvlHint);
+    // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
+    const logBox = h('div', { class: 'panel cr-ai-log', 'aria-live': 'polite' });
+    let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
+    const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
+    const secs = (ms) => Math.max(0, Math.round(ms / 1000)) + ' s';
+    const why = (c) => c === 503 || c === 500 ? 'had het te druk (' + c + ')' : c === 404 ? 'bestaat niet (meer) voor jouw sleutel (404)' : c === 429 ? 'limiet bereikt (429)' : c === 0 ? 'was te traag of niet bereikbaar' : 'gaf een fout (' + c + ')';
+    function drawLog() {
+      logBtn.textContent = logOpen ? 'Verberg wat er gebeurt' : 'Wat gebeurt er?';
+      logBox.hidden = !logOpen;
+      if (!logOpen) return;
+      const rows = [h('b', { text: 'Wat de AI doet' }), h('small', { class: 'hint', text: 'De AI maakt geen plaatje maar een recept: kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, en alles blijft aan te passen.' + (cat === 'profile_theme' ? ' Een rand om de kaart en de banner laat de AI aan jou over.' : '') }),
+        h('small', { class: 'hint', text: 'Deze stand: ' + (LVL_TXT[lvl] || '') })];
+      const st = prog?.steps || [];
+      if (!st.length) rows.push(h('small', { class: 'hint', text: busy ? 'Even wachten op de server…' : 'Nog niets gevraagd. Klik op Ontwerp maken; hier zie je dan stap voor stap wat er gebeurt.' }));
+      const now = Date.now(), t0 = prog?.start || now, ul = h('ol', { class: 'cr-ai-steps' });
+      st.forEach((x, i) => {
+        const last = i === st.length - 1;
+        const txt = x.t === 'start' ? 'Gestart. Modellen in volgorde: ' + (x.models || []).join(' → ') + '.'
+          : x.t === 'try' ? x.m + (x.of > 1 ? ' (' + x.n + ' van ' + x.of + ')' : '') + (last && busy ? ' denkt na… ' + secs(now - x.at) : ' gevraagd.')
+          : x.t === 'fail' ? x.m + ' ' + why(x.code) + ' na ' + x.s + ' s.' + (st[i + 1]?.t === 'try' ? ' Volgende model proberen.' : '')
+          : x.t === 'ok' ? x.m + ' heeft een ontwerp gemaakt in ' + x.s + ' s.'
+          : x.t === 'check' ? 'Ontwerp controleren: wat niet mag of niet klopt, gaat eraf.'
+          : x.t === 'done' ? 'Klaar' + (x.paid ? ': ' + spaSparks(x.paid) + ' betaald.' : ' (gratis).')
+          : x.t === 'time' ? 'De wachttijd is op: we stoppen met proberen.'
+          : x.t === 'error' ? 'Gestopt: ' + (x.msg || 'er ging iets mis.') : '';
+        if (txt) ul.append(h('li', { class: x.t === 'fail' || x.t === 'error' ? 'bad' : x.t === 'ok' || x.t === 'done' ? 'good' : '' }, h('small', { class: 'cr-ai-t', text: '+' + secs(x.at - t0) }), h('span', { text: ' ' + txt })));
+      });
+      if (st.length) rows.push(ul);
+      if (busy && prog) rows.push(h('small', { class: 'hint', text: 'Totaal ' + secs(now - t0) + ' bezig.' }));
+      logBox.replaceChildren(...rows);
+    }
+    const stopPoll = () => { clearTimeout(pollT); clearInterval(tickT); pollT = tickT = 0; };
+    const poll = async (id) => {
+      try { const r = await pbCall('/api/shop-ai', { action: 'progress', job: id }); if (id === job && r?.progress) prog = r.progress; } catch {}
+      if (id !== job) return;
+      drawLog();
+      if (busy) pollT = setTimeout(() => poll(id), 1200);
+    };
     const lvlCost = () => (info?.levels || []).find(l => l.n === lvl)?.cost ?? info?.cost;
-    slider.addEventListener('input', () => { lvl = Number(slider.value) || 1; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); });
+    slider.addEventListener('input', () => { lvl = Number(slider.value) || 1; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); drawLog?.(); });
     const can = () => info && info.on && info.left !== 0 && info.balance >= info.cost;
     const showInfo = () => {
       make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 3;
@@ -17226,9 +17264,11 @@ function crStudio(E0, paint) {
       const q = ta.value.trim();
       if (busy || !can() || Array.from(q).length < 3) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
-      res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan tot een minuut duren.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
+      res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
+      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; drawLog();
+      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) drawLog(); }, 1000);
       try {
-        const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl } : { action: 'make', category: cat, prompt: q });
+        const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl, job } : { action: 'make', category: cat, prompt: q, job });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
         if (r.info) info = r.info;
         const tpl = { t: r.design.name || 'AI-ontwerp', d: r.design.d || {}, o: r.design.o || {} };
@@ -17243,6 +17283,7 @@ function crStudio(E0, paint) {
         res.replaceChildren(h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: e?.message || 'Dat lukte niet.' }));
       }
       busy = false; make.textContent = 'Ontwerp maken'; showInfo();
+      stopPoll(); const jid = job; poll(jid);   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
     };
     make.onclick = run;
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': 'AI-ontwerper' },
@@ -17251,7 +17292,8 @@ function crStudio(E0, paint) {
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
       ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), lvlBox, cost,
-      h('div', { class: 'dlg-actions' }, make), res));
+      h('div', { class: 'dlg-actions' }, logBtn, make), logBox, res));
+    drawLog();
     ta.focus();
     pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; showInfo(); }).catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });
   }
