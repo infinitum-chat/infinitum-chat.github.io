@@ -13854,8 +13854,9 @@ function elTargets(root, cat, real) {
   return out;
 }
 // de schone el van de effect-data (alleen bekende onderdelen en eigenschappen met geldige waarden), of null
-// pb280i: effecten op de avatar horen bij een profielrand, niet bij een profielthema
-const EL_NOFX = { profile_theme: ['avatar'] }, EL_FXK = ['fx', 'fc', 'fs'];
+// pb280i: effecten op de avatar horen bij een profielrand, op je muziekstatus bij een muziekstatus-skin; niet bij een profielthema
+const EL_NOFX = { profile_theme: ['avatar', 'muziek'] }, EL_FXK = ['fx', 'fc', 'fs'];
+const EL_NOFX_WHY = { avatar: 'Voor een effect op je avatar maak je een profielrand.', muziek: 'Voor een effect op je muziekstatus maak je een muziekstatus-skin.' };
 const elNoFx = (cat, id) => !!EL_NOFX[cat]?.includes(id);
 function elClean(cat, raw) {
   const defs = EL_DEF[cat];
@@ -15565,7 +15566,7 @@ function crEl(E, on, o = {}) {
     // pb280g: met een effect (gloed, schaduw, omlijning) staat de kleur van dat effect er meteen onder
     if (first.fx && all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc', 'fs');   // pb280h: + hoe heftig
     const more = all.filter(k => !main.includes(k) && EL_P[k][0] !== 'bool');
-    const noFxRow = noFx ? row('Effect', h('small', { class: 'hint cr-nofx', text: 'Dit kan hier niet. Voor een effect op je avatar maak je een profielrand.' })) : null;
+    const noFxRow = noFx ? row('Effect', h('small', { class: 'hint cr-nofx', text: 'Dit kan hier niet. ' + [...new Set(ids.filter(id => elNoFx(E.cat, id)).map(id => EL_NOFX_WHY[id]))].join(' ') })) : null;
     kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop), noFxRow));
     if (more.length) {
       const det = h('details', { class: 'cr-more' }, h('summary', { text: 'Meer instellingen' }), h('div', { class: 'cr-el-props' }, ...more.map(prop)));
