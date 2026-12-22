@@ -12189,7 +12189,7 @@ function fxTry(cat, data, name, back) {
   if (['profile_theme', 'profile_border', 'sparks_badge', 'music_skin'].includes(cat)) {
     TRY.dlg = true;
     // (het profiel is een venster bovenop alles: daar komt de balk ook in, zodat Terug te bereiken is)
-    openProfile(me).then(() => { if (tryActive(cat) && dlg.open) { dlg.querySelector('.dlg-in')?.prepend(bar(true)); dlg.querySelector('.fx-try-end')?.focus(); } });
+    openProfile(me).then(() => { if (tryActive(cat) && dlg.open) { dlg.querySelector('.dlg-in')?.append(bar(true));   /* pb280n: onderaan, zodat het profiel op dezelfde plek staat als straks (de tekening ook) */ dlg.querySelector('.fx-try-end')?.focus(); } });
   }
   else if (cat === 'chat_bubble' || cat === 'site_theme') {   // pb156: ook het kleurenschema in een chat, zodat je alle onderdelen ziet (berichten, typvak, kopbalk)
     const f = (S.activeDm && dmInfo(S.activeDm) && S.activeDm) || accepted()[0]?.id;
