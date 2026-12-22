@@ -784,7 +784,7 @@ function startListeners() {
     const lfmChanged = JSON.stringify(next.lastfm) !== JSON.stringify(CFG.lastfm);
     Object.assign(CFG, next);
     if (lfmChanged) LFM.refresh();   // op een ander apparaat gekoppeld/ontkoppeld
-    cacheLook(); applyAppearance(); applyPerf(); applyProfileClick(); syncReadWatch(); syncPcWatch(); renderSidebar();
+    cacheLook(); swapAppearance(); applyPerf(); applyProfileClick(); syncReadWatch(); syncPcWatch(); renderSidebar();
     devKindChanged();   // v2.3.0: apparaat/OS laten zien, gewijzigd op een ander apparaat
     if (S.tab === 'settings') renderSettings();
   }, e => console.error(e));
@@ -6451,7 +6451,29 @@ function applyAppearance() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', sch ? sch.vars['--sch-base'] : theme === 'light' ? '#eef0ff' : '#050816');
   refreshAvatars();   // Sparks stap 13+: de leesbare tekstkleur op wolkjes en namen hangt af van het thema of schema
 }
-lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') applyAppearance(); });
+/* Wisselen met een animatie: licht/donker groeit als een cirkel vanaf de plek waar je klikte, een andere achtergrond schuift er zacht overheen.
+   Niet in de prestatiemodus, bij "minder beweging", als een kleurenschema uit de shop alles bepaalt, of in een browser zonder View Transitions: dan wisselt het meteen. */
+let lookRun = 0;
+async function swapAppearance() {
+  const r = document.documentElement, ev = window.event, run = ++lookRun;
+  const theme = CFG.theme === 'system' ? (lightMq.matches ? 'light' : 'dark') : CFG.theme;
+  const bg = bgAllowed(CFG.bg) && (CFG.bg !== 'custom' || CFG.customBg) ? CFG.bg : 'cosmos';
+  const nt = theme !== r.dataset.theme, nb = bg !== r.dataset.bg || (bg === 'custom' && r.style.getPropertyValue('--bg-custom') !== `url("${CFG.customBg}")`);
+  if ((!nt && !nb) || !document.startViewTransition || document.hidden || perfOn() || r.dataset.scheme || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyAppearance(); return; }
+  // waar je klikte (met het toetsenbord: het midden van de knop), in procenten van het scherm
+  let x = ev?.clientX || 0, y = ev?.clientY || 0;
+  if (!x && !y) { const b = ev?.target?.closest?.('button')?.getBoundingClientRect(); x = b ? b.left + b.width / 2 : innerWidth / 2; y = b ? b.top + b.height / 2 : 0; }
+  r.style.setProperty('--look-x', (x / innerWidth * 100).toFixed(2) + '%'); r.style.setProperty('--look-y', (y / innerHeight * 100).toFixed(2) + '%');
+  if (nb) {   // eerst het plaatje klaarzetten, anders schuift er een leeg vlak in beeld
+    const f = bgInfo(bg)?.file, im = new Image(); im.src = bg === 'custom' ? CFG.customBg : 'assets/' + (bgStill() && ['melkweg', 'aarde', 'mars', 'maan'].includes(bg) ? f.replace('.svg', '-static.svg') : f);
+    await Promise.race([im.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 800))]);
+    if (run !== lookRun) return;   // intussen alweer iets anders gekozen
+  }
+  r.dataset.look = nt ? 'thema' : 'bg';
+  const done = () => { if (run === lookRun) delete r.dataset.look; };
+  try { const t = document.startViewTransition(() => applyAppearance()); t.ready.catch(() => {}); t.updateCallbackDone.catch(() => {}); t.finished.then(done, done); } catch { applyAppearance(); done(); }
+}
+lightMq.addEventListener?.('change', () => { if (CFG.theme === 'system') swapAppearance(); });
 
 /* --- prestatiemodus (v1.0.13) ---
    v2.2.136: de keuze (auto / aan / uit) geldt per apparaat (localStorage; index.html past hem meteen toe). Met "Op al mijn apparaten"
@@ -6798,7 +6820,7 @@ async function pickCustomBg(after) {
   const s = await openCropper(file, 1280, 720, { maxLen: 240000, title: 'Achtergrond bijsnijden' });
   if (!s) return;
   CFG.customBg = s; CFG.bg = 'custom';
-  saveSet(); applyAppearance(); after?.();
+  saveSet(); swapAppearance(); after?.();
   toast('Je eigen achtergrond staat aan.');
 }
 
@@ -6860,7 +6882,7 @@ function openBgPicker(after) {
       type: 'button', title: b.name, 'aria-label': b.name + (ok ? '' : ' (vergrendeld)'),
       onclick: () => {
         if (!bgAllowed(b.id)) { askUpgrade(b.tier, `De achtergrond "${b.name}"`); return; }
-        CFG.bg = b.id; saveSet(); applyAppearance(); paint(); after?.();
+        CFG.bg = b.id; saveSet(); swapAppearance(); paint(); after?.();
       }
     },
       h('span', { class: 'bg-thumb', style: `background-image:url(assets/${b.file})` }, ok ? null : h('span', { class: 'bg-lock', html: I.lock })),
@@ -6958,7 +6980,7 @@ function renderSettings() {
   };
   const themeBtns = THEMES.map(([k, t, ic]) => h('button', {
     class: 'opt', type: 'button',
-    onclick: () => { CFG.theme = k; saveSet(); applyAppearance(); mark(); }
+    onclick: () => { CFG.theme = k; saveSet(); swapAppearance(); mark(); }
   }, h('span', { class: 'opt-ic', html: ic }), t));
 
   // prestaties (v1.0.13): per apparaat, of met de schakelaar op al je apparaten (v2.2.136)
@@ -6998,7 +7020,7 @@ function renderSettings() {
   const bgGrid = h('div', { class: 'bg-grid' });
   const bgActs = h('div', { class: 'bg-acts' });
   const bgNote = h('p', { class: 'hint bg-note' });
-  const pick = (id) => { CFG.bg = id; saveSet(); applyAppearance(); mark(); };
+  const pick = (id) => { CFG.bg = id; saveSet(); swapAppearance(); mark(); };
   function paintBgs() {
     const list = BGS.filter(b => b.tier === 'free');
     if (CFG.customBg) list.push(CUSTOM_BG);
@@ -7018,7 +7040,7 @@ function renderSettings() {
         h('span', { class: 'tier-chip', text: 'Plus' })),
       ...(CFG.customBg ? [h('button', { class: 'ghost sm bg-act', type: 'button', onclick: () => {
         CFG.customBg = ''; if (CFG.bg === 'custom') CFG.bg = 'cosmos';
-        saveSet(); applyAppearance(); mark();
+        saveSet(); swapAppearance(); mark();
       } }, h('span', { class: 'ic', html: I.trash }), 'Eigen achtergrond verwijderen')] : []));
   }
   paintBgs();
