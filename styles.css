@@ -173,6 +173,7 @@ html.side-drag iframe { pointer-events: none; }
   background-size: 200% 100%;
   animation: slide 3s linear infinite;
 }
+.tab.active::after, .tab.active::before { transform-origin: 0 50%; pointer-events: none; }   /* pb309: schuift naar het nieuwe tabblad (tabSlide) */
 .tab.active::before { height: 10px; bottom: -6px; filter: blur(10px); opacity: .85; } /* bewegende schaduw */
 .badge {
   display: inline-grid; place-items: center;
@@ -1258,6 +1259,7 @@ dialog.bgs { width: min(640px, calc(94 * var(--vw1, 1vw))); }
 .chan-add svg { width: 15px; height: 15px; }
 .ch-title { display: flex; align-items: center; gap: 6px; }
 .ch-title .ch-ic { color: var(--muted); }
+.chat-head .grow h2.ch-title { display: flex; } .ch-title .ch-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* pb309: icoon en naam op één lijn */
 
 /* rangen en rolchips */
 .rank { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; letter-spacing: .03em; vertical-align: 1px; border: 1px solid var(--line); }

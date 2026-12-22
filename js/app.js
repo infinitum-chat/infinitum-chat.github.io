@@ -954,7 +954,22 @@ function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && 
   if (t === 'map' && S.tab === 'map' && document.querySelector('#main > .mappg') && $('#app').dataset.view === 'main') { renderTabs(); return; }
   S.tab = t; renderTabs(); applySideW(); renderSidebar(true); showMain(['settings', 'admin', 'inbox', 'sparks', 'map'].includes(t) ? 'list' : undefined); }
 
+// pb309: het gekleurde streepje schuift naar het nieuwe tabblad. Het streepje is een ::after van het actieve tabblad; we laten het beginnen op de
+// plek (en breedte) waar het nu te zien is, ook als het nog onderweg was. offsetLeft en niet getBoundingClientRect: klopt ook met zoom.
+function tabBar(t) {
+  const c = getComputedStyle(t, '::after'), m = new DOMMatrix(c.transform === 'none' ? '' : c.transform), l = parseFloat(c.left) || 0;
+  return { x: t.offsetLeft + l + m.e, w: (t.offsetWidth - l - (parseFloat(c.right) || 0)) * m.a };
+}
+function tabSlide(from) {
+  const t = document.querySelector('.tab.active');
+  if (!t || !t.offsetWidth || !(from.w > 0) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = tabBar(t); if (!(to.w > 0)) return;
+  for (const pseudoElement of ['::after', '::before']) t.animate(
+    [{ transform: `translateX(${from.x - to.x}px) scaleX(${from.w / to.w})` }, { transform: 'none' }],
+    { duration: 380, easing: 'cubic-bezier(.45, .05, .2, 1)', fill: 'backwards', pseudoElement });
+}
 function renderTabs() {
+  const was = document.querySelector('.tab.active'), from = was && was.dataset.tab !== S.tab ? tabBar(was) : null;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === S.tab));
   // Sparks: moderators zien de tab altijd; andere gebruikers alleen als een moderator dat aanzet (Admin -> Sparks, config/sparks)
   const spk = document.querySelector('.tab[data-tab="sparks"]');
@@ -967,6 +982,7 @@ function renderTabs() {
   $('#settingsBtn').classList.toggle('active', S.tab === 'settings');
   $('#adminBtn')?.classList.toggle('active', S.tab === 'admin');
   $('#inboxBtn')?.classList.toggle('active', S.tab === 'inbox');
+  if (from) tabSlide(from);
 }
 
 function renderUserCard() {
@@ -1358,7 +1374,7 @@ function buildHead(type, id) {
     const s = serverInfo(id), ch = chanById(s, S.activeChannel) || { name: 'algemeen', type: 'text' };
     head.append(...[
       srvAvatar(s, 42),
-      h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: srvSimple(s) ? I.comment : ch.type === 'announce' ? I.megaphone : I.hash }), chLabel(s, ch)),
+      h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: srvSimple(s) ? I.comment : ch.type === 'announce' ? I.megaphone : I.hash }), h('span', { class: 'ch-n', text: chLabel(s, ch) })),
         h('small', { id: 'srvMeta', text: s.name + ' · ' + srvMetaText(s) })),
       // pb210: uitnodigen, instellingen en verlaten zitten nu in het servermenu (zoals Discord); hier alleen de ledenlijst aan/uit
       // v3.1.2: en een driepuntjesmenu met de gestuurde bestanden van dit kanaal
@@ -1374,7 +1390,7 @@ function buildHead(type, id) {
 function openVoiceRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: VIC.speaker }), ch.name), h('small', { text: s.name + ' · spraakkanaal' })));   // pb210: uitnodigen en instellingen: rechtermuisknop of aanwijzen in de zijbalk
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: VIC.speaker }), h('span', { class: 'ch-n', text: ch.name })), h('small', { text: s.name + ' · spraakkanaal' })));   // pb210: uitnodigen en instellingen: rechtermuisknop of aanwijzen in de zijbalk
   const body = VOICE.room(s, ch, { canJoin: canSend(s, ch), canMod: canMod(s, ch), canActOn: (uid) => canActOn(s, uid) });
   $('#main').replaceChildren(head, body);
 }
@@ -1383,7 +1399,7 @@ let TK_PENDING = '';   // na een melding of de homepage: welk ticket ('new' = fo
 function openTicketRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; TICKETS.close(); renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.ticket }), ch.name), h('small', { text: s.name + ' · tickets' })));
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.ticket }), h('span', { class: 'ch-n', text: ch.name })), h('small', { text: s.name + ' · tickets' })));
   const p = TK_PENDING; TK_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Tickets werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, TICKETS.open(s, ch, { ticket: p && p !== 'new' ? p : null, compose: p === 'new' }));
@@ -1401,7 +1417,7 @@ let FO_PENDING = '';   // na een melding: welke post we openen zodra het kanaal 
 function openForumRoom(s, ch) {
   const back = h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': 'Terug', onclick: () => { S.activeChannel = null; FORUM.close(); renderSidebar(); showMain(); } });
   const head = h('div', { class: 'chat-head', id: 'chatHead' }, back, srvAvatar(s, 42),
-    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.bulb }), ch.name), h('small', { text: s.name + ' · posts' })));
+    h('div', { class: 'grow' }, h('h2', { class: 'ch-title' }, h('span', { class: 'ch-ic', html: I.bulb }), h('span', { class: 'ch-n', text: ch.name })), h('small', { text: s.name + ' · posts' })));
   const p = FO_PENDING; FO_PENDING = '';
   if (BACKEND !== 'pocketbase') { $('#main').replaceChildren(head, h('div', { class: 'empty' }, h('h2', { text: 'Ideeënkanalen werken alleen met de nieuwe database' }))); return; }
   $('#main').replaceChildren(head, FORUM.open(s, ch, { post: p || null }));
