@@ -372,6 +372,13 @@ const D = {
     const wx = X + r * .42, wg = x.createLinearGradient(0, top, 0, top + r * 1.3); wg.addColorStop(0, 'rgba(255,255,255,.95)'); wg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = wg; x.beginPath(); x.moveTo(wx - r * .05, e(.71)); x.lineTo(wx + r * .05, e(.71)); x.lineTo(wx + r * .1, top + r * 1.3); x.lineTo(wx - r * .08, top + r * 1.3); x.fill();
     const tree = (a, h) => { const b = e((a - X + r) / (2 * r)); x.fillStyle = css(mix(c2, BLACK, .55)); x.fillRect(a - h * .035, b - h * .5, h * .07, h * .55); for (let i = 0; i < 16; i++) { const g0 = R() * TAU, d = Math.sqrt(R()) * h * .3, p = a + Math.cos(g0) * d, q = b - h * .68 + Math.sin(g0) * d * .75; x.fillStyle = css(mix(c1, q < b - h * .7 && p < a ? WHITE : BLACK, .06 + R() * .2)); x.beginPath(); x.arc(p, q, h * .17, 0, TAU); x.fill(); } }; for (const [k, h] of [[-.6, .4], [.12, .36], [.68, .3], [-.2, .72]]) tree(X + r * k, r * h);
   },
+  // pb309: ruige of rustige zee in lagen (js/aizee.js); deel 1 = het water vóór de boot, diep = je kijkt door het oppervlak onder water
+  zeegang(p) { ZEE?.gang(p.x, p.W, p.H, { ...p, deel: p.q.deel, diep: p.q.diep, ruig: { kalm: 0, deining: 1 }[p.kind] ?? 2, rust: p.q.rust }, p.N, p.R); },
+  zeevis(p) { ZEE?.vis(p.x, p.W, p.H, { ...p, wat: p.q.wat ? hex(p.q.wat) : [20, 50, 70], y0: p.q.y0 }, p.N, p.R, p.vrij); },
+  // een tweede onderwerp, kleiner: staan = met de voeten op y, anders los om X, y heen
+  bij(p) { if (p.q.rots) ZEE?.rots(p.x, p, p.N, p.R); const g = p.kind.split(':'); if (['dier', 'kasteel', 'boom', 'paddenstoelen'].includes(g[0])) { LOS = true; try { D[g[0]]({ ...p, kind: g[1] || '' }); } finally { LOS = false; } return; }   // zonder eigen heuvel
+    if (isZeedier(p.kind)) return ZEE?.dier(p.x, { ...p, w: (p.q.demp || .1) + .06, wat: p.q.wat ? hex(p.q.wat) : null, om: p.q.om }, p.R);
+    if (isSchip(p.kind)) ZEE?.schip(p.x, { ...p, hoek: p.q.hoek }, p.R); else if (PLANES[p.kind] || isPlane(p.kind)) D.ding({ ...p, bare: true }); else figure(p.x, p.kind, p.X, p.q.staan ? p.y - p.size * .46 : p.y, p.size, p.c1, p.c2, !!p.q.staan, p.kl, p.m, p.q.demp); },
   zeilschip({ x, X, y, size, c1, c2 }) {   // driemaster op het water (waterlijn op y); c1 romp, c2 zeilen
     const s = size / 100, P = (a, b) => [X + a * s, y + b * s]; x.lineCap = 'round'; const sail = (a, b, w, h, k) => { const g = x.createLinearGradient(...P(a - w / 2, 0), ...P(a + w / 2, 0)); g.addColorStop(0, css(mix(c2, WHITE, .25))); g.addColorStop(1, css(mix(c2, c1, .42))); x.fillStyle = g; x.beginPath(); x.moveTo(...P(a - w * .44, b)); x.lineTo(...P(a + w * .44, b)); x.quadraticCurveTo(...P(a + w * .5 + k, b + h * .5), ...P(a + w * .54, b + h)); x.quadraticCurveTo(...P(a + k * .5, b + h * .8), ...P(a - w * .5, b + h)); x.quadraticCurveTo(...P(a - w * .4 + k, b + h * .5), ...P(a - w * .44, b)); x.fill(); };
     x.strokeStyle = css(c1); x.lineWidth = 1.1 * s; for (const [a, h] of [[-20, 72], [4, 84], [25, 62]]) { x.beginPath(); x.moveTo(...P(a, -8)); x.lineTo(...P(a, -h)); x.stroke(); for (const [f, w, hh] of [[.34, 24, .27], [.62, 20, .24], [.86, 14, .19]]) sail(a, -h * f - h * hh * .55, w * h / 84, h * hh, -3); } x.lineWidth = .3 * s; for (const l of [[-20, -72, -56, -13], [-20, -72, 4, -84], [4, -84, 25, -62], [25, -62, 40, -11]]) { x.beginPath(); x.moveTo(...P(l[0], l[1])); x.lineTo(...P(l[2], l[3])); x.stroke(); } x.lineWidth = 1.2 * s; x.beginPath(); x.moveTo(...P(-38, -7)); x.lineTo(...P(-57, -13)); x.stroke(); x.fillStyle = css(mix(c2, c1, .12)); x.beginPath(); x.moveTo(...P(-54, -14)); x.quadraticCurveTo(...P(-34, -22), ...P(-22, -56)); x.quadraticCurveTo(...P(-34, -30), ...P(-54, -14)); x.fill();
@@ -389,15 +396,15 @@ const D = {
   // pb303: de hele kaart als mengpaneel; X, y, size = het jogwheel (in het vrije vlak naast de naam), c1 kast (donker), c2 lampjes, kl tweede kleur lampjes
   djpaneel({ x, W, H, X, y, size, c1, c2, kl, kind, n, R }) { if (DJ) DJ.panel(x, W, H, { X, y, size, c1, c2, kl, kind, n }, R); },
   // pb295: een onderwerp uit js/aifig.js: ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 schaduw (donker), c2 licht
-  ding({ bare, x, W, H, X, y, size, c1, c2, kind, R, kl, m }) {
-    const s = size; if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
+  ding({ q, bare, x, W, H, X, y, size, c1, c2, kind, R, kl, m }) {
+    const s = size; if (isSchip(kind)) { if (!ZEE) return; if (q.water) return ZEE.schip(x, { X, y, size, c1, c2, kind, kl, hoek: q.hoek }, R); const k = kind === 'zeilboot' ? .8 : .92, op = kind === 'zeilboot' ? .38 : kind === 'onderzeeer' ? 0 : .2; ZEE.schip(x, { X, y: y + s * op, size: s * k, c1, c2, kind, kl, bare: true }, R); if (kind !== 'onderzeeer') ZEE.plas(x, { X, y: y + s * op, size: s * .96, c1, c2 }); return; }   // zonder zee: met een eigen golfje if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
     if (DJ && isGear(kind)) { if (!bare) halo(x, X, y, s * .95, kl || c2, .3); return DJ.item(x, kind, X, y, s, c1, c2, kl, R, bare); }
-    if (!bare) halo(x, X, y, s * .95, c2, .34);
+    if (!bare) halo(x, X, y, s * .95, c2, .34); if (isZeedier(kind) && ZEE) return ZEE.dier(x, { X, y: y + (kind === 'octopus' ? s * .06 : 0), size: s * (bare ? .86 : 1), c1, c2, kind, kl, w: bare ? 0 : .12 }, R);
     if (kind === 'raket') soft(x, s * .02, k => { const a = X - .36 * s, b = y + .36 * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), w = s * .1, u = w * .5, g = k.createLinearGradient(a, b, a - L * .8, b + L * .6); g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; k.beginPath(); k.moveTo(a - u * .4, b - u * .4); k.quadraticCurveTo(a - L * .45, b + L * .3 - u, a - L * .8, b + L * .6 - w * 1.4); k.lineTo(a - L * .8 + w, b + L * .6 + w * 1.4); k.quadraticCurveTo(a - L * .4, b + L * .36 + u, a + u * .4, b + u * .4); k.fill(); });
-    figure(x, kind, X, y, s, c1, c2, false, kl, m);
+    figure(x, kind, X, y, s, c1, c2, false, kl, m, q.demp);
   },
-  figuur({ bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind, kl, m }) {
-    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); if (kind === 'raceauto') return racer(x, X, y + size * .02, size, c1, c2, bare); figure(x, kind, X, y - size * .46, size, c1, c2, !bare, kl, m); if (kind === 'vuurtoren' || kind === 'kampvuur') halo(x, X, y - size * (kind === 'kampvuur' ? .4 : .76), size * .7, [255, 214, 130], .5);
+  figuur({ q, bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind, kl, m }) {
+    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); if (kind === 'raceauto') return racer(x, X, y + size * .02, size, c1, c2, bare); figure(x, kind, X, y - size * .46, size, c1, c2, !bare, kl, m, q.demp); if (kind === 'vuurtoren' || kind === 'kampvuur') halo(x, X, y - size * (kind === 'kampvuur' ? .4 : .76), size * .7, [255, 214, 130], .5);
   },
   boom({ fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {   // één grote boom op een heuvel; c1 grond en stam, c2 bladeren (kind kaal: zonder)
     mound(x, W, H, X, y, size * .8, c1, c2, N, R, fog); const tips = []; x.strokeStyle = css(c1); x.lineCap = 'round'; const go = (a, b, g, l, w, d) => { const q = [a + Math.cos(g) * l, b + Math.sin(g) * l]; x.lineWidth = Math.max(.6, w); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(g + .22) * l * .5, b + Math.sin(g + .22) * l * .5, ...q); x.stroke(); if (d > 2) tips.push([...q, d]); if (d > 7 || l < size * .02) return; for (let i = 0; i < (R() < .3 ? 3 : 2); i++) go(...q, g + (i ? 1 : -1) * (.24 + R() * .4) + (R() - .5) * .15 + (i > 1 ? -.7 : 0), l * (.7 + R() * .13), w * .66, d + 1); }; go(X, y + size * .04, -Math.PI / 2 + .06, size * .24, size * .07, 0);
@@ -613,11 +620,22 @@ function airliner(x, kind, X, Y, s, c1, c2, R, bare) {
   for (const [n, d] of r.prop) { const b = d * n[2], a = b * Math.sin(r.hoek * Math.PI / 180); x.save(); x.translate(n[0], n[1]); x.rotate(-.1); x.fillStyle = css(mix(c2, WHITE, .5), .16); x.strokeStyle = css(mix(c1, WHITE, .3), .35); x.lineWidth = Math.max(.6, b * .025); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, TAU); x.fill(); x.stroke(); for (let i = 0; i < (type === 'atr' ? 6 : 2); i++) { const h = i * TAU / (type === 'atr' ? 6 : 2) + .5; x.strokeStyle = css(mix(c1, BLACK, .3), .6); x.lineWidth = Math.max(.8, b * .07); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(h) * a, Math.sin(h) * b); x.stroke(); } x.restore(); }
 }
 // pb303: dj- en muziekapparatuur uit js/aidj.js. De server kiest de nieuwe soorten alleen als de app gear: 1 meestuurt
+let ZEE = null; const isSchip = (k) => ['boot', 'roeiboot', 'zeilboot', 'motorboot', 'cruiseschip', 'onderzeeer'].includes(k);
+const isZeedier = (k) => ['haai', 'walvis', 'dolfijn', 'schildpad', 'octopus'].includes(k);
 let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'boxen', 'synth', 'drumpad', 'plaat', 'koptelefoon', 'microfoon', 'discobal'].includes(k);
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
 export async function ready(p) {
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
-  if (p.id !== 'ding' && p.id !== 'figuur') return;
+  if (p.id === 'zeegang' || p.id === 'zeevis' || isSchip(p.kind) || isZeedier(p.kind)) { if (!ZEE) ZEE = await import('./aizee.js?v=1.0.0'); return; }
+  if (p.id !== 'ding' && p.id !== 'figuur' && p.id !== 'bij') return; if (p.rots && !ZEE) ZEE = await import('./aizee.js?v=1.0.0');
+  if (p.kind === 'eigen') {   // pb309: de AI tekende dit zelf (SVG, opgeschoond door de server); daarna krijgt het net als de andere figuren licht en volume
+    let k = 5381; for (let i = 0; i < p.svg.length; i++) k = (k * 33 ^ p.svg.charCodeAt(i)) >>> 0; k = 'eigen-' + k + '-' + p.svg.length;
+    if (!FIGS.has(k)) { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(p.svg); await im.decode();
+      const n = 512, a = mk(n, n), x = a.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data; let x0 = n, x1 = -1, y0 = n, y1 = -1; for (let i = 3, q = 0; i < d.length; i += 4, q++) if (d[i] > 40) { const u = q % n, v = q / n | 0; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+      if (x1 - x0 < 20 || y1 - y0 < 20) return; const w = x1 - x0 + 1, h = y1 - y0 + 1, z = 980 / Math.max(w, h), c = mk(1000, 1000), y = c.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(im, x0 / n * im.width, y0 / n * im.height, w / n * im.width, h / n * im.height, 500 - w * z / 2, 500 - h * z / 2, w * z, h * z);   // de AI vult het vlak niet altijd: bijsnijden
+      if (FIGS.size > 60) FIGS.delete(FIGS.keys().next().value); FIGS.set(k, c); }
+    p.kind = k; return;
+  }
   if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
   if (PLANES[p.kind] || p.kind === 'raceauto' || FIGS.has(p.kind)) return;
   const F = (await import('./aifig.js?v=1.0.0')).default; if (!Object.prototype.hasOwnProperty.call(F, p.kind)) return;
@@ -645,15 +663,16 @@ function relief(kind, n, c1, c2, kl) {
     for (let t = 0; t < 3; t++) { const b = d[o + t] * .84 + 12; d[o + t] = Math.min(255, b * (amb[t] / 255 * .62 + df * warm[t] / 255 * .92) * hang + rim * warm[t] * .6 + gl * warm[t]); } }
   k.putImageData(D, 0, 0); return { a, x0, x1, y0, y1 };
 }
-function figure(x, kind, X, Y, s, c1, c2, grond, kl, m) {
-  const n = Math.round(clamp(s * 1.5, 48, 620)), r = relief(kind, n, c1, c2, kl); if (!r) return; const bw = (r.x1 - r.x0 + 1) / n, bh = (r.y1 - r.y0 + 1) / n;
+function figure(x, kind, X, Y, s, c1, c2, grond, kl, m, demp) {
+  const n = Math.round(clamp(s * 1.5, 48, 620)), r = relief(kind, n, c1, c2, kl); if (!r) return; if (demp) { const k = r.a.getContext('2d'); k.globalCompositeOperation = 'source-atop'; k.fillStyle = css(mix(c1, BLACK, .2), demp); k.fillRect(0, 0, n, n); k.globalCompositeOperation = 'source-over'; }   // 's nachts niet zo fel als overdag
+  const bw = (r.x1 - r.x0 + 1) / n, bh = (r.y1 - r.y0 + 1) / n;
   const zet = (p, q, u) => { const z = u * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? q + s * .46 - (r.y1 + 1) / n * z + s * .02 : q - (r.y0 + r.y1 + 1) / 2 / n * z; x.imageSmoothingQuality = 'high';
     if (grond) { x.save(); x.translate(p, q + s * .47); x.scale(1, .13); halo(x, 0, 0, z * bw * .62, mix(c1, BLACK, .5), .55); x.restore(); }   // schaduw op de grond
     x.drawImage(r.a, p - (r.x0 + r.x1 + 1) / 2 / n * z, top, z, z); };
   if (m > 2) zet(X + s * .47, Y - (grond ? 0 : s * .26), s * .5); if (m > 1) zet(X - s * .5, Y + (grond ? 0 : s * .2), s * .6); zet(X, Y, s);
 }
 // pb299: "zwevend kasteel": geen heuvel tot onderaan, maar een losse rots in de lucht met brokstukken en wolkenflarden
-let ZWEEF = false;
+let ZWEEF = false, LOS = false;
 function rock(x, X, y, size, c1, c2, N, R) {
   const r = size * .62, dep = size * .66, n = 64, top = (t) => y + size * .012 + Math.pow(Math.abs(t * 2 - 1), 3) * size * .07 + (N.l(t * 7 + 2, 3) - .5) * size * .035 * Math.min(1, Math.abs(t * 2 - 1) * 2), st = mix(c1, c2, .3);
   const low = []; for (let i = 0; i <= n; i++) { const t = i / n, q = Math.abs(t * 2 - 1.06); low.push([X - r + t * r * 2, top(t) + size * .035 + Math.pow(Math.max(0, 1 - Math.pow(q, 1.25)), 1.15) * dep * (.62 + N.ridge(t * 6 + 5, 4) * .55)]); }
@@ -666,7 +685,7 @@ function rock(x, X, y, size, c1, c2, N, R) {
   for (let i = 0; i < 26; i++) halo(x, X + (R() - .5) * r * 2.5, y + dep * (.74 + R() * .3), size * (.07 + R() * .12), mix(c2, WHITE, .5), .09);
 }
 function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een lichte lucht lost de heuvel op in de nevel, zodat donkere tekst eronder leesbaar blijft
-  if (BAAR) return;   // op een badge: alleen het figuur, zonder heuvel
+  if (BAAR || LOS) return;   // op een badge: alleen het figuur, zonder heuvel
   if (ZWEEF) return rock(x, X, y, size, c1, c2, N, R);
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
   const g = x.createLinearGradient(0, y, 0, H); g.addColorStop(0, css(c1)); if (fog) { g.addColorStop(.1, css(mix(c1, fog, .4))); g.addColorStop(.3, css(mix(c1, fog, .86))); g.addColorStop(1, css(fog)); } else g.addColorStop(1, css(mix(c1, BLACK, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, H); for (let a = 0; a <= W + 4; a += 4) x.lineTo(a, h(a)); x.lineTo(W, H); x.fill();
@@ -693,7 +712,7 @@ export function drawDecor(W, H, p) {
   const f = Object.prototype.hasOwnProperty.call(D, p.id) && D[p.id]; if (!f) return null;
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
-  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
+  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; f({ q: p, vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
   return c;
 }
