@@ -15501,7 +15501,7 @@ function crEl(E, on, o = {}) {
     if (t === 'grad') return row(label, crGrad(v, (val) => { setAll(k, val); if (val === undefined) o.redraw?.(); }, { c1: first.bg, c2: first.bg2, palette: pal }));
     if (t === 'color') {
       // pb280f: bij "standaard" de kleur die het onderdeel nu echt heeft (gemeten in de weergave)
-      const dflt = CR.elLook?.(ids[0], k) || (k === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : k === 'kl' ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff'));
+      const dflt = k === 'fc' ? (first.kl || '#ffffff') : CR.elLook?.(ids[0], k) || (k === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : k === 'kl' ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff'));
       const sw = crColor(v || dflt, (c) => { setAll(k, c); rs.disabled = false; auto.hidden = true; }, { label, palette: pal, sm: true });
       const auto = h('small', { class: 'cr-auto', text: 'standaard' }); auto.hidden = has;
       const rs = reset(k, has);
@@ -15525,7 +15525,7 @@ function crEl(E, on, o = {}) {
       return row(label, h('span', { class: 'cr-ev' }, se, bi));
     }
     return row(label, h('div', { class: 'cr-chips' }, ...list.map(x => h('button', { class: 'shop-chip' + (now === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
-      onclick: (ev) => { ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); setAll(k, x === none ? undefined : x); } }))));
+      onclick: (ev) => { ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); setAll(k, x === none ? undefined : x); if (k === 'fx' && can('fc')) o.redraw?.(); } }))));
   };
   // de keuzelijst met alle onderdelen (om er een te kiezen zonder te klikken op het ontwerp)
   const pickSel = h('select', { class: 'inp sm cr-el-pick', 'aria-label': 'Onderdeel kiezen' }, ...defs.filter(d => !EL_SUBOF[E.cat]?.[d[0]] || ids.includes(d[0])).map(([id, t]) =>
@@ -15555,6 +15555,8 @@ function crEl(E, on, o = {}) {
     const kinds = ids.map(id => def(id)[2]);
     const all = EL_KIND[kinds[0]].filter(k => k !== 'uit' && kinds.every(x => EL_KIND[x].includes(k)));
     const main = (EL_MAIN[kinds[0]] || []).filter(k => all.includes(k));
+    // pb280g: met een effect (gloed, schaduw, omlijning) staat de kleur van dat effect er meteen onder
+    if (first.fx && all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc');
     const more = all.filter(k => !main.includes(k) && EL_P[k][0] !== 'bool');
     kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop)));
     if (more.length) {
