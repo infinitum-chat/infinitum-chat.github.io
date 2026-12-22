@@ -6,7 +6,6 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: 'Veel games van onder andere Steam en Epic worden vanzelf herkend. Staat jouw game er niet bij, voeg hem dan zelf toe bij Instellingen → Games.' },
     { tag: 'nieuw', t: 'Jij bepaalt wie het ziet: standaard alleen je vrienden. Je kunt games ook verbergen, het helemaal uitzetten of je speeltijd wissen.' },
     { tag: 'nieuw', t: 'Een Games-badge op je profiel. Klik erop voor de totale speeltijd en het aantal games, en kies Games bekijken om te zien hoelang iemand elke game speelde.' },
-    { tag: 'nieuw', t: 'Krijg een melding als een vriend een game start. Je zet dit per vriend aan.' },
     { tag: 'nieuw', t: 'Game-quests: verdien Sparks met speeltijd, verschillende games, samen spelen of een bepaalde game.' },
     { tag: 'nieuw', t: 'Tien skins voor je gamestatus in de Sparks-shop, van Handheld tot Hyperspace. In de Sparks-editor maak je er zelf een.' },
     { tag: 'nieuw', t: 'Het tabje Friends is helemaal opnieuw ontworpen. Op de pc staat rechts Nu bezig: daar zie je meteen wie er speelt of muziek luistert.' },

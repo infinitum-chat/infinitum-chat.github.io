@@ -16,7 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.42';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2t';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.6';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.7';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
@@ -7091,10 +7091,6 @@ function renderSettings() {
       h('div', { class: 'priv-more' }, who,
         h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
-  const gameWatchItem = () => {   // pb306
-    const t = h('span', { class: 'priv-who', text: GAMES.watchText() });
-    return h('div', { class: 'priv-row' }, h('span', { class: 'tog-text' }, h('b', { text: 'Melding als een vriend speelt' }), h('small', { text: 'Krijg een melding zodra een vriend een game start. Je kiest zelf bij wie.' })), h('div', { class: 'priv-more' }, t, h('button', { class: 'ghost sm', type: 'button', text: 'Vrienden kiezen', onclick: () => GAMES.openWatch(() => { t.textContent = GAMES.watchText(); }) })));
-  };
   const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
   const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
   const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.', devKindChanged);
@@ -7156,8 +7152,7 @@ function renderSettings() {
     GAMES.on() ? sec('games', 'Games',
       item('games game gamen spelen discord status wat speel je verbergen privacy', false, privTog('showGame', 'Laten zien wat je speelt', 'Speel je een game met de desktop-app open, dan zien anderen dat op je profiel en onder je naam. Ben je onzichtbaar, dan ziet niemand het.', () => {})),
       item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', false, privTog('gameStats', 'Speeltijd en de Games-badge laten zien', 'Anderen zien de Games-badge op je profiel. Klikken ze daarop, dan zien ze je speeltijd en welke games je speelde.', () => {})),
-      item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', false, GAMES.settingsBox()),
-      item('games melding vriend speelt start notificatie', false, gameWatchItem())) : null,
+      item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', false, GAMES.settingsBox())) : null,
     IS_MOBILE ? sec('meldingen', 'Meldingen',
       pushItem(item, permNote),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
@@ -7212,7 +7207,7 @@ const SET_SECS = [
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat, OS en laatst online' },
-  { id: 'games', title: 'Games', ic: I.game, d: 'Wat je speelt, speeltijd en meldingen' },   // pb306
+  { id: 'games', title: 'Games', ic: I.game, d: 'Wat je speelt en je speeltijd' },   // pb306
   { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
   { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, camera, ruisonderdrukking en gevoeligheid' },
   { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
@@ -7742,7 +7737,6 @@ function pfNodes(uid, d, o = {}) {
     // pb280o: onder de knoppen (anderen zien deze zin niet): zo staan de knoppen bij jou, bij anderen en in de editor op dezelfde plek
     mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
-      f ? GAMES.watchBtn(uid, d.username) : null,   // pb306
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
       h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) }))];
@@ -8528,7 +8522,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock, game_start: I.game };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -9048,24 +9042,25 @@ function startInbox(uid) {
     // Oude vermeldingsmeldingen (en die van een oudere Worker) ruimen we stilletjes op.
     // v1.2: meldingen van tickets (type 'ticket') zijn alleen voor de pushmelding; die hebben hun eigen tellers. Na 2 minuten (de Worker heeft ze dan gelezen) weg.
     // v1.2.1: meldingen van het ideeënkanaal (type 'forum') tellen mee bij Servers (zie FORUM.setNotes) en verdwijnen als je de post opent; na 30 dagen ruimen we ze op.
-    const old = snap.docs.filter(d => { const x = d.data(), age = Date.now() - (x.createdAt?.toMillis?.() || Date.now()); return x.type === 'mention' || (x.type === 'ticket' && age > 120000) || (x.type === 'forum' && age > 30 * 864e5); });
+    const old = snap.docs.filter(d => { const x = d.data(), age = Date.now() - (x.createdAt?.toMillis?.() || Date.now()); return x.type === 'mention' || x.type === 'game_start' || (x.type === 'ticket' && age > 120000) || (x.type === 'forum' && age > 30 * 864e5); });
     if (old.length) {
       const b = writeBatch(db); old.slice(0, 400).forEach(d => b.delete(d.ref));
       b.commit().catch(() => {});
     }
     FORUM.setNotes(snap.docs.filter(d => d.data().type === 'forum' && !old.includes(d)).map(d => { const [, sid, cid, pid] = String(d.data().open || '').split(':'); return { id: d.id, sid, cid, pid }; }));
     renderUnread(); scheduleSidebar();
-    INBOX.list = snap.docs.filter(d => !['mention', 'ticket', 'forum'].includes(d.data().type)).map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+    INBOX.list = snap.docs.filter(d => !['mention', 'ticket', 'forum', 'game_start'].includes(d.data().type)).map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
       .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     INBOX.ready = true;
     if (primed) {
       for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
+        if (d.type === 'game_start') continue;   // bestaat niet meer (een oudere server kan hem nog sturen): meteen weer weg, zie hierboven
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
         if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (d.type === 'game_start' && d.by ? openProfile(d.by) : ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -9137,11 +9132,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'game_start' ? 'Games' : n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'game_start' && n.by) openProfile(n.by); if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'game_start' && n.by) openProfile(n.by); if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
