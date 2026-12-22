@@ -11,6 +11,7 @@ const macLocation = require('./mac-location.js');
 const djTapLib = require('./dj-tap.js');
 const macWindow = require('./mac-window.js');
 const deviceKind = require('./device-kind.js');
+const gamesLib = require('./games.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -237,6 +238,15 @@ const LOCATION_SETTINGS = { win32: 'ms-settings:privacy-location', darwin: 'x-ap
 ipcMain.handle('mac-location-get', (e, opts) => (process.platform === 'darwin' && mediaOk(e) ? macLocation.getPosition(opts) : { ok: false, code: 2, message: 'niet beschikbaar' }));
 // 1.1.22: laptop of computer? (device-kind.js); de site toont dan het goede icoontje bij je profielfoto
 ipcMain.handle('device-kind', (e) => (mediaOk(e) ? deviceKind.detect() : ''));
+// 1.1.32: welke game speel je? (games.js) Alleen als de site erom vraagt (de instelling staat aan); alleen de naam van de game gaat naar de site.
+let gamesCtl = null;
+ipcMain.on('games-start', (e, cfg) => {
+  if (!mediaOk(e)) return;
+  if (!gamesCtl) gamesCtl = gamesLib.create({ send: (m) => { if (win && !win.isDestroyed()) win.webContents.send('games-msg', m); } });
+  gamesCtl.start(cfg); gamesCtl.resend();   // na opnieuw laden van de pagina weet de site nog niets
+});
+ipcMain.on('games-stop', (e) => { if (mediaOk(e) && gamesCtl) gamesCtl.stop(); });
+ipcMain.handle('games-running', (e) => (mediaOk(e) && gamesCtl ? gamesCtl.running() : []));
 ipcMain.on('open-location-settings', (e) => { const u = LOCATION_SETTINGS[process.platform]; if (mediaOk(e) && u) shell.openExternal(u).catch(() => {}); });
 // 1.1.14: DJ-set op de Mac: geluid van rekordbox (alleen MASTER, zonder cue) via het hulpje infinitum-tap; alleen voor de Infinitum-site
 let djTap = null;
@@ -251,7 +261,7 @@ ipcMain.on('djtap-arm-window', (e, bundle) => {
   djArmUntil = Date.now() + 15000; installDisplayHandler();
   clearTimeout(djArmT); djArmT = setTimeout(() => { if (djArmUntil) { djArmUntil = 0; installDisplayHandler(); } }, 15500);
 });
-app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (djTap) djTap.stop(); });
+app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (gamesCtl) gamesCtl.stop(); if (djTap) djTap.stop(); });
 ipcMain.on('focus-window', () => { if (win) focusWin(); });
 
 // ---- 1.1.17: kijk je echt naar Infinitum? ----
@@ -367,7 +377,7 @@ async function macScreenOk() {
     message: 'Infinitum mag je scherm nog niet delen.',
     detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → Schermopname. Start Infinitum daarna opnieuw: macOS geeft de toestemming pas na een herstart door.\n\nStaat Infinitum daar al aan? Haal hem dan weg met de knop − (of zet hem uit en weer aan) en herstart Infinitum. Na een nieuwe versie van de app herkende macOS een oude toestemming soms niet meer.' });
   if (response === 0) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
-  if (response === 1) { quitting = true; if (mediaCtl) mediaCtl.stop(); app.relaunch(); app.exit(0); }
+  if (response === 1) { quitting = true; if (mediaCtl) mediaCtl.stop(); if (gamesCtl) gamesCtl.stop(); app.relaunch(); app.exit(0); }
   return false;
 }
 let lastShareAudio = false;
@@ -396,7 +406,7 @@ function checkUpdates() {
     getWin: () => (win && !win.isDestroyed() ? win : null),
     execFile: (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 4 * 1024 * 1024 }, (e, stdout, stderr) => (e ? rej(Object.assign(e, { stdout, stderr })) : res({ stdout: String(stdout), stderr: String(stderr) })))),
     spawnDetached: (cmd, args) => { const c = spawn(cmd, args, { detached: true, stdio: 'ignore' }); c.unref(); },
-    beforeQuit: () => { quitting = true; if (mediaCtl) mediaCtl.stop(); },
+    beforeQuit: () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (gamesCtl) gamesCtl.stop(); },
     onChange: () => updateTrayMenu()
   });
   updater.start();

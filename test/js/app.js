@@ -16,6 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.3';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.38';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2t';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.0';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
@@ -252,6 +253,7 @@ const I = {
   upload: svg('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'),
   lock: svg('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
   music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  game: GAME_IC,
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 9H3c0-1 3-2 3-9z"/><path d="M10 21a2 2 0 0 0 4 0"/>'),
   smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/>'),
   up: svg('<path d="M6 15l6-6 6 6"/>'),
@@ -711,7 +713,7 @@ async function startSession(user) {
   if (!(await deviceStart(user))) return;   // dit apparaat is op afstand uitgelogd
   S.started = true;
   startListeners();
-  LFM.start();
+  LFM.start(); GAMES.start();
   inviteClaim();   // v1.0.41: kwam dit account via een uitnodigingslink? Dan koppelt de server het nu (profiel is er al)
   sparksStart();
   $('#auth').hidden = true; $('#app').hidden = false;
@@ -903,7 +905,7 @@ function syncChatMeta() {
 
 function unsubChat() { for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
-  LFM.stop();
+  LFM.stop(); GAMES.stop();
   STK.stop();
   CALLS.stop();
   VOICE.stop();
@@ -972,9 +974,9 @@ function renderUserCard() {
   $('#meAvatar').replaceChildren(dotted(S.me.uid, p?.username, 46));
   $('#meName').textContent = p?.username || '…';
   const me = $('.sidebar > .me');   // v1.3.3: eigen muziek op een eigen regel over de hele breedte (ook onder de knoppen door), niet meer ingeklemd naast de knoppen
-  if (me && !me.querySelector('.act')) me.append(LFM.actEl(S.me.uid, 'me-act'));
+  if (me && !me.querySelector('.act')) me.append(GAMES.lineEl(S.me.uid, 'me-act'), LFM.actEl(S.me.uid, 'me-act'));
   if (me) saItem(me, S.me.uid);   // Sparks stap 15: je eigen kaart in dezelfde stijl als anderen jouw chat zien
-  LFM.paintAll();
+  LFM.paintAll(); GAMES.paintAll();
 }
 
 let sideRaf = 0;
@@ -1083,7 +1085,7 @@ function fillSidebar(list, foot) {
       unreadBadge(f.id),
       h('span', { class: 'pin-btn' + (pinned ? ' on' : ''), role: 'button', 'aria-label': pinned ? 'Losmaken' : 'Vastpinnen', title: pinned ? 'Losmaken' : 'Vastpinnen (max. ' + MAX_PINS + ')', html: I.pin,
         onclick: e => { e.stopPropagation(); e.preventDefault(); togglePin(f.id); } }),
-      LFM.actEl(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
+      GAMES.lineEl(otherId(f), 'item-act'), LFM.actEl(otherId(f), 'item-act'));   // v1.3.3: eigen regel over de hele breedte (ook onder de streak en het speldje door)
     saItem(item, otherId(f));   // Sparks stap 15: de achtergrond van deze chat in de stijl van die persoon
     pinMenu(item, f);
     list.append(item);
@@ -1347,7 +1349,7 @@ function buildHead(type, id) {
 
   if (type === 'dm') {
     const i = dmInfo(id);
-    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
+    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), GAMES.lineEl(i.uid, 'head-act'), LFM.actEl(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties', onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
@@ -4810,7 +4812,7 @@ function memPaneRender() {
     const n = nm(u);
     const el = h('div', { class: 'mp-row' + (off ? ' off' : ''), role: 'button', tabindex: 0, 'data-uid': u, onclick: () => openProfile(u), onkeydown: (e) => { if (e.key === 'Enter') openProfile(u); } },
       dotted(u, n, 34),
-      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : LFM.actEl(u, 'row-act')),
+      h('span', { class: 'item-text' }, h('b', { style: roleColorStyle(s, u), text: n }), off ? null : GAMES.lineEl(u, 'row-act'), off ? null : LFM.actEl(u, 'row-act')),
       isSupUid(s, u) ? h('span', { class: 'mp-crown', title: s.official ? 'Moderator' : 'Eigenaar', html: I.crown }) : null,
       srvTimeoutUntil(s, u) ? h('span', { class: 'mp-to', title: 'Time-out tot ' + new Date(srvTimeoutUntil(s, u)).toLocaleString('nl-NL'), html: I.clock }) : null);   // pb212
     ctxOn(el, (x, y) => openCtx(x, y, memberMenuItems(s, u)));
@@ -5973,7 +5975,7 @@ function renderPresence() {
   document.querySelectorAll('.pf-dev[data-uid]').forEach(paintPfDev);
   membersView?.render();
   memPaneSoon();   // pb210: online/offline kan veranderen
-  LFM.paintAll();
+  LFM.paintAll(); GAMES.paintAll();
 }
 
 /* --- presence van anderen volgen: vrienden + de leden van de server die je nu open hebt --- */
@@ -6092,7 +6094,7 @@ function presenceBye() {
   if (!pres.on || !S.me || BACKEND !== 'pocketbase' || pres.published === 'offline') return;
   const now = Date.now();
   if ([...pres.peers.values()].some(p => now - p.t < PEER_TTL)) return;
-  pbBeacon('/api/presence-bye', { dev: IS_MOBILE ? 'm' : 'pc' });
+  pbBeacon('/api/presence-bye', { dev: IS_MOBILE ? 'm' : 'pc', ...(GAMES.byeId() ? { game: GAMES.byeId() } : {}) });
 }
 const onHide = (e) => { pres.bc?.postMessage({ id: pres.id, bye: true }); if (e?.type === 'pagehide' && !e.persisted) presenceBye(); };
 const onShow = (e) => { if (e.persisted) { pres.published = null; announce(); reconcile(); } };
@@ -6277,7 +6279,9 @@ const bgInfo = (id) => BGS.find(b => b.id === id) || (id === 'custom' ? CUSTOM_B
 // mag je deze achtergrond gebruiken? Zolang het profiel nog niet geladen is vertrouwen we de bewaarde keuze.
 const bgAllowed = (id) => { const b = bgInfo(id); return !!b && (!S.profile || tierAtLeast(b.tier)); };
 /* pb205: privacy per onderdeel. aud[key] = { m: 'friends' | 'only' | 'except', u: [uid] }; geen regel = iedereen; schakelaar uit = niemand */
-const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast', 'musicStats'];   // pb222: musicStats = je muziekprofiel (statistieken)
+const PRIV_KEYS = ['readReceipts', 'showDev', 'showOs', 'showLast', 'musicStats', 'showGame', 'gameStats'];
+const PRIV_FR = ['showGame'];   // pb306: wat je nu speelt: niets gekozen = alleen vrienden (de rest, ook game-badges en speeltijd: iedereen)
+const audOf = (key) => CFG.privacy.aud?.[key] || (PRIV_FR.includes(key) ? { m: 'friends' } : null);   // pb222: musicStats = je muziekprofiel (statistieken)
 // pb222: het muziekprofiel stond eerst alleen op de testsite (/test/). v3.2.0: voor iedereen aan
 const MP_ON = () => true;
 const AUD_MODES = ['friends', 'only', 'except'];
@@ -6286,9 +6290,9 @@ function cleanAud(a) {
   if (!a || typeof a !== 'object') return o;
   for (const k of PRIV_KEYS) {
     const x = a[k];
-    if (!x || !AUD_MODES.includes(x.m)) continue;
+    if (!x || !(AUD_MODES.includes(x.m) || (x.m === 'all' && PRIV_FR.includes(k)))) continue;
     o[k] = { m: x.m };
-    if (x.m !== 'friends') o[k].u = [...new Set((Array.isArray(x.u) ? x.u : []).filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u)))].slice(0, 300);
+    if (x.m !== 'friends' && x.m !== 'all') o[k].u = [...new Set((Array.isArray(x.u) ? x.u : []).filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u)))].slice(0, 300);
   }
   return o;
 }
@@ -6307,7 +6311,7 @@ function mergeCfg(r) {
   if (typeof r.profileClick === 'boolean') o.profileClick = r.profileClick;
   if (Array.isArray(r.pins)) o.pins = [...new Set(r.pins.filter(x => typeof x === 'string' && x && x.length <= 80))].slice(0, MAX_PINS);
   if (typeof r.privacy?.readReceipts === 'boolean') o.privacy.readReceipts = r.privacy.readReceipts;
-  for (const k of ['showDev', 'showOs', 'showLast', 'musicStats']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0 (pb222: musicStats)
+  for (const k of ['showDev', 'showOs', 'showLast', 'musicStats', 'showGame', 'gameStats']) if (typeof r.privacy?.[k] === 'boolean') o.privacy[k] = r.privacy[k];   // v2.3.0 (pb222: musicStats)
   o.privacy.aud = cleanAud(r.privacy?.aud);   // pb205: per onderdeel wie het ziet
   // pb62 muziekstatus: alleen nog de desktopapp. Oude bronnen (Last.fm, Discord, ListenBrainz) en 'ook offline tonen' worden genegeerd.
   if (typeof r.lastfm?.show === 'boolean') o.lastfm.show = r.lastfm.show;
@@ -6340,7 +6344,7 @@ function saveSetNow() {
   const data = {
     theme: CFG.theme, bg: CFG.bg, perf: CFG.perf, perfSync: !!CFG.perfSync, profileClick: CFG.profileClick, pins: (CFG.pins || []).slice(0, MAX_PINS),
     // v2.3.0: showDev/showOs alleen meesturen als ze uit staan (een server zonder pb197 kent ze nog niet)
-    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(CFG.privacy.musicStats === false ? { musicStats: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
+    privacy: { readReceipts: CFG.privacy.readReceipts, ...(CFG.privacy.showDev === false ? { showDev: false } : {}), ...(CFG.privacy.showOs === false ? { showOs: false } : {}), ...(CFG.privacy.showLast === false ? { showLast: false } : {}), ...(CFG.privacy.musicStats === false ? { musicStats: false } : {}), ...(CFG.privacy.showGame === false ? { showGame: false } : {}), ...(CFG.privacy.gameStats === false ? { gameStats: false } : {}), ...(Object.keys(CFG.privacy.aud || {}).length ? { aud: cleanAud(CFG.privacy.aud) } : {}) }, notif: { ...CFG.notif }
   };
   if (CFG.voicefx) data.voicefx = { ...CFG.voicefx };
   if (CFG.customBg && (!S.profile || tierAtLeast('plus'))) data.customBg = CFG.customBg;
@@ -6806,13 +6810,13 @@ function openBgPicker(after) {
 function privAudText(key) {
   const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
   if (!on) return 'niemand';
-  const a = CFG.privacy.aud?.[key], n = a?.u?.length || 0;
-  return !a ? 'iedereen' : a.m === 'friends' ? 'alleen vrienden' : a.m === 'only' ? (n === 1 ? '1 vriend' : n + ' vrienden') : 'alle vrienden' + (n ? ' behalve ' + (n === 1 ? '1' : n) : '');
+  const a = audOf(key), n = a?.u?.length || 0;
+  return !a || a.m === 'all' ? 'iedereen' : a.m === 'friends' ? 'alleen vrienden' : a.m === 'only' ? (n === 1 ? '1 vriend' : n + ' vrienden') : 'alle vrienden' + (n ? ' behalve ' + (n === 1 ? '1' : n) : '');
 }
 // pb205: kiezen wie een privacy-onderdeel ziet
 function openPrivAud(key, title, done) {
   const on = key === 'readReceipts' ? !!CFG.privacy.readReceipts : CFG.privacy[key] !== false;
-  const cur = CFG.privacy.aud?.[key];
+  const cur = audOf(key);
   let mode = !on ? 'none' : cur ? cur.m : 'all';
   const picked = { only: new Set(cur?.m === 'only' ? cur.u : []), except: new Set(cur?.m === 'except' ? cur.u : []) };
   const friends = accepted().map(f => ({ uid: otherId(f), name: otherName(f) })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
@@ -6855,7 +6859,7 @@ function openPrivAud(key, title, done) {
     if (mode === 'none') CFG.privacy[key] = false;
     else {
       CFG.privacy[key] = true;
-      if (mode !== 'all') CFG.privacy.aud[key] = mode === 'friends' ? { m: 'friends' } : { m: mode, u: [...picked[mode]] };
+      if (mode !== 'all' || PRIV_FR.includes(key)) CFG.privacy.aud[key] = mode === 'friends' || mode === 'all' ? { m: mode } : { m: mode, u: [...picked[mode]] };
     }
     closeDialog(); done();
   };
@@ -6989,6 +6993,10 @@ function renderSettings() {
       h('div', { class: 'priv-more' }, who,
         h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
+  const gameWatchItem = () => {   // pb306
+    const t = h('small', { text: GAMES.watchText() });
+    return h('div', { class: 'gam-wi' }, h('span', { class: 'tog-text' }, h('b', { text: 'Melding als een vriend speelt' }), h('small', { text: 'Krijg een melding zodra een vriend een game start. Je kiest zelf bij wie.' }), t), h('button', { class: 'ghost sm', type: 'button', text: 'Vrienden kiezen', onclick: () => GAMES.openWatch(() => { t.textContent = GAMES.watchText(); }) }));
+  };
   const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
   const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
   const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.', devKindChanged);
@@ -7047,6 +7055,11 @@ function renderSettings() {
       MP_ON() ? item('privacy muziek muziekprofiel statistieken artiesten genres luisteren verbergen', false, privTog('musicStats', 'Muziekprofiel laten zien', 'Anderen zien op je muziekprofiel je statistieken: meest geluisterde artiesten, nummers en genres, je luisterklok en wat je recent luisterde. Wat je nu luistert (en de songtekst) zie je gewoon bij je muziekstatus.', () => {})) : null),
     // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
     // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
+    GAMES.on() ? sec('games', 'Games',
+      item('games game gamen spelen discord status wat speel je verbergen privacy', true, privTog('showGame', 'Laten zien wat je speelt', 'Speel je een game met de desktop-app open, dan zien anderen dat op je profiel en onder je naam. Ben je onzichtbaar, dan ziet niemand het.', () => {})),
+      item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', true, privTog('gameStats', 'Speeltijd en game-badges laten zien', 'Anderen zien game-badges op je profiel. Klikken ze daarop, dan zien ze je meest gespeelde games en hoeveel uur je speelde.', () => {})),
+      item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', true, GAMES.settingsBox()),
+      item('games melding vriend speelt start notificatie', true, gameWatchItem())) : null,
     IS_MOBILE ? sec('meldingen', 'Meldingen',
       pushItem(item, permNote),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
@@ -7101,6 +7114,7 @@ const SET_SECS = [
   { id: 'account', title: 'Account', ic: I.user, d: 'E-mail, wachtwoord en verwijderen' },
   { id: 'apparaten', title: 'Apparaten', ic: I.phone, d: 'Waar je bent ingelogd' },
   { id: 'privacy', title: 'Privacy', ic: I.lock, d: 'Leesbewijzen, apparaat, OS en laatst online' },
+  { id: 'games', title: 'Games', ic: I.game, d: 'Wat je speelt, speeltijd en meldingen' },   // pb306
   { id: 'meldingen', title: 'Meldingen', ic: I.bell, get d() { return IS_MOBILE ? 'Pushmeldingen en wat je krijgt' : 'Geluid, bureaublad en servers'; } },
   { id: 'spraak', title: 'Spraak & geluid', ic: I.mic, d: 'Microfoon, camera, ruisonderdrukking en gevoeligheid' },
   { id: 'app', title: 'App', ic: I.phone, d: 'Installeren op je beginscherm' },   // v2.3.1: alleen op de telefoon
@@ -7149,7 +7163,7 @@ function buildSettingsNav(list, foot) {
   const search = h('input', { class: 'inp set-search', type: 'search', placeholder: 'Zoeken in instellingen…', autocomplete: 'off', 'aria-label': 'Zoeken in instellingen' });
   search.value = SET_UI.q;
   search.addEventListener('input', () => { SET_UI.q = search.value; filterSettings(); });
-  list.replaceChildren(search, ...SET_SECS.filter(c => IS_MOBILE || c.id !== 'app').map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
+  list.replaceChildren(search, ...SET_SECS.filter(c => (IS_MOBILE || c.id !== 'app') && (c.id !== 'games' || GAMES.on())).map(c => h('button', { class: 'item set-nav', type: 'button', 'data-sec': c.id, onclick: () => goSection(c.id) },
     h('span', { class: 'set-ic', html: c.ic }),
     h('span', { class: 'item-text' }, h('b', { text: c.title }), h('small', { text: c.d })))));
   foot.replaceChildren(h('button', { class: 'ghost set-credits', type: 'button', 'data-sec': 'credits', text: 'Credits', onclick: () => goSection('credits') }));
@@ -7433,6 +7447,7 @@ function badgeItems(uid, prof) {
   if (stk) out.push({ key: 'streakr', el: stk });
   const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
   if (sb) out.push({ key: 'sparks', el: sb });
+  out.push(...GAMES.badges(uid));   // pb306: aantal games en uren
   return out;
 }
 
@@ -7617,6 +7632,7 @@ function pfNodes(uid, d, o = {}) {
     (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
+    o.demo ? null : GAMES.nowBlock(uid),   // pb306
     LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
@@ -7628,12 +7644,13 @@ function pfNodes(uid, d, o = {}) {
     // pb280o: onder de knoppen (anderen zien deze zin niet): zo staan de knoppen bij jou, bij anderen en in de editor op dezelfde plek
     mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
     mine ? null : h('div', { class: 'pf-more' },   // v0.18
+      f ? GAMES.watchBtn(uid, d.username) : null,   // pb306
       f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
       isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
       h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) }))];
 }
 async function openProfile(uid, o = {}) {
-  await STK.loadTop().catch(() => {});
+  await Promise.all([STK.loadTop().catch(() => {}), GAMES.load(uid)]);
   // pb280o: o.asOther = je eigen profiel zoals een ander het ziet (Preview van een ontwerp: met Vriend toevoegen en Bericht, die niets doen)
   const self = uid === S.me.uid, mine = self && !o.asOther;   // je eigen profiel zie je hier precies zoals anderen het zien; bewerken kan met het potloodje
   let d = PROF[uid];
@@ -8413,7 +8430,7 @@ const NAV = { admin: 'overview', inbox: 'all', sparks: 'quests', map: 'map' };
 const PAGES = ['settings', 'admin', 'inbox'];
 const unreadInbox = () => INBOX.list.filter(n => !n.read).length;
 const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.check, sub_rejected: I.x, sub_changed: I.star, profile_reset: I.user, message: I.bell, mention: I.at,
-  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
+  mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock, game_start: I.game };   // pb184: Sparks voor een uitgenodigde vriend
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
 const ntIsSparks = (n) => NT_SPARKS.includes(n.type) || String(n.type).startsWith('plan_');   // pb187: alles over Sparks (quests, beloningen, shop, Plus/Prime met Sparks)
@@ -8950,7 +8967,7 @@ function startInbox(uid) {
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || 'Nieuwe reactie', d.text || '', () => applyOpen(d.open)); continue; }
         if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || 'Server', d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || 'Melding', d.text || '', () => (d.type === 'game_start' && d.by ? openProfile(d.by) : ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -9022,11 +9039,11 @@ function inboxRender() {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = n.type === 'game_start' ? 'Games' : n.type === 'sub_request' ? 'Jij' : ntIsMap(n) ? 'Kaart' : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || 'Een vriend') : n.type !== 'mod_sparks' && ntIsSparks(n) ? 'Sparks' : n.type === 'mention' ? (n.byName || 'Iemand') : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? 'Moderatie' : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
+      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'game_start' && n.by) openProfile(n.by); if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if (n.type === 'mention' && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'game_start' && n.by) openProfile(n.by); if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -10983,10 +11000,13 @@ const QST_TYPES = {
   place_arrivals: { label: 'Kaart: aankomen', unit: 'keer aangekomen bij een plaats' }, places_created: { label: 'Kaart: plaatsen', unit: 'nieuwe plaatsen' },
   // pb208: chatten (DM's en servers); bij een emoji- of teken-quest staat de emoji of het teken in q.param
   messages_sent: { label: 'Berichten', unit: 'berichten' }, streakrs_sent: { label: 'Streakrs', unit: 'Streakrs' }, reactions: { label: 'Reacties', unit: 'reacties' },
+  // pb306: games (desktop-app); de server telt in minuten
+  game_time: { label: 'Gamen', unit: 'spelen', mins: true }, games_played: { label: 'Games', unit: 'verschillende games' }, game_together: { label: 'Samen gamen', unit: 'samen met een vriend', mins: true }, game_play: { label: 'Bepaalde game', unit: 'spelen', param: 'Game', mins: true },
   reaction_emoji: { label: 'Emoji-reactie', unit: 'reacties met', param: 'Emoji' }, msg_char: { label: 'Berichten met teken', unit: 'berichten met', param: 'Teken' }
 };
 // pb208: de eenheid achter het getal, met de emoji of het teken erbij ("reacties met 🔥", "berichten met “!”")
-const qstUnit = (q) => { const t = QST_TYPES[q.type]; if (!t) return ''; if (!t.param) return t.unit; return t.unit + ' ' + (q.type === 'msg_char' ? '“' + (q.param || '?') + '”' : (q.param || '?')); };
+const qstUnit = (q) => { const t = QST_TYPES[q.type]; if (!t) return ''; if (!t.param) return t.unit; if (q.type === 'game_play') return (q.param || 'deze game') + ' ' + t.unit; return t.unit + ' ' + (q.type === 'msg_char' ? '“' + (q.param || '?') + '”' : (q.param || '?')); };
+const qstAmt = (q, n) => (QST_TYPES[q.type]?.mins ? playTime(n * 60000) : nlNum(n));   // pb306: 1 uur 20 min in plaats van 80
 const nlNum = (n) => Number(n).toLocaleString('nl-NL');
 
 /* Sparks stap 6: je persoonlijke uitnodigingslink (adres van de app + ?uitnodiging=<jouw gebruikers-id>) met een kopieerknop en het aantal vrienden dat je uitnodigde.
@@ -11054,7 +11074,7 @@ function buildQuests() {
         q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
         h('div', { class: 'gauge-bar qst-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(q.target), 'aria-valuenow': String(q.done ? q.target : q.progress) }, h('i', { style: 'width:' + pct + '%' })),
         h('div', { class: 'qst-foot' },
-          h('small', { text: nlNum(q.done ? q.target : q.progress) + ' / ' + nlNum(q.target) + ' ' + qstUnit(q) }),
+          h('small', { text: qstAmt(q, q.done ? q.target : q.progress) + ' / ' + qstAmt(q, q.target) + ' ' + qstUnit(q) }),
           q.done ? h('span', { class: 'qst-ok', html: I.check + '<span>Voltooid</span>' }) : h('small', { text: pct + '%' })));
     };
     box.replaceChildren(...[
@@ -11145,21 +11165,24 @@ const SPA = { data: null, err: '', busy: false, loading: false, paint: null, pai
 // v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
 const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
 const SPA_UNITS = { call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal',
-  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal' };   // pb208
+  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal', game_time: 'minuten', games_played: 'aantal', game_together: 'minuten', game_play: 'minuten' };   // pb208, pb306
 /* pb208: het veld voor de emoji (reaction_emoji) of het teken (msg_char); alleen zichtbaar bij die twee typen. Geeft { el, get, sync }. */
 function spaParamField(type, value) {
+  const dl = h('datalist', { id: 'spa-games-' + Math.random().toString(36).slice(2, 8) }, [...new Set(['Minecraft', 'Fortnite', 'Roblox', 'VALORANT', 'Rocket League', 'League of Legends', 'Counter-Strike 2', 'Grand Theft Auto V', ...(SPA.data?.games || [])])].map(n => h('option', { value: n })));   // pb306
   const inp = h('input', { class: 'inp', maxlength: 16, autocomplete: 'off', 'aria-label': 'Emoji of teken' }); inp.value = value || '';
   const lbl = h('small'), hint = h('small', { class: 'hint' });
-  const el = h('label', { class: 'intro-lbl spa-param' }, lbl, inp, hint);
+  const el = h('label', { class: 'intro-lbl spa-param' }, lbl, inp, hint, dl);
   const sync = () => {
     const t = QST_TYPES[type.value] || {};
     el.hidden = !t.param;
     lbl.textContent = t.param || '';
+    const gm = type.value === 'game_play'; inp.maxLength = gm ? 60 : 16; if (gm) inp.setAttribute('list', dl.id); else inp.removeAttribute('list');
+    if (gm) { inp.placeholder = 'Bijv. Minecraft'; hint.textContent = 'De naam zoals hij op een profiel staat. Alleen speeltijd van deze game telt.'; return; }
     inp.placeholder = type.value === 'reaction_emoji' ? 'Bijv. 🔥' : 'Bijv. ! of ?';
     hint.textContent = type.value === 'reaction_emoji' ? 'Eén emoji. Alleen reacties met deze emoji tellen.' : 'Een teken of stukje tekst (1 tot 10 tekens). Berichten waar dit in staat tellen; hoofdletters maken niet uit.';
   };
   type.addEventListener('change', sync); sync();
-  return { el, get: () => (QST_TYPES[type.value] || {}).param ? inp.value.trim() : '', check: () => { const t = QST_TYPES[type.value] || {}; if (t.param && !inp.value.trim()) { toast(type.value === 'reaction_emoji' ? 'Kies een emoji.' : 'Vul een teken in, bijv. ! of ?'); return false; } return true; } };
+  return { el, get: () => (QST_TYPES[type.value] || {}).param ? inp.value.trim() : '', check: () => { const t = QST_TYPES[type.value] || {}; if (t.param && !inp.value.trim()) { toast(type.value === 'game_play' ? 'Vul de naam van een game in.' : type.value === 'reaction_emoji' ? 'Kies een emoji.' : 'Vul een teken in, bijv. ! of ?'); return false; } return true; } };
 }
 const SPA_BONUS = { double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' };
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
@@ -14839,7 +14862,7 @@ function crDemoProf(cat, data, v = {}) {
 function crSceneProfile(cat, data, v = {}) {
   const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data, v);
   return (() => { try {
-    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
+    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true, demo: true }));
     // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
     // pb284c: ook de regel met het apparaat (bij echte profielen meestal te zien), zodat je daar ook op kunt tekenen
     const dev = din.querySelector('.pf-dev'); if (dev && !v.nodev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: 'Computer · Windows' })); }
@@ -14970,7 +14993,7 @@ function crScene(cat, opt = {}) {
     doc.body.append(content);
     const gr = document.getElementById('gradSend')?.closest('svg')?.cloneNode(true); if (gr) doc.body.append(gr);   // pb303: de kleurverlopen van de iconen (verstuurknop, Sparks)
     // pb285: in de Preview: de profielachtergrond schuift mee zoals in een echt profiel (de stroken zijn in het gewone voorbeeldprofiel gemeten)
-    const din = opt.flow && content.querySelector?.('.dlg-in'), ae = din?.querySelector(':scope > .fx-art[data-slot="pt"]'), pa = ae && ptOf({ cosmetics: { [cat]: { data } } })?.art;
+    const din = opt.flow ? content.querySelector?.('.dlg-in') : null, ae = din?.querySelector(':scope > .fx-art[data-slot="pt"]'), pa = ae && ptOf({ cosmetics: { [cat]: { data } } })?.art;
     if (ae && pa?.m === 'mee' && pa.b) { const pl = ptFlow(din, ae, pa, false); for (const ms of [200, 800, 2000]) setTimeout(pl, ms); }
     if (!H0) { H = Math.ceil(content.getBoundingClientRect().height + 48); doc.documentElement.style.setProperty('--vh1', H / 100 + 'px'); }
     frame.style.width = W + 'px'; frame.style.height = H + 'px';
@@ -16282,7 +16305,7 @@ function crPreview(host, cat, data, name, realFn) {
     const tel = dev === 'tel', frame = h('div', { class: 'crv-dev ' + dev });
     if (demoBar) demoBar.replaceChildren(h('span', { class: 'hint', text: 'Voorbeeldprofiel:' }), ...CR_DEMO_V.map(([k, t]) => h('button', { class: 'shop-chip' + (demo[k] ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(!!demo[k]),
       onclick: () => { demo[k] = !demo[k]; draw(); } })));
-    const sc = crScene(cat, { demo: pt ? { ...demo } : undefined, flow: pt, w: tel ? 390 : null, h: tel ? 760 : null, fit: (W, H) => { const b = stage.getBoundingClientRect(); return Math.max(.2, Math.min(tel ? 1 : 1.4, (b.width - 40) / W, (b.height - 30) / H)); } });
+    const sc = crScene(cat, { demo: pt ? { ...demo } : undefined, flow: pt, w: tel ? 390 : null, h: tel ? 760 : null, fit: (W, H) => { const b = stage.getBoundingClientRect(); return Math.max(.2, Math.min(tel ? 1 : 1.4, (b.width - 64) / W, (b.height - 64) / H)); } });
     frame.append(sc.el); stage.replaceChildren(frame);
     sc.render(data);
   }
@@ -19611,6 +19634,15 @@ const LFM = createLastfm({
   avatar, friendIds: () => (S.me ? accepted().map(otherId) : []),   // pb240: muzieknootje bovenin
   openMusicHub: () => MPROF.hub(),   // pb278: muziek van iedereen
   profileBack: (uid) => (dlg.open ? () => openProfile(uid) : null)
+});
+/* pb306: games (js/games.js). `presence` = het pc-record van iemand die nu echt online is; de server haalt `game` weg voor wie het niet mag zien. */
+const GAMES = createGames({
+  h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
+  presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), now: () => Date.now() - SKEW.v, deviceId: () => deviceId(),
+  friends: () => accepted().map(f => ({ uid: otherId(f), name: otherName(f) })), nameOf: (u) => PROF[u]?.username || (u === S.me?.uid ? S.profile?.username : '') || 'deze persoon',
+  openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), audText: (k) => privAudText(k),
+  openSettings: () => { goPage('settings'); setTimeout(() => goSection('games'), 60); },
+  ready: () => { scheduleSidebar(); if (S.tab === 'settings') renderSettings(); }
 });
 /* pb222: muziekprofiel (songtekst via LRCLIB, statistieken van de server) */
 const MPROF = createMusicProfile({

@@ -51,6 +51,13 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
     onPcm: (cb) => { const f = (_e, d) => { try { cb(d); } catch (e) {} }; ipcRenderer.on('djtap-pcm', f); return () => ipcRenderer.removeListener('djtap-pcm', f); },
     onMessage: (cb) => { const f = (_e, m) => { try { cb(m); } catch (e) {} }; ipcRenderer.on('djtap-msg', f); return () => ipcRenderer.removeListener('djtap-msg', f); }
   } : undefined,
+  // 1.1.32: welke game speel je? Pas als de site start() aanroept kijkt de app naar de programma's die draaien; alleen de naam van de game komt hier terug.
+  games: process.platform === 'win32' || process.platform === 'darwin' ? {
+    start: (cfg) => ipcRenderer.send('games-start', cfg || {}),   // { own: [{ x: programma, n: naam }], hide: [naam] }
+    stop: () => ipcRenderer.send('games-stop'),
+    running: () => ipcRenderer.invoke('games-running'),           // programma's die nu open staan (om er zelf een toe te voegen)
+    onMessage: (cb) => { ipcRenderer.on('games-msg', (_e, m) => { try { cb(m); } catch (e) { /* de site had een fout, de app gaat door */ } }); }
+  } : undefined,
   // muziekstatus (pb61): Spotify en Apple Music, alleen Windows en Mac. Pas als de site start() aanroept wordt er iets uitgelezen.
   media: {
     supported: process.platform === 'win32' || process.platform === 'darwin',
