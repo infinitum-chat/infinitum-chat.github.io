@@ -4689,6 +4689,11 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai textarea { resize: vertical; min-height: 80px; }
 .cr-ai-priv { color: var(--muted); }
 .cr-ai-cost { margin: 0; }
+.cr-ai-lvl { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; }
+.cr-ai-lvl[hidden] { display: none; }
+.cr-ai-lvl-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cr-ai-slider { width: 100%; accent-color: var(--accent, #7c5cff); }
+.cr-ai-lvl-ends { display: flex; justify-content: space-between; color: var(--muted); }
 .cr-ai-out { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
 .cr-ai-meta { display: grid; gap: 6px; }
 .cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
