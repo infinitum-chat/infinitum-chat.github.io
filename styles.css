@@ -1830,7 +1830,6 @@ dialog.lbx { width: min(calc(94 * var(--vw1, 1vw)), 1100px); max-width: calc(96 
 
 
 /* ===== v0.18: blokkeren en melden ===== */
-.pf-more { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; padding: 4px 0 14px; }
 .linkish.danger { color: #ff7b8e; }
 .blocked-row { display: flex; align-items: center; gap: 10px; margin: 6px 12px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
 .blocked-row .bl-ic { display: inline-flex; width: 16px; height: 16px; flex: none; }
@@ -7906,3 +7905,51 @@ html[data-look="bg"]::view-transition-new(root) { -webkit-mask: linear-gradient(
 html[data-look] *, html[data-look] *::before, html[data-look] *::after { transition: none !important; }
 @keyframes look-kring { from { clip-path: circle(0% at var(--look-x, 50%) var(--look-y, 0%)); } to { clip-path: circle(150% at var(--look-x, 50%) var(--look-y, 0%)); } }
 @keyframes look-veeg { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0% 0; mask-position: 0% 0; } }
+
+/* =====================  kort profiel  =====================
+   .pf-kort = de korte indeling (pfShort in app.js). Een getekend profielthema heeft die klasse niet: dat houdt de indeling waarop het ontworpen is.
+   .vast = een kaartje met een getekende skin, .pf-ruim = in de Sparks-editor: die kaartjes houden hun gewone hoogte. */
+.dlg-in:has(> .pf-tools) { position: relative; }
+.pf-tools { position: absolute; z-index: 5; top: 36px; right: 36px; display: flex; gap: 8px; }
+.dlg-in .pf-tools .icon-btn, .dlg-in.pf-kort .pf-edit { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / .22); border-radius: 50%; background: rgb(11 16 48 / .62); color: #fff; }
+.dlg-in .pf-tools .icon-btn:hover, .dlg-in.pf-kort .pf-edit:hover { background: rgb(11 16 48 / .88); color: #fff; border-color: rgb(255 255 255 / .5); }
+.pf-tools .icon-btn:focus-visible, .pf-kort .pf-edit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pf-tools svg, .pf-kort .pf-edit svg { width: 18px; height: 18px; }
+@media (max-width: 760px) { .pf-tools { top: 29px; right: 27px; } }
+/* naam, status en apparaat naast de foto */
+.pf-kort { --pf-l: 118px; }
+.pf-kort:has(> .pf-row .bd-wide) { --pf-l: 130px; }   /* een profielrand met ruimte eromheen */
+.pf-kort > .pf-row { position: static; }
+.pf-kort > .pf-row > .avatar { position: relative; z-index: 1; }
+.pf-kort > .pf-row > .pf-edit { position: absolute; z-index: 5; top: 36px; right: 80px; margin: 0; }
+@media (max-width: 760px) { .pf-kort > .pf-row > .pf-edit { top: 29px; right: 71px; } }
+.pf-kort > .pf-row ~ h3 { margin: -48px 0 0 var(--pf-l); overflow-wrap: anywhere; line-height: 1.25; }
+.pf-kort > .pf-row ~ :is(.pf-state, .pf-dev) { margin: 1px 0 0 var(--pf-l); overflow-wrap: anywhere; }
+.pf-kort .pf-klem { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.pf-meer { margin-top: 2px; font-size: 13px; } .pf-meer[hidden], .pf-nog[hidden], .pf-weg { display: none !important; }
+.pf-nog { align-self: center; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.35; cursor: pointer; }
+.pf-nog:hover { background: var(--soft-h, rgba(255, 255, 255, .12)); } .pf-nog:focus-visible { outline: 2px solid var(--p2, #a99bff); outline-offset: 2px; }
+.pf-kort > .pf-sec { margin-top: 14px; }
+.pf-kort > .pf-sec > .chips { margin-top: 7px; }
+.pf-kort > .pf-links { padding: 0; border: 0; border-radius: 0; background: none; }
+/* game en muziek samen: één kopje */
+.gam-k2 { display: none; }
+.pf-kort > .pf-game:not([hidden]):has(+ .pf-music:not([style*="none"])) .gam-k1 { display: none; }
+.pf-kort > .pf-game:not([hidden]):has(+ .pf-music:not([style*="none"])) .gam-k2 { display: inline; }
+.pf-kort > .pf-game:not([hidden]) + .pf-music { margin-top: 8px; }
+.pf-kort > .pf-game:not([hidden]) + .pf-music > h4 { display: none; }
+.pf-kort > .pf-game:not([hidden]) + .pf-music > .pf-track { margin-top: 0; }
+.dlg-in:not(.pf-kort) > .pf-game:not([hidden]):has(+ .pf-music:not([style*="none"])) > h4 { display: none; }   /* bij een getekend thema hoort het kopje bij de muziek: daar gaat dat van de game weg */
+/* lage kaartjes */
+.dlg-in:not(.pf-ruim) > .pf-game > .gam-card:not(.vast) { padding: 7px 10px; }
+.dlg-in:not(.pf-ruim) > .pf-game > .gam-card:not(.vast) > .gam-ic { width: 40px; height: 40px; border-radius: 11px; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) { padding: 7px 10px; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-art { width: 46px; height: 46px; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-prog { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-prog .pf-bar { flex: 1; order: 1; margin: 0; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-times { display: contents; font-size: 11px; }
+.pf-kort:not(.pf-ruim) > .pf-music > .pf-track:not(.vast) .pf-times > :last-child { order: 2; }
+/* knoppen: Sluiten is het kruisje rechtsboven */
+.pf-kort > .dlg-actions { margin-top: 18px; }
+.pf-kort > .dlg-actions > .pf-close { display: none; }
+.pf-kort > .dlg-actions:not(:has(> :not(.pf-close))) { display: none; }

@@ -16,7 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.42';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.7';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.8';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -7752,10 +7752,42 @@ function pfNodes(uid, d, o = {}) {
       h('button', { class: 'ghost pf-close', type: 'button', onclick: closeDialog, text: 'Sluiten' })),
     // pb280o: onder de knoppen (anderen zien deze zin niet): zo staan de knoppen bij jou, bij anderen en in de editor op dezelfde plek
     mine ? h('p', { class: 'hint pf-hint', text: 'Zo zien anderen jouw profiel. Bewerken kan met het potloodje.' }) : null,
-    mine ? null : h('div', { class: 'pf-more' },   // v0.18
-      f ? h('button', { class: 'linkish', type: 'button', text: 'Vriend verwijderen', onclick: () => removeFriend(f) }) : null,
-      isBlocked(uid) ? h('button', { class: 'linkish', type: 'button', text: 'Deblokkeren', onclick: () => { unblockUser(uid); closeDialog(); } }) : h('button', { class: 'linkish danger', type: 'button', text: 'Blokkeren', onclick: () => confirmBlock(uid, d.username) }),
-      h('button', { class: 'linkish danger', type: 'button', text: 'Melden', onclick: () => openReportUser(uid, d.username) }))];
+    // rechtsboven op de banner: sluiten, en bij een ander het menu met Vriend verwijderen, Blokkeren en Melden (eerst losse knopjes onderaan)
+    h('div', { class: 'pf-tools' },
+      mine ? null : h('button', { class: 'icon-btn pf-more', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + d.username, 'aria-haspopup': 'menu', onclick: (e) => {
+        e.stopPropagation(); const r = zsrect(e.currentTarget);
+        openCtx(r.right - 190, r.bottom + 6, [
+          f ? { icon: I.x, label: 'Vriend verwijderen', run: () => removeFriend(f) } : null,
+          isBlocked(uid) ? { icon: I.check, label: 'Deblokkeren', run: () => { unblockUser(uid); closeDialog(); } } : { icon: I.ban, label: 'Blokkeren', danger: true, run: () => confirmBlock(uid, d.username) },
+          { icon: I.flag, label: 'Melden', danger: true, run: () => openReportUser(uid, d.username) }]); } }),
+      h('button', { class: 'icon-btn pf-x', type: 'button', html: I.x, title: 'Sluiten', 'aria-label': 'Sluiten', onclick: closeDialog }))];
+}
+/* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: naam naast de foto, lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
+   Een profielthema met een tekening, losse onderdelen of een andere plek voor de foto is op de gewone indeling ontworpen: daar blijft die staan. */
+const pfVast = (t) => !!t && !!(t.art || t.ty?.el || (t.plek && t.plek !== 'links'));
+function pfShort(din) {
+  din.classList.add('pf-kort');
+  const bio = din.querySelector(':scope > .pf-bio'), chips = din.querySelector('.pf-badges > .chips');
+  let bioOpen = false, chOpen = false, w = 0;
+  const meer = bio && h('button', { class: 'linkish pf-meer', type: 'button', onclick: () => { bioOpen = !bioOpen; fit(); } });
+  const nog = chips && h('button', { class: 'chip pf-nog', type: 'button', onclick: () => { chOpen = !chOpen; fit(); } });
+  if (meer) bio.after(meer); if (nog) chips.append(nog);
+  const fit = () => {
+    if (meer) {
+      bio.classList.add('pf-klem'); const lang = bio.scrollHeight > bio.clientHeight + 3;
+      bio.classList.toggle('pf-klem', !bioOpen); meer.hidden = !lang; meer.textContent = bioOpen ? 'Minder' : 'Meer'; meer.setAttribute('aria-expanded', String(bioOpen));
+    }
+    if (nog) {
+      const l = [...chips.children].filter(c => c !== nog); chips.append(nog); l.forEach(c => c.classList.remove('pf-weg')); nog.hidden = true;
+      const rows = []; for (const c of l) if (c.offsetHeight && !rows.some(t => Math.abs(t - c.offsetTop) < 6)) rows.push(c.offsetTop);
+      if (rows.length < 3) return;
+      nog.hidden = false; nog.setAttribute('aria-expanded', String(chOpen)); nog.textContent = 'Minder'; if (chOpen) return;
+      let n = 0;
+      for (let i = l.length - 1; i > 0; i--) { l[i].classList.add('pf-weg'); nog.textContent = '+' + (++n); nog.setAttribute('aria-label', 'Nog ' + n + ' badges tonen'); if (nog.offsetTop < rows[1] + 6) break; }
+    }
+  };
+  const ro = new ResizeObserver(() => { if (!din.isConnected) return ro.disconnect(); if (din.clientWidth !== w) { w = din.clientWidth; fit(); } });
+  ro.observe(din); fit(); w = din.clientWidth;
 }
 async function openProfile(uid, o = {}) {
   await Promise.all([STK.loadTop().catch(() => {}), GAMES.load(uid)]);
@@ -7786,6 +7818,7 @@ async function openProfile(uid, o = {}) {
   if (o.asOther) { dlg.querySelector('.pf-friend')?.after(fake('Bericht', 'btn-ok pf-msg')); dlg.querySelector('.pf-more')?.setAttribute('inert', ''); }
   PF_WATCH = self ? '' : uid; scheduleWatch();
   if (!dlg.pfW) { dlg.pfW = true; dlg.addEventListener('close', () => { if (PF_WATCH) scheduleWatch(); }); }   // pb279: ook iemand die geen vriend is live volgen zolang het profiel open is
+  if (!pfVast(pt)) pfShort(dlg.firstElementChild);
   if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
 
@@ -14578,7 +14611,7 @@ function skinTrack(card, uid, a, data) {
   if (a) card._msPl = a.pl !== false;
   const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.music_skin?.data);
   msVars(card, s);
-  artSet(card, 'ms', s?.art || null);
+  artSet(card, 'ms', s?.art || null); card.classList.toggle('vast', pfVast(s));   // getekend: niet lager maken
   tyApply(card, s?.ty); card.classList.toggle('ms-hoes-rechts', s?.plek === 'rechts');   // pb152
   const eq = card.querySelector(':scope > .ms-eq');
   if (!s?.eq) { eq?.remove(); return; }
@@ -14596,7 +14629,7 @@ function skinGame(card, uid, data) {
   if (!FX_READY) return;
   if (uid) card.dataset.gs = uid;
   const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.game_skin?.data, 'game_skin');
-  msVars(card, s); artSet(card, 'gs', s?.art || null); tyApply(card, s?.ty); card.classList.toggle('gs-rechts', s?.plek === 'rechts');
+  msVars(card, s); artSet(card, 'gs', s?.art || null); card.classList.toggle('vast', pfVast(s)); tyApply(card, s?.ty); card.classList.toggle('gs-rechts', s?.plek === 'rechts');
   let fx = card.querySelector(':scope > .gs-fx'); if (!s?.fx) { fx?.remove(); return; }
   if (!fx) card.append(fx = h('i', { class: 'gs-fx', 'aria-hidden': 'true' })); fx.dataset.fx = s.fx;
 }
@@ -15003,6 +15036,7 @@ function crSceneProfile(cat, data, v = {}) {
     if (v.badges2) { const ch = din.querySelector('.pf-badges .chips'), b0 = ch?.lastElementChild;   // pb285: meer badges, zodat ze op 2 rijen staan
       if (b0) for (const t of ['Moderator', 'Streakr', 'Sparks', 'Muziek', 'Vroege vogel']) { const c = b0.cloneNode(true), lb = c.querySelector('b') || c; lb.textContent = t; ch.append(c); } }
     din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: 'Vriend toevoegen' }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht' }));
+    if (cat !== 'profile_theme') din.classList.add('pf-kort', 'pf-ruim');   // dezelfde korte indeling als in het echt; een thema ontwerp je op de gewone indeling (pfVast), en een kaartje op de gewone hoogte
     const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
     if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
       const b = sbClean(data), old = din.querySelector('.sb-badge');

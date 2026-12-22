@@ -77,19 +77,20 @@ export function createGames(X) {
   function lineEl(uid, cls = '') { const el = h('small', { class: 'gact ' + cls, 'data-uid': uid }); paintLine(el); return el; }
 
   /* ---------- op het profiel ---------- */
+  const kop = () => h('h4', {}, h('span', { class: 'gam-k1', text: 'Speelt nu' }), h('span', { class: 'gam-k2', text: 'Nu bezig' }));   // 'Nu bezig' als er ook muziek onder staat (styles.css)
   const demoCard = (uid, data) => { const c = h('div', { class: 'gam-card' }, h('span', { class: 'gam-ic big gam-ph', 'aria-hidden': 'true', html: HART }), h('div', { class: 'gam-t' }, h('b', { text: 'Jouw game' }), h('small', { class: 'gam-since' }, clock(X.now() - 5413000))), h('span', { class: 'gam-pad', html: IC })); X.skin?.(c, uid, data); return c; };
   function fillNow(box) {
     const g = nowOf(box.dataset.uid), me = nowOf(S.me?.uid), both = g && me && box.dataset.uid !== S.me?.uid && me.k === g.k, k = g ? [g.n, g.s, both].join('|') : '';
     if (box.dataset.k !== k) {
       box.dataset.k = k; box.hidden = !g;
       if (!g) box.replaceChildren();
-      else box.replaceChildren(h('h4', { text: 'Speelt nu' }), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
+      else box.replaceChildren(kop(), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
       const c = box.querySelector('.gam-card'); if (c) X.skin?.(c, box.dataset.uid);   // pb312: gamestatus-skin
     }
   }
   const HART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path fill="#ff5470" d="M2 1h2v1h1v1h1V2h1V1h2v1h1v3H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1V2h1z"/><path fill="#ffd0d8" d="M2 2h2v1H3v1H2z"/></svg>';   // het plaatje van de voorbeeldgame
   // demo: een voorbeeldgame (de Sparks-editor en de preview van een gamestatus-skin)
-  function nowBlock(uid, demo) { if (demo) return h('div', { class: 'pf-sec pf-game' }, h('h4', { text: 'Speelt nu' }), demoCard(uid)); if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
+  function nowBlock(uid, demo) { if (demo) return h('div', { class: 'pf-sec pf-game' }, kop(), demoCard(uid)); if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
   function timeRows(l, max) {
     const top = l[0]?.ms || 1;
     return l.slice(0, max).map(g => h('div', { class: 'gam-row' }, icon(g.n), h('div', { class: 'gam-t' }, h('div', { class: 'gam-l' }, h('b', { text: g.n }), h('small', { text: playTime(g.ms) })), h('div', { class: 'gam-bar' }, h('i', { style: `width:${Math.max(3, Math.round(g.ms / top * 100))}%` })))));
