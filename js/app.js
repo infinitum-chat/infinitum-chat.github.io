@@ -37,8 +37,16 @@ import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, r
 
 const APP_VERSION = 'v3.2.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
+// Een Android-tablet (Samsung, Chrome) doet zich vaak voor als "Linux-computer", soms zelfs met een muisaanwijzer (S Pen). Eraan te herkennen: een
+// aanraakscherm, én iets dat een echte Linux-pc niet heeft: window.orientation, een ARM-chip of je vinger als hoofdaanwijzer.
+const FAKE_LINUX = (() => {
+  const ua = navigator.userAgent || '';
+  if (window.infinitumDesktop?.isDesktop || !/Linux|X11/.test(ua) || /Android|CrOS/i.test(ua) || !(navigator.maxTouchPoints > 1)) return false;
+  return 'orientation' in window || /arm|aarch/i.test(navigator.platform || '') || matchMedia('(pointer: coarse)').matches;
+})();
 const IS_MOBILE = (() => {
   const ua = navigator.userAgent || '';
+  if (FAKE_LINUX) return true;
   if (navigator.userAgentData?.mobile) return true;
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
   if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return true;       // iPad in desktopmodus
@@ -46,14 +54,20 @@ const IS_MOBILE = (() => {
   // alleen als de hoofdaanwijzer een vinger is (een touch-laptop met muis/touchpad blijft een pc)
   return navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 })();
+const IS_IPAD = /iPad/.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);   // nieuwe iPads noemen zich een Mac
+// tablet: een iPad, of Android op een groot scherm (Android zet bij telefoons "Mobile" in de naam, bij tablets niet)
+const IS_TABLET = IS_MOBILE && (IS_IPAD || (() => {
+  const ua = navigator.userAgent || '', min = Math.min(screen.width, screen.height);
+  return (FAKE_LINUX || /Android/i.test(ua)) && (min >= 600 || (min >= 500 && /Android/i.test(ua) && !/Mobile/i.test(ua)));
+})());
 /* v2.3.0: wat voor pc is dit, een laptop of een computer? Dan zien anderen een laptop- of computer-icoontje in plaats van een bolletje.
    1) wat je zelf kiest (Instellingen -> Apparaten, per apparaat bewaard), 2) de desktop-app weet het precies (vanaf 1.1.22),
    3) ChromeOS is altijd een laptop, 4) de batterij: een computer zonder accu meldt altijd "aan de lader, 100%". Lukt niets: '' (gewoon een bolletje). */
 const DK_KEY = 'infinitum-devkind', DK_BAT = 'infinitum-devkind-bat';
 const DK = { auto: '', src: '', subs: new Set() };
-const DK_OK = (k) => k === 'laptop' || k === 'desktop';
+const DK_OK = (k) => k === 'laptop' || k === 'desktop' || k === 'tablet';
 const devKindPref = () => { try { const v = localStorage.getItem(DK_KEY); return DK_OK(v) ? v : ''; } catch { return ''; } };
-const devKind = () => IS_MOBILE ? '' : devKindPref() || DK.auto;
+const devKind = () => IS_MOBILE ? (IS_TABLET ? 'tablet' : '') : devKindPref() || DK.auto;
 const devKindChanged = () => DK.subs.forEach(f => { try { f(); } catch {} });
 function devKindAuto(k, src) { if (k === DK.auto && src === DK.src) return; DK.auto = k; DK.src = src; devKindChanged(); }
 function setDevKindPref(k) { try { DK_OK(k) ? localStorage.setItem(DK_KEY, k) : localStorage.removeItem(DK_KEY); } catch {} devKindChanged(); }
@@ -63,7 +77,7 @@ const MY_OS = (() => {
   const app = window.infinitumDesktop?.isDesktop ? window.infinitumDesktop.platform : '';
   if (app === 'darwin') return 'macos'; if (app === 'win32') return 'windows'; if (app === 'linux') return 'linux';
   const ua = navigator.userAgent || '', pf = navigator.userAgentData?.platform || '';
-  if (/Android/i.test(ua + pf)) return 'android';
+  if (FAKE_LINUX || /Android/i.test(ua + pf)) return 'android';
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';   // iPad in desktopmodus
   if (/\bCrOS\b/.test(ua) || /Chrome OS/i.test(pf)) return 'chromeos';
   if (/Win/i.test(pf) || /Windows/.test(ua)) return 'windows';
@@ -72,6 +86,7 @@ const MY_OS = (() => {
   return '';
 })();
 const OS_NAME = { windows: 'Windows', macos: 'macOS', linux: 'Linux', chromeos: 'ChromeOS', ios: 'iOS', android: 'Android' };
+const osName = (os, dev) => os === 'ios' && dev === 'tablet' ? 'iPadOS' : OS_NAME[os];   // een iPad geeft ook 'ios' door
 (async () => {
   if (IS_MOBILE) return;
   const app = window.infinitumDesktop;
@@ -259,6 +274,7 @@ const I = {
   up: svg('<path d="M6 15l6-6 6 6"/>'),
   down: svg('<path d="M6 9l6 6 6-6"/>'),
   fwd: svg('<polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'),
+  tablet: svg('<rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M18.5 11v2"/>'),
   phone: svg('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'),
   callIc: svg('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'),   // pb135: gesprek in de chat
   hash: svg('<path d="M5 9h14M4 15h14M10 3 8 21M16 3l-2 18"/>'),
@@ -5899,7 +5915,7 @@ const showOs = () => CFG.privacy.showOs !== false;
 const showLast = () => CFG.privacy.showLast !== false;   // v2.3.1: anderen zien wanneer je het laatst online was
 const myPresExtra = () => {
   const o = { os: showOs() ? MY_OS : '', hideDev: !showDev(), hideLast: !showLast() };
-  if (!IS_MOBILE) o.kind = showDev() ? devKind() : '';
+  o.kind = showDev() ? devKind() : '';   // telefoon: leeg, tablet: 'tablet' (telefoon en tablet delen één record)
   return o;
 };
 DK.subs.add(() => { if (pres.on) reconcile(); if (S.me) renderPresence(); });   // v2.3.0: laptop/computer veranderd -> opnieuw doorgeven en eigen icoontje bijwerken
@@ -5973,16 +5989,16 @@ function presSrc(uid) {   // het record dat telt: de beste status, of (offline) 
   return { p: m ? mob : pc, m };
 }
 function presDevice(uid) {
-  if (uid === S.me?.uid) return !showDev() ? '' : IS_MOBILE ? 'mobile' : devKind();
+  if (uid === S.me?.uid) return !showDev() ? '' : devKind() || (IS_MOBILE ? 'mobile' : '');
   const { p, m } = presSrc(uid);
-  return m ? (p && !p.hideDev ? 'mobile' : '') : pcKind(p);
+  return m ? (p && !p.hideDev ? (p.kind === 'tablet' ? 'tablet' : 'mobile') : '') : pcKind(p);
 }
 // v2.3.0: op het profiel: "Laptop · macOS", "Telefoon · Android"; offline "Laatst op: ...". Niets bekend of alles verborgen: geen regel.
-const DEV_NAME = { mobile: 'Telefoon', laptop: 'Laptop', desktop: 'Computer' };
+const DEV_NAME = { mobile: 'Telefoon', tablet: 'Tablet', laptop: 'Laptop', desktop: 'Computer' };
 function paintPfDev(el) {
   const uid = el.dataset.uid, me = uid === S.me?.uid, src = me ? null : presSrc(uid);
   const dev = presDevice(uid), os = me ? (showOs() ? MY_OS : '') : (OS_NAME[src.p?.os] ? src.p.os : '');
-  const txt = [DEV_NAME[dev], OS_NAME[os]].filter(Boolean).join(' · ');
+  const txt = [os === 'ios' && dev === 'tablet' ? 'iPad' : DEV_NAME[dev], osName(os, dev)].filter(Boolean).join(' · ');
   const st = presState(uid), off = !me && st === 'offline';
   // v2.3.1: offline: "Laatst online om 14:32, op Laptop · Windows" (wil iemand dat niet laten zien, hideLast: alleen "Laatst op: ...")
   const last = off && !src.p?.hideLast ? lastMs(src.p) : 0;
@@ -7092,8 +7108,8 @@ function renderSettings() {
         h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
   const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
-  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
-  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS of Android gebruikt.', devKindChanged);
+  const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, tablet-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
+  const osTog = privTog('showOs', 'Besturingssysteem laten zien', 'Anderen zien op je profiel of je Windows, macOS, Linux, ChromeOS, iOS, iPadOS of Android gebruikt.', devKindChanged);
   const lastTog = privTog('showLast', 'Laatst online laten zien', 'Ben je offline, dan zien anderen op je profiel wanneer je het laatst online was, bijvoorbeeld "Laatst online om 14:32, op Laptop".', devKindChanged);
 
   // elk zoekbaar blokje is een .set-item; elke categorie een .set-sec (zie filterSettings)
@@ -9444,7 +9460,7 @@ const MAP_EVERY = [0, 5, 15, 30, 60];
 const mapTtlH = () => { const t = MAP.st && MAP.st.ttl_ms; return t > 0 ? Math.max(1, Math.round(t / 3600000)) : mapCfgLim().ttlH; };
 const mapMinEvery = () => { const m = MAP.st && MAP.st.min_every_min; return MAP_MIN_EVERY.includes(m) ? m : mapCfgLim().minEvery; };
 const MAPR = { busy: false, last: 0, fails: 0, timer: 0, mem: {} };
-const mapIsPhone = () => { const ua = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); };
+const mapIsPhone = () => { const ua = navigator.userAgent || ''; return FAKE_LINUX || /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); };
 const mapRefKey = () => 'infinitum-map-refresh-' + (S.me ? S.me.uid : '');
 function mapRefCfg() {
   let c = null;
@@ -18265,7 +18281,7 @@ const deviceId = () => {
 function deviceName() {
   const u = navigator.userAgent;
   const br = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
-  const os = /iPhone|iPad|iPod/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X|Macintosh/.test(u) ? 'macOS' : /Linux|CrOS/.test(u) ? 'Linux' : 'onbekend systeem';
+  const os = IS_IPAD ? 'iPadOS' : /iPhone|iPod/.test(u) ? 'iOS' : MY_OS === 'android' ? (IS_TABLET ? 'Android-tablet' : 'Android') : /Windows/.test(u) ? 'Windows' : /Mac OS X|Macintosh/.test(u) ? 'macOS' : /Linux|CrOS/.test(u) ? 'Linux' : 'onbekend systeem';
   return `${br} op ${os}${isStandalone() ? ' (app)' : ''}`.slice(0, 60);
 }
 const devRef = (uid, id) => doc(db, 'sessions', uid, 'devices', id);
@@ -18302,7 +18318,7 @@ async function deviceKicked() {
 // v2.3.0: zelf kiezen of deze pc een laptop of een computer is (als het automatisch fout gaat). Geldt alleen op dit apparaat.
 const DK_SRC = { app: 'door de desktop-app', chromeos: 'omdat dit ChromeOS is', battery: 'via de batterij' };
 function devKindBox() {
-  const KINDS = [['', 'Automatisch'], ['laptop', 'Laptop'], ['desktop', 'Computer']];
+  const KINDS = [['', 'Automatisch'], ['laptop', 'Laptop'], ['desktop', 'Computer'], ['tablet', 'Tablet']];
   const note = h('p', { class: 'hint' });
   const btns = KINDS.map(([k, t]) => h('button', { class: 'opt', type: 'button', onclick: () => setDevKindPref(k) }, t));
   const box = h('div', {}, h('p', { class: 'set-lbl', text: 'Dit apparaat is een' }), h('div', { class: 'opts' }, btns), note,
@@ -18312,7 +18328,7 @@ function devKindBox() {
     box.dataset.ok = '1';
     const pref = devKindPref();
     btns.forEach((el, i) => el.classList.toggle('active', KINDS[i][0] === pref));
-    const name = (k) => k === 'laptop' ? 'een laptop' : 'een computer';
+    const name = (k) => k === 'laptop' ? 'een laptop' : k === 'tablet' ? 'een tablet' : 'een computer';
     note.textContent = !showDev() ? 'Je laat niet zien op welk apparaat je zit (Instellingen → Privacy), dus anderen zien een bolletje.'
       : pref ? 'Je hebt zelf gekozen: ' + name(pref) + '.'
       : DK.auto ? 'Herkend als ' + name(DK.auto) + ' (' + (DK_SRC[DK.src] || 'automatisch') + '). Klopt dat niet? Kies hierboven zelf.'
@@ -18323,7 +18339,7 @@ function devKindBox() {
 }
 
 // v2.2.122: in Instellingen staat alleen een korte regel met een knop; de hele lijst zit in een eigen venster
-const devIcon = (d) => h('span', { class: 'dev-ic', html: /Android|iOS/.test(d?.name || '') ? I.phone : I.monitor });
+const devIcon = (d) => h('span', { class: 'dev-ic', html: /iPadOS|Android-tablet/.test(d?.name || '') ? I.tablet : /Android|iOS/.test(d?.name || '') ? I.phone : I.monitor });
 const devOthers = () => DEV.list.filter(d => d.id !== DEV.id && !d.revoked);
 function openDevices() {
   const uid = S.me.uid, list = h('div', { class: 'dev-list' }), sub = h('p', { class: 'sub' });
@@ -19204,7 +19220,7 @@ async function bioSupported() {
 }
 function deviceLabel() {
   const ua = navigator.userAgent || '';
-  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'apparaat';
+  const os = IS_IPAD ? 'iPadOS' : /iPhone/.test(ua) ? 'iOS' : MY_OS === 'android' ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'apparaat';
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   return br + ' op ' + os;
 }
