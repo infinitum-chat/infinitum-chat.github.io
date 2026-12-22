@@ -12,11 +12,11 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=2.3.3';
+import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.38';
+import { createLastfm } from './lastfm.js?v=2.4.39';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2t';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.1';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.2';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
@@ -976,11 +976,11 @@ function renderUserCard() {
   const me = $('.sidebar > .me');   // v1.3.3: eigen muziek op een eigen regel over de hele breedte (ook onder de knoppen door), niet meer ingeklemd naast de knoppen
   if (me && !me.querySelector('.act')) me.append(GAMES.lineEl(S.me.uid, 'me-act'), LFM.actEl(S.me.uid, 'me-act'));
   if (me) saItem(me, S.me.uid);   // Sparks stap 15: je eigen kaart in dezelfde stijl als anderen jouw chat zien
-  LFM.paintAll(); GAMES.paintAll();
+  LFM.paintAll(); GAMES.paintAll(); frSoon();
 }
 
 let sideRaf = 0;
-function scheduleSidebar() { cancelAnimationFrame(sideRaf); sideRaf = requestAnimationFrame(() => renderSidebar()); }
+function scheduleSidebar() { frSoon(); cancelAnimationFrame(sideRaf); sideRaf = requestAnimationFrame(() => renderSidebar()); }
 
 // zachte inschuif-animatie voor de zijbalk bij het wisselen van tabblad (de .swap-klasse gaat daarna weer weg)
 function swapAnim(...els) {
@@ -3522,13 +3522,13 @@ async function addFriend(raw) {
     const u = await getDoc(doc(db, 'usernames', lower));
     if (!u.exists()) return { ok: false, text: 'Geen gebruiker gevonden met die naam.' };
     const other = u.data().uid;
-    if (isBlocked(other)) return { ok: false, text: 'Je hebt deze persoon geblokkeerd. Deblokkeer hem of haar eerst (onderaan op deze pagina).' };
+    if (isBlocked(other)) return { ok: false, text: 'Je hebt deze persoon geblokkeerd. Deblokkeer hem of haar eerst (bij Geblokkeerd op deze pagina).' };
     const prof = await getDoc(doc(db, 'users', other));
     if (!prof.exists()) return { ok: false, text: 'Geen gebruiker gevonden met die naam.' };
     const id = pairId(S.me.uid, other);
     const ex = S.friendships.find(f => f.id === id);
     if (ex?.status === 'accepted') return { ok: false, text: 'Jullie zijn al vrienden.' };
-    if (ex) return { ok: false, text: ex.requester === S.me.uid ? 'Je hebt al een verzoek gestuurd.' : 'Die persoon heeft jou al een verzoek gestuurd — kijk bij Requests.' };
+    if (ex) return { ok: false, text: ex.requester === S.me.uid ? 'Je hebt al een verzoek gestuurd.' : 'Die persoon heeft jou al een verzoek gestuurd — zie Verzoeken hieronder.' };
     const [a, b] = [S.me.uid, other].sort();
     await setDoc(doc(db, 'friendships', id), {
       users: [a, b], requester: S.me.uid, status: 'pending',
@@ -3540,9 +3540,21 @@ async function addFriend(raw) {
   } catch (e) { return { ok: false, text: String(e?.code || '').includes('permission-denied') ? 'Dit verzoek kon niet worden verstuurd.' : fbErr(e) }; }   // v0.18: ook als de ander jou blokkeerde (dat zie je niet)
 }
 
+/* pb308: Friends in twee kolommen. Links toevoegen, zoeken, filteren en je lijst (online bovenaan); rechts wat vrienden nu doen (game of muziek),
+   je langste streaks en je uitnodigingslink. Op een smal scherm staat de rechterkant onder de lijst. Aanwezigheid verandert vaak: frSoon() bouwt
+   alleen opnieuw als er echt iets anders is (frSig). */
+const FRP = { tab: 'all', q: '', sig: '', t: 0 };
+const frOpen = (f) => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); };
+const frOn = (u) => presState(u) !== 'offline';
+function frStatus(uid) {
+  const own = String(PROF[uid]?.status || '').trim(); if (own) return own;
+  if (frOn(uid)) return LABEL[presState(uid)];
+  const p = presSrc(uid).p, last = p && !p.hideLast ? lastMs(p) : 0;
+  return last ? 'Laatst online ' + lastWhen(last) : LABEL.offline;
+}
 function renderFriends() {
-  const inp = h('input', { class: 'inp', id: 'addInp', maxlength: 20, placeholder: 'Gebruikersnaam toevoegen…', autocomplete: 'off' });
-  const msg = h('p', { class: 'note' });
+  const inp = h('input', { class: 'inp', id: 'addInp', maxlength: 20, placeholder: 'Gebruikersnaam', autocomplete: 'off', 'aria-label': 'Gebruikersnaam toevoegen' });
+  const msg = h('p', { class: 'note', role: 'status' });
   const go = async () => {
     msg.className = 'note'; msg.textContent = '';
     const r = await addFriend(inp.value);
@@ -3550,36 +3562,73 @@ function renderFriends() {
     if (r.ok) inp.value = '';
   };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  // v0.13: vrienden en verzoeken staan op één pagina (verzoeken verschijnen alleen als er iets openstaat)
-  $('#main').replaceChildren(h('div', { class: 'pane' },
-    h('h2', { text: 'Friends' }),
-    h('p', { class: 'sub', text: 'Voeg iemand toe met zijn of haar gebruikersnaam. Verzoeken die je krijgt of verstuurt staan hieronder.' }),
-    h('div', { class: 'addrow' }, inp, h('button', { class: 'glow', type: 'button', onclick: go, text: 'Verzoek sturen' })),
-    msg,
-    h('div', { id: 'reqIn' }), h('div', { id: 'reqOut' }),
-    h('h3', { class: 'sec', id: 'friendCount' }),
-    h('div', { id: 'friendList' }),
-    h('div', { id: 'blockList' })));
+  FRP.tab = 'all'; FRP.q = ''; FRP.sig = '';
+  const q = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een vriend…', autocomplete: 'off', 'aria-label': 'Zoek een vriend' });
+  q.addEventListener('input', () => { FRP.q = q.value; renderFriendList(); });
+  const inv = BACKEND === 'pocketbase' && S.me ? buildInviteBox() : null; inv?.update(null);
+  $('#main').replaceChildren(h('div', { class: 'pane frp' },
+    h('div', { class: 'frp-in' },
+      h('div', { class: 'frp-main' },
+        h('div', { class: 'frp-head' }, h('h2', { text: 'Friends' }), h('span', { id: 'friendCount' })),
+        h('div', { class: 'frp-add' },
+          h('span', { class: 'frp-add-ic', html: I.users }),
+          h('div', { class: 'frp-add-t' }, h('b', { text: 'Vriend toevoegen' }), h('small', { text: 'Met zijn of haar gebruikersnaam' })),
+          h('div', { class: 'frp-add-f' }, inp, h('button', { class: 'glow sm', type: 'button', onclick: go, text: 'Verzoek sturen' })), msg),
+        h('div', { class: 'frp-bar' }, h('div', { class: 'frp-tabs', id: 'frTabs', role: 'group', 'aria-label': 'Welke vrienden' }), h('div', { class: 'frp-q' }, h('i', { html: I.search }), q)),
+        h('div', { id: 'reqIn' }), h('div', { id: 'reqOut' }), h('div', { id: 'friendList' }), h('div', { id: 'blockList' })),
+      h('aside', { class: 'frp-side', 'aria-label': 'Wat vrienden doen' }, h('section', { class: 'frp-card', id: 'frNow' }), h('section', { class: 'frp-card', id: 'frStk' }), inv?.el))));
   renderFriendList();
 }
+// wat er nu op de pagina zou staan, als tekst: hetzelfde = niets te doen
+function frSig() {
+  return accepted().map(f => { const u = otherId(f), g = GAMES.nowOf(u), a = LFM.activityOf(u); return [f.id, otherName(f), presState(u), frStatus(u), g?.n, a?.t, a?.a, STK.count(f.id)].join('~'); }).join('|');
+}
+function frSoon() { if (S.tab !== 'friends' || FRP.t) return; FRP.t = setTimeout(() => { FRP.t = 0; if (S.tab === 'friends' && $('#friendList') && frSig() !== FRP.sig) renderFriendList(); }, 300); }
 
 function renderFriendList() {
   const box = $('#friendList'); if (!box) return;
+  FRP.sig = frSig();
+  const fr = [...accepted()].sort((a, b) => otherName(a).localeCompare(otherName(b))), on = fr.filter(f => frOn(otherId(f)));
+  const inc = incoming().length, rq = inc + outgoing().length, bl = BLK.list.length;
+  if ((FRP.tab === 'req' && !rq) || (FRP.tab === 'block' && !bl)) FRP.tab = 'all';
+  const tab = FRP.tab, q = FRP.q.trim().toLowerCase();
+  $('#friendCount').textContent = `${fr.length} ${fr.length === 1 ? 'vriend' : 'vrienden'} · ${on.length} online`;
+  $('#frTabs').replaceChildren(...[['all', 'Alle', fr.length], ['on', 'Online', on.length], rq ? ['req', 'Verzoeken', rq] : null, bl ? ['block', 'Geblokkeerd', bl] : null].filter(Boolean).map(([id, t, n]) =>
+    h('button', { class: 'frp-tab' + (tab === id ? ' on' : '') + (id === 'req' && inc ? ' new' : ''), type: 'button', 'data-t': id, 'aria-pressed': String(tab === id), onclick: () => { FRP.tab = id; renderFriendList(); $(`#frTabs [data-t="${id}"]`)?.focus(); } }, t, h('i', { text: String(n) }))));
   renderRequestLists(); renderBlockList();
-  const fr = [...accepted()].sort((a, b) => otherName(a).localeCompare(otherName(b)));
-  $('#friendCount').textContent = `Alle vrienden — ${fr.length}`;
-  box.replaceChildren(...(fr.length ? fr.map(f => h('div', { class: 'row' },
-    dotted(otherId(f), otherName(f), 42),
-    h('span', { class: 'item-text' }, h('b', { text: otherName(f) })),
-    h('div', { class: 'row-actions' },
-      h('button', {
-        class: 'btn-ok', type: 'button', text: 'Bericht',
-        onclick: () => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); }
-      }),
-      h('button', { class: 'icon-btn', type: 'button', html: I.flag, title: 'Melden', 'aria-label': 'Gebruiker melden', onclick: () => openReportUser(otherId(f), otherName(f)) }),
-      h('button', { class: 'icon-btn', type: 'button', html: I.ban, title: 'Blokkeren', 'aria-label': 'Gebruiker blokkeren', onclick: () => confirmBlock(otherId(f), otherName(f)) }),
-      h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Vriend verwijderen', onclick: () => removeFriend(f) })
-      ))) : [h('p', { class: 'hint', text: 'Nog geen vrienden — stuur hierboven een verzoek.' })]));
+  $('#reqIn').hidden = !!q || !(tab === 'all' || tab === 'req'); $('#reqOut').hidden = tab !== 'req'; $('#blockList').hidden = tab !== 'block';
+  box.hidden = tab === 'req' || tab === 'block';
+  const hit = (l) => l.filter(f => !q || otherName(f).toLowerCase().includes(q));
+  const row = (f) => {
+    const u = otherId(f), n = otherName(f), w = h('div', { class: 'frp-row' + (frOn(u) ? '' : ' off'), 'data-uid': u },
+      h('button', { class: 'frp-who', type: 'button', title: 'Profiel van ' + n, onclick: () => openProfile(u) }, dotted(u, n, 44),
+        h('span', { class: 'item-text' }, h('b', { text: n }), GAMES.lineEl(u), LFM.actEl(u), h('small', { class: 'frp-st', text: frStatus(u) }))),
+      STK.chip(f.id, u),
+      h('button', { class: 'icon-btn frp-msg', type: 'button', html: I.comment, title: 'Bericht', 'aria-label': 'Bericht aan ' + n, onclick: () => frOpen(f) }),
+      h('button', { class: 'icon-btn', type: 'button', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor ' + n, onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, u, n, f.id); } }));
+    ctxOn(w, (x, y) => openUserMenu(x, y, u, n, f.id));
+    return w;
+  };
+  const sec = (t, l) => l.length ? [h('h3', { class: 'sec', text: `${t} — ${l.length}` }), h('div', { class: 'frp-list' }, l.map(row))] : [];
+  const a = hit(on), b = tab === 'on' ? [] : hit(fr.filter(f => !on.includes(f)));
+  box.replaceChildren(...(a.length || b.length ? [...sec('Online', a), ...sec('Offline', b)]
+    : [h('div', { class: 'frp-none' }, h('span', { html: I.users }), h('b', { text: q ? 'Niemand gevonden' : fr.length ? 'Niemand online' : 'Nog geen vrienden' }), h('small', { text: q ? 'Probeer een andere naam.' : fr.length ? 'Zodra iemand online komt, zie je dat hier.' : 'Stuur hierboven een verzoek, of deel je uitnodigingslink.' }))]));
+  renderFriendSide(fr);
+}
+
+function renderFriendSide(fr) {
+  const now = $('#frNow'), stk = $('#frStk'); if (!now) return;
+  const busy = fr.map(f => { const u = otherId(f); return { f, u, n: otherName(f), g: GAMES.nowOf(u), a: LFM.activityOf(u) }; }).filter(x => x.g || x.a).sort((x, y) => !!y.g - !!x.g);
+  const what = (ic, t, d) => h('div', { class: 'frp-do' }, ic, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
+  now.replaceChildren(h('h3', { text: 'Nu bezig' }), ...(busy.length ? busy.slice(0, 8).map(x => h('button', { class: 'frp-now', type: 'button', title: 'Profiel van ' + x.n, onclick: () => openProfile(x.u) },
+    h('span', { class: 'frp-now-h' }, dotted(x.u, x.n, 30), h('b', { text: x.n }), h('small', { text: x.g ? 'speelt' : x.a.pl === false ? 'op pauze' : 'luistert' })),
+    x.g ? what(GAMES.icon(x.g.n), x.g.n, x.g.s ? GAMES.since(x.g.s) : 'Speelt nu') : null,
+    x.a ? what(LFM.artEl(x.a.i, 'frp-art', x.a), x.a.t, x.a.a) : null))
+    : [h('div', { class: 'frp-calm' }, h('span', { html: I.music }), h('p', { text: fr.length ? 'Even rustig. Speelt een vriend een game of luistert iemand muziek, dan zie je dat hier.' : 'Hier zie je straks welke game je vrienden spelen en naar welke muziek ze luisteren.' }))]));
+  const top = fr.map(f => ({ f, n: STK.count(f.id) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
+  stk.hidden = !top.length;
+  stk.replaceChildren(h('h3', { text: 'Langste streaks' }), ...top.map((x, i) => h('button', { class: 'frp-top', type: 'button', title: 'Bericht aan ' + otherName(x.f), onclick: () => frOpen(x.f) },
+    h('i', { text: String(i + 1) }), avatar(otherId(x.f), otherName(x.f), 30, true), h('b', { text: otherName(x.f) }), STK.chip(x.f.id, otherId(x.f)))));
 }
 
 function renderRequestLists() {
@@ -5975,7 +6024,7 @@ function renderPresence() {
   document.querySelectorAll('.pf-dev[data-uid]').forEach(paintPfDev);
   membersView?.render();
   memPaneSoon();   // pb210: online/offline kan veranderen
-  LFM.paintAll(); GAMES.paintAll();
+  LFM.paintAll(); GAMES.paintAll(); frSoon();
 }
 
 /* --- presence van anderen volgen: vrienden + de leden van de server die je nu open hebt --- */

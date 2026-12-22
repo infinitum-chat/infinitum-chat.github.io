@@ -215,5 +215,5 @@ export function createGames(X) {
   }
   function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; st.watch = new Set(); cache.clear(); document.querySelector('.gam-note')?.remove(); }
   setInterval(() => { if (st.on && !document.hidden) document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }, 15000);
-  return { start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
+  return { icon, since, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
 }
