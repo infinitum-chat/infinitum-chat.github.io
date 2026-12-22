@@ -15332,7 +15332,7 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.1.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.2.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.75, .3] : [.35, .8]) : cat === 'chat_bubble' || cat === 'sidebar_anim' ? [.35, .8] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -15409,6 +15409,12 @@ function aiMatch(tpl, k, W, H) {
   const el = d.el = { ...(d.el || {}) }, base = fxMix(low, isL ? '#ffffff' : '#000000', .1), btn = fxMix(base, acc, .3);
   const knop = { bg: btn, bg2: fxMix(btn, low, .3), rd: 1, rk: fxMix(btn, isL ? '#ffffff' : '#000000', .22), kl: cr(T[0], btn) >= cr(T[1], btn) ? T[0] : T[1] };
   for (const id of ['vriend', 'bericht']) { const own2 = { ...(el.knoppen || {}), ...(el[id] || {}) }; if (!own2.bg && !own2.vl) el[id] = { ...(el[id] || {}), ...knop }; }
+  // koos de AI zelf kleuren, dan moet je de tekst nog wel kunnen lezen (was: wit op crème)
+  for (const id of new Set([...Object.keys(el), ...(el.knoppen ? ['vriend', 'bericht', 'sluiten'] : [])])) {
+    const btn = ['vriend', 'bericht', 'sluiten'].includes(id), o = { ...(btn ? el.knoppen || {} : {}), ...(el[id] || {}) }, b = fxHex(o.bg, ''), kl = fxHex(o.kl, '');
+    if (b) { const b2 = fxHex(o.bg2, b), ok = (t) => Math.min(cr(t, b), cr(t, b2)), now = kl || (btn ? '#ffffff' : text); if (ok(now) < 4.5) el[id] = { ...(el[id] || {}), kl: ok('#ffffff') >= ok('#14141c') ? '#ffffff' : '#14141c' }; }
+    else if (kl && !btn) { let q = kl; for (let i = 0; i < 12 && Math.min(cr(q, dark), cr(q, light)) < 3.6; i++) q = fxMix(q, isL ? '#ffffff' : '#000000', .14); el[id].kl = q; }
+  }
 }
 // een antwoord van de server -> een sjabloon voor de editor. Zonder eigen banner zie je op een profiel de bannerkleur van het thema: een rustige kleur uit het ontwerp zelf
 function aiTpl(cat, design, size) {
@@ -17560,7 +17566,7 @@ function crStudio(E0, paint) {
         outcome = 'ok';
         if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
         showOut({ job: me, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.',
-          r.backup ? 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' : '', better ? 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' : ''] });
+          r.backup ? 'Het eerste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' : '', better ? 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' : ''] });
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
         looking = false; outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
         try { const g = await pbCall('/api/shop-ai', { action: 'progress', job }); if (g?.progress) prog = g.progress; } catch {}
