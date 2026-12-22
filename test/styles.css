@@ -4790,15 +4790,63 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 @keyframes crLgIn { from { opacity: 0; transform: translateY(-6px); } }
 @media (max-width: 560px) { .cr-lg-head { padding: 14px; gap: 12px; } .cr-lg-list { padding: 4px 14px 10px; } .cr-lg-list li { padding-left: 0; gap: 10px; } .cr-lg-list li:not(:last-child)::after { left: 10px; } .cr-lg-how { padding: 0 14px; } }
 @media (prefers-reduced-motion: reduce) { .cr-lg-orb::before, .cr-lg-dot::before, .cr-lg-list .new { animation: none !important; } }
-.cr-ai-out { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
-.cr-ai-meta { display: grid; gap: 6px; }
-.cr-ai-chg { display: grid; gap: 6px; padding: 10px; border: 1px dashed rgb(var(--p-rgb) / .5); border-radius: 12px; }   /* pb291: nog iets laten veranderen */
-.cr-ai-chg .cr-el-ai-r { flex-wrap: wrap; } .cr-ai-chg .cr-el-ai-r .inp { flex: 1 1 150px; }
-.cr-ai-chg .cr-ai-err { color: #ff9aa8; }
-.cr-ai-vs { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
-.cr-ai-pv { min-width: 0; display: grid; justify-items: center; border-radius: 14px; overflow: hidden; }   /* pb290: de echte weergave */
-.cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
-@media (max-width: 560px) { .cr-ai-out { grid-template-columns: 1fr; } }
+/* het resultaat van de AI-ontwerper: links het ontwerp, rechts naam, aanpassen en knoppen. --ac = de accentkleur van het ontwerp */
+.cr-ai-out { --ac: var(--p); position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: radial-gradient(120% 90% at 0 0, color-mix(in srgb, var(--ac) 16%, transparent), transparent 60%), color-mix(in srgb, var(--text) 3%, transparent); }
+.cr-ai-out.in { animation: aioIn .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes aioIn { from { opacity: 0; transform: translateY(12px); } }
+.cr-ai-pv { min-width: 0; display: grid; justify-items: center; border-radius: 16px; overflow: hidden; }   /* pb290: de echte weergave */
+.aio-stage { position: relative; display: grid; gap: 12px; align-content: start; justify-items: center; min-width: 0; }
+.aio-pv { position: relative; max-width: 100%; border-radius: 16px; }
+.aio-stage .cr-ai-pv { width: fit-content; max-width: 100%; background: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent), 0 16px 40px -14px color-mix(in srgb, var(--ac) 60%, #000); transition: filter .3s; }
+/* tijdens het aanpassen: een lichtbaan over het ontwerp */
+.aio-busy { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; border-radius: 16px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.aio-busy::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .2) 50%, transparent 65%) 0 0 / 250% 100%; }
+.aio-busy span { position: relative; padding: 8px 16px; border-radius: 99px; font-size: 14px; font-weight: 600; color: #fff; background: rgb(8 10 24 / .8); }
+.cr-ai-out.busy .aio-busy { opacity: 1; }
+.cr-ai-out.busy .aio-busy::before { animation: aioScan 1.6s linear infinite; }
+.cr-ai-out.busy .cr-ai-pv { filter: brightness(.65) saturate(.8); }
+@keyframes aioScan { from { background-position: 140% 0; } to { background-position: -60% 0; } }
+.aio-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 99px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.aio-vs small { margin-right: 6px; color: var(--muted); }
+.aio-vs button { min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: 99px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; box-shadow: none; cursor: pointer; transition: background .2s, color .2s; }
+.aio-vs button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.aio-vs button.on { color: #12142b; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.aio-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.aio-side small { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.aio-head { display: grid; gap: 8px; justify-items: start; }
+.aio-head h3 { margin: 0; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.aio-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.aio-chip.ok { background: rgb(67 209 122 / .18); }
+.aio-chip.ok .aio-i { color: #43d17a; }
+.aio-i { display: inline-grid; } .aio-i svg { width: 15px; height: 15px; }
+.aio-chg { display: grid; gap: 10px; }
+.aio-field { position: relative; border-radius: 16px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); transition: box-shadow .2s; }
+.aio-field:focus-within { box-shadow: inset 0 0 0 2px var(--p), 0 0 0 4px rgb(var(--p-rgb) / .18); }
+.cr-ai .aio-field textarea { display: block; width: 100%; min-height: 76px; margin: 0; padding: 12px 56px 12px 14px; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; line-height: 1.4; color: var(--text); background: none; box-shadow: none; }
+.aio-field textarea::placeholder { color: var(--muted); }
+.aio-send { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #6a55f5, #b04dff); cursor: pointer; transition: transform .15s, opacity .2s, filter .2s; }
+.aio-send .aio-i svg { width: 19px; height: 19px; stroke-width: 2.4; }
+.aio-send:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.aio-send:active:not(:disabled) { transform: scale(.93); }
+.aio-send:disabled { opacity: .35; cursor: default; }
+.aio-tips { display: flex; flex-wrap: wrap; gap: 6px; }
+.aio-tips button { padding: 6px 12px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; cursor: pointer; transition: background .2s; }
+.aio-tips button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 15%, transparent); }
+.aio-tips button:disabled { opacity: .5; cursor: default; }
+.aio-side .cr-ai-err { color: #ff9aa8; }
+.aio-act { display: grid; gap: 10px; margin-top: auto; }
+.aio-act > button { width: 100%; margin: 0; min-height: 46px; justify-content: center; }
+.aio-act > .ghost:disabled { opacity: .5; }
+.aio-act > .ghost { display: inline-flex; align-items: center; gap: 8px; }
+.aio-act small { text-align: center; }
+/* wachten op het eerste ontwerp */
+.aio-wait { position: relative; display: grid; gap: 4px; justify-items: center; margin-top: 14px; padding: 34px 20px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; text-align: center; background: linear-gradient(105deg, transparent 35%, rgb(var(--p-rgb) / .22) 50%, transparent 65%) 0 0 / 250% 100%, color-mix(in srgb, var(--text) 3%, transparent); animation: aioScan 2.2s linear infinite; }
+.aio-wait b { font-size: 17px; }
+.aio-wait small { max-width: 46ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.aio-wait i { width: 44px; height: 44px; margin-bottom: 10px; border-radius: 50%; background: conic-gradient(from 0deg, #38c6ff, #8b5cff, #ff5fb4, #ff9a4d, #38c6ff); -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px); mask: radial-gradient(circle, transparent 15px, #000 16px); animation: aioTurn 1.4s linear infinite; }
+@keyframes aioTurn { to { transform: rotate(1turn); } }
+@media (max-width: 620px) { .cr-ai-out { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px; } .aio-tips button { padding: 9px 14px; } .aio-vs button { min-width: 40px; height: 40px; } .aio-send { width: 42px; height: 42px; } }
+@media (prefers-reduced-motion: reduce) { .cr-ai-out, .aio-wait, .aio-wait i, .cr-ai-out .aio-busy::before { animation: none !important; } }
 .cr-ai-set .tog { border-top: 0; padding-top: 0; }
 /* pb152c: meldingen boven de editor en de studio (die liggen op z-index 2000) */
 .stu-open #toasts { z-index: 2100; }

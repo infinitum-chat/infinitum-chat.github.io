@@ -17742,26 +17742,37 @@ function crStudio(E0, paint) {
     // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
     function showOut(O) {
       const { tpl, ask } = O.vs[O.i], n = O.vs.length, left = O.left;
-      const q = h('input', { class: 'inp sm', maxlength: 200, placeholder: 'Bijv. maak de maan kleiner en de lucht blauwer', 'aria-label': 'Wat moet er anders?' });
-      const go = h('button', { class: 'ghost sm', type: 'button', text: '✦ Aanpassen' }), msg = h('small', { class: 'hint', role: 'status' });
-      const leftT = () => left < 0 ? 'Zo vaak je wilt (moderator).' : 'Je kunt dit ontwerp nog ' + left + ' keer laten aanpassen. Dat kost geen Sparks.';
-      const box = left === undefined ? null : h('div', { class: 'cr-ai-chg' }, h('b', { text: 'Nog iets veranderen?' }),
-        left ? h('div', { class: 'cr-el-ai-r' }, q, go) : null, msg);
+      const ico = (d, c) => { const e = h('span', { class: c || 'aio-i', 'aria-hidden': 'true' }); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return e; };
+      const q = h('textarea', { rows: 2, maxlength: 200, placeholder: 'Bijv. maak de maan kleiner', 'aria-label': 'Wat moet er anders?' });
+      const go = h('button', { class: 'aio-send', type: 'button', 'aria-label': 'Laat de AI dit aanpassen', title: 'Aanpassen', disabled: true }, ico('<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>')), msg = h('small', { role: 'status' });
+      const ready = () => { go.disabled = busy || Array.from(q.value.trim()).length < 3; };
+      const leftT = () => left < 0 ? 'Zo vaak je wilt (moderator).' : 'Nog ' + left + ' keer voor dit ontwerp. Kost geen Sparks.';
+      // tikken vult alleen het vak: je kunt er nog iets bij typen, want je hebt maar een paar keer
+      const tips = [['Donkerder', 'maak het donkerder'], ['Rustiger', 'maak het rustiger'], ['Meer details', 'voeg meer details toe'], ['Andere kleuren', 'gebruik andere kleuren']];
+      const box = left === undefined ? null : h('section', { class: 'aio-chg' }, h('b', { text: 'Nog iets veranderen?' }),
+        left ? h('div', { class: 'aio-field' }, q, go) : null,
+        left ? h('div', { class: 'aio-tips' }, ...tips.map(([t, v]) => h('button', { type: 'button', text: t, onclick: () => { const o = q.value.trim(); if (!o.toLowerCase().includes(v)) q.value = (o ? o + ', ' + v : v.charAt(0).toUpperCase() + v.slice(1)).slice(0, 200); ready(); q.focus(); } }))) : null, msg);
       msg.textContent = left ? leftT() : n > 1 ? 'Je aanpassingen voor dit ontwerp zijn op.' + (info?.tier === 'plus' ? ' Met Prime kan het 3 keer.' : '') : 'Met Plus kun je de AI elk ontwerp 1 keer laten aanpassen, met Prime 3 keer.';
       const to = (i) => { if (!busy) showOut({ ...O, i }); };
-      const out = h('div', { class: 'panel cr-ai-out' }, preview(tpl), h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }),
-        ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : O.notes).filter(Boolean).map(text => h('small', { class: 'hint', text })),
-        n > 1 ? h('div', { class: 'cr-ai-vs' }, h('button', { class: 'ghost sm', type: 'button', text: '←', 'aria-label': 'Vorige versie', disabled: !O.i, onclick: () => to(O.i - 1) }), h('span', { text: 'Versie ' + (O.i + 1) + ' van ' + n }),
-          h('button', { class: 'ghost sm', type: 'button', text: '→', 'aria-label': 'Volgende versie', disabled: O.i === n - 1, onclick: () => to(O.i + 1) })) : null,
-        box, h('small', { class: 'hint', text: 'Bij Gebruiken begin je met deze versie; alles kun je daarna zelf nog aanpassen.' }),
-        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nieuw ontwerp', title: 'Met dezelfde omschrijving opnieuw beginnen', onclick: () => { ta.value = last; run(); } }),
-          h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) }))));
+      const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': 'Versies' }, h('small', { text: 'Versie' }),
+        ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: i === O.i ? 'on' : '', 'aria-pressed': String(i === O.i), 'aria-label': 'Versie ' + (i + 1) + (x.ask ? ': ' + x.ask : ''), title: x.ask || 'Eerste versie', onclick: () => to(i) }))) : null;
+      const [paidT, ...more] = O.notes, gratis = /gratis/.test(paidT || '');
+      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') },
+        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), vers),
+        h('div', { class: 'aio-side' },
+          h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? 'Gratis gemaakt' : String(paidT || 'Klaar').replace(/\.$/, '') })), h('h3', { text: tpl.t }),
+            ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : more).filter(Boolean).map(text => h('small', { text }))),
+          box,
+          h('div', { class: 'aio-act' }, h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) }),
+            h('button', { class: 'ghost', type: 'button', title: 'Met dezelfde omschrijving opnieuw beginnen', onclick: () => { ta.value = last; run(); } }, ico('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4.5V11h-6.5"/>'), h('span', { text: 'Nieuw ontwerp' })),
+            h('small', { text: 'Na Gebruiken kun je alles zelf nog aanpassen.' }))));
+      O.seen = true; const ac = tpl.d?.accent || tpl.d?.kleur; if (/^#[0-9a-f]{6}$/i.test(ac || '')) out.style.setProperty('--ac', ac);
       const change = async () => {
         const text = q.value.trim();
         if (busy) return;
         if (Array.from(text).length < 3) return q.focus();
-        busy = true; showInfo(); const lock = [...out.querySelectorAll('button, input')].filter(b => !b.disabled); lock.forEach(b => { b.disabled = true; });
-        go.textContent = 'Bezig…'; msg.classList.remove('cr-ai-err'); msg.textContent = 'De AI past je ontwerp aan. Dit kan even duren.';
+        busy = true; showInfo(); const lock = [...out.querySelectorAll('button, textarea')].filter(b => !b.disabled); lock.forEach(b => { b.disabled = true; });
+        out.classList.add('busy'); msg.classList.remove('cr-ai-err'); msg.textContent = 'De AI past je ontwerp aan. Dit kan even duren.';
         startLog();
         try {
           let image = '';
@@ -17773,12 +17784,12 @@ function crStudio(E0, paint) {
           if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes });
         } catch (e) {
           outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.'; busy = false;
-          lock.forEach(b => { b.disabled = false; }); go.textContent = '✦ Aanpassen';
+          lock.forEach(b => { b.disabled = false; }); out.classList.remove('busy');
           msg.classList.add('cr-ai-err'); msg.textContent = outMsg + ' ' + leftT(); q.focus();
         }
         endLog();
       };
-      go.onclick = change; q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); change(); } });
+      go.onclick = change; q.addEventListener('input', ready); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); change(); } });
       res.replaceChildren(out);
     }
     const startLog = () => {
@@ -17788,9 +17799,9 @@ function crStudio(E0, paint) {
     const endLog = () => { showInfo(); runT1 = Date.now(); stopPoll(); if (pop.isConnected && !pop.hidden) poll(job); };   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
     const run = async () => {
       const q = ta.value.trim();
-      if (busy || !can() || Array.from(q).length < 3) return;
+      if (busy || !can() || Array.from(q).length < 2) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
-      res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
+      res.replaceChildren(h('div', { class: 'aio-wait', role: 'status' }, h('i', { 'aria-hidden': 'true' }), h('b', { text: 'Je ontwerp wordt gemaakt' }), h('small', { text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' })));
       startLog();
       try {
         aiArtLoad().catch(() => {});
