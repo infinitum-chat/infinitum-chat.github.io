@@ -15380,6 +15380,51 @@ function aiLayer(c, x, W, H, fade, side) {
   const k = document.createElement('canvas'); k.width = x1 - x0 + 1; k.height = y1 - y0 + 1; k.getContext('2d').drawImage(c, -x0, -y0);
   return { c: k, x: x0, y: y0, edge: x0 <= 1 || y0 <= 1 || x1 >= W - 2 || y1 >= H - 2 };
 }
+// de schuif "Hoe slim": het knopje volgt je vinger of muis vloeiend, veert op zijn plek en kleurt mee; op Slimst gaat hij stromen en sprankelen.
+// Eronder zit een gewone <input type=range>, zodat toetsenbord en schermlezer blijven werken. names = [Snel, Slim, Slimst]; onPick(n) bij een andere stand
+function aiSlider(names, start, onPick) {
+  const N = names.length - 1, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const inp = h('input', { type: 'range', min: 1, max: N + 1, step: 1, class: 'aisl-in', 'aria-label': 'Hoe slim de AI is' });
+  const dust = h('span', { class: 'aisl-dust' }); for (let i = 0; i < 16; i++) { const d = h('i'); d.style.cssText = `--y:${8 + (i * 37) % 84}%;--s:${1.5 + (i * 7 % 5) * .5}px;--t:${2.4 + (i * 13 % 9) * .28}s;--d:${-(i * 53 % 40) / 10}s`; dust.append(d); }
+  const thumb = h('span', { class: 'aisl-th' }); thumb.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.1 6.1a2.6 2.6 0 0 0 1.5 1.5l6 2-6 2a2.6 2.6 0 0 0-1.5 1.5L12 21.5l-2.1-5.9a2.6 2.6 0 0 0-1.5-1.5l-6-2 6-2a2.6 2.6 0 0 0 1.5-1.5z"/></svg>';
+  const dots = names.map((_, i) => { const d = h('i', { class: 'aisl-dot' }); d.style.setProperty('--at', i / N); return d; });
+  const tr = h('div', { class: 'aisl-tr', 'aria-hidden': 'true' }, h('span', { class: 'aisl-fill' }, h('i', { class: 'aisl-c2' }), h('i', { class: 'aisl-c3' }), dust, h('i', { class: 'aisl-sheen' })), ...dots, thumb);
+  const labs = names.map((t, i) => { const l = h('span', { text: t, onclick: () => { if (!inp.disabled) set(i + 1, true); } }); l.style.setProperty('--at', i / N); return l; });
+  const el = h('div', { class: 'aisl' }, inp, tr, h('div', { class: 'aisl-labs', 'aria-hidden': 'true' }, ...labs));
+  let lvl = start, x = (start - 1) / N, v = 0, to = x, raf = 0, t0 = 0, drag = null;
+  const paint = () => {
+    const c = Math.max(-.02, Math.min(1.02, x)), st = el.style, k = Math.min(.22, Math.abs(v) * .055);
+    st.setProperty('--p', c.toFixed(4)); st.setProperty('--a2', Math.max(0, Math.min(1, c * N)).toFixed(3)); st.setProperty('--a3', Math.max(0, Math.min(1, (c * N - (N - 1)) * 1.15)).toFixed(3));
+    st.setProperty('--sx', (1 + k).toFixed(3)); st.setProperty('--sy', (1 - k * .55).toFixed(3));
+    dots.forEach((d, i) => d.classList.toggle('in', i / N <= c + .01));
+  };
+  // veer: tijdens slepen stijf (volgt je vinger), na loslaten met een kleine naveer
+  const step = (t) => {
+    let dt = Math.min(.04, (t - t0) / 1000); t0 = t; const K = drag ? 900 : 260, D = drag ? 58 : 23;
+    for (; dt > 0; dt -= .004) { const q = Math.min(.004, dt); v += ((to - x) * K - v * D) * q; x += v * q; }
+    if (!el.isConnected) { raf = 0; return; }
+    if (Math.abs(to - x) < .0005 && Math.abs(v) < .005) { x = to; v = 0; raf = 0; paint(); return; }
+    paint(); raf = requestAnimationFrame(step);
+  };
+  const go = (p) => { to = p; if (calm() || !el.isConnected) { x = to; v = 0; paint(); return; } if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(step); } };
+  const mark = (tell) => {
+    el.dataset.lvl = lvl; inp.value = String(lvl); inp.setAttribute('aria-valuetext', names[lvl - 1]); labs.forEach((l, i) => l.classList.toggle('on', i === lvl - 1));
+    if (!tell) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); onPick(lvl);
+  };
+  function set(n, tell) { n = Math.max(1, Math.min(N + 1, n)); const nw = n !== lvl; lvl = n; if (nw) mark(tell); if (!drag) go((n - 1) / N); }
+  const at = (e) => { const r = tr.getBoundingClientRect(), pad = r.height / 2; return (e.clientX - r.left - pad) / Math.max(1, r.width - 2 * pad); };
+  const lead = (p) => { p = Math.max(0, Math.min(1, p)); const s = Math.round(p * N) / N, d = p - s; go(s + d * Math.min(1, .45 + Math.abs(d) * N * 1.1)); const n = Math.round(p * N) + 1; if (n !== lvl) { set(n, true); try { if (drag?.touch) navigator.vibrate?.(8); } catch {} } };   // bij een stand trekt hij een beetje vast
+  tr.addEventListener('pointerdown', (e) => {
+    if (inp.disabled || e.button) return; e.preventDefault(); inp.focus({ preventScroll: true }); const p = at(e), near = Math.abs(p - x) < .1;
+    drag = { id: e.pointerId, off: near ? p - x : 0, touch: e.pointerType === 'touch' }; try { tr.setPointerCapture(e.pointerId); } catch {} el.classList.add('drag'); lead(p - drag.off);
+  });
+  tr.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) lead(at(e) - drag.off); });
+  const end = (e) => { if (!drag || e.pointerId !== drag.id) return; drag = null; el.classList.remove('drag'); go((lvl - 1) / N); };
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) tr.addEventListener(k, end);
+  inp.addEventListener('input', () => set(Number(inp.value) || 1, true));
+  mark(false); paint();
+  return { el, set: (n) => set(n, true), lock: (b) => { inp.disabled = !!b; el.classList.toggle('off', !!b); if (b && drag) { drag = null; el.classList.remove('drag'); go((lvl - 1) / N); } } };
+}
 async function aiPrep(cat, tpl) {
   const [k, slot] = CR_SLOTS[cat][0], S2 = ART_SLOT[slot], [W, H] = tpl.size || [S2.w, S2.h];
   for (const it of tpl.o?.[k] || []) {
@@ -17580,10 +17625,10 @@ function crStudio(E0, paint) {
       2: 'Slim: een rijkere scène met meer lagen, en alle onderdelen in stijl, met effecten en beweging.',
       3: 'Slimst: het slimste model en de meeste lagen. Bekijkt zijn eigen ontwerp op je profiel en verbetert het daarna. Duurt het langst.' };
     let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
-    const slider = h('input', { type: 'range', min: 1, max: 3, step: 1, class: 'cr-ai-slider', 'aria-label': 'Hoe slim de AI is' }); slider.value = String(lvl);
-    const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlHint = h('small', { class: 'hint' });
-    const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: 'Hoe slim' }), lvlName),
-      slider, h('div', { class: 'cr-ai-lvl-ends' }, h('small', { text: 'Snel' }), h('small', { text: 'Slim' }), h('small', { text: 'Slimst' })), lvlHint);
+    const slider = aiSlider(['Snel', 'Slim', 'Slimst'], lvl, (n) => { lvl = n; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); drawLog?.(); });
+    const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlCostB = h('span', { class: 'cr-ai-lvl-cost' }), lvlHints = [1, 2, 3].map((n) => h('small', { class: 'hint', text: LVL_TXT[n] }));   // alle drie op dezelfde plek: dan verspringt het venster niet
+    const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: 'Hoe slim' }), lvlName, lvlCostB),
+      slider.el, h('div', { class: 'cr-ai-lvl-hints' }, ...lvlHints));
     // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
     // Één regel per model (in plaats van een regel per gebeurtenis); alleen de tijden lopen elke seconde door, de rest wordt pas opnieuw getekend als er iets verandert
     let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
@@ -17662,7 +17707,6 @@ function crStudio(E0, paint) {
       if (busy) pollT = setTimeout(() => poll(id), 1200);
     };
     const lvlCost = () => (info?.levels || []).find(l => l.n === lvl)?.cost ?? info?.cost;
-    slider.addEventListener('input', () => { lvl = Number(slider.value) || 1; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); drawLog?.(); });
     const paused = (n) => (aiPause[n] || 0) > Date.now();
     const costOf = (n) => (info?.levels || []).find(l => l.n === n)?.cost ?? info?.cost ?? 0;
     const lvlT = (n) => (info?.levels || []).find(l => l.n === n)?.t || ['', 'Snel', 'Slim', 'Slimst'][n];
@@ -17671,8 +17715,8 @@ function crStudio(E0, paint) {
       make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 2;
       if (!info) return;
       const multi = Array.isArray(info.levels) && info.levels.length > 1;
-      lvlBox.hidden = !multi || !info.on; slider.disabled = busy;
-      if (multi) { const L = info.levels.find(l => l.n === lvl); lvlName.textContent = (L?.t || '') + ' · ' + (L?.cost ? spaSparks(L.cost) : 'gratis'); lvlHint.textContent = LVL_TXT[lvl] || ''; }
+      lvlBox.hidden = !multi || !info.on; slider.lock(busy);
+      if (multi) { const L = info.levels.find(l => l.n === lvl); lvlBox.dataset.lvl = lvl; lvlName.textContent = L?.t || ''; lvlCostB.textContent = L?.cost ? spaSparks(L.cost) : 'Gratis'; lvlHints.forEach((x, i) => x.classList.toggle('on', i === lvl - 1)); }
       if (paused(lvl) && !busy) { cost.textContent = lvlT(lvl) + ' lukte net niet en heeft pauze tot ' + new Date(aiPause[lvl]).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '. Een lagere stand kan nu al.'; return; }
       if (multi && lvl > 1) {
         const c = lvlCost();
@@ -17777,7 +17821,7 @@ function crStudio(E0, paint) {
         aiFail = st.some(x => x.t === 'try') && er?.ai !== false;
         const lower = aiFail && info?.levels ? [2, 1].filter(n => n < lvl && !paused(n)) : [];
         if (lower.length) { aiPause[lvl] = Date.now() + 120000; setTimeout(() => { if (cost.isConnected) showInfo(); }, 120500); }
-        const pick = (n) => { slider.value = String(n); slider.dispatchEvent(new Event('input')); ta.value = last; run(); };
+        const pick = (n) => { slider.set(n); ta.value = last; run(); };
         res.replaceChildren(lower.length
           ? h('div', { class: 'cr-ai-fail', role: 'alert' }, h('b', { text: lvlT(lvl) + ' lukte nu niet' }), h('small', { text: 'Het heeft niets gekost. Een lagere stand vraagt minder van de AI en is sneller klaar.' }),
             h('div', { class: 'cr-ai-fail-b' }, ...lower.map((n) => h('button', { class: 'ghost', type: 'button', disabled: info.balance < costOf(n), onclick: () => pick(n) },
