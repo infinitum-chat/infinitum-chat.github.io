@@ -385,9 +385,12 @@ const D = {
     else if (kind === 'vos') { T('M-8 0 C-20 1 -25 -9 -22 -20 C-19 -31 -8 -38 -2 -47 C-7 -52 -8 -58 -7 -65 L-8 -80 L1 -70 L8 -70 L17 -80 L16 -65 C16 -60 13 -55 7 -48 C12 -40 13 -28 13 -16 C13 -9 14 -4 17 0 Z'); T('M-10 0 C-24 3 -44 0 -47 -14 C-49 -25 -41 -33 -31 -35 C-35 -28 -33 -22 -27 -18 C-22 -14 -16 -10 -10 0 Z'); T('M-31 -35 C-41 -33 -49 -25 -47 -14 C-44 -17 -41 -18 -38 -17 C-39 -24 -36 -30 -31 -35 Z', mix(c1, c2, .55)); }
     else T('M-13 1 C-24 0 -27 -12 -24 -24 C-21 -36 -12 -41 -9 -50 C-12 -55 -13 -61 -12 -67 L-13 -80 L-4 -73 C-1 -74 3 -74 6 -73 L15 -80 L14 -67 C15 -61 14 -55 11 -50 C14 -41 20 -34 22 -22 C24 -12 22 0 12 1 L10 -9 C18 -5 27 -6 30 -13 C33 -21 27 -27 30 -35 C32 -41 38 -40 37 -36 C34 -29 40 -21 36 -11 C32 -1 22 1 8 1 Z');
   },
+  // pb303: de hele kaart als mengpaneel; X, y, size = het jogwheel (in het vrije vlak naast de naam), c1 kast (donker), c2 lampjes, kl tweede kleur lampjes
+  djpaneel({ x, W, H, X, y, size, c1, c2, kl, kind, R }) { if (DJ) DJ.panel(x, W, H, { X, y, size, c1, c2, kl, kind }, R); },
   // pb295: een onderwerp uit js/aifig.js: ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 schaduw (donker), c2 licht
   ding({ bare, x, W, H, X, y, size, c1, c2, kind, R, kl, m }) {
     const s = size; if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
+    if (DJ && isGear(kind)) { if (!bare) halo(x, X, y, s * .95, kl || c2, .3); return DJ.item(x, kind, X, y, s, c1, c2, kl, R, bare); }
     if (!bare) halo(x, X, y, s * .95, c2, .34);
     if (kind === 'raket') soft(x, s * .02, k => { const a = X - .36 * s, b = y + .36 * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), w = s * .1, u = w * .5, g = k.createLinearGradient(a, b, a - L * .8, b + L * .6); g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; k.beginPath(); k.moveTo(a - u * .4, b - u * .4); k.quadraticCurveTo(a - L * .45, b + L * .3 - u, a - L * .8, b + L * .6 - w * 1.4); k.lineTo(a - L * .8 + w, b + L * .6 + w * 1.4); k.quadraticCurveTo(a - L * .4, b + L * .36 + u, a + u * .4, b + u * .4); k.fill(); });
     figure(x, kind, X, y, s, c1, c2, false, kl, m);
@@ -557,8 +560,11 @@ function airliner(x, kind, X, Y, s, c1, c2, R, bare) {
   x.drawImage(q, 0, 0);
   for (const [n, d] of r.prop) { const b = d * n[2], a = b * Math.sin(r.hoek * Math.PI / 180); x.save(); x.translate(n[0], n[1]); x.rotate(-.1); x.fillStyle = css(mix(c2, WHITE, .5), .16); x.strokeStyle = css(mix(c1, WHITE, .3), .35); x.lineWidth = Math.max(.6, b * .025); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, TAU); x.fill(); x.stroke(); for (let i = 0; i < (type === 'atr' ? 6 : 2); i++) { const h = i * TAU / (type === 'atr' ? 6 : 2) + .5; x.strokeStyle = css(mix(c1, BLACK, .3), .6); x.lineWidth = Math.max(.8, b * .07); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(h) * a, Math.sin(h) * b); x.stroke(); } x.restore(); }
 }
+// pb303: dj- en muziekapparatuur uit js/aidj.js. De server kiest de nieuwe soorten alleen als de app gear: 1 meestuurt
+let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'boxen', 'synth', 'drumpad', 'plaat', 'koptelefoon', 'microfoon', 'discobal'].includes(k);
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
 export async function ready(p) {
+  if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.0.0'); return; }
   if (p.id !== 'ding' && p.id !== 'figuur') return;
   if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
   if (PLANES[p.kind] || p.kind === 'raceauto' || FIGS.has(p.kind)) return;
