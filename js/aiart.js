@@ -307,6 +307,25 @@ const D = {
   confetti({ x, W, H, c1, c2, n, R, u }) {
     for (let i = 0; i < (40 + n * 120) * W * H / 750000; i++) { const s = (3 + Math.pow(R(), 2) * 9) * u, c = mix(c1, c2, R() < .5 ? R() * .25 : 1 - R() * .25), k = .3 + R() * .7; x.save(); x.translate(R() * W, R() * H); x.rotate(R() * TAU); x.globalAlpha = .55 + R() * .45; x.fillStyle = css(mix(c, k < .6 ? BLACK : WHITE, .16)); if (R() < .28) { x.strokeStyle = x.fillStyle; x.lineWidth = s * .3; x.beginPath(); x.moveTo(-s * 1.6, 0); x.bezierCurveTo(-s, -s * 1.3, 0, s * 1.3, s * .7, -s * .3); x.stroke(); } else { x.scale(1, k); x.fillRect(-s / 2, -s * .8, s, s * 1.6); } x.restore(); }
   },
+  // pb301: losse vormpjes ("met spiraaltjes"), verspreid zonder overlap: groot en helder rechts en langs de rand, klein en zacht achter de tekst
+  vormen({ x, W, H, c1, c2, n, R, u, kind }) {
+    const L = [], tot = Math.round((16 + n * 34) * clamp(W * H / 750000, .3, 1.7)), poly = (k, s, d) => { for (let i = 0; i <= k; i++) { const a = i / k * TAU + d; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * s, Math.sin(a) * s); } };
+    for (let i = 0; i < tot * 40 && L.length < tot; i++) { const a = R() * W, b = R() * H, tekst = (a > W * .04 && a < W * .58 && b > H * .23) || b > H * .84, big = !tekst && L.length < tot * .3, s = (big ? 26 + R() * 30 : 9 + R() * (tekst ? 8 : 15)) * u; if (L.some(q => Math.hypot(q[0] - a, q[1] - b) < (q[2] + s) * 1.25)) continue; L.push([a, b, s, tekst]); }
+    for (const [a, b, s, tekst] of L) {
+      const t = R(), c = mix(c1, c2, t), al = tekst ? .2 + R() * .14 : .5 + R() * .4; x.save(); x.globalAlpha = 1; if (!tekst) halo(x, a, b, s * 1.9, c, .13); x.translate(a, b); x.rotate(kind === 'golf' || kind === 'hart' ? (R() - .5) * .6 : R() * TAU); x.lineCap = x.lineJoin = 'round';
+      const g = x.createLinearGradient(-s, -s, s, s); g.addColorStop(0, css(mix(c, WHITE, .35))); g.addColorStop(1, css(mix(c, c2, .5))); x.strokeStyle = x.fillStyle = g; const lijn = (w) => { x.globalAlpha = al * .22; x.lineWidth = w * 3; x.stroke(); x.globalAlpha = al; x.lineWidth = w; x.stroke(); };
+      if (kind === 'spiraal' || !kind) { const om = 2.4 + R() * 1.1, m = 70, kant = R() < .5 ? 1 : -1; x.globalAlpha = al; let p = null; for (let i = 0; i <= m; i++) { const q = i / m, h = q * om * TAU * kant, r = s * Math.pow(q, .85), v = [Math.cos(h) * r, Math.sin(h) * r]; if (p) { x.lineWidth = Math.max(.7, s * .11 * (1 - .62 * q)); x.beginPath(); x.moveTo(...p); x.lineTo(...v); x.stroke(); } p = v; } }
+      else { x.beginPath();
+        if (kind === 'stip') { x.arc(0, 0, s * .55, 0, TAU); x.globalAlpha = al; x.fill(); }
+        else if (kind === 'cirkel') { x.arc(0, 0, s, 0, TAU); if (s > 20 * u) { x.moveTo(s * .55, 0); x.arc(0, 0, s * .55, 0, TAU); } lijn(Math.max(.9, s * .07)); }
+        else if (kind === 'golf') { for (let i = 0; i <= 40; i++) x[i ? 'lineTo' : 'moveTo']((i / 20 - 1) * s * 1.2, Math.sin(i / 40 * TAU * 2) * s * .24); lijn(Math.max(.9, s * .1)); }
+        else if (kind === 'kruis') { x.moveTo(-s * .6, 0); x.lineTo(s * .6, 0); x.moveTo(0, -s * .6); x.lineTo(0, s * .6); lijn(Math.max(.9, s * .13)); }
+        else if (kind === 'krul') { x.moveTo(-s, s * .3); x.bezierCurveTo(-s * .5, -s * 1.1, s * .5, -s * 1.1, s * .6, -s * .1); x.bezierCurveTo(s * .62, s * .5, -s * .15, s * .5, -s * .1, -s * .02); x.bezierCurveTo(-s * .06, -s * .3, s * .3, -s * .26, s * .26, 0); lijn(Math.max(.9, s * .09)); }
+        else if (kind === 'ster' || kind === 'hart') { if (kind === 'ster') for (let i = 0; i <= 10; i++) { const h = i / 10 * TAU, r = i % 2 ? s * .42 : s; x[i ? 'lineTo' : 'moveTo'](Math.cos(h) * r, Math.sin(h) * r); } else { x.moveTo(0, s * .85); x.bezierCurveTo(-s * 1.5, -s * .15, -s * .75, -s * 1.1, 0, -s * .38); x.bezierCurveTo(s * .75, -s * 1.1, s * 1.5, -s * .15, 0, s * .85); } x.closePath(); x.globalAlpha = al * .28; x.fill(); lijn(Math.max(.9, s * .07)); }
+        else { const k = { driehoek: 3, ruit: 4, vierkant: 4, zeshoek: 6 }[kind] || 6; if (kind === 'ruit') x.scale(.66, 1); poly(k, s, kind === 'ruit' ? 0 : TAU / 8); x.closePath(); x.globalAlpha = al * .16; x.fill(); lijn(Math.max(.9, s * .07)); } }
+      x.restore();
+    }
+  },
   regenboog({ x, W, H, X, y, size }) {   // zachte boog; X, y = het midden van de cirkel
     const C = [[226, 88, 82], [240, 150, 76], [244, 214, 104], [116, 190, 120], [84, 150, 214], [124, 100, 190]]; pix(x, 0, 0, W, H, 2, (a, b, o) => { const t = (Math.hypot(a - X, b - y) - size * .8) / (size * .2); if (t < -.1 || t > 1.1) return; const q = clamp(1 - t) * 5, i = Math.min(4, Math.floor(q)); put(o, mix(C[i], C[i + 1], q - i), .5 * ss(-.1, .12, t) * ss(1.1, .88, t) * ss(y + size * .1, y - size * .35, b)); });
   },
