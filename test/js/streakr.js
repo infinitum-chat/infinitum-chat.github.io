@@ -369,8 +369,8 @@ export function createStreakr(X) {
     root.addEventListener('click', end);
     root.addEventListener('contextmenu', e => e.preventDefault());
     const vv = window.visualViewport;
-    const fit = () => { if (vv) root.style.height = zp(vv.height) + 'px'; };   // pb164: schermpixels -> app-pixels (GUI-schaal), anders bleef er onderaan een gat
-    if (vv) { vv.addEventListener('resize', fit); fit(); }
+    const fit = () => { const typ = root.contains(document.activeElement) && document.activeElement.matches('input'); root.style.height = vv && typ ? zp(vv.height) + 'px' : ''; };   // alleen kleiner als je een reactie typt; anders vult hij het hele scherm   // pb164: schermpixels -> app-pixels (GUI-schaal), anders bleef er onderaan een gat
+    if (vv) { vv.addEventListener('resize', fit); root.addEventListener('focusin', () => setTimeout(fit, 60)); root.addEventListener('focusout', () => setTimeout(fit, 60)); }
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onVis);
     document.body.append(root);
     timer = setTimeout(end, secs * 1000);
