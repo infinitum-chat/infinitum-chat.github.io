@@ -1,4 +1,4 @@
-/* Games (pb306): wat je speelt, je speeltijd, de Games-badge en een melding als een vriend een game start.
+/* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
    - Per computer (localStorage): of herkennen aan staat, zelf toegevoegde programma's en games die je nooit wilt laten zien.
@@ -21,7 +21,7 @@ const VRAAG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" str
 
 export function createGames(X) {
   const { h, S, CFG, toast, pbCall } = X, D = () => window.infinitumDesktop?.games || null;
-  const st = { on: false, watch: new Set(), cur: null, since: 0, timer: 0, bound: false, started: false, busy: false, asked: 0 };
+  const st = { on: false, cur: null, since: 0, timer: 0, bound: false, started: false, busy: false, asked: 0 };
   const cache = new Map();   // uid -> { at, d }
   const local = (() => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; return { off: !!o.off, seen: !!o.seen, own: Array.isArray(o.own) ? o.own : [], hide: Array.isArray(o.hide) ? o.hide : [] }; } catch { return { off: false, seen: false, own: [], hide: [] }; } })();
   const keep = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
@@ -143,24 +143,6 @@ export function createGames(X) {
     return [{ key: 'games', el }];
   }
 
-  /* ---------- melding als een vriend iets start ---------- */
-  async function setWatch(uid, on) { const r = await api({ action: 'watch', uid, on }); st.watch = new Set(r.watch || []); }
-  function watchBtn(uid, name) {
-    if (!st.on) return null;
-    const b = h('button', { class: 'linkish gam-watch', type: 'button' }), paint = () => { const on = st.watch.has(uid); b.textContent = on ? 'Melding bij games uitzetten' : 'Melding bij games aanzetten'; b.setAttribute('aria-pressed', String(on)); };
-    b.addEventListener('click', async () => { b.disabled = true; const on = !st.watch.has(uid); try { await setWatch(uid, on); toast(on ? `Je krijgt een melding als ${name} een game start.` : `Geen meldingen meer als ${name} een game start.`); } catch (e) { toast(X.fbErr(e)); } b.disabled = false; paint(); });
-    paint(); return b;
-  }
-  const watchText = () => { const n = X.friends().filter(f => st.watch.has(f.uid)).length; return n ? 'Aan bij ' + n + (n === 1 ? ' vriend' : ' vrienden') : 'Bij niemand aan'; };
-  function openWatch(done) {
-    const fr = X.friends().sort((a, b) => a.name.localeCompare(b.name, 'nl')), q = h('input', { class: 'inp', type: 'search', autocomplete: 'off', placeholder: 'Zoek een vriend…', 'aria-label': 'Zoek een vriend' }), list = h('div', { class: 'priv-list' });
-    const paint = () => { const t = q.value.trim().toLowerCase(), l = fr.filter(f => !t || f.name.toLowerCase().includes(t)); list.replaceChildren(...(l.length ? l.map(f => { const cb = h('input', { type: 'checkbox' }); cb.checked = st.watch.has(f.uid);
-      cb.addEventListener('change', async () => { cb.disabled = true; try { await setWatch(f.uid, cb.checked); } catch (e) { cb.checked = !cb.checked; toast(X.fbErr(e)); } cb.disabled = false; done?.(); });
-      return h('label', { class: 'priv-fr' }, cb, X.avatar(f.uid, f.name, 28, true), h('span', { text: f.name })); }) : [h('p', { class: 'hint', text: fr.length ? 'Geen vriend gevonden.' : 'Je hebt nog geen vrienden.' })])); };
-    q.addEventListener('input', paint); paint();
-    X.openDialog(h('h3', { text: 'Melding als een vriend speelt' }), h('p', { class: 'sub', text: 'Vink aan van wie je het wilt weten. Je krijgt hooguit één melding per half uur voor dezelfde game.' }), q, list, h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: 'Klaar', onclick: X.closeDialog })));
-  }
-
   /* ---------- de desktopapp ---------- */
   const active = () => st.on && S.me && !local.off && !!D();
   async function beat() {
@@ -229,12 +211,12 @@ export function createGames(X) {
   function paintAll() { if (!st.on) return; document.querySelectorAll('.gact[data-uid]').forEach(paintLine); document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }
   async function start() {
     const uid = S.me?.uid; if (!uid || !X.pb) return;
-    try { const r = await api({ action: 'me' }); if (S.me?.uid !== uid) return; st.on = !!r?.ok; st.watch = new Set(r?.watch || []); } catch { st.on = false; if (++st.asked < 3) setTimeout(() => { if (S.me?.uid === uid && !st.on) start(); }, 60000); }
+    try { const r = await api({ action: 'me' }); if (S.me?.uid !== uid) return; st.on = !!r?.ok; } catch { st.on = false; if (++st.asked < 3) setTimeout(() => { if (S.me?.uid === uid && !st.on) start(); }, 60000); }
     if (!st.on) return;
     paintAll(); X.ready?.(); load(uid); sync();
   }
-  function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; st.watch = new Set(); cache.clear(); want.clear(); artOff = false; document.querySelector('.gam-note')?.remove(); }
+  function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; cache.clear(); want.clear(); artOff = false; document.querySelector('.gam-note')?.remove(); }
   setInterval(() => { if (st.on && !document.hidden) document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }, 15000);
   setInterval(tick, 1000); document.addEventListener('visibilitychange', tick);
-  return { icon, clock, demoCard, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
+  return { icon, clock, demoCard, start, stop, load, lineEl, nowOf, nowBlock, badges, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
 }
