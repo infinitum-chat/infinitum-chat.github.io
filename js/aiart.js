@@ -367,14 +367,14 @@ const D = {
     else T('M-13 1 C-24 0 -27 -12 -24 -24 C-21 -36 -12 -41 -9 -50 C-12 -55 -13 -61 -12 -67 L-13 -80 L-4 -73 C-1 -74 3 -74 6 -73 L15 -80 L14 -67 C15 -61 14 -55 11 -50 C14 -41 20 -34 22 -22 C24 -12 22 0 12 1 L10 -9 C18 -5 27 -6 30 -13 C33 -21 27 -27 30 -35 C32 -41 38 -40 37 -36 C34 -29 40 -21 36 -11 C32 -1 22 1 8 1 Z');
   },
   // pb295: een onderwerp uit de silhouettenset (js/aiicons.js): ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 silhouet (donker), c2 licht
-  ding({ bare, x, W, H, X, y, size, c1, c2, kind, N }) {
-    const s = size, tail = { vliegtuig: [-.3, .3, .1], raket: [-.36, .36, .2] }[kind];
+  ding({ bare, x, W, H, X, y, size, c1, c2, kind, R }) {
+    const s = size; if (PLANES[kind]) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
     if (!bare) halo(x, X, y, s * .95, c2, .34);
-    if (tail) soft(x, s * .02, k => { const a = X + tail[0] * s, b = y + tail[1] * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), g = k.createLinearGradient(a, b, a - L * .8, b + L * .6), w = tail[2] * s * .5; g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; for (const m of kind === 'raket' ? [0] : [-.17, .17]) { const p = a + m * s, q = b + m * s, u = w * .5; k.beginPath(); k.moveTo(p - u * .4, q - u * .4); k.quadraticCurveTo(p - L * .45, q + L * .3 - u, p - L * .8, q + L * .6 - w * 1.4); k.lineTo(p - L * .8 + w, q + L * .6 + w * 1.4); k.quadraticCurveTo(p - L * .4, q + L * .36 + u, p + u * .4, q + u * .4); k.fill(); } });
+    if (kind === 'raket') soft(x, s * .02, k => { const a = X - .36 * s, b = y + .36 * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), w = s * .1, u = w * .5, g = k.createLinearGradient(a, b, a - L * .8, b + L * .6); g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; k.beginPath(); k.moveTo(a - u * .4, b - u * .4); k.quadraticCurveTo(a - L * .45, b + L * .3 - u, a - L * .8, b + L * .6 - w * 1.4); k.lineTo(a - L * .8 + w, b + L * .6 + w * 1.4); k.quadraticCurveTo(a - L * .4, b + L * .36 + u, a + u * .4, b + u * .4); k.fill(); });
     figure(x, kind, X, y, s, c1, c2);
   },
   figuur({ bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {
-    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); figure(x, kind, X, y - size * .46, size, c1, c2, !bare);
+    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); if (kind === 'raceauto') return racer(x, X, y + size * .02, size, c1, c2, bare); figure(x, kind, X, y - size * .46, size, c1, c2, !bare);
   },
   boom({ fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {   // één grote boom op een heuvel; c1 grond en stam, c2 bladeren (kind kaal: zonder)
     mound(x, W, H, X, y, size * .8, c1, c2, N, R, fog); const tips = []; x.strokeStyle = css(c1); x.lineCap = 'round'; const go = (a, b, g, l, w, d) => { const q = [a + Math.cos(g) * l, b + Math.sin(g) * l]; x.lineWidth = Math.max(.6, w); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(g + .22) * l * .5, b + Math.sin(g + .22) * l * .5, ...q); x.stroke(); if (d > 2) tips.push([...q, d]); if (d > 7 || l < size * .02) return; for (let i = 0; i < (R() < .3 ? 3 : 2); i++) go(...q, g + (i ? 1 : -1) * (.24 + R() * .4) + (R() - .5) * .15 + (i > 1 ? -.7 : 0), l * (.7 + R() * .13), w * .66, d + 1); }; go(X, y + size * .04, -Math.PI / 2 + .06, size * .24, size * .07, 0);
@@ -455,9 +455,82 @@ const D = {
   }
 };
 // een heuveltop in silhouet met de top bij X, y; vult alles eronder
+/* pb296: vliegtuigen, echt geschilderd in plaats van een platte vorm. Tekenruimte: 100 eenheden lang, neus rechts, licht van boven. c1 schaduw, c2 licht */
+function plane(x, kind, X, Y, s, c1, c2, R, bare) {
+  const L = s * (bare ? .98 : 1.34) / 100, sat = Math.max(...c2) - Math.min(...c2) > 34, acc = sat ? mix(c2, [214, 74, 40], .55) : mix(c1, [196, 70, 52], .62), wit = mix(WHITE, c2, .22), mid = mix(wit, c1, .34), don = mix(c1, c2, .2), diep = mix(c1, BLACK, .25);
+  const P = (d) => new Path2D(d), lin = (a, b, c, d, st) => { const g = x.createLinearGradient(a, b, c, d); st.forEach(([t, k, o]) => g.addColorStop(t, css(k, o ?? 1))); return g; };
+  const vul = (d, f, rand) => { const p = P(d); x.fillStyle = f; x.fill(p); if (rand) { x.strokeStyle = rand; x.lineWidth = .28; x.stroke(p); } }, lijn = (d, k, w, o) => { x.strokeStyle = css(k, o); x.lineWidth = w; x.stroke(P(d)); };
+  const damp = (a, b, len, w0, w1, o) => { for (let i = 0; i < 150; i++) { const t = Math.pow(i / 150, 1.15), r = w0 + (w1 - w0) * t; halo(x, a - len * t, b + (R() - .5) * r * .8, r * (1 + R() * .5), mix(c2, WHITE, .72), o * Math.pow(1 - t, 1.3) * (.6 + R() * .5)); } };
+  x.save(); x.translate(X, Y); x.rotate(bare ? -.42 : kind === 'dubbeldekker' ? -.13 : -.25); x.scale(L, L); x.lineJoin = x.lineCap = 'round';
+  const romp = [[0, wit], [.2, mix(wit, WHITE, .4)], [.42, mid], [.68, mix(mid, don, .62)], [.88, don], [1, mix(don, c2, .3)]];
+  if (kind === 'straaljager') {
+    const g1 = mix(mid, don, .3), g2 = mix(don, mid, .25);
+    if (!bare) { damp(-27, 17, 90, .5, 3, .28); halo(x, -52, -.4, 15, [255, 168, 84], .55); }
+    x.fillStyle = lin(-46, 0, -72, 0, [[0, [255, 246, 214], .95], [.3, [255, 186, 96], .8], [1, [232, 96, 48], 0]]); x.fill(P('M-45 -2.6 C-54 -3.2 -62 -1.6 -73 -.3 C-62 1.2 -54 2.4 -45 1.9 Z'));
+    vul('M4 -3.6 L-17 -12 L-23 -12 L-20 -3.4 Z', lin(0, -12, 0, -3, [[0, mix(g1, c2, .3)], [1, g2]]));   // verre vleugel
+    vul('M-29 -3 L-41 -7.6 L-46 -7.4 L-42 -2.6 Z', css(g2));
+    vul('M-13 -4.6 C-20 -9 -28 -17 -33 -21.5 L-41 -21.5 C-41 -15 -40 -9 -39.5 -3.4 Z', lin(-14, -6, -42, -14, [[0, mix(wit, g1, .3)], [1, g2]]), css(diep, .5)); vul('M-33 -21.5 L-41 -21.5 L-40.8 -17.6 L-29.6 -18 Z', css(acc));
+    vul('M-46 -2.7 C-38 -4.6 -26 -5.2 -14 -5.2 C-2 -5.4 8 -5.6 16 -5 C30 -4.2 42 -1.8 55 1.4 C44 3 34 3.8 24 4 L18 4.4 C17 6.6 13 7 9 7 C-6 7 -24 5 -46 2.1 Z', lin(0, -6, 0, 7, romp.map(([t, k]) => [t, mix(k, don, .24)])), css(diep, .45));
+    vul('M18.6 4.2 C18 6.4 14 7 9 7 L10.6 3.7 Z', css(diep)); vul('M-46 -2.7 L-40 -3.7 L-40 2.8 L-46 2.1 Z', lin(0, -4, 0, 3, [[0, mix(don, c2, .3)], [1, diep]]));
+    vul('M12.5 -5 C16 -9.6 22 -10.8 28 -8.6 C32 -7 35.6 -4.6 38.4 -2.4 C30 -4 20 -5 12.5 -5 Z', lin(14, -10, 32, -3, [[0, mix([150, 196, 220], WHITE, .55)], [.35, mix([70, 110, 140], c1, .35)], [1, mix([28, 44, 62], c1, .5)]]), css(diep, .7)); lijn('M22 -9.8 C22.6 -8 22.6 -6.4 22 -4.9', diep, .6, .8); lijn('M16 -8 C19 -9.7 22 -10 25 -9.2', WHITE, .5, .75);
+    vul('M14 1.4 L-14 16.6 L-24 17.6 L-25 15.8 C-24 10 -23 5 -23.5 2 Z', lin(6, 2, -20, 18, [[0, mix(wit, g1, .25)], [.55, g1], [1, g2]]), css(diep, .5)); lijn('M-19.5 2.6 L-20.4 16.6 M-8 13 L-22.4 14.4', diep, .3, .5); vul('M-10 17.2 L-29 18.2 L-29 19 L-11 18.4 Z', css(mix(wit, g1, .3)));
+    vul('M-28 .8 L-42 8 L-49 8.4 L-44 .8 Z', lin(-28, 1, -46, 9, [[0, g1], [1, g2]]), css(diep, .5));
+    lijn('M-10 -4.8 L-10 -1 M2 -5 L2 3 M30 -3.2 L30 3.4 M42 -1.2 L42 2.4', diep, .25, .45); lijn('M-40 -3.4 C-20 -4.9 0 -5 14 -4.7', WHITE, .4, .7); x.fillStyle = css(acc); x.beginPath(); x.arc(-3, 9.2, 1.7, 0, TAU); x.fill(); x.fillStyle = css(wit); x.beginPath(); x.arc(-3, 9.2, .8, 0, TAU); x.fill();
+  } else if (kind === 'dubbeldekker') {
+    const rood = mix(acc, [186, 48, 36], .45), licht = mix(rood, mix(WHITE, c2, .4), .42), sch = mix(rood, c1, .62), room = mix([244, 226, 190], c2, .25), hout = mix([112, 70, 38], c1, .3), vl = (a, b, c, d) => lin(a, b, c, d, [[0, licht], [.5, rood], [1, sch]]);
+    vul('M25 -17 L9 -17 L17 -27 L31 -27 Z', lin(0, -27, 0, -17, [[0, mix(rood, licht, .4)], [1, sch]])); vul('M19 5 L4 5 L15 -1 L27 -1 Z', css(sch)); lijn('M27.5 -26 L24 -2 M17 -26 L13 -2', hout, .8, .8);
+    vul('M-39 -2.6 C-43 -9 -47 -15.5 -51.5 -15.5 C-56 -15 -55.5 -6 -52 -.6 Z', vl(-40, -14, -54, 0), css(diep, .5)); lijn('M-47.4 -13.8 C-47.4 -9 -47 -5 -46.4 -2', diep, .35, .6);
+    vul('M-51 -1.6 C-34 -5 -10 -7.2 8 -7.6 L30 -7.8 C36 -7.6 38.4 -4.6 38.4 -.6 C38.4 4.2 35.6 7.2 30 7.2 L8 6.6 C-14 5.4 -36 2.8 -51 .8 Z', lin(0, -8, 0, 7.4, [[0, licht], [.3, rood], [.75, sch], [1, mix(sch, c2, .2)]]), css(diep, .5));
+    vul('M28 -7.8 C35.6 -8 38.6 -5 38.6 -.4 C38.6 4.6 35.6 7.4 28 7.2 C29.6 2 29.6 -3 28 -7.8 Z', lin(0, -8, 0, 8, [[0, WHITE], [.3, mix(mid, WHITE, .2)], [.75, don], [1, mid]]), css(diep, .5)); vul('M-14 -6.4 C-12 -9 -6 -9.4 -1 -7.4 Z', css(diep)); vul('M-3 -7.5 L1 -11.4 L3 -7.7 Z', css(mix([170, 210, 225], WHITE, .4), .65)); x.fillStyle = css(hout); x.beginPath(); x.arc(-8.4, -10.4, 2.5, 0, TAU); x.fill(); lijn('M-9.8 -8.6 C-14 -9.6 -17 -8.4 -21 -10.2', room, 1.1, .95); x.fillStyle = css(mix([170, 210, 225], WHITE, .5)); x.beginPath(); x.arc(-6.7, -10.7, .9, 0, TAU); x.fill();
+    lijn('M18 7 L15 14.5 M24 7 L23 14.5', hout, 1, 1); for (const [a, b, r] of [[22, 16, 4], [15, 17.4, 4.3]]) { x.fillStyle = css(mix(BLACK, c1, .5)); x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); x.fillStyle = css(room); x.beginPath(); x.arc(a, b, r * .52, 0, TAU); x.fill(); }
+    vul('M-36 -.6 L-47 5.6 L-55 5.4 C-55.6 3 -53 .4 -50 -.6 Z', vl(-38, 0, -54, 6), css(diep, .5));
+    vul('M21 3.6 L4 3.6 C-2 8 -10 14 -14 18.6 C-14.6 20.6 -12.6 21 -10 21 L3 21 C6 21 7 20 9 17.6 Z', lin(16, 3, -6, 21, [[0, licht], [.55, rood], [1, sch]]), css(diep, .55)); lijn('M9.6 -13.6 L-1.4 19 M-2 -7 L-9.8 18.6 M9.6 -10 L-8.6 17.4', hout, .8, .95);
+    vul('M25.6 -17.6 L9 -17.6 C3 -14 -4 -8 -8.6 -3.6 C-9.4 -1.6 -7.4 -1.2 -5 -1.2 L8.6 -1.2 C11.6 -1.2 12.8 -2.2 14.6 -4.6 Z', lin(20, -18, 0, -1, [[0, mix(licht, WHITE, .25)], [.5, rood], [1, mix(rood, sch, .6)]]), css(diep, .55)); lijn('M21 -16.6 L4 -2 M16 -16.8 L-1 -2.2', diep, .25, .4); for (const [k, r] of [[room, 4], [mix([36, 66, 110], c1, .3), 2.8], [room, 1.5]]) { x.fillStyle = css(k); x.beginPath(); x.ellipse(1.6, -5.4, r * 1.15, r * .56, -.62, 0, TAU); x.fill(); }
+    lijn('M-44 -2.2 C-26 -5 -8 -6.6 6 -7', WHITE, .4, .55); x.fillStyle = css(mix(c2, WHITE, .4), .22); x.beginPath(); x.ellipse(41, -.4, 2.6, 18, 0, 0, TAU); x.fill(); vul('M40.4 -.4 C39 -7 39.6 -14 41 -17.6 C42.8 -13 42.6 -6 41.6 -.4 C43 6 42.4 13 41 17 C39.4 12 39.4 6 40.4 -.4 Z', css(hout, .75)); vul('M38 -2.4 C41.6 -2.2 43.8 -1.2 44 -.4 C43.8 .6 41.6 1.6 38 1.8 Z', css(mix(mid, WHITE, .3)));
+  } else {
+    if (!bare) { damp(-8, 13.4, 118, .9, 5.4, .34); damp(4, 5, 124, .7, 4.2, .18); }
+    vul('M13 -3 C4 -8 -8 -14 -18 -17.6 L-22.6 -17.8 C-20 -13 -13 -7 -9 -3 Z', lin(6, -4, -20, -17, [[0, mix(don, mid, .5)], [1, mix(mid, c2, .4)]]));   // verre vleugel
+    vul('M-37 -3 L-49.4 -8.8 L-53 -8.8 L-47 -2.6 Z', css(mix(don, mid, .4)));
+    vul('M-27 -4.8 C-33 -7 -38 -14 -42.4 -21.6 C-43 -22.6 -44 -22.8 -45 -22.8 L-50.6 -22.8 C-51.4 -22.8 -51.6 -22.2 -51.4 -21.4 L-46.4 -3.4 Z', lin(-34, -10, -52, -14, [[0, mix(acc, WHITE, .3)], [.45, acc], [1, mix(acc, c1, .5)]]), css(diep, .4)); lijn('M-47.8 -21.6 L-43.4 -5.2', diep, .3, .5); vul('M-39.6 -17 L-49.9 -17 L-49.2 -14.4 L-37.8 -14.4 Z', css(mix(wit, acc, .12), .9));
+    const huid = 'M-51.6 -3.4 C-45 -4.9 -36 -5.5 -26 -5.6 L33 -5.6 C41.4 -5.6 47 -2.9 50.2 .7 C51 1.8 50 3 47 3.9 C43 5.2 38.6 5.6 33 5.6 L-17 5.6 C-30 5.4 -42 .8 -51.6 -1.6 Z'; vul(huid, lin(0, -5.8, 0, 5.8, romp), css(diep, .35));
+    x.save(); x.clip(P(huid)); vul('M-60 1.9 L10 2.5 C26 2.6 40 3 54 1 L54 9 L-60 9 Z', lin(0, 2, 0, 6, [[0, acc, .92], [1, mix(acc, c1, .6), .95]])); lijn('M-60 1.4 L10 2 C26 2.1 40 2.5 54 .6', mix(acc, WHITE, .5), .35, .9); x.restore();
+    const ruit = sat ? [255, 226, 160] : mix([255, 226, 160], c2, .3); for (let a = -33; a < 38; a += 2.05) { if (Math.abs(a - 1) < 1.2 || Math.abs(a + 27.5) < 1) continue; x.fillStyle = css(diep, .85); x.beginPath(); x.ellipse(a, -1.35, .62, .92, 0, 0, TAU); x.fill(); if (R() < .72) { x.fillStyle = css(ruit, .95); x.beginPath(); x.ellipse(a + .06, -1.25, .42, .68, 0, 0, TAU); x.fill(); } }
+    for (const a of [39.6, 1, -27.6]) lijn(`M${a - .9} -3.1 L${a + .9} -3.1 L${a + .9} 1.2 L${a - .9} 1.2 Z`, diep, .22, .6);
+    vul('M42.2 -2.7 L45 -2.3 C46.4 -1.5 47.4 -.7 48.2 .1 L43.4 -.2 Z', css(mix(diep, [40, 70, 96], .4)), css(wit, .5)); lijn('M44.8 -2.2 L45.6 -.2', wit, .3, .8); lijn('M43 -2.2 L44.4 -2', WHITE, .3, .7);
+    lijn('M-44 -4.5 C-36 -5.1 -28 -5.1 -20 -5.1 L32 -5.1 C38 -5 42 -4 45 -2.9', WHITE, .5, .9);
+    const motor = (a, b, k) => { x.save(); x.translate(a, b); x.scale(k, k); vul('M7 -2.7 C2 -3.4 -4 -3 -8.4 -1.1 L-8.4 1 C-4 2.8 2 3.3 7 2.7 Z', lin(0, -3.2, 0, 3.2, romp), css(diep, .5)); vul('M-8.4 -1.1 L-11 -.5 L-11 .5 L-8.4 1 Z', css(diep)); x.fillStyle = css(mix(wit, WHITE, .4)); x.beginPath(); x.ellipse(7, 0, 1.05, 2.85, 0, 0, TAU); x.fill(); x.fillStyle = css(mix(diep, BLACK, .4)); x.beginPath(); x.ellipse(7.15, 0, .72, 2.25, 0, 0, TAU); x.fill(); lijn('M3 -3 L3 3', acc, .8, .85); x.restore(); };
+    motor(17, 7.2, .72);
+    vul('M13.6 2.7 C6 5.6 -9 15 -22.4 24.2 L-29.6 25.6 C-30.6 25.7 -30.8 25 -30.2 24.2 C-25 17.6 -17 9.6 -12.4 3.8 C-6 2.4 6 2.2 13.6 2.7 Z', lin(8, 2, -20, 25, [[0, mix(wit, WHITE, .3)], [.3, mid], [1, mix(mid, don, .55)]]), css(diep, .45));   // vleugel dichtbij
+    lijn('M-12 5.4 C-6 4.6 2 4.4 8 4.6 M-26.6 22.4 L-8.6 7 M-13.8 7 L-10 8.2 M-21 14.6 L-17.4 14.8', diep, .28, .5); lijn('M12.6 3 C4 6.6 -10 15.6 -22.4 24', WHITE, .55, .95); vul('M-22.6 24.2 L-29.6 25.6 L-33.6 19.4 L-30.4 19.6 Z', lin(-24, 24, -34, 20, [[0, acc], [1, mix(acc, WHITE, .25)]]), css(diep, .4));
+    motor(-1, 13.6, 1.02); vul('M-1.4 11 L-5.6 10.4 L-9.6 13 L-4 12.4 Z', css(mix(mid, don, .5)));
+    vul('M-36.6 -1.9 C-42 .4 -47 3.4 -51.6 5.4 L-56 5.9 C-54 2.6 -51 .2 -48 -2 Z', lin(-37, -2, -54, 6, [[0, wit], [1, mix(mid, don, .4)]]), css(diep, .45));
+    if (!bare) { halo(x, -26.5, 24.8, 3.4, [255, 92, 70], .9); halo(x, -51, -22.6, 2.6, WHITE, .8); halo(x, 47, 2.6, 4.5, [255, 246, 220], .75); }
+  }
+  x.restore();
+}
+// een formule 1-auto van opzij: wielen op Y, 100 eenheden lang, neus rechts
+function racer(x, X, Y, s, c1, c2, bare) {
+  const L = s * (bare ? .98 : 1.28) / 100, sat = Math.max(...c2) - Math.min(...c2) > 34, lak = sat ? mix(c2, [206, 44, 34], .68) : mix(c1, [200, 48, 42], .72), licht = mix(lak, mix(WHITE, c2, .4), .5), sch = mix(lak, c1, .66), diep = mix(c1, BLACK, .45), wit = mix(WHITE, c2, .25), P = (d) => new Path2D(d);
+  const vul = (d, f, r) => { const p = P(d); x.fillStyle = f; x.fill(p); if (r) { x.strokeStyle = css(diep, .55); x.lineWidth = .3; x.stroke(p); } }, lijn = (d, k, w, o = 1) => { x.strokeStyle = css(k, o); x.lineWidth = w; x.stroke(P(d)); }, vg = (a, b, st) => { const g = x.createLinearGradient(0, a, 0, b); st.forEach(([t, k]) => g.addColorStop(t, css(k))); return g; };
+  x.save(); x.translate(X, bare ? Y + s * .13 : Y); x.scale(L, L); x.lineJoin = x.lineCap = 'round';
+  const sg = x.createRadialGradient(0, 0, 0, 0, 0, 50); sg.addColorStop(0, css(BLACK, .55)); sg.addColorStop(1, css(BLACK, 0)); x.save(); x.scale(1, .06); x.fillStyle = sg; x.fillRect(-52, -52, 104, 104); x.restore();
+  const wiel = (a, r, ver) => { const g = x.createLinearGradient(a, -2 * r, a, 0); g.addColorStop(0, css(mix(diep, c2, ver ? .12 : .34))); g.addColorStop(.3, css(mix(diep, [30, 30, 34], .6))); g.addColorStop(1, css(mix(diep, BLACK, .5))); x.fillStyle = g; x.beginPath(); x.arc(a, -r, r, 0, TAU); x.fill(); if (ver) return; x.strokeStyle = css(mix([236, 190, 60], c2, .2), .9); x.lineWidth = .55; x.beginPath(); x.arc(a, -r, r * .77, 0, TAU); x.stroke(); const h2 = x.createLinearGradient(a - r * .5, -1.6 * r, a + r * .5, -.4 * r); h2.addColorStop(0, css(mix(wit, c1, .2))); h2.addColorStop(1, css(mix(diep, c2, .2))); x.fillStyle = h2; x.beginPath(); x.arc(a, -r, r * .58, 0, TAU); x.fill(); x.strokeStyle = css(diep, .85); x.lineWidth = .7; for (let i = 0; i < 9; i++) { const q = i * TAU / 9 + .2; x.beginPath(); x.moveTo(a + Math.cos(q) * r * .14, -r + Math.sin(q) * r * .14); x.lineTo(a + Math.cos(q) * r * .54, -r + Math.sin(q) * r * .54); x.stroke(); } x.fillStyle = css(wit); x.beginPath(); x.arc(a, -r, r * .13, 0, TAU); x.fill(); };
+  wiel(-26.5, 8.2, 1); wiel(33.5, 7.8, 1);
+  vul('M-47 -19.4 L-46 -4.4 L-41 -4.4 L-38.8 -8 L-37 -19.4 Z', vg(-20, -4, [[0, mix(diep, lak, .3)], [1, diep]]), 1); vul('M-50.4 -22.2 L-36 -20.6 L-35.6 -18.4 L-50.4 -19.4 Z', vg(-22, -18, [[0, licht], [1, sch]]), 1);
+  vul('M-43 -3 L30 -2.2 L33 -1.4 L-42 -1.4 Z', css(diep));
+  vul('M-44 -7.6 C-36 -11 -28 -13.6 -19 -17.2 C-16 -18.8 -13.4 -20.4 -10.8 -20.4 C-8.4 -20.4 -8 -17.4 -7.6 -14.6 L-1.4 -12.4 L9 -12 C12 -12 15 -11.6 18 -11 C30 -9.2 42 -6.6 49 -4 C50.6 -3.2 50.4 -2.4 48.6 -2.2 L34 -2.4 L20 -2.6 L-42 -2.6 Z', vg(-20, -2, [[0, licht], [.42, lak], [.8, sch], [1, mix(sch, BLACK, .3)]]), 1);
+  vul('M-15 -9.6 C-10 -11.6 0 -11.6 7.6 -10.4 C11 -9.6 12 -7.4 11 -5 L8 -2.6 L-22 -2.6 C-20 -6 -18 -8.4 -15 -9.6 Z', vg(-12, -2, [[0, mix(licht, WHITE, .2)], [.4, lak], [1, sch]]), 1); vul('M8.4 -9.8 C11.4 -9 12 -7.2 11 -5 L9 -4.4 C10 -6.4 10 -8.2 8.4 -9.8 Z', css(diep));
+  vul('M-16 -5.8 L9.6 -6.6 L8.8 -4.6 L-18 -4 Z', css(wit, .92)); vul('M-7.6 -14.6 L-1.4 -12.4 L9 -12 L7 -11 L-6.6 -11.4 Z', css(diep)); vul('M-10.6 -20.2 C-8.6 -20 -8.2 -17.6 -7.8 -15.6 L-9.8 -15.6 Z', css(diep));
+  const hg = x.createRadialGradient(.4, -16.4, .3, 1, -15, 4); hg.addColorStop(0, css(WHITE)); hg.addColorStop(.5, css(wit)); hg.addColorStop(1, css(mix(wit, c1, .5))); x.fillStyle = hg; x.beginPath(); x.arc(1, -14.8, 3.3, 0, TAU); x.fill(); vul('M1.4 -16.3 L4.2 -15.8 L4 -14 L1.6 -14 Z', css(diep)); lijn('M-1.8 -15.8 C0 -17.6 2 -17.6 3.4 -16.8', lak, .7);
+  lijn('M-6.6 -14 C-3 -18.4 4 -18.6 7.6 -15.4 L10.6 -12', diep, 1.05); lijn('M-6 -14.6 C-2.6 -18.7 4 -18.9 7.6 -15.8', wit, .28, .8);
+  lijn('M18 -9.6 L30 -8 M18 -6.6 L30 -5.6 M-24 -9 L-31 -9', diep, .8, .95); vul('M38 -3.4 L51 -2.6 L51.6 -1 L38 -1 Z', vg(-4, -1, [[0, licht], [1, sch]]), 1); vul('M39.6 -6.6 L41.4 -6.4 L42 -1 L38.4 -1 Z', css(lak), 1);
+  lijn('M-40 -9.6 C-32 -12.6 -24 -15.4 -17 -18.4 M14 -11.4 C26 -9.8 38 -7.2 47 -4.2', WHITE, .5, .75); lijn('M-46 -20.7 L-37 -19.7', WHITE, .4, .7);
+  wiel(-30.5, 9.1); wiel(30, 8.6); x.restore();
+}
+const PLANES = { vliegtuig: 1, straaljager: 1, dubbeldekker: 1 };
 let ICO = null, ODD = [];
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
-export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && !ICO) { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
+export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && !ICO && !PLANES[p.kind] && p.kind !== 'raceauto') { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
 // een silhouet met licht: donkere vorm, binnenvlakken een tint lichter, een lichtrand van linksboven
 function figure(x, kind, X, Y, s, c1, c2, grond) {
   const d = ICO && Object.prototype.hasOwnProperty.call(ICO, kind) && ICO[kind]; if (!d) return;
@@ -465,13 +538,15 @@ function figure(x, kind, X, Y, s, c1, c2, grond) {
   const im = k.getImageData(0, 0, n, n), D8 = im.data, buiten = new Uint8Array(n * n), st = [];   // alles wat je vanaf de rand kunt bereiken is buiten; de rest hoort bij het onderwerp
   const push = (i, j) => { if (i < 0 || j < 0 || i >= n || j >= n) return; const q = j * n + i; if (!buiten[q] && D8[q * 4 + 3] < 128) { buiten[q] = 1; st.push(q); } };
   for (let i = 0; i < n; i++) { push(i, 0); push(i, n - 1); push(0, i); push(n - 1, i); } while (st.length) { const q = st.pop(), i = q % n, j = q / n | 0; push(i + 1, j); push(i - 1, j); push(i, j + 1); push(i, j - 1); }
-  let low = 0; const vol = mk(n, n), v = vol.getContext('2d'), iv = v.createImageData(n, n); for (let q = 0; q < n * n; q++) { const al = buiten[q] ? D8[q * 4 + 3] : 255; iv.data[q * 4 + 3] = al; if (al > 128) low = Math.max(low, q / n | 0); } v.putImageData(iv, 0, 0);
+  let low = 0, x0 = n, x1 = 0, y0 = n; const vol = mk(n, n), v = vol.getContext('2d'), iv = v.createImageData(n, n); for (let q = 0; q < n * n; q++) { const al = buiten[q] ? D8[q * 4 + 3] : 255; iv.data[q * 4 + 3] = al; if (al > 128) { low = Math.max(low, q / n | 0); y0 = Math.min(y0, q / n | 0); x0 = Math.min(x0, q % n); x1 = Math.max(x1, q % n); } } v.putImageData(iv, 0, 0);
   const kleur = (src, f) => { const c = mk(n, n), y = c.getContext('2d'); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; f(y); y.fillRect(0, 0, n, n); return c; };
   const binnen = kleur(vol, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .5))); g.addColorStop(1, css(mix(c1, c2, .16))); y.fillStyle = g; });
   const vorm = kleur(a, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .14))); g.addColorStop(.6, css(c1)); y.fillStyle = g; });
   const rand = kleur(vol, y => { y.fillStyle = css(mix(c2, WHITE, .25)); }), ry = rand.getContext('2d'); ry.globalCompositeOperation = 'destination-out'; ry.drawImage(vol, n * .011, n * .013);
   const o = mk(n, n), y = o.getContext('2d'); y.drawImage(binnen, 0, 0); y.drawImage(vorm, 0, 0); y.globalAlpha = .75; y.drawImage(rand, 0, 0);
-  const top = grond ? Y + s * .46 - (low + 1) / n * s + s * .02 : Y - s / 2; x.imageSmoothingQuality = 'high'; x.drawImage(o, X - s / 2, top, s, s);
+  // een lage, brede vorm (raceauto) mag groter: anders blijft er weinig van over
+  const bw = (x1 - x0 + 1) / n, bh = (low - y0 + 1) / n, z = s * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? Y + s * .46 - (low + 1) / n * z + s * .02 : Y - (y0 + low + 1) / 2 / n * z;
+  x.imageSmoothingQuality = 'high'; x.drawImage(o, X - (x0 + x1 + 1) / 2 / n * z, top, z, z);
 }
 function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een lichte lucht lost de heuvel op in de nevel, zodat donkere tekst eronder leesbaar blijft
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
