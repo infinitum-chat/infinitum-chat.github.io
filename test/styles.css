@@ -7426,8 +7426,8 @@ dialog.wst-dlg::backdrop { background: rgba(2, 3, 10, .86); backdrop-filter: blu
 .stu-ctx > .cr-scene { position: absolute; left: 0; top: 0; overflow: visible; border-radius: 0; background: none; }
 .stu-ctx > .cr-scene > .cr-scene-f { transform: none !important; }
 .stu-ctx > .cr-scene { transform-origin: 0 0; }
-.stu-ctx:not(.top) { opacity: .5; -webkit-mask: linear-gradient(#000, #000) exclude, linear-gradient(#000, #000) var(--hx) var(--hy) / var(--hw) var(--hh) no-repeat; mask: linear-gradient(#000, #000) exclude, linear-gradient(#000, #000) var(--hx) var(--hy) / var(--hw) var(--hh) no-repeat; }
-.stu-ctx.top { z-index: 3; opacity: .28; }
+.stu-ctx:not(.top) { opacity: 1; }
+.stu-ctx.top { z-index: 3; }
 .stu-stage.boxed:has(.stu-ctx:not([hidden]):not(.top)) { background: none; }
 .stu-ctx-tog { font-size: 12px; }
 .stu-gear { position: relative; }
@@ -7554,3 +7554,66 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 .crv-demo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 8px 14px 0; }   /* pb285: voorbeeldprofiel omzetten */
 .crv-demo .shop-chip { padding: 4px 10px; font-size: 12px; }
 .crv:has(> .crv-demo) { grid-template-rows: auto auto 1fr; }
+
+/* ===== pb303: de Sparks-editor (met de hand): één rij gereedschap, tabs die passen, een laag paneel op de telefoon, inzoomen ===== */
+.stu-stage > .stu-cv, .stu-stage > .stu-under { border-radius: var(--cr, 0); }
+.stu-stage > .stu-obox, .stu-stage > .stu-guide, .stu-stage > .stu-vakken, .stu-stage > .stu-selcv { z-index: 4; }
+.stu-stage.noctx.boxed { background: repeating-conic-gradient(#3a3e5c 0 25%, #2b2e48 0 50%) 0 0 / 16px 16px; }
+/* de opties van het gereedschap: één vaste rij (het tekenvlak verspringt niet als je iets anders kiest) */
+.stu-in .stu-opts { flex-wrap: nowrap; height: 48px; min-height: 48px; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.stu-in .stu-opts::-webkit-scrollbar, .stu-in .stu-tools::-webkit-scrollbar { display: none; }
+.stu-in .stu-opts > * { flex: none; }
+.stu-in .stu-opts .stu-shapes, .stu-in .stu-opts .stu-selacts { flex-wrap: nowrap; max-width: none; }
+.stu-in :is(.stu-opts, .stu-tools).more-r { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+.stu-in :is(.stu-opts, .stu-tools).more-l { -webkit-mask: linear-gradient(90deg, transparent, #000 34px); mask: linear-gradient(90deg, transparent, #000 34px); }
+.stu-in :is(.stu-opts, .stu-tools).more-l.more-r { -webkit-mask: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); mask: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); }
+/* het paneel rechts: even breed als bij Opmaken, en niets steekt eruit */
+@media (min-width: 761px) {   /* de frames staan onder het tekenvlak, niet onder het paneel */
+  .stu.stu-in { grid-template-columns: 52px minmax(0, 1fr) clamp(280px, 25vw, 360px); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .stu-in .stu-body { display: contents; }
+  .stu-in .stu-top { grid-column: 1 / -1; grid-row: 1; } .stu-in .stu-tools { grid-column: 1; grid-row: 2; } .stu-in .stu-center { grid-column: 2; grid-row: 2; }
+  .stu-in .stu-time { grid-column: 1 / 3; grid-row: 3; min-width: 0; } .stu-in .stu-side { grid-column: 3; grid-row: 2 / 4; }
+}
+@media (max-height: 760px) { .stu-in .stu-pv > .stu-hint { display: none; } .stu-in .stu-time { padding-block: 4px; gap: 2px; } }
+.stu-in .stu-side { min-height: 0; overflow: hidden; }
+.stu-in .stu-side > .stu-pv { flex: none; }
+.crp { min-width: 0; min-height: 0; }
+.crp-body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+.crp-body > *, .crp-body .stu-sec, .crp-body .stu-sec > * { min-width: 0; max-width: 100%; }
+.crp-body .stu-acts { flex-wrap: wrap; }
+.crp-body .stu-shapes, .crp-body .stu-anims { max-width: 100%; }
+.crp-tab { min-width: 0; }
+.crp-tabs:has(> :nth-child(6)) .crp-tab { font-size: 10.5px; padding-inline: 1px; }
+.crp-tabs:has(> :nth-child(6)) { gap: 0; padding-inline: 4px; }
+/* inzoomen op een klein item */
+.crs-in { position: absolute; right: 12px; top: 12px; z-index: 5; background: rgb(20 22 44 / .92); }
+@media (max-width: 760px) {
+  /* het paneel staat onder het ontwerp (niet eroverheen): laag, en aan de greep trek je het hoger */
+  .crs-all { grid-template-rows: minmax(0, 1fr) auto; }
+  .crs-all-stage { padding: 10px; }
+  .crs-all-side, .stu-in .stu-side { position: static; max-height: none; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgb(0 0 0 / .35); }
+  .crp { display: flex; flex-direction: column; }
+  .crs-all-side > .crp, .stu-side > .crp { flex: none; }
+  .crp-body { flex: 0 0 auto; max-height: none; height: var(--ph, 30vh); padding-bottom: 12px; overscroll-behavior: contain; }
+  .crp.fold .crp-grip { display: block; }
+  .crp-grip { width: 100%; height: 22px; touch-action: none; cursor: grab; }
+  .crp-grip::before { left: calc(50% - 22px); right: auto; width: 44px; top: 9px; }
+  .crp-tabs { padding-top: 2px; }
+  .crp-tab { padding-block: 4px; }
+  /* tekenen: balk, gereedschap (één rij), opties (één rij), vlak, frames, paneel */
+  .stu.stu-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+  .stu-in .stu-body { display: contents; }
+  .stu-in .stu-top { grid-row: 1; padding: 3px 8px; } .stu-in .stu-tools { grid-row: 2; } .stu-in .stu-center { grid-row: 3; padding-bottom: 0; } .stu-in .stu-time { grid-row: 4; } .stu-in .stu-side { grid-row: 5; }
+  .stu-in .stu-top-mid { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .stu-in .stu-top-mid > * { flex: none; }
+  .stu-in .stu-tools { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 3px 6px; }
+  .stu-in .stu-tool { flex: none; width: 40px; height: 38px; }
+  .stu-in .stu-opts { height: 42px; min-height: 42px; }
+  .stu-in .stu-time { padding: 4px 8px; } .stu-in .stu-time-acts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .stu-in .stu-time-acts > * { flex: none; }
+  .crs-modes > .crs-slots { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+.sb-mini .badge, .sb-mini .badge > * { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1240px) {   /* tablet: de tabs krijgen elk de breedte die hun woord nodig heeft */
+  .stu.stu-in { grid-template-columns: 52px minmax(0, 1fr) 310px; }
+  .crp-tabs { gap: 0; padding-inline: 4px; } .crp-tab { flex: 1 1 auto; font-size: 10.5px; padding-inline: 2px; }
+  .crp-tabs:has(> :nth-child(6)) .crp-tab { font-size: 9.5px; letter-spacing: -.01em; }
+}
