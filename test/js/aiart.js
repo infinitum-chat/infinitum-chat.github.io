@@ -366,6 +366,16 @@ const D = {
     else if (kind === 'vos') { T('M-8 0 C-20 1 -25 -9 -22 -20 C-19 -31 -8 -38 -2 -47 C-7 -52 -8 -58 -7 -65 L-8 -80 L1 -70 L8 -70 L17 -80 L16 -65 C16 -60 13 -55 7 -48 C12 -40 13 -28 13 -16 C13 -9 14 -4 17 0 Z'); T('M-10 0 C-24 3 -44 0 -47 -14 C-49 -25 -41 -33 -31 -35 C-35 -28 -33 -22 -27 -18 C-22 -14 -16 -10 -10 0 Z'); T('M-31 -35 C-41 -33 -49 -25 -47 -14 C-44 -17 -41 -18 -38 -17 C-39 -24 -36 -30 -31 -35 Z', mix(c1, c2, .55)); }
     else T('M-13 1 C-24 0 -27 -12 -24 -24 C-21 -36 -12 -41 -9 -50 C-12 -55 -13 -61 -12 -67 L-13 -80 L-4 -73 C-1 -74 3 -74 6 -73 L15 -80 L14 -67 C15 -61 14 -55 11 -50 C14 -41 20 -34 22 -22 C24 -12 22 0 12 1 L10 -9 C18 -5 27 -6 30 -13 C33 -21 27 -27 30 -35 C32 -41 38 -40 37 -36 C34 -29 40 -21 36 -11 C32 -1 22 1 8 1 Z');
   },
+  // pb295: een onderwerp uit de silhouettenset (js/aiicons.js): ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 silhouet (donker), c2 licht
+  ding({ bare, x, W, H, X, y, size, c1, c2, kind, N }) {
+    const s = size, tail = { vliegtuig: [-.3, .3, .1], raket: [-.36, .36, .2] }[kind];
+    if (!bare) halo(x, X, y, s * .95, c2, .34);
+    if (tail) soft(x, s * .02, k => { const a = X + tail[0] * s, b = y + tail[1] * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), g = k.createLinearGradient(a, b, a - L * .8, b + L * .6), w = tail[2] * s * .5; g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; for (const m of kind === 'raket' ? [0] : [-.17, .17]) { const p = a + m * s, q = b + m * s, u = w * .5; k.beginPath(); k.moveTo(p - u * .4, q - u * .4); k.quadraticCurveTo(p - L * .45, q + L * .3 - u, p - L * .8, q + L * .6 - w * 1.4); k.lineTo(p - L * .8 + w, q + L * .6 + w * 1.4); k.quadraticCurveTo(p - L * .4, q + L * .36 + u, p + u * .4, q + u * .4); k.fill(); } });
+    figure(x, kind, X, y, s, c1, c2);
+  },
+  figuur({ bare, fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {
+    if (!bare) mound(x, W, H, X, y, size, c1, c2, N, R, fog); figure(x, kind, X, y - size * .46, size, c1, c2, !bare);
+  },
   boom({ fog, x, W, H, X, y, size, c1, c2, N, R, kind }) {   // één grote boom op een heuvel; c1 grond en stam, c2 bladeren (kind kaal: zonder)
     mound(x, W, H, X, y, size * .8, c1, c2, N, R, fog); const tips = []; x.strokeStyle = css(c1); x.lineCap = 'round'; const go = (a, b, g, l, w, d) => { const q = [a + Math.cos(g) * l, b + Math.sin(g) * l]; x.lineWidth = Math.max(.6, w); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(g + .22) * l * .5, b + Math.sin(g + .22) * l * .5, ...q); x.stroke(); if (d > 2) tips.push([...q, d]); if (d > 7 || l < size * .02) return; for (let i = 0; i < (R() < .3 ? 3 : 2); i++) go(...q, g + (i ? 1 : -1) * (.24 + R() * .4) + (R() - .5) * .15 + (i > 1 ? -.7 : 0), l * (.7 + R() * .13), w * .66, d + 1); }; go(X, y + size * .04, -Math.PI / 2 + .06, size * .24, size * .07, 0);
     if (kind !== 'kaal') for (const [a, b, d] of tips.sort((p, q) => q[1] - p[1])) for (let i = 0; i < 5; i++) { const p = a + (R() - .5) * size * .11, q = b + (R() - .5) * size * .09, lit = clamp(.5 + (y - size * .55 - q) / size * 1.1 + (X - p) / size * .5 + (R() - .5) * .4); x.globalAlpha = .82; x.fillStyle = css(lit < .5 ? mix(mix(c2, c1, .62), c2, lit * 2) : mix(c2, WHITE, (lit - .5) * .5)); x.beginPath(); x.ellipse(p, q, size * (.009 + R() * .013), size * (.006 + R() * .008), R() * 3, 0, TAU); x.fill(); }
@@ -445,6 +455,24 @@ const D = {
   }
 };
 // een heuveltop in silhouet met de top bij X, y; vult alles eronder
+let ICO = null, ODD = [];
+// de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
+export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && !ICO) { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
+// een silhouet met licht: donkere vorm, binnenvlakken een tint lichter, een lichtrand van linksboven
+function figure(x, kind, X, Y, s, c1, c2, grond) {
+  const d = ICO && Object.prototype.hasOwnProperty.call(ICO, kind) && ICO[kind]; if (!d) return;
+  const n = Math.max(32, Math.round(s * 1.5)), a = mk(n, n), k = a.getContext('2d', { willReadFrequently: true }), P = new Path2D(d); k.scale(n / 34, n / 34); k.translate(1, 1); k.fill(P, ODD.includes(kind) ? 'evenodd' : 'nonzero');
+  const im = k.getImageData(0, 0, n, n), D8 = im.data, buiten = new Uint8Array(n * n), st = [];   // alles wat je vanaf de rand kunt bereiken is buiten; de rest hoort bij het onderwerp
+  const push = (i, j) => { if (i < 0 || j < 0 || i >= n || j >= n) return; const q = j * n + i; if (!buiten[q] && D8[q * 4 + 3] < 128) { buiten[q] = 1; st.push(q); } };
+  for (let i = 0; i < n; i++) { push(i, 0); push(i, n - 1); push(0, i); push(n - 1, i); } while (st.length) { const q = st.pop(), i = q % n, j = q / n | 0; push(i + 1, j); push(i - 1, j); push(i, j + 1); push(i, j - 1); }
+  let low = 0; const vol = mk(n, n), v = vol.getContext('2d'), iv = v.createImageData(n, n); for (let q = 0; q < n * n; q++) { const al = buiten[q] ? D8[q * 4 + 3] : 255; iv.data[q * 4 + 3] = al; if (al > 128) low = Math.max(low, q / n | 0); } v.putImageData(iv, 0, 0);
+  const kleur = (src, f) => { const c = mk(n, n), y = c.getContext('2d'); y.drawImage(src, 0, 0); y.globalCompositeOperation = 'source-in'; f(y); y.fillRect(0, 0, n, n); return c; };
+  const binnen = kleur(vol, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .5))); g.addColorStop(1, css(mix(c1, c2, .16))); y.fillStyle = g; });
+  const vorm = kleur(a, y => { const g = y.createLinearGradient(0, 0, n * .5, n); g.addColorStop(0, css(mix(c1, c2, .14))); g.addColorStop(.6, css(c1)); y.fillStyle = g; });
+  const rand = kleur(vol, y => { y.fillStyle = css(mix(c2, WHITE, .25)); }), ry = rand.getContext('2d'); ry.globalCompositeOperation = 'destination-out'; ry.drawImage(vol, n * .011, n * .013);
+  const o = mk(n, n), y = o.getContext('2d'); y.drawImage(binnen, 0, 0); y.drawImage(vorm, 0, 0); y.globalAlpha = .75; y.drawImage(rand, 0, 0);
+  const top = grond ? Y + s * .46 - (low + 1) / n * s + s * .02 : Y - s / 2; x.imageSmoothingQuality = 'high'; x.drawImage(o, X - s / 2, top, s, s);
+}
 function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een lichte lucht lost de heuvel op in de nevel, zodat donkere tekst eronder leesbaar blijft
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
   const g = x.createLinearGradient(0, y, 0, H); g.addColorStop(0, css(c1)); if (fog) { g.addColorStop(.1, css(mix(c1, fog, .4))); g.addColorStop(.3, css(mix(c1, fog, .86))); g.addColorStop(1, css(fog)); } else g.addColorStop(1, css(mix(c1, BLACK, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, H); for (let a = 0; a <= W + 4; a += 4) x.lineTo(a, h(a)); x.lineTo(W, H); x.fill();
@@ -485,7 +513,7 @@ export function applyStyle(c, st, c1, c2, top, seed) {
   const G = new Float32Array(65536), RR = rng((seed || 1) + 77); for (let i = 0; i < 65536; i++) G[i] = RR() - .5; let gi = 0; const grain = () => G[gi = (gi + 1 + (gi * 7 & 3)) & 65535];
   const im = x.getImageData(0, 0, W, H), d = im.data, N = noise((seed || 1) * 31 + 5), a = hex(c1 || '#1a2238'), b = hex(c2 || '#f3e6cf'), lv = st === 'papier' ? 5 : 6;
   if (st === 'aquarel') {
-    const o = new Uint8ClampedArray(d), am = W / 90, S = 1 / (W * .06); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = N.f(i * S, j * S, 2), v = N.f(i * S + 40, j * S + 9, 2), q = Math.min(W - 1, Math.max(0, i + (u - .5) * am * 2.6 | 0)), w = Math.min(H - 1, Math.max(0, j + (v - .5) * am * 2.6 | 0)), p = (w * W + q) * 4, t = (j * W + i) * 4, wash = (N.f(i * S * .26 + 7, j * S * .26, 4) - .46) * .5, gr = grain(); for (let z = 0; z < 3; z++) { const e = o[p + z]; d[t + z] = e + (wash > 0 ? (255 - e) * .62 : e * .42) * wash + gr * 9 + (236 - e) * .07; } d[t + 3] = o[p + 3] * (.93 + wash * .25); }
+    const o = new Uint8ClampedArray(d), am = W / 90, S = 1 / (W * .06); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = N.f(i * S, j * S, 2), v = N.f(i * S + 40, j * S + 9, 2), q = Math.min(W - 1, Math.max(0, i + (u - .5) * am * 1.5 | 0)), w = Math.min(H - 1, Math.max(0, j + (v - .5) * am * 1.5 | 0)), p = (w * W + q) * 4, t = (j * W + i) * 4, wash = (N.f(i * S * .26 + 7, j * S * .26, 4) - .46) * .5, gr = grain(); for (let z = 0; z < 3; z++) { const e = o[p + z]; d[t + z] = e + (wash > 0 ? (255 - e) * .62 : e * .42) * wash + gr * 9 + (236 - e) * .07; } d[t + 3] = o[p + 3] * (.93 + wash * .25); }
   } else for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue; const l = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255;
     if (st === 'duotoon') { const t = clamp((l - .04) * 1.12), g = grain() * 11; d[i] = a[0] + (b[0] - a[0]) * t + g; d[i + 1] = a[1] + (b[1] - a[1]) * t + g; d[i + 2] = a[2] + (b[2] - a[2]) * t + g; }
