@@ -15355,10 +15355,10 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   regen: 'Regen', sneeuw: 'Sneeuw', bloesem: 'Bloesem', bubbels: 'Bubbels', bokeh: 'Lichtjes', lijnen: 'Lijnen', korrel: 'Korrel', krans: 'Krans',
   nevel: 'Ruimtenevel', marmer: 'Marmer', inkt: 'Inkt', papier: 'Papierlagen', waaiers: 'Waaiers', printplaat: 'Printplaat', meteoren: 'Vallende sterren', vuurvliegjes: 'Vuurvliegjes', confetti: 'Confetti', regenboog: 'Regenboog', waterdruppels: 'Druppels', halftoon: 'Stippenraster',
   stelsel: 'Sterrenstelsel', verduistering: 'Verduistering', lampionnen: 'Lampionnen', ballonnen: 'Luchtballonnen', vlinders: 'Vlinders', vissen: 'Vissen', bloem: 'Bloem', eiland: 'Zwevend eiland', zeilschip: 'Zeilschip', dier: 'Dier', boom: 'Boom', kasteel: 'Kasteel', paddenstoelen: 'Paddenstoelen',
-  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', vormen: 'Vormpjes' };
+  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', djpaneel: 'Mengpaneel', vormen: 'Vormpjes' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.7.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.8.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.75, .3] : [.35, .8]) : cat === 'chat_bubble' || cat === 'sidebar_anim' ? [.35, .8] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -17668,7 +17668,7 @@ function crStudio(E0, paint) {
     const lvlT = (n) => (info?.levels || []).find(l => l.n === n)?.t || ['', 'Snel', 'Slim', 'Slimst'][n];
     const can = () => info && info.on && info.left !== 0 && info.balance >= lvlCost() && !paused(lvl);
     const showInfo = () => {
-      make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 3;
+      make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 2;
       if (!info) return;
       const multi = Array.isArray(info.levels) && info.levels.length > 1;
       lvlBox.hidden = !multi || !info.on; slider.disabled = busy;
@@ -17750,7 +17750,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
