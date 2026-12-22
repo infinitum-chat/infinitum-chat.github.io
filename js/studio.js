@@ -74,6 +74,10 @@ export function createStudio(D) {
     obj: ic('<path d="M5 3l13 7.5-5.6 1.6L9.6 18z"/><path d="M13 13l5 5"/>'),
     center: ic('<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="8" y="8" width="8" height="8" rx="1"/>'),
     sticker: ic('<path d="M20 12a8 8 0 1 1-8-8h3l5 5z"/><path d="M15 4v5h5"/><path d="M9 14s1 1.5 3 1.5 3-1.5 3-1.5M9.5 10h.01M14.5 10h.01"/>'),
+    lock: ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    unlock: ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
+    grip: ic('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'),
+    dots: ic('<path d="M5 12h.01M12 12h.01M19 12h.01"/>'),
     brush: ic('<path d="M9.5 14.5L19 5a2.1 2.1 0 0 1 3 3l-9.5 9.5"/><path d="M7 15c-2 0-3 1.5-3 3.5 0 .8-.5 1.5-1 2 3 0 7-1 7-4.5a2 2 0 0 0-3-1z"/>')
   };
   const TOOLS = [
@@ -637,8 +641,10 @@ export function createStudio(D) {
       o.onPush?.(label || toolName());   // pb279: de Sparks-editor houdt één geschiedenis bij
     }
     const toolName = () => ({ pen: 'Penseel', eraser: 'Gegumd', fill: 'Gevuld', move: 'Verplaatst', sel: 'Selectie aangepast', obj: 'Aangepast' })[st.tool] || (TOOLS.find(t => t[0] === st.tool)?.[1] || 'Tekenen').split(',')[0];
+    const VAST_T = 'Deze laag staat vast. Maak hem eerst los met het slotje bij Lagen.';   // pb304
     function pixelOp(fi, lid, fn, label) {
       if (P.layers.find(l => l.id === lid)?.obj) { toast('Dit is een onderdeel (' + objName(P.layers.find(l => l.id === lid).obj) + '). Pas het rechts aan bij Onderdeel, of zet het daar om naar een tekening.'); return; }
+      if (P.layers.find(l => l.id === lid)?.locked) { toast(VAST_T); return; }
       const c = cell(fi, lid), x = c.getContext('2d');
       const before = x.getImageData(0, 0, W, H);
       fn(x, c);
@@ -851,7 +857,8 @@ export function createStudio(D) {
     const masked = (c) => { const p = clone(c), x = p.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.drawImage(sel.m, 0, 0); return p; };
     const clearSel = (x) => { x.globalCompositeOperation = 'destination-out'; x.drawImage(sel.m, 0, 0); x.globalCompositeOperation = 'source-over'; };
     function selCopy(cut) {
-      if (!sel) return;
+      if (!sel || objFirst()) { objCopy(cut); return; }
+      if (cut && layer().locked) { toast(VAST_T); return; }
       const c = cell(st.fi, st.li), p = masked(c);
       CLIP = { c: p, w: W, h: H };
       if (cut) pixelOp(st.fi, st.li, clearSel, 'Geknipt');
@@ -859,7 +866,8 @@ export function createStudio(D) {
       drawOpts();
     }
     function selPaste() {
-      if (!CLIP) { toast('Er staat nog niets op het klembord. Selecteer iets en kopieer het eerst.'); return; }
+      if (!CLIP) { toast('Er staat nog niets op het klembord. Kies een onderdeel of selecteer een stuk, en kopieer het eerst.'); return; }
+      if (CLIP.objs) { objPaste(); return; }
       addLayer('Geplakt', (l) => { const x = cell(st.fi, l.id).getContext('2d'); x.drawImage(CLIP.c, Math.round((W - CLIP.w) / 2), Math.round((H - CLIP.h) / 2)); });
       setTool('move');
       toast('Geplakt op een nieuwe laag. Sleep het met Verplaatsen naar de goede plek.');
@@ -980,7 +988,7 @@ export function createStudio(D) {
 
     /* --- aanwijzen op het tekenvlak --- */
     const ptrs = new Map();
-    let drag = null, pinch = null, spaceDown = false, sprayT = 0;
+    let drag = null, pinch = null, spaceDown = false, sprayT = 0, longP = [0, 0];
     /* schermpixels per CSS-pixel: met de schaal van de app (zoom op <html>) zijn muis-coordinaten en
        getBoundingClientRect in schermpixels, maar left/top/translate in CSS-pixels */
     const gz = () => { const w = wrap.offsetWidth, bw = wrap.getBoundingClientRect().width; return w && bw ? bw / w : 1; };
@@ -990,6 +998,7 @@ export function createStudio(D) {
       wrap.setPointerCapture?.(e.pointerId);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 2) {   // twee vingers: zoomen en schuiven, en de streek die net begon vervalt
+        clearTimeout(longT); longT = 0; marq.hidden = true;
         if (drag && drag.kind !== 'pan') { strokeOn = false; strokeAt = ''; sx.clearRect(0, 0, W, H); moveSnap = moveBase = null; drawSel(); paint(); }
         clearInterval(sprayT); drag = null;
         const [a, b] = [...ptrs.values()];
@@ -997,11 +1006,15 @@ export function createStudio(D) {
         return;
       }
       if (ptrs.size > 2) return;
-      if (e.button === 1 || spaceDown || e.button === 2) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, px: st.px, py: st.py }; wrap.classList.add('panning'); e.preventDefault(); return; }
+      if (e.button === 1 || spaceDown || e.button === 2) { drag = { kind: 'pan', right: e.button === 2, x: e.clientX, y: e.clientY, px: st.px, py: st.py }; wrap.classList.add('panning'); e.preventDefault(); return; }
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (st.playing) togglePlay(false);
       const hd = e.target.closest?.('.stu-oh');
-      if (st.tool === 'obj' || hd) { objDown(e, hd?.dataset.h); e.preventDefault(); return; }
+      if (st.tool === 'obj' || hd) {
+        objDown(e, hd?.dataset.h); e.preventDefault();
+        if (e.pointerType === 'touch' && !hd) { longP = [e.clientX, e.clientY]; clearTimeout(longT); longT = setTimeout(() => { longT = 0; if (drag && !drag.moved && !pinch) { if (drag.kind === 'obj') { objPut(drag.l, drag.before); objRender(drag.l); } drag = null; marq.hidden = true; showGuides(null, null); objMenu(e); } }, 550); }   // lang drukken = menu
+        return;
+      }
       if (layer().obj && st.tool === 'move') { objDown(e, 'move'); e.preventDefault(); return; }
       const [x, y] = toCanvas(e), loose = LOOSE.includes(st.tool) && looseNow(), inside = x >= 0 && y >= 0 && x < W && y < H;
       strokeAt = loose ? 'top' : '';
@@ -1025,13 +1038,14 @@ export function createStudio(D) {
           st.li = d.id; st.osel = false; drawLayers(); drawObj();
         } else
         if (st.tool === 'fill' || st.tool === 'grad') {   // een vlak vullen hoort achter de losse onderdelen
-          const at = P.layers.indexOf(layer()), under = P.layers.slice(0, at).reverse().find(l => !l.obj && l.visible);
+          const at = P.layers.indexOf(layer()), under = P.layers.slice(0, at).reverse().find(l => !l.obj && l.visible && !l.locked);
           if (under) st.li = under.id;
           else addLayer('Tekening', null, 0);
           st.osel = false; drawObj();
         } else strokeAt = 'na';   // penseel en spuitbus: op een nieuwe laag erboven
       }
       const lay = layer();
+      if (lay.locked && !strokeAt && !['pick', 'sel'].includes(st.tool)) { toast(VAST_T); return; }
       if (!lay.visible && !strokeAt && !['pick', 'sel'].includes(st.tool)) { toast('Deze laag is verborgen. Zet hem eerst weer aan (het oogje).'); return; }
       drag = { kind: st.tool, x0: x, y0: y, x, y, add: e.shiftKey, pts: [[x, y]] };
       if (st.tool === 'pen' || st.tool === 'eraser') { strokeOn = true; strokeMode = st.tool === 'eraser' ? 'erase' : 'pen'; sx.clearRect(0, 0, W, H); dab(x, y); paint(); }
@@ -1063,6 +1077,9 @@ export function createStudio(D) {
       if (!drag) return;
       if (drag.kind === 'pan') { const k = gz(); st.manual = true; st.px = drag.px + (e.clientX - drag.x) / k; st.py = drag.py + (e.clientY - drag.y) / k; place(); return; }
       const [x, y] = toCanvas(e);
+      if (longT && Math.hypot(e.clientX - longP[0], e.clientY - longP[1]) > 8) { clearTimeout(longT); longT = 0; }
+      if (drag.kind === 'objs') { objsDrag(drag, x, y, e.altKey); return; }
+      if (drag.kind === 'marq') { drag.x = x; drag.y = y; marq.hidden = false; Object.assign(marq.style, { left: Math.min(x, drag.x0) + 'px', top: Math.min(y, drag.y0) + 'px', width: Math.abs(x - drag.x0) + 'px', height: Math.abs(y - drag.y0) + 'px' }); return; }
       if (drag.kind === 'obj') { drag.alt = e.altKey; objDrag(drag, x, y, e.shiftKey); return; }
       const px = drag.x, py = drag.y; drag.x = x; drag.y = y;
       if (drag.kind === 'pen' || drag.kind === 'eraser') { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (evs.length > 1) { let lx = px, ly = py; for (const ce of evs) { const [cx2, cy2] = toCanvas(ce); seg(lx, ly, cx2, cy2); lx = cx2; ly = cy2; } } else seg(px, py, x, y); paint(); }
@@ -1088,7 +1105,11 @@ export function createStudio(D) {
       }
       clearInterval(sprayT);
       const d = drag; drag = null; wrap.classList.remove('panning');
+      clearTimeout(longT); longT = 0; marq.hidden = true;
+      if (d?.kind === 'pan' && d.right && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5 && e.type === 'pointerup') { objMenu(e); return; }
       if (!d || d.kind === 'pan') return;
+      if (d.kind === 'marq') { if (Math.hypot(d.x - d.x0, d.y - d.y0) * st.zoom > 5) objPicks(marqHit(d)); return; }
+      if (d.kind === 'objs') { objsUp(d); return; }
       if (d.kind === 'obj') { objUp(d); return; }
       if (d.kind === 'sel') {
         if (st.selMode === 'wand') return;
@@ -1133,11 +1154,11 @@ export function createStudio(D) {
     }
 
     /* --- pb152: onderdelen kiezen, verslepen, groter maken en draaien --- */
-    const objAt = (x, y) => {
+    const objAt = (x, y, ook) => {   // ook = ook vastgezette onderdelen (pb304: daar klik je anders doorheen)
       const pad = 6 / st.zoom;
       for (let i = P.layers.length - 1; i >= 0; i--) {
         const l = P.layers[i], o = l.obj;
-        if (!o || !l.visible) continue;
+        if (!o || !l.visible || l.locked && !ook) continue;
         const a = -(o.r || 0) * Math.PI / 180, dx = x - (o.x + o.w / 2), dy = y - (o.y + o.h / 2);
         const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
         if (Math.abs(lx) <= o.w / 2 + pad && Math.abs(ly) <= o.h / 2 + pad) return l;
@@ -1147,18 +1168,156 @@ export function createStudio(D) {
     // pb303: een eerdere stand helemaal terugzetten (ook wat er toen nog niet was, verdwijnt)
     const objPut = (l, json) => { const q = JSON.parse(json); for (const k of Object.keys(l.obj)) if (!(k in q)) delete l.obj[k]; Object.assign(l.obj, q); };
     function objRender(l) { renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); if (l.auto) l.name = objName(l.obj); paint(); drawOBox(); schedulePreview(); }
-    function objSelect(l) { if (l) { st.li = l.id; st.osel = true; } else st.osel = false; drawLayers(); drawObj(); }
+    function objSelect(l) { more2.clear(); if (l) { st.li = l.id; st.osel = true; } else st.osel = false; drawLayers(); drawObj(); }
+    /* pb304: meer onderdelen tegelijk. De huidige laag (st.li) is de hoofdkeuze; more2 = de andere gekozen onderdelen. */
+    const more2 = new Set();
+    const picks = () => st.osel && layer().obj ? P.layers.filter(l => l.obj && (l.id === st.li || more2.has(l.id))) : [];
+    const objFirst = () => st.tool === 'obj' && picks().length > 0;   // een gekozen onderdeel gaat voor een oud selectievak
+    const manyOn = () => picks().length > 1;
+    const canEdit = (l) => !!l?.obj && !l.locked;
+    function objPicks(ls) {
+      more2.clear();
+      if (!ls.length) { objSelect(null); return; }
+      if (st.tool !== 'obj') setTool('obj');
+      st.li = ls[ls.length - 1].id; st.osel = true; for (const l of ls) if (l.id !== st.li) more2.add(l.id);
+      drawLayers(); drawObj();
+    }
+    const objToggle = (l) => { const ls = picks(); objPicks(ls.includes(l) ? ls.filter(x => x !== l) : [...ls, l]); };
+    // de rij lagen in één keer veranderen (erbij, eraf of andere volgorde) als één stap; wat eraf gaat, onthoudt zijn plaatjes
+    const stash = new WeakMap();
+    function layPut(ls, li) {
+      for (const l of P.layers) if (!ls.includes(l)) { stash.set(l, P.frames.map(f => f.cells.get(l.id))); P.frames.forEach(f => f.cells.delete(l.id)); }
+      for (const l of ls) if (!P.layers.includes(l)) { const cs = stash.get(l) || []; P.frames.forEach((f, i) => { const c = l.obj ? l._c : cs[i]; if (c) f.cells.set(l.id, c); }); }
+      P.layers.splice(0, P.layers.length, ...ls);
+      st.li = ls.some(l => l.id === li) ? li : ls[ls.length - 1].id;
+    }
+    function layStep(ls, li, label) {
+      const a = [...P.layers], la = st.li, b = [...ls];
+      if (a.length === b.length && a.every((l, i) => l === b[i])) return;
+      layPut(b, li);
+      push({ bytes: 0, undo: () => layPut(a, la), redo: () => layPut(b, li) }, label);
+    }
+    const nOnd = (ls) => ls.length > 1 ? ls.length + ' onderdelen' : objName(ls[0].obj);
+    function objClone(q, dx, dy, k = 1) {
+      const l = newLayer(q.name); Object.assign(l, { opacity: q.opacity, anim: q.anim, as: q.as, auto: q.auto, _img: q._img, obj: { ...q.obj } });
+      const o = l.obj; o.x = o.x * k + dx; o.y = o.y * k + dy; o.w *= k; o.h *= k; if (o.sw) o.sw *= k;
+      renderObj(l, W, H); return l;
+    }
+    function objCopy(cut) {
+      const ls = picks(); if (!ls.length) { toast('Kies eerst een onderdeel, of selecteer een stuk van je tekening.'); return; }
+      CLIP = { objs: ls.map(l => ({ name: l.name, opacity: l.opacity, anim: l.anim, as: l.as, auto: l.auto, _img: l._img, obj: { ...l.obj } })), w: W, h: H, P, n: cut ? -1 : 0 };
+      if (cut) objDelete('geknipt');
+      toast(nOnd(ls) + (cut ? ' geknipt.' : ' gekopieerd.') + ' Plakken: Ctrl+V of rechtsklik. Dat kan ook op een andere tekening.');
+      drawOpts();
+    }
+    function objPaste(x, y) {   // x, y: op die plek (rechtsklik); anders net naast het origineel
+      const q = CLIP.objs, other = CLIP.P !== P && (CLIP.w !== W || CLIP.h !== H), uit = (a, b) => Math.max(...q.map(l => l.obj[a] + l.obj[b])) - Math.min(...q.map(l => l.obj[a])),
+        k = other ? Math.min(W / CLIP.w, W * .8 / uit('x', 'w'), H * .8 / uit('y', 'h')) : 1;   // even groot ten opzichte van de breedte, maar het moet er wel op passen
+      const L = Math.min(...q.map(l => l.obj.x)) * k, T = Math.min(...q.map(l => l.obj.y)) * k, R = Math.max(...q.map(l => l.obj.x + l.obj.w)) * k, B = Math.max(...q.map(l => l.obj.y + l.obj.h)) * k;
+      let dx, dy;
+      if (x !== undefined) { dx = x - (L + R) / 2; dy = y - (T + B) / 2; }
+      else if (other) { dx = (W - L - R) / 2; dy = (H - T - B) / 2; }
+      else { const g = Math.max(4, Math.round(Math.min(W, H) * .04)) * ++CLIP.n; dx = dy = g; }
+      const ls = q.map(l => objClone(l, dx, dy, k));
+      layStep([...P.layers, ...ls], ls[ls.length - 1].id, nOnd(ls) + ' geplakt');
+      objPicks(ls);
+    }
+    function objDup() {
+      const src = picks(); if (!src.length) return;
+      const g = Math.max(4, Math.round(Math.min(W, H) * .04)), ls = src.map(l => objClone(l, g, g));
+      layStep([...P.layers, ...ls], ls[ls.length - 1].id, nOnd(ls) + ' gedupliceerd');
+      objPicks(ls);
+    }
+    function objDelete(how) {
+      const ls = picks().filter(canEdit); if (!ls.length) { if (picks().length) toast(VAST_T); return; }
+      let rest = P.layers.filter(l => !ls.includes(l)); if (!rest.length) rest = [newLayer('Laag 1')];
+      const at = P.layers.indexOf(ls[0]), t = nOnd(ls);
+      st.osel = false; more2.clear();
+      layStep(rest, (rest[at] || rest[rest.length - 1]).id, t + ' ' + (how || 'verwijderd'));
+      drawObj();
+    }
+    // naar voren (1), naar achteren (-1), helemaal naar voren (9) of achteren (-9)
+    function objOrder(dir) {
+      const ls = picks(), n = [...P.layers]; if (!ls.length) return;
+      if (dir === 9 || dir === -9) { const rest = n.filter(l => !ls.includes(l)); layStep(dir > 0 ? [...rest, ...ls] : [...ls, ...rest], st.li, dir > 0 ? 'Helemaal naar voren' : 'Helemaal naar achteren'); return; }
+      const idx = n.map((_, i) => i); if (dir > 0) idx.reverse();
+      for (const i of idx) { const j = i + dir; if (ls.includes(n[i]) && n[j] && !ls.includes(n[j])) [n[i], n[j]] = [n[j], n[i]]; }
+      layStep(n, st.li, dir > 0 ? 'Naar voren' : 'Naar achteren');
+    }
+    function layLock(ls, on) {
+      const was = ls.map(l => !!l.locked), put = (f) => ls.forEach((l, i) => { if (f(i)) l.locked = true; else delete l.locked; });
+      put(() => on); push({ bytes: 0, undo: () => put(i => was[i]), redo: () => put(() => on) }, (ls.length > 1 ? ls.length + ' lagen' : ls[0].name) + (on ? ' vastgezet' : ' losgemaakt'));
+      drawObj();
+    }
+    function objHide(ls) { const put = (v) => ls.forEach(l => { l.visible = v; }); st.osel = false; more2.clear(); put(false); push({ bytes: 0, undo: () => put(true), redo: () => put(false) }, nOnd(ls) + ' verborgen'); drawObj(); }
+    // één eigenschap van meer onderdelen tegelijk aanpassen (snel achter elkaar = één stap)
+    let lastMany = null;
+    function objsEdit(ls, key, fn, what) {
+      ls = ls.filter(canEdit); if (!ls.length) return;
+      const ids = ls.map(l => l.id).join(), before = ls.map(l => JSON.stringify(l.obj));
+      ls.forEach(l => fn(l.obj)); const after = ls.map(l => JSON.stringify(l.obj));
+      if (before.every((b, i) => b === after[i])) return;
+      ls.forEach(l => { renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); });
+      const now = Date.now();
+      if (lastMany && lastMany.key === key && lastMany.ids === ids && now - lastMany.t < 1500 && hist[hist.length - 1] === lastMany.e) { lastMany.e.after = after; lastMany.t = now; changed(); drawOBox(); return; }
+      const e = { bytes: 0, before, after }, put = (w) => ls.forEach((l, i) => { objPut(l, w[i]); renderObj(l, W, H); });
+      e.undo = () => put(e.before); e.redo = () => put(e.after);
+      lastMany = { ids, key, t: now, e };
+      push(e, ls.length + ' onderdelen ' + what); drawOBox();
+    }
+    const dblText = (l) => { objSelect(l); opt.onObjEdit?.(); setTimeout(() => { const ta = objBox.querySelector('textarea'); ta?.focus(); ta?.select(); }, 0); };
+    // het menu (rechtsklik of lang drukken)
+    function objMenu(e) {
+      if (!opt.menu) return;
+      endText(true);
+      const [x, y] = toCanvas(e), hit = objAt(x, y), vast = hit ? null : P.layers.filter(l => l.locked && l.obj).reverse().find(l => l === objAt(x, y, true));
+      if (hit && !(st.tool === 'obj' && picks().includes(hit))) { if (st.tool !== 'obj') setTool('obj'); objSelect(hit); }
+      const inside = x >= 0 && y >= 0 && x < W && y < H, plak = ['Plakken', () => CLIP?.objs ? objPaste(...(inside ? [x, y] : [])) : selPaste(), 'Ctrl+V', !CLIP], alles = ['Alles kiezen', objAll, 'Ctrl+A', !P.layers.some(l => canEdit(l) && l.visible)];
+      const ls = picks(), one = ls.length === 1;
+      opt.menu(e.clientX, e.clientY, hit ? [
+        one && hit.obj.t === 'tekst' ? ['Tekst aanpassen', () => dblText(hit), 'Dubbelklik'] : undefined,
+        one && hit.obj.t === 'tekst' ? null : undefined,
+        ['Kopiëren', () => objCopy(false), 'Ctrl+C'], ['Knippen', () => objCopy(true), 'Ctrl+X'], plak, ['Dupliceren', objDup, 'Ctrl+D'], null,
+        ['Naar voren', () => objOrder(1), ''], ['Naar achteren', () => objOrder(-1), ''], ['Helemaal naar voren', () => objOrder(9), ''], ['Helemaal naar achteren', () => objOrder(-9), ''], null,
+        ['Vastzetten', () => { layLock(ls, true); objSelect(null); }, ''], ['Verbergen', () => objHide(ls), ''], ['Verwijderen', () => objDelete(), 'Delete'], null, alles
+      ].filter(i => i !== undefined) : [vast ? ['Losmaken: ' + vast.name, () => { layLock([vast], false); objPicks([vast]); }, ''] : undefined, plak, alles].filter(Boolean));
+    }
+    const objAll = () => { const ls = P.layers.filter(l => canEdit(l) && l.visible); if (ls.length) objPicks(ls); else toast('Er zijn nog geen losse onderdelen om te kiezen.'); };
+    // vastklikken aan de randen en het midden van het vlak en van de andere onderdelen
+    function snapTo(nx, ny, w, hh, skip) {
+      const sn = 7 / st.zoom, xs = [0, W / 2, W], ys = [0, H / 2, H]; let gx = null, gy = null;
+      for (const L of P.layers) if (!skip.includes(L) && L.obj && L.visible) { const q = L.obj; xs.push(q.x, q.x + q.w / 2, q.x + q.w); ys.push(q.y, q.y + q.h / 2, q.y + q.h); }
+      const best = (pos, size, list) => { let b = null; for (const off of [0, size / 2, size]) for (const v of list) { const dl = v - (pos + off); if (Math.abs(dl) < sn && (!b || Math.abs(dl) < Math.abs(b.d))) b = { d: dl, v }; } return b; };
+      const bx = best(nx, w, xs), by = best(ny, hh, ys);
+      if (bx) { nx += bx.d; gx = bx.v; }
+      if (by) { ny += by.d; gy = by.v; }
+      return [nx, ny, gx, gy];
+    }
+    const marq = h('i', { class: 'stu-marq', 'aria-hidden': 'true' }); marq.hidden = true;
+    let lastClk = { id: '', t: 0 }, longT = 0;
     function objDown(e, hnd) {
       const [x, y] = toCanvas(e);
       let l = layer();
       if (!hnd || !l.obj) {
-        const hit = objAt(x, y);
-        if (!hit) { if (st.osel) objSelect(null); return; }
-        if (hit.id !== st.li || !st.osel) objSelect(hit);
+        const hit = objAt(x, y), add = e.shiftKey || e.ctrlKey || e.metaKey;
+        if (!hit) {   // leeg vlak: slepen = een kader om meer onderdelen te kiezen
+          const base = add ? picks() : []; if (st.osel && !add) objSelect(null);
+          drag = { kind: 'marq', x0: x, y0: y, x, y, base }; return;
+        }
+        if (add) { objToggle(hit); return; }
+        // (e.detail is bij pointerdown altijd 0, dus zelf de tijd tussen twee klikken meten)
+        const dbl = lastClk.id === hit.id && e.timeStamp - lastClk.t < 400; lastClk = { id: dbl ? '' : hit.id, t: e.timeStamp };
+        if (!dbl && manyOn() && picks().includes(hit)) {   // de hele groep slepen; een klik zonder slepen kiest alleen deze
+          const ls = picks().filter(canEdit), b = ls.map(q => q.obj), L = Math.min(...b.map(o => o.x)), T = Math.min(...b.map(o => o.y));
+          drag = { kind: 'objs', hit, ls, x0: x, y0: y, o0: ls.map(q => [q.obj.x, q.obj.y]), before: ls.map(q => JSON.stringify(q.obj)), L, T, w: Math.max(...b.map(o => o.x + o.w)) - L, h: Math.max(...b.map(o => o.y + o.h)) - T };
+          return;
+        }
+        if (hit.id !== st.li || !st.osel || manyOn()) objSelect(hit);
         l = hit; hnd = 'move';
-        if (e.detail === 2 && l.obj.t === 'tekst') { setTimeout(() => objBox.querySelector('textarea')?.focus(), 0); return; }
-        if (e.detail === 2 && l.obj.t === 'vak' && l.obj.soort === 'tekst') { fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }); return; }
+        if (dbl && l.obj.t === 'tekst') { dblText(l); return; }
+        if (dbl && l.obj.t === 'vak' && l.obj.soort === 'tekst') { fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }); return; }
       }
+      if (l.locked) return;
       drag = { kind: 'obj', h: hnd, l, x0: x, y0: y, o0: { ...l.obj }, before: JSON.stringify(l.obj) };
     }
     function objDrag(d, x, y, shift) {
@@ -1168,12 +1327,7 @@ export function createStudio(D) {
         let nx = o0.x + x - d.x0, ny = o0.y + y - d.y0, gx = null, gy = null;
         // pb152b: uitlijnhulp: vastklikken aan de randen en het midden van het vlak en van de andere onderdelen (Alt = niet vastklikken)
         if (!d.alt) {
-          const sn = 7 / st.zoom, xs = [0, W / 2, W], ys = [0, H / 2, H];
-          for (const L of P.layers) if (L !== d.l && L.obj && L.visible) { const q = L.obj; xs.push(q.x, q.x + q.w / 2, q.x + q.w); ys.push(q.y, q.y + q.h / 2, q.y + q.h); }
-          const best = (pos, size, list) => { let b = null; for (const off of [0, size / 2, size]) for (const v of list) { const dl = v - (pos + off); if (Math.abs(dl) < sn && (!b || Math.abs(dl) < Math.abs(b.d))) b = { d: dl, v }; } return b; };
-          const bx = best(nx, o0.w, xs), by = best(ny, o0.h, ys);
-          if (bx) { nx += bx.d; gx = bx.v; }
-          if (by) { ny += by.d; gy = by.v; }
+          [nx, ny, gx, gy] = snapTo(nx, ny, o0.w, o0.h, [d.l]);
         }
         const g = G(); if (g > 1) { if (gx === null) nx = Math.round(nx / g) * g; if (gy === null) ny = Math.round(ny / g) * g; }
         o.x = nx; o.y = ny;
@@ -1200,6 +1354,23 @@ export function createStudio(D) {
       }
       objRender(d.l); drawObjNums();
     }
+    function objsDrag(d, x, y, free) {
+      if (!d.moved && Math.hypot(x - d.x0, y - d.y0) * st.zoom < 3) return;
+      d.moved = true;
+      let nx = d.L + x - d.x0, ny = d.T + y - d.y0, gx = null, gy = null;
+      if (!free) [nx, ny, gx, gy] = snapTo(nx, ny, d.w, d.h, d.ls);
+      const g = G(); if (g > 1) { if (gx === null) nx = Math.round(nx / g) * g; if (gy === null) ny = Math.round(ny / g) * g; }
+      d.ls.forEach((l, i) => { l.obj.x = d.o0[i][0] + nx - d.L; l.obj.y = d.o0[i][1] + ny - d.T; renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); });
+      showGuides(gx, gy); paint(); drawOBox(); schedulePreview();
+    }
+    function objsUp(d) {
+      showGuides(null, null);
+      if (!d.moved) { objSelect(d.hit); return; }
+      const after = d.ls.map(l => JSON.stringify(l.obj)); if (after.every((a, i) => a === d.before[i])) return;
+      const put = (w) => d.ls.forEach((l, i) => { objPut(l, w[i]); renderObj(l, W, H); });
+      push({ bytes: 0, undo: () => put(d.before), redo: () => put(after) }, d.ls.length + ' onderdelen verplaatst');
+    }
+    const marqHit = (d) => { const l = Math.min(d.x0, d.x), t = Math.min(d.y0, d.y), rr = Math.max(d.x0, d.x), b = Math.max(d.y0, d.y); return P.layers.filter(q => canEdit(q) && q.visible && (d.base.includes(q) || q.obj.x < rr && q.obj.x + q.obj.w > l && q.obj.y < b && q.obj.y + q.obj.h > t)); };
     function objUp(d) {
       showGuides(null, null);
       const after = JSON.stringify(d.l.obj);
@@ -1303,7 +1474,7 @@ export function createStudio(D) {
       if (gx !== null) guideX.style.left = gx + 'px';
       if (gy !== null) guideY.style.top = gy + 'px';
     }
-    const vakBox = h('div', { class: 'stu-vakken' });
+    const vakBox = h('div', { class: 'stu-vakken' }), manyBox = h('div', { class: 'stu-many', 'aria-hidden': 'true' });
     function drawVakken() {
       vakBox.replaceChildren(...P.layers.filter(l => l.obj?.t === 'vak' && l.visible).map(l => {
         const v = l.obj, el = h('div', { class: 'stu-vak' + (l.id === st.li && st.osel ? ' on' : '') + (v.soort === 'tekst' ? ' t' : '') },
@@ -1313,9 +1484,13 @@ export function createStudio(D) {
         return el;
       }));
     }
+    const oKlein = () => { const q = layer()?.obj; if (q) { oBox.classList.toggle('smal', q.w * st.zoom < 48); oBox.classList.toggle('laag', q.h * st.zoom < 48); } };   // klein: alleen de hoeken, anders zie je het ding zelf niet
     function drawOBox() {
       drawVakken();
-      const l = layer(), on = !!(l.obj && st.osel && st.tool === 'obj' && l.visible);
+      const l = layer(), many = manyOn() && st.tool === 'obj', on = !!(l.obj && st.osel && st.tool === 'obj' && l.visible) && !many;
+      manyBox.replaceChildren(...(many ? picks().filter(q => q.visible) : []).map(q => { const b = h('i', { class: 'stu-obox' + (q.locked ? ' vast' : '') }), o = q.obj; b.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;transform:rotate(${o.r || 0}deg)`; return b; }));
+      oBox.classList.toggle('vast', !!l.locked);
+      if (on) oKlein();
       oBox.hidden = !on;
       if (!on) return;
       const o = l.obj;
@@ -1329,6 +1504,7 @@ export function createStudio(D) {
     function place() {
       stage.style.transform = `translate(${st.px}px, ${st.py}px) scale(${st.zoom})`;
       stage.style.setProperty('--z', st.zoom);
+      oKlein();
       view.classList.toggle('px', P.px || !!P.grid || st.zoom >= 4);
       zoomOut.textContent = Math.round(st.zoom * 100) + '%';
       gridEl.hidden = !P.grid || P.grid * st.zoom < 5;
@@ -1337,7 +1513,8 @@ export function createStudio(D) {
     }
     function fit() {
       const r = { width: wrap.clientWidth, height: wrap.clientHeight }; if (!r.width) return;
-      let z = Math.min((r.width - 40) / W, (r.height - 40) / H);
+      const m = r.width < 600 ? 14 : 40;
+      let z = Math.min((r.width - m) / W, (r.height - m) / H);
       if ((P.px || P.grid) && z > 1) z = Math.floor(z);
       st.manual = false; st.zoom = clampZ(z); st.px = (r.width - W * st.zoom) / 2; st.py = (r.height - H * st.zoom) / 2; place();
     }
@@ -1360,6 +1537,7 @@ export function createStudio(D) {
       return l;
     }
     function delLayer() {
+      if (layer().locked) { toast(VAST_T); return; }
       if (P.layers.length < 2 && layer().obj) { const keep = layer(); addLayer('Laag 1'); st.li = keep.id; }   // de laatste laag is een onderdeel: er komt een lege laag voor in de plaats
       if (P.layers.length < 2) { pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H), 'Laag leeggemaakt'); toast('De laatste laag is leeggemaakt.'); return; }
       const l = layer(), at = P.layers.indexOf(l), cells = P.frames.map(f => f.cells.get(l.id));
@@ -1388,6 +1566,7 @@ export function createStudio(D) {
       const l = layer(), i = P.layers.indexOf(l);
       if (i === 0) { toast('Er ligt geen laag onder deze laag.'); return; }
       const below = P.layers[i - 1];
+      if (below.locked || l.locked) { toast(VAST_T); return; }
       if (below.obj) { toast('De laag eronder is een onderdeel. Zet die eerst om naar een tekening (bij Onderdeel).'); return; }
       if (l.anim && l.anim !== 'geen' && !confirm('Deze laag beweegt (' + (ANIM_T[l.anim] || l.anim) + '). Na samenvoegen beweegt hij niet meer apart. Doorgaan?')) return;
       const before = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; }), cells = P.frames.map(f => f.cells.get(l.id));
@@ -1399,7 +1578,7 @@ export function createStudio(D) {
         redo: () => { setB(after); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = below.id; } }, 'Lagen samengevoegd');
     }
     function flip(dir) {
-      const lo = layer(); if (lo.obj) { objEdit(lo, 'flip', o => { if (dir === 'h') o.fh = !o.fh; else o.fv = !o.fv; }); return; }
+      const lo = layer(); if (lo.locked) { toast(VAST_T); return; } if (lo.obj) { objEdit(lo, 'flip', o => { if (dir === 'h') o.fh = !o.fh; else o.fv = !o.fv; }); return; }
       pixelOp(st.fi, st.li, (x, c) => { const s = clone(c); x.clearRect(0, 0, W, H); x.save(); if (dir === 'h') { x.translate(W, 0); x.scale(-1, 1); } else { x.translate(0, H); x.scale(1, -1); } x.drawImage(s, 0, 0); x.restore(); }, 'Gespiegeld');
     }
     async function importImage(file) {
@@ -1495,11 +1674,11 @@ export function createStudio(D) {
     // pb303: een kleur geven aan een onderdeel (bij een holle vorm: de rand)
     function objPaint(l, c, second) {
       const t = l.obj.t; if (t !== 'vorm' && t !== 'tekst') return false;
-      if (second && !l.obj.f2) return false;
+      if (second && !l.obj.f2 || l.locked) return false;
       objEdit(l, second ? 'f2' : 'f1', q => { if (second) q.f2 = c; else if (q.leeg) q.sc = c; else q.f1 = c; });
       return true;
     }
-    const paintSel = (c, second) => st.osel && st.tool === 'obj' && layer().obj && objPaint(layer(), c, second);
+    const paintSel = (c, second) => manyOn() ? (objsEdit(picks().filter(l => l.obj.t === 'vorm' || l.obj.t === 'tekst'), second ? 'f2' : 'f1', q => { if (second) { if (q.f2) q.f2 = c; } else if (q.leeg) q.sc = c; else q.f1 = c; }, 'gekleurd'), true) : st.osel && st.tool === 'obj' && layer().obj && objPaint(layer(), c, second);
     function setColor(c, second) {
       st.ownCol = true;
       if (paintSel(c, second)) drawObj();
@@ -1535,11 +1714,15 @@ export function createStudio(D) {
       else { st.manual = true; st.px -= e.deltaX / gz(); st.py -= e.deltaY / gz(); place(); }
     }, { passive: false });
 
-    const toolBtns = new Map();
+    const toolBtns = new Map(), MAIN_T = ['obj', 'pen', 'eraser', 'fill', 'pick', 'text', 'stamp'];
     const tools = h('div', { class: 'stu-tools', role: 'toolbar', 'aria-label': 'Gereedschap' }, ...TOOLS.map(([id, t, key]) => {
       const b = h('button', { class: 'stu-tool', type: 'button', html: IC[id], title: t + ' (' + key + ')', 'aria-label': t, 'aria-pressed': 'false', onclick: () => setTool(id) });
+      if (!MAIN_T.includes(id)) b.classList.add('xtra');   // pb304: op een telefoon staan deze achter Meer
       toolBtns.set(id, b); return b;
     }));
+    const moreB = h('button', { class: 'stu-tool stu-tmore', type: 'button', html: IC.dots, title: 'Meer gereedschap', 'aria-label': 'Meer gereedschap', 'aria-haspopup': 'menu', onclick: () => {
+      const b = moreB.getBoundingClientRect(); opt.menu?.(b.right - 220, b.bottom + 6, TOOLS.filter(t => !MAIN_T.includes(t[0])).map(([id, t]) => [t.split(' (')[0], () => setTool(id), '', false, st.tool === id, IC[id]])); } });
+    if (opt.menu) tools.append(moreB); else tools.classList.add('alles');
     const opts = h('div', { class: 'stu-opts' });
     // pb303: één vaste rij die je opzij schuift (dan verspringt het tekenvlak niet); een schaduw aan de kant waar nog meer staat
     const more = (el) => { const f = () => { el.classList.toggle('more-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 4); el.classList.toggle('more-l', el.scrollLeft > 4); };
@@ -1551,6 +1734,7 @@ export function createStudio(D) {
       endText(true);
       st.tool = id;
       for (const [k, b] of toolBtns) { b.classList.toggle('on', k === id); b.setAttribute('aria-pressed', String(k === id)); }
+      moreB.innerHTML = MAIN_T.includes(id) ? IC.dots : IC[id]; moreB.classList.toggle('on', !MAIN_T.includes(id));
       wrap.dataset.tool = id; opt.onTool?.(id);
       drawOpts(); if (typeof drawOBox === 'function') drawOBox();
     }
@@ -1570,7 +1754,7 @@ export function createStudio(D) {
         else kids.push(range(t === 'text' ? 'Grootte' : 'Dikte', 1, P.px ? 16 : Math.max(32, Math.round(Math.min(W, H) / 3)), 1, st.size, v => { st.size = v; textBox?.live(); }, v => v + ' px'));
       }
       if (['pen', 'spray', 'fill', 'line', 'rect', 'oval', 'text', 'stamp', 'grad'].includes(t)) kids.push(topCols);   // pb181: de kleur ook hier
-      if (t === 'obj') kids.push(h('small', { class: 'stu-hint', text: 'Klik iets aan om het te verslepen, groter te maken of te draaien. Kleur, tekst en effect staan rechts bij Toevoegen.' }));
+      if (t === 'obj') kids.push(h('small', { class: 'stu-hint', text: 'Klik iets aan om het te verslepen of aan te passen. Shift + klik: meer tegelijk. Rechtsklik of lang drukken: menu.' }));
       if (!['obj', 'pick', 'move', 'sel'].includes(t)) kids.push(range('Dekking', 5, 100, 5, Math.round(st.alpha * 100), v => { st.alpha = v / 100; }, v => v + '%'));
       if (t === 'rect' || t === 'oval' || t === 'stamp') kids.push(toggle('Gevuld', st.filled, v => { st.filled = v; }));
       if (t === 'stamp') {
@@ -1608,7 +1792,7 @@ export function createStudio(D) {
       opts.replaceChildren(...kids); opts.scrollLeft = 0; moreAll();
     }
     const symLines = h('div', { class: 'stu-sym', 'aria-hidden': 'true' }, h('i', { class: 'v' }), h('i', { class: 'h' }));
-    stage.append(symLines, vakBox, guideX, guideY, oBox);
+    stage.append(symLines, vakBox, guideX, guideY, manyBox, marq, oBox);
     const guideSym = () => { symLines.dataset.sym = st.sym; };
 
     // bovenbalk
@@ -1691,18 +1875,44 @@ export function createStudio(D) {
       else { tx.clearRect(0, 0, W, H); composite(P, fi, tmp); x.drawImage(tmp, 0, 0, c.width, c.height); }
       return c;
     }
+    // pb304: een laag verslepen in de lijst (muis: de hele rij, telefoon: aan het greepje)
+    function layDrag(e, l) {
+      layDrag.done = false;
+      const grip = e.target.closest('.stu-lay-g');
+      if (e.button || P.layers.length < 2 || (!grip && (e.pointerType !== 'mouse' || e.target.closest('button')))) return;
+      const y0 = e.clientY, box = e.currentTarget.parentElement, rows = [...box.children], row = e.currentTarget, list = [...P.layers].reverse(); let to = -1, on = false;
+      const mv = (ev) => {
+        if (!on && Math.abs(ev.clientY - y0) < 5) return;
+        on = true; ev.preventDefault(); row.classList.add('drag');
+        to = rows.findIndex(q => { const b = q.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; }); if (to < 0) to = rows.length;
+        rows.forEach((q, i) => { q.classList.toggle('over', i === to); q.classList.toggle('over-b', to === rows.length && i === to - 1); });
+      };
+      const end = (ev) => {
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
+        rows.forEach(q => q.classList.remove('drag', 'over', 'over-b'));
+        if (!on) return;
+        layDrag.done = true; setTimeout(() => { layDrag.done = false; }, 0);
+        if (ev.type !== 'pointerup') return;
+        const from = list.indexOf(l), n = list.filter(q => q !== l); n.splice(to > from ? to - 1 : to, 0, l);
+        layStep(n.reverse(), l.id, 'Volgorde van lagen');
+      };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+    }
     function drawLayers() {
       const l0 = layer();
-      const rows = [...P.layers].reverse().map(l => h('div', { class: 'stu-lay' + (l.id === l0.id ? ' on' : '') + (l.visible ? '' : ' off'), role: 'button', tabindex: '0', 'aria-pressed': String(l.id === l0.id),
-        onclick: () => { st.li = l.id; st.osel = !!l.obj; if (l.obj && st.tool !== 'obj') setTool('obj'); drawLayers(); drawObj(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.li = l.id; st.osel = !!l.obj; drawLayers(); drawObj(); } } },
+      const rows = [...P.layers].reverse().map(l => h('div', { class: 'stu-lay' + (l.id === l0.id || more2.has(l.id) && st.osel ? ' on' : '') + (l.visible ? '' : ' off'), role: 'button', tabindex: '0', 'aria-pressed': String(l.id === l0.id),
+        onclick: (e) => { if (layDrag.done) { layDrag.done = false; return; } if ((e.shiftKey || e.ctrlKey || e.metaKey) && l.obj) { objToggle(l); return; } more2.clear(); st.li = l.id; st.osel = !!l.obj; if (l.obj && st.tool !== 'obj') setTool('obj'); drawLayers(); drawObj(); }, onpointerdown: (e) => layDrag(e, l), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.li = l.id; st.osel = !!l.obj; drawLayers(); drawObj(); } } },
         h('button', { class: 'icon-btn sm', type: 'button', html: l.visible ? IC.eye : IC.eyeOff, title: l.visible ? 'Verbergen' : 'Tonen', 'aria-label': (l.visible ? 'Verberg ' : 'Toon ') + l.name,
           onclick: (e) => { e.stopPropagation(); l.visible = !l.visible; push({ bytes: 0, undo: () => { l.visible = !l.visible; }, redo: () => { l.visible = !l.visible; } }, l.visible ? 'Laag getoond' : 'Laag verborgen'); } }),
+        h('button', { class: 'icon-btn sm stu-lay-v' + (l.locked ? ' aan' : ''), type: 'button', html: l.locked ? IC.lock : IC.unlock, title: l.locked ? 'Losmaken' : 'Vastzetten', 'aria-label': (l.locked ? 'Maak los: ' : 'Zet vast: ') + l.name, 'aria-pressed': String(!!l.locked),
+          onclick: (e) => { e.stopPropagation(); layLock([l], !l.locked); } }),
         thumb(st.fi, l.id),
         h('span', { class: 'stu-lay-n', text: l.name, title: 'Dubbelklik om te hernoemen', ondblclick: (e) => { e.stopPropagation(); const n = prompt('Naam van de laag', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
         l.obj ? h('span', { class: 'stu-lay-t', text: OBJ_T[l.obj.t] }) : null,
-        l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: 'Beweegt: ' + (ANIM_T[l.anim] || l.anim), html: IC.anim }) : null));
+        l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: 'Beweegt: ' + (ANIM_T[l.anim] || l.anim), html: IC.anim }) : null,
+        P.layers.length > 1 ? h('i', { class: 'stu-lay-g', html: IC.grip, title: 'Slepen om de volgorde te veranderen', 'aria-hidden': 'true' }) : null));
       const setAnim = (a) => { const prev = [l0.anim, l0.as]; l0.anim = a; push({ bytes: 0, undo: () => { [l0.anim, l0.as] = prev; }, redo: () => { l0.anim = a; } }, 'Animatie: ' + (ANIM_T[a] || a)); };
-      layBox.replaceChildren(h('h4', { text: 'Lagen' }), h('div', { class: 'stu-lays' }, ...rows),
+      layBox.replaceChildren(h('h4', { text: 'Lagen' }), P.layers.length > 1 ? h('small', { class: 'stu-hint', text: 'Bovenaan ligt vooraan. Sleep een laag om de volgorde te veranderen.' }) : null, h('div', { class: 'stu-lays stu-layl' }, ...rows),
         range('Dekking van de laag', 0, 100, 5, Math.round(l0.opacity * 100), v => { l0.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
         h('div', { class: 'stu-acts' },
           ib('plus', 'Nieuwe laag', () => addLayer()), ib('copy', 'Laag dupliceren', dupLayer),
@@ -1776,6 +1986,15 @@ export function createStudio(D) {
       if (objBox.hidden !== lastObjHidden) { lastObjHidden = objBox.hidden; opt.onObjSel?.(!objBox.hidden); }   // pb279
       numsFn = null;
       if (objBox.hidden) { objBox.replaceChildren(); return; }
+      if (manyOn()) {   // pb304
+        const ls = picks(), kl = ls.some(q => q.obj.t === 'vorm' || q.obj.t === 'tekst'), c = h('input', { type: 'color', class: 'stu-sw sm', value: ls.find(q => q.obj.f1)?.obj.f1 || '#ffffff', 'aria-label': 'Kleur van alle gekozen onderdelen' });
+        c.addEventListener('input', () => paintSel(c.value, false));
+        objBox.replaceChildren(h('div', { class: 'stu-objh' }, h('h4', { text: ls.length + ' onderdelen gekozen' }),
+          h('div', { class: 'stu-acts' }, ib('copy', 'Dupliceren (Ctrl+D)', objDup), ib('up', 'Naar voren', () => objOrder(1)), ib('down', 'Naar achteren', () => objOrder(-1)), ib('lock', 'Vastzetten', () => { layLock(ls, true); objSelect(null); }), ib('trash', 'Verwijderen (Delete)', () => objDelete()))),
+          kl ? h('div', { class: 'stu-orow' }, h('span', { text: 'Kleur' }), c) : '', h('p', { class: 'stu-hint', text: 'Sleep er één en ze gaan allemaal mee. Shift + klik: eentje erbij of eraf.' }));
+        return;
+      }
+      if (l.locked) { objBox.replaceChildren(h('h4', { text: 'Onderdeel: ' + OBJ_T[o.t] }), h('p', { class: 'stu-hint', text: 'Dit onderdeel staat vast: je kunt het niet per ongeluk verslepen of aanpassen.' }), h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.unlock + '<span>Losmaken</span>', onclick: () => layLock([l], false) })); return; }
       const ed = (key, fn) => objEdit(l, key, fn);
       const col = (label, key, val, on) => { const i = h('input', { type: 'color', class: 'stu-sw sm', value: val || '#ffffff', 'aria-label': label, title: label }); i.addEventListener('input', () => ed(key, oo => on(oo, i.value))); return i; };
       const row = (label, ...kids) => h('div', { class: 'stu-orow' }, h('span', { text: label }), ...kids);
@@ -1940,17 +2159,18 @@ export function createStudio(D) {
       if ((mod && k === 'z' || mod && k === 'y') && o.hostUndo) return;   // pb279: dat doet de Sparks-editor (één geschiedenis)
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+      if (mod && k === 'a' && st.tool === 'obj') { e.preventDefault(); objAll(); return; }
       if (mod && k === 'a') { e.preventDefault(); const m = mkCanvas(W, H); m.getContext('2d').fillRect(0, 0, W, H); setSel(m); return; }
-      if (mod && k === 'd') { e.preventDefault(); setSel(null); return; }
-      if (mod && k === 'c') { if (sel) { e.preventDefault(); selCopy(false); } return; }
-      if (mod && k === 'x') { if (sel) { e.preventDefault(); selCopy(true); } return; }
+      if (mod && k === 'd') { e.preventDefault(); if (objFirst()) objDup(); else setSel(null); return; }
+      if (mod && k === 'c') { if (sel || st.tool === 'obj') { e.preventDefault(); selCopy(false); } return; }
+      if (mod && k === 'x') { if (sel || st.tool === 'obj') { e.preventDefault(); selCopy(true); } return; }
       if (mod && k === 'v') { e.preventDefault(); selPaste(); return; }
       if (mod) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); selDelete(); return; }
       if (st.osel && layer().obj && !sel) {   // pb152: het gekozen onderdeel
-        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delLayer(); st.osel = false; drawObj(); return; }
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); objDelete(); return; }
         const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-        if (mv) { e.preventDefault(); const n = e.shiftKey ? 10 : 1; objEdit(layer(), 'nudge', oo => { oo.x += mv[0] * n; oo.y += mv[1] * n; }); return; }
+        if (mv) { e.preventDefault(); const n = e.shiftKey ? 10 : 1, f = oo => { oo.x += mv[0] * n; oo.y += mv[1] * n; }; if (manyOn()) objsEdit(picks(), 'nudge', f, 'verplaatst'); else if (canEdit(layer())) objEdit(layer(), 'nudge', f); return; }
       }
       if (e.key === ' ') { spaceDown = true; wrap.classList.add('pan'); e.preventDefault(); return; }
       if (e.key === '[') { if (P.grid) st.bsize = Math.max(1, st.bsize - 1); else st.size = Math.max(1, st.size - 1); drawOpts(); return; }
@@ -2047,6 +2267,8 @@ export function createStudio(D) {
       restyle, addMany: (list) => objAddMany(list), vakken: () => countVak(P),
       // pb303: waar staat wat je net maakte (de huidige laag); null als die leeg is
       where: () => { const l = layer(), o = l.obj; if (o) return { id: l.id, x: o.x, y: o.y, w: o.w, h: o.h }; const c = P.frames[st.fi]?.cells.get(l.id), b = c && boxOf(c); return b ? { id: l.id, ...b } : null; },
+      pick: (id) => { const l = P.layers.find(q => q.id === id); if (l?.obj) { setTool('obj'); objSelect(l); } },   // pb304: vanuit Opmaken
+      at: (x, y) => objAt(x, y),
       stage, wrap, tool: () => st.tool, setTool: (t) => setTool(t), zoom: () => st.zoom,
       // pb279: voor de Sparks-editor: ongedaan maken van buitenaf, de vakken van het paneel, een kleur overal vervangen en een knop in de balk
       undo, redo, secs: { pv: pvSec, col: colBox, tpl: tplBox, anim: animBox, obj: objBox, add: addBox, lay: layBox }, recolor, addOpt: (el) => optSlot.append(el) };   // pb155: voor het echte onderdeel op het tekenvlak
