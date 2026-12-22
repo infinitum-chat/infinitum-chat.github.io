@@ -13696,7 +13696,7 @@ function artClean(v) {
   if (ART_MEMO.has(v)) return ART_MEMO.get(v);
   const u = typeof v.u === 'string' ? v.u : '';
   const r = ART_URL.test(u) || ART_LOCAL.test(u) ? { u, f: Math.round(fxNum(v.f, 1, 24, 1)), fps: Math.round(fxNum(v.fps, 1, 24, 8)), a: ART_ANIM.includes(v.a) ? v.a : 'geen', s: fxNum(v.s, 1, 20, 4) } : null;
-  if (r && v.m === 'mee') { r.m = 'mee'; const b = ptBandsClean(v.b); if (b) r.b = b; }   // pb284: schuift mee met de onderdelen (alleen de profielachtergrond)
+  if (r && v.m === 'mee') { r.m = 'mee'; if (PT_FIT.includes(v.r)) r.r = v.r; const b = ptBandsClean(v.b); if (b) r.b = b; }   // pb284: schuift mee met de onderdelen (alleen de profielachtergrond)
   ART_MEMO.set(v, r);
   return r;
 }
@@ -13705,7 +13705,7 @@ function artClean(v) {
    In een echt profiel komt elke strook bij de bovenkant van hetzelfde onderdeel; heeft iemand dat onderdeel niet, dan valt de strook weg.
    Dezelfde lijst staat in creator53.js (server). */
 const PT_ANCH = [['naam', 'h3'], ['staat', '.pf-state'], ['dev', '.pf-dev'], ['bio', '.pf-bio'], ['muziek', '.pf-music'], ['badges', '.pf-badges'], ['links', '.pf-links'], ['knop', '.dlg-actions']];
-const PT_KEYS = ['top', ...PT_ANCH.map(x => x[0])];
+const PT_KEYS = ['top', ...PT_ANCH.map(x => x[0])], PT_FIT = ['rek', 'gat', 'rand'];   // pb285: zie ptFlow
 function ptBandsClean(b) {
   if (!Array.isArray(b) || b.length < 2 || b.length > PT_KEYS.length) return null;
   const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 5000, seen = new Set();
@@ -13735,27 +13735,45 @@ function ptBands(host) {
   return b;
 }
 // de stroken in een echte profielkaart neerzetten (en opnieuw als de kaart verandert: muziek, lettertypen, links)
-function ptFlow(host, el, b) {
+// r = hoe een strook zich aanpast als zijn onderdeel bij iemand hoger of lager is (pb285):
+//   'rek'  = de strook rekt of krimpt tot de volgende strook: de tekening blijft één geheel (kan iets vervormen)
+//   'gat'  = op ware grootte bij het onderdeel; is het onderdeel hoger, dan komt er een gat
+//   'rand' = op ware grootte; de onderste lijn van de strook wordt doorgetrokken tot de volgende strook
+// live = false: een scène in de editor (geen observers; wie hem bouwt roept place() aan)
+function ptFlow(host, el, b, r, live = true) {
   el.classList.add('flow');
   const one = el.firstElementChild;
-  el.replaceChildren(...b.map(() => h('i', { class: 'fx-band' }, one.cloneNode(true))));
+  el.replaceChildren(...b.map(() => h('i', { class: 'fx-band' }, one.cloneNode(true), h('i', { class: 'fx-edge' }, one.cloneNode(true)))));
   const place = () => {
-    if (!el.isConnected) { ro.disconnect(); mo.disconnect(); return; }
+    if (!el.isConnected) { ro?.disconnect(); mo?.disconnect(); return; }
     const W = host.clientWidth; if (!W) return;
-    const A = ptAnchors(host), f = W / 1000;
-    b.forEach(([k, y0, ay], i) => {
-      const band = el.children[i], at = k === 'top' ? 0 : A[k]?.[0];
-      band.style.display = at === undefined ? 'none' : '';
-      if (at === undefined) return;
-      const y1 = i + 1 < b.length ? b[i + 1][1] : 5000;
-      band.style.top = (at + (y0 - ay) * f).toFixed(1) + 'px'; band.style.height = ((y1 - y0) * f).toFixed(1) + 'px';
-      band.firstElementChild.style.top = (-y0 * f).toFixed(1) + 'px';
+    const A = ptAnchors(host), f = W / 1000, ar = parseFloat(el.style.getPropertyValue('--ar')) || 1, D = W / ar;
+    const at = b.map(([k]) => k === 'top' ? 0 : A[k]?.[0]), Y0 = b.map(([, y0, ay], i) => at[i] === undefined ? null : at[i] + (y0 - ay) * f);
+    b.forEach(([, y0], i) => {
+      const band = el.children[i], [fr, edge] = band.children;
+      band.style.display = Y0[i] === null ? 'none' : '';
+      if (Y0[i] === null) return;
+      let n = i + 1; while (n < b.length && Y0[n] === null) n++;
+      const last = n >= b.length, y1 = i + 1 < b.length ? b[i + 1][1] * f : D, nat = Math.max(0, y1 - y0 * f);   // nat = hoe hoog de strook getekend is
+      const room = last ? nat : Math.max(0, Y0[n] - Y0[i]);   // de ruimte tot de volgende strook
+      const s = r === 'rek' && !last && nat > 0 ? room / nat : 1, H = r === 'rek' ? (last ? nat : room) : r === 'rand' ? Math.max(nat, room) : nat;
+      // op hele pixels, met 1 px overlap: anders zie je een dun naadje tussen twee stroken
+      const T = Math.round(Y0[i]), d0 = Y0[i] - T;
+      band.style.top = T + 'px'; band.style.height = (Math.round(H) + (H > .5 ? 1 : 0)) + 'px';
+      fr.style.top = (d0 - y0 * f * s).toFixed(2) + 'px'; fr.style.height = (D * s).toFixed(2) + 'px';
+      const E = r === 'rand' ? H - nat : 0;   // de onderste lijn (1 px) doortrekken over E px
+      edge.style.display = E > .5 ? '' : 'none';
+      if (E > .5) { const k = Math.max(1, E); edge.style.top = (nat + d0).toFixed(1) + 'px'; edge.style.height = E.toFixed(1) + 'px'; edge.firstElementChild.style.height = (D * k).toFixed(1) + 'px'; edge.firstElementChild.style.top = (-(y1 - 1) * k).toFixed(1) + 'px'; }
     });
   };
-  const ro = new ResizeObserver(() => place()), watch = () => { for (const c of host.children) ro.observe(c); };
-  const mo = new MutationObserver(() => { watch(); place(); });
-  ro.observe(host); watch(); mo.observe(host, { childList: true });
+  let ro = null, mo = null;
+  if (live) {
+    ro = new ResizeObserver(() => place()); const watch = () => { for (const c of host.children) ro.observe(c); };
+    mo = new MutationObserver(() => { watch(); place(); });
+    ro.observe(host); watch(); mo.observe(host, { childList: true });
+  }
   place();
+  return place;
 }
 // de laag met de tekening; slot = een sleutel uit ART_SLOT
 function artLayer(a, slot) {
@@ -13790,7 +13808,8 @@ function artSet(host, slot, a) {
   if (old) old.replaceWith(el); else host.prepend(el);
   host.classList.add('fx-host');
   // pb284: meeschuiven alleen in een echte profielkaart (in de editor zie je het voorbeeldprofiel waarin gemeten is: daar is vast hetzelfde)
-  if (slot === 'pt' && a.m === 'mee' && a.b && host.querySelector(':scope > .pf-row') && !host.closest('.cr-scene-dlg')) ptFlow(host, el, a.b);
+  // (een scène in de editor wordt los gebouwd en pas later in de pagina gezet: die zet crScene zelf aan, als je het voorbeeld wisselt)
+  if (slot === 'pt' && a.m === 'mee' && a.b && host.isConnected && host.querySelector(':scope > .pf-row')) { const pl = ptFlow(host, el, a.b, a.r || 'gat'); artDims(a.u, a.f).then(() => pl()); }
 }
 
 /* ---------- pb152: opmaak (lettertype, tekst-effect, hoeken, rand, plek) ----------
@@ -14625,7 +14644,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.9')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.10')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error('De tekenstudio is nog niet geladen.'); return STU; };
@@ -14738,19 +14757,26 @@ function crWith(cat, data, fn) {
 const crFriend = () => { const f = accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: 'Sam' }; };
 // pb280e: in de scènes een voorbeeldprofiel (niet je eigen profiel): alleen het ontwerp dat je maakt staat erop
 const CR_DEMO = 'cr-voorbeeld';
-function crDemoProf(cat, data) {
+// pb285: v = een ander soort voorbeeldprofiel (Preview): { badges2, biolang, links2, nobio, nostatus, nodev, nomuziek, nolinks }
+const CR_DEMO_V = [['badges2', '2 rijen badges'], ['links2', '2 rijen links'], ['biolang', 'Lange bio'], ['nobio', 'Geen bio'], ['nostatus', 'Geen status'], ['nodev', 'Geen apparaat'], ['nomuziek', 'Geen muziek'], ['nolinks', 'Geen links']];
+function crDemoProf(cat, data, v = {}) {
   const t = new Date(Date.now() - 400 * 864e5);
-  return { username: 'Voorbeeld', bio: 'Hier staat je bio.', status: 'Hier staat je status.', links: ['voorbeeld.nl'], tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
-    activity: { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true },
+  return { username: 'Voorbeeld', tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
+    bio: v.nobio ? '' : v.biolang ? 'Hier staat je bio. Sommige mensen schrijven hier veel meer: over wat ze leuk vinden, waar ze vandaan komen, welke muziek ze luisteren en waarom je ze een bericht moet sturen.' : 'Hier staat je bio.',
+    status: v.nostatus ? '' : 'Hier staat je status.',
+    links: v.nolinks ? [] : v.links2 ? ['voorbeeld.nl', 'mijnsite.nl', 'youtube.com', 'twitch.tv', 'github.com', 'spotify.com'] : ['voorbeeld.nl'],
+    activity: v.nomuziek ? null : { k: 'music', t: 'Titel van het nummer', a: 'Artiest', at: Date.now() - 84000, d: 221000, p: 0, pl: true },
     cosmetics: { [cat]: { data } } };
 }
-function crSceneProfile(cat, data) {
-  const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data);
+function crSceneProfile(cat, data, v = {}) {
+  const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data, v);
   return (() => { try {
     const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
     // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
     // pb284c: ook de regel met het apparaat (bij echte profielen meestal te zien), zodat je daar ook op kunt tekenen
-    const dev = din.querySelector('.pf-dev'); if (dev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: 'Computer · Windows' })); }
+    const dev = din.querySelector('.pf-dev'); if (dev && !v.nodev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: 'Computer · Windows' })); }
+    if (v.badges2) { const ch = din.querySelector('.pf-badges .chips'), b0 = ch?.lastElementChild;   // pb285: meer badges, zodat ze op 2 rijen staan
+      if (b0) for (const t of ['Moderator', 'Streakr', 'Sparks', 'Muziek', 'Vroege vogel']) { const c = b0.cloneNode(true), lb = c.querySelector('b') || c; lb.textContent = t; ch.append(c); } }
     din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: 'Vriend toevoegen' }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht' }));
     const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
     if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
@@ -14863,7 +14889,7 @@ function crScene(cat, opt = {}) {
   }
   function paint() {
     if (!doc || !data) return;
-    const content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
+    const content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data, opt.demo) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
       : cat === 'sidebar_anim' ? h('div', { class: 'cr-scene-side' }, crSceneSidebar(cat, data)) : crSceneApp(cat, data);
     if (cat === 'site_theme') { const t = schClean(data); if (t?.el) elCss('tyel-scene', 'site_theme', t.el, true); }   // (maakt de keyframes van de frames aan)
     syncCss();   // pas na het bouwen: dan staan ook de nieuwe regels voor de opmaak per onderdeel erin
@@ -14872,6 +14898,9 @@ function crScene(cat, opt = {}) {
     rootAttrs();
     if (opt.only) for (const n of [doc.documentElement, doc.body]) n.style.setProperty('background', 'transparent', 'important');   // pb181b: nooit een dichte achtergrond over je tekening
     doc.body.append(content);
+    // pb285: in de Preview: de profielachtergrond schuift mee zoals in een echt profiel (de stroken zijn in het gewone voorbeeldprofiel gemeten)
+    const din = opt.flow && content.querySelector?.('.dlg-in'), ae = din?.querySelector(':scope > .fx-art[data-slot="pt"]'), pa = ae && ptOf({ cosmetics: { [cat]: { data } } })?.art;
+    if (ae && pa?.m === 'mee' && pa.b) { const pl = ptFlow(din, ae, pa.b, pa.r || 'gat', false); for (const ms of [200, 800, 2000]) setTimeout(pl, ms); }
     if (!H0) { H = Math.ceil(content.getBoundingClientRect().height + 48); doc.documentElement.style.setProperty('--vh1', H / 100 + 'px'); }
     frame.style.width = W + 'px'; frame.style.height = H + 'px';
     fit();
@@ -15867,6 +15896,9 @@ function crPreview(host, cat, data, name, realFn) {
   host.querySelector(':scope > .crv')?.remove();
   let place = 'scene', dev = matchMedia('(max-width: 760px)').matches ? 'tel' : 'pc';
   const stage = h('div', { class: 'crv-stage' });
+  // pb285: profielthema: het voorbeeldprofiel omzetten (2 rijen badges, geen links, ...), en een meeschuivende tekening zoals in het echt
+  const pt = cat === 'profile_theme', demo = {}, demoBar = pt ? h('div', { class: 'crv-demo', role: 'group', 'aria-label': 'Voorbeeldprofiel' }) : null;
+  if (pt && data?.art?.m === 'mee' && !data.art.b) crFlowB(cat, { ...data }).then(d => { if (d.art?.b && wrap.isConnected) { data = d; draw(); } });
   const tabs = h('div', { class: 'crv-tabs', role: 'tablist' }), devs = h('div', { class: 'crv-devs', role: 'group', 'aria-label': 'Scherm' });
   const close = () => { wrap.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -15880,14 +15912,16 @@ function crPreview(host, cat, data, name, realFn) {
       return;
     }
     const tel = dev === 'tel', frame = h('div', { class: 'crv-dev ' + dev });
-    const sc = crScene(cat, { w: tel ? 390 : null, h: tel ? 760 : null, fit: (W, H) => { const b = stage.getBoundingClientRect(); return Math.max(.2, Math.min(tel ? 1 : 1.4, (b.width - 40) / W, (b.height - 30) / H)); } });
+    if (demoBar) demoBar.replaceChildren(h('span', { class: 'hint', text: 'Voorbeeldprofiel:' }), ...CR_DEMO_V.map(([k, t]) => h('button', { class: 'shop-chip' + (demo[k] ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(!!demo[k]),
+      onclick: () => { demo[k] = !demo[k]; draw(); } })));
+    const sc = crScene(cat, { demo: pt ? { ...demo } : undefined, flow: pt, w: tel ? 390 : null, h: tel ? 760 : null, fit: (W, H) => { const b = stage.getBoundingClientRect(); return Math.max(.2, Math.min(tel ? 1 : 1.4, (b.width - 40) / W, (b.height - 30) / H)); } });
     frame.append(sc.el); stage.replaceChildren(frame);
     sc.render(data);
   }
   const wrap = h('div', { class: 'crv', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Voorbeeld' },
     h('div', { class: 'crv-top' }, h('b', { text: 'Voorbeeld: ' + name }), tabs, devs,
       realFn ? h('button', { class: 'ghost sm', type: 'button', text: 'Echt uitproberen', title: 'Draag het even echt in de app (alleen jij ziet het)', onclick: () => { close(); realFn(); } }) : null,
-      h('button', { class: 'glow sm', type: 'button', text: 'Sluiten', onclick: close })), stage);
+      h('button', { class: 'glow sm', type: 'button', text: 'Sluiten', onclick: close })), demoBar, stage);
   host.append(wrap); draw();
   document.addEventListener('keydown', key, true);
   wrap.querySelector('.crv-top .glow')?.focus();
@@ -16824,7 +16858,7 @@ function crStudio(E0, paint) {
       elBoxes[k] = S2;
     }
     if (!project && c0?.u) {
-      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, m: c0.m, px: S2.px }); }
+      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, m: c0.m, r: c0.r, px: S2.px }); }
       catch { keepOld.add(k); toast('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.'); }
     }
     if (me !== E || cur !== k || ended) return;
