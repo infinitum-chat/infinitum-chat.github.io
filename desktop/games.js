@@ -1,9 +1,10 @@
-/* Infinitum desktop: welke game speel je? (1.1.32)
+/* Infinitum desktop: welke game speel je? (1.1.32, 1.1.33)
    Pas als de site games.start() aanroept (de instelling "Laten zien wat je speelt" staat aan) kijkt de app elke 15 seconden welke programma's er draaien.
    Een programma is een game als het:
      1. zelf is toegevoegd (Instellingen -> Privacy -> Games), of
      2. in de lijst met bekende games staat (KNOWN), of
      3. in de gamemap van Steam, Epic Games, GOG, EA, Ubisoft, Xbox of itch staat (de naam komt dan van die winkel zelf).
+   Op Windows moet het programma ook een venster hebben (geminimaliseerd mag): wat alleen nog in het systeemvak zit, telt niet (1.1.33).
    Alleen de NAAM van de game gaat naar de site ({ type: 'now', game: { name, exe } | null }). De lijst met programma's blijft op deze computer;
    die gaat alleen naar de instellingen (running()) als je zelf een programma wilt toevoegen, en wordt nergens bewaard of verstuurd.
    - Windows: een klein PowerShell-script dat blijft draaien en per ronde een regel JSON geeft. Het pad van een nieuw proces vragen we aan Windows (CIM), want
@@ -91,9 +92,10 @@ function findGames(procs, cfg, look) {
   const add = (name, exe, w) => { if (!name || had.has(name)) return; had.add(name); out.push({ name, exe, w }); };
   for (const x of procs) {
     const exe = x.p ? exeOf(x.p) : String(x.n || '').replace(/\.exe$/i, '').toLowerCase(); if (!exe) continue;
+    if (look.needWindow && !x.w) continue;   // 1.1.33 (Windows): geen venster = gesloten, of nog in het systeemvak
     if (own.has(exe)) { add(own.get(exe) || exe, exe, 1); continue; }
     if (isMinecraft(exe, x.p, x.t)) { add('Minecraft', exe, 1); continue; }
-    if (x.p && !HELPER.test(exe) && (x.w || !look.needWindow)) {   // hulpprogramma's (crash-melder, anti-cheat) in de map van een game zijn niet de game
+    if (x.p && !HELPER.test(exe)) {   // hulpprogramma's (crash-melder, anti-cheat) in de map van een game zijn niet de game
       const name = look.steam(x.p) || look.epic(x.p) || byShop(x.p);   // de winkel weet de naam het best
       if (name) { if (!NOT_GAME.test(name)) add(KNOWN[exe] && exe !== 'client-win64-shipping' ? KNOWN[exe] : name, exe, x.w); continue; }
     }
@@ -103,15 +105,52 @@ function findGames(procs, cfg, look) {
 }
 
 /* ---------- processen ophalen ---------- */
+/* 1.1.33: welke processen hebben echt een venster? Een programma dat je hebt gesloten maar dat nog in het systeemvak zit (het pijltje in de taakbalk), draait door zonder zichtbaar venster
+   en telt dus niet meer. Een geminimaliseerd venster is voor Windows nog wel "zichtbaar". Onzichtbare hulpvensters (heel klein, verborgen door de app zelf, of een los paletje) tellen niet.
+   Apps uit de Microsoft Store staan in een venster van ApplicationFrameHost: daar kijken we van wie de inhoud is. (C# 5: dat is wat Windows PowerShell 5.1 kent.) */
+const CS = `using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class InfWin {
+  delegate bool Cb(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Ri, B; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(Cb c, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Cb c, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
+  public static int[] Pids() {
+    HashSet<int> o = new HashSet<int>();
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h)) return true;
+      if ((GetWindowLong(h, -20) & 0x80) != 0) return true;
+      if (!IsIconic(h)) { R r; if (!GetWindowRect(h, out r) || r.Ri - r.L < 200 || r.B - r.T < 150) return true; }
+      int c = 0; try { if (DwmGetWindowAttribute(h, 14, out c, 4) != 0) c = 0; } catch (Exception) { c = 0; }
+      if ((c & 1) != 0) return true;
+      uint me = Pid(h); StringBuilder s = new StringBuilder(64); GetClassName(h, s, 64);
+      if (s.ToString() == "ApplicationFrameWindow") { EnumChildWindows(h, delegate(IntPtr k, IntPtr m) { uint q = Pid(k); if (q != me) o.Add((int)q); return true; }, IntPtr.Zero); }
+      else o.Add((int)me);
+      return true;
+    }, IntPtr.Zero);
+    int[] a = new int[o.Count]; o.CopyTo(a); return a;
+  }
+}`;
 // Get-Process: alles wat draait, met de titel van het venster. Het pad per nieuw proces één keer via CIM (werkt ook bij anti-cheat en programma's van de beheerder).
+// Mag Add-Type niet (streng beveiligde computer), dan het hoofdvenster dat Windows zelf opgeeft.
 const PS = [
   "$ErrorActionPreference='SilentlyContinue'", '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8', '$c=@{}',
+  "$cs=@'\n" + CS + "\n'@", '$api=$false; try { Add-Type -TypeDefinition $cs -ErrorAction Stop; $null=[InfWin]::Pids(); $api=$true } catch { $api=$false }',
   'while($true){',
   '  $ps=@(Get-Process | Where-Object { $_.Id -gt 4 -and $_.SessionId -ne 0 })',
+  '  $win=@{}; $ok=$false; if($api){ try { foreach($i in [InfWin]::Pids()){ $win[[int]$i]=1 }; $ok=($win.Count -gt 0) } catch { $ok=$false } }',
+  '  if(-not $ok){ foreach($p in $ps){ if($p.MainWindowHandle -ne 0){ $win[[int]$p.Id]=1 } } }',
   '  $new=@($ps | Where-Object { -not $c.ContainsKey([string]$_.Id + $_.ProcessName) })',
   '  if($new.Count -gt 0){ $by=@{}; Get-CimInstance Win32_Process -Property ProcessId,ExecutablePath | ForEach-Object { $by[[string]$_.ProcessId]=[string]$_.ExecutablePath }',
   '    foreach($p in $new){ $c[[string]$p.Id + $p.ProcessName]=[string]$by[[string]$p.Id] } }',
-  "  $o=@($ps | Where-Object { $_.MainWindowHandle -ne 0 -or $c[[string]$_.Id + $_.ProcessName] -notmatch '\\\\Windows\\\\' } | ForEach-Object { @{ n=$_.ProcessName; p=[string]$c[[string]$_.Id + $_.ProcessName]; t=$(if($_.MainWindowHandle -ne 0){[string]$_.MainWindowTitle}else{''}); w=[int]($_.MainWindowHandle -ne 0) } })",
+  "  $o=@($ps | Where-Object { $win.ContainsKey([int]$_.Id) -or $c[[string]$_.Id + $_.ProcessName] -notmatch '\\\\Windows\\\\' } | ForEach-Object { @{ n=$_.ProcessName; p=[string]$c[[string]$_.Id + $_.ProcessName]; t=$(if($_.MainWindowHandle -ne 0){[string]$_.MainWindowTitle}else{''}); w=[int]$win.ContainsKey([int]$_.Id) } })",
   "  Write-Output ('@' + (ConvertTo-Json -InputObject $o -Compress))", '  [Console]::Out.Flush()',
   '  if($c.Count -gt 4000){ $c=@{} }',
   '  Start-Sleep -Milliseconds ' + EVERY_MS,
