@@ -4743,6 +4743,7 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cr-lg-orb::before, .cr-lg-dot::before, .cr-lg-list .new { animation: none !important; } }
 .cr-ai-out { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
 .cr-ai-meta { display: grid; gap: 6px; }
+.cr-ai-pv { min-width: 0; display: grid; justify-items: center; border-radius: 14px; overflow: hidden; }   /* pb290: de echte weergave */
 .cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 560px) { .cr-ai-out { grid-template-columns: 1fr; } }
 .cr-ai-set .tog { border-top: 0; padding-top: 0; }

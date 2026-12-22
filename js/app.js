@@ -15302,20 +15302,141 @@ const FX_BLANK = {
   sidebar_anim: { type: 'gloed', kleur: '#8d93bd', snelheid: 6 },
   sparks_badge: { kleur: '#8d93bd', glans: false }
 };
-const crTplData = (cat, tpl) => tpl ? { ...Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test')), ...(tpl.d || {}) } : { ...(FX_BLANK[cat] || {}) };
+const crTplData = (cat, tpl) => tpl?.ai ? { ...(FX_BLANK[cat] || {}), ...(tpl.d || {}) }   // pb290: een AI-ontwerp krijgt nooit kleuren of een patroon van ons voorbeeldsjabloon erbij
+  : tpl ? { ...Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test')), ...(tpl.d || {}) } : { ...(FX_BLANK[cat] || {}) };
 // de tekeningen van een sjabloon als studio-projecten: { veld: project }
 function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor het voorbeeld in de keuzelijst)
   const out = {}, F = studio().FONTS;
   for (const [k, slot] of CR_SLOTS[cat] || []) {
     const list = tpl?.o?.[k]; if (!list?.length) continue;
-    const S2 = ART_SLOT[slot], P = studio().newProject(S2.w, S2.h, S2.px);
+    const S2 = ART_SLOT[slot], P = studio().newProject(tpl.size?.[0] || S2.w, tpl.size?.[1] || S2.h, S2.px);
     for (const [t, d0] of list) {
+      if (t === 'tekening') {   // pb290: een eigen tekening van de AI (aiPrep heeft er al een plaatje van gemaakt)
+        const c = d0._c; if (c) studio().addObj(P, 'foto', { x: c.x, y: c.y, w: c.c.width, h: c.c.height, name: d0.name || 'Tekening', op: d0.op, ...(still || !d0.anim ? {} : { anim: d0.anim, as: d0.as }) }, c.c);
+        continue;
+      }
       if (t === 'sjabloon') { studio().addPaint?.(P, d0.id, d0.c1, d0.c2); continue; }   // pb287b: geschilderde achtergrond (AI, stand Slimst)
       const d = { rel: true, ...d0 }; if (d.font) d.font = (F.find(f => f[0] === d.font) || F[0])[1]; if (still) delete d.anim; studio().addObj(P, t, d);
     }
     out[k] = P;
   }
   return out;
+}
+/* ---------- pb290: de AI-ontwerper tekent zelf ----------
+   De server stuurt tekeningen als (opgeschoonde) SVG. aiPrep maakt er plaatjes van; crTplProj zet elk als eigen laag in de studio (verplaatsen, draaien, weghalen kan dus). */
+async function aiDraw(svg, W, H, fade) {
+  const img = new Image(); img.width = W; img.height = H;
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('tekening')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });   // als plaatje: er kan niets in draaien en niets van buiten laden
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+  if (fade) {   // onderaan zacht overlopen in je achtergrondkleur: een echt profiel kan langer zijn dan de tekening (anders zie je daar een harde rand)
+    const g = x.createLinearGradient(0, H * .84, 0, H); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
+  }
+  const d = x.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;   // alleen het getekende stuk, zodat je de laag goed kunt vastpakken
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 2) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0) return null;
+  const k = document.createElement('canvas'); k.width = x1 - x0 + 1; k.height = y1 - y0 + 1; k.getContext('2d').drawImage(c, -x0, -y0);
+  return { c: k, x: x0, y: y0, edge: x0 <= 1 || y0 <= 1 || x1 >= W - 2 || y1 >= H - 2 };
+}
+async function aiPrep(cat, tpl) {
+  const [k, slot] = CR_SLOTS[cat][0], S2 = ART_SLOT[slot], [W, H] = tpl.size || [S2.w, S2.h];
+  for (const it of tpl.o?.[k] || []) {
+    if (it[0] !== 'tekening' || it[1]._c) continue;
+    try { it[1]._c = await aiDraw(it[1].svg, W, H, slot === 'pt'); } catch { it[1]._c = null; }
+    if (it[1]._c?.edge && ['zweven', 'draaien', 'schudden', 'stuiteren', 'puls'].includes(it[1].anim)) delete it[1].anim;   // zit vast aan de rand: dan zou je bij het bewegen een gat zien
+  }
+  return tpl;
+}
+// een antwoord van de server -> een sjabloon voor de editor. Zonder eigen banner zie je op een profiel de bannerkleur van het thema: een rustige kleur uit het ontwerp zelf
+function aiTpl(cat, design, size) {
+  const d = { ...(design.d || {}) };
+  if (cat === 'profile_theme' && !d.banner) {
+    // een donker ontwerp: dezelfde kleur maar lichter (mengen met het accent wordt al snel modderig); licht of bijna grijs: een tikje van het accent
+    const a = fxHex(d.achtergrond, '#11142e'), b = fxHex(d.achtergrond2, a), c = fxHex(d.accent, b), [r, g, u] = fxRgb(a), mx = Math.max(r, g, u, 1), grey = mx - Math.min(r, g, u) < 14;
+    const up = (k) => '#' + [r, g, u].map(v => Math.min(255, Math.round(v * Math.max(1, (mx + k) / mx))).toString(16).padStart(2, '0')).join('');
+    if (fxLum(a) > .3 || grey) { d.banner = fxMix(a, c, .3); d.banner2 = fxMix(b, c, .12); } else { d.banner = up(62); d.banner2 = up(20); }
+  }
+  return { ai: true, t: design.name || 'AI-ontwerp', d, o: design.o || {}, size };
+}
+async function aiArt(cat, tpl) {   // de effect-data met de tekening erin, voor het voorbeeld en de schermafbeelding
+  const d = crTplData(cat, tpl), urls = [];
+  for (const [k, P] of Object.entries(crTplProj(cat, tpl, true))) { try { const a = await studio().artFrom(P); if (a) { urls.push(a.u); d[k] = a; } } catch {} }
+  return [d, urls];
+}
+// de echte weergave even buiten beeld opbouwen en er iets mee doen
+async function aiScene(cat, data, fn, w = 588) {
+  const sc = crScene(cat, SCENE_PF.includes(cat) ? { w } : {}), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
+  document.body.append(probe);
+  try { await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 5000))]); return sc.root() ? await fn(sc) : null; } finally { probe.remove(); }
+}
+// hoe groot het tekenvlak is en waar de onderdelen staan: { size: [b, h], boxes: { onderdeel: [x, y, b, h] } }
+async function aiCtx(cat) {
+  const slot = CR_SLOTS[cat][0][1], S2 = ART_SLOT[slot];
+  if (slot === 'bd' || slot === 'sb') return { size: [S2.w, S2.h] };
+  try {
+    // op een telefoon is de kaart smaller, dus de banner komt verder over de tekening heen: low = tot waar (in punten van het tekenvlak)
+    const low = cat === 'profile_theme' ? await aiScene(cat, crTplData(cat, null), (sc) => {
+      const r = sc.root().getBoundingClientRect(), q = sc.targets().find(([i]) => i === 'banner')?.[1]?.getBoundingClientRect();
+      return q ? Math.round((q.bottom - r.top) * S2.w / r.width) : 0;
+    }, 390) : 0;
+    return await aiScene(cat, crTplData(cat, null), (sc) => {
+      const r = cat === 'site_theme' ? { left: 0, top: 0, width: 1280, height: 800 } : sc.root().getBoundingClientRect(), k = S2.w / r.width, boxes = {};
+      for (const [id, el] of sc.targets()) {
+        const q = el.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || el === sc.root()) continue;
+        const b = [(q.left - r.left) * k, (q.top - r.top) * k, q.width * k, q.height * k].map(Math.round), o = boxes[id];
+        boxes[id] = o ? [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[0] + o[2], b[0] + b[2]) - Math.min(o[0], b[0]), Math.max(o[1] + o[3], b[1] + b[3]) - Math.min(o[1], b[1])] : b;
+      }
+      return { size: [S2.w, Math.max(48, Math.min(S2.w * 2, Math.round(S2.w * r.height / r.width)))], boxes, ...(low ? { low } : {}) };
+    });
+  } catch { return null; }
+}
+/* Een schermafbeelding (base64-jpeg) van je ontwerp in het voorbeeldprofiel, waarmee de AI zijn eigen werk nakijkt. Een browser kan geen foto van een pagina maken, dus we
+   tekenen de vakken, verlopen, tekeningen en tekst zelf na. Alleen het ontwerp zelf; bij een kleurenschema staan er balkjes in plaats van tekst (daar kan de naam van een vriend staan). */
+async function aiShot(cat, data) {
+  const imgs = new Map();
+  for (const a of [data.art, data.art2]) if (a?.u) { const i = new Image(); i.src = a.u; try { await i.decode(); imgs.set(a.u, [i, a.f || 1]); await artDims(a.u, a.f || 1); } catch {} }   // (artDims: de verhouding moet bekend zijn, anders staat de tekening platgedrukt)
+  return aiScene(cat, data, async (sc) => {
+    const doc = sc.doc(); void doc.body.offsetWidth; await Promise.race([doc.fonts?.ready, new Promise(r => setTimeout(r, 2500))]);   // het lettertype van het ontwerp laadt nu pas
+    const win = doc.defaultView, root = sc.root(), full = cat === 'site_theme', R = full ? { left: 0, top: 0, width: 1280, height: 800 } : root.getBoundingClientRect();
+    const k = Math.min(3, Math.max(.6, (full ? 960 : 640) / R.width)), c = doc.createElement('canvas'); c.width = Math.round(R.width * k); c.height = Math.round(Math.min(R.height, R.width * 2.2) * k);
+    const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#0d0f22'; x.fillRect(0, 0, R.width, R.height);
+    const clear = /^(transparent|rgba\(.*, 0\))$/;
+    const grad = (css, X, Y, W, H) => {   // "linear-gradient(160deg, rgb(..) 0%, ...)"
+      const m = /linear-gradient\((?:([-\d.]+)deg,\s*)?((?:rgba?\([^)]*\)[^,)]*,?\s*)+)\)/.exec(css); if (!m) return null;
+      const a = (m[1] === undefined ? 180 : +m[1]) * Math.PI / 180, L = Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a)), cx = X + W / 2, cy = Y + H / 2, dx = Math.sin(a) * L / 2, dy = -Math.cos(a) * L / 2;
+      const g = x.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy), st = [...m[2].matchAll(/(rgba?\([^)]*\))\s*([\d.]+%)?/g)];
+      st.forEach((q, i) => g.addColorStop(Math.min(1, Math.max(0, q[2] ? parseFloat(q[2]) / 100 : st.length > 1 ? i / (st.length - 1) : 0)), q[1])); return g;
+    };
+    const path = (X, Y, W, H, r) => { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, W, H, Math.min(r, W / 2, H / 2)); else x.rect(X, Y, W, H); };
+    const walk = (el, op) => {
+      const cs = win.getComputedStyle(el); if (cs.display === 'none') return;
+      op *= parseFloat(cs.opacity); if (!(op > .02)) return;
+      const q = el.getBoundingClientRect(), X = q.left - R.left, Y = q.top - R.top, W = q.width, H = q.height, see = cs.visibility !== 'hidden';
+      if (see && W > 0 && H > 0) {
+        const rad = parseFloat(cs.borderTopLeftRadius) * (/%$/.test(cs.borderTopLeftRadius) ? Math.min(W, H) / 100 : 1) || 0; x.globalAlpha = op;
+        if (!clear.test(cs.backgroundColor)) { x.fillStyle = cs.backgroundColor; path(X, Y, W, H, rad); x.fill(); }
+        if (cs.webkitBackgroundClip !== 'text' && cs.backgroundImage !== 'none') { const g = grad(cs.backgroundImage, X, Y, W, H); if (g) { x.fillStyle = g; path(X, Y, W, H, rad); x.fill(); } }
+        if (el.classList.contains('fx-art')) {
+          const im = [...imgs].find(([u]) => el.style.getPropertyValue('--art').includes(u))?.[1], fr = el.querySelector('.fx-fr')?.getBoundingClientRect();
+          if (im && fr) { x.save(); path(X, Y, W, H, rad); x.clip(); x.drawImage(im[0], 0, 0, im[0].width / im[1], im[0].height, fr.left - R.left, fr.top - R.top, fr.width, fr.height); x.restore(); }
+          return;
+        }
+        const bw = parseFloat(cs.borderTopWidth); if (bw > 0 && cs.borderTopStyle !== 'none' && !clear.test(cs.borderTopColor)) { x.strokeStyle = cs.borderTopColor; x.lineWidth = bw; path(X + bw / 2, Y + bw / 2, W - bw, H - bw, rad); x.stroke(); }
+      }
+      for (const n of el.childNodes) {
+        if (n.nodeType === 1) { if (n.localName !== 'svg' && n.localName !== 'style') walk(n, op); continue; }
+        if (n.nodeType !== 3 || !see || !n.data.trim()) continue;
+        x.globalAlpha = op; x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing; x.fillStyle = clear.test(cs.color) || cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)' ? '#ffffff' : cs.color;
+        for (const m of n.data.matchAll(/\S+/g)) {
+          const g = doc.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); const t = g.getBoundingClientRect(); if (!t.width) continue;
+          if (full) { x.globalAlpha = op * .6; x.fillRect(t.left, t.top + t.height * .3, t.width, t.height * .4); } else x.fillText(cs.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0], t.left - R.left, t.top - R.top + t.height / 2);
+        }
+      }
+    };
+    walk(full ? doc.body : root, 1);
+    return c.toDataURL('image/jpeg', .85).split(',')[1] || '';
+  });
 }
 // een nieuw ontwerp vanuit een sjabloon (of leeg): de onderdelen staan meteen in de studio
 // pb279: thema-sjablonen voor elke soort (een stijl met lettertype, deeltjes en tekst-animatie), met labels om te zoeken
@@ -17178,15 +17299,15 @@ function crStudio(E0, paint) {
   const aiPause = {};   // pb288: stand -> tot wanneer hij even niet kan (na een mislukte poging); blijft staan als je het venster opnieuw opent
   function openAI(cat) {
     popOpen = true; pop.hidden = false;
-    let info = null, busy = false, last = '';
+    let info = null, busy = false, last = '', ctxP = null;
     const ta = h('textarea', { class: 'inp', maxlength: 300, rows: 3, placeholder: 'Bijv. een rustige oceaan bij nacht met zwevende kwallen en zachte blauwe kleuren', 'aria-label': 'Wat wil je?' });
     const cost = h('p', { class: 'hint cr-ai-cost', text: 'Even kijken wat het kost…' });
     const make = h('button', { class: 'glow', type: 'button', text: 'Ontwerp maken', disabled: true });
     const res = h('div', { class: 'cr-ai-res' });
     // pb287: hoe slim de AI is (1 Snel, 2 Slim, 3 Slimst); slimmer = mooier en meer (ook lettertypes, effecten en deeltjes op de onderdelen), maar duurder
-    const LVL_TXT = { 1: 'Snel: kleuren, patroon en een tekening met 14 vormen, 20 stickers en tekst (tot 8 onderdelen). Het snelst en goedkoopst.',
-      2: 'Slim: slimmer model. Alles van Snel, plus: de onderdelen opmaken (naam, knoppen, lettertypes, effecten, deeltjes, tekst-animaties), 10 extra vormen, elke emoji, tot 12 onderdelen.',
-      3: 'Slimst: het slimste model. Alles van Slim, plus: een geschilderde achtergrond (sterrenhemel, golven, vlammen…) als basis en tot 16 onderdelen. Duurt langer.' };
+    const LVL_TXT = { 1: 'Snel: één eigen tekening met passende kleuren en patroon. Het snelst en goedkoopst.',
+      2: 'Slim: slimmer model. Tekent in 2 of 3 lagen en maakt ook je naam, badges, links en knoppen op.',
+      3: 'Slimst: het slimste model. Tekent tot 6 lagen met licht en diepte, bekijkt zijn eigen ontwerp op je profiel en verbetert het daarna. Duurt het langst.' };
     let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
     const slider = h('input', { type: 'range', min: 1, max: 3, step: 1, class: 'cr-ai-slider', 'aria-label': 'Hoe slim de AI is' }); slider.value = String(lvl);
     const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlHint = h('small', { class: 'hint' });
@@ -17195,7 +17316,7 @@ function crStudio(E0, paint) {
     // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
     // Één regel per model (in plaats van een regel per gebeurtenis); alleen de tijden lopen elke seconde door, de rest wordt pas opnieuw getekend als er iets verandert
     let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
-    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', aiFail = false, logSig = '', logSeen = new Set();
+    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', aiFail = false, looking = false, logSig = '', logSeen = new Set();
     const LI = { spark: '<path d="M12 3l1.9 5.6a2.5 2.5 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.5 2.5 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.5 2.5 0 0 0-1.5-1.5L3 12l5.6-1.9a2.5 2.5 0 0 0 1.5-1.5z"/>',
       ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', skip: '<path d="M7 12h10"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>' };
     const li = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LI[k] + '</svg>';
@@ -17203,7 +17324,7 @@ function crStudio(E0, paint) {
     const logBox = h('div', { class: 'cr-lg' },
       h('div', { class: 'cr-lg-head' }, lgOrb, h('div', { class: 'cr-lg-tt', role: 'status' }, lgT, lgS), lgTime), lgList,
       h('details', { class: 'cr-lg-how' }, h('summary', { text: 'Hoe werkt dit?' }),
-        h('p', { text: 'De AI maakt geen plaatje, maar een recept van kleuren, opmaak en onderdelen. De app bouwt daar je ontwerp van, dus alles blijft aan te passen.' + (cat === 'profile_theme' ? ' Je profielfoto, je muziekstatus, de banner en de rand om de kaart laat de AI met rust.' : '') }),
+        h('p', { text: 'De AI kiest kleuren en opmaak en tekent zelf, in lagen. Elke laag kun je daarna verplaatsen, aanpassen of weghalen. Bij Slimst kijkt hij zijn ontwerp terug op een schermafbeelding van het voorbeeldprofiel en verbetert het één keer.' + (cat === 'profile_theme' ? ' Je profielfoto, je muziekstatus, de banner en de rand om de kaart laat de AI met rust.' : '') }),
         h('p', { text: 'Heeft een model het te druk, dan gaat je vraag vanzelf naar het volgende. Dat kost niets extra.' })));
     const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
     const clock = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
@@ -17219,14 +17340,17 @@ function crStudio(E0, paint) {
       logBtn.setAttribute('aria-expanded', String(logOpen));
       logBox.hidden = !logOpen;
       if (!logOpen) return;
-      const st = prog?.steps || [], last = st[st.length - 1], sig = [job, st.length, busy, outcome].join('|');
+      const st = prog?.steps || [], last = st[st.length - 1], sig = [job, st.length, busy, outcome, looking].join('|');
       if (sig === logSig) return tickLog();
       logSig = sig;
-      const models = st.find(x => x.t === 'start')?.models || [], tries = st.filter(x => x.t === 'try'), okS = st.find(x => x.t === 'ok'), doneS = st.find(x => x.t === 'done');
+      const models = st.find(x => x.t === 'start')?.models || [], lookI = st.findIndex(x => x.t === 'look'), tries = st.filter((x, i) => x.t === 'try' && (lookI < 0 || i < lookI)), okS = st.find(x => x.t === 'ok'), doneS = st.find(x => x.t === 'done');
       const state = busy ? 'busy' : outcome || 'idle';
       const [t, sub] = state === 'idle' ? ['Klaar om te beginnen', 'Klik op Ontwerp maken, dan zie je hier welk model bezig is.']
         : state === 'ok' ? ['Je ontwerp is klaar', (okS ? 'Gemaakt door ' + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
         : state === 'err' ? ['Het is niet gelukt', aiFail && tries.length > 1 ? 'Geen van de ' + tries.length + ' modellen kreeg het ontwerp af.' : outMsg]
+        : last?.t === 'look' ? ['Eigen ontwerp bekijken', 'De AI ziet nu hoe het er echt uitziet.']
+        : st.some(x => x.t === 'look') && last?.t === 'try' ? [mName(last.m) + ' verbetert', 'Hij haalt fouten eruit en werkt de tekening bij.']
+        : looking ? ['Schermafbeelding maken', 'Daarmee bekijkt de AI zijn eigen ontwerp.']
         : last?.t === 'check' || last?.t === 'ok' || last?.t === 'done' ? ['Ontwerp controleren', 'Wat niet mag of niet klopt, gaat eraf.']
         : tries.length ? [mName(tries[tries.length - 1].m) + ' ontwerpt', tries.length > 1 ? 'Poging ' + tries.length + ' van ' + (models.length || tries[0].of) + ', de vorige lukte niet.' : 'Dit kan even duren.']
         : ['Model kiezen', 'Je vraag gaat naar de server.'];
@@ -17248,6 +17372,13 @@ function crStudio(E0, paint) {
       const left = models.length - tries.length;
       if (okS && state !== 'err') rows.push(state === 'busy' ? row('check', 'now', '', 'Controleren', []) : row('checked', 'ok', 'ok', 'Controleren', [h('em', { text: 'In orde' })]));
       else if (!okS && busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? 'Nog 1 model achter de hand' : 'Nog ' + left + ' modellen achter de hand', []));
+      if (lookI >= 0) for (const x of st.slice(lookI).filter(y => y.t === 'try')) {   // pb290: de tweede ronde
+        const end = st.slice(st.indexOf(x) + 1).find(y => (y.t === 'ok' || y.t === 'fail') && y.m === x.m), nm = 'Verbeteren met ' + mName(x.m), key = 'look' + x.m + (end ? end.t : '');
+        rows.push(!end ? (busy ? row(key, 'now', '', nm, [h('em', { text: 'Bekijkt en verbetert' }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', nm, [h('em', { text: 'Gestopt' })]))
+          : end.t === 'ok' && !st.some(y => y.t === 'keep') ? row(key, 'ok', 'ok', nm, [h('em', { text: 'Verbeterd' }), h('time', { text: clock(end.s * 1000) })])
+          : row(key, 'fail', 'skip', nm, [h('em', { text: end.t === 'ok' ? 'Eerste ontwerp was beter' : why(end.code) }), h('time', { text: clock(end.s * 1000) })]));
+      }
+      else if (looking) rows.push(row('shot', 'now', '', 'Eigen ontwerp bekijken', []));
       lgList.hidden = !rows.length;
       lgList.replaceChildren(...rows);
       tickLog();
@@ -17287,13 +17418,10 @@ function crStudio(E0, paint) {
       cost.textContent = t;
     };
     ta.addEventListener('input', showInfo);
+    // pb290: het ontwerp zoals het er echt uitziet (het voorbeeldprofiel, een chat, …), niet het kleine kaartje uit de shop: dat sneed de tekening af
     const preview = (tpl) => {
-      const pv = h('div', { class: 'crs-tpl-pv' }, crArt(cat, crTplData(cat, tpl)));
-      (async () => {
-        const d = crTplData(cat, tpl);
-        for (const [k, P] of Object.entries(crTplProj(cat, tpl, true))) { try { const a = await studio().artFrom(P); if (a) { tplUrls.push(a.u); d[k] = a; } } catch {} }
-        if (pv.isConnected) pv.replaceChildren(crArt(cat, d));
-      })();
+      const sc = crSceneFit(cat, 460), pv = h('div', { class: 'cr-ai-pv' }, sc.el);
+      aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); sc.render(d); });
       return pv;
     };
     const run = async () => {
@@ -17304,20 +17432,32 @@ function crStudio(E0, paint) {
       stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
       pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
       try {
-        const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl, job } : { action: 'make', category: cat, prompt: q, job });
+        ctxP ||= aiCtx(cat);   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        const ctx = await ctxP, me = job, size = ctx?.size;
+        const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
         if (r.info) info = r.info;
-        const tpl = { t: r.design.name || 'AI-ontwerp', d: r.design.d || {}, o: r.design.o || {} };
+        let tpl = await aiPrep(cat, aiTpl(cat, r.design, size)), better = false;
+        if (r.look && pop.isConnected && !pop.hidden) {   // pb290 (Slimst): de AI bekijkt zijn eigen ontwerp en verbetert het één keer; lukt dat niet, dan houd je het eerste
+          looking = true; drawLog();
+          try {
+            const [d, urls] = await aiArt(cat, tpl), image = await aiShot(cat, d); urls.forEach(u => URL.revokeObjectURL(u));
+            const r2 = image ? await pbCall('/api/shop-ai', { action: 'improve', job: me, image }) : null;
+            if (r2?.design) { tpl = await aiPrep(cat, aiTpl(cat, r2.design, size)); better = true; }
+          } catch {}
+          looking = false;
+        }
         outcome = 'ok';
         if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
         res.replaceChildren(h('div', { class: 'panel cr-ai-out' }, preview(tpl),
           h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }), h('small', { class: 'hint', text: r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.' }),
             r.backup ? h('small', { class: 'hint', text: 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' }) : null,
+            better ? h('small', { class: 'hint', text: 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' }) : null,
             h('small', { class: 'hint', text: 'Bij Gebruiken begin je met dit ontwerp; alles kun je daarna nog aanpassen.' }),
             h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
               h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
-        outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
+        looking = false; outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
         try { const g = await pbCall('/api/shop-ai', { action: 'progress', job }); if (g?.progress) prog = g.progress; } catch {}
         // lag het aan de modellen (en niet aan bijvoorbeeld te weinig Sparks)? Dan deze stand even niet, en een lagere aanbieden
         const st = prog?.steps || [], er = st.find(x => x.t === 'error');
@@ -17340,7 +17480,7 @@ function crStudio(E0, paint) {
         h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
-      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), lvlBox, cost,
+      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens. Bij Slimst gaat er ook een plaatje van het ontwerp op een voorbeeldprofiel mee.' }), lvlBox, cost,
       h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox));
     drawLog();
     ta.focus();
