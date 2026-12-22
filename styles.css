@@ -4694,6 +4694,12 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
 .cr-ai-lvl-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .cr-ai-slider { width: 100%; accent-color: var(--accent, #7c5cff); }
 .cr-ai-lvl-ends { display: flex; justify-content: space-between; color: var(--muted); }
+.cr-ai-log { display: grid; gap: 6px; padding: 10px 12px; margin-top: 8px; }
+.cr-ai-log[hidden] { display: none; }
+.cr-ai-steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 13px; }
+.cr-ai-steps li.bad { color: #fca5a5; }
+.cr-ai-steps li.good { color: #86efac; }
+.cr-ai-t { color: var(--muted); font-variant-numeric: tabular-nums; }
 .cr-ai-out { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 12px; align-items: start; }
 .cr-ai-meta { display: grid; gap: 6px; }
 .cr-ai-meta .dlg-actions { justify-content: flex-start; flex-wrap: wrap; }
