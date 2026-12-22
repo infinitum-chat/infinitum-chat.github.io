@@ -1586,6 +1586,6 @@ export function createLastfm(X) {
     itHot(box);   // voor in de rij bij Apple (net als een klik op een fragment)
     return box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then((u) => u || '', () => '');
   }
-  return { artEl, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
+  return { artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
