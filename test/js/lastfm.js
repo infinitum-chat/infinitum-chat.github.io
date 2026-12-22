@@ -702,12 +702,12 @@ export function createLastfm(X) {
 
   /* ---------- menuutje met de links (v0.36) ---------- */
   // Zelfde uiterlijk als het "gelezen door"-vakje. Opent door op het nummer te klikken of te tikken (of op de drie puntjes), niet alleen op de puntjes.
-  let MENU = null;
+  let MENU = null; const SCR_EV = ['wheel', 'touchmove', 'keydown'];
   const hostFor = (el) => { const d = el.ownerDocument; return el.closest('dialog') || (d.fullscreenElement && d.fullscreenElement !== d.body ? d.fullscreenElement : null) || d.body; };
   function closeMenu() {
     const m = MENU; if (!m) return;
     MENU = null; clearInterval(m.w);
-    m.doc.removeEventListener('pointerdown', m.out, true); m.doc.removeEventListener('keydown', m.key, true); m.doc.removeEventListener('scroll', m.scr, true);
+    m.doc.removeEventListener('pointerdown', m.out, true); m.doc.removeEventListener('keydown', m.key, true); m.doc.removeEventListener('scroll', m.scr, true); for (const ev of SCR_EV) m.doc.removeEventListener(ev, m.inp, true);
     m.el.remove(); m.anchor.classList.remove('open'); m.anchor.setAttribute('aria-expanded', 'false');
   }
   // algemeen vakje onder een knop (links bij een nummer, of de statistiek bij de muziekbadge); makeEl bouwt het vakje
@@ -720,15 +720,21 @@ export function createLastfm(X) {
     hostFor(anchor).append(el);
     // Popover (top layer): een profielvenster is een <dialog> met overflow en animatie, daarin zou een los vakje worden afgeknipt of verschoven
     try { el.showPopover?.(); } catch { /* oudere browser: gewoon een los vakje */ }
-    const main = win === window, r = main ? zrect(anchor) : anchor.getBoundingClientRect(), w = main ? zrect(el) : el.getBoundingClientRect();
-    const VW = main ? zvw() : win.innerWidth, VH = main ? zvh() : win.innerHeight;
-    let top = r.bottom + 6; if (top + w.height > VH - 8) top = Math.max(8, r.top - w.height - 6);
-    el.style.top = top + 'px'; el.style.left = Math.max(8, Math.min(r.right - w.width, VW - w.width - 8)) + 'px';
+    const place = () => {
+      const main = win === window, r = main ? zrect(anchor) : anchor.getBoundingClientRect(), w = main ? zrect(el) : el.getBoundingClientRect();
+      const VW = main ? zvw() : win.innerWidth, VH = main ? zvh() : win.innerHeight;
+      let top = r.bottom + 6; if (top + w.height > VH - 8) top = Math.max(8, r.top - w.height - 6);
+      el.style.top = top + 'px'; el.style.left = Math.max(8, Math.min(r.right - w.width, VW - w.width - 8)) + 'px';
+    };
+    place();
     anchor.classList.add('open'); anchor.setAttribute('aria-expanded', 'true');
     const m = MENU = { el, anchor, doc };
     m.out = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closeMenu(); };
     m.key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeMenu(); anchor.focus?.(); } };
-    m.scr = (e) => { if (!el.contains(e.target)) closeMenu(); };
+    // alleen sluiten als je zelf scrolt; de app scrolt ook vanzelf (songtekst, nieuw bericht) en dan blijft het vakje open, bij zijn knop
+    let own = 0; m.inp = (e) => { if (e.type !== 'keydown' || /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) own = Date.now(); };
+    m.scr = (e) => { if (el.contains(e.target)) return; if (Date.now() - own < 1000) closeMenu(); else if (e.target.contains?.(anchor)) place(); };
+    for (const ev of SCR_EV) doc.addEventListener(ev, m.inp, { capture: true, passive: true });
     doc.addEventListener('pointerdown', m.out, true); doc.addEventListener('keydown', m.key, true); doc.addEventListener('scroll', m.scr, true);
     m.w = setInterval(() => { if (!anchor.isConnected) closeMenu(); }, 1000);
     onOpen?.();
