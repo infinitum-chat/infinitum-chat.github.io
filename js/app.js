@@ -14,9 +14,9 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.39';
+import { createLastfm } from './lastfm.js?v=2.4.40';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.3';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.4';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -317,6 +317,7 @@ function refreshAvatars() {
     document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar);
     document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
     document.querySelectorAll('.pf-track[data-ms]').forEach((c) => skinTrack(c, c.dataset.ms));   // stap 14: muziekstatus-skins
+    document.querySelectorAll('.gam-card[data-gs]').forEach((c) => skinGame(c, c.dataset.gs));   // pb312: gamestatus-skins
     document.querySelectorAll('.cm[data-uid]').forEach((c) => skinCm(c, c.dataset.uid));
     document.querySelectorAll('[data-sa]').forEach((c) => saItem(c, c.dataset.sa));   // stap 15: sidebar-animaties
   });
@@ -7122,7 +7123,7 @@ function renderSettings() {
     // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
     GAMES.on() ? sec('games', 'Games',
       item('games game gamen spelen discord status wat speel je verbergen privacy', false, privTog('showGame', 'Laten zien wat je speelt', 'Speel je een game met de desktop-app open, dan zien anderen dat op je profiel en onder je naam. Ben je onzichtbaar, dan ziet niemand het.', () => {})),
-      item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', false, privTog('gameStats', 'Speeltijd en game-badges laten zien', 'Anderen zien game-badges op je profiel. Klikken ze daarop, dan zien ze je meest gespeelde games en hoeveel uur je speelde.', () => {})),
+      item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', false, privTog('gameStats', 'Speeltijd en de Games-badge laten zien', 'Anderen zien de Games-badge op je profiel. Klikken ze daarop, dan zien ze je speeltijd en welke games je speelde.', () => {})),
       item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', false, GAMES.settingsBox()),
       item('games melding vriend speelt start notificatie', false, gameWatchItem())) : null,
     IS_MOBILE ? sec('meldingen', 'Meldingen',
@@ -7512,7 +7513,7 @@ function badgeItems(uid, prof) {
   if (stk) out.push({ key: 'streakr', el: stk });
   const sb = sbBadge(uid, prof);   // Sparks stap 16: Sparks-badge met saldo en plek in de top 20
   if (sb) out.push({ key: 'sparks', el: sb });
-  out.push(...GAMES.badges(uid));   // pb306: aantal games en uren
+  out.push(...GAMES.badges(uid));   // pb306: de Games-badge
   return out;
 }
 
@@ -7697,7 +7698,7 @@ function pfNodes(uid, d, o = {}) {
     (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
-    o.demo ? null : GAMES.nowBlock(uid),   // pb306
+    o.game ? GAMES.nowBlock(uid, true) : o.demo ? null : GAMES.nowBlock(uid),   // pb306 (pb312: o.game = met een voorbeeldgame)
     LFM.profileBlock(uid, d, o.live),   // pb279: in het echte profielvenster live (niet in de editor-scène)
     badges.length ? h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: 'Badges' }), h('div', { class: 'chips' }, badges)) : null,
     links.length ? h('div', { class: 'pf-sec pf-links' }, h('h4', { text: 'Links' }), h('div', { class: 'chips' }, links)) : null,
@@ -7738,7 +7739,7 @@ async function openProfile(uid, o = {}) {
       const r = await addFriend(d.username); toast(r.text);
       if (r.ok) friendBtn.textContent = 'Verzoek verstuurd'; else { friendBtn.disabled = false; friendBtn.textContent = 'Vriend toevoegen'; } } });
   }
-  openDialog(...pfNodes(uid, d, { mine, f, friendBtn, live: !(self && tryActive('music_skin')) }));
+  openDialog(...pfNodes(uid, d, { mine, f, friendBtn, live: !(self && tryActive('music_skin')), game: self && tryActive('game_skin') && !GAMES.nowOf(uid) }));
   dlg.classList.add('wide');
   if (o.asOther) { dlg.querySelector('.pf-friend')?.after(fake('Bericht', 'btn-ok pf-msg')); dlg.querySelector('.pf-more')?.setAttribute('inert', ''); }
   PF_WATCH = self ? '' : uid; scheduleWatch();
@@ -12181,6 +12182,9 @@ const SHOP_CATS = [
   { id: 'music_skin', t: 'Muziekstatus-skins', ic: I.music },
   { id: 'sidebar_anim', t: 'Sidebar-animaties', ic: I.monitor }
 ];
+// pb312: gamestatus-skins staan er pas als de server ze kent
+const GS_CAT = { id: 'game_skin', t: 'Gamestatus-skins', ic: GAME_IC };
+function catsFrom(d) { if (d?.categories?.includes?.('game_skin') && !SHOP_CATS.includes(GS_CAT)) SHOP_CATS.splice(SHOP_CATS.findIndex(c => c.id === 'music_skin') + 1, 0, GS_CAT); return d; }
 const shopCat = (id) => SHOP_CATS.find(c => c.id === id) || { id, t: id, ic: I.inventory };
 const SHOP = { data: null, err: '', busy: false, loading: false, cat: 'all', sort: 'rarity', paints: new Set() };
 const shopPaint = () => SHOP.paints.forEach(f => f());
@@ -12199,7 +12203,7 @@ async function shopLoad() {
 }
 function shopSet(d) {
   if (!Array.isArray(d?.items) || !Array.isArray(d?.owned)) throw new Error('De shop staat nog niet op de server (server-update Sparks stap 9 nodig).');
-  SHOP.data = d;
+  SHOP.data = catsFrom(d);
   if (QST.data && Number.isFinite(d?.balance)) QST.data.balance = d.balance;   // het saldo bij Quests loopt mee
   if (d.cosmetics && S.me && PROF[S.me.uid]) { PROF[S.me.uid].cosmetics = d.cosmetics; refreshAvatars(); }   // stap 10: wat je uitrustte meteen op je eigen profiel
   const sch = d.owned.find(x => x.category === 'site_theme' && x.equipped) || null;   // stap 11: jouw kleurenschema (alleen voor jou)
@@ -12290,7 +12294,7 @@ function fxTry(cat, data, name, back) {
   TRY.bar = bar(false);
   document.body.append(TRY.bar);
   document.addEventListener('keydown', tryKey, true);
-  if (['profile_theme', 'profile_border', 'sparks_badge', 'music_skin'].includes(cat)) {
+  if (['profile_theme', 'profile_border', 'sparks_badge', 'music_skin', 'game_skin'].includes(cat)) {
     TRY.dlg = true;
     // (het profiel is een venster bovenop alles: daar komt de balk ook in, zodat Terug te bereiken is)
     view(true);   // pb280n: de balk onderaan, zodat het profiel op dezelfde plek staat als straks; pb280o: eerst zoals anderen het zien
@@ -13545,7 +13549,7 @@ const shpaReg = (paint) => { SHPA.paints.push(paint); SHPA.paint = () => SHPA.pa
 async function shpaLoad() {
   if (!spaPb() || SHPA.loading || SHPA.busy) return;
   SHPA.loading = true;
-  try { const r = await pbCall('/api/shop-admin', { action: 'list' }); if (!Array.isArray(r?.items)) throw new Error('De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.'); SHPA.data = r; SHPA.err = ''; }
+  try { const r = await pbCall('/api/shop-admin', { action: 'list' }); if (!Array.isArray(r?.items)) throw new Error('De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.'); SHPA.data = catsFrom(r); SHPA.err = ''; }
   catch (e) { if (!SHPA.data) SHPA.err = e?.status === 404 ? 'De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.' : (e?.message || 'Laden mislukt.'); }
   SHPA.loading = false;
   SHPA.paint?.();
@@ -13553,7 +13557,7 @@ async function shpaLoad() {
 async function shpaSave(body, msg, after) {
   if (SHPA.busy) return false;
   SHPA.busy = true;
-  try { const r = await pbCall('/api/shop-admin', body); if (!Array.isArray(r?.items)) throw new Error('Onverwacht antwoord van de server.'); SHPA.data = r; SHPA.busy = false; after?.(); SHPA.paint?.(); if (msg) toast(msg); SHOP.data = null; return true; }   // de shop zelf laadt opnieuw als je hem opent
+  try { const r = await pbCall('/api/shop-admin', body); if (!Array.isArray(r?.items)) throw new Error('Onverwacht antwoord van de server.'); SHPA.data = catsFrom(r); SHPA.busy = false; after?.(); SHPA.paint?.(); if (msg) toast(msg); SHOP.data = null; return true; }   // de shop zelf laadt opnieuw als je hem opent
   catch (e) { SHPA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return false; }
 }
 function shpaForm(it) {
@@ -13782,7 +13786,7 @@ const ART_SLOT = {
   // host = het onderdeel in de scène ('' = het item zelf); een nieuwe tekening meet het echt na (crMeasure). Oude tekeningen houden hun eigen maat (--ar uit het plaatje).
   pt: { w: 720, h: 818, t: 'Achtergrond van je profiel', host: '', top: true /* pb280m: vast aan de bovenkant, zo breed als de kaart */ }, ban: { w: 1200, h: 296, t: 'Banner', host: 'banner' }, sch: { w: 1920, h: 1200, t: 'Achtergrond van de app' },
   bd: { w: 512, h: 512, t: 'Rand om je avatar', fill: true, over: true }, cb: { w: 960, h: 120, t: 'Achtergrond van je chatwolkjes', host: '' },
-  ms: { w: 1200, h: 212, t: 'Achtergrond van je muziekkaartje', host: '' }, sa: { w: 1200, h: 250, t: 'Achtergrond van je chat in de chatlijst', host: '' },
+  ms: { w: 1200, h: 212, t: 'Achtergrond van je muziekkaartje', host: '' }, gs: { w: 1200, h: 173, t: 'Achtergrond van je gamekaartje', host: '' }, sa: { w: 1200, h: 250, t: 'Achtergrond van je chat in de chatlijst', host: '' },
   sb: { w: 128, h: 128, t: 'Icoon van je Sparks-badge', fill: true, over: true }
 };
 const ART_MEMO = new WeakMap();
@@ -13948,7 +13952,7 @@ const TY_FONTS = { standaard: '', sans: 'system-ui, -apple-system, "Segoe UI", R
   funky: '"Righteous", sans-serif', horror: '"Creepster", cursive', bubbel: '"Fredoka", sans-serif', chic: '"Playfair Display", serif', sport: '"Russo One", sans-serif', neonbuis: '"Monoton", cursive' };
 const TY_FONT_KEYS = Object.keys(TY_FONTS);
 const TY_FX = ['geen', 'gloed', 'schaduw', 'omlijning', 'verloop'];
-const TY_PLEK = { profile_theme: ['links', 'midden', 'rechts'], music_skin: ['links', 'rechts'], sparks_badge: ['links', 'rechts'] };
+const TY_PLEK = { profile_theme: ['links', 'midden', 'rechts'], music_skin: ['links', 'rechts'], game_skin: ['links', 'rechts'], sparks_badge: ['links', 'rechts'] };
 const TY_CLS = ['ty-f', 'ty-r', 'ty-b', ...TY_FX.map(x => 'ty-' + x)];
 const TY_VARS = ['--ty-f', '--ty-c', '--ty-r', '--ty-bw', '--ty-bc'];
 // d = effect-data; acc = kleur die past als er geen effectkleur is gekozen
@@ -14027,6 +14031,7 @@ const EL_DEF = {
     ['streep1', 'Streepje 1', 'bar', ['.ms-eq > i:nth-child(1)']], ['streep2', 'Streepje 2', 'bar', ['.ms-eq > i:nth-child(2)']],
     ['streep3', 'Streepje 3', 'bar', ['.ms-eq > i:nth-child(3)']], ['streep4', 'Streepje 4', 'bar', ['.ms-eq > i:nth-child(4)']],
     ['tijdnu', 'Tijd (nu)', 'txt', ['.pf-times > :first-child']], ['tijdtot', 'Tijd (totaal)', 'txt', ['.pf-times > :last-child']]],
+  game_skin: [['kaart', 'Kaart', 'root', ['']], ['plaatje', 'Plaatje', 'box', ['.gam-ic']], ['naam', 'Naam van de game', 'txt', ['.gam-t > b']], ['tijd', 'Speeltijd', 'txt', ['.gam-t > .gam-since']], ['icoon', 'Controller', 'box', ['.gam-pad']]],   // pb312
   sidebar_anim: [['rij', 'Je chat', 'root', ['']], ['avatar', 'Avatar', 'box', ['.avatar']], ['naam', 'Naam', 'txt', ['.item-text > b']], ['bericht', 'Laatste bericht', 'txt', ['.item-text > small']]],
   sparks_badge: [['badge', 'Badge', 'root', ['']], ['icoon', 'Icoon', 'box', ['.bd-ic']], ['naam', 'Naam', 'txt', ['> b']], ['saldo', 'Saldo', 'txt', ['> small']]]
 };
@@ -14044,6 +14049,7 @@ const EL_ART = {
   site_theme: { zijbalk: [310, 756], kopbalk: [1256, 68], mijn: [300, 44], ander: [300, 44], invoer: [800, 48], knoppen: [120, 38], tabs: [99, 40] },
   chat_bubble: { links: [120, 18], bewerkt: [60, 14] },
   music_skin: { hoes: [52, 52], titel: [153, 21], artiest: [153, 18], balk: [153, 4], voortgang: [153, 4], tijd: [153, 11], equalizer: [16, 14], knop: [17, 18] },
+  game_skin: { plaatje: [48, 48], naam: [153, 21], tijd: [153, 17], icoon: [24, 24] },
   sidebar_anim: { naam: [158, 21], bericht: [158, 18] },
   sparks_badge: { naam: [51, 21], saldo: [60, 17] }
 };
@@ -14058,7 +14064,7 @@ function elCanvas(cat, id, size) {
 const elSlot = (cat, id) => 'e:' + cat + ':' + id;
 for (const [cat, m] of Object.entries(EL_ART)) for (const id of Object.keys(m)) ART_SLOT[elSlot(cat, id)] = { ...elCanvas(cat, id), t: (EL_DEF[cat].find(d => d[0] === id) || [, id])[1], el: id, cat };
 // pb153b: waar het item begint in het voorbeeld (FX_PREVIEW), en welke elementen bij welk onderdeel horen (voor aanklikken in de editor)
-const EL_ROOT = { profile_theme: '.pt-mini', site_theme: '.sch-mini', profile_border: '.bd-mini > .avatar', chat_bubble: '.cb-row.mine .bubble', music_skin: '.pf-track',
+const EL_ROOT = { profile_theme: '.pt-mini', site_theme: '.sch-mini', profile_border: '.bd-mini > .avatar', chat_bubble: '.cb-row.mine .bubble', music_skin: '.pf-track', game_skin: '.gam-card',
   sidebar_anim: '.sa-row.on', sparks_badge: '.sb-badge' };
 function elTargets(root, cat, real) {
   const out = [];
@@ -14495,8 +14501,8 @@ function cbMini(data, big) {
    Alleen de kleuren veranderen (CSS-variabelen op het kaartje); links, het puntjesmenu, het web-icoon, de service-iconen en de offline-instelling
    blijven van lastfm.js. Titel en artiest blijven leesbaar: tekst minstens 4,5:1, accent minstens 3:1 (anders bijgesteld).
    Equalizer: vier balkjes die alleen bewegen terwijl er iets speelt; stil bij pauze, in de prestatiemodus en bij "minder beweging". */
-const MS_MEMO = new WeakMap();
-function msClean(d) {
+const MS_MEMO = new WeakMap(), GS_FX = ['geen', 'scanlijnen', 'puls', 'glans', 'pixels'];
+function msClean(d, cat = 'music_skin') {
   if (!d || typeof d !== 'object') return null;
   if (MS_MEMO.has(d)) return MS_MEMO.get(d);
   const bg1 = fxHex(d.achtergrond, '');
@@ -14506,8 +14512,8 @@ function msClean(d) {
     const text = fxReadable(fxHex(d.tekst, ''), bgs);
     const accent = fxEnsure(fxHex(d.accent, text), bgs, 3, text);
     r = { bg: `linear-gradient(${angle}deg, ${bg1}, ${bg2})`, text, muted: fxEnsure(fxMix(text, mid, .38), bgs, 4.5, text), accent,
-      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true, art: artClean(d.art),
-      ty: { ...tyClean(d, accent, 'music_skin'), bc: fxHex(d.rand, fxMix(accent, mid, .45)) }, plek: d.plek === 'rechts' ? 'rechts' : 'links' };   // pb152: opmaak (rand in de randkleur) en plek van de hoes
+      border: fxHex(d.rand, fxMix(accent, mid, .45)), track: fxMix(mid, text, .2), eq: d.equalizer === true, fx: GS_FX.includes(d.effect) && d.effect !== 'geen' ? d.effect : '', art: artClean(d.art),
+      ty: { ...tyClean(d, accent, cat), bc: fxHex(d.rand, fxMix(accent, mid, .45)) }, plek: d.plek === 'rechts' ? 'rechts' : 'links' };   // pb152: opmaak (rand in de randkleur) en plek van de hoes
   }
   MS_MEMO.set(d, r);
   return r;
@@ -14540,6 +14546,21 @@ function skinTrack(card, uid, a, data) {
 function skinCm(el, uid) {
   if (!FX_READY) return;
   msVars(el, msClean(PROF[uid]?.cosmetics?.music_skin?.data));
+}
+/* ---------- pb312: gamestatus-skins ----------
+   Het kaartje "Speelt nu" op je profiel (js/games.js). Zelfde kleuren en opmaak als een muziekstatus-skin, plus effect (GS_FX). Staat in users.cosmetics.game_skin. */
+function skinGame(card, uid, data) {
+  if (!FX_READY) return;
+  if (uid) card.dataset.gs = uid;
+  const s = msClean(data !== undefined ? data : PROF[uid]?.cosmetics?.game_skin?.data, 'game_skin');
+  msVars(card, s); artSet(card, 'gs', s?.art || null); tyApply(card, s?.ty); card.classList.toggle('gs-rechts', s?.plek === 'rechts');
+  let fx = card.querySelector(':scope > .gs-fx'); if (!s?.fx) { fx?.remove(); return; }
+  if (!fx) card.append(fx = h('i', { class: 'gs-fx', 'aria-hidden': 'true' })); fx.dataset.fx = s.fx;
+}
+function gsMini(data, big) {
+  const el = h('div', { class: 'ms-mini gs-mini' + (big ? ' big' : '') }, GAMES.demoCard(null, data || null));
+  if (!msClean(data, 'game_skin')) el.append(h('small', { class: 'pt-mini-bad', text: 'Geen geldige skin-data' }));
+  return el;
 }
 // voorbeeld in de shop: een kaartje zoals op je profiel, en het nootje
 function msMini(data, big) {
@@ -14706,6 +14727,7 @@ const FX_TEMPLATES = {
   profile_border: { kleur: '#ffd166', kleur2: '#ff6b6b', dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 },
   chat_bubble: { kleur: '#0ea5e9', kleur2: '#6366f1', hoek: 135 },
   music_skin: { achtergrond: '#2e1065', achtergrond2: '#831843', hoek: 135, tekst: '#ffffff', accent: '#f0abfc', rand: '#f472b6', equalizer: true },
+  game_skin: { achtergrond: '#0b1f3a', achtergrond2: '#0f766e', hoek: 135, tekst: '#ffffff', accent: '#5eead4', rand: '#2dd4bf', effect: 'glans' },
   sidebar_anim: { type: 'verloop', kleur: '#34d399', kleur2: '#a78bfa', snelheid: 4 },
   sparks_badge: { kleur: '#7c3aed', kleur2: '#ec4899', glans: true }
 };
@@ -14715,6 +14737,7 @@ const FX_HELP = {
   profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls, draai, vuurwerk: vonken in de kleuren die rond de avatar uit elkaar spatten, of kaars: een warme gloed die flakkert) en snelheid (2–20 seconden per rondje of per knal). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
   chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Iedereen ziet jouw wolkjes in deze kleur.',
   music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
+  game_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (controller en de kleur van het effect), rand en effect (geen, scanlijnen, puls, glans of pixels). Kleuren als #rrggbb. De naam van de game blijft altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. Het effect staat stil in de prestatiemodus en bij "minder beweging".',
   sidebar_anim: 'type (gloed, glinster, verloop, golf, sneeuw of noorderlicht), kleur, kleur2 (tweede kleur voor verloop en golf, de glans van glinster, of de tint onder de sneeuw (kleur = de vlokjes); mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. Het kleurt de achtergrond van jouw chat in de chatlijst van anderen, en je eigen kaart linksboven. De kleur ligt er doorzichtig over, zodat naam en laatste bericht leesbaar blijven. Bewegen doet het alleen even als de chat verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
   sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
 };
@@ -14726,10 +14749,11 @@ const FX_WHAT = {
   profile_border: 'Uitgerust staat deze rand om je avatar, overal waar die staat (profiel, chatlijst, berichten, servers, calls); iedereen ziet hem.',
   chat_bubble: 'Uitgerust krijgen jouw berichten in DM’s en servers deze kleur, voor jou en voor iedereen die ze leest.',
   music_skin: 'Uitgerust krijgt je muziekstatus deze look: het kaartje op je profiel, de pop-up van het muzieknootje in gesprekken, calls en streams, en het nootje zelf. Iedereen die je muziek ziet, ziet de skin.',
+  game_skin: 'Uitgerust krijgt het kaartje "Speelt nu" op je profiel deze look. Iedereen die mag zien wat je speelt, ziet de skin.',
   sidebar_anim: 'Uitgerust krijgt de achtergrond van jouw chat in de chatlijst van anderen dit effect, en ook je eigen kaart linksboven. Het beweegt even als het verschijnt en als iemand er met de muis op staat; verder blijft het rustig.',
   sparks_badge: 'Uitgerust staat er een Sparks-badge op je profiel met je saldo en, als je in de top 20 staat, je plek in het leaderboard. Klikken toont de details.'
 };
-const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
+const FX_PREVIEW = { profile_theme: (it, big) => ptMini(it.data, big), site_theme: (it, big) => schMini(it.data, big), profile_border: (it, big) => bdMini(it.data, big), chat_bubble: (it, big) => cbMini(it.data, big), music_skin: (it, big) => msMini(it.data, big), game_skin: (it, big) => gsMini(it.data, big), sidebar_anim: (it, big) => saMini(it.data, big), sparks_badge: (it, big) => sbMini(it.data, big) };
 var FX_READY = true;   // (var: paintAvatar kan al eerder bestaan dan dit blok; tot hier tekent die nog geen randen)
 
 /* =====================  Sparks: de editor (v1.3.4 pb118)  =====================
@@ -14751,6 +14775,8 @@ const ED_SCHEMA = {
   chat_bubble: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°']],
   music_skin: [['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'], ['tekst', 'color', 'Tekst'],
     ['accent', 'color', 'Accent (balk, equalizer)'], ['rand', 'color2', 'Rand'], ['equalizer', 'bool', 'Equalizer', 'Bewegende balkjes terwijl er muziek speelt']],
+  game_skin: [['achtergrond', 'color', 'Achtergrond'], ['achtergrond2', 'color2', 'Tweede kleur (verloop)'], ['hoek', 'range', 'Richting van het verloop', 0, 360, 1, '°'], ['tekst', 'color', 'Tekst'],
+    ['accent', 'color', 'Accent (controller, effect)'], ['rand', 'color2', 'Rand'], ['effect', 'enum', 'Effect', GS_FX]],
   sidebar_anim: [['type', 'enum', 'Effect', SA_TYPES], ['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur'], ['snelheid', 'range', 'Snelheid', 1, 10, 0.5, ' s']],
   sparks_badge: [['kleur', 'color', 'Kleur'], ['kleur2', 'color2', 'Tweede kleur (verloop)'], ['glans', 'bool', 'Glans', 'Een glans die over de badge schuift als iemand er met de muis op staat']]
 };
@@ -14760,16 +14786,16 @@ const ED_SCHEMA = {
   const R = ['hoeken', 'range2', 'Ronde hoeken', 0, 24, 1, ' px', 12], B = [['randdikte', 'range2', 'Rand', 1, 4, 1, ' px', 1], ['randkleur', 'color2', 'Kleur van de rand']];
   const P = (cat, label) => ['plek', 'enum', label, TY_PLEK[cat]], S = ['_ty', 'sec', 'Opmaak'];
   const add = { profile_theme: [S, F, ...X(TY_FX), R, ...B, P('profile_theme', 'Plek van je avatar')], site_theme: [S, F, ['hoeken', 'range2', 'Ronde hoeken (panelen)', 0, 24, 1, ' px', 16]],
-    chat_bubble: [S, F, ...X(TY_FX.filter(x => x !== 'verloop')), R, ...B], music_skin: [S, F, ...X(TY_FX), R, B[0], P('music_skin', 'Plek van de hoes')],
+    chat_bubble: [S, F, ...X(TY_FX.filter(x => x !== 'verloop')), R, ...B], music_skin: [S, F, ...X(TY_FX), R, B[0], P('music_skin', 'Plek van de hoes')], game_skin: [S, F, ...X(TY_FX), R, B[0], P('game_skin', 'Plek van het plaatje')],
     sidebar_anim: [S, F, ...X(TY_FX)], sparks_badge: [S, F, ...X(TY_FX), R, ...B, P('sparks_badge', 'Plek van het icoon')] };
   for (const [c, l] of Object.entries(add)) ED_SCHEMA[c].push(...l);
   for (const c of Object.keys(ED_SCHEMA)) ED_SCHEMA[c].push(['el', 'el', 'Onderdelen']);   // pb153: elk onderdeel los opmaken
 }
 // pb125: waar een tekening kan komen per categorie: [veld in de effect-data, plek in ART_SLOT]
 const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: [['art', 'sch']], profile_border: [['art', 'bd']], chat_bubble: [['art', 'cb']],
-  music_skin: [['art', 'ms']], sidebar_anim: [['art', 'sa']], sparks_badge: [['art', 'sb']] };
+  music_skin: [['art', 'ms']], game_skin: [['art', 'gs']], sidebar_anim: [['art', 'sa']], sparks_badge: [['art', 'sb']] };
 // pb125: welke kleuren onder een tekening liggen (achtergrond en tweede kleur): die volgen de tekening, voor leesbare tekst
-const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
+const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], gs: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
@@ -14877,7 +14903,7 @@ async function crUpload(cat, v) {
 async function crLoad(force) {
   if (!spaPb() || !S.me || CR.loading || (CR.data && !force)) return;
   CR.loading = true;
-  try { const r = await pbCall('/api/shop-create', { action: 'info' }); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = r; CR.err = ''; }
+  try { const r = await pbCall('/api/shop-create', { action: 'info' }); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = catsFrom(r); CR.err = ''; }
   catch (e) { CR.err = e?.status === 404 ? 'De editor staat nog niet op de server (server-update nodig).' : (e?.message || 'Laden mislukt.'); }
   CR.loading = false;
 }
@@ -14898,8 +14924,8 @@ const crArt = (cat, data, big) => { MINI_DEMO = true; try { return shopArt({ cat
    (pfNodes, avatar, chatwolk, enz.); je eigen uitgeruste items blijven staan, alleen het ontwerp van deze categorie komt erover.
    Een scène heeft een vaste maat (SCENE_SIZE, profiel: de hoogte van het venster) en wordt verkleind getoond (scale). */
 const SCENE_SIZE = { site_theme: [1280, 800], chat_bubble: [760, 560], sidebar_anim: [340, 520] };
-const SCENE_PF = ['profile_theme', 'profile_border', 'sparks_badge', 'music_skin'];
-const SCENE_ROOT = { profile_theme: '#dlg > .dlg-in', profile_border: '.pf-row > .avatar', sparks_badge: '.sb-badge', music_skin: '.pf-track',
+const SCENE_PF = ['profile_theme', 'profile_border', 'sparks_badge', 'music_skin', 'game_skin'];
+const SCENE_ROOT = { profile_theme: '#dlg > .dlg-in', profile_border: '.pf-row > .avatar', sparks_badge: '.sb-badge', music_skin: '.pf-track', game_skin: '.gam-card',
   chat_bubble: '.bubble.cr-me', sidebar_anim: '.item.cr-me', site_theme: ':root' };
 // fn() bouwen terwijl jouw profiel even het ontwerp van categorie `cat` draagt (alles gaat in één keer, dus niemand anders ziet het)
 function crWith(cat, data, fn) {
@@ -14927,7 +14953,7 @@ function crDemoProf(cat, data, v = {}) {
 function crSceneProfile(cat, data, v = {}) {
   const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data, v);
   return (() => { try {
-    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true, demo: true }));
+    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true, demo: true, game: cat === 'game_skin' }));
     // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
     // pb284c: ook de regel met het apparaat (bij echte profielen meestal te zien), zodat je daar ook op kunt tekenen
     const dev = din.querySelector('.pf-dev'); if (dev && !v.nodev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: 'Computer · Windows' })); }
@@ -15117,7 +15143,7 @@ function crSceneFit(cat, maxH, demo) {
   return sc;
 }
 // pb304: een klein item (muziekkaartje, rand, badge) ingezoomd bekijken; sc.zoom(false) = het hele profiel. [ruimte eromheen, hoogte t.o.v. het item, hoogste vergroting]
-const SCENE_ZOOM = { chat_bubble: [24, 5.5, 2], sidebar_anim: [16, 4.4, 1.9], music_skin: [16, 1.5, 2.2], profile_border: [70, 1.7, 3.2], sparks_badge: [34, 4, 4.2] };
+const SCENE_ZOOM = { chat_bubble: [24, 5.5, 2], sidebar_anim: [16, 4.4, 1.9], music_skin: [16, 1.5, 2.2], game_skin: [16, 1.6, 2.2], profile_border: [70, 1.7, 3.2], sparks_badge: [34, 4, 4.2] };
 function crSceneZoom(cat, maxH) {
   const Z = SCENE_ZOOM[cat]; if (!Z) return crSceneFit(cat, maxH);
   let near = true;
@@ -15317,7 +15343,7 @@ function buildCreate() {
     box.replaceChildren(...[
       h('div', { class: 'qst-sum' }, h('span', {}, 'Jij krijgt ', h('b', { text: st.royalty + '%' }), ' van elke verkoop'), h('span', {}, 'Je eigen items: ', h('b', { text: st.discount + '% korting' }))),
       h('div', { class: 'panel cr-intro' },
-        h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, sidebar-animatie of Sparks-badge. Teken het helemaal zelf in de tekenstudio (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
+        h('p', { text: 'Ontwerp je eigen item: een profielthema, kleurenschema, rand, chatwolk, muziekskin, gameskin, sidebar-animatie of Sparks-badge. Teken het helemaal zelf in de tekenstudio (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je ziet meteen hoe het eruitziet en bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt.' }),
         h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw ontwerp', disabled: full, onclick: () => crStudio(null, paint) }),
           full ? h('small', { class: 'hint', text: 'Je hebt al ' + d.pendingMax + ' ontwerpen in behandeling. Wacht tot die beoordeeld zijn.' }) : null)),
       drafts.length || cloudOnly.length ? h('h3', { class: 'qst-h', text: 'Concepten' }) : null,
@@ -15339,7 +15365,7 @@ async function crAct(body, msg, paint) {
   if (CR.busy) return false;
   CR.busy = true; paint();
   let ok = false;
-  try { const r = await pbCall('/api/shop-create', body); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = r; ok = true; if (msg) toast(msg); }
+  try { const r = await pbCall('/api/shop-create', body); if (!r?.settings) throw new Error('Onverwacht antwoord van de server.'); CR.data = catsFrom(r); ok = true; if (msg) toast(msg); }
   catch (e) { toast(e?.message || 'Dat lukte niet.'); }
   CR.busy = false; paint();
   return ok;
@@ -15348,8 +15374,8 @@ async function crAct(body, msg, paint) {
    1 Ontwerpen (tekenen en rechts de kleuren en effecten), 2 Gegevens (naam, omschrijving, zeldzaamheid, prijs) en 3 Insturen. Een profielthema heeft twee
    tekeningen (achtergrond en banner): de wisselknop bovenaan kiest welke je tekent; het voorbeeld toont ze samen. Onder het tekenvlak liggen de kleuren van het item. */
 const CR_UNDER = { pt: ['achtergrond', 'achtergrond2'], ban: ['banner', 'banner2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'],
-  ms: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'], sb: ['kleur', 'kleur2'] };
-const CR_SLOT_T = { pt: 'Achtergrond', ban: 'Banner', sch: 'Achtergrond', bd: 'Rand', cb: 'Wolkje', ms: 'Kaart', sa: 'Je chat', sb: 'Icoon' };
+  ms: ['achtergrond', 'achtergrond2'], gs: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'], sb: ['kleur', 'kleur2'] };
+const CR_SLOT_T = { pt: 'Achtergrond', ban: 'Banner', sch: 'Achtergrond', bd: 'Rand', cb: 'Wolkje', ms: 'Kaart', gs: 'Kaart', sa: 'Je chat', sb: 'Icoon' };
 // pb153b: alle tekenvlakken van een categorie: die van het item zelf (CR_SLOTS) en één per onderdeel (veld '@onderdeel' in het ontwerp)
 // pb280f: een tweede kleur die uit staat: welke kleur er dan echt gebruikt wordt (die tonen we in het vakje)
 const CR_OFF2 = { achtergrond2: 'achtergrond', kleur2: 'kleur', banner2: 'banner', accent2: 'accent', patroonkleur: 'accent', effectkleur: 'accent', randkleur: 'accent', rand: 'accent', paneel: 'achtergrond' };
@@ -15386,6 +15412,7 @@ const FX_BLANK = {
   profile_border: { kleur: '#8d93bd', dikte: 1, gloed: 0, animatie: 'geen' },
   chat_bubble: { kleur: '#262b52' },
   music_skin: { achtergrond: '#14183a', tekst: '#eceeff', accent: '#8d93bd', equalizer: false },
+  game_skin: { achtergrond: '#14183a', tekst: '#eceeff', accent: '#8d93bd' },
   sidebar_anim: { type: 'gloed', kleur: '#8d93bd', snelheid: 6 },
   sparks_badge: { kleur: '#8d93bd', glans: false }
 };
@@ -15421,7 +15448,7 @@ const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 
 let AIART_P = null;
 const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.11.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.11.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
-const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
+const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
   const img = new Image(); img.width = W; img.height = H;
   await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('tekening')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });   // als plaatje: er kan niets in draaien en niets van buiten laden
@@ -15664,9 +15691,9 @@ async function aiShot(cat, data) {
 // een nieuw ontwerp vanuit een sjabloon (of leeg): de onderdelen staan meteen in de studio
 // pb279: thema-sjablonen voor elke soort (een stijl met lettertype, deeltjes en tekst-animatie), met labels om te zoeken
 const CR_TPL_TAGS = [['', 'Alles'], ['donker', 'Donker'], ['licht', 'Licht'], ['beweegt', 'Beweegt'], ['feestdagen', 'Feestdagen'], ['tekening', 'Met tekening']];
-const CR_TPL_THUMB = { profile_theme: [360, 520], site_theme: [560, 420], music_skin: [420, 186], chat_bubble: [420, 74], sidebar_anim: [420, 100] };   // zo groot schilderen we het voorbeeld op het kaartje
+const CR_TPL_THUMB = { profile_theme: [360, 520], site_theme: [560, 420], music_skin: [420, 186], game_skin: [420, 110], chat_bubble: [420, 74], sidebar_anim: [420, 100] };   // zo groot schilderen we het voorbeeld op het kaartje
 let AITPL_P = null;
-const aiTplLoad = () => AITPL_P || (AITPL_P = import('./aitpl.js?v=1.0.0').catch(e => { AITPL_P = null; throw e; }));
+const aiTplLoad = () => AITPL_P || (AITPL_P = import('./aitpl.js?v=1.0.1').catch(e => { AITPL_P = null; throw e; }));
 // de geschilderde sjablonen staan in js/aitpl.js; de ringen van een profielrand hebben geen tekening nodig
 async function crTplList(cat) {
   const base = (CR_TPL[cat] || []).map(t => ({ ...t, tags: 'donker beweegt' })), M = await aiTplLoad();
@@ -15677,6 +15704,7 @@ async function crTplList(cat) {
 let TPLMINI_P = null;
 const TPL_DIR = new URL('/assets/tpl/', location.origin).href;
 const crTplMini = async (cat, id) => {
+  if (cat === 'game_skin') { const d = await crTplMini('music_skin', id); if (d) delete d.equalizer; return d; }   // pb312: hetzelfde schilderij als het muziekkaartje
   const J = await (TPLMINI_P ||= fetch(TPL_DIR + 'mini.json?v=1.0.0').then(r => r.ok ? r.json() : null).catch(() => null)), d = J?.c?.[cat]?.[id]; if (!d) return null;
   if (!d.art) return { ...d };
   try { const r = await fetch(TPL_DIR + cat + '-' + id + '.webp?v=' + J.v); return r.ok ? { ...d, art: { ...d.art, u: URL.createObjectURL(await r.blob()) } } : null; } catch { return null; }
@@ -16346,7 +16374,7 @@ async function crWarnList(E, box, o = {}) {
   } catch {}
 }
 // pb279: groot voorbeeld in de editor: op verschillende plekken, als telefoon of computer, en echt uitproberen
-const CRV_PLACES = { profile_theme: [['pf', 'Profiel']], profile_border: [['pf', 'Profiel']], music_skin: [['pf', 'Profiel']], sparks_badge: [['pf', 'Profiel']],
+const CRV_PLACES = { profile_theme: [['pf', 'Profiel']], profile_border: [['pf', 'Profiel']], music_skin: [['pf', 'Profiel']], game_skin: [['pf', 'Profiel']], sparks_badge: [['pf', 'Profiel']],
   chat_bubble: [['chat', 'Chat']], sidebar_anim: [['side', 'Chatlijst']], site_theme: [['app', 'Hele app']] };
 function crPreview(host, cat, data, name, realFn) {
   host.querySelector(':scope > .crv')?.remove();
@@ -16480,7 +16508,7 @@ function crStudio(E0, paint) {
   // Alles (Opmaken): het echte item groot; aanklikken kiest een onderdeel, slepen verplaatst, grepen maken groter en draaien, dubbelklikken = erop tekenen
   const allStage = h('div', { class: 'crs-all-stage' }), allSide = h('div', { class: 'crs-all-side' });
   // pb303: bij een klein item (rand, badge, muziekkaartje) begin je ingezoomd; met de knop zie je het hele profiel
-  const ZOOM_IN = { profile_border: 2.1, sparks_badge: 2, music_skin: 1.18 };
+  const ZOOM_IN = { profile_border: 2.1, sparks_badge: 2, music_skin: 1.18, game_skin: 1.18 };
   let allIn = true, allInR = null;
   const inBtn = h('button', { class: 'ghost sm crs-in', type: 'button', onclick: () => { allIn = !allIn; allInR = null; drawIn(); allSc?.fit(); allMark(); } });
   const drawIn = () => { inBtn.hidden = !E || !ZOOM_IN[E.cat]; inBtn.textContent = allIn ? 'Heel profiel' : 'Inzoomen'; inBtn.setAttribute('aria-pressed', String(!allIn)); };
@@ -17885,7 +17913,7 @@ function crStudio(E0, paint) {
       const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': 'Versies' }, h('small', { text: 'Versie' }), h('i', { class: 'aio-vb', 'aria-hidden': 'true' }),
         ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: (i === O.i ? 'on' : '') + (O.fresh && i === O.i ? ' new' : ''), 'aria-pressed': String(i === O.i), 'aria-label': 'Versie ' + (i + 1) + (x.ask ? ': ' + x.ask : ''), title: x.ask || 'Eerste versie', onclick: () => to(i) }))) : null;
       const [paidT, ...more] = O.notes, gratis = /gratis/.test(paidT || '');
-      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') + (['music_skin', 'chat_bubble'].includes(cat) ? ' breed' : '') },
+      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') + (['music_skin', 'game_skin', 'chat_bubble'].includes(cat) ? ' breed' : '') },
         h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(tpl, O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: 'Aan het aanpassen…' }))), SCENE_ZOOM[cat] ? h('button', { class: 'ghost sm', type: 'button', text: pvAll ? 'Inzoomen' : 'Heel profiel', onclick: (e) => { pvAll = !pvAll; e.currentTarget.textContent = pvAll ? 'Inzoomen' : 'Heel profiel'; const pv = res.querySelector('.cr-ai-pv'); pv.style.minWidth = pv.style.minHeight = ''; pv._zoom?.(!pvAll); } }) : null, vers),
         h('div', { class: 'aio-side' },
           h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? 'Gratis gemaakt' : String(paidT || 'Klaar').replace(/\.$/, '') })), h('h3', { text: tpl.t }),
@@ -18061,7 +18089,7 @@ function crStudio(E0, paint) {
 async function rvLoad() {
   if (!spaPb() || RV.loading) return;
   RV.loading = true;
-  try { const r = await pbCall('/api/shop-review', { action: 'list' }); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = r; RV.err = ''; }
+  try { const r = await pbCall('/api/shop-review', { action: 'list' }); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = catsFrom(r); RV.err = ''; }
   catch (e) { RV.err = e?.status === 404 ? 'De editor staat nog niet op de server: zet eerst de server-update op PocketBase.' : (e?.message || 'Laden mislukt.'); }
   RV.loading = false; RV.paint?.();
 }
@@ -18069,7 +18097,7 @@ async function rvSave(body, msg) {
   if (RV.busy) return false;
   RV.busy = true; RV.paint?.();
   let ok = false;
-  try { const r = await pbCall('/api/shop-review', body); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = r; ok = true; if (msg) toast(msg); SHOP.data = null; CR.data = null; }
+  try { const r = await pbCall('/api/shop-review', body); if (!Array.isArray(r?.pending)) throw new Error('Onverwacht antwoord van de server.'); RV.data = catsFrom(r); ok = true; if (msg) toast(msg); SHOP.data = null; CR.data = null; }
   catch (e) { toast(e?.message || 'Dat lukte niet.'); }
   RV.busy = false; RV.paint?.();
   return ok;
@@ -19718,7 +19746,7 @@ const GAMES = createGames({
   h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
   presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), now: () => Date.now() - SKEW.v, deviceId: () => deviceId(),
   friends: () => accepted().map(f => ({ uid: otherId(f), name: otherName(f) })), nameOf: (u) => PROF[u]?.username || (u === S.me?.uid ? S.profile?.username : '') || 'deze persoon',
-  openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), audText: (k) => privAudText(k),
+  openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), closeMenu: () => LFM.closeMenu?.(), skin: (c, u, d) => skinGame(c, u, d), audText: (k) => privAudText(k),
   openSettings: () => { goPage('settings'); setTimeout(() => goSection('games'), 60); },
   ready: () => { scheduleSidebar(); if (S.tab === 'settings') renderSettings(); }
 });

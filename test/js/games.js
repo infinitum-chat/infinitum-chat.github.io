@@ -1,17 +1,12 @@
-/* Games (pb306): wat je speelt, je speeltijd, game-badges en een melding als een vriend een game start.
+/* Games (pb306): wat je speelt, je speeltijd, de Games-badge en een melding als een vriend een game start.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
    - Per computer (localStorage): of herkennen aan staat, zelf toegevoegde programma's en games die je nooit wilt laten zien.
    - Het plaatje van een game (pb310) komt van Steam of de App Store; de server zoekt het adres op. Is er geen, dan een blokje met de eerste letters.
    Een server zonder pb306 kent /api/games niet: dan doet dit niets en zie je er ook niets van. */
-const LS = 'inf-games', BEAT = 60000, CACHE = 120000, HOUR = 3600000;
+const LS = 'inf-games', BEAT = 60000, CACHE = 120000;
 const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6.5h9a5 5 0 0 1 4.9 4l1 4.7a2.6 2.6 0 0 1-4.6 2.1l-1.6-2.1H7.8l-1.6 2.1a2.6 2.6 0 0 1-4.6-2.1l1-4.7a5 5 0 0 1 4.9-4z"/><path d="M8.2 9.2v3.4M6.5 10.9h3.4"/><path d="M15 9.8h.01M17.2 12h.01" stroke-width="2.6"/></svg>';
-const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
 export const GAME_IC = IC;
-// de niveaus van de twee badges: [vanaf, naam, kleur]
-const LV_GAMES = [[1, 'Starter', '#8fa3c8'], [3, 'Brons', '#d08a4e'], [10, 'Zilver', '#c3cede'], [25, 'Goud', '#f2c14e'], [50, 'Diamant', '#7fe3ff']];
-const LV_HOURS = [[1, 'Starter', '#8fa3c8'], [10, 'Brons', '#d08a4e'], [50, 'Zilver', '#c3cede'], [200, 'Goud', '#f2c14e'], [500, 'Diamant', '#7fe3ff']];
-const level = (L, n) => { let i = -1; while (i + 1 < L.length && n >= L[i + 1][0]) i++; return i; };
 const nf = (n) => Number(n).toLocaleString('nl-NL');
 /* 5 min, 1 uur 20 min, 12,5 uur, 340 uur */
 export function playTime(ms) {
@@ -82,28 +77,24 @@ export function createGames(X) {
   function lineEl(uid, cls = '') { const el = h('small', { class: 'gact ' + cls, 'data-uid': uid }); paintLine(el); return el; }
 
   /* ---------- op het profiel ---------- */
+  const demoCard = (uid, data) => { const c = h('div', { class: 'gam-card' }, h('span', { class: 'gam-ic big gam-ph', 'aria-hidden': 'true', html: HART }), h('div', { class: 'gam-t' }, h('b', { text: 'Jouw game' }), h('small', { class: 'gam-since' }, clock(X.now() - 5413000))), h('span', { class: 'gam-pad', html: IC })); X.skin?.(c, uid, data); return c; };
   function fillNow(box) {
     const g = nowOf(box.dataset.uid), me = nowOf(S.me?.uid), both = g && me && box.dataset.uid !== S.me?.uid && me.k === g.k, k = g ? [g.n, g.s, both].join('|') : '';
     if (box.dataset.k !== k) {
       box.dataset.k = k; box.hidden = !g;
       if (!g) box.replaceChildren();
       else box.replaceChildren(h('h4', { text: 'Speelt nu' }), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
+      const c = box.querySelector('.gam-card'); if (c) X.skin?.(c, box.dataset.uid);   // pb312: gamestatus-skin
     }
   }
-  function nowBlock(uid) { if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
+  const HART = '<svg viewBox="0 0 11 10" shape-rendering="crispEdges"><path fill="#ff5470" d="M2 1h2v1h1v1h1V2h1V1h2v1h1v3H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1V2h1z"/><path fill="#ffd0d8" d="M2 2h2v1H3v1H2z"/></svg>';   // het plaatje van de voorbeeldgame
+  // demo: een voorbeeldgame (de Sparks-editor en de preview van een gamestatus-skin)
+  function nowBlock(uid, demo) { if (demo) return h('div', { class: 'pf-sec pf-game' }, h('h4', { text: 'Speelt nu' }), demoCard(uid)); if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
   function timeRows(l, max) {
     const top = l[0]?.ms || 1;
     return l.slice(0, max).map(g => h('div', { class: 'gam-row' }, icon(g.n), h('div', { class: 'gam-t' }, h('div', { class: 'gam-l' }, h('b', { text: g.n }), h('small', { text: playTime(g.ms) })), h('div', { class: 'gam-bar' }, h('i', { style: `width:${Math.max(3, Math.round(g.ms / top * 100))}%` })))));
   }
   const data = (uid) => cache.get(uid)?.d || null;
-  // je speeltijd staat niet op het profiel zelf: je ziet hem in het vakje dat opengaat als je op een game-badge klikt
-  function timeBlock(uid) {
-    const d = st.on && data(uid); if (!d || d.hidden || !d.total?.length) return null;
-    const month = d.month.length > 0;
-    return h('div', { class: 'gam-time' }, h('div', { class: 'gam-hd' }, h('b', { text: 'Speeltijd' }), h('small', { text: month ? 'deze maand ' + playTime(d.monthMs) : 'in totaal' })),
-      h('div', { class: 'gam-list' }, timeRows(month ? d.month : d.total, 3)),
-      h('button', { class: 'ghost sm gam-more', type: 'button', text: 'Alle games', onclick: (e) => { e.stopPropagation(); openAll(uid); } }));
-  }
   function openAll(uid) {
     const d = data(uid); if (!d) return; let tab = d.month.length ? 'month' : 'total'; const mine = uid === S.me?.uid;
     const list = h('div', { class: 'gam-list' }), sum = h('p', { class: 'sub' }), tabs = h('div', { class: 'opts gam-tabs' });
@@ -121,7 +112,7 @@ export function createGames(X) {
   }
   function askWipe(g) {
     X.openDialog(h('h3', { text: g ? g.n + ' verwijderen?' : 'Speeltijd wissen?' }),
-      h('p', { class: 'sub', text: (g ? 'De speeltijd van deze game verdwijnt uit je profiel.' : 'Al je speeltijd en je game-badges verdwijnen.') + ' Game-quests die je nog niet hebt gehaald, beginnen dan opnieuw. Dit kun je niet ongedaan maken.' }),
+      h('p', { class: 'sub', text: (g ? 'De speeltijd van deze game verdwijnt uit je profiel.' : 'Al je speeltijd en je Games-badge verdwijnen.') + ' Game-quests die je nog niet hebt gehaald, beginnen dan opnieuw. Dit kun je niet ongedaan maken.' }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: X.closeDialog }), h('button', { class: 'btn-ok danger', type: 'button', text: g ? 'Verwijderen' : 'Alles wissen', onclick: async () => {
         try { await api(g ? { action: 'forget', key: g.k } : { action: 'wipe' }); cache.delete(S.me.uid); X.closeDialog(); toast(g ? 'Verwijderd uit je speeltijd.' : 'Je speeltijd is gewist.'); load(S.me.uid, true); } catch (e) { toast(X.fbErr(e)); } } })));
   }
@@ -133,23 +124,23 @@ export function createGames(X) {
     return Promise.race([run, new Promise(r => setTimeout(r, 1200))]);
   }
 
-  /* ---------- badges ---------- */
-  function badge(uid, key, L, n, name, small, txt) {
-    const i = level(L, n); if (i < 0) return null;
-    const [, lv, c] = L[i], nx = L[i + 1];
-    const el = h('button', { class: 'badge gam-badge', type: 'button', style: `--c:${c}`, title: `${txt} (${lv})`, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, h('span', { class: 'bd-ic', html: key === 'games' ? IC : CLOCK }), h('b', { text: name }), h('small', { text: small }));
-    el.addEventListener('click', (e) => { e.stopPropagation(); X.openPanel(el, () => h('div', { class: 'who cm-menu gam-pop', role: 'dialog', popover: 'manual', 'aria-label': txt },
-      h('div', { class: 'who-h', text: txt }),
-      h('div', { class: 'gam-lvs' }, L.map(([v, t, col], j) => h('span', { class: 'gam-lv' + (j <= i ? ' on' : '') + (j === i ? ' cur' : ''), style: `--c:${col}` }, h('i'), h('b', { text: t }), h('small', { text: nf(v) })))),
-      nx ? h('div', { class: 'gam-nx' }, h('div', { class: 'gam-bar' }, h('i', { style: `width:${Math.max(2, Math.min(100, (n - L[i][0]) / (nx[0] - L[i][0]) * 100))}%;--gc:${nx[2]}` })), h('small', { text: `Nog ${nf(Math.ceil(nx[0] - n))} ${key === 'games' ? (nx[0] - n === 1 ? 'game' : 'games') : 'uur'} tot ${nx[1]}` })) : h('small', { class: 'gam-nx', text: 'Het hoogste niveau!' }),
-      timeBlock(uid),
-      h('div', { class: 'cm-why' }, h('span', { text: key === 'games' ? 'Een game telt mee vanaf 10 minuten spelen met de desktop-app open.' : 'Tijd waarin de desktop-app de game echt zag draaien.' })))); });
-    return { key, el };
+  /* ---------- badge ---------- */
+  // pb312: net als bij muziek: één badge; klikken toont je speeltijd en het aantal games, en met Games bekijken zie je elke game
+  function statsPanel(uid, d) {
+    const n = d.total.length;
+    return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Games gespeeld via Infinitum' },
+      h('div', { class: 'who-h', text: 'Gespeeld via Infinitum' }),
+      h('div', { class: 'mus-stats' },
+        h('div', { class: 'mus-s' }, h('b', { text: playTime(d.totalMs) }), h('small', { text: 'speeltijd' })),
+        h('div', { class: 'mus-s' }, h('b', { text: nf(n) }), h('small', { text: n === 1 ? 'game' : 'games' }))),
+      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.' })),
+      h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Games bekijken', onclick: (e) => { e.stopPropagation(); X.closeMenu?.(); openAll(uid); } }));
   }
   function badges(uid) {
-    const d = st.on && data(uid); if (!d || d.hidden) return [];
-    const u = Math.floor(d.totalMs / HOUR);
-    return [badge(uid, 'games', LV_GAMES, d.games, nf(d.games), d.games === 1 ? 'game' : 'games', nf(d.games) + (d.games === 1 ? ' game' : ' verschillende games') + ' gespeeld'), badge(uid, 'gamehours', LV_HOURS, u, nf(u), 'uur gespeeld', nf(u) + ' uur games gespeeld')].filter(Boolean);
+    const d = st.on && data(uid); if (!d || d.hidden || !d.total?.length) return [];
+    const el = h('button', { class: 'badge gam-badge', type: 'button', style: '--c:#4fd6a0', title: 'Klik om de speeltijd te zien', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, h('span', { class: 'bd-ic', html: IC }), h('b', { text: 'Games' }));
+    el.addEventListener('click', (e) => { e.stopPropagation(); X.openPanel(el, () => statsPanel(uid, d)); });
+    return [{ key: 'games', el }];
   }
 
   /* ---------- melding als een vriend iets start ---------- */
@@ -245,5 +236,5 @@ export function createGames(X) {
   function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; st.watch = new Set(); cache.clear(); want.clear(); artOff = false; document.querySelector('.gam-note')?.remove(); }
   setInterval(() => { if (st.on && !document.hidden) document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }, 15000);
   setInterval(tick, 1000); document.addEventListener('visibilitychange', tick);
-  return { icon, clock, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
+  return { icon, clock, demoCard, start, stop, load, lineEl, nowOf, nowBlock, badges, watchBtn, watchText, openWatch, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
 }

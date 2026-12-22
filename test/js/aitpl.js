@@ -77,7 +77,7 @@ const VIEW = {
 };
 // in een chatwolk ligt tekst over de hele breedte: daar geen felle zon of onderwerp achter, en het verloop van de wolk is de lucht
 const RUSTIG = { chat_bubble: ['lucht', 'zon', 'maan', 'ding', 'figuur', 'kwal', 'zeilschip', 'gloed', 'regenboog', 'vulkaan', 'boom', 'kasteel', 'planeet', 'harten', 'tak', 'ballonnen', 'cactussen', 'verduistering'] };
-export const SIZE = { profile_theme: [720, 1041], site_theme: [1920, 1200], music_skin: [1200, 220], chat_bubble: [960, 120], sidebar_anim: [1200, 250], sparks_badge: [128, 128], profile_border: [512, 512] };
+export const SIZE = { profile_theme: [720, 1041], site_theme: [1920, 1200], music_skin: [1200, 220], game_skin: [1200, 173], chat_bubble: [960, 120], sidebar_anim: [1200, 250], sparks_badge: [128, 128], profile_border: [512, 512] };
 // het ontwerp { name, d, o } van een sjabloon voor een soort item, op een maat naar keuze (klein voor het kaartje)
 export function design(id, cat, W, H) {
   const p = T.find((x) => x.id === id); if (!p) return null; const [a, b, acc, c2] = p.k, G = ['microfoon', 'plaat', 'discobal', 'koptelefoon'].includes(p.ic);
@@ -97,7 +97,7 @@ export function design(id, cat, W, H) {
   const d = cat === 'site_theme' ? { modus: p.licht ? 'licht' : 'donker', achtergrond: a, achtergrond2: b, paneel: p.licht ? '#ffffff' : a, accent: acc, accent2: c2, glas: 50, lettertype: ['horror', 'neonbuis', 'strip', 'poster', 'sierlijk', 'sport', 'bubbel', 'chic', 'scifi', 'funky'].includes(p.f) ? 'rond' : p.f, hoeken: p.r }
     : cat === 'chat_bubble' ? { kleur: a, kleur2: p.licht ? b : mix(b, a, .35), hoek: 120, hoeken: Math.max(8, p.r), lettertype: p.f }
       : cat === 'sidebar_anim' ? { kleur: acc, kleur2: c2, type: p.type, snelheid: 6, lettertype: p.f }
-      : { achtergrond: a, achtergrond2: b, accent: acc, lettertype: p.f, hoeken: p.r, ...(cat === 'profile_theme' ? { banner: p.licht ? mix(b, c2, .4) : mix(b, acc, .14), banner2: a } : {}), ...(cat === 'music_skin' ? { hoek: 120, tekst: p.licht ? '#22182c' : '#ffffff', rand: acc, equalizer: ['noorderlicht', 'neonregen', 'artdeco', 'terminal', 'chic'].includes(id) /* bij de andere staat daar het onderwerp */ } : {}) };
+      : { achtergrond: a, achtergrond2: b, accent: acc, lettertype: p.f, hoeken: p.r, ...(cat === 'profile_theme' ? { banner: p.licht ? mix(b, c2, .4) : mix(b, acc, .14), banner2: a } : {}), ...(cat === 'game_skin' ? { hoek: 120, tekst: p.licht ? '#22182c' : '#ffffff', rand: acc } : {}), ...(cat === 'music_skin' ? { hoek: 120, tekst: p.licht ? '#22182c' : '#ffffff', rand: acc, equalizer: ['noorderlicht', 'neonregen', 'artdeco', 'terminal', 'chic'].includes(id) /* bij de andere staat daar het onderwerp */ } : {}) };
   if (Object.keys(el).length) d.el = el;
   return { name: p.t, d, o: { art } };
 }
