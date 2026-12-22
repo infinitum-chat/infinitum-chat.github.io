@@ -14,13 +14,13 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
 import { createStreakr } from './streakr.js?v=2.3.4';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
-import { createLastfm } from './lastfm.js?v=2.4.41';
+import { createLastfm } from './lastfm.js?v=2.4.42';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2t';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.6';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14t';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4t';
-import { createVoice, VIC } from './voice.js?v=2.4.3';
+import { createVoice, VIC } from './voice.js?v=2.4.4';
 import { dockRefresh } from './dock.js?v=2.0.8';
 import { createTickets } from './tickets.js?v=1.2.7';
 import { createForum } from './forum.js?v=1.3.4t';
@@ -1766,7 +1766,7 @@ function reopenWho() {
 }
 document.addEventListener('click', e => { if (whoEl && !whoEl.contains(e.target) && !e.target.closest?.('[data-who]')) closeWho(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWho(); });
-document.addEventListener('scroll', e => { if (whoEl && !whoEl.contains(e.target)) closeWho(); }, true);
+document.addEventListener('scroll', e => { if (whoEl && userScroll() && !whoEl.contains(e.target)) closeWho(); }, true);
 
 /* =====================  typ-indicator  ===================== */
 // Per gesprek: <chat of server>/typing/<uid> met { at }. Eén schrijfactie per 3 s zolang je typt,
@@ -3177,6 +3177,14 @@ function jumpTo(id) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 
+// Een open menu sluit alleen als je ZELF scrolt (muiswiel, vegen, toetsen, schuifbalk). Scrolt de app zelf (de live songtekst, een nieuw bericht,
+// een lijst die opnieuw getekend wordt), dan blijft het open.
+let scrAt = 0, scrHold = false;
+for (const ev of ['wheel', 'touchmove']) document.addEventListener(ev, () => { scrAt = Date.now(); }, { capture: true, passive: true });
+document.addEventListener('keydown', e => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) scrAt = Date.now(); }, true);
+document.addEventListener('pointerdown', e => { scrAt = 0; scrHold = e.pointerType === 'mouse' && e.button === 0; }, true);
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { scrHold = false; }, true);
+const userScroll = () => scrHold || Date.now() - scrAt < 1000;
 let ctxEl = null;
 function closeCtx() { const f = ctxEl?._onClose; ctxEl?.remove(); ctxEl = null; f?.(); }
 // pb139: een zwevend menu (position: fixed) op schermplek x, y zetten, binnen wat je echt ziet.
@@ -3218,7 +3226,7 @@ function openCtx(x, y, items) {
 document.addEventListener('click', closeCtx);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
 window.addEventListener('resize', closeCtx);
-document.addEventListener('scroll', closeCtx, true);
+document.addEventListener('scroll', e => { if (ctxEl && userScroll() && !ctxEl.contains(e.target)) closeCtx(); }, true);
 const GIF_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></svg>';   // pb274
 function showMsgMenu(el, x, y) {
   const m = S.chat?.byId?.[el.dataset.mid];
@@ -19706,6 +19714,7 @@ const ADMT = createAdminTools({
 
 /* =====================  Bellen (v0.19)  ===================== */
 const VOICE = createVoice({
+  userScroll,
   h, S, auth, avatar, toast, fbErr, tierAtLeast, askUpgrade,
   musicBadge: (uid, extra) => LFM.callBadge(uid, extra),   // v0.36
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),

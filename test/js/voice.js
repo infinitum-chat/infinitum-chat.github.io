@@ -1229,7 +1229,7 @@ export function createVoice(X) {
   document.addEventListener('pointerdown', (e) => { if (pmenu && !pmenu.contains(e.target)) closePerson(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePerson(); });
   window.addEventListener('resize', closePerson);
-  document.addEventListener('scroll', closePerson, true);
+  document.addEventListener('scroll', (e) => { if (pmenu && X.userScroll() && !pmenu.contains(e.target)) closePerson(); }, true);   // alleen als je zelf scrolt
   const personActions = (s, ch, p, ctx) => !p.mod && ctx.canMod && p.uid !== S.me.uid && ctx.canActOn(p.uid);
   // pb180: een meeluisterende moderator is anoniem: geen eigen profielfoto, maar een schildje
   const MOD_SHIELD = svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>');
