@@ -15326,9 +15326,13 @@ function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor h
    De server stuurt tekeningen als (opgeschoonde) SVG. aiPrep maakt er plaatjes van; crTplProj zet elk als eigen laag in de studio (verplaatsen, draaien, weghalen kan dus). */
 const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kristal: 'Kristal', sterren: 'Sterren', stralen: 'Lichtstralen', gloed: 'Gloed', noorderlicht: 'Noorderlicht', wolken: 'Wolken', mist: 'Mist', maan: 'Maan', zon: 'Zon', planeet: 'Planeet',
   kwal: 'Kwal', vuurwerk: 'Vuurwerk', bliksem: 'Bliksem', harten: 'Harten', tak: 'Tak', vogels: 'Vogels', bergen: 'Bergen', heuvels: 'Heuvels', bos: 'Bos', stad: 'Stad', zee: 'Zee', golven: 'Golven', raster: 'Raster', vlammen: 'Vlammen', vonken: 'Vonken',
-  regen: 'Regen', sneeuw: 'Sneeuw', bloesem: 'Bloesem', bubbels: 'Bubbels', bokeh: 'Lichtjes', lijnen: 'Lijnen', korrel: 'Korrel', krans: 'Krans' };
+  regen: 'Regen', sneeuw: 'Sneeuw', bloesem: 'Bloesem', bubbels: 'Bubbels', bokeh: 'Lichtjes', lijnen: 'Lijnen', korrel: 'Korrel', krans: 'Krans',
+  nevel: 'Ruimtenevel', marmer: 'Marmer', inkt: 'Inkt', papier: 'Papierlagen', waaiers: 'Waaiers', printplaat: 'Printplaat', meteoren: 'Vallende sterren', vuurvliegjes: 'Vuurvliegjes', confetti: 'Confetti', regenboog: 'Regenboog', waterdruppels: 'Druppels', halftoon: 'Stippenraster',
+  stelsel: 'Sterrenstelsel', verduistering: 'Verduistering', lampionnen: 'Lampionnen', ballonnen: 'Luchtballonnen', vlinders: 'Vlinders', vissen: 'Vissen', bloem: 'Bloem', eiland: 'Zwevend eiland', zeilschip: 'Zeilschip', dier: 'Dier', boom: 'Boom', kasteel: 'Kasteel', paddenstoelen: 'Paddenstoelen',
+  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer' };
+const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.0.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.1.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.75, .3] : [.35, .8]) : cat === 'chat_bubble' || cat === 'sidebar_anim' ? [.35, .8] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -15359,6 +15363,7 @@ async function aiPrep(cat, tpl) {
         if (k2 > 1) { for (const f of ['x', 'y', 'size']) if (q[f]) q[f] *= k2; q.bare = true; }   // een klein icoon: groot schilderen en verkleinen, zonder gloed (die zou je als vierkant zien)
         let c = A.drawDecor(W * k2, H * k2, q);
         if (c && k2 > 1) { const m = document.createElement('canvas'); m.width = W; m.height = H; const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); c = m; }
+        if (c && q.st) c = A.applyStyle(c, q.st, q.s1, q.s2, !AI_SOFT.includes(q.id), q.seed);   // pb293: tekenstijl
         it[1]._c = c ? aiLayer(c, c.getContext('2d', { willReadFrequently: true }), W, H, slot === 'pt', aiSide(cat, tpl.d)) : null;
       } catch { it[1]._c = null; }
       await new Promise(r => setTimeout(r));   // de app blijft reageren
@@ -15384,7 +15389,7 @@ function aiMatch(tpl, k, W, H) {
   const low = avg(px(0, .76, 1, .06)), top = avg(px(0, .03, 1, .1));
   d.achtergrond = top; d.achtergrond2 = low; d.hoek = 180; d.hoeken ??= 16;
   const cr = (a, b) => { const p = fxLum(a), q = fxLum(b); return (Math.max(p, q) + .05) / (Math.min(p, q) + .05); };
-  const zones = [...px(.04, .24, .42, .2), ...px(.04, .44, .9, .06), ...px(.04, .62, .9, .24)].map(hx).sort((a, b) => fxLum(a) - fxLum(b)), dark = zones[Math.floor(zones.length * .1)], light = zones[Math.floor(zones.length * .9)];
+  const zones = [...px(.04, .24, .42, .2), ...px(.04, .44, .9, .06), ...px(.04, .62, .9, .24)].map(hx).sort((a, b) => fxLum(a) - fxLum(b)), dark = zones[Math.floor(zones.length * .1)], light = zones[Math.floor(zones.length * .94)];
   const tint = fxMix(top, low, .5), T = [fxMix('#ffffff', tint, .08), fxMix('#0a0a10', tint, .12)], worst = (t) => Math.min(cr(t, dark), cr(t, light));
   const own = fxHex(d.tekst, ''), text = own && worst(own) >= 4.5 ? own : worst(T[0]) >= worst(T[1]) ? T[0] : T[1]; d.tekst = text;
   const isL = fxLum(text) > .4;
@@ -15397,8 +15402,10 @@ function aiMatch(tpl, k, W, H) {
     tpl.o[k].push(['decor', { id: 'mist', name: 'Waas (leesbaarheid)', _c: { c: s, x: 0, y: 0, edge: true } }]);
   }
   // het accent (kopjes, voortgangsbalk) moet ook leesbaar zijn
-  let acc = fxHex(d.accent, avg(px(.6, .3, .36, .14))); for (let i = 0; i < 12 && Math.min(cr(acc, dark), cr(acc, light)) < 3.6; i++) acc = fxMix(acc, isL ? '#ffffff' : '#000000', .14); d.accent = acc;
-  if (!tpl.d0?.banner) { const m = avg(px(.3, .3, .65, .16)); d.banner = fxMix(fxMix(top, m, .45), isL ? '#ffffff' : acc, isL ? .07 : .12); d.banner2 = fxMix(fxMix(top, m, .25), '#ffffff', isL ? .02 : .2); }
+  const sat = (h) => { const v = fxRgb(h), m = Math.max(...v); return m ? (m - Math.min(...v)) / m * Math.sqrt(m / 255) : 0; };
+  const pool = tpl.o[k].filter(([t, p]) => t === 'decor' && p._c && p.id !== 'lucht' && p.name === undefined).flatMap(([, p]) => p.st === 'duotoon' ? [p.s2] : [p.c1, p.c2]).filter(Boolean).sort((a, b) => sat(b) - sat(a));   // geen accent gekozen: de sprekendste kleur uit de scène
+  let acc = fxHex(tpl.d0?.accent, pool[0] || avg(px(.6, .3, .36, .14))); for (let i = 0; i < 12 && Math.min(cr(acc, dark), cr(acc, light)) < 3.6; i++) acc = fxMix(acc, isL ? '#ffffff' : '#000000', .14); d.accent = acc;
+  if (!tpl.d0?.banner) { const m = avg(px(.02, .2, .96, .05)); d.banner = fxMix(fxMix(m, acc, .16), '#ffffff', isL ? .05 : .1); d.banner2 = fxMix(top, isL ? acc : '#ffffff', isL ? .08 : .2); /* de lucht vlak onder de banner loopt er zo in door */ }
   const el = d.el = { ...(d.el || {}) }, base = fxMix(low, isL ? '#ffffff' : '#000000', .1), btn = fxMix(base, acc, .3);
   const knop = { bg: btn, bg2: fxMix(btn, low, .3), rd: 1, rk: fxMix(btn, isL ? '#ffffff' : '#000000', .22), kl: cr(T[0], btn) >= cr(T[1], btn) ? T[0] : T[1] };
   for (const id of ['vriend', 'bericht']) { const own2 = { ...(el.knoppen || {}), ...(el[id] || {}) }; if (!own2.bg && !own2.vl) el[id] = { ...(el[id] || {}), ...knop }; }
@@ -17361,8 +17368,8 @@ function crStudio(E0, paint) {
     const make = h('button', { class: 'glow', type: 'button', text: 'Ontwerp maken', disabled: true });
     const res = h('div', { class: 'cr-ai-res' });
     // pb287: hoe slim de AI is (1 Snel, 2 Slim, 3 Slimst); slimmer = mooier en meer (ook lettertypes, effecten en deeltjes op de onderdelen), maar duurder
-    const LVL_TXT = { 1: 'Snel: een eenvoudige geschilderde scène met passende kleuren. Het snelst en goedkoopst.',
-      2: 'Slim: een rijkere scène met meer lagen, en ook je naam en knoppen in stijl.',
+    const LVL_TXT = { 1: 'Snel: een geschilderde scène in een eigen stijl, met je naam en knoppen in bijpassende kleuren. Het snelst en goedkoopst.',
+      2: 'Slim: een rijkere scène met meer lagen, en alle onderdelen in stijl, met effecten en beweging.',
       3: 'Slimst: het slimste model en de meeste lagen. Bekijkt zijn eigen ontwerp op je profiel en verbetert het daarna. Duurt het langst.' };
     let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
     const slider = h('input', { type: 'range', min: 1, max: 3, step: 1, class: 'cr-ai-slider', 'aria-label': 'Hoe slim de AI is' }); slider.value = String(lvl);
@@ -17535,7 +17542,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1 }));   // (decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
