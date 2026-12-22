@@ -14749,6 +14749,8 @@ function crSceneProfile(cat, data) {
   return (() => { try {
     const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true }));
     // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
+    // pb284c: ook de regel met het apparaat (bij echte profielen meestal te zien), zodat je daar ook op kunt tekenen
+    const dev = din.querySelector('.pf-dev'); if (dev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: 'Computer · Windows' })); }
     din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: 'Vriend toevoegen' }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: 'Bericht' }));
     const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
     if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
