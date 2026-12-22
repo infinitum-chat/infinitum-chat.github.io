@@ -17340,19 +17340,19 @@ function crStudio(E0, paint) {
       logBtn.setAttribute('aria-expanded', String(logOpen));
       logBox.hidden = !logOpen;
       if (!logOpen) return;
-      const st = prog?.steps || [], last = st[st.length - 1], sig = [job, st.length, busy, outcome, looking].join('|');
+      const st = prog?.steps || [], chg = st[0]?.what === 'aanpassen', last = st[st.length - 1], sig = [job, st.length, busy, outcome, looking].join('|');
       if (sig === logSig) return tickLog();
       logSig = sig;
       const models = st.find(x => x.t === 'start')?.models || [], lookI = st.findIndex(x => x.t === 'look'), tries = st.filter((x, i) => x.t === 'try' && (lookI < 0 || i < lookI)), okS = st.find(x => x.t === 'ok'), doneS = st.find(x => x.t === 'done');
       const state = busy ? 'busy' : outcome || 'idle';
       const [t, sub] = state === 'idle' ? ['Klaar om te beginnen', 'Klik op Ontwerp maken, dan zie je hier welk model bezig is.']
-        : state === 'ok' ? ['Je ontwerp is klaar', (okS ? 'Gemaakt door ' + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
+        : state === 'ok' ? [chg ? 'Je aanpassing is klaar' : 'Je ontwerp is klaar', (okS ? (chg ? 'Aangepast door ' : 'Gemaakt door ') + mName(okS.m) : 'Gelukt') + (doneS ? (doneS.paid ? ' voor ' + spaSparks(doneS.paid) : ', gratis') : '')]
         : state === 'err' ? ['Het is niet gelukt', aiFail && tries.length > 1 ? 'Geen van de ' + tries.length + ' modellen kreeg het ontwerp af.' : outMsg]
         : last?.t === 'look' ? ['Eigen ontwerp bekijken', 'De AI ziet nu hoe het er echt uitziet.']
         : st.some(x => x.t === 'look') && last?.t === 'try' ? [mName(last.m) + ' verbetert', 'Hij haalt fouten eruit en werkt de tekening bij.']
         : looking ? ['Schermafbeelding maken', 'Daarmee bekijkt de AI zijn eigen ontwerp.']
         : last?.t === 'check' || last?.t === 'ok' || last?.t === 'done' ? ['Ontwerp controleren', 'Wat niet mag of niet klopt, gaat eraf.']
-        : tries.length ? [mName(tries[tries.length - 1].m) + ' ontwerpt', tries.length > 1 ? 'Poging ' + tries.length + ' van ' + (models.length || tries[0].of) + ', de vorige lukte niet.' : 'Dit kan even duren.']
+        : tries.length ? [mName(tries[tries.length - 1].m) + (chg ? ' past je ontwerp aan' : ' ontwerpt'), tries.length > 1 ? 'Poging ' + tries.length + ' van ' + (models.length || tries[0].of) + ', de vorige lukte niet.' : 'Dit kan even duren.']
         : ['Model kiezen', 'Je vraag gaat naar de server.'];
       logBox.dataset.state = state;
       lgOrb.innerHTML = li(state === 'ok' ? 'ok' : state === 'err' ? 'bad' : 'spark');
@@ -17366,7 +17366,7 @@ function crStudio(E0, paint) {
         const key = x.m + (end ? end.t : '');
         if (!end) return busy ? row(key, 'now', '', mName(x.m), [h('em', { text: 'Denkt na' }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: 'Gestopt' })]);
         if (end.t === 'ok' && state === 'err' && aiFail) return row(key + '-bad', 'fail', 'skip', mName(x.m), [h('em', { text: 'Onbruikbaar ontwerp' }), h('time', { text: clock(end.s * 1000) })]);   // wel antwoord, maar geen goed ontwerp
-        return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: 'Ontwerp gemaakt' }), h('time', { text: clock(end.s * 1000) })])
+        return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: chg ? 'Aangepast' : 'Ontwerp gemaakt' }), h('time', { text: clock(end.s * 1000) })])
           : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code > 0 ? 'Foutcode ' + end.code : '' }), h('time', { text: clock(end.s * 1000) })]);
       });
       const left = models.length - tries.length;
@@ -17424,38 +17424,79 @@ function crStudio(E0, paint) {
       aiArt(cat, tpl).then(([d, urls]) => { tplUrls.push(...urls); sc.render(d); });
       return pv;
     };
+    // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
+    function showOut(O) {
+      const { tpl, ask } = O.vs[O.i], n = O.vs.length, left = O.left;
+      const q = h('input', { class: 'inp sm', maxlength: 200, placeholder: 'Bijv. maak de maan kleiner en de lucht blauwer', 'aria-label': 'Wat moet er anders?' });
+      const go = h('button', { class: 'ghost sm', type: 'button', text: '✦ Aanpassen' }), msg = h('small', { class: 'hint', role: 'status' });
+      const leftT = () => left < 0 ? 'Zo vaak je wilt (moderator).' : 'Je kunt dit ontwerp nog ' + left + ' keer laten aanpassen. Dat kost geen Sparks.';
+      const box = left === undefined ? null : h('div', { class: 'cr-ai-chg' }, h('b', { text: 'Nog iets veranderen?' }),
+        left ? h('div', { class: 'cr-el-ai-r' }, q, go) : null, msg);
+      msg.textContent = left ? leftT() : n > 1 ? 'Je aanpassingen voor dit ontwerp zijn op.' + (info?.tier === 'plus' ? ' Met Prime kan het 3 keer.' : '') : 'Met Plus kun je de AI elk ontwerp 1 keer laten aanpassen, met Prime 3 keer.';
+      const to = (i) => { if (!busy) showOut({ ...O, i }); };
+      const out = h('div', { class: 'panel cr-ai-out' }, preview(tpl), h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }),
+        ...(ask ? ['Aangepast: ' + ask] : O.i ? [] : O.notes).filter(Boolean).map(text => h('small', { class: 'hint', text })),
+        n > 1 ? h('div', { class: 'cr-ai-vs' }, h('button', { class: 'ghost sm', type: 'button', text: '←', 'aria-label': 'Vorige versie', disabled: !O.i, onclick: () => to(O.i - 1) }), h('span', { text: 'Versie ' + (O.i + 1) + ' van ' + n }),
+          h('button', { class: 'ghost sm', type: 'button', text: '→', 'aria-label': 'Volgende versie', disabled: O.i === n - 1, onclick: () => to(O.i + 1) })) : null,
+        box, h('small', { class: 'hint', text: 'Bij Gebruiken begin je met deze versie; alles kun je daarna zelf nog aanpassen.' }),
+        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nieuw ontwerp', title: 'Met dezelfde omschrijving opnieuw beginnen', onclick: () => { ta.value = last; run(); } }),
+          h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) }))));
+      const change = async () => {
+        const text = q.value.trim();
+        if (busy) return;
+        if (Array.from(text).length < 3) return q.focus();
+        busy = true; showInfo(); const lock = [...out.querySelectorAll('button, input')].filter(b => !b.disabled); lock.forEach(b => { b.disabled = true; });
+        go.textContent = 'Bezig…'; msg.classList.remove('cr-ai-err'); msg.textContent = 'De AI past je ontwerp aan. Dit kan even duren.';
+        startLog();
+        try {
+          let image = '';
+          try { const [d, urls] = await aiArt(cat, tpl); image = await aiShot(cat, d) || ''; urls.forEach(u => URL.revokeObjectURL(u)); } catch {}   // zonder plaatje kan het ook
+          const r = await pbCall('/api/shop-ai', { action: 'change', job: O.job, run: job, text, v: O.vs[O.i].v, ...(image ? { image } : {}) });
+          if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
+          const vs = [...O.vs, { v: r.v, tpl: await aiPrep(cat, aiTpl(cat, r.design, O.size)), ask: text }].slice(-8);   // de server bewaart er ook 8
+          outcome = 'ok'; busy = false;
+          if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes });
+        } catch (e) {
+          outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.'; busy = false;
+          lock.forEach(b => { b.disabled = false; }); go.textContent = '✦ Aanpassen';
+          msg.classList.add('cr-ai-err'); msg.textContent = outMsg + ' ' + leftT(); q.focus();
+        }
+        endLog();
+      };
+      go.onclick = change; q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); change(); } });
+      res.replaceChildren(out);
+    }
+    const startLog = () => {
+      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
+      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
+    };
+    const endLog = () => { showInfo(); runT1 = Date.now(); stopPoll(); if (pop.isConnected && !pop.hidden) poll(job); };   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
     const run = async () => {
       const q = ta.value.trim();
       if (busy || !can() || Array.from(q).length < 3) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
       res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
-      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
-      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
+      startLog();
       try {
         ctxP ||= aiCtx(cat);   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
         if (r.info) info = r.info;
-        let tpl = await aiPrep(cat, aiTpl(cat, r.design, size)), better = false;
+        let tpl = await aiPrep(cat, aiTpl(cat, r.design, size)), better = false, v0 = 1;
         if (r.look && pop.isConnected && !pop.hidden) {   // pb290 (Slimst): de AI bekijkt zijn eigen ontwerp en verbetert het één keer; lukt dat niet, dan houd je het eerste
           looking = true; drawLog();
           try {
             const [d, urls] = await aiArt(cat, tpl), image = await aiShot(cat, d); urls.forEach(u => URL.revokeObjectURL(u));
             const r2 = image ? await pbCall('/api/shop-ai', { action: 'improve', job: me, image }) : null;
-            if (r2?.design) { tpl = await aiPrep(cat, aiTpl(cat, r2.design, size)); better = true; }
+            if (r2?.design) { tpl = await aiPrep(cat, aiTpl(cat, r2.design, size)); better = true; v0 = r2.v || 1; }
           } catch {}
           looking = false;
         }
         outcome = 'ok';
         if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
-        res.replaceChildren(h('div', { class: 'panel cr-ai-out' }, preview(tpl),
-          h('div', { class: 'cr-ai-meta' }, h('b', { text: tpl.t }), h('small', { class: 'hint', text: r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.' }),
-            r.backup ? h('small', { class: 'hint', text: 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' }) : null,
-            better ? h('small', { class: 'hint', text: 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' }) : null,
-            h('small', { class: 'hint', text: 'Bij Gebruiken begin je met dit ontwerp; alles kun je daarna nog aanpassen.' }),
-            h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Nog een keer', onclick: () => { ta.value = last; run(); } }),
-              h('button', { class: 'glow', type: 'button', text: 'Gebruiken', onclick: () => useTpl(cat, tpl, tpl.t) })))));
+        showOut({ job: me, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? 'Betaald: ' + spaSparks(r.paid) + '.' : 'Dit was gratis.',
+          r.backup ? 'Het slimste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).' : '', better ? 'De AI heeft zijn eerste versie teruggekeken en verbeterd.' : ''] });
       } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
         looking = false; outcome = 'err'; outMsg = e?.message || 'Dat lukte niet.';
         try { const g = await pbCall('/api/shop-ai', { action: 'progress', job }); if (g?.progress) prog = g.progress; } catch {}
@@ -17471,8 +17512,7 @@ function crStudio(E0, paint) {
               h('span', { text: 'Probeer met ' + lvlT(n) }), h('small', { text: costOf(n) ? spaSparks(costOf(n)) : 'gratis' })))))
           : h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: outMsg }));
       }
-      busy = false; make.textContent = 'Ontwerp maken'; showInfo();
-      runT1 = Date.now(); stopPoll(); const jid = job; poll(jid);   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
+      busy = false; make.textContent = 'Ontwerp maken'; endLog();
     };
     make.onclick = run;
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': 'AI-ontwerper' },
@@ -17480,7 +17520,7 @@ function crStudio(E0, paint) {
         h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
-      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens. Bij Slimst gaat er ook een plaatje van het ontwerp op een voorbeeldprofiel mee.' }), lvlBox, cost,
+      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens. Bij Slimst en bij het aanpassen gaat er ook een plaatje van je ontwerp (op een voorbeeldprofiel) mee.' }), lvlBox, cost,
       h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox));
     drawLog();
     ta.focus();
