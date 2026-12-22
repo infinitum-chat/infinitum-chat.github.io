@@ -15332,7 +15332,7 @@ const AI_DECOR = { lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kri
   palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp' };
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.5.0').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.5.1').catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' ? (d?.plek === 'rechts' ? [.75, .3] : [.35, .8]) : cat === 'chat_bubble' || cat === 'sidebar_anim' ? [.35, .8] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -15394,8 +15394,8 @@ function aiMatch(tpl, k, W, H) {
   const tint = fxMix(top, low, .5), T = [fxMix('#ffffff', tint, .08), fxMix('#0a0a10', tint, .12)], worst = (t) => Math.min(cr(t, dark), cr(t, light));
   const own = fxHex(d.tekst, ''), text = own && worst(own) >= 4.5 ? own : worst(T[0]) >= worst(T[1]) ? T[0] : T[1]; d.tekst = text;
   const isL = fxLum(text) > .4;
-  if (worst(text) < 4.5) {   // een zachte waas over de scène, alleen zo sterk als nodig
-    const to = isL ? fxMix(low, '#000000', .55) : fxMix(low, '#ffffff', .6), bad = isL ? light : dark; let a = .1; while (a < .62 && cr(text, fxMix(bad, to, a)) < 4.6) a += .04;
+  if (worst(text) < 5.6) {   // een zachte waas over de scène, alleen zo sterk als nodig
+    const to = isL ? fxMix(low, '#000000', .55) : fxMix(low, '#ffffff', .6), bad = isL ? light : dark; let a = .1; while (a < .7 && cr(text, fxMix(bad, to, a)) < 6.4) a += .04;   // 6,4: kleine tekst (artiest, tijd, status) staat half doorzichtig
     const s = document.createElement('canvas'); s.width = W; s.height = H; const y = s.getContext('2d'), g = y.createLinearGradient(0, 0, W, 0), rgb = fxRgb(to).join(',');
     g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.42, `rgba(${rgb},${a})`); g.addColorStop(.75, `rgba(${rgb},${(a * .25).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},${(a * .2).toFixed(3)})`); y.fillStyle = g; y.fillRect(0, 0, W, H);
     const v = document.createElement('canvas'); v.width = W; v.height = H; const z = v.getContext('2d'), g2 = z.createLinearGradient(0, H * .44, 0, H); g2.addColorStop(0, `rgba(${rgb},0)`); g2.addColorStop(.16, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},${a})`); z.fillStyle = g2; z.fillRect(0, 0, W, H);
@@ -15404,6 +15404,8 @@ function aiMatch(tpl, k, W, H) {
     d.achtergrond2 = fxMix(low, to, a);
     tpl.o[k].push(['decor', { id: 'mist', name: 'Waas (leesbaarheid)', _c: { c: s, x: 0, y: 0, edge: true } }]);
   }
+  // pb299: ptClean kijkt naar deze twee kleuren (onder de tekening zie je ze niet). Een donkere lucht bovenaan maakte donkere tekst op een lichte waas toch wit
+  for (const f of ['achtergrond', 'achtergrond2']) for (let i = 0; i < 20 && (cr(text, d[f]) < 5 || cr(text, fxMix(d.achtergrond, d.achtergrond2, .5)) < 5); i++) d[f] = fxMix(d[f], isL ? '#000000' : '#ffffff', .1);
   // het accent (kopjes, voortgangsbalk) moet ook leesbaar zijn
   const sat = (h) => { const v = fxRgb(h), m = Math.max(...v); return m ? (m - Math.min(...v)) / m * Math.sqrt(m / 255) : 0; };
   const pool = tpl.o[k].filter(([t, p]) => t === 'decor' && p._c && p.id !== 'lucht' && p.name === undefined).flatMap(([, p]) => p.st === 'duotoon' ? [p.s2] : [p.c1, p.c2]).filter(Boolean).sort((a, b) => sat(b) - sat(a));   // geen accent gekozen: de sprekendste kleur uit de scène

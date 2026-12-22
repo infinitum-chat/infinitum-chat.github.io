@@ -558,7 +558,21 @@ function figure(x, kind, X, Y, s, c1, c2, grond) {
   const bw = (x1 - x0 + 1) / n, bh = (low - y0 + 1) / n, z = s * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? Y + s * .46 - (low + 1) / n * z + s * .02 : Y - (y0 + low + 1) / 2 / n * z;
   x.imageSmoothingQuality = 'high'; x.drawImage(o, X - (x0 + x1 + 1) / 2 / n * z, top, z, z);
 }
+// pb299: "zwevend kasteel": geen heuvel tot onderaan, maar een losse rots in de lucht met brokstukken en wolkenflarden
+let ZWEEF = false;
+function rock(x, X, y, size, c1, c2, N, R) {
+  const r = size * .62, dep = size * .66, n = 64, top = (t) => y + size * .012 + Math.pow(Math.abs(t * 2 - 1), 3) * size * .07 + (N.l(t * 7 + 2, 3) - .5) * size * .035 * Math.min(1, Math.abs(t * 2 - 1) * 2), st = mix(c1, c2, .3);
+  const low = []; for (let i = 0; i <= n; i++) { const t = i / n, q = Math.abs(t * 2 - 1.06); low.push([X - r + t * r * 2, top(t) + size * .035 + Math.pow(Math.max(0, 1 - Math.pow(q, 1.25)), 1.15) * dep * (.62 + N.ridge(t * 6 + 5, 4) * .55)]); }
+  const vorm = () => { x.beginPath(); x.moveTo(X - r, top(0)); for (let i = 1; i <= n; i++) x.lineTo(X - r + i / n * r * 2, top(i / n)); for (let i = n; i >= 0; i--) x.lineTo(...low[i]); x.closePath(); };
+  const g = x.createLinearGradient(X - r, y, X + r * .8, y + dep); g.addColorStop(0, css(mix(st, c2, .28))); g.addColorStop(.45, css(st)); g.addColorStop(1, css(mix(c1, BLACK, .35))); x.fillStyle = g; vorm(); x.fill();
+  x.save(); vorm(); x.clip(); for (let i = 0; i < 46; i++) { const a = X + (R() - .5) * r * 2, w = r * (.05 + R() * .13), b = y + R() * dep * .25; x.fillStyle = i % 2 ? css(mix(c1, BLACK, .5), .2) : css(mix(c2, WHITE, .2), .09); x.beginPath(); x.moveTo(a, b); x.lineTo(a + w, b + dep * R() * .2); x.lineTo(a + (X - a) * .4 + w * .2, y + dep * (.55 + R() * .7)); x.fill(); } x.restore();
+  for (const [a, b, d] of [[-.72, .62, .085], [.66, .74, .065], [-.36, 1.12, .05], [.34, 1.2, .038], [-.98, .34, .04], [1.02, .4, .05]]) { const p = X + r * a, q = y + dep * b, s = size * d; x.fillStyle = g; x.beginPath(); x.moveTo(p - s, q - s * .4); x.lineTo(p - s * .1, q - s * .62); x.lineTo(p + s * .9, q - s * .3); x.lineTo(p + s * .45, q + s * .6); x.lineTo(p - s * .15, q + s); x.closePath(); x.fill(); }
+  x.fillStyle = css(c1); x.beginPath(); x.moveTo(X - r * 1.02, top(0) + size * .02); for (let i = 0; i <= n; i++) x.lineTo(X - r + i / n * r * 2, top(i / n) - size * .012); for (let i = n; i >= 0; i--) x.lineTo(X - r * 1.01 + i / n * r * 2.02, top(i / n) + size * (.02 + .05 * R())); x.fill();
+  x.strokeStyle = css(c1); x.lineCap = 'round'; for (let i = 0; i < 90; i++) { const t = R(), a = X - r + t * r * 2, b = top(t), l = size * (.015 + R() * .04); x.lineWidth = Math.max(.5, size * .005); x.beginPath(); x.moveTo(a, b + 1); x.quadraticCurveTo(a, b - l * .6, a + (R() - .4) * l * .8, b - l); x.stroke(); }
+  for (let i = 0; i < 26; i++) halo(x, X + (R() - .5) * r * 2.5, y + dep * (.74 + R() * .3), size * (.07 + R() * .12), mix(c2, WHITE, .5), .09);
+}
 function mound(x, W, H, X, y, size, c1, c2, N, R, fog) {   // fog: bij een lichte lucht lost de heuvel op in de nevel, zodat donkere tekst eronder leesbaar blijft
+  if (ZWEEF) return rock(x, X, y, size, c1, c2, N, R);
   const h = (a) => y + (1 - Math.exp(-Math.pow((a - X) / (W * .42), 2))) * Math.max(size * .55, 40) + (N.l(a / W * 5 + 3, 3) - N.l(X / W * 5 + 3, 3)) * size * .16 * Math.min(1, Math.abs(a - X) / (size * .5));
   const g = x.createLinearGradient(0, y, 0, H); g.addColorStop(0, css(c1)); if (fog) { g.addColorStop(.1, css(mix(c1, fog, .4))); g.addColorStop(.3, css(mix(c1, fog, .86))); g.addColorStop(1, css(fog)); } else g.addColorStop(1, css(mix(c1, BLACK, .3))); x.fillStyle = g; x.beginPath(); x.moveTo(0, H); for (let a = 0; a <= W + 4; a += 4) x.lineTo(a, h(a)); x.lineTo(W, H); x.fill();
   x.strokeStyle = css(c1); x.lineCap = 'round'; for (let i = 0; i < W / 3.2; i++) { const a = R() * W, b = h(a), l = size * (.018 + R() * .05); x.lineWidth = Math.max(.5, size * .005); x.beginPath(); x.moveTo(a, b + 2); x.quadraticCurveTo(a, b - l * .6, a + (R() - .4) * l * .8, b - l); x.stroke(); }
@@ -583,7 +597,7 @@ export function drawDecor(W, H, p) {
   const f = Object.prototype.hasOwnProperty.call(D, p.id) && D[p.id]; if (!f) return null;
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
-  f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) });
+  ZWEEF = !!p.zw; f({ vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) });
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
   return c;
 }
