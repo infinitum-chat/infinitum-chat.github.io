@@ -7885,3 +7885,13 @@ html[data-perf="1"] .gs-fx::before { animation: none !important; }
 .frp-top { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 12px; background: none; text-align: left; } .frp-top:hover { background: rgb(var(--p-rgb) / .12); } .frp-top > i { flex: none; width: 16px; font-style: normal; font-weight: 700; color: var(--muted); text-align: center; } .frp-top > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .frp-top:nth-child(2) > i { color: #f2c14e; } .frp-top:nth-child(3) > i { color: #b9c4d6; } .frp-top:nth-child(4) > i { color: #d08a4e; }
 .frp-side .qst-inv { border-radius: 18px; background: rgb(127 127 160 / .07); box-shadow: none; } .frp-side .qst-t { font-size: 17px; }
 @media (max-width: 560px) { .frp .row { flex-wrap: wrap; } .frp-tabs { flex: 1 1 100%; } .frp-tab { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 8px 5px; font-size: 13px; } }
+
+/* Wisselen van licht/donker en van achtergrond (js/app.js swapAppearance). De maten staan in procenten: dan klopt het ook met een andere GUI-schaal. */
+html[data-look]::view-transition { pointer-events: none; }
+html[data-look]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html[data-look]::view-transition-new(root) { mix-blend-mode: normal; }
+html[data-look="thema"]::view-transition-new(root) { animation: look-kring .75s cubic-bezier(.45, 0, .2, 1) both; }
+html[data-look="bg"]::view-transition-new(root) { -webkit-mask: linear-gradient(110deg, #000 0 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(110deg, #000 0 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; animation: look-veeg .9s cubic-bezier(.4, 0, .2, 1) both; }
+html[data-look] *, html[data-look] *::before, html[data-look] *::after { transition: none !important; }
+@keyframes look-kring { from { clip-path: circle(0% at var(--look-x, 50%) var(--look-y, 0%)); } to { clip-path: circle(150% at var(--look-x, 50%) var(--look-y, 0%)); } }
+@keyframes look-veeg { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0% 0; mask-position: 0% 0; } }
