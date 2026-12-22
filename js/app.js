@@ -16,7 +16,7 @@ import { createStreakr } from './streakr.js?v=2.3.3';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.38';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.0';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.1';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.14';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.4';
@@ -6994,8 +6994,8 @@ function renderSettings() {
         h('button', { class: 'ghost sm', type: 'button', text: 'Meer opties', onclick: () => openPrivAud(key, title, apply) })));
   };
   const gameWatchItem = () => {   // pb306
-    const t = h('small', { text: GAMES.watchText() });
-    return h('div', { class: 'gam-wi' }, h('span', { class: 'tog-text' }, h('b', { text: 'Melding als een vriend speelt' }), h('small', { text: 'Krijg een melding zodra een vriend een game start. Je kiest zelf bij wie.' }), t), h('button', { class: 'ghost sm', type: 'button', text: 'Vrienden kiezen', onclick: () => GAMES.openWatch(() => { t.textContent = GAMES.watchText(); }) }));
+    const t = h('span', { class: 'priv-who', text: GAMES.watchText() });
+    return h('div', { class: 'priv-row' }, h('span', { class: 'tog-text' }, h('b', { text: 'Melding als een vriend speelt' }), h('small', { text: 'Krijg een melding zodra een vriend een game start. Je kiest zelf bij wie.' })), h('div', { class: 'priv-more' }, t, h('button', { class: 'ghost sm', type: 'button', text: 'Vrienden kiezen', onclick: () => GAMES.openWatch(() => { t.textContent = GAMES.watchText(); }) })));
   };
   const rrTog = privTog('readReceipts', 'Leesbewijzen', 'Laat anderen met een oogje zien dat je hun bericht hebt gelezen. Uit = jij ziet ook niet wie jouw berichten leest.', () => syncReadWatch());
   const devTog = privTog('showDev', 'Laten zien op welk apparaat je zit', 'Anderen zien een telefoon-, laptop- of computer-icoontje bij je foto en het apparaat op je profiel. Uit = gewoon een bolletje.', devKindChanged);
@@ -7056,10 +7056,10 @@ function renderSettings() {
     // v2.3.1: op de telefoon een eigen Meldingen: pushmeldingen bovenaan en wat je wilt krijgen (geen bureaubladmeldingen of testmelding van de browser);
     // op de computer blijft het zoals het was, en 'App & pushmeldingen' staat daar niet meer (installeren en push zijn voor de telefoon)
     GAMES.on() ? sec('games', 'Games',
-      item('games game gamen spelen discord status wat speel je verbergen privacy', true, privTog('showGame', 'Laten zien wat je speelt', 'Speel je een game met de desktop-app open, dan zien anderen dat op je profiel en onder je naam. Ben je onzichtbaar, dan ziet niemand het.', () => {})),
-      item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', true, privTog('gameStats', 'Speeltijd en game-badges laten zien', 'Anderen zien game-badges op je profiel. Klikken ze daarop, dan zien ze je meest gespeelde games en hoeveel uur je speelde.', () => {})),
-      item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', true, GAMES.settingsBox()),
-      item('games melding vriend speelt start notificatie', true, gameWatchItem())) : null,
+      item('games game gamen spelen discord status wat speel je verbergen privacy', false, privTog('showGame', 'Laten zien wat je speelt', 'Speel je een game met de desktop-app open, dan zien anderen dat op je profiel en onder je naam. Ben je onzichtbaar, dan ziet niemand het.', () => {})),
+      item('games speeltijd uren badges meest gespeeld profiel verbergen privacy', false, privTog('gameStats', 'Speeltijd en game-badges laten zien', 'Anderen zien game-badges op je profiel. Klikken ze daarop, dan zien ze je meest gespeelde games en hoeveel uur je speelde.', () => {})),
+      item('games herkennen desktop programma toevoegen verbergen speeltijd wissen', false, GAMES.settingsBox()),
+      item('games melding vriend speelt start notificatie', false, gameWatchItem())) : null,
     IS_MOBILE ? sec('meldingen', 'Meldingen',
       pushItem(item, permNote),
       item('', false, tog('dm', 'Directe berichten', 'Een melding bij een nieuw bericht of een nieuwe streakr van een vriend.')),
