@@ -17176,10 +17176,30 @@ function crStudio(E0, paint) {
     const cost = h('p', { class: 'hint cr-ai-cost', text: 'Even kijken wat het kost…' });
     const make = h('button', { class: 'glow', type: 'button', text: 'Ontwerp maken', disabled: true });
     const res = h('div', { class: 'cr-ai-res' });
+    // pb287: hoe slim de AI is (1 Snel, 2 Slim, 3 Slimst); slimmer = mooier en meer (ook lettertypes, effecten en deeltjes op de onderdelen), maar duurder
+    const LVL_TXT = { 1: 'Snel: kleuren, patroon en een tekening. Het snelst en goedkoopst.', 2: 'Slim: denkt beter na en maakt ook de onderdelen op (naam, knoppen, lettertypes, effecten, deeltjes).',
+      3: 'Slimst: het beste model, met het meeste detail. Duurt langer en kost het meest.' };
+    let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
+    const slider = h('input', { type: 'range', min: 1, max: 3, step: 1, class: 'cr-ai-slider', 'aria-label': 'Hoe slim de AI is' }); slider.value = String(lvl);
+    const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlHint = h('small', { class: 'hint' });
+    const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: 'Hoe slim' }), lvlName),
+      slider, h('div', { class: 'cr-ai-lvl-ends' }, h('small', { text: 'Snel' }), h('small', { text: 'Slim' }), h('small', { text: 'Slimst' })), lvlHint);
+    const lvlCost = () => (info?.levels || []).find(l => l.n === lvl)?.cost ?? info?.cost;
+    slider.addEventListener('input', () => { lvl = Number(slider.value) || 1; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); });
     const can = () => info && info.on && info.left !== 0 && info.balance >= info.cost;
     const showInfo = () => {
       make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 3;
       if (!info) return;
+      const multi = Array.isArray(info.levels) && info.levels.length > 1;
+      lvlBox.hidden = !multi || !info.on; slider.disabled = busy;
+      if (multi) { const L = info.levels.find(l => l.n === lvl); lvlName.textContent = (L?.t || '') + ' · ' + (L?.cost ? spaSparks(L.cost) : 'gratis'); lvlHint.textContent = LVL_TXT[lvl] || ''; }
+      if (multi && lvl > 1) {
+        const c = lvlCost();
+        cost.textContent = !info.on ? 'De AI-ontwerper staat nu uit.' : info.left === 0 ? 'Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.'
+          : 'Een ontwerp op deze stand kost ' + spaSparks(c) + '. Je hebt er ' + nlNum(info.balance) + '.' + (info.balance < c ? ' Dat is te weinig.' : '')
+            + (info.left > 0 ? ' Vandaag kun je nog ' + info.left + ' keer.' : '') + ' Je betaalt alleen als er een ontwerp uit komt.';
+        return;
+      }
       const t = !info.on ? 'De AI-ontwerper staat nu uit.'
         : info.left === 0 ? 'Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.'
         : (info.cost === 0 ? 'Gratis: je hebt nog ' + info.free + ' gratis ' + (info.free === 1 ? 'ontwerp' : 'ontwerpen') + ' (Prime, per 24 uur).'
@@ -17201,9 +17221,9 @@ function crStudio(E0, paint) {
       const q = ta.value.trim();
       if (busy || !can() || Array.from(q).length < 3) return;
       busy = true; last = q; make.textContent = 'Bezig met ontwerpen…'; showInfo();
-      res.replaceChildren(h('p', { class: 'hint', text: 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
+      res.replaceChildren(h('p', { class: 'hint', text: lvl > 1 ? 'De AI denkt goed na. Dit kan tot een minuut duren.' : 'De AI denkt na. Dit duurt meestal een paar seconden.' }));
       try {
-        const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q });
+        const r = await pbCall('/api/shop-ai', lvl > 1 && info?.levels ? { action: 'make', category: cat, prompt: q, level: lvl } : { action: 'make', category: cat, prompt: q });
         if (!r?.design) throw new Error('Onverwacht antwoord van de server.');
         if (r.info) info = r.info;
         const tpl = { t: r.design.name || 'AI-ontwerp', d: r.design.d || {}, o: r.design.o || {} };
@@ -17224,7 +17244,7 @@ function crStudio(E0, paint) {
         h('button', { class: 'ghost sm', type: 'button', text: E ? 'Annuleren' : 'Sluiten', onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: 'Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.'
         + (E ? ' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.' : '') }),
-      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), cost,
+      ta, h('small', { class: 'hint cr-ai-priv', text: 'Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens.' }), lvlBox, cost,
       h('div', { class: 'dlg-actions' }, make), res));
     ta.focus();
     pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; showInfo(); }).catch(e => { cost.textContent = e?.message || 'De AI-ontwerper is nu niet bereikbaar.'; });
@@ -17318,7 +17338,8 @@ function crAiAdmin() {
     if (!cfg) return box.replaceChildren(h('small', { class: 'hint', text: err || 'AI-instellingen laden…' }));
     const on = h('input', { type: 'checkbox', 'aria-label': 'AI-ontwerper aan' }); on.checked = cfg.on;
     const f = { costFree: num(cfg.costFree, 'Prijs gratis account'), costPlus: num(cfg.costPlus, 'Prijs Plus'), primeFree: num(cfg.primeFree, 'Gratis per 24 uur voor Prime'),
-      costPrime: num(cfg.costPrime, 'Prijs Prime daarna'), dailyMax: num(cfg.dailyMax, 'Maximum per 24 uur') };
+      costPrime: num(cfg.costPrime, 'Prijs Prime daarna'), dailyMax: num(cfg.dailyMax, 'Maximum per 24 uur'),
+      ...(cfg.lvl2x !== undefined ? { lvl2x: num(cfg.lvl2x, 'Slim: keer de prijs'), lvl3x: num(cfg.lvl3x, 'Slimst: keer de prijs') } : {}) };
     const save = h('button', { class: 'glow sm', type: 'button', text: 'AI-instellingen opslaan', disabled: busy, onclick: async () => {
       const body = { action: 'settings', on: on.checked, ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, Number(i.value)])) };
       if (Object.values(body).some(v => typeof v === 'number' && (!Number.isInteger(v) || v < 0))) { toast('Vul overal een heel getal in (0 of meer).'); return; }
@@ -17332,6 +17353,9 @@ function crAiAdmin() {
       spaField('Prijs voor een gratis account (Sparks)', f.costFree), spaField('Prijs voor Plus (Sparks)', f.costPlus),
       spaField('Prime: gratis ontwerpen per 24 uur', f.primeFree), spaField('Prime: prijs daarna (Sparks)', f.costPrime),
       spaField('Maximum per persoon per 24 uur (0 = geen maximum)', f.dailyMax),
+      ...(f.lvl2x ? [spaField('Stand Slim: keer de prijs', f.lvl2x), spaField('Stand Slimst: keer de prijs', f.lvl3x),
+        h('small', { class: 'hint', text: 'De prijs hierboven geldt voor de stand Snel. Slim en Slimst kosten dat maal dit getal (gratis Prime-beurten gelden alleen voor Snel).'
+          + (Array.isArray(cfg.models) ? ' Modellen: Snel ' + cfg.models[0] + ' · Slim ' + cfg.models[1] + ' · Slimst ' + cfg.models[2] + '.' : '') })] : []),
       h('small', { class: 'hint', text: 'Er wordt alleen betaald als er een bruikbaar ontwerp uit komt. Mislukte pogingen tellen niet mee.' }),
       h('div', { class: 'intro-acts' }, save));
   };
