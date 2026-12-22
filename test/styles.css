@@ -4858,6 +4858,7 @@ html[data-perf="1"] :is(.crs-tpl, .crs-tpl-pv > .shop-art, .crs-tpl-wait::after,
 .aio-side small { font-size: 13px; line-height: 1.45; color: var(--muted); }
 .aio-head { display: grid; gap: 8px; justify-items: start; }
 .aio-head h3 { margin: 0; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.aio-head .aio-warn { padding: 9px 12px; border-radius: 12px; background: rgba(255, 176, 64, .13); box-shadow: inset 0 0 0 1px rgba(255, 176, 64, .38); color: var(--text); line-height: 1.4; }
 .aio-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
 .aio-chip.ok { background: rgb(67 209 122 / .18); }
 .aio-chip.ok .aio-i { color: #43d17a; }
