@@ -368,7 +368,7 @@ const D = {
   },
   // pb295: een onderwerp uit de silhouettenset (js/aiicons.js): ding zweeft bij X, y; figuur staat op een heuvel (y = de top). c1 silhouet (donker), c2 licht
   ding({ bare, x, W, H, X, y, size, c1, c2, kind, R }) {
-    const s = size; if (PLANES[kind]) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
+    const s = size; if (PL && isPlane(kind)) return airliner(x, kind, X, y, s, c1, c2, R, bare); if (PLANES[kind] || isPlane(kind)) return plane(x, kind, X, y, s, c1, c2, R, bare); if (kind === 'raceauto') return racer(x, X, y, s, c1, c2, bare);
     if (!bare) halo(x, X, y, s * .95, c2, .34);
     if (kind === 'raket') soft(x, s * .02, k => { const a = X - .36 * s, b = y + .36 * s, L = Math.min(s * 2.2, Math.max(a, 60) * 1.15), w = s * .1, u = w * .5, g = k.createLinearGradient(a, b, a - L * .8, b + L * .6); g.addColorStop(0, css(mix(c2, WHITE, .5), .85)); g.addColorStop(.3, css(mix(c2, WHITE, .3), .4)); g.addColorStop(1, css(c2, 0)); k.fillStyle = g; k.beginPath(); k.moveTo(a - u * .4, b - u * .4); k.quadraticCurveTo(a - L * .45, b + L * .3 - u, a - L * .8, b + L * .6 - w * 1.4); k.lineTo(a - L * .8 + w, b + L * .6 + w * 1.4); k.quadraticCurveTo(a - L * .4, b + L * .36 + u, a + u * .4, b + u * .4); k.fill(); });
     figure(x, kind, X, y, s, c1, c2);
@@ -528,9 +528,19 @@ function racer(x, X, Y, s, c1, c2, bare) {
   wiel(-30.5, 9.1); wiel(30, 8.6); x.restore();
 }
 const PLANES = { vliegtuig: 1, straaljager: 1, dubbeldekker: 1 };
+// pb298: echte types (a320, b737, concorde, cessna…) uit js/aiplanes.js; "vliegtuig" zonder type wordt een van de bekende
+let PL = null; const isPlane = (k) => k === 'vliegtuig' || /^([abe]\d{3}[a-z0-9]*|md80|crj|atr|concorde|cessna)$/.test(k || '');
+function airliner(x, kind, X, Y, s, c1, c2, R, bare) {
+  const type = PL.typeOf(kind, Math.floor(R() * 97)), sat = Math.max(...c2) - Math.min(...c2) > 34, acc = sat ? mix(c2, [206, 68, 42], .6) : mix(c1, [196, 66, 50], .7), klein = type === 'cessna' || type === 'atr';
+  const CW = x.canvas.width, br = Math.min(s * (bare ? 1.04 : 1.62), CW * .94), rand = br / 2 + CW * (bare ? .03 : .035); X = clamp(X, rand, CW - rand);   // het hele toestel in beeld, de neus ook
+  const q = mk(CW, x.canvas.height), y = q.getContext('2d'), r = PL.drawPlane(y, type, X, Y, br, { c1, c2, acc, helling: bare ? 24 : klein ? 7 : 11 }), L = r.p.L;
+  if (!bare && !klein) for (const m of r.motor) { const o = r.pt([0, 0, 0]), e = r.pt([L, 0, 0]), dx = (e[0] - o[0]) / L, dy = (e[1] - o[1]) / L; for (let i = 0; i < 170; i++) { const t = Math.pow(i / 170, 1.15), a = L * (.12 + t * 2.6), w = r.br * (.006 + .034 * t); halo(x, m[0] + dx * a, m[1] + dy * a + (R() - .5) * w * .8, w * (1 + R() * .5), mix(c2, WHITE, .72), .2 * Math.min(1, t * 14) * Math.pow(1 - t, 1.3) * (.6 + R() * .5)); } }   // condensstrepen, precies langs de vliegrichting
+  x.drawImage(q, 0, 0);
+  for (const [n, d] of r.prop) { const b = d * n[2], a = b * Math.sin(r.hoek * Math.PI / 180); x.save(); x.translate(n[0], n[1]); x.rotate(-.1); x.fillStyle = css(mix(c2, WHITE, .5), .16); x.strokeStyle = css(mix(c1, WHITE, .3), .35); x.lineWidth = Math.max(.6, b * .025); x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, TAU); x.fill(); x.stroke(); for (let i = 0; i < (type === 'atr' ? 6 : 2); i++) { const h = i * TAU / (type === 'atr' ? 6 : 2) + .5; x.strokeStyle = css(mix(c1, BLACK, .3), .6); x.lineWidth = Math.max(.8, b * .07); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(h) * a, Math.sin(h) * b); x.stroke(); } x.restore(); }
+}
 let ICO = null, ODD = [];
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
-export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && !ICO && !PLANES[p.kind] && p.kind !== 'raceauto') { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
+export async function ready(p) { if ((p.id === 'ding' || p.id === 'figuur') && isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; } if ((p.id === 'ding' || p.id === 'figuur') && !ICO && !PLANES[p.kind] && p.kind !== 'raceauto') { const m = await import('./aiicons.js?v=1.0.0'); ICO = m.default; ODD = m.ODD; } }
 // een silhouet met licht: donkere vorm, binnenvlakken een tint lichter, een lichtrand van linksboven
 function figure(x, kind, X, Y, s, c1, c2, grond) {
   const d = ICO && Object.prototype.hasOwnProperty.call(ICO, kind) && ICO[kind]; if (!d) return;
