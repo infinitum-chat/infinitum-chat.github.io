@@ -28,22 +28,24 @@
 </style></head>
 <body>
   <header>
-    <h1>Wat wil je delen?</h1>
-    <p class="sub">Kies een scherm of een venster en klik op Delen.</p>
+    <h1 data-t="titel">Wat wil je delen?</h1>
+    <p class="sub" data-t="uitleg">Kies een scherm of een venster en klik op Delen.</p>
   </header>
-  <main id="main"><p>Laden…</p></main>
+  <main id="main"></main>
   <footer>
     <div class="audio" id="audioBox" hidden>
-      <label><input type="checkbox" id="audio"> Geluid van je computer delen</label>
-      <small>Let op: de ander hoort dan ook Infinitum zelf, dus zichzelf terug. Laat dit uit als je alleen beeld wilt delen.</small>
+      <label><input type="checkbox" id="audio"> <span data-t="geluid">Geluid van je computer delen</span></label>
+      <small data-t="let_op">Let op: de ander hoort dan ook Infinitum zelf, dus zichzelf terug. Laat dit uit als je alleen beeld wilt delen.</small>
     </div>
     <span style="flex:1" id="spacer"></span>
-    <button id="cancel" type="button">Annuleren</button>
-    <button id="go" class="go" type="button" disabled>Delen</button>
+    <button id="cancel" type="button" data-t="annuleren">Annuleren</button>
+    <button id="go" class="go" type="button" data-t="delen" disabled>Delen</button>
   </footer>
 <script>
   const main = document.getElementById('main'), go = document.getElementById('go'), audio = document.getElementById('audio');
   let chosen = null;
+  // 1.1.35: in de taal van de app (main.js stuurt de teksten mee); zonder die teksten blijft het Nederlands
+  let T = { schermen: 'Schermen', vensters: 'Vensters', niets: 'Er is niets om te delen gevonden.' };
   const section = (title, items) => {
     if (!items.length) return [];
     const h = document.createElement('h2'); h.textContent = title;
@@ -60,10 +62,13 @@
     return [h, g];
   };
   const finish = () => { if (chosen) window.picker.choose(chosen, audio.checked); };
-  window.picker.onSources(({ list, canAudio, audio: a }) => {
+  window.picker.onSources(({ list, canAudio, audio: a, taal, teksten }) => {
+    T = Object.assign(T, teksten); if (taal) document.documentElement.lang = taal;
+    for (const el of document.querySelectorAll('[data-t]')) if (T[el.dataset.t]) el.textContent = T[el.dataset.t];
+    if (T.titel) document.title = T.titel;
     const screens = list.filter((s) => s.id.startsWith('screen:')), wins = list.filter((s) => !s.id.startsWith('screen:'));
-    main.replaceChildren(...section('Schermen', screens), ...section('Vensters', wins));
-    if (!list.length) main.textContent = 'Er is niets om te delen gevonden.';
+    main.replaceChildren(...section(T.schermen, screens), ...section(T.vensters, wins));
+    if (!list.length) main.textContent = T.niets;
     document.getElementById('audioBox').hidden = !canAudio; audio.checked = !!a;
     document.getElementById('spacer').hidden = !!canAudio;
   });

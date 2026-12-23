@@ -346,11 +346,12 @@ function macMajor() { try { return parseInt(String(process.getSystemVersion()).s
 // Dezelfde vraag wordt maar één keer tegelijk gesteld (de site vraagt vaak microfoon en camera vlak achter elkaar).
 const macAsk = {}, macDeniedShown = {};
 const askMac = (kind) => (macAsk[kind] = macAsk[kind] || systemPreferences.askForMediaAccess(kind).catch(() => false).finally(() => { delete macAsk[kind]; }));
-function macDenied(kind) {
+async function macDenied(kind) {
   if (macDeniedShown[kind]) return;
   macDeniedShown[kind] = true;
-  const nl = kind === 'microphone' ? 'microfoon' : 'camera';
-  dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Open Systeeminstellingen', 'Annuleren'], defaultId: 0, cancelId: 1, title: 'Geen toegang', message: 'Infinitum mag je ' + nl + ' niet gebruiken.', detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → ' + (kind === 'microphone' ? 'Microfoon' : 'Camera') + ' en start de app daarna opnieuw.' })
+  const nl = kind === 'microphone' ? 'microfoon' : 'camera', en = kind === 'microphone' ? 'microphone' : 'camera';
+  dialog.showMessageBox(win || undefined, (await siteLang()).startsWith('en') ? { type: 'info', buttons: ['Open System Settings', 'Cancel'], defaultId: 0, cancelId: 1, title: 'No access', message: 'Infinitum is not allowed to use your ' + en + '.', detail: 'Turn Infinitum on in System Settings → Privacy & Security → ' + (kind === 'microphone' ? 'Microphone' : 'Camera') + ' and then restart the app.' }
+    : { type: 'info', buttons: ['Open Systeeminstellingen', 'Annuleren'], defaultId: 0, cancelId: 1, title: 'Geen toegang', message: 'Infinitum mag je ' + nl + ' niet gebruiken.', detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → ' + (kind === 'microphone' ? 'Microfoon' : 'Camera') + ' en start de app daarna opnieuw.' })
     .then(({ response }) => { if (response === 0) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_' + (kind === 'microphone' ? 'Microphone' : 'Camera')); });
 }
 async function ensureMacMedia(types) {
@@ -373,7 +374,10 @@ async function macScreenOk() {
   try { st = systemPreferences.getMediaAccessStatus('screen'); } catch {}
   if (st === 'granted') return true;
   if (st === 'not-determined') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch {} }   // laat macOS de vraag stellen en zet Infinitum in de lijst
-  const { response } = await dialog.showMessageBox(win || undefined, { type: 'info', buttons: ['Open Systeeminstellingen', 'Infinitum herstarten', 'Annuleren'], defaultId: 0, cancelId: 2, title: 'Toestemming voor schermdelen',
+  const { response } = await dialog.showMessageBox(win || undefined, (await siteLang()).startsWith('en') ? { type: 'info', buttons: ['Open System Settings', 'Restart Infinitum', 'Cancel'], defaultId: 0, cancelId: 2, title: 'Permission to share your screen',
+    message: 'Infinitum is not allowed to share your screen yet.',
+    detail: 'Turn Infinitum on in System Settings → Privacy & Security → Screen Recording. Then restart Infinitum: macOS only passes on the permission after a restart.\n\nIs Infinitum already turned on there? Remove it with the − button (or turn it off and on again) and restart Infinitum. After a new version of the app, macOS sometimes no longer recognised an old permission.' }
+    : { type: 'info', buttons: ['Open Systeeminstellingen', 'Infinitum herstarten', 'Annuleren'], defaultId: 0, cancelId: 2, title: 'Toestemming voor schermdelen',
     message: 'Infinitum mag je scherm nog niet delen.',
     detail: 'Zet Infinitum aan bij Systeeminstellingen → Privacy en beveiliging → Schermopname. Start Infinitum daarna opnieuw: macOS geeft de toestemming pas na een herstart door.\n\nStaat Infinitum daar al aan? Haal hem dan weg met de knop − (of zet hem uit en weer aan) en herstart Infinitum. Na een nieuwe versie van de app herkende macOS een oude toestemming soms niet meer.' });
   if (response === 0) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
@@ -381,16 +385,38 @@ async function macScreenOk() {
   return false;
 }
 let lastShareAudio = false;
-function pickSource(list, canAudio) {
+// 1.1.35: het keuzevenster in de taal van de app. De site zet zijn taal op <html lang>; staat hij op Eends, dan kwaakt het venster mee.
+const PICK_NL = { titel: 'Wat wil je delen?', uitleg: 'Kies een scherm of een venster en klik op Delen.', geluid: 'Geluid van je computer delen',
+  let_op: 'Let op: de ander hoort dan ook Infinitum zelf, dus zichzelf terug. Laat dit uit als je alleen beeld wilt delen.',
+  annuleren: 'Annuleren', delen: 'Delen', schermen: 'Schermen', vensters: 'Vensters', niets: 'Er is niets om te delen gevonden.' };
+const PICK_EN = { titel: 'What do you want to share?', uitleg: 'Choose a screen or a window and click Share.', geluid: 'Share your computer\'s sound',
+  let_op: 'Note: the other person will also hear Infinitum itself, so their own voice comes back. Leave this off if you only want to share the picture.',
+  annuleren: 'Cancel', delen: 'Share', schermen: 'Screens', vensters: 'Windows', niets: 'Nothing to share was found.' };
+async function askPage(code, fallback) {   // iets vragen aan de site; antwoordt die niet snel, dan gaan we door
+  if (!win || win.isDestroyed()) return fallback;
+  try { return (await Promise.race([win.webContents.executeJavaScript(code), new Promise((r) => setTimeout(r, 1000, fallback))])) || fallback; } catch { return fallback; }
+}
+const siteLang = async () => String(await askPage('document.documentElement.lang', 'nl')).toLowerCase();
+async function pickerTexts() {
+  const taal = await siteLang();
+  if (taal.startsWith('en')) return { taal: 'en', teksten: PICK_EN };
+  if (taal === 'x-eend') {
+    const k = await askPage('(() => { const f = globalThis.__INF_KWEK && globalThis.__INF_KWEK.kwek; return f ? ' + JSON.stringify(Object.values(PICK_NL)) + '.map((t) => String(f(t))) : null; })()', null);
+    if (Array.isArray(k)) return { taal, teksten: Object.fromEntries(Object.keys(PICK_NL).map((x, i) => [x, x === 'let_op' ? PICK_NL[x] : k[i]])) };
+  }
+  return { taal: 'nl', teksten: PICK_NL };
+}
+async function pickSource(list, canAudio) {
+  const tx = await pickerTexts();
   return new Promise((resolve) => {
-    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, title: 'Wat wil je delen?', autoHideMenuBar: true, backgroundColor: '#0b1020', icon: path.join(__dirname, 'build', 'icon.png'),
+    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, title: tx.teksten.titel, autoHideMenuBar: true, backgroundColor: '#0b1020', icon: path.join(__dirname, 'build', 'icon.png'),
       webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
     let done = false;
     const finish = (v) => { if (done) return; done = true; ipcMain.removeListener('picker-choice', onChoice); resolve(v); if (!p.isDestroyed()) p.close(); };
     const onChoice = (e, id, audio) => { if (e.sender === p.webContents) finish(id ? { id, audio: !!audio } : null); };
     ipcMain.on('picker-choice', onChoice);
     p.on('closed', () => finish(null));
-    p.loadFile(path.join(__dirname, 'picker.html')).then(() => p.webContents.send('sources', { list, canAudio, audio: lastShareAudio }));
+    p.loadFile(path.join(__dirname, 'picker.html')).then(() => p.webContents.send('sources', { list, canAudio, audio: lastShareAudio, taal: tx.taal, teksten: tx.teksten }));
   });
 }
 

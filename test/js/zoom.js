@@ -30,24 +30,40 @@ function probe(css) {
   document.body.append(d);
   return d;
 }
+// Even zonder zoom meten. De inhoud past dan anders, en een lijst die ver naar beneden stond wordt door de browser teruggezet:
+// daardoor sprong de chat op een telefoon met een grotere schaal bij elke tik omhoog. Daarom daarna alles terug op zijn plek.
+function plain(fn) {
+  const root = document.documentElement, old = root.style.zoom;
+  if (!old) return fn();
+  const keep = [];
+  for (const e of document.querySelectorAll('*')) if (e.scrollTop || e.scrollLeft) keep.push([e, e.scrollTop, e.scrollLeft]);
+  root.style.zoom = '';
+  try { return fn(); } finally {
+    root.style.zoom = old;
+    for (const [e, top, left] of keep) if (Math.abs(e.scrollTop - top) > .5 || Math.abs(e.scrollLeft - left) > .5) e.scrollTo({ top, left, behavior: 'instant' });
+  }
+}
+const pads = (cs) => [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft];
+let seen = '';
 export function zmeasure() {
   if (!document.body) return;
   const root = document.documentElement, z = ZM.z;
   insetProbe ||= probe('width:0;height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)');
   rectProbe ||= probe('width:100px;height:100px');
-  // 1. echte veilige randen in schermpixels: even zonder zoom uitlezen (er wordt tussendoor niets getekend)
-  const old = root.style.zoom;
-  if (old) root.style.zoom = '';
-  const cs = getComputedStyle(insetProbe);
-  const ins = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map((v) => parseFloat(v) || 0);
-  if (old) root.style.zoom = old;
-  // 2. hoe deze browser getBoundingClientRect met zoom teruggeeft (Chrome: met zoom, Safari: zonder)
-  ZM.k = z === 1 ? 1 : (rectProbe.getBoundingClientRect().width / 100) || 1;
   const set = (k, v) => root.style.setProperty(k, v), VARS = ['--sat', '--sar', '--sab', '--sal', '--vw1', '--vh1'];
   // 100%: niets overschrijven, de browser regelt env() en vh/vw zelf (en werkt ze meteen bij)
-  if (z === 1) { VARS.forEach((k) => root.style.removeProperty(k)); delete root.dataset.z; return; }
+  if (z === 1) { ZM.k = 1; seen = ''; VARS.forEach((k) => root.style.removeProperty(k)); delete root.dataset.z; return; }
+  // hoe deze browser getBoundingClientRect met zoom teruggeeft (Chrome: met zoom, Safari: zonder)
+  ZM.k = (rectProbe.getBoundingClientRect().width / 100) || 1;
+  // niets veranderd sinds de vorige keer: dan hoeft de zoom er niet af (dit wordt bij bijna elke tik aangeroepen)
+  const now = [z, innerWidth, innerHeight, ZM.k, ...pads(getComputedStyle(insetProbe))].join();
+  if (now === seen) return;
+  seen = now;
+  // echte veilige randen en de volle hoogte in schermpixels: even zonder zoom uitlezen (er wordt tussendoor niets getekend)
+  const [ins, full] = plain(() => [pads(getComputedStyle(insetProbe)).map((v) => parseFloat(v) || 0), root.clientHeight]);
   VARS.slice(0, 4).forEach((k, i) => set(k, ins[i] / z + 'px'));
-  set('--vw1', innerWidth / z / 100 + 'px'); set('--vh1', innerHeight / z / 100 + 'px');
+  // innerHeight krimpt op de iPhone mee met het toetsenbord (en blijft soms zo staan); de pagina zelf niet, dus de grootste telt
+  set('--vw1', innerWidth / z / 100 + 'px'); set('--vh1', Math.max(innerHeight, full) / z / 100 + 'px');
   root.dataset.z = String(Math.round(z * 100));
 }
 let late = 0;

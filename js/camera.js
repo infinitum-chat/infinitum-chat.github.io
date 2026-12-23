@@ -1,11 +1,11 @@
-import { _t, _ta } from './i18n.js?v=1.0.1';
+import { _t, _ta } from './i18n.js?v=1.0.2';
 /* =====================  Camera in gesprekken en spraakkanalen (v2.3.1)  =====================
    Je camera gaat over een eigen (tweede) videoverbinding, naast die van scherm delen: zo kun je tegelijk je camera aan hebben en je scherm delen.
    Net als bij scherm delen bestaat die verbinding vanaf het begin (leeg), en wordt de camera er later alleen ingezet (replaceTrack),
    dus zonder opnieuw te onderhandelen. Hier staat wat bellen (call.js) en spraakkanalen (voice.js) allebei gebruiken.
    v2.3.2: instellingen (welke camera, kwaliteit, spiegelen), groot maken, volledig scherm en een klein beeld in de hoek (wisselen + slepen). */
 
-import { zp } from './zoom.js?v=1.2.18';
+import { zp } from './zoom.js?v=1.2.19';
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 export const CAM_IC = {
