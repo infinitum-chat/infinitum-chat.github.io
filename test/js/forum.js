@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.1';
+import { _t, _ta } from './i18n.js?v=1.0.2';
 /* v1.2 pb87: ideeënkanaal (kanaalsoort "forum"), zoals een forumkanaal in Discord.
    Leden plaatsen een post (titel + tekst): een idee, of waar het kanaal voor bedoeld is. Iedereen die het kanaal ziet kan duimpje omhoog of
    omlaag geven en eronder reageren (bijv. een vraag aan de maker). Het team (Berichten beheren of kanaalrecht "beheren") kan een status
@@ -10,7 +10,7 @@ import { _t, _ta } from './i18n.js?v=1.0.1';
    v1.2.1: reacties op een post die je maakte of waarop je reageerde komen als melding (notifications, type forum). Die tellen mee bij Servers
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
-import { zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;

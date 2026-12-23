@@ -1,6 +1,6 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.1';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.2';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.21';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.22';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
@@ -10,33 +10,33 @@ import {
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy,
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
-} from './db.js?v=1.0.21';
+} from './db.js?v=1.0.22';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.4';
-import { createStreakr } from './streakr.js?v=2.3.7';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.16';
-import { createLastfm } from './lastfm.js?v=2.4.44';
-import { createMusicProfile } from './musicprofile.js?v=1.3.4';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.10';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.16';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.5';
+import { createStreakr } from './streakr.js?v=2.3.8';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.17';
+import { createLastfm } from './lastfm.js?v=2.4.45';
+import { createMusicProfile } from './musicprofile.js?v=1.3.5';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.11';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.17';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.6';
-import { createVoice, VIC } from './voice.js?v=2.4.6';
-import { dockRefresh } from './dock.js?v=2.0.10';
-import { createTickets } from './tickets.js?v=1.2.9';
-import { createForum } from './forum.js?v=1.3.6';
-import { createPolls } from './polls.js?v=1.2.20';
+import { createCalls } from './call.js?v=2.4.7';
+import { createVoice, VIC } from './voice.js?v=2.4.7';
+import { dockRefresh } from './dock.js?v=2.0.11';
+import { createTickets } from './tickets.js?v=1.2.10';
+import { createForum } from './forum.js?v=1.3.7';
+import { createPolls } from './polls.js?v=1.2.21';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.19';
-import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.21';
-import { createLangUI } from './langui.js?v=1.0.2';   // taal kiezen (Nederlands / Engels / Eends)
+import { createSched } from './sched.js?v=1.2.20';
+import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.22';
+import { createLangUI } from './langui.js?v=1.0.3';   // taal kiezen (Nederlands / Engels / Eends)
 import { kwak } from './sfx.js?v=2.4.1';
-import { createEmbeds } from './embed.js?v=2.4.6';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.6';
-import { buildCamSettings } from './camera.js?v=2.4.3';   // v2.3.2: camera-instellingen
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.6';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.19';
+import { createEmbeds } from './embed.js?v=2.4.7';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.7';
+import { buildCamSettings } from './camera.js?v=2.4.4';   // v2.3.2: camera-instellingen
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.7';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.20';
 
 const APP_VERSION = 'v3.2.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -142,11 +142,7 @@ UI_SCALE.apply();
   let base = 0;
   // GUI-schaal niet 100%: --vh1 komt uit innerHeight, en die krimpt op de iPhone mee met het toetsenbord (en blijft soms zo staan). Schermvullende vensters
   // (camera, bewerken) werden dan te kort en je zag de chat eronder. De pagina zelf krimpt niet, dus die hoogte telt.
-  const measure = () => {
-    zmeasure(); if (ZM.z === 1) return;
-    const r = document.documentElement, old = r.style.zoom; r.style.zoom = ''; const full = r.clientHeight; r.style.zoom = old;
-    r.style.setProperty('--vh1', Math.max(innerHeight, full) / ZM.z / 100 + 'px');
-  };
+  const measure = zmeasure;   // zie js/zoom.js
   const editing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const fit = () => {
     const r = document.documentElement, hgt = vv ? vv.height : innerHeight;
@@ -1032,7 +1028,7 @@ function swapAnim(...els) {
 }
 
 let sideSig = '';
-// pb130: welke soort zijbalk er staat. DM's, Friends en Streakr delen dezelfde chatlijst: wissel je daartussen,
+// pb130: welke soort zijbalk er staat. DM's, Vrienden en Streakr delen dezelfde chatlijst: wissel je daartussen,
 // of klik je nog een keer op het tabblad waar je al bent, dan schuift de zijbalk niet opnieuw in.
 let sideKind = '';
 const sideKindOf = (t) => ['dms', 'friends', 'streakr'].includes(t) ? 'dms' : t;
@@ -1110,7 +1106,7 @@ function fillSidebar(list, foot) {
     if (pa >= 0 || pb >= 0) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);   // vastgepind: bovenaan, in de volgorde van vastpinnen
     return when(b) - when(a) || otherName(a).localeCompare(otherName(b));
   });
-  if (!friends.length) list.append(h('p', { class: 'hint', text: _t('Nog geen vrienden. Voeg iemand toe via het tabblad Friends.') }));
+  if (!friends.length) list.append(h('p', { class: 'hint', text: _t('Nog geen vrienden. Voeg iemand toe via het tabblad Vrienden.') }));
   for (const f of friends) {
     const m = S.meta[f.id], pinned = pins.includes(f.id);
     const preview = lockHidesPrev(f.id) ? _t('Vergrendelde chat') : m?.lastText ? (m.lastUid === S.me.uid ? _t('Jij: ') : '') + stdText(m.lastText) : _t('Begin een gesprek');   // pb206
@@ -1876,6 +1872,15 @@ function renderMessages(msgs) {
   const c = S.chat;
   const nearBottom = c.first || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
   const keepTop = list.scrollTop;
+  // niet onderaan: onthoud welk bericht bovenaan in beeld staat, dan blijft dat na het tekenen precies op zijn plek (ook als erboven iets bijkomt)
+  let hold = null;
+  if (!nearBottom || c.anchor) {
+    const y0 = zrect(list).top;
+    [...list.querySelectorAll('.msg[data-mid]')].some((el, i) => {   // liefst het eerste dat helemaal in beeld begint; niet het allereerste, want dat verliest zijn kopje als er oudere boven komen
+      const r = zrect(el); if (r.bottom > y0) hold = { id: el.dataset.mid, y: r.top - y0 };
+      return hold && i > 0 && r.top >= y0;
+    });
+  }
   const lastNew = msgs[msgs.length - 1];
   quoteSrc = new Map(msgs.map(x => [x.id, x]));   // v2.4.1: de berichten van nu, voor de citaten (zie quoteEl)
   const sentByMe = !!lastNew && lastNew.uid === S.me.uid && c.lastId && lastNew.id !== c.lastId;   // net zelf verstuurd: altijd naar onder
@@ -1981,6 +1986,7 @@ function renderMessages(msgs) {
     prev = { uid: m.uid, d };
     shown.add(m.id);
   }
+  const stay = () => { const el = hold && list.querySelector(`.msg[data-mid="${CSS.escape(hold.id)}"]`); if (el) list.scrollTop += zrect(el).top - zrect(list).top - hold.y; };
   if (c.toUnread && unreadEl && !c.anchor) {   // v1.2.2: openen bij de eerste ongelezen berichten, niet helemaal onderaan
     c.toUnread = false; c.stick = false;
     let stop = false;
@@ -1994,7 +2000,7 @@ function renderMessages(msgs) {
     };
     go(); requestAnimationFrame(go); setTimeout(go, 150);
   } else if (c.anchor) {   // oudere berichten erbij: blijf op dezelfde plek staan
-    list.scrollTop = c.anchor.t + (list.scrollHeight - c.anchor.h);
+    list.scrollTop = c.anchor.t + (list.scrollHeight - c.anchor.h); stay();
     c.anchor = null; c.loadingMore = false;
   } else if (nearBottom || sentByMe) {
     const down = () => { list.scrollTop = list.scrollHeight; };
@@ -2002,7 +2008,7 @@ function renderMessages(msgs) {
     down(); requestAnimationFrame(down);
     // foto's en andere late inhoud: nog even onderaan blijven terwijl de chat zijn definitieve hoogte krijgt
     for (const ms of [120, 400, 1000]) setTimeout(() => { if (S.chat === c && c.stick) down(); }, ms);
-  } else list.scrollTop = keepTop;
+  } else { list.scrollTop = keepTop; stay(); }
   if (msgs.length) c.toUnread = false;   // alleen bij het eerste (volledige) lijstje naar de streep springen
   c.first = false;
 
@@ -2345,7 +2351,7 @@ function openInvite(s, vch = null) {
     if (recent.length) nodes.push(head(q ? _t('Gevonden') : _t('Recent')), ...recent.map(row));
     if (rest.length) nodes.push(head(recent.length || q ? _t('Andere vrienden') : _t('Vrienden')), ...rest.map(row));
     if (inside.length) nodes.push(head(_t('Zitten al in de server')), ...inside.map(row));
-    if (!nodes.length) nodes.push(h('p', { class: 'hint', text: accepted().length ? _t('Geen vriend gevonden met "{0}".', search.value.trim()) : _t('Je hebt nog geen vrienden om uit te nodigen. Voeg eerst vrienden toe bij Friends.') }));
+    if (!nodes.length) nodes.push(h('p', { class: 'hint', text: accepted().length ? _t('Geen vriend gevonden met "{0}".', search.value.trim()) : _t('Je hebt nog geen vrienden om uit te nodigen. Voeg eerst vrienden toe op het tabblad Vrienden.') }));
     list.replaceChildren(...nodes);
   }
   paint();
@@ -2386,7 +2392,7 @@ function openPlShare(o) {
   function paint() {
     const q = search.value.trim().toLowerCase();
     const all = accepted().filter(f => !q || otherName(f).toLowerCase().includes(q)).sort((a, b) => when(b) - when(a) || otherName(a).localeCompare(otherName(b)));
-    list.replaceChildren(...(all.length ? all.map(row) : [h('p', { class: 'hint', text: accepted().length ? _t('Geen vriend gevonden met "{0}".', search.value.trim()) : _t('Je hebt nog geen vrienden. Voeg eerst vrienden toe bij Friends.') })]));
+    list.replaceChildren(...(all.length ? all.map(row) : [h('p', { class: 'hint', text: accepted().length ? _t('Geen vriend gevonden met "{0}".', search.value.trim()) : _t('Je hebt nog geen vrienden. Voeg eerst vrienden toe op het tabblad Vrienden.') })]));
   }
   paint();
   const copy = h('button', { class: 'ghost', type: 'button', text: _t('Link kopiëren'), onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(link); b.textContent = _t('Gekopieerd'); } catch { b.textContent = _t('Kopiëren lukte niet'); } setTimeout(() => { b.textContent = _t('Link kopiëren'); }, 1600); } });
@@ -3327,8 +3333,9 @@ document.addEventListener('contextmenu', e => {
   let t = 0, start = null, fired = 0;
   const cancel = () => { clearTimeout(t); t = 0; };
   document.addEventListener('touchstart', e => {
-    const el = e.target.closest?.('#msgList .msg');
-    if (!el || !S.chat || e.touches.length !== 1 || e.target.closest('button, a')) return;
+    fired = 0;
+    const el = e.target.closest?.('#msgList .msg'), btn = e.target.closest?.('button, a');
+    if (!el || !S.chat || e.touches.length !== 1 || (btn && !btn.matches('.quote'))) return;   // een citaat hoort bij het bericht: kort tikken gaat naar het origineel, lang indrukken opent het menu
     const p = e.touches[0]; start = { x: p.clientX, y: p.clientY };
     cancel();
     t = setTimeout(() => { if (showMsgMenu(el, start.x, start.y)) { fired = Date.now(); navigator.vibrate?.(15); } }, 450);
@@ -3337,7 +3344,7 @@ document.addEventListener('contextmenu', e => {
     const p = e.touches[0];
     if (start && (Math.abs(p.clientX - start.x) > 10 || Math.abs(p.clientY - start.y) > 10)) cancel();
   }, { passive: true });
-  document.addEventListener('touchend', e => { cancel(); if (Date.now() - fired < 800 && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchend', e => { cancel(); if (fired && e.cancelable) e.preventDefault(); fired = 0; }, { passive: false });
   document.addEventListener('touchcancel', cancel, { passive: true });
 }
 const BACK_EDGE = 28;   // zo ver vanaf de linkerrand begint het terug-vegen
@@ -3590,7 +3597,7 @@ async function addFriend(raw) {
   } catch (e) { return { ok: false, text: String(e?.code || '').includes('permission-denied') ? _t('Dit verzoek kon niet worden verstuurd.') : fbErr(e) }; }   // v0.18: ook als de ander jou blokkeerde (dat zie je niet)
 }
 
-/* pb308: Friends in twee kolommen. Links toevoegen, zoeken, filteren en je lijst (online bovenaan); rechts wat vrienden nu doen (game of muziek),
+/* pb308: Vrienden in twee kolommen. Links toevoegen, zoeken, filteren en je lijst (online bovenaan); rechts wat vrienden nu doen (game of muziek),
    je langste streaks en je uitnodigingslink. Op een smal scherm staat de rechterkant onder de lijst. Aanwezigheid verandert vaak: frSoon() bouwt
    alleen opnieuw als er echt iets anders is (frSig). */
 const FRP = { tab: 'all', q: '', sig: '', t: 0 };
@@ -3619,7 +3626,7 @@ function renderFriends() {
   $('#main').replaceChildren(h('div', { class: 'pane frp' },
     h('div', { class: 'frp-in' },
       h('div', { class: 'frp-main' },
-        h('div', { class: 'frp-head' }, h('h2', { text: _t('Friends') }), h('span', { id: 'friendCount' })),
+        h('div', { class: 'frp-head' }, h('h2', { text: _t('Vrienden') }), h('span', { id: 'friendCount' })),
         h('div', { class: 'frp-add' },
           h('span', { class: 'frp-add-ic', html: I.users }),
           h('div', { class: 'frp-add-t' }, h('b', { text: _t('Vriend toevoegen') }), h('small', { text: _t('Met zijn of haar gebruikersnaam') })),
@@ -6519,12 +6526,12 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => CFG.n
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.0')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.1')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.0').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.1').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
 }
 function langRedraw() {
   if (!S.started) { setMode(mode); return; }
@@ -14933,7 +14940,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.15')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.16')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -18608,7 +18615,7 @@ async function deleteAccount(pass) {
 /* =====================  blokkeren en melden (v0.18)  =====================
    blocks/<jouw uid>_<hun uid>  { blocker, blocked, blockedName, createdAt }   (alleen jij leest ze; de ander merkt niets)
      Blokkeren verwijdert de vriendschap (en dus de DM-chat), de ander kan je geen verzoek meer sturen (firestore.rules) en berichten
-     van een geblokkeerde in servers worden verborgen (met "Toch tonen"). Deblokkeren: onderaan bij Friends.
+     van een geblokkeerde in servers worden verborgen (met "Toch tonen"). Deblokkeren: onderaan bij Vrienden.
    reports/<m_<melder>_<bericht> | u_<melder>_<gebruiker>>  { type: message|user, reporterUid, reporterName, targetUid, targetName, reasons[], note,
      ctx{ kind, mid, chatId|sid+sname+cid+cname, text, img, at, before[{n,t}] }, status: open|review|done,
      + door moderators: plan, planBy, reviewBy, noteCount, outcome, outcomeNote, handledBy, handledByName, handledAt, updatedAt }
@@ -18645,7 +18652,7 @@ function confirmBlock(uid, name) {
   const go = h('button', { class: 'btn-no', type: 'button', text: _t('Blokkeren') });
   go.onclick = async () => { go.disabled = true; if (await blockUser(uid, n)) closeDialog(); else go.disabled = false; };
   openDialog(h('h3', { text: _t('{0} blokkeren?', n) }),
-    h('p', { class: 'sub', text: _t('Jullie zijn dan geen vrienden meer en {0} kan je geen vriendschapsverzoek of berichten meer sturen. In servers worden berichten van deze persoon voor jou verborgen. De ander krijgt hier geen melding van. Je kunt dit altijd ongedaan maken onder Friends.', n) }),
+    h('p', { class: 'sub', text: _t('Jullie zijn dan geen vrienden meer en {0} kan je geen vriendschapsverzoek of berichten meer sturen. In servers worden berichten van deze persoon voor jou verborgen. De ander krijgt hier geen melding van. Je kunt dit altijd ongedaan maken onder Vrienden.', n) }),
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }), go));
 }
 function removeFriend(f) {

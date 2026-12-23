@@ -1,6 +1,6 @@
 // v2.4.0: pijltje naast een knop in een gesprek of spraakkanaal (microfoon, camera, stream): klik = een klein menu om te kiezen
 // welke microfoon/camera, de kwaliteit of een ander venster. Werkt ook in het losse venster (daar geen GUI-schaal).
-import { zvw, zvh, zrect } from './zoom.js?v=1.2.18';
+import { zvw, zvh, zrect } from './zoom.js?v=1.2.19';
 
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';

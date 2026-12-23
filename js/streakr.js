@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.1';
+import { _t, _df } from './i18n.js?v=1.0.2';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,11 +10,11 @@ import { _t, _df } from './i18n.js?v=1.0.1';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
   updateDoc, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, BACKEND, pbCall
-} from './db.js?v=1.0.21';
+} from './db.js?v=1.0.22';
 
 const FLAME = 'assets/streakr-flame.svg';
 const TZ = 'Europe/Amsterdam';
@@ -809,7 +809,7 @@ export function createStreakr(X) {
       (unopenedFrom(X.otherId(b)).length ? 1 : 0) - (unopenedFrom(X.otherId(a)).length ? 1 : 0)
       || rankRank(b) - rankRank(a) || aliveCount(b.id) - aliveCount(a.id) || X.otherName(a).localeCompare(X.otherName(b)));
     X.loadProfiles(friends.map(X.otherId));
-    list.replaceChildren(...(friends.length ? friends.map(rowEl) : [h('p', { class: 'stk-empty' }, _t('Je hebt nog geen vrienden. Voeg iemand toe bij '), h('a', { href: '#', onclick: (e) => { e.preventDefault(); X.setTab('friends'); } }, _t('Friends')), _t(' om streaks te starten.'))]));
+    list.replaceChildren(...(friends.length ? friends.map(rowEl) : [h('p', { class: 'stk-empty' }, _t('Je hebt nog geen vrienden. Voeg iemand toe bij '), h('a', { href: '#', onclick: (e) => { e.preventDefault(); X.setTab('friends'); } }, _t('Vrienden')), _t(' om streaks te starten.'))]));
     const tools = $('#stkTools');
     if (tools) {
       // v2.3.0: alleen de knop voor een nieuwe streakr; je herstellers (pb136) staan nu als teller onder de uitleg
