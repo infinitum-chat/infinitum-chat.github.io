@@ -631,8 +631,10 @@ const isZeedier = (k) => ['haai', 'walvis', 'dolfijn', 'schildpad', 'octopus'].i
 let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'boxen', 'synth', 'drumpad', 'plaat', 'koptelefoon', 'microfoon', 'discobal'].includes(k);
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
 let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok', 'kerstmuts', 'hulst', 'kerstkrans', 'kerstster', 'kerstbel', 'peperkoek', 'kerstsok', 'kerstkaars', 'pakje', 'pakjes', 'sneeuwman', 'santa', 'rendier', 'arrenslee', 'sneeuwbol'], isKerst = (k) => KERST.includes(k);
+let VUUR = null;
 export async function ready(p) {
-  if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.0'); return; }
+  if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
+  if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
   if (p.id === 'zeegang' || p.id === 'zeevis' || isSchip(p.kind) || isZeedier(p.kind)) { if (!ZEE) ZEE = await import('./aizee.js?v=1.0.0'); return; }
   if (p.id !== 'ding' && p.id !== 'figuur' && p.id !== 'bij') return; if (p.rots && !ZEE) ZEE = await import('./aizee.js?v=1.0.0');
@@ -720,7 +722,13 @@ export function drawDecor(W, H, p) {
   const f = Object.prototype.hasOwnProperty.call(D, p.id) && D[p.id]; if (!f) return null;
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
-  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; f({ q: p, vrij, bare: !!p.bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
+  const teken = (x, bare) => f({ q: p, vrij, bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
+  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; teken(x, !!p.bare);
+  if (p.brand && VUUR) {   // pb317: het ding staat in brand. Nog een keer tekenen zonder heuvel geeft de vorm waar het vuur aan vastzit
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
+    const g = mk(W, H); LOS = true; try { teken(g.getContext('2d', { willReadFrequently: true }), !!p.bare); } finally { LOS = false; }
+    const kerst = isKerst(p.kind); VUUR.brand(x, g, { X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)) * (kerst && p.id === 'ding' && !p.bare ? .94 : 1), staan: p.staan || p.id === 'figuur', hoek: p.hoek, om: p.om, kind: p.kind, deel: p.brand }, noise(seed + 5), rng(seed + 9));
+  }
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
   return c;
 }
