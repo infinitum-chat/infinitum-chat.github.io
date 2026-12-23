@@ -1854,7 +1854,9 @@ function renderTyping() {
   const text = names.length === 1 ? _t('{0} is aan het typen…', names[0])
     : names.length === 2 ? _t('{0} en {1} zijn aan het typen…', names[0], names[1])
     : _t('Meerdere mensen zijn aan het typen…');
-  el.replaceChildren(h('span', { class: 'tdots' }, h('i'), h('i'), h('i')), h('span', { text }));
+  const eend = EAPP && lang() === 'eend' ? 'eend' + Math.min(3, names.length) : '', tk = el.querySelector('.ty-t');   // Eends: een eendje dat op een toetsenbord hamert (js/eendapp.js)
+  if (eend && el.dataset.eend === eend && tk) { if (tk.textContent !== text) tk.textContent = text; } else el.replaceChildren(eend ? EAPP.typEend(names.length) : h('span', { class: 'tdots' }, h('i'), h('i'), h('i')), h('span', { class: 'ty-t', text }));
+  el.dataset.eend = eend;
   c.typeT = setTimeout(renderTyping, next + 50);
 }
 
@@ -6560,6 +6562,11 @@ async function duckFound() {
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
+let EAPP = null;
+function duckApp() {   // de laad-eend en de typ-eend: horen bij het uiterlijk van Eends
+  const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
+  import('./eendapp.js?v=1.0.0').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+}
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
   import('./eend.js?v=1.0.9').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
@@ -6677,7 +6684,7 @@ function langRedraw() {
   once(() => ({ settings: renderSettings, friends: renderFriends, sparks: renderSparks, inbox: renderInbox, streakr: () => STK.render() })[S.tab]?.());
   once(renderPresence);
 }
-addEventListener('inf-lang', langRedraw); addEventListener('inf-lang', () => { duckSwim(); PRET?.taal(); });
+addEventListener('inf-lang', langRedraw); addEventListener('inf-lang', () => { duckApp(); duckSwim(); PRET?.taal(); }); duckApp();
 const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, storm: stormLang, wek, redraw: () => { if (S.tab === 'settings' && $('.pane.settings')) renderSettings(); }, duck: () => { if (LUI.known()) { if (duckSound()) kwak({ v: .35, p: 1.3 }); } else duckFound(); }, hunt: (j) => { pretJacht = j; }, pret: duckPret, vergeet: () => PRET?.vergeet(), plek: () => duckPlek('eend-set'), ready: () => { duckSwim(); duckPret(); if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
 LUI.authButton(); if (!$('#auth').hidden && !document.documentElement.classList.contains('booting')) LUI.ask();
 
