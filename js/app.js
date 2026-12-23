@@ -12,7 +12,7 @@ import {
 } from './db.js?v=1.0.19';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.2';
-import { createStreakr } from './streakr.js?v=2.3.4';
+import { createStreakr } from './streakr.js?v=2.3.5';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.14';
 import { createLastfm } from './lastfm.js?v=2.4.42';
 import { createMusicProfile } from './musicprofile.js?v=1.3.2';   // pb222
@@ -19871,6 +19871,7 @@ const STK = createStreakr({
   isMobile: IS_MOBILE, cloudOn: !!(CLOUDINARY_CLOUD && CLOUDINARY_PRESET),
   setTab: (t) => setTab(t), scheduleSidebar: () => scheduleSidebar(),
   sparksOn: () => sparksVisible() && spaPb(), goRestorerShop: () => goRestorerShop(),   // pb136: herstellers kopen met Sparks
+  downloadImage: (u) => downloadImage(u), forward: (m) => openForward(m),   // pb316: je eigen streakr opslaan of in een chat sturen
   adminUsers: () => SUBS.list,   // v0.1: Admin -> Streakr: mensen zoeken
   goDm: (id) => { S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
 });

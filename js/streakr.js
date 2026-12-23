@@ -52,6 +52,9 @@ const IC = {
   send: svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   undo: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/>'),
+  save: svg('<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>'),
+  bin: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),
   minus: svg('<path d="M6 12h12"/>'),
   plus: svg('<path d="M12 6v12M6 12h12"/>')
 };
@@ -148,9 +151,11 @@ export function createStreakr(X) {
     ST.late = hoursLeft() <= SAND_H;
     ST.tick = setInterval(() => { if (S.chat?.type === 'dm') decorateChat(); cleanup(); const late = hoursLeft() <= SAND_H; if (late !== ST.late) { ST.late = late; changed(); } }, 60000);   // 24 uur voorbij? dan verdwijnt het blokje
     ST.ready = true;
+    loadMine();
     loadTop().then(changed);
   }
   function stop() {
+    MY.list = []; MY.on = false; MY.all = false; MY.pics.clear(); MY.seq++; document.querySelector('.stk-my-view')?.__end?.();
     clearInterval(ST.tick);
     ST.unsub.forEach(u => { try { u(); } catch {} });
     Object.assign(ST, { streaks: {}, snapsIn: [], snapsOut: [], used: 0, bought: 0, ready: false, cfg: { storage: '' }, unsub: [], firstIn: true, top: { list: [], at: 0, busy: null } });
@@ -298,6 +303,109 @@ export function createStreakr(X) {
       h('p', { class: 'sub', text: `Je streak van ${st.lost} dagen met ${name} komt terug. Dit kost 1 hersteller; je hebt er nu ${restoresLeft()}` + (X.tierAtLeast('prime') ? ` (${freeLeft()} gratis, ${ST.bought} gekocht).` : '.') }),
       h('p', { class: 'hint', text: `Je kunt een afgelopen streak ${RESTORE_DAYS} dagen lang herstellen.` + (X.tierAtLeast('prime') ? ' Je gebruikt eerst een gratis hersteller. Je krijgt er een bij als je een streak van 100, 300, 500, 700… dagen haalt.' : '') }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: 'Annuleren' }), go));
+  }
+
+  /* ---------------- pb316: je eigen verstuurde streakrs terugkijken ----------------
+     De server bewaart bij het versturen een kopie voor jou (gratis 24 uur, Infinitum+ 2 dagen, Prime 1 week); alleen jij ziet die. */
+  const MY = { list: [], hours: 24, on: false, all: false, pics: new Map(), seq: 0 };
+  const mine = () => MY.list.filter(m => m.exp > Date.now());
+  const keepText = (hrs) => hrs >= 168 ? '1 week' : hrs > 24 ? Math.round(hrs / 24) + ' dagen' : '24 uur';
+  const timeFmt = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit' }), dateFmt = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long' });
+  function sentAt(t) {
+    const d = new Date(t).toDateString(), hm = timeFmt.format(t);
+    return d === new Date().toDateString() ? 'Vandaag ' + hm : d === new Date(Date.now() - 864e5).toDateString() ? 'Gisteren ' + hm : dateFmt.format(t) + ' ' + hm;
+  }
+  function leftText(exp) { const u = Math.ceil((exp - Date.now()) / 36e5); return u > 48 ? `nog ${Math.floor(u / 24)} dagen` : u > 1 ? `nog ${u} uur` : 'nog even'; }
+  function toText(m) { const n = m.to.map(x => x.n).filter(Boolean); return n.length > 2 ? `${n[0]}, ${n[1]} +${n.length - 2}` : n.join(' en ') || 'een vriend'; }
+  async function loadMine() {
+    if (BACKEND !== 'pocketbase' || !myUid()) return;
+    const seq = ++MY.seq;
+    try {
+      const j = await pbCall('/api/my-snaps', { action: 'list' }); if (seq !== MY.seq) return;
+      const skew = Date.now() - (+j.now || Date.now());   // klok van dit apparaat loopt misschien anders dan die van de server
+      MY.list = (Array.isArray(j.items) ? j.items : []).map(m => ({ id: String(m.id), src: m.src, img: String(m.img || ''), w: +m.w || 0, h: +m.h || 0, t: (+m.at || 0) + skew, exp: (+m.exp || 0) + skew, to: Array.isArray(m.to) ? m.to : [] }));
+      MY.hours = +j.hours || 24; MY.on = true;
+    } catch { if (seq !== MY.seq) return; }   // oude server of even geen verbinding: laat staan wat er was
+    fillMine(); if (S.chat?.type === 'dm') decorateChat();
+  }
+  // het adres van de foto: bij Cloudinary meteen (klein = voor in het raster), anders één keer ophalen
+  async function myPic(m, small) {
+    if (m.src !== 'data') { const u = X.safeMedia(m.img); return u && small && X.CLD_BASE && u.startsWith(X.CLD_BASE) ? X.CLD_BASE + 'c_fill,w_360,h_480,q_auto,f_auto/' + u.slice(X.CLD_BASE.length) : u ? imgSrc(m) : ''; }
+    if (!MY.pics.has(m.id)) { const p = pbCall('/api/my-snaps', { action: 'img', id: m.id }).then(j => IMG_RE.test(j.img || '') ? j.img : '').catch(() => ''); MY.pics.set(m.id, p); p.then(v => { if (!v) MY.pics.delete(m.id); }); }
+    return MY.pics.get(m.id);
+  }
+  function fillMine() {
+    const box = $('#stkMine'); if (!box) return;
+    box.hidden = !MY.on; if (!MY.on) { box.replaceChildren(); return; }
+    const list = mine(), cap = 6, shown = MY.all ? list : list.slice(0, cap);
+    const key = JSON.stringify([shown.map(m => [m.id, m.to.length, leftText(m.exp), sentAt(m.t)]), list.length, MY.all, MY.hours]);
+    if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
+    const tile = (m) => {
+      const img = h('img', { alt: '', draggable: 'false' });
+      const b = h('button', { class: 'stk-my', type: 'button', 'aria-label': `Streakr aan ${toText(m)}, ${sentAt(m.t)}. Terugkijken`, onclick: () => openMine(m.id) }, img,
+        h('span', { class: 'stk-my-left', text: leftText(m.exp) }), h('span', { class: 'stk-my-t' }, h('b', { text: toText(m) }), h('small', { text: sentAt(m.t) })));
+      const bad = () => { b.classList.add('bad'); img.remove(); };
+      img.onload = () => b.classList.add('ok'); img.onerror = bad;
+      myPic(m, true).then(u => { if (u) img.src = u; else bad(); });
+      return b;
+    };
+    const up = !X.tierAtLeast('prime') && h('button', { class: 'stk-my-up', type: 'button', text: X.tierAtLeast('plus') ? 'Met Prime 1 week' : 'Langer bewaren', onclick: () => X.askUpgrade(X.tierAtLeast('plus') ? 'prime' : 'plus', X.tierAtLeast('plus') ? 'Je eigen Streakrs 1 week terugkijken' : 'Je eigen Streakrs 2 dagen terugkijken (Prime: 1 week)') });
+    box.replaceChildren(
+      h('div', { class: 'stk-my-h' }, h('h3', { class: 'stk-h', text: 'Terugkijken' }), list.length > 3 ? h('button', { class: 'stk-my-all' + (list.length <= cap ? ' few' : ''), type: 'button', 'aria-expanded': String(MY.all), text: MY.all ? 'Minder tonen' : `Alles tonen (${list.length})`, onclick: () => { MY.all = !MY.all; fillMine(); } }) : null),
+      h('p', { class: 'stk-sub' }, `Streakrs die jij hebt verstuurd. Alleen jij ziet ze hier, ${keepText(MY.hours)} lang. `, up || null),
+      list.length ? h('div', { class: 'stk-my-grid' + (MY.all ? ' all' : '') }, shown.map(tile)) : h('p', { class: 'stk-empty', text: 'Nog niets om terug te kijken. Verstuur een Streakr en hij verschijnt hier.' }));
+  }
+  function openMine(id) {
+    if (document.querySelector('.stk-view') || document.querySelector('.stk-cam')) return;
+    let list = mine(), i = list.findIndex(m => m.id === id), busy = false; if (i < 0) { X.toast('Deze Streakr is niet meer te bekijken.'); return; }
+    const img = h('img', { class: 'stk-view-img', alt: 'Je eigen Streakr', draggable: 'false' }), who = h('b'), when = h('small');
+    const ib = (ic, label, fn, cls = '') => h('button', { class: 'stk-cbtn ' + cls, type: 'button', html: ic, title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); fn(); } });
+    const act = (ic, label, fn, cls = '') => h('button', { class: 'stk-my-act ' + cls, type: 'button', onclick: (e) => { e.stopPropagation(); fn(); } }, h('span', { html: ic, 'aria-hidden': 'true' }), label);
+    const prev = ib(IC.back, 'Vorige', () => go(-1), 'nav prev'), next = ib(IC.next, 'Volgende', () => go(1), 'nav next');
+    const miss = h('p', { class: 'stk-my-miss', text: 'Deze foto is niet meer beschikbaar.', hidden: true });
+    const save = act(IC.save, 'Opslaan', async () => { const u = await myPic(cur()); if (!u) return X.toast('Deze foto is niet meer beschikbaar.'); if (u.startsWith('data:')) { const a = h('a', { href: u, download: 'streakr.jpg' }); document.body.append(a); a.click(); a.remove(); } else X.downloadImage(X.safeMedia(cur().img)); });
+    const send = act(IC.send, 'Versturen', resend), del = act(IC.bin, 'Wissen', wipe, 'del');
+    const root = h('div', { class: 'stk-view stk-my-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Je eigen Streakr terugkijken', tabindex: '-1' }, img, miss,
+      h('div', { class: 'stk-view-top' }, h('div', { class: 'stk-view-who' }, h('span', { class: 'stk-my-who' }, who, when), ib(IC.x, 'Sluiten', () => end()))),
+      prev, next, h('div', { class: 'stk-my-acts' }, save, send, del));
+    const cur = () => list[i];
+    function show() {
+      const m = cur(); who.textContent = 'Aan ' + toText(m); when.textContent = `${sentAt(m.t)} · ${leftText(m.exp)} te zien`; who.title = m.to.map(x => x.n).join(', ');
+      prev.hidden = i <= 0; next.hidden = i >= list.length - 1; miss.hidden = true; img.style.visibility = 'hidden';
+      const bad = () => { if (cur() === m) miss.hidden = false; };
+      img.onload = () => { img.style.visibility = ''; }; img.onerror = bad;
+      myPic(m).then(u => { if (cur() !== m) return; if (u) img.src = u; else bad(); });
+    }
+    function go(d) { const n = i + d; if (n < 0 || n >= list.length) return; i = n; root.classList.remove('ask'); show(); }
+    // opnieuw versturen gaat als gewone foto in een chat, met de datum erbij; het telt dus niet voor je streak
+    async function resend() {
+      if (busy) return; busy = true; send.disabled = true; const m = cur();
+      try {
+        let url = X.safeMedia(m.img);
+        if (m.src === 'data') { const u = await myPic(m); if (!u) throw new Error('Deze foto is niet meer beschikbaar.'); if (!X.cloudOn) throw new Error('Foto’s in een chat versturen staat nu uit.'); const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); url = await X.uploadMedia(new Blob([a], { type: 'image/jpeg' }), 'image/jpeg'); }
+        if (!url) throw new Error('Deze foto is niet meer beschikbaar.');
+        end(); X.forward({ text: `Streakr van ${dateFmt.format(m.t)} ${timeFmt.format(m.t)}`, image: { url, w: m.w, h: m.h } });
+      } catch (e) { X.toast(e.message || X.fbErr(e)); } finally { busy = false; send.disabled = false; }
+    }
+    let askT = 0;
+    async function wipe() {
+      if (busy) return; const lab = del.lastChild;
+      if (!root.classList.contains('ask')) { root.classList.add('ask'); lab.textContent = 'Zeker weten?'; clearTimeout(askT); askT = setTimeout(() => { root.classList.remove('ask'); lab.textContent = 'Wissen'; }, 3500); return; }
+      clearTimeout(askT); root.classList.remove('ask'); lab.textContent = 'Wissen'; busy = true; const m = cur();
+      try {
+        await pbCall('/api/my-snaps', { action: 'delete', id: m.id }); MY.seq++; MY.list = MY.list.filter(x => x.id !== m.id); MY.pics.delete(m.id); X.toast('Je kopie is gewist.');
+        list = list.filter(x => x.id !== m.id); if (!list.length) end(); else { i = Math.min(i, list.length - 1); show(); } fillMine(); if (S.chat?.type === 'dm') decorateChat();
+      } catch (e) { X.toast(X.fbErr(e)); } finally { busy = false; }
+    }
+    const back = document.activeElement;
+    const end = () => { clearTimeout(askT); document.removeEventListener('keydown', onKey, true); root.remove(); if (back?.isConnected) back.focus?.({ preventScroll: true }); };
+    const onKey = (e) => { if (e.key === 'Escape') end(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); else return; e.preventDefault(); e.stopPropagation(); };
+    let sx = null, sy = 0, swiped = false;
+    root.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; swiped = false; });
+    root.addEventListener('pointerup', (e) => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = true; go(dx < 0 ? 1 : -1); } });
+    root.addEventListener('click', () => { if (!swiped) end(); });
+    root.__end = end; document.addEventListener('keydown', onKey, true);
+    document.body.append(root); root.focus({ preventScroll: true }); show();
   }
 
   /* ---------------- streakr bekijken ---------------- */
@@ -614,7 +722,7 @@ export function createStreakr(X) {
       root.replaceChildren(topBar('Versturen naar', stepEdit),
         h('div', { class: 'stk-send' }, list),
         h('div', { class: 'stk-cam-foot' }, err,
-          h('p', { class: 'hint', text: (storageMode() === 'cloudinary' ? 'Je vrienden zien de foto in goede kwaliteit' : 'Je vrienden zien de foto in lagere kwaliteit') + ' en kunnen hem 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.' }), btn));
+          h('p', { class: 'hint', text: (storageMode() === 'cloudinary' ? 'Je vrienden zien de foto in goede kwaliteit' : 'Je vrienden zien de foto in lagere kwaliteit') + ' en kunnen hem 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.' + (MY.on ? ` Zelf kun je hem ${keepText(MY.hours)} terugkijken.` : '') }), btn));
     }
 
     async function sendSnaps(targets) {
@@ -632,6 +740,7 @@ export function createStreakr(X) {
         registerSend(f).catch(e => console.warn('Streak bijwerken mislukt:', e));
         X.pushPing({ type: 'streakr', sid: ref.id });
       }
+      loadMine();
       return ok;
     }
 
@@ -706,6 +815,7 @@ export function createStreakr(X) {
       tools.replaceChildren(h('button', { class: 'glow sm', type: 'button', onclick: () => openCamera(), html: IC.cam + 'Nieuwe streakr' }));
     }
     fillStats(friends);
+    fillMine();
     fillTop();
   }
 
@@ -752,8 +862,8 @@ export function createStreakr(X) {
         h('div', { id: 'stkStats', class: 'stk-stats' }),
         // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); smal blijft alles onder elkaar
         h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: 'Top 10' }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
-        h('section', { class: 'stk-main' }, h('h3', { class: 'stk-h', text: 'Jouw streaks' }), h('div', { id: 'stkList', class: 'stk-list' }))))));
-    fill();
+        h('section', { class: 'stk-main' }, h('div', { id: 'stkMine', class: 'stk-mine', hidden: true }), h('h3', { class: 'stk-h', text: 'Jouw streaks' }), h('div', { id: 'stkList', class: 'stk-list' }))))));
+    fill(); loadMine();
     loadTop().then(() => { if (S.tab === 'streakr') fillTop(); });
   }
 
@@ -787,9 +897,12 @@ export function createStreakr(X) {
         else if (it.again) { label = 'Streakr geopend'; sub = `Opnieuw kijken (${maxViews() - s.views}x)`; cls += ' again'; }
         else { label = 'Streakr geopend'; sub = ago(s.o); cls += ' done'; }
       } else { label = it.opened ? 'Streakr geopend' : 'Streakr verzonden'; sub = ago(it.opened && s.o ? s.o : s.t); cls += it.opened ? ' done' : ' sent'; }
-      const btn = h('button', { class: cls, type: 'button', disabled: it.mine || !(it.fresh || it.again) },
+      const own = it.mine ? mine().find(m => m.to.some(x => x.s === s.id)) : null;   // pb316: je eigen streakr terugkijken
+      if (own) { sub += ' · Terugkijken'; cls += ' look'; }
+      const btn = h('button', { class: cls, type: 'button', disabled: it.mine ? !own : !(it.fresh || it.again) },
         h('img', { src: FLAME, alt: '' }), h('span', { class: 'stk-chat-t' }, h('b', { text: label }), h('small', { text: sub })));
       if (!it.mine && (it.fresh || it.again)) btn.onclick = () => openSnap(s);
+      if (own) btn.onclick = () => openMine(own.id);
       const el = h('div', { class: 'msg stk-msg ' + (it.mine ? 'mine' : 'theirs'), 'data-ts': s.t, 'data-sid': s.id }, h('div', { class: 'msg-body' }, h('div', { class: 'bwrap' }, btn)));
       const next = msgs.find(m => +m.dataset.ts > s.t);
       next ? list.insertBefore(el, next) : list.append(el);
