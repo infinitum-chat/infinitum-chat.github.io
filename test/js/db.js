@@ -1,3 +1,4 @@
+import { _t, _x } from './i18n.js?v=1.0.0';
 /* De database-laag van Infinitum (stap 9): één plek die kiest of de app met Firestore of met PocketBase praat.
    Alle bestanden importeren de Firestore-functies (collection, doc, getDoc, onSnapshot, writeBatch, ...) vanaf hier in plaats van van Google.
    - Standaard (v1.0): PocketBase. Alleen ?backend=firestore in de adresbalk geeft die ene pagina Firestore (niet onthouden).
@@ -5,7 +6,7 @@
    De vertaling naar PocketBase staat in js/pb.js. Inloggen blijft Firebase Auth; pbLogin() wisselt het Firebase-token om voor een PocketBase-sessie. */
 
 import * as FS from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { createPB } from './pb.js?v=2.2.2a';
+import { createPB } from './pb.js?v=2.2.3';
 
 // het adres van je PocketBase (via Tailscale Funnel)
 const PB_URL = 'https://infinitum-db.tail15ab2e.ts.net';
@@ -36,14 +37,14 @@ export function pbLogout() { if (pb) pb.logout(); }
 // je eigen account en alles wat erbij hoort op de server verwijderen (PocketBase-modus; in Firestore doet een Cloud Function dat na het verwijderen van het inlogaccount)
 export async function pbDeleteAccount() { if (!pb) return null; return pb.api('POST', '/api/delete-account', { confirm: 'delete' }); }
 // v0.1: een route op de PocketBase-server aanroepen (alleen in PocketBase-modus; bijv. /api/admin-streak voor moderators)
-export async function pbCall(path, body) { if (!pb) throw new Error('Geen PocketBase.'); return pb.api('POST', path, body); }
+export async function pbCall(path, body) { if (!pb) throw new Error(_t('Geen PocketBase.')); return pb.api('POST', path, body); }
 // pb149: zelfde, maar ook bij het sluiten van de pagina (keepalive, zonder antwoord). Geeft false als het niet kon.
 /* v2.1.0 pb170: een bestand naar een PocketBase-route sturen (multipart), met voortgang. Geeft { promise, abort }.
    onProgress(0..1). Een fout van de server komt terug als Error met zijn melding. */
 export function pbUpload(path, form, onProgress) {
   const xhr = new XMLHttpRequest();
   const promise = new Promise((resolve, reject) => {
-    if (!pb) { reject(new Error('Geen PocketBase.')); return; }
+    if (!pb) { reject(new Error(_t('Geen PocketBase.'))); return; }
     xhr.open('POST', PB_URL.replace(/\/$/, '') + path);
     const t = pb.getToken(); if (t) xhr.setRequestHeader('Authorization', t);
     xhr.responseType = 'json';
@@ -51,10 +52,10 @@ export function pbUpload(path, form, onProgress) {
     xhr.onload = () => {
       const j = xhr.response && typeof xhr.response === 'object' ? xhr.response : null;
       if (xhr.status >= 200 && xhr.status < 300 && j) resolve(j);
-      else reject(new Error((j && j.message) || (xhr.status === 413 ? 'Dit bestand is te groot.' : 'Uploaden mislukt (' + (xhr.status || 'geen verbinding') + ').')));
+      else reject(new Error((j && _x(j.message)) || (xhr.status === 413 ? _t('Dit bestand is te groot.') : _t('Uploaden mislukt ({0}).', (xhr.status || 'geen verbinding')))));
     };
-    xhr.onerror = () => reject(new Error('Geen verbinding met de server.'));
-    xhr.onabort = () => reject(Object.assign(new Error('Geannuleerd.'), { aborted: true }));
+    xhr.onerror = () => reject(new Error(_t('Geen verbinding met de server.')));
+    xhr.onabort = () => reject(Object.assign(new Error(_t('Geannuleerd.')), { aborted: true }));
     xhr.send(form);
   });
   return { promise, abort: () => xhr.abort() };

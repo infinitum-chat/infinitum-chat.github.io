@@ -1,3 +1,4 @@
+import { _t, _ta } from './i18n.js?v=1.0.0';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 
@@ -35,7 +36,7 @@ export function createStudio(D) {
     pick: ic('<path d="M19 5a2.1 2.1 0 0 0-3-3l-3 3-1-1-2 2 1 1-7 7v4h4l7-7 1 1 2-2-1-1z"/>'),
     line: ic('<path d="M5 19L19 5"/>'),
     rect: ic('<rect x="4" y="5" width="16" height="14" rx="1"/>'),
-    oval: ic('<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>'),
+    oval: ic(_t('<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>')),
     grad: ic('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M11 4v16" opacity=".6"/><path d="M15 4v16" opacity=".3"/>'),
     text: ic('<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>'),
     stamp: ic('<path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/>'),
@@ -81,48 +82,48 @@ export function createStudio(D) {
     brush: ic('<path d="M9.5 14.5L19 5a2.1 2.1 0 0 1 3 3l-9.5 9.5"/><path d="M7 15c-2 0-3 1.5-3 3.5 0 .8-.5 1.5-1 2 3 0 7-1 7-4.5a2 2 0 0 0-3-1z"/>')
   };
   const TOOLS = [
-    ['obj', 'Onderdelen kiezen, verslepen, groter maken en draaien', 'A'], ['pen', 'Penseel', 'B'], ['eraser', 'Gum', 'E'], ['spray', 'Spuitbus', 'S'], ['fill', 'Emmer (vullen)', 'G'], ['pick', 'Pipet (kleur pakken)', 'I'],
-    ['line', 'Lijn', 'L'], ['rect', 'Rechthoek', 'R'], ['oval', 'Ovaal', 'O'], ['grad', 'Verloop', 'U'], ['text', 'Tekst', 'T'], ['stamp', 'Vormen en stickers', 'K'],
-    ['sel', 'Selecteren', 'M'], ['move', 'Verplaatsen', 'V']
+    _ta(['obj', 'Onderdelen kiezen, verslepen, groter maken en draaien', 'A'], 1), _ta(['pen', 'Penseel', 'B'], 1), _ta(['eraser', 'Gum', 'E'], 1), _ta(['spray', 'Spuitbus', 'S'], 1), _ta(['fill', 'Emmer (vullen)', 'G'], 1), _ta(['pick', 'Pipet (kleur pakken)', 'I'], 1),
+    _ta(['line', 'Lijn', 'L'], 1), _ta(['rect', 'Rechthoek', 'R'], 1), _ta(['oval', 'Ovaal', 'O'], 1), _ta(['grad', 'Verloop', 'U'], 1), _ta(['text', 'Tekst', 'T'], 1), _ta(['stamp', 'Vormen en stickers', 'K'], 1),
+    _ta(['sel', 'Selecteren', 'M'], 1), _ta(['move', 'Verplaatsen', 'V'], 1)
   ];
   const PALETTE = ['#000000', '#ffffff', '#7f7f7f', '#c3c3c3', '#ff004d', '#ff7a00', '#ffd400', '#3ee06b', '#00b3a4', '#29adff', '#2f5bff', '#7c5cff',
     '#c04cff', '#ff6ad5', '#8b4513', '#ffccaa', '#1d2b53', '#0b0f2a', '#83769c', '#ffe9b0'];
-  const FONTS = [['Sans', 'system-ui, -apple-system, "Segoe UI", sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Mono', 'ui-monospace, Menlo, Consolas, monospace'],
-    ['Rond', '"Arial Rounded MT Bold", "Nunito", system-ui, sans-serif'], ['Handschrift', '"Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive'], ['Dik', 'Impact, "Arial Black", sans-serif'],
+  const FONTS = [_ta(['Sans', 'system-ui, -apple-system, "Segoe UI", sans-serif'], 0, 1), _ta(['Serif', 'Georgia, "Times New Roman", serif'], 0, 1), _ta(['Mono', 'ui-monospace, Menlo, Consolas, monospace'], 0, 1),
+    _ta(['Rond', '"Arial Rounded MT Bold", "Nunito", system-ui, sans-serif'], 0, 1), _ta(['Handschrift', '"Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive'], 0, 1), _ta(['Dik', 'Impact, "Arial Black", sans-serif'], 0, 1),
     // pb279: de lettertypen die met de app meekomen (assets/fonts)
-    ['Pixel', '"Press Start 2P", monospace'], ['Retro', '"Silkscreen", monospace'], ['Terminal', '"VT323", monospace'], ['Graffiti', '"Permanent Marker", cursive'], ['Sierlijk', '"Great Vibes", cursive'],
-    ['Gotisch', '"UnifrakturMaguntia", serif'], ['Strip', '"Bangers", cursive'], ['Surf', '"Pacifico", cursive'], ['Lobster', '"Lobster", cursive'], ['Sci-fi', '"Orbitron", sans-serif'],
-    ['Poster', '"Bebas Neue", sans-serif'], ['Krijt', '"Caveat", cursive'], ['Zacht', '"Comfortaa", sans-serif'], ['Arcade', '"Audiowide", sans-serif'], ['Funky', '"Righteous", sans-serif'],
-    ['Horror', '"Creepster", cursive'], ['Bubbel', '"Fredoka", sans-serif'], ['Chic', '"Playfair Display", serif'], ['Sport', '"Russo One", sans-serif'], ['Neonbuis', '"Monoton", cursive']];
+    _ta(['Pixel', '"Press Start 2P", monospace'], 0, 1), _ta(['Retro', '"Silkscreen", monospace'], 0, 1), _ta(['Terminal', '"VT323", monospace'], 0, 1), _ta(['Graffiti', '"Permanent Marker", cursive'], 0, 1), _ta(['Sierlijk', '"Great Vibes", cursive'], 0, 1),
+    _ta(['Gotisch', '"UnifrakturMaguntia", serif'], 0, 1), _ta(['Strip', '"Bangers", cursive'], 0, 1), _ta(['Surf', '"Pacifico", cursive'], 0, 1), _ta(['Lobster', '"Lobster", cursive'], 0, 1), _ta(['Sci-fi', '"Orbitron", sans-serif'], 0, 1),
+    _ta(['Poster', '"Bebas Neue", sans-serif'], 0, 1), _ta(['Krijt', '"Caveat", cursive'], 0, 1), _ta(['Zacht', '"Comfortaa", sans-serif'], 0, 1), _ta(['Arcade', '"Audiowide", sans-serif'], 0, 1), _ta(['Funky', '"Righteous", sans-serif'], 0, 1),
+    _ta(['Horror', '"Creepster", cursive'], 0, 1), _ta(['Bubbel', '"Fredoka", sans-serif'], 0, 1), _ta(['Chic', '"Playfair Display", serif'], 0, 1), _ta(['Sport', '"Russo One", sans-serif'], 0, 1), _ta(['Neonbuis', '"Monoton", cursive'], 0, 1)];
   // een lettertype eerst laden (anders tekent het canvas met een ander lettertype), dan fn()
   const withFont = (f, fn) => { fn(); try { document.fonts.load('700 40px ' + f).then(() => fn(), () => {}); } catch {} };
-  const GENS = [['draaien', 'Draaien'], ['pulseren', 'Pulseren'], ['schuiven', 'Schuiven'], ['vervagen', 'In- en uitfaden'], ['kleuren', 'Kleuren wisselen'], ['stuiteren', 'Stuiteren'], ['wiebelen', 'Wiebelen']];
+  const GENS = [_ta(['draaien', 'Draaien'], 1), _ta(['pulseren', 'Pulseren'], 1), _ta(['schuiven', 'Schuiven'], 1), _ta(['vervagen', 'In- en uitfaden'], 1), _ta(['kleuren', 'Kleuren wisselen'], 1), _ta(['stuiteren', 'Stuiteren'], 1), _ta(['wiebelen', 'Wiebelen'], 1)];
   // vormen (in een vlak van 24 x 24, net als de iconen)
   const SHAPES = [
-    ['ster', 'Ster', 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z'],
-    ['hart', 'Hart', 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z'],
-    ['bliksem', 'Bliksem', 'M13 2L4 14h7l-1 8 9-12h-7z'],
-    ['vlam', 'Vlam', 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z'],
-    ['wolk', 'Wolkje', 'M7 18a5 5 0 0 1-.9-9.9A6 6 0 0 1 17.6 7 4.5 4.5 0 0 1 18 18z'],
-    ['maan', 'Maan', 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'],
-    ['druppel', 'Druppel', 'M12 2s7 7.5 7 12.5a7 7 0 0 1-14 0C5 9.5 12 2 12 2z'],
-    ['diamant', 'Diamant', 'M6 3h12l4 6-10 12L2 9z'],
-    ['kroon', 'Kroon', 'M3 19L2 6l5 5 5-7 5 7 5-5-1 13z'],
-    ['pijl', 'Pijl', 'M3 9h11V4l8 8-8 8v-5H3z'],
-    ['driehoek', 'Driehoek', 'M12 3l10 18H2z'],
-    ['cirkel', 'Cirkel', 'M12 2a10 10 0 1 0 .01 0z'],
-    ['vonk', 'Vonk', 'M12 2c.8 5.5 4.5 9.2 10 10-5.5.8-9.2 4.5-10 10-.8-5.5-4.5-9.2-10-10 5.5-.8 9.2-4.5 10-10z'],
-    ['zeshoek', 'Zeshoek', 'M7 3h10l5 9-5 9H7l-5-9z'],   // pb279: meer vormen
-    ['vierster', 'Vierpuntster', 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'],
-    ['bloem', 'Bloem', 'M12 8a3.2 3.2 0 1 1 0-.01M12 2a3 3 0 0 1 3 4.2 3 3 0 1 1 1.8 5.6 3 3 0 1 1-2 5.6A3 3 0 0 1 12 22a3 3 0 0 1-2.8-4.6 3 3 0 1 1-2-5.6 3 3 0 1 1 1.8-5.6A3 3 0 0 1 12 2z'],
-    ['ballon', 'Tekstballon', 'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
-    ['schild', 'Schild', 'M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z'],
-    ['zon', 'Zon', 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 0h2v5h-2zM11 19h2v5h-2zM0 11h5v2H0zM19 11h5v2h-5zM3.5 5l1.4-1.4 3.5 3.5L7 8.5zM15.6 16.9l1.4-1.4 3.5 3.5-1.4 1.4zM3.5 19l3.5-3.5 1.4 1.4L4.9 20.4zM15.6 7.1L19 3.6l1.4 1.4-3.5 3.5z'],
-    ['muzieknoot', 'Muzieknoot', 'M9 17.5a3.5 3.5 0 1 1-2-3.2V3l12-2v13.5a3.5 3.5 0 1 1-2-3.2V5.4L9 6.8z'],
-    ['ruit', 'Ruit', 'M12 1l10 11-10 11L2 12z'],
-    ['halvemaan', 'Sikkel', 'M15 2a10 10 0 1 0 7 17A8 8 0 0 1 15 2z'],
-    ['pootje', 'Pootje', 'M12 12c3 0 6 3.5 6 6.5S15 22 12 20.5 6 21.5 6 18.5 9 12 12 12zM5 7.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM19 7.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM9 2.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM15 2.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5z'],
-    ['emoji', 'Emoji', '']
+    _ta(['ster', 'Ster', 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z'], 1),
+    _ta(['hart', 'Hart', 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z'], 1),
+    _ta(['bliksem', 'Bliksem', 'M13 2L4 14h7l-1 8 9-12h-7z'], 1),
+    _ta(['vlam', 'Vlam', 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z'], 1),
+    _ta(['wolk', 'Wolkje', 'M7 18a5 5 0 0 1-.9-9.9A6 6 0 0 1 17.6 7 4.5 4.5 0 0 1 18 18z'], 1),
+    _ta(['maan', 'Maan', 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'], 1),
+    _ta(['druppel', 'Druppel', 'M12 2s7 7.5 7 12.5a7 7 0 0 1-14 0C5 9.5 12 2 12 2z'], 1),
+    _ta(['diamant', 'Diamant', 'M6 3h12l4 6-10 12L2 9z'], 1),
+    _ta(['kroon', 'Kroon', 'M3 19L2 6l5 5 5-7 5 7 5-5-1 13z'], 1),
+    _ta(['pijl', 'Pijl', 'M3 9h11V4l8 8-8 8v-5H3z'], 1),
+    _ta(['driehoek', 'Driehoek', 'M12 3l10 18H2z'], 1),
+    _ta(['cirkel', 'Cirkel', 'M12 2a10 10 0 1 0 .01 0z'], 1),
+    _ta(['vonk', 'Vonk', 'M12 2c.8 5.5 4.5 9.2 10 10-5.5.8-9.2 4.5-10 10-.8-5.5-4.5-9.2-10-10 5.5-.8 9.2-4.5 10-10z'], 1),
+    _ta(['zeshoek', 'Zeshoek', 'M7 3h10l5 9-5 9H7l-5-9z'], 1),   // pb279: meer vormen
+    _ta(['vierster', 'Vierpuntster', 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'], 1),
+    _ta(['bloem', 'Bloem', 'M12 8a3.2 3.2 0 1 1 0-.01M12 2a3 3 0 0 1 3 4.2 3 3 0 1 1 1.8 5.6 3 3 0 1 1-2 5.6A3 3 0 0 1 12 22a3 3 0 0 1-2.8-4.6 3 3 0 1 1-2-5.6 3 3 0 1 1 1.8-5.6A3 3 0 0 1 12 2z'], 1),
+    _ta(['ballon', 'Tekstballon', 'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'], 1),
+    _ta(['schild', 'Schild', 'M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z'], 1),
+    _ta(['zon', 'Zon', 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 0h2v5h-2zM11 19h2v5h-2zM0 11h5v2H0zM19 11h5v2h-5zM3.5 5l1.4-1.4 3.5 3.5L7 8.5zM15.6 16.9l1.4-1.4 3.5 3.5-1.4 1.4zM3.5 19l3.5-3.5 1.4 1.4L4.9 20.4zM15.6 7.1L19 3.6l1.4 1.4-3.5 3.5z'], 1),
+    _ta(['muzieknoot', 'Muzieknoot', 'M9 17.5a3.5 3.5 0 1 1-2-3.2V3l12-2v13.5a3.5 3.5 0 1 1-2-3.2V5.4L9 6.8z'], 1),
+    _ta(['ruit', 'Ruit', 'M12 1l10 11-10 11L2 12z'], 1),
+    _ta(['halvemaan', 'Sikkel', 'M15 2a10 10 0 1 0 7 17A8 8 0 0 1 15 2z'], 1),
+    _ta(['pootje', 'Pootje', 'M12 12c3 0 6 3.5 6 6.5S15 22 12 20.5 6 21.5 6 18.5 9 12 12 12zM5 7.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM19 7.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM9 2.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5zM15 2.5a2 2.5 0 1 1 0 5 2 2.5 0 0 1 0-5z'], 1),
+    _ta(['emoji', 'Emoji', ''], 1)
   ];
   const PATHS = {};
   const shapePath = (id) => PATHS[id] || (PATHS[id] = new Path2D((SHAPES.find(s => s[0] === id) || SHAPES[0])[2]));
@@ -143,7 +144,7 @@ export function createStudio(D) {
   const newLayer = (name) => ({ id: uid(), name, visible: true, opacity: 1, anim: 'geen', as: 3 });
   const FIT = ['rek', 'gat', 'rand'];   // pb285: hoe stroken van een meeschuivende profielachtergrond zich aanpassen
   function newProject(w, hh, px) {
-    return { w, h: hh, px: !!px, grid: 0, layers: [newLayer('Laag 1')], frames: [{ cells: new Map() }], fps: 8, a: 'geen', s: 4 };
+    return { w, h: hh, px: !!px, grid: 0, layers: [newLayer(_t('Laag 1'))], frames: [{ cells: new Map() }], fps: 8, a: 'geen', s: 4 };
   }
   function copyProject(P) {
     const Q = { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, m: P.m, r: P.r, layers: P.layers.map(l => ({ anim: 'geen', as: 3, ...l, obj: l.obj ? { ...l.obj } : undefined, _c: undefined })),
@@ -167,10 +168,10 @@ export function createStudio(D) {
     return P;
   }
   function loadImg(src) {
-    return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error('Dit plaatje kon ik niet laden.')); i.src = src; });
+    return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error(_t('Dit plaatje kon ik niet laden.'))); i.src = src; });
   }
   const blank = (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return false; return true; };
-  const toBlob = (c) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Het plaatje maken lukte niet.')), 'image/png'));
+  const toBlob = (c) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error(_t('Het plaatje maken lukte niet.'))), 'image/png'));
   // pb126: een project bewaren (concepten, IndexedDB) en terugzetten; lege vlakken worden niet bewaard
   async function serialize(P) {
     const frames = [], objs = new Set(P.layers.filter(l => l.obj).map(l => l.id)), imgs = {};
@@ -180,7 +181,7 @@ export function createStudio(D) {
   }
   async function deserialize(o) {
     const P = { w: o.w, h: o.h, px: !!o.px, grid: o.grid || 0, fps: o.fps || 8, a: o.a || 'geen', s: o.s || 4, m: o.m === 'mee' ? 'mee' : undefined, r: FIT.includes(o.r) ? o.r : undefined, layers: (o.layers || []).map(l => ({ anim: 'geen', as: 3, ...l })), frames: [] };
-    if (!P.layers.length) P.layers = [newLayer('Laag 1')];
+    if (!P.layers.length) P.layers = [newLayer(_t('Laag 1'))];
     for (const cells of o.frames || [{}]) {
       const m = new Map();
       for (const [k, b] of Object.entries(cells || {})) {
@@ -234,7 +235,7 @@ export function createStudio(D) {
     else if (kind === 'schudden') rot = Math.sin(t * TAU * 2) * .14;
     else if (kind === 'stuiteren') ty = -Math.abs(Math.sin(t * Math.PI)) * Math.max(3, b.h * .3);
     else if (kind === 'knipperen') x.globalAlpha = alpha * (.2 + .8 * (.5 + .5 * Math.cos(t * TAU)));
-    else if (kind === 'regenboog' && hasFilter) x.filter = `hue-rotate(${Math.round(t * 360)}deg)`;
+    else if (kind === 'regenboog' && hasFilter) x.filter = _t('hue-rotate({0}deg)', Math.round(t * 360));
     if (pixel) { tx = Math.round(tx); ty = Math.round(ty); }
     x.translate(cx + tx, cy + ty); if (rot) x.rotate(rot); if (sc !== 1) x.scale(sc, sc); x.translate(-cx, -cy);
     if (kind === 'glans') {   // een lichtstreep die over de laag schuift (alleen over wat getekend is)
@@ -295,23 +296,23 @@ export function createStudio(D) {
   const mixHex = (a, b, t) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16); const ch = (n, s) => (n >> s) & 255; return '#' + [16, 8, 0].map(s => Math.round(ch(p, s) + (ch(q, s) - ch(p, s)) * t).toString(16).padStart(2, '0')).join(''); };
   const roundRect = (x, a, b, w, hh, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + hh, r); x.arcTo(a + w, b + hh, a, b + hh, r); x.arcTo(a, b + hh, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
   const TPL_BG = [
-    ['sterren', 'Sterrenhemel', (x, W, H, c1, c2) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mixHex(c2, '#000000', .8)); g.addColorStop(1, mixHex(c2, '#000000', .35)); x.fillStyle = g; x.fillRect(0, 0, W, H); },
-      'knipperen', (x, W, H, c1) => { const r = rnd(7); for (let i = 0; i < W * H / 900; i++) { x.globalAlpha = .4 + r() * .6; x.fillStyle = r() < .2 ? c1 : '#ffffff'; const s = r() < .1 ? 2.2 : 1.1; x.beginPath(); x.arc(r() * W, r() * H, s * Math.max(1, W / 400), 0, 7); x.fill(); } x.globalAlpha = 1; }],
-    ['zonsondergang', 'Zonsondergang', (x, W, H, c1, c2) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b1055'); g.addColorStop(.55, c2); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(255,240,200,.85)'; x.beginPath(); x.arc(W / 2, H * .78, Math.min(W, H) * .22, 0, 7); x.fill(); }],
-    ['golven', 'Golven', (x, W, H, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, W, H); for (let k = 0; k < 4; k++) { x.fillStyle = mixHex(c2, c1, k * .2); x.globalAlpha = .55; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 4) x.lineTo(i, H * (.35 + k * .16) + Math.sin(i / W * Math.PI * 4 + k) * H * .06); x.lineTo(W, H); x.fill(); } x.globalAlpha = 1; }],
-    ['bubbels', 'Bubbels', (x, W, H, c1, c2) => { x.fillStyle = mixHex(c2, '#000000', .55); x.fillRect(0, 0, W, H); },
-      'zweven', (x, W, H, c1, c2) => { const r = rnd(11); for (let i = 0; i < 26; i++) { x.globalAlpha = .2 + r() * .4; x.fillStyle = i % 3 ? c2 : c1; x.beginPath(); x.arc(W * .08 + r() * W * .84, H * .1 + r() * H * .8, (4 + r() * 26) * Math.max(1, W / 360), 0, 7); x.fill(); } x.globalAlpha = 1; }],
-    ['confetti', 'Confetti', (x, W, H, c1, c2) => { const r = rnd(5), cols = [c1, c2, '#ffd400', '#ff6ad5', '#29adff', '#3ee06b']; for (let i = 0; i < W * H / 500; i++) { x.save(); x.translate(r() * W, r() * H); x.rotate(r() * 7); x.fillStyle = cols[i % cols.length]; const s = Math.max(2, W / 120); x.fillRect(-s, -s / 2, s * 2, s); x.restore(); } }],
-    ['ruit', 'Ruitjes', (x, W, H, c1, c2) => { const s = Math.max(4, Math.round(Math.min(W, H) / 8)); for (let a = 0; a < W; a += s) for (let b = 0; b < H; b += s) { x.fillStyle = ((a + b) / s) % 2 ? c1 : c2; x.fillRect(a, b, s, s); } }],
-    ['streep', 'Strepen', (x, W, H, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, W, H); x.fillStyle = c2; const s = Math.max(6, Math.round(Math.min(W, H) / 10)); x.save(); x.rotate(-Math.PI / 4); for (let i = -H * 2; i < W * 2; i += s * 2) x.fillRect(i, -W * 2, s, W * 4 + H * 4); x.restore(); }]
+    _ta(['sterren', 'Sterrenhemel', (x, W, H, c1, c2) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mixHex(c2, '#000000', .8)); g.addColorStop(1, mixHex(c2, '#000000', .35)); x.fillStyle = g; x.fillRect(0, 0, W, H); },
+      'knipperen', (x, W, H, c1) => { const r = rnd(7); for (let i = 0; i < W * H / 900; i++) { x.globalAlpha = .4 + r() * .6; x.fillStyle = r() < .2 ? c1 : '#ffffff'; const s = r() < .1 ? 2.2 : 1.1; x.beginPath(); x.arc(r() * W, r() * H, s * Math.max(1, W / 400), 0, 7); x.fill(); } x.globalAlpha = 1; }], 1),
+    _ta(['zonsondergang', 'Zonsondergang', (x, W, H, c1, c2) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b1055'); g.addColorStop(.55, c2); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(255,240,200,.85)'; x.beginPath(); x.arc(W / 2, H * .78, Math.min(W, H) * .22, 0, 7); x.fill(); }], 1),
+    _ta(['golven', 'Golven', (x, W, H, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, W, H); for (let k = 0; k < 4; k++) { x.fillStyle = mixHex(c2, c1, k * .2); x.globalAlpha = .55; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 4) x.lineTo(i, H * (.35 + k * .16) + Math.sin(i / W * Math.PI * 4 + k) * H * .06); x.lineTo(W, H); x.fill(); } x.globalAlpha = 1; }], 1),
+    _ta(['bubbels', 'Bubbels', (x, W, H, c1, c2) => { x.fillStyle = mixHex(c2, '#000000', .55); x.fillRect(0, 0, W, H); },
+      'zweven', (x, W, H, c1, c2) => { const r = rnd(11); for (let i = 0; i < 26; i++) { x.globalAlpha = .2 + r() * .4; x.fillStyle = i % 3 ? c2 : c1; x.beginPath(); x.arc(W * .08 + r() * W * .84, H * .1 + r() * H * .8, (4 + r() * 26) * Math.max(1, W / 360), 0, 7); x.fill(); } x.globalAlpha = 1; }], 1),
+    _ta(['confetti', 'Confetti', (x, W, H, c1, c2) => { const r = rnd(5), cols = [c1, c2, '#ffd400', '#ff6ad5', '#29adff', '#3ee06b']; for (let i = 0; i < W * H / 500; i++) { x.save(); x.translate(r() * W, r() * H); x.rotate(r() * 7); x.fillStyle = cols[i % cols.length]; const s = Math.max(2, W / 120); x.fillRect(-s, -s / 2, s * 2, s); x.restore(); } }], 1),
+    _ta(['ruit', 'Ruitjes', (x, W, H, c1, c2) => { const s = Math.max(4, Math.round(Math.min(W, H) / 8)); for (let a = 0; a < W; a += s) for (let b = 0; b < H; b += s) { x.fillStyle = ((a + b) / s) % 2 ? c1 : c2; x.fillRect(a, b, s, s); } }], 1),
+    _ta(['streep', 'Strepen', (x, W, H, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, W, H); x.fillStyle = c2; const s = Math.max(6, Math.round(Math.min(W, H) / 10)); x.save(); x.rotate(-Math.PI / 4); for (let i = -H * 2; i < W * 2; i += s * 2) x.fillRect(i, -W * 2, s, W * 4 + H * 4); x.restore(); }], 1)
   ];
   const TPL_BD = [
-    ['neon', 'Neonrand', (x, W, H, c1, c2) => { const w = W * .07; x.shadowColor = c1; x.shadowBlur = W * .06; x.lineWidth = w; const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, c1); g.addColorStop(1, c2); x.strokeStyle = g; roundRect(x, w / 2 + 2, w / 2 + 2, W - w - 4, H - w - 4, W * .28); x.stroke(); x.shadowBlur = 0; }, 'puls'],
-    ['dubbel', 'Dubbele rand', (x, W, H, c1, c2) => { x.lineWidth = W * .045; x.strokeStyle = c1; roundRect(x, W * .03, W * .03, W * .94, H * .94, W * .28); x.stroke(); x.strokeStyle = c2; roundRect(x, W * .1, W * .1, W * .8, H * .8, W * .22); x.stroke(); }],
-    ['sterkrans', 'Sterrenkrans', (x, W, H, c1, c2) => { const n = 12, R = W * .44; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.save(); x.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); x.rotate(a); const s = W * .055; x.scale(s / 12, s / 12); x.translate(-12, -12); x.fillStyle = i % 2 ? c2 : c1; x.fill(shapePath('ster')); x.restore(); } }, 'draaien'],
-    ['stippel', 'Stippelrand', (x, W, H, c1, c2) => { const n = 28, R = W * .45; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.fillStyle = i % 2 ? c2 : c1; x.beginPath(); x.arc(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R, W * .028, 0, 7); x.fill(); } }],
-    ['hoeken', 'Hoekjes', (x, W, H, c1, c2) => { x.lineWidth = W * .06; x.lineCap = 'round'; x.strokeStyle = c1; const a = W * .06, L = W * .28; for (const [px, py, dx, dy] of [[a, a, 1, 1], [W - a, a, -1, 1], [a, H - a, 1, -1], [W - a, H - a, -1, -1]]) { x.beginPath(); x.moveTo(px, py + dy * L); x.lineTo(px, py); x.lineTo(px + dx * L, py); x.stroke(); } x.fillStyle = c2; for (const [px, py] of [[a, a], [W - a, a], [a, H - a], [W - a, H - a]]) { x.beginPath(); x.arc(px, py, W * .035, 0, 7); x.fill(); } }],
-    ['vlammen', 'Vlammen', (x, W, H, c1, c2) => { const n = 16, R = W * .43; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.save(); x.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); x.rotate(a + Math.PI / 2); const s = W * .09; x.scale(s / 12, s / 12); x.translate(-12, -14); const g = x.createLinearGradient(0, 2, 0, 22); g.addColorStop(0, c2); g.addColorStop(1, c1); x.fillStyle = g; x.fill(shapePath('vlam')); x.restore(); } }, 'schudden']
+    _ta(['neon', 'Neonrand', (x, W, H, c1, c2) => { const w = W * .07; x.shadowColor = c1; x.shadowBlur = W * .06; x.lineWidth = w; const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, c1); g.addColorStop(1, c2); x.strokeStyle = g; roundRect(x, w / 2 + 2, w / 2 + 2, W - w - 4, H - w - 4, W * .28); x.stroke(); x.shadowBlur = 0; }, 'puls'], 1),
+    _ta(['dubbel', 'Dubbele rand', (x, W, H, c1, c2) => { x.lineWidth = W * .045; x.strokeStyle = c1; roundRect(x, W * .03, W * .03, W * .94, H * .94, W * .28); x.stroke(); x.strokeStyle = c2; roundRect(x, W * .1, W * .1, W * .8, H * .8, W * .22); x.stroke(); }], 1),
+    _ta(['sterkrans', 'Sterrenkrans', (x, W, H, c1, c2) => { const n = 12, R = W * .44; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.save(); x.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); x.rotate(a); const s = W * .055; x.scale(s / 12, s / 12); x.translate(-12, -12); x.fillStyle = i % 2 ? c2 : c1; x.fill(shapePath('ster')); x.restore(); } }, 'draaien'], 1),
+    _ta(['stippel', 'Stippelrand', (x, W, H, c1, c2) => { const n = 28, R = W * .45; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.fillStyle = i % 2 ? c2 : c1; x.beginPath(); x.arc(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R, W * .028, 0, 7); x.fill(); } }], 1),
+    _ta(['hoeken', 'Hoekjes', (x, W, H, c1, c2) => { x.lineWidth = W * .06; x.lineCap = 'round'; x.strokeStyle = c1; const a = W * .06, L = W * .28; for (const [px, py, dx, dy] of [[a, a, 1, 1], [W - a, a, -1, 1], [a, H - a, 1, -1], [W - a, H - a, -1, -1]]) { x.beginPath(); x.moveTo(px, py + dy * L); x.lineTo(px, py); x.lineTo(px + dx * L, py); x.stroke(); } x.fillStyle = c2; for (const [px, py] of [[a, a], [W - a, a], [a, H - a], [W - a, H - a]]) { x.beginPath(); x.arc(px, py, W * .035, 0, 7); x.fill(); } }], 1),
+    _ta(['vlammen', 'Vlammen', (x, W, H, c1, c2) => { const n = 16, R = W * .43; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; x.save(); x.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); x.rotate(a + Math.PI / 2); const s = W * .09; x.scale(s / 12, s / 12); x.translate(-12, -14); const g = x.createLinearGradient(0, 2, 0, 22); g.addColorStop(0, c2); g.addColorStop(1, c1); x.fillStyle = g; x.fill(shapePath('vlam')); x.restore(); } }, 'schudden'], 1)
   ];
   const TPL_ICON = ['ster', 'hart', 'bliksem', 'kroon', 'diamant', 'vlam', 'vonk', 'maan'].map(id => [id, (SHAPES.find(s => s[0] === id) || [])[1], (x, W, H, c1, c2) => {
     const m = W * .1; x.save(); x.translate(m, m); x.scale((W - 2 * m) / 24, (H - 2 * m) / 24);
@@ -325,40 +326,40 @@ export function createStudio(D) {
      hetzelfde. De animatie van de laag laat het onderdeel bewegen. obj = { t: 'vorm'|'tekst'|'sticker'|'foto', x, y, w, h, r (graden), fh, fv (spiegelen),
      f1, f2 (verloop, '' = geen), fa (richting), sc, sw (rand), rad (hoeken, %), fx ('geen'|'schaduw'|'gloed'|'omlijning'), fxc, vorm, txt, font, bold, ital, al, emoji }.
      Een foto zit (als canvas) in laag._img; het getekende onderdeel in laag._c. */
-  const OBJ_SHAPES = [['rect', 'Rechthoek', 'M2 4h20v16H2z'], ['oval', 'Ovaal', 'M12 4a10 8 0 1 0 .01 0z'], ...SHAPES.filter(x => x[0] !== 'emoji' && x[0] !== 'cirkel')];
-  const OBJ_FX = [['geen', 'Geen'], ['schaduw', 'Schaduw'], ['gloed', 'Gloed'], ['omlijning', 'Omlijning']];
-  const OBJ_T = { vorm: 'Vorm', tekst: 'Tekst', sticker: 'Sticker', foto: 'Foto', vak: 'Vak' };
+  const OBJ_SHAPES = [_ta(['rect', 'Rechthoek', 'M2 4h20v16H2z'], 1), _ta(['oval', 'Ovaal', 'M12 4a10 8 0 1 0 .01 0z'], 1), ...SHAPES.filter(x => x[0] !== 'emoji' && x[0] !== 'cirkel')];
+  const OBJ_FX = [_ta(['geen', 'Geen'], 1), _ta(['schaduw', 'Schaduw'], 1), _ta(['gloed', 'Gloed'], 1), _ta(['omlijning', 'Omlijning'], 1)];
+  const OBJ_T = _ta({ vorm: 'Vorm', tekst: 'Tekst', sticker: 'Sticker', foto: 'Foto', vak: 'Vak' }, 'vorm', 'tekst', 'sticker', 'foto', 'vak');
   /* pb152b: basisvakken. Een vak (t: 'vak', soort: 'tekst' | 'beeld', txt = wat erin hoort) zie je alleen in de studio, als stippellijn met uitleg;
      je vult het met één klik (tekst, sticker, vorm of foto) en dan wordt het dat onderdeel, op dezelfde plek en maat. Een leeg vak komt niet in het item. */
-  const VAK_T = { tekst: 'Tekst hier', beeld: 'Sticker, vorm of foto hier' };
+  const VAK_T = _ta({ tekst: 'Tekst hier', beeld: 'Sticker, vorm of foto hier' }, 'tekst', 'beeld');
   /* pb152b: scènes: groepjes onderdelen die al mooi samen staan. x/y = deel van het vlak, s = maat als deel van de kortste kant (ar = hoogte/breedte),
      op = dekking, anim/as = beweging van dat onderdeel */
   const SCENES = [
-    ['Sterrenhemel', [['vorm', { vorm: 'maan', x: .7, y: .08, s: .26, f1: '#fde68a', fx: 'gloed', fxc: '#fde68a', anim: 'zweven', as: 6 }], ['vorm', { vorm: 'vonk', x: .1, y: .14, s: .1, f1: '#ffffff', anim: 'knipperen', as: 2 }],
-      ['vorm', { vorm: 'vonk', x: .42, y: .34, s: .06, f1: '#c4b5fd', anim: 'knipperen', as: 3 }], ['vorm', { vorm: 'ster', x: .84, y: .66, s: .07, f1: '#ffffff', anim: 'knipperen', as: 2.5 }], ['vorm', { vorm: 'vonk', x: .2, y: .72, s: .08, f1: '#fde68a', anim: 'knipperen', as: 3.5 }]]],
-    ['Zonsondergang', [['vorm', { vorm: 'oval', x: .32, y: .5, s: .55, f1: '#fde047', f2: '#fb923c', fa: 180, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, rel2: true, f1: '#7c3aed', f2: '#1e1b4b', fa: 180 }]]],
-    ['Regenboog', [['sticker', { emoji: '🌈', x: .3, y: .12, s: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'wolk', x: .14, y: .5, s: .28, ar: .7, f1: '#ffffff', op: .9 }], ['vorm', { vorm: 'wolk', x: .62, y: .54, s: .24, ar: .7, f1: '#ffffff', op: .9 }]]],
-    ['Vuurwerk', [['vorm', { vorm: 'vonk', x: .14, y: .16, s: .22, f1: '#f472b6', fx: 'gloed', fxc: '#f472b6', anim: 'puls', as: 2 }], ['vorm', { vorm: 'vonk', x: .58, y: .1, s: .28, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'puls', as: 2.5 }],
-      ['vorm', { vorm: 'vonk', x: .4, y: .5, s: .18, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'puls', as: 1.8 }], ['vorm', { vorm: 'ster', x: .8, y: .6, s: .1, f1: '#ffffff', anim: 'knipperen', as: 1.5 }]]],
-    ['Wolkjes', [['vorm', { vorm: 'wolk', x: .06, y: .14, s: .34, ar: .7, f1: '#ffffff', op: .85, anim: 'zweven', as: 7 }], ['vorm', { vorm: 'wolk', x: .56, y: .3, s: .26, ar: .7, f1: '#ffffff', op: .7, anim: 'zweven', as: 9 }], ['vorm', { vorm: 'wolk', x: .3, y: .64, s: .2, ar: .7, f1: '#ffffff', op: .6, anim: 'zweven', as: 6 }]]],
-    ['Hartjes', [['vorm', { vorm: 'hart', x: .12, y: .2, s: .2, f1: '#f472b6', f2: '#be185d', anim: 'puls', as: 2 }], ['vorm', { vorm: 'hart', x: .66, y: .1, s: .14, f1: '#fb7185', anim: 'zweven', as: 4 }],
-      ['vorm', { vorm: 'hart', x: .78, y: .58, s: .18, f1: '#f9a8d4', anim: 'zweven', as: 5 }], ['vorm', { vorm: 'hart', x: .36, y: .66, s: .1, f1: '#fda4af', anim: 'puls', as: 3 }]]],
-    ['Bubbels', [['vorm', { vorm: 'oval', x: .1, y: .6, s: .2, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'oval', x: .4, y: .3, s: .12, f1: '#a5f3fc', sc: '#ffffff', sw: 2, op: .45, anim: 'zweven', as: 4 }],
-      ['vorm', { vorm: 'oval', x: .72, y: .5, s: .24, f1: '#c7d2fe', sc: '#ffffff', sw: 2, op: .4, anim: 'zweven', as: 6 }], ['vorm', { vorm: 'oval', x: .82, y: .12, s: .09, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 3 }]]],
-    ['Bliksem', [['vorm', { vorm: 'bliksem', x: .14, y: .1, s: .4, ar: 1.3, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'knipperen', as: 1.5 }], ['vorm', { vorm: 'bliksem', x: .66, y: .3, s: .28, ar: 1.3, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'knipperen', as: 2 }]]],
+    _ta(['Sterrenhemel', [['vorm', { vorm: 'maan', x: .7, y: .08, s: .26, f1: '#fde68a', fx: 'gloed', fxc: '#fde68a', anim: 'zweven', as: 6 }], ['vorm', { vorm: 'vonk', x: .1, y: .14, s: .1, f1: '#ffffff', anim: 'knipperen', as: 2 }],
+      ['vorm', { vorm: 'vonk', x: .42, y: .34, s: .06, f1: '#c4b5fd', anim: 'knipperen', as: 3 }], ['vorm', { vorm: 'ster', x: .84, y: .66, s: .07, f1: '#ffffff', anim: 'knipperen', as: 2.5 }], ['vorm', { vorm: 'vonk', x: .2, y: .72, s: .08, f1: '#fde68a', anim: 'knipperen', as: 3.5 }]]], 0),
+    _ta(['Zonsondergang', [['vorm', { vorm: 'oval', x: .32, y: .5, s: .55, f1: '#fde047', f2: '#fb923c', fa: 180, fx: 'gloed', fxc: '#fb923c', anim: 'puls', as: 5 }], ['vorm', { vorm: 'rect', x: 0, y: .8, w: 1, h: .2, rel2: true, f1: '#7c3aed', f2: '#1e1b4b', fa: 180 }]]], 0),
+    _ta(['Regenboog', [['sticker', { emoji: '🌈', x: .3, y: .12, s: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'wolk', x: .14, y: .5, s: .28, ar: .7, f1: '#ffffff', op: .9 }], ['vorm', { vorm: 'wolk', x: .62, y: .54, s: .24, ar: .7, f1: '#ffffff', op: .9 }]]], 0),
+    _ta(['Vuurwerk', [['vorm', { vorm: 'vonk', x: .14, y: .16, s: .22, f1: '#f472b6', fx: 'gloed', fxc: '#f472b6', anim: 'puls', as: 2 }], ['vorm', { vorm: 'vonk', x: .58, y: .1, s: .28, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'puls', as: 2.5 }],
+      ['vorm', { vorm: 'vonk', x: .4, y: .5, s: .18, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'puls', as: 1.8 }], ['vorm', { vorm: 'ster', x: .8, y: .6, s: .1, f1: '#ffffff', anim: 'knipperen', as: 1.5 }]]], 0),
+    _ta(['Wolkjes', [['vorm', { vorm: 'wolk', x: .06, y: .14, s: .34, ar: .7, f1: '#ffffff', op: .85, anim: 'zweven', as: 7 }], ['vorm', { vorm: 'wolk', x: .56, y: .3, s: .26, ar: .7, f1: '#ffffff', op: .7, anim: 'zweven', as: 9 }], ['vorm', { vorm: 'wolk', x: .3, y: .64, s: .2, ar: .7, f1: '#ffffff', op: .6, anim: 'zweven', as: 6 }]]], 0),
+    _ta(['Hartjes', [['vorm', { vorm: 'hart', x: .12, y: .2, s: .2, f1: '#f472b6', f2: '#be185d', anim: 'puls', as: 2 }], ['vorm', { vorm: 'hart', x: .66, y: .1, s: .14, f1: '#fb7185', anim: 'zweven', as: 4 }],
+      ['vorm', { vorm: 'hart', x: .78, y: .58, s: .18, f1: '#f9a8d4', anim: 'zweven', as: 5 }], ['vorm', { vorm: 'hart', x: .36, y: .66, s: .1, f1: '#fda4af', anim: 'puls', as: 3 }]]], 0),
+    _ta(['Bubbels', [['vorm', { vorm: 'oval', x: .1, y: .6, s: .2, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 5 }], ['vorm', { vorm: 'oval', x: .4, y: .3, s: .12, f1: '#a5f3fc', sc: '#ffffff', sw: 2, op: .45, anim: 'zweven', as: 4 }],
+      ['vorm', { vorm: 'oval', x: .72, y: .5, s: .24, f1: '#c7d2fe', sc: '#ffffff', sw: 2, op: .4, anim: 'zweven', as: 6 }], ['vorm', { vorm: 'oval', x: .82, y: .12, s: .09, f1: '#bae6fd', sc: '#ffffff', sw: 2, op: .5, anim: 'zweven', as: 3 }]]], 0),
+    _ta(['Bliksem', [['vorm', { vorm: 'bliksem', x: .14, y: .1, s: .4, ar: 1.3, f1: '#facc15', fx: 'gloed', fxc: '#facc15', anim: 'knipperen', as: 1.5 }], ['vorm', { vorm: 'bliksem', x: .66, y: .3, s: .28, ar: 1.3, f1: '#38bdf8', fx: 'gloed', fxc: '#38bdf8', anim: 'knipperen', as: 2 }]]], 0),
   ];
   // pb152b: indelingen (basisvakken), voor brede vlakken (banner, wolkje, kaartje) en voor hoge of vierkante
   const LAYOUTS_WIDE = [
-    ['Tekst in het midden', [['vak', { soort: 'tekst', x: .2, y: .28, w: .6, h: .44 }]]],
-    ['Beeld links, tekst rechts', [['vak', { soort: 'beeld', x: .05, y: .15, s: .7 }], ['vak', { soort: 'tekst', x: .34, y: .3, w: .58, h: .4 }]]],
-    ['Tekst links, beeld rechts', [['vak', { soort: 'tekst', x: .06, y: .3, w: .58, h: .4 }], ['vak', { soort: 'beeld', x: .76, y: .15, s: .7 }]]],
-    ['Beelden aan de zijkanten', [['vak', { soort: 'beeld', x: .03, y: .2, s: .6 }], ['vak', { soort: 'beeld', x: .84, y: .2, s: .6 }]]],
+    _ta(['Tekst in het midden', [['vak', { soort: 'tekst', x: .2, y: .28, w: .6, h: .44 }]]], 0),
+    _ta(['Beeld links, tekst rechts', [['vak', { soort: 'beeld', x: .05, y: .15, s: .7 }], ['vak', { soort: 'tekst', x: .34, y: .3, w: .58, h: .4 }]]], 0),
+    _ta(['Tekst links, beeld rechts', [['vak', { soort: 'tekst', x: .06, y: .3, w: .58, h: .4 }], ['vak', { soort: 'beeld', x: .76, y: .15, s: .7 }]]], 0),
+    _ta(['Beelden aan de zijkanten', [['vak', { soort: 'beeld', x: .03, y: .2, s: .6 }], ['vak', { soort: 'beeld', x: .84, y: .2, s: .6 }]]], 0),
   ];
   const LAYOUTS_TALL = [
-    ['Beeld boven, tekst onder', [['vak', { soort: 'beeld', x: .25, y: .1, s: .5 }], ['vak', { soort: 'tekst', x: .12, y: .68, w: .76, h: .12 }]]],
-    ['Groot beeld in het midden', [['vak', { soort: 'beeld', x: .15, y: .2, s: .7 }]]],
-    ['Titel bovenaan', [['vak', { soort: 'tekst', x: .1, y: .06, w: .8, h: .12 }]]],
-    ['Vier hoeken', [['vak', { soort: 'beeld', x: .04, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .04, y: .8, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .8, s: .2 }]]],
+    _ta(['Beeld boven, tekst onder', [['vak', { soort: 'beeld', x: .25, y: .1, s: .5 }], ['vak', { soort: 'tekst', x: .12, y: .68, w: .76, h: .12 }]]], 0),
+    _ta(['Groot beeld in het midden', [['vak', { soort: 'beeld', x: .15, y: .2, s: .7 }]]], 0),
+    _ta(['Titel bovenaan', [['vak', { soort: 'tekst', x: .1, y: .06, w: .8, h: .12 }]]], 0),
+    _ta(['Vier hoeken', [['vak', { soort: 'beeld', x: .04, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .04, s: .2 }], ['vak', { soort: 'beeld', x: .04, y: .8, s: .2 }], ['vak', { soort: 'beeld', x: .76, y: .8, s: .2 }]]], 0),
   ];
   // pb152b: kleuren die passen (harmonieën) en leesbaarheid
   const hexRgb = (hx) => { const n = parseInt(String(hx).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -398,17 +399,17 @@ export function createStudio(D) {
   const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const STICKERS = ['⭐', '✨', '💖', '🔥', '🌙', '☀️', '🌈', '⚡', '🎵', '👑', '💎', '🌸', '🍀', '🦋', '🐱', '🎮', '👾', '🚀', '🍕', '😎'];
   function objName(o) {
-    if (o.t === 'tekst') return 'Tekst: ' + ((o.txt || '').split('\n')[0].slice(0, 18) || '…');
-    if (o.t === 'vorm') return 'Vorm: ' + ((OBJ_SHAPES.find(x => x[0] === o.vorm) || [])[1] || o.vorm);
-    if (o.t === 'sticker') return 'Sticker ' + (o.emoji || '');
-    if (o.t === 'vak') return 'Vak: ' + (o.soort === 'tekst' ? 'tekst' : 'beeld');
-    return 'Foto';
+    if (o.t === 'tekst') return _t('Tekst: {0}', ((o.txt || '').split('\n')[0].slice(0, 18) || '…'));
+    if (o.t === 'vorm') return _t('Vorm: {0}', ((OBJ_SHAPES.find(x => x[0] === o.vorm) || [])[1] || o.vorm));
+    if (o.t === 'sticker') return _t('Sticker {0}', (o.emoji || ''));
+    if (o.t === 'vak') return _t('Vak: {0}', (o.soort === 'tekst' ? 'tekst' : 'beeld'));
+    return _t('Foto');
   }
   // een nieuw onderdeel; d = eigen waarden (bij rel: plek en maat als deel van het vlak, 0-1)
   function objNew(t, W, H, d) {
     const m = Math.min(W, H);
     const o = { t, x: 0, y: 0, w: m * .4, h: m * .4, r: 0, fh: false, fv: false, f1: '#7c5cff', f2: '', fa: 135, sc: '#ffffff', sw: 0, rad: 0, fx: 'geen', fxc: '#000000',
-      vorm: 'rect', txt: 'Jouw tekst', font: FONTS[0][1], bold: true, ital: false, al: 'center', emoji: '⭐' };
+      vorm: 'rect', txt: _t('Jouw tekst'), font: FONTS[0][1], bold: true, ital: false, al: 'center', emoji: '⭐' };
     if (t === 'tekst') { o.w = W * .7; o.h = Math.min(H * .22, o.w * .28); o.f1 = '#ffffff'; }
     if (t === 'sticker') { o.w = o.h = m * .32; }
     if (t === 'vorm') { o.w = m * .5; o.h = m * .36; }
@@ -619,7 +620,7 @@ export function createStudio(D) {
       maskStroke();
       const mode = strokeMode, at = strokeAt; strokeAt = '';
       if (at) {   // pb303: de nieuwe laag komt er pas nu, met de streek erin: samen één stap, en geen stap als je naast het vlak tekende
-        if (boxOf(stroke)) { addLayer('Tekening', (l) => { const x = cell(st.fi, l.id).getContext('2d'); x.globalAlpha = st.alpha; x.drawImage(stroke, 0, 0); x.globalAlpha = 1; }, false, toolName()); st.osel = false; drawObj(); }
+        if (boxOf(stroke)) { addLayer(_t('Tekening'), (l) => { const x = cell(st.fi, l.id).getContext('2d'); x.globalAlpha = st.alpha; x.drawImage(stroke, 0, 0); x.globalAlpha = 1; }, false, toolName()); st.osel = false; drawObj(); }
         strokeOn = false; sx.clearRect(0, 0, W, H); paint(); return;
       }
       pixelOp(st.fi, st.li, (x) => {
@@ -640,10 +641,10 @@ export function createStudio(D) {
       changed();
       o.onPush?.(label || toolName());   // pb279: de Sparks-editor houdt één geschiedenis bij
     }
-    const toolName = () => ({ pen: 'Penseel', eraser: 'Gegumd', fill: 'Gevuld', move: 'Verplaatst', sel: 'Selectie aangepast', obj: 'Aangepast' })[st.tool] || (TOOLS.find(t => t[0] === st.tool)?.[1] || 'Tekenen').split(',')[0];
-    const VAST_T = 'Deze laag staat vast. Maak hem eerst los met het slotje bij Lagen.';   // pb304
+    const toolName = () => ({ pen: _t('Penseel'), eraser: _t('Gegumd'), fill: 'Gevuld', move: _t('Verplaatst'), sel: 'Selectie aangepast', obj: _t('Aangepast') })[st.tool] || (TOOLS.find(t => t[0] === st.tool)?.[1] || 'Tekenen').split(',')[0];
+    const VAST_T = _t('Deze laag staat vast. Maak hem eerst los met het slotje bij Lagen.');   // pb304
     function pixelOp(fi, lid, fn, label) {
-      if (P.layers.find(l => l.id === lid)?.obj) { toast('Dit is een onderdeel (' + objName(P.layers.find(l => l.id === lid).obj) + '). Pas het rechts aan bij Onderdeel, of zet het daar om naar een tekening.'); return; }
+      if (P.layers.find(l => l.id === lid)?.obj) { toast(_t('Dit is een onderdeel ({0}). Pas het rechts aan bij Onderdeel, of zet het daar om naar een tekening.', objName(P.layers.find(l => l.id === lid).obj))); return; }
       if (P.layers.find(l => l.id === lid)?.locked) { toast(VAST_T); return; }
       const c = cell(fi, lid), x = c.getContext('2d');
       const before = x.getImageData(0, 0, W, H);
@@ -861,18 +862,18 @@ export function createStudio(D) {
       if (cut && layer().locked) { toast(VAST_T); return; }
       const c = cell(st.fi, st.li), p = masked(c);
       CLIP = { c: p, w: W, h: H };
-      if (cut) pixelOp(st.fi, st.li, clearSel, 'Geknipt');
-      toast(cut ? 'Geknipt. Plak het met Ctrl+V (op een nieuwe laag).' : 'Gekopieerd. Plak het met Ctrl+V (op een nieuwe laag).');
+      if (cut) pixelOp(st.fi, st.li, clearSel, _t('Geknipt'));
+      toast(cut ? _t('Geknipt. Plak het met Ctrl+V (op een nieuwe laag).') : _t('Gekopieerd. Plak het met Ctrl+V (op een nieuwe laag).'));
       drawOpts();
     }
     function selPaste() {
-      if (!CLIP) { toast('Er staat nog niets op het klembord. Kies een onderdeel of selecteer een stuk, en kopieer het eerst.'); return; }
+      if (!CLIP) { toast(_t('Er staat nog niets op het klembord. Kies een onderdeel of selecteer een stuk, en kopieer het eerst.')); return; }
       if (CLIP.objs) { objPaste(); return; }
-      addLayer('Geplakt', (l) => { const x = cell(st.fi, l.id).getContext('2d'); x.drawImage(CLIP.c, Math.round((W - CLIP.w) / 2), Math.round((H - CLIP.h) / 2)); });
+      addLayer(_t('Geplakt'), (l) => { const x = cell(st.fi, l.id).getContext('2d'); x.drawImage(CLIP.c, Math.round((W - CLIP.w) / 2), Math.round((H - CLIP.h) / 2)); });
       setTool('move');
-      toast('Geplakt op een nieuwe laag. Sleep het met Verplaatsen naar de goede plek.');
+      toast(_t('Geplakt op een nieuwe laag. Sleep het met Verplaatsen naar de goede plek.'));
     }
-    function selDelete() { if (sel) pixelOp(st.fi, st.li, clearSel, 'Selectie gewist'); }
+    function selDelete() { if (sel) pixelOp(st.fi, st.li, clearSel, _t('Selectie gewist')); }
     // het geselecteerde stuk draaien, spiegelen of groter/kleiner maken (rond het midden van de selectie); het masker gaat mee
     function selTransform(kind) {
       const b = selBox(); if (!b) return;
@@ -883,16 +884,16 @@ export function createStudio(D) {
         else if (kind === 'big') x.scale(1.25, 1.25); else if (kind === 'small') x.scale(.8, .8);
         x.translate(-cx, -cy); x.drawImage(src, 0, 0); x.restore();
       };
-      pixelOp(st.fi, st.li, (x, c) => { const piece = masked(c); clearSel(x); apply(x, piece); }, { rot: 'Selectie gedraaid', big: 'Selectie groter', small: 'Selectie kleiner' }[kind] || 'Selectie gespiegeld');
+      pixelOp(st.fi, st.li, (x, c) => { const piece = masked(c); clearSel(x); apply(x, piece); }, { rot: _t('Selectie gedraaid'), big: _t('Selectie groter'), small: _t('Selectie kleiner') }[kind] || _t('Selectie gespiegeld'));
       const m = mkCanvas(W, H); apply(m.getContext('2d'), sel.m); setSel(m); paint();
     }
     // het geselecteerde stuk (in alle frames) naar een eigen laag erboven; met een animatie als `anim` is meegegeven
     function selToLayer(anim) {
       if (!sel) return;
-      if (layer().obj) { toast('Dit is een onderdeel: geef het een animatie bij Onderdeel.'); return; }
+      if (layer().obj) { toast(_t('Dit is een onderdeel: geef het een animatie bij Onderdeel.')); return; }
       const src = layer(), mask = sel.m;
       const before = P.frames.map(f => { const c = f.cells.get(src.id); return c ? clone(c) : null; });
-      const l = newLayer(anim ? 'Bewegend: ' + (ANIM_T[anim] || anim) : 'Uit selectie');
+      const l = newLayer(anim ? _t('Bewegend: {0}', (ANIM_T[anim] || anim)) : _t('Uit selectie'));
       if (anim) { l.anim = anim; l.as = 3; }
       const at = P.layers.indexOf(src) + 1;
       P.layers.splice(at, 0, l);
@@ -907,19 +908,19 @@ export function createStudio(D) {
       st.li = l.id;
       push({ bytes: W * H * 4 * P.frames.length * 2,
         undo: () => { setSrc(before); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = src.id; },
-        redo: () => { setSrc(after); P.layers.splice(at, 0, l); P.frames.forEach((f, i) => { if (moved[i]) f.cells.set(l.id, moved[i]); }); st.li = l.id; } }, 'Naar een eigen laag');
+        redo: () => { setSrc(after); P.layers.splice(at, 0, l); P.frames.forEach((f, i) => { if (moved[i]) f.cells.set(l.id, moved[i]); }); st.li = l.id; } }, _t('Naar een eigen laag'));
       setSel(null);
-      if (anim) { toast('Dit stuk heeft nu een eigen laag die beweegt. Kies hieronder bij Lagen hoe en hoe snel.'); layBox.scrollIntoView?.({ block: 'nearest' }); }
+      if (anim) { toast(_t('Dit stuk heeft nu een eigen laag die beweegt. Kies hieronder bij Lagen hoe en hoe snel.')); layBox.scrollIntoView?.({ block: 'nearest' }); }
     }
 
     /* --- tekst --- */
     let textBox = null;
     function startText(x, y) {
       endText(true);
-      const inp = h('textarea', { class: 'stu-txt-in', rows: 1, placeholder: 'Typ je tekst', 'aria-label': 'Tekst' });
+      const inp = h('textarea', { class: 'stu-txt-in', rows: 1, placeholder: _t('Typ je tekst'), 'aria-label': _t('Tekst') });
       const box = h('div', { class: 'stu-txt' }, inp, h('div', { class: 'stu-txt-acts' },
-        h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => endText(false) }),
-        h('button', { class: 'glow sm', type: 'button', text: 'Plaatsen', onclick: () => endText(true) })));
+        h('button', { class: 'ghost sm', type: 'button', text: _t('Annuleren'), onclick: () => endText(false) }),
+        h('button', { class: 'glow sm', type: 'button', text: _t('Plaatsen'), onclick: () => endText(true) })));
       const size = () => Math.max(6, (P.grid ? st.bsize * P.grid * 3 : st.size * (P.px ? 1.6 : 3)));
       textBox = { box, inp, x, y, size };
       const live = () => {
@@ -967,7 +968,7 @@ export function createStudio(D) {
         if (shift) { const a = Math.round(Math.atan2(y1 - y0, x1 - x0) / (Math.PI / 4)) * (Math.PI / 4), d = Math.hypot(x1 - x0, y1 - y0); x1 = x0 + Math.cos(a) * d; y1 = y0 + Math.sin(a) * d; }
       } else if (shift || (kind === 'stamp' && st.shape !== 'emoji')) { const d = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); x1 = x0 + Math.sign(x1 - x0 || 1) * d; y1 = y0 + Math.sign(y1 - y0 || 1) * d; }
       const one = (a, b, c, d) => {
-        if (kind === 'line') { const len = Math.hypot(c - a, d - b) + lw, ang = Math.atan2(d - b, c - a) * 180 / Math.PI; return ['vorm', { vorm: 'rect', rad: 100, w: len, h: lw, x: (a + c) / 2 - len / 2, y: (b + d) / 2 - lw / 2, r: ((Math.round(ang * 10) / 10) + 360) % 360, f1: st.c1 }, 'Lijn']; }
+        if (kind === 'line') { const len = Math.hypot(c - a, d - b) + lw, ang = Math.atan2(d - b, c - a) * 180 / Math.PI; return ['vorm', { vorm: 'rect', rad: 100, w: len, h: lw, x: (a + c) / 2 - len / 2, y: (b + d) / 2 - lw / 2, r: ((Math.round(ang * 10) / 10) + 360) % 360, f1: st.c1 }, _t('Lijn')]; }
         const x = Math.min(a, c), y = Math.min(b, d), w = Math.max(2, Math.abs(c - a)), hh = Math.max(2, Math.abs(d - b));
         if (kind === 'stamp' && st.shape === 'emoji') return ['sticker', { emoji: st.emoji || '⭐', x, y, w, h: hh }];
         const vorm = kind === 'stamp' ? (st.shape === 'cirkel' ? 'oval' : st.shape) : kind;
@@ -1023,7 +1024,7 @@ export function createStudio(D) {
         if (textBox) { endText(true); return; }
         const hit = objAt(x, y);
         if (hit?.obj.t === 'tekst') { setTool('obj'); objSelect(hit); setTimeout(() => { const ta = objBox.querySelector('textarea'); ta?.focus(); ta?.select(); }, 0); return; }
-        if (!inside) { toast('Klik op het vlak om daar tekst te zetten.'); return; }
+        if (!inside) { toast(_t('Klik op het vlak om daar tekst te zetten.')); return; }
         startText(Math.round(x), Math.round(y)); return;
       }
       if (st.tool === 'fill' && inside) {   // pb303: Vullen op een los onderdeel geeft dat onderdeel de kleur
@@ -1034,19 +1035,19 @@ export function createStudio(D) {
         if (st.tool === 'eraser') {   // pb303: gummen gaat over je tekening: de bovenste laag waar op deze plek iets getekend is
           const has = (l) => { const c = P.frames[st.fi].cells.get(l.id); return !!c && !!boxOf(c); }, hit = (l) => { const X = Math.floor(x), Y = Math.floor(y); return X >= 0 && Y >= 0 && X < W && Y < H && P.frames[st.fi].cells.get(l.id)?.getContext('2d').getImageData(X, Y, 1, 1).data[3] > 0; };
           const ds = P.layers.filter(l => !l.obj && l.visible && !l.locked && has(l)).reverse(), d = ds.find(hit) || ds[0];
-          if (!d) { toast('Dit is een los onderdeel: gummen kan niet. Haal het weg met Delete, of kies rechts "Omzetten naar tekening".'); e.preventDefault(); return; }
+          if (!d) { toast(_t('Dit is een los onderdeel: gummen kan niet. Haal het weg met Delete, of kies rechts "Omzetten naar tekening".')); e.preventDefault(); return; }
           st.li = d.id; st.osel = false; drawLayers(); drawObj();
         } else
         if (st.tool === 'fill' || st.tool === 'grad') {   // een vlak vullen hoort achter de losse onderdelen
           const at = P.layers.indexOf(layer()), under = P.layers.slice(0, at).reverse().find(l => !l.obj && l.visible && !l.locked);
           if (under) st.li = under.id;
-          else addLayer('Tekening', null, 0);
+          else addLayer(_t('Tekening'), null, 0);
           st.osel = false; drawObj();
         } else strokeAt = 'na';   // penseel en spuitbus: op een nieuwe laag erboven
       }
       const lay = layer();
       if (lay.locked && !strokeAt && !['pick', 'sel'].includes(st.tool)) { toast(VAST_T); return; }
-      if (!lay.visible && !strokeAt && !['pick', 'sel'].includes(st.tool)) { toast('Deze laag is verborgen. Zet hem eerst weer aan (het oogje).'); return; }
+      if (!lay.visible && !strokeAt && !['pick', 'sel'].includes(st.tool)) { toast(_t('Deze laag is verborgen. Zet hem eerst weer aan (het oogje).')); return; }
       drag = { kind: st.tool, x0: x, y0: y, x, y, add: e.shiftKey, pts: [[x, y]] };
       if (st.tool === 'pen' || st.tool === 'eraser') { strokeOn = true; strokeMode = st.tool === 'eraser' ? 'erase' : 'pen'; sx.clearRect(0, 0, W, H); dab(x, y); paint(); }
       else if (st.tool === 'spray') { strokeOn = true; strokeMode = 'pen'; sx.clearRect(0, 0, W, H); spray(x, y); paint(); sprayT = setInterval(() => { if (drag) { spray(drag.x, drag.y); paint(); } }, 35); }
@@ -1204,10 +1205,10 @@ export function createStudio(D) {
       renderObj(l, W, H); return l;
     }
     function objCopy(cut) {
-      const ls = picks(); if (!ls.length) { toast('Kies eerst een onderdeel, of selecteer een stuk van je tekening.'); return; }
+      const ls = picks(); if (!ls.length) { toast(_t('Kies eerst een onderdeel, of selecteer een stuk van je tekening.')); return; }
       CLIP = { objs: ls.map(l => ({ name: l.name, opacity: l.opacity, anim: l.anim, as: l.as, auto: l.auto, _img: l._img, obj: { ...l.obj } })), w: W, h: H, P, n: cut ? -1 : 0 };
       if (cut) objDelete('geknipt');
-      toast(nOnd(ls) + (cut ? ' geknipt.' : ' gekopieerd.') + ' Plakken: Ctrl+V of rechtsklik. Dat kan ook op een andere tekening.');
+      toast(nOnd(ls) + (cut ? ' geknipt.' : ' gekopieerd.') + _t(' Plakken: Ctrl+V of rechtsklik. Dat kan ook op een andere tekening.'));
       drawOpts();
     }
     function objPaste(x, y) {   // x, y: op die plek (rechtsklik); anders net naast het origineel
@@ -1230,7 +1231,7 @@ export function createStudio(D) {
     }
     function objDelete(how) {
       const ls = picks().filter(canEdit); if (!ls.length) { if (picks().length) toast(VAST_T); return; }
-      let rest = P.layers.filter(l => !ls.includes(l)); if (!rest.length) rest = [newLayer('Laag 1')];
+      let rest = P.layers.filter(l => !ls.includes(l)); if (!rest.length) rest = [newLayer(_t('Laag 1'))];
       const at = P.layers.indexOf(ls[0]), t = nOnd(ls);
       st.osel = false; more2.clear();
       layStep(rest, (rest[at] || rest[rest.length - 1]).id, t + ' ' + (how || 'verwijderd'));
@@ -1239,10 +1240,10 @@ export function createStudio(D) {
     // naar voren (1), naar achteren (-1), helemaal naar voren (9) of achteren (-9)
     function objOrder(dir) {
       const ls = picks(), n = [...P.layers]; if (!ls.length) return;
-      if (dir === 9 || dir === -9) { const rest = n.filter(l => !ls.includes(l)); layStep(dir > 0 ? [...rest, ...ls] : [...ls, ...rest], st.li, dir > 0 ? 'Helemaal naar voren' : 'Helemaal naar achteren'); return; }
+      if (dir === 9 || dir === -9) { const rest = n.filter(l => !ls.includes(l)); layStep(dir > 0 ? [...rest, ...ls] : [...ls, ...rest], st.li, dir > 0 ? _t('Helemaal naar voren') : _t('Helemaal naar achteren')); return; }
       const idx = n.map((_, i) => i); if (dir > 0) idx.reverse();
       for (const i of idx) { const j = i + dir; if (ls.includes(n[i]) && n[j] && !ls.includes(n[j])) [n[i], n[j]] = [n[j], n[i]]; }
-      layStep(n, st.li, dir > 0 ? 'Naar voren' : 'Naar achteren');
+      layStep(n, st.li, dir > 0 ? _t('Naar voren') : _t('Naar achteren'));
     }
     function layLock(ls, on) {
       const was = ls.map(l => !!l.locked), put = (f) => ls.forEach((l, i) => { if (f(i)) l.locked = true; else delete l.locked; });
@@ -1272,17 +1273,17 @@ export function createStudio(D) {
       endText(true);
       const [x, y] = toCanvas(e), hit = objAt(x, y), vast = hit ? null : P.layers.filter(l => l.locked && l.obj).reverse().find(l => l === objAt(x, y, true));
       if (hit && !(st.tool === 'obj' && picks().includes(hit))) { if (st.tool !== 'obj') setTool('obj'); objSelect(hit); }
-      const inside = x >= 0 && y >= 0 && x < W && y < H, plak = ['Plakken', () => CLIP?.objs ? objPaste(...(inside ? [x, y] : [])) : selPaste(), 'Ctrl+V', !CLIP], alles = ['Alles kiezen', objAll, 'Ctrl+A', !P.layers.some(l => canEdit(l) && l.visible)];
+      const inside = x >= 0 && y >= 0 && x < W && y < H, plak = [_t('Plakken'), () => CLIP?.objs ? objPaste(...(inside ? [x, y] : [])) : selPaste(), 'Ctrl+V', !CLIP], alles = [_t('Alles kiezen'), objAll, 'Ctrl+A', !P.layers.some(l => canEdit(l) && l.visible)];
       const ls = picks(), one = ls.length === 1;
       opt.menu(e.clientX, e.clientY, hit ? [
-        one && hit.obj.t === 'tekst' ? ['Tekst aanpassen', () => dblText(hit), 'Dubbelklik'] : undefined,
+        one && hit.obj.t === 'tekst' ? [_t('Tekst aanpassen'), () => dblText(hit), _t('Dubbelklik')] : undefined,
         one && hit.obj.t === 'tekst' ? null : undefined,
-        ['Kopiëren', () => objCopy(false), 'Ctrl+C'], ['Knippen', () => objCopy(true), 'Ctrl+X'], plak, ['Dupliceren', objDup, 'Ctrl+D'], null,
-        ['Naar voren', () => objOrder(1), ''], ['Naar achteren', () => objOrder(-1), ''], ['Helemaal naar voren', () => objOrder(9), ''], ['Helemaal naar achteren', () => objOrder(-9), ''], null,
-        ['Vastzetten', () => { layLock(ls, true); objSelect(null); }, ''], ['Verbergen', () => objHide(ls), ''], ['Verwijderen', () => objDelete(), 'Delete'], null, alles
-      ].filter(i => i !== undefined) : [vast ? ['Losmaken: ' + vast.name, () => { layLock([vast], false); objPicks([vast]); }, ''] : undefined, plak, alles].filter(Boolean));
+        [_t('Kopiëren'), () => objCopy(false), 'Ctrl+C'], [_t('Knippen'), () => objCopy(true), 'Ctrl+X'], plak, [_t('Dupliceren'), objDup, 'Ctrl+D'], null,
+        [_t('Naar voren'), () => objOrder(1), ''], [_t('Naar achteren'), () => objOrder(-1), ''], [_t('Helemaal naar voren'), () => objOrder(9), ''], [_t('Helemaal naar achteren'), () => objOrder(-9), ''], null,
+        [_t('Vastzetten'), () => { layLock(ls, true); objSelect(null); }, ''], [_t('Verbergen'), () => objHide(ls), ''], [_t('Verwijderen'), () => objDelete(), _t('Delete')], null, alles
+      ].filter(i => i !== undefined) : [vast ? [_t('Losmaken: {0}', vast.name), () => { layLock([vast], false); objPicks([vast]); }, ''] : undefined, plak, alles].filter(Boolean));
     }
-    const objAll = () => { const ls = P.layers.filter(l => canEdit(l) && l.visible); if (ls.length) objPicks(ls); else toast('Er zijn nog geen losse onderdelen om te kiezen.'); };
+    const objAll = () => { const ls = P.layers.filter(l => canEdit(l) && l.visible); if (ls.length) objPicks(ls); else toast(_t('Er zijn nog geen losse onderdelen om te kiezen.')); };
     // vastklikken aan de randen en het midden van het vlak en van de andere onderdelen
     function snapTo(nx, ny, w, hh, skip) {
       const sn = 7 / st.zoom, xs = [0, W / 2, W], ys = [0, H / 2, H]; let gx = null, gy = null;
@@ -1315,7 +1316,7 @@ export function createStudio(D) {
         if (hit.id !== st.li || !st.osel || manyOn()) objSelect(hit);
         l = hit; hnd = 'move';
         if (dbl && l.obj.t === 'tekst') { dblText(l); return; }
-        if (dbl && l.obj.t === 'vak' && l.obj.soort === 'tekst') { fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }); return; }
+        if (dbl && l.obj.t === 'vak' && l.obj.soort === 'tekst') { fillVak(l, 'tekst', { f1: '#ffffff', txt: _t('Jouw tekst') }); return; }
       }
       if (l.locked) return;
       drag = { kind: 'obj', h: hnd, l, x0: x, y0: y, o0: { ...l.obj }, before: JSON.stringify(l.obj) };
@@ -1368,7 +1369,7 @@ export function createStudio(D) {
       if (!d.moved) { objSelect(d.hit); return; }
       const after = d.ls.map(l => JSON.stringify(l.obj)); if (after.every((a, i) => a === d.before[i])) return;
       const put = (w) => d.ls.forEach((l, i) => { objPut(l, w[i]); renderObj(l, W, H); });
-      push({ bytes: 0, undo: () => put(d.before), redo: () => put(after) }, d.ls.length + ' onderdelen verplaatst');
+      push({ bytes: 0, undo: () => put(d.before), redo: () => put(after) }, _t('{0} onderdelen verplaatst', d.ls.length));
     }
     const marqHit = (d) => { const l = Math.min(d.x0, d.x), t = Math.min(d.y0, d.y), rr = Math.max(d.x0, d.x), b = Math.max(d.y0, d.y); return P.layers.filter(q => canEdit(q) && q.visible && (d.base.includes(q) || q.obj.x < rr && q.obj.x + q.obj.w > l && q.obj.y < b && q.obj.y + q.obj.h > t)); };
     function objUp(d) {
@@ -1376,7 +1377,7 @@ export function createStudio(D) {
       const after = JSON.stringify(d.l.obj);
       if (after === d.before) return;
       const l = d.l, before = d.before;
-      push({ bytes: 0, undo: () => { objPut(l, before); renderObj(l, W, H); st.li = l.id; }, redo: () => { objPut(l, after); renderObj(l, W, H); st.li = l.id; } }, objName(l.obj) + ({ move: ' verplaatst', rot: ' gedraaid' }[d.h] || ' groter of kleiner'));
+      push({ bytes: 0, undo: () => { objPut(l, before); renderObj(l, W, H); st.li = l.id; }, redo: () => { objPut(l, after); renderObj(l, W, H); st.li = l.id; } }, objName(l.obj) + ({ move: ' verplaatst', rot: ' gedraaid' }[d.h] || _t(' groter of kleiner')));
       drawObj();
     }
     // een eigenschap aanpassen (met ongedaan maken; snel na elkaar hetzelfde veld = één stap)
@@ -1393,7 +1394,7 @@ export function createStudio(D) {
       e.undo = () => { objPut(l, e.before); renderObj(l, W, H); st.li = l.id; };
       e.redo = () => { objPut(l, e.after); renderObj(l, W, H); st.li = l.id; };
       lastEdit = { l, key, t: now, e };
-      push(e, objName(l.obj) + ({ nudge: ' verplaatst', center: ' in het midden', r: ' gedraaid', flip: ' gespiegeld', f1: ': kleur', f2: ': kleur', f2on: ': verloop', fx: ': effect', font: ': lettertype' }[key] || ' aangepast'));
+      push(e, objName(l.obj) + ({ nudge: ' verplaatst', center: _t(' in het midden'), r: ' gedraaid', flip: ' gespiegeld', f1: _t(': kleur'), f2: _t(': kleur'), f2on: _t(': verloop'), fx: _t(': effect'), font: ': lettertype' }[key] || ' aangepast'));
     }
     function objAdd(t, d, img) {
       const l = addLayer('', (L) => { L.obj = objNew(t, W, H, d); if (d?.x === undefined) { const g = Math.max(4, Math.round(Math.min(W, H) * .06)); for (let i = 0; i < 12 && P.layers.some(q => q !== L && q.obj && Math.abs(q.obj.x + q.obj.w / 2 - L.obj.x - L.obj.w / 2) < 3 && Math.abs(q.obj.y + q.obj.h / 2 - L.obj.y - L.obj.h / 2) < 3); i++) { L.obj.x += g; L.obj.y += g; } } if (img) L._img = img; L.name = objName(L.obj); L.auto = true; renderObj(L, W, H); P.frames.forEach(f => f.cells.set(L.id, L._c)); }, true);
@@ -1411,7 +1412,7 @@ export function createStudio(D) {
       const add = () => { for (const l of ls) { P.layers.push(l); P.frames.forEach(f => f.cells.set(l.id, l._c)); } st.li = ls[ls.length - 1].id; };
       const prev = st.li;
       add();
-      push({ bytes: 0, undo: () => { for (const l of ls) { P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); } st.li = prev; }, redo: add }, label || ls.length + ' onderdelen toegevoegd');
+      push({ bytes: 0, undo: () => { for (const l of ls) { P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); } st.li = prev; }, redo: add }, label || _t('{0} onderdelen toegevoegd', ls.length));
       setTool('obj'); objSelect(ls[ls.length - 1]);
       return ls;
     }
@@ -1430,7 +1431,7 @@ export function createStudio(D) {
         const r = readability(l), score = (c) => Math.min(...r.bgs.map(bg => contrast(c, bg)));
         if (r.min < 4.5) { n.f1 = score('#ffffff') >= score('#111111') ? '#ffffff' : '#111111'; after = JSON.stringify(n); set(after, img); }
       }
-      push({ bytes: 0, undo: () => { set(before, bImg); [l.anim, l.as] = bAnim; }, redo: () => set(after, img) }, 'Vak gevuld');
+      push({ bytes: 0, undo: () => { set(before, bImg); [l.anim, l.as] = bAnim; }, redo: () => set(after, img) }, _t('Vak gevuld'));
       st.osel = true; drawObj();
       if (t === 'tekst') setTimeout(() => { const ta = objBox.querySelector('textarea'); ta?.focus(); ta?.select(); }, 0);
     }
@@ -1439,8 +1440,8 @@ export function createStudio(D) {
     photoIn.addEventListener('change', async () => {
       const into = photoFor; photoFor = null;
       const f = photoIn.files?.[0]; photoIn.value = '';
-      if (!f || !/^image\//.test(f.type)) { if (f) toast('Kies een afbeelding (png, jpg, webp of gif).'); return; }
-      let bmp; try { bmp = await createImageBitmap(f); } catch { toast('Dit bestand kan ik niet als afbeelding lezen.'); return; }
+      if (!f || !/^image\//.test(f.type)) { if (f) toast(_t('Kies een afbeelding (png, jpg, webp of gif).')); return; }
+      let bmp; try { bmp = await createImageBitmap(f); } catch { toast(_t('Dit bestand kan ik niet als afbeelding lezen.')); return; }
       const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = mkCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
       const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
       if (into?.obj?.t === 'vak') { fillVak(into, 'foto', {}, c); return; }   // pb152b: een vak vullen met een foto
@@ -1458,10 +1459,10 @@ export function createStudio(D) {
       const l = layer(); if (!l.obj) return;
       const o = l.obj, img = l._img, c0 = l._c, nm = l.name;
       const cells = P.frames.map(() => clone(c0));
-      const set = (on) => { if (on) { l.obj = o; l._img = img; l._c = c0; l.name = nm; P.frames.forEach(f => f.cells.set(l.id, c0)); } else { delete l.obj; l._c = undefined; l.name = 'Tekening (' + nm + ')'; P.frames.forEach((f, i) => f.cells.set(l.id, cells[i])); } };
+      const set = (on) => { if (on) { l.obj = o; l._img = img; l._c = c0; l.name = nm; P.frames.forEach(f => f.cells.set(l.id, c0)); } else { delete l.obj; l._c = undefined; l.name = _t('Tekening ({0})', nm); P.frames.forEach((f, i) => f.cells.set(l.id, cells[i])); } };
       set(false); st.osel = false;
-      push({ bytes: W * H * 4 * P.frames.length, undo: () => set(true), redo: () => set(false) }, 'Omgezet naar tekening');
-      drawObj(); toast('Het onderdeel is nu een gewone tekening: je kunt erop tekenen en gummen.');
+      push({ bytes: W * H * 4 * P.frames.length, undo: () => set(true), redo: () => set(false) }, _t('Omgezet naar tekening'));
+      drawObj(); toast(_t('Het onderdeel is nu een gewone tekening: je kunt erop tekenen en gummen.'));
     }
     // de rand met handgrepen om het gekozen onderdeel
     const oBox = h('div', { class: 'stu-obox', 'aria-hidden': 'true' }, ...['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'rot'].map(k => h('i', { class: 'stu-oh ' + k, 'data-h': k })));
@@ -1526,20 +1527,20 @@ export function createStudio(D) {
 
     /* --- lagen --- */
     function addLayer(name, fill, atTop, label) {
-      const l = newLayer(name || 'Laag ' + (P.layers.length + 1));
+      const l = newLayer(name || _t('Laag {0}', (P.layers.length + 1)));
       const at = typeof atTop === 'number' ? atTop : atTop ? P.layers.length : P.layers.indexOf(layer()) + 1;
       P.layers.splice(at, 0, l);
       if (fill) fill(l);
       const prev = st.li; st.li = l.id;
       const cells = P.frames.map(f => f.cells.get(l.id));
       push({ bytes: 0, undo: () => { P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = prev; },
-        redo: () => { P.layers.splice(at, 0, l); P.frames.forEach((f, i) => { if (cells[i]) f.cells.set(l.id, cells[i]); }); st.li = l.id; } }, label || (l.obj ? objName(l.obj) + ' toegevoegd' : 'Laag toegevoegd'));
+        redo: () => { P.layers.splice(at, 0, l); P.frames.forEach((f, i) => { if (cells[i]) f.cells.set(l.id, cells[i]); }); st.li = l.id; } }, label || (l.obj ? objName(l.obj) + ' toegevoegd' : _t('Laag toegevoegd')));
       return l;
     }
     function delLayer() {
       if (layer().locked) { toast(VAST_T); return; }
-      if (P.layers.length < 2 && layer().obj) { const keep = layer(); addLayer('Laag 1'); st.li = keep.id; }   // de laatste laag is een onderdeel: er komt een lege laag voor in de plaats
-      if (P.layers.length < 2) { pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H), 'Laag leeggemaakt'); toast('De laatste laag is leeggemaakt.'); return; }
+      if (P.layers.length < 2 && layer().obj) { const keep = layer(); addLayer(_t('Laag 1')); st.li = keep.id; }   // de laatste laag is een onderdeel: er komt een lege laag voor in de plaats
+      if (P.layers.length < 2) { pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H), _t('Laag leeggemaakt')); toast(_t('De laatste laag is leeggemaakt.')); return; }
       const l = layer(), at = P.layers.indexOf(l), cells = P.frames.map(f => f.cells.get(l.id));
       P.layers.splice(at, 1); P.frames.forEach(f => f.cells.delete(l.id));
       st.li = (P.layers[at] || P.layers[at - 1]).id;
@@ -1560,38 +1561,38 @@ export function createStudio(D) {
       if (j < 0 || j >= P.layers.length) return;
       const sw = () => { [P.layers[i], P.layers[j]] = [P.layers[j], P.layers[i]]; };
       sw();
-      push({ bytes: 0, undo: sw, redo: sw }, dir > 0 ? 'Naar voren' : 'Naar achteren');
+      push({ bytes: 0, undo: sw, redo: sw }, dir > 0 ? _t('Naar voren') : _t('Naar achteren'));
     }
     function mergeDown() {
       const l = layer(), i = P.layers.indexOf(l);
-      if (i === 0) { toast('Er ligt geen laag onder deze laag.'); return; }
+      if (i === 0) { toast(_t('Er ligt geen laag onder deze laag.')); return; }
       const below = P.layers[i - 1];
       if (below.locked || l.locked) { toast(VAST_T); return; }
-      if (below.obj) { toast('De laag eronder is een onderdeel. Zet die eerst om naar een tekening (bij Onderdeel).'); return; }
-      if (l.anim && l.anim !== 'geen' && !confirm('Deze laag beweegt (' + (ANIM_T[l.anim] || l.anim) + '). Na samenvoegen beweegt hij niet meer apart. Doorgaan?')) return;
+      if (below.obj) { toast(_t('De laag eronder is een onderdeel. Zet die eerst om naar een tekening (bij Onderdeel).')); return; }
+      if (l.anim && l.anim !== 'geen' && !confirm(_t('Deze laag beweegt ({0}). Na samenvoegen beweegt hij niet meer apart. Doorgaan?', (ANIM_T[l.anim] || l.anim)))) return;
       const before = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; }), cells = P.frames.map(f => f.cells.get(l.id));
       P.frames.forEach((f, fi) => { const c = f.cells.get(l.id); if (c && l.visible) { const x = cell(fi, below.id).getContext('2d'); x.globalAlpha = l.opacity; x.drawImage(c, 0, 0); x.globalAlpha = 1; } f.cells.delete(l.id); });
       const after = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; });
       P.layers.splice(i, 1); st.li = below.id;
       const setB = (arr) => P.frames.forEach((f, fi) => { if (arr[fi]) f.cells.set(below.id, clone(arr[fi])); else f.cells.delete(below.id); });
       push({ bytes: W * H * 4 * P.frames.length * 2, undo: () => { setB(before); P.layers.splice(i, 0, l); P.frames.forEach((f, fi) => { if (cells[fi]) f.cells.set(l.id, cells[fi]); }); st.li = l.id; },
-        redo: () => { setB(after); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = below.id; } }, 'Lagen samengevoegd');
+        redo: () => { setB(after); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = below.id; } }, _t('Lagen samengevoegd'));
     }
     function flip(dir) {
       const lo = layer(); if (lo.locked) { toast(VAST_T); return; } if (lo.obj) { objEdit(lo, 'flip', o => { if (dir === 'h') o.fh = !o.fh; else o.fv = !o.fv; }); return; }
-      pixelOp(st.fi, st.li, (x, c) => { const s = clone(c); x.clearRect(0, 0, W, H); x.save(); if (dir === 'h') { x.translate(W, 0); x.scale(-1, 1); } else { x.translate(0, H); x.scale(1, -1); } x.drawImage(s, 0, 0); x.restore(); }, 'Gespiegeld');
+      pixelOp(st.fi, st.li, (x, c) => { const s = clone(c); x.clearRect(0, 0, W, H); x.save(); if (dir === 'h') { x.translate(W, 0); x.scale(-1, 1); } else { x.translate(0, H); x.scale(1, -1); } x.drawImage(s, 0, 0); x.restore(); }, _t('Gespiegeld'));
     }
     async function importImage(file) {
-      if (!file || !/^image\//.test(file.type)) { toast('Kies een afbeelding (png, jpg, webp of gif).'); return; }
-      let bmp; try { bmp = await createImageBitmap(file); } catch { toast('Dit bestand kan ik niet als afbeelding lezen.'); return; }
+      if (!file || !/^image\//.test(file.type)) { toast(_t('Kies een afbeelding (png, jpg, webp of gif).')); return; }
+      let bmp; try { bmp = await createImageBitmap(file); } catch { toast(_t('Dit bestand kan ik niet als afbeelding lezen.')); return; }
       const k = Math.min(W / bmp.width, H / bmp.height), w = bmp.width * k, hh = bmp.height * k;
-      addLayer(file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 24) || 'Afbeelding', (l) => {
+      addLayer(file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 24) || _t('Afbeelding'), (l) => {
         const c = cell(st.fi, l.id), x = c.getContext('2d'); x.imageSmoothingEnabled = !P.px; x.imageSmoothingQuality = 'high';
         x.drawImage(bmp, (W - w) / 2, (H - hh) / 2, w, hh);
         if (P.grid > 1) { sx.clearRect(0, 0, W, H); sx.drawImage(c, 0, 0); pixelate(P.grid); x.clearRect(0, 0, W, H); x.drawImage(stroke, 0, 0); sx.clearRect(0, 0, W, H); }   // in het pixelraster: meteen in blokjes
       });
       bmp.close?.();
-      toast('De afbeelding staat op een nieuwe laag. Met Verplaatsen (V) schuif je hem op zijn plek.');
+      toast(_t('De afbeelding staat op een nieuwe laag. Met Verplaatsen (V) schuif je hem op zijn plek.'));
     }
     // t = [id, naam, tekenen, animatie, bewegend deel]: met een bewegend deel komen er twee lagen (de achtergrond blijft stil, het deel erboven beweegt)
     function useTemplate(t) {
@@ -1605,33 +1606,33 @@ export function createStudio(D) {
       });
       if (t[4]) { one(t[1], t[2], ''); one(t[1] + ' (beweegt)', t[4], t[3]); }
       else one(t[1], t[2], t[3]);
-      toast('Sjabloon "' + t[1] + '" staat op ' + (t[4] ? 'twee nieuwe lagen' : 'een nieuwe laag') + (t[3] ? '. Het beweegt (' + (ANIM_T[t[3]] || t[3]) + '); aanpassen of uitzetten kan bij Lagen.' : '.'));
+      toast(_t('Sjabloon "{0}" staat op {1}{2}', t[1], (t[4] ? _t('twee nieuwe lagen') : _t('een nieuwe laag')), (t[3] ? _t('. Het beweegt ({0}); aanpassen of uitzetten kan bij Lagen.', (ANIM_T[t[3]] || t[3])) : '.')));
     }
 
     /* --- frames --- */
     function addFrame(copy) {
-      if (P.frames.length >= maxF) { toast('Hier passen maximaal ' + maxF + ' frames.'); return; }
+      if (P.frames.length >= maxF) { toast(_t('Hier passen maximaal {0} frames.', maxF)); return; }
       const at = st.fi + 1, f = { cells: new Map(copy ? [...P.frames[st.fi].cells].map(([k, c]) => [k, clone(c)]) : []) };
       P.frames.splice(at, 0, f); const prev = st.fi; st.fi = at;
-      push({ bytes: 0, undo: () => { P.frames.splice(P.frames.indexOf(f), 1); st.fi = Math.min(prev, P.frames.length - 1); }, redo: () => { P.frames.splice(at, 0, f); st.fi = at; } }, 'Frame toegevoegd');
+      push({ bytes: 0, undo: () => { P.frames.splice(P.frames.indexOf(f), 1); st.fi = Math.min(prev, P.frames.length - 1); }, redo: () => { P.frames.splice(at, 0, f); st.fi = at; } }, _t('Frame toegevoegd'));
     }
     function delFrame() {
-      if (P.frames.length < 2) { toast('Er moet minstens één frame blijven.'); return; }
+      if (P.frames.length < 2) { toast(_t('Er moet minstens één frame blijven.')); return; }
       const at = st.fi, f = P.frames[at];
       P.frames.splice(at, 1); st.fi = Math.min(at, P.frames.length - 1);
-      push({ bytes: 0, undo: () => { P.frames.splice(at, 0, f); st.fi = at; }, redo: () => { P.frames.splice(P.frames.indexOf(f), 1); st.fi = Math.min(at, P.frames.length - 1); } }, 'Frame verwijderd');
+      push({ bytes: 0, undo: () => { P.frames.splice(at, 0, f); st.fi = at; }, redo: () => { P.frames.splice(P.frames.indexOf(f), 1); st.fi = Math.min(at, P.frames.length - 1); } }, _t('Frame verwijderd'));
     }
     function moveFrame(dir) {
       const i = st.fi, j = i + dir;
       if (j < 0 || j >= P.frames.length) return;
       const sw = (a, b) => { [P.frames[a], P.frames[b]] = [P.frames[b], P.frames[a]]; };
       sw(i, j); st.fi = j;
-      push({ bytes: 0, undo: () => { sw(i, j); st.fi = i; }, redo: () => { sw(i, j); st.fi = j; } }, 'Frame verplaatst');
+      push({ bytes: 0, undo: () => { sw(i, j); st.fi = i; }, redo: () => { sw(i, j); st.fi = j; } }, _t('Frame verplaatst'));
     }
     // standaard-frames: 8 frames uit het huidige frame (elke laag apart, zodat je daarna nog per laag kunt bijwerken)
     function generate(kind) {
       const n = 8, room = maxF - P.frames.length + 1;
-      if (room < 2) { toast('Er is geen plek meer voor extra frames (maximaal ' + maxF + ').'); return; }
+      if (room < 2) { toast(_t('Er is geen plek meer voor extra frames (maximaal {0}).', maxF)); return; }
       const cnt = Math.min(n, room), base = P.frames[st.fi], old = P.frames.slice(), oldFi = st.fi;
       const made = [];
       for (let k = 0; k < cnt; k++) {
@@ -1644,7 +1645,7 @@ export function createStudio(D) {
           else if (kind === 'pulseren') { const s = 1 + .12 * Math.sin(t * Math.PI * 2); x.translate(W / 2, H / 2); x.scale(s, s); x.translate(-W / 2, -H / 2); x.drawImage(src, 0, 0); }
           else if (kind === 'schuiven') { const g = G() || 1, dx = Math.round(t * W / g) * g; x.drawImage(src, dx, 0); x.drawImage(src, dx - W, 0); }
           else if (kind === 'vervagen') { x.globalAlpha = .15 + .85 * (.5 + .5 * Math.cos(t * Math.PI * 2)); x.drawImage(src, 0, 0); }
-          else if (kind === 'kleuren') { if (hasFilter) x.filter = `hue-rotate(${Math.round(t * 360)}deg)`; x.drawImage(src, 0, 0); }
+          else if (kind === 'kleuren') { if (hasFilter) x.filter = _t('hue-rotate({0}deg)', Math.round(t * 360)); x.drawImage(src, 0, 0); }
           else if (kind === 'stuiteren') { const g = G() || 1, dy = Math.round(-Math.abs(Math.sin(t * Math.PI)) * H * .12 / g) * g; x.drawImage(src, 0, dy); }
           else if (kind === 'wiebelen') { x.translate(W / 2, H / 2); x.rotate(Math.sin(t * Math.PI * 2) * .12); x.translate(-W / 2, -H / 2); x.drawImage(src, 0, 0); }
           x.restore();
@@ -1654,8 +1655,8 @@ export function createStudio(D) {
       }
       P.frames.splice(st.fi, 1, ...made);
       const now = P.frames.slice();
-      push({ bytes: W * H * 4 * cnt, undo: () => { P.frames.splice(0, P.frames.length, ...old); st.fi = oldFi; }, redo: () => { P.frames.splice(0, P.frames.length, ...now); st.fi = oldFi; } }, 'Frames gemaakt');
-      toast(cnt + ' frames gemaakt. Druk op afspelen om het te zien.');
+      push({ bytes: W * H * 4 * cnt, undo: () => { P.frames.splice(0, P.frames.length, ...old); st.fi = oldFi; }, redo: () => { P.frames.splice(0, P.frames.length, ...now); st.fi = oldFi; } }, _t('Frames gemaakt'));
+      toast(_t('{0} frames gemaakt. Druk op afspelen om het te zien.', cnt));
     }
     let playT = 0;
     function togglePlay(on) {
@@ -1666,7 +1667,7 @@ export function createStudio(D) {
         playPl = plan(P); playCache = new Map(); playI = 0;
         playT = setInterval(() => { playI = (playI + 1) % playPl.N; paint(); }, 1000 / playPl.fps);
       } else { playPl = playCache = null; }
-      playBtn.innerHTML = st.playing ? IC.pause : IC.play; playBtn.title = st.playing ? 'Stoppen' : 'Afspelen'; playBtn.setAttribute('aria-label', playBtn.title);
+      playBtn.innerHTML = st.playing ? IC.pause : IC.play; playBtn.title = st.playing ? _t('Stoppen') : _t('Afspelen'); playBtn.setAttribute('aria-label', playBtn.title);
       paint(); drawFrames();
     }
 
@@ -1690,12 +1691,12 @@ export function createStudio(D) {
     const gridEl = h('div', { class: 'stu-grid', 'aria-hidden': 'true' });
     const under = h('div', { class: 'stu-under' + (o.guide === 'avatar' ? ' round' : ''), style: o.under ? 'background:' + o.under : '' });
     const stage = h('div', { class: 'stu-stage' + (o.box ? ' boxed' : '') }, under, view, gridEl, selCv,
-      o.guide === 'avatar' ? h('div', { class: 'stu-avg' + (o.avatar ? ' pic' : ''), 'aria-hidden': 'true', style: o.avatar ? `background-image:url("${String(o.avatar).replace(/"/g, '%22')}")` : null }, h('span', { text: 'je avatar' })) : null);
+      o.guide === 'avatar' ? h('div', { class: 'stu-avg' + (o.avatar ? ' pic' : ''), 'aria-hidden': 'true', style: o.avatar ? `background-image:url("${String(o.avatar).replace(/"/g, '%22')}")` : null }, h('span', { text: _t('je avatar') })) : null);
     // pb155: tekenvlak van een onderdeel: het onderdeel zelf is een vak in het midden (box), met ruimte eromheen om buiten het onderdeel te tekenen
     if (o.box) {
       const b = o.box;
       for (const [k, v] of [['--bx', b.x], ['--by', b.y], ['--bw', b.w], ['--bh', b.h]]) stage.style.setProperty(k, v + 'px');
-      stage.append(h('div', { class: 'stu-box', 'aria-hidden': 'true' }, h('span', { text: o.boxLabel || 'het onderdeel' })));
+      stage.append(h('div', { class: 'stu-box', 'aria-hidden': 'true' }, h('span', { text: o.boxLabel || _t('het onderdeel') })));
     }
     selCv.hidden = true;
     const wrap = h('div', { class: 'stu-wrap', tabindex: '-1' }, stage, cursor);
@@ -1715,12 +1716,12 @@ export function createStudio(D) {
     }, { passive: false });
 
     const toolBtns = new Map(), MAIN_T = ['obj', 'pen', 'eraser', 'fill', 'pick', 'text', 'stamp'];
-    const tools = h('div', { class: 'stu-tools', role: 'toolbar', 'aria-label': 'Gereedschap' }, ...TOOLS.map(([id, t, key]) => {
+    const tools = h('div', { class: 'stu-tools', role: 'toolbar', 'aria-label': _t('Gereedschap') }, ...TOOLS.map(([id, t, key]) => {
       const b = h('button', { class: 'stu-tool', type: 'button', html: IC[id], title: t + ' (' + key + ')', 'aria-label': t, 'aria-pressed': 'false', onclick: () => setTool(id) });
       if (!MAIN_T.includes(id)) b.classList.add('xtra');   // pb304: op een telefoon staan deze achter Meer
       toolBtns.set(id, b); return b;
     }));
-    const moreB = h('button', { class: 'stu-tool stu-tmore', type: 'button', html: IC.dots, title: 'Meer gereedschap', 'aria-label': 'Meer gereedschap', 'aria-haspopup': 'menu', onclick: () => {
+    const moreB = h('button', { class: 'stu-tool stu-tmore', type: 'button', html: IC.dots, title: _t('Meer gereedschap'), 'aria-label': _t('Meer gereedschap'), 'aria-haspopup': 'menu', onclick: () => {
       const b = moreB.getBoundingClientRect(); opt.menu?.(b.right - 220, b.bottom + 6, TOOLS.filter(t => !MAIN_T.includes(t[0])).map(([id, t]) => [t.split(' (')[0], () => setTool(id), '', false, st.tool === id, IC[id]])); } });
     if (opt.menu) tools.append(moreB); else tools.classList.add('alles');
     const opts = h('div', { class: 'stu-opts' });
@@ -1750,44 +1751,44 @@ export function createStudio(D) {
     function drawOpts() {
       const t = st.tool, kids = [];
       if (['pen', 'eraser', 'spray', 'line', 'rect', 'oval', 'text', 'stamp'].includes(t)) {
-        if (P.grid) kids.push(range(t === 'text' ? 'Grootte' : 'Dikte', 1, 8, 1, st.bsize, v => { st.bsize = v; textBox?.live(); }, v => v + (v === 1 ? ' blokje' : ' blokjes')));
-        else kids.push(range(t === 'text' ? 'Grootte' : 'Dikte', 1, P.px ? 16 : Math.max(32, Math.round(Math.min(W, H) / 3)), 1, st.size, v => { st.size = v; textBox?.live(); }, v => v + ' px'));
+        if (P.grid) kids.push(range(t === 'text' ? _t('Grootte') : _t('Dikte'), 1, 8, 1, st.bsize, v => { st.bsize = v; textBox?.live(); }, v => v + (v === 1 ? ' blokje' : ' blokjes')));
+        else kids.push(range(t === 'text' ? _t('Grootte') : _t('Dikte'), 1, P.px ? 16 : Math.max(32, Math.round(Math.min(W, H) / 3)), 1, st.size, v => { st.size = v; textBox?.live(); }, v => v + ' px'));
       }
       if (['pen', 'spray', 'fill', 'line', 'rect', 'oval', 'text', 'stamp', 'grad'].includes(t)) kids.push(topCols);   // pb181: de kleur ook hier
-      if (t === 'obj') kids.push(h('small', { class: 'stu-hint', text: 'Klik iets aan om het te verslepen of aan te passen. Shift + klik: meer tegelijk. Rechtsklik of lang drukken: menu.' }));
-      if (!['obj', 'pick', 'move', 'sel'].includes(t)) kids.push(range('Dekking', 5, 100, 5, Math.round(st.alpha * 100), v => { st.alpha = v / 100; }, v => v + '%'));
+      if (t === 'obj') kids.push(h('small', { class: 'stu-hint', text: _t('Klik iets aan om het te verslepen of aan te passen. Shift + klik: meer tegelijk. Rechtsklik of lang drukken: menu.') }));
+      if (!['obj', 'pick', 'move', 'sel'].includes(t)) kids.push(range(_t('Dekking'), 5, 100, 5, Math.round(st.alpha * 100), v => { st.alpha = v / 100; }, v => v + '%'));
       if (t === 'rect' || t === 'oval' || t === 'stamp') kids.push(toggle('Gevuld', st.filled, v => { st.filled = v; }));
       if (t === 'stamp') {
-        kids.push(h('div', { class: 'stu-shapes', role: 'group', 'aria-label': 'Vorm' }, ...SHAPES.map(([id, name, d]) => h('button', { class: 'stu-shape' + (st.shape === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(st.shape === id),
-          html: id === 'emoji' ? '<span>😀</span>' : `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, onclick: () => { st.shape = id; drawOpts(); } }))));
-        if (st.shape === 'emoji') { const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': 'Emoji', value: st.emoji }); e.addEventListener('input', () => { st.emoji = e.value.trim() || '⭐'; }); kids.push(h('label', { class: 'stu-o' }, h('span', { text: 'Emoji' }), e)); }
-        kids.push(h('small', { class: 'stu-hint', text: 'Klik of sleep om de vorm te plaatsen; daarna kun je hem nog verslepen en veranderen.' }));
+        kids.push(h('div', { class: 'stu-shapes', role: 'group', 'aria-label': _t('Vorm') }, ...SHAPES.map(([id, name, d]) => h('button', { class: 'stu-shape' + (st.shape === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(st.shape === id),
+          html: id === 'emoji' ? _t('<span>😀</span>') : `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, onclick: () => { st.shape = id; drawOpts(); } }))));
+        if (st.shape === 'emoji') { const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': _t('Emoji'), value: st.emoji }); e.addEventListener('input', () => { st.emoji = e.value.trim() || '⭐'; }); kids.push(h('label', { class: 'stu-o' }, h('span', { text: _t('Emoji') }), e)); }
+        kids.push(h('small', { class: 'stu-hint', text: _t('Klik of sleep om de vorm te plaatsen; daarna kun je hem nog verslepen en veranderen.') }));
       }
-      if (t === 'fill') kids.push(range('Tolerantie', 0, 100, 1, st.tol, v => { st.tol = v; }, v => v + '%'));
-      if (t === 'text') { kids.push(select('Lettertype', FONTS.map(([n, f]) => [f, n]), st.font, v => withFont(v, () => { st.font = v; textBox?.live(); }))); kids.push(toggle('Vet', st.bold, v => { st.bold = v; textBox?.live(); })); }
-      if (['pen', 'eraser', 'spray', 'line', 'rect', 'oval', 'stamp'].includes(t)) kids.push(select('Spiegelen', [['uit', 'Uit'], ['lr', 'Links-rechts'], ['bo', 'Boven-onder'], ['alle', 'Alle vier']], st.sym, v => { st.sym = v; guideSym(); }));
-      if (t === 'grad') kids.push(h('small', { class: 'stu-hint', text: 'Sleep over het vlak: van de eerste naar de tweede kleur. Het verloop vult de laag (of je selectie).' }));
-      if (t === 'move') kids.push(h('small', { class: 'stu-hint', text: sel ? 'Sleep om het geselecteerde stuk te verplaatsen.' : 'Sleep om de hele laag te verplaatsen.' }));
-      if (t === 'pick') kids.push(h('small', { class: 'stu-hint', text: 'Klik op een kleur in je tekening.' }));
+      if (t === 'fill') kids.push(range(_t('Tolerantie'), 0, 100, 1, st.tol, v => { st.tol = v; }, v => v + '%'));
+      if (t === 'text') { kids.push(select(_t('Lettertype'), FONTS.map(([n, f]) => [f, n]), st.font, v => withFont(v, () => { st.font = v; textBox?.live(); }))); kids.push(toggle('Vet', st.bold, v => { st.bold = v; textBox?.live(); })); }
+      if (['pen', 'eraser', 'spray', 'line', 'rect', 'oval', 'stamp'].includes(t)) kids.push(select(_t('Spiegelen'), [['uit', _t('Uit')], ['lr', _t('Links-rechts')], ['bo', _t('Boven-onder')], ['alle', _t('Alle vier')]], st.sym, v => { st.sym = v; guideSym(); }));
+      if (t === 'grad') kids.push(h('small', { class: 'stu-hint', text: _t('Sleep over het vlak: van de eerste naar de tweede kleur. Het verloop vult de laag (of je selectie).') }));
+      if (t === 'move') kids.push(h('small', { class: 'stu-hint', text: sel ? _t('Sleep om het geselecteerde stuk te verplaatsen.') : _t('Sleep om de hele laag te verplaatsen.') }));
+      if (t === 'pick') kids.push(h('small', { class: 'stu-hint', text: _t('Klik op een kleur in je tekening.') }));
       if (t === 'sel') {
-        kids.push(h('div', { class: 'stu-seg', role: 'group', 'aria-label': 'Soort selectie' }, ...[['rect', 'Rechthoek'], ['lasso', 'Lasso'], ['wand', 'Toverstaf']].map(([v, n]) =>
+        kids.push(h('div', { class: 'stu-seg', role: 'group', 'aria-label': _t('Soort selectie') }, ...[['rect', _t('Rechthoek')], ['lasso', _t('Lasso')], ['wand', _t('Toverstaf')]].map(([v, n]) =>
           h('button', { class: 'shop-chip' + (st.selMode === v ? ' on' : ''), type: 'button', text: n, onclick: () => { st.selMode = v; drawOpts(); } }))));
-        if (st.selMode === 'wand') kids.push(range('Tolerantie', 0, 100, 1, st.tol, v => { st.tol = v; }, v => v + '%'));
-        if (!sel) kids.push(h('small', { class: 'stu-hint', text: st.selMode === 'wand' ? 'Klik op een kleur: alles wat eraan vast zit en erop lijkt, wordt geselecteerd. Shift = erbij.' : 'Sleep om te selecteren. Shift = erbij.' }));
+        if (st.selMode === 'wand') kids.push(range(_t('Tolerantie'), 0, 100, 1, st.tol, v => { st.tol = v; }, v => v + '%'));
+        if (!sel) kids.push(h('small', { class: 'stu-hint', text: st.selMode === 'wand' ? _t('Klik op een kleur: alles wat eraan vast zit en erop lijkt, wordt geselecteerd. Shift = erbij.') : _t('Sleep om te selecteren. Shift = erbij.') }));
       }
       // selectie-acties
       if (sel || (t === 'sel' && CLIP)) {
         kids.push(h('span', { class: 'stu-sep' }));
-        kids.push(h('div', { class: 'stu-selacts', role: 'group', 'aria-label': 'Selectie' },
-          sel ? ib('copy', 'Kopiëren (Ctrl+C)', () => selCopy(false)) : null, sel ? ib('cut', 'Knippen (Ctrl+X)', () => selCopy(true)) : null,
-          ib('paste', 'Plakken op een nieuwe laag (Ctrl+V)', selPaste, !CLIP),
-          sel ? ib('trash', 'Wissen (Delete)', selDelete) : null,
-          sel ? ib('rot', 'Draaien (90°)', () => selTransform('rot')) : null, sel ? ib('flipH', 'Spiegelen links-rechts', () => selTransform('h')) : null,
-          sel ? ib('flipV', 'Spiegelen boven-onder', () => selTransform('v')) : null, sel ? ib('bigger', 'Groter', () => selTransform('big')) : null,
-          sel ? ib('smaller', 'Kleiner', () => selTransform('small')) : null,
-          sel ? ib('layer', 'Naar een eigen laag', () => selToLayer('')) : null,
-          sel ? h('button', { class: 'ghost sm stu-animsel', type: 'button', html: IC.anim + '<span>Animatie geven</span>', title: 'Dit stuk een eigen animatie geven', onclick: () => selToLayer('zweven') }) : null,
-          sel ? ib('desel', 'Deselecteren (Ctrl+D)', () => setSel(null)) : null));
+        kids.push(h('div', { class: 'stu-selacts', role: 'group', 'aria-label': _t('Selectie') },
+          sel ? ib('copy', _t('Kopiëren (Ctrl+C)'), () => selCopy(false)) : null, sel ? ib('cut', _t('Knippen (Ctrl+X)'), () => selCopy(true)) : null,
+          ib('paste', _t('Plakken op een nieuwe laag (Ctrl+V)'), selPaste, !CLIP),
+          sel ? ib('trash', _t('Wissen (Delete)'), selDelete) : null,
+          sel ? ib('rot', _t('Draaien (90°)'), () => selTransform('rot')) : null, sel ? ib('flipH', _t('Spiegelen links-rechts'), () => selTransform('h')) : null,
+          sel ? ib('flipV', _t('Spiegelen boven-onder'), () => selTransform('v')) : null, sel ? ib('bigger', _t('Groter'), () => selTransform('big')) : null,
+          sel ? ib('smaller', _t('Kleiner'), () => selTransform('small')) : null,
+          sel ? ib('layer', _t('Naar een eigen laag'), () => selToLayer('')) : null,
+          sel ? h('button', { class: 'ghost sm stu-animsel', type: 'button', html: _t('{0}<span>Animatie geven</span>', IC.anim), title: _t('Dit stuk een eigen animatie geven'), onclick: () => selToLayer('zweven') }) : null,
+          sel ? ib('desel', _t('Deselecteren (Ctrl+D)'), () => setSel(null)) : null));
       }
       opts.replaceChildren(...kids); opts.scrollLeft = 0; moreAll();
     }
@@ -1796,17 +1797,17 @@ export function createStudio(D) {
     const guideSym = () => { symLines.dataset.sym = st.sym; };
 
     // bovenbalk
-    const undoBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.undo, title: 'Ongedaan maken (Ctrl+Z)', 'aria-label': 'Ongedaan maken', onclick: undo });
-    const redoBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.redo, title: 'Opnieuw (Ctrl+Y)', 'aria-label': 'Opnieuw', onclick: redo });
+    const undoBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.undo, title: _t('Ongedaan maken (Ctrl+Z)'), 'aria-label': _t('Ongedaan maken'), onclick: undo });
+    const redoBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.redo, title: _t('Opnieuw (Ctrl+Y)'), 'aria-label': _t('Opnieuw'), onclick: redo });
     const zoomOut = h('span', { class: 'stu-zoom', text: '100%' });
     const pxBox = toggle('Scherpe pixels', P.px, v => { P.px = v; place(); drawOpts(); schedulePreview(); });
     // pb126: het pixelraster: aan/uit en de grootte van de blokjes
-    const gridSel = h('select', { class: 'inp sm', 'aria-label': 'Grootte van de blokjes' }, ...sizes.map(g => h('option', { value: String(g), text: g + ' px (' + W / g + '×' + H / g + ')' })));
+    const gridSel = h('select', { class: 'inp sm', 'aria-label': _t('Grootte van de blokjes') }, ...sizes.map(g => h('option', { value: String(g), text: g + ' px (' + W / g + '×' + H / g + ')' })));
     gridSel.value = String(P.grid || st.lastGrid);
     const gridBox = toggle('Pixelraster', !!P.grid, v => setGrid(v ? +gridSel.value : 0));
     gridSel.addEventListener('change', () => { st.lastGrid = +gridSel.value; if (P.grid) setGrid(+gridSel.value); });
     function setGrid(g) {
-      if (g && P.grid !== g && !isEmpty(P) && P.grid) toast('De blokjes zijn nu ' + g + ' px. Wat je al getekend had, blijft zoals het is.');
+      if (g && P.grid !== g && !isEmpty(P) && P.grid) toast(_t('De blokjes zijn nu {0}', g) + _t(' px. Wat je al getekend had, blijft zoals het is.'));
       P.grid = g; if (g) st.lastGrid = g;
       gridEl.style.backgroundSize = g ? `${g}px ${g}px` : '';
       gridBox.querySelector('input').checked = !!g; gridSel.disabled = !g && !sizes.length;
@@ -1815,21 +1816,21 @@ export function createStudio(D) {
     }
     function drawTop() { undoBtn.disabled = !hist.length; redoBtn.disabled = !fut.length; animBtn.classList.toggle('on', !timeline.hidden); animBtn.setAttribute('aria-pressed', String(!timeline.hidden)); }
     // pb279: pixelraster en scherpe pixels in een ⚙-menu; de framebalk pas na Animeren (of als er al frames of bewegende lagen zijn)
-    const gear = h('details', { class: 'stu-gear' }, h('summary', { class: 'icon-btn', title: 'Instellingen van het tekenvlak', 'aria-label': 'Instellingen van het tekenvlak', html: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' }),
+    const gear = h('details', { class: 'stu-gear' }, h('summary', { class: 'icon-btn', title: _t('Instellingen van het tekenvlak'), 'aria-label': _t('Instellingen van het tekenvlak'), html: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' }),
       h('div', { class: 'stu-gear-box' }, sizes.length ? h('span', { class: 'stu-gridset' + (P.grid ? ' on' : '') }, gridBox, gridSel) : null, pxBox,
-        h('small', { class: 'stu-hint', text: 'Pixelraster: tekenen in blokjes. Scherpe pixels: niet vervagen bij inzoomen.' })));
+        h('small', { class: 'stu-hint', text: _t('Pixelraster: tekenen in blokjes. Scherpe pixels: niet vervagen bij inzoomen.') })));
     document.addEventListener('pointerdown', (e) => { if (gear.open && !gear.contains(e.target)) gear.open = false; }, true);
     const optSlot = h('span', { class: 'stu-optslot' });
-    const animBtn = h('button', { class: 'ghost sm stu-animbtn', type: 'button', text: 'Animeren', title: 'Frames maken: je tekening laten bewegen', onclick: () => { timeline.hidden = !timeline.hidden; if (!timeline.hidden) drawFrames(); drawTop(); requestAnimationFrame(fit); } });
-    const done = h('button', { class: 'glow sm', type: 'button', text: 'Klaar' });
+    const animBtn = h('button', { class: 'ghost sm stu-animbtn', type: 'button', text: _t('Animeren'), title: _t('Frames maken: je tekening laten bewegen'), onclick: () => { timeline.hidden = !timeline.hidden; if (!timeline.hidden) drawFrames(); drawTop(); requestAnimationFrame(fit); } });
+    const done = h('button', { class: 'glow sm', type: 'button', text: _t('Klaar') });
     const top = h('div', { class: 'stu-top' },
-      h('div', { class: 'stu-title' }, h('b', { text: 'Tekenstudio' }), h('small', { text: (o.title || '') + ' · ' + W + ' × ' + H })),
+      h('div', { class: 'stu-title' }, h('b', { text: _t('Tekenstudio') }), h('small', { text: (o.title || '') + ' · ' + W + ' × ' + H })),
       h('div', { class: 'stu-top-mid' }, o.hostUndo ? null : undoBtn, o.hostUndo ? null : redoBtn, o.hostUndo ? null : h('span', { class: 'stu-sep' }),
-        h('button', { class: 'icon-btn', type: 'button', html: IC.minus, title: 'Uitzoomen (-)', 'aria-label': 'Uitzoomen', onclick: () => zoomBy(1 / 1.25) }), zoomOut,
-        h('button', { class: 'icon-btn', type: 'button', html: IC.plus, title: 'Inzoomen (+)', 'aria-label': 'Inzoomen', onclick: () => zoomBy(1.25) }),
-        h('button', { class: 'icon-btn', type: 'button', html: IC.fit, title: 'Passend (0)', 'aria-label': 'Passend maken', onclick: fit }), h('span', { class: 'stu-sep' }),
+        h('button', { class: 'icon-btn', type: 'button', html: IC.minus, title: _t('Uitzoomen (-)'), 'aria-label': _t('Uitzoomen'), onclick: () => zoomBy(1 / 1.25) }), zoomOut,
+        h('button', { class: 'icon-btn', type: 'button', html: IC.plus, title: _t('Inzoomen (+)'), 'aria-label': _t('Inzoomen'), onclick: () => zoomBy(1.25) }),
+        h('button', { class: 'icon-btn', type: 'button', html: IC.fit, title: _t('Passend (0)'), 'aria-label': _t('Passend maken'), onclick: fit }), h('span', { class: 'stu-sep' }),
         animBtn, gear, optSlot),
-      hosted ? null : h('div', { class: 'stu-top-end' }, h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => close(false) }), done));
+      hosted ? null : h('div', { class: 'stu-top-end' }, h('button', { class: 'ghost sm', type: 'button', text: _t('Annuleren'), onclick: () => close(false) }), done));
 
     // kleuren
     const colBox = h('div', { class: 'stu-sec' });
@@ -1837,31 +1838,31 @@ export function createStudio(D) {
     // Dezelfde twee kleuren staan rechts bij Kleur én in de balk bovenaan (bij het tekengereedschap).
     const swIns = [];
     const swIn = (second, cls) => {
-      const i = h('input', { type: 'color', class: 'stu-sw' + (second ? ' two' : '') + (cls ? ' ' + cls : ''), value: second ? st.c2 : st.c1, title: second ? 'Tweede kleur (verloop)' : 'Kleur', 'aria-label': second ? 'Tweede kleur' : 'Kleur' });
+      const i = h('input', { type: 'color', class: 'stu-sw' + (second ? ' two' : '') + (cls ? ' ' + cls : ''), value: second ? st.c2 : st.c1, title: second ? _t('Tweede kleur (verloop)') : _t('Kleur'), 'aria-label': second ? _t('Tweede kleur') : _t('Kleur') });
       i.addEventListener('input', () => { if (second) st.c2 = i.value; else st.c1 = i.value; paintSel(i.value, second); syncCols(); });
       i.addEventListener('change', () => setColor(i.value, second));
       swIns.push([i, second]); return i;
     };
     function syncCols() { for (const [i, second] of swIns) { const v = second ? st.c2 : st.c1; if (document.activeElement !== i && i.value !== v) i.value = v; } }
-    const topCols = h('span', { class: 'stu-o stu-topcols', role: 'group', 'aria-label': 'Kleur' }, h('span', { text: 'Kleur' }), swIn(false, 'sm'),
-      h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: 'Kleuren wisselen (X)', 'aria-label': 'Kleuren wisselen', onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true, 'sm'));
+    const topCols = h('span', { class: 'stu-o stu-topcols', role: 'group', 'aria-label': _t('Kleur') }, h('span', { text: _t('Kleur') }), swIn(false, 'sm'),
+      h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: _t('Kleuren wisselen (X)'), 'aria-label': _t('Kleuren wisselen'), onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true, 'sm'));
     const palBox = h('div', { class: 'stu-pal' }), recBox = h('div', { class: 'stu-pal recent' });
-    colBox.append(h('h4', { text: 'Kleur' }),
-      h('div', { class: 'stu-cols' }, swIn(false), h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: 'Kleuren wisselen (X)', 'aria-label': 'Kleuren wisselen', onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true)),
-      palBox, recBox, h('small', { class: 'stu-hint', text: 'Rechtsklik op een kleurtje zet hem als tweede kleur.' }));
+    colBox.append(h('h4', { text: _t('Kleur') }),
+      h('div', { class: 'stu-cols' }, swIn(false), h('button', { class: 'icon-btn sm', type: 'button', html: IC.swap, title: _t('Kleuren wisselen (X)'), 'aria-label': _t('Kleuren wisselen'), onclick: () => { [st.c1, st.c2] = [st.c2, st.c1]; drawColors(); } }), swIn(true)),
+      palBox, recBox, h('small', { class: 'stu-hint', text: _t('Rechtsklik op een kleurtje zet hem als tweede kleur.') }));
     function drawColors() {
-      const chip = (c) => h('button', { class: 'stu-chip', type: 'button', style: 'background:' + c, title: c, 'aria-label': 'Kleur ' + c, onclick: () => setColor(c), oncontextmenu: (e) => { e.preventDefault(); setColor(c, true); } });
+      const chip = (c) => h('button', { class: 'stu-chip', type: 'button', style: 'background:' + c, title: c, 'aria-label': _t('Kleur {0}', c), onclick: () => setColor(c), oncontextmenu: (e) => { e.preventDefault(); setColor(c, true); } });
       syncCols();
       if (!palBox.firstChild) palBox.replaceChildren(...PALETTE.map(chip));
       recBox.hidden = !recent.length;
-      recBox.replaceChildren(...(recent.length ? [h('small', { text: 'Laatst gebruikt' }), ...recent.map(chip)] : []));
+      recBox.replaceChildren(...(recent.length ? [h('small', { text: _t('Laatst gebruikt') }), ...recent.map(chip)] : []));
     }
 
     // sjablonen
     const tplList = o.kind === 'border' ? TPL_BD : o.kind === 'icon' ? TPL_ICON : TPL_BG;
-    const tplBox = h('details', { class: 'stu-sec stu-tpl' }, h('summary', {}, h('h4', { text: 'Sjablonen' })),
-      h('p', { class: 'stu-hint', text: 'Een begin om zelf verder te tekenen. Ze gebruiken je twee kleuren (hierboven) en komen op een nieuwe laag.' }),
-      h('div', { class: 'stu-tpls' }, ...tplList.map(t => h('button', { class: 'shop-chip', type: 'button', text: t[1] + (t[3] ? ' ✦' : ''), title: t[3] ? 'Beweegt: ' + (ANIM_T[t[3]] || t[3]) : t[1], onclick: () => useTemplate(t) }))));
+    const tplBox = h('details', { class: 'stu-sec stu-tpl' }, h('summary', {}, h('h4', { text: _t('Sjablonen') })),
+      h('p', { class: 'stu-hint', text: _t('Een begin om zelf verder te tekenen. Ze gebruiken je twee kleuren (hierboven) en komen op een nieuwe laag.') }),
+      h('div', { class: 'stu-tpls' }, ...tplList.map(t => h('button', { class: 'shop-chip', type: 'button', text: t[1] + (t[3] ? ' ✦' : ''), title: t[3] ? _t('Beweegt: {0}', (ANIM_T[t[3]] || t[3])) : t[1], onclick: () => useTemplate(t) }))));
     if (isEmpty(P)) tplBox.open = true;
 
     // lagen
@@ -1894,7 +1895,7 @@ export function createStudio(D) {
         layDrag.done = true; setTimeout(() => { layDrag.done = false; }, 0);
         if (ev.type !== 'pointerup') return;
         const from = list.indexOf(l), n = list.filter(q => q !== l); n.splice(to > from ? to - 1 : to, 0, l);
-        layStep(n.reverse(), l.id, 'Volgorde van lagen');
+        layStep(n.reverse(), l.id, _t('Volgorde van lagen'));
       };
       document.addEventListener('pointermove', mv); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
     }
@@ -1902,55 +1903,55 @@ export function createStudio(D) {
       const l0 = layer();
       const rows = [...P.layers].reverse().map(l => h('div', { class: 'stu-lay' + (l.id === l0.id || more2.has(l.id) && st.osel ? ' on' : '') + (l.visible ? '' : ' off'), role: 'button', tabindex: '0', 'aria-pressed': String(l.id === l0.id),
         onclick: (e) => { if (layDrag.done) { layDrag.done = false; return; } if ((e.shiftKey || e.ctrlKey || e.metaKey) && l.obj) { objToggle(l); return; } more2.clear(); st.li = l.id; st.osel = !!l.obj; if (l.obj && st.tool !== 'obj') setTool('obj'); drawLayers(); drawObj(); }, onpointerdown: (e) => layDrag(e, l), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.li = l.id; st.osel = !!l.obj; drawLayers(); drawObj(); } } },
-        h('button', { class: 'icon-btn sm', type: 'button', html: l.visible ? IC.eye : IC.eyeOff, title: l.visible ? 'Verbergen' : 'Tonen', 'aria-label': (l.visible ? 'Verberg ' : 'Toon ') + l.name,
-          onclick: (e) => { e.stopPropagation(); l.visible = !l.visible; push({ bytes: 0, undo: () => { l.visible = !l.visible; }, redo: () => { l.visible = !l.visible; } }, l.visible ? 'Laag getoond' : 'Laag verborgen'); } }),
-        h('button', { class: 'icon-btn sm stu-lay-v' + (l.locked ? ' aan' : ''), type: 'button', html: l.locked ? IC.lock : IC.unlock, title: l.locked ? 'Losmaken' : 'Vastzetten', 'aria-label': (l.locked ? 'Maak los: ' : 'Zet vast: ') + l.name, 'aria-pressed': String(!!l.locked),
+        h('button', { class: 'icon-btn sm', type: 'button', html: l.visible ? IC.eye : IC.eyeOff, title: l.visible ? _t('Verbergen') : _t('Tonen'), 'aria-label': (l.visible ? _t('Verberg ') : _t('Toon ')) + l.name,
+          onclick: (e) => { e.stopPropagation(); l.visible = !l.visible; push({ bytes: 0, undo: () => { l.visible = !l.visible; }, redo: () => { l.visible = !l.visible; } }, l.visible ? _t('Laag getoond') : _t('Laag verborgen')); } }),
+        h('button', { class: 'icon-btn sm stu-lay-v' + (l.locked ? ' aan' : ''), type: 'button', html: l.locked ? IC.lock : IC.unlock, title: l.locked ? _t('Losmaken') : _t('Vastzetten'), 'aria-label': (l.locked ? _t('Maak los: ') : _t('Zet vast: ')) + l.name, 'aria-pressed': String(!!l.locked),
           onclick: (e) => { e.stopPropagation(); layLock([l], !l.locked); } }),
         thumb(st.fi, l.id),
-        h('span', { class: 'stu-lay-n', text: l.name, title: 'Dubbelklik om te hernoemen', ondblclick: (e) => { e.stopPropagation(); const n = prompt('Naam van de laag', l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
+        h('span', { class: 'stu-lay-n', text: l.name, title: _t('Dubbelklik om te hernoemen'), ondblclick: (e) => { e.stopPropagation(); const n = prompt(_t('Naam van de laag'), l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
         l.obj ? h('span', { class: 'stu-lay-t', text: OBJ_T[l.obj.t] }) : null,
-        l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: 'Beweegt: ' + (ANIM_T[l.anim] || l.anim), html: IC.anim }) : null,
-        P.layers.length > 1 ? h('i', { class: 'stu-lay-g', html: IC.grip, title: 'Slepen om de volgorde te veranderen', 'aria-hidden': 'true' }) : null));
-      const setAnim = (a) => { const prev = [l0.anim, l0.as]; l0.anim = a; push({ bytes: 0, undo: () => { [l0.anim, l0.as] = prev; }, redo: () => { l0.anim = a; } }, 'Animatie: ' + (ANIM_T[a] || a)); };
-      layBox.replaceChildren(h('h4', { text: 'Lagen' }), P.layers.length > 1 ? h('small', { class: 'stu-hint', text: 'Bovenaan ligt vooraan. Sleep een laag om de volgorde te veranderen.' }) : null, h('div', { class: 'stu-lays stu-layl' }, ...rows),
-        range('Dekking van de laag', 0, 100, 5, Math.round(l0.opacity * 100), v => { l0.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
+        l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: _t('Beweegt: {0}', (ANIM_T[l.anim] || l.anim)), html: IC.anim }) : null,
+        P.layers.length > 1 ? h('i', { class: 'stu-lay-g', html: IC.grip, title: _t('Slepen om de volgorde te veranderen'), 'aria-hidden': 'true' }) : null));
+      const setAnim = (a) => { const prev = [l0.anim, l0.as]; l0.anim = a; push({ bytes: 0, undo: () => { [l0.anim, l0.as] = prev; }, redo: () => { l0.anim = a; } }, _t('Animatie: {0}', (ANIM_T[a] || a))); };
+      layBox.replaceChildren(h('h4', { text: _t('Lagen') }), P.layers.length > 1 ? h('small', { class: 'stu-hint', text: _t('Bovenaan ligt vooraan. Sleep een laag om de volgorde te veranderen.') }) : null, h('div', { class: 'stu-lays stu-layl' }, ...rows),
+        range(_t('Dekking van de laag'), 0, 100, 5, Math.round(l0.opacity * 100), v => { l0.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
         h('div', { class: 'stu-acts' },
-          ib('plus', 'Nieuwe laag', () => addLayer()), ib('copy', 'Laag dupliceren', dupLayer),
-          ib('up', 'Laag omhoog', () => moveLayer(1)), ib('down', 'Laag omlaag', () => moveLayer(-1)),
-          ib('merge', 'Samenvoegen met de laag eronder', mergeDown), ib('flipH', 'Laag spiegelen links-rechts', () => flip('h')),
-          ib('flipV', 'Laag spiegelen boven-onder', () => flip('v')), ib('clear', 'Laag leegmaken (dit frame)', () => pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H), 'Laag leeggemaakt')),
-          ib('trash', 'Laag verwijderen', delLayer)),
+          ib('plus', _t('Nieuwe laag'), () => addLayer()), ib('copy', _t('Laag dupliceren'), dupLayer),
+          ib('up', _t('Laag omhoog'), () => moveLayer(1)), ib('down', _t('Laag omlaag'), () => moveLayer(-1)),
+          ib('merge', _t('Samenvoegen met de laag eronder'), mergeDown), ib('flipH', _t('Laag spiegelen links-rechts'), () => flip('h')),
+          ib('flipV', _t('Laag spiegelen boven-onder'), () => flip('v')), ib('clear', _t('Laag leegmaken (dit frame)'), () => pixelOp(st.fi, st.li, x => x.clearRect(0, 0, W, H), _t('Laag leeggemaakt'))),
+          ib('trash', _t('Laag verwijderen'), delLayer)),
         // pb126: animatie van deze laag (alleen deze laag beweegt)
-        h('div', { class: 'stu-layanim' }, h('small', { text: 'Animatie van deze laag' }),
+        h('div', { class: 'stu-layanim' }, h('small', { text: _t('Animatie van deze laag') }),
           h('div', { class: 'stu-anims' }, ...ANIM.map(a => h('button', { class: 'shop-chip' + ((l0.anim || 'geen') === a ? ' on' : ''), type: 'button', text: ANIM_T[a] || a, 'aria-pressed': String((l0.anim || 'geen') === a),
             onclick: () => setAnim(a) }))),
-          l0.anim && l0.anim !== 'geen' ? range('Duur', 1, 10, .5, l0.as || 3, v => { l0.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null),
-        h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.img + '<span>Eigen afbeelding als laag</span>', onclick: () => fileIn.click() }), fileIn);
+          l0.anim && l0.anim !== 'geen' ? range(_t('Duur'), 1, 10, .5, l0.as || 3, v => { l0.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null),
+        h('button', { class: 'ghost sm stu-up', type: 'button', html: _t('{0}<span>Eigen afbeelding als laag</span>', IC.img), onclick: () => fileIn.click() }), fileIn);
     }
 
     // pb152: onderdelen toevoegen, en het gekozen onderdeel aanpassen
     const addBox = h('div', { class: 'stu-sec stu-add' });
     function drawAdd() {
       const quick = ['rect', 'oval', 'ster', 'hart', 'driehoek', 'wolk', 'bliksem', 'diamant'];
-      addBox.replaceChildren(h('h4', { text: 'Toevoegen' }),
+      addBox.replaceChildren(h('h4', { text: _t('Toevoegen') }),
         h('div', { class: 'stu-addrow' },
-          h('button', { class: 'ghost sm', type: 'button', html: IC.text + '<span>Tekst</span>', onclick: () => objAdd('tekst', { f1: st.c1 }) }),
-          h('button', { class: 'ghost sm', type: 'button', html: IC.img + '<span>Foto</span>', onclick: () => photoIn.click() }),
-          h('button', { class: 'ghost sm', type: 'button', html: IC.brush + '<span>Tekening</span>', title: 'Een nieuwe laag om op te tekenen', onclick: () => { addLayer('Tekening', null, true); st.osel = false; setTool('pen'); drawObj(); } })),
-        h('small', { class: 'stu-hint', text: 'Indelingen (vakken die je daarna vult)' }),
+          h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Tekst</span>', IC.text), onclick: () => objAdd('tekst', { f1: st.c1 }) }),
+          h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Foto</span>', IC.img), onclick: () => photoIn.click() }),
+          h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Tekening</span>', IC.brush), title: _t('Een nieuwe laag om op te tekenen'), onclick: () => { addLayer(_t('Tekening'), null, true); st.osel = false; setTool('pen'); drawObj(); } })),
+        h('small', { class: 'stu-hint', text: _t('Indelingen (vakken die je daarna vult)') }),
         h('div', { class: 'stu-anims stu-lays' }, ...(W / H >= 2 ? LAYOUTS_WIDE : LAYOUTS_TALL).map(([t, list]) => h('button', { class: 'shop-chip', type: 'button', text: t, onclick: () => objAddMany(list) }))),
-        h('small', { class: 'stu-hint', text: 'Scènes' }),
+        h('small', { class: 'stu-hint', text: _t('Scènes') }),
         h('div', { class: 'stu-anims stu-scenes' }, ...SCENES.map(([t, list]) => h('button', { class: 'shop-chip', type: 'button', text: t, onclick: () => objAddMany(list) }))),
-        h('small', { class: 'stu-hint', text: 'Vormen' }),
-        h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', title: sh[1], 'aria-label': 'Vorm toevoegen: ' + sh[1],
+        h('small', { class: 'stu-hint', text: _t('Vormen') }),
+        h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', title: sh[1], 'aria-label': _t('Vorm toevoegen: {0}', sh[1]),
           html: `<svg viewBox="0 0 24 24"><path d="${sh[2]}" fill="currentColor"/></svg>`, onclick: () => objAdd('vorm', { vorm: id, f1: st.ownCol ? st.c1 : st.c2, ...(id === 'rect' || id === 'oval' ? {} : { w: Math.min(W, H) * .4, h: Math.min(W, H) * .4 }) }) }); })),
-        h('small', { class: 'stu-hint', text: 'Stickers' }),
-        h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', title: 'Sticker ' + em, 'aria-label': 'Sticker toevoegen: ' + em, html: '<span>' + em + '</span>', onclick: () => objAdd('sticker', { emoji: em }) })),
-          opt.emojiPick ? h('button', { class: 'stu-shape stu-more', type: 'button', title: 'Alle emoji (met zoeken)', 'aria-label': 'Alle emoji', html: '<span>…</span>', onclick: (e) => opt.emojiPick(e.currentTarget, (em) => objAdd('sticker', { emoji: em })) }) : null),
+        h('small', { class: 'stu-hint', text: _t('Stickers') }),
+        h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', title: _t('Sticker {0}', em), 'aria-label': _t('Sticker toevoegen: {0}', em), html: _t('<span>{0}</span>', em), onclick: () => objAdd('sticker', { emoji: em }) })),
+          opt.emojiPick ? h('button', { class: 'stu-shape stu-more', type: 'button', title: _t('Alle emoji (met zoeken)'), 'aria-label': _t('Alle emoji'), html: _t('<span>…</span>'), onclick: (e) => opt.emojiPick(e.currentTarget, (em) => objAdd('sticker', { emoji: em })) }) : null),
         // pb279: je eigen stickers (bewaard op dit apparaat): een onderdeel dat je eerder bewaarde
-        ...(() => { const mine = opt.myStickers?.() || []; return mine.length ? [h('small', { class: 'stu-hint', text: 'Mijn stickers' }),
-          h('div', { class: 'stu-shapes stu-mine' }, ...mine.map((s, i) => h('button', { class: 'stu-shape', type: 'button', title: s.n + ' (rechtsklik = weghalen)', 'aria-label': 'Mijn sticker toevoegen: ' + s.n,
-            html: s.o.t === 'sticker' ? '<span>' + s.o.emoji + '</span>' : s.o.t === 'tekst' ? '<span style="font-size:11px">Aa</span>' : `<svg viewBox="0 0 24 24"><path d="${(OBJ_SHAPES.find(x => x[0] === s.o.vorm) || OBJ_SHAPES[0])[2]}" fill="${s.o.f1 || 'currentColor'}"/></svg>`,
+        ...(() => { const mine = opt.myStickers?.() || []; return mine.length ? [h('small', { class: 'stu-hint', text: _t('Mijn stickers') }),
+          h('div', { class: 'stu-shapes stu-mine' }, ...mine.map((s, i) => h('button', { class: 'stu-shape', type: 'button', title: _t('{0} (rechtsklik = weghalen)', s.n), 'aria-label': _t('Mijn sticker toevoegen: {0}', s.n),
+            html: s.o.t === 'sticker' ? _t('<span>{0}</span>', s.o.emoji) : s.o.t === 'tekst' ? _t('<span style="font-size:11px">Aa</span>') : `<svg viewBox="0 0 24 24"><path d="${(OBJ_SHAPES.find(x => x[0] === s.o.vorm) || OBJ_SHAPES[0])[2]}" fill="${s.o.f1 || _t('currentColor')}"/></svg>`,
             onclick: () => objAdd(s.o.t, JSON.parse(JSON.stringify(s.o))), oncontextmenu: (e) => { e.preventDefault(); opt.delSticker?.(i); drawAdd(); } })))] : []; })(),
         photoIn);
     }
@@ -1987,107 +1988,107 @@ export function createStudio(D) {
       numsFn = null;
       if (objBox.hidden) { objBox.replaceChildren(); return; }
       if (manyOn()) {   // pb304
-        const ls = picks(), kl = ls.some(q => q.obj.t === 'vorm' || q.obj.t === 'tekst'), c = h('input', { type: 'color', class: 'stu-sw sm', value: ls.find(q => q.obj.f1)?.obj.f1 || '#ffffff', 'aria-label': 'Kleur van alle gekozen onderdelen' });
+        const ls = picks(), kl = ls.some(q => q.obj.t === 'vorm' || q.obj.t === 'tekst'), c = h('input', { type: 'color', class: 'stu-sw sm', value: ls.find(q => q.obj.f1)?.obj.f1 || '#ffffff', 'aria-label': _t('Kleur van alle gekozen onderdelen') });
         c.addEventListener('input', () => paintSel(c.value, false));
-        objBox.replaceChildren(h('div', { class: 'stu-objh' }, h('h4', { text: ls.length + ' onderdelen gekozen' }),
-          h('div', { class: 'stu-acts' }, ib('copy', 'Dupliceren (Ctrl+D)', objDup), ib('up', 'Naar voren', () => objOrder(1)), ib('down', 'Naar achteren', () => objOrder(-1)), ib('lock', 'Vastzetten', () => { layLock(ls, true); objSelect(null); }), ib('trash', 'Verwijderen (Delete)', () => objDelete()))),
-          kl ? h('div', { class: 'stu-orow' }, h('span', { text: 'Kleur' }), c) : '', h('p', { class: 'stu-hint', text: 'Sleep er één en ze gaan allemaal mee. Shift + klik: eentje erbij of eraf.' }));
+        objBox.replaceChildren(h('div', { class: 'stu-objh' }, h('h4', { text: _t('{0} onderdelen gekozen', ls.length) }),
+          h('div', { class: 'stu-acts' }, ib('copy', _t('Dupliceren (Ctrl+D)'), objDup), ib('up', _t('Naar voren'), () => objOrder(1)), ib('down', _t('Naar achteren'), () => objOrder(-1)), ib('lock', _t('Vastzetten'), () => { layLock(ls, true); objSelect(null); }), ib('trash', _t('Verwijderen (Delete)'), () => objDelete()))),
+          kl ? h('div', { class: 'stu-orow' }, h('span', { text: _t('Kleur') }), c) : '', h('p', { class: 'stu-hint', text: _t('Sleep er één en ze gaan allemaal mee. Shift + klik: eentje erbij of eraf.') }));
         return;
       }
-      if (l.locked) { objBox.replaceChildren(h('h4', { text: 'Onderdeel: ' + OBJ_T[o.t] }), h('p', { class: 'stu-hint', text: 'Dit onderdeel staat vast: je kunt het niet per ongeluk verslepen of aanpassen.' }), h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.unlock + '<span>Losmaken</span>', onclick: () => layLock([l], false) })); return; }
+      if (l.locked) { objBox.replaceChildren(h('h4', { text: _t('Onderdeel: {0}', OBJ_T[o.t]) }), h('p', { class: 'stu-hint', text: _t('Dit onderdeel staat vast: je kunt het niet per ongeluk verslepen of aanpassen.') }), h('button', { class: 'ghost sm stu-up', type: 'button', html: _t('{0}<span>Losmaken</span>', IC.unlock), onclick: () => layLock([l], false) })); return; }
       const ed = (key, fn) => objEdit(l, key, fn);
       const col = (label, key, val, on) => { const i = h('input', { type: 'color', class: 'stu-sw sm', value: val || '#ffffff', 'aria-label': label, title: label }); i.addEventListener('input', () => ed(key, oo => on(oo, i.value))); return i; };
       const row = (label, ...kids) => h('div', { class: 'stu-orow' }, h('span', { text: label }), ...kids);
       const chips = (list, val, on, cls) => h('div', { class: 'stu-anims' + (cls ? ' ' + cls : '') }, ...list.map(([v, t]) => h('button', { class: 'shop-chip' + (val === v ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(val === v), onclick: () => { on(v); drawObj(); } })));
-      const kids = [h('div', { class: 'stu-objh' }, h('h4', { text: 'Onderdeel: ' + OBJ_T[o.t] }),
-        h('div', { class: 'stu-acts' }, ib('copy', 'Dupliceren', dupLayer), ib('up', 'Naar voren', () => moveLayer(1)), ib('down', 'Naar achteren', () => moveLayer(-1)),
-          ib('center', 'In het midden zetten', () => { ed('center', oo => { oo.x = (W - oo.w) / 2; oo.y = (H - oo.h) / 2; }); }),
-          ib('flipH', 'Spiegelen', () => flip('h')), ib('trash', 'Verwijderen (Delete)', () => { delLayer(); st.osel = false; drawObj(); })))];
+      const kids = [h('div', { class: 'stu-objh' }, h('h4', { text: _t('Onderdeel: {0}', OBJ_T[o.t]) }),
+        h('div', { class: 'stu-acts' }, ib('copy', _t('Dupliceren'), dupLayer), ib('up', _t('Naar voren'), () => moveLayer(1)), ib('down', _t('Naar achteren'), () => moveLayer(-1)),
+          ib('center', _t('In het midden zetten'), () => { ed('center', oo => { oo.x = (W - oo.w) / 2; oo.y = (H - oo.h) / 2; }); }),
+          ib('flipH', _t('Spiegelen'), () => flip('h')), ib('trash', _t('Verwijderen (Delete)'), () => { delLayer(); st.osel = false; drawObj(); })))];
       if (o.t === 'vak') {   // pb152b: een vak vullen
-        const lab = h('input', { class: 'inp sm', maxlength: 40, 'aria-label': 'Wat hoort in dit vak', placeholder: VAK_T[o.soort] || VAK_T.beeld, value: o.txt || '' });
+        const lab = h('input', { class: 'inp sm', maxlength: 40, 'aria-label': _t('Wat hoort in dit vak'), placeholder: VAK_T[o.soort] || VAK_T.beeld, value: o.txt || '' });
         lab.addEventListener('input', () => ed('txt', oo => { oo.txt = lab.value.slice(0, 40); }));
         lab.addEventListener('keydown', (e) => e.stopPropagation());
         const quick = ['rect', 'oval', 'ster', 'hart', 'wolk', 'bliksem', 'diamant', 'kroon'];
-        kids.push(h('p', { class: 'stu-hint', text: 'Dit vak zie je alleen hier. Vul het met één klik; een leeg vak komt niet in je ontwerp.' }),
+        kids.push(h('p', { class: 'stu-hint', text: _t('Dit vak zie je alleen hier. Vul het met één klik; een leeg vak komt niet in je ontwerp.') }),
           h('div', { class: 'stu-addrow' },
-            h('button', { class: 'glow sm', type: 'button', html: IC.text + '<span>Tekst</span>', onclick: () => fillVak(l, 'tekst', { f1: '#ffffff', txt: 'Jouw tekst' }) }),
-            h('button', { class: 'ghost sm', type: 'button', html: IC.img + '<span>Foto</span>', onclick: () => { photoFor = l; photoIn.click(); } })),
-          h('small', { class: 'stu-hint', text: 'Sticker' }),
-          h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', 'aria-label': 'Vak vullen met ' + em, html: '<span>' + em + '</span>', onclick: () => fillVak(l, 'sticker', { emoji: em }) }))),
-          h('small', { class: 'stu-hint', text: 'Vorm' }),
-          h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', 'aria-label': 'Vak vullen met ' + sh[1],
+            h('button', { class: 'glow sm', type: 'button', html: _t('{0}<span>Tekst</span>', IC.text), onclick: () => fillVak(l, 'tekst', { f1: '#ffffff', txt: _t('Jouw tekst') }) }),
+            h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Foto</span>', IC.img), onclick: () => { photoFor = l; photoIn.click(); } })),
+          h('small', { class: 'stu-hint', text: _t('Sticker') }),
+          h('div', { class: 'stu-shapes' }, ...STICKERS.slice(0, 12).map(em => h('button', { class: 'stu-shape', type: 'button', 'aria-label': _t('Vak vullen met {0}', em), html: _t('<span>{0}</span>', em), onclick: () => fillVak(l, 'sticker', { emoji: em }) }))),
+          h('small', { class: 'stu-hint', text: _t('Vorm') }),
+          h('div', { class: 'stu-shapes' }, ...quick.map(id => { const sh = OBJ_SHAPES.find(x => x[0] === id); return h('button', { class: 'stu-shape', type: 'button', 'aria-label': _t('Vak vullen met {0}', sh[1]),
             html: `<svg viewBox="0 0 24 24"><path d="${sh[2]}" fill="currentColor"/></svg>`, onclick: () => fillVak(l, 'vorm', { vorm: id, f1: (opt.palette?.() || [])[1] || st.c2 }) }); })),
-          row('Soort', chips([['tekst', 'Tekst'], ['beeld', 'Beeld']], o.soort, v => ed('soort', oo => { oo.soort = v; }), 'seg')),
-          h('label', { class: 'stu-orow' }, h('span', { text: 'Uitleg' }), lab));
+          row(_t('Soort'), chips([['tekst', _t('Tekst')], ['beeld', _t('Beeld')]], o.soort, v => ed('soort', oo => { oo.soort = v; }), 'seg')),
+          h('label', { class: 'stu-orow' }, h('span', { text: _t('Uitleg') }), lab));
         objBox.replaceChildren(...kids);
         return;
       }
       if (o.t === 'tekst') {
-        const ta = h('textarea', { class: 'stu-txt-in', rows: 2, 'aria-label': 'Tekst' }); ta.value = o.txt;
+        const ta = h('textarea', { class: 'stu-txt-in', rows: 2, 'aria-label': _t('Tekst') }); ta.value = o.txt;
         ta.addEventListener('input', () => ed('txt', oo => { oo.txt = ta.value.slice(0, 120); }));
         ta.addEventListener('keydown', (e) => e.stopPropagation());
-        kids.push(ta, select('Lettertype', FONTS.map(([n, f]) => [f, n]), o.font, v => withFont(v, () => ed('font', oo => { oo.font = v; }))),
+        kids.push(ta, select(_t('Lettertype'), FONTS.map(([n, f]) => [f, n]), o.font, v => withFont(v, () => ed('font', oo => { oo.font = v; }))),
           h('div', { class: 'stu-orow' }, toggle('Vet', o.bold, v => ed('bold', oo => { oo.bold = v; })), toggle('Schuin', o.ital, v => ed('ital', oo => { oo.ital = v; })),
-            chips([['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']], o.al, v => ed('al', oo => { oo.al = v; }), 'seg')));
+            chips([['left', _t('Links')], ['center', _t('Midden')], ['right', _t('Rechts')]], o.al, v => ed('al', oo => { oo.al = v; }), 'seg')));
       }
       if (o.t === 'sticker') {
-        const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': 'Emoji', value: o.emoji });
+        const e = h('input', { class: 'inp sm stu-emoji', maxlength: 8, 'aria-label': _t('Emoji'), value: o.emoji });
         e.addEventListener('input', () => { const v = e.value.trim(); if (v) ed('emoji', oo => { oo.emoji = v; }); });
         e.addEventListener('keydown', (ev) => ev.stopPropagation());
-        kids.push(row('Emoji', e), h('div', { class: 'stu-shapes' }, ...STICKERS.map(em => h('button', { class: 'stu-shape' + (o.emoji === em ? ' on' : ''), type: 'button', html: '<span>' + em + '</span>', 'aria-label': em, onclick: () => { ed('emoji', oo => { oo.emoji = em; }); drawObj(); } }))));
+        kids.push(row(_t('Emoji'), e), h('div', { class: 'stu-shapes' }, ...STICKERS.map(em => h('button', { class: 'stu-shape' + (o.emoji === em ? ' on' : ''), type: 'button', html: _t('<span>{0}</span>', em), 'aria-label': em, onclick: () => { ed('emoji', oo => { oo.emoji = em; }); drawObj(); } }))));
       }
       if (o.t === 'vorm') {
         kids.push(h('div', { class: 'stu-shapes' }, ...OBJ_SHAPES.map(([id, name, d]) => h('button', { class: 'stu-shape' + (o.vorm === id ? ' on' : ''), type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(o.vorm === id),
           html: `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, onclick: () => { ed('vorm', oo => { oo.vorm = id; }); drawObj(); } }))));
       }
-      if (o.t === 'vorm' && o.vorm === 'rect' || o.t === 'foto') kids.push(range('Ronde hoeken', 0, 100, 1, o.rad || 0, v => ed('rad', oo => { oo.rad = v; }), v => v + '%'));
-      if (o.t === 'foto') kids.push(h('button', { class: 'ghost sm stu-up', type: 'button', html: IC.img + '<span>Andere foto</span>', onclick: () => { photoFor = l; photoIn.click(); } }));
+      if (o.t === 'vorm' && o.vorm === 'rect' || o.t === 'foto') kids.push(range(_t('Ronde hoeken'), 0, 100, 1, o.rad || 0, v => ed('rad', oo => { oo.rad = v; }), v => v + '%'));
+      if (o.t === 'foto') kids.push(h('button', { class: 'ghost sm stu-up', type: 'button', html: _t('{0}<span>Andere foto</span>', IC.img), onclick: () => { photoFor = l; photoIn.click(); } }));
       if (o.t !== 'sticker' && o.t !== 'foto') {
-        const c2 = col('Tweede kleur', 'f2', o.f2 || mixHex(o.f1, '#000000', .4), (oo, v) => { oo.f2 = v; });
+        const c2 = col(_t('Tweede kleur'), 'f2', o.f2 || mixHex(o.f1, '#000000', .4), (oo, v) => { oo.f2 = v; });
         if (o.t === 'vorm') kids.push(h('div', { class: 'stu-orow' }, toggle('Gevuld', !o.leeg, v => { ed('leeg', oo => { if (v) { delete oo.leeg; oo.f1 = oo.sc; } else { oo.leeg = true; oo.sc = oo.f1; if (!oo.sw) oo.sw = Math.max(2, Math.round(Math.min(oo.w, oo.h) * .06)); } }); drawObj(); })));
-        if (!o.leeg) kids.push(row('Kleur', col('Kleur', 'f1', o.f1, (oo, v) => { oo.f1 = v; }), toggle('Verloop', !!o.f2, v => { ed('f2on', oo => { oo.f2 = v ? c2.value : ''; }); drawObj(); }), o.f2 ? c2 : null));
+        if (!o.leeg) kids.push(row(_t('Kleur'), col(_t('Kleur'), 'f1', o.f1, (oo, v) => { oo.f1 = v; }), toggle('Verloop', !!o.f2, v => { ed('f2on', oo => { oo.f2 = v ? c2.value : ''; }); drawObj(); }), o.f2 ? c2 : null));
         // pb152b: kleuren die passen: die van je ontwerp en harmonieën van deze kleur
         const sug = [...new Set([...(opt.palette?.() || []), ...harmony(o.f1)].map(c => String(c).toLowerCase()).filter(c => /^#[0-9a-f]{6}$/.test(c) && c !== o.f1))].slice(0, 9);
-        kids.push(h('div', { class: 'stu-sug', role: 'group', 'aria-label': 'Kleuren die passen' }, h('small', { text: 'Past erbij' }),
-          ...sug.map(c => h('button', { class: 'stu-sugc', type: 'button', style: 'background:' + c, title: c, 'aria-label': 'Kleur ' + c, onclick: () => { objPaint(l, c, false); drawObj(); } }))));
+        kids.push(h('div', { class: 'stu-sug', role: 'group', 'aria-label': _t('Kleuren die passen') }, h('small', { text: _t('Past erbij') }),
+          ...sug.map(c => h('button', { class: 'stu-sugc', type: 'button', style: 'background:' + c, title: c, 'aria-label': _t('Kleur {0}', c), onclick: () => { objPaint(l, c, false); drawObj(); } }))));
         if (o.t === 'tekst') {   // pb152b: leesbaarheid bewaken
           const r = readability(l);
-          if (r && r.min < 3) kids.push(h('div', { class: 'stu-warn' }, h('span', { text: 'Deze tekst is slecht leesbaar op wat eronder ligt (contrast ' + r.min.toFixed(1).replace('.', ',') + ').' }),
-            h('button', { class: 'ghost sm', type: 'button', text: 'Maak leesbaar', onclick: () => { makeReadable(l, r); drawObj(); } })));
+          if (r && r.min < 3) kids.push(h('div', { class: 'stu-warn' }, h('span', { text: _t('Deze tekst is slecht leesbaar op wat eronder ligt (contrast {0}).', r.min.toFixed(1).replace('.', ',')) }),
+            h('button', { class: 'ghost sm', type: 'button', text: _t('Maak leesbaar'), onclick: () => { makeReadable(l, r); drawObj(); } })));
         }
-        if (o.f2) kids.push(range('Richting', 0, 360, 5, o.fa ?? 135, v => ed('fa', oo => { oo.fa = v; }), v => v + '°'));
+        if (o.f2) kids.push(range(_t('Richting'), 0, 360, 5, o.fa ?? 135, v => ed('fa', oo => { oo.fa = v; }), v => v + '°'));
       }
-      if (o.t === 'vorm' || o.t === 'foto') kids.push(row('Rand', col('Randkleur', 'sc', o.sc, (oo, v) => { oo.sc = v; }), range('', o.leeg ? 1 : 0, Math.max(8, Math.round(Math.min(W, H) / 12), Math.ceil(o.sw || 0)), 1, Math.round(o.sw || 0), v => ed('sw', oo => { oo.sw = v; }), v => v + ' px')));
-      kids.push(h('small', { class: 'stu-hint', text: 'Effect' }), h('div', { class: 'stu-orow' }, chips(OBJ_FX, o.fx, v => ed('fx', oo => { oo.fx = v; })), o.fx !== 'geen' ? col('Kleur van het effect', 'fxc', o.fxc, (oo, v) => { oo.fxc = v; }) : null));
-      const rot = range('Draaien', 0, 359, 1, Math.round(o.r || 0), v => ed('r', oo => { oo.r = v; }), v => v + '°');
+      if (o.t === 'vorm' || o.t === 'foto') kids.push(row(_t('Rand'), col(_t('Randkleur'), 'sc', o.sc, (oo, v) => { oo.sc = v; }), range('', o.leeg ? 1 : 0, Math.max(8, Math.round(Math.min(W, H) / 12), Math.ceil(o.sw || 0)), 1, Math.round(o.sw || 0), v => ed('sw', oo => { oo.sw = v; }), v => v + ' px')));
+      kids.push(h('small', { class: 'stu-hint', text: _t('Effect') }), h('div', { class: 'stu-orow' }, chips(OBJ_FX, o.fx, v => ed('fx', oo => { oo.fx = v; })), o.fx !== 'geen' ? col(_t('Kleur van het effect'), 'fxc', o.fxc, (oo, v) => { oo.fxc = v; }) : null));
+      const rot = range(_t('Draaien'), 0, 359, 1, Math.round(o.r || 0), v => ed('r', oo => { oo.r = v; }), v => v + '°');
       kids.push(rot);
       numsFn = () => { const i = rot.querySelector('input'); if (i && +i.value !== Math.round(l.obj.r || 0)) { i.value = Math.round(l.obj.r || 0); i.dispatchEvent(new Event('sync')); rot.querySelector('output').textContent = i.value + '°'; i.style.setProperty('--p', (i.value / 359 * 100) + '%'); } };
       // beweging van dit onderdeel (de animatie van de laag)
-      const setAnim = (a) => { const prev = [l.anim, l.as]; l.anim = a; push({ bytes: 0, undo: () => { [l.anim, l.as] = prev; }, redo: () => { l.anim = a; } }, 'Animatie: ' + (ANIM_T[a] || a)); drawObj(); };
-      kids.push(h('small', { class: 'stu-hint', text: 'Beweging' }), chips(ANIM.map(a => [a, ANIM_T[a] || a]), l.anim || 'geen', setAnim),
-        l.anim && l.anim !== 'geen' ? range('Duur', 1, 10, .5, l.as || 3, v => { l.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null,
-        range('Dekking', 0, 100, 5, Math.round(l.opacity * 100), v => { l.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
-        opt.saveSticker && o.t !== 'foto' && o.t !== 'vak' ? h('button', { class: 'linkish stu-conv', type: 'button', text: 'Bewaren als mijn sticker', title: 'Dan staat dit onderdeel bij Toevoegen > Mijn stickers, ook in je volgende ontwerpen',
+      const setAnim = (a) => { const prev = [l.anim, l.as]; l.anim = a; push({ bytes: 0, undo: () => { [l.anim, l.as] = prev; }, redo: () => { l.anim = a; } }, _t('Animatie: {0}', (ANIM_T[a] || a))); drawObj(); };
+      kids.push(h('small', { class: 'stu-hint', text: _t('Beweging') }), chips(ANIM.map(a => [a, ANIM_T[a] || a]), l.anim || 'geen', setAnim),
+        l.anim && l.anim !== 'geen' ? range(_t('Duur'), 1, 10, .5, l.as || 3, v => { l.as = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s') : null,
+        range(_t('Dekking'), 0, 100, 5, Math.round(l.opacity * 100), v => { l.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
+        opt.saveSticker && o.t !== 'foto' && o.t !== 'vak' ? h('button', { class: 'linkish stu-conv', type: 'button', text: _t('Bewaren als mijn sticker'), title: _t('Dan staat dit onderdeel bij Toevoegen > Mijn stickers, ook in je volgende ontwerpen'),
           onclick: () => { const { x, y, ...rest } = o; opt.saveSticker(JSON.parse(JSON.stringify(rest)), objName(o)); drawAdd(); } }) : null,
-        h('button', { class: 'linkish stu-conv', type: 'button', text: 'Omzetten naar tekening', title: 'Daarna kun je erop tekenen en gummen, maar niet meer van kleur of tekst veranderen', onclick: objToDrawing }));
+        h('button', { class: 'linkish stu-conv', type: 'button', text: _t('Omzetten naar tekening'), title: _t('Daarna kun je erop tekenen en gummen, maar niet meer van kleur of tekst veranderen'), onclick: objToDrawing }));
       objBox.replaceChildren(...kids.filter(Boolean));
     }
 
     // animatie: frames onderaan, standaardanimaties rechts
-    const playBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.play, title: 'Afspelen', 'aria-label': 'Afspelen', onclick: () => togglePlay() });
-    const frameList = h('div', { class: 'stu-frames', role: 'listbox', 'aria-label': 'Frames' });
+    const playBtn = h('button', { class: 'icon-btn', type: 'button', html: IC.play, title: _t('Afspelen'), 'aria-label': _t('Afspelen'), onclick: () => togglePlay() });
+    const frameList = h('div', { class: 'stu-frames', role: 'listbox', 'aria-label': _t('Frames') });
     function drawFrames() {
-      frameList.replaceChildren(...P.frames.map((_, i) => h('button', { class: 'stu-fr' + (i === st.fi ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(i === st.fi), title: 'Frame ' + (i + 1),
+      frameList.replaceChildren(...P.frames.map((_, i) => h('button', { class: 'stu-fr' + (i === st.fi ? ' on' : ''), type: 'button', role: 'option', 'aria-selected': String(i === st.fi), title: _t('Frame {0}', (i + 1)),
         onclick: () => { if (st.playing) togglePlay(false); st.fi = i; paint(); drawFrames(); drawLayers(); } }, thumb(i), h('small', { text: String(i + 1) }))));
       frameList.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
-    const genSel = h('select', { class: 'inp sm', 'aria-label': 'Frames maken' }, h('option', { value: '', text: 'Frames maken…' }), ...GENS.map(([v, t]) => h('option', { value: v, text: t })));
+    const genSel = h('select', { class: 'inp sm', 'aria-label': _t('Frames maken') }, h('option', { value: '', text: _t('Frames maken…') }), ...GENS.map(([v, t]) => h('option', { value: v, text: t })));
     genSel.addEventListener('change', () => { const v = genSel.value; genSel.value = ''; if (v) generate(v); });
-    const fpsBox = range('Snelheid', 1, 24, 1, P.fps, v => { P.fps = v; if (st.playing) togglePlay(true); schedulePreview(); }, v => v + ' fps');
+    const fpsBox = range(_t('Snelheid'), 1, 24, 1, P.fps, v => { P.fps = v; if (st.playing) togglePlay(true); schedulePreview(); }, v => v + ' fps');
     const timeline = h('div', { class: 'stu-time' },
       h('div', { class: 'stu-time-acts' }, playBtn,
-        ib('plus', 'Nieuw leeg frame', () => addFrame(false)), ib('copy', 'Frame dupliceren', () => addFrame(true)),
-        ib('left', 'Frame naar links', () => moveFrame(-1)), ib('right', 'Frame naar rechts', () => moveFrame(1)), ib('trash', 'Frame verwijderen', delFrame),
+        ib('plus', _t('Nieuw leeg frame'), () => addFrame(false)), ib('copy', _t('Frame dupliceren'), () => addFrame(true)),
+        ib('left', _t('Frame naar links'), () => moveFrame(-1)), ib('right', _t('Frame naar rechts'), () => moveFrame(1)), ib('trash', _t('Frame verwijderen'), delFrame),
         toggle('Uienschil', st.onion, v => { st.onion = v; paint(); }), genSel, fpsBox),
       frameList);
     timeline.hidden = !o.forceTime && P.frames.length <= 1 && !P.layers.some(l => l.anim && l.anim !== 'geen');
@@ -2097,26 +2098,26 @@ export function createStudio(D) {
     const animBox = h('div', { class: 'stu-sec' });
     animBox.hidden = !!o.noAnim;   // pb153b: tekenvlak van een onderdeel: geen animatie van alles
     function drawAnim() {
-      animBox.replaceChildren(h('h4', { text: 'Animatie van alles' }),
-        h('p', { class: 'stu-hint', text: 'Beweegt je hele tekening. Wil je dat maar één stuk beweegt? Selecteer het en kies "Animatie geven", of geef een laag een animatie bij Lagen.' }),
+      animBox.replaceChildren(h('h4', { text: _t('Animatie van alles') }),
+        h('p', { class: 'stu-hint', text: _t('Beweegt je hele tekening. Wil je dat maar één stuk beweegt? Selecteer het en kies "Animatie geven", of geef een laag een animatie bij Lagen.') }),
         h('div', { class: 'stu-anims' }, ...ANIM.map(a => h('button', { class: 'shop-chip' + (P.a === a ? ' on' : ''), type: 'button', text: ANIM_T[a] || a,
           onclick: () => { P.a = a; drawAnim(); schedulePreview(); } }))),
-        ...(P.a !== 'geen' ? [range('Duur', 1, 20, .5, P.s, v => { P.s = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s')] : []),
+        ...(P.a !== 'geen' ? [range(_t('Duur'), 1, 20, .5, P.s, v => { P.s = v; schedulePreview(); }, v => String(v).replace('.', ',') + ' s')] : []),
         // pb284: profielachtergrond: vast als behang, of in stroken die meeschuiven met de onderdelen van iemands profiel
-        ...(o.flow ? [h('h4', { text: 'Plek van je tekening' }),
-          h('div', { class: 'stu-anims', role: 'group', 'aria-label': 'Plek van je tekening' }, ...[['', 'Vast (behang)'], ['mee', 'Schuift mee']].map(([v, t]) =>
+        ...(o.flow ? [h('h4', { text: _t('Plek van je tekening') }),
+          h('div', { class: 'stu-anims', role: 'group', 'aria-label': _t('Plek van je tekening') }, ...[['', _t('Vast (behang)')], ['mee', _t('Schuift mee')]].map(([v, t]) =>
             h('button', { class: 'shop-chip' + ((P.m || '') === v ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String((P.m || '') === v), onclick: () => { P.m = v || undefined; drawAnim(); schedulePreview(); o.onFlow?.(); } }))),
           h('p', { class: 'stu-hint', text: P.m === 'mee'
-            ? 'Je tekening wordt in stroken geknipt, één per onderdeel (naam, status, apparaat, bio, muziek, badges, links, knoppen). Elke strook schuift mee met zijn onderdeel. Heeft iemand een onderdeel niet (bijvoorbeeld geen links), dan valt die strook weg.'
-            : 'Je tekening ligt vast op de kaart, zoals behang. Staat er bij iemand meer of minder op het profiel, dan schuiven de onderdelen eroverheen. Fijn voor patronen en sfeer.' }),
+            ? _t('Je tekening wordt in stroken geknipt, één per onderdeel (naam, status, apparaat, bio, muziek, badges, links, knoppen). Elke strook schuift mee met zijn onderdeel. Heeft iemand een onderdeel niet (bijvoorbeeld geen links), dan valt die strook weg.')
+            : _t('Je tekening ligt vast op de kaart, zoals behang. Staat er bij iemand meer of minder op het profiel, dan schuiven de onderdelen eroverheen. Fijn voor patronen en sfeer.') }),
           // pb285: is een onderdeel bij iemand hoger of lager (2 rijen badges, lange bio)?
-          ...(P.m === 'mee' ? [h('h4', { text: 'Is een onderdeel hoger of lager?' }),
-            h('div', { class: 'stu-anims', role: 'group', 'aria-label': 'Is een onderdeel hoger of lager?' }, ...[['rek', 'Meerekken'], ['gat', 'Gaten laten'], ['rand', 'Rand doortrekken']].map(([v, t]) =>
+          ...(P.m === 'mee' ? [h('h4', { text: _t('Is een onderdeel hoger of lager?') }),
+            h('div', { class: 'stu-anims', role: 'group', 'aria-label': _t('Is een onderdeel hoger of lager?') }, ...[['rek', _t('Meerekken')], ['gat', _t('Gaten laten')], ['rand', _t('Rand doortrekken')]].map(([v, t]) =>
               h('button', { class: 'shop-chip' + ((P.r || 'gat') === v ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String((P.r || 'gat') === v), onclick: () => { P.r = v; drawAnim(); schedulePreview(); o.onFlow?.(); } }))),
-            h('p', { class: 'stu-hint', text: { rek: 'De strook rekt of krimpt tot hij past. Je tekening blijft één geheel, maar kan daar iets uitrekken (een cirkel wordt dan een beetje ovaal).',
-              gat: 'De strook blijft op ware grootte bij zijn onderdeel. Is het onderdeel hoger, dan komt er een gat in je tekening.',
-              rand: 'De strook blijft op ware grootte; de onderste lijn ervan wordt doorgetrokken tot de volgende strook. Lijnen lopen door zonder te vervormen.' }[P.r || 'gat'] }),
-            h('p', { class: 'stu-hint', text: 'Hoe het er bij verschillende profielen uitziet, zie je bij Preview: daar kun je het voorbeeldprofiel omzetten (2 rijen badges, geen links, enzovoort).' })] : [])] : []));
+            h('p', { class: 'stu-hint', text: { rek: _t('De strook rekt of krimpt tot hij past. Je tekening blijft één geheel, maar kan daar iets uitrekken (een cirkel wordt dan een beetje ovaal).'),
+              gat: _t('De strook blijft op ware grootte bij zijn onderdeel. Is het onderdeel hoger, dan komt er een gat in je tekening.'),
+              rand: _t('De strook blijft op ware grootte; de onderste lijn ervan wordt doorgetrokken tot de volgende strook. Lijnen lopen door zonder te vervormen.') }[P.r || 'gat'] }),
+            h('p', { class: 'stu-hint', text: _t('Hoe het er bij verschillende profielen uitziet, zie je bij Preview: daar kun je het voorbeeldprofiel omzetten (2 rijen badges, geen links, enzovoort).') })] : [])] : []));
     }
     let pvT = 0, pvUrl = '';
     function schedulePreview() { clearTimeout(pvT); pvT = setTimeout(makePreview, 350); }
@@ -2134,10 +2135,10 @@ export function createStudio(D) {
     const artOf = (u) => { const pl = plan(P); return { u, f: pl.N, fps: pl.fps, a: P.a, s: P.s }; };
 
     const extraSlot = h('div', { class: 'stu-extra' }, o.extra || null);
-    const pvSec = h('div', { class: 'stu-sec stu-pv' }, h('h4', { text: 'Voorbeeld' }), pvBox, h('small', { class: 'stu-hint', text: 'Zo ziet iedereen het straks.' }));
+    const pvSec = h('div', { class: 'stu-sec stu-pv' }, h('h4', { text: _t('Voorbeeld') }), pvBox, h('small', { class: 'stu-hint', text: _t('Zo ziet iedereen het straks.') }));
     const side = h('div', { class: 'stu-side' },
       pvSec, colBox, addBox, objBox, extraSlot, tplBox, layBox, animBox);   // pb167: Kleur bovenaan (stond onder de lange lijst met opmaak, daardoor leek kleur kiezen niet te kunnen)
-    const root = h('div', { class: 'stu' + (hosted ? ' stu-in' : ''), role: hosted ? 'region' : 'dialog', 'aria-modal': hosted ? null : 'true', 'aria-label': 'Tekenstudio: ' + (o.title || '') },
+    const root = h('div', { class: 'stu' + (hosted ? ' stu-in' : ''), role: hosted ? 'region' : 'dialog', 'aria-modal': hosted ? null : 'true', 'aria-label': _t('Tekenstudio: {0}', (o.title || '')) },
       top, h('div', { class: 'stu-body' }, tools, h('div', { class: 'stu-center' }, opts, wrap), side), timeline);
 
     /* --- toetsenbord --- */
@@ -2189,12 +2190,12 @@ export function createStudio(D) {
     const prevFocus = document.activeElement;
     async function close(keep) {
       if (closed) return;
-      if (!keep && !hosted && st.dirty && !confirm('Je wijzigingen in de tekenstudio weggooien?')) return;
+      if (!keep && !hosted && st.dirty && !confirm(_t('Je wijzigingen in de tekenstudio weggooien?'))) return;
       if (keep) {
-        done.disabled = true; done.textContent = 'Even…';
+        done.disabled = true; done.textContent = _t('Even…');
         let art = null;
         try { art = isEmpty(P) ? null : artOf(URL.createObjectURL(await toBlob(strip(P)))); }
-        catch (e) { toast(e.message || 'Het plaatje maken lukte niet.'); done.disabled = false; done.textContent = 'Klaar'; return; }
+        catch (e) { toast(e.message || _t('Het plaatje maken lukte niet.')); done.disabled = false; done.textContent = _t('Klaar'); return; }
         o.onDone?.(art ? P : null, art);
       } else o.onCancel?.();
       destroy();
@@ -2249,7 +2250,7 @@ export function createStudio(D) {
       const before = rcBefore, after = ls.map(l => JSON.stringify(l.obj)); rcBefore = null;
       if (before.join() === after.join()) return;
       const set = (arr) => { ls.forEach((l, i) => { l.obj = JSON.parse(arr[i]); renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); }); };
-      push({ bytes: 0, undo: () => set(before), redo: () => set(after) }, 'Kleur vervangen');
+      push({ bytes: 0, undo: () => set(before), redo: () => set(after) }, _t('Kleur vervangen'));
       drawObj();
     }
     // pb152b: alle onderdelen anders opmaken (stijl-knoppen, Verras me): één stap ongedaan maken
@@ -2260,7 +2261,7 @@ export function createStudio(D) {
       restyleProject(P, fn);
       const after = ls.map(l => JSON.stringify(l.obj));
       const set = (arr) => { ls.forEach((l, i) => { l.obj = JSON.parse(arr[i]); renderObj(l, W, H); P.frames.forEach(f => f.cells.set(l.id, l._c)); }); };
-      push({ bytes: 0, undo: () => set(before), redo: () => set(after) }, 'Stijl');
+      push({ bytes: 0, undo: () => set(before), redo: () => set(after) }, _t('Stijl'));
       drawObj();
     }
     return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el),

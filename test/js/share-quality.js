@@ -1,3 +1,4 @@
+import { _t, _ta } from './i18n.js?v=1.0.0';
 /* =====================  Kwaliteit bij scherm delen (v0.32)  =====================
    Voor je deelt kies je: "Scherp" (minder beelden per seconde, tekst blijft goed leesbaar; dat was het tot nu toe) of
    "Vloeiend" (meer beelden per seconde, wat minder scherp; beter voor games en video). De keuze wordt op dit toestel onthouden.
@@ -7,8 +8,8 @@ export const getMode = () => { try { return localStorage.getItem(KEY) === 'smoot
 export const setMode = (m) => { try { localStorage.setItem(KEY, m); } catch {} };
 
 export const PROFILES = {
-  sharp:  { fps: { ideal: 15, max: 30 }, hint: 'detail', pref: 'maintain-resolution', maxRate: 2500000, total: 5000000 },
-  smooth: { fps: { ideal: 60, max: 60 }, hint: 'motion', pref: 'maintain-framerate',  maxRate: 4000000, total: 8000000 }
+  sharp:  _ta({ fps: { ideal: 15, max: 30 }, hint: 'detail', pref: 'maintain-resolution', maxRate: 2500000, total: 5000000 }, 'hint'),
+  smooth: _ta({ fps: { ideal: 60, max: 60 }, hint: 'motion', pref: 'maintain-framerate',  maxRate: 4000000, total: 8000000 }, 'hint')
 };
 export const profile = (mode) => PROFILES[mode] || PROFILES.sharp;
 /** bitrate per verbinding (mesh: je stuurt het naar elke kijker) */
@@ -41,7 +42,7 @@ export function describeSource(track) {
   let ds = '', label = '';
   try { ds = (track.getSettings && track.getSettings().displaySurface) || ''; } catch {}
   try { label = (track.label || '').trim(); } catch {}
-  const kind = ds === 'monitor' ? 'Heel scherm' : ds === 'window' ? 'Venster' : ds === 'browser' ? 'Browsertabblad' : 'Scherm';
+  const kind = ds === 'monitor' ? _t('Heel scherm') : ds === 'window' ? _t('Venster') : ds === 'browser' ? _t('Browsertabblad') : _t('Scherm');
   // sommige browsers geven alleen een algemene naam ("screen:0:0", "Screen 1"); dan tonen we alleen het soort
   const generic = !label || /^(screen|window|web-contents-media-stream|monitor)\b/i.test(label) || /^screen:\d/i.test(label);
   return { kind, name: generic ? '' : label, text: generic ? kind : kind + ': ' + label };
@@ -61,10 +62,10 @@ export function readActiveMode(track, senders) {
   try { if (track && track.contentHint === 'motion') return 'smooth'; if (track && track.contentHint === 'detail') return 'sharp'; } catch {}
   return '';
 }
-export const MODE_TEXT = { sharp: 'Scherp', smooth: 'Vloeiend' };
+export const MODE_TEXT = _ta({ sharp: 'Scherp', smooth: 'Vloeiend' }, 'sharp', 'smooth');
 // v2.4.0: korte uitleg voor het pijltje naast de deelknop (zie arrow-menu.js)
-export const MODE_SUB = { sharp: 'Tekst blijft goed leesbaar', smooth: 'Tot 60 beelden per seconde' };
-const MODE_HINT = { sharp: 'De streamer gebruikt Scherp: minder beelden per seconde, tekst blijft leesbaar', smooth: 'De streamer gebruikt Vloeiend: meer beelden per seconde, wat minder scherp' };
+export const MODE_SUB = _ta({ sharp: 'Tekst blijft goed leesbaar', smooth: 'Tot 60 beelden per seconde' }, 'sharp', 'smooth');
+const MODE_HINT = _ta({ sharp: 'De streamer gebruikt Scherp: minder beelden per seconde, tekst blijft leesbaar', smooth: 'De streamer gebruikt Vloeiend: meer beelden per seconde, wat minder scherp' }, 'sharp', 'smooth');
 /** zet het kleine label "Scherp"/"Vloeiend" op een streamvlak (of haalt het weg als de modus onbekend is); werkt ter plekke, zonder iets
     opnieuw te tekenen en dus zonder het beeld te onderbreken. Ook voor elementen in het pop-outvenster. */
 export function applyModeBadge(host, mode) {
@@ -99,7 +100,7 @@ export function askShareMode(doc = document, live = null) {
     // ligt achter de stream. Daar tonen we het als compact paneel zonder donkere achtergrond, zodat de stream zichtbaar blijft doorlopen.
     const fsEl = d.fullscreenElement || d.querySelector('.pfs'), inFs = !!fsEl && fsEl !== d.body;
     const back = el('div', 'shq-back' + (inFs ? ' in-fs' : '')), box = el('div', 'shq');
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Kwaliteit van je scherm');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', _t('Kwaliteit van je scherm'));
     const done = (v) => { d.removeEventListener('keydown', onKey, true); back.remove(); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
     const opt = (mode, title, sub) => {
@@ -108,17 +109,17 @@ export function askShareMode(doc = document, live = null) {
       b.onclick = () => { setMode(mode); done(mode); };
       return b;
     };
-    const cancel = el('button', 'ghost sm shq-x', live ? 'Sluiten' : 'Annuleren'); cancel.type = 'button'; cancel.onclick = () => done(null);
+    const cancel = el('button', 'ghost sm shq-x', live ? _t('Sluiten') : _t('Annuleren')); cancel.type = 'button'; cancel.onclick = () => done(null);
     const now = live && live.getSettings ? describeSource(live) : null;
     const srcBox = now ? el('div', 'shq-src') : null;
     if (srcBox) {
-      const sw = el('button', 'ghost sm shq-sw', 'Andere bron kiezen…'); sw.type = 'button'; sw.onclick = () => done('source');
-      srcBox.append(el('small', '', 'Je deelt nu'), el('b', '', now.text), sw);
+      const sw = el('button', 'ghost sm shq-sw', _t('Andere bron kiezen…')); sw.type = 'button'; sw.onclick = () => done('source');
+      srcBox.append(el('small', '', _t('Je deelt nu')), el('b', '', now.text), sw);
     }
-    box.append(el('h3', '', live ? 'Je stream beheren' : 'Hoe wil je je scherm delen?'), ...(srcBox ? [srcBox] : []),
-      opt('sharp', 'Scherp', 'Minder beelden per seconde, maar tekst en details blijven goed leesbaar. Goed voor presentaties, websites en werk.'),
-      opt('smooth', 'Vloeiend', 'Meer beelden per seconde (tot 60), wat minder scherp. Goed voor games en video.'),
-      el('small', 'shq-note', live ? 'Je stream blijft gewoon doorlopen: kijkers houden hun verbinding en zien geen zwart of laadscherm. De browser toont zelf het overzicht van beschikbare schermen, vensters en tabbladen.' : 'Het geluid van je scherm (of tabblad) wordt met iedereen in het gesprek gedeeld als je het aanvinkt in het venster van je browser.'), cancel);
+    box.append(el('h3', '', live ? _t('Je stream beheren') : _t('Hoe wil je je scherm delen?')), ...(srcBox ? [srcBox] : []),
+      opt('sharp', _t('Scherp'), _t('Minder beelden per seconde, maar tekst en details blijven goed leesbaar. Goed voor presentaties, websites en werk.')),
+      opt('smooth', _t('Vloeiend'), _t('Meer beelden per seconde (tot 60), wat minder scherp. Goed voor games en video.')),
+      el('small', 'shq-note', live ? _t('Je stream blijft gewoon doorlopen: kijkers houden hun verbinding en zien geen zwart of laadscherm. De browser toont zelf het overzicht van beschikbare schermen, vensters en tabbladen.') : _t('Het geluid van je scherm (of tabblad) wordt met iedereen in het gesprek gedeeld als je het aanvinkt in het venster van je browser.')), cancel);
     back.append(box); back.addEventListener('click', (e) => { if (e.target === back) done(null); });
     d.addEventListener('keydown', onKey, true);
     (inFs ? fsEl : d.body).append(back);
@@ -134,11 +135,11 @@ export function noAudioNote() {
   const D = window.infinitumDesktop;
   const mac = /Mac/i.test(navigator.platform || '') || D?.platform === 'darwin';
   if (D && D.platform === 'darwin') {
-    if (D.shareAudio === false) return 'Je deelt zonder geluid. Het geluid van je Mac meesturen kan vanaf macOS 15 (Sequoia).';
-    if (D.shareAudio) return 'Je deelt zonder geluid. Sta Infinitum toe bij Systeeminstellingen \u2192 Privacy en beveiliging \u2192 Scherm- en systeemaudio-opname, en deel opnieuw.';
-    return 'Je deelt zonder geluid. Werk de desktopapp bij: vanaf versie 1.1.12 kan het geluid van je Mac mee (macOS 15 of nieuwer).';
+    if (D.shareAudio === false) return _t('Je deelt zonder geluid. Het geluid van je Mac meesturen kan vanaf macOS 15 (Sequoia).');
+    if (D.shareAudio) return _t('Je deelt zonder geluid. Sta Infinitum toe bij Systeeminstellingen \u2192 Privacy en beveiliging \u2192 Scherm- en systeemaudio-opname, en deel opnieuw.');
+    return _t('Je deelt zonder geluid. Werk de desktopapp bij: vanaf versie 1.1.12 kan het geluid van je Mac mee (macOS 15 of nieuwer).');
   }
-  if (D) return 'Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.';
-  if (mac) return 'Je deelt zonder geluid. Vink in het keuzevenster "geluid delen" aan. Lukt dat niet bij een venster of je hele scherm, kies dan een tabblad of gebruik de desktopapp.';
-  return 'Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.';
+  if (D) return _t('Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.');
+  if (mac) return _t('Je deelt zonder geluid. Vink in het keuzevenster "geluid delen" aan. Lukt dat niet bij een venster of je hele scherm, kies dan een tabblad of gebruik de desktopapp.');
+  return _t('Je deelt zonder geluid. Kies een tabblad (of heel scherm) en vink "geluid delen" aan om ook het geluid te delen.');
 }

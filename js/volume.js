@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Volume per persoon (v0.22)  =====================
    Zet iemand harder of zachter in een gesprek of spraakkanaal (0 t/m 200%). De keuze wordt per persoon op dit toestel bewaard,
    en werkt alleen voor jou: de ander merkt er niets van. Boven 100% gaat het geluid via een WebAudio-versterker (GainNode);
@@ -43,8 +44,8 @@ function applyOutput() {
     const o = out; let note = '';
     if (typeof ctx.setSinkId === 'function') {
       try { if ((ctx.sinkId || '') !== o.id) await ctx.setSinkId(o.id); }
-      catch { note = 'Dit apparaat kon niet worden gekozen; je hoort de anderen op je gewone geluid.'; try { await ctx.setSinkId(''); } catch {} }
-    } else if (o.id) note = 'Deze browser kan geen ander afspeelapparaat kiezen.';
+      catch { note = _t('Dit apparaat kon niet worden gekozen; je hoort de anderen op je gewone geluid.'); try { await ctx.setSinkId(''); } catch {} }
+    } else if (o.id) note = _t('Deze browser kan geen ander afspeelapparaat kiezen.');
     try { bus.disconnect(); } catch {}
     try { router?.split.disconnect(); router?.merge.disconnect(); } catch {}
     router = null;
@@ -58,7 +59,7 @@ function applyOutput() {
         return { ok: true, note, channels: max };
       } catch { try { bus.disconnect(); } catch {} }
     }
-    if (o.pair === 2 && o.id) note = note || 'Dit apparaat heeft geen kanaal 3-4 (gevonden: ' + max + ' kanalen). Je hoort de anderen op kanaal 1-2.';
+    if (o.pair === 2 && o.id) note = note || _t('Dit apparaat heeft geen kanaal 3-4 (gevonden: {0} kanalen). Je hoort de anderen op kanaal 1-2.', max);
     try { d.channelCount = Math.min(2, max); d.channelCountMode = 'explicit'; d.channelInterpretation = 'speakers'; } catch {}
     bus.connect(d);
     return { ok: !note, note, channels: max };
@@ -109,7 +110,7 @@ export function attachVolume(audio, uid, stream) {
    nog opstart: dan wordt alleen de keuze bewaard en toegepast zodra het geluid binnenkomt). */
 export function volumeSlider(h, uid, getHandle, opts = {}) {
   const out = h('output', { class: 'vol-val' });
-  const inp = h('input', { class: 'vol-range', type: 'range', min: 0, max: MAX, step: 5, 'aria-label': opts.label || 'Volume' });
+  const inp = h('input', { class: 'vol-range', type: 'range', min: 0, max: MAX, step: 5, 'aria-label': opts.label || _t('Volume') });
   const show = (v) => { out.textContent = v + '%'; inp.style.setProperty('--p', (v / MAX * 100) + '%'); inp.classList.toggle('boost', v > 100); };
   const v0 = getHandle()?.get() ?? savedVolume(uid);
   inp.value = v0; show(v0);
@@ -121,7 +122,7 @@ export function volumeSlider(h, uid, getHandle, opts = {}) {
   inp.addEventListener('dblclick', () => { inp.value = 100; inp.dispatchEvent(new Event('input')); });   // dubbelklik = terug naar normaal
   // de kaart is versleepbaar: een schuif mag dat niet starten
   inp.addEventListener('pointerdown', (e) => e.stopPropagation());
-  return h('label', { class: 'vol-row' + (opts.cls ? ' ' + opts.cls : ''), title: 'Dubbelklik om terug te gaan naar 100%' }, opts.icon ? h('i', { class: 'vol-ic', html: opts.icon }) : null, inp, out);
+  return h('label', { class: 'vol-row' + (opts.cls ? ' ' + opts.cls : ''), title: _t('Dubbelklik om terug te gaan naar 100%') }, opts.icon ? h('i', { class: 'vol-ic', html: opts.icon }) : null, inp, out);
 }
 
 /* v1.2.2: op aanraakschermen (geen hover) opent de eerste tik op de geluidsknop van een stream de schuif erboven;

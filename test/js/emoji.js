@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* Infinitum emoji: knop + kiezer (categorieën, zoeken, recent gebruikt) en :shortcode:-aanvulling in de typbalk.
    De emojilijst zelf (js/emoji-data.js, ~130 kB) wordt pas geladen als iemand de kiezer opent of een :code typt. */
 
@@ -100,15 +101,11 @@ function searchAll(q) {
 /* ---------- de kiezer (popup naast de typbalk) ---------- */
 // v1.2.2: met onPick kiest de kiezer een emoji zonder typbalk (voor reacties op een bericht); ta is dan niet nodig
 // v1.2.2 pb101: met gif (een functie die het GIF-paneel maakt, zie js/gif.js) komt er bovenin een keuze Emoji / GIF
-export function createEmojiPicker({ ta, button, touch = false, onPick = null, label = 'Emoji kiezen', gif = null }) {
+export function createEmojiPicker({ ta, button, touch = false, onPick = null, label = _t('Emoji kiezen'), gif = null }) {
   const el = document.createElement('div');
   el.className = 'em-pop'; el.hidden = true;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', label);
-  el.innerHTML = (gif ? `<div class="em-modes" role="tablist" aria-label="Soort"><button type="button" role="tab" class="em-mode on" data-m="emoji" aria-selected="true">Emoji</button><button type="button" role="tab" class="em-mode" data-m="gif" aria-selected="false">GIF</button></div>` : '') +
-    `<div class="em-top"><label class="em-search">${ICON.search}<input type="search" class="em-q" name="emoji-zoek" placeholder="Zoek emoji…" aria-label="Zoek emoji" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></label></div>` +
-    `<div class="em-tabs" role="tablist" aria-label="Categorieën"></div>` +
-    `<div class="em-scroll"><p class="em-empty">Emoji laden…</p></div>` +
-    `<div class="em-foot"><span class="em-pv" aria-hidden="true">🙂</span><span class="em-pn">Kies een emoji</span></div>`;
+  el.innerHTML = _t('{0}<div class="em-top"><label class="em-search">{1}<input type="search" class="em-q" name="emoji-zoek" placeholder="Zoek emoji…" aria-label="Zoek emoji" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-form-type="other"></label></div><div class="em-tabs" role="tablist" aria-label="Categorieën"></div><div class="em-scroll"><p class="em-empty">Emoji laden…</p></div><div class="em-foot"><span class="em-pv" aria-hidden="true">🙂</span><span class="em-pn">Kies een emoji</span></div>', (gif ? _t(`<div class="em-modes" role="tablist" aria-label="Soort"><button type="button" role="tab" class="em-mode on" data-m="emoji" aria-selected="true">Emoji</button><button type="button" role="tab" class="em-mode" data-m="gif" aria-selected="false">GIF</button></div>`) : ''), ICON.search);
   const q = el.querySelector('.em-q'), tabs = el.querySelector('.em-tabs'), scroll = el.querySelector('.em-scroll');
   const pv = el.querySelector('.em-pv'), pn = el.querySelector('.em-pn');
   let painted = false, html = '', raf = 0, searchTimer = 0, mode = 'emoji', gp = null;
@@ -125,17 +122,17 @@ export function createEmojiPicker({ ta, button, touch = false, onPick = null, la
   }
   el.querySelector('.em-modes')?.addEventListener('click', (ev) => { const b = ev.target.closest('.em-mode'); if (b) setMode(b.dataset.m); });
 
-  const btn = (e) => `<button type="button" class="em" data-i="${e.i}" title=":${esc(e.cs[0])}:" aria-label="${esc(e.name)}">${e.ch}</button>`;
-  const section = (id, label, items) => `<section class="em-sec" data-cat="${id}"><h4>${esc(label)}</h4><div class="em-grid">${items.map(btn).join('')}</div></section>`;
+  const btn = (e) => _t('<button type="button" class="em" data-i="{0}" title=":{1}:" aria-label="{2}">{3}</button>', e.i, esc(e.cs[0]), esc(e.name), e.ch);
+  const section = (id, label, items) => _t('<section class="em-sec" data-cat="{0}"><h4>{1}</h4><div class="em-grid">{2}</div></section>', id, esc(label), items.map(btn).join(''));
 
   function paintAll() {
     const recent = getRecent().map(ch => DB.byChar.get(ch)).filter(Boolean);
-    const sections = (recent.length ? section('recent', 'Recent gebruikt', recent) : '') +
+    const sections = (recent.length ? section('recent', _t('Recent gebruikt'), recent) : '') +
       html;
     scroll.innerHTML = sections;
     scroll.scrollTop = 0;
-    const ids = (recent.length ? [['recent', 'Recent gebruikt']] : []).concat(DB.cats.map(c => [c.id, c.label]));
-    tabs.innerHTML = ids.map(([id, label]) => `<button type="button" role="tab" class="em-tab" data-cat="${id}" title="${esc(label)}" aria-label="${esc(label)}">${ICON[id] || ICON.emoji}</button>`).join('');
+    const ids = (recent.length ? [['recent', _t('Recent gebruikt')]] : []).concat(DB.cats.map(c => [c.id, c.label]));
+    tabs.innerHTML = ids.map(([id, label]) => _t('<button type="button" role="tab" class="em-tab" data-cat="{0}" title="{1}" aria-label="{2}">{3}</button>', id, esc(label), esc(label), ICON[id] || ICON.emoji)).join('');
     tabs.firstElementChild?.classList.add('on');
     tabs.hidden = false;
   }
@@ -143,8 +140,8 @@ export function createEmojiPicker({ ta, button, touch = false, onPick = null, la
     const res = searchAll(text);
     tabs.hidden = true;
     scroll.innerHTML = res.length
-      ? `<section class="em-sec"><h4>Zoekresultaten</h4><div class="em-grid">${res.map(btn).join('')}</div></section>`
-      : `<p class="em-empty">Geen emoji gevonden voor “${esc(text.trim())}”.</p>`;
+      ? _t('<section class="em-sec"><h4>Zoekresultaten</h4><div class="em-grid">{0}</div></section>', res.map(btn).join(''))
+      : _t('<p class="em-empty">Geen emoji gevonden voor “{0}”.</p>', esc(text.trim()));
     scroll.scrollTop = 0;
   }
   function spy() {
@@ -195,7 +192,7 @@ export function createEmojiPicker({ ta, button, touch = false, onPick = null, la
     if (touch) ta?.blur();                                   // telefoon: toetsenbord weg, zodat de kiezer ruimte heeft
     if (mode === 'gif') { setMode('gif'); return; }          // vorige keer GIF gekozen: daar verder
     try { await loadEmoji(); }
-    catch { scroll.innerHTML = '<p class="em-empty">Emoji laden mislukt. Controleer je verbinding en probeer het opnieuw.</p>'; return; }
+    catch { scroll.innerHTML = _t('<p class="em-empty">Emoji laden mislukt. Controleer je verbinding en probeer het opnieuw.</p>'); return; }
     if (!html) html = DB.cats.map(c => section(c.id, c.label, DB.list.slice(c.from, c.to))).join('');
     if (el.hidden) return;
     q.value = ''; paintAll(); painted = true;
@@ -225,7 +222,7 @@ export function attachEmojiSuggest(ta) {
 
   const hide = () => { pop.hidden = true; items = []; };
   function paint() {
-    pop.innerHTML = items.map((it, i) => `<button type="button" role="option" class="em-opt${i === idx ? ' on' : ''}" data-i="${i}"><span class="em-oc">${it.e.ch}</span><span class="em-on">:${esc(it.code)}:</span></button>`).join('');
+    pop.innerHTML = items.map((it, i) => _t('<button type="button" role="option" class="em-opt{0}" data-i="{1}"><span class="em-oc">{2}</span><span class="em-on">:{3}:</span></button>', i === idx ? ' on' : '', i, it.e.ch, esc(it.code))).join('');
     pop.hidden = false;
     pop.querySelector('.em-opt.on')?.scrollIntoView({ block: 'nearest' });
   }

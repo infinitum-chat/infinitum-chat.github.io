@@ -1,3 +1,4 @@
+import { _t, _ta } from './i18n.js?v=1.0.0';
 /* =====================  Camera in gesprekken en spraakkanalen (v2.3.1)  =====================
    Je camera gaat over een eigen (tweede) videoverbinding, naast die van scherm delen: zo kun je tegelijk je camera aan hebben en je scherm delen.
    Net als bij scherm delen bestaat die verbinding vanaf het begin (leeg), en wordt de camera er later alleen ingezet (replaceTrack),
@@ -17,9 +18,9 @@ export const canCam = () => !!(navigator.mediaDevices && navigator.mediaDevices.
 /* ---------- v2.3.2: instellingen (alleen op dit toestel: elke camera heeft op elk toestel een eigen naam) ---------- */
 const KEY = 'infinitum-cam';
 export const CAM_Q = {
-  low: { w: 640, h: 360, br: 500000, t: 'Laag', s: '360p, voor langzaam internet' },
-  mid: { w: 1280, h: 720, br: 1500000, t: 'Normaal', s: '720p (aanbevolen)' },
-  high: { w: 1920, h: 1080, br: 3000000, t: 'Hoog', s: '1080p, vraagt sneller internet' }
+  low: _ta({ w: 640, h: 360, br: 500000, t: 'Laag', s: '360p, voor langzaam internet' }, 't', 's'),
+  mid: _ta({ w: 1280, h: 720, br: 1500000, t: 'Normaal', s: '720p (aanbevolen)' }, 't', 's'),
+  high: _ta({ w: 1920, h: 1080, br: 3000000, t: 'Hoog', s: '1080p, vraagt sneller internet' }, 't', 's')
 };
 export function camPrefs() {
   let p = {};
@@ -34,7 +35,7 @@ export function setCamPrefs(patch) {
   return p;
 }
 export async function listCams() {
-  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || 'Camera ' + (i + 1) })); }
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || _t('Camera {0}', (i + 1)) })); }
   catch { return []; }
 }
 
@@ -43,13 +44,13 @@ export async function camMenuRows() {
   const pr = camPrefs(), cams = await listCams();
   const cur = pr.id && cams.some(c => c.id === pr.id) ? pr.id : '';
   return [
-    { head: 'Camera' },
+    { head: _t('Camera') },
     ...(cams.length ? cams.map((c, i) => ({ label: c.label, checked: cur ? c.id === cur : i === 0, run: () => { if (c.id !== camPrefs().id) setCamPrefs({ id: c.id }); } }))
-      : [{ note: 'Geen camera gevonden.' }]),
-    { sep: true }, { head: 'Kwaliteit' },
+      : [{ note: _t('Geen camera gevonden.') }]),
+    { sep: true }, { head: _t('Kwaliteit') },
     ...Object.entries(CAM_Q).map(([k, q]) => ({ label: q.t, sub: q.s, checked: pr.q === k, run: () => { if (camPrefs().q !== k) setCamPrefs({ q: k }); } })),
     { sep: true },
-    { label: 'Jezelf gespiegeld zien', checked: pr.mirror, run: () => setCamPrefs({ mirror: !camPrefs().mirror }) }
+    { label: _t('Jezelf gespiegeld zien'), checked: pr.mirror, run: () => setCamPrefs({ mirror: !camPrefs().mirror }) }
   ];
 }
 
@@ -62,10 +63,10 @@ export async function openCam() {
     catch (e) { if (pr.id && (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError')) return await navigator.mediaDevices.getUserMedia(want('')); throw e; }   // gekozen camera niet aangesloten: dan de standaardcamera
   } catch (e) {
     const n = e && e.name;
-    throw new Error(n === 'NotAllowedError' || n === 'SecurityError' ? 'Je hebt geen toestemming gegeven voor je camera. Sta de camera toe in je browser (bij het slotje naast het adres).'
-      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Er is geen camera gevonden.'
-      : n === 'NotReadableError' ? 'Je camera wordt al door een ander programma gebruikt.'
-      : 'De camera aanzetten is niet gelukt.');
+    throw new Error(n === 'NotAllowedError' || n === 'SecurityError' ? _t('Je hebt geen toestemming gegeven voor je camera. Sta de camera toe in je browser (bij het slotje naast het adres).')
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? _t('Er is geen camera gevonden.')
+      : n === 'NotReadableError' ? _t('Je camera wordt al door een ander programma gebruikt.')
+      : _t('De camera aanzetten is niet gelukt.'));
   }
 }
 
@@ -104,14 +105,14 @@ CAM_IC.swap = svg2('<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>');
 
 // knopje rechtsboven op een camerabeeld: volledig scherm
 export function camFsBtn(h, name, on) {
-  return h('button', { class: 'cam-fs-b', type: 'button', html: CAM_IC.expand, title: 'Camera van ' + name + ' op volledig scherm', 'aria-label': 'Camera van ' + name + ' op volledig scherm',
+  return h('button', { class: 'cam-fs-b', type: 'button', html: CAM_IC.expand, title: _t('Camera van {0} op volledig scherm', name), 'aria-label': _t('Camera van {0} op volledig scherm', name),
     onclick: (e) => { e.stopPropagation(); on(); } });
 }
 
 // het kleine beeld in een hoek van volledig scherm. Klikken = wisselen (groot <-> klein), slepen = naar een andere hoek (wordt onthouden).
 const CKEY = 'infinitum-cam-corner';
 export function cornerBox(h, onSwap) {
-  const el = h('div', { class: 'cam-pip', role: 'button', tabindex: 0, title: 'Klik om te wisselen, sleep naar een andere hoek', 'aria-label': 'Beeld wisselen' });
+  const el = h('div', { class: 'cam-pip', role: 'button', tabindex: 0, title: _t('Klik om te wisselen, sleep naar een andere hoek'), 'aria-label': _t('Beeld wisselen') });
   let k = 'br'; try { k = localStorage.getItem(CKEY) || 'br'; } catch {}
   el.dataset.corner = /^(tl|tr|bl|br)$/.test(k) ? k : 'br';
   el.append(h('i', { class: 'cam-pip-ic', html: CAM_IC.swap }));
@@ -172,13 +173,13 @@ export function buildCamSettings(h) {
   const guard = setInterval(() => { if (!root.isConnected) { clearInterval(guard); stopTracks(); } }, 1500);   // paneel weg (andere pagina): camera loslaten
   function paint() {
     const pr = camPrefs();
-    const sel = h('select', { class: 'inp fx-mic', 'aria-label': 'Camera' }, h('option', { value: '', text: 'Standaardcamera' }),
+    const sel = h('select', { class: 'inp fx-mic', 'aria-label': _t('Camera') }, h('option', { value: '', text: _t('Standaardcamera') }),
       cams.filter(c => c.id && c.id !== 'default').map(c => h('option', { value: c.id, text: c.label })));
     sel.value = pr.id && cams.some(c => c.id === pr.id) ? pr.id : '';
     sel.addEventListener('change', () => set({ id: sel.value }));
     const box = h('div', { class: 'cam-prev-box' + (test ? ' on' : '') }, test ? null : h('span', { class: 'cam-prev-off', html: CAM_IC.camOff }));
     if (test) showCam(box, pv);
-    const btn = h('button', { class: 'ghost sm' + (test ? ' on' : ''), type: 'button', disabled: busy, onclick: () => (test ? stopTest() : startTest()) }, busy ? 'Camera starten…' : test ? 'Test stoppen' : 'Camera testen');
+    const btn = h('button', { class: 'ghost sm' + (test ? ' on' : ''), type: 'button', disabled: busy, onclick: () => (test ? stopTest() : startTest()) }, busy ? _t('Camera starten…') : test ? _t('Test stoppen') : _t('Camera testen'));
     const cb = h('input', { type: 'checkbox' }); cb.checked = pr.mirror;
     cb.addEventListener('change', () => set({ mirror: cb.checked }));
     // v2.4.1: links het voorbeeld, rechts de instellingen (op een smal scherm onder elkaar)
@@ -186,14 +187,14 @@ export function buildCamSettings(h) {
       box,
       h('div', { class: 'fx-test-row' }, btn),
       err ? h('p', { class: 'perm-note', text: err }) : null].filter(Boolean)), h('div', { class: 'cam-set-r' }, ...[
-      lbl('Welke camera'),
+      lbl(_t('Welke camera')),
       sel,
-      !cams.some(c => c.label && !/^Camera \d+$/.test(c.label)) ? h('p', { class: 'hint fx-hint', text: 'Zie je de namen van je camera\'s niet? Druk eerst op "Camera testen" en geef toestemming.' }) : null,
-      lbl('Kwaliteit'),
+      !cams.some(c => c.label && !/^Camera \d+$/.test(c.label)) ? h('p', { class: 'hint fx-hint', text: _t('Zie je de namen van je camera\'s niet? Druk eerst op "Camera testen" en geef toestemming.') }) : null,
+      lbl(_t('Kwaliteit')),
       h('div', { class: 'opts fx-opts' }, Object.entries(CAM_Q).map(([k, q]) => h('button', { class: 'opt fx-opt' + (pr.q === k ? ' active' : ''), type: 'button', 'aria-pressed': pr.q === k ? 'true' : 'false', onclick: () => set({ q: k }) },
         h('span', { class: 'fx-opt-t' }, h('b', { text: q.t }), h('small', { text: q.s }))))),
-      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Jezelf gespiegeld zien' }), h('small', { text: 'Zo zie je jezelf zoals in een spiegel. De anderen zien je altijd gewoon, niet gespiegeld.' })), cb, h('i')),
-      h('p', { class: 'hint fx-hint', text: 'Deze instellingen gelden op dit toestel. Staat je camera aan in een gesprek of spraakkanaal, dan past hij zich meteen aan.' })].filter(Boolean)));
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Jezelf gespiegeld zien') }), h('small', { text: _t('Zo zie je jezelf zoals in een spiegel. De anderen zien je altijd gewoon, niet gespiegeld.') })), cb, h('i')),
+      h('p', { class: 'hint fx-hint', text: _t('Deze instellingen gelden op dit toestel. Staat je camera aan in een gesprek of spraakkanaal, dan past hij zich meteen aan.') })].filter(Boolean)));
   }
   listCams().then(l => { cams = l; paint(); });
   paint();

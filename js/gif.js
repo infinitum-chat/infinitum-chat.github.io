@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* v1.2.2 pb101: GIF's in de chat (tabblad "GIF" in de emoji-kiezer).
    Zoeken gaat via de Worker (POST /gif), zodat de GIPHY-sleutel geheim blijft; de Worker bewaart de resultaten een tijdje (de gratis
    GIPHY-sleutel mag maar 100 aanvragen per uur voor iedereen samen). De plaatjes zelf komen rechtstreeks van media.giphy.com.
@@ -47,7 +48,7 @@ export function createGifs(D) {
     for (const b of document.querySelectorAll('.gif-fav-btn')) paintMsgStar(b);
   }
   function paintMsgStar(b) {
-    const on = FAV.ids.has(b.dataset.gid), t = on ? "Uit je favoriete GIF's halen" : "Aan je favoriete GIF's toevoegen";
+    const on = FAV.ids.has(b.dataset.gid), t = on ? _t("Uit je favoriete GIF's halen") : _t("Aan je favoriete GIF's toevoegen");
     b.classList.toggle('on', on); b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(on));
   }
   /** pb274: sterretje bij een verstuurde GIF in de chat (net als emoji reageren en reageren bij het bericht) */
@@ -71,12 +72,12 @@ export function createGifs(D) {
     // meteen tonen; de live lijst zet het daarna goed
     if (on) { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); } else { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; }
     changed();
-    try { await pbCall('/api/gif-fav', on ? { action: 'remove', id: g.id } : g.url ? { action: 'add', url: g.url, w: g.w, h: g.h } : { action: 'add', id: g.id, w: g.w, h: g.h, title: g.t || '' }); if (!on) toast('Toegevoegd aan je favoriete GIF\'s.'); }
+    try { await pbCall('/api/gif-fav', on ? { action: 'remove', id: g.id } : g.url ? { action: 'add', url: g.url, w: g.w, h: g.h } : { action: 'add', id: g.id, w: g.w, h: g.h, title: g.t || '' }); if (!on) toast(_t('Toegevoegd aan je favoriete GIF\'s.')); }
     catch (e) {
-      if (g.url && !on && /Ongeldige GIF/.test(e?.message || '')) e = new Error('Zelf geüploade GIF\'s bewaren kan nog niet: de server moet eerst bijgewerkt worden (pb274).');
+      if (g.url && !on && /Ongeldige GIF/.test(e?.nl || e?.message || '')) e = new Error(_t('Zelf geüploade GIF\'s bewaren kan nog niet: de server moet eerst bijgewerkt worden (pb274).'));
       if (on) { FAV.ids.add(g.id); FAV.list = [g, ...FAV.list]; } else { FAV.ids.delete(g.id); FAV.list = FAV.list.filter(x => x.id !== g.id); }
       changed();
-      toast(e?.message || 'Dat lukte niet.');
+      toast(e?.message || _t('Dat lukte niet.'));
     }
     FAV.busy.delete(g.id);
   }
@@ -86,10 +87,10 @@ export function createGifs(D) {
     const key = q + '|' + offset, hit = CACHE.get(key);
     if (hit && hit.until > Date.now()) return hit.data;
     const base = D.workerUrl();
-    if (!base) throw new Error("GIF's zijn nog niet ingesteld.");
+    if (!base) throw new Error(_t("GIF's zijn nog niet ingesteld."));
     const r = await fetch(base + '/gif', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await D.token() }, body: JSON.stringify({ q, offset }) });
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.ok === false) throw new Error(j?.reason || "GIF's laden mislukt. Probeer het later opnieuw.");
+    if (!r.ok || !j || j.ok === false) throw new Error(j?.reason || _t("GIF's laden mislukt. Probeer het later opnieuw."));
     const data = { list: (j.list || []).filter(g => g && RE.test(gifUrl(g.id)) && g.w > 0 && g.h > 0), next: j.next ?? null };
     if (CACHE.size > 120) CACHE.delete(CACHE.keys().next().value);
     CACHE.set(key, { until: Date.now() + (q ? 30 : 10) * 60000, data });
@@ -99,9 +100,9 @@ export function createGifs(D) {
   /* ---------- het paneel in de emoji-kiezer ---------- */
   // onSend(g) verstuurt de GIF; close() sluit de kiezer
   function panel({ onSend, close, touch = false }) {
-    const q = h('input', { type: 'search', class: 'em-q', name: 'gif-zoek', placeholder: "Zoek GIF's…", 'aria-label': "Zoek GIF's", autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' });
-    const tabT = h('button', { type: 'button', class: 'gif-tab on', text: 'Populair' });
-    const tabF = h('button', { type: 'button', class: 'gif-tab', html: STAR + '<span>Favorieten</span>' });
+    const q = h('input', { type: 'search', class: 'em-q', name: 'gif-zoek', placeholder: _t("Zoek GIF's…"), 'aria-label': _t("Zoek GIF's"), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' });
+    const tabT = h('button', { type: 'button', class: 'gif-tab on', text: _t('Populair') });
+    const tabF = h('button', { type: 'button', class: 'gif-tab', html: _t('{0}<span>Favorieten</span>', STAR) });
     const grid = h('div', { class: 'gif-grid' });
     const more = h('div', { class: 'gif-more' });
     const scroll = h('div', { class: 'gif-scroll' }, grid, more);
@@ -109,17 +110,17 @@ export function createGifs(D) {
       h('div', { class: 'em-top' }, h('label', { class: 'em-search' }, h('span', { html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' }), q)),
       h('div', { class: 'gif-tabs' }, tabT, tabF),
       scroll,
-      h('div', { class: 'gif-foot' }, h('span', { text: 'Powered by GIPHY' })));
+      h('div', { class: 'gif-foot' }, h('span', { text: _t('Powered by GIPHY') })));
     let view = 'trend', term = '', next = 0, loading = false, seq = 0, timer = 0, shown = false;
     const cols = [h('div', { class: 'gif-col' }), h('div', { class: 'gif-col' })], heights = [0, 0];
 
     const tile = (g) => {
       const fav = FAV.ids.has(g.id);
-      const star = h('button', { type: 'button', class: 'gif-star' + (fav ? ' on' : ''), title: fav ? 'Uit je favorieten halen' : 'Aan je favorieten toevoegen', 'aria-label': fav ? 'Uit favorieten' : 'Aan favorieten toevoegen', html: STAR,
+      const star = h('button', { type: 'button', class: 'gif-star' + (fav ? ' on' : ''), title: fav ? _t('Uit je favorieten halen') : _t('Aan je favorieten toevoegen'), 'aria-label': fav ? _t('Uit favorieten') : _t('Aan favorieten toevoegen'), html: STAR,
         onclick: (e) => { e.stopPropagation(); toggleFav(g); } });
       star.dataset.gid = g.id;
       return h('div', { class: 'gif-t', style: `aspect-ratio:${g.w} / ${g.h}` },
-        h('button', { type: 'button', class: 'gif-b', title: g.t || 'GIF', 'aria-label': 'Verstuur GIF' + (g.t ? ': ' + g.t : ''), onclick: () => { close(); onSend(g); } },
+        h('button', { type: 'button', class: 'gif-b', title: g.t || _t('GIF'), 'aria-label': _t('Verstuur GIF{0}', (g.t ? ': ' + g.t : '')), onclick: () => { close(); onSend(g); } },
           h('img', { src: srcOf(g, '200w'), alt: g.t || 'GIF', loading: 'lazy', decoding: 'async' })),
         star);
     };
@@ -135,13 +136,13 @@ export function createGifs(D) {
     async function load(first) {
       if (view === 'fav' || loading || next == null) return;
       loading = true; const my = ++seq;
-      more.textContent = first ? '' : 'Laden…';
-      if (first) msg("GIF's laden…");
+      more.textContent = first ? '' : _t('Laden…');
+      if (first) msg(_t("GIF's laden…"));
       try {
         const r = await search(term, next);
         if (my !== seq) return;
         if (first) reset();
-        if (first && !r.list.length) msg(term ? `Geen GIF's gevonden voor “${term}”.` : "Geen GIF's gevonden.");
+        if (first && !r.list.length) msg(term ? _t('Geen GIF\'s gevonden voor “{0}”.', term) : _t("Geen GIF's gevonden."));
         add(r.list); next = r.next;
       } catch (e) { if (my === seq) { if (first) msg(e.message); else toast(e.message); next = null; } }
       finally { if (my === seq) { loading = false; more.textContent = ''; fill(); } }
@@ -151,12 +152,12 @@ export function createGifs(D) {
     function start() { seq++; loading = false; next = 0; load(true); }
     function showFav() {
       seq++; loading = false; reset();
-      if (!FAV.list.length) { msg("Nog geen favorieten. Tik op het sterretje bij een GIF om hem hier te bewaren."); return; }
+      if (!FAV.list.length) { msg(_t("Nog geen favorieten. Tik op het sterretje bij een GIF om hem hier te bewaren.")); return; }
       add(FAV.list);
     }
     function setView(v) {
       view = v; tabT.classList.toggle('on', v === 'trend'); tabF.classList.toggle('on', v === 'fav');
-      tabT.textContent = term && v !== 'fav' ? 'Zoekresultaten' : 'Populair';
+      tabT.textContent = term && v !== 'fav' ? _t('Zoekresultaten') : _t('Populair');
       if (v === 'fav') showFav(); else start();
     }
     tabT.onclick = () => setView('trend');
@@ -181,7 +182,7 @@ export function createGifs(D) {
       },
       hide() { panes.delete(api); },
       favChanged() {
-        for (const s of el.querySelectorAll('.gif-star')) { const on = FAV.ids.has(s.dataset.gid); s.classList.toggle('on', on); s.title = on ? 'Uit je favorieten halen' : 'Aan je favorieten toevoegen'; s.setAttribute('aria-label', on ? 'Uit favorieten' : 'Aan favorieten toevoegen'); }
+        for (const s of el.querySelectorAll('.gif-star')) { const on = FAV.ids.has(s.dataset.gid); s.classList.toggle('on', on); s.title = on ? _t('Uit je favorieten halen') : _t('Aan je favorieten toevoegen'); s.setAttribute('aria-label', on ? _t('Uit favorieten') : _t('Aan favorieten toevoegen')); }
         if (view === 'fav') { const st = scroll.scrollTop; showFav(); scroll.scrollTop = st; }
       }
     };

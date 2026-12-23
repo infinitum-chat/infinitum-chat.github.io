@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Pop-out venster (v0.23, v1.2.3, v1.2.3)  =====================
    Zet het gesprek (bellen: call.js, spraakkanalen: voice.js) in een los venster, in de grote weergave (zoals op de pagina).
    v1.2.3: alleen nog een gewoon venster (window.open), in de browser en in de desktopapp. Sleep je naar je 2e scherm,
@@ -23,7 +24,7 @@ export function createPip() {
     if (d.compatMode === 'BackCompat') {
       // met <base>, zodat de achtergrondafbeeldingen uit de stijlen (url(assets/...)) ook in het venster gevonden worden
       const base = new URL('./', location.href).href.replace(/"/g, '%22');
-      d.open(); d.write('<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><base href="' + base + '"><title></title></head><body></body></html>'); d.close();
+      d.open(); d.write(_t('<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><base href="{0}"><title></title></head><body></body></html>', base)); d.close();
       d = w.document;
     }
     d.head.querySelectorAll('style[data-inf], link[data-inf]').forEach(n => n.remove());
@@ -33,7 +34,7 @@ export function createPip() {
     }
     for (const a of ['data-theme', 'data-perf', 'data-bg']) { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); }
     d.documentElement.classList.add('pop-doc');
-    d.title = title || 'Infinitum';
+    d.title = title || _t('Infinitum');
     d.body.replaceChildren();
     // geen vaste kleur over de achtergrond heen: de stijlen van de app zetten de afbeelding (body::after) zelf neer
     const cs = getComputedStyle(document.body);
@@ -45,8 +46,8 @@ export function createPip() {
   async function open(onClosed, title) {
     if (active() || !canWin()) return false;
     const left = Math.round((screen.availLeft || 0) + Math.max(0, (screen.availWidth - BIG.w) / 2)), top = Math.round((screen.availTop || 0) + Math.max(0, (screen.availHeight - BIG.h) / 2));
-    const w = window.open('about:blank', 'infinitum-win', `popup=yes,width=${BIG.w},height=${BIG.h},left=${left},top=${top}`);
-    if (!w) { const e = new Error('Het venster kon niet geopend worden.'); e.name = 'Blocked'; throw e; }
+    const w = window.open('about:blank', 'infinitum-win', _t('popup=yes,width={0},height={1},left={2},top={3}', BIG.w, BIG.h, left, top));
+    if (!w) { const e = new Error(_t('Het venster kon niet geopend worden.')); e.name = _t('Blocked'); throw e; }
     win = w;
     const d = copyStyles(w, title);
     watchDoc(d);   // volledig scherm in het venster: na 3 s verdwijnen de knopjes

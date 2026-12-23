@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
@@ -10,9 +11,9 @@ export const GAME_IC = IC;
 const nf = (n) => Number(n).toLocaleString('nl-NL');
 /* 5 min, 1 uur 20 min, 12,5 uur, 340 uur */
 export function playTime(ms) {
-  const m = Math.floor(ms / 60000); if (m < 60) return m + ' min';
-  const u = m / 60; if (u < 10) { const r = m % 60; return Math.floor(u) + ' uur' + (r ? ' ' + r + ' min' : ''); }
-  return (u < 100 ? (Math.floor(u * 10) / 10).toLocaleString('nl-NL') : nf(Math.floor(u))) + ' uur';
+  const m = Math.floor(ms / 60000); if (m < 60) return m + _t(' min');
+  const u = m / 60; if (u < 10) { const r = m % 60; return Math.floor(u) + _t(' uur') + (r ? ' ' + r + _t(' min') : ''); }
+  return (u < 100 ? (Math.floor(u * 10) / 10).toLocaleString('nl-NL') : nf(Math.floor(u))) + _t(' uur');
 }
 const slug = (n) => String(n || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u2122\u00ae\u00a9'\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 // een vaste kleur per game voor het blokje met het vraagteken
@@ -64,7 +65,7 @@ export function createGames(X) {
   }
   // hoe lang al, als klokje dat meeloopt: 4:07 of 1:50:13
   const clockT = (s) => { const t = Math.max(0, Math.floor((X.now() - s) / 1000)), p2 = (n) => String(n).padStart(2, '0'), u = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (u ? u + ':' + p2(m) : m) + ':' + p2(t % 60); };
-  const clock = (s) => h('span', { class: 'gam-clock', 'data-s': String(s), title: 'Zo lang bezig', text: clockT(s) });
+  const clock = (s) => h('span', { class: 'gam-clock', 'data-s': String(s), title: _t('Zo lang bezig'), text: clockT(s) });
   const tick = () => { if (st.on && !document.hidden) document.querySelectorAll('.gam-clock[data-s]').forEach(e => { const t = clockT(Number(e.dataset.s)); if (e.textContent !== t) e.textContent = t; }); };
 
   /* ---------- regeltje onder een naam ---------- */
@@ -72,19 +73,19 @@ export function createGames(X) {
     const g = nowOf(el.dataset.uid), k = g ? g.n : '';
     el.hidden = !g; X.syncActs(el); if (el.dataset.k === k) return; el.dataset.k = k;
     el.replaceChildren(...(g ? [h('i', { class: 'gam-i', html: IC }), h('span', { text: g.n })] : []));
-    el.title = g ? 'Speelt ' + g.n : '';
+    el.title = g ? _t('Speelt {0}', g.n) : '';
   }
   function lineEl(uid, cls = '') { const el = h('small', { class: 'gact ' + cls, 'data-uid': uid }); paintLine(el); return el; }
 
   /* ---------- op het profiel ---------- */
-  const kop = () => h('h4', {}, h('span', { class: 'gam-k1', text: 'Speelt nu' }), h('span', { class: 'gam-k2', text: 'Nu bezig' }));   // 'Nu bezig' als er ook muziek onder staat (styles.css)
-  const demoCard = (uid, data) => { const c = h('div', { class: 'gam-card' }, h('span', { class: 'gam-ic big gam-ph', 'aria-hidden': 'true', html: HART }), h('div', { class: 'gam-t' }, h('b', { text: 'Jouw game' }), h('small', { class: 'gam-since' }, clock(X.now() - 5413000))), h('span', { class: 'gam-pad', html: IC })); X.skin?.(c, uid, data); return c; };
+  const kop = () => h('h4', {}, h('span', { class: 'gam-k1', text: _t('Speelt nu') }), h('span', { class: 'gam-k2', text: _t('Nu bezig') }));   // 'Nu bezig' als er ook muziek onder staat (styles.css)
+  const demoCard = (uid, data) => { const c = h('div', { class: 'gam-card' }, h('span', { class: 'gam-ic big gam-ph', 'aria-hidden': 'true', html: HART }), h('div', { class: 'gam-t' }, h('b', { text: _t('Jouw game') }), h('small', { class: 'gam-since' }, clock(X.now() - 5413000))), h('span', { class: 'gam-pad', html: IC })); X.skin?.(c, uid, data); return c; };
   function fillNow(box) {
     const g = nowOf(box.dataset.uid), me = nowOf(S.me?.uid), both = g && me && box.dataset.uid !== S.me?.uid && me.k === g.k, k = g ? [g.n, g.s, both].join('|') : '';
     if (box.dataset.k !== k) {
       box.dataset.k = k; box.hidden = !g;
       if (!g) box.replaceChildren();
-      else box.replaceChildren(kop(), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: 'Jullie spelen nu hetzelfde' }) : null), h('span', { class: 'gam-pad', html: IC })));
+      else box.replaceChildren(kop(), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: _t('Jullie spelen nu hetzelfde') }) : null), h('span', { class: 'gam-pad', html: IC })));
       const c = box.querySelector('.gam-card'); if (c) X.skin?.(c, box.dataset.uid);   // pb312: gamestatus-skin
     }
   }
@@ -100,22 +101,22 @@ export function createGames(X) {
     const d = data(uid); if (!d) return; let tab = d.month.length ? 'month' : 'total'; const mine = uid === S.me?.uid;
     const list = h('div', { class: 'gam-list' }), sum = h('p', { class: 'sub' }), tabs = h('div', { class: 'opts gam-tabs' });
     const paint = () => {
-      tabs.replaceChildren(...[['month', 'Deze maand'], ['total', 'Totaal']].map(([k, t]) => h('button', { class: 'opt' + (tab === k ? ' active' : ''), type: 'button', 'aria-pressed': String(tab === k), text: t, onclick: () => { tab = k; paint(); } })));
-      const l = d[tab]; sum.textContent = l.length ? playTime(tab === 'month' ? d.monthMs : d.totalMs) + ' gespeeld in ' + l.length + (l.length === 1 ? ' game' : ' games') : 'Deze maand nog niets gespeeld.';
+      tabs.replaceChildren(...[['month', _t('Deze maand')], ['total', _t('Totaal')]].map(([k, t]) => h('button', { class: 'opt' + (tab === k ? ' active' : ''), type: 'button', 'aria-pressed': String(tab === k), text: t, onclick: () => { tab = k; paint(); } })));
+      const l = d[tab]; sum.textContent = l.length ? _t('{0} gespeeld in {1}{2}', playTime(tab === 'month' ? d.monthMs : d.totalMs), l.length, (l.length === 1 ? _t(' game') : _t(' games'))) : _t('Deze maand nog niets gespeeld.');
       const rows = timeRows(l, 50);
-      if (mine) rows.forEach((r, i) => r.append(h('button', { class: 'icon-btn sm', type: 'button', html: X.icons.x, title: 'Uit je speeltijd halen', 'aria-label': l[i].n + ' uit je speeltijd halen', onclick: () => askWipe(l[i]) })));
+      if (mine) rows.forEach((r, i) => r.append(h('button', { class: 'icon-btn sm', type: 'button', html: X.icons.x, title: _t('Uit je speeltijd halen'), 'aria-label': _t('{0} uit je speeltijd halen', l[i].n), onclick: () => askWipe(l[i]) })));
       list.replaceChildren(...rows);
     };
-    X.openDialog(h('h3', { text: mine ? 'Jouw speeltijd' : 'Speeltijd van ' + X.nameOf(uid) }), sum, tabs, list,
-      h('p', { class: 'hint', text: 'Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.' }),
-      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Terug', onclick: () => X.openProfile(uid) }), h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: X.closeDialog })));
+    X.openDialog(h('h3', { text: mine ? _t('Jouw speeltijd') : _t('Speeltijd van {0}', X.nameOf(uid)) }), sum, tabs, list,
+      h('p', { class: 'hint', text: _t('Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.') }),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Terug'), onclick: () => X.openProfile(uid) }), h('button', { class: 'ghost', type: 'button', text: _t('Sluiten'), onclick: X.closeDialog })));
     paint();
   }
   function askWipe(g) {
-    X.openDialog(h('h3', { text: g ? g.n + ' verwijderen?' : 'Speeltijd wissen?' }),
-      h('p', { class: 'sub', text: (g ? 'De speeltijd van deze game verdwijnt uit je profiel.' : 'Al je speeltijd en je Games-badge verdwijnen.') + ' Game-quests die je nog niet hebt gehaald, beginnen dan opnieuw. Dit kun je niet ongedaan maken.' }),
-      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: X.closeDialog }), h('button', { class: 'btn-ok danger', type: 'button', text: g ? 'Verwijderen' : 'Alles wissen', onclick: async () => {
-        try { await api(g ? { action: 'forget', key: g.k } : { action: 'wipe' }); cache.delete(S.me.uid); X.closeDialog(); toast(g ? 'Verwijderd uit je speeltijd.' : 'Je speeltijd is gewist.'); load(S.me.uid, true); } catch (e) { toast(X.fbErr(e)); } } })));
+    X.openDialog(h('h3', { text: g ? _t('{0} verwijderen?', g.n) : _t('Speeltijd wissen?') }),
+      h('p', { class: 'sub', text: _t('{0} Game-quests die je nog niet hebt gehaald, beginnen dan opnieuw. Dit kun je niet ongedaan maken.', (g ? _t('De speeltijd van deze game verdwijnt uit je profiel.') : _t('Al je speeltijd en je Games-badge verdwijnen.'))) }),
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Annuleren'), onclick: X.closeDialog }), h('button', { class: 'btn-ok danger', type: 'button', text: g ? _t('Verwijderen') : _t('Alles wissen'), onclick: async () => {
+        try { await api(g ? { action: 'forget', key: g.k } : { action: 'wipe' }); cache.delete(S.me.uid); X.closeDialog(); toast(g ? _t('Verwijderd uit je speeltijd.') : _t('Je speeltijd is gewist.')); load(S.me.uid, true); } catch (e) { toast(X.fbErr(e)); } } })));
   }
   /* Speeltijd van iemand ophalen (even bewaard). Duurt het te lang, dan opent het profiel zonder. */
   function load(uid, force) {
@@ -129,17 +130,17 @@ export function createGames(X) {
   // pb312: net als bij muziek: één badge; klikken toont je speeltijd en het aantal games, en met Games bekijken zie je elke game
   function statsPanel(uid, d) {
     const n = d.total.length;
-    return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': 'Games gespeeld via Infinitum' },
-      h('div', { class: 'who-h', text: 'Gespeeld via Infinitum' }),
+    return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': _t('Games gespeeld via Infinitum') },
+      h('div', { class: 'who-h', text: _t('Gespeeld via Infinitum') }),
       h('div', { class: 'mus-stats' },
-        h('div', { class: 'mus-s' }, h('b', { text: playTime(d.totalMs) }), h('small', { text: 'speeltijd' })),
-        h('div', { class: 'mus-s' }, h('b', { text: nf(n) }), h('small', { text: n === 1 ? 'game' : 'games' }))),
-      h('div', { class: 'cm-why' }, h('span', { text: 'Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.' })),
-      h('button', { class: 'ghost sm mus-more', type: 'button', text: 'Games bekijken', onclick: (e) => { e.stopPropagation(); X.closeMenu?.(); openAll(uid); } }));
+        h('div', { class: 'mus-s' }, h('b', { text: playTime(d.totalMs) }), h('small', { text: _t('speeltijd') })),
+        h('div', { class: 'mus-s' }, h('b', { text: nf(n) }), h('small', { text: n === 1 ? _t('game') : _t('games') }))),
+      h('div', { class: 'cm-why' }, h('span', { text: _t('Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.') })),
+      h('button', { class: 'ghost sm mus-more', type: 'button', text: _t('Games bekijken'), onclick: (e) => { e.stopPropagation(); X.closeMenu?.(); openAll(uid); } }));
   }
   function badges(uid) {
     const d = st.on && data(uid); if (!d || d.hidden || !d.total?.length) return [];
-    const el = h('button', { class: 'badge gam-badge', type: 'button', style: '--c:#4fd6a0', title: 'Klik om de speeltijd te zien', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, h('span', { class: 'bd-ic', html: IC }), h('b', { text: 'Games' }));
+    const el = h('button', { class: 'badge gam-badge', type: 'button', style: '--c:#4fd6a0', title: _t('Klik om de speeltijd te zien'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, h('span', { class: 'bd-ic', html: IC }), h('b', { text: _t('Games') }));
     el.addEventListener('click', (e) => { e.stopPropagation(); X.openPanel(el, () => statsPanel(uid, d)); });
     return [{ key: 'games', el }];
   }
@@ -171,8 +172,8 @@ export function createGames(X) {
     if (local.seen || document.querySelector('.gam-note')) return;
     const done = () => { local.seen = true; keep(); el.remove(); };
     const who = X.audText('showGame');
-    const el = h('div', { class: 'gam-note', role: 'dialog', 'aria-label': 'Je speelt een game' }, icon(n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: 'Je speelt ' + n }), h('p', { text: who === 'niemand' ? 'Infinitum houdt je speeltijd bij. Niemand anders ziet wat je speelt.' : 'Infinitum laat dit zien aan ' + (who === 'alleen vrienden' ? 'je vrienden' : who) + ' en houdt je speeltijd bij.' }),
-      h('div', { class: 'gam-note-a' }, h('button', { class: 'glow sm', type: 'button', text: 'Prima', onclick: done }), h('button', { class: 'ghost sm', type: 'button', text: 'Kiezen wie het ziet', onclick: () => { done(); X.openSettings(); } }), h('button', { class: 'ghost sm', type: 'button', text: 'Uitzetten', onclick: () => { done(); setOff(true); toast('Games herkennen staat uit. Je vindt het terug bij Instellingen → Privacy.'); } }))));
+    const el = h('div', { class: 'gam-note', role: 'dialog', 'aria-label': _t('Je speelt een game') }, icon(n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: _t('Je speelt {0}', n) }), h('p', { text: who === 'niemand' ? _t('Infinitum houdt je speeltijd bij. Niemand anders ziet wat je speelt.') : _t('Infinitum laat dit zien aan {0} en houdt je speeltijd bij.', (who === 'alleen vrienden' ? _t('je vrienden') : who)) }),
+      h('div', { class: 'gam-note-a' }, h('button', { class: 'glow sm', type: 'button', text: _t('Prima'), onclick: done }), h('button', { class: 'ghost sm', type: 'button', text: _t('Kiezen wie het ziet'), onclick: () => { done(); X.openSettings(); } }), h('button', { class: 'ghost sm', type: 'button', text: _t('Uitzetten'), onclick: () => { done(); setOff(true); toast(_t('Games herkennen staat uit. Je vindt het terug bij Instellingen → Privacy.')); } }))));
     document.body.append(el);
   }
   function setOff(off) { local.off = off; keep(); sync(); setBox?.(); }
@@ -184,27 +185,27 @@ export function createGames(X) {
     const paint = () => {
       if (!box.isConnected && box._was) { if (setBox === paint) setBox = null; return; } if (box.isConnected) box._was = true;
       const d = D();
-      if (!d) { box.replaceChildren(...[h('span', { class: 'tog-text' }, h('b', { text: 'Games herkennen' }), h('small', { text: window.infinitumDesktop?.isDesktop ? 'Werk de desktop-app bij (1.1.32 of nieuwer), dan ziet Infinitum welke game je speelt.' : 'Games herkennen werkt in de desktop-app van Infinitum (Windows en Mac). Hier kun je wel kiezen wie het ziet.' })),
-        data(S.me.uid)?.total?.length ? h('button', { class: 'ghost sm', type: 'button', text: 'Speeltijd wissen', onclick: () => askWipe() }) : null].filter(Boolean)); return; }
+      if (!d) { box.replaceChildren(...[h('span', { class: 'tog-text' }, h('b', { text: _t('Games herkennen') }), h('small', { text: window.infinitumDesktop?.isDesktop ? _t('Werk de desktop-app bij (1.1.32 of nieuwer), dan ziet Infinitum welke game je speelt.') : _t('Games herkennen werkt in de desktop-app van Infinitum (Windows en Mac). Hier kun je wel kiezen wie het ziet.') })),
+        data(S.me.uid)?.total?.length ? h('button', { class: 'ghost sm', type: 'button', text: _t('Speeltijd wissen'), onclick: () => askWipe() }) : null].filter(Boolean)); return; }
       const cb = h('input', { type: 'checkbox' }); cb.checked = !local.off; cb.addEventListener('change', () => setOff(!cb.checked));
       const chip = (t, title, fn) => h('span', { class: 'gam-chip' }, h('span', { text: t }), h('button', { type: 'button', html: X.icons.x, title, 'aria-label': title + ': ' + t, onclick: fn }));
       const save = () => { keep(); if (active()) d.start(cfg()); paint(); };
-      box.replaceChildren(...[h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Games herkennen op deze computer' }), h('small', { text: 'Infinitum kijkt welke game er draait. Alleen de naam van de game gaat naar Infinitum, niet welke andere programma’s je open hebt. Met die naam zoekt Infinitum het plaatje op bij Steam of de App Store. Uit = er wordt niets bekeken en je speeltijd en game-quests tellen niet.' })), cb, h('i')),
-        local.off ? null : h('div', { class: 'gam-now' }, st.cur ? icon(st.cur) : h('span', { class: 'gam-i', html: IC }), h('span', { text: st.cur ? 'Nu: ' + st.cur : 'Nu geen game gevonden.' }), st.cur ? h('button', { class: 'ghost sm', type: 'button', text: 'Nooit laten zien', onclick: () => { local.hide.push(st.cur); save(); } }) : null),
-        local.own.length ? h('div', { class: 'gam-chips' }, h('small', { text: 'Zelf toegevoegd' }), local.own.map((o, i) => chip(o.n, 'Weghalen', () => { local.own.splice(i, 1); save(); }))) : null,
-        local.hide.length ? h('div', { class: 'gam-chips' }, h('small', { text: 'Nooit laten zien' }), local.hide.map((n, i) => chip(n, 'Weer laten zien', () => { local.hide.splice(i, 1); save(); }))) : null,
-        h('div', { class: 'gam-acts' }, local.off ? null : h('button', { class: 'ghost sm', type: 'button', text: 'Programma toevoegen', onclick: () => openAdd(save) }), h('button', { class: 'ghost sm', type: 'button', text: 'Speeltijd wissen', onclick: () => askWipe() }))].filter(Boolean));
+      box.replaceChildren(...[h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Games herkennen op deze computer') }), h('small', { text: _t('Infinitum kijkt welke game er draait. Alleen de naam van de game gaat naar Infinitum, niet welke andere programma’s je open hebt. Met die naam zoekt Infinitum het plaatje op bij Steam of de App Store. Uit = er wordt niets bekeken en je speeltijd en game-quests tellen niet.') })), cb, h('i')),
+        local.off ? null : h('div', { class: 'gam-now' }, st.cur ? icon(st.cur) : h('span', { class: 'gam-i', html: IC }), h('span', { text: st.cur ? _t('Nu: {0}', st.cur) : _t('Nu geen game gevonden.') }), st.cur ? h('button', { class: 'ghost sm', type: 'button', text: _t('Nooit laten zien'), onclick: () => { local.hide.push(st.cur); save(); } }) : null),
+        local.own.length ? h('div', { class: 'gam-chips' }, h('small', { text: _t('Zelf toegevoegd') }), local.own.map((o, i) => chip(o.n, _t('Weghalen'), () => { local.own.splice(i, 1); save(); }))) : null,
+        local.hide.length ? h('div', { class: 'gam-chips' }, h('small', { text: _t('Nooit laten zien') }), local.hide.map((n, i) => chip(n, _t('Weer laten zien'), () => { local.hide.splice(i, 1); save(); }))) : null,
+        h('div', { class: 'gam-acts' }, local.off ? null : h('button', { class: 'ghost sm', type: 'button', text: _t('Programma toevoegen'), onclick: () => openAdd(save) }), h('button', { class: 'ghost sm', type: 'button', text: _t('Speeltijd wissen'), onclick: () => askWipe() }))].filter(Boolean));
     };
     setBox = paint; paint(); return box;
   }
   async function openAdd(save) {
-    const list = h('div', { class: 'gam-pick' }, h('p', { class: 'hint', text: 'Programma’s ophalen…' })), name = h('input', { class: 'inp', maxlength: 60, autocomplete: 'off', placeholder: 'Naam van de game', 'aria-label': 'Naam van de game' }); let sel = null;
-    const ok = h('button', { class: 'glow', type: 'button', text: 'Toevoegen', disabled: true, onclick: () => { const n = name.value.trim(); if (!sel || !n) return; local.own = local.own.filter(o => o.x !== sel.x).concat({ x: sel.x, n }); local.hide = local.hide.filter(x => x.toLowerCase() !== n.toLowerCase()); X.closeDialog(); save(); toast(n + ' is toegevoegd.'); } });
+    const list = h('div', { class: 'gam-pick' }, h('p', { class: 'hint', text: _t('Programma’s ophalen…') })), name = h('input', { class: 'inp', maxlength: 60, autocomplete: 'off', placeholder: _t('Naam van de game'), 'aria-label': _t('Naam van de game') }); let sel = null;
+    const ok = h('button', { class: 'glow', type: 'button', text: _t('Toevoegen'), disabled: true, onclick: () => { const n = name.value.trim(); if (!sel || !n) return; local.own = local.own.filter(o => o.x !== sel.x).concat({ x: sel.x, n }); local.hide = local.hide.filter(x => x.toLowerCase() !== n.toLowerCase()); X.closeDialog(); save(); toast(_t('{0} is toegevoegd.', n)); } });
     name.addEventListener('input', () => { ok.disabled = !sel || !name.value.trim(); });
-    const paint = (l) => list.replaceChildren(...(l.length ? l.map(p => h('button', { class: 'gam-p' + (sel?.x === p.x ? ' on' : ''), type: 'button', 'aria-pressed': String(sel?.x === p.x), onclick: () => { sel = p; name.value = p.n; ok.disabled = !p.n; paint(l); name.focus(); name.select(); } }, icon(p.n, '', true), h('span', { class: 'gam-t' }, h('b', { text: p.n }), h('small', { text: p.x })))) : [h('p', { class: 'hint', text: 'Geen programma’s gevonden. Start de game eerst en klik op Vernieuwen.' })]));
+    const paint = (l) => list.replaceChildren(...(l.length ? l.map(p => h('button', { class: 'gam-p' + (sel?.x === p.x ? ' on' : ''), type: 'button', 'aria-pressed': String(sel?.x === p.x), onclick: () => { sel = p; name.value = p.n; ok.disabled = !p.n; paint(l); name.focus(); name.select(); } }, icon(p.n, '', true), h('span', { class: 'gam-t' }, h('b', { text: p.n }), h('small', { text: p.x })))) : [h('p', { class: 'hint', text: _t('Geen programma’s gevonden. Start de game eerst en klik op Vernieuwen.') })]));
     const get = async () => { try { paint((await D().running()) || []); } catch { paint([]); } };
-    X.openDialog(h('h3', { text: 'Game toevoegen' }), h('p', { class: 'sub', text: 'Wordt je game niet herkend? Start hem, kies hem hieronder en geef hem een naam. Deze lijst blijft op je computer.' }), list, name,
-      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Vernieuwen', onclick: get }), h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: X.closeDialog }), ok));
+    X.openDialog(h('h3', { text: _t('Game toevoegen') }), h('p', { class: 'sub', text: _t('Wordt je game niet herkend? Start hem, kies hem hieronder en geef hem een naam. Deze lijst blijft op je computer.') }), list, name,
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Vernieuwen'), onclick: get }), h('button', { class: 'ghost', type: 'button', text: _t('Annuleren'), onclick: X.closeDialog }), ok));
     get();
   }
 

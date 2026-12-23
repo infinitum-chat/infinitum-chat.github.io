@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -17,21 +18,21 @@
    v2.3.1: de camera gaat op dezelfde manier over een tweede (lege) videoverbinding; `cam` in het aanwezigheidsdocument meldt wiens camera aan staat. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
-import { BACKEND } from './db.js?v=1.0.19';
-import { createPip } from './pip.js?v=2.4.1';
-import { dockSet } from './dock.js?v=2.0.8';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
+import { BACKEND } from './db.js?v=1.0.20';
+import { createPip } from './pip.js?v=2.4.2';
+import { dockSet } from './dock.js?v=2.0.9';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.1';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.4';
-import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.5';
+import { guardShare } from './echo-guard.js?v=1.3.5';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.5';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
-import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.3c';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.4';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
-} from './db.js?v=1.0.19';
+} from './db.js?v=1.0.20';
 import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.1';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -78,7 +79,7 @@ export function createVoice(X) {
   const key = (sid, cid) => sid + '/' + cid;
   const presCol = (sid, cid) => collection(db, 'servers', sid, 'channels', cid, 'voice');
   const sigCol = (sid, cid) => collection(db, 'servers', sid, 'channels', cid, 'sigs');
-  const myName = () => String(S.profile?.username || S.me?.displayName || 'Iemand').slice(0, 20);
+  const myName = () => String(S.profile?.username || S.me?.displayName || _t('Iemand')).slice(0, 20);
 
   /* ---------- geluidjes (v0.24) ---------- */
   // Komt iemand het kanaal binnen of gaat iemand weg, dan hoort iedereen in het kanaal een korte toon. Dempen en geluid uitzetten geeft een eigen
@@ -113,7 +114,7 @@ export function createVoice(X) {
     for (const d of snap.docs) {
       const v = d.data({ serverTimestamps: 'estimate' }), at = v.at?.toMillis?.() || now, prev = old.get(d.id);
       next.set(d.id, {
-        uid: d.id, name: v.mod ? 'Moderator' : String(v.name || 'Iemand').slice(0, 20), mod: !!v.mod, muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,   // pb180: mod = een moderator van Infinitum luistert mee
+        uid: d.id, name: v.mod ? _t('Moderator') : String(v.name || _t('Iemand')).slice(0, 20), mod: !!v.mod, muted: !!v.muted, deaf: !!v.deaf, sharing: !!v.sharing, srvMuted: !!v.srvMuted,   // pb180: mod = een moderator van Infinitum luistert mee
         shareMode: v.sharing && (v.shareMode === 'sharp' || v.shareMode === 'smooth') ? v.shareMode : '',   // v0.33: de modus die de streamer echt gebruikt
         cam: !!v.cam && !v.mod,   // v2.3.1: camera aan
         dj: v.shareMode === 'dj',   // v1.3.4: draait een DJ-set (geluid op het tweede audiospoor, voor iedereen standaard aan)
@@ -142,7 +143,7 @@ export function createVoice(X) {
       for (const [id, v] of next) { const o = old.get(id); if (id !== me && o && !o.dj && v.dj) djStarted(cur, v); }
     }
     // pb180: er komt een meeluisterende moderator in jouw kanaal: meteen een melding (de balk staat op de kanaalpagina)
-    if (!first && cur && key(cur.sid, cur.cid) === k && !cur.listen) for (const [id, v] of next) if (id !== me && v.mod && !old.get(id)?.mod) { X.toast('Er luistert nu een moderator van Infinitum mee in dit spraakkanaal.'); break; }
+    if (!first && cur && key(cur.sid, cur.cid) === k && !cur.listen) for (const [id, v] of next) if (id !== me && v.mod && !old.get(id)?.mod) { X.toast(_t('Er luistert nu een moderator van Infinitum mee in dit spraakkanaal.')); break; }
     if (cur && key(cur.sid, cur.cid) === k) for (const id of cur.heard || []) if (!next.has(id)) cur.heard.delete(id);
     emit(); if (state.cur && key(state.cur.sid, state.cur.cid) === k) { reconcile(); syncModes(); }
   }
@@ -239,13 +240,13 @@ export function createVoice(X) {
       c.lastBeat = Date.now(); c.beatFails = 0; refreshToken(c);
     } catch (e) {
       const code = String(e?.code || '');
-      if (code.includes('permission-denied') || code.includes('not-found')) leave('Je zit niet meer in het spraakkanaal.', true);
+      if (code.includes('permission-denied') || code.includes('not-found')) leave(_t('Je zit niet meer in het spraakkanaal.'), true);
       else if ((c.beatFails = (c.beatFails || 0) + 1) >= 6 && Date.now() - c.lastBeat > STALE_MS + 20000) lostConnection(c);   // echt al minuten geen verbinding
     } finally { c.beating = false; }
   }
   function lostConnection(c) {
     if (state.cur !== c || c.closing) return;
-    leave('Je verbinding is verbroken. Je bent uit het spraakkanaal gegaan.', false);
+    leave(_t('Je verbinding is verbroken. Je bent uit het spraakkanaal gegaan.'), false);
   }
   // een verse inlogtoken bewaren, zodat we bij het sluiten van de pagina nog (zonder te wachten) kunnen afmelden
   function refreshToken(c) { X.auth.currentUser?.getIdToken().then(t => { c.tok = t; }).catch(() => {}); }
@@ -270,16 +271,16 @@ export function createVoice(X) {
 
   /* ---------- deelnemen en verlaten ---------- */
   async function join(sid, cid, meta = {}) {
-    if (!state.enabled) return X.toast('Spraakkanalen staan op dit moment uit.');
+    if (!state.enabled) return X.toast(_t('Spraakkanalen staan op dit moment uit.'));
     const listen = !!meta.listen;   // pb180: een moderator luistert mee tijdens een inspectie (zonder microfoon, hooguit 15 minuten)
-    if (!listen && X.tierAtLeast && !X.tierAtLeast('prime')) return X.askUpgrade?.('prime', 'Meedoen aan een spraakkanaal');
-    if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
-    if (X.inCall()) return X.toast('Beëindig eerst je gesprek.');
+    if (!listen && X.tierAtLeast && !X.tierAtLeast('prime')) return X.askUpgrade?.('prime', _t('Meedoen aan een spraakkanaal'));
+    if (!window.RTCPeerConnection) return X.toast(_t('Deze browser kan niet bellen.'));
+    if (X.inCall()) return X.toast(_t('Beëindig eerst je gesprek.'));
     if (state.cur && state.cur.sid === sid && state.cur.cid === cid) return;
     if (state.cur) await leave();
     const limit = Math.max(2, Math.min(MAX_USERS, +meta.limit || MAX_USERS));
     const others = people(sid, cid).filter(p => p.uid !== S.me.uid);
-    if (!listen && others.length >= limit) return X.toast('Dit spraakkanaal zit vol.');
+    if (!listen && others.length >= limit) return X.toast(_t('Dit spraakkanaal zit vol.'));
     const c = state.cur = {
       sid, cid, name: meta.name || 'spraak', sname: meta.sname || '', limit, peers: new Map(), retries: {}, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false, muted: false, deaf: false, wasMuted: false, sharing: false, screen: null, watching: null, nextTry: {}, sigStamp: 0, lastPoll: 0, polling: false,
       listen, listenUntil: listen ? +meta.until || 0 : 0,
@@ -303,10 +304,10 @@ export function createVoice(X) {
       // v1.3.4: draait er een DJ-set, dan kom je binnen als publiek (microfoon uit)
       const djNow = people(sid, cid).find(p => p.dj && p.uid !== me);
       if (listen) c.muted = true;
-      else if (djNow) { c.muted = true; X.toast(djNow.name + ' draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.'); }
-      await setDoc(doc(presCol(sid, cid), me), listen ? { uid: me, name: 'Moderator', at: serverTimestamp(), muted: true, deaf: false, sharing: false, mod: true }
+      else if (djNow) { c.muted = true; X.toast(_t('{0} draait een DJ-set. Je microfoon staat uit; zet hem aan als je iets wilt zeggen.', djNow.name)); }
+      await setDoc(doc(presCol(sid, cid), me), listen ? { uid: me, name: _t('Moderator'), at: serverTimestamp(), muted: true, deaf: false, sharing: false, mod: true }
         : { uid: me, name: myName(), at: serverTimestamp(), muted: c.muted, deaf: false, sharing: false });
-      if (listen && c.listenUntil) c.listenT = setTimeout(() => { if (state.cur === c) { leave('Het meeluisteren is gestopt (na 15 minuten).'); X.onListenEnd?.(sid, cid); } }, Math.max(1000, c.listenUntil - Date.now()));
+      if (listen && c.listenUntil) c.listenT = setTimeout(() => { if (state.cur === c) { leave(_t('Het meeluisteren is gestopt (na 15 minuten).')); X.onListenEnd?.(sid, cid); } }, Math.max(1000, c.listenUntil - Date.now()));
       if (state.cur !== c) { deleteDoc(doc(presCol(sid, cid), me)).catch(() => {}); return drop(c); }
       c.status = 'connected'; c.lastBeat = Date.now(); c.lastOk = Date.now(); refreshToken(c);
       try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { c.ac = new AC(); c.ac.resume?.().catch(() => {}); } } catch {}
@@ -332,7 +333,7 @@ export function createVoice(X) {
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
     } catch (e) {
       const denied = String(e?.code || '').includes('permission-denied');
-      const msg = denied ? 'Je mag dit spraakkanaal niet betreden.' : (e && e.message) || 'Deelnemen is niet gelukt.';
+      const msg = denied ? _t('Je mag dit spraakkanaal niet betreden.') : (e && e.message) || _t('Deelnemen is niet gelukt.');
       if (state.cur === c) cleanup(c);
       X.toast(msg);
     }
@@ -382,7 +383,7 @@ export function createVoice(X) {
     if (!raw) return;
     const mine = raw.get(me);
     if (mine) { c.selfSeen = true; c.srvMuted = !!mine.srvMuted; applyTracks(c); }
-    else if (c.selfSeen) { leave('Je bent uit het spraakkanaal gezet.', true); return; }
+    else if (c.selfSeen) { leave(_t('Je bent uit het spraakkanaal gezet.'), true); return; }
     const ids = new Set(people(c.sid, c.cid).filter(p => p.uid !== me).map(p => p.uid));
     for (const uid of [...c.peers.keys()]) if (!ids.has(uid)) dropPeer(c, uid);
     for (const uid of ids) if (!c.peers.has(uid) && me > uid && Date.now() >= (c.nextTry[uid] || 0)) startOffer(c, uid);
@@ -463,7 +464,7 @@ export function createVoice(X) {
     // Door onze verbindingsgegevens te wissen ziet hij dat meteen (zie onSigRemoved) en maakt hij een nieuw aanbod.
     if (role === 'answer') { deleteDoc(doc(sigCol(c.sid, c.cid), uid + '_' + S.me.uid)).catch(() => {}); return; }
     const n = c.retries[uid] = (c.retries[uid] || 0) + 1;
-    if (n === MAX_RETRY + 1) X.toast('De verbinding met een deelnemer lukt nog niet. We blijven het proberen.');
+    if (n === MAX_RETRY + 1) X.toast(_t('De verbinding met een deelnemer lukt nog niet. We blijven het proberen.'));
     const wait = Math.min(20000, 2000 + n * 1500);
     c.nextTry[uid] = Date.now() + wait;
     setTimeout(() => { if (state.cur === c) reconcile(); }, wait + 50);
@@ -585,8 +586,8 @@ export function createVoice(X) {
   }
   function toggleMute() {
     const c = state.cur; if (!c) return;
-    if (c.listen) return X.toast('Je luistert alleen mee.');
-    if (c.srvMuted) return X.toast('Een moderator heeft je gedempt.');
+    if (c.listen) return X.toast(_t('Je luistert alleen mee.'));
+    if (c.srvMuted) return X.toast(_t('Een moderator heeft je gedempt.'));
     if (c.deaf) { c.deaf = false; c.muted = false; sfx('undeaf'); } else { c.muted = !c.muted; sfx(c.muted ? 'mute' : 'unmute'); }
     applyTracks(c); pushState(c); paintCard(); emit();
   }
@@ -661,7 +662,7 @@ export function createVoice(X) {
     pushState(c); paintRooms(); paintCard(); sfx('camOn');   // v2.3.2
     // wie een oudere versie heeft, krijgt je camera niet te zien
     const old = [...c.peers.values()].filter(p => p.connected && !p.csender).map(p => people(c.sid, c.cid).find(q => q.uid === p.uid)?.name).filter(Boolean);
-    if (old.length) X.toast(old.join(', ') + (old.length === 1 ? ' heeft' : ' hebben') + ' een oudere versie van Infinitum en ziet je camera niet (pagina verversen helpt).');
+    if (old.length) X.toast(old.join(', ') + (old.length === 1 ? _t(' heeft') : _t(' hebben')) + _t(' een oudere versie van Infinitum en ziet je camera niet (pagina verversen helpt).'));
   }
   function stopCam() {
     const c = state.cur; if (!c || !c.cam) return;
@@ -738,8 +739,8 @@ export function createVoice(X) {
     if (!r) { if (isFsEl(box)) toggleFs(box); return; }   // camera uit of weg: volledig scherm dicht
     showCam(box, r.v);
     for (const n of [...box.children]) if (n !== r.v) n.remove();
-    box.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: r.p.uid === S.me?.uid ? 'Jij' : r.p.name }),
-      h('button', { class: 'vr-s-b', type: 'button', html: VIC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: (e) => { e.stopPropagation(); toggleFs(box); } })));
+    box.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: r.p.uid === S.me?.uid ? _t('Jij') : r.p.name }),
+      h('button', { class: 'vr-s-b', type: 'button', html: VIC.shrink, title: _t('Volledig scherm sluiten'), 'aria-label': _t('Volledig scherm sluiten'), onclick: (e) => { e.stopPropagation(); toggleFs(box); } })));
   }
 
   /* ---------- scherm delen ---------- */
@@ -760,8 +761,8 @@ export function createVoice(X) {
   }
   async function startShare(doc) {
     const c = state.cur; if (!c || c.status !== 'connected' || c.sharing) return;
-    if (!canShare()) return X.toast('Scherm delen kan niet in deze browser.');
-    if (c.dj) return X.toast('Stop eerst je DJ-set om je scherm te delen.');
+    if (!canShare()) return X.toast(_t('Scherm delen kan niet in deze browser.'));
+    if (c.dj) return X.toast(_t('Stop eerst je DJ-set om je scherm te delen.'));
     const mode = await askShareMode(doc); if (!mode || state.cur !== c || c.sharing) return;
     c.shareMode = mode;
     let ms;
@@ -774,7 +775,7 @@ export function createVoice(X) {
         ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: false });   // deze browser kent geen geluid bij scherm delen
       }
     } catch (e) {
-      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Scherm delen is niet gelukt.');
+      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
     }
     ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
@@ -788,7 +789,7 @@ export function createVoice(X) {
       if (p.vsender) { try { await p.vsender.replaceTrack(tr); } catch {} }
       if (at && p.asender) { try { await p.asender.replaceTrack(at); } catch {} }
     }
-    if (at) { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de anderen horen zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
+    if (at) { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast(_t('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de anderen horen zichzelf mogelijk terug. Deel liever één tabblad of venster.')); } catch {} }
     if (!at) X.toast(noAudioNote());
     await tuneShare(c);   // eerst echt instellen, dan pas melden welke modus er aanstaat
     pushState(c); paintCard(); emit();
@@ -801,12 +802,12 @@ export function createVoice(X) {
     const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
     await retuneLive(tr, [...c.peers.values()].map(p => p.vsender), res, Math.max(1, c.peers.size));
     pushState(c);   // v0.33: de kijkers zien het label meteen veranderen
-    X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
+    X.toast(res === 'smooth' ? _t('Stream staat nu op Vloeiend.') : _t('Stream staat nu op Scherp.'));
   }
   const shareRows = (c) => [
-    { head: 'Je deelt nu' }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
-    { label: 'Ander venster of scherm kiezen', icon: VIC.screen, run: () => { if (state.cur === c && c.sharing) switchSource(c); } },
-    { sep: true }, { head: 'Kwaliteit van de stream' },
+    { head: _t('Je deelt nu') }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
+    { label: _t('Ander venster of scherm kiezen'), icon: VIC.screen, run: () => { if (state.cur === c && c.sharing) switchSource(c); } },
+    { sep: true }, { head: _t('Kwaliteit van de stream') },
     ...['sharp', 'smooth'].map(m => ({ label: MODE_TEXT[m], sub: MODE_SUB[m], checked: (c.shareMode || 'sharp') === m, run: () => { if (state.cur === c && c.sharing) applyShareMode(c, m); } }))
   ];
   // v2.4.0: een andere microfoon kiezen in het kanaal (pijltje naast de microfoonknop). Met filters wisselt audio-fx.js de microfoon zelf
@@ -814,14 +815,14 @@ export function createVoice(X) {
   async function micRows(c) {
     const mics = await listMics(), cur = loadFx().device;
     const sel = cur && mics.some(m => m.id === cur) ? cur : (mics.find(m => m.id === 'default') || mics[0])?.id;
-    return [{ head: 'Microfoon' }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: 'Geen microfoon gevonden.' }])];
+    return [{ head: _t('Microfoon') }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: _t('Geen microfoon gevonden.') }])];
   }
   async function switchMic(c, id) {
     const want = id === 'default' ? '' : id;
     if (state.cur !== c || c.listen || want === loadFx().device) return;
     const r = await saveFx({ device: want });
-    if (r !== 'restart' || state.cur !== c || !c.fx) return X.toast('Je gebruikt nu een andere microfoon.');
-    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : 'Deze microfoon kon niet worden gestart.'); }
+    if (r !== 'restart' || state.cur !== c || !c.fx) return X.toast(_t('Je gebruikt nu een andere microfoon.'));
+    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : _t('Deze microfoon kon niet worden gestart.')); }
     if (state.cur !== c) { fx.stop(); return; }
     const oldT = c.stream?.getAudioTracks()[0], nt = fx.stream.getAudioTracks()[0];
     if (nt) nt.enabled = !c.muted && !c.srvMuted;
@@ -833,14 +834,14 @@ export function createVoice(X) {
     try { old?.stop(); } catch {}
     if (fx.note) X.toast(fx.note);
     watchLevel(c, S.me.uid, c.stream);
-    X.toast('Je gebruikt nu een andere microfoon.');
+    X.toast(_t('Je gebruikt nu een andere microfoon.'));
   }
   // v0.32: andere bron (scherm, venster of tabblad) zonder te stoppen. De nieuwe track neemt via replaceTrack de plek in van de oude op dezelfde
   // verbindingen: geen nieuwe onderhandeling, dus kijkers houden hun verbinding en zien het nieuwe beeld meteen. Annuleren laat de oude bron doorlopen.
   async function switchSource(c) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
-    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Andere bron kiezen is niet gelukt.'); return; }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Andere bron kiezen is niet gelukt.')); return; }
     ms = await guardShare(ms);
     if (state.cur !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
@@ -853,14 +854,14 @@ export function createVoice(X) {
     tr.onended = () => { if (state.cur === c && c.screen === ms) stopShare(); };
     old.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch {} });   // pas nu de oude bron loslaten
     tuneShare(c).then(() => { if (state.cur === c && c.sharing) pushState(c); }); refreshSource(c);
-    X.toast(at ? 'Je deelt nu: ' + describeSource(tr).text : 'Je deelt nu: ' + describeSource(tr).text + ' (zonder geluid)');
+    X.toast(at ? _t('Je deelt nu: {0}', describeSource(tr).text) : _t('Je deelt nu: {0} (zonder geluid)', describeSource(tr).text));
   }
   // zet de naam van de gedeelde bron in de tekst op de pagina, zonder iets opnieuw te tekenen
   function refreshSource(c) {
     const tr = c.screen?.getVideoTracks()[0]; if (!tr) return;
     const t = describeSource(tr).text;
     for (const d of docs()) for (const el of d.querySelectorAll('.src-now')) el.textContent = t;
-    for (const el of document.querySelectorAll('.voice-card .shq-b')) el.title = 'Stream beheren (nu: ' + t + ')';
+    for (const el of document.querySelectorAll('.voice-card .shq-b')) el.title = _t('Stream beheren (nu: {0})', t);
   }
   function stopShare() {
     const c = state.cur; if (!c || !c.sharing) return;
@@ -879,12 +880,12 @@ export function createVoice(X) {
     if (state.cur !== c) return;
     const was = c.rb; c.rb = b || null;
     if (!!was !== !!c.rb) paintRooms();
-    if (c.dj && (b === false || (b && c.dj.bundle && b !== c.dj.bundle))) { stopDj(); X.toast(djAppName(c.dj?.bundle || was) + ' is gesloten: je DJ-set is gestopt.'); }
+    if (c.dj && (b === false || (b && c.dj.bundle && b !== c.dj.bundle))) { stopDj(); X.toast(_t('{0} is gesloten: je DJ-set is gestopt.', djAppName(c.dj?.bundle || was))); }
   }
   function djStarted(c, p) {
-    if (c.dj || c.muted || c.srvMuted) { X.toast(p.name + ' begint een DJ-set.'); return; }
+    if (c.dj || c.muted || c.srvMuted) { X.toast(_t('{0} begint een DJ-set.', p.name)); return; }
     c.muted = true; applyTracks(c); pushState(c); paintCard();
-    X.toast(p.name + ' begint een DJ-set. Je microfoon is uitgezet; zet hem aan als je iets wilt zeggen.');
+    X.toast(_t('{0} begint een DJ-set. Je microfoon is uitgezet; zet hem aan als je iets wilt zeggen.', p.name));
   }
   async function hearVia(c, out) {
     const r = await useOutput(out);
@@ -893,7 +894,7 @@ export function createVoice(X) {
   async function startDj(doc) {
     const c = state.cur; if (!c || c.status !== 'connected' || c.dj || c.djBusy || !c.rb) return;
     const other = djs(c).find(p => p.uid !== S.me.uid);
-    if (other) return X.toast(other.name + ' draait al een DJ-set.');
+    if (other) return X.toast(_t('{0} draait al een DJ-set.', other.name));
     const bundle = c.rb, pick = await askDjStart(doc, { app: djAppName(bundle) }); if (!pick || state.cur !== c || c.dj) return;
     c.djBusy = true; paintRooms();
     let src;
@@ -901,26 +902,26 @@ export function createVoice(X) {
       src = await openDjSource({ kind: 'tap', bundle: bundle || c.rb || 'rekordbox' }, (ev) => {
         if (state.cur !== c || !c.dj || c.dj.src !== src) return;
         if (ev.type === 'warn') X.toast(ev.message);
-        else if (ev.type === 'ended') { stopDj(); X.toast(ev.message || 'Je DJ-set is gestopt.'); }
+        else if (ev.type === 'ended') { stopDj(); X.toast(ev.message || _t('Je DJ-set is gestopt.')); }
       });
-    } catch (e) { c.djBusy = false; paintRooms(); X.toast((e && e.message) || 'De DJ-set starten is niet gelukt.'); return; }
+    } catch (e) { c.djBusy = false; paintRooms(); X.toast((e && e.message) || _t('De DJ-set starten is niet gelukt.')); return; }
     if (state.cur !== c) { c.djBusy = false; src.stop(); return; }
     if (c.sharing) stopShare();   // je deelde al iets anders: dat stopt, de DJ-set komt ervoor in de plaats
     c.dj = { src, bundle: bundle || c.rb, track: src.track, label: src.info?.label || '', stop: () => src.stop() };
-    src.track.onended = () => { if (state.cur === c && c.dj?.src === src) { stopDj(); X.toast('De bron van je DJ-set is weg.'); } };
+    src.track.onended = () => { if (state.cur === c && c.dj?.src === src) { stopDj(); X.toast(_t('De bron van je DJ-set is weg.')); } };
     for (const p of c.peers.values()) if (p.asender) { try { await p.asender.replaceTrack(src.track); } catch {} tuneDjSender(p.asender, true); }
     hearVia(c, pick.out);
     if (pick.share) await djShareOn(c, true);
     c.djBusy = false;
     pushState(c); paintCard(); emit();
-    X.toast('Je DJ-set is live.');
+    X.toast(_t('Je DJ-set is live.'));
   }
   // het venster van het DJ-programma laten zien (alleen beeld; het geluid komt al uit de tap)
   async function djShareOn(c, quiet) {
     if (!c.dj || c.sharing) return;
     let ms;
     try { ms = await captureDjWindow(c.dj.bundle); }
-    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Je ' + djAppName(c.dj?.bundle) + '-scherm laten zien lukte niet.'); return; }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Je {0}-scherm laten zien lukte niet.', djAppName(c.dj?.bundle))); return; }
     if (state.cur !== c || !c.dj || c.sharing) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     c.screen = ms; c.sharing = true; c.shareMode = 'smooth';
@@ -942,18 +943,18 @@ export function createVoice(X) {
   function djBlock(c) {
     if (c.dj) return h('div', { class: 'dj-block me' },
       h('span', { class: 'dj-ic', html: VIC.dj }),
-      h('div', { class: 'dj-tx' }, h('b', { text: 'Je DJ-set is live' }), h('small', { text: djAppName(c.dj.bundle) + (c.sharing ? ' \u00b7 je scherm is te zien' : '') }), h('span', { class: 'dj-meter' }, h('i'))),
-      h('button', { class: 'ghost sm' + (c.sharing ? ' on' : ''), type: 'button', html: VIC.screen + '<span>' + (c.sharing ? 'Scherm verbergen' : 'Scherm laten zien') + '</span>', title: c.sharing ? 'Je ' + djAppName(c.dj.bundle) + '-scherm niet meer laten zien' : 'Laat je ' + djAppName(c.dj.bundle) + '-scherm zien',
+      h('div', { class: 'dj-tx' }, h('b', { text: _t('Je DJ-set is live') }), h('small', { text: djAppName(c.dj.bundle) + (c.sharing ? _t(' \u00b7 je scherm is te zien') : '') }), h('span', { class: 'dj-meter' }, h('i'))),
+      h('button', { class: 'ghost sm' + (c.sharing ? ' on' : ''), type: 'button', html: _t('{0}<span>{1}</span>', VIC.screen, (c.sharing ? _t('Scherm verbergen') : _t('Scherm laten zien'))), title: c.sharing ? _t('Je {0}-scherm niet meer laten zien', djAppName(c.dj.bundle)) : _t('Laat je {0}-scherm zien', djAppName(c.dj.bundle)),
         onclick: () => (c.sharing ? stopShare() : djShareOn(c)) }),
-      h('button', { class: 'ghost sm', type: 'button', html: VIC.head + '<span>Horen via</span>', title: 'Waar je de anderen hoort tijdens je set',
+      h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Horen via</span>', VIC.head), title: _t('Waar je de anderen hoort tijdens je set'),
         onclick: async (e) => { const r = await askDjStart(e.currentTarget.ownerDocument, { live: true, app: djAppName(c.dj?.bundle) }); if (r && state.cur === c && c.dj) hearVia(c, r.out); } }));   // stoppen: de knop "DJ-set stoppen" eronder en op de kaart
     const p = djs(c).find(x => x.uid !== S.me.uid); if (!p) return null;
     const on = djOn(c, p.uid), pr = c.peers.get(p.uid);
     return h('div', { class: 'dj-block' + (on ? '' : ' off') },
       h('span', { class: 'dj-ic', html: VIC.dj }),
-      h('div', { class: 'dj-tx' }, h('b', { text: p.name + ' draait een DJ-set' }), h('small', { text: c.deaf ? 'Je geluid staat uit.' : on ? 'Je luistert mee.' : 'Het geluid van de set staat uit.' }), h('span', { class: 'dj-meter' }, h('i'))),
-      volumeSlider(h, 's:' + p.uid, () => c.peers.get(p.uid)?.svol, { label: 'Volume van de DJ-set van ' + p.name, cls: 'dj-vol' }),
-      h('button', { class: 'ghost sm', type: 'button', html: on ? VIC.volume : VIC.volumeOff, title: on ? 'Set niet meer horen' : 'Set horen', 'aria-label': on ? 'Set niet meer horen' : 'Set horen',
+      h('div', { class: 'dj-tx' }, h('b', { text: _t('{0} draait een DJ-set', p.name) }), h('small', { text: c.deaf ? _t('Je geluid staat uit.') : on ? _t('Je luistert mee.') : _t('Het geluid van de set staat uit.') }), h('span', { class: 'dj-meter' }, h('i'))),
+      volumeSlider(h, 's:' + p.uid, () => c.peers.get(p.uid)?.svol, { label: _t('Volume van de DJ-set van {0}', p.name), cls: 'dj-vol' }),
+      h('button', { class: 'ghost sm', type: 'button', html: on ? VIC.volume : VIC.volumeOff, title: on ? _t('Set niet meer horen') : _t('Set horen'), 'aria-label': on ? _t('Set niet meer horen') : _t('Set horen'),
         onclick: () => { const s2 = djOffSet(c); if (s2.has(p.uid)) s2.delete(p.uid); else s2.add(p.uid); if (pr) shareAudio(c, pr); paintRooms(); } }));
   }
 
@@ -1059,20 +1060,20 @@ export function createVoice(X) {
         if (vid.parentNode !== t.el) t.el.prepend(vid);   // v2.3.2: stond in het hoekje (gewisseld): terug in het vak
         if (mirror && vid.srcObject !== pr.video.srcObject) vid.srcObject = pr.video.srcObject;
         const cap = h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: p.name }),
-          h('button', { class: 'vr-s-b', type: 'button', html: VIC.eyeOff, title: 'Scherm van ' + p.name + ' verbergen', 'aria-label': 'Scherm van ' + p.name + ' verbergen',
+          h('button', { class: 'vr-s-b', type: 'button', html: VIC.eyeOff, title: _t('Scherm van {0} verbergen', p.name), 'aria-label': _t('Scherm van {0} verbergen', p.name),
             onclick: (e) => { e.stopPropagation(); hid.add(p.uid); if (pr) shareAudio(c, pr); redrawAll(); } }),
           h('div', { class: 'vr-s-vg', onclick: (e) => e.stopPropagation() },
-            h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + p.uid, () => c.peers.get(p.uid)?.svol, { label: 'Volume van de stream van ' + p.name, cls: 'vr-s-vol' })),
+            h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + p.uid, () => c.peers.get(p.uid)?.svol, { label: _t('Volume van de stream van {0}', p.name), cls: 'vr-s-vol' })),
             h('button', { class: 'vr-s-b' + (sOn ? '' : ' off'), type: 'button', html: sOn ? VIC.volume : VIC.volumeOff, 'aria-pressed': !sOn,
-              title: 'Geluid van de stream van ' + p.name + (sOn ? ' uitzetten' : ' aanzetten') + '', 'aria-label': 'Geluid van de stream van ' + p.name + (sOn ? ' uitzetten' : ' aanzetten'),
+              title: _t('Geluid van de stream van {0}{1}', p.name, (sOn ? _t(' uitzetten') : _t(' aanzetten'))), 'aria-label': _t('Geluid van de stream van {0}{1}', p.name, (sOn ? _t(' uitzetten') : _t(' aanzetten'))),
               onclick: (e) => { e.stopPropagation(); const sm = p.dj ? djOffSet(c) : sOnSet(c); if (sm.has(p.uid)) sm.delete(p.uid); else sm.add(p.uid); if (pr) shareAudio(c, pr); redrawAll(); paintRooms(); } })),
-          h('button', { class: 'vr-s-b', type: 'button', html: inFs ? VIC.shrink : VIC.expand, title: inFs ? 'Volledig scherm sluiten' : 'Alle schermen op volledig scherm', 'aria-label': inFs ? 'Volledig scherm sluiten' : 'Alle schermen op volledig scherm',
+          h('button', { class: 'vr-s-b', type: 'button', html: inFs ? VIC.shrink : VIC.expand, title: inFs ? _t('Volledig scherm sluiten') : _t('Alle schermen op volledig scherm'), 'aria-label': inFs ? _t('Volledig scherm sluiten') : _t('Alle schermen op volledig scherm'),
             onclick: (e) => { e.stopPropagation(); fs(); } }));
         t.go = () => { if (multi && !big) { c.layout = 'focus'; c.watching = p.uid; redrawAll(); } else fs(); };
         const el = t.el;
         el.className = 'vr-s' + (big ? ' big' : '');
-        el.setAttribute('aria-label', multi && !big ? 'Scherm van ' + p.name + ' groot tonen' : 'Scherm van ' + p.name + (inFs ? ' sluiten' : ' op volledig scherm'));
-        el.title = multi && !big ? 'Klik om groot te tonen' : inFs ? '' : 'Klik voor volledig scherm';   // pb135: op volledig scherm geen tooltip (die bleef staan waar je muis stil stond)
+        el.setAttribute('aria-label', multi && !big ? _t('Scherm van {0} groot tonen', p.name) : _t('Scherm van {0}{1}', p.name, (inFs ? _t(' sluiten') : _t(' op volledig scherm'))));
+        el.title = multi && !big ? _t('Klik om groot te tonen') : inFs ? '' : _t('Klik voor volledig scherm');   // pb135: op volledig scherm geen tooltip (die bleef staan waar je muis stil stond)
         // alles behalve de video vervangen (onderbalk, label, nootje)
         for (const n of [...el.children]) if (n !== vid && !n.classList.contains('vr-mode')) n.remove();
         el.append(cap);
@@ -1082,14 +1083,14 @@ export function createVoice(X) {
         return el;
       };
       const seg = (mode, label, icon) => h('button', { class: 'ghost sm' + ((focus ? 'focus' : 'grid') === mode ? ' on' : ''), type: 'button', 'aria-pressed': (focus ? 'focus' : 'grid') === mode,
-        html: icon + '<span>' + label + '</span>', onclick: () => { c.layout = mode; redrawAll(); } });
-      const fsb = h('button', { class: 'ghost sm vr-fsb', type: 'button', html: (inFs ? VIC.shrink : VIC.expand) + '<span>' + (inFs ? 'Sluiten' : 'Volledig scherm') + '</span>', onclick: fs });
-      const chips = hiddenL.map(p => h('button', { class: 'ghost sm vr-unhide', type: 'button', html: VIC.eye + '<span></span>', title: 'Scherm van ' + p.name + ' weer tonen', 'aria-label': 'Scherm van ' + p.name + ' weer tonen',
+        html: _t('{0}<span>{1}</span>', icon, label), onclick: () => { c.layout = mode; redrawAll(); } });
+      const fsb = h('button', { class: 'ghost sm vr-fsb', type: 'button', html: _t('{0}<span>{1}</span>', (inFs ? VIC.shrink : VIC.expand), (inFs ? _t('Sluiten') : _t('Volledig scherm'))), onclick: fs });
+      const chips = hiddenL.map(p => h('button', { class: 'ghost sm vr-unhide', type: 'button', html: _t('{0}<span></span>', VIC.eye), title: _t('Scherm van {0} weer tonen', p.name), 'aria-label': _t('Scherm van {0} weer tonen', p.name),
         onclick: () => { hid.delete(p.uid); const q = c.peers.get(p.uid); if (q) shareAudio(c, q); redrawAll(); } }));
       chips.forEach((b, i) => { b.lastChild.textContent = hiddenL[i].name; });
-      const label = !all.length ? 'Even geen beeld: de stream komt zo terug…' : !shown.length ? (all.length === 1 ? 'Scherm verborgen' : 'Alle schermen verborgen') : multi ? shown.length + ' schermen live' : (shown[0].name + ' deelt zijn/haar scherm');
+      const label = !all.length ? _t('Even geen beeld: de stream komt zo terug…') : !shown.length ? (all.length === 1 ? _t('Scherm verborgen') : _t('Alle schermen verborgen')) : multi ? _t('{0} schermen live', shown.length) : (_t('{0} deelt zijn/haar scherm', shown[0].name));
       const bar = multi || inFs || hiddenL.length ? h('div', { class: 'vr-bar' }, h('small', { class: 'hint', text: label }),
-        h('div', { class: 'vr-seg' }, ...chips, ...(multi ? [seg('grid', 'Raster', VIC.grid), seg('focus', 'Focus', VIC.focus)] : []), ...(compact || !shown.length ? [] : [fsb]))) : null;
+        h('div', { class: 'vr-seg' }, ...chips, ...(multi ? [seg('grid', _t('Raster'), VIC.grid), seg('focus', _t('Focus'), VIC.focus)] : []), ...(compact || !shown.length ? [] : [fsb]))) : null;
       if (focus) {
         const main = shown.find(p => p.uid === c.watching), rest = shown.filter(p => p !== main);
         body.className = 'vr-streams focus' + (compact ? ' compact' : '');
@@ -1108,8 +1109,8 @@ export function createVoice(X) {
         camMain = camMain || h('div', { class: 'vr-fs-cam' });
         showCam(camMain, fc.v);
         for (const n of [...camMain.children]) if (n !== fc.v) n.remove();
-        camMain.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: fc.p.uid === S.me?.uid ? 'Jij' : fc.p.name }),
-          h('button', { class: 'vr-s-b', type: 'button', html: VIC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: (e) => { e.stopPropagation(); fs(); } })));
+        camMain.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: fc.p.uid === S.me?.uid ? _t('Jij') : fc.p.name }),
+          h('button', { class: 'vr-s-b', type: 'button', html: VIC.shrink, title: _t('Volledig scherm sluiten'), 'aria-label': _t('Volledig scherm sluiten'), onclick: (e) => { e.stopPropagation(); fs(); } })));
       }
       place(content, [bar, swap ? camMain : shown.length ? body : null]);
       const w = swap ? tiles.get((shown.find(p => p.uid === c.watching) || shown[0]).uid) : null;
@@ -1151,8 +1152,8 @@ export function createVoice(X) {
     const c = state.cur, d = pip.doc(); if (!c || !d) return;
     const { s, ch, ctx } = popArgs(c);
     popKey = key(c.sid, c.cid);
-    try { d.title = ch.name + ' \u00B7 ' + (s.name || 'Infinitum'); } catch {}
-    const back = h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: () => { closePip(); try { window.focus(); } catch {} } });
+    try { d.title = ch.name + ' \u00B7 ' + (s.name || _t('Infinitum')); } catch {}
+    const back = h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Terug naar de pagina</span>', VIC.pipBack), onclick: () => { closePip(); try { window.focus(); } catch {} } });
     const top = h('div', { class: 'pop-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('b', { text: ch.name }), h('small', { text: s.name || '' })), back);
     // v1.2.3: in een glasvlak zoals op de pagina (de achtergrond van de app schijnt er wazig doorheen)
     d.body.replaceChildren(h('div', { class: 'pop-wrap panel' }, top, h('div', { class: 'pop-main' }, room(s, ch, ctx, { pop: true }))));
@@ -1173,8 +1174,8 @@ export function createVoice(X) {
       c.pipFs = false;
       fillPop(); paintCard(); if (state.room?.el.isConnected) state.room.paint();
     } catch (e) {
-      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
-      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
+      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }
   }
   function onPipClosed() { popKey = ''; state.popRoom = null; if (state.cur) state.cur.pipFs = false; paintCard(); if (state.room?.el.isConnected) state.room.paint(); }   // de video gaat terug naar de kanaalpagina
@@ -1186,8 +1187,8 @@ export function createVoice(X) {
   };
   // knoppen om het venster te openen (op de kaart en op de kanaalpagina); staat het venster al open: terughalen of erheen
   function popBtns(mk) {
-    if (pip.active()) return [mk('pip on', VIC.win, 'Naar het losse venster', () => pip.focus(), 'Naar het venster'), mk('pip on', VIC.pipBack, 'Terug naar de pagina', closePip, 'Terug naar de pagina')];
-    return pip.canWin() ? [mk('pip', VIC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip(), 'Los venster')] : [];
+    if (pip.active()) return [mk('pip on', VIC.win, _t('Naar het losse venster'), () => pip.focus(), _t('Naar het venster')), mk('pip on', VIC.pipBack, _t('Terug naar de pagina'), closePip, _t('Terug naar de pagina'))];
+    return pip.canWin() ? [mk('pip', VIC.win, _t('Openen in een los venster (bijv. op je 2e scherm)'), () => openPip(), _t('Los venster'))] : [];
   }
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
   let hadCall = false;
@@ -1200,9 +1201,9 @@ export function createVoice(X) {
     // Dempen, geluid uit, scherm delen enz. staan op de kanaalpagina (of in het losse venster).
     old?.remove(); card = null;
     const popped = pip.active(), k = key(c.sid, c.cid);
-    dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: 'Verlaten', title: c.name,
-      sub: c.status === 'joining' ? 'Verbinden…' : c.listen ? 'Je luistert mee (inspectie)' : c.srvMuted ? 'Gedempt door moderator' : c.sname,
-      openLabel: popped ? 'Naar het losse venster' : 'Naar het spraakkanaal',
+    dockSet('voice', { kind: 'voice', icon: VIC.speaker, hangIcon: VIC.leave, hangLabel: _t('Verlaten'), title: c.name,
+      sub: c.status === 'joining' ? _t('Verbinden…') : c.listen ? _t('Je luistert mee (inspectie)') : c.srvMuted ? _t('Gedempt door moderator') : c.sname,
+      openLabel: popped ? _t('Naar het losse venster') : _t('Naar het spraakkanaal'),
       onOpen: () => { if (popped) { pip.focus(); return; } try { window.focus(); } catch {} if (c.listen) X.openListen?.(c.sid, c.cid); else X.goTo(c.sid, c.cid); },
       onHang: () => leave(), muted: !!(c.muted || c.srvMuted), micIcon: VIC.mic, micOffIcon: VIC.micOff, onMute: toggleMute,
       here: () => !!(state.room?.el.isConnected && state.room.k === k) });
@@ -1215,11 +1216,11 @@ export function createVoice(X) {
     return h('div', { class: 'vside' }, ppl.map(p => h('div', { class: 'vside-row' + (p.mod ? ' is-mod' : '') + (c && c.speaking.has(p.uid) && key(c.sid, c.cid) === k ? ' speaking' : ''), 'data-vuid': p.uid, 'data-vcid': k },
       p.mod ? modAv(22) : X.avatar(p.uid, p.name, 22, true, true),
       h('span', { class: 'vside-n', text: p.name }),
-      p.srvMuted ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt door moderator' }) : p.muted && !p.deaf ? h('i', { class: 'vside-i', html: VIC.micOff, title: 'Gedempt' }) : null,
-      p.deaf ? h('i', { class: 'vside-i', html: VIC.headOff, title: 'Geluid uit' }) : null,
-      p.sharing ? h('i', { class: 'vside-i live', html: VIC.screen, title: 'Deelt scherm' }) : null,
-      p.cam ? h('i', { class: 'vside-i live', html: CAM_IC.cam, title: 'Camera aan' }) : null,   // v2.3.1
-      p.dj ? h('i', { class: 'vside-i live', html: VIC.dj, title: 'DJ-set' }) : null)));
+      p.srvMuted ? h('i', { class: 'vside-i', html: VIC.micOff, title: _t('Gedempt door moderator') }) : p.muted && !p.deaf ? h('i', { class: 'vside-i', html: VIC.micOff, title: _t('Gedempt') }) : null,
+      p.deaf ? h('i', { class: 'vside-i', html: VIC.headOff, title: _t('Geluid uit') }) : null,
+      p.sharing ? h('i', { class: 'vside-i live', html: VIC.screen, title: _t('Deelt scherm') }) : null,
+      p.cam ? h('i', { class: 'vside-i live', html: CAM_IC.cam, title: _t('Camera aan') }) : null,   // v2.3.1
+      p.dj ? h('i', { class: 'vside-i live', html: VIC.dj, title: _t('DJ-set') }) : null)));
   }
 
   /* ---------- rechtermuisknopmenu op een deelnemer (v0.23) ---------- */
@@ -1233,7 +1234,7 @@ export function createVoice(X) {
   const personActions = (s, ch, p, ctx) => !p.mod && ctx.canMod && p.uid !== S.me.uid && ctx.canActOn(p.uid);
   // pb180: een meeluisterende moderator is anoniem: geen eigen profielfoto, maar een schildje
   const MOD_SHIELD = svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>');
-  const modAv = (size) => h('span', { class: 'avatar vmod-av', style: `--s:${size}px`, html: MOD_SHIELD, title: 'Moderator van Infinitum' });
+  const modAv = (size) => h('span', { class: 'avatar vmod-av', style: `--s:${size}px`, html: MOD_SHIELD, title: _t('Moderator van Infinitum') });
   function personMenu(x, y, p, s, ch, ctx, doc = document) {
     const c = state.cur, here = !!c && c.sid === s.id && c.cid === ch.id, mod = personActions(s, ch, p, ctx);
     if (p.uid === S.me.uid || !(here || mod)) return false;
@@ -1241,12 +1242,12 @@ export function createVoice(X) {
     const item = (icon, label, run, danger) => h('button', { class: 'ctx-i' + (danger ? ' danger' : ''), type: 'button', role: 'menuitem',
       onclick: (e) => { e.stopPropagation(); closePerson(); run(); } }, h('span', { class: 'ctx-ic', html: icon }), label);
     const rows = [h('div', { class: 'ctx-head' }, p.mod ? modAv(26) : X.avatar(p.uid, p.name, 26, true, true), h('b', { text: p.name }))];
-    if (here) rows.push(volumeSlider(h, p.uid, () => c.peers.get(p.uid)?.vol, { icon: VIC.speaker, label: 'Volume van ' + p.name, cls: 'ctx-vol' }));
+    if (here) rows.push(volumeSlider(h, p.uid, () => c.peers.get(p.uid)?.vol, { icon: VIC.speaker, label: _t('Volume van {0}', p.name), cls: 'ctx-vol' }));
     if (mod) {
-      rows.push(item(p.srvMuted ? VIC.mic : VIC.micOff, p.srvMuted ? 'Dempen opheffen' : 'Dempen', () => modMute(s.id, ch.id, p.uid, !p.srvMuted).catch(e => X.toast(X.fbErr(e)))));
-      rows.push(item(VIC.kick, 'Verwijderen uit kanaal', () => modKick(s.id, ch.id, p.uid).catch(e => X.toast(X.fbErr(e))), true));
+      rows.push(item(p.srvMuted ? VIC.mic : VIC.micOff, p.srvMuted ? _t('Dempen opheffen') : _t('Dempen'), () => modMute(s.id, ch.id, p.uid, !p.srvMuted).catch(e => X.toast(X.fbErr(e)))));
+      rows.push(item(VIC.kick, _t('Verwijderen uit kanaal'), () => modKick(s.id, ch.id, p.uid).catch(e => X.toast(X.fbErr(e))), true));
     }
-    pmenu = h('div', { class: 'ctx ctx-person', role: 'menu', 'aria-label': 'Opties voor ' + p.name }, rows);
+    pmenu = h('div', { class: 'ctx ctx-person', role: 'menu', 'aria-label': _t('Opties voor {0}', p.name) }, rows);
     doc.body.append(pmenu);
     if (doc === document) {
       const r = zrect(pmenu);   // x, y: schermcoördinaten -> app-pixels
@@ -1325,15 +1326,15 @@ export function createVoice(X) {
             p.srvMuted || (p.muted && !p.deaf) ? h('i', { class: 'vt-badge', html: VIC.micOff }) : p.deaf ? h('i', { class: 'vt-badge', html: VIC.headOff }) : null);
         if (cam) {
           showCam(av, cam);
-          av.title = 'Klik om groot te maken'; av.onclick = (e) => { e.stopPropagation(); c.camBig = p.uid; paintRooms(); };   // v2.3.2
+          av.title = _t('Klik om groot te maken'); av.onclick = (e) => { e.stopPropagation(); c.camBig = p.uid; paintRooms(); };   // v2.3.2
           av.append(camFsBtn(h, me ? 'jezelf' : p.name, () => camFs(c, p.uid, el.ownerDocument)));
         }
         const tile = h('div', { class: 'vt' + (!me ? ' vt-menu' : '') + (cam ? ' cam-on' : ''), tabindex: me ? null : 0 },
           av,
-          h('b', { text: p.name + (me ? ' (jij)' : '') }),
-          p.mod ? h('small', { class: 'vt-modtag', text: 'luistert mee' }) : X.musicBadge(p.uid, 'inl'),
-          p.sharing ? h('span', { class: 'vt-live', html: VIC.screen + '<span>Live</span>' }) : null,
-          p.dj ? h('span', { class: 'vt-live vt-dj', html: VIC.dj + '<span>DJ</span>' }) : null);
+          h('b', { text: p.name + (me ? _t(' (jij)') : '') }),
+          p.mod ? h('small', { class: 'vt-modtag', text: _t('luistert mee') }) : X.musicBadge(p.uid, 'inl'),
+          p.sharing ? h('span', { class: 'vt-live', html: _t('{0}<span>Live</span>', VIC.screen) }) : null,
+          p.dj ? h('span', { class: 'vt-live vt-dj', html: _t('{0}<span>DJ</span>', VIC.dj) }) : null);
         if (!me) menuOn(tile, p, s, ch, ctx);
         return tile;
       });
@@ -1347,61 +1348,61 @@ export function createVoice(X) {
         if (list.length) {
           const who = list.find(p => p.uid === c.watching);
           if (away) {
-            const who2 = list.length === 1 ? who.name + ' deelt zijn/haar scherm' : list.length + ' mensen delen hun scherm';
-            stage = h('div', { class: 'vr-stage me' }, h('div', { class: 'vr-pipnote' }, h('small', { class: 'hint', text: who2 + '. Je ziet het in het losse venster.' }),
-              h('button', { class: 'ghost sm', type: 'button', html: VIC.win + '<span>Naar het venster</span>', onclick: () => pip.focus() }),
-              h('button', { class: 'ghost sm', type: 'button', html: VIC.pipBack + '<span>Terug naar de pagina</span>', onclick: closePip })));
+            const who2 = list.length === 1 ? _t('{0} deelt zijn/haar scherm', who.name) : _t('{0} mensen delen hun scherm', list.length);
+            stage = h('div', { class: 'vr-stage me' }, h('div', { class: 'vr-pipnote' }, h('small', { class: 'hint', text: _t('{0}. Je ziet het in het losse venster.', who2) }),
+              h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Naar het venster</span>', VIC.win), onclick: () => pip.focus() }),
+              h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Terug naar de pagina</span>', VIC.pipBack), onclick: closePip })));
           } else {
             // het blok van de vorige keer hergebruiken: dan blijven de video's staan en wordt het beeld niet even zwart
             if (!blk || blk.c !== c) blk = { c, root: streamBlock(c, list, paint, false, false, pop), hint: h('small', { class: 'hint' }) };
             else blk.root._update(list);
-            blk.hint.textContent = list.length === 1 ? who.name + ' deelt zijn/haar scherm' : '';
+            blk.hint.textContent = list.length === 1 ? _t('{0} deelt zijn/haar scherm', who.name) : '';
             stage = blk.stage || (blk.stage = h('div', { class: 'vr-stage multi' }));
             place(stage, [blk.root, list.length === 1 ? blk.hint : null]);
           }
-        } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, 'Je deelt je scherm met iedereen in dit kanaal. Bron: ', h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
+        } else if (c.sharing && !c.dj) stage = h('div', { class: 'vr-stage me' }, h('small', { class: 'hint' }, _t('Je deelt je scherm met iedereen in dit kanaal. Bron: '), h('b', { class: 'src-now', text: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' })));
         // v2.4.1: dezelfde volgorde als bij bellen: microfoon, camera, scherm delen
-        if (!c.listen) acts.append(withArrow(h, ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', {}, toggleMute), 'Microfoon kiezen', () => micRows(c)));
-        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(withArrow(h, ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())), 'Camera-instellingen', camMenuRows));   // v2.3.1 (v2.4.0: pijltje)
+        if (!c.listen) acts.append(withArrow(h, ib('ghost' + (c.muted || c.srvMuted ? ' off' : ''), c.muted || c.srvMuted ? VIC.micOff : VIC.mic, c.muted ? _t('Microfoon aanzetten') : _t('Microfoon dempen'), {}, toggleMute), _t('Microfoon kiezen'), () => micRows(c)));
+        if (!c.listen && canCam() && (c.status === 'connected' || c.cam)) acts.append(withArrow(h, ib('ghost' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? _t('Camera aanzetten…') : c.cam ? _t('Camera uitzetten') : _t('Camera aanzetten'), { disabled: !!c.camBusy }, () => (c.cam ? stopCam() : startCam())), _t('Camera-instellingen'), camMenuRows));   // v2.3.1 (v2.4.0: pijltje)
         // v2.4.0: tijdens het delen een pijltje met de kwaliteit en een ander venster (was de knop "Stream beheren")
         if (!c.listen && canShare() && c.status === 'connected' && !c.dj) {
-          const sb = ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)));
-          acts.append(c.sharing && c.screen ? withArrow(h, sb, 'Stream beheren', () => shareRows(c)) : sb);
+          const sb = ib('ghost' + (c.sharing ? ' on' : ''), VIC.screen, c.sharing ? _t('Delen stoppen') : _t('Scherm delen'), {}, (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument)));
+          acts.append(c.sharing && c.screen ? withArrow(h, sb, _t('Stream beheren'), () => shareRows(c)) : sb);
         }
-        if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? 'DJ-set starten…' : c.dj ? 'DJ-set stoppen' : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
+        if (!c.listen && c.status === 'connected' && (c.dj || c.djBusy || (c.rb && !djs(c).some(p => p.uid !== S.me.uid)))) acts.append(ib('ghost' + (c.dj ? ' on' : ''), VIC.dj, c.djBusy ? _t('DJ-set starten…') : c.dj ? _t('DJ-set stoppen') : 'DJ-set', { disabled: !!c.djBusy }, (e) => (c.dj ? stopDj() : startDj(e.currentTarget.ownerDocument))));
         acts.append(...[
-          ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? 'Geluid aanzetten' : 'Geluid uitzetten', {}, toggleDeaf),
-          ib('glow danger', VIC.leave, c.listen ? 'Stoppen met meeluisteren' : 'Verlaten', {}, () => { const l = c.listen; leave(); if (l) X.onListenEnd?.(c.sid, c.cid); })].filter(Boolean));
+          ib('ghost' + (c.deaf ? ' off' : ''), c.deaf ? VIC.headOff : VIC.head, c.deaf ? _t('Geluid aanzetten') : _t('Geluid uitzetten'), {}, toggleDeaf),
+          ib('glow danger', VIC.leave, c.listen ? _t('Stoppen met meeluisteren') : _t('Verlaten'), {}, () => { const l = c.listen; leave(); if (l) X.onListenEnd?.(c.sid, c.cid); })].filter(Boolean));
         // v1.2.3: het gesprek in een los venster zetten (of terughalen)
         if (!pop && !pip.active()) acts.append(...popBtns((cls, icon, label, on, short) => ib('ghost vr-popb', icon, label, {}, on)));
       } else {
         const full = ppl.length >= limit;
-        acts.append(h('button', { class: 'glow', type: 'button', disabled: !ctx.canJoin || full, html: VIC.speaker + '<span>' + (c ? 'Verplaatsen naar dit kanaal' : 'Deelnemen') + '</span>',
+        acts.append(h('button', { class: 'glow', type: 'button', disabled: !ctx.canJoin || full, html: _t('{0}<span>{1}</span>', VIC.speaker, (c ? _t('Verplaatsen naar dit kanaal') : _t('Deelnemen'))),
           onclick: () => join(s.id, ch.id, { name: ch.name, sname: s.name, limit }) }));
-        if (!ctx.canJoin) acts.append(h('small', { class: 'hint', text: 'Je mag in dit kanaal niet meedoen.' }));
-        else if (full) acts.append(h('small', { class: 'hint', text: 'Dit kanaal zit vol.' }));
+        if (!ctx.canJoin) acts.append(h('small', { class: 'hint', text: _t('Je mag in dit kanaal niet meedoen.') }));
+        else if (full) acts.append(h('small', { class: 'hint', text: _t('Dit kanaal zit vol.') }));
       }
       if (!stage?.classList.contains('multi')) blk = null;
       // v2.3.2: de grote camera (klik = weer klein; knopje = volledig scherm)
       let camStage = null;
       if (bigV) {
-        const box = camStage = c.camBox || (c.camBox = h('div', { class: 'cam-big vr-cam-big', title: 'Klik om kleiner te maken' }));
+        const box = camStage = c.camBox || (c.camBox = h('div', { class: 'cam-big vr-cam-big', title: _t('Klik om kleiner te maken') }));
         box.onclick = () => { c.camBig = null; paintRooms(); };
         showCam(box, bigV);
         for (const n of [...box.children]) if (n !== bigV) n.remove();
-        box.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: bigP.uid === S.me.uid ? bigP.name + ' (jij)' : bigP.name }),
-          h('button', { class: 'vr-s-b', type: 'button', html: VIC.expand, title: 'Volledig scherm', 'aria-label': 'Volledig scherm', onclick: (e) => { e.stopPropagation(); camFs(c, bigP.uid, el.ownerDocument); } })));
+        box.append(h('div', { class: 'vr-s-cap' }, h('span', { class: 'vr-s-n', text: bigP.uid === S.me.uid ? _t('{0} (jij)', bigP.name) : bigP.name }),
+          h('button', { class: 'vr-s-b', type: 'button', html: VIC.expand, title: _t('Volledig scherm'), 'aria-label': _t('Volledig scherm'), onclick: (e) => { e.stopPropagation(); camFs(c, bigP.uid, el.ownerDocument); } })));
       }
       place(el, [
         h('div', { class: 'vr-top' }, h('span', { class: 'vr-ic', html: VIC.speaker }), h('div', {}, h('b', { text: ch.name }),
-          h('small', { text: `${ppl.length} van ${limit} deelnemers` }))),
+          h('small', { text: _t('{0} van {1} deelnemers', ppl.length, limit) }))),
         // pb180: de balk: er luistert een moderator mee (of: jij luistert mee)
-        here && c.listen ? h('div', { class: 'vr-modbar me' }, h('span', { html: MOD_SHIELD }), h('span', { text: 'Je luistert mee als moderator' + (c.listenUntil ? ' (tot ' + new Date(c.listenUntil).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ')' : '') + '. De anderen zien een balk en kregen een melding; jouw naam zien ze niet.' }))
-          : ppl.some(p => p.mod) ? h('div', { class: 'vr-modbar' }, h('span', { html: MOD_SHIELD }), h('span', { text: 'Er luistert nu een moderator van Infinitum mee om de veiligheidsregels te controleren (hooguit 15 minuten).' })) : null,
+        here && c.listen ? h('div', { class: 'vr-modbar me' }, h('span', { html: MOD_SHIELD }), h('span', { text: _t('Je luistert mee als moderator{0}. De anderen zien een balk en kregen een melding; jouw naam zien ze niet.', (c.listenUntil ? _t(' (tot {0})', new Date(c.listenUntil).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })) : '')) }))
+          : ppl.some(p => p.mod) ? h('div', { class: 'vr-modbar' }, h('span', { html: MOD_SHIELD }), h('span', { text: _t('Er luistert nu een moderator van Infinitum mee om de veiligheidsregels te controleren (hooguit 15 minuten).') })) : null,
         here && !away ? djBlock(c) : null,
         camStage && stage ? (c.camRow || (c.camRow = h('div', { class: 'vr-camrow' }))) : camStage || stage,
-        tiles.length ? h('div', { class: 'vr-grid' }, tiles) : h('p', { class: 'vr-empty', text: 'Nog niemand in dit kanaal. Doe mee en nodig een vriend uit!' }),
-        ppl.length > 1 && (here || ctx.canMod) ? h('small', { class: 'hint vr-hint', text: 'Rechtsklik op iemand (op een telefoon: lang indrukken) om het volume aan te passen' + (ctx.canMod ? ' of te dempen en te verwijderen' : '') + '.' }) : null,
+        tiles.length ? h('div', { class: 'vr-grid' }, tiles) : h('p', { class: 'vr-empty', text: _t('Nog niemand in dit kanaal. Doe mee en nodig een vriend uit!') }),
+        ppl.length > 1 && (here || ctx.canMod) ? h('small', { class: 'hint vr-hint', text: _t('Rechtsklik op iemand (op een telefoon: lang indrukken) om het volume aan te passen{0}.', (ctx.canMod ? _t(' of te dempen en te verwijderen') : '')) }) : null,
         acts]);
       if (camStage && stage) place(c.camRow, [camStage, stage]);
       el.classList.toggle('has-streams', wide);
@@ -1421,7 +1422,7 @@ export function createVoice(X) {
     activity: () => { const c = state.cur; return c && c.status === 'connected' ? { others: [...c.peers.values()].filter(p => p.connected).length, muted: !!(c.muted || c.srvMuted), deaf: !!c.deaf } : null; },
     current: () => (state.cur ? { sid: state.cur.sid, cid: state.cur.cid } : null),
     listening: () => (state.cur?.listen ? { sid: state.cur.sid, cid: state.cur.cid, until: state.cur.listenUntil } : null),   // pb180
-    setEnabled(on) { on = on !== false; if (on === state.enabled) return; state.enabled = on; if (!on && state.cur) leave('Spraakkanalen zijn door de beheerder uitgezet.'); },
+    setEnabled(on) { on = on !== false; if (on === state.enabled) return; state.enabled = on; if (!on && state.cur) leave(_t('Spraakkanalen zijn door de beheerder uitgezet.')); },
     stop() { if (state.cur) leave(null, false); for (const w of state.watches.values()) w.unsub(); state.watches.clear(); state.roster.clear(); state.want = []; clearInterval(state.sweep); state.sweep = 0; state.room = null; state.popRoom = null; closePip(); }
   };
 }

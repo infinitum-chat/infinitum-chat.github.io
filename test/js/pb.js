@@ -9,7 +9,7 @@ export function createPB(env) {
 
   /* ================= basis: foutmeldingen, tijd, speciale waarden ================= */
   class PBError extends Error {
-    constructor(status, message, code, data) { super(message); this.name = 'PBError'; this.status = status; this.code = code; this.data = data; this.pb = true; }
+    constructor(status, message, code, data) { super(globalThis.__infX ? globalThis.__infX(message) : message); this.name = 'PBError'; this.nl = message; this.status = status; this.code = code; this.data = data; this.pb = true; }
   }
   const CODES = { 400: 'invalid-argument', 401: 'unauthenticated', 403: 'permission-denied', 404: 'not-found', 429: 'resource-exhausted' };
   const unsupported = (what) => new PBError(0, 'Dit werkt nog niet in de PocketBase-modus (' + what + ').', 'unimplemented');

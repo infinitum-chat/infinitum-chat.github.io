@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Microfoon & ruisonderdrukking (v0.28)  =====================
    Eén plek die de microfoon opent voor bellen (call.js) en spraakkanalen (voice.js), met instellingen zoals Discord/Krisp:
 
@@ -73,8 +74,8 @@ export function fxSupport() {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const worklet = !!(AC && window.AudioWorkletNode && AC.prototype && 'audioWorklet' in AC.prototype && window.WebAssembly && !ios);
   let reason = '';
-  if (ios) reason = 'Op iPhone en iPad staat de AI-stand uit: de geluidsverwerking kan stoppen zodra de app op de achtergrond komt. De ingebouwde ruisonderdrukking blijft werken.';
-  else if (!worklet) reason = 'Deze browser kan de AI-stand niet draaien (AudioWorklet of WebAssembly ontbreekt). De ingebouwde ruisonderdrukking blijft werken.';
+  if (ios) reason = _t('Op iPhone en iPad staat de AI-stand uit: de geluidsverwerking kan stoppen zodra de app op de achtergrond komt. De ingebouwde ruisonderdrukking blijft werken.');
+  else if (!worklet) reason = _t('Deze browser kan de AI-stand niet draaien (AudioWorklet of WebAssembly ontbreekt). De ingebouwde ruisonderdrukking blijft werken.');
   return { worklet, ai: worklet, ios, reason };
 }
 const needsPipeline = (c) => c.mode === 'ai' || c.gate !== 'off' || c.vol !== 100 || c.hp;
@@ -85,10 +86,10 @@ const needsPipeline = (c) => c.mode === 'ai' || c.gate !== 'off' || c.vol !== 10
 const IS_WIN = (() => { try { return window.infinitumDesktop?.platform === 'win32' || /Windows/i.test(navigator.userAgent); } catch { return false; } })();
 const PICK = 'Ga naar Instellingen → Spraak & geluid en druk bij Microfoon op "Zoek mijn microfoon": dan zie je welke microfoon echt geluid geeft.';
 export const micHelp = (kind) => kind === 'busy'
-  ? (IS_WIN ? 'Windows of een ander programma houdt je microfoon bezet of blokkeert hem. Sluit programma\'s die de microfoon gebruiken, en kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan. ' + PICK
-    : 'Een ander programma houdt je microfoon bezet, of je toestel blokkeert hem. Sluit programma\'s die de microfoon gebruiken en probeer het opnieuw. ' + PICK)
-  : (IS_WIN ? 'Je microfoon geeft geen enkel geluid door. Kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan, en of de microfoon niet gedempt is. ' + PICK
-    : 'Je microfoon geeft geen enkel geluid door. Kijk of hij niet gedempt is. ' + PICK);
+  ? (IS_WIN ? _t('Windows of een ander programma houdt je microfoon bezet of blokkeert hem. Sluit programma\'s die de microfoon gebruiken, en kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan. {0}', _t(PICK))
+    : _t('Een ander programma houdt je microfoon bezet, of je toestel blokkeert hem. Sluit programma\'s die de microfoon gebruiken en probeer het opnieuw. {0}', _t(PICK)))
+  : (IS_WIN ? _t('Je microfoon geeft geen enkel geluid door. Kijk bij Windows-instellingen → Privacy en beveiliging → Microfoon of "Toegang tot microfoon" en "Desktop-apps toegang geven tot je microfoon" aan staan, en of de microfoon niet gedempt is. {0}', _t(PICK))
+    : _t('Je microfoon geeft geen enkel geluid door. Kijk of hij niet gedempt is. {0}', _t(PICK)));
 // microfoonnamen netjes: Chrome/Electron zet op Windows de USB-code van het apparaat erachter, bijv. "Headset (USB Audio) (046d:0a8f)"
 export const micName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/gi, '').replace(/^(default|standaard|communications|communicatie)\s*-\s*/i, '').trim();
 /* Komt er de eerste seconden helemaal niets uit de microfoon (alleen nullen, dus ook geen ruis), dan is hij geblokkeerd, gedempt of de verkeerde.
@@ -120,7 +121,7 @@ function watchSilence(S) {
 
 /* ---------- microfoon openen ---------- */
 async function getMic(c) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Deze browser kan niet bellen (geen microfoon-ondersteuning).');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error(_t('Deze browser kan niet bellen (geen microfoon-ondersteuning).'));
   const audio = natOpts(c);
   if (!compatSet(c).has('ch')) audio.channelCount = { ideal: 1 };
   // v1.3.4: 'exact' (was 'ideal'): met 'ideal' kan de browser stilletjes een andere microfoon kiezen. Is de gekozen microfoon weg, dan
@@ -135,10 +136,10 @@ async function getMic(c) {
       try { return await navigator.mediaDevices.getUserMedia({ audio: rest, video: false }); } catch (e2) { e = e2; }
     }
     const nm = e && e.name;
-    throw new Error(nm === 'NotAllowedError' || nm === 'SecurityError' ? (IS_WIN && window.infinitumDesktop ? 'Geen toegang tot je microfoon. ' + micHelp('busy') : 'Geen toegang tot je microfoon. Sta de microfoon toe in je browser- of telefooninstellingen.')
-      : nm === 'NotFoundError' ? 'Er is geen microfoon gevonden. Sluit er een aan, of kijk of Windows/je toestel hem ziet.'
-      : nm === 'NotReadableError' || nm === 'AbortError' ? 'De microfoon kon niet worden gestart. ' + micHelp('busy')
-      : 'De microfoon kon niet worden gestart (' + (nm || 'onbekende fout') + '). ' + PICK);
+    throw new Error(nm === 'NotAllowedError' || nm === 'SecurityError' ? (IS_WIN && window.infinitumDesktop ? _t('Geen toegang tot je microfoon. {0}', micHelp('busy')) : _t('Geen toegang tot je microfoon. Sta de microfoon toe in je browser- of telefooninstellingen.'))
+      : nm === 'NotFoundError' ? _t('Er is geen microfoon gevonden. Sluit er een aan, of kijk of Windows/je toestel hem ziet.')
+      : nm === 'NotReadableError' || nm === 'AbortError' ? _t('De microfoon kon niet worden gestart. {0}', micHelp('busy'))
+      : _t('De microfoon kon niet worden gestart ({0}). {1}', (nm || 'onbekende fout'), _t(PICK)));
   }
 }
 const track = (s) => s.getAudioTracks()[0];
@@ -150,7 +151,7 @@ async function loadWasm() {
   if (rnWasm) return rnWasm;
   const simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
   const r = await fetch(asset(simd ? 'rnnoise_simd.wasm' : 'rnnoise.wasm'));
-  if (!r.ok) throw new Error('RNNoise niet gevonden');
+  if (!r.ok) throw new Error(_t('RNNoise niet gevonden'));
   return (rnWasm = await r.arrayBuffer());
 }
 
@@ -175,7 +176,7 @@ export async function openMic(cfg0, opts = {}) {
     catch (e) {
       console.warn('Filterketen starten mislukt, gewone microfoon gebruikt:', e);
       destroyGraph(S, S.g); S.g = null; S.stream = raw; S.pipeline = false;
-      S.note = 'De geluidsfilters konden niet starten; je microfoon werkt gewoon, met de ingebouwde ruisonderdrukking.';
+      S.note = _t('De geluidsfilters konden niet starten; je microfoon werkt gewoon, met de ingebouwde ruisonderdrukking.');
       applyNative(raw, { ...cfg, mode: cfg.mode === 'off' ? 'off' : 'browser' }); g = null;
     }
   }
@@ -365,9 +366,9 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
   const md = navigator.mediaDevices, AC = window.AudioContext || window.webkitAudioContext;
   const info = { desktop: !!window.infinitumDesktop, platform: window.infinitumDesktop?.platform || navigator.platform, ua: (navigator.userAgent.match(/(Chrome|Firefox|Version)\/[\d.]+/) || [''])[0] };
   try { info.perm = (await navigator.permissions.query({ name: 'microphone' })).state; } catch {}
-  if (!md?.getUserMedia || !AC) return { list: [], info, err: 'Deze browser kan de microfoon niet gebruiken.' };
+  if (!md?.getUserMedia || !AC) return { list: [], info, err: _t('Deze browser kan de microfoon niet gebruiken.') };
   try { (await md.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); }   // namen zijn pas zichtbaar na toestemming
-  catch (e) { return { list: [], info, err: e?.name || 'Error' }; }
+  catch (e) { return { list: [], info, err: e?.name || _t('Error') }; }
   const all = (await md.enumerateDevices().catch(() => [])).filter(d => d.kind === 'audioinput');
   const dflt = all.find(d => d.deviceId === 'default'), comm = all.find(d => d.deviceId === 'communications');
   const same = (a, b) => !!(a && b) && micName(a.label) === micName(b.label);
@@ -376,7 +377,7 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
   const list = [];
   try {
     for (const d of devs) {
-      const r = { id: d.deviceId, label: micName(d.label) || 'Microfoon ' + (list.length + 1), def: same(d, dflt) || devs.length === 1, comm: same(d, comm), peak: null, zero: false, err: '' };
+      const r = { id: d.deviceId, label: micName(d.label) || _t('Microfoon {0}', (list.length + 1)), def: same(d, dflt) || devs.length === 1, comm: same(d, comm), peak: null, zero: false, err: '' };
       onStep?.(r.label, list.length + 1, devs.length + 1);
       let s = null;
       try {
@@ -385,7 +386,7 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
         r.rate = st.sampleRate; r.ch = st.channelCount;
         Object.assign(r, await listen(ac, s, ms));
         if (s.getAudioTracks()[0]?.readyState === 'ended') r.err = 'gestopt';
-      } catch (e) { r.err = e?.name || 'Error'; }
+      } catch (e) { r.err = e?.name || _t('Error'); }
       finally { s?.getTracks().forEach(t => t.stop()); }
       list.push(r);
     }
@@ -406,19 +407,19 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
         t.rate = st.sampleRate; t.pipeline = S.pipeline; t.ctx = S.ac?.sampleRate;
         const [a, b] = await Promise.all([listen(ac, S.raw, ms), S.pipeline ? listen(ac, S.stream, ms) : null]);
         Object.assign(t, a); if (b) t.out = b;   // a = microfoon met verwerking van de browser, b = na de filterketen
-      } catch (e) { t.err = e?.message || e?.name || 'Error'; }
+      } catch (e) { t.err = e?.message || e?.name || _t('Error'); }
       finally { S?.stop(); }
       t.ok = good(t) && (!t.out || good(t.out));
       tries.push(t); return t;
     };
     const chain = { mode: cfg.mode, gate: cfg.gate, vol: cfg.vol, echo: cfg.echo, agc: cfg.agc };
     let fix = null;
-    const first = await attempt(cfg, 'Zoals in een gesprek');
+    const first = await attempt(cfg, _t('Zoals in een gesprek'));
     if (!first.ok && target) {
       const base = { ...cfg, device: target.id };
       const on = (k) => [...new Set(String(cfg.compat || '').split(',').filter(Boolean).concat(k))].join(',');
       // eerst dezelfde instellingen op de microfoon die geluid geeft, dan per onderdeel iets minder, tot slot alles uit
-      for (const [k, name] of [[null, 'Zelfde instellingen, ' + target.label], ['ch', 'Zonder mono'], ['agc', 'Zonder automatische volumeregeling'], ['echo', 'Zonder echo-onderdrukking'], ['ns', 'Zonder ruisonderdrukking van de browser'], ['rate', 'Zonder vaste samplefrequentie'], ['ch,agc,echo,ns', 'Zonder verwerking'], ['ch,agc,echo,ns,rate', 'Zonder verwerking en vaste samplefrequentie']]) {
+      for (const [k, name] of [[null, _t('Zelfde instellingen, {0}', target.label)], ['ch', _t('Zonder mono')], ['agc', _t('Zonder automatische volumeregeling')], ['echo', _t('Zonder echo-onderdrukking')], ['ns', _t('Zonder ruisonderdrukking van de browser')], ['rate', _t('Zonder vaste samplefrequentie')], ['ch,agc,echo,ns', _t('Zonder verwerking')], ['ch,agc,echo,ns,rate', _t('Zonder verwerking en vaste samplefrequentie')]]) {
         const c = { ...base, compat: k ? on(k) : cfg.compat };
         if (k === null && c.device === cfg.device) continue;   // was de eerste poging al
         const t = await attempt(c, name);
@@ -431,13 +432,13 @@ export async function probeMics(cfg0, onStep, ms = 1800) {
 }
 // verslag als tekst, om te kopiëren en door te sturen
 export function probeReport(p) {
-  const db = (r) => r.err ? 'fout: ' + r.err : r.zero ? 'alleen stilte (nullen)' : r.peak == null ? 'niet gemeten' : r.peak + ' dB';
-  const L = ['Infinitum microfoon-diagnose', 'app: ' + (p.info?.desktop ? 'desktop ' : 'browser ') + (p.info?.platform || '') + ' ' + (p.info?.ua || '') + (p.info?.perm ? ' · toestemming: ' + p.info.perm : '')];
+  const db = (r) => r.err ? 'fout: ' + r.err : r.zero ? _t('alleen stilte (nullen)') : r.peak == null ? 'niet gemeten' : r.peak + ' dB';
+  const L = [_t('Infinitum microfoon-diagnose'), 'app: ' + (p.info?.desktop ? 'desktop ' : 'browser ') + (p.info?.platform || '') + ' ' + (p.info?.ua || '') + (p.info?.perm ? _t(' · toestemming: ') + p.info.perm : '')];
   if (p.err) L.push('fout: ' + p.err);
-  for (const r of p.list || []) L.push('- ' + r.label + (r.def ? ' [standaard]' : '') + (r.comm ? ' [communicatie]' : '') + ': ' + db(r) + (r.rate ? ' · ' + r.rate + ' Hz' : '') + (r.ch ? ' · ' + r.ch + ' kan.' : ''));
+  for (const r of p.list || []) L.push('- ' + r.label + (r.def ? ' [standaard]' : '') + (r.comm ? ' [communicatie]' : '') + ': ' + db(r) + (r.rate ? _t(' · {0} Hz', r.rate) : '') + (r.ch ? ' · ' + r.ch + ' kan.' : ''));
   const c = p.chain;
-  if (c) L.push('instellingen: ruis ' + c.mode + ' · gevoeligheid ' + c.gate + ' · volume ' + c.vol + '% · echo ' + (c.echo ? 'aan' : 'uit') + ' · agc ' + (c.agc ? 'aan' : 'uit'));
-  for (const t of p.tries || []) L.push('> ' + t.name + ' (' + t.device + (t.compat ? ', uit: ' + t.compat : '') + '): ' + db(t) + (t.out ? ' · na filters ' + db(t.out) : '') + (t.rate ? ' · ' + t.rate + ' Hz' : '') + (t.ctx ? '/' + t.ctx + ' Hz' : '') + (t.ok ? ' · OK' : ''));
+  if (c) L.push(_t('instellingen: ruis {0} · gevoeligheid {1} · volume {2}% · echo {3} · agc {4}', c.mode, c.gate, c.vol, (c.echo ? 'aan' : 'uit'), (c.agc ? 'aan' : 'uit')));
+  for (const t of p.tries || []) L.push('> ' + t.name + ' (' + t.device + (t.compat ? _t(', uit: ') + t.compat : '') + '): ' + db(t) + (t.out ? _t(' · na filters {0}', db(t.out)) : '') + (t.rate ? _t(' · {0} Hz', t.rate) : '') + (t.ctx ? _t('/{0} Hz', t.ctx) : '') + (t.ok ? ' · OK' : ''));
   if (p.fix) L.push('oplossing: ' + p.fix.label + (p.fix.off.length ? ' zonder ' + p.fix.off.join(', ') : ''));
   return L.join('\n');
 }
@@ -446,6 +447,6 @@ export function probeReport(p) {
 export async function listMics() {
   try {
     const all = await navigator.mediaDevices.enumerateDevices();
-    return all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, label: micName(d.label) || ('Microfoon ' + (i + 1)) }));   // v1.3.4: zonder USB-codes
+    return all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, label: micName(d.label) || (_t('Microfoon {0}', (i + 1))) }));   // v1.3.4: zonder USB-codes
   } catch { return []; }
 }
