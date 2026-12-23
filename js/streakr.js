@@ -399,14 +399,14 @@ export function createStreakr(X) {
       } catch (e) { X.toast(X.fbErr(e)); } finally { busy = false; }
     }
     const back = document.activeElement;
-    const end = () => { clearTimeout(askT); document.removeEventListener('keydown', onKey, true); root.remove(); if (back?.isConnected) back.focus?.({ preventScroll: true }); };
+    const end = () => { clearTimeout(askT); document.removeEventListener('keydown', onKey, true); root.remove(); if (back?.isConnected) back.focus?.({ preventScroll: true }); terugNaar(); };
     const onKey = (e) => { if (e.key === 'Escape') end(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); else return; e.preventDefault(); e.stopPropagation(); };
     let sx = null, sy = 0, swiped = false;
     root.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; swiped = false; });
     root.addEventListener('pointerup', (e) => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = true; go(dx < 0 ? 1 : -1); } });
     root.addEventListener('click', () => { if (!swiped) end(); });
     root.__end = end; document.addEventListener('keydown', onKey, true);
-    document.body.append(root); root.focus({ preventScroll: true }); show();
+    onthoud(); document.body.append(root); root.focus({ preventScroll: true }); show();
   }
 
   /* ---------------- streakr bekijken ---------------- */
@@ -422,14 +422,14 @@ export function createStreakr(X) {
     if (s.views > 0 && !inReplay(s)) { X.toast(_t('Opnieuw kijken kan alleen binnen 24 uur na het openen.')); return; }
     const src = imgSrc(s);
     if (!src) { X.toast(_t('Dit streakr kan niet worden getoond.')); return; }
-    const views = (s.views || 0) + 1;
+    const views = (s.views || 0) + 1; onthoud();
     const pre = new Image(); pre.src = src;
     try {
       await Promise.all([
         updateDoc(doc(db, 'snaps', s.id), views === 1 ? { views, state: 'opened', openedAt: serverTimestamp() } : { views, state: 'opened' }),      // eerst tellen, dan tonen: sluit je de app halverwege, dan telt het toch
         pre.decode().catch(() => {})
       ]);
-    } catch (e) { X.toast(X.fbErr(e)); return; }
+    } catch (e) { X.toast(X.fbErr(e)); terugNaar(); return; }
     s.views = views; s.state = 'opened'; if (!s.o) s.o = Date.now();
     const secs = Math.min(10, Math.max(1, Math.round(+s.secs) || 5));
     const left = max - views;
@@ -471,7 +471,7 @@ export function createStreakr(X) {
       vv?.removeEventListener('resize', fit);
       root.remove();
       if (views >= max) { ST.busy.add(s.id); updateDoc(doc(db, 'snaps', s.id), { img: '', state: 'gone' }).catch(() => {}); }
-      changed();
+      changed(); terugNaar();
     };
     const onKey = (e) => { if (e.key === 'Escape') end(); };
     const onVis = () => { if (document.hidden) end(); };
@@ -538,12 +538,12 @@ export function createStreakr(X) {
     if (!friends.length) { X.toast(_t('Je hebt nog geen vrienden om een streakr naar te sturen.')); return; }
     if (document.querySelector('.stk-cam') || document.querySelector('.stk-view')) return;
     const root = h('div', { class: 'stk-cam', role: 'dialog', 'aria-label': _t('Streakr maken') });
-    document.body.append(root);
+    onthoud(); document.body.append(root);
     let stream = null, facing = 'environment', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
     let pcCam = false;   // v2.1.4: op de pc gekozen voor de camera (webcam) in plaats van een screenshot
     const picked = new Set(preUid ? [preUid] : []);
     const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
-    const close = () => { alive = false; stopStream(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); };
+    const close = () => { alive = false; stopStream(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); terugNaar(); };
     const onKey = (e) => { if (e.key === 'Escape' && !sending) close(); };
     document.addEventListener('keydown', onKey);
     // pc: plak een screenshot (Ctrl+V) of sleep een afbeelding erin
@@ -855,6 +855,16 @@ export function createStreakr(X) {
     }));
   }
 
+  /* Je plek op de Streakr-pagina onthouden zolang er een streakr (of de camera) open is. Springt de lijst intussen of vlak na het sluiten weg
+     (opnieuw getekend, of een iPhone die naar boven rolt als je bovenaan op het kruisje tikt), dan gaat hij terug. Scrol je zelf, dan houdt dit meteen op. */
+  let plek = null;
+  function onthoud() { const e = $('.stk-scroll'), al = plek?.top; plek?.stop(); plek = e ? { top: al ?? e.scrollTop, stop: () => {} } : null; }
+  function terugNaar() {
+    const p = plek; if (!p) return; const zet = () => { const e = $('.stk-scroll'); if (plek === p && e && Math.abs(e.scrollTop - p.top) > 1) e.scrollTo({ top: p.top, behavior: 'instant' }); };
+    const T = ['touchmove', 'wheel', 'keydown', 'pointerdown'], klok = setInterval(zet, 60), los = setTimeout(() => p.stop(), 1400);
+    p.stop = () => { clearInterval(klok); clearTimeout(los); T.forEach((n) => removeEventListener(n, p.stop, true)); if (plek === p) plek = null; };
+    setTimeout(() => { if (plek === p) T.forEach((n) => addEventListener(n, p.stop, { capture: true, passive: true })); }, 0); zet();
+  }
   function render() {
     $('#main').replaceChildren(h('div', { class: 'stk' },
       h('div', { class: 'stk-scroll' }, h('div', { class: 'stk-wrap' },
@@ -865,6 +875,7 @@ export function createStreakr(X) {
         h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: _t('Top 10') }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
         h('section', { class: 'stk-main' }, h('div', { id: 'stkMine', class: 'stk-mine', hidden: true }), h('h3', { class: 'stk-h', text: _t('Jouw streaks') }), h('div', { id: 'stkList', class: 'stk-list' }))))));
     fill(); loadMine();
+    if (plek) $('.stk-scroll').scrollTop = plek.top;
     loadTop().then(() => { if (S.tab === 'streakr') fillTop(); });
   }
 
