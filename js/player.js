@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.9';
+import { _t, _ta } from './i18n.js?v=1.0.10';
 /* pb249: je muziekapp bedienen vanuit Infinitum (eerst alleen op de testsite).
    - Bediening (play/pauze, vorige, volgende, spoelen, shuffle, herhalen, volume): via de desktopapp (1.1.27), die Spotify of Apple Music
      zelf aanstuurt (Windows: mediabediening van Windows; Mac: AppleScript). Kan de desktopapp iets niet (bijv. het volume op Windows)
@@ -334,7 +334,7 @@ export function createPlayer(X) {
     let lastArt = null;
     function paint() {
       const c = cur();
-      el.classList.toggle('off', !c);
+      el.classList.toggle('off', !c); X.dans?.(el, c, !!opt.fs);   // Eends: een dansende eend op de speler (js/eenddans.js)
       if (!c) {
         none.textContent = desk() === null && !D() && !spOk() ? (spLinked() ? _t('Koppel Spotify opnieuw om je muziek hier te bedienen.') : _t('Open Infinitum in de desktopapp of koppel Spotify om je muziek hier te bedienen.')) : _t('Er speelt nu niets in Spotify of Apple Music.');
         return;

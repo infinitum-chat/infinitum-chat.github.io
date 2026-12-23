@@ -1,15 +1,19 @@
 /* Eendenpret, alleen voor wie Eends ontdekt heeft (de app laadt dit bestand pas dan):
    - kwak sturen: de eendknop in een privéchat, alleen als de app op Eends staat. Bij de ander springt een eend in beeld, in elke taal (POST /api/kwak, pb320)
-   - de dief: om de tien minuten ongeveer pikt een eend een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
+   - langskomen: om de tien minuten ongeveer duikt er één eend op, nooit meer tegelijk en niet als je typt. Meestal het zwemmende eendje (js/eend.js), soms de dief, de moedereend of Agent Eend (js/eendlangs.js).
+     Agent Eend wacht op zijn beurt tot je veel te hard scrolt
+   - de dief: pikt een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
    Staat de app niet op Eends, dan kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gaat alles gewoon door. */
-import { _t, _x, lang } from './i18n.js?v=1.0.9';
+import { _t, _x, lang } from './i18n.js?v=1.0.10';
 import { zrect, zvw, zvh, ZM } from './zoom.js?v=1.2.19';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, piep, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';
-import { kuikenSvg } from './eendteken.js?v=1.0.0';
+import { kuikenSvg } from './eendteken.js?v=1.0.1';
 import { toetsenbordWeg } from './taalshow.js?v=1.0.5';
 
+/* wie er langskomt: [naam, hoe vaak] */
+const WIE = [['zwem', 60], ['dief', 14], ['moeder', 13], ['agent', 13]], ANDER = '.zwem-eend, .dief-baan, .moeder, .agent, .post-eend, .kwak-in';
 const EXTRA = 'infinitum-extra', JACHT = 'infinitum-eendjes', DIEF = 'infinitum-dief', MAX = 3, TIEN = 10, TOON = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privé */ } };
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', eends = () => lang() === 'eend', mag = () => eends() || get(EXTRA) !== '0', slaap = (ms) => new Promise((a) => setTimeout(a, ms));
@@ -79,13 +83,26 @@ export function maakPret(X) {
   /* ---------- de dief ---------- */
   const typt = () => { const i = document.querySelector('#msgInput'); return !!(i && i.value.trim()) || Date.now() - laatst < 8000; }; let laatst = 0;
   const toets = () => { laatst = Date.now(); if (dief) dief.schrik(); };
+  let beurt = '', post = false, ruim = null, wasEend = eends();   // beurt: wie er zeker als volgende komt; post: Agent Eend staat op de uitkijk
   function buit() {
     const L = document.querySelector('#msgList'), v = L && zrect(L); if (!v || v.width < 200) return null;
     const l = [...L.querySelectorAll('.msg .bubble')].filter((b) => { const r = zrect(b); return r.width > 30 && r.width < v.width * .72 && r.height > 22 && r.height < 130 && r.top > v.top + 56 && r.bottom < v.bottom - 6 && !b.querySelector('img, video, iframe, audio, button, canvas, input'); });
     return l.length < 2 ? null : { L, v, b: l[Math.floor(Math.random() * l.length)] };
   }
-  const magStelen = () => aan && !dief && mag() && !rustig() && !bezig() && !typt() && !document.querySelector('dialog[open], .ctx, .kwak-in, .emo-pop, .rpick');
-  function planDief() { clearTimeout(diefKlok); if (!aan) return; diefKlok = setTimeout(() => { if (magStelen() && Date.now() > +(get(DIEF) || 0)) steel(); planDief(); }, 20000); }
+  const magLangs = () => aan && !dief && mag() && !rustig() && !bezig() && !typt() && !document.querySelector('dialog[open], .ctx, .emo-pop, .rpick, ' + ANDER);
+  function planLangs() { clearTimeout(diefKlok); if (!aan) return; diefKlok = setTimeout(() => { if (magLangs() && Date.now() > +(get(DIEF) || 0)) langs(); planLangs(); }, 20000); }
+  const kies = () => { let n = Math.random() * WIE.reduce((a, w) => a + w[1], 0); for (const [k, g] of WIE) if ((n -= g) < 0) return k; return 'zwem'; };
+  async function langs(wie = beurt || kies()) {
+    beurt = ''; later(); if (wie === 'agent') { post = true; wie = 'zwem'; } if (wie === 'dief' && await steel()) return;   // geen berichtje om te pikken: dan het zwemmende eendje
+    try { if (wie === 'moeder') { const m = await import('./eendlangs.js?v=1.0.0'); if (magLangs()) ruim = m.moeder({ geluid: X.geluid }); } else { const m = await import('./eend.js?v=1.0.11'); if (magLangs()) ruim = m.zwem({ geluid: X.geluid }); } } catch { /* geen internet: volgende keer */ }
+  }
+  /* te hard scrollen: alleen wat je zelf doet telt (wiel, vinger, toets of schuifbalk), niet een sprong van de app */
+  const G = { el: null, y: 0, t: 0, l: [], hand: 0 }, hand = () => { G.hand = Date.now(); }, HAND = ['wheel', 'touchmove', 'touchend', 'pointerdown', 'keydown'];
+  function gas(e) {
+    if (!post) return; const el = e.target === document ? document.scrollingElement : e.target, nu = Date.now(), y = el?.scrollTop, hg = el?.clientHeight; if (!(hg > 200)) return; if (el !== G.el || nu - G.t > 400 || nu - G.hand > 1500) G.l = []; else G.l.push([nu, Math.min(Math.abs(y - G.y), hg * .9)]);
+    G.el = el; G.y = y; G.t = nu; G.l = G.l.filter((q) => nu - q[0] < 500); const som = G.l.reduce((a, q) => a + q[1], 0); if (som > Math.max(1400, Math.min(2400, hg * 2.4)) && magLangs()) bekeur(som * 2);
+  }
+  async function bekeur(v) { post = false; G.l = []; later(); try { const m = await import('./eendlangs.js?v=1.0.0'); if (magLangs()) ruim = m.agent({ geluid: X.geluid, h }, v); else post = true; } catch { /* volgende keer */ } }
   const later = () => put(DIEF, String(Date.now() + (8 + Math.random() * 4) * 60000));
   async function steel() {
     const q = buit(); if (!q || dief) return false; later(); const { L, v, b } = q, r = zrect(b), rechts = !!b.closest('.msg.mine'), kant = rechts ? 1 : -1, M = r.left + r.width / 2, naast = M - kant * (r.width / 2 + 36), uitX = rechts ? v.right + 60 : v.left - 60, verte = rechts ? v.right - r.left + 30 : -(r.right - v.left + 30), T = 34;
@@ -154,7 +171,7 @@ export function maakPret(X) {
   }
   async function feest() {
     if (feestje || !aan) return; wek(); if (document.hidden) { na(); return; } if (matchMedia('(prefers-reduced-motion: reduce)').matches) { na(); return; }
-    let m; try { m = await import('./eendfeest.js?v=1.0.0'); } catch { toast(_t('Dat lukte niet. Controleer je internet en probeer het opnieuw.')); return; }
+    let m; try { m = await import('./eendfeest.js?v=1.0.1'); } catch { toast(_t('Dat lukte niet. Controleer je internet en probeer het opnieuw.')); return; }
     if (feestje) return; feestje = true; X.sluit(); zoek(); try { await toetsenbordWeg(); await m.eendenfeest({ geluid: X.geluid(), over: _t('Overslaan') }); } catch (e) { console.error(e); } feestje = false; if (aan) na();
   }
   const opnieuw = () => { jacht = { r: jacht.r + 1, f: [], n: jacht.n }; wacht.clear(); bewaar(); vulTeller(); zoek(); snd(() => { for (let i = 0; i < 5; i++) { kwak({ v: .2, p: 2.6 - i * .2, l: .08, schor: .06, at: i * .11 }); druppel(i * .11 + .08); } }); };
@@ -173,13 +190,14 @@ export function maakPret(X) {
   let raf = 0; const straks = () => { if (op.size || eends()) { cancelAnimationFrame(raf); raf = requestAnimationFrame(zoek); } }, klik = () => { if (eends()) { setTimeout(zoek, 60); setTimeout(zoek, 380); } };
   function teken() { knoppen(); vulTeller(); }
   function start() {
-    if (aan) return; aan = true; haalt = 0; haal(true); clearInterval(klok); klok = setInterval(() => { tel(); zoek(); toon(); }, 800); if (+(get(DIEF) || 0) < Date.now() + 60000) put(DIEF, String(Date.now() + 120000)); planDief();   // nooit meteen na het openen
-    document.addEventListener('scroll', straks, { capture: true, passive: true }); addEventListener('resize', straks); document.addEventListener('click', klik, true); document.addEventListener('input', toets, true); teken();
+    if (aan) return; aan = true; haalt = 0; haal(true); clearInterval(klok); klok = setInterval(() => { tel(); zoek(); toon(); }, 800); if (+(get(DIEF) || 0) < Date.now() + 60000) put(DIEF, String(Date.now() + 120000)); wasEend = eends(); planLangs();   // nooit meteen na het openen
+    document.addEventListener('scroll', straks, { capture: true, passive: true }); document.addEventListener('scroll', gas, { capture: true, passive: true }); for (const n of HAND) addEventListener(n, hand, { capture: true, passive: true }); addEventListener('resize', straks); document.addEventListener('click', klik, true); document.addEventListener('input', toets, true); teken();
   }
   function stop() {
     aan = false; clearInterval(klok); clearTimeout(diefKlok); stopLuister?.(); stopLuister = null; links = null; rij = []; gezien = new Set(); dief?.schrik(); zoek(); teken(); document.querySelectorAll('.kwak-in').forEach((e) => e.remove()); toont = false;
+    ruim?.(); ruim = null; post = false; document.removeEventListener('scroll', gas, true); for (const n of HAND) removeEventListener(n, hand, true);
     document.removeEventListener('scroll', straks, true); removeEventListener('resize', straks); document.removeEventListener('click', klik, true); document.removeEventListener('input', toets, true);
   }
   function vergeet() { stop(); put(JACHT, null); put(DIEF, null); put(EXTRA, null); jacht = lees(); }   // Eends weggehaald: helemaal opnieuw
-  return { start, stop, vergeet, teken, haal, uitAccount, taal: () => { teken(); zoek(); if (eends()) haal(true); }, test: { wacht, steel, feest, vind, zoek, plek, ronde, PLEK, jacht: () => jacht, dief: () => dief } };
+  return { start, stop, vergeet, teken, haal, uitAccount, taal: () => { teken(); zoek(); if (eends()) haal(true); if (eends() && !wasEend) { beurt = 'zwem'; put(DIEF, String(Math.min(+(get(DIEF) || 0) || Infinity, Date.now() + 15000))); } wasEend = eends(); if (!mag()) { ruim?.(); ruim = null; } }, test: { wacht, langs, kies, bekeur, uitkijk: () => { post = true; }, steel, feest, vind, zoek, plek, ronde, PLEK, jacht: () => jacht, dief: () => dief } };
 }

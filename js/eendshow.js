@@ -5,7 +5,7 @@
    Klik op de eend en hij wordt steeds bozer en luider. Esc slaat over (op een aanraakscherm staat er een knopje).
    Eén canvas over de app; de app wisselt eronder zodra hij helemaal bedekt is, dus er wordt niets herladen en een gesprek loopt door. */
 import { labels, schermHoogte, volgMaat } from './taalshow.js?v=1.0.5';
-import { kl, tus, zacht, uit, mix, veer, heuvel, ruis, maakPlaat, maakEend } from './eendteken.js?v=1.0.0';
+import { kl, tus, zacht, uit, mix, veer, heuvel, ruis, maakPlaat, maakEend } from './eendteken.js?v=1.0.1';
 import { stil } from './sfx.js?v=2.4.4';
 import { HEEN, TERUG, boosKwak, klaarzetten } from './eendgeluid.js?v=1.0.1';
 

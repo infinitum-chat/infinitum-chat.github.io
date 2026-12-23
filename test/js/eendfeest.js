@@ -4,7 +4,7 @@
     40  HATSJ-KWAK! het laatste refrein met vuurwerk            50  slotpose, buigen, en een voor een sluipen ze weg om zich opnieuw te verstoppen
    Tik ergens op het scherm voor extra confetti. Esc of het knopje slaat over. */
 import { schermHoogte, volgMaat } from './taalshow.js?v=1.0.5';
-import { kl, tus, zacht, uit, mix, veer, heuvel, ruis, maakPlaat, maakEend, KUIKEN } from './eendteken.js?v=1.0.0';
+import { kl, tus, zacht, uit, mix, veer, heuvel, ruis, maakPlaat, maakEend, KUIKEN } from './eendteken.js?v=1.0.1';
 import { stil } from './sfx.js?v=2.4.4';
 import { klaarzetten, plons, borrel, kwak, kuiken, KWAK, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';
 import { maakMuziek, LIED } from './eendmuziek.js?v=1.0.0';

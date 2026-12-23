@@ -1,8 +1,9 @@
 /* Eends ontdekken en het zwemmende eendje. De app laadt dit bestand pas als het nodig is.
-   ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(aan, X): zolang de app op Eends staat zwemt er af en toe een eendje voorbij. */
-import { _t } from './i18n.js?v=1.0.9';
+   ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(X): er zwemt een eendje voorbij (js/eendpret.js bepaalt wanneer). */
+import { _t } from './i18n.js?v=1.0.10';
 import { plons, piep, EI as KLINK } from './eendgeluid.js?v=1.0.1';
-import { kuikenSvg } from './eendteken.js?v=1.0.0';
+import { zrect, zvw, zvh } from './zoom.js?v=1.2.19';
+import { kuikenSvg } from './eendteken.js?v=1.0.1';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
 const EI = 'M60 6C92 6 112 58 112 92c0 32-22 52-52 52S8 124 8 92C8 58 28 6 60 6z', BARST = 'M4 84l14-11 13 13 14-15 13 14 15-14 13 15 14-13 16 12';
@@ -26,18 +27,14 @@ export function ontdek({ h, geluid, probeer }) {
   if (stil) snd(() => piep()); else { snd(KLINK.rol); [1150, 1500, 1850].forEach((ms, i) => straks(ms, () => snd(() => KLINK.barst(i)))); straks(2250, klaar); }
 }
 
-/* het zwemmende eendje: komt om de paar minuten langs, bovenop de onderste balk zodat hij geen knoppen bedekt. Klik = kwak en hij duikt weg */
-let klok = 0, X = null;
-const hoogte = () => { let y = innerHeight; for (const s of ['.composer', '#tabs']) for (const el of document.querySelectorAll(s)) { const r = el.getBoundingClientRect(); if (r.width > 40 && r.height && r.top > innerHeight * .5 && r.bottom > innerHeight - 170 && r.top < y) y = r.top; } return innerHeight - y; };
-function langs() {
-  if (!X) return; plan(150 + Math.random() * 150);
-  if (document.hidden || rustig() || document.querySelector('.zwem-eend, dialog[open], .taal-storm')) return;
-  const naarLinks = Math.random() < .5, b = document.createElement('button'), W = innerWidth; b.type = 'button'; b.className = 'zwem-eend'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true');
+/* het zwemmende eendje: zwemt bovenop de onderste balk zodat hij geen knoppen bedekt. Klik = kwak en hij duikt weg. Geeft een functie terug die hem meteen weghaalt */
+export const hoogte = () => { let y = zvh(); for (const s of ['.composer', '#tabs']) for (const el of document.querySelectorAll(s)) { const r = zrect(el); if (r.width > 40 && r.height && r.top > zvh() * .5 && r.bottom > zvh() - 170 && r.top < y) y = r.top; } return zvh() - y; };
+export function zwem(X) {
+  if (document.querySelector('.zwem-eend')) return null;
+  const naarLinks = Math.random() < .5, b = document.createElement('button'), W = zvw(); b.type = 'button'; b.className = 'zwem-eend'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true');
   b.innerHTML = `<span class="ze-in">${kuikenSvg(false, 'ze-dicht')}${kuikenSvg(true, 'ze-open')}</span><svg class="ze-golf" viewBox="0 0 90 14" aria-hidden="true"><path d="M2 8c7-6 14-6 21 0s14 6 21 0 14-6 21 0 14 6 21 0" fill="none" stroke="#7ec4ff" stroke-width="3" stroke-linecap="round"/></svg><span class="ze-kwak">kwak!</span>`;
   b.style.bottom = Math.max(0, hoogte() - 3) + 'px'; if (naarLinks) b.classList.add('links'); document.body.append(b);
   const a = b.animate([{ transform: `translateX(${naarLinks ? W + 20 : -110}px)` }, { transform: `translateX(${naarLinks ? -110 : W + 20}px)` }], { duration: 9000 + W * 7, easing: 'linear' }); a.onfinish = () => b.remove();
-  b.addEventListener('click', () => { if (b.classList.contains('duik')) return; a.pause(); b.classList.add('duik'); if (X?.geluid()) { piep(); setTimeout(() => plons(.2), 420); } setTimeout(() => b.remove(), 1150); });
+  b.addEventListener('click', () => { if (b.classList.contains('duik')) return; a.pause(); b.classList.add('duik'); if (X.geluid()) { piep(); setTimeout(() => plons(.2), 420); } setTimeout(() => b.remove(), 1150); });
+  return () => b.remove();
 }
-const plan = (s) => { clearTimeout(klok); klok = setTimeout(langs, s * 1000); };
-export function zwem(aan, opt) { clearTimeout(klok); if (!aan) { X = null; document.querySelector('.zwem-eend')?.remove(); return; } X = opt; plan(opt.eerst ?? 25); }
-export const nu = () => langs();   // voor de test
