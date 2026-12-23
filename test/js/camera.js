@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.5';
+import { _t, _ta } from './i18n.js?v=1.0.6';
 /* =====================  Camera in gesprekken en spraakkanalen (v2.3.1)  =====================
    Je camera gaat over een eigen (tweede) videoverbinding, naast die van scherm delen: zo kun je tegelijk je camera aan hebben en je scherm delen.
    Net als bij scherm delen bestaat die verbinding vanaf het begin (leeg), en wordt de camera er later alleen ingezet (replaceTrack),

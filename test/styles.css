@@ -8221,3 +8221,36 @@ html.feest-vol body > :not(.taal-storm, .eend-over) { visibility: hidden; }
 @keyframes ef-hop { to { transform: translateY(-9px); } }
 @media (prefers-reduced-motion: reduce) { .eendje svg, .eendje-raak, .eendje-raak i, .ef-rij span { animation: none; } }
 html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
+
+/* grapje 'niet doen' (js/nietdoen.js, Admin -> Grapjes) */
+.nd-in { position: fixed; inset: auto 0 0; z-index: 2147482000; width: auto; height: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; display: grid; justify-items: center; }
+.nd-pop { width: min(320px, 79vw, 49dvh); cursor: pointer; pointer-events: auto; animation: nd-op .75s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.nd-pop svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .4)); }
+.nd-tekst { position: absolute; bottom: calc(min(320px, 79vw, 49dvh) * 1); padding: 10px 18px; border-radius: 20px; background: #fff; color: #7a2f3b; font-size: clamp(20px, 5.500vw, 28px); font-weight: 800; line-height: 1.1; box-shadow: 0 8px 26px rgba(0, 0, 0, .32); animation: nd-tekst .4s .8s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+.nd-tekst::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 16px; height: 16px; margin-left: -8px; border-radius: 3px; background: inherit; transform: rotate(45deg); }
+.nd-kop { transform-origin: 152px 262px; animation: nd-nee .5s .85s ease-in-out 4; }
+.nd-hand { transform-origin: 274px 276px; animation: nd-zwaai .44s .7s ease-in-out 6 both; }
+.nd-zwaai { opacity: 0; animation: nd-streep .44s .7s ease-in-out 6; }
+.nd-pupil { animation: nd-kijk 3.200s backwards; }
+.nd-oog { transform-origin: 0 170px; animation: nd-knip 3.200s; }
+.nd-brauw { animation: nd-brauw .3s .7s ease-out both; }
+.nd-open { opacity: 0; animation: nd-praat .55s .84s steps(1); }
+.nd-dicht { animation: nd-praat2 .55s .84s steps(1); }
+.nd-in.weg .nd-pop { animation: nd-neer .45s cubic-bezier(.5, -.4, .8, .6) forwards; }
+.nd-in.weg .nd-tekst { opacity: 0; transition: opacity .2s; }
+.nd-in.stil *, .nd-in.stil.weg * { animation: none !important; }
+@keyframes nd-op { from { transform: translateY(110%) scale(.9, 1.15); } }
+@keyframes nd-neer { to { transform: translateY(115%); } }
+@keyframes nd-tekst { from { transform: scale(0) rotate(-14deg); opacity: 0; } }
+@keyframes nd-nee { 25% { transform: rotate(-4deg) translateX(-3px); } 75% { transform: rotate(4deg) translateX(3px); } }
+@keyframes nd-zwaai { 25% { transform: rotate(-11deg); } 75% { transform: rotate(20deg); } }
+@keyframes nd-streep { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+@keyframes nd-kijk { 0%, 26% { transform: translate(5px, 4px); } 34%, 100% { transform: none; } }
+@keyframes nd-knip { 0%, 17%, 23%, 78%, 84%, 100% { transform: none; } 20%, 81% { transform: scaleY(.08); } }
+@keyframes nd-brauw { from { transform: translateY(5px); } to { transform: translateY(-4px); } }
+@keyframes nd-praat { 0% { opacity: 1; } 31% { opacity: 0; } 44%, 99% { opacity: 1; } }
+@keyframes nd-praat2 { 0% { opacity: 0; } 31% { opacity: 1; } 44%, 99% { opacity: 0; } }
+.idd-adm { margin-top: 16px; }
+.idd-adm h3 { margin: 0; }
+.idd-adm .hint { padding-left: 0; padding-right: 0; }
+.idd-adm .seg { margin: 4px 0 0; }
