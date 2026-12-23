@@ -8381,6 +8381,31 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 .gr-logo.benen .gr-zeg { top: calc(100% + 40px); }
 .gr-briefje { padding: 8px 12px; background: #fff3a8; color: #5a4a12; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); translate: -50% -50%; rotate: -4deg; animation: sp-uit .3s; }
 .gr-door { opacity: 0 !important; }
+/* aap */
+.gr-aap .gr-zeg { left: 42%; }
+.ap-arm { transform-origin: 84px 90px; }
+.gr-aap.druk .ap-arm { animation: ap-druk .36s; }
+.gr-aap.druk > svg { animation: gr-hup .18s 2 alternate; }
+.ap-staart { transform-origin: 38px 100px; animation: kt-staart .9s ease-in-out infinite alternate; }
+.gr-banaan { width: 44px; }
+.tog.gr-om input:checked + i { background: var(--soft-h); }
+.tog.gr-om input:checked + i::after { transform: none; }
+.tog.gr-om input:not(:checked) + i { background: linear-gradient(135deg, var(--p), var(--k)); }
+.tog.gr-om input:not(:checked) + i::after { transform: translateX(20px); }
+.gr-proef { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 2147480000; width: min(420px, 88vw); padding: 20px; border-radius: 18px; background: rgb(var(--bg-rgb, 12 16 40)); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+@keyframes ap-druk { 0% { transform: rotate(0); } 45% { transform: rotate(11deg) translate(5px, 2px); } }
+/* ufo */
+.gr-ufo { left: 0; top: 0; width: 130px; z-index: 2147481001; }
+.gr-prooi { left: 0; top: 0; opacity: 0; }
+.gr-prooi.aan { opacity: 1; }
+.uf-straal { position: absolute; left: 50%; top: 62px; width: 110px; margin-left: -55px; height: 0; opacity: 0; clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%); background: linear-gradient(rgba(150, 255, 210, .75), rgba(150, 255, 210, .12)); transition: opacity .3s; }
+.uf-straal.aan { opacity: 1; animation: uf-straal .25s infinite alternate; }
+.uf-licht circle { animation: uf-licht .6s infinite alternate; }
+.uf-licht circle:nth-child(even) { animation-delay: .3s; }
+.uf-man { transform-origin: 100px 52px; transition: transform .4s; }
+.gr-ufo.vol .uf-man { transform: translateX(-20px) scale(.75); }
+@keyframes uf-licht { from { opacity: .35; } }
+@keyframes uf-straal { from { opacity: .7; } }
 /* Admin -> Grapjes */
 .idd-adm + .idd-adm { margin-top: 12px; }
 .idd-adm .intro-acts { margin-top: 2px; }

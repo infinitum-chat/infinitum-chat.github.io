@@ -6590,8 +6590,27 @@ const GRAPJES = {
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
     woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.0').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.0').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) }
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.0').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+  aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.0').then(m => m.aap(grapX(), zoek || aapProef())) },
+  ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.0').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) }
 };
+/* de aap: vijf keer snel dezelfde schakelaar (herkend aan zijn naam, want de pagina wordt soms opnieuw getekend) */
+const togNaam = (t) => t?.querySelector('b')?.textContent || '';
+{ let wie = '', keer = [];
+  document.addEventListener('change', (e) => {
+    const t = e.target.closest?.('.tog'); if (!t || e.target.type !== 'checkbox' || !grapOn('aap') || !t.closest('#main') || t.closest('.adminpg')) return; const n = togNaam(t), nu = Date.now(); if (!n) return;
+    if (n !== wie) { wie = n; keer = []; } keer = [...keer.filter(x => nu - x < 7000), nu]; if (keer.length < 5) return; keer = [];
+    wek(); setTimeout(() => grapStart('aap', false, () => [...document.querySelectorAll('#main .tog')].find(x => togNaam(x) === n && x.offsetWidth)), 350);   // eerst de echte wijziging laten landen
+  }, true); }
+function aapProef() {   // voorbeeld in Admin: een schakelaar die niets doet
+  const t = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Proefschakelaar' }), h('small', { text: 'Doet niets, behalve de aap lokken.' })), h('input', { type: 'checkbox' }), h('i')), d = h('div', { class: 'gr-proef' }, t); document.body.append(d);
+  const k = setInterval(() => { if (!grapBezig('aap') && !GRAP.laadt) { clearInterval(k); d.remove(); } }, 500); return () => (t.isConnected ? t : null);
+}
+/* de ufo: alleen als de app echt open en in beeld staat, en je hem 3 minuten niet aanraakt */
+{ let laatst = Date.now(), vorige = 0; const raak = () => { laatst = Date.now(); }; for (const n of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(n, raak, { passive: true, capture: true }); document.addEventListener('visibilitychange', raak); addEventListener('focus', raak);
+  setInterval(() => { if (Date.now() - laatst < 180000 || Date.now() - vorige < 1800000 || !S.started || !S.me || !document.hasFocus() || !grapOn('ufo') || $('dialog[open]')) return; vorige = Date.now(); grapStart('ufo', false, true); }, 5000); }
 /* het logo: vanaf de vierde snelle klik wordt het boos. Eén klik opent gewoon de abonnementen, maar pas na een tel: anders ligt dat venster er bij de tweede klik al voor */
 { let n = 0, laatst = 0, straks = 0;
   document.addEventListener('click', (e) => {
