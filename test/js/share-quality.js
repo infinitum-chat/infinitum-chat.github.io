@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.4';
+import { _t, _ta } from './i18n.js?v=1.0.5';
 /* =====================  Kwaliteit bij scherm delen (v0.32)  =====================
    Voor je deelt kies je: "Scherp" (minder beelden per seconde, tekst blijft goed leesbaar; dat was het tot nu toe) of
    "Vloeiend" (meer beelden per seconde, wat minder scherp; beter voor games en video). De keuze wordt op dit toestel onthouden.
