@@ -2,6 +2,10 @@
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
   { v: 'v3.2.2', title: 'Infinitum 3.2.2', items: [
+    { tag: 'nieuw', t: 'Infinitum is er nu ook in het Engels (bèta). Kies je taal bij Instellingen → Weergave of op het inlogscherm. Berichten en namen van anderen worden nooit vertaald.', en: "Infinitum is now available in English (beta). Choose your language in Settings → Appearance or on the login screen. Messages and names from other people are never translated." },
+    { tag: 'nieuw', t: 'Als je van taal wisselt, vliegen de woorden door het scherm.', en: "When you switch languages, words fly across the screen." },
+    { tag: 'nieuw', t: 'Laat op je profiel zien welke talen je spreekt, en kies of je de tijd in 24 uur of met AM/PM ziet.', en: "Show on your profile which languages you speak, and choose between 24-hour time and AM/PM." },
+    { tag: 'nieuw', t: 'Deze website is er ook in het Engels, en je pushmeldingen komen in jouw taal.', en: "This website is available in English too, and your push notifications arrive in your language." },
     { tag: 'nieuw', t: 'Hulp nodig, maar kun je niet inloggen? Open op de homepage een ticket zonder account. Je leest en beantwoordt alles daar, in een venster op de site.', en: "Need help but can't log in? Open a ticket on the homepage without an account. You read and answer everything right there, in a window on the site." },
     { tag: 'nieuw', t: 'Je krijgt een code om je ticket op een ander apparaat te openen, en je kunt het later aan je account koppelen.', en: "You get a code to open your ticket on another device, and you can link it to your account later." },
     { tag: 'nieuw', t: 'Je kunt nu foto’s sturen in tickets, ook in de app.', en: "You can now send photos in tickets, in the app too." },
