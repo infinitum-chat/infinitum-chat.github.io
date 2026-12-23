@@ -1,9 +1,9 @@
 /* Grapje: staat de app lang stil, dan neemt een ufo je profielfoto mee.
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, lijn, kopie, kl, rnd, rustig } from './graphulp.js?v=1.0.4';
+import { ding, boedel, klink, lijn, kopie, kl, rnd, rustig } from './graphulp.js?v=1.0.5';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.19';
-import { _t } from './i18n.js?v=1.0.11';
+import { _t } from './i18n.js?v=1.0.12';
 
 export const UFO = `<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M58 52C58 24 76 8 100 8s42 16 42 44z" fill="#bff3ff" fill-opacity=".55" stroke="#4d86a8" stroke-width="3"/><g class="uf-man"><path d="M80 52c0-14 6-24 20-24s20 10 20 24z" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2.500"/><ellipse cx="92" cy="40" rx="4" ry="6" fill="#1c2b16" transform="rotate(-14 92 40)"/><ellipse cx="108" cy="40" rx="4" ry="6" fill="#1c2b16" transform="rotate(14 108 40)"/>${lijn('M88 29l-5-9M112 29l5-9', '#3f7a2c', 2.5)}<circle cx="82" cy="18" r="3.500" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2"/><circle cx="118" cy="18" r="3.500" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2"/></g>
 <path d="M100 48c54 0 92 12 92 26s-38 24-92 24S8 88 8 74s38-26 92-26z" fill="#9aa4c8" stroke="#4b5479" stroke-width="3.500"/><path d="M100 50c42 0 74 6 80 14-14-6-44-8-80-8s-66 2-80 8c6-8 38-14 80-14z" fill="#c9d0ea"/><path d="M66 96c4 8 18 11 34 11s30-3 34-11z" fill="#6d769e" stroke="#4b5479" stroke-width="3"/><g class="uf-licht"><circle cx="34" cy="76" r="6" fill="#ffd84d"/><circle cx="66" cy="83" r="6" fill="#ff6fa3"/><circle cx="100" cy="86" r="6" fill="#6be3ff"/><circle cx="134" cy="83" r="6" fill="#ff6fa3"/><circle cx="166" cy="76" r="6" fill="#ffd84d"/></g></svg>`;

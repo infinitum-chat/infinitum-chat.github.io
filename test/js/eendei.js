@@ -1,7 +1,7 @@
 /* Een ei verstoppen in een privéchat (server: POST /api/ei, pb325). Alleen als de app op Eends staat: reageer op een oud bericht en typ /ei met een geheime tekst.
    Je vriend ziet in de chat alleen dat er ergens een ei ligt en moet terugscrollen. De tekst komt pas bij het openen van de server; tot dan weet de app hem niet.
-   Typ je / dan verschijnt er een lijstje met wat er kan. js/eendpret.js laadt dit bestand als de server het kan. */
-import { _t, _x } from './i18n.js?v=1.0.11';
+   js/eendpret.js laadt dit bestand als de server het kan. */
+import { _t, _x } from './i18n.js?v=1.0.12';
 import { zrect } from './zoom.js?v=1.2.19';
 import { wek } from './sfx.js?v=2.4.4';
 import { krak, piep, ting, plons, kwak } from './eendgeluid.js?v=1.0.1';
@@ -56,14 +56,10 @@ export function maakEi(X) {
 
   /* ---------- /ei typen ---------- */
   const pop = () => document.querySelector('#mnPop'), kan = () => aan && X.eends() && S.chat?.type === 'dm' && !S.chat.editing && X.kan(X.dm()?.uid);
-  function lijst(ta) {
-    const p = pop(); if (!p || S.chat?.type !== 'dm') return; const v = ta.value, kies = /^\/[a-z]{0,2}$/i.test(v) && '/ei'.startsWith(v.toLowerCase()), tip = /^\/ei\s/i.test(v); if (!kan() || !(kies || tip)) { p.hidden = true; delete p.dataset.ei; return; }
-    p.dataset.ei = kies ? 'kies' : 'tip'; p.replaceChildren(kies ? h('button', { type: 'button', class: 'mn-opt on ei-opt', onmousedown: (e) => { e.preventDefault(); pak(ta); } }, h('span', { html: eiSvg('lijst') + '<b>/ei</b>' }), h('small', { text: _t('Verstop een ei bij een oud bericht') }))
-      : h('p', { class: 'ei-tip' }, h('span', { html: eiSvg('lijst') }), h('span', { text: S.chat.replyTo ? _t('Typ je geheime tekst en verstuur hem. {0} ziet alleen dat er ergens een ei ligt.', X.dm()?.name || '') : _t('Reageer eerst op een oud bericht. Daar verstop je het ei.') }))); p.hidden = false;
-    const b = document.querySelector('#cbar'); p.style.marginBottom = b && !b.hidden ? zrect(b).height + 8 + 'px' : '';   // boven het balkje met het bericht waar je op reageert
+  function tip(v) {   // uitleg in het lijstje (js/eendtyp.js) zolang je /ei met een tekst typt
+    if (!/^\/ei\s/i.test(v) || !kan()) return null; return h('p', { class: 'ei-tip' }, h('span', { html: eiSvg('lijst') }), h('span', { text: S.chat.replyTo ? _t('Typ je geheime tekst en verstuur hem. {0} ziet alleen dat er ergens een ei ligt.', X.dm()?.name || '') : _t('Reageer eerst op een oud bericht. Daar verstop je het ei.') }));
   }
-  function pak(ta) { ta.value = '/ei '; ta.focus({ preventScroll: true }); ta.setSelectionRange(4, 4); ta.dispatchEvent(new Event('input')); }
-  function toets(e, ta) { const p = pop(); if (!p || p.hidden || !p.dataset.ei) return false; if (e.key === 'Escape') { p.hidden = true; e.preventDefault(); return true; } if (p.dataset.ei === 'kies' && (e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); pak(ta); return true; } return false; }
+  const pak = (ta) => { ta.value = '/ei '; ta.focus({ preventScroll: true }); ta.setSelectionRange(4, 4); ta.dispatchEvent(new Event('input')); };
   // true = dit was /ei, dus niet als gewoon bericht versturen (ook niet als het nu niet kan: de tekst is geheim)
   function typ(tekst, c, ta) {
     const m = String(tekst).match(/^\/ei(?:\s+([\s\S]*))?$/i); if (!m || !X.eends() || c?.type !== 'dm') return false; const t = (m[1] || '').trim(), fout = (s) => { toast(s); return true; };
@@ -71,5 +67,5 @@ export function maakEi(X) {
     X.api('/api/ei', { action: 'hide', msg: c.replyTo.id, text: t }).then(() => { X.leeg(c, ta, tekst); X.snd(() => { kwak({ v: .3, p: 1.5, l: .13 }); plons(.1, { v: .2, at: .2 }); }); toast(_t('Je ei is verstopt!')); }).catch((e) => toast(_x(e?.message) || _t('Dat lukte niet.'))).finally(() => { bezig = false; }); return true;
   }
   function stop() { aan = false; stops.splice(0).forEach((f) => { try { f?.(); } catch { /* al weg */ } }); lijsten.toUid = lijsten.fromUid = null; eieren = new Map(); kent = null; teken(document.querySelector('#msgList')); }
-  return { start, stop, teken, lijst, toets, typ };
+  return { start, stop, teken, tip, typ, optie: () => ({ c: '/ei', icoon: eiSvg('lijst'), tekst: _t('Verstop een ei bij een oud bericht'), doe: pak }) };
 }
