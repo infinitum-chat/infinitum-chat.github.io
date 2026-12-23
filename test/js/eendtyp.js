@@ -1,4 +1,4 @@
-/* Het lijstje dat verschijnt als je / typt in een privéchat terwijl de app op Eends staat: een ei verstoppen (js/eendei.js), de hete eend en de race (js/eendspel.js).
+/* Het lijstje dat verschijnt als je / typt in een privéchat, als jij en je vriend Eends ontdekt hebben: een ei verstoppen (js/eendei.js), de hete eend en de race (js/eendspel.js).
    maakTyp(X): X.opties() geeft wat er nu kan: { c: '/race', icoon, tekst, nee (waarom het nu niet kan), doe(ta) }; X.tip(v) geeft uitleg bij wat je al getypt hebt, of niets. */
 import { zrect } from './zoom.js?v=1.2.19';
 
