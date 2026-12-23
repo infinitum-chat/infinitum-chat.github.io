@@ -2,7 +2,7 @@
    - laad-eend: bij 'Laden…' zwemt een eendje rondjes in een vijvertje. Duurt het lang, dan zwemt hij steeds harder, tot hij duizelig wordt en sterretjes ziet
    - typ-eend: op de plek van de typpuntjes zit een eendje met zijn snavel op een toetsenbord te hameren, één per typende vriend (hooguit drie)
    Bij 'minder beweging' en in de lichte modus staan ze stil. */
-import { _t } from './i18n.js?v=1.0.13';
+import { _t } from './i18n.js?v=1.0.14';
 import { kuikenSvg } from './eendteken.js?v=1.0.1';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
