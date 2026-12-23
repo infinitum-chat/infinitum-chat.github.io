@@ -6515,7 +6515,7 @@ function langRedraw() {
   once(renderPresence);
 }
 addEventListener('inf-lang', langRedraw);
-const LUI = createLangUI({ h, S, toast, pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, ready: () => { if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
+const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, ready: () => { if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
 LUI.authButton(); if (!$('#auth').hidden && !document.documentElement.classList.contains('booting')) LUI.ask();
 
 /* --- prestatiemodus (v1.0.13) ---

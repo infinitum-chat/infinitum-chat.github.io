@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.0';
+import { _t, _ta, lang } from './i18n.js?v=1.0.0';
 /* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
    Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
    Hoe het werkt:
@@ -25,8 +25,7 @@ const DM_WAIT = 12000;       // pb62: de desktopapp moet binnen zoveel ms iets l
 const PAUSE = '\u23F8\uFE0E';
 // v1.1: de Infinitum-extensie (Chrome/Edge/Brave) en de handleiding op de site
 const EXT_URL = 'https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extensie/Infinitum-extensie.zip';
-const HELP_URL = '/handleiding.html';
-const HELP_EXT = HELP_URL + '#extensie';
+const helpExt = () => (lang() === 'en' ? '/en/guide.html' : '/handleiding.html') + '#extensie';
 
 const clTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const ART_RE = /^https:\/\/(?:lastfm\.freetls\.fastly\.net|is\d-ssl\.mzstatic\.com|(?:e-)?cdns?-images\.dzcdn\.net|i\.scdn\.co|i\.ytimg\.com\/vi|cdn\.discordapp\.com\/app-assets)\/[^\s"'()<>]{1,260}$/;
@@ -1444,7 +1443,7 @@ export function createLastfm(X) {
         h('li', { text: inApp ? _t('Klaar: speel iets af op YouTube of YouTube Music in die browser.') : _t('Vernieuw Infinitum (Ctrl+Shift+R), start een nummer en klik bij Muziekstatus op Koppelen > Browserextensie.') })),
       h('div', { class: 'lfm-acts' },
         h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: _t('Extensie downloaden (zip)') }),
-        h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: _t('Hele handleiding') })),
+        h('a', { class: 'ghost sm', href: helpExt(), target: '_blank', rel: 'noopener', text: _t('Hele handleiding') })),
       h('div', { class: 'dlg-actions' },
         h('button', { class: 'ghost', type: 'button', text: _t('Terug'), onclick: openPick }),
         !inApp && found ? h('button', { class: 'btn-ok', type: 'button', text: _t('Koppelen'), onclick: () => openSetup() }) : null,
@@ -1536,7 +1535,7 @@ export function createLastfm(X) {
     if (!dmOk) { msg.className = 'lfm-msg bad'; msg.textContent = _t('Dit werkt alleen in de Infinitum-desktopapp (versie 1.1.0 of hoger, Windows of Mac) of met de Infinitum-extensie in Chrome, Edge of Brave.'); }
     const dl = dmOk ? null : h('div', { class: 'lfm-acts' },
       h('a', { class: 'btn-ok', href: EXT_URL, target: '_blank', rel: 'noopener noreferrer', text: _t('Extensie downloaden') }),
-      h('a', { class: 'ghost sm', href: HELP_EXT, target: '_blank', rel: 'noopener', text: _t('Uitleg bij het installeren') }));
+      h('a', { class: 'ghost sm', href: helpExt(), target: '_blank', rel: 'noopener', text: _t('Uitleg bij het installeren') }));
     const run = async () => {
       msg.className = 'lfm-msg'; msg.textContent = '';
       go.disabled = true; go.textContent = _t('Even kijken\u2026');

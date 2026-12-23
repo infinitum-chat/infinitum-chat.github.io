@@ -2,7 +2,7 @@
    _t('Nog {0} dagen', n)  vertaalt een vaste tekst; staat hij niet in het woordenboek (js/lang/en.js), dan blijft het Nederlands (bèta).
    _ta(lijst, 't', 'd')    hetzelfde voor lijsten die één keer gemaakt worden: vertaalt pas bij het lezen, zodat wisselen zonder herladen werkt.
    _x(tekst)               voor tekst van de server (foutmeldingen): alleen als hij precies bekend is.
-   Wat mensen zelf typen (berichten, namen, bio's) komt hier nooit langs. De keuze staat in localStorage en in settings/{uid}.lang (pb318). */
+   Wat mensen zelf typen (berichten, namen, bio's) komt hier nooit langs. De keuze staat in localStorage en in je account (POST /api/lang, pb318). */
 const G = globalThis, KEY = 'infinitum-lang', CKEY = 'infinitum-clock', V = '1.0.0';
 const I = G.__inf18 || (G.__inf18 = { lang: 'nl', clock: '', out: new Map(), pat: null });
 const store = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -72,8 +72,14 @@ const roep = () => G.dispatchEvent(new CustomEvent('inf-lang', { detail: I.lang 
 // draai(fn): hoe het scherm wisselt (de app geeft een animatie mee)
 export async function setLang(l, draai = (f) => f()) {
   l = l === 'en' ? 'en' : 'nl'; try { localStorage.setItem(KEY, l); } catch { /* privé */ } if (l === I.lang) return; if (l === 'en') await laad();
-  await draai(() => { const oud = dict(); I.lang = l; relabel(oud); roep(); });
+  await draai(() => { const oud = dict(); I.lang = l; relabel(oud); roep(); }); voorPush();
 }
 export async function setClock(c, draai = (f) => f()) { c = c === '12' ? '12' : '24'; try { localStorage.setItem(CKEY, c); } catch { /* privé */ } if (c === clock()) return; await draai(() => { I.clock = c; roep(); }); }
+// pushmeldingen: de service worker (sw.js) kan niet bij localStorage; staat de app op Engels, dan ligt het woordenboek voor hem klaar in een eigen cache
+async function voorPush() {
+  try { const c = await caches.open('infinitum-taal'), oud = await c.match('/taal.json');
+    if (I.lang !== 'en') { if (oud) await c.delete('/taal.json'); } else if (!oud || oud.headers.get('x-v') !== V) await c.put('/taal.json', new Response(JSON.stringify({ d: G.__INF_EN, p: G.__INF_EN_PAT }), { headers: { 'content-type': 'application/json', 'x-v': V } })); } catch { /* geen cache: dan blijven pushmeldingen Nederlands */ }
+}
+if (typeof caches !== 'undefined' && !I.push) { I.push = true; setTimeout(voorPush, 4000); }
 export const langChosen = () => !!store(KEY);
 if (typeof document !== 'undefined' && !I.scanned && document.body) { I.scanned = true; scan(); document.documentElement.lang = I.lang; }

@@ -62,7 +62,18 @@ export function createLangUI(X) {
       h('p', { class: 'set-lbl', text: _t('Taal') }), list(),
       h('p', { class: 'hint', text: lang() === 'en' ? _t('Engels is nog bèta: hier en daar kun je nog Nederlands tegenkomen. Berichten en namen van anderen worden nooit vertaald.') : _t('Berichten en namen van anderen worden nooit vertaald.') }),
       lang() === 'en' && ST.srv ? h('button', { class: 'ghost sm', type: 'button', text: _t('Fout in vertaling melden'), onclick: report }) : null,
+      ST.srv && X.isAdmin?.() ? h('button', { class: 'ghost sm', type: 'button', text: _t('Gemelde vertaalfouten'), onclick: reports }) : null,
       h('p', { class: 'set-lbl', text: _t('Tijd') }), seg);
+  }
+  /* beheerders: wat er gemeld is, en afvinken */
+  async function reports() {
+    const box = h('div', { class: 'tl-meld', 'data-user-text': '' }, h('p', { class: 'hint', text: _t('Laden…') })), leeg = () => h('p', { class: 'hint', text: _t('Er is niets gemeld.') });
+    X.openDialog(h('h3', { text: _t('Gemelde vertaalfouten') }), box, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Sluiten'), onclick: X.closeDialog })));
+    try {
+      const l = (await api('reports')).items || [];
+      box.replaceChildren(...(l.length ? l.map(r => { const el = h('div', { class: 'tl-rij' }, h('div', {}, h('b', { text: r.text }), r.better ? h('span', { text: '→ ' + r.better }) : null, h('small', { text: [r.name, r.where, new Date(r.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ') })),
+        h('button', { class: 'ghost sm', type: 'button', text: _t('Klaar'), onclick: async (e) => { e.currentTarget.disabled = true; try { await api('done', { id: r.id }); el.remove(); if (!box.children.length) box.append(leeg()); } catch (err) { toast(_x(err?.message) || _t('Dat lukte niet.')); } } })); return el; }) : [leeg()]));
+    } catch (e) { box.replaceChildren(h('p', { class: 'err', text: _x(e?.message) || _t('Dat lukte niet.') })); }
   }
   function report() {
     const a = h('input', { class: 'inp', maxlength: 200, placeholder: _t('Bijv. de tekst op een knop') }), b = h('input', { class: 'inp', maxlength: 200, placeholder: _t('Mag leeg') }), err = h('p', { class: 'err' });

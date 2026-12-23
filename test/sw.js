@@ -1,7 +1,7 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
 const VERSION = 'infinitum-test-v2.2.253';   // testversie (/test): eigen cachenaam
 const SHELL = [
-  './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css?v=3', 'site/landing.js?v=42', 'site/changelog.js?v=44', 'handleiding.html', 'site/site.json', 'styles.css?v=2.2.153t',
+  './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css?v=4', 'site/landing.js?v=42', 'site/lang.js?v=1', 'en/', 'en/guide.html', 'en/legal.html', 'site/changelog.js?v=44', 'handleiding.html', 'site/site.json', 'styles.css?v=2.2.153t',
   'js/app.js?v=2.2.238t', 'js/studio.js?v=2.2.14', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.20', 'js/pb.js?v=2.2.3', 'js/i18n.js?v=1.0.0', 'js/langui.js?v=1.0.0', 'js/legal.js?v=1.2.3', 'js/admin-tools.js?v=2.0.15', 'js/streakr.js?v=2.3.6', 'js/lastfm.js?v=2.4.43', 'js/games.js?v=1.0.9', 'js/musicprofile.js?v=1.3.3', 'js/player.js?v=1.0.15', 'js/call.js?v=2.4.5', 'js/camera.js?v=2.4.2', 'js/sfx.js?v=2.4.0', 'js/arrow-menu.js?v=2.4.0', 'js/pip.js?v=2.4.2', 'js/dock.js?v=2.0.9', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1', 'js/share-quality.js?v=2.4.1', 'js/voice.js?v=2.4.5', 'js/tickets.js?v=1.2.8', 'js/forum.js?v=1.3.5', 'js/polls.js?v=1.2.19', 'js/sched.js?v=1.2.18', 'js/gif.js?v=1.2.20', 'js/embed.js?v=2.4.5', 'js/zoom.js?v=1.2.18', 'js/volume.js?v=1.3.5', 'js/echo-guard.js?v=1.3.5', 'js/fx/echo-worklet.js?v=1.3.4', 'js/audio-fx.js?v=1.3.5', 'js/audio-settings.js?v=1.3.5', 'js/dj.js?v=2.0.4', 'js/fx/pcm-worklet.js?v=1.3.4', 'js/fx/gate-worklet.js?v=1.3.3', 'js/fx/rnnoise-worklet.js?v=1.3.3', 'js/fx/rnnoise.wasm?v=1.3.3', 'js/fx/rnnoise_simd.wasm?v=1.3.3', 'js/emoji.js?v=1.2.18', 'js/emoji-data.js?v=1.0.19', 'js/upgrade.js?v=9',
   'manifest.webmanifest', 'manifest-xm.webmanifest', 'js/pwa-icon.js?v=1.0.0',
   'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg',
@@ -21,7 +21,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'infinitum-taal').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -56,11 +56,37 @@ self.addEventListener('fetch', (e) => {
 });
 
 /* ---------- pushmeldingen ---------- */
+// Staat de app op Engels, dan heeft js/i18n.js het woordenboek in de cache 'infinitum-taal' gezet. Namen en berichten van mensen vertalen we nooit.
+const VAST = {   // teksten die alleen in een pushmelding voorkomen
+  'Tik om op te nemen': 'Tap to answer', 'Nieuw bericht': 'New message', 'Nieuw verzoek': 'New request', 'wil vrienden worden': 'wants to be friends', 'heeft een streakr gestuurd': 'sent a streakr', 'Quest behaald': 'Quest completed',
+  'Infinitum testpush': 'Infinitum test push', 'Werkt! Zo komen echte meldingen binnen.': 'It works! This is what real notifications look like.', 'Je hebt nog 1 ongelezen bericht open staan.': 'You still have 1 unread message.',
+  'vraagt Infinitum Prime aan': 'is requesting Infinitum Prime', 'vraagt Infinitum+ aan': 'is requesting Infinitum+'
+};
+async function vertaal(p) {
+  const hit = await caches.open('infinitum-taal').then((c) => c.match('/taal.json')); if (!hit) return;
+  const eig = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined), W = await hit.json(), D = W.d || {}, tag = String(p.tag || '');
+  const vast = (s) => eig(VAST, s) || s;
+  const heel = (s, diep) => {
+    const v = eig(VAST, s) || eig(D, s); if (v && !/\{\d\}/.test(v)) return v;
+    for (const [k, e] of W.p || []) {
+      const n = [], m = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\d+)\}/g, (_, i) => { n.push(+i); return '([^]+?)'; }) + '$').exec(s);
+      if (m) return e.replace(/\{(\d+)\}/g, (_, i) => { const x = m[n.indexOf(+i) + 1] || ''; return diep ? x : heel(x, 1); });
+    }
+    return s;
+  };
+  const t = String(p.title || ''), b = String(p.body || '');
+  if (/^infinitum-(dm|channel|server|mention)$/.test(tag)) {   // een bericht: alleen de zin eromheen, of een foto zonder tekst
+    p.title = tag === 'infinitum-dm' ? vast(t) : tag === 'infinitum-mention' ? t.replace(' noemde je in ', ' mentioned you in ') : t;
+    p.body = vast(b) !== b ? vast(b) : /^📷 /.test(b) ? eig(D, b) || b : b;
+  } else if (tag === 'infinitum-call') { p.title = t.replace(/ belt je$/, ' is calling you'); p.body = vast(b); }
+  else if (vast(b) !== b) { p.body = vast(b); p.title = vast(t); }   // de titel is hier een naam
+  else if (tag === 'infinitum-digest') p.body = b.replace(/^Je hebt nog (\d+) ongelezen berichten open staan\.$/, 'You still have $1 unread messages.');
+  else { p.title = heel(t); p.body = heel(b); }
+}
 // De Cloud Function stuurt "data-only" berichten: { title, body, tag, open } waarna wij de melding zelf tonen.
 self.addEventListener('push', (e) => {
   let p = {};
   try { const j = e.data ? e.data.json() : {}; p = j.data || j; } catch { p = { body: e.data ? e.data.text() : '' }; }
-  const title = p.title || 'Infinitum';
 
   e.waitUntil((async () => {
     // Staat de app open en in beeld? Dan toont de app zelf al een melding; dubbel is irritant.
@@ -69,6 +95,8 @@ self.addEventListener('push', (e) => {
     const apple = /push\.apple\.com/.test((sub && sub.endpoint) || '');
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (!apple && !p.force && list.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+    await vertaal(p).catch(() => {});
+    const title = p.title || 'Infinitum';
     const call = p.tag === 'infinitum-call';   // v0.19: inkomende oproep: blijft staan, met trilling
     await self.registration.showNotification(title, {
       body: p.body || '',

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050816">
+  <meta name="color-scheme" content="dark">
+  <title>Guide · Infinitum</title>
+  <meta name="description" content="Guide to Infinitum: the web app, the desktop app, music status and the browser extension for Chrome, Edge and Brave.">
+  <link rel="alternate" hreflang="nl" href="https://infinitum-chat.github.io/handleiding.html">
+  <link rel="alternate" hreflang="en" href="https://infinitum-chat.github.io/en/guide.html">
+  <link rel="alternate" hreflang="x-default" href="https://infinitum-chat.github.io/en/guide.html">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../site/landing.css?v=4">
+  <style>
+    .hd { padding:48px 0 90px; }
+    .hd h1 { font-size:clamp(30px,4vw,44px); margin:0 0 10px; }
+    .hd .intro { color:#c3c7ea; margin:0 0 24px; font-size:18px; }
+    .toc { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
+    .toc a { text-decoration:none; border:1px solid var(--line); background:rgba(255,255,255,.06); border-radius:999px; padding:9px 18px; font-weight:700; }
+    .toc a:hover { background:rgba(255,255,255,.13); }
+    .sec { padding:30px 34px; margin-bottom:22px; scroll-margin-top:84px; }
+    .sec h2 { font-size:26px; margin:0 0 6px; }
+    .sec h3 { font-size:18px; margin:24px 0 6px; }
+    .sec p, .sec li { color:#d2d5f3; }
+    .sec p { margin:8px 0; }
+    .sec ol, .sec ul { margin:8px 0; padding-left:24px; } .sec li { margin:6px 0; }
+    .sec a { color:#c9bcff; }
+    .sec code { background:rgba(255,255,255,.09); border-radius:6px; padding:2px 7px; font-size:.92em; word-break:break-word; }
+    .tip, .warn { border-radius:12px; padding:12px 16px; margin:14px 0; font-size:15px; }
+    .tip { background:rgba(56,189,248,.1); border:1px solid rgba(56,189,248,.35); }
+    .warn { background:rgba(255,200,87,.1); border:1px solid rgba(255,200,87,.4); }
+    .dlrow { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 4px; align-items:center; }
+    .dlrow .glow { color:#0b0f1f; }
+    .ver { color:var(--muted); font-size:14px; }
+    table.t { width:100%; border-collapse:collapse; margin:12px 0; font-size:15px; }
+    table.t th, table.t td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; color:#d2d5f3; }
+    table.t th { color:var(--text); }
+    @media (max-width:560px) { .sec { padding:22px 20px; } }
+  </style>
+  <script type="module" src="../site/lang.js?v=1"></script>
+</head>
+<body>
+  <header class="nav scrolled"><div class="wrap nav-in">
+    <a class="brand" href="./"><img src="../assets/infinitum-logo.svg" alt="Infinitum"></a>
+    <nav class="nav-links" style="display:flex"><a href="./">Homepage</a></nav>
+    <a class="glow sm" href="/web" style="margin-left:auto">Open Infinitum</a>
+  </div></header>
+
+  <main class="wrap narrow hd">
+    <h1>Guide</h1>
+    <p class="intro">Everything you need to get Infinitum up and running: the app, music status and the browser extension.</p>
+    <nav class="toc" aria-label="Sections">
+      <a href="#start">Getting started</a>
+      <a href="#muziek">Music status</a>
+      <a href="#extensie">Extension</a>
+      <a href="#problemen">Having trouble?</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+
+    <section class="sec panel" id="start">
+      <h2>Getting started</h2>
+      <p>There are three ways to use Infinitum. Your account and friends are the same everywhere.</p>
+      <table class="t">
+        <tr><th>Web app</th><td>Open <a href="/web">infinitum-chat.github.io/web</a> in your browser. Nothing to install. On a phone you can add it to your home screen (iPhone: Safari, Share, Add to Home Screen. Android: Chrome, ⋮ menu, Install app).</td></tr>
+        <tr><th>Desktop app</th><td>For Windows and macOS, available on the <a href="./#download">homepage</a>. It keeps running in the background near the clock (Windows) or in the menu bar (Mac). Only the desktop app can read the standalone Spotify and Apple Music apps.</td></tr>
+        <tr><th>Extension</th><td>A little helper for Chrome, Edge and Brave. It shows Infinitum what you're playing in your browser on Spotify, Apple Music and YouTube. See <a href="#extensie">Extension</a>.</td></tr>
+      </table>
+      <div class="tip">Seeing a warning when you install the desktop app? Windows: choose <b>More info</b> and then <b>Run anyway</b>. Mac: right-click the app and choose <b>Open</b>.</div>
+    </section>
+
+    <section class="sec panel" id="muziek">
+      <h2>Music status</h2>
+      <p>With music status, your friends can see which song you're playing, whether it's paused and how far along you are. Just like on Discord. It's shown under your name and on your profile card.</p>
+      <h3>Connecting</h3>
+      <ol>
+        <li>Open Infinitum and go to <b>Settings</b>, then <b>Music status</b>.</li>
+        <li>Click <b>Link music</b>.</li>
+        <li>Start a song and click <b>Link and test</b>.</li>
+      </ol>
+      <p>What you need depends on where you listen:</p>
+      <table class="t">
+        <tr><th>What you listen to</th><th>What you need</th></tr>
+        <tr><td>Spotify or Apple Music as a standalone app</td><td>The desktop app (Windows or Mac)</td></tr>
+        <tr><td>Spotify, Apple Music or YouTube in your browser</td><td>The extension (Chrome, Edge or Brave)</td></tr>
+        <tr><td>YouTube while using the desktop app</td><td>The extension and the desktop app (version 1.1.5 or later). The Infinitum website doesn't need to be open.</td></tr>
+      </table>
+      <div class="warn"><b>Mac:</b> the first time, macOS asks whether Infinitum may control Spotify or Music. Choose <b>OK</b>. Denied it by accident? Turn it on in System Settings, Privacy &amp; Security, Automation.</div>
+      <h3>Settings</h3>
+      <ul>
+        <li><b>Show my music to others</b>: turn this off and nobody sees what you're listening to.</li>
+        <li>If your status is <b>Offline</b> or <b>Invisible</b>, others can't see your music either.</li>
+        <li><b>Check now</b> checks again what's playing. <b>Unlink</b> removes your music right away.</li>
+        <li>A song only counts toward your <b>music badge</b> and quests once you've listened to at least <b>half</b> of it. Pausing and skipping ahead don't count. Your listening time does keep adding up.</li>
+        <li>Your status disappears automatically if your music is paused for more than 15 minutes or nothing is playing anymore.</li>
+      </ul>
+    </section>
+
+    <section class="sec panel" id="extensie">
+      <h2>The browser extension</h2>
+      <p>The extension works in Chrome, Edge, Brave and other Chromium browsers. Firefox and Safari aren't supported. It isn't in a web store yet, so you load it yourself. It only takes a few minutes.</p>
+      <div class="dlrow">
+        <a class="glow" href="https://github.com/infinitum-chat/infinitum-chat.github.io/releases/download/Extensie/Infinitum-extensie.zip" target="_blank" rel="noopener noreferrer">Download extension (zip)</a>
+        <span class="ver">Always the latest version.</span>
+      </div>
+
+      <h3>Installing</h3>
+      <ol>
+        <li><b>Download</b> the zip file with the button above.</li>
+        <li><b>Unzip it</b>: right-click the zip file and choose <b>Extract All</b> (Mac: double-click). You'll get a folder with <code>manifest.json</code> and other files in it.</li>
+        <li><b>Put the folder in a permanent spot</b>, such as Documents. Don't delete or move it later, or the extension will stop working.</li>
+        <li>Open <code>chrome://extensions</code> in the address bar (Edge: <code>edge://extensions</code>, Brave: <code>brave://extensions</code>).</li>
+        <li>Turn on <b>Developer mode</b> in the top right.</li>
+        <li>Click <b>Load unpacked</b> and choose the unzipped folder, the one that directly contains <code>manifest.json</code>.</li>
+        <li>Click the puzzle piece in the toolbar and pin <b>Infinitum muziekstatus</b>, so you can always see the icon.</li>
+      </ol>
+      <div class="tip">Chrome may show a message about developer mode extensions. That's normal for an extension you load yourself. Just close the message.</div>
+
+      <h3>Connecting</h3>
+      <ol>
+        <li>Open Infinitum in your browser and refresh the page with <b>Ctrl+Shift+R</b> (Mac: Cmd+Shift+R).</li>
+        <li>Open <code>open.spotify.com</code>, <code>music.apple.com</code> or YouTube in another tab and start a song.</li>
+        <li>In Infinitum, go to <b>Settings</b>, <b>Music status</b> and click <b>Link music</b>, then <b>Link and test</b>.</li>
+      </ol>
+      <p>Under Settings, Music status, there's also a <b>Browser extension</b> card with the download button and installation steps. It also shows whether Infinitum has found the extension.</p>
+
+      <h3>What it does and doesn't do</h3>
+      <ul>
+        <li>Only reads <code>open.spotify.com</code>, <code>music.apple.com</code>, <code>youtube.com</code> and <code>music.youtube.com</code>.</li>
+        <li><b>YouTube</b>: only videos in the Music category, “- Topic” and VEVO channels, and YouTube Music. Games, vlogs, Shorts and ads don't count.</li>
+        <li>Click the extension icon for a mini window with what's playing, pause and the time.</li>
+        <li>Your status is only shown while a tab with the music is open.</li>
+      </ul>
+
+      <h3>Updating</h3>
+      <ol>
+        <li>Download the new zip file and unzip it.</li>
+        <li>Put the files in the same folder as the old version (overwrite), or choose a new folder and remove the old extension first.</li>
+        <li>On <code>chrome://extensions</code>, click the <b>refresh icon</b> ⟳ next to <b>Infinitum muziekstatus</b>, then refresh Infinitum.</li>
+      </ol>
+
+      <h3>Removing</h3>
+      <p>Go to <code>chrome://extensions</code>, click <b>Remove</b> next to <b>Infinitum muziekstatus</b> and then click <b>Unlink</b> in Infinitum.</p>
+    </section>
+
+    <section class="sec panel" id="problemen">
+      <h2>Having trouble?</h2>
+      <div class="faq">
+        <details><summary>Infinitum says the extension wasn't found</summary>
+          <p>Refresh the Infinitum page with Ctrl+Shift+R. On <code>chrome://extensions</code>, check that <b>Infinitum muziekstatus</b> is turned on and shows no errors. Using Infinitum as an installed app in its own window? The extension usually works there too, but if not, try a regular tab.</p></details>
+        <details><summary>“Load unpacked” gives an error about manifest.json</summary>
+          <p>You probably chose the wrong folder or didn't unzip the file. Choose the folder that directly contains <code>manifest.json</code>, not a folder above it or the zip file itself.</p></details>
+        <details><summary>It says nothing is playing, but my music is on</summary>
+          <p>Refresh the tab with the music (F5) and start the song again. Make sure it's really playing in Chrome, Edge or Brave and not in the standalone Spotify app: that one needs the desktop app. On YouTube, the video has to be in the Music category.</p></details>
+        <details><summary>My status disappears when I close the tab</summary>
+          <p>That's right. With the extension, your status is shown while a tab with Spotify, Apple Music or YouTube is open. If you want your music to count without an open tab, use the desktop app with the standalone Spotify or Apple Music app.</p></details>
+        <details><summary>The song's cover art is missing</summary>
+          <p>For cover art, Infinitum looks up the title and artist with Apple (iTunes). Not every song can be found. For YouTube, the cover comes from the video itself.</p></details>
+        <details><summary>The extension doesn't pass YouTube on to the desktop app</summary>
+          <p>Check that the desktop app (version 1.1.5 or later) is running and that music status is turned on in it. The extension only talks to the app on the same computer, and only while Chrome or Edge is open with a YouTube tab.</p></details>
+        <details><summary>Clicking a Spotify or Apple Music link doesn't work</summary>
+          <p>Only YouTube songs have a direct link. Spotify and Apple Music don't, on purpose, because those links aren't reliable.</p></details>
+        <details><summary>For the tech-savvy</summary>
+          <p>Open the Console (F12) on the music tab and type <code>__infinitumDebug()</code>. It shows what the extension sees. Include this when you ask for help in #support.</p></details>
+      </div>
+    </section>
+
+    <section class="sec panel" id="privacy">
+      <h2>Music status and privacy</h2>
+      <ul>
+        <li>The extension and the desktop app only share <b>title, artist, cover, link and position</b>, and only with Infinitum.</li>
+        <li>Nothing goes to third parties, except the cover art lookup with Apple (iTunes Search) using the title and artist.</li>
+        <li>The extension doesn't read other websites, passwords or browsing history.</li>
+        <li>You decide who sees it: turn off <b>Show my music to others</b> or disconnect your music. See also the <a href="legal.html#privacy">privacy policy</a>.</li>
+      </ul>
+      <p class="muted">Questions? Ask them in #support on the official Infinitum server.</p>
+    </section>
+  </main>
+
+  <footer class="foot"><div class="wrap foot-bot" style="margin-top:0;border:0;padding-top:0"><span>© <span id="yr"></span> Infinitum</span><a href="./">Back to the homepage</a></div></footer>
+  <script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
+</body>
+</html>
