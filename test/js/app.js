@@ -6519,7 +6519,8 @@ async function swapLang(fn) {
 async function stormLang(fn, naar) {
   if (document.hidden || perfOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.taal-storm')) return swapLang(fn);
   const eend = naar === 'eend' || lang() === 'eend', licht = document.documentElement.dataset.theme === 'light';   // van of naar Eends: de reuzeneend (js/eendshow.js)
-  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.1') : import('./taalshow.js?v=1.0.2'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
+  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.2') : import('./taalshow.js?v=1.0.3'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
+  await (await import('./taalshow.js?v=1.0.3')).toetsenbordWeg().catch(() => {});
   return eend ? m.eendenshow(fn, { heen: naar === 'eend', licht, geluid: duckSound(), doei: naar === 'en' ? 'Bye!' : 'Doei!', over: naar === 'en' ? 'Skip' : 'Overslaan' }) : m.woordenstorm(fn, naar, licht, duckSound());
 }
 /* --- Eends, de geheime eendentaal: typ 'kwak' in een chat of kanaal, zoek het op in Instellingen of klik op de eendenvlag op een profiel --- */
@@ -6527,13 +6528,13 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.2')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.3')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.2').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.3').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
 }
 function langRedraw() {
   if (!S.started) { setMode(mode); return; }
