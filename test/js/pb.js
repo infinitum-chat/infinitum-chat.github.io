@@ -113,7 +113,7 @@ export function createPB(env) {
     { pat: 'liveness', pb: 'liveness', ts: ['pcAt', 'phAt'] },
     { pat: 'presence', pb: 'presence', ts: ['lastSeen'], srv: ['lastSeen'] },
     { pat: 'config', pb: 'config', ts: ['updatedAt'], srv: ['updatedAt', 'by'],
-      from: (d, r) => { if (r.id === 'features' || r.id === 'plans' || r.id === 'sparks' || r.id === 'map' || r.id === 'intro' || r.id === 'site' || r.id === 'idd') { const x = d.data && typeof d.data === 'object' ? d.data : {}; for (const k of Object.keys(d)) delete d[k]; Object.assign(d, x); } },
+      from: (d, r) => { if (r.id === 'features' || r.id === 'plans' || r.id === 'sparks' || r.id === 'map' || r.id === 'intro' || r.id === 'site' || r.id === 'idd' || r.id === 'grap') { const x = d.data && typeof d.data === 'object' ? d.data : {}; for (const k of Object.keys(d)) delete d[k]; Object.assign(d, x); } },
       to: (b, S, fid) => { if (fid === 'features' || fid === 'plans' || fid === 'sparks' || fid === 'map' || fid === 'intro' || fid === 'site') { const x = Object.assign({}, b); for (const k of Object.keys(b)) delete b[k]; b.data = x; } } },
     { pat: 'features', pb: 'features' },
     { pat: 'badges', pb: 'badges' },
