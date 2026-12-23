@@ -1,11 +1,10 @@
 /* De dansende eend op je muziekspeler (js/player.js). Alleen als de app op Eends staat. Hij draagt een koptelefoon en danst op het tempo van je nummer, met steeds een ander pasje.
    Het tempo meten we zelf, één keer per nummer, uit het gratis fragment van 30 seconden dat de app al kent (js/lastfm.js). Lukt dat niet, dan danst hij op een gewoon popritme.
    Pauze = hij doet een dutje. Bij 'minder beweging' en in de lichte modus staat hij stil. */
-import { KUIKEN, SNAVEL } from './eendteken.js?v=1.0.0';
+import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', kl = (v, a, b) => Math.max(a, Math.min(b, v)), GEWOON = 112;
-const pad = (l) => l.map(([k, d]) => `<path fill="${k}" d="${d}"/>`).join(''), POOT = (x) => `<g class="ed-poot"><path fill="none" stroke="#e06a12" stroke-width="3" stroke-linecap="round" d="M${x} 6v9"/><path fill="#f57c1f" d="M${x - 3} 13.500h9c3 0 4 4 1 4h-10c-3 0-3-4 0-4z"/></g>`;
-const EEND = `<svg viewBox="-44 -62 88 82" aria-hidden="true">${POOT(-8)}${POOT(6)}<g class="ed-lijf">${pad(KUIKEN.slice(0, 2))}<path class="ed-vleugel" fill="#f2b01e" d="${KUIKEN[2][1]}"/><g class="ed-kop">${pad(KUIKEN.slice(3))}<path class="ed-oog" fill="none" stroke="#26203a" stroke-width="1.800" stroke-linecap="round" d="M14-31c1.500 2 5 2 6.500 0"/><g class="ed-dicht">${pad(SNAVEL.dicht)}</g><g class="ed-open">${pad(SNAVEL.open)}</g>
+const EEND = `<svg viewBox="-44 -62 88 82" aria-hidden="true">${poot(-8, 'ed-poot')}${poot(6, 'ed-poot')}<g class="ed-lijf">${pad(KUIKEN.slice(0, 2))}<path class="ed-vleugel" fill="#f2b01e" d="${KUIKEN[2][1]}"/><g class="ed-kop">${pad(KUIKEN.slice(3))}<path class="ed-oog" fill="none" stroke="#26203a" stroke-width="1.800" stroke-linecap="round" d="M14-31c1.500 2 5 2 6.500 0"/><g class="ed-dicht">${pad(SNAVEL.dicht)}</g><g class="ed-open">${pad(SNAVEL.open)}</g>
 <path fill="none" stroke="#ff4f8b" stroke-width="3.400" stroke-linecap="round" d="M6-28C3-41 6-47 13-47"/><rect x="0" y="-36" width="11" height="15" rx="5" fill="#ff4f8b"/><rect x="2.500" y="-33" width="6" height="9" rx="3" fill="#ffa3c4"/></g></g></svg>`;
 
 /* ---------- het tempo ---------- */

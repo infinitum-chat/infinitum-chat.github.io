@@ -1,13 +1,12 @@
 /* De postbode-eend: komt er in de open chat een foto of GIF bij, dan sleept een eendje met een postpet hem aan een touw naar binnen. Van een ander van links, van jezelf van rechts.
    Daarna tikt hij aan zijn pet en rent weg. Alleen als de app op Eends staat. De app tekent de berichten steeds opnieuw; daarom staat hier per bericht wanneer het begon,
    en gaat de eend na het hertekenen gewoon verder waar hij was. */
-import { KUIKEN, SNAVEL } from './eendteken.js?v=1.0.0';
+import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';
 import { kwak, ting } from './eendgeluid.js?v=1.0.1';
 import { zrect } from './zoom.js?v=1.2.19';
 
-const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', pad = (l) => l.map(([k, d]) => `<path fill="${k}" d="${d}"/>`).join('');
-const POOT = (x) => `<g class="pe-poot"><path fill="none" stroke="#e06a12" stroke-width="3" stroke-linecap="round" d="M${x} 6v9"/><path fill="#f57c1f" d="M${x - 3} 13.500h9c3 0 4 4 1 4h-10c-3 0-3-4 0-4z"/></g>`;
-const EEND = `<svg viewBox="-44 -66 88 86" aria-hidden="true">${POOT(-8)}${POOT(6)}<g class="pe-lijf">${pad(KUIKEN.slice(0, 3))}<path fill="none" stroke="#7a4a22" stroke-width="2.400" d="M12-19-12 1"/><rect x="-22" y="-6" width="18" height="13" rx="2.500" fill="#9a6233"/><path fill="#c98a52" d="M-22-3.500c0-3 18-3 18 0l-9 6z"/><path fill="#fff" d="M-19-10h11v5h-11z"/><path fill="none" stroke="#e2574c" stroke-width="1" d="M-19-10l5.500 4 5.500-4"/>
+const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
+const EEND = `<svg viewBox="-44 -66 88 86" aria-hidden="true">${poot(-8, 'pe-poot')}${poot(6, 'pe-poot')}<g class="pe-lijf">${pad(KUIKEN.slice(0, 3))}<path fill="none" stroke="#7a4a22" stroke-width="2.400" d="M12-19-12 1"/><rect x="-22" y="-6" width="18" height="13" rx="2.500" fill="#9a6233"/><path fill="#c98a52" d="M-22-3.500c0-3 18-3 18 0l-9 6z"/><path fill="#fff" d="M-19-10h11v5h-11z"/><path fill="none" stroke="#e2574c" stroke-width="1" d="M-19-10l5.500 4 5.500-4"/>
 ${pad(KUIKEN.slice(3))}<g class="pe-dicht">${pad(SNAVEL.dicht)}</g><g class="pe-open">${pad(SNAVEL.open)}</g><g class="pe-pet"><path fill="#2b56c4" d="M-2-38C-4-52 4-57 13-56c10 0 15 7 13 17-8-4-19-4-28 1z"/><path fill="#1c3a8c" d="M-2-38c9-5 20-5 28-1l1 3c-9-3-20-3-29 1z"/><path fill="#12275f" d="M14-41c9-1 17 1 21 6-7 0-14-1-21-2z"/><circle cx="15" cy="-47" r="3.600" fill="#ffd23c"/></g></g></svg>`;
 const SLEEP = 1750, TIK = 2050, WEG = 2700, KLAAR = 3700, RUK = [0, .16, .33, .5, .66, .83, 1], bezig = new Map();
 

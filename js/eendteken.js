@@ -10,6 +10,9 @@ export const KUIKEN = [['#e8a413', 'M-27-13c-8-3-11-9-9-14 6 1 9 4 12 8z'], ['#f
 export const SNAVEL = { dicht: [['#f57c1f', 'M25-31c6-1 11 1 14 5-4 4-10 5-15 3z'], ['#c9560f', 'M25-26.400c5 1 9 1 13-.2l1 .6c-4 4-10 5-15 3z']], open: [['#8c1f2f', 'M24-31l12-4 1 16-13 1z'], ['#f57c1f', 'M24-33c5-5 11-6 15-4-2 5-8 8-15 9z'], ['#d9640f', 'M24-24c6 0 11 3 12 8-5 2-10 0-13-3z']] };
 export const kuikenSvg = (open = false, cls = '') => `<svg class="${cls}" viewBox="-40 -56 84 68" aria-hidden="true">${[...KUIKEN, ...SNAVEL[open ? 'open' : 'dicht']].map(([k, d]) => `<path fill="${k}" d="${d}"/>`).join('')}</svg>`;
 
+// losse stukjes van het kuiken, voor eenden die lopen: vlakken achter elkaar, en een pootje op plek x
+export const pad = (l) => l.map(([k, d]) => `<path fill="${k}" d="${d}"/>`).join(''), poot = (x, cls = 'poot') => `<g class="${cls}"><path fill="none" stroke="#e06a12" stroke-width="3" stroke-linecap="round" d="M${x} 6v9"/><path fill="#f57c1f" d="M${x - 3} 13.500h9c3 0 4 4 1 4h-10c-3 0-3-4 0-4z"/></g>`;
+
 // een woord één keer tekenen; daarna alleen nog het plaatje verplaatsen
 export const FONT = 'Outfit, system-ui, sans-serif';
 export const maakPlaat = (D) => (t, s, g, k, rand) => { const p = document.createElement('canvas'), x = p.getContext('2d'), f = `${g} ${s}px ${FONT}`; x.font = f; const m = rand ? s * .22 : 3, w = Math.ceil(x.measureText(t).width + m * 2), h = Math.ceil(s * 1.45 + m * 2); p.width = Math.ceil(w * D); p.height = Math.ceil(h * D); x.scale(D, D); x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle'; if (rand) { x.lineJoin = 'round'; x.strokeStyle = rand; x.lineWidth = s * .2; x.strokeText(t, w / 2, h / 2); } x.fillStyle = k; x.fillText(t, w / 2, h / 2); return { p, w, h }; };
