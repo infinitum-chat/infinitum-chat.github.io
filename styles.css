@@ -8175,6 +8175,42 @@ html[data-perf="1"] .ei-dlg *, html[data-perf="1"] .pf-taal.pf-eend:hover .vlag 
 @keyframes te-toets2 { 0%, 21%, 46% { fill: #f4f5ff; } 17%, 42% { fill: #ffd23c; } }
 @keyframes te-letter { 0% { transform: translateY(6px) scale(.4); opacity: 0; } 15% { opacity: 1; } 55%, 100% { transform: translate(9px, -17px) rotate(24deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .typ-eend, .typ-eend * { animation: none; } }
+/* de dansende eend op de muziekspeler (js/eenddans.js) */
+.ed { position: absolute; right: 0; bottom: -12px; width: 46px; height: 43px; z-index: 2; pointer-events: none; animation: te-op .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+.ed svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 90%; }
+.ed i { position: absolute; left: 34%; top: 0; color: var(--k); font-size: 13px; font-style: normal; font-weight: 800; line-height: 1; }
+:root[data-theme="light"] .mini .ed i { filter: brightness(.7) saturate(1.4); }
+.ed-lijf, .ed-kop, .ed-vleugel { transform-box: view-box; transform-origin: 0 10px; }
+.ed-kop { transform-origin: 6px -17px; }
+.ed-vleugel { transform-origin: -11px -7px; }
+.ed-open, .ed-oog, .zingt .ed-dicht { visibility: hidden; }
+.zingt .ed-open { visibility: visible; }
+.ply.mini.met-eend .ply-head { position: relative; padding-right: 50px; }
+.ply.fs.met-eend .ply-row { position: relative; }
+.ply.fs .ed { bottom: 2px; width: var(--ed, 60px); height: calc(var(--ed, 60px) * .93); }
+.ply.fs .ed i { font-size: 17px; }
+.ed.slaapt .ed-poot { visibility: hidden; }
+.ed.slaapt svg { translate: 0 11%; }
+.ed.slaapt .ed-lijf { animation: ed-adem 2.8s ease-in-out infinite alternate; }
+.ed.slaapt .ed-kop { rotate: 14deg; }
+.ed.slaapt .ed-oog { visibility: visible; }
+.ed.slaapt .ed-kop > path:is(:nth-child(4), :nth-child(5)) { visibility: hidden; }
+.ed.slaapt::after { content: 'z'; position: absolute; right: 2px; top: 0; font-size: 13px; font-weight: 800; line-height: 1; opacity: 0; animation: ed-z 2.8s ease-out infinite; }
+@keyframes ed-adem { to { transform: scale(1.02, .95); } }
+@keyframes ed-z { 0% { transform: translateY(6px) scale(.5); opacity: 0; } 35% { opacity: .8; } 100% { transform: translate(6px, -14px) scale(1.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ed, .ed *, .ed::after { animation: none !important; } }
+/* de postbode-eend die foto's en GIF's de chat in sleept (js/eendpost.js) */
+.msgs.post-bezig { overflow-x: hidden; }
+.pe-wacht { visibility: hidden; }
+.post-eend { position: absolute; z-index: 3; width: 62px; height: 60px; pointer-events: none; }
+.pe-kant { display: block; transform-origin: 50% 100%; }
+.post-eend svg { display: block; width: 62px; height: 60.6px; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+.post-eend.om .pe-kant { scale: -1 1; }
+.pe-touw { position: absolute; right: calc(100% - 22px); bottom: 24px; width: 34px; height: 3px; border-radius: 2px; background: #c89a5b; transform-origin: 100% 50%; rotate: -5deg; }
+.om .pe-touw { right: auto; left: calc(100% - 22px); rotate: 5deg; }
+.pe-lijf, .pe-pet { transform-box: view-box; transform-origin: 0 10px; }
+.pe-pet { transform-origin: 2px -38px; }
+.pe-open { opacity: 0; }
 html[data-perf="1"] :is(.typ-eend, .typ-eend *) { animation: none; }
 
 /* Eendenpret (js/eendpret.js): kwak sturen en krijgen, de dief, en de verstopte eendjes */

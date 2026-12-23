@@ -334,7 +334,7 @@ export function createPlayer(X) {
     let lastArt = null;
     function paint() {
       const c = cur();
-      el.classList.toggle('off', !c);
+      el.classList.toggle('off', !c); X.dans?.(el, c, !!opt.fs);   // Eends: een dansende eend op de speler (js/eenddans.js)
       if (!c) {
         none.textContent = desk() === null && !D() && !spOk() ? (spLinked() ? _t('Koppel Spotify opnieuw om je muziek hier te bedienen.') : _t('Open Infinitum in de desktopapp of koppel Spotify om je muziek hier te bedienen.')) : _t('Er speelt nu niets in Spotify of Apple Music.');
         return;

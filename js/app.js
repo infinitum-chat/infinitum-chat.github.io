@@ -18,7 +18,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.24';
 import { createLastfm } from './lastfm.js?v=2.4.52';
 import { createMusicProfile } from './musicprofile.js?v=1.3.12';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.18';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.24';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createPlayer } from './player.js?v=1.0.25';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.15';
 import { createVoice, VIC } from './voice.js?v=2.4.15';
@@ -1909,7 +1909,7 @@ function renderMessages(msgs) {
   const srvOpen = c.type === 'server' ? serverInfo(c.id) : null, chOpen = srvOpen ? chanById(srvOpen, c.cid) : null;
   const news = chOpen?.type === 'announce', showWho = news && chOpen.showAuthor !== false;
   list.classList.toggle('news-list', !!news);
-  let prev = null;
+  let prev = null; const post = [];   // Eends: foto's en GIF's die net binnenkomen (js/eendpost.js)
   // v1.2.2: eerste ongelezen bericht. Alleen berichten die bij het openen ongelezen waren (c.unreadIds), en nooit van vóór
   // je eigen laatste bericht: wat er vóór jouw antwoord stond heb je gelezen. Zelf iets sturen haalt de streep weg.
   if (sentByMe) { c.unreadIds = null; c.toUnread = false; }
@@ -1981,6 +1981,7 @@ function renderMessages(msgs) {
       shown.add(m.id);
       continue;
     }
+    if (fresh && m.image && Date.now() - d < 3e5) post.push({ id: m.id, mine });
     const eo = !m.invite && !m.image ? emojiOnlyCount(m.text) : 0;
     const media = (m.invite ? ' is-invite has-media' : m.image ? ' has-media' : '') + (eo ? (eo <= 3 ? ' emoji-only' : ' emoji-only emoji-many') : '');
     const bub = h('div', { class: 'bubble' + media }, m.fwd ? h('span', { class: 'fwd', html: _t('{0}Doorgestuurd', I.fwd) }) : null, m.replyTo ? quoteEl(m.replyTo) : null, msgContent(m, srv), m.editedAt ? h('small', { class: 'edited', text: _t(' (bewerkt)') }) : null);
@@ -2024,6 +2025,7 @@ function renderMessages(msgs) {
     // foto's en andere late inhoud: nog even onderaan blijven terwijl de chat zijn definitieve hoogte krijgt
     for (const ms of [120, 400, 1000]) setTimeout(() => { if (S.chat === c && c.stick) down(); }, ms);
   } else { list.scrollTop = keepTop; stay(); }
+  if (EPOST) EPOST.post(list, lang() === 'eend' ? post : [], duckSound);
   if (msgs.length) c.toUnread = false;   // alleen bij het eerste (volledige) lijstje naar de streep springen
   c.first = false;
 
@@ -6563,10 +6565,11 @@ async function duckFound() {
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
-let EAPP = null;
-function duckApp() {   // de laad-eend en de typ-eend: horen bij het uiterlijk van Eends
+let EAPP = null, EDANS = null, EPOST = null;
+function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
   import('./eendapp.js?v=1.0.0').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
@@ -20096,6 +20099,7 @@ let PLAYER = null;
 function mpPlayer() {
   if (!(MP_ON() && BACKEND === 'pocketbase')) return null;
   return PLAYER || (PLAYER = createPlayer({ h, toast, pbCall, dmMedia: () => LFM.dmMedia(), spInfo: () => LFM.spInfo(), spRefresh: () => LFM.spRefresh(), pvBtn: (a, cls) => LFM.pvBtn(a, cls), trackArt: (t, ar) => LFM.trackArt(t, ar),
+    dans: (el, c, fs) => EDANS?.dans(el, lang() === 'eend' ? c : null, { fs, url: (t, ar) => LFM.pvUrl(t, ar) }),
     openDialog, closeDialog, dlgWide: (c) => dlg.classList.add('wide', c), shareTo: (o) => openPlShare(o) }));   // pb263: afspeellijst delen   // pb252: previews en hoesjes
 }
 if (MP_ON() && BACKEND === 'pocketbase') $('#inboxBtn')?.before(LFM.topBtn());
