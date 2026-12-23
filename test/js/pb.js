@@ -145,6 +145,8 @@ export function createPB(env) {
       from: (d) => { delete d.viewAll; delete d.readKeys; delete d.server; delete d.cid; } },
     // v1.2 pb83: support-tickets. Alleen lezen (wie in `access` staat); schrijven gaat via POST /api/ticket.
     { pat: 'tickets', pb: 'tickets' },
+    // pb320: een kwak van een vriend (alleen je eigen, alleen lezen; sturen en gezien via POST /api/kwak)
+    { pat: 'kwaks', pb: 'kwaks' },
     { pat: 'tickets/*/messages', pb: 'ticketMessages', scope: (S) => ({ ticket: S[1] }) },
     // v1.2 pb87: ideeënkanaal (kanaalsoort forum). Alleen lezen (wie het kanaal ziet); schrijven gaat via POST /api/forum.
     { pat: 'servers/*/channels/*/posts', pb: 'forumPosts', scope: chanScope, from: (d) => { delete d.server; delete d.chan; } },

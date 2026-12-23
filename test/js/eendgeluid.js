@@ -2,9 +2,10 @@
    Alles wordt ter plekke uitgerekend, dus er wordt niets gedownload en geen enkele kwak klinkt precies hetzelfde.
    Een kwak werkt als een echte: een schorre toon uit de keel gaat door een bek die eerst dicht is (kw), openklapt (aa) en weer dichtklapt (k).
    Water bestaat uit losse belletjes, want zo klinkt water ook echt: elk belletje is een toontje dat snel omhoog buigt en uitdooft. */
-import { bak, speel } from './sfx.js?v=2.4.3';
+import { bak, speel } from './sfx.js?v=2.4.4';
 
-const SR = 32000, PI2 = Math.PI * 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b), kl = (x) => Math.max(0, Math.min(1, x)), zacht = (x) => x * x * (3 - 2 * x), mix = (a, b, x) => a + (b - a) * x;
+export const SR = 32000;
+const PI2 = Math.PI * 2, rnd = (a = 1, b = 0) => b + Math.random() * (a - b), kl = (x) => Math.max(0, Math.min(1, x)), zacht = (x) => x * x * (3 - 2 * x), mix = (a, b, x) => a + (b - a) * x;
 const leeg = (s) => new Float32Array(Math.ceil(s * SR));
 // waarde op een lijn door punten [[plek, waarde], ...]
 const lijn = (P, x) => { for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return mix(P[i - 1][1], P[i][1], zacht(kl((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0])))); return P.at(-1)[1]; };
@@ -13,7 +14,7 @@ function band() { let b0 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0; re
 const hard = (d, piek = 1) => { let m = 1e-6; for (const x of d) m = Math.max(m, Math.abs(x)); for (let i = 0; i < d.length; i++) d[i] *= piek / m; const n = Math.min(220, d.length); for (let i = 0; i < n; i++) d[d.length - 1 - i] *= i / n; return d; };
 
 /* p = toonhoogte, l = hoe lang de bek open is, schor = 0-1, buig = het verloop van de toon, tril = bibber (verdrietig of heel hard) */
-function kwakGolf({ p = 1, l = .24, schor = .35, buig = [[0, .84], [.22, 1.16], [.55, 1.04], [1, .74]], tril = 0, open = 1 } = {}) {
+export function kwakGolf({ p = 1, l = .24, schor = .35, buig = [[0, .84], [.22, 1.16], [.55, 1.04], [1, .74]], tril = 0, open = 1 } = {}) {
   const kw = Math.min(.05, l * .28), dicht = Math.min(.055, l * .25), T = l + .1, d = leeg(T), sc = p ** .42, F = [band(), band(), band(), band()], kf = band(), kf2 = band(), G = [1, .95, .8, .4], BR = [150, 190, 300, 420];
   kf.zet(1500 * sc, 500); kf2.zet(2300 * sc, 700); let fase = 0, beurt = 1, zweef = 0, vorige = 0;
   for (let i = 0; i < d.length; i++) {
@@ -71,18 +72,18 @@ export const plons = (g = .5, { v = .3 + g * .5, at = 0, pan = 0 } = {}) => doe(
 export const borrel = (l = 1, { v = .4, at = 0, n = l * 20, laag = 190, hoog = 900, pan = 0 } = {}) => doe(() => belgolf(l, n, laag, hoog), { v, at, pan, galm: .08 });
 export const krak = (at = 0, n = 8) => doe(() => krakGolf(n), { v: .5, at, galm: .1 });
 export const slurp = (l = 1, at = 0) => doe(() => slurpGolf(l), { v: .62, at, galm: .08 });
-const druppel = (at = 0, pan = 0) => doe(() => { const d = leeg(.4); belletje(d, .0, 780, 1, .1); belletje(d, .085, 1150, .45, .08); return hard(d); }, { v: .42, at, pan, galm: .5 });
-const ting = (at = 0, f = 2349, v = .22, pan = 0) => doe(() => tingGolf(f), { v, at, pan, galm: .3 });
-const waai = (l, a, b, piek, v, at = 0, pan = 0, naar = pan) => doe(() => { const d = leeg(l), f = band(), g = band(); for (let i = 0; i < d.length; i++) { const x = i / d.length; if (i % 24 === 0) { const w = a * (b / a) ** x; f.zet(w, w * .7); g.zet(w * 2.1, w * .9); } const r = rnd(1, -1); d[i] = (f.doe(r) + g.doe(r) * .4) * zacht(x < piek ? x / piek : (1 - x) / (1 - piek)); } return hard(d); }, { v, at, pan, naar, galm: .12 });
-const dreun = (v, at = 0) => doe(() => toonGolf(.8, (x) => 42 + 120 * Math.exp(-x * 14), (x) => Math.min(1, x * 90) * (1 - x) ** 2.2), { v, at });
+export const druppel = (at = 0, pan = 0) => doe(() => { const d = leeg(.4); belletje(d, .0, 780, 1, .1); belletje(d, .085, 1150, .45, .08); return hard(d); }, { v: .42, at, pan, galm: .5 });
+export const ting = (at = 0, f = 2349, v = .22, pan = 0) => doe(() => tingGolf(f), { v, at, pan, galm: .3 });
+export const waai = (l, a, b, piek, v, at = 0, pan = 0, naar = pan) => doe(() => { const d = leeg(l), f = band(), g = band(); for (let i = 0; i < d.length; i++) { const x = i / d.length; if (i % 24 === 0) { const w = a * (b / a) ** x; f.zet(w, w * .7); g.zet(w * 2.1, w * .9); } const r = rnd(1, -1); d[i] = (f.doe(r) + g.doe(r) * .4) * zacht(x < piek ? x / piek : (1 - x) / (1 - piek)); } return hard(d); }, { v, at, pan, naar, galm: .12 });
+export const dreun = (v, at = 0) => doe(() => toonGolf(.8, (x) => 42 + 120 * Math.exp(-x * 14), (x) => Math.min(1, x * 90) * (1 - x) ** 2.2), { v, at });
 
 // de grote KWAK: drie kelen tegelijk, een dreun, een windvlaag, en de echo over het water
 const GL = .82, GB = [[0, .8], [.12, 1.2], [.4, 1.1], [.8, .95], [1, .66]], stem = [null, null, null], STEMMEN = [() => kwakGolf({ p: .66, l: GL, schor: .75, buig: GB, tril: .018 }), () => kwakGolf({ p: 1, l: GL * .97, schor: .5, buig: GB, tril: .024 }), () => kwakGolf({ p: .45, l: GL * 1.02, schor: .9, buig: GB })].map((f, i) => () => { stem[i] ||= f(); });
 const maakGrote = () => { STEMMEN.forEach((f) => f()); const [A, B, C] = stem; stem.fill(null); for (let i = 0; i < A.length; i++) A[i] = Math.tanh((A[i] + (B[i - 290] || 0) * .62 + (C[i] || 0) * .55) * 1.25); return hard(A); };
-const KWAK = (at = 0) => { let g; const deel = (opt) => doe(() => (g ||= maakGrote()), { at, ...opt }); deel({ v: 1.15, galm: .3 }); deel({ v: .3, at: at + .52, pan: -.6, dof: 1700, galm: .5 }); deel({ v: .14, at: at + .98, pan: .65, dof: 1000, galm: .7 }); dreun(.95, at); waai(1.5, 2300, 260, .12, .42, at + .06); };
+export const KWAK = (at = 0) => { let g; const deel = (opt) => doe(() => (g ||= maakGrote()), { at, ...opt }); deel({ v: 1.15, galm: .3 }); deel({ v: .3, at: at + .52, pan: -.6, dof: 1700, galm: .5 }); deel({ v: .14, at: at + .98, pan: .65, dof: 1000, galm: .7 }); dreun(.95, at); waai(1.5, 2300, 260, .12, .42, at + .06); };
 // boos: per klik lager, schorder en langer; de laatste keer komt er stoom uit
 export const boosKwak = (n, pan = 0) => { kwak({ v: .5 + n * .075, p: 1.12 - n * .085, l: .2 + n * .045, schor: .3 + n * .11, tril: n > 3 ? .02 : 0, pan, galm: .16 + n * .02 }); if (n > 3) dreun(.2 + (n - 3) * .12); if (n > 4) waai(.9, 5200, 3600, .12, .2, .12 + n * .02); };
-const kuiken = (i, at = 0, v = .3, pan = 0) => kwak({ v, p: 1.95 * 2 ** ([0, 2, 4, 5, 7, 12][i % 6] / 12), l: .1, schor: .12, buig: [[0, .8], [.35, 1.2], [1, .95]], at, pan, galm: .2 });
+export const kuiken = (i, at = 0, v = .3, pan = 0) => kwak({ v, p: 1.95 * 2 ** ([0, 2, 4, 5, 7, 12][i % 6] / 12), l: .1, schor: .12, buig: [[0, .8], [.35, 1.2], [1, .95]], at, pan, galm: .2 });
 export const piep = (at = 0) => { const i = Math.floor(rnd(5)); kuiken(i, at, .32); if (Math.random() < .5) kuiken(i + 1, at + .15, .26); };
 
 /* wat je wanneer hoort, op dezelfde tijden als de beelden in js/eendshow.js */
