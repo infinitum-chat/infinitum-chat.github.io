@@ -927,7 +927,7 @@ function syncChatMeta() {
   }
 }
 
-function unsubChat() { for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+function unsubChat() { GRAP.stop.pizza?.(); GRAP.pizza = null; for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
   LUI.stop(); PRET?.stop();
   LFM.stop(); GAMES.stop();
@@ -1600,7 +1600,7 @@ function openChat(type, id) {
     }
     const was = primed; primed = true;
     const msgs = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse();
-    if (was && iddOn()) iddCheck(msgs.filter(m => (m.createdAt?.toMillis?.() || 0) > c0.iddAt));   // alleen wat er nu bij komt, niet wat je bijlaadt
+    if (was) { const l = msgs.filter(m => (m.createdAt?.toMillis?.() || 0) > c0.iddAt); if (iddOn()) iddCheck(l); if (l.length) grapNieuw(l); pizzaBij(msgs); }   // alleen wat er nu bij komt, niet wat je bijlaadt
     c0.iddAt = Math.max(c0.iddAt || 0, ...msgs.map(m => m.createdAt?.toMillis?.() || 0));
     c0.hasMore = snap.docs.length >= c0.limit;
     c0.lastMsgs = msgs;
@@ -2185,7 +2185,7 @@ async function sendMessage(text, reply, fwd = false, target = S.chat, extra = nu
     batch.set(doc(db, 'chats', c.id), { lastText: (extra?.invite ? (extra.invite.cid ? '🔊 Uitnodiging spraakkanaal' : '✉️ Serveruitnodiging') : text).slice(0, 80), lastUid: S.me.uid, lastAt: serverTimestamp() }, { merge: true });
   }
   await batch.commit();
-  spamNote(text, c, extra, fwd); if (!fwd && !extra?.invite) { duckCheck(text); const g = grapBij(text); if (g) grapStart(g); }
+  spamNote(text, c, extra, fwd); if (!fwd && !extra?.invite) { duckCheck(text); const g = grapBij(text); if (g && !GRAPJES[g].samen) grapStart(g); }
   pushPing(c.type === 'dm' ? { type: 'dm', chatId: c.id, mid: msgRef.id } : { type: 'server', sid: c.id, cid: c.cid || GENERAL, mid: msgRef.id });
 }
 
@@ -6577,22 +6577,37 @@ function iddCheck(l) {
 const iddShow = () => import('./nietdoen.js?v=1.0.1').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
-const GRAP = { mode: {}, stop: {}, subs: new Set() };
+const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
     woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.0').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.0')).zwaar(grapX()); } }
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.1')).zwaar(grapX()); } },
+  luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.0').then(m => m.luiaard(grapX())) },
+  pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.0').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) }
 };
+// de punten zijn 🍕-reacties op het bericht: zo weet iedereen in het gesprek hoeveel er nog over is
+const PIZZA_K = () => reactKey('🍕'), pizzaEters = (m) => Object.entries(m?.reactions || {}).filter(([, a]) => Array.isArray(a) && a.includes(PIZZA_K())).map(([u]) => u);
+function pizzaPak(id) { const m = S.chat?.lastMsgs?.find(x => x.id === id); if (m && !pizzaEters(m).includes(S.me.uid)) toggleReaction(m, PIZZA_K()); }
+function pizzaBij(l) { const m = GRAP.pizza && l?.find(x => x.id === GRAP.pizza.id); if (m) GRAP.pizza.bij(pizzaEters(m)); }
+// 'samen' = iedereen die het gesprek open heeft ziet het, bij een nieuw bericht van wie dan ook
+function grapNieuw(l) {
+  for (const m of l) for (const [k, g] of Object.entries(GRAPJES)) {
+    if (!g.samen || !grapOn(k) || typeof m.text !== 'string' || !g.woord.test(m.text) || GRAP.gehad.has(m.id) || Date.now() - m.createdAt.toMillis() > 3e5 || Date.now() - (g.laatst || 0) < g.rust) continue;
+    GRAP.gehad.add(m.id); g.laatst = Date.now(); grapStart(k, false, m); break;
+  }
+}
 const grapX = () => ({ geluid: duckSound });
 function setGrap(d) { GRAP.mode = {}; for (const k of Object.keys(GRAPJES)) { GRAP.mode[k] = ['mods', 'all'].includes(d?.[k]) ? d[k] : 'off'; if (GRAP.mode[k] === 'off' || !S.me) GRAP.stop[k]?.(); } GRAP.ken = !!d && Object.keys(d).length > 0; GRAP.subs.forEach(f => f()); }
 const grapOn = (k) => GRAP.mode[k] === 'all' || (GRAP.mode[k] === 'mods' && isMod()), grapBezig = (k) => !!document.querySelector(GRAPJES[k].cls);
 const grapBij = (t) => (typeof t === 'string' && Object.keys(GRAPJES).find(k => GRAPJES[k].woord?.test(t.trim()) && grapOn(k))) || '';   // welk grapje hoort er bij wat je net verstuurde
 /* de grote grapjes nemen het hele scherm over: niet tijdens een gesprek, en nooit twee tegelijk */
-async function grapStart(k, voorbeeld = false) {
+async function grapStart(k, voorbeeld = false, m = null) {
   const g = GRAPJES[k]; if (GRAP.laadt || document.hidden || grapBezig(k) || document.querySelector('.taal-storm') || (g.groot && ((duckBusy() && !voorbeeld) || Object.keys(GRAPJES).some(q => GRAPJES[q].groot && grapBezig(q))))) return;
   if (g.groot && perfOn() && !voorbeeld) return; GRAP.laadt = true;
-  try { const stop = await g.laad(); if (stop) GRAP.stop[k] = stop; else if (voorbeeld) toast('Dit grapje kan hier niet: je toestel staat op “minder beweging”, of er is te weinig te zien.'); } catch (e) { console.error(e); } GRAP.laadt = false;
+  try { const stop = await g.laad(m); if (stop) GRAP.stop[k] = stop; else if (voorbeeld) toast('Dit grapje kan hier niet: je toestel staat op “minder beweging”, of er is te weinig te zien.'); } catch (e) { console.error(e); } GRAP.laadt = false;
 }
 
 /* kwak sturen, de dief en de verstopte eendjes (js/eendpret.js): pas geladen als je Eends ontdekt hebt */
@@ -15022,7 +15037,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.21')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.22')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -19885,7 +19900,7 @@ function buildGrapAdmin(k) {   // pb323: per grapje dezelfde keuze
   };
   const paint = () => box.replaceChildren(h('h3', { text: g.titel }), h('p', { class: 'hint', text: g.uitleg }),
     h('div', { class: 'seg seg3', role: 'radiogroup', 'aria-label': 'Voor wie werkt dit grapje?' }, [['off', 'Uit'], ['mods', 'Alleen moderators'], ['all', 'Iedereen']].map(([m, t]) => h('button', { type: 'button', role: 'radio', class: GRAP.mode[k] === m ? 'active' : '', 'aria-checked': String(GRAP.mode[k] === m), disabled: saving || !GRAP.ken, text: t, onclick: () => save(m) }))),
-    GRAP.ken ? null : h('p', { class: 'hint', text: 'Zet eerst server-update pb323 op de server.' }),
+    ...(GRAP.ken ? [] : [h('p', { class: 'hint', text: 'Zet eerst server-update pb323 op de server.' })]),
     h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { wek(); grapStart(k, true); } })));
   GRAP.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
 }
