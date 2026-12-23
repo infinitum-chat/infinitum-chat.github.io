@@ -6582,7 +6582,7 @@ const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
     woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.0').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.0')).zwaar(grapX()); } },
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.1')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
     woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.0').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
@@ -15037,7 +15037,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.21')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.22')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -19900,7 +19900,7 @@ function buildGrapAdmin(k) {   // pb323: per grapje dezelfde keuze
   };
   const paint = () => box.replaceChildren(h('h3', { text: g.titel }), h('p', { class: 'hint', text: g.uitleg }),
     h('div', { class: 'seg seg3', role: 'radiogroup', 'aria-label': 'Voor wie werkt dit grapje?' }, [['off', 'Uit'], ['mods', 'Alleen moderators'], ['all', 'Iedereen']].map(([m, t]) => h('button', { type: 'button', role: 'radio', class: GRAP.mode[k] === m ? 'active' : '', 'aria-checked': String(GRAP.mode[k] === m), disabled: saving || !GRAP.ken, text: t, onclick: () => save(m) }))),
-    GRAP.ken ? null : h('p', { class: 'hint', text: 'Zet eerst server-update pb323 op de server.' }),
+    ...(GRAP.ken ? [] : [h('p', { class: 'hint', text: 'Zet eerst server-update pb323 op de server.' })]),
     h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { wek(); grapStart(k, true); } })));
   GRAP.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
 }

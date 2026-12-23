@@ -1913,7 +1913,7 @@ export function createStudio(D) {
         l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: _t('Beweegt: {0}', (ANIM_T[l.anim] || l.anim)), html: IC.anim }) : null,
         P.layers.length > 1 ? h('i', { class: 'stu-lay-g', html: IC.grip, title: _t('Slepen om de volgorde te veranderen'), 'aria-hidden': 'true' }) : null));
       const setAnim = (a) => { const prev = [l0.anim, l0.as]; l0.anim = a; push({ bytes: 0, undo: () => { [l0.anim, l0.as] = prev; }, redo: () => { l0.anim = a; } }, _t('Animatie: {0}', (ANIM_T[a] || a))); };
-      layBox.replaceChildren(h('h4', { text: _t('Lagen') }), P.layers.length > 1 ? h('small', { class: 'stu-hint', text: _t('Bovenaan ligt vooraan. Sleep een laag om de volgorde te veranderen.') }) : null, h('div', { class: 'stu-lays stu-layl' }, ...rows),
+      layBox.replaceChildren(h('h4', { text: _t('Lagen') }), ...(P.layers.length > 1 ? [h('small', { class: 'stu-hint', text: _t('Bovenaan ligt vooraan. Sleep een laag om de volgorde te veranderen.') })] : []), h('div', { class: 'stu-lays stu-layl' }, ...rows),
         range(_t('Dekking van de laag'), 0, 100, 5, Math.round(l0.opacity * 100), v => { l0.opacity = v / 100; paint(); schedulePreview(); }, v => v + '%'),
         h('div', { class: 'stu-acts' },
           ib('plus', _t('Nieuwe laag'), () => addLayer()), ib('copy', _t('Laag dupliceren'), dupLayer),
