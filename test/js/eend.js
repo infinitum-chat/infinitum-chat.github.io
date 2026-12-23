@@ -2,7 +2,7 @@
    ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(aan, X): zolang de app op Eends staat zwemt er af en toe een eendje voorbij. */
 import { _t } from './i18n.js?v=1.0.3';
 import { kwak, plons, krak } from './sfx.js?v=2.4.2';
-import { kuikenSvg } from './eendshow.js?v=1.0.1';
+import { kuikenSvg } from './eendshow.js?v=1.0.2';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
 const EI = 'M60 6C92 6 112 58 112 92c0 32-22 52-52 52S8 124 8 92C8 58 28 6 60 6z', BARST = 'M4 84l14-11 13 13 14-15 13 14 15-14 13 15 14-13 16 12';
@@ -19,6 +19,8 @@ export function ontdek({ h, geluid, probeer }) {
   d.append(toneel, h('div', { class: 'ei-tekst' }, h('h3', { id: 'eiTitel', text: _t('Je hebt Eends ontdekt!') }), h('p', { text: _t('De geheime taal van de eenden. Eends staat vanaf nu altijd tussen de talen bij Instellingen, onder Weergave.') }),
     h('div', { class: 'ei-knoppen' }, h('button', { class: 'glow', type: 'button', text: _t('Eends proberen'), onclick: () => { dicht(); probeer(); } }), h('button', { class: 'ghost', type: 'button', text: _t('Later'), onclick: dicht }))));
   d.addEventListener('close', () => { wacht.forEach(clearTimeout); d.remove(); }); toneel.addEventListener('click', () => { if (d.classList.contains('klaar')) { snd(() => kwak({ v: .3, p: 1.9, l: .14 })); toneel.classList.add('piep'); setTimeout(() => toneel.classList.remove('piep'), 260); } else klaar(); });
+  // telefoon: toetsenbord weg, en niet weer omhoog als het ei dichtgaat (de browser geeft de focus anders terug aan het tekstvak)
+  if (matchMedia('(pointer: coarse)').matches) document.activeElement?.blur?.();
   document.body.append(d); d.showModal();
   if (stil) d.querySelector('.glow').focus();
   if (stil) snd(() => kwak({ v: .3, p: 1.9, l: .14 })); else { straks(1150, () => snd(krak)); straks(1500, () => snd(krak)); straks(1850, () => snd(() => { krak(); krak(.06); })); straks(2250, klaar); }

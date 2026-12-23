@@ -25,9 +25,28 @@ export function labels(max) {
   return out;
 }
 
+// telefoon: staat het toetsenbord open, dan eerst weg ermee en wachten tot het scherm weer zijn hele hoogte heeft
+export async function toetsenbordWeg() {
+  const a = document.activeElement, typt = !!a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName));
+  if (!matchMedia('(pointer: coarse)').matches || !(typt || document.documentElement.dataset.kb === '1')) return;
+  if (typt) a.blur();
+  const hoog = () => Math.min(innerHeight, visualViewport?.height || innerHeight), h0 = hoog(), t0 = performance.now(); let h = h0, sinds = t0;
+  for (;;) { await new Promise((ok) => setTimeout(ok, 40)); const nu = performance.now(), n = hoog(); if (n !== h) { h = n; sinds = nu; } if (nu - t0 > 1000 || nu - sinds > (h > h0 + 80 ? 120 : 450)) return; }
+}
+// de hoogte van het vlak zelf: innerHeight blijft op een iPhone na het typen soms te klein staan
+export function schermHoogte() {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none'; document.body.append(d);
+  const w = d.offsetWidth, h = d.offsetHeight; d.remove(); return w && h ? Math.round(innerWidth * h / w) : innerHeight;
+}
+// verandert alleen de hoogte (toetsenbord, adresbalk), dan loopt de animatie gewoon door zonder in te deuken; draai je het scherm, dan stopt hij
+export function volgMaat(cv, stop) {
+  const w = innerWidth, h = cv.offsetHeight;
+  return () => { if (Math.abs(innerWidth - w) > 2) { stop(); return; } cv.style.height = ''; if (cv.offsetHeight < h) cv.style.height = h + 'px'; };
+}
+
 export function woordenstorm(fn, naar, licht, geluid = false) {
   let klaar, mis; const wacht = new Promise((a, b) => { klaar = a; mis = b; });
-  const W = innerWidth, H = innerHeight, tel = W < 700, D = Math.min(devicePixelRatio || 1, tel ? 2 : 1.5), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, RX = W * .6, RY = H * .58, en = naar === 'en' ? 1 : 0, van = 1 - en;
+  const W = innerWidth, H = schermHoogte(), tel = W < 700, D = Math.min(devicePixelRatio || 1, tel ? 2 : 1.5), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, RX = W * .6, RY = H * .58, en = naar === 'en' ? 1 : 0, van = 1 - en;
   const cv = document.createElement('canvas'), c = cv.getContext('2d'); if (!c) { fn(); klaar(); return wacht; }
   cv.className = 'taal-storm'; cv.setAttribute('aria-hidden', 'true'); cv.width = W * D; cv.height = H * D;
   const VERF = licht ? ['#6a4bf0', '#d62fa6', '#0e86c9', '#b26a00', '#3b2f7d'] : ['#a99bff', '#ff7ddc', '#6fd3ff', '#ffd27a', '#ffffff'], ACHTER = licht ? '#efecff' : '#070a1f';
@@ -44,11 +63,11 @@ export function woordenstorm(fn, naar, licht, geluid = false) {
 
   let t = 0, vorig = 0, om = false, eind = false, snel = 1, raf = 0, net = false, n = 0, traag = 0, plek = false;
   const wissel = () => { if (om) return; om = net = true; try { fn(); klaar(); } catch (e) { mis(e); } try { cv.style.pointerEvents = 'none'; const nw = labels(tel ? 16 : 30); cv.style.pointerEvents = ''; eigen.forEach((o, i) => { const q = nw[i]; if (q) o.b = { ...plaat(q.t, q.s, q.g, q.k), x: q.x, y: q.y, n: q.n }; }); } catch { /* dan landen ze niet, maar waaien ze weg */ } };
-  const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', stop); document.removeEventListener('visibilitychange', stop); };
+  const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', maat); document.removeEventListener('visibilitychange', stop); };
   const gauw = () => { if (snel === 1 && geluid) stil(); snel = 5; }, gehad = {}, een = (k, op, f) => { if (geluid && snel === 1 && !gehad[k] && t >= op) { gehad[k] = 1; f(); } };
   const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gauw(); } };
   const nood = setTimeout(stop, 7000);   // blijft het beeld hangen, dan wisselt de taal toch
-  cv.addEventListener('pointerdown', gauw); addEventListener('keydown', toets, true); addEventListener('resize', stop); document.addEventListener('visibilitychange', stop);
+  cv.addEventListener('pointerdown', gauw); addEventListener('keydown', toets, true); document.addEventListener('visibilitychange', stop);
 
   function beeld(nu) {
     if (eind) return; const dt = (nu - (vorig || nu)) / 1000; vorig = nu; t += Math.min(net ? .034 : .08, dt) * snel; net = false;   // net gewisseld: dat hapert even, daar springt de animatie niet van
@@ -87,5 +106,5 @@ export function woordenstorm(fn, naar, licht, geluid = false) {
     if (!om && t >= OP + .06) wissel();
     raf = requestAnimationFrame(beeld);
   }
-  document.body.append(cv); raf = requestAnimationFrame(beeld); return wacht;
+  document.body.append(cv); const maat = volgMaat(cv, stop); addEventListener('resize', maat); raf = requestAnimationFrame(beeld); return wacht;
 }

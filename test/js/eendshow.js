@@ -4,7 +4,7 @@
    Terug: hij wordt verdrietig, slurpt de kwekwoorden op, spuugt ze normaal weer uit, zwaait en zakt onder water.
    Klik op de eend en hij wordt steeds bozer en luider. Esc slaat over (op een aanraakscherm staat er een knopje).
    Eén canvas over de app; de app wisselt eronder zodra hij helemaal bedekt is, dus er wordt niets herladen en een gesprek loopt door. */
-import { labels } from './taalshow.js?v=1.0.2';
+import { labels, schermHoogte, volgMaat } from './taalshow.js?v=1.0.3';
 import { kwak, plons, slurp, borrel, woesj, dreun, stil } from './sfx.js?v=2.4.2';
 
 const FONT = 'Outfit, system-ui, sans-serif', OP = .5, WISSEL = .62;
@@ -20,7 +20,7 @@ export const kuikenSvg = (open = false, cls = '') => `<svg class="${cls}" viewBo
 
 export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Overslaan' }) {
   let klaar, mis; const wacht = new Promise((a, b) => { klaar = a; mis = b; });
-  const W = innerWidth, H = innerHeight, tel = W < 700, D = Math.min(devicePixelRatio || 1, tel ? 2 : 1.5), cx = W / 2, EIND = heen ? 6.1 : 5.9, TILOP = EIND - .95;
+  const W = innerWidth, H = schermHoogte(), tel = W < 700, D = Math.min(devicePixelRatio || 1, tel ? 2 : 1.5), cx = W / 2, EIND = heen ? 6.1 : 5.9, TILOP = EIND - .95;
   const cv = document.createElement('canvas'), c = cv.getContext('2d'); if (!c) { fn(); klaar(); return wacht; }
   cv.className = 'taal-storm eenden'; cv.setAttribute('aria-hidden', 'true'); cv.width = W * D; cv.height = H * D;
   const S = Math.min(H * .6 / 350, W * .86 / 380), WY = H * (tel ? .8 : .85), snd = (f) => { if (geluid) f(); };
@@ -51,7 +51,7 @@ export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Ov
   let t = 0, tau = 0, vorig = 0, om = false, eind = false, snel = 1, raf = 0, net = false, traag = 0, n = 0, her = false, schudX = 0, schudY = 0, boos = 0, hold = 0, gehad = 0;
   const knallen = [], gespeeld = new Set(), een = (id, wanneer, f) => { if (t >= wanneer && !gespeeld.has(id)) { gespeeld.add(id); if (snel === 1) f(); } };   // één keer op het juiste moment (niet bij overslaan)
   const wissel = () => { if (om) return; om = net = true; try { fn(); klaar(); } catch (e) { mis(e); } try { cv.style.pointerEvents = 'none'; const nw = labels(tel ? 14 : 28); cv.style.pointerEvents = ''; eigen.forEach((o, i) => { const q = nw[i]; if (q) o.b = { ...plaat(q.t, q.s, q.g, q.k), x: q.x, y: q.y, n: q.n }; }); } catch { /* dan waaien ze alleen weg */ } };
-  const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); knop?.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', stop); document.removeEventListener('visibilitychange', stop); };
+  const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); knop?.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', maat); document.removeEventListener('visibilitychange', stop); };
   const gauw = () => { hold = 0; snel = 7; if (geluid) { geluid = false; stil(); } };
   const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gauw(); } };
   const nood = setTimeout(stop, 16000);   // blijft het beeld hangen, dan wisselt de taal toch
@@ -61,7 +61,7 @@ export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Ov
     const x = (e.clientX - cx) / S, y = (e.clientY - eendY) / S; if (eendY > WY + 230 * S || e.clientY > WY || Math.hypot(x / 150, (y + 215) / 140) > 1 && Math.hypot(x / 210, (y + 50) / 130) > 1 || snel > 1) return;
     boos = Math.min(6, boos + 1); if (gehad < 3.2) { hold += .42; gehad += .42; } knallen.push({ t: tau, n: boos, h: (ruis(knallen.length + 900) - .5) * 1.9 }); snd(() => kwak({ v: .4 + boos * .1, p: 1.12 - boos * .07, l: .2 + boos * .035 }));
   });
-  addEventListener('keydown', toets, true); addEventListener('resize', stop); document.addEventListener('visibilitychange', stop);
+  addEventListener('keydown', toets, true); document.addEventListener('visibilitychange', stop);
 
   const vul = (p, k) => { c.fillStyle = k; c.fill(p); }, ovaal = (x, y, rx, ry, rot = 0) => { const p = new Path2D(); p.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot, 0, 6.2832); return p; };
   const bol = (x, y, r, a, b, d) => { const g = c.createRadialGradient(x - r * .35, y - r * .45, r * .05, x, y, r * 1.08); g.addColorStop(0, a); g.addColorStop(.5, b); g.addColorStop(1, d); return g; };
@@ -179,5 +179,5 @@ export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Ov
     c.globalAlpha = 1; if (!om && t >= WISSEL) wissel();
     raf = requestAnimationFrame(beeld);
   }
-  document.body.append(cv); if (knop) document.body.append(knop); raf = requestAnimationFrame(beeld); return wacht;
+  document.body.append(cv); const maat = volgMaat(cv, stop); addEventListener('resize', maat); if (knop) document.body.append(knop); raf = requestAnimationFrame(beeld); return wacht;
 }
