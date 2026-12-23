@@ -8344,6 +8344,8 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 /* zwaartekracht */
 .gr-val { inset: 0; pointer-events: auto; overflow: hidden; touch-action: none; }
 .gr-val.pak { cursor: grabbing; }
+.gr-val.bel { pointer-events: none; }
+.gr-val.bel .gr-blok { pointer-events: auto; touch-action: none; }
 .gr-blok { position: absolute; left: 0; top: 0; cursor: grab; will-change: transform; }
 .gr-blok > * { pointer-events: none; }
 .gr-maak { position: fixed; left: 50%; top: calc(16px + var(--sat, 0px)); transform: translateX(-50%); z-index: 2147481001; padding: 11px 20px; animation: sp-uit .3s; }

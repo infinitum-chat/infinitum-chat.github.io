@@ -6554,6 +6554,7 @@ async function stormLang(fn, naar) {
   return eend ? m.eendenshow(fn, { heen: naar === 'eend', licht, geluid: duckSound(), doei: naar === 'en' ? 'Bye!' : 'Doei!', over: naar === 'en' ? 'Skip' : 'Overslaan' }) : m.woordenstorm(fn, naar, licht, duckSound());
 }
 /* --- Eends, de geheime eendentaal: typ 'kwak' in een chat of kanaal, zoek het op in Instellingen of klik op de eendenvlag op een profiel --- */
+// tijdens een gesprek doet alles gewoon mee; duckBusy is er alleen nog zodat een grapje je belknoppen vrij laat
 const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => localStorage.getItem('infinitum-anim-snd') !== '0';   // eigen knop bij Taal; staat los van het geluid van meldingen. Ook tijdens een gesprek: je hoort het alleen zelf
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
@@ -6569,7 +6570,7 @@ function duckApp() {   // de laad-eend en de typ-eend: horen bij het uiterlijk v
 }
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.10').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.10').then((m) => m.zwem(aan, { geluid: duckSound })).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
 const IDD = { mode: 'off', user: '', word: '', re: null, done: new Set(), subs: new Set() };
@@ -6609,7 +6610,7 @@ const GRAPJES = {
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
 { let laatst = 0, straks = 0, over = null;
   const doel = (t) => t?.closest?.('#settingsBtn, .side-list .item[data-fid]'), wie = (t) => (t.dataset.fid ? () => [...document.querySelectorAll('.side-list .item[data-fid]')].find(x => x.dataset.fid === t.dataset.fid && x.offsetWidth) : () => renZie('#settingsBtn'));
-  const raak = () => grapOn('ren') && Date.now() - laatst > 180000 && !$('dialog[open]') && !duckBusy() && !perfOn() && !matchMedia('(prefers-reduced-motion: reduce)').matches && Math.random() < 1 / 8;
+  const raak = () => grapOn('ren') && Date.now() - laatst > 180000 && !$('dialog[open]') && !perfOn() && !matchMedia('(prefers-reduced-motion: reduce)').matches && Math.random() < 1 / 8;
   const weg = (t) => { laatst = Date.now(); wek(); return grapStart('ren', false, wie(t)); }, plek = (e) => { RENM.x = zp(e.clientX); RENM.y = zp(e.clientY); RENM.kan = e.pointerType !== 'touch'; };
   document.addEventListener('pointermove', plek, { passive: true, capture: true }); document.addEventListener('pointerdown', plek, { passive: true, capture: true });
   document.addEventListener('pointerover', (e) => { if (e.pointerType === 'touch') return; const t = doel(e.target); if (t === over) return; over = t; clearTimeout(straks); if (t) straks = setTimeout(() => { if (over === t && t.isConnected && raak()) weg(t); }, 130); }, { passive: true });
@@ -6633,7 +6634,7 @@ function aapProef() {   // voorbeeld in Admin: een schakelaar die niets doet
 { let n = 0, laatst = 0, straks = 0;
   document.addEventListener('click', (e) => {
     if (!e.target.closest?.('#premiumBtn')) return; const weg = () => { e.preventDefault(); e.stopPropagation(); }; if (GRAP.logo && grapBezig('logo')) { weg(); GRAP.logo.tik(++n); laatst = Date.now(); return; }
-    if (!grapOn('logo') || duckBusy() || !e.detail) return;   // detail 0 = met het toetsenbord: gewoon openen
+    if (!grapOn('logo') || !e.detail) return;   // detail 0 = met het toetsenbord: gewoon openen
     n = Date.now() - laatst < 700 ? n + 1 : 1; laatst = Date.now(); weg(); clearTimeout(straks); if (n === 1) straks = setTimeout(openPlans, 320); else if (n >= 4) { wek(); grapStart('logo', false, n); }
   }, true); }
 // de punten zijn 🍕-reacties op het bericht: zo weet iedereen in het gesprek hoeveel er nog over is
@@ -6647,13 +6648,13 @@ function grapNieuw(l) {
     GRAP.gehad.add(m.id); g.laatst = Date.now(); grapStart(k, false, m); break;
   }
 }
-const grapX = () => ({ geluid: duckSound });
+const grapX = () => ({ geluid: duckSound, bel: duckBusy });
 function setGrap(d) { GRAP.mode = {}; for (const k of Object.keys(GRAPJES)) { GRAP.mode[k] = ['mods', 'all'].includes(d?.[k]) ? d[k] : 'off'; if (GRAP.mode[k] === 'off' || !S.me) GRAP.stop[k]?.(); } GRAP.ken = !!d && Object.keys(d).length > 0; GRAP.heeft = new Set(Object.keys(d || {})); GRAP.subs.forEach(f => f()); }
 const grapOn = (k) => GRAP.mode[k] === 'all' || (GRAP.mode[k] === 'mods' && isMod()), grapBezig = (k) => !!document.querySelector(GRAPJES[k].cls);
 const grapBij = (t) => (typeof t === 'string' && Object.keys(GRAPJES).find(k => GRAPJES[k].woord?.test(t.trim()) && grapOn(k) && GRAPJES[k].tijd?.() !== false)) || '';   // welk grapje hoort er bij wat je net verstuurde
-/* de grote grapjes nemen het hele scherm over: niet tijdens een gesprek, en nooit twee tegelijk */
+/* de grote grapjes nemen het hele scherm over: nooit twee tegelijk. Ook tijdens een gesprek; dempen en ophangen blijven dan werken (belknop in js/graphulp.js) */
 async function grapStart(k, voorbeeld = false, m = null) {
-  const g = GRAPJES[k]; if (GRAP.laadt || document.hidden || grapBezig(k) || document.querySelector('.taal-storm') || (g.groot && ((duckBusy() && !voorbeeld) || Object.keys(GRAPJES).some(q => GRAPJES[q].groot && grapBezig(q))))) return;
+  const g = GRAPJES[k]; if (GRAP.laadt || document.hidden || grapBezig(k) || document.querySelector('.taal-storm') || (g.groot && Object.keys(GRAPJES).some(q => GRAPJES[q].groot && grapBezig(q)))) return;
   if (g.groot && perfOn() && !voorbeeld) return; GRAP.laadt = true;
   try { const stop = await g.laad(m); if (stop) GRAP.stop[k] = stop; else if (voorbeeld) toast('Dit grapje kan hier niet: je toestel staat op “minder beweging”, of er is te weinig te zien.'); } catch (e) { console.error(e); } GRAP.laadt = false;
 }
@@ -6667,7 +6668,7 @@ async function duckPret() {
     if (pretBezig) return; pretBezig = true;
     try {
       const m = await import('./eendpret.js?v=1.0.6');
-      PRET = m.maakPret({ h, S, toast, geluid: duckSound, gesprek: duckBusy, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
+      PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         icoon: (k) => (TABIC[k] ? $(TABIC[k] + ' svg')?.outerHTML : k === 'inbox' ? I.bell : k === 'settings' ? I.gear : I.search) || '' });
     } catch { pretBezig = false; return; }

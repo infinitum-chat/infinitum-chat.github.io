@@ -10,6 +10,9 @@ export const LIJN = '#4a3328';
 export const lijn = (d, k = LIJN, w = 3, extra = '') => `<path d="${d}" fill="none" stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
 // getekend ding dat los over de app ligt
 export function ding(cls, html, op = document.body) { const e = document.createElement('div'); e.className = 'gr ' + cls; e.setAttribute('aria-hidden', 'true'); e.innerHTML = html || ''; op?.append(e); return e; }
+// de knoppen van je gesprek (het balkje in de zijbalk, het belkaartje, de knoppen in een spraakkanaal): die blijven tijdens een grapje altijd werken
+export const BEL = '.sd-row, .call-card, .vr-acts';
+export const belknop = (v) => document.elementsFromPoint(v.clientX, v.clientY).map((e) => e.closest('button')).find((e) => e?.closest(BEL)) || null;
 // alles van één grapje opruimen: elementen, klokken en luisteraars in één keer weg
 export function boedel() {
   const weg = []; let dood = false;

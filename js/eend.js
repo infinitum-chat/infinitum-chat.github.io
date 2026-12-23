@@ -31,7 +31,7 @@ let klok = 0, X = null;
 const hoogte = () => { let y = innerHeight; for (const s of ['.composer', '#tabs']) for (const el of document.querySelectorAll(s)) { const r = el.getBoundingClientRect(); if (r.width > 40 && r.height && r.top > innerHeight * .5 && r.bottom > innerHeight - 170 && r.top < y) y = r.top; } return innerHeight - y; };
 function langs() {
   if (!X) return; plan(150 + Math.random() * 150);
-  if (document.hidden || rustig() || X.bezig() || document.querySelector('.zwem-eend, dialog[open], .taal-storm')) return;
+  if (document.hidden || rustig() || document.querySelector('.zwem-eend, dialog[open], .taal-storm')) return;
   const naarLinks = Math.random() < .5, b = document.createElement('button'), W = innerWidth; b.type = 'button'; b.className = 'zwem-eend'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true');
   b.innerHTML = `<span class="ze-in">${kuikenSvg(false, 'ze-dicht')}${kuikenSvg(true, 'ze-open')}</span><svg class="ze-golf" viewBox="0 0 90 14" aria-hidden="true"><path d="M2 8c7-6 14-6 21 0s14 6 21 0 14-6 21 0 14 6 21 0" fill="none" stroke="#7ec4ff" stroke-width="3" stroke-linecap="round"/></svg><span class="ze-kwak">kwak!</span>`;
   b.style.bottom = Math.max(0, hoogte() - 3) + 'px'; if (naarLinks) b.classList.add('links'); document.body.append(b);

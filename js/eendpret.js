@@ -2,7 +2,7 @@
    - kwak sturen: de eendknop in een privéchat, alleen als de app op Eends staat. Bij de ander springt een eend in beeld, in elke taal (POST /api/kwak, pb320)
    - de dief: om de tien minuten ongeveer pikt een eend een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
-   Staat de app niet op Eends, dan kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gebeurt er niets. */
+   Staat de app niet op Eends, dan kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gaat alles gewoon door. */
 import { _t, _x, lang } from './i18n.js?v=1.0.9';
 import { zrect, zvw, zvh, ZM } from './zoom.js?v=1.2.19';
 import { wek } from './sfx.js?v=2.4.4';
@@ -37,7 +37,7 @@ const POOT = '<svg class="df-poten" viewBox="0 0 40 16" aria-hidden="true"><g fi
 
 export function maakPret(X) {
   const { h, S, toast } = X; let links = null, haalt = 0, stopLuister = null, gezien = new Set(), rij = [], toont = false, klok = 0, diefKlok = 0, dief = null, feestje = false, jacht = lees(), aan = false;
-  const snd = (f) => { if (X.geluid()) f(); }, bezig = () => document.hidden || X.gesprek() || feestje || !!document.querySelector('.taal-storm, .ei-dlg');
+  const snd = (f) => { if (X.geluid()) f(); }, bezig = () => document.hidden || feestje || !!document.querySelector('.taal-storm, .ei-dlg');
 
   /* ---------- kwak sturen en ontvangen ---------- */
   async function haal(nu) {
@@ -153,7 +153,7 @@ export function maakPret(X) {
     if (n >= TIEN) setTimeout(() => feest(), 1500);
   }
   async function feest() {
-    if (feestje || !aan) return; wek(); if (X.gesprek() || document.hidden) { na(); return; } if (matchMedia('(prefers-reduced-motion: reduce)').matches) { na(); return; }
+    if (feestje || !aan) return; wek(); if (document.hidden) { na(); return; } if (matchMedia('(prefers-reduced-motion: reduce)').matches) { na(); return; }
     let m; try { m = await import('./eendfeest.js?v=1.0.0'); } catch { toast(_t('Dat lukte niet. Controleer je internet en probeer het opnieuw.')); return; }
     if (feestje) return; feestje = true; X.sluit(); zoek(); try { await toetsenbordWeg(); await m.eendenfeest({ geluid: X.geluid(), over: _t('Overslaan') }); } catch (e) { console.error(e); } feestje = false; if (aan) na();
   }

@@ -1,6 +1,6 @@
 /* Grapje: 'boe' rond middernacht. Het licht gaat uit en je muis is een zaklamp waarmee je het spook zoekt.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, kl, rnd } from './graphulp.js?v=1.0.2';
+import { ding, boedel, klink, kl, rnd, belknop } from './graphulp.js?v=1.0.2';
 import { zvw, zvh, zp } from './zoom.js?v=1.2.19';
 import { _t } from './i18n.js?v=1.0.9';
 
@@ -14,7 +14,7 @@ export function spook(X) {
   const toon = () => { tel.textContent = _t('Vang het spook: {0} van 3', raak); }, aan = () => { if (klaar) return; klaar = true; snd('knop', { v: .6 }); e.classList.add('licht'); B.na(900, B.stop); };
   verstop(); toon(); snd('knop', { v: .6 }); snd('oeh', { v: .4, at: .7, pan: pan() }); uit.onclick = aan; B.op(document, 'keydown', (v) => { if (v.key === 'Escape') { v.stopPropagation(); aan(); } }, true);
   if (document.activeElement?.id === 'msgInput') document.activeElement.blur();
-  B.op(e, 'pointermove', licht, { passive: true });
+  B.op(e, 'pointermove', licht, { passive: true }); B.op(d, 'click', (v) => { if (X.bel?.()) belknop(v)?.click(); });   // dempen en ophangen werken ook in het donker
   B.op(d, 'pointerdown', (v) => {
     licht(v); if (klaar || Date.now() < vlucht) return; if (Math.hypot(zp(v.clientX) - x, zp(v.clientY) - y) > 62) return;
     raak++; toon(); if (raak < 3) { vlucht = Date.now() + 700; for (let i = 0; i < 4; i++) snd('hihi', { v: .4, at: i * .14, p: 1 - i * .05, pan: pan() }); s.classList.add('ren'); B.na(350, () => { verstop(); B.na(380, () => s.classList.remove('ren')); }); return; }
