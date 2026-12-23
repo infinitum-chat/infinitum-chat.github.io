@@ -1,6 +1,6 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.6';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.7';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.26';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.27';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
@@ -10,34 +10,34 @@ import {
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy,
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
-} from './db.js?v=1.0.26';
+} from './db.js?v=1.0.27';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.9';
-import { createStreakr } from './streakr.js?v=2.3.12';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.21';
-import { createLastfm } from './lastfm.js?v=2.4.49';
-import { createMusicProfile } from './musicprofile.js?v=1.3.9';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.15';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.21';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.10';
+import { createStreakr } from './streakr.js?v=2.3.13';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.22';
+import { createLastfm } from './lastfm.js?v=2.4.50';
+import { createMusicProfile } from './musicprofile.js?v=1.3.10';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.16';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.22';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.12';
-import { createVoice, VIC } from './voice.js?v=2.4.12';
-import { dockRefresh } from './dock.js?v=2.0.15';
-import { createTickets } from './tickets.js?v=1.2.14';
-import { createForum } from './forum.js?v=1.3.11';
-import { createPolls } from './polls.js?v=1.2.25';
+import { createCalls } from './call.js?v=2.4.13';
+import { createVoice, VIC } from './voice.js?v=2.4.13';
+import { dockRefresh } from './dock.js?v=2.0.16';
+import { createTickets } from './tickets.js?v=1.2.15';
+import { createForum } from './forum.js?v=1.3.12';
+import { createPolls } from './polls.js?v=1.2.26';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.24';
+import { createSched } from './sched.js?v=1.2.25';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.26';
-import { createLangUI } from './langui.js?v=1.0.7';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.27';
+import { createLangUI } from './langui.js?v=1.0.8';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.11';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.11';
-import { buildCamSettings } from './camera.js?v=2.4.8';   // v2.3.2: camera-instellingen
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.11';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.24';
+import { createEmbeds } from './embed.js?v=2.4.12';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.12';
+import { buildCamSettings } from './camera.js?v=2.4.9';   // v2.3.2: camera-instellingen
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.12';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.25';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -866,6 +866,7 @@ function startListeners() {
     if (BACKEND === 'pocketbase') gvaPing();   // pb271: online gekomen: gewonnen giveaway-prijzen ophalen
   }, () => {});
   // config/idd: het grapje 'niet doen' (Admin -> Grapjes, js/nietdoen.js). Bestaat het niet (server zonder pb322), dan is het uit
+  S.unsub.grapCfg = onSnapshot(doc(db, 'config', 'grap'), s => setGrap(s.exists() ? s.data() : {}), () => setGrap({}));   // pb323: de andere grapjes
   S.unsub.iddCfg = onSnapshot(doc(db, 'config', 'idd'), s => { const d = s.exists() ? s.data() : {}; setIdd(d); }, () => setIdd({}));
 
   // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
@@ -935,9 +936,9 @@ function teardown() {
   VOICE.stop();
   stopPresence();
   unsubChat();
-  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'iddCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'iddCfg', 'grapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
-  setIdd({}); SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
+  setIdd({}); setGrap({}); SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
   SHOP.data = null; GVA.data = null; GVA.at = 0; GVA.pingAt = 0; schemeSet(null); LB.data = null; LB.err = ''; CR.data = null; CR.close?.(); CR.edit = null; CR.drafts = null; RV.data = null;   // Sparks stap 11: het kleurenschema hoort bij het account dat uitlogt
@@ -2167,7 +2168,7 @@ if (IS_MOBILE) document.addEventListener('mousedown', (e) => {
 
 async function sendMessage(text, reply, fwd = false, target = S.chat, extra = null, noEmbed = false) {
   const c = target; if (!c) return;
-  duckWek(text);
+  duckWek(text); if (grapBij(text)) wek();
   const lock = modStatus(); if (lock) throw new Error(modLockText(lock));   // v0.12: time-out of ban (v0.18: ook spam-time-out)
   const spam = spamCheck(text, c, extra, fwd);   // v0.18: spamdetectie
   if (spam) { await spamTrip(spam); throw new Error(modLockText(modStatus() || { kind: 'spam', until: Date.now() + SPAM_MIN * 60000, reason: spam.reason })); }
@@ -2184,7 +2185,7 @@ async function sendMessage(text, reply, fwd = false, target = S.chat, extra = nu
     batch.set(doc(db, 'chats', c.id), { lastText: (extra?.invite ? (extra.invite.cid ? '🔊 Uitnodiging spraakkanaal' : '✉️ Serveruitnodiging') : text).slice(0, 80), lastUid: S.me.uid, lastAt: serverTimestamp() }, { merge: true });
   }
   await batch.commit();
-  spamNote(text, c, extra, fwd); if (!fwd && !extra?.invite) duckCheck(text);
+  spamNote(text, c, extra, fwd); if (!fwd && !extra?.invite) { duckCheck(text); const g = grapBij(text); if (g) grapStart(g); }
   pushPing(c.type === 'dm' ? { type: 'dm', chatId: c.id, mid: msgRef.id } : { type: 'server', sid: c.id, cid: c.cid || GENERAL, mid: msgRef.id });
 }
 
@@ -6555,13 +6556,13 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.7')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.8')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.7').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.8').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
 const IDD = { mode: 'off', user: '', word: '', re: null, done: new Set(), subs: new Set() };
@@ -6573,7 +6574,26 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.0').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.1').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+
+/* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
+const GRAP = { mode: {}, stop: {}, subs: new Set() };
+const GRAPJES = {
+  kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.0').then(m => m.kat(grapX())) },
+  zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.0')).zwaar(grapX()); } }
+};
+const grapX = () => ({ geluid: duckSound });
+function setGrap(d) { GRAP.mode = {}; for (const k of Object.keys(GRAPJES)) { GRAP.mode[k] = ['mods', 'all'].includes(d?.[k]) ? d[k] : 'off'; if (GRAP.mode[k] === 'off' || !S.me) GRAP.stop[k]?.(); } GRAP.ken = !!d && Object.keys(d).length > 0; GRAP.subs.forEach(f => f()); }
+const grapOn = (k) => GRAP.mode[k] === 'all' || (GRAP.mode[k] === 'mods' && isMod()), grapBezig = (k) => !!document.querySelector(GRAPJES[k].cls);
+const grapBij = (t) => (typeof t === 'string' && Object.keys(GRAPJES).find(k => GRAPJES[k].woord?.test(t.trim()) && grapOn(k))) || '';   // welk grapje hoort er bij wat je net verstuurde
+/* de grote grapjes nemen het hele scherm over: niet tijdens een gesprek, en nooit twee tegelijk */
+async function grapStart(k, voorbeeld = false) {
+  const g = GRAPJES[k]; if (GRAP.laadt || document.hidden || grapBezig(k) || document.querySelector('.taal-storm') || (g.groot && ((duckBusy() && !voorbeeld) || Object.keys(GRAPJES).some(q => GRAPJES[q].groot && grapBezig(q))))) return;
+  if (g.groot && perfOn() && !voorbeeld) return; GRAP.laadt = true;
+  try { const stop = await g.laad(); if (stop) GRAP.stop[k] = stop; else if (voorbeeld) toast('Dit grapje kan hier niet: je toestel staat op “minder beweging”, of er is te weinig te zien.'); } catch (e) { console.error(e); } GRAP.laadt = false;
+}
 
 /* kwak sturen, de dief en de verstopte eendjes (js/eendpret.js): pas geladen als je Eends ontdekt hebt */
 let PRET = null, pretBezig = false, pretJacht;
@@ -6583,7 +6603,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.2');
+      const m = await import('./eendpret.js?v=1.0.3');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, gesprek: duckBusy, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         icoon: (k) => (TABIC[k] ? $(TABIC[k] + ' svg')?.outerHTML : k === 'inbox' ? I.bell : k === 'settings' ? I.gear : I.search) || '' });
@@ -15002,7 +15022,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.20')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.21')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -19609,7 +19629,7 @@ function renderAdmin() {
   else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174
   else if (sec.id === 'servers') body.append(buildServersAdmin());   // v2.2.0 pb178
   else if (sec.id === 'site') body.append(buildSiteAdmin());
-  else if (sec.id === 'idd') body.append(buildIddAdmin());
+  else if (sec.id === 'idd') body.append(buildIddAdmin(), ...Object.keys(GRAPJES).map(buildGrapAdmin));
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
@@ -19854,7 +19874,20 @@ function buildIddAdmin() {
       h('p', { class: 'hint', text: KEUS.find(([k]) => k === IDD.mode)[2] }),
       h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: iddShow })));
   };
-  IDD.subs.clear(); IDD.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
+  IDD.subs.clear(); GRAP.subs.clear(); IDD.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
+}
+function buildGrapAdmin(k) {   // pb323: per grapje dezelfde keuze
+  const box = h('div', { class: 'adm-card idd-adm', 'data-grap': k }), g = GRAPJES[k]; let saving = false;
+  const save = async (mode) => {
+    if (saving || mode === GRAP.mode[k]) return; saving = true; paint();
+    try { const r = await pbCall('/api/grap-config', { key: k, mode }); setGrap(r?.data || { ...GRAP.mode, [k]: mode }); toast('Opgeslagen.'); } catch (e) { toast(e?.status === 404 ? 'Zet eerst server-update pb323 op de server.' : e?.message || 'Opslaan mislukt.'); }
+    saving = false; paint();
+  };
+  const paint = () => box.replaceChildren(h('h3', { text: g.titel }), h('p', { class: 'hint', text: g.uitleg }),
+    h('div', { class: 'seg seg3', role: 'radiogroup', 'aria-label': 'Voor wie werkt dit grapje?' }, [['off', 'Uit'], ['mods', 'Alleen moderators'], ['all', 'Iedereen']].map(([m, t]) => h('button', { type: 'button', role: 'radio', class: GRAP.mode[k] === m ? 'active' : '', 'aria-checked': String(GRAP.mode[k] === m), disabled: saving || !GRAP.ken, text: t, onclick: () => save(m) }))),
+    GRAP.ken ? null : h('p', { class: 'hint', text: 'Zet eerst server-update pb323 op de server.' }),
+    h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { wek(); grapStart(k, true); } })));
+  GRAP.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
 }
 
 /* =====================  Support-tickets (v1.2)  ===================== */
