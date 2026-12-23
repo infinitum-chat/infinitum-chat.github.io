@@ -8406,6 +8406,20 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 .gr-ufo.vol .uf-man { transform: translateX(-20px) scale(.75); }
 @keyframes uf-licht { from { opacity: .35; } }
 @keyframes uf-straal { from { opacity: .7; } }
+/* de knop of DM die wegspringt */
+.gr-ren { left: 0; top: 0; }
+.gr-ren .rn-lijf { position: relative; z-index: 1; pointer-events: auto; cursor: pointer; background: #1b2150; box-shadow: 0 8px 26px rgba(0, 0, 0, .45), 0 0 0 1.5px rgba(160, 140, 255, .55); }
+html[data-theme="light"] .gr-ren .rn-lijf { background: #fff; box-shadow: 0 8px 26px rgba(40, 40, 90, .28), 0 0 0 1.5px rgba(120, 100, 230, .45); }
+.gr-ren .lg-ogen { width: var(--b); margin-left: calc(var(--b) / -2); bottom: calc(100% - var(--b) * .16); pointer-events: none; }
+.gr-ren .lg-benen { width: calc(var(--b) * 1.2); margin-left: calc(var(--b) * -.6); top: calc(100% - 3px); z-index: 0; }
+.gr-ren.benen .lg-benen { opacity: 1; transform: none; }
+.gr-ren.loop .lg-b1 { animation: gr-been .14s ease-in-out infinite alternate; }
+.gr-ren.loop .lg-b2 { animation: gr-been .14s ease-in-out infinite alternate-reverse; }
+.gr-ren .rn-p { transition: transform .12s; }
+.gr-ren .gr-zeg { bottom: calc(100% + var(--b) * .42); }
+.gr-ren.onder .gr-zeg { bottom: auto; top: calc(100% + var(--b) * .5); transform-origin: 50% 0; }
+.gr-ren.moe .rn-lijf { animation: rn-moe .5s ease-in-out infinite alternate; }
+@keyframes rn-moe { from { transform: none; } to { transform: scale(1.03, .92) translateY(4%); } }
 /* Admin -> Grapjes */
 .idd-adm + .idd-adm { margin-top: 12px; }
 .idd-adm .intro-acts { margin-top: 2px; }
