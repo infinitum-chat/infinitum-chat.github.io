@@ -20,8 +20,8 @@ import { createMusicProfile } from './musicprofile.js?v=1.3.6';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.12';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.18';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.8';
-import { createVoice, VIC } from './voice.js?v=2.4.8';
+import { createCalls } from './call.js?v=2.4.9';
+import { createVoice, VIC } from './voice.js?v=2.4.9';
 import { dockRefresh } from './dock.js?v=2.0.12';
 import { createTickets } from './tickets.js?v=1.2.11';
 import { createForum } from './forum.js?v=1.3.8';
@@ -31,7 +31,8 @@ import { createSched } from './sched.js?v=1.2.21';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.23';
 import { createLangUI } from './langui.js?v=1.0.4';   // taal kiezen (Nederlands / Engels / Eends)
-import { kwak, wek } from './sfx.js?v=2.4.2';
+import { wek } from './sfx.js?v=2.4.3';
+import { kwak } from './eendgeluid.js?v=1.0.0';
 import { createEmbeds } from './embed.js?v=2.4.8';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.8';
 import { buildCamSettings } from './camera.js?v=2.4.5';   // v2.3.2: camera-instellingen
@@ -6519,8 +6520,8 @@ async function swapLang(fn) {
 async function stormLang(fn, naar) {
   if (document.hidden || perfOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.taal-storm')) return swapLang(fn);
   const eend = naar === 'eend' || lang() === 'eend', licht = document.documentElement.dataset.theme === 'light';   // van of naar Eends: de reuzeneend (js/eendshow.js)
-  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.2') : import('./taalshow.js?v=1.0.3'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
-  await (await import('./taalshow.js?v=1.0.3')).toetsenbordWeg().catch(() => {});
+  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.3') : import('./taalshow.js?v=1.0.4'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
+  await (await import('./taalshow.js?v=1.0.4')).toetsenbordWeg().catch(() => {});
   return eend ? m.eendenshow(fn, { heen: naar === 'eend', licht, geluid: duckSound(), doei: naar === 'en' ? 'Bye!' : 'Doei!', over: naar === 'en' ? 'Skip' : 'Overslaan' }) : m.woordenstorm(fn, naar, licht, duckSound());
 }
 /* --- Eends, de geheime eendentaal: typ 'kwak' in een chat of kanaal, zoek het op in Instellingen of klik op de eendenvlag op een profiel --- */
@@ -6528,13 +6529,13 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.3')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.4')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.3').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.4').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
 }
 function langRedraw() {
   if (!S.started) { setMode(mode); return; }
@@ -6588,7 +6589,7 @@ $('#settingsBtn').addEventListener('click', () => {
 /* --- meldingen --- */
 let audioCtx;
 function beep() {
-  if (lang() === 'eend') { kwak({ v: .09, p: 1.25, l: .16 }); kwak({ v: .11, p: 1.1, l: .2, at: .17 }); return; }   // Eends: een kwak in plaats van het gewone geluidje
+  if (lang() === 'eend') { kwak({ v: .17, p: 1.25, l: .14, galm: 0 }); kwak({ v: .2, p: 1.1, l: .18, at: .19, galm: 0 }); return; }   // Eends: een kwak in plaats van het gewone geluidje
   try {
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
     const t = audioCtx.currentTime;
