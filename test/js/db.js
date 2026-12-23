@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.13';
+import { _t, _x } from './i18n.js?v=1.0.14';
 /* De database-laag van Infinitum (stap 9): één plek die kiest of de app met Firestore of met PocketBase praat.
    Alle bestanden importeren de Firestore-functies (collection, doc, getDoc, onSnapshot, writeBatch, ...) vanaf hier in plaats van van Google.
    - Standaard (v1.0): PocketBase. Alleen ?backend=firestore in de adresbalk geeft die ene pagina Firestore (niet onthouden).
@@ -20,9 +20,12 @@ export const PB_ADDR = PB_URL;   // v1.0 pb20: Admin -> Opslag wijst hiermee naa
 console.info('[Infinitum] build pb17 · database kiest:', chosen, '· adres:', location.search || '(geen ?backend)');
 
 const hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+/* v2.2.273: hooguit één databaselaag per pagina. Vlak na een update kan een deel van de app nog de oude versie zijn; dan wordt dit bestand twee keer geladen
+   (met een ander nummer erachter). Met twee lagen herkenden ze elkaars gegevens niet ("Ongeldig documentpad") en was de tweede niet ingelogd. De eerste wint.
+   Laat daarom ook het nummer achter db.js (?v=1.0.33) overal zo staan, ook als dit bestand verandert. */
 const pb = BACKEND === 'pocketbase'
-  ? createPB({ url: PB_URL.replace(/\/$/, ''), fetch: (...a) => fetch(...a), EventSource: window.EventSource,
-      sha256hex: async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))) })
+  ? globalThis.__infPB || (globalThis.__infPB = createPB({ url: PB_URL.replace(/\/$/, ''), fetch: (...a) => fetch(...a), EventSource: window.EventSource,
+      sha256hex: async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))) }))
   : null;
 const I = pb || FS;
 if (pb) console.info('[Infinitum] database: PocketBase (' + PB_URL + ')');

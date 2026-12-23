@@ -3731,6 +3731,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Niemand ziet je positie. Jij ziet vrienden die hun positie met jou delen nog wel.":"Nobody sees your position. You still see friends who share their position with you.",
 "Niemand ziet wie op wat stemde, alleen de aantallen.":"Nobody sees who voted for what, only the counts.",
 "Niet alles kon worden geladen, dus er missen onderdelen in de tekening. Ververs de app en probeer het opnieuw.":"Not everything could be loaded, so parts of the drawing are missing. Refresh the app and try again.",
+"Niet alles kon worden geladen. Ververs de app.":"Not everything could be loaded. Refresh the app.",
 "Niet beschikbaar":"Not available",
 "Niet beschikbaar: hooguit elke {0}.":"Not available: at most every {0}.",
 "Niet bij de genres van {0}.":"Not in {0}'s genres.",
