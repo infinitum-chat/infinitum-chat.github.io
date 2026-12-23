@@ -29,7 +29,7 @@ export function createLangUI(X) {
   const api = (action, more) => X.pbCall('/api/lang', { action, ...more });
   // naar je account; zonder account (inlogscherm) onthouden we dat dit apparaat voorgaat bij het inloggen
   const save = () => { put(NEW_KEY, '1'); if (S.me) api('set', { lang: lang(), clock: clock() }).then(() => { put(NEW_KEY, null); ST.srv = true; }).catch(() => {}); };
-  async function choose(l) { put(ASK_KEY, '1'); try { await setLang(l, X.swap); } catch { toast(_t('De taal laden lukte niet. Controleer je internet en probeer het opnieuw.')); return; } save(); }
+  async function choose(l) { put(ASK_KEY, '1'); try { await setLang(l, X.storm || X.swap); } catch { toast(_t('De taal laden lukte niet. Controleer je internet en probeer het opnieuw.')); return; } save(); }
   async function chooseClock(c) { await setClock(c, X.swap); save(); }
 
   /* de lijst: een knop met de taal van nu; klik en de talen klappen open (toetsenbord: pijltjes, Enter, Esc) */

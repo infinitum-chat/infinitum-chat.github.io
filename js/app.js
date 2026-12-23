@@ -30,7 +30,7 @@ import { createPolls } from './polls.js?v=1.2.19';
 import { createSched } from './sched.js?v=1.2.18';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.18';
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.20';
-import { createLangUI } from './langui.js?v=1.0.0';   // taal kiezen (Nederlands / Engels)
+import { createLangUI } from './langui.js?v=1.0.1';   // taal kiezen (Nederlands / Engels)
 import { createEmbeds } from './embed.js?v=2.4.5';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.5';
 import { buildCamSettings } from './camera.js?v=2.4.2';   // v2.3.2: camera-instellingen
@@ -6506,6 +6506,12 @@ async function swapLang(fn) {
   r.dataset.look = 'taal'; const run = ++lookRun, done = () => { if (run === lookRun) delete r.dataset.look; };
   try { const t = document.startViewTransition(fn); t.ready.catch(() => {}); t.finished.then(done, done); await t.updateCallbackDone; } catch (e) { console.error(e); done(); }
 }
+// zelf een andere taal kiezen: de woordenstorm (js/taalshow.js). Lichte modus, 'minder beweging' of iets mis: de gewone korte overgang
+async function stormLang(fn) {
+  if (document.hidden || perfOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.taal-storm')) return swapLang(fn);
+  let m; try { m = await Promise.race([import('./taalshow.js?v=1.0.0'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
+  return m.woordenstorm(fn, document.documentElement.lang === 'en' ? 'nl' : 'en', document.documentElement.dataset.theme === 'light');
+}
 function langRedraw() {
   if (!S.started) { setMode(mode); return; }
   const once = (f) => { try { f(); } catch (e) { console.error(e); } };   // één onderdeel dat hapert mag het wisselen niet tegenhouden
@@ -6515,7 +6521,7 @@ function langRedraw() {
   once(renderPresence);
 }
 addEventListener('inf-lang', langRedraw);
-const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, ready: () => { if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
+const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, storm: stormLang, ready: () => { if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
 LUI.authButton(); if (!$('#auth').hidden && !document.documentElement.classList.contains('booting')) LUI.ask();
 
 /* --- prestatiemodus (v1.0.13) ---
