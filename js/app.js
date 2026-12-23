@@ -7765,7 +7765,7 @@ function pfNodes(uid, d, o = {}) {
 /* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
    Een profielthema met een tekening, losse onderdelen of een andere plek voor de foto is op de gewone indeling ontworpen: daar blijft die staan. */
 const pfVast = (t) => !!t && !!(t.art || t.ty?.el || (t.plek && t.plek !== 'links'));
-function pfShort(din) {
+function pfShort(din, d) {
   din.classList.add('pf-kort');
   const bio = din.querySelector(':scope > .pf-bio'), chips = din.querySelector('.pf-badges > .chips');
   let bioOpen = false, chOpen = false, w = 0;
@@ -7774,8 +7774,10 @@ function pfShort(din) {
   if (meer) bio.after(meer); if (nog) chips.append(nog);
   const fit = () => {
     if (meer) {
-      bio.classList.add('pf-klem'); const lang = bio.scrollHeight > bio.clientHeight + 3;
-      bio.classList.toggle('pf-klem', !bioOpen); meer.hidden = !lang; meer.textContent = bioOpen ? 'Minder' : 'Meer'; meer.setAttribute('aria-expanded', String(bioOpen));
+      // zelf inkorten tot 3 regels (niet afknippen met CSS: dan houdt de gloed van een thema ineens op)
+      const vol = d.bio, set = (t) => { bio.textContent = t; return bio.offsetHeight; }, max = set('a\na\na') + 3, lang = set(vol) > max;
+      if (lang && !bioOpen) { let a = 0, b = vol.length; while (a < b) { const m = (a + b + 1) >> 1; if (set(vol.slice(0, m).trimEnd() + '\u2026') <= max) a = m; else b = m - 1; } set(vol.slice(0, a).replace(/[\ud800-\udbff]$/, '').trimEnd() + '\u2026'); }
+      meer.hidden = !lang; meer.textContent = bioOpen ? 'Minder' : 'Meer'; meer.setAttribute('aria-expanded', String(bioOpen));
     }
     if (nog) {
       const l = [...chips.children].filter(c => c !== nog); chips.append(nog); l.forEach(c => c.classList.remove('pf-weg')); nog.hidden = true;
@@ -7818,7 +7820,7 @@ async function openProfile(uid, o = {}) {
   if (o.asOther) { dlg.querySelector('.pf-friend')?.after(fake('Bericht', 'btn-ok pf-msg')); dlg.querySelector('.pf-more')?.setAttribute('inert', ''); }
   PF_WATCH = self ? '' : uid; scheduleWatch();
   if (!dlg.pfW) { dlg.pfW = true; dlg.addEventListener('close', () => { if (PF_WATCH) scheduleWatch(); }); }   // pb279: ook iemand die geen vriend is live volgen zolang het profiel open is
-  if (!pfVast(pt)) pfShort(dlg.firstElementChild);
+  if (!pfVast(pt)) pfShort(dlg.firstElementChild, d);
   if (pt) applyProfileTheme(dlg.firstElementChild, pt);   // de kaart zelf (.dlg-in); bij de volgende dialoog is die weer weg
 }
 
@@ -14198,6 +14200,10 @@ function elDecl(kind, s, pad) {
   if (s.fx === 'gloed') d.push(boxy ? `box-shadow:0 0 ${n(16)}px ${f > 1 ? n(3) - 3 : 0}px ${c}` : `text-shadow:0 0 ${n(6)}px ${c}, 0 0 ${n(14)}px ${c}`);
   if (s.fx === 'schaduw') d.push(boxy ? `box-shadow:0 ${n(8)}px ${n(22)}px -6px ${c}` : `text-shadow:${n(2)}px ${n(2)}px 0 ${c}, ${n(3)}px ${n(4)}px ${n(8)}px rgb(0 0 0 / .35)`);
   if (s.fx === 'omlijning') { if (boxy) d.push(`outline:${Math.max(1, Math.round(2 * f))}px solid ${c}`, 'outline-offset:2px'); else d.push(`-webkit-text-stroke:${Math.max(.5, Math.round(2 * f) / 2)}px ${c}`, 'paint-order:stroke fill'); }
+  // --gl = hoever het effect buiten de letters komt: afgekapte regels maken daar ruimte voor, anders houdt de gloed ineens op (styles.css). Bij een tekening op de tekst niet: die is op de gewone maat gemaakt
+  if (txt && s.art) d.push('--gl:0px');
+  else if (txt && !boxy && s.fx && s.fx !== 'geen') d.push(`--gl:${Math.ceil(n(s.fx === 'gloed' ? 14 : s.fx === 'schaduw' ? 12 : 2))}px`);
+  else if (txt && !boxy && s.ta === 'neon') d.push('--gl:10px');
   if (s.hk !== undefined) d.push(`border-radius:${s.hk}px`);
   if (s.art && s.rd && s.fx !== 'omlijning') d.push(`outline:${s.rd}px solid ${s.rk || 'currentColor'}`, `outline-offset:-${s.rd}px`);   // (een border-image vervangt de rand)
   else if (s.rd !== undefined) d.push(s.rd ? `border:${s.rd}px solid ${s.rk || 'currentColor'}` : 'border:0');
@@ -15196,10 +15202,18 @@ function crScene(cat, opt = {}) {
     fr() { const r = zrect(frame), z = ZM.z || 1; return { left: r.left * z, top: r.top * z, width: r.width * z, height: r.height * z }; },
     ss() { return (api.fr().width / W) || sc; },
     at(x, y) { const fr = api.fr(), k = api.ss(); return doc?.elementFromPoint((x - fr.left) / k, (y - fr.top) / k) || null; },
-    rect(n) { const fr = api.fr(), k = api.ss(), r = n.getBoundingClientRect(); return { left: fr.left + r.left * k, top: fr.top + r.top * k, width: r.width * k, height: r.height * k }; }
+    rect(n) { const fr = api.fr(), k = api.ss(), r = glRect(n); return { left: fr.left + r.left * k, top: fr.top + r.top * k, width: r.width * k, height: r.height * k }; }
   };
   return api;
 }
+// de ruimte voor een gloed om afgekapte tekst (--gl in styles.css) telt in de editor niet mee: het kader staat om de letters, en tekenen gaat op de gewone maat
+const glOn = (n) => !!n?.ownerDocument?.defaultView && n.ownerDocument.defaultView.getComputedStyle(n).getPropertyValue('--glp').trim() === '1';
+function glRect(n) {
+  const r = n.getBoundingClientRect(); if (!glOn(n)) return r;
+  const c = n.ownerDocument.defaultView.getComputedStyle(n), k = n.offsetWidth ? r.width / n.offsetWidth : 1, x = parseFloat(c.paddingLeft) * k || 0, y = parseFloat(c.paddingTop) * k || 0;
+  return { left: r.left + x, top: r.top + y, width: Math.max(0, r.width - 2 * x), height: Math.max(0, r.height - 2 * y) };
+}
+const glUit = (n) => { if (n && glOn(n)) for (const k of ['padding', 'margin']) n.style.setProperty(k, '0', 'important'); };
 // de echte maat (CSS-pixels) van onderdeel `id` in de scène, of null
 async function crMeasure(cat, data, id, demo) {
   const sc = crScene(cat, { demo }), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
@@ -15207,7 +15221,7 @@ async function crMeasure(cat, data, id, demo) {
   try {
     await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]);
     const t = id ? sc.targets().find(([i]) => i === id)?.[1] : sc.root();   // pb280f: '' = het item zelf
-    if (!t) return null;
+    if (!t) return null; if (id) glUit(t);
     for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
     const r = t.getBoundingClientRect();
     return r.width >= 2 && r.height >= 2 ? [Math.round(r.width), Math.round(r.height)] : null;
@@ -17153,7 +17167,7 @@ function crStudio(E0, paint) {
       const hid = !!E.v.el?.[id]?.uit;
       holder.classList.toggle('uit', hid);   // pb181b: verborgen: geen (reuzen)weergave, alleen een melding in het vak
       if (!t || hid) { sc.el.style.visibility = 'hidden'; mark.hidden = true; return drawBar(); }
-      t.classList.add('stu-live-on');
+      t.classList.add('stu-live-on'); glUit(t);
       const ts = t.style;
       for (const x of ['translate', 'scale', 'rotate', 'border-image', 'animation']) ts.setProperty(x, 'none', 'important');   // (plek en grootte gelden voor het hele onderdeel met tekening)
       if (getComputedStyle(t).backgroundClip !== 'text') ts.setProperty('background', 'transparent', 'important');   // de achtergrond ligt al onder het tekenvlak
@@ -17583,6 +17597,7 @@ function crStudio(E0, paint) {
     function place() {
       const root = sc.root(), t = id ? sc.targets().find(([i]) => i === id)?.[1] : root;
       if (!t || !root) { lay.style.visibility = 'hidden'; return; }
+      if (id) glUit(t);
       const b = S2.box || { x: 0, y: 0, w: api.P.w, h: api.P.h };
       sc.fit(1);
       if (onTop) glass(root, t); else imp(t, { visibility: 'hidden' });   // (het onderdeel zelf staat al op het tekenvlak)
