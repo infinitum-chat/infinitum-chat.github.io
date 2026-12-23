@@ -1,6 +1,6 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.3';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.4';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
-import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.23';
+import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.24';
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut,
@@ -10,34 +10,34 @@ import {
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy,
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
-} from './db.js?v=1.0.23';
+} from './db.js?v=1.0.24';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.6';
-import { createStreakr } from './streakr.js?v=2.3.9';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.18';
-import { createLastfm } from './lastfm.js?v=2.4.46';
-import { createMusicProfile } from './musicprofile.js?v=1.3.6';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.12';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.18';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.7';
+import { createStreakr } from './streakr.js?v=2.3.10';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.19';
+import { createLastfm } from './lastfm.js?v=2.4.47';
+import { createMusicProfile } from './musicprofile.js?v=1.3.7';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.13';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.19';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.9';
-import { createVoice, VIC } from './voice.js?v=2.4.9';
-import { dockRefresh } from './dock.js?v=2.0.12';
-import { createTickets } from './tickets.js?v=1.2.11';
-import { createForum } from './forum.js?v=1.3.8';
-import { createPolls } from './polls.js?v=1.2.22';
+import { createCalls } from './call.js?v=2.4.10';
+import { createVoice, VIC } from './voice.js?v=2.4.10';
+import { dockRefresh } from './dock.js?v=2.0.13';
+import { createTickets } from './tickets.js?v=1.2.12';
+import { createForum } from './forum.js?v=1.3.9';
+import { createPolls } from './polls.js?v=1.2.23';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.21';
+import { createSched } from './sched.js?v=1.2.22';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.23';
-import { createLangUI } from './langui.js?v=1.0.4';   // taal kiezen (Nederlands / Engels / Eends)
-import { wek } from './sfx.js?v=2.4.3';
-import { kwak } from './eendgeluid.js?v=1.0.0';
-import { createEmbeds } from './embed.js?v=2.4.8';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.8';
-import { buildCamSettings } from './camera.js?v=2.4.5';   // v2.3.2: camera-instellingen
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.8';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.21';
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.24';
+import { createLangUI } from './langui.js?v=1.0.5';   // taal kiezen (Nederlands / Engels / Eends)
+import { wek } from './sfx.js?v=2.4.4';
+import { kwak } from './eendgeluid.js?v=1.0.1';
+import { createEmbeds } from './embed.js?v=2.4.9';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.9';
+import { buildCamSettings } from './camera.js?v=2.4.6';   // v2.3.2: camera-instellingen
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.9';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.22';
 
 const APP_VERSION = 'v3.2.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -923,7 +923,7 @@ function syncChatMeta() {
 
 function unsubChat() { for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
-  LUI.stop();
+  LUI.stop(); PRET?.stop();
   LFM.stop(); GAMES.stop();
   STK.stop();
   CALLS.stop();
@@ -1386,7 +1386,7 @@ function buildHead(type, id) {
 
   if (type === 'dm') {
     const i = dmInfo(id);
-    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), actsOf(i.uid, 'head-act')), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
+    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), actsOf(i.uid, 'head-act')), duckPlek('kwak-plek', i.uid), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: _t('Meer'), 'aria-label': _t('Meer opties'), onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
       const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
@@ -6520,8 +6520,8 @@ async function swapLang(fn) {
 async function stormLang(fn, naar) {
   if (document.hidden || perfOn() || matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.taal-storm')) return swapLang(fn);
   const eend = naar === 'eend' || lang() === 'eend', licht = document.documentElement.dataset.theme === 'light';   // van of naar Eends: de reuzeneend (js/eendshow.js)
-  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.3') : import('./taalshow.js?v=1.0.4'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
-  await (await import('./taalshow.js?v=1.0.4')).toetsenbordWeg().catch(() => {});
+  let m; try { m = await Promise.race([eend ? import('./eendshow.js?v=1.0.4') : import('./taalshow.js?v=1.0.5'), new Promise((_, no) => setTimeout(no, 1500))]); } catch { return swapLang(fn); }
+  await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {});
   return eend ? m.eendenshow(fn, { heen: naar === 'eend', licht, geluid: duckSound(), doei: naar === 'en' ? 'Bye!' : 'Doei!', over: naar === 'en' ? 'Skip' : 'Overslaan' }) : m.woordenstorm(fn, naar, licht, duckSound());
 }
 /* --- Eends, de geheime eendentaal: typ 'kwak' in een chat of kanaal, zoek het op in Instellingen of klik op de eendenvlag op een profiel --- */
@@ -6529,14 +6529,32 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.4')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.5')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 function duckSwim() {   // zolang de app op Eends staat zwemt er af en toe een eendje voorbij
   const aan = lang() === 'eend' && S.started; if (!aan && !duckSwim.on) return; duckSwim.on = aan;
-  import('./eend.js?v=1.0.4').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
+  import('./eend.js?v=1.0.5').then((m) => m.zwem(aan, { geluid: duckSound, bezig: duckBusy })).catch(() => {});
 }
+/* kwak sturen, de dief en de verstopte eendjes (js/eendpret.js): pas geladen als je Eends ontdekt hebt */
+let PRET = null, pretBezig = false, pretJacht;
+const TABIC = { dms: '.tab[data-tab="dms"]', chat: '.tab[data-tab="dms"]', servers: '.tab[data-tab="servers"]', friends: '.tab[data-tab="friends"]', streakr: '.tab[data-tab="streakr"]' };
+async function duckPret() {
+  if (!S.started || !S.me || !LUI.known()) { PRET?.stop(); return; }
+  if (!PRET) {
+    if (pretBezig) return; pretBezig = true;
+    try {
+      const m = await import('./eendpret.js?v=1.0.0');
+      PRET = m.maakPret({ h, S, toast, geluid: duckSound, gesprek: duckBusy, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
+        luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
+        icoon: (k) => (TABIC[k] ? $(TABIC[k] + ' svg')?.outerHTML : k === 'inbox' ? I.bell : k === 'settings' ? I.gear : I.search) || '' });
+    } catch { pretBezig = false; return; }
+    pretBezig = false; if (!S.started || !LUI.known()) return;
+  }
+  PRET.start(); if (pretJacht !== undefined) { PRET.uitAccount(pretJacht); pretJacht = undefined; }
+}
+const duckPlek = (cls, uid) => { const el = h('div', { class: cls, 'data-uid': uid || '', hidden: true }); if (PRET) requestAnimationFrame(() => { PRET.teken(); if (uid) PRET.haal(); }); return el; };
 function langRedraw() {
   if (!S.started) { setMode(mode); return; }
   const once = (f) => { try { f(); } catch (e) { console.error(e); } };   // één onderdeel dat hapert mag het wisselen niet tegenhouden
@@ -6545,8 +6563,8 @@ function langRedraw() {
   once(() => ({ settings: renderSettings, friends: renderFriends, sparks: renderSparks, inbox: renderInbox, streakr: () => STK.render() })[S.tab]?.());
   once(renderPresence);
 }
-addEventListener('inf-lang', langRedraw); addEventListener('inf-lang', () => duckSwim());
-const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, storm: stormLang, wek, redraw: () => { if (S.tab === 'settings' && $('.pane.settings')) renderSettings(); }, duck: () => { if (LUI.known()) { if (duckSound()) kwak({ v: .35, p: 1.3 }); } else duckFound(); }, ready: () => { duckSwim(); if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
+addEventListener('inf-lang', langRedraw); addEventListener('inf-lang', () => { duckSwim(); PRET?.taal(); });
+const LUI = createLangUI({ h, S, toast, isAdmin: () => isAdmin(), pbCall: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), openDialog: (...a) => openDialog(...a), closeDialog: () => closeDialog(), swap: swapLang, storm: stormLang, wek, redraw: () => { if (S.tab === 'settings' && $('.pane.settings')) renderSettings(); }, duck: () => { if (LUI.known()) { if (duckSound()) kwak({ v: .35, p: 1.3 }); } else duckFound(); }, hunt: (j) => { pretJacht = j; }, pret: duckPret, vergeet: () => PRET?.vergeet(), plek: () => duckPlek('eend-set'), ready: () => { duckSwim(); duckPret(); if (S.tab === 'settings' && !document.activeElement?.closest?.('.pane.settings')) renderSettings(); } });
 LUI.authButton(); if (!$('#auth').hidden && !document.documentElement.classList.contains('booting')) LUI.ask();
 
 /* --- prestatiemodus (v1.0.13) ---
@@ -14944,7 +14962,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.17')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.18')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };

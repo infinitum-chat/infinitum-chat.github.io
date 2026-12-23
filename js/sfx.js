@@ -48,6 +48,7 @@ export function wek() { try { const c = ctxNu(); if (!c) return; const s = c.cre
 export function stil() { const b = bus; if (!b) return; bus = null; try { const t = b.context.currentTime; b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(.0001, t + .18); setTimeout(() => b.disconnect(), 400); } catch {} }
 // een kant-en-klare golf afspelen (js/eendgeluid.js). pan = links/rechts (schuift naar `naar`), dof = laagdoorlaat voor een echo ver weg, galm = hoeveel ruimte eromheen
 export function bak(d, sr) { const c = ctxNu(); if (!c) throw new Error('geen geluid'); const b = c.createBuffer(1, d.length, sr); b.getChannelData(0).set(d); return b; }
+export const uitgang = () => { const c = ctxNu(); return c ? { c, b: naar(c) } : null; };   // voor de muziek van het eendenfeest
 const ruimtes = new WeakMap();
 function ruimte(c, b) {
   let r = ruimtes.get(b); if (r) return r; const n = Math.ceil(c.sampleRate * .9), im = c.createBuffer(2, n, c.sampleRate);

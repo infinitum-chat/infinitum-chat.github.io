@@ -8116,3 +8116,90 @@ html[data-perf="1"] .tl-lijst, html[data-perf="1"] .taal-vraag { animation: none
 .pf-taal.pf-eend:hover .vlag { animation: ei-wiebel .38s ease-in-out 2; }
 @media (prefers-reduced-motion: reduce) { .ei-dlg *, .pf-taal.pf-eend:hover .vlag { animation: none; transition: none; } }
 html[data-perf="1"] .ei-dlg *, html[data-perf="1"] .pf-taal.pf-eend:hover .vlag { animation: none; transition: none; }
+
+/* Eendenpret (js/eendpret.js): kwak sturen en krijgen, de dief, en de verstopte eendjes */
+.kwak-plek, .eend-set { display: contents; }
+.kwak-plek[hidden], .eend-set[hidden] { display: none; }
+.kwak-knop { position: relative; }
+.kwak-knop .kk-stip { position: absolute; left: 50%; bottom: 3px; display: flex; gap: 2px; translate: -50% 0; }
+.kwak-knop .kk-stip i { width: 3px; height: 3px; border-radius: 50%; background: #ffc93c; }
+.kwak-knop[data-n="0"] .kk-stip i, .kwak-knop[data-n="1"] .kk-stip i:nth-child(n+2), .kwak-knop[data-n="2"] .kk-stip i:nth-child(3) { background: currentColor; opacity: .3; }
+.kwak-knop.op { opacity: .55; }
+.kwak-weg { position: fixed; z-index: 1200; width: 76px; pointer-events: none; }
+.kwak-weg b { position: absolute; left: 50%; top: -16px; translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: #ffd23c; color: #3a2600; font-size: 13px; }
+
+.kwak-in { position: fixed; inset: auto 0 0; z-index: 2147482000; width: auto; height: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; color: #fff; overflow: visible; pointer-events: none; display: grid; justify-items: center; }
+.kw-eend { position: relative; width: min(74vw, 380px); aspect-ratio: 84 / 68; margin-bottom: -26px; cursor: pointer; pointer-events: auto; transform-origin: 50% 100%; animation: kw-op .62s cubic-bezier(.2, 1.5, .4, 1) both, kw-dein 1.5s .7s ease-in-out infinite alternate; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .4)); }
+.kw-eend svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kw-eend .open { animation: kw-open 1.1s .4s steps(1) both; }
+.kw-eend .dicht { animation: kw-dicht 1.1s .4s steps(1) both; }
+.kw-tekst { grid-row: 1; display: grid; justify-items: center; gap: 10px; margin-bottom: 10px; }
+.kw-kwak { color: #ffe14a; font-size: clamp(64px, 17vw, 150px); font-weight: 800; line-height: 1; letter-spacing: -.02em; paint-order: stroke fill; -webkit-text-stroke: .16em #d8480b; animation: kw-knal .5s .38s cubic-bezier(.2, 1.8, .4, 1) both, kw-tril .09s .45s 7 alternate; }
+.kw-van { display: inline-flex; align-items: center; gap: 8px; max-width: min(86vw, 420px); padding: 5px 14px 5px 6px; border-radius: 99px; background: #16183c; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); animation: kw-knal .35s .62s ease-out both; }
+.kw-van > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-van em { padding: 1px 8px; border-radius: 99px; background: #ffd23c; color: #3a2600; font-style: normal; font-weight: 800; }
+.kw-tekst .glow { pointer-events: auto; animation: kw-knal .35s .8s ease-out both; }
+.kwak-in.weg .kw-eend { animation: kw-neer .6s cubic-bezier(.5, -.5, .8, .6) forwards; }
+.kwak-in.weg .kw-tekst { opacity: 0; transition: opacity .25s; }
+.kwak-in.stil *, .kwak-in.stil.weg * { animation: none !important; }
+.kwak-in.stil .dicht { visibility: hidden; }
+@keyframes kw-op { from { transform: translateY(110%) scale(.8, 1.25); } 55% { transform: translateY(-13%) scale(.94, 1.08); } to { transform: none; } }
+@keyframes kw-neer { to { transform: translateY(115%) rotate(8deg); } }
+@keyframes kw-dein { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg) translateY(1.5%); } }
+@keyframes kw-knal { from { opacity: 0; scale: .2; } }
+@keyframes kw-tril { from { rotate: -2deg; } to { rotate: 2deg; } }
+@keyframes kw-open { 0%, 100% { visibility: hidden; } 5% { visibility: visible; } 70% { visibility: hidden; } }
+@keyframes kw-dicht { 0%, 100% { visibility: visible; } 5% { visibility: hidden; } 70% { visibility: visible; } }
+
+.dief-baan { position: fixed; z-index: 30; overflow: hidden; pointer-events: none; }
+.dief { position: absolute; left: 0; width: 64px; height: 50px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; overflow: visible; }
+.dief .df-in { position: absolute; left: 0; bottom: 5px; width: 64px; height: 52px; transform-origin: 50% 100%; }
+.dief .df-in svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dief .df-poten { position: absolute; left: 14px; bottom: 0; width: 32px; height: 13px; z-index: -1; overflow: visible; }
+.dief .open, .dief.open .dicht { visibility: hidden; }
+.dief.open .open { visibility: visible; }
+.dief.links .df-in, .dief.links .df-poten { scale: -1 1; }
+.dief.loop .df-in { animation: df-waggel .3s ease-in-out infinite alternate; }
+.dief.loop .df-poten .l { animation: df-stap .3s ease-in-out infinite alternate; }
+.dief.loop .df-poten .r { animation: df-stap .3s ease-in-out infinite alternate-reverse; }
+.dief.sluip .df-in { animation-duration: .45s; scale: 1 .84; }
+.dief.sluip.links .df-in { scale: -1 .84; }
+.dief.hup .df-in { animation: df-hup .24s ease-out; }
+.dief.betrapt .df-in { animation-duration: .1s; }
+.df-zeg { position: absolute; left: 50%; top: -20px; translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: #ffd23c; color: #3a2600; font-size: 12px; font-weight: 800; white-space: nowrap; opacity: 0; scale: .4; transition: opacity .15s, scale .2s cubic-bezier(.2, 1.7, .4, 1); }
+.df-zeg.aan { opacity: 1; scale: 1; }
+.bubble.gestolen { position: relative; z-index: 6; backdrop-filter: blur(8px); }
+@keyframes df-waggel { from { rotate: -6deg; } to { rotate: 6deg; translate: 0 -2px; } }
+@keyframes df-stap { from { transform: translateX(-4px); } to { transform: translate(4px, -3px); } }
+@keyframes df-hup { 50% { transform: scale(1.14, .72); } }
+
+.eendje { position: fixed; left: 0; top: 0; z-index: 25; width: 44px; height: 30px; padding: 0; border: 0; background: none; overflow: hidden; cursor: pointer; }
+.eendje.rechts { width: 30px; height: 44px; }
+.eendje span { position: absolute; left: 0; top: 0; width: 44px; height: 30px; }
+.eendje.neer span { rotate: 180deg; }
+.eendje.rechts span { left: -7px; top: 7px; rotate: 90deg; }
+.eendje svg { position: absolute; left: -2px; top: 3px; width: 46px; animation: ee-gluur 7s ease-in-out infinite; }
+.eendje:hover svg { animation-play-state: paused; }
+.eendje-raak { position: fixed; z-index: 1200; width: 74px; margin: -34px 0 0 -37px; pointer-events: none; animation: ee-raak 1.5s cubic-bezier(.2, .9, .3, 1) both; }
+.eendje-raak svg { width: 100%; }
+.eendje-raak b { position: absolute; left: 50%; top: -24px; translate: -50% 0; padding: 3px 11px; border-radius: 99px; background: #ffd23c; color: #3a2600; font-weight: 800; }
+.eendje-raak i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3px; border-radius: 50%; background: #ffd23c; rotate: var(--h); animation: ee-spat .6s ease-out both; }
+@keyframes ee-gluur { 0%, 62%, 100% { transform: none; } 68%, 78% { transform: translateY(20px); } 84% { transform: translateY(-2px); } }
+@keyframes ee-raak { from { transform: scale(.4); } 18% { transform: translateY(-26px) scale(1.2) rotate(-14deg); } 34% { transform: translateY(-10px) scale(1) rotate(8deg); } 48%, 74% { transform: translateY(-14px); opacity: 1; } to { transform: translateY(-60px); opacity: 0; } }
+@keyframes ee-spat { from { transform: translateX(10px); } to { transform: translateX(58px) scale(.2); opacity: 0; } }
+.eend-set .set-lbl { margin-top: 12px; }
+.es-rij { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin: 2px 0 4px; }
+.es-rij > b { margin-left: 8px; font-size: 17px; }
+.es-e { position: relative; width: 44px; height: 38px; }
+.es-e > svg { width: 44px; }
+.es-e:not(.ja) > svg { opacity: .2; }
+.es-e:not(.ja) > svg path { fill: currentColor; }
+.es-e i { position: absolute; right: -2px; bottom: -3px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #ffd23c; color: #3a2600; }
+.es-e i svg { width: 13px; height: 13px; }
+.es-knop { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+html.feest-vol body > :not(.taal-storm, .eend-over) { visibility: hidden; }
+.ef-rij { display: flex; justify-content: center; margin: 0 0 14px; }
+.ef-rij span { width: 46px; margin: 0 -5px; animation: ef-hop .5s calc(var(--i) * .07s) ease-in-out infinite alternate; }
+@keyframes ef-hop { to { transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) { .eendje svg, .eendje-raak, .eendje-raak i, .ef-rij span { animation: none; } }
+html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
