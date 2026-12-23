@@ -8314,6 +8314,37 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 @keyframes gr-hup { to { transform: translateY(-5px); } }
 @keyframes gr-been { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes bw-hamer { from { transform: rotate(-26deg); } to { transform: rotate(34deg); } }
+/* luiaard */
+.gr-lui { top: 0; width: 132px; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .35)); transform: translateY(-230px); }
+.lu-touw { position: absolute; left: 50%; bottom: 97%; width: 6px; height: 460px; margin-left: -3px; border-radius: 3px; background: repeating-linear-gradient(-35deg, #c79a5f 0 5px, #8f6b3e 5px 8px); }
+.gr-lui .gr-zeg { bottom: auto; top: 34%; left: auto; right: 92%; transform: scale(0); transform-origin: 100% 50%; }
+.gr-lui .gr-zeg.aan { transform: none; }
+.lu-arm { transform-origin: 116px 120px; }
+.gr-lui.zwaai .lu-arm { animation: lu-zwaai 3s ease-in-out infinite alternate; }
+.lu-oog { transform-origin: 85px 86px; animation: lu-knip 6s infinite; }
+.gr-lui.knip .lu-oog { animation: none; transform: scaleY(.1); transition: transform .7s; }
+.lu-kop { transform-origin: 85px 130px; animation: lu-kop 5s ease-in-out infinite alternate; }
+@keyframes lu-zwaai { from { transform: rotate(-20deg); } to { transform: rotate(16deg); } }
+@keyframes lu-knip { 0%, 70%, 100% { transform: none; } 82%, 88% { transform: scaleY(.1); } }
+@keyframes lu-kop { from { transform: rotate(-3deg); } to { transform: rotate(5deg); } }
+/* pizza */
+.gr-scooter { left: 0; width: 180px; }
+.sc-wiel circle:last-child { stroke-dasharray: 5 5; stroke: #2c2f3d; stroke-width: 4; }
+.gr-pizza { left: 50%; top: 46%; width: min(300px, 74vw, 52dvh); transform: translate(-50%, -50%); visibility: hidden; perspective: 900px; }
+.gr-pizza.op { visibility: visible; animation: pz-gooi .62s cubic-bezier(.3, .6, .4, 1) backwards; }
+.gr-pizza.weg { opacity: 0; transform: translate(-50%, -50%) scale(.7); transition: opacity .3s, transform .4s; }
+.pz-doos { position: relative; pointer-events: auto; filter: drop-shadow(0 14px 26px rgba(0, 0, 0, .45)); transform-style: preserve-3d; }
+.pz-deksel { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4%; border: 3px solid #7d5628; background: #ffb03a; color: #a3201f; font-size: 34px; font-weight: 900; letter-spacing: .08em; transform-origin: 50% 0; transition: transform .5s cubic-bezier(.4, 0, .3, 1), opacity .15s .4s; }
+.pz-deksel span { padding: 4px 16px; border: 4px solid #a3201f; border-radius: 12px; transform: rotate(-8deg); }
+.gr-pizza.open .pz-deksel { transform: rotateX(140deg); opacity: 0; pointer-events: none; }
+.pz-kop { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); width: max-content; max-width: 88vw; padding: 9px 16px; border-radius: 18px; background: #fff; color: #8d2029; font-size: 17px; font-weight: 800; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); opacity: 0; transition: opacity .3s; }
+.gr-pizza.open .pz-kop { opacity: 1; }
+.pz-punt { cursor: pointer; outline: none; transition: transform .16s; }
+.pz-punt:hover, .pz-punt:focus-visible { transform: translate(var(--dx), var(--dy)); }
+.pz-punt:focus-visible path:first-child { stroke: #fff; }
+.pz-punt.op { pointer-events: none; animation: pz-op .7s forwards; transform-origin: 100px 100px; }
+@keyframes pz-gooi { from { transform: translate(-50%, 60vh) scale(.2) rotate(-400deg); } }
+@keyframes pz-op { 25% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(1.05); opacity: 1; } 50% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.75); opacity: 1; } 75% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.45); opacity: 1; } 100% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.1); opacity: 0; } }
 /* Admin -> Grapjes */
 .idd-adm + .idd-adm { margin-top: 12px; }
 .idd-adm .intro-acts { margin-top: 2px; }
