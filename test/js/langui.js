@@ -3,7 +3,7 @@
    Eends is geheim: pas als je hem ontdekt hebt (found) staat hij in de lijst, op al je apparaten (userLang.duck, pb319). Weghalen kan ook; dan kun je hem
    opnieuw ontdekken. Op je profiel mag hij pas als de app er een keer op gestaan heeft (userLang.duckUsed).
    Kent de server die route nog niet, dan geldt de keuze alleen op dit apparaat en zijn 'talen op je profiel' en 'fout melden' er niet. */
-import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.2';
+import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.3';
 
 const F = (b) => `<svg class="vlag" viewBox="0 0 24 16" aria-hidden="true"><g clip-path="url(#vlagHoek)">${b}</g></svg>`;
 const baan = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M0 ${(i * 16 / c.length).toFixed(2)}h24v${(16 / c.length + .1).toFixed(2)}H0z"/>`).join('')), zuil = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M${i * 24 / c.length} 0h${24 / c.length + .1}v16H${i * 24 / c.length}z"/>`).join(''));
@@ -24,7 +24,7 @@ export const SPOKEN = [
   ['ja', '日本語', F('<path fill="#fff" d="M0 0h24v16H0z"/><circle cx="12" cy="8" r="4.5" fill="#c5304a"/>')], ['hi', 'हिन्दी', F('<path fill="#f29b43" d="M0 0h24v5.4H0z"/><path fill="#fff" d="M0 5.3h24v5.4H0z"/><path fill="#2f8a4b" d="M0 10.6h24V16H0z"/><circle cx="12" cy="8" r="1.9" fill="none" stroke="#2b3f8a" stroke-width=".7"/>')],
   ['eend', 'Eends', EEND],
 ];
-const MAXS = 5, NEW_KEY = 'infinitum-lang-new', ASK_KEY = 'infinitum-lang-ask', DUCK_KEY = 'infinitum-eend', PREV_KEY = 'infinitum-lang-prev';   // DUCK_KEY: '1' = ontdekt, '2' = ontdekt maar nog niet in je account
+const MAXS = 5, NEW_KEY = 'infinitum-lang-new', ASK_KEY = 'infinitum-lang-ask', DUCK_KEY = 'infinitum-eend', PREV_KEY = 'infinitum-lang-prev', SND_KEY = 'infinitum-anim-snd';   // DUCK_KEY: '1' = ontdekt, '2' = ontdekt maar nog niet in je account
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privé */ } };
 
 export function createLangUI(X) {
@@ -34,12 +34,12 @@ export function createLangUI(X) {
   // naar je account; zonder account (inlogscherm) onthouden we dat dit apparaat voorgaat bij het inloggen
   const save = () => { put(NEW_KEY, '1'); if (S.me) api('set', { lang: lang(), clock: clock() }).then((r) => { put(NEW_KEY, null); ST.srv = true; if (r?.duckUsed && !ST.used) { ST.used = true; X.redraw?.(); } }).catch(() => {}); };
   const known = () => !!get(DUCK_KEY), langs = () => LANGS.filter((x) => x[0] !== 'eend' || known() || lang() === 'eend');
-  async function choose(l) { put(ASK_KEY, '1'); if (l === 'eend' && lang() !== 'eend') put(PREV_KEY, lang()); try { await setLang(l, X.storm || X.swap); } catch { toast(_t('De taal laden lukte niet. Controleer je internet en probeer het opnieuw.')); return; } save(); }
+  async function choose(l) { X.wek?.(); put(ASK_KEY, '1'); if (l === 'eend' && lang() !== 'eend') put(PREV_KEY, lang()); try { await setLang(l, X.storm || X.swap); } catch { toast(_t('De taal laden lukte niet. Controleer je internet en probeer het opnieuw.')); return; } save(); }
   // de eendentaal ontdekken (true = net ontdekt) en weer weghalen
   function found() { if (known()) return false; put(DUCK_KEY, '2'); if (S.me) api('set', { duck: true }).then((r) => { if (r?.duck) put(DUCK_KEY, '1'); }).catch(() => {}); X.redraw?.(); return true; }
   function forget() {
     const go = h('button', { class: 'glow', type: 'button', text: _t('Eends weghalen'), onclick: async () => {
-      go.disabled = true; const naar = get(PREV_KEY) === 'en' ? 'en' : 'nl'; X.closeDialog(); put(DUCK_KEY, null); put(PREV_KEY, null); ST.used = false; ST.spoken = ST.spoken.filter((c) => c !== 'eend'); OF.delete(S.me?.uid);
+      X.wek?.(); go.disabled = true; const naar = get(PREV_KEY) === 'en' ? 'en' : 'nl'; X.closeDialog(); put(DUCK_KEY, null); put(PREV_KEY, null); ST.used = false; ST.spoken = ST.spoken.filter((c) => c !== 'eend'); OF.delete(S.me?.uid);
       if (lang() === 'eend') { put(ASK_KEY, '1'); try { await setLang(naar, X.storm || X.swap); } catch { await setLang('nl', X.swap); } }
       try { if (S.me) await api('set', { duck: false, lang: lang(), clock: clock() }); } catch { put(NEW_KEY, '1'); } X.redraw?.(); toast(_t('Eends is weg. Weet je nog hoe je hem vond?'));
     } });
@@ -72,11 +72,13 @@ export function createLangUI(X) {
 
   /* Instellingen > Weergave */
   function settingsBox() {
+    const snd = h('input', { type: 'checkbox', onchange: () => put(SND_KEY, snd.checked ? null : '0') }); snd.checked = get(SND_KEY) !== '0';
     const seg = h('div', { class: 'opts' }, [['24', '14:30', _t('24 uur')], ['12', '2:30 PM', 'AM/PM']].map(([c, ex, t]) => h('button', { type: 'button', class: 'opt tl-tijd' + (clock() === c ? ' active' : ''), 'aria-pressed': String(clock() === c), onclick: () => chooseClock(c) }, h('b', { text: ex }), h('small', { text: t }))));
     return h('div', { class: 'taal-set' },
       h('p', { class: 'set-lbl', text: _t('Taal') }), list(),
       h('p', { class: 'hint', text: lang() === 'en' ? _t('Engels is nog bèta: hier en daar kun je nog Nederlands tegenkomen. Berichten en namen van anderen worden nooit vertaald.') : _t('Berichten en namen van anderen worden nooit vertaald.') }),
       lang() === 'en' && ST.srv ? h('button', { class: 'ghost sm', type: 'button', text: _t('Fout in vertaling melden'), onclick: report }) : null,
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Geluid bij het wisselen') }), h('small', { text: _t('De animatie bij het wisselen van taal klinkt ook. Tijdens een gesprek blijft hij stil.') })), snd, h('i')),
       known() ? h('button', { class: 'ghost sm eend-weg', type: 'button', text: _t('Eends weghalen'), onclick: forget }) : null,
       ST.srv && X.isAdmin?.() ? h('button', { class: 'ghost sm', type: 'button', text: _t('Gemelde vertaalfouten'), onclick: reports }) : null,
       h('p', { class: 'set-lbl', text: _t('Tijd') }), seg);

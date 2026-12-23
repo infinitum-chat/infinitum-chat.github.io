@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.2';
+import { _t, _ta } from './i18n.js?v=1.0.3';
 /* Infinitum emoji: knop + kiezer (categorieën, zoeken, recent gebruikt) en :shortcode:-aanvulling in de typbalk.
    De emojilijst zelf (js/emoji-data.js, ~130 kB) wordt pas geladen als iemand de kiezer opent of een :code typt. */
 
@@ -46,7 +46,7 @@ function build(m) {
       list.push(e); byChar.set(ch, e);
       for (const c of cs) if (!byCode.has(c)) byCode.set(c, e);
     }
-    cats.push({ id, label, from, to: list.length });
+    cats.push(_ta({ id, label, from, to: list.length }, 'label'));
   }
   return { list, byCode, byChar, cats };
 }

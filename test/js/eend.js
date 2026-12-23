@@ -1,8 +1,8 @@
 /* Eends ontdekken en het zwemmende eendje. De app laadt dit bestand pas als het nodig is.
    ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(aan, X): zolang de app op Eends staat zwemt er af en toe een eendje voorbij. */
-import { _t } from './i18n.js?v=1.0.2';
-import { kwak, plons, krak } from './sfx.js?v=2.4.1';
-import { kuikenSvg } from './eendshow.js?v=1.0.0';
+import { _t } from './i18n.js?v=1.0.3';
+import { kwak, plons, krak } from './sfx.js?v=2.4.2';
+import { kuikenSvg } from './eendshow.js?v=1.0.1';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
 const EI = 'M60 6C92 6 112 58 112 92c0 32-22 52-52 52S8 124 8 92C8 58 28 6 60 6z', BARST = 'M4 84l14-11 13 13 14-15 13 14 15-14 13 15 14-13 16 12';
