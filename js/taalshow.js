@@ -1,6 +1,8 @@
 /* De woordenstorm bij het wisselen van taal. De woorden op je scherm (tabjes, knoppen, koppen) komen los, worden een draaikolk met nog veel meer woorden,
    klappen om naar de andere taal en landen vertaald weer op hun plek. In het midden klapt "Hallo" letter voor letter om naar "Hello".
    Eén canvas over de app; de app zelf wisselt eronder zodra hij helemaal bedekt is (niet herladen, dus een gesprek loopt door). Klik of Esc = overslaan. */
+import { woesj, dreun, ritsel, belletjes, tikjes, stil } from './sfx.js?v=2.4.2';
+
 const WOORD = [['Hallo', 'Hello'], ['Vrienden', 'Friends'], ['Muziek', 'Music'], ['Samen', 'Together'], ['Praten', 'Talk'], ['Lachen', 'Laugh'], ['Spelen', 'Play'], ['Welkom', 'Welcome'], ['Bericht', 'Message'], ['Vandaag', 'Today'], ['Nieuw', 'New'], ['Bellen', 'Call'],
   ['Kaart', 'Map'], ['Zoeken', 'Search'], ['Wereld', 'World'], ['Sterren', 'Stars'], ['Dromen', 'Dreams'], ['Delen', 'Share'], ['Ja!', 'Yes!'], ['Gezellig', 'Cozy'], ['Goedemorgen', 'Good morning'], ['Tot zo', 'See you'], ['Luisteren', 'Listen'], ['Avontuur', 'Adventure'],
   ['Zon', 'Sun'], ['Maan', 'Moon'], ['Vuur', 'Fire'], ['Feest', 'Party'], ['Thuis', 'Home'], ['Altijd', 'Always'], ['Foto', 'Photo'], ['Leuk!', 'Nice!'], ['Dank je', 'Thank you'], ['Woorden', 'Words'], ['Taal', 'Language'], ['Vriend', 'Friend'], ['Nu', 'Now'], ['Morgen', 'Tomorrow'], ['Lucht', 'Sky'], ['Vliegen', 'Fly']];
@@ -23,7 +25,7 @@ export function labels(max) {
   return out;
 }
 
-export function woordenstorm(fn, naar, licht) {
+export function woordenstorm(fn, naar, licht, geluid = false) {
   let klaar, mis; const wacht = new Promise((a, b) => { klaar = a; mis = b; });
   const W = innerWidth, H = innerHeight, tel = W < 700, D = Math.min(devicePixelRatio || 1, tel ? 2 : 1.5), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, RX = W * .6, RY = H * .58, en = naar === 'en' ? 1 : 0, van = 1 - en;
   const cv = document.createElement('canvas'), c = cv.getContext('2d'); if (!c) { fn(); klaar(); return wacht; }
@@ -43,14 +45,17 @@ export function woordenstorm(fn, naar, licht) {
   let t = 0, vorig = 0, om = false, eind = false, snel = 1, raf = 0, net = false, n = 0, traag = 0, plek = false;
   const wissel = () => { if (om) return; om = net = true; try { fn(); klaar(); } catch (e) { mis(e); } try { cv.style.pointerEvents = 'none'; const nw = labels(tel ? 16 : 30); cv.style.pointerEvents = ''; eigen.forEach((o, i) => { const q = nw[i]; if (q) o.b = { ...plaat(q.t, q.s, q.g, q.k), x: q.x, y: q.y, n: q.n }; }); } catch { /* dan landen ze niet, maar waaien ze weg */ } };
   const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', stop); document.removeEventListener('visibilitychange', stop); };
-  const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); snel = 5; } };
+  const gauw = () => { if (snel === 1 && geluid) stil(); snel = 5; }, gehad = {}, een = (k, op, f) => { if (geluid && snel === 1 && !gehad[k] && t >= op) { gehad[k] = 1; f(); } };
+  const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gauw(); } };
   const nood = setTimeout(stop, 7000);   // blijft het beeld hangen, dan wisselt de taal toch
-  cv.addEventListener('pointerdown', () => { snel = 5; }); addEventListener('keydown', toets, true); addEventListener('resize', stop); document.addEventListener('visibilitychange', stop);
+  cv.addEventListener('pointerdown', gauw); addEventListener('keydown', toets, true); addEventListener('resize', stop); document.addEventListener('visibilitychange', stop);
 
   function beeld(nu) {
     if (eind) return; const dt = (nu - (vorig || nu)) / 1000; vorig = nu; t += Math.min(net ? .034 : .08, dt) * snel; net = false;   // net gewisseld: dat hapert even, daar springt de animatie niet van
     if (dt > .03 && n++ > 4) traag = Math.min(3, traag + .12); else if (dt < .02) traag = Math.max(0, traag - .02);   // langzaam apparaat: minder woorden
     if (t >= EIND) { stop(); return; }
+    // geluid: opstijgen, de draaikolk, omklappen, en weer landen
+    een('op', 0, () => { woesj(1.25, 220, 2100, .8, 0, .8); ritsel(1, tel ? 18 : 28); }); een('om', OM - .06, () => { dreun(.7); belletjes(naar === 'en'); }); een('weg', OM + .22, () => woesj(.95, 2600, 320, .6, 0, .25)); een('neer', LAND + .02, () => tikjes(9));
     const dek = zacht(tus(0, OP, t)) * (1 - zacht(tus(LAND, EIND - .1, t))), draai = 5.4 * zacht(tus(.1, 2.3, t)), knal = tus(OM, OM + .55, t);
     c.setTransform(D, 0, 0, D, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, W, H); c.globalAlpha = dek; c.fillStyle = ACHTER; c.fillRect(0, 0, W, H);
     const gr = R * (1.1 + .7 * uit(knal)); c.drawImage(GLOED, cx - gr, cy - gr, gr * 2, gr * 2);

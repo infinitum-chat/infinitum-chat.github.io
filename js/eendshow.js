@@ -4,8 +4,8 @@
    Terug: hij wordt verdrietig, slurpt de kwekwoorden op, spuugt ze normaal weer uit, zwaait en zakt onder water.
    Klik op de eend en hij wordt steeds bozer en luider. Esc slaat over (op een aanraakscherm staat er een knopje).
    Eén canvas over de app; de app wisselt eronder zodra hij helemaal bedekt is, dus er wordt niets herladen en een gesprek loopt door. */
-import { labels } from './taalshow.js?v=1.0.1';
-import { kwak, plons, slurp } from './sfx.js?v=2.4.1';
+import { labels } from './taalshow.js?v=1.0.2';
+import { kwak, plons, slurp, borrel, woesj, dreun, stil } from './sfx.js?v=2.4.2';
 
 const FONT = 'Outfit, system-ui, sans-serif', OP = .5, WISSEL = .62;
 const kl = (v) => Math.max(0, Math.min(1, v)), tus = (a, b, t) => kl((t - a) / (b - a)), zacht = (x) => x * x * (3 - 2 * x), uit = (x) => 1 - (1 - x) ** 3, mix = (a, b, x) => a + (b - a) * x;
@@ -52,9 +52,10 @@ export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Ov
   const knallen = [], gespeeld = new Set(), een = (id, wanneer, f) => { if (t >= wanneer && !gespeeld.has(id)) { gespeeld.add(id); if (snel === 1) f(); } };   // één keer op het juiste moment (niet bij overslaan)
   const wissel = () => { if (om) return; om = net = true; try { fn(); klaar(); } catch (e) { mis(e); } try { cv.style.pointerEvents = 'none'; const nw = labels(tel ? 14 : 28); cv.style.pointerEvents = ''; eigen.forEach((o, i) => { const q = nw[i]; if (q) o.b = { ...plaat(q.t, q.s, q.g, q.k), x: q.x, y: q.y, n: q.n }; }); } catch { /* dan waaien ze alleen weg */ } };
   const stop = () => { if (eind) return; eind = true; cancelAnimationFrame(raf); clearTimeout(nood); wissel(); cv.remove(); knop?.remove(); removeEventListener('keydown', toets, true); removeEventListener('resize', stop); document.removeEventListener('visibilitychange', stop); };
-  const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hold = 0; snel = 7; } };
+  const gauw = () => { hold = 0; snel = 7; if (geluid) { geluid = false; stil(); } };
+  const toets = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gauw(); } };
   const nood = setTimeout(stop, 16000);   // blijft het beeld hangen, dan wisselt de taal toch
-  let knop = null; if (matchMedia('(pointer: coarse)').matches) { knop = document.createElement('button'); knop.type = 'button'; knop.className = 'eend-over'; knop.textContent = over; knop.onclick = () => { hold = 0; snel = 7; }; }
+  let knop = null; if (matchMedia('(pointer: coarse)').matches) { knop = document.createElement('button'); knop.type = 'button'; knop.className = 'eend-over'; knop.textContent = over; knop.onclick = gauw; }
   let eendY = H * 2;
   cv.addEventListener('pointerdown', (e) => {   // op de eend klikken: hij wordt bozer, roder en luider
     const x = (e.clientX - cx) / S, y = (e.clientY - eendY) / S; if (eendY > WY + 230 * S || e.clientY > WY || Math.hypot(x / 150, (y + 215) / 140) > 1 && Math.hypot(x / 210, (y + 50) / 130) > 1 || snel > 1) return;
@@ -109,9 +110,9 @@ export function eendenshow(fn, { heen, licht, geluid, doei = 'Doei!', over = 'Ov
     if (hold > 0) hold -= dt; else t += dt * snel; if (t >= EIND) { stop(); return; }
     const B = heen ? 3.3 : 99, dek = zacht(tus(0, OP, t)) * (1 - zacht(tus(TILOP, EIND - .12, t))), knal = tus(B, B + .9, t), laatste = knallen.at(-1), kf = laatste ? tus(0, .42, tau - laatste.t) : 1, extra = kf < 1 ? Math.sin(kf * Math.PI) : 0, br = boos / 6;
     // geluid op de juiste momenten
-    een('w', .3, () => snd(() => plons(.1))); een('p', heen ? 1.5 : .75, () => snd(() => plons(.16)));
-    if (heen) { een('a', 2.02, () => snd(() => kwak({ v: .2, p: 1.35, l: .15 }))); een('b', 2.42, () => snd(() => kwak({ v: .28, p: 1.2, l: .18 }))); een('i', 2.72, () => snd(() => slurp(.5))); een('K', 3.28, () => snd(() => { kwak({ v: .95, p: .72, l: .75 }); kwak({ v: .5, p: 1.08, l: .7 }); })); for (let i = 0; i < 5; i++) een('k' + i, 4.62 + i * .13, () => snd(() => kwak({ v: .1, p: 2.3 + i * .1, l: .09 }))); }
-    else { een('a', 1.16, () => snd(() => kwak({ v: .28, p: 1.15, l: .2 }))); een('s', 2.1, () => snd(() => slurp(1.05))); een('u', 3.5, () => snd(() => kwak({ v: .4, p: .95, l: .3 }))); een('d', 4.25, () => snd(() => { kwak({ v: .2, p: 1.05, l: .3 }); kwak({ v: .16, p: .85, l: .42, at: .32 }); })); }
+    een('w', .3, () => snd(() => plons(.1))); een('br', .45, () => snd(() => borrel(heen ? 10 : 5))); een('p', heen ? 1.5 : .75, () => snd(() => plons(.2)));
+    if (heen) { een('a', 2.02, () => snd(() => kwak({ v: .2, p: 1.35, l: .15 }))); een('b', 2.42, () => snd(() => kwak({ v: .28, p: 1.2, l: .18 }))); een('i', 2.72, () => snd(() => slurp(.5))); een('K', 3.28, () => snd(() => { dreun(1); kwak({ v: 1.1, p: .72, l: .8 }); kwak({ v: .7, p: 1.08, l: .72 }); woesj(1.5, 2200, 300, .7, .12, .2); })); for (let i = 0; i < 5; i++) een('k' + i, 4.62 + i * .13, () => snd(() => kwak({ v: .1, p: 2.3 + i * .1, l: .09 }))); }
+    else { een('a', 1.16, () => snd(() => kwak({ v: .28, p: 1.15, l: .2 }))); een('s', 2.1, () => snd(() => slurp(1.05))); een('u', 3.5, () => snd(() => { kwak({ v: .4, p: .95, l: .3 }); woesj(.7, 700, 2400, .5, .05, .3); })); een('d', 4.25, () => snd(() => { kwak({ v: .2, p: 1.05, l: .3 }); kwak({ v: .16, p: .85, l: .42, at: .32 }); })); }
     een('z', heen ? 5.25 : 4.95, () => snd(() => plons(.13)));
     // schudden: gerommel vooraf en een klap bij de KWAK
     const kracht = heuvel(.12, .95, t) * 3 + (heen ? (1 - tus(B, B + .75, t)) * (t >= B ? 20 : 0) + tus(2.75, B, t) * (t < B ? 3 : 0) : heuvel(3.1, 3.5, t) * 4) + extra * (3 + boos * 2.4); schudX = Math.sin(tau * 71) * kracht; schudY = Math.cos(tau * 83) * kracht * .8;
