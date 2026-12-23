@@ -147,6 +147,8 @@ export function createPB(env) {
     { pat: 'tickets', pb: 'tickets' },
     // pb320: een kwak van een vriend (alleen je eigen, alleen lezen; sturen en gezien via POST /api/kwak)
     { pat: 'kwaks', pb: 'kwaks' },
+    // pb325: eieren in een privéchat (van jou en voor jou, alleen lezen; de geheime tekst zit er niet bij, die geeft POST /api/ei)
+    { pat: 'eggs', pb: 'eggs' },
     { pat: 'tickets/*/messages', pb: 'ticketMessages', scope: (S) => ({ ticket: S[1] }) },
     // v1.2 pb87: ideeënkanaal (kanaalsoort forum). Alleen lezen (wie het kanaal ziet); schrijven gaat via POST /api/forum.
     { pat: 'servers/*/channels/*/posts', pb: 'forumPosts', scope: chanScope, from: (d) => { delete d.server; delete d.chan; } },

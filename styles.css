@@ -8272,6 +8272,58 @@ html[data-perf="1"] .ei-dlg *, html[data-perf="1"] .pf-taal.pf-eend:hover .vlag 
 .ge-veer { position: absolute; left: 0; top: 0; }
 .ge-veer svg { display: block; width: 100%; filter: drop-shadow(0 1px 3px rgba(120, 70, 0, .45)); transform-origin: 50% -60%; animation: ge-zwier var(--w) ease-in-out infinite alternate; }
 @keyframes ge-zwier { from { transform: rotate(calc(var(--h) - 38deg)); } to { transform: rotate(calc(var(--h) + 38deg)); } }
+/* het kwakkoor (js/eendkoor.js) */
+.koor { position: fixed; inset: auto 0 0; z-index: 2147482000; width: auto; height: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; color: #fff; overflow: visible; pointer-events: none; display: grid; justify-items: center; gap: 8px; animation: ko-op .55s cubic-bezier(.2, 1.3, .4, 1); }
+.koor.weg { transform: translateY(70px); opacity: 0; transition: transform .5s cubic-bezier(.5, -.4, .8, .6), opacity .35s .15s; }
+@keyframes ko-op { from { transform: translateY(120px); opacity: 0; } }
+.ko-naam { display: grid; justify-items: center; gap: 6px; }
+.ko-naam > b { color: #ffe14a; font-size: clamp(28px, 7vw, 44px); font-weight: 800; line-height: 1; paint-order: stroke fill; -webkit-text-stroke: .16em #d8480b; }
+.ko-naam > span { display: flex; align-items: center; gap: 6px; max-width: 94vw; font-size: 13px; }
+.ko-naam .kw-van { max-width: 42vw; animation: none; }
+.ko-naam i { font-style: normal; font-weight: 800; text-shadow: 0 1px 4px #000; }
+.ko-toneel { position: relative; width: min(100vw - 12px, 600px); height: 150px; pointer-events: auto; cursor: pointer; }
+.ko-licht { position: absolute; inset: -46px 0 14px; background: conic-gradient(from 154deg at 26% 0, transparent 0, rgba(255, 226, 140, .3) 14deg, transparent 38deg), conic-gradient(from 168deg at 74% 0, transparent 0, rgba(255, 170, 200, .28) 22deg, transparent 44deg); pointer-events: none; -webkit-mask: linear-gradient(transparent, #000 30%); mask: linear-gradient(transparent, #000 30%); }
+.ko-vloer { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; z-index: 0; border-radius: 14px 14px 6px 6px; background: linear-gradient(#c98644, #8a5122); box-shadow: inset 0 3px 0 #e2a765, 0 8px 22px rgba(0, 0, 0, .5); }
+.ko-rij { position: absolute; inset: 0 3% 13px; z-index: 1; display: flex; align-items: flex-end; }
+.ko-e { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-items: end; }
+.ko-e > span { display: block; width: calc(min(13.500vw, 84px) * var(--s, 1.1)); margin: 0 -14px; transform-origin: 50% 100%; }
+.ko-e svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.ko-z { scale: -1 1; animation: ko-op .5s calc(.1s + var(--i) * .1s) cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.ko-e .open, .ko-e.open .dicht { visibility: hidden; } .ko-e.open .open { visibility: visible; }
+.ko-dir { flex: 1.35 1 0; }
+.ko-stok { transform-box: view-box; transform-origin: 0 -12px; animation: ko-stok .53s ease-in-out infinite alternate; }
+@keyframes ko-stok { from { transform: rotate(22deg); } to { transform: rotate(-26deg); } }
+.koor.buig .ko-e > span { transform: rotate(16deg) translateY(3px); transition: transform .45s ease-in-out; } .koor.buig .ko-stok { animation: none; }
+.ko-noten { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ko-noten i { position: absolute; top: 38%; color: var(--k); font-size: 24px; font-style: normal; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, .55); animation: ko-noot 1.5s ease-out both; }
+@keyframes ko-noot { 0% { transform: scale(.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-88px) rotate(var(--h)); opacity: 0; } }
+.koor.stil, .koor.stil * { animation: none !important; transition: none !important; }
+
+/* een ei verstoppen (js/eendei.js) */
+.ei-rij { align-self: center; display: flex; align-items: center; gap: 9px; max-width: min(100%, 520px); margin: 8px 0; padding: 7px 15px 7px 11px; border: 1px dashed rgba(255, 210, 60, .55); border-radius: 14px; background: rgba(255, 210, 60, .09); color: var(--text); font-size: 13.5px; text-align: left; }
+.ei-rij > span:first-child { flex: none; width: 17px; } .ei-rij svg { display: block; width: 100%; }
+.ei-rij.al { border-style: solid; border-color: var(--line); background: none; color: var(--muted); }
+.ei-krak { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ei-plek { position: absolute; bottom: -7px; left: calc(100% - 15px); z-index: 3; width: 27px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%; }
+.mine .ei-plek { left: auto; right: calc(100% - 15px); }
+.ei-plek::before { content: ''; position: absolute; inset: -9px; }
+.ei-plek svg { position: absolute; left: 0; bottom: 0; width: 100%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.ei-plek:hover svg { filter: drop-shadow(0 0 5px rgba(255, 225, 120, .9)); }
+.ei-plek.mijn:not(.open) { opacity: .72; }
+.ei-plek.open .ei-kuik { width: 34px; left: -4px; bottom: 11px; }
+.ei-plek.barst { animation: ei-schud .95s linear both; }
+.ei-plek.barst .ei-krak { animation: ei-barst .9s ease-in both; }
+@keyframes ei-barst { to { stroke-dashoffset: 0; } }
+@keyframes ei-schud { 0%, 30%, 60% { transform: none; } 8%, 40%, 68%, 84% { transform: rotate(-13deg) scale(1.08); } 18%, 50%, 76%, 92% { transform: rotate(13deg) scale(1.12); } 100% { transform: scale(1.25); } }
+.ei-opt > span, .ei-tip { display: flex; align-items: center; gap: 9px; } .ei-opt svg, .ei-tip svg { display: block; width: 15px; }
+.ei-tip { margin: 0; padding: 7px 9px; font-size: 13px; line-height: 1.4; } .ei-tip > span:first-child { flex: none; }
+.ei-kaart { text-align: center; }
+.ek-nest { position: relative; width: 112px; height: 118px; margin: 0 auto 10px; }
+.ek-nest > span { position: absolute; left: 0; bottom: 46px; width: 118px; animation: ek-kuik .6s cubic-bezier(.2, 1.6, .4, 1) both; } .ek-nest > span svg { display: block; width: 100%; overflow: visible; }
+.ek-nest .ei-dop { position: absolute; left: 6px; bottom: 0; width: 100px; }
+@keyframes ek-kuik { from { transform: translateY(46px) scale(.6); } }
+.ek-tekst { margin: 10px 0 14px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 210, 60, .13); border: 1px solid rgba(255, 210, 60, .4); font-size: 17px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .ei-plek.barst, .ek-nest > span { animation: none; } }
 /* de dansende eend op de muziekspeler (js/eenddans.js) */
 .ed { position: absolute; right: 0; bottom: -12px; width: 46px; height: 43px; z-index: 2; pointer-events: none; animation: te-op .35s cubic-bezier(.2, 1.5, .4, 1) both; }
 .ed svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 90%; }
