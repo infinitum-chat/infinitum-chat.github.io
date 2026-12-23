@@ -42,14 +42,14 @@
     /* pb129: was je de vorige keer ingelogd? Dan meteen het opstartscherm (logo met animatie) in plaats van het inlogscherm, tot de app er is */
     try { if (localStorage.getItem('infinitum-signed-in') === '1') document.documentElement.classList.add('booting'); } catch (e) {}
   </script>
-  <script>/* taal: staat dit apparaat op Engels? Dan het woordenboek vast laden, zodat je geen Nederlands ziet flitsen */
-    try { if (localStorage.getItem('infinitum-lang') === 'en') { document.documentElement.lang = 'en'; document.write('<script src="js/lang/en.js?v=1.0.0"><\/script>'); } } catch (e) {}</script>
+  <script>/* taal: staat dit apparaat niet op Nederlands? Dan het woordenboek vast laden, zodat je geen Nederlands ziet flitsen */
+    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.1"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.0"><\/script>' : '')); } } catch (e) {}</script>
   <link rel="icon" id="favicon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.154t">
-  <script type="module" src="js/app.js?v=2.2.239t"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.155t">
+  <script type="module" src="js/app.js?v=2.2.240t"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->

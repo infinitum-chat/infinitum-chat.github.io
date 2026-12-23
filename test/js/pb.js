@@ -33,6 +33,7 @@ export function createPB(env) {
   const isTs = (v) => v instanceof Timestamp;
   const pbDate = (ms) => new Date(ms).toISOString().replace('T', ' ');
   const parseDate = (s) => { const ms = Date.parse(String(s).replace(' ', 'T')); return isNaN(ms) ? null : ms; };
+  const kaal = (t) => (globalThis.__infKaal ? globalThis.__infKaal(t) : t);   // Eends: de onzichtbare nummertjes uit js/i18n.js gaan nooit naar de server
   const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const autoId = () => { let s = ''; for (let i = 0; i < 20; i++) s += ID_CHARS[Math.floor((random ? random() : Math.random()) * 62)]; return s; };
@@ -242,7 +243,7 @@ export function createPB(env) {
   async function rawFetch(method, path, body, retried) {
     let res;
     try {
-      res = await _fetch(BASE + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: token } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await _fetch(BASE + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: token } : {}), body: body === undefined ? undefined : kaal(JSON.stringify(body)) });
     } catch (e) { throw new PBError(0, 'Geen verbinding met de database.', 'unavailable'); }
     let j = null; try { j = await res.json(); } catch (_) { j = null; }
     if (res.status === 401 && idTokenFn && !retried && path !== '/api/fb-login') { await relogin(); return rawFetch(method, path, body, true); }
@@ -263,7 +264,7 @@ export function createPB(env) {
   // pb149: een aanvraag die het sluiten van de pagina overleeft (keepalive), zonder op het antwoord te wachten. Alleen als je al ingelogd bent.
   function beacon(path, body) {
     if (!token) return false;
-    try { _fetch(BASE + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: token }, body: JSON.stringify(body) }).catch(() => {}); return true; } catch (_) { return false; }
+    try { _fetch(BASE + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: token }, body: kaal(JSON.stringify(body)) }).catch(() => {}); return true; } catch (_) { return false; }
   }
   function logout() { token = ''; idTokenFn = null; RT.close(); }
   const rec = (pb, id) => '/api/collections/' + pb + '/records/' + encodeURIComponent(id);

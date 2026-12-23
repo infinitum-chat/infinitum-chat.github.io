@@ -8,13 +8,13 @@ const FONT = 'Outfit, system-ui, sans-serif', OP = .55, OM = 1.15, LAND = 1.72, 
 const kl = (v) => Math.max(0, Math.min(1, v)), tus = (a, b, t) => kl((t - a) / (b - a)), zacht = (x) => x * x * (3 - 2 * x), uit = (x) => 1 - (1 - x) ** 3, mix = (a, b, x) => a + (b - a) * x;
 
 // de woorden die nu echt op het scherm staan; berichten, namen en alles wat mensen zelf typten slaan we over
-function labels(max) {
+export function labels(max) {
   const out = [], W = innerWidth, H = innerHeight;
   for (const el of document.querySelectorAll('.tab, button, h1, h2, h3, h4, .set-lbl, .opt, .hint, label > span, a')) {
     if (out.length >= max) break;
     if (el.closest('.bubble, .rich, [data-user-text], .who-n, .item, [hidden], .tl-lijst')) continue;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !/\p{L}{2}/u.test(n.data)); if (!n || out.some((o) => o.n === n)) continue;
-    const t = n.data.trim(); if (t.length > 26) continue;
+    const t = n.data.replace(/[\u2061-\u2064]+/g, '').trim(); if (t.length > 26) continue;
     const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 8 || b.top < 0 || b.left < 0 || b.bottom > H || b.right > W) continue;
     const c = getComputedStyle(n.parentElement); if (c.visibility === 'hidden' || +c.opacity === 0) continue;
     const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (!top || !(el.contains(top) || top.contains(el))) continue;
