@@ -1,6 +1,11 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v3.2.2', title: 'Infinitum 3.2.2', items: [
+    { tag: 'nieuw', t: 'Hulp nodig, maar kun je niet inloggen? Open op de homepage een ticket zonder account. Je leest en beantwoordt alles daar, in een venster op de site.', en: "Need help but can't log in? Open a ticket on the homepage without an account. You read and answer everything right there, in a window on the site." },
+    { tag: 'nieuw', t: 'Je krijgt een code om je ticket op een ander apparaat te openen, en je kunt het later aan je account koppelen.', en: "You get a code to open your ticket on another device, and you can link it to your account later." },
+    { tag: 'nieuw', t: 'Je kunt nu foto’s sturen in tickets, ook in de app.', en: "You can now send photos in tickets, in the app too." },
+  ] },
   { v: 'v3.2.1', title: 'Infinitum 3.2.1', items: [
     { tag: 'nieuw', t: 'Speel je een game met de desktop-app open? Dan zien je vrienden wat je speelt: onder je naam, in de lijst met online mensen en op je profiel, met het plaatje van de game en een klokje dat meeloopt.', en: "Playing a game while the desktop app is open? Your friends can see what you're playing: under your name, in the list of people online and on your profile, with the game's picture and a running timer." },
     { tag: 'nieuw', t: 'Veel games van onder andere Steam en Epic worden vanzelf herkend. Staat jouw game er niet bij, voeg hem dan zelf toe bij Instellingen → Games.', en: "Many games from Steam, Epic and others are recognized automatically. Is yours missing? Add it yourself in Settings → Games." },

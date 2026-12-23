@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.4';
+import { _t } from './i18n.js?v=1.0.5';
 /* =====================  Support-tickets (v1.2)  =====================
    Een server kan een kanaal van de soort "tickets" hebben. Daarin opent een lid een ticket: een privé gesprek met het team van de server.
    - Het team: de eigenaar (bij de officiële server: de moderators) en iedereen met het recht Beheerder of Berichten beheren.
@@ -26,6 +26,23 @@ export function createTickets(D) {
   const isStaff = (s) => !!s && D.hasPerm(s, 'manageMessages');
   const unreadT = (t) => !!t && t.lastUid !== me() && (t.lastAt || 0) > (SEEN[t.id] || 0);
   const viewing = (id) => !!TK.view && TK.view.sel === id && D.isVisible() && document.hasFocus();
+  /* pb321: tickets van bezoekers zonder account (vanaf de homepage). De naam vulden ze zelf in, dus er staat altijd bij dat het een bezoeker is. */
+  const isVis = (uid) => /^visitor_/.test(uid || '');
+  const KIND = { login: _t('Inloggen lukt niet'), install: _t('Installeren'), pay: _t('Betalen'), account: _t('Account'), bug: _t('Iets werkt niet'), other: _t('Iets anders') };
+  const face = (uid, name, size) => (isVis(uid) ? h('span', { class: 'tk-vis-av', style: `width:${size}px;height:${size}px`, 'aria-hidden': 'true', html: I.user }) : avatar(uid, name || '?', size, true));
+  const visTag = () => h('span', { class: 'tk-vis', text: _t('bezoeker') });
+  const photoOf = (m) => { let p = m.photo; if (typeof p === 'string') { try { p = JSON.parse(p || 'null'); } catch { p = null; } } return p && D.photoUrl(p.path) ? { url: D.photoUrl(p.path), w: +p.w || 1, h: +p.h || 1 } : null; };
+  const lastOf = (t) => (t.lastText === '📷 Foto' ? '📷 ' + _t('Foto') : t.lastText || '');
+  /* een foto (iedereen in het ticket): eerst kleiner maken, dan naar onze eigen server; hij verdwijnt samen met het ticket */
+  async function sendPhoto(id, file) {
+    if (!/^image\//.test(file?.type || '')) { toast(_t('Kies een afbeelding (jpg, png, webp of gif).')); return; }
+    try {
+      const p = await D.shrinkPhoto(file), f = new FormData();
+      f.append('id', id); f.append('text', ''); f.append('w', p.w); f.append('h', p.h); f.append('file', p.blob, 'foto.' + (p.type === 'image/gif' ? 'gif' : 'jpg'));
+      ping(await D.pbUpload('/api/ticket-photo', f).promise);
+    } catch (e) { toast(e?.message || _t('Uploaden mislukt.')); }
+  }
+  const pickPhoto = (cb) => { const i = h('input', { type: 'file', accept: 'image/*' }); i.onchange = () => { if (i.files[0]) cb(i.files[0]); }; i.click(); };
   const fmt = (ms) => { if (!ms) return ''; const d = new Date(ms); return D.dayLabel(d) + ' ' + D.tf.format(d); };
 
   /* ---------- de luisteraar op alle tickets ---------- */
@@ -45,8 +62,8 @@ export function createTickets(D) {
         if (!TK.primed || t.lastUid === me() || !(t.lastAt > (old?.lastAt || 0))) continue;
         if (viewing(id)) { SEEN[id] = t.lastAt; saveSeen(); continue; }
         const s = D.serverInfo(t.server), where = s ? s.name : _t('een server');
-        if (!old) notify('mention', _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { uid: t.opener, name: t.openerName });
-        else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), t.lastText || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), null);
+        if (!old) notify('mention', t.visitor ? _t('Nieuw ticket van bezoeker {0}', t.openerName || _t('iemand')) : _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), t.visitor ? null : { uid: t.opener, name: t.openerName });
+        else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), lastOf(t), () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), null);
       }
       TK.primed = true;
       D.onChange();
@@ -67,9 +84,12 @@ export function createTickets(D) {
     let r;
     try { r = await pbCall('/api/ticket', body); }
     catch (e) { toast(fbErr(e)); throw e; }
-    // pushmeldingen (app dicht): de server maakte per ontvanger een melding, de Worker verstuurt de push
-    if (Array.isArray(r?.nids)) for (const nid of r.nids.slice(0, 25)) if (typeof nid === 'string' && nid) D.pushPing?.({ type: 'inbox', nid });
+    ping(r);
     return r;
+  }
+  // pushmeldingen (app dicht): de server maakte per ontvanger een melding, de Worker verstuurt de push
+  function ping(r) {
+    if (Array.isArray(r?.nids)) for (const nid of r.nids.slice(0, 25)) if (typeof nid === 'string' && nid) D.pushPing?.({ type: 'inbox', nid });
   }
   // wie net team werd ziet de bestaande tickets pas nadat de server de toegang opnieuw uitrekent: één keer per server per sessie
   function sync(s) {
@@ -138,9 +158,9 @@ export function createTickets(D) {
         type: 'button', class: 'tk-item' + (v.sel === t.id ? ' on' : '') + (unreadT(t) ? ' new' : ''), 'aria-current': v.sel === t.id ? 'true' : null,
         onclick: () => { select(t.id); paint(); }
       },
-        h('span', { class: 'tk-item-top' }, h('b', { text: t.subject || _t('Ticket') }), unreadT(t) ? h('i', { class: 'tk-dot', 'aria-label': _t('nieuw') }) : null),
+        h('span', { class: 'tk-item-top' }, h('b', { text: t.subject || _t('Ticket') }), t.visitor ? visTag() : null, unreadT(t) ? h('i', { class: 'tk-dot', 'aria-label': _t('nieuw') }) : null),
         h('small', { text: (t.opener === me() ? '' : (t.openerName || _t('iemand')) + ' · ') + (wait ? (t.opener === me() ? _t('Wacht op antwoord') : _t('Wacht op het team')) : _t('Beantwoord')) + (t.handlerName ? _t(' · {0} helpt', t.handlerName) : '') }),
-        t.lastText ? h('span', { class: 'tk-last', text: t.lastText }) : null);
+        t.lastText ? h('span', { class: 'tk-last', text: lastOf(t) }) : null);
     };
     const side = h('div', { class: 'tk-side' },
       h('div', { class: 'tk-intro' },
@@ -151,12 +171,23 @@ export function createTickets(D) {
       mine.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: _t('Jouw tickets') }), ...mine.map(item)) : null,
       others.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: _t('Open tickets ({0})', others.length) }), ...others.map(item)) : null,
       !list.length && TK.primed ? h('p', { class: 'tk-none', text: staff ? _t('Geen open tickets. Lekker rustig.') : _t('Je hebt hier nog geen tickets.') }) : null,
-      !TK.primed ? h('p', { class: 'tk-none', text: _t('Laden…') }) : null);
+      !TK.primed ? h('p', { class: 'tk-none', text: _t('Laden…') }) : null,
+      staff && s.official ? h('button', { type: 'button', class: 'ghost sm tk-blk', onclick: () => blockList(s) }, _t('Geblokkeerde bezoekers')) : null);
     const main = h('div', { class: 'tk-main' });
     v.el.replaceChildren(side, main);
     v.el.classList.toggle('has-sel', !!v.sel);
     v.mainEl = main;
     paintThread(false);
+  }
+
+  /* pb321: bezoekers die een moderator blokkeerde (30 dagen): bekijken en weer toelaten */
+  async function blockList(s) {
+    let list; try { list = (await call({ action: 'blocks', server: s.id })).list || []; } catch { return; }
+    const box = h('div', { class: 'tk-blks' });
+    const draw = () => box.replaceChildren(...(list.length ? list.map(b => h('div', { class: 'tk-blkrow' }, h('div', { class: 'grow' }, h('b', { text: b.name || _t('iemand') }), h('small', { text: _t('Geblokkeerd door {0}, tot {1}', b.byName || _t('iemand'), D.dayLabel(new Date(b.until))) })),
+      h('button', { type: 'button', class: 'ghost sm', text: _t('Weer toelaten'), onclick: async (e) => { e.currentTarget.disabled = true; try { list = (await call({ action: 'unblock', server: s.id, block: b.id })).list || []; } catch { /* melding staat er al */ } draw(); } })))
+      : [h('p', { class: 'hint', text: _t('Er is niemand geblokkeerd.') })]));
+    draw(); D.dialog(_t('Geblokkeerde bezoekers'), box);
   }
 
   /* ---------- leesbewijzen ----------
@@ -237,24 +268,32 @@ export function createTickets(D) {
       } });
     const claim = staff ? h('button', { type: 'button', class: 'ghost sm', text: t.handler === me() ? _t('Loslaten') : t.handler ? _t('Overnemen (nu {0})', t.handlerName) : _t('Ik pak dit op'),
       onclick: () => call({ action: 'claim', id: t.id }).catch(() => {}) }) : null;
+    const block = staff && t.visitor ? h('button', { type: 'button', class: 'ghost sm', text: _t('Blokkeren'), title: _t('Deze bezoeker kan 30 dagen geen ticket openen zonder account'),
+      onclick: async () => {
+        if (!confirm(_t('{0} blokkeren?\nDeze bezoeker kan 30 dagen geen ticket openen zonder account. Dit ticket wordt gewist.', t.openerName))) return;
+        block.disabled = true; v.closing = t.id;
+        try { await call({ action: 'block', id: t.id }); toast(_t('Bezoeker geblokkeerd, ticket gewist.')); if (TK.view === v) { select(null); paint(); } } catch { block.disabled = false; }
+      } }) : null;
     const head = h('div', { class: 'tk-th' }, backBtn,
       h('div', { class: 'grow' }, h('h3', { text: t.subject || _t('Ticket') }),
-        h('small', { text: _t('{0} · geopend {1}{2}', (mineT ? _t('Jouw ticket') : _t('Van {0}', (t.openerName || _t('iemand')))), fmt(t.createdAt), (t.handlerName ? _t(' · {0} helpt', t.handlerName) : '')) })),
-      h('div', { class: 'tk-th-acts' }, claim, close));
+        h('small', { text: _t('{0} · geopend {1}{2}', (mineT ? _t('Jouw ticket') : _t('Van {0}', (t.openerName || _t('iemand')))), fmt(t.createdAt), (t.handlerName ? _t(' · {0} helpt', t.handlerName) : '')) }),
+        t.visitor ? h('div', { class: 'tk-vinfo' }, visTag(), h('span', { class: 'tk-kind', text: KIND[t.vkind] || KIND.other }), h('small', { text: _t('Geen account. De naam is zelf ingevuld.') })) : null),
+      h('div', { class: 'tk-th-acts' }, claim, block, close));
     const list = h('div', { class: 'tk-msgs msgs', role: 'log', 'aria-live': 'polite' });
     // dezelfde chatwolken als de gewone chat: eigen berichten rechts in de kleurverloop-wolk, de rest links doorzichtig; groeperen per 5 min
     const dk = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
     const lastMine = [...v.msgs].reverse().find(m => m.uid === me());
     let pm = null;
     for (const m of v.msgs) {
-      const d = new Date(m.at || Date.now()), own = m.uid === me(), team = m.uid !== t.opener;
+      const d = new Date(m.at || Date.now()), own = m.uid === me(), team = m.uid !== t.opener, pic = photoOf(m);
       const newDay = !pm || dk(pm.d) !== dk(d), grouped = !newDay && pm.uid === m.uid && d - pm.d < 5 * 60000;
       if (newDay) list.append(h('div', { class: 'day', text: D.dayLabel(d) }));
       list.append(h('div', { class: `msg ${own ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}`, 'data-tmid': m.id },
-        !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
+        !own && h('div', { class: 'msg-av' }, grouped ? null : face(m.uid, m.name, 34)),
         h('div', { class: 'msg-body' },
-          !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || _t('Iemand') }), team ? h('span', { class: 'tk-team', text: _t('team') }) : null, h('time', { text: D.tf.format(d) })),
-          h('div', { class: 'bwrap' }, h('div', { class: 'bubble', text: m.text || '' })),
+          !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || _t('Iemand') }), team ? h('span', { class: 'tk-team', text: _t('team') }) : isVis(m.uid) ? visTag() : null, h('time', { text: D.tf.format(d) })),
+          pic ? h('button', { type: 'button', class: 'tk-pic', style: `aspect-ratio:${Math.max(.4, Math.min(3, pic.w / pic.h))}`, 'aria-label': _t('Foto bekijken'), onclick: () => D.openPhoto(pic.url) }, h('img', { src: pic.url, alt: '', loading: 'lazy' })) : null,
+          m.text || !pic ? h('div', { class: 'bwrap' }, h('div', { class: 'bubble', text: m.text || '' })) : null,
           own && m === lastMine ? receipt(t, m) : null)));
       pm = { uid: m.uid, d };
     }
@@ -266,6 +305,10 @@ export function createTickets(D) {
       onSend: (text) => call({ action: 'send', id: t.id, text })
     });
     const form = comp.el; form.classList.add('tk-compose');
+    const photo = async (f) => { cam.disabled = true; toast(_t('Foto versturen…')); await sendPhoto(t.id, f); cam.disabled = false; };
+    const cam = h('button', { type: 'button', class: 'icon-btn attach', title: _t('Foto sturen'), 'aria-label': _t('Foto sturen'), html: I.image, onclick: () => pickPhoto(photo) });
+    form.prepend(cam);
+    comp.ta.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); photo(f); } });
     comp.ta.dataset.fk = 'comp:' + t.id;
     const hadFocus = document.activeElement?.closest?.('.tk-compose');
     const prev = v.mainEl.querySelector('.tk-msgs'), atEnd = !prev || prev.scrollHeight - prev.scrollTop - prev.clientHeight < 80;
@@ -275,8 +318,17 @@ export function createTickets(D) {
     markRead();
   }
 
+  /* pb321: "Koppel aan mijn account" op de homepage: het ticket van de bezoeker wordt van dit account */
+  async function link(code) {
+    const r = await call({ action: 'link', code });
+    try { localStorage.removeItem('inf-ticket'); } catch { /* privé */ }
+    toast(_t('Je ticket staat nu in je account.')); start();
+    for (let i = 0; i < 25 && !TK.all.has(r.id); i++) { if (i === 12) { stop(); start(); } await new Promise(x => setTimeout(x, 200)); }   // de lijst kent hem nog niet
+    D.goTo(r.server, r.panel, r.id);
+  }
+
   return {
-    start, stop, open, unread, unreadAll,
+    link, start, stop, open, unread, unreadAll,
     isOpen: (sid, cid) => !!TK.view && TK.view.sid === sid && TK.view.cid === cid && !!TK.view.el?.isConnected,
     // van buitenaf (melding, homepage): ticket kiezen of het formulier openen in het scherm dat al open staat
     show: (id) => { if (!TK.view) return; if (id === 'new') { select(null); TK.view.sel = 'new'; } else select(id || null); paint(); },
