@@ -4,6 +4,7 @@
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
    Staat de app niet op Eends, dan kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gebeurt er niets. */
 import { _t, _x, lang } from './i18n.js?v=1.0.8';
+import { zrect, zvw, zvh, ZM } from './zoom.js?v=1.2.19';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, piep, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';
 import { kuikenSvg } from './eendteken.js?v=1.0.0';
@@ -12,16 +13,18 @@ import { toetsenbordWeg } from './taalshow.js?v=1.0.5';
 const EXTRA = 'infinitum-extra', JACHT = 'infinitum-eendjes', DIEF = 'infinitum-dief', MAX = 3, TIEN = 10, TOON = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privé */ } };
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', eends = () => lang() === 'eend', mag = () => eends() || get(EXTRA) !== '0', slaap = (ms) => new Promise((a) => setTimeout(a, ms));
-const raak = (x, y) => document.elementsFromPoint(x, y).find((e) => !e.closest('.eendje, .dief-baan'));
+const raak = (x, y) => document.elementsFromPoint(x * ZM.z, y * ZM.z).find((e) => !e.closest('.eendje, .dief-baan'));
 
 /* waar een eendje kan zitten: [id, deel van de app, waarachter, plek langs de rand (0-1), kant]. Alleen plekken die iedereen kan bereiken.
    De id's staan in je account (userLang.hunt), dus hergebruik een oude id niet voor een andere plek. */
 const PLEK = [
-  ['c1', 'chat', '#main .composer .box', .8, 'op'], ['c2', 'chat', '#chatHead', .52, 'neer'], ['d1', 'dms', '.me', .84, 'neer', (t) => t === 'dms'], ['x1', 'overal', '#inboxBtn', .5, 'neer'], ['v1', 'servers', '.srv-add-in', .5, 'op'], ['n1', 'inbox', '#ntBar button', .85, 'op'],
-  ['f1', 'friends', '.frp-add', .9, 'op'], ['f2', 'friends', '#frNow', .16, 'op'], ['f3', 'friends', '#frTabs', .7, 'op'], ['f4', 'friends', '#friendList .frp-list', .6, 'neer'],
-  ['s1', 'streakr', '#stkStats .rest', .7, 'op'], ['s2', 'streakr', '#stkTools .glow', .5, 'neer'], ['s3', 'streakr', '#stkList', .45, 'neer'], ['s4', 'streakr', '#stkMine', .92, 'op'],
+  ['c1', 'chat', '#main .composer .box, #main > .empty h2', .8, 'op'], ['c2', 'chat', '#chatHead, #main > .empty h2', .52, 'neer'], ['d1', 'dms', '.me', .84, 'neer', (t) => t === 'dms'], ['x1', 'overal', '#inboxBtn', .5, 'neer'], ['v1', 'servers', '.srv-add-in', .5, 'op'], ['n1', 'inbox', '#ntBar button', .85, 'op'],
+  ['f1', 'friends', '.frp-add', .9, 'op'], ['f2', 'friends', '#frNow', .16, 'op'], ['f3', 'friends', '#frTabs', .7, 'op'], ['f4', 'friends', '#friendList :is(.frp-list, .frp-none)', .6, 'neer'],
+  ['s1', 'streakr', '#stkStats', .7, 'op'], ['s2', 'streakr', '#stkTools .glow', .5, 'neer'], ['s3', 'streakr', '#stkList', .45, 'neer'], ['s4', 'streakr', '#stkMine', .92, 'op'],
   ['i0', 'settings', '.set-search', .82, 'neer'], ...[['weergave', .9, 'neer'], ['profielen', .8, 'op'], ['muziek', .12, 'neer'], ['account', .6, 'op'], ['apparaten', .9, 'op'], ['privacy', .3, 'op'], ['meldingen', .85, 'neer'], ['spraak', .5, 'op'], ['juridisch', .88, 'op'], ['credits', .4, 'neer']].map(([n, f, k], i) => ['i' + (i + 1), 'settings', '#set-' + n, f, k])
 ];
+/* vangnet: ben je zo lang (seconden) op de goede pagina en kan het eendje daar niet zitten (iets ziet er bij jou anders uit), dan komt het hier zitten. Zo blijft niemand op 9 van de 10 steken */
+const LANG = 120, NOOD = ['#tabs', '#main .composer .box', '#chatHead', '.me'];
 const HOOGSTENS = { chat: 1, friends: 2, streakr: 2, settings: 3 };
 export function ronde(r) {   // de tien van deze ronde: voor iedereen in ronde r dezelfde, elke ronde anders
   let z = r * 7919 + 13; const kans = () => { z = (z * 1103515245 + 12345) % 2147483648; return z / 2147483648; }, l = PLEK.map((p) => [kans(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), n = {}, uitv = [];
@@ -55,7 +58,7 @@ export function maakPret(X) {
     delete b.dataset.bezig; knoppen();
   }
   function vlieg(b) {   // het kuiken vliegt uit de knop omhoog
-    if (rustig()) return; const r = b.getBoundingClientRect(), e = h('div', { class: 'kwak-weg', 'aria-hidden': 'true', html: kuikenSvg(true) + '<b>kwak!</b>' }); e.style.left = r.left + r.width / 2 + 'px'; e.style.top = r.top + r.height / 2 + 'px'; document.body.append(e);
+    if (rustig()) return; const r = zrect(b), e = h('div', { class: 'kwak-weg', 'aria-hidden': 'true', html: kuikenSvg(true) + '<b>kwak!</b>' }); e.style.left = r.left + r.width / 2 + 'px'; e.style.top = r.top + r.height / 2 + 'px'; document.body.append(e);
     e.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-60%,10%) scale(1.1) rotate(-10deg)', opacity: 1, offset: .25 }, { transform: 'translate(-90%,30%) scale(1) rotate(-14deg)', opacity: 1, offset: .5 }, { transform: 'translate(60%,-260%) scale(.55) rotate(16deg)', opacity: 0 }], { duration: 950, easing: 'cubic-bezier(.4,0,.5,1)' }).onfinish = () => e.remove();
   }
   function luister() {
@@ -77,18 +80,18 @@ export function maakPret(X) {
   const typt = () => { const i = document.querySelector('#msgInput'); return !!(i && i.value.trim()) || Date.now() - laatst < 8000; }; let laatst = 0;
   const toets = () => { laatst = Date.now(); if (dief) dief.schrik(); };
   function buit() {
-    const L = document.querySelector('#msgList'), v = L?.getBoundingClientRect(); if (!v || v.width < 200) return null;
-    const l = [...L.querySelectorAll('.msg .bubble')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 30 && r.width < v.width * .72 && r.height > 22 && r.height < 130 && r.top > v.top + 56 && r.bottom < v.bottom - 6 && !b.querySelector('img, video, iframe, audio, button, canvas, input'); });
+    const L = document.querySelector('#msgList'), v = L && zrect(L); if (!v || v.width < 200) return null;
+    const l = [...L.querySelectorAll('.msg .bubble')].filter((b) => { const r = zrect(b); return r.width > 30 && r.width < v.width * .72 && r.height > 22 && r.height < 130 && r.top > v.top + 56 && r.bottom < v.bottom - 6 && !b.querySelector('img, video, iframe, audio, button, canvas, input'); });
     return l.length < 2 ? null : { L, v, b: l[Math.floor(Math.random() * l.length)] };
   }
   const magStelen = () => aan && !dief && mag() && !rustig() && !bezig() && !typt() && !document.querySelector('dialog[open], .ctx, .kwak-in, .emo-pop, .rpick');
   function planDief() { clearTimeout(diefKlok); if (!aan) return; diefKlok = setTimeout(() => { if (magStelen() && Date.now() > +(get(DIEF) || 0)) steel(); planDief(); }, 20000); }
   const later = () => put(DIEF, String(Date.now() + (8 + Math.random() * 4) * 60000));
   async function steel() {
-    const q = buit(); if (!q || dief) return false; later(); const { L, v, b } = q, r = b.getBoundingClientRect(), rechts = !!b.closest('.msg.mine'), kant = rechts ? 1 : -1, M = r.left + r.width / 2, naast = M - kant * (r.width / 2 + 36), uitX = rechts ? v.right + 60 : v.left - 60, verte = rechts ? v.right - r.left + 30 : -(r.right - v.left + 30), T = 34;
+    const q = buit(); if (!q || dief) return false; later(); const { L, v, b } = q, r = zrect(b), rechts = !!b.closest('.msg.mine'), kant = rechts ? 1 : -1, M = r.left + r.width / 2, naast = M - kant * (r.width / 2 + 36), uitX = rechts ? v.right + 60 : v.left - 60, verte = rechts ? v.right - r.left + 30 : -(r.right - v.left + 30), T = 34;
     const baan = h('div', { class: 'dief-baan', 'aria-hidden': 'true' }), d = h('button', { class: 'dief', type: 'button', tabindex: '-1', html: `<span class="df-in">${kuikenSvg(false, 'dicht')}${kuikenSvg(true, 'open')}</span>${POOT}<span class="df-zeg"></span>`, onclick: () => { wek(); dief?.schrik(true); } });
     Object.assign(baan.style, { left: v.left + 'px', top: v.top + 'px', width: v.width + 'px', height: v.height + 'px' }); d.style.top = r.bottom - v.top - 47 + 'px'; baan.append(d); document.body.append(baan);
-    let x = uitX, stop = false, klaar = false, los = null; const px = (n) => n - v.left - 32, zit = () => b.isConnected && Math.abs(b.getBoundingClientRect().top - r.top) < 400;
+    let x = uitX, stop = false, klaar = false, los = null; const px = (n) => n - v.left - 32, zit = () => b.isConnected && Math.abs(zrect(b).top - r.top) < 400;
     const zeg = (t) => { const z = d.querySelector('.df-zeg'); z.textContent = t; z.classList.toggle('aan', !!t); }, bek = (ms) => { d.classList.add('open'); setTimeout(() => d.classList.remove('open'), ms); }, kijk = (n) => d.classList.toggle('links', n < 0);
     const loop = (naar, ms, meer) => { kijk(naar - x || 1); d.classList.add('loop'); const a = d.animate([{ transform: `translateX(${px(x)}px)` }, { transform: `translateX(${px(naar)}px)` }], { duration: ms, fill: 'forwards', easing: 'linear' }); meer?.(); return a.finished.then(() => { x = naar; d.classList.remove('loop'); }).catch(() => {}); };
     const nuX = () => new DOMMatrix(getComputedStyle(d).transform).m41 + v.left + 32, nuB = () => { const m = new DOMMatrix(getComputedStyle(b).transform); return m.m41; };
@@ -124,21 +127,29 @@ export function maakPret(X) {
   const mijn = () => ronde(jacht.r), op = new Map();   // op: id -> knopje dat nu in beeld staat
   const scroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { if (p.id === 'main' || p.matches('aside, .side')) return p; const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p; } return document.body; };
   function plek(p) {
-    const [, , sel, f, kant, als] = p; if (als && !als(S.tab)) return null; const a = document.querySelector(sel); if (!a || !a.offsetParent) return null; const r = a.getBoundingClientRect(), B = 44, H = 30; if (r.width < 20 || r.height < 12) return null;
+    const [, , sel, f, kant, als] = p; if (als && !als(S.tab)) return null; const a = document.querySelector(sel); if (!a || !a.offsetParent) return null; const r = zrect(a), B = 44, H = 30; if (r.width < 20 || r.height < 12) return null;
     const y = kant === 'op' ? r.top - H : kant === 'neer' ? r.bottom : r.top + r.height / 2 - B / 2, x = kant === 'rechts' ? r.right : r.left + Math.max(0, r.width - B) * f + Math.min(0, r.width - B) / 2, w = kant === 'rechts' ? H : B, hg = kant === 'rechts' ? B : H;
-    if (x < 0 || y < 0 || x + w > innerWidth || y + hg > innerHeight) return null; const mx = x + w / 2, my = y + hg / 2, sc = scroller(a), t = raak(mx, my), rand = kant === 'op' ? raak(mx, r.top + 4) : kant === 'neer' ? raak(mx, r.bottom - 4) : raak(r.right - 4, my);
+    if (x < 0 || y < 0 || x + w > zvw() || y + hg > zvh()) return null; const mx = x + w / 2, my = y + hg / 2, sc = scroller(a), t = raak(mx, my), rand = kant === 'op' ? raak(mx, r.top + 4) : kant === 'neer' ? raak(mx, r.bottom - 4) : raak(r.right - 4, my);
     if (!t || !sc.contains(t) && !t.contains(a) || !rand || !(a.contains(rand) || rand.contains(a) && sc.contains(rand))) return null; return { x, y, kant };
+  }
+  const wacht = new Map(), ziet = (s) => { const e = document.querySelector(s); return !!e && !!e.offsetParent; };   // wacht: id -> seconden op de goede pagina zonder eendje
+  const hier = (deel) => (deel === 'chat' ? ziet('#chatHead') || S.tab === 'dms' && !document.querySelector('#sideList .item') : deel === 'overal' ? ziet('#inboxBtn') : deel === 'inbox' ? ziet('#ntBar') : deel === 'settings' ? ziet('.pane.settings') || ziet('.set-search') : S.tab === deel);
+  function tel() { if (!eends() || document.hidden || !S.started) return; for (const p of mijn()) if (!jacht.f.includes(p[0]) && !op.has(p[0]) && hier(p[1])) wacht.set(p[0], (wacht.get(p[0]) || 0) + .8); }
+  function nood(p) {
+    if (!((wacht.get(p[0]) || 0) >= LANG) || !hier(p[1])) return null; const a = NOOD.map((s) => document.querySelector(s)).find((e) => e && e.offsetParent); if (!a) return null; const r = zrect(a), kant = r.top > zvh() / 2 ? 'op' : 'neer', y = kant === 'op' ? r.top - 30 : r.bottom;
+    const bezet = [...op].filter(([id]) => id !== p[0]).map(([, e]) => zrect(e)), goed = (streng) => { for (let i = 0; i < 9; i++) { const x = r.left + Math.max(0, r.width - 44) * ((PLEK.indexOf(p) * 4 + i * 2) % 9 + .5) / 9; if (bezet.some((b) => Math.abs(b.left - x) < 46 && Math.abs(b.top - y) < 32)) continue; const t = raak(x + 22, y + 15); if (t && !t.closest('dialog') && !(streng && t.closest('button, a, input, textarea, [role="button"]'))) return { x, y, kant }; } return null; };
+    return goed(true) || goed(false);
   }
   function zoek() {
     const doen = aan && eends() && S.started && !feestje && !document.hidden && !document.querySelector('.taal-storm') && jacht.f.length < TIEN;
     const nu = doen ? mijn() : []; for (const [id, e] of op) if (!e.isConnected || !nu.some((p) => p[0] === id) || jacht.f.includes(id)) { e.remove(); op.delete(id); }
-    for (const p of nu) { if (jacht.f.includes(p[0])) continue; const q = plek(p); let e = op.get(p[0]); if (!q) { if (e) { e.remove(); op.delete(p[0]); } continue; }
-      if (!e) { e = h('button', { class: 'eendje ' + q.kant, type: 'button', tabindex: '-1', 'aria-hidden': 'true', 'data-e': p[0], html: `<span>${kuikenSvg(false)}</span>`, onclick: (ev) => { ev.stopPropagation(); vind(p[0]); } }); op.set(p[0], e); document.body.append(e); } e.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`; }
+    for (const p of nu) { if (jacht.f.includes(p[0])) continue; const echt = plek(p), q = echt || nood(p); if (echt) wacht.delete(p[0]); let e = op.get(p[0]); if (!q) { if (e) { e.remove(); op.delete(p[0]); } continue; }
+      if (!e) { e = h('button', { class: 'eendje ' + q.kant, type: 'button', tabindex: '-1', 'aria-hidden': 'true', 'data-e': p[0], html: `<span>${kuikenSvg(false)}</span>`, onclick: (ev) => { ev.stopPropagation(); vind(p[0]); } }); op.set(p[0], e); document.body.append(e); } e.className = 'eendje ' + q.kant; e.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`; }
   }
   function vind(id) {
-    wek(); const e = op.get(id); if (!e || jacht.f.includes(id)) return; op.delete(id); jacht.f.push(id); const n = jacht.f.length, r = e.getBoundingClientRect(); if (n >= TIEN) jacht.n++; e.remove(); bewaar(); vulTeller();
+    wek(); const e = op.get(id); if (!e || jacht.f.includes(id)) return; op.delete(id); jacht.f.push(id); const n = jacht.f.length, r = zrect(e); if (n >= TIEN) jacht.n++; e.remove(); bewaar(); vulTeller();
     snd(() => { kwak({ v: .4, p: 1.6 * 2 ** (TOON[n - 1] / 12), l: .13, schor: .1 }); ting(.12, 1568 * 2 ** (TOON[n - 1] / 12), .09); if (n === TIEN) for (let i = 0; i < 6; i++) ting(.3 + i * .09, 1047 * 2 ** (TOON[i] / 12), .12); });
-    const s = h('div', { class: 'eendje-raak', role: 'status', html: kuikenSvg(true) + `<b>${n}/${TIEN}</b>` + Array.from({ length: 8 }, (_, i) => `<i style="--h:${i * 45}deg"></i>`).join('') }); s.style.left = Math.min(innerWidth - 60, Math.max(60, r.left + r.width / 2)) + 'px'; s.style.top = Math.min(innerHeight - 50, Math.max(90, r.top + r.height / 2)) + 'px'; document.body.append(s); setTimeout(() => s.remove(), 1500);
+    const s = h('div', { class: 'eendje-raak', role: 'status', html: kuikenSvg(true) + `<b>${n}/${TIEN}</b>` + Array.from({ length: 8 }, (_, i) => `<i style="--h:${i * 45}deg"></i>`).join('') }); s.style.left = Math.min(zvw() - 60, Math.max(60, r.left + r.width / 2)) + 'px'; s.style.top = Math.min(zvh() - 50, Math.max(90, r.top + r.height / 2)) + 'px'; document.body.append(s); setTimeout(() => s.remove(), 1500);
     if (n >= TIEN) setTimeout(() => feest(), 1500);
   }
   async function feest() {
@@ -146,7 +157,7 @@ export function maakPret(X) {
     let m; try { m = await import('./eendfeest.js?v=1.0.0'); } catch { toast(_t('Dat lukte niet. Controleer je internet en probeer het opnieuw.')); return; }
     if (feestje) return; feestje = true; X.sluit(); zoek(); try { await toetsenbordWeg(); await m.eendenfeest({ geluid: X.geluid(), over: _t('Overslaan') }); } catch (e) { console.error(e); } feestje = false; if (aan) na();
   }
-  const opnieuw = () => { jacht = { r: jacht.r + 1, f: [], n: jacht.n }; bewaar(); vulTeller(); zoek(); snd(() => { for (let i = 0; i < 5; i++) { kwak({ v: .2, p: 2.6 - i * .2, l: .08, schor: .06, at: i * .11 }); druppel(i * .11 + .08); } }); };
+  const opnieuw = () => { jacht = { r: jacht.r + 1, f: [], n: jacht.n }; wacht.clear(); bewaar(); vulTeller(); zoek(); snd(() => { for (let i = 0; i < 5; i++) { kwak({ v: .2, p: 2.6 - i * .2, l: .08, schor: .06, at: i * .11 }); druppel(i * .11 + .08); } }); };
   function na() {   // na het feest: opnieuw verstoppen of nog een keer kijken
     if (jacht.f.length < TIEN || document.querySelector('.ef-dlg')) return; const el = h('div', { class: 'ef-dlg' }, h('div', { class: 'ef-rij', 'aria-hidden': 'true', html: mijn().map((_, i) => `<span style="--i:${i}">${kuikenSvg(i % 3 === 0)}</span>`).join('') }), h('h3', { text: _t('Alle tien eendjes gevonden!') }), h('p', { class: 'sub', text: _t('Laat ze zich opnieuw verstoppen, dan kun je weer gaan zoeken.') }),
       h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Nog een keer feest'), onclick: () => { X.sluit(); feest(); } }), h('button', { class: 'glow', type: 'button', text: _t('Opnieuw verstoppen'), onclick: () => { wek(); X.sluit(); opnieuw(); } }))); X.open(el);
@@ -162,7 +173,7 @@ export function maakPret(X) {
   let raf = 0; const straks = () => { if (op.size || eends()) { cancelAnimationFrame(raf); raf = requestAnimationFrame(zoek); } }, klik = () => { if (eends()) { setTimeout(zoek, 60); setTimeout(zoek, 380); } };
   function teken() { knoppen(); vulTeller(); }
   function start() {
-    if (aan) return; aan = true; haalt = 0; haal(true); clearInterval(klok); klok = setInterval(() => { zoek(); toon(); }, 800); if (+(get(DIEF) || 0) < Date.now() + 60000) put(DIEF, String(Date.now() + 120000)); planDief();   // nooit meteen na het openen
+    if (aan) return; aan = true; haalt = 0; haal(true); clearInterval(klok); klok = setInterval(() => { tel(); zoek(); toon(); }, 800); if (+(get(DIEF) || 0) < Date.now() + 60000) put(DIEF, String(Date.now() + 120000)); planDief();   // nooit meteen na het openen
     document.addEventListener('scroll', straks, { capture: true, passive: true }); addEventListener('resize', straks); document.addEventListener('click', klik, true); document.addEventListener('input', toets, true); teken();
   }
   function stop() {
@@ -170,5 +181,5 @@ export function maakPret(X) {
     document.removeEventListener('scroll', straks, true); removeEventListener('resize', straks); document.removeEventListener('click', klik, true); document.removeEventListener('input', toets, true);
   }
   function vergeet() { stop(); put(JACHT, null); put(DIEF, null); put(EXTRA, null); jacht = lees(); }   // Eends weggehaald: helemaal opnieuw
-  return { start, stop, vergeet, teken, haal, uitAccount, taal: () => { teken(); zoek(); if (eends()) haal(true); }, test: { steel, feest, vind, zoek, plek, ronde, PLEK, jacht: () => jacht, dief: () => dief } };
+  return { start, stop, vergeet, teken, haal, uitAccount, taal: () => { teken(); zoek(); if (eends()) haal(true); }, test: { wacht, steel, feest, vind, zoek, plek, ronde, PLEK, jacht: () => jacht, dief: () => dief } };
 }
