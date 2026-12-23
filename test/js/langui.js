@@ -3,7 +3,7 @@
    Eends is geheim: pas als je hem ontdekt hebt (found) staat hij in de lijst, op al je apparaten (userLang.duck, pb319). Weghalen kan ook; dan kun je hem
    opnieuw ontdekken. Op je profiel mag hij pas als de app er een keer op gestaan heeft (userLang.duckUsed).
    Kent de server die route nog niet, dan geldt de keuze alleen op dit apparaat en zijn 'talen op je profiel' en 'fout melden' er niet. */
-import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.8';
+import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.9';
 
 const F = (b) => `<svg class="vlag" viewBox="0 0 24 16" aria-hidden="true"><g clip-path="url(#vlagHoek)">${b}</g></svg>`;
 const baan = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M0 ${(i * 16 / c.length).toFixed(2)}h24v${(16 / c.length + .1).toFixed(2)}H0z"/>`).join('')), zuil = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M${i * 24 / c.length} 0h${24 / c.length + .1}v16H${i * 24 / c.length}z"/>`).join(''));
@@ -79,7 +79,7 @@ export function createLangUI(X) {
       h('p', { class: 'set-lbl', text: _t('Taal') }), list(),
       h('p', { class: 'hint', text: lang() === 'en' ? _t('Engels is nog bèta: hier en daar kun je nog Nederlands tegenkomen. Berichten en namen van anderen worden nooit vertaald.') : _t('Berichten en namen van anderen worden nooit vertaald.') }),
       lang() === 'en' && ST.srv ? h('button', { class: 'ghost sm', type: 'button', text: _t('Fout in vertaling melden'), onclick: report }) : null,
-      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Geluid bij het wisselen') }), h('small', { text: _t('De animatie bij het wisselen van taal klinkt ook. Tijdens een gesprek blijft hij stil.') })), snd, h('i')),
+      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Geluid bij het wisselen') }), h('small', { text: _t('De animaties in de app maken geluid, ook als je in een gesprek zit.') })), snd, h('i')),
       known() && lang() !== 'eend' ? h('label', { class: 'tog extra-dingen' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Extra dingen') }), h('small', { text: _t('Af en toe gebeurt er iets onverwachts in de app.') })), extra, h('i')) : null,
       known() ? X.plek?.() : null,
       known() ? h('button', { class: 'ghost sm eend-weg', type: 'button', text: _t('Eends weghalen'), onclick: forget }) : null,
