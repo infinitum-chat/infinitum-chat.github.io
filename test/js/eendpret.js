@@ -3,7 +3,7 @@
    - de dief: om de tien minuten ongeveer pikt een eend een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
    Staat de app niet op Eends, dan kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gebeurt er niets. */
-import { _t, _x, lang } from './i18n.js?v=1.0.7';
+import { _t, _x, lang } from './i18n.js?v=1.0.8';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, piep, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';
 import { kuikenSvg } from './eendteken.js?v=1.0.0';

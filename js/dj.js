@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.7';
+import { _t, _ta } from './i18n.js?v=1.0.8';
 /* =====================  DJ-set in een spraakkanaal (v1.3.4)  =====================
    Eén persoon draait muziek, de rest luistert mee ("publiek"). Het geluid gaat als tweede audiospoor naar iedereen (hetzelfde spoor als het
    geluid van een gedeeld scherm), in stereo en hoge kwaliteit (Opus tot 256 kbit/s), zonder echo-onderdrukking of ruisfilter.

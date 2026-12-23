@@ -1,9 +1,9 @@
-import { _t } from './i18n.js?v=1.0.7';
+import { _t } from './i18n.js?v=1.0.8';
 /* =====================  Instellingen: Spraak & geluid (v0.28)  =====================
    Het paneel bij Instellingen -> Spraak & geluid. Alle keuzes worden direct bewaard (in je account, behalve de gekozen microfoon die per toestel is) en gelden meteen in een lopend gesprek,
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je
    de gevoeligheid kunt afstellen voordat je belt. Het testgeluid blijft op je toestel. */
-import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, micHelp, probeMics, probeReport, COMPAT, FX_DEFAULT } from './audio-fx.js?v=1.3.12';
+import { loadFx, saveFx, openMic, fxSupport, fxInUse, fxPending, listMics, micHelp, probeMics, probeReport, COMPAT, FX_DEFAULT } from './audio-fx.js?v=1.3.13';
 
 export function buildVoiceSettings(h) {
   const sup = fxSupport();
