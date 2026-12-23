@@ -13,7 +13,7 @@ import {
 } from './db.js?v=1.0.28';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.11';
-import { createStreakr } from './streakr.js?v=2.3.14';
+import { createStreakr } from './streakr.js?v=2.3.15';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.23';
 import { createLastfm } from './lastfm.js?v=2.4.51';
 import { createMusicProfile } from './musicprofile.js?v=1.3.11';   // pb222
@@ -6659,7 +6659,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.4');
+      const m = await import('./eendpret.js?v=1.0.5');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, gesprek: duckBusy, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         icoon: (k) => (TABIC[k] ? $(TABIC[k] + ' svg')?.outerHTML : k === 'inbox' ? I.bell : k === 'settings' ? I.gear : I.search) || '' });
