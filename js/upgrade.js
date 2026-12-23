@@ -1,10 +1,10 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.0';
+import { _t, _ta, _df } from './i18n.js?v=1.0.1';
 import { auth, db, googleProvider, PUSH_URL } from './firebase.js?v=0.12';
 import {
   onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { BACKEND, pbLogin } from './db.js?v=1.0.20';
-import { collection, doc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from './db.js?v=1.0.20';
+import { BACKEND, pbLogin } from './db.js?v=1.0.21';
+import { collection, doc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from './db.js?v=1.0.21';
 
 const $ = (sel) => document.querySelector(sel);
 

@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.0';
+import { _t, _ta } from './i18n.js?v=1.0.1';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 
