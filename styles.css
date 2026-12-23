@@ -4639,8 +4639,20 @@ html[data-perf="1"] .boot-logo::before { animation: none; }
    tyApply (app.js) zet de klassen en variabelen; text-shadow erft, dus het effect geldt voor alle tekst in het element. */
 .ty-f { --font: var(--ty-f); font-family: var(--ty-f); }
 .ty-gloed { text-shadow: 0 0 6px var(--ty-c), 0 0 14px color-mix(in srgb, var(--ty-c) 60%, transparent); }
-/* pb269: afgekapte regels (...) knippen de gloed anders recht af: wat ruimte eromheen, zonder dat er iets verschuift */
-.ty-gloed :is(.pf-track-t, .gam-t, .pf-dj-t, .pt-mini-txt, .mp-rt, .mp-pip-t, .mp-lt-t) :is(b, small), .ty-gloed .linkbtn span:last-of-type { padding: 8px 12px; margin: -8px -12px; }
+/* afgekapte regels (...) knippen de gloed (of schaduw) anders recht af: ruimte eromheen, zonder dat er iets verschuift. --gl = hoever het effect komt (elDecl in app.js
+   zet hem ook, op maat van de sterkte), --glp = de editor rekent die ruimte niet mee (glRect). Het zit in de opmaak, dus het geldt ook voor items die al gekocht zijn. */
+.ty-gloed { --gl: 14px; } .ty-schaduw { --gl: 12px; } .ty-omlijning { --gl: 3px; }
+:is(.ty-gloed, .ty-schaduw, .ty-omlijning, [class*="tyel-"]) :is(:is(.item-text, .pf-track-t, .gam-t, .pf-dj-t, .pt-mini-txt, .mp-rt, .mp-pip-t, .mp-lt-t) :is(b, small), .me-name, .linkbtn span:last-of-type) {
+  --glp: 1; padding: var(--gl, 0px); margin: calc(-1 * var(--gl, 0px)); }
+:is(.ty-gloed, .ty-schaduw, .ty-omlijning, [class*="tyel-"]) :is(.item-text, .pf-track-t, .gam-t) > :is(b, small) { --txo: var(--gl, 0px) 50%; }
+/* scrollende tekst vervaagt in die ruimte, in plaats van hard te stoppen */
+:is(.ty-gloed, .ty-schaduw, .ty-omlijning, [class*="tyel-"]) :is(.pf-track-t, .gam-t, .pf-dj-t, .mp-rt, .mp-pip-t, .mp-lt-t) :is(b, small).mq-run {
+  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--gl, 0px), #000 calc(100% - var(--gl, 0px)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--gl, 0px), #000 calc(100% - var(--gl, 0px)), transparent); }
+:is(.ty-gloed, .ty-schaduw, .ty-omlijning) > .acts.mq-run { -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 14px), transparent); }
+/* muziek en game op één regel in de chatlijst: die hebben zelf al een marge en een vaste breedte */
+:is(.ty-gloed, .ty-schaduw, .ty-omlijning) > .acts { padding: var(--gl) 10px; }
+.sidebar > .me:is(.ty-gloed, .ty-schaduw, .ty-omlijning) > .me-act { flex-basis: calc(100% + 20px); margin: calc(8px - var(--gl)) -10px calc(-1 * var(--gl)); }
+.item:is(.ty-gloed, .ty-schaduw, .ty-omlijning) > .item-act { flex-basis: calc(100% - 22px - var(--ig)); margin: calc(1px - var(--gl)) -10px calc(-1 * var(--gl)) calc(32px + var(--ig)); }
 .ty-schaduw { text-shadow: 1px 2px 0 color-mix(in srgb, var(--ty-c) 85%, transparent), 2px 4px 8px rgb(0 0 0 / .35); }
 .ty-omlijning { text-shadow: -1px -1px 0 var(--ty-c), 1px -1px 0 var(--ty-c), -1px 1px 0 var(--ty-c), 1px 1px 0 var(--ty-c), 0 0 2px var(--ty-c); }
 .ty-verloop :is(.pf-row ~ h3, .pt-mini-txt b, .pf-track-t > b, .gam-card .gam-t > b, .sb-badge > b, .item-text > b) {
@@ -7923,7 +7935,6 @@ html[data-look] *, html[data-look] *::before, html[data-look] *::after { transit
 @media (max-width: 760px) { .pf-kort > .pf-row > .pf-edit { top: 29px; right: 71px; } }
 .pf-kort > .pf-row ~ h3 { margin-bottom: 2px; overflow-wrap: anywhere; }
 .pf-kort > .pf-bio { margin-top: 8px; }
-.pf-kort .pf-klem { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .pf-meer { margin-top: 2px; font-size: 13px; } .pf-meer[hidden], .pf-nog[hidden], .pf-weg { display: none !important; }
 .pf-nog { align-self: center; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.35; cursor: pointer; }
 .pf-nog:hover { background: var(--soft-h, rgba(255, 255, 255, .12)); } .pf-nog:focus-visible { outline: 2px solid var(--p2, #a99bff); outline-offset: 2px; }
