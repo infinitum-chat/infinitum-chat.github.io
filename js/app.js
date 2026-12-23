@@ -6577,7 +6577,7 @@ function iddCheck(l) {
 const iddShow = () => import('./nietdoen.js?v=1.0.1').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
-const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null };
+const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
     woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.0').then(m => m.kat(grapX())) },
@@ -6586,8 +6586,19 @@ const GRAPJES = {
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
     woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.0').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.0').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) }
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.0').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+  spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.0').then(m => m.spook(grapX())) },
+  logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.0').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) }
 };
+/* het logo: vanaf de vierde snelle klik wordt het boos. Eén klik opent gewoon de abonnementen, maar pas na een tel: anders ligt dat venster er bij de tweede klik al voor */
+{ let n = 0, laatst = 0, straks = 0;
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('#premiumBtn')) return; const weg = () => { e.preventDefault(); e.stopPropagation(); }; if (GRAP.logo && grapBezig('logo')) { weg(); GRAP.logo.tik(++n); laatst = Date.now(); return; }
+    if (!grapOn('logo') || duckBusy() || !e.detail) return;   // detail 0 = met het toetsenbord: gewoon openen
+    n = Date.now() - laatst < 700 ? n + 1 : 1; laatst = Date.now(); weg(); clearTimeout(straks); if (n === 1) straks = setTimeout(openPlans, 320); else if (n >= 4) { wek(); grapStart('logo', false, n); }
+  }, true); }
 // de punten zijn 🍕-reacties op het bericht: zo weet iedereen in het gesprek hoeveel er nog over is
 const PIZZA_K = () => reactKey('🍕'), pizzaEters = (m) => Object.entries(m?.reactions || {}).filter(([, a]) => Array.isArray(a) && a.includes(PIZZA_K())).map(([u]) => u);
 function pizzaPak(id) { const m = S.chat?.lastMsgs?.find(x => x.id === id); if (m && !pizzaEters(m).includes(S.me.uid)) toggleReaction(m, PIZZA_K()); }
@@ -6602,7 +6613,7 @@ function grapNieuw(l) {
 const grapX = () => ({ geluid: duckSound });
 function setGrap(d) { GRAP.mode = {}; for (const k of Object.keys(GRAPJES)) { GRAP.mode[k] = ['mods', 'all'].includes(d?.[k]) ? d[k] : 'off'; if (GRAP.mode[k] === 'off' || !S.me) GRAP.stop[k]?.(); } GRAP.ken = !!d && Object.keys(d).length > 0; GRAP.subs.forEach(f => f()); }
 const grapOn = (k) => GRAP.mode[k] === 'all' || (GRAP.mode[k] === 'mods' && isMod()), grapBezig = (k) => !!document.querySelector(GRAPJES[k].cls);
-const grapBij = (t) => (typeof t === 'string' && Object.keys(GRAPJES).find(k => GRAPJES[k].woord?.test(t.trim()) && grapOn(k))) || '';   // welk grapje hoort er bij wat je net verstuurde
+const grapBij = (t) => (typeof t === 'string' && Object.keys(GRAPJES).find(k => GRAPJES[k].woord?.test(t.trim()) && grapOn(k) && GRAPJES[k].tijd?.() !== false)) || '';   // welk grapje hoort er bij wat je net verstuurde
 /* de grote grapjes nemen het hele scherm over: niet tijdens een gesprek, en nooit twee tegelijk */
 async function grapStart(k, voorbeeld = false, m = null) {
   const g = GRAPJES[k]; if (GRAP.laadt || document.hidden || grapBezig(k) || document.querySelector('.taal-storm') || (g.groot && ((duckBusy() && !voorbeeld) || Object.keys(GRAPJES).some(q => GRAPJES[q].groot && grapBezig(q))))) return;

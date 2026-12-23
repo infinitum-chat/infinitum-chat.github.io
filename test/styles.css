@@ -8346,6 +8346,41 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 .pz-punt.op { pointer-events: none; animation: pz-op .7s forwards; transform-origin: 100px 100px; }
 @keyframes pz-gooi { from { transform: translate(-50%, 60vh) scale(.2) rotate(-400deg); } }
 @keyframes pz-op { 25% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(1.05); opacity: 1; } 50% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.75); opacity: 1; } 75% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.45); opacity: 1; } 100% { transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 3)) scale(.1); opacity: 0; } }
+/* spook */
+.gr-nacht { inset: 0; background: rgba(6, 8, 26, .62); pointer-events: auto; cursor: none; touch-action: none; overflow: hidden; animation: sp-uit .12s; }
+.sp-donker { position: absolute; inset: 0; background: radial-gradient(circle at var(--lx, 50%) var(--ly, 60%), rgba(255, 240, 190, .1) 0, rgba(255, 240, 190, .05) 60px, rgba(3, 4, 14, .96) 128px); transition: opacity .1s; }
+.sp-in { position: absolute; width: 96px; margin: -56px 0 0 -48px; transition: transform .3s, opacity .3s; animation: sp-zweef 2.600s ease-in-out infinite alternate; }
+.sp-in.ren { transform: scale(.3) rotate(40deg); opacity: 0; }
+.sp-tel { position: absolute; left: 50%; top: calc(22px + var(--sat, 0px)); transform: translateX(-50%); color: #fff; font-size: 17px; font-weight: 800; white-space: nowrap; text-shadow: 0 2px 8px #000; pointer-events: none; }
+.sp-uit { position: absolute; left: 50%; bottom: calc(26px + var(--sab, 0px)); transform: translateX(-50%); color: #fff; background: rgba(40, 46, 90, .8); border-color: rgba(255, 255, 255, .25); cursor: pointer; }
+.gr-nacht.boe .sp-in { z-index: 2; animation: sp-boe .45s cubic-bezier(.2, 1.6, .4, 1) forwards, sp-tril .09s .3s 14 alternate; transition: none; }
+.gr-nacht.boe .sp-mond { transform: scale(1.8, 2.2); transform-origin: 60px 74px; }
+.gr-nacht.boe .sp-tel { top: 14%; font-size: min(90px, 20vw); z-index: 3; animation: sp-tril .09s 14 alternate; }
+.gr-nacht.boe .sp-uit { display: none; }
+.gr-nacht.licht { animation: sp-aan .8s forwards; }
+@keyframes sp-aan { 0%, 24%, 44% { opacity: 1; } 12%, 34% { opacity: .15; } 100% { opacity: 0; } }
+@keyframes sp-zweef { from { translate: 0 -7px; } to { translate: 0 7px; } }
+@keyframes sp-boe { from { scale: .2; } to { scale: 3.4; } }
+@keyframes sp-tril { from { rotate: -2deg; } to { rotate: 2deg; } }
+/* logo */
+.lg-lijf { position: relative; width: 100%; height: 100%; }
+.lg-lijf > :first-child { position: absolute; inset: 0; animation: none; }
+.gr .lg-ogen { position: absolute; left: 50%; bottom: 62%; width: 58px; margin-left: -29px; z-index: 2; }
+.gr .lg-benen { position: absolute; left: 50%; top: 92%; width: 76px; margin-left: -38px; opacity: 0; transform: scaleY(0); transform-origin: 50% 0; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); z-index: -1; }
+.gr-logo.benen .lg-benen { opacity: 1; transform: none; }
+.gr .lg-koffer { position: absolute; left: -44px; top: 40%; width: 50px; display: none; }
+.gr-logo.koffer .lg-koffer { display: block; }
+.gr-logo[data-boos="2"] .lg-lijf { filter: hue-rotate(-20deg) saturate(1.3) drop-shadow(0 0 6px rgba(255, 70, 70, .6)); }
+.gr-logo[data-boos="3"] .lg-lijf { filter: saturate(1.6) drop-shadow(0 0 10px rgba(255, 50, 50, .85)); }
+.gr-logo[data-boos="4"] .lg-lijf { filter: saturate(2) drop-shadow(0 0 16px #ff2d2d) sepia(.35) hue-rotate(-40deg); }
+.gr-logo.loop .lg-lijf { animation: gr-hup .23s ease-in-out infinite alternate; }
+.lg-b1, .lg-b2 { transform-origin: 60px 0; }
+.gr-logo.loop .lg-b1 { animation: gr-been .23s ease-in-out infinite alternate; }
+.gr-logo.loop .lg-b2 { animation: gr-been .23s ease-in-out infinite alternate-reverse; }
+.gr-logo .gr-zeg { bottom: auto; top: calc(100% + 14px); transform-origin: 50% 0; }
+.gr-logo.benen .gr-zeg { top: calc(100% + 40px); }
+.gr-briefje { padding: 8px 12px; background: #fff3a8; color: #5a4a12; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .3); translate: -50% -50%; rotate: -4deg; animation: sp-uit .3s; }
+.gr-door { opacity: 0 !important; }
 /* Admin -> Grapjes */
 .idd-adm + .idd-adm { margin-top: 12px; }
 .idd-adm .intro-acts { margin-top: 2px; }
