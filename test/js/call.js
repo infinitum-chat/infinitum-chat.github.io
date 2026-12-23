@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
    Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
    nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
@@ -12,19 +13,19 @@
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.18';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.1';
-import { dockSet } from './dock.js?v=2.0.8';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.0';
+import { createPip } from './pip.js?v=2.4.2';
+import { dockSet } from './dock.js?v=2.0.9';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.1';
 import { isFs, toggleFs, exitFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.4';
-import { guardShare } from './echo-guard.js?v=1.3.4';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.4';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.5';
+import { guardShare } from './echo-guard.js?v=1.3.5';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.5';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.0';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.0';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.1';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.2';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
-} from './db.js?v=1.0.19';
+} from './db.js?v=1.0.20';
 
 const RING_MS = 45000;          // zo lang gaat het over voordat het "geen gehoor" is
 const STALE_MS = 90000;         // een oproep die ouder is dan dit negeren we (kan ook door een afwijkende klok komen)
@@ -227,9 +228,9 @@ export function createCalls(X) {
   const canRestart = (c) => BACKEND === 'pocketbase' && !!c.k && !!c.t0;   // alleen een gesprek dat al eens verbonden was
   function lost(c, s) {
     if (!canRestart(c)) {
-      if (s === 'failed') return over(c, c.t0 ? 'De verbinding is verbroken.' : c.relay ? 'De verbinding is mislukt.' : 'De verbinding is mislukt. Waarschijnlijk staat de TURN-server nog niet goed ingesteld (zie README).');
+      if (s === 'failed') return over(c, c.t0 ? _t('De verbinding is verbroken.') : c.relay ? _t('De verbinding is mislukt.') : _t('De verbinding is mislukt. Waarschijnlijk staat de TURN-server nog niet goed ingesteld (zie README).'));
       setStatus('lost');
-      if (!c.lostAt) { c.lostAt = Date.now(); clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc.connectionState !== 'connected') over(c, 'De verbinding is verbroken.'); }, LOST_MS); }
+      if (!c.lostAt) { c.lostAt = Date.now(); clearTimeout(c.lostT); c.lostT = setTimeout(() => { if (c === state.c && c.pc.connectionState !== 'connected') over(c, _t('De verbinding is verbroken.')); }, LOST_MS); }
       return;
     }
     setStatus('lost');
@@ -286,10 +287,10 @@ export function createCalls(X) {
   }
   async function recheck(c) {   // vangnet: zelf het oproepdocument ophalen zolang de verbinding weg is
     if (c !== state.c) return clearInterval(c.pollT);
-    try { const s = await getDoc(doc(db, 'calls', c.id)); if (c !== state.c) return; const d = s.data(); if (!d) return over(c, 'Het gesprek is beëindigd.'); if (d.status === 'ended') return over(c, 'Het gesprek is beëindigd.'); onDoc(c, d); } catch {}
+    try { const s = await getDoc(doc(db, 'calls', c.id)); if (c !== state.c) return; const d = s.data(); if (!d) return over(c, _t('Het gesprek is beëindigd.')); if (d.status === 'ended') return over(c, _t('Het gesprek is beëindigd.')); onDoc(c, d); } catch {}
   }
   async function giveUp(c) {
-    try { await pbCall('/api/call-leave', { id: c.id, gone: true }); } catch { if (c === state.c) over(c, 'De verbinding is verbroken en kon niet worden hersteld.'); return; }
+    try { await pbCall('/api/call-leave', { id: c.id, gone: true }); } catch { if (c === state.c) over(c, _t('De verbinding is verbroken en kon niet worden hersteld.')); return; }
     if (c !== state.c) return;
     try { const d = (await getDoc(doc(db, 'calls', c.id))).data(); if (c === state.c && d) onDoc(c, d); } catch {}
   }
@@ -303,22 +304,22 @@ export function createCalls(X) {
   // wijzigingen in het oproepdocument zodra het gesprek loopt (beide kanten)
   function onDoc(c, d) {
     if (c !== state.c) return;
-    if (!d || d.status === 'ended') return over(c, 'Het gesprek is beëindigd.');
+    if (!d || d.status === 'ended') return over(c, _t('Het gesprek is beëindigd.'));
     if (!PB) return onIce(c, d.ice);
     if (d.status !== 'accepted') return;
     const me = S.me?.uid, peer = c.peer.uid, r = d.rejoin;
     if (c.t0 && Number(d.t0) > 0) c.t0 = Number(d.t0);
     // pb272: je bent op een ander apparaat in dit gesprek gestapt: hier stoppen (zonder op te hangen)
-    if (!c.rejoining && r && r.take && r.from === me && r.dev && r.dev !== DEV) return finish('Je gaat verder in dit gesprek op een ander apparaat.');   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
+    if (!c.rejoining && r && r.take && r.from === me && r.dev && r.dev !== DEV) return finish(_t('Je gaat verder in dit gesprek op een ander apparaat.'));   // de tijd op de kaart = de tijd in de chat (begin volgens de server)
     if (c.rejoining) {   // wij komen terug: wachten op het antwoord van wie bleef
-      if (d.left !== me && d.left) return finish('Het gesprek is beëindigd.');
+      if (d.left !== me && d.left) return finish(_t('Het gesprek is beëindigd.'));
       if (r && r.from === me && r.n === c.rjN && r.answer && r.answer.sdp && c.pc && c.pc.signalingState === 'have-local-offer') {
         c.rejoining = false;
-        c.pc.setRemoteDescription({ type: 'answer', sdp: r.answer.sdp }).catch(e => { if (c === state.c) leaveNow(c, 'Terugkomen is niet gelukt: ' + (e.message || e)); });
+        c.pc.setRemoteDescription({ type: 'answer', sdp: r.answer.sdp }).catch(e => { if (c === state.c) leaveNow(c, _t('Terugkomen is niet gelukt: {0}', (e.message || e))); });
       }
       return;
     }
-    if (d.left === me) return finish(c.lostAt ? 'De verbinding is verbroken. Je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.' : 'Je hebt het gesprek op een ander apparaat verlaten.');
+    if (d.left === me) return finish(c.lostAt ? _t('De verbinding is verbroken. Je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.') : _t('Je hebt het gesprek op een ander apparaat verlaten.'));
     if (d.left === peer) {
       if (!c.alone) goAlone(c, d, !!(r && r.take && r.from === peer));   // pb272: stapt de ander over naar een ander apparaat, dan geen "opgehangen"
       if (r && r.from === peer && r.offer && r.offer.sdp && !r.answer && r.n > (c.rjN || 0)) answerRejoin(c, r);
@@ -342,11 +343,11 @@ export function createCalls(X) {
     c.leftAt = Number(d.leftAt) || Date.now();
     c.rjN = 0;   // v2.2.1: de server wist bij ophangen de vorige terugkom-poging, dus de teller begint weer bij 1 (anders werd elke tweede keer terugkomen genegeerd)
     clearTimeout(c.aloneT);
-    c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
+    c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup(_t('Niemand kwam terug: het gesprek is beëindigd.')); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
     setStatus('alone'); paintCard();
     if (quiet) return;
     sfx('leave');   // v2.2.1
-    X.toast(`${c.peer.name} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: ${c.peer.name} kan terugkomen.`);
+    X.toast(_t('{0} heeft opgehangen. Je blijft nog 5 minuten in het gesprek: {1} kan terugkomen.', c.peer.name, c.peer.name));
   }
   // de transceivers van een aanbod overnemen (zoals bij opnemen)
   function asAnswerer(c, pc) {
@@ -388,7 +389,7 @@ export function createCalls(X) {
       c.k = ufragOf(r.offer.sdp); c.iceN = 0; c.appliedN = 0;   // herstellen (ICE-herstart) hoort nu bij deze nieuwe verbinding
       c.alone = false; clearTimeout(c.aloneT);
       setStatus('connecting'); paintCard();
-      if (!r.take) X.toast(`${c.peer.name} is terug in het gesprek.`);   // pb272: bij overstappen naar een ander apparaat geen melding
+      if (!r.take) X.toast(_t('{0} is terug in het gesprek.', c.peer.name));   // pb272: bij overstappen naar een ander apparaat geen melding
       // komt de verbinding niet tot stand, dan telt de ander weer als weg (jij blijft)
       clearTimeout(c.rjT); c.rjT = setTimeout(() => { if (c === state.c && c.pc === pc && pc.connectionState !== 'connected' && !c.alone) giveUp(c); }, REJOIN_MS);
     } catch (e) {
@@ -402,21 +403,21 @@ export function createCalls(X) {
   async function rejoin(id, peerName) {
     if (!PB || !id) return;
     if (state.c) {
-      if (state.c.id === id) return X.toast('Je zit al in dit gesprek.');
-      return X.toast('Je zit al in een gesprek.');
+      if (state.c.id === id) return X.toast(_t('Je zit al in dit gesprek.'));
+      return X.toast(_t('Je zit al in een gesprek.'));
     }
-    if (X.inVoice?.()) return X.toast('Verlaat eerst het spraakkanaal waar je in zit.');
-    if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
+    if (X.inVoice?.()) return X.toast(_t('Verlaat eerst het spraakkanaal waar je in zit.'));
+    if (!window.RTCPeerConnection) return X.toast(_t('Deze browser kan niet bellen.'));
     const me = S.me?.uid; if (!me) return;
     let d = null;
     try { d = (await getDoc(doc(db, 'calls', id))).data(); } catch {}
     if (state.c) return;
-    if (!d || d.status !== 'accepted' || (d.left && Date.now() - (Number(d.leftAt) || 0) > STAY_MS) || (!d.left && !(Number(d.t0) > 0))) return X.toast('Dit gesprek is al afgelopen.');
+    if (!d || d.status !== 'accepted' || (d.left && Date.now() - (Number(d.leftAt) || 0) > STAY_MS) || (!d.left && !(Number(d.t0) > 0))) return X.toast(_t('Dit gesprek is al afgelopen.'));
     // pb272: zit je er op een ander apparaat in, dan stap je over naar dit apparaat (het andere apparaat stopt ermee)
     const take = d.left !== me;
     const role = d.caller === me ? 'caller' : 'callee', peerUid = role === 'caller' ? d.callee : d.caller;
     if (take && d.left === peerUid) return takeAlone(id, d, role, peerUid, peerName);
-    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
+    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || _t('Iemand') }, chatId: d.chatId, status: 'connecting', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, rejoining: true, t0: Number(d.t0) || 0, answered: true };
     document.body.append(c.audio);
     audioCtx(c);   // v2.2.1: nu je klikt (zie audioCtx)
     paintCard();
@@ -436,17 +437,17 @@ export function createCalls(X) {
       if (take) await pbCall('/api/call-take', { id, n: c.rjN, sdp: pc.localDescription.sdp, dev: DEV });
       else await pbCall('/api/call-rejoin', { id, n: c.rjN, sdp: pc.localDescription.sdp });
       if (state.c !== c) return;
-      c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, `${take ? 'Overstappen' : 'Terugkomen'} is niet gelukt: ${c.peer.name} reageert niet. Probeer het zo nog eens.`); }, REJOIN_MS);
+      c.rjT = setTimeout(() => { if (state.c === c && (!c.pc || c.pc.connectionState !== 'connected')) leaveNow(c, _t('{0} is niet gelukt: {1} reageert niet. Probeer het zo nog eens.', take ? _t('Overstappen') : _t('Terugkomen'), c.peer.name)); }, REJOIN_MS);
       c.audio.play().catch(() => {});
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
     } catch (e) {
-      if (state.c === c) finish(e?.status === 404 ? 'Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).' : (e && e.message) || 'Terugkomen is niet gelukt.');
+      if (state.c === c) finish(e?.status === 404 ? _t('Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).') : (e && e.message) || _t('Terugkomen is niet gelukt.'));
     }
   }
   /* pb272: je zit op een ander apparaat alleen in het gesprek (de ander hing op en kan terugkomen): dat "wachten" gaat verder op dit apparaat.
      Er is dan nog geen verbinding; komt de ander terug, dan antwoordt dit apparaat. */
   async function takeAlone(id, d, role, peerUid, peerName) {
-    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || 'Iemand' }, chatId: d.chatId, status: 'alone', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, alone: true, t0: Number(d.t0) || 0, answered: true, rjN: 0 };
+    const c = state.c = { role, id, peer: { uid: peerUid, name: peerName || (role === 'callee' ? d.callerName : '') || _t('Iemand') }, chatId: d.chatId, status: 'alone', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false, alone: true, t0: Number(d.t0) || 0, answered: true, rjN: 0 };
     document.body.append(c.audio);
     audioCtx(c);
     paintCard();
@@ -456,12 +457,12 @@ export function createCalls(X) {
       await pbCall('/api/call-take', { id, dev: DEV });
       if (state.c !== c) return;
       c.leftAt = Number(d.leftAt) || Date.now();
-      c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup('Niemand kwam terug: het gesprek is beëindigd.'); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
+      c.aloneT = setTimeout(() => { if (state.c === c && c.alone) hangup(_t('Niemand kwam terug: het gesprek is beëindigd.')); }, Math.max(1000, c.leftAt + STAY_MS - Date.now()));
       c.unsub = onSnapshot(doc(db, 'calls', id), s => onDoc(c, s.data()), () => {});
       setStatus('alone'); paintCard();
       try { navigator.wakeLock?.request('screen').then(w => { c.wake = w; }).catch(() => {}); } catch {}
     } catch (e) {
-      if (state.c === c) finish(e?.status === 404 ? 'Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).' : (e && e.message) || 'Overstappen is niet gelukt.');
+      if (state.c === c) finish(e?.status === 404 ? _t('Overstappen naar dit apparaat kan nog niet: de server moet eerst bijgewerkt worden (pb272).') : (e && e.message) || _t('Overstappen is niet gelukt.'));
     }
   }
   // de belknop: kun je nog terug in een gesprek met deze persoon, dan kom je terug in plaats van opnieuw te bellen
@@ -520,7 +521,7 @@ export function createCalls(X) {
   }
   async function startShare(doc) {
     const c = state.c; if (!c || c.status !== 'connected' || c.sharing) return;
-    if (!c.vsender) return X.toast('Scherm delen kan niet in dit gesprek. Bel opnieuw.');
+    if (!c.vsender) return X.toast(_t('Scherm delen kan niet in dit gesprek. Bel opnieuw.'));
     const mode = await askShareMode(doc); if (!mode || state.c !== c || c.sharing) return;
     let ms;
     try {
@@ -532,7 +533,7 @@ export function createCalls(X) {
         ms = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: false });   // deze browser kent geen geluid bij scherm delen
       }
     } catch (e) {
-      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Scherm delen is niet gelukt.');
+      if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
     }
     ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
@@ -542,11 +543,11 @@ export function createCalls(X) {
     try {
       await c.vsender.replaceTrack(tr);
       await tuneSender(c.vsender, mode, 1);
-    } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast('Scherm delen is niet gelukt.'); }
+    } catch (e) { ms.getTracks().forEach(t => t.stop()); return X.toast(_t('Scherm delen is niet gelukt.')); }
     const at = ms.getAudioTracks()[0];
     if (at && c.asender) { try { await c.asender.replaceTrack(at); } catch {} }
     if (!at) X.toast(noAudioNote());
-    else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.'); } catch {} }
+    else { try { const st = at.getSettings?.() || {}, ds = tr.getSettings?.().displaySurface; if (!ms.echoGuard && ds === 'monitor' && st.restrictOwnAudio === false) X.toast(_t('Deze browser kan het geluid van Infinitum niet uit je stream filteren: de ander hoort zichzelf mogelijk terug. Deel liever één tabblad of venster.')); } catch {} }
     c.screen = ms; c.sharing = true; c.shareMode = mode;
     sfx('shareOn');   // v2.2.1
     tr.onended = () => { if (c === state.c) stopShare(); };   // de knop "Delen stoppen" van de browser zelf
@@ -562,32 +563,32 @@ export function createCalls(X) {
     const tr = c.screen.getVideoTracks()[0]; if (!tr) return;
     await retuneLive(tr, [c.vsender], res, 1);
     sendMode(c);   // v0.33
-    X.toast(res === 'smooth' ? 'Stream staat nu op Vloeiend.' : 'Stream staat nu op Scherp.');
+    X.toast(res === 'smooth' ? _t('Stream staat nu op Vloeiend.') : _t('Stream staat nu op Scherp.'));
   }
   const shareRows = (c) => [
-    { head: 'Je deelt nu' }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
-    { label: 'Ander venster of scherm kiezen', icon: IC.screen, run: () => { if (state.c === c && c.sharing) switchSource(c); } },
-    { sep: true }, { head: 'Kwaliteit van de stream' },
+    { head: _t('Je deelt nu') }, { note: c.screen ? describeSource(c.screen.getVideoTracks()[0]).text : '' },
+    { label: _t('Ander venster of scherm kiezen'), icon: IC.screen, run: () => { if (state.c === c && c.sharing) switchSource(c); } },
+    { sep: true }, { head: _t('Kwaliteit van de stream') },
     ...['sharp', 'smooth'].map(m => ({ label: MODE_TEXT[m], sub: MODE_SUB[m], checked: (c.shareMode || 'sharp') === m, run: () => { if (state.c === c && c.sharing) applyShareMode(c, m); } }))
   ];
   // andere bron via replaceTrack op dezelfde verbinding: de ander ziet het nieuwe beeld meteen; annuleren laat de oude bron doorlopen
   async function switchSource(c) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
-    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Andere bron kiezen is niet gelukt.'); return; }
+    catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Andere bron kiezen is niet gelukt.')); return; }
     ms = await guardShare(ms);
     if (state.c !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
     try { tr.contentHint = profile(mode).hint; } catch {}
-    try { await c.vsender.replaceTrack(tr); } catch { ms.getTracks().forEach(t => t.stop()); return X.toast('Andere bron kiezen is niet gelukt.'); }
+    try { await c.vsender.replaceTrack(tr); } catch { ms.getTracks().forEach(t => t.stop()); return X.toast(_t('Andere bron kiezen is niet gelukt.')); }
     try { await c.asender?.replaceTrack(at || null); } catch {}
     c.screen = ms;
     tr.onended = () => { if (c === state.c && c.screen === ms) stopShare(); };
     old.getTracks().forEach(t => { t.onended = null; try { t.stop(); } catch {} });
     const t = describeSource(tr).text;
-    for (const el of [document, pip.doc()].filter(Boolean).flatMap(d => [...d.querySelectorAll('.call-card .shq-b, .call-big .shq-b')])) el.title = 'Stream beheren (nu: ' + t + ')';
+    for (const el of [document, pip.doc()].filter(Boolean).flatMap(d => [...d.querySelectorAll('.call-card .shq-b, .call-big .shq-b')])) el.title = _t('Stream beheren (nu: {0})', t);
     tuneSender(c.vsender, mode, 1).then(() => { if (c === state.c && c.sharing) sendMode(c); });
-    X.toast('Je deelt nu: ' + t + (at ? '' : ' (zonder geluid)'));
+    X.toast(_t('Je deelt nu: {0}{1}', t, (at ? '' : _t(' (zonder geluid)'))));
   }
   function stopShare() {
     const c = state.c; if (!c || !c.sharing) return;
@@ -637,7 +638,7 @@ export function createCalls(X) {
   const sendCam = (c) => { try { c.cdc?.readyState === 'open' && c.cdc.send(c.cam ? 'cam:1' : 'cam:0'); } catch {} };
   async function startCam() {
     const c = state.c; if (!c || c.cam || c.camBusy || (c.status !== 'connected' && !c.alone)) return;
-    if (!c.csender && !c.alone) return X.toast(`De camera kan niet in dit gesprek: ${c.peer.name} heeft een oudere versie van Infinitum. Vraag ${c.peer.name} de pagina te verversen en bel opnieuw.`);
+    if (!c.csender && !c.alone) return X.toast(_t('De camera kan niet in dit gesprek: {0} heeft een oudere versie van Infinitum. Vraag {1} de pagina te verversen en bel opnieuw.', c.peer.name, c.peer.name));
     c.camBusy = true; paintCard();
     let ms;
     try { ms = await openCam(); }
@@ -645,7 +646,7 @@ export function createCalls(X) {
     c.camBusy = false;
     if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
-    if (c.csender && !c.alone) { try { await c.csender.replaceTrack(tr); await tuneCam(c.csender, 1); } catch { ms.getTracks().forEach(t => t.stop()); paintCard(); return X.toast('De camera aanzetten is niet gelukt.'); } }
+    if (c.csender && !c.alone) { try { await c.csender.replaceTrack(tr); await tuneCam(c.csender, 1); } catch { ms.getTracks().forEach(t => t.stop()); paintCard(); return X.toast(_t('De camera aanzetten is niet gelukt.')); } }
     c.cam = ms;
     myCamOf(c).srcObject = ms;
     tr.onended = () => { if (c === state.c && c.cam === ms) stopCam(); };   // camera losgekoppeld of door het systeem gestopt
@@ -744,8 +745,8 @@ export function createCalls(X) {
     card.dataset.st = st;
     const el = card.querySelector('.call-st'); if (!el) return;
     el.textContent = text || ({
-      calling: 'Bellen…', ringing: 'Gaat over…', incoming: 'Inkomende oproep', connecting: 'Verbinden…',
-      lost: 'Verbinding wordt hersteld…', connected: '00:00', alone: `Alleen · ${c.peer.name} kan terugkomen`
+      calling: _t('Bellen…'), ringing: _t('Gaat over…'), incoming: _t('Inkomende oproep'), connecting: _t('Verbinden…'),
+      lost: _t('Verbinding wordt hersteld…'), connected: '00:00', alone: _t('Alleen · {0} kan terugkomen', c.peer.name)
     }[st] || '');
     if (st === 'connected') paintTime();
   }
@@ -793,20 +794,20 @@ export function createCalls(X) {
   async function openPip() {
     const c = state.c; if (!c || pip.active()) return;
     try {
-      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, 'Gesprek met ' + c.peer.name);
+      const ok = await pip.open(() => { if (state.c) { state.c.pipFs = false; paintCard(); } }, _t('Gesprek met {0}', c.peer.name));
       if (!ok) return;
       if (state.c !== c) { pip.close(); return; }
       c.pipFs = false; paintCard();
     } catch (e) {
-      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? 'Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.' : 'Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.');
-      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast('Los venster openen is niet gelukt.');
+      if (e && e.name === 'Blocked') X.toast(window.infinitumDesktop ? _t('Een los venster kan pas met de nieuwste desktopapp. Werk de app bij en probeer het opnieuw.') : _t('Het venster werd tegengehouden. Sta pop-upvensters toe voor Infinitum en probeer het opnieuw.'));
+      else if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Los venster openen is niet gelukt.'));
     }
   }
   const closePip = () => { pip.close(); if (state.c) state.c.pipFs = false; };
   const backToPage = () => { closePip(); if (state.c) paintCard(); try { window.focus(); } catch {} };
   function popBtns() {
-    if (pip.active()) return [btn('pip on', IC.win, 'Naar het losse venster', () => pip.focus()), btn('pip on', IC.pipBack, 'Terug naar de pagina', backToPage)];
-    return pip.canWin() ? [btn('pip', IC.win, 'Openen in een los venster (bijv. op je 2e scherm)', () => openPip())] : [];
+    if (pip.active()) return [btn('pip on', IC.win, _t('Naar het losse venster'), () => pip.focus()), btn('pip on', IC.pipBack, _t('Terug naar de pagina'), backToPage)];
+    return pip.canWin() ? [btn('pip', IC.win, _t('Openen in een los venster (bijv. op je 2e scherm)'), () => openPip())] : [];
   }
 
   const btn = (cls, icon, label, on) => h('button', { class: 'call-b ' + cls, type: 'button', html: icon, title: label, 'aria-label': label, onclick: on });
@@ -823,13 +824,13 @@ export function createCalls(X) {
         const v = card?.querySelector('.call-vid'); if (!v) return;
         c.pipFs = !isFs(v); toggleFs(v);
         const b = v.querySelector('.call-cap > .vr-s-b'), on = isFs(v);
-        if (b) { b.innerHTML = on ? IC.shrink : IC.expand; b.title = b.ariaLabel = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+        if (b) { b.innerHTML = on ? IC.shrink : IC.expand; b.title = b.ariaLabel = on ? _t('Volledig scherm sluiten') : _t('Volledig scherm'); }
         return;
       }
       if (!c.fsBox) {
         c.fsBox = h('div', { class: 'call-fsbox' });
         // pb273: klikken op het beeld sluit volledig scherm niet meer (dat ging per ongeluk, bijv. bij klikken om de knoppen terug te halen); sluiten = de knop of Escape
-        c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: () => exitFs(c.fsBox) }));
+        c.fsBox.append(h('button', { class: 'call-fs-x', type: 'button', html: IC.shrink, title: _t('Volledig scherm sluiten'), 'aria-label': _t('Volledig scherm sluiten'), onclick: () => exitFs(c.fsBox) }));
         document.body.append(c.fsBox);
       }
       toggleFs(c.fsBox);
@@ -856,14 +857,14 @@ export function createCalls(X) {
   // het vlak met de stream van de ander: één per gesprek, wordt nooit opnieuw gemaakt
   function vidBox(c) {
     if (c.vw) return c.vw;
-    const vw = c.vw = h('div', { class: 'call-vid', title: 'Klik voor volledig scherm' });
+    const vw = c.vw = h('div', { class: 'call-vid', title: _t('Klik voor volledig scherm') });
     vw.onclick = () => { if (vw.classList.contains('mini')) { c.camBig = null; paintCard(); } else enterFs(c); };   // v2.3.2: klein (naast een grote camera): klik = de stream weer groot
     vw.addEventListener('fullscreenchange', () => {   // ook Escape telt
       if (vw._quiet || state.c !== c || !pip.active()) return;
       c.pipFs = isFs(vw);
-      vw.title = c.pipFs ? '' : 'Klik voor volledig scherm';   // pb135: op volledig scherm geen tooltip die blijft staan waar je muis stil staat
+      vw.title = c.pipFs ? '' : _t('Klik voor volledig scherm');   // pb135: op volledig scherm geen tooltip die blijft staan waar je muis stil staat
       const b = vw.querySelector('.call-cap > .vr-s-b:last-child');
-      if (b) { b.innerHTML = c.pipFs ? IC.shrink : IC.expand; b.title = b.ariaLabel = c.pipFs ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+      if (b) { b.innerHTML = c.pipFs ? IC.shrink : IC.expand; b.title = b.ariaLabel = c.pipFs ? _t('Volledig scherm sluiten') : _t('Volledig scherm'); }
     });
     return vw;
   }
@@ -872,7 +873,7 @@ export function createCalls(X) {
   // v2.0.2 pb144: het vak in de chat met degene met wie je belt (app.js zet het bovenin die DM, zie CALLS.refresh)
   const inlineHost = (c) => (c.chatId ? document.querySelector('#main .call-inline[data-call-host="' + CSS.escape(c.chatId) + '"]') : null);
   // v2.0.2 pb144: het balkje onderin de zijbalk (op de telefoon bovenaan): met wie je belt, dempen en ophangen (zie dock.js)
-  const dockSub = (c) => ({ calling: 'Bellen…', ringing: 'Gaat over…', connecting: 'Verbinden…', lost: 'Verbinding herstellen…', connected: 'Gesprek', alone: 'Alleen in het gesprek' }[c.status] || 'Gesprek');
+  const dockSub = (c) => ({ calling: _t('Bellen…'), ringing: _t('Gaat over…'), connecting: _t('Verbinden…'), lost: _t('Verbinding herstellen…'), connected: _t('Gesprek'), alone: _t('Alleen in het gesprek') }[c.status] || _t('Gesprek'));
   function toggleMute() {
     const c = state.c; if (!c) return;
     c.muted = !c.muted; c.stream?.getAudioTracks().forEach(t => { t.enabled = !c.muted; });
@@ -885,30 +886,30 @@ export function createCalls(X) {
   async function micRows(c) {
     const mics = await listMics(), cur = loadFx().device;
     const sel = cur && mics.some(m => m.id === cur) ? cur : (mics.find(m => m.id === 'default') || mics[0])?.id;
-    return [{ head: 'Microfoon' }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: 'Geen microfoon gevonden.' }])];
+    return [{ head: _t('Microfoon') }, ...(mics.length ? mics.map(m => ({ label: m.label, checked: m.id === sel, run: () => switchMic(c, m.id) })) : [{ note: _t('Geen microfoon gevonden.') }])];
   }
   async function switchMic(c, id) {
     const want = id === 'default' ? '' : id;
     if (state.c !== c || want === loadFx().device) return;
     const r = await saveFx({ device: want });
-    if (r !== 'restart' || state.c !== c || !c.fx) return X.toast('Je gebruikt nu een andere microfoon.');
-    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : 'Deze microfoon kon niet worden gestart.'); }
+    if (r !== 'restart' || state.c !== c || !c.fx) return X.toast(_t('Je gebruikt nu een andere microfoon.'));
+    let fx; try { fx = await openMic(); } catch (e) { return X.toast(e?.name === 'NotReadableError' ? micHelp('busy') : _t('Deze microfoon kon niet worden gestart.')); }
     if (state.c !== c) { fx.stop(); return; }
     const oldT = c.stream?.getAudioTracks()[0], nt = fx.stream.getAudioTracks()[0];
     if (nt) nt.enabled = !c.muted;
     const snd = c.pc?.getSenders().find(s => s.track && s.track === oldT) || c.pc?.getTransceivers?.()[0]?.sender;
-    try { await snd?.replaceTrack(nt || null); } catch { fx.stop(); return X.toast('Een andere microfoon kiezen is niet gelukt.'); }
+    try { await snd?.replaceTrack(nt || null); } catch { fx.stop(); return X.toast(_t('Een andere microfoon kiezen is niet gelukt.')); }
     const old = c.fx; c.fx = fx; c.stream = fx.stream;
     try { old?.stop(); } catch {}
     if (fx.note) X.toast(fx.note);
     clearInterval(c.mTimer); c.mTimer = null; watchSelf(c);
-    X.toast('Je gebruikt nu een andere microfoon.');
+    X.toast(_t('Je gebruikt nu een andere microfoon.'));
   }
   function paintDock(c) {
     if (!c || (c.role === 'callee' && c.status === 'incoming')) { dockSet('call', null); return; }
     const popped = pip.active();
-    dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: 'Ophangen', title: c.peer.name, sub: (popped ? 'Los venster · ' : '') + dockSub(c),
-      openLabel: popped ? 'Naar het losse venster' : 'Naar het gesprek',
+    dockSet('call', { kind: 'call', icon: IC.phone, hangIcon: IC.hang, hangLabel: _t('Ophangen'), title: c.peer.name, sub: (popped ? _t('Los venster · ') : '') + dockSub(c),
+      openLabel: popped ? _t('Naar het losse venster') : _t('Naar het gesprek'),
       onOpen: () => { if (pip.active()) { pip.focus(); return; } try { window.focus(); } catch {} X.goDm?.(c.chatId); },
       onHang: () => hangup(), muted: !!c.muted, micIcon: IC.mic, micOffIcon: IC.micOff, onMute: toggleMute,
       here: () => pip.active() || !!inlineHost(c) });
@@ -930,30 +931,30 @@ export function createCalls(X) {
     // v1.2.3: in de grote weergave dezelfde knoppen als in een spraakkanaal (v2.1.2: alleen icoontjes)
     const B = big ? bigBtn : btn;
     if (incoming) {
-      acts.append(B('no', IC.hang, 'Weigeren', () => decline()), B('ok', IC.phone, 'Opnemen', () => accept()));
+      acts.append(B('no', IC.hang, _t('Weigeren'), () => decline()), B('ok', IC.phone, _t('Opnemen'), () => accept()));
     } else {
-      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? 'Microfoon aanzetten' : 'Microfoon dempen', toggleMute, c.muted ? 'Microfoon aan' : 'Dempen');
+      const m = B('mute' + (c.muted ? ' on' : ''), c.muted ? IC.micOff : IC.mic, c.muted ? _t('Microfoon aanzetten') : _t('Microfoon dempen'), toggleMute, c.muted ? _t('Microfoon aan') : _t('Dempen'));
       const sh = canShare() && (c.status === 'connected' || c.sharing)   // pb145: ook als je alleen bent kun je het delen stoppen
-        ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? 'Delen stoppen' : 'Scherm delen', (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
-      const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, 'Volume van ' + c.peer.name, () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, 'Volume');
+        ? B('share' + (c.sharing ? ' on' : ''), IC.screen, c.sharing ? _t('Delen stoppen') : _t('Scherm delen'), (e) => (c.sharing ? stopShare() : startShare(e.currentTarget.ownerDocument))) : null;
+      const vb = B('vol' + (c.volOpen ? ' on' : ''), IC.speaker, _t('Volume van {0}', c.peer.name), () => { c.volOpen = !c.volOpen; vb.classList.toggle('on', c.volOpen); card?.classList.toggle('show-vol', c.volOpen); }, _t('Volume'));
       // v2.3.1: camera aan/uit (ook als je alleen bent: dan kun je hem uitzetten, of alvast aanzetten voor als de ander terugkomt)
       const cm = canCam() && (c.status === 'connected' || c.alone || c.cam)
-        ? B('cam' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? 'Camera aanzetten…' : c.cam ? 'Camera uitzetten' : 'Camera aanzetten', () => (c.cam ? stopCam() : startCam()), 'Camera') : null;
+        ? B('cam' + (c.cam ? ' on' : ''), c.cam ? CAM_IC.cam : CAM_IC.camOff, c.camBusy ? _t('Camera aanzetten…') : c.cam ? _t('Camera uitzetten') : _t('Camera aanzetten'), () => (c.cam ? stopCam() : startCam()), _t('Camera')) : null;
       // v2.4.0: pijltjes: andere microfoon, camera (en kwaliteit), en tijdens het delen de kwaliteit en een ander venster
-      const mA = withArrow(h, m, 'Microfoon kiezen', () => micRows(c));
-      const cmA = cm && withArrow(h, cm, 'Camera-instellingen', camMenuRows);
-      const shA = sh && c.sharing && c.screen ? withArrow(h, sh, 'Stream beheren', () => shareRows(c)) : sh;
-      acts.append(...(sh ? [mA, cmA, shA] : [mA, cmA]).filter(Boolean), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, 'Ophangen', () => hangup()));
+      const mA = withArrow(h, m, _t('Microfoon kiezen'), () => micRows(c));
+      const cmA = cm && withArrow(h, cm, _t('Camera-instellingen'), camMenuRows);
+      const shA = sh && c.sharing && c.screen ? withArrow(h, sh, _t('Stream beheren'), () => shareRows(c)) : sh;
+      acts.append(...(sh ? [mA, cmA, shA] : [mA, cmA]).filter(Boolean), vb, ...(kind === 'small' && canPip() ? popBtns() : []), B('no', IC.hang, _t('Ophangen'), () => hangup()));
     }
     // onderbalk op de stream: naam, volume + geluid van de stream, volledig scherm. Zit ook in fullscreen (en verdwijnt daar na 3 seconden, zie fs-idle.js)
     const sOn = !!c.sOn, pfsOn = inPip && !!c.pipFs;
     const scap = () => h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.peer.name }),
       h('div', { class: 'vr-s-vg', onclick: (e) => e.stopPropagation() },
-        h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + c.peer.uid, () => c.svol, { label: 'Volume van de stream van ' + c.peer.name, cls: 'vr-s-vol' })),
+        h('span', { class: 'vr-s-vs' }, volumeSlider(h, 's:' + c.peer.uid, () => c.svol, { label: _t('Volume van de stream van {0}', c.peer.name), cls: 'vr-s-vol' })),
         h('button', { class: 'vr-s-b' + (sOn ? '' : ' off'), type: 'button', html: sOn ? IC.speaker : IC.speakerOff, 'aria-pressed': !sOn,
-          title: 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten') + '', 'aria-label': 'Geluid van de stream van ' + c.peer.name + (sOn ? ' uitzetten' : ' aanzetten'),
+          title: _t('Geluid van de stream van {0}{1}', c.peer.name, (sOn ? _t(' uitzetten') : _t(' aanzetten'))), 'aria-label': _t('Geluid van de stream van {0}{1}', c.peer.name, (sOn ? _t(' uitzetten') : _t(' aanzetten'))),
           onclick: (e) => { e.stopPropagation(); c.sOn = !c.sOn; shareAudio(c); paintCard(); } })),
-      h('button', { class: 'vr-s-b', type: 'button', html: fsOn || pfsOn ? IC.shrink : IC.expand, title: fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm', 'aria-label': fsOn || pfsOn ? 'Volledig scherm sluiten' : 'Volledig scherm',
+      h('button', { class: 'vr-s-b', type: 'button', html: fsOn || pfsOn ? IC.shrink : IC.expand, title: fsOn || pfsOn ? _t('Volledig scherm sluiten') : _t('Volledig scherm'), 'aria-label': fsOn || pfsOn ? _t('Volledig scherm sluiten') : _t('Volledig scherm'),
         onclick: (e) => { e.stopPropagation(); enterFs(c); } }));
     const vw = vidBox(c);
     // het videovlak gaat naar een ander document (venster <-> pagina) of verdwijnt: dan eerst rustig uit het nep-volledig-scherm
@@ -977,8 +978,8 @@ export function createCalls(X) {
         c.fsBox.append(X.musicBadge(c.peer.uid));   // v0.36
       } else {
         applyModeBadge(c.fsBox, '');
-        if (mainV) c.fsBox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.fsCam === 'me' ? 'Jij' : c.peer.name }),
-          h('button', { class: 'vr-s-b', type: 'button', html: IC.shrink, title: 'Volledig scherm sluiten', 'aria-label': 'Volledig scherm sluiten', onclick: (e) => { e.stopPropagation(); exitFs(c.fsBox); } })));
+        if (mainV) c.fsBox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: c.fsCam === 'me' ? _t('Jij') : c.peer.name }),
+          h('button', { class: 'vr-s-b', type: 'button', html: IC.shrink, title: _t('Volledig scherm sluiten'), 'aria-label': _t('Volledig scherm sluiten'), onclick: (e) => { e.stopPropagation(); exitFs(c.fsBox); } })));
       }
       if (!mainV) exitFs(c.fsBox);   // geen stream en de camera is uit: niets meer om te tonen
     } else {
@@ -991,7 +992,7 @@ export function createCalls(X) {
     }
     mini?.remove(); mini = null;
     if (kind === 'none') { card?.remove(); card = null; return; }   // het gesprek staat dan alleen in het balkje
-    const vrow = incoming ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: 'Volume van ' + c.peer.name });
+    const vrow = incoming ? null : volumeSlider(h, c.peer.uid, () => c.vol, { icon: IC.speaker, label: _t('Volume van {0}', c.peer.name) });
     // dezelfde kaart houden zolang het kan (zelfde soort, zelfde document): dan blijft de video staan
     if (!(card && card._kind === kind && card.ownerDocument === doc && (card.isConnected || kind === 'inline'))) {
       card?.remove();
@@ -1002,7 +1003,7 @@ export function createCalls(X) {
     if (big) {
       // v1.2.3: grote weergave: jullie twee in vakken; deelt de ander zijn scherm, dan staat dat groot in het midden. Zelfde kop en knoppen als een spraakkanaal.
       // v2.0.2 pb144: ook bovenin de chat met die persoon (de helft van de chat, zoals Discord)
-      const meName = S.profile?.username || S.me?.displayName || 'Jij';
+      const meName = S.profile?.username || S.me?.displayName || _t('Jij');
       // v2.3.1: staat iemands camera aan, dan staat dat beeld in het vak in plaats van de profielfoto
       // v2.3.2: klik op een camera = groot; het knopje rechtsboven = volledig scherm
       if (c.camBig && !camEl(c, c.camBig)) c.camBig = null;
@@ -1012,7 +1013,7 @@ export function createCalls(X) {
         const av = h('div', { class: avCls + (cam ? ' has-cam' : '') }, cam ? null : X.avatar(uid, name, c.remoteSharing || bigV ? 56 : kind === 'inline' ? 84 : 112, true, true));
         if (cam) {
           showCam(av, cam);
-          av.title = 'Klik om groot te maken'; av.onclick = () => { c.camBig = who; paintCard(); };
+          av.title = _t('Klik om groot te maken'); av.onclick = () => { c.camBig = who; paintCard(); };
           if (!inPip) av.append(camFsBtn(h, who === 'me' ? 'jezelf' : c.peer.name, () => camFs(c, who)));
         }
         return h('div', { class: 'cb-tile ' + cls + (cam ? ' cam-on' : '') }, av, h('b', { text: name }), sub);
@@ -1020,13 +1021,13 @@ export function createCalls(X) {
       // v2.2.1: zoals Discord: wie ophing staat er niet meer bij (komt die terug, dan staat die er weer)
       const peerT = c.alone ? null : tile('peer', c.peer.uid, c.peer.name, X.musicBadge(c.peer.uid, 'inl'), 'call-av' + (c.spk ? ' speaking' : ''), camTile('peer'), 'peer');
       // v2.2.1: ook bij jezelf staat wat je luistert
-      const meT = tile('me', S.me?.uid, meName + ' (jij)', h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: 'Je microfoon staat uit' }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''), camTile('me'), 'me');
-      const note = c.sharing ? h('small', { class: 'hint cb-note', text: 'Je deelt je scherm met ' + c.peer.name + '.' }) : null;
+      const meT = tile('me', S.me?.uid, meName + _t(' (jij)'), h('span', { class: 'cb-sub' }, X.musicBadge(S.me?.uid, 'inl'), c.muted ? h('span', { class: 'cb-muted', html: IC.micOff, title: _t('Je microfoon staat uit') }) : null), 'cb-av' + (c.meSpk && !c.muted ? ' speaking' : ''), camTile('me'), 'me');
+      const note = c.sharing ? h('small', { class: 'hint cb-note', text: _t('Je deelt je scherm met {0}.', c.peer.name) }) : null;
       card.className = 'call-big panel' + (kind === 'inline' ? ' cb-inline' : '') + (c.remoteSharing || bigV ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '');
-      card.setAttribute('aria-label', 'Gesprek met ' + c.peer.name); card.dataset.st = c.status;
+      card.setAttribute('aria-label', _t('Gesprek met {0}', c.peer.name)); card.dataset.st = c.status;
       const side = kind === 'big'
-        ? h('button', { class: 'ghost sm', type: 'button', html: IC.pipBack + '<span>Terug naar de pagina</span>', onclick: backToPage })
-        : canPip() && pip.canWin() ? h('button', { class: 'ghost sm', type: 'button', html: IC.win + '<span>Los venster</span>', title: 'Openen in een los venster (bijv. op je 2e scherm)', onclick: () => openPip() }) : null;
+        ? h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Terug naar de pagina</span>', IC.pipBack), onclick: backToPage })
+        : canPip() && pip.canWin() ? h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Los venster</span>', IC.win), title: _t('Openen in een los venster (bijv. op je 2e scherm)'), onclick: () => openPip() }) : null;
       const top = h('div', { class: 'pop-top cb-top' }, h('div', { class: 'pop-name' }, h('span', { class: 'vr-ic', html: IC.phone }),
         h('div', { class: 'cb-title' }, h('b', { text: c.peer.name }), h('span', { class: 'call-st' }))), side);
       const main = card._main || (card._main = h('div', { class: 'cb-main' }));
@@ -1034,15 +1035,15 @@ export function createCalls(X) {
       // v2.3.2: een grote camera staat op de plek van de stream; de stream (als die er is) staat dan klein bij de vakken
       let cbox = null;
       if (bigV) {
-        cbox = c.camBox || (c.camBox = h('div', { class: 'cam-big', title: 'Klik om kleiner te maken' }));
+        cbox = c.camBox || (c.camBox = h('div', { class: 'cam-big', title: _t('Klik om kleiner te maken') }));
         cbox.onclick = () => { c.camBig = null; paintCard(); };
         showCam(cbox, bigV);
         for (const n of [...cbox.children]) if (n !== bigV) n.remove();
-        cbox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: bigWho === 'me' ? meName + ' (jij)' : c.peer.name }),
-          inPip ? null : h('button', { class: 'vr-s-b', type: 'button', html: IC.expand, title: 'Volledig scherm', 'aria-label': 'Volledig scherm', onclick: (e) => { e.stopPropagation(); camFs(c, bigWho); } })));
+        cbox.append(h('div', { class: 'vr-s-cap call-cap' }, h('span', { class: 'vr-s-n', text: bigWho === 'me' ? _t('{0} (jij)', meName) : c.peer.name }),
+          inPip ? null : h('button', { class: 'vr-s-b', type: 'button', html: IC.expand, title: _t('Volledig scherm'), 'aria-label': _t('Volledig scherm'), onclick: (e) => { e.stopPropagation(); camFs(c, bigWho); } })));
       }
       vw.classList.toggle('mini', !!(bigV && c.remoteSharing));
-      vw.title = bigV && c.remoteSharing ? 'Klik om de stream weer groot te tonen' : c.pipFs ? '' : 'Klik voor volledig scherm';
+      vw.title = bigV && c.remoteSharing ? _t('Klik om de stream weer groot te tonen') : c.pipFs ? '' : _t('Klik voor volledig scherm');
       const mainEl = bigV ? cbox : c.remoteSharing ? vwrap : null;
       const tilesEl = h('div', { class: 'cb-tiles' }, ...[bigV && c.remoteSharing ? vwrap : null, peerT, meT].filter(Boolean));
       const sideCol = kind === 'inline' && mainEl ? h('div', { class: 'cb-side' }, tilesEl, note) : null;
@@ -1053,7 +1054,7 @@ export function createCalls(X) {
       if (kind === 'big' && c.pipFs && c.remoteSharing && !bigV && vwrap && !isFs(vwrap)) toggleFs(vwrap);   // het volledig scherm blijft staan als de weergave opnieuw getekend wordt
     } else {
       card.className = 'call-card dragable' + (c.remoteSharing ? ' has-video' : '') + (c.volOpen ? ' show-vol' : '') + (card.classList.contains('drag') ? ' drag' : '');
-      card.setAttribute('aria-label', 'Gesprek'); card.dataset.st = c.status;
+      card.setAttribute('aria-label', _t('Gesprek')); card.dataset.st = c.status;
       place(card, [
         (() => { const cm = c.remoteCam && !c.alone && !fsOn ? camOf(c) : null, av = h('div', { class: 'call-av' + (c.spk ? ' speaking' : '') + (cm ? ' has-cam' : '') }, cm ? null : X.avatar(c.peer.uid, c.peer.name, 64, true, true)); if (cm) showCam(av, cm); return av; })(),   // v2.3.1: camera van de ander
         h('div', { class: 'call-tx' }, h('div', { class: 'call-nm' }, h('b', { text: c.peer.name }), X.musicBadge(c.peer.uid, 'inl')), h('span', { class: 'call-st' })),
@@ -1103,11 +1104,11 @@ export function createCalls(X) {
 
   /* ---------- bellen (beller) ---------- */
   async function startCall(peerUid, peerName, chatId) {
-    if (!state.enabled) return X.toast('Bellen staat op dit moment uit.');
-    if (!X.tierAtLeast('prime')) return X.askUpgrade('prime', 'Bellen');
-    if (state.c) return X.toast('Je zit al in een gesprek.');
-    if (X.inVoice?.()) return X.toast('Verlaat eerst het spraakkanaal waar je in zit.');
-    if (!window.RTCPeerConnection) return X.toast('Deze browser kan niet bellen.');
+    if (!state.enabled) return X.toast(_t('Bellen staat op dit moment uit.'));
+    if (!X.tierAtLeast('prime')) return X.askUpgrade('prime', _t('Bellen'));
+    if (state.c) return X.toast(_t('Je zit al in een gesprek.'));
+    if (X.inVoice?.()) return X.toast(_t('Verlaat eerst het spraakkanaal waar je in zit.'));
+    if (!window.RTCPeerConnection) return X.toast(_t('Deze browser kan niet bellen.'));
     const me = S.me.uid;
     const c = state.c = { role: 'caller', id: me, peer: { uid: peerUid, name: peerName }, chatId, status: 'calling', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
     document.body.append(c.audio);
@@ -1127,27 +1128,27 @@ export function createCalls(X) {
       const offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
       c.k = ufragOf(offer.sdp);
       await setDoc(doc(db, 'calls', me), Object.assign({
-        caller: me, callee: peerUid, callerName: String(S.profile?.username || S.me.displayName || 'Iemand').slice(0, 20),
+        caller: me, callee: peerUid, callerName: String(S.profile?.username || S.me.displayName || _t('Iemand')).slice(0, 20),
         chatId, status: 'ringing', createdAt: serverTimestamp(), offer
       }, BACKEND === 'pocketbase' ? { ice: null } : {}));   // pb74: herstelgegevens van een vorig gesprek weg (Firestore kent dit veld niet)
       if (state.c !== c) { deleteDoc(doc(db, 'calls', me)).catch(() => {}); return; }
       setStatus('ringing'); startTone('out');
       X.pushPing({ type: 'call', callId: me });   // gesloten app? dan gaat het toestel van de ander toch over
-      ringTimer = setTimeout(() => { if (state.c === c && c.status === 'ringing') { hangup('Geen gehoor.'); } }, RING_MS);
+      ringTimer = setTimeout(() => { if (state.c === c && c.status === 'ringing') { hangup(_t('Geen gehoor.')); } }, RING_MS);
       c.unsub = onSnapshot(doc(db, 'calls', me), async s => {
         if (state.c !== c) return;
         const d = s.data(); if (!d) return;
         if (d.status === 'accepted' && d.answer && !c.answered) {
           c.answered = true; stopTone(); clearTimeout(ringTimer); setStatus('connecting');
-          try { await c.pc.setRemoteDescription(d.answer); } catch (e) { hangup('Verbinden mislukt: ' + (e.message || e)); }
+          try { await c.pc.setRemoteDescription(d.answer); } catch (e) { hangup(_t('Verbinden mislukt: {0}', (e.message || e))); }
         } else if (d.status === 'accepted' && c.answered) onDoc(c, d);   // pb135: ook ophangen/terugkomen van de ander
-        else if (d.status === 'declined') end(`${peerName} heeft de oproep geweigerd.`);
-        else if (d.status === 'busy') end(`${peerName} is bezet of wil niet gestoord worden.`);
-        else if (d.status === 'ended') end('Het gesprek is beëindigd.');
+        else if (d.status === 'declined') end(_t('{0} heeft de oproep geweigerd.', peerName));
+        else if (d.status === 'busy') end(_t('{0} is bezet of wil niet gestoord worden.', peerName));
+        else if (d.status === 'ended') end(_t('Het gesprek is beëindigd.'));
       }, () => {});
     } catch (e) {
       const denied = String(e?.code || '').includes('permission-denied');
-      finish(denied ? 'Bellen is niet gelukt. Je bent geen Prime-lid meer, of jullie zijn geen vrienden meer (of een van jullie heeft de ander geblokkeerd).' : (e && e.message) || 'Bellen is niet gelukt.');
+      finish(denied ? _t('Bellen is niet gelukt. Je bent geen Prime-lid meer, of jullie zijn geen vrienden meer (of een van jullie heeft de ander geblokkeerd).') : (e && e.message) || _t('Bellen is niet gelukt.'));
       if (denied) cleanup();
     }
   }
@@ -1160,12 +1161,12 @@ export function createCalls(X) {
     // pb135: een gesprek dat liep: de ander blijft erin (en jij kunt binnen 5 minuten terugkomen). Was je alleen, dan stopt het gesprek.
     if (PB && (c.t0 || c.alone || c.rejoining) && c.status !== 'incoming') {
       pbCall('/api/call-leave', { id: c.id }).catch(() => {});
-      return finish(msg || (c.alone ? 'Gesprek beëindigd.' : `Je hebt opgehangen. ${c.peer.name} blijft nog even in het gesprek; je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.`));
+      return finish(msg || (c.alone ? _t('Gesprek beëindigd.') : _t('Je hebt opgehangen. {0} blijft nog even in het gesprek; je kunt binnen 5 minuten terugkomen via Deelnemen in de chat.', c.peer.name)));
     }
-    if (c.role === 'caller') return end(msg || (c.status === 'connected' ? 'Gesprek beëindigd.' : ''));
+    if (c.role === 'caller') return end(msg || (c.status === 'connected' ? _t('Gesprek beëindigd.') : ''));
     if (c.status === 'incoming') return decline();
     updateDoc(doc(db, 'calls', c.id), { status: 'ended' }).catch(() => {});
-    finish(msg || 'Gesprek beëindigd.');
+    finish(msg || _t('Gesprek beëindigd.'));
   }
 
   /* ---------- opnemen (ontvanger) ---------- */
@@ -1176,7 +1177,7 @@ export function createCalls(X) {
     // pb272: zit je al in een gesprek, dan kan iemand anders je toch bellen (wisselgesprek: weigeren, of ophangen en opnemen)
     if (state.c && state.c.status !== 'incoming' && state.c.id !== id && state.c.peer.uid !== d.caller && (!wait || wait.id === id)) return waitRing(id, d);
     if (state.c) { updateDoc(doc(db, 'calls', id), { status: 'busy' }).catch(() => {}); return; }
-    const c = state.c = { role: 'callee', id, peer: { uid: d.caller, name: d.callerName || 'Iemand' }, chatId: d.chatId, offer: d.offer, status: 'incoming', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
+    const c = state.c = { role: 'callee', id, peer: { uid: d.caller, name: d.callerName || _t('Iemand') }, chatId: d.chatId, offer: d.offer, status: 'incoming', muted: false, audio: h('audio', { autoplay: true, playsinline: true }), video: h('video', { autoplay: true, playsinline: true, muted: true }), relay: false };
     document.body.append(c.audio);
     c.k = ufragOf(d.offer && d.offer.sdp);
     c.icep = iceServers(id); c.icep.catch(() => {});   // pb74: TURN-gegevens alvast ophalen terwijl het overgaat (scheelt wachten na het opnemen)
@@ -1185,9 +1186,9 @@ export function createCalls(X) {
     c.unsub = onSnapshot(doc(db, 'calls', id), s => {   // de beller stopt, of iemand anders (ander toestel van jou) neemt op
       if (state.c !== c) return;
       const x = s.data();
-      if (!x) return finish(c.status === 'incoming' ? `Gemiste oproep van ${c.peer.name}.` : 'Het gesprek is beëindigd.');
+      if (!x) return finish(c.status === 'incoming' ? _t('Gemiste oproep van {0}.', c.peer.name) : _t('Het gesprek is beëindigd.'));
       if (c.status === 'incoming' && x.status !== 'ringing' && !c.accepting) return finish();
-      if (x.status === 'ended') return finish('Het gesprek is beëindigd.');
+      if (x.status === 'ended') return finish(_t('Het gesprek is beëindigd.'));
       if (x.status === 'ringing' && c.alone) return finish();   // pb135: de beller belt opnieuw (dat gaat via ring)
       if (x.status === 'accepted' && (c.pc || c.alone) && c.status !== 'incoming') onDoc(c, x);   // pb135: ook ophangen/terugkomen van de ander
     }, () => {});
@@ -1214,7 +1215,7 @@ export function createCalls(X) {
     } catch (e) {
       const denied = String(e?.code || '').includes('permission-denied');
       if (denied) updateDoc(doc(db, 'calls', c.id), { status: 'ended' }).catch(() => {});
-      finish(denied ? 'Deze oproep is al beantwoord of gestopt.' : (e && e.message) || 'Opnemen is niet gelukt.');
+      finish(denied ? _t('Deze oproep is al beantwoord of gestopt.') : (e && e.message) || _t('Opnemen is niet gelukt.'));
       if (!denied) updateDoc(doc(db, 'calls', c.id), { status: 'declined' }).catch(() => {});
     }
   }
@@ -1240,19 +1241,19 @@ export function createCalls(X) {
   }
   function waitRing(id, d) {
     if (wait) return;
-    const name = d.callerName || 'Iemand';
+    const name = d.callerName || _t('Iemand');
     const w = wait = { id, d };
-    w.el = h('div', { class: 'call-card call-wait', role: 'dialog', 'aria-label': name + ' belt je', 'data-st': 'incoming' },
+    w.el = h('div', { class: 'call-card call-wait', role: 'dialog', 'aria-label': _t('{0} belt je', name), 'data-st': 'incoming' },
       h('div', { class: 'call-av' }, X.avatar(d.caller, name, 44, true, true)),
-      h('div', { class: 'call-tx' }, h('b', { text: name + ' belt je' }), h('span', { class: 'call-st', text: 'Je zit nu in een ander gesprek' })),
-      h('div', { class: 'call-acts' }, btn('no', IC.hang, 'Weigeren', waitDecline), btn('ok', IC.phone, 'Ophangen en opnemen', waitAccept)));
+      h('div', { class: 'call-tx' }, h('b', { text: _t('{0} belt je', name) }), h('span', { class: 'call-st', text: _t('Je zit nu in een ander gesprek') })),
+      h('div', { class: 'call-acts' }, btn('no', IC.hang, _t('Weigeren'), waitDecline), btn('ok', IC.phone, _t('Ophangen en opnemen'), waitAccept)));
     document.body.append(w.el);
     waitBeep(w);
     w.t = setTimeout(() => { if (wait === w) waitClose(); }, RING_MS);
     w.unsub = onSnapshot(doc(db, 'calls', id), s => {   // de beller stopt, of je neemt op een ander apparaat op
       if (wait !== w) return;
       const x = s.data();
-      if (!x || x.status !== 'ringing') { waitClose(); if (!x) X.toast(`Gemiste oproep van ${name}.`); }
+      if (!x || x.status !== 'ringing') { waitClose(); if (!x) X.toast(_t('Gemiste oproep van {0}.', name)); }
     }, () => {});
   }
   function waitClose() {
@@ -1269,7 +1270,7 @@ export function createCalls(X) {
     const w = wait; if (!w) return;
     waitClose();
     const old = state.c;
-    if (old) await hangup(`Je hebt opgehangen bij ${old.peer.name} en neemt op.`);
+    if (old) await hangup(_t('Je hebt opgehangen bij {0} en neemt op.', old.peer.name));
     if (state.c) return;
     ring(w.id, w.d);
     if (state.c && state.c.id === w.id) accept();
@@ -1295,7 +1296,7 @@ export function createCalls(X) {
   const buttons = new Set();
   function button(peerUid, peerName, chatId) {
     const b = h('button', {
-      class: 'icon-btn call-btn', type: 'button', html: IC.phone, title: 'Bellen', 'aria-label': 'Bellen',
+      class: 'icon-btn call-btn', type: 'button', html: IC.phone, title: _t('Bellen'), 'aria-label': _t('Bellen'),
       onclick: async () => {   // pb135: kun je nog terug in een gesprek met deze persoon, dan kom je terug
         if (!state.c && PB) { const id = await joinableWith(peerUid); if (id) return rejoin(id, peerName); }
         startCall(peerUid, peerName, chatId);
@@ -1318,7 +1319,7 @@ export function createCalls(X) {
     setEnabled(on) {
       on = on !== false; if (on === state.enabled) return; state.enabled = on;
       for (const b of buttons) b.hidden = !on;
-      if (!on) { stopListen(); if (state.c) hangup('Bellen is door de beheerder uitgezet.'); }
+      if (!on) { stopListen(); if (state.c) hangup(_t('Bellen is door de beheerder uitgezet.')); }
       else if (state.started) startListen();
     },
     inCall: () => !!state.c,

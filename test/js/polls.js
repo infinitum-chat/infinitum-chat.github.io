@@ -1,3 +1,4 @@
+import { _t, _ta } from './i18n.js?v=1.0.0';
 /* v1.2.2 pb97: polls in serverkanalen.
    Iemand die in een kanaal mag schrijven maakt een poll (knop naast de fotoknop in de typbalk): een vraag met 2 tot 10 opties.
    Iedereen die het kanaal ziet kan stemmen; de uitslag werkt live bij. Per poll kies je:
@@ -15,7 +16,7 @@ export function createPolls(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot } = D;
   const me = () => S.me?.uid || '';
   const PV = { unsub: null, mine: new Map(), docs: new Map(), uid: '' };   // jouw stemmen: poll-id -> [optie-id]
-  const HOURS = [[0, 'Geen (blijft open)'], [1, '1 uur'], [4, '4 uur'], [8, '8 uur'], [24, '1 dag'], [72, '3 dagen'], [168, '1 week']];
+  const HOURS = [_ta([0, 'Geen (blijft open)'], 1), _ta([1, '1 uur'], 1), _ta([4, '4 uur'], 1), _ta([8, '8 uur'], 1), _ta([24, '1 dag'], 1), _ta([72, '3 dagen'], 1), _ta([168, '1 week'], 1)];
   const MAX_OPTS = 10;
   const jp = (v, d) => { if (v && typeof v === 'object') return v; try { const j = JSON.parse(v || ''); return j == null ? d : j; } catch { return d; } };
   const enabled = () => (D.enabled ? !!D.enabled() : true);
@@ -62,9 +63,9 @@ export function createPolls(D) {
   const isOpen = (p) => !p.closed && !(p.endsAt && Date.now() >= p.endsAt);
   const left = (ms) => {
     const m = Math.ceil(ms / 60000);
-    if (m < 60) return m + ' min';
-    const u = Math.round(m / 60); if (u < 48) return u + ' uur';
-    return Math.round(u / 24) + ' dagen';
+    if (m < 60) return m + _t(' min');
+    const u = Math.round(m / 60); if (u < 48) return u + _t(' uur');
+    return Math.round(u / 24) + _t(' dagen');
   };
 
   /* ---------- de kaart in de chat ---------- */
@@ -83,7 +84,7 @@ export function createPolls(D) {
       catch { /* melding staat al in beeld */ }
       busy = false; el.classList.remove('busy');
     };
-    const multiBtn = p.multi && canVote ? h('button', { type: 'button', class: 'btn-ok sm poll-go', text: voted ? 'Stem aanpassen' : 'Stemmen', disabled: true,
+    const multiBtn = p.multi && canVote ? h('button', { type: 'button', class: 'btn-ok sm poll-go', text: voted ? _t('Stem aanpassen') : _t('Stemmen'), disabled: true,
       onclick: () => send([...sel]) }) : null;
     const sameAsMine = () => sel.size === mine.length && mine.every(x => sel.has(x));
     const rows = p.options.map(o => {
@@ -92,7 +93,7 @@ export function createPolls(D) {
       const row = h('button', {
         type: 'button', class: 'poll-opt' + (chosen ? ' on' : '') + (win ? ' win' : ''), role: p.multi ? 'checkbox' : 'radio', 'aria-checked': String(chosen),
         disabled: !canVote, style: `--w:${p.total ? Math.max(n ? 3 : 0, n / p.total * 100) : 0}%`,
-        title: canVote ? (p.multi ? 'Aan- of uitvinken' : 'Stem op deze optie') : open ? 'Je hebt gestemd' : 'Deze poll is gesloten',
+        title: canVote ? (p.multi ? _t('Aan- of uitvinken') : _t('Stem op deze optie')) : open ? _t('Je hebt gestemd') : _t('Deze poll is gesloten'),
         onclick: () => {
           if (!canVote) return;
           if (p.multi) { chosen ? sel.delete(o.id) : sel.add(o.id); row.classList.toggle('on', sel.has(o.id)); row.setAttribute('aria-checked', String(sel.has(o.id))); if (multiBtn) multiBtn.disabled = !sel.size || sameAsMine(); return; }
@@ -107,24 +108,24 @@ export function createPolls(D) {
         h('span', { class: 'poll-n' }, h('b', { text: pct + '%' }), h('small', { text: String(n) })));
       return row;
     });
-    const meta = [p.total === 1 ? '1 stem' : p.total + ' stemmen'];
+    const meta = [p.total === 1 ? _t('1 stem') : p.total + _t(' stemmen')];
     if (p.anon) meta.push('anoniem');
     if (p.multi) meta.push('meerdere keuzes');
     if (!open) meta.push(p.closed ? 'gesloten' : 'afgelopen');
-    else if (p.endsAt) meta.push('sluit over ' + left(p.endsAt - Date.now()));
-    if (open && voted && !p.change) meta.push('je stem staat vast');
-    const undo = open && voted && p.change ? h('button', { type: 'button', class: 'linkish', text: 'Stem weghalen', onclick: () => send([]) }) : null;
-    const more = manage ? h('button', { type: 'button', class: 'icon-btn poll-more', html: I.more, title: 'Meer', 'aria-label': 'Meer opties voor deze poll',
+    else if (p.endsAt) meta.push(_t('sluit over {0}', left(p.endsAt - Date.now())));
+    if (open && voted && !p.change) meta.push(_t('je stem staat vast'));
+    const undo = open && voted && p.change ? h('button', { type: 'button', class: 'linkish', text: _t('Stem weghalen'), onclick: () => send([]) }) : null;
+    const more = manage ? h('button', { type: 'button', class: 'icon-btn poll-more', html: I.more, title: _t('Meer'), 'aria-label': _t('Meer opties voor deze poll'),
       onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); menu(r.left, r.bottom + 4); } }) : null;
     const menu = (x, y) => D.openCtx(x, y, [
-      open ? { icon: I.lock, label: 'Poll sluiten', run: () => call({ action: 'close', id: p.id }).then(() => toast('De poll is gesloten.')).catch(() => {}) } : null,
-      { icon: I.trash, label: 'Poll verwijderen', danger: true, run: () => { if (confirm('Deze poll verwijderen? De stemmen gaan ook weg.')) call({ action: 'delete', id: p.id }).catch(() => {}); } },
+      open ? { icon: I.lock, label: _t('Poll sluiten'), run: () => call({ action: 'close', id: p.id }).then(() => toast(_t('De poll is gesloten.'))).catch(() => {}) } : null,
+      { icon: I.trash, label: _t('Poll verwijderen'), danger: true, run: () => { if (confirm(_t('Deze poll verwijderen? De stemmen gaan ook weg.'))) call({ action: 'delete', id: p.id }).catch(() => {}); } },
     ].filter(Boolean));
     if (manage) el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY); });
     el.append(
       h('div', { class: 'poll-head' },
         h('span', { class: 'poll-ic', html: ICON }),
-        h('span', { class: 'poll-by' }, h('b', { text: 'Poll' }), h('small', { text: 'van ' + (p.name || 'iemand') + ' · ' + D.tf.format(new Date(p.createdAt || Date.now())) })),
+        h('span', { class: 'poll-by' }, h('b', { text: _t('Poll') }), h('small', { text: _t('van {0} · {1}', (p.name || _t('iemand')), D.tf.format(new Date(p.createdAt || Date.now()))) })),
         more),
       h('h4', { class: 'poll-q', text: p.question }),
       h('div', { class: 'poll-opts', role: p.multi ? 'group' : 'radiogroup', 'aria-label': p.question }, ...rows),
@@ -135,52 +136,52 @@ export function createPolls(D) {
 
   /* ---------- nieuwe poll ---------- */
   function openCreate(sid, cid, chName) {
-    const q = h('input', { class: 'inp', maxlength: 300, placeholder: 'Stel je vraag, bijv. "Wanneer spreken we af?"' });
+    const q = h('input', { class: 'inp', maxlength: 300, placeholder: _t('Stel je vraag, bijv. "Wanneer spreken we af?"') });
     const list = h('div', { class: 'poll-new-opts' });
     const err = h('p', { class: 'err' });
-    const addBtn = h('button', { type: 'button', class: 'ghost sm', text: '+ Optie toevoegen' });
+    const addBtn = h('button', { type: 'button', class: 'ghost sm', text: _t('+ Optie toevoegen') });
     const opt = (val = '') => {
-      const inp = h('input', { class: 'inp', maxlength: 80, placeholder: 'Optie', value: val });
+      const inp = h('input', { class: 'inp', maxlength: 80, placeholder: _t('Optie'), value: val });
       const row = h('div', { class: 'poll-new-row' }, h('span', { class: 'poll-new-dot', 'aria-hidden': 'true' }), inp,
-        h('button', { type: 'button', class: 'icon-btn sm', html: I.x, title: 'Optie weghalen', 'aria-label': 'Optie weghalen', onclick: () => { if (list.children.length > 2) { row.remove(); paint(); } } }));
+        h('button', { type: 'button', class: 'icon-btn sm', html: I.x, title: _t('Optie weghalen'), 'aria-label': _t('Optie weghalen'), onclick: () => { if (list.children.length > 2) { row.remove(); paint(); } } }));
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const rows = [...list.children]; const i = rows.indexOf(row); if (i === rows.length - 1 && rows.length < MAX_OPTS) { list.append(opt()); paint(); } rows[i + 1]?.querySelector('input')?.focus() || list.lastElementChild?.querySelector('input')?.focus(); } });
       return row;
     };
     const paint = () => {
       const n = list.children.length;
       addBtn.hidden = n >= MAX_OPTS;
-      list.querySelectorAll('.poll-new-row').forEach((r, i) => { r.querySelector('input').placeholder = 'Optie ' + (i + 1); r.querySelector('button').disabled = n <= 2; });
+      list.querySelectorAll('.poll-new-row').forEach((r, i) => { r.querySelector('input').placeholder = _t('Optie {0}', (i + 1)); r.querySelector('button').disabled = n <= 2; });
     };
     list.append(opt(), opt());
     addBtn.onclick = () => { if (list.children.length < MAX_OPTS) { list.append(opt()); paint(); list.lastElementChild.querySelector('input').focus(); } };
     paint();
     const st = { anon: false, change: true, multi: false };
-    const hours = h('select', { class: 'inp poll-hours', 'aria-label': 'Looptijd' }, ...HOURS.map(([v, t]) => h('option', { value: String(v), text: t, selected: v === 24 })));
-    const go = h('button', { type: 'button', class: 'glow', text: 'Poll plaatsen' });
+    const hours = h('select', { class: 'inp poll-hours', 'aria-label': _t('Looptijd') }, ...HOURS.map(([v, t]) => h('option', { value: String(v), text: t, selected: v === 24 })));
+    const go = h('button', { type: 'button', class: 'glow', text: _t('Poll plaatsen') });
     go.onclick = async () => {
       err.textContent = '';
       const options = [...list.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
-      if (!q.value.trim()) { err.textContent = 'Stel eerst een vraag.'; q.focus(); return; }
-      if (new Set(options.map(o => o.toLowerCase())).size < 2) { err.textContent = 'Geef minstens twee verschillende opties.'; return; }
-      go.disabled = true; go.textContent = 'Plaatsen…';
+      if (!q.value.trim()) { err.textContent = _t('Stel eerst een vraag.'); q.focus(); return; }
+      if (new Set(options.map(o => o.toLowerCase())).size < 2) { err.textContent = _t('Geef minstens twee verschillende opties.'); return; }
+      go.disabled = true; go.textContent = _t('Plaatsen…');
       try {
         await pbCall('/api/poll', { action: 'create', server: sid, panel: cid || 'general', question: q.value, options, anon: st.anon, change: st.change, multi: st.multi, hours: +hours.value });
-        D.closeDialog(); toast('Je poll staat in #' + (chName || 'het kanaal') + '.');
-      } catch (e) { err.textContent = fbErr(e); go.disabled = false; go.textContent = 'Poll plaatsen'; }
+        D.closeDialog(); toast(_t('Je poll staat in #{0}.', (chName || _t('het kanaal'))));
+      } catch (e) { err.textContent = fbErr(e); go.disabled = false; go.textContent = _t('Poll plaatsen'); }
     };
     D.openDialog(
-      h('h3', {}, h('span', { class: 'poll-ic big', html: ICON }), ' Nieuwe poll'),
-      h('p', { class: 'sub', text: `Iedereen die #${chName || 'dit kanaal'} ziet kan stemmen. De uitslag werkt live bij.` }),
-      h('label', { class: 'set-lbl poll-lbl', text: 'Vraag' }), q,
-      h('label', { class: 'set-lbl poll-lbl', text: 'Opties' }), list, addBtn,
-      h('label', { class: 'set-lbl poll-lbl', text: 'Instellingen' }),
+      h('h3', {}, h('span', { class: 'poll-ic big', html: ICON }), _t(' Nieuwe poll')),
+      h('p', { class: 'sub', text: _t('Iedereen die #{0} ziet kan stemmen. De uitslag werkt live bij.', chName || _t('dit kanaal')) }),
+      h('label', { class: 'set-lbl poll-lbl', text: _t('Vraag') }), q,
+      h('label', { class: 'set-lbl poll-lbl', text: _t('Opties') }), list, addBtn,
+      h('label', { class: 'set-lbl poll-lbl', text: _t('Instellingen') }),
       h('div', { class: 'poll-new-set' },
-        D.tgl('Anoniem stemmen', 'Niemand ziet wie op wat stemde, alleen de aantallen.', st.anon, v => { st.anon = v; }),
-        D.tgl('Stem aanpassen', 'Leden mogen hun stem achteraf veranderen of weghalen.', st.change, v => { st.change = v; }),
-        D.tgl('Meerdere keuzes', 'Leden mogen meer dan één optie kiezen.', st.multi, v => { st.multi = v; }),
-        h('label', { class: 'poll-new-h' }, h('span', { class: 'tog-text' }, h('b', { text: 'Looptijd' }), h('small', { text: 'Daarna sluit de poll vanzelf.' })), hours)),
+        D.tgl(_t('Anoniem stemmen'), _t('Niemand ziet wie op wat stemde, alleen de aantallen.'), st.anon, v => { st.anon = v; }),
+        D.tgl(_t('Stem aanpassen'), _t('Leden mogen hun stem achteraf veranderen of weghalen.'), st.change, v => { st.change = v; }),
+        D.tgl(_t('Meerdere keuzes'), _t('Leden mogen meer dan één optie kiezen.'), st.multi, v => { st.multi = v; }),
+        h('label', { class: 'poll-new-h' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Looptijd') }), h('small', { text: _t('Daarna sluit de poll vanzelf.') })), hours)),
       err,
-      h('div', { class: 'dlg-actions' }, h('button', { type: 'button', class: 'ghost', text: 'Annuleren', onclick: D.closeDialog }), go));
+      h('div', { class: 'dlg-actions' }, h('button', { type: 'button', class: 'ghost', text: _t('Annuleren'), onclick: D.closeDialog }), go));
     setTimeout(() => q.focus(), 30);
   }
 

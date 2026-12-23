@@ -1,3 +1,4 @@
+import { _t, _ta } from './i18n.js?v=1.0.0';
 /* =====================  DJ-set in een spraakkanaal (v1.3.4)  =====================
    Eén persoon draait muziek, de rest luistert mee ("publiek"). Het geluid gaat als tweede audiospoor naar iedereen (hetzelfde spoor als het
    geluid van een gedeeld scherm), in stereo en hoge kwaliteit (Opus tot 256 kbit/s), zonder echo-onderdrukking of ruisfilter.
@@ -11,18 +12,18 @@
    dan komt het geluid niet langs Windows en lukt het niet (melding 'no-session'). */
 const TAP = () => window.infinitumDesktop?.djTap || null;
 const WIN = /Windows/i.test(navigator.userAgent || '');
-const PC = WIN ? 'computer' : 'Mac';
+const PC = WIN ? 'computer' : _t('Mac');
 export const djSupport = () => ({ tap: !!TAP() });
 const ARM = () => typeof TAP()?.armWindow === 'function';   // desktopapp 1.1.15+: het rekordbox-venster automatisch kiezen
 
 /* pb146: de DJ-programma's die we herkennen, in volgorde van voorkeur: rekordbox, anders Serato DJ (Lite/Pro) */
 const DJ_APPS = [
   { re: /rekordbox/i, name: () => 'rekordbox', bundle: 'rekordbox' },
-  { re: /serato/i, name: (a) => /lite/i.test(a.name + ' ' + a.bundle) ? 'Serato DJ Lite' : /pro/i.test(a.name + ' ' + a.bundle) ? 'Serato DJ Pro' : 'Serato DJ', bundle: 'serato' }
+  { re: /serato/i, name: (a) => /lite/i.test(a.name + ' ' + a.bundle) ? _t('Serato DJ Lite') : /pro/i.test(a.name + ' ' + a.bundle) ? _t('Serato DJ Pro') : _t('Serato DJ'), bundle: 'serato' }
 ];
 const names = new Map();   // bundle -> naam van het programma (voor de teksten)
 /** de naam van het DJ-programma bij een bundle (bijv. "rekordbox" of "Serato DJ Lite") */
-export const djAppName = (bundle) => names.get(bundle) || (/serato/i.test(bundle || '') ? 'Serato DJ' : 'rekordbox');
+export const djAppName = (bundle) => names.get(bundle) || (/serato/i.test(bundle || '') ? _t('Serato DJ') : 'rekordbox');
 
 /** staat rekordbox (of anders Serato DJ) open? de bundle, false, of null als dat hier niet te zien is (geen desktopapp).
     keep = de bundle waarmee je al draait: zolang die open staat, blijft het die (ook als het andere programma erbij komt) */
@@ -50,7 +51,7 @@ export function djPrefs() {
 const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify({ ...p, set: true })); } catch {} };
 export const looksLikeDj = (label) => /\b(DDJ|XDJ|FLX\d|DJM|Traktor|Kontrol S\d|Mixtrack|Party ?Mix|DJControl|Inpulse|Prime ?Go)\b/i.test(String(label || ''));
 async function outputs() {
-  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => ({ id: d.deviceId, label: d.label || 'Afspeelapparaat' })); }
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => ({ id: d.deviceId, label: d.label || _t('Afspeelapparaat') })); }
   catch { return []; }
 }
 const canPick = () => { const AC = window.AudioContext || window.webkitAudioContext; return !!(AC && 'setSinkId' in AC.prototype); };
@@ -62,7 +63,7 @@ export function askDjStart(doc = document, { live = false, app = 'rekordbox' } =
     const d = doc || document, pr = djPrefs();
     const el = (tag, cls, txt) => { const e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
     const back = el('div', 'shq-back'), box = el('div', 'shq dj-ask');
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', live ? 'Instellingen van je DJ-set' : 'DJ-set starten');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', live ? _t('Instellingen van je DJ-set') : _t('DJ-set starten'));
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
     const done = (v) => { d.removeEventListener('keydown', onKey, true); back.remove(); resolve(v); };
     const outs = canPick() ? await outputs() : [];
@@ -73,40 +74,40 @@ export function askDjStart(doc = document, { live = false, app = 'rekordbox' } =
 
     const tog = el('label', 'tog dj-share');
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = pr.share;
-    const tt = el('span', 'tog-text'); tt.append(el('b', '', 'Laat ook je ' + app + '-scherm zien'), el('small', '', 'Dan zien de anderen hoe je draait. Alleen het venster van ' + app + ', verder niets.'));
+    const tt = el('span', 'tog-text'); tt.append(el('b', '', _t('Laat ook je {0}-scherm zien', app)), el('small', '', _t('Dan zien de anderen hoe je draait. Alleen het venster van {0}, verder niets.', app)));
     tog.append(tt, cb, el('i'));
 
-    const sel = el('select', 'inp dj-out'); sel.setAttribute('aria-label', 'Anderen horen via');
-    const o0 = el('option', '', 'Je gewone geluid (zoals je ' + PC + ' is ingesteld)'); o0.value = ''; sel.append(o0);
+    const sel = el('select', 'inp dj-out'); sel.setAttribute('aria-label', _t('Anderen horen via'));
+    const o0 = el('option', '', _t('Je gewone geluid (zoals je {0} is ingesteld)', PC)); o0.value = ''; sel.append(o0);
     for (const o of outs) { const x = el('option', '', o.label); x.value = o.id; sel.append(x); }
     sel.value = outId;
-    const ps = el('select', 'inp dj-pair'); ps.setAttribute('aria-label', 'Kanalen');
-    for (const [v, t] of [['2', 'Koptelefoon (kanaal 3-4)'], ['1', 'Kanaal 1-2']]) { const x = el('option', '', t); x.value = v; ps.append(x); }
+    const ps = el('select', 'inp dj-pair'); ps.setAttribute('aria-label', _t('Kanalen'));
+    for (const [v, t] of [['2', _t('Koptelefoon (kanaal 3-4)')], ['1', _t('Kanaal 1-2')]]) { const x = el('option', '', t); x.value = v; ps.append(x); }
     ps.value = String(pair);
     const hint = el('small', 'dj-hint');
     const sync = () => {
       outId = sel.value; ps.hidden = !outId;
       const lab = outs.find(o => o.id === outId)?.label || '';
-      hint.textContent = !outId ? 'Je hoort de anderen waar je ' + PC + ' zijn geluid nu afspeelt.'
-        : +ps.value === 2 ? 'Je hoort de anderen in de koptelefoon van je ' + (lab || 'controller') + ', niet op de speakers. Alleen tijdens je DJ-set.'
-        : 'Je hoort de anderen op ' + (lab || 'dit apparaat') + ' (kanaal 1-2). Alleen tijdens je DJ-set.';
+      hint.textContent = !outId ? _t('Je hoort de anderen waar je {0} zijn geluid nu afspeelt.', PC)
+        : +ps.value === 2 ? _t('Je hoort de anderen in de koptelefoon van je {0}, niet op de speakers. Alleen tijdens je DJ-set.', (lab || _t('controller')))
+        : _t('Je hoort de anderen op {0} (kanaal 1-2). Alleen tijdens je DJ-set.', (lab || _t('dit apparaat')));
     };
     sel.addEventListener('change', () => { const lab = outs.find(o => o.id === sel.value)?.label; if (sel.value && looksLikeDj(lab)) ps.value = '2'; sync(); });
     ps.addEventListener('change', sync);
     sync();
 
-    const go = el('button', 'glow sm', live ? 'Opslaan' : 'Starten'); go.type = 'button';
+    const go = el('button', 'glow sm', live ? _t('Opslaan') : _t('Starten')); go.type = 'button';
     go.onclick = () => {
       const res = { share: cb.checked, out: { id: sel.value, pair: sel.value ? +ps.value : 1 } };
       savePrefs({ share: res.share, out: res.out.id, outLabel: outs.find(o => o.id === res.out.id)?.label || '', pair: +ps.value === 1 ? 1 : 2 });
       done(res);
     };
-    const cancel = el('button', 'ghost sm', 'Annuleren'); cancel.type = 'button'; cancel.onclick = () => done(null);
+    const cancel = el('button', 'ghost sm', _t('Annuleren')); cancel.type = 'button'; cancel.onclick = () => done(null);
     const row = el('div', 'dj-btns'); row.append(cancel, go);
-    const src = el('div', 'dj-src'); src.append(el('b', '', app), el('small', '', 'Alleen de MASTER-uitgang van je controller. Wat je cuet, hoort niemand.'));
-    box.append(el('h3', '', live ? 'Je DJ-set' : 'DJ-set starten'));
+    const src = el('div', 'dj-src'); src.append(el('b', '', app), el('small', '', _t('Alleen de MASTER-uitgang van je controller. Wat je cuet, hoort niemand.')));
+    box.append(el('h3', '', live ? _t('Je DJ-set') : _t('DJ-set starten')));
     if (!live) box.append(src, tog);
-    if (canPick()) box.append(el('p', 'set-lbl', 'Anderen horen via'), sel, ps, hint);
+    if (canPick()) box.append(el('p', 'set-lbl', _t('Anderen horen via')), sel, ps, hint);
     box.append(row);
     back.append(box); back.addEventListener('click', (e) => { if (e.target === back) done(null); });
     d.addEventListener('keydown', onKey, true);
@@ -126,22 +127,22 @@ export async function captureDjWindow(bundle) {
   return ms;
 }
 
-const ERR = {
+const ERR = _ta({
   'no-app': 'Dat programma speelt (nog) geen geluid af. Open je DJ-programma (rekordbox of Serato DJ) en zet een nummer aan.',
   'no-helper': 'Werk de desktopapp bij naar versie 1.1.14 of nieuwer.',
   macos: 'Geluid rechtstreeks uit een programma halen kan vanaf macOS 14.2.',
   windows: 'Geluid rechtstreeks uit een programma halen kan vanaf Windows 10 versie 2004. Werk Windows bij.',
   'no-session': 'Windows ziet geen geluid van je DJ-programma. Zet een nummer aan. Gebruikt het een ASIO-driver (bij de audio-instellingen van je DJ-programma), dan gaat het geluid buiten Windows om en kan Infinitum het niet opvangen.',
   'activate-failed': 'Windows gaf geen toegang tot het geluid van je DJ-programma. Werk Windows bij (Windows 10 versie 2004 of nieuwer) en probeer het opnieuw.',
-  'tap-failed': WIN ? 'Windows gaf geen toegang tot het geluid van je DJ-programma.' : 'macOS gaf geen toegang tot het geluid. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname.',
+  'tap-failed': WIN ? _t('Windows gaf geen toegang tot het geluid van je DJ-programma.') : _t('macOS gaf geen toegang tot het geluid. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname.'),
   'aggregate-failed': 'Het geluid van je DJ-programma ophalen lukte niet.',
   'no-device': 'Geen geluidsapparaat gevonden.'
-};
+}, 'no-app', 'no-helper', 'macos', 'windows', 'no-session', 'activate-failed', 'aggregate-failed', 'no-device');
 
 /** start de bron; geeft { stream, track, stop(), info } of gooit een Error met een Nederlandse melding.
     onEvent({ type:'level'|'warn'|'ended'|'info', ... }) voor de knop/status. */
 export async function openDjSource(choice, onEvent = () => {}) {
-  const tap = TAP(); if (!tap) throw new Error('Dit kan alleen in de Infinitum-desktopapp (Mac of Windows).');
+  const tap = TAP(); if (!tap) throw new Error(_t('Dit kan alleen in de Infinitum-desktopapp (Mac of Windows).'));
   return new Promise((resolve, reject) => {
     let ac = null, node = null, dest = null, pre = [], settled = false, offPcm = null, offMsg = null, stopped = false;
     const stop = () => {
@@ -152,7 +153,7 @@ export async function openDjSource(choice, onEvent = () => {}) {
       try { ac?.close(); } catch {}
     };
     const fail = (msg) => { if (settled) { onEvent({ type: 'ended', message: msg }); stop(); return; } settled = true; stop(); reject(new Error(msg)); };
-    const timer = setTimeout(() => fail(djAppName(choice.bundle) + ' reageert niet. Speelt er een nummer af?'), 20000);
+    const timer = setTimeout(() => fail(_t('{0} reageert niet. Speelt er een nummer af?', djAppName(choice.bundle))), 20000);
     offPcm = tap.onPcm((u8) => {
       if (stopped || !u8 || !u8.byteLength) return;
       const f = new Float32Array(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength - (u8.byteLength % 4)));
@@ -160,10 +161,10 @@ export async function openDjSource(choice, onEvent = () => {}) {
     });
     offMsg = tap.onMessage(async (m) => {
       if (stopped || !m) return;
-      if (m.error) { clearTimeout(timer); fail(ERR[m.error] || ('Er ging iets mis (' + m.error + ').')); return; }
-      if (m.ended) { clearTimeout(timer); fail('Het ophalen van het geluid is gestopt.'); return; }
+      if (m.error) { clearTimeout(timer); fail(ERR[m.error] || (_t('Er ging iets mis ({0}).', m.error))); return; }
+      if (m.ended) { clearTimeout(timer); fail(_t('Het ophalen van het geluid is gestopt.')); return; }
       if (typeof m.level === 'number') { onEvent({ type: 'level', level: m.level }); return; }
-      if (m.warn === 'silent') { onEvent({ type: 'warn', message: WIN ? 'Er komt alleen stilte binnen. Gebruikt je DJ-programma een ASIO-driver? Dan kan Infinitum het geluid niet opvangen; kies bij de audio-instellingen van je DJ-programma een andere uitgang (WASAPI of je gewone geluid).' : 'Er komt alleen stilte binnen. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname, en start de DJ-set opnieuw.' }); return; }
+      if (m.warn === 'silent') { onEvent({ type: 'warn', message: WIN ? _t('Er komt alleen stilte binnen. Gebruikt je DJ-programma een ASIO-driver? Dan kan Infinitum het geluid niet opvangen; kies bij de audio-instellingen van je DJ-programma een andere uitgang (WASAPI of je gewone geluid).') : _t('Er komt alleen stilte binnen. Sta Infinitum toe bij Systeeminstellingen → Privacy en beveiliging → Scherm- en systeemaudio-opname, en start de DJ-set opnieuw.') }); return; }
       if (m.status) { onEvent({ type: 'info', status: m.status }); return; }
       if (m.ok && !ac) {
         clearTimeout(timer);
@@ -182,9 +183,9 @@ export async function openDjSource(choice, onEvent = () => {}) {
           try { track.contentHint = 'music'; } catch {}
           settled = true;
           const info = { label: (m.app || djAppName(choice.bundle)) + (m.mode === 'stream' && m.names && m.names[0] ? ' · ' + m.names.join(' / ') : ''), device: m.device, mode: m.mode, rate };
-          if (m.mode === 'mixdown') onEvent({ type: 'warn', message: 'Let op: ' + (WIN ? 'Windows' : 'macOS') + ' gaf alleen het totale geluid van het programma. Je cue kan dan meeklinken.' });
+          if (m.mode === 'mixdown') onEvent({ type: 'warn', message: _t('Let op: {0} gaf alleen het totale geluid van het programma. Je cue kan dan meeklinken.', (WIN ? _t('Windows') : 'macOS')) });
           resolve({ stream: dest.stream, track, info, stop });
-        } catch (e) { fail('Het geluid kon niet worden verwerkt (' + ((e && e.message) || e) + ').'); }
+        } catch (e) { fail(_t('Het geluid kon niet worden verwerkt ({0}).', ((e && e.message) || e))); }
       }
     });
     tap.start({ bundle: choice.bundle || 'rekordbox' });

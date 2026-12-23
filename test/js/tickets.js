@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* =====================  Support-tickets (v1.2)  =====================
    Een server kan een kanaal van de soort "tickets" hebben. Daarin opent een lid een ticket: een privé gesprek met het team van de server.
    - Het team: de eigenaar (bij de officiële server: de moderators) en iedereen met het recht Beheerder of Berichten beheren.
@@ -36,16 +37,16 @@ export function createTickets(D) {
         const id = ch.doc.id;
         if (ch.type === 'removed') {
           const old = TK.all.get(id); TK.all.delete(id);
-          if (TK.primed && old && TK.view?.sel === id) { if (TK.view.closing !== id) toast('Dit ticket is afgehandeld en verwijderd.'); select(null); }
+          if (TK.primed && old && TK.view?.sel === id) { if (TK.view.closing !== id) toast(_t('Dit ticket is afgehandeld en verwijderd.')); select(null); }
           continue;
         }
         const t = { id, ...ch.doc.data() }, old = TK.all.get(id);
         TK.all.set(id, t);
         if (!TK.primed || t.lastUid === me() || !(t.lastAt > (old?.lastAt || 0))) continue;
         if (viewing(id)) { SEEN[id] = t.lastAt; saveSeen(); continue; }
-        const s = D.serverInfo(t.server), where = s ? s.name : 'een server';
-        if (!old) notify('mention', `Nieuw ticket van ${t.openerName || 'iemand'} in ${where}`, t.subject || '', () => D.goTo(t.server, t.panel, id), `ticket:${t.server}:${t.panel}:${id}`, { uid: t.opener, name: t.openerName });
-        else notify('mention', `Antwoord op je ticket "${t.subject || ''}"`.slice(0, 90), t.lastText || '', () => D.goTo(t.server, t.panel, id), `ticket:${t.server}:${t.panel}:${id}`, null);
+        const s = D.serverInfo(t.server), where = s ? s.name : _t('een server');
+        if (!old) notify('mention', _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { uid: t.opener, name: t.openerName });
+        else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), t.lastText || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), null);
       }
       TK.primed = true;
       D.onChange();
@@ -137,20 +138,20 @@ export function createTickets(D) {
         type: 'button', class: 'tk-item' + (v.sel === t.id ? ' on' : '') + (unreadT(t) ? ' new' : ''), 'aria-current': v.sel === t.id ? 'true' : null,
         onclick: () => { select(t.id); paint(); }
       },
-        h('span', { class: 'tk-item-top' }, h('b', { text: t.subject || 'Ticket' }), unreadT(t) ? h('i', { class: 'tk-dot', 'aria-label': 'nieuw' }) : null),
-        h('small', { text: (t.opener === me() ? '' : (t.openerName || 'iemand') + ' · ') + (wait ? (t.opener === me() ? 'Wacht op antwoord' : 'Wacht op het team') : 'Beantwoord') + (t.handlerName ? ` · ${t.handlerName} helpt` : '') }),
+        h('span', { class: 'tk-item-top' }, h('b', { text: t.subject || _t('Ticket') }), unreadT(t) ? h('i', { class: 'tk-dot', 'aria-label': _t('nieuw') }) : null),
+        h('small', { text: (t.opener === me() ? '' : (t.openerName || _t('iemand')) + ' · ') + (wait ? (t.opener === me() ? _t('Wacht op antwoord') : _t('Wacht op het team')) : _t('Beantwoord')) + (t.handlerName ? _t(' · {0} helpt', t.handlerName) : '') }),
         t.lastText ? h('span', { class: 'tk-last', text: t.lastText }) : null);
     };
     const side = h('div', { class: 'tk-side' },
       h('div', { class: 'tk-intro' },
-        h('b', { text: staff ? 'Tickets van ' + s.name : 'Hulp nodig?' }),
-        h('p', { text: staff ? 'Jij hoort bij het team: je ziet alle tickets in dit kanaal. Handel een ticket af als de vraag is opgelost; het gesprek wordt dan verwijderd.'
-          : `Open een ticket en stel je vraag. Alleen jij en het team van ${s.name} zien het.` }),
-        h('button', { type: 'button', class: 'btn-ok sm', onclick: () => { select(null); v.sel = 'new'; paint(); } }, h('span', { html: I.plus }), ' Nieuw ticket')),
-      mine.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: 'Jouw tickets' }), ...mine.map(item)) : null,
-      others.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: `Open tickets (${others.length})` }), ...others.map(item)) : null,
-      !list.length && TK.primed ? h('p', { class: 'tk-none', text: staff ? 'Geen open tickets. Lekker rustig.' : 'Je hebt hier nog geen tickets.' }) : null,
-      !TK.primed ? h('p', { class: 'tk-none', text: 'Laden…' }) : null);
+        h('b', { text: staff ? _t('Tickets van {0}', s.name) : _t('Hulp nodig?') }),
+        h('p', { text: staff ? _t('Jij hoort bij het team: je ziet alle tickets in dit kanaal. Handel een ticket af als de vraag is opgelost; het gesprek wordt dan verwijderd.')
+          : _t('Open een ticket en stel je vraag. Alleen jij en het team van {0} zien het.', s.name) }),
+        h('button', { type: 'button', class: 'btn-ok sm', onclick: () => { select(null); v.sel = 'new'; paint(); } }, h('span', { html: I.plus }), _t(' Nieuw ticket'))),
+      mine.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: _t('Jouw tickets') }), ...mine.map(item)) : null,
+      others.length ? h('div', { class: 'tk-group' }, h('small', { class: 'tk-gh', text: _t('Open tickets ({0})', others.length) }), ...others.map(item)) : null,
+      !list.length && TK.primed ? h('p', { class: 'tk-none', text: staff ? _t('Geen open tickets. Lekker rustig.') : _t('Je hebt hier nog geen tickets.') }) : null,
+      !TK.primed ? h('p', { class: 'tk-none', text: _t('Laden…') }) : null);
     const main = h('div', { class: 'tk-main' });
     v.el.replaceChildren(side, main);
     v.el.classList.toggle('has-sel', !!v.sel);
@@ -167,9 +168,9 @@ export function createTickets(D) {
     if (!rrOn()) return null;
     const r = readsOf(t), who = Object.entries(r).filter(([u, x]) => u !== me() && x && typeof x.at === 'number' && x.at >= (m.at || 0));
     if (!who.length) return null;
-    const names = who.sort((a, b) => b[1].at - a[1].at).map(([, x]) => x.n || 'iemand').slice(0, 10).join(', ');
+    const names = who.sort((a, b) => b[1].at - a[1].at).map(([, x]) => x.n || _t('iemand')).slice(0, 10).join(', ');
     return h('div', { class: 'receipt' }, h('span', {
-      class: 'rcpt', title: 'Gelezen door ' + names, 'aria-label': who.length > 1 ? `Gelezen door ${who.length}: ${names}` : 'Gelezen door ' + names
+      class: 'rcpt', title: _t('Gelezen door {0}', names), 'aria-label': who.length > 1 ? _t('Gelezen door {0}: {1}', who.length, names) : _t('Gelezen door {0}', names)
     }, h('span', { class: 'rcpt-ic', html: I.eye }), who.length > 1 ? h('b', { text: String(who.length) }) : null));
   }
   // laten weten dat jij het ticket gelezen hebt: alleen als het open staat, het tabblad zichtbaar is en er iets nieuws van een ander is
@@ -194,12 +195,12 @@ export function createTickets(D) {
     if (!v.fx) captureFocus(v);
     const s = D.serverInfo(v.sid); if (!s) return;
     const staff = isStaff(s) || TK.staff[s.id];
-    const backBtn = h('button', { type: 'button', class: 'icon-btn tk-back', html: I.back, 'aria-label': 'Terug naar de tickets', onclick: () => { select(null); paint(); } });
+    const backBtn = h('button', { type: 'button', class: 'icon-btn tk-back', html: I.back, 'aria-label': _t('Terug naar de tickets'), onclick: () => { select(null); paint(); } });
     if (v.sel === 'new') {
-      const subj = h('input', { class: 'inp', 'data-fk': 'subj', maxlength: 80, placeholder: 'Onderwerp, bijv. "Ik kan niet inloggen"', value: v.draft.subject || '', oninput: () => { v.draft.subject = subj.value; } });
-      const txt = h('textarea', { class: 'inp', 'data-fk': 'txt', rows: 6, maxlength: 2000, placeholder: 'Beschrijf je vraag zo duidelijk mogelijk.', oninput: () => { v.draft.text = txt.value; } });
+      const subj = h('input', { class: 'inp', 'data-fk': 'subj', maxlength: 80, placeholder: _t('Onderwerp, bijv. "Ik kan niet inloggen"'), value: v.draft.subject || '', oninput: () => { v.draft.subject = subj.value; } });
+      const txt = h('textarea', { class: 'inp', 'data-fk': 'txt', rows: 6, maxlength: 2000, placeholder: _t('Beschrijf je vraag zo duidelijk mogelijk.'), oninput: () => { v.draft.text = txt.value; } });
       txt.value = v.draft.text || '';
-      const go = h('button', { type: 'submit', class: 'btn-ok', text: 'Ticket openen' });
+      const go = h('button', { type: 'submit', class: 'btn-ok', text: _t('Ticket openen') });
       const form = h('form', { class: 'tk-new', onsubmit: async (e) => {
         e.preventDefault();
         if (!subj.value.trim()) { subj.focus(); return; }
@@ -207,14 +208,14 @@ export function createTickets(D) {
         go.disabled = true;
         try {
           const r = await call({ action: 'open', server: v.sid, panel: v.cid, subject: subj.value, text: txt.value });
-          v.draft = {}; toast('Je ticket is geopend. Het team krijgt een melding.');
+          v.draft = {}; toast(_t('Je ticket is geopend. Het team krijgt een melding.'));
           if (TK.view === v) { select(r.id); paint(); }
         } catch { go.disabled = false; }
       } },
-        h('div', { class: 'tk-th' }, backBtn, h('h3', { text: 'Nieuw ticket' })),
-        h('p', { class: 'hint', text: `Alleen jij en het team van ${s.name} kunnen dit ticket lezen.` }),
-        h('label', { class: 'set-lbl', text: 'Onderwerp' }), subj,
-        h('label', { class: 'set-lbl', text: 'Je vraag' }), txt,
+        h('div', { class: 'tk-th' }, backBtn, h('h3', { text: _t('Nieuw ticket') })),
+        h('p', { class: 'hint', text: _t('Alleen jij en het team van {0} kunnen dit ticket lezen.', s.name) }),
+        h('label', { class: 'set-lbl', text: _t('Onderwerp') }), subj,
+        h('label', { class: 'set-lbl', text: _t('Je vraag') }), txt,
         h('div', { class: 'tk-acts' }, go));
       v.mainEl.replaceChildren(form);
       if (!restoreFocus(v) && !v.newShown) setTimeout(() => (subj.value ? txt : subj).focus(), 0);
@@ -223,22 +224,22 @@ export function createTickets(D) {
     }
     const t = v.sel && TK.all.get(v.sel);
     if (!t) {
-      v.mainEl.replaceChildren(h('div', { class: 'empty tk-empty' }, h('span', { class: 'tk-big', html: I.ticket }), h('h2', { text: 'Kies een ticket' }),
-        h('p', { text: 'Kies links een ticket, of open een nieuw ticket met je vraag.' })));
+      v.mainEl.replaceChildren(h('div', { class: 'empty tk-empty' }, h('span', { class: 'tk-big', html: I.ticket }), h('h2', { text: _t('Kies een ticket') }),
+        h('p', { text: _t('Kies links een ticket, of open een nieuw ticket met je vraag.') })));
       return;
     }
     const mineT = t.opener === me();
-    const close = h('button', { type: 'button', class: 'btn-no sm', text: mineT && !staff ? 'Opgelost, sluiten' : 'Afhandelen', title: 'Het ticket en het hele gesprek worden verwijderd',
+    const close = h('button', { type: 'button', class: 'btn-no sm', text: mineT && !staff ? _t('Opgelost, sluiten') : _t('Afhandelen'), title: _t('Het ticket en het hele gesprek worden verwijderd'),
       onclick: async () => {
-        if (!confirm(`Ticket "${t.subject}" afhandelen?\nHet gesprek wordt voor iedereen verwijderd.`)) return;
+        if (!confirm(_t('Ticket "{0}" afhandelen?\nHet gesprek wordt voor iedereen verwijderd.', t.subject))) return;
         close.disabled = true; v.closing = t.id;
-        try { await call({ action: 'close', id: t.id }); toast('Ticket afgehandeld en verwijderd.'); if (TK.view === v) { select(null); paint(); } } catch { close.disabled = false; }
+        try { await call({ action: 'close', id: t.id }); toast(_t('Ticket afgehandeld en verwijderd.')); if (TK.view === v) { select(null); paint(); } } catch { close.disabled = false; }
       } });
-    const claim = staff ? h('button', { type: 'button', class: 'ghost sm', text: t.handler === me() ? 'Loslaten' : t.handler ? `Overnemen (nu ${t.handlerName})` : 'Ik pak dit op',
+    const claim = staff ? h('button', { type: 'button', class: 'ghost sm', text: t.handler === me() ? _t('Loslaten') : t.handler ? _t('Overnemen (nu {0})', t.handlerName) : _t('Ik pak dit op'),
       onclick: () => call({ action: 'claim', id: t.id }).catch(() => {}) }) : null;
     const head = h('div', { class: 'tk-th' }, backBtn,
-      h('div', { class: 'grow' }, h('h3', { text: t.subject || 'Ticket' }),
-        h('small', { text: (mineT ? 'Jouw ticket' : 'Van ' + (t.openerName || 'iemand')) + ' · geopend ' + fmt(t.createdAt) + (t.handlerName ? ' · ' + t.handlerName + ' helpt' : '') })),
+      h('div', { class: 'grow' }, h('h3', { text: t.subject || _t('Ticket') }),
+        h('small', { text: _t('{0} · geopend {1}{2}', (mineT ? _t('Jouw ticket') : _t('Van {0}', (t.openerName || _t('iemand')))), fmt(t.createdAt), (t.handlerName ? _t(' · {0} helpt', t.handlerName) : '')) })),
       h('div', { class: 'tk-th-acts' }, claim, close));
     const list = h('div', { class: 'tk-msgs msgs', role: 'log', 'aria-live': 'polite' });
     // dezelfde chatwolken als de gewone chat: eigen berichten rechts in de kleurverloop-wolk, de rest links doorzichtig; groeperen per 5 min
@@ -252,14 +253,14 @@ export function createTickets(D) {
       list.append(h('div', { class: `msg ${own ? 'mine' : 'theirs'}${grouped ? ' grouped' : ''}`, 'data-tmid': m.id },
         !own && h('div', { class: 'msg-av' }, grouped ? null : avatar(m.uid, m.name || '?', 34, true)),
         h('div', { class: 'msg-body' },
-          !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || 'Iemand' }), team ? h('span', { class: 'tk-team', text: 'team' }) : null, h('time', { text: D.tf.format(d) })),
+          !grouped && h('div', { class: 'meta' }, !own && h('b', { text: m.name || _t('Iemand') }), team ? h('span', { class: 'tk-team', text: _t('team') }) : null, h('time', { text: D.tf.format(d) })),
           h('div', { class: 'bwrap' }, h('div', { class: 'bubble', text: m.text || '' })),
           own && m === lastMine ? receipt(t, m) : null)));
       pm = { uid: m.uid, d };
     }
     // dezelfde typbalk als in de gewone chat; het concept blijft bewaard als het scherm opnieuw tekent (nieuw bericht binnen)
     const comp = D.miniComposer({
-      placeholder: mineT ? 'Schrijf een bericht aan het team…' : `Antwoord aan ${t.openerName || 'de opener'}…`,
+      placeholder: mineT ? _t('Schrijf een bericht aan het team…') : _t('Antwoord aan {0}…', t.openerName || _t('de opener')),
       value: v.draft['m:' + t.id] || '',
       onInput: (val) => { if (val) v.draft['m:' + t.id] = val; else delete v.draft['m:' + t.id]; },
       onSend: (text) => call({ action: 'send', id: t.id, text })

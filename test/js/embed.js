@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* v1.3.4: linkvoorbeelden onder een bericht (zoals Discord).
    Stuur je een link en geeft die website een voorbeeld op (Open Graph / Twitter-kaart: titel, beschrijving, plaatje), dan staat er een kaartje onder het bericht.
    - De Worker (POST /embed) haalt de pagina op, niet je browser: zo ziet de website jouw IP-adres niet, en werkt het ook bij sites zonder CORS.
@@ -158,7 +159,7 @@ export function createEmbeds(D) {
     if (e.yt) {
       const media = h('div', { class: 'emb-media' });
       if (e.img) media.append(pic(e, 'emb-pic', onSize));
-      const play = h('button', { type: 'button', class: 'emb-play', 'aria-label': 'Video afspelen', title: 'Afspelen',
+      const play = h('button', { type: 'button', class: 'emb-play', 'aria-label': _t('Video afspelen'), title: _t('Afspelen'),
         html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' });
       media.dataset.yt = e.yt;
       play.onclick = (ev) => { ev.stopPropagation(); startYt(e, media); };
@@ -185,8 +186,8 @@ export function createEmbeds(D) {
   }
   function startYt(e, media) {
     stopYt();
-    const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0&fs=1', title: e.title || 'YouTube-video',
-      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
+    const f = h('iframe', { class: 'emb-frame', src: 'https://www.youtube-nocookie.com/embed/' + e.yt + '?autoplay=1&rel=0&fs=1', title: e.title || _t('YouTube-video'),
+      allow: _t('autoplay; encrypted-media; picture-in-picture; fullscreen'), allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' });
     const box = h('div', { class: 'emb-float' }, f);   // volledig scherm: met de knop van YouTube zelf
     document.body.append(box);
     media.classList.add('emb-live');

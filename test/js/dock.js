@@ -1,3 +1,4 @@
+import { _t } from './i18n.js?v=1.0.0';
 /* v2.0.2: ben je verbonden met een spraakkanaal of 1-op-1-gesprek, dan staat er geen schuifkaartje op de pagina (pb144: altijd, niet alleen bij een los venster),
    maar onderin de zijbalk (onder de chats/kanalen) een klein balkje: waarmee je verbonden bent, een dempknopje en een ophangknopje.
    Op een telefoon (smal scherm, de zijbalk is weg zodra je in een chat zit) staat hetzelfde als dun balkje bovenaan, behalve als je al in dat gesprek of kanaal zit.
@@ -15,11 +16,11 @@ function mk(tag, cls, attrs = {}) {
 function hosts() {
   if (!side?.isConnected) {
     const aside = document.querySelector('.sidebar');
-    if (aside) { side = mk('div', 'side-dock', { 'aria-label': 'Verbonden' }); aside.insertBefore(side, aside.querySelector('.app-ver')); }
+    if (aside) { side = mk('div', 'side-dock', { 'aria-label': _t('Verbonden') }); aside.insertBefore(side, aside.querySelector('.app-ver')); }
   }
   if (!top?.isConnected) {
     const app = document.getElementById('app'), aside = app?.querySelector('.sidebar');
-    if (app && aside) { top = mk('div', 'top-dock', { 'aria-label': 'Verbonden' }); app.insertBefore(top, aside); }
+    if (app && aside) { top = mk('div', 'top-dock', { 'aria-label': _t('Verbonden') }); app.insertBefore(top, aside); }
   }
 }
 function row(it, key) {
@@ -27,20 +28,20 @@ function row(it, key) {
   r.dataset.key = key; r._it = it;
   const cur = () => r._it || it;
   const ic = mk('span', 'sd-ic'); ic.innerHTML = it.icon || '';
-  const tx = mk('button', 'sd-tx', { type: 'button', title: it.openLabel || 'Naar het gesprek' });
+  const tx = mk('button', 'sd-tx', { type: 'button', title: it.openLabel || _t('Naar het gesprek') });
   const t = mk('b'); t.textContent = it.title || '';
   const s = mk('small'); s.textContent = it.sub || '';
   tx.append(t, s);
   tx.onclick = () => cur().onOpen?.();
   r.append(ic, tx);
   if (it.onMute) {
-    const lbl = it.muted ? 'Microfoon aanzetten' : 'Microfoon dempen';
+    const lbl = it.muted ? _t('Microfoon aanzetten') : _t('Microfoon dempen');
     const mb = mk('button', 'sd-mute' + (it.muted ? ' on' : ''), { type: 'button', title: lbl, 'aria-label': lbl, 'aria-pressed': String(!!it.muted) });
     mb.innerHTML = (it.muted ? it.micOffIcon : it.micIcon) || '';
     mb.onclick = () => cur().onMute?.();
     r.append(mb);
   }
-  const hb = mk('button', 'sd-hang', { type: 'button', title: it.hangLabel || 'Ophangen', 'aria-label': it.hangLabel || 'Ophangen' });
+  const hb = mk('button', 'sd-hang', { type: 'button', title: it.hangLabel || _t('Ophangen'), 'aria-label': it.hangLabel || _t('Ophangen') });
   hb.innerHTML = it.hangIcon || '';
   hb.onclick = () => cur().onHang?.();
   r.append(hb);

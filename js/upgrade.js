@@ -1,9 +1,10 @@
+import { _t, _ta, _df } from './i18n.js?v=1.0.0';
 import { auth, db, googleProvider, PUSH_URL } from './firebase.js?v=0.12';
 import {
   onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut
 } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { BACKEND, pbLogin } from './db.js?v=1.0.19';
-import { collection, doc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from './db.js?v=1.0.19';
+import { BACKEND, pbLogin } from './db.js?v=1.0.20';
+import { collection, doc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from './db.js?v=1.0.20';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -20,9 +21,9 @@ async function pushPing(payload) {
   } catch (e) { console.warn('Pushmelding aanvragen mislukt:', e); }
 }
 const TIERS = {
-  free:  { name: 'Infinitum',       icon: 'assets/favicon.svg' },
+  free:  _ta({ name: 'Infinitum',       icon: 'assets/favicon.svg' }, 'name'),
   plus:  { name: 'Infinitum+',      icon: 'assets/favicon-plus.svg' },
-  prime: { name: 'Infinitum Prime', icon: 'assets/favicon-prime.svg' }
+  prime: _ta({ name: 'Infinitum Prime', icon: 'assets/favicon-prime.svg' }, 'name')
 };
 const PAID = ['plus', 'prime'];
 const tierKey = (p) => (p && PAID.includes(p.tier) ? p.tier : 'free');
@@ -41,19 +42,19 @@ function h(tag, props = {}, ...kids) {
 
 function fbErr(e) {
   const c = e?.code || '';
-  if (c.includes('permission-denied')) return 'Dit mocht niet (permission-denied). Controleer of de nieuwste firestore.rules zijn gepubliceerd.';
-  if (c.includes('unavailable')) return 'Geen verbinding met Firebase.';
-  return (e?.message || 'Er ging iets mis.') + (c ? ` (${c})` : '');
+  if (c.includes('permission-denied')) return _t('Dit mocht niet (permission-denied). Controleer of de nieuwste firestore.rules zijn gepubliceerd.');
+  if (c.includes('unavailable')) return _t('Geen verbinding met Firebase.');
+  return (e?.message || _t('Er ging iets mis.')) + (c ? ` (${c})` : '');
 }
 function authErr(e) {
   switch (e?.code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
-    case 'auth/user-not-found': return 'Onjuiste e-mail of wachtwoord.';
-    case 'auth/invalid-email': return 'Dit e-mailadres klopt niet.';
-    case 'auth/too-many-requests': return 'Te veel pogingen. Probeer het later opnieuw.';
-    case 'auth/unauthorized-domain': return `Het domein "${location.hostname}" staat niet bij de toegestane domeinen in Firebase.`;
-    case 'auth/network-request-failed': return 'Netwerkfout — controleer je internetverbinding.';
+    case 'auth/user-not-found': return _t('Onjuiste e-mail of wachtwoord.');
+    case 'auth/invalid-email': return _t('Dit e-mailadres klopt niet.');
+    case 'auth/too-many-requests': return _t('Te veel pogingen. Probeer het later opnieuw.');
+    case 'auth/unauthorized-domain': return _t('Het domein "{0}" staat niet bij de toegestane domeinen in Firebase.', location.hostname);
+    case 'auth/network-request-failed': return _t('Netwerkfout — controleer je internetverbinding.');
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request': return '';
     default: return fbErr(e);
@@ -70,7 +71,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   const err = $('#lErr'), btn = $('#lSubmit');
   err.textContent = '';
   const mail = $('#lMail').value.trim(), pass = $('#lPass').value;
-  if (!mail || !pass) { err.textContent = 'Vul je e-mail en wachtwoord in.'; return; }
+  if (!mail || !pass) { err.textContent = _t('Vul je e-mail en wachtwoord in.'); return; }
   btn.disabled = true;
   try { await signInWithEmailAndPassword(auth, mail, pass); }
   catch (ex) { err.textContent = authErr(ex); }
@@ -89,13 +90,13 @@ $('#logoutBtn').addEventListener('click', () => signOut(auth));
 /* ---------- aanvraag: voorwaarden, formulier en voortgang ---------- */
 // Let op: deze getallen staan ook in firestore.rules (7 dagen account, 7 dagen wachttijd, 40 tekens).
 const MIN_AGE_DAYS = 7, COOLDOWN_DAYS = 7, MIN_REASON = 40, DAY = 864e5;
-const PURPOSES = {
+const PURPOSES = _ta({
   server:  'Eigen servers beheren en uitbreiden',
   style:   'Mijn profiel en achtergrond persoonlijker maken',
   try:     'De extra functies uitproberen',
   support: 'Infinitum steunen en helpen verbeteren',
   other:   'Iets anders (leg uit bij de opmerking)'
-};
+}, 'server', 'try', 'support', 'other');
 const params = new URLSearchParams(location.search);
 let me = null, profile = null, features = [], prices = {}, sub = null, unsubSub = null;
 let chosen = PAID.includes(params.get('tier')) ? params.get('tier') : 'plus';
@@ -104,7 +105,7 @@ const picked = new Set();
 
 const featSort = (a, b) => (Number.isFinite(+a.order) ? +a.order : 999) - (Number.isFinite(+b.order) ? +b.order : 999) || String(a.name).localeCompare(String(b.name));
 const inc = (v) => v === true || (typeof v === 'string' && v.trim());
-const fmtDate = (ms) => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
+const fmtDate = (ms) => _df({ day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
 const daysLeft = (ms) => Math.max(1, Math.ceil(ms / DAY));
 
 async function loadProfile(uid) {
@@ -138,10 +139,10 @@ function renderChecks() {
     h('span', { class: 'up-chk-ic', text: ok ? '✓' : '✗', 'aria-hidden': 'true' }),
     h('span', {}, text, hint ? h('small', { text: hint }) : null));
   $('#checks').replaceChildren(
-    row(e.ageOk, `Je account is minstens ${MIN_AGE_DAYS} dagen oud`, e.ageOk ? '' : `Nog ${daysLeft(e.ageLeft)} dag${daysLeft(e.ageLeft) === 1 ? '' : 'en'} te gaan.`),
-    row(e.profOk, 'Je profiel is ingevuld (een bio of een profielfoto)', e.profOk ? '' : 'Vul dit in via je profiel in Infinitum.'),
-    row(!e.open, 'Je hebt geen aanvraag openstaan', e.open ? 'Wacht tot je huidige aanvraag is beoordeeld.' : ''),
-    row(e.cdLeft <= 0, 'Je vorige aanvraag is niet recent afgewezen', e.cdLeft > 0 ? `Je kunt opnieuw aanvragen over ${daysLeft(e.cdLeft)} dag${daysLeft(e.cdLeft) === 1 ? '' : 'en'}.` : ''));
+    row(e.ageOk, _t('Je account is minstens {0} dagen oud', MIN_AGE_DAYS), e.ageOk ? '' : _t('Nog {0} dag{1} te gaan.', daysLeft(e.ageLeft), daysLeft(e.ageLeft) === 1 ? '' : _t('en'))),
+    row(e.profOk, _t('Je profiel is ingevuld (een bio of een profielfoto)'), e.profOk ? '' : _t('Vul dit in via je profiel in Infinitum.')),
+    row(!e.open, _t('Je hebt geen aanvraag openstaan'), e.open ? _t('Wacht tot je huidige aanvraag is beoordeeld.') : ''),
+    row(e.cdLeft <= 0, _t('Je vorige aanvraag is niet recent afgewezen'), e.cdLeft > 0 ? _t('Je kunt opnieuw aanvragen over {0} dag{1}.', daysLeft(e.cdLeft), daysLeft(e.cdLeft) === 1 ? '' : _t('en')) : ''));
   return e;
 }
 
@@ -150,19 +151,19 @@ function trackSteps(s) {
   // v0.12: moderators stemmen; 2 stemmen dezelfde kant beslissen, bij 1-1 beslist een derde moderator. Oude aanvragen (step1) tellen als 1 goedkeuring.
   const yes = s.yes ?? (s.step1 ? 1 : 0), no = s.no ?? 0, total = yes + no, tie = yes === 1 && no === 1;
   if (s.status === 'pending') return [
-    { st: 'done', t: 'Ingediend', d: 'Je aanvraag is bij de moderators aangekomen.' },
-    total >= 1 ? { st: 'done', t: 'Eerste beoordeling', d: 'Een moderator heeft gekeken.' } : { st: 'cur', t: 'Eerste beoordeling', d: 'Wacht op een moderator.' },
-    total >= 2 ? { st: 'done', t: 'Tweede beoordeling', d: tie ? 'De stand is gelijk.' : 'Twee moderators waren het eens.' } : { st: total === 1 ? 'cur' : 'todo', t: 'Tweede beoordeling', d: total === 1 ? 'Nu kijkt een tweede moderator mee.' : 'Een andere moderator kijkt daarna mee.' },
-    ...(tie ? [{ st: 'cur', t: 'Derde moderator', d: 'De stand is gelijk. Een derde moderator beslist.' }] : []),
-    { st: 'todo', t: 'Besluit', d: 'Je krijgt een melding in Infinitum.' }
+    { st: 'done', t: _t('Ingediend'), d: _t('Je aanvraag is bij de moderators aangekomen.') },
+    total >= 1 ? { st: 'done', t: _t('Eerste beoordeling'), d: _t('Een moderator heeft gekeken.') } : { st: 'cur', t: _t('Eerste beoordeling'), d: _t('Wacht op een moderator.') },
+    total >= 2 ? { st: 'done', t: _t('Tweede beoordeling'), d: tie ? _t('De stand is gelijk.') : _t('Twee moderators waren het eens.') } : { st: total === 1 ? 'cur' : 'todo', t: _t('Tweede beoordeling'), d: total === 1 ? _t('Nu kijkt een tweede moderator mee.') : _t('Een andere moderator kijkt daarna mee.') },
+    ...(tie ? [{ st: 'cur', t: _t('Derde moderator'), d: _t('De stand is gelijk. Een derde moderator beslist.') }] : []),
+    { st: 'todo', t: _t('Besluit'), d: _t('Je krijgt een melding in Infinitum.') }
   ];
   const ok = s.status === 'approved';
   return [
-    { st: 'done', t: 'Ingediend', d: '' },
-    { st: 'done', t: 'Eerste beoordeling', d: '' },
-    { st: 'done', t: 'Tweede beoordeling', d: '' },
-    ...(total >= 3 ? [{ st: 'done', t: 'Derde moderator', d: 'Beslist na een gelijke stand.' }] : []),
-    ok ? { st: 'done', t: 'Besluit', d: 'Je abonnement is geactiveerd.' } : { st: 'bad', t: 'Besluit', d: 'Je aanvraag is afgewezen.' }
+    { st: 'done', t: _t('Ingediend'), d: '' },
+    { st: 'done', t: _t('Eerste beoordeling'), d: '' },
+    { st: 'done', t: _t('Tweede beoordeling'), d: '' },
+    ...(total >= 3 ? [{ st: 'done', t: _t('Derde moderator'), d: _t('Beslist na een gelijke stand.') }] : []),
+    ok ? { st: 'done', t: _t('Besluit'), d: _t('Je abonnement is geactiveerd.') } : { st: 'bad', t: _t('Besluit'), d: _t('Je aanvraag is afgewezen.') }
   ];
 }
 function renderTrack() {
@@ -172,20 +173,20 @@ function renderTrack() {
   const mine = tierKey(profile);
   const showApproved = sub.status === 'approved' && (sub.step1 || sub.votes) && mine === sub.tier;
   if (sub.status !== 'pending' && sub.status !== 'rejected' && !showApproved) return;
-  const name = TIERS[sub.tier]?.name || 'een abonnement';
+  const name = TIERS[sub.tier]?.name || _t('een abonnement');
   const e = eligibility();
-  const title = sub.status === 'pending' ? `Je aanvraag voor ${name}` : sub.status === 'rejected' ? `Je aanvraag voor ${name} is afgewezen` : `${name} is geactiveerd`;
+  const title = sub.status === 'pending' ? _t('Je aanvraag voor {0}', name) : sub.status === 'rejected' ? _t('Je aanvraag voor {0} is afgewezen', name) : _t('{0} is geactiveerd', name);
   const list = h('ol', { class: 'up-steps' }, trackSteps(sub).map((x, i) =>
     h('li', { class: 'up-step ' + x.st },
       h('span', { class: 'up-dot', text: x.st === 'done' ? '✓' : x.st === 'bad' ? '✗' : String(i + 1), 'aria-hidden': 'true' }),
       h('span', {}, h('b', { text: x.t }), x.d ? h('small', { text: x.d }) : null))));
   const kids = [h('h2', { class: 'up-h', text: title }), list];
-  if (sub.status !== 'pending' && sub.note) kids.push(h('p', { class: 'up-info ' + (sub.status === 'rejected' ? 'bad' : ''), text: `Reden van de moderator: ${sub.note}` }));
-  if (sub.status === 'rejected') kids.push(h('p', { class: 'up-info', text: e.cdLeft > 0 ? `Je kunt opnieuw aanvragen op ${fmtDate(Date.now() + e.cdLeft)}. Gebruik de tijd om je profiel aan te vullen.` : 'Je mag nu opnieuw aanvragen. Pas je aanvraag aan op de reden hierboven.' }));
+  if (sub.status !== 'pending' && sub.note) kids.push(h('p', { class: 'up-info ' + (sub.status === 'rejected' ? 'bad' : ''), text: _t('Reden van de moderator: {0}', sub.note) }));
+  if (sub.status === 'rejected') kids.push(h('p', { class: 'up-info', text: e.cdLeft > 0 ? _t('Je kunt opnieuw aanvragen op {0}. Gebruik de tijd om je profiel aan te vullen.', fmtDate(Date.now() + e.cdLeft)) : _t('Je mag nu opnieuw aanvragen. Pas je aanvraag aan op de reden hierboven.') }));
   if (sub.status === 'pending') {
-    const btn = h('button', { class: 'ghost', type: 'button', text: 'Aanvraag intrekken' });
+    const btn = h('button', { class: 'ghost', type: 'button', text: _t('Aanvraag intrekken') });
     btn.addEventListener('click', async () => {
-      if (!confirm('Weet je zeker dat je je aanvraag wilt intrekken? De beoordeling tot nu toe gaat verloren.')) return;
+      if (!confirm(_t('Weet je zeker dat je je aanvraag wilt intrekken? De beoordeling tot nu toe gaat verloren.'))) return;
       btn.disabled = true;
       try { await deleteDoc(doc(db, 'subscriptions', me.uid)); } catch (ex) { btn.disabled = false; alert(fbErr(ex)); }
     });
@@ -206,7 +207,7 @@ function renderPlans() {
     const list = features.filter(f => inc(f[t]) && !inc(f.free));
     return h('label', { class: 'up-plan' + (off ? ' off' : '') }, input,
       h('span', { class: 'ph' }, h('img', { src: TIERS[t].icon, alt: '' }),
-        h('span', {}, h('b', { text: TIERS[t].name }), h('br'), h('small', { text: off ? 'Dit heb je al' : String(prices[t + 'Price'] || '') }))),
+        h('span', {}, h('b', { text: TIERS[t].name }), h('br'), h('small', { text: off ? _t('Dit heb je al') : String(prices[t + 'Price'] || '') }))),
       list.length ? h('ul', {}, list.slice(0, 6).map(f => h('li', { text: f.name + (typeof f[t] === 'string' ? ` (${f[t]})` : '') }))) : null);
   }));
   renderFeats();
@@ -214,7 +215,7 @@ function renderPlans() {
 function renderFeats() {
   const box = $('#feats');
   const list = features.filter(f => inc(f[chosen]) && !inc(f.free));
-  if (!list.length) { box.replaceChildren(h('p', { class: 'hint', text: 'Geen functies om uit te kiezen.' })); return; }
+  if (!list.length) { box.replaceChildren(h('p', { class: 'hint', text: _t('Geen functies om uit te kiezen.') })); return; }
   box.replaceChildren(...list.map(f => {
     const cb = h('input', { type: 'checkbox' });
     cb.checked = picked.has(f.name);
@@ -238,12 +239,12 @@ function renderAll() {
   $('#formWrap').hidden = e.open;                 // tijdens een lopende aanvraag toon je alleen de voortgang
   $('#upFields').disabled = !e.ok;
   $('#fSubmit').disabled = !e.ok || busy;
-  $('#fSubmit').textContent = e.ok ? 'Aanvraag versturen' : 'Je voldoet nog niet aan alle voorwaarden';
+  $('#fSubmit').textContent = e.ok ? _t('Aanvraag versturen') : _t('Je voldoet nog niet aan alle voorwaarden');
 }
 
 function updateCounts() {
   const n = $('#reason').value.trim().length;
-  $('#reasonCount').textContent = `${n}/500${n < MIN_REASON ? ` · nog minstens ${MIN_REASON - n} tekens` : ''}`;
+  $('#reasonCount').textContent = `${n}/500${n < MIN_REASON ? _t(' · nog minstens {0} tekens', MIN_REASON - n) : ''}`;
 }
 $('#reason').addEventListener('input', updateCounts);
 
@@ -253,16 +254,16 @@ $('#upForm').addEventListener('submit', async (ev) => {
   const err = $('#fErr'); err.textContent = '';
   const e = eligibility();
   const reason = $('#reason').value.trim(), extra = $('#extra').value.trim();
-  if (!e.ok) { err.textContent = 'Je voldoet nog niet aan alle voorwaarden hierboven.'; return; }
-  if (tierKey(profile) === chosen) { err.textContent = 'Dit abonnement heb je al.'; return; }
-  if (!purpose) { err.textContent = 'Kies waar je de upgrade vooral voor wilt gebruiken.'; return; }
-  if (reason.length < MIN_REASON) { err.textContent = `Leg wat uitgebreider uit waarom je wilt upgraden (minimaal ${MIN_REASON} tekens).`; return; }
-  if (purpose === 'other' && extra.length < 10) { err.textContent = 'Je koos "iets anders": leg dat uit bij de opmerking (minimaal 10 tekens).'; return; }
-  if (!$('#agreeRules').checked || !$('#agreeFlow').checked) { err.textContent = 'Vink beide vakjes onderaan aan om door te gaan.'; return; }
+  if (!e.ok) { err.textContent = _t('Je voldoet nog niet aan alle voorwaarden hierboven.'); return; }
+  if (tierKey(profile) === chosen) { err.textContent = _t('Dit abonnement heb je al.'); return; }
+  if (!purpose) { err.textContent = _t('Kies waar je de upgrade vooral voor wilt gebruiken.'); return; }
+  if (reason.length < MIN_REASON) { err.textContent = _t('Leg wat uitgebreider uit waarom je wilt upgraden (minimaal {0} tekens).', MIN_REASON); return; }
+  if (purpose === 'other' && extra.length < 10) { err.textContent = _t('Je koos "iets anders": leg dat uit bij de opmerking (minimaal 10 tekens).'); return; }
+  if (!$('#agreeRules').checked || !$('#agreeFlow').checked) { err.textContent = _t('Vink beide vakjes onderaan aan om door te gaan.'); return; }
   busy = true; renderAll();
   try {
     const batch = writeBatch(db);
-    const name = String(profile?.username || 'Onbekend').slice(0, 20);
+    const name = String(profile?.username || _t('Onbekend')).slice(0, 20);
     batch.set(doc(db, 'subscriptions', me.uid), {
       username: name, tier: chosen, status: 'pending', requestedAt: serverTimestamp(),
       form: {
@@ -272,13 +273,13 @@ $('#upForm').addEventListener('submit', async (ev) => {
       }
     });
     batch.set(doc(collection(db, 'notifications')), {
-      uid: me.uid, type: 'sub_request', title: `Aanvraag voor ${TIERS[chosen].name} verstuurd`,
-      text: 'Je aanvraag wordt door twee moderators beoordeeld. Je krijgt een melding na elke stap.',
+      uid: me.uid, type: 'sub_request', title: _t('Aanvraag voor {0} verstuurd', TIERS[chosen].name),
+      text: _t('Je aanvraag wordt door twee moderators beoordeeld. Je krijgt een melding na elke stap.'),
       by: me.uid, byName: name, createdAt: serverTimestamp(), read: false
     });
     await batch.commit();
     pushPing({ type: 'sub' });
-    $('#doneText').textContent = `Je aanvraag voor ${TIERS[chosen].name} is verstuurd. Twee verschillende moderators beoordelen hem na elkaar. Je krijgt na elke stap een melding, en je kunt de voortgang hier volgen.`;
+    $('#doneText').textContent = _t('Je aanvraag voor {0} is verstuurd. Twee verschillende moderators beoordelen hem na elkaar. Je krijgt na elke stap een melding, en je kunt de voortgang hier volgen.', TIERS[chosen].name);
     $('#reason').value = ''; $('#extra').value = ''; $('#agreeRules').checked = false; $('#agreeFlow').checked = false;
     purpose = ''; picked.clear(); renderPurposes(); updateCounts();
     show('stDone');

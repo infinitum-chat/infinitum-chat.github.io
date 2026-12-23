@@ -2,12 +2,13 @@
    De teksten staan in Firestore (legal/terms, legal/privacy, legal/rules) en zijn aan te passen in Admin -> Voorwaarden.
    Bestaat er (nog) niets in Firestore, dan worden de standaardteksten hieronder getoond. */
 import { db, enableAnalytics } from './firebase.js?v=1.0.19';
-import { doc, getDoc } from './db.js?v=1.0.19';
+import { doc, getDoc } from './db.js?v=1.0.20';
+import { _t, _ta, lang } from './i18n.js?v=1.0.0';
 
 export const LEGAL_DOCS = [
-  { id: 'terms', title: 'Algemene voorwaarden' },
-  { id: 'privacy', title: 'Privacybeleid' },
-  { id: 'rules', title: 'Huisregels' }
+  _ta({ id: 'terms', title: 'Algemene voorwaarden' }, 'title'),
+  _ta({ id: 'privacy', title: 'Privacybeleid' }, 'title'),
+  _ta({ id: 'rules', title: 'Huisregels' }, 'title')
 ];
 
 export const LEGAL_DEFAULT = {
@@ -113,7 +114,7 @@ export async function loadLegal(id, force) {
    "Woord: uitleg" = vet woord + uitleg, andere regels = gewone alinea's. */
 export function renderLegalText(text) {
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const box = mk('div', 'legal-text');
+  const box = mk('div', 'legal-text'); box.dataset.userText = '';
   const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
   let first = true, head = null, sec = null, list = null, n = 0;
   const target = () => sec || box;
@@ -121,10 +122,10 @@ export function renderLegalText(text) {
     if (first) {
       head = mk('div', 'legal-hero'); head.append(mk('h3', null, line)); box.append(head); first = false; continue;
     }
-    if (/^laatst bijgewerkt/i.test(line)) { (head || box).append(mk('p', 'legal-date', line)); continue; }
-    if (/^(artikel\s+\d+\b.*|\d+\.\s+.*)$/i.test(line) && line.length < 90) {
+    if (/^(laatst bijgewerkt|last updated)/i.test(line)) { (head || box).append(mk('p', 'legal-date', line)); continue; }
+    if (/^((?:artikel|article)\s+\d+\b.*|\d+\.\s+.*)$/i.test(line) && line.length < 90) {
       n++;
-      const m = line.match(/^(?:artikel\s+)?(\d+)[.:]?\s*:?\s*(.*)$/i);
+      const m = line.match(/^(?:(?:artikel|article)\s+)?(\d+)[.:]?\s*:?\s*(.*)$/i);
       sec = mk('section', 'legal-sec'); list = null;
       const h = mk('h4');
       h.append(mk('span', 'legal-num', m ? m[1] : String(n)), mk('span', null, m && m[2] ? m[2] : line));
@@ -141,6 +142,15 @@ export function renderLegalText(text) {
     target().append(mk('p', null, line));
   }
   return box;
+}
+
+/* in het Engels: de vertaling met bovenaan dat de Nederlandse tekst geldt (js/lang/legal-en.js) */
+export async function legalNode(id, text) {
+  if (lang() !== 'en') return renderLegalText(text);
+  try {
+    const m = await import('./lang/legal-en.js?v=1.0.0'), el = renderLegalText(m.legalEn(id, text, LEGAL_DEFAULT[id]));
+    const p = document.createElement('p'); p.className = 'legal-note'; p.textContent = m.LEGAL_NOTE; el.querySelector('.legal-hero')?.append(p); return el;
+  } catch { return renderLegalText(text); }
 }
 
 /* ---------- venster met tabbladen ---------- */
@@ -164,10 +174,10 @@ export function openLegal(which = 'terms') {
   const show = async (id) => {
     cur = id;
     tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.id === id; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
-    body.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint legal-load', textContent: 'Laden…' }));
-    const d = await loadLegal(id);
+    body.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint legal-load', textContent: _t('Laden…') }));
+    const d = await loadLegal(id), el = await legalNode(id, d.text);
     if (cur !== id) return;
-    body.replaceChildren(renderLegalText(d.text));
+    body.replaceChildren(el);
     body.scrollTop = 0;
   };
   for (const d of LEGAL_DOCS) {
@@ -178,11 +188,11 @@ export function openLegal(which = 'terms') {
     tabs.append(b);
   }
   const top = document.createElement('div'); top.className = 'legal-top';
-  const ttl = document.createElement('h2'); ttl.textContent = 'Voorwaarden en privacy';
-  const x = document.createElement('button'); x.type = 'button'; x.className = 'legal-x'; x.setAttribute('aria-label', 'Sluiten'); x.textContent = '×';
+  const ttl = document.createElement('h2'); ttl.textContent = _t('Voorwaarden en privacy');
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'legal-x'; x.setAttribute('aria-label', _t('Sluiten')); x.textContent = '×';
   x.addEventListener('click', () => dlgEl.close());
   top.append(ttl, x);
-  const close = document.createElement('button'); close.type = 'button'; close.className = 'btn-ok'; close.textContent = 'Sluiten';
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'btn-ok'; close.textContent = _t('Sluiten');
   close.addEventListener('click', () => dlgEl.close());
   const actions = document.createElement('div'); actions.className = 'legal-foot'; actions.append(close);
   const inner = document.createElement('div'); inner.className = 'legal-in'; inner.append(top, tabs, body, actions);
@@ -217,12 +227,12 @@ export function initCookies() {
   const card = document.createElement('div'); card.className = 'cookie-card panel';
   const h3 = document.createElement('h3'); h3.textContent = 'Cookies';
   const p = document.createElement('p');
-  p.append('Infinitum gebruikt cookies en lokale opslag om je ingelogd te houden en je keuzes te onthouden. Met analytische cookies zien we hoe de app gebruikt wordt, zodat we hem kunnen verbeteren. Lees meer in ons ');
-  const a = document.createElement('a'); a.href = '#'; a.dataset.legal = 'privacy'; a.textContent = 'Privacybeleid';
+  p.append(_t('Infinitum gebruikt cookies en lokale opslag om je ingelogd te houden en je keuzes te onthouden. Met analytische cookies zien we hoe de app gebruikt wordt, zodat we hem kunnen verbeteren. Lees meer in ons '));
+  const a = document.createElement('a'); a.href = '#'; a.dataset.legal = 'privacy'; a.textContent = _t('Privacybeleid');
   p.append(a, '.');
   const acts = document.createElement('div'); acts.className = 'cookie-acts';
-  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'glow'; ok.textContent = 'Accepteren';
-  const nec = document.createElement('button'); nec.type = 'button'; nec.className = 'ghost'; nec.textContent = 'Alleen noodzakelijke';
+  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'glow'; ok.textContent = _t('Accepteren');
+  const nec = document.createElement('button'); nec.type = 'button'; nec.className = 'ghost'; nec.textContent = _t('Alleen noodzakelijke');
   const done = (v) => { setCookieChoice(v); wrap.remove(); };
   ok.addEventListener('click', () => done('all'));
   nec.addEventListener('click', () => done('necessary'));

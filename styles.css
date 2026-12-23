@@ -7999,3 +7999,63 @@ html[data-look] *, html[data-look] *::before, html[data-look] *::after { transit
 .dlg-in.pf-kort { padding-bottom: 16px; }
 .pf-kort > .dlg-actions > .pf-close { display: none; }
 .pf-kort > .dlg-actions:not(:has(> :not(.pf-close))) { display: none; }
+
+/* taal kiezen: lijst met vlaggetjes, tijdnotatie, talen op je profiel en het vraagkaartje */
+.vlag { flex: none; width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .18); }
+.taal { position: relative; width: min(280px, 100%); }
+.tl-knop, .tl-optie { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px; font-weight: 600; text-align: left; }
+.tl-optie { border: 0; background: none; color: inherit; }
+.tl-knop { color: inherit; border: 2px solid var(--line); background: var(--soft); transition: border-color .15s, background .15s; }
+.tl-knop:hover { background: var(--soft-h); }
+.tl-knop[aria-expanded="true"] { border-color: var(--p); }
+.tl-knop svg:not(.vlag), .tl-optie svg:not(.vlag) { flex: none; width: 18px; height: 18px; margin-left: auto; }
+.tl-pijl { color: var(--muted); transition: transform .2s; }
+.tl-knop[aria-expanded="true"] .tl-pijl { transform: rotate(180deg); }
+.tl-beta { padding: 2px 7px; border-radius: 99px; background: rgb(var(--p-rgb) / .2); font-size: 11px; font-weight: 700; color: var(--text); }
+.tl-lijst { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: #151a30; box-shadow: 0 14px 34px rgba(0, 0, 0, .42); animation: tl-open .16s ease both; }
+:root[data-theme="light"] .tl-lijst, :root[data-theme="light"] .taal-vraag { background: #fff; box-shadow: 0 14px 34px rgba(40, 40, 90, .2); }
+.taal.op .tl-lijst { top: auto; bottom: calc(100% + 6px); }
+.tl-lijst[hidden], .tl-kies[hidden], .pf-talen[hidden] { display: none; }
+.tl-optie:hover, .tl-optie:focus-visible { background: var(--soft-h); }
+.tl-optie .tl-vink { visibility: hidden; color: var(--p); }
+.tl-optie.on .tl-vink { visibility: visible; }
+@keyframes tl-open { from { opacity: 0; transform: translateY(-5px); } }
+.taal-set .ghost.sm { margin-top: 4px; }
+.taal-set .hint { margin: 10px 0 8px; padding: 0; }
+.taal-set .set-lbl:not(:first-child) { margin-top: 20px; }
+.tl-tijd { flex-direction: column; align-items: flex-start; gap: 2px; min-width: 116px; }
+.tl-tijd b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.tl-tijd small { font-weight: 500; color: var(--muted); }
+.taal.klein { width: max-content; margin: -12px -10px 8px auto; }
+.taal.klein .tl-knop { min-height: 38px; padding: 6px 10px; border: 0; background: none; font-size: 14px; }
+.taal.klein .tl-knop:hover { background: var(--soft-h); }
+.taal.klein .tl-lijst { left: auto; min-width: 210px; }
+.tl-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); font-size: 14px; font-weight: 600; transition: border-color .15s, background .15s; }
+.tl-chip:hover { background: var(--soft-h); }
+.tl-chip.on { border-color: var(--p); background: rgb(var(--p-rgb) / .18); }
+.tl-chip .vlag, .pf-taal .vlag { width: 18px; height: 12px; }
+.pf-talen { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 13px; }
+.pf-taal { display: inline-flex; align-items: center; gap: 6px; opacity: .85; }
+.legal-text .legal-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+/* staat het cookievenster er nog, dan staat de taalvraag daarboven */
+body:has(.cookie-wrap) .taal-vraag { bottom: auto; top: calc(20px + var(--sat, env(safe-area-inset-top, 0px))); z-index: 10000; }
+.taal-vraag { background: #141a33; box-shadow: 0 18px 44px rgba(0, 0, 0, .45); position: fixed; z-index: 45; left: 50%; bottom: calc(20px + var(--sab, env(safe-area-inset-bottom, 0px))); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 24px); padding: 14px 16px; animation: tv-in .35s cubic-bezier(.2, .8, .3, 1) both; transition: opacity .25s, translate .25s; }
+.taal-vraag.weg { opacity: 0; translate: 0 14px; }
+.tv-vlag .vlag { display: block; width: 36px; height: 24px; }
+.tv-t b, .tv-t small { display: block; }
+.tv-t small { margin-top: 2px; color: var(--muted); }
+.tv-k { display: flex; gap: 8px; margin-left: 6px; }
+@keyframes tv-in { from { opacity: 0; translate: 0 18px; } }
+@media (max-width: 620px) { .taal-vraag { bottom: auto; top: calc(12px + var(--sat, env(safe-area-inset-top, 0px))); flex-wrap: wrap; width: calc(100vw - 24px); } .tv-t { flex: 1; } .tv-k { width: 100%; margin: 0; } .tv-k button { flex: 1; min-height: 42px; } }
+html[data-look="taal"]::view-transition-old(root) { animation: tl-weg .16s ease both; }
+html[data-look="taal"]::view-transition-new(root) { animation: tl-terug .24s .12s ease both; }
+@keyframes tl-weg { to { opacity: 0; filter: blur(5px); } }
+@keyframes tl-terug { from { opacity: 0; filter: blur(5px); } }
+@media (prefers-reduced-motion: reduce) { .tl-lijst, .taal-vraag { animation: none; } }
+html[data-perf="1"] .tl-lijst, html[data-perf="1"] .taal-vraag { animation: none; }
+
+/* gemelde vertaalfouten (beheerders) */
+.tl-meld { display: grid; gap: 8px; max-height: min(60vh, 460px); overflow: auto; }
+.tl-rij { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.tl-rij > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.tl-rij small { color: var(--muted); }

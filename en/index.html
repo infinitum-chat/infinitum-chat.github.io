@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050816">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Infinitum: chat with friends and in servers, call, share your screen and build streaks. Free for Windows, macOS and in your browser.">
+  <title>Infinitum · Talk, share and laugh together</title>
+  <link rel="alternate" hreflang="nl" href="https://infinitum-chat.github.io/">
+  <link rel="alternate" hreflang="en" href="https://infinitum-chat.github.io/en/">
+  <link rel="alternate" hreflang="x-default" href="https://infinitum-chat.github.io/en/">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+  <script>
+    /* Oude ingangen blijven werken: uitnodigingslinks (?uitnodiging=), meldingen (?open=), de geïnstalleerde app,
+       de desktopapp en ?backend= gaan meteen naar de app op /web. */
+    (function () {
+      try {
+        var q = location.search, go = /[?&](uitnodiging|open|source|backend)=/.test(q);
+        var app = window.infinitumDesktop || /Electron\//.test(navigator.userAgent) ||
+          (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        if (go || app) location.replace('/web' + q + location.hash);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../site/landing.css?v=4">
+  <script type="module" src="../site/landing.js?v=49"></script>
+  <script type="module" src="../site/lang.js?v=1"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="./" aria-label="Infinitum, back to top"><img src="../assets/infinitum-logo.svg" alt="Infinitum"></a>
+      <nav class="nav-links" id="navLinks" aria-label="Main menu">
+        <a href="#functies">Features</a>
+        <a href="#download">Download</a>
+        <a href="#changelog">Changelog</a>
+        <a href="#support">Support</a>
+        <a href="guide.html">Guide</a>
+      </nav>
+      <a class="glow sm nav-cta" href="/web">Open Infinitum</a>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== hero ===== -->
+    <section class="hero">
+      <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy rise">
+          <span class="pill"><i></i> New: Infinitum 3.2.1</span>
+          <h1>Your place to <em>talk</em>, laugh and be <em>together</em>.</h1>
+          <p class="lead">Chat with friends, create your own servers with channels and roles, call and share your screen, and keep your streaks going. Free, in English (beta) and Dutch, and available everywhere.</p>
+          <div class="hero-cta">
+            <a class="glow big" id="heroPrimary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span id="heroPrimaryT">Downloaden</span></a>
+            <a class="ghost big" href="/web">Open in your browser</a>
+          </div>
+          <p class="hero-note" id="heroNote">Available for Windows, macOS and as a web app.</p>
+        </div>
+
+        <!-- nagebouwd app-venster -->
+        <div class="mock rise" aria-hidden="true">
+          <div class="mock-win panel">
+            <div class="mock-bar"><i></i><i></i><i></i><b>Infinitum</b></div>
+            <div class="mock-body">
+              <div class="m-side">
+                <div class="m-me"><span class="av a1">Y</span><b>you</b></div>
+                <div class="m-h">Direct messages</div>
+                <div class="m-row on"><span class="av a2">S</span>Sanne<em>2</em></div>
+                <div class="m-row"><span class="av a3">M</span>Milan</div>
+                <div class="m-row"><span class="av a4">L</span>Lotte</div>
+                <div class="m-row"><span class="av a5">B</span>Bram</div>
+              </div>
+              <div class="m-chat">
+                <div class="m-msg"><span class="av a2">S</span><div><b>Sanne <small>14:02</small></b><p>Who's online tonight? 🎮</p></div></div>
+                <div class="m-msg"><span class="av a3">M</span><div><b>Milan <small>14:03</small></b><p>Me! I'm making a server <span class="men">@everyone</span></p></div></div>
+                <div class="m-msg"><span class="av a1">Y</span><div><b>you <small>14:04</small></b><p><strong>Deal</strong>, I'll call you all in a bit ✨</p><div class="m-react"><span>🔥 3</span><span>😂 2</span></div></div></div>
+                <div class="m-input">Send a message…</div>
+              </div>
+            </div>
+          </div>
+          <div class="float f1 panel"><span class="dot"></span> Sanne is talking in <b>#voice</b></div>
+          <div class="float f2 panel">🔥 <b>128</b> day streak</div>
+          <div class="float f3 panel">♪ <span>Listening now</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== functies ===== -->
+    <section id="functies" class="sec">
+      <div class="wrap">
+        <header class="sec-h reveal"><h2>Everything you need to be together</h2><p>From a quick message to a whole community. Infinitum does it all in one place.</p></header>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Chat</span>
+            <h3>Conversations your way</h3>
+            <p>Send messages, photos in original quality and reactions. Style your text with <b>bold</b>, <i>italics</i>, <s>strikethrough</s>, code blocks and spoilers. Links are clickable right away.</p>
+            <ul class="ticks"><li>Direct messages and a friends list</li><li>Smart notifications: not on your phone while you're at your PC</li><li>In English (beta) and Dutch</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel chatvis">
+            <div class="cv"><span class="av a3">M</span><div><b>Milan</b><p>Check out this photo 😍</p><div class="ph"></div></div></div>
+            <div class="cv"><span class="av a1">Y</span><div><b>you</b><p>Nice! <code>#vacation</code> <span class="spoil">spoiler</span></p></div></div>
+          </div></div>
+        </article>
+
+        <article class="feat rev reveal">
+          <div class="feat-t">
+            <span class="kick">Servers</span>
+            <h3>Build your own place</h3>
+            <p>Create a server for your friends, club or community. With channels, roles and per-channel permissions you decide exactly who can do what. Mention someone with <span class="men">@name</span>, a role or <span class="men">@everyone</span>.</p>
+            <ul class="ticks"><li>Text, news and voice channels</li><li>Roles with colors and their own permissions</li><li>Invite friends with a card in their DMs</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel srvvis">
+            <div class="sv-h">Gaming with friends</div>
+            <div class="sv-c">TEXT</div>
+            <div class="sv-r on"># general</div><div class="sv-r"># memes <em>3</em></div><div class="sv-r"># news</div>
+            <div class="sv-c">VOICE</div>
+            <div class="sv-r">🔊 Lounge</div>
+            <div class="sv-roles"><span style="--c:#ff62d3">Admin</span><span style="--c:#38bdf8">Moderator</span><span style="--c:#ffc857">Vip</span></div>
+          </div></div>
+        </article>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Calls</span>
+            <h3>Call, share your screen and watch together</h3>
+            <p>Call one-on-one or hang out in a voice channel. Share your screen or a single window, set the volume per stream and switch sources without stopping. Whoever is talking lights up green.</p>
+            <ul class="ticks"><li>Screen sharing in voice channels</li><li>A pop-out window that always fits</li><li>Turn sound on or off per stream</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel callvis">
+            <div class="cl"><span class="av big a2 talk">S</span><small>Sanne</small></div>
+            <div class="cl"><span class="av big a3">M</span><small>Milan</small></div>
+            <div class="cl"><span class="av big a1">Y</span><small>you</small></div>
+            <div class="cl-bar"><i></i><i class="r"></i><i></i><i></i></div>
+          </div></div>
+        </article>
+
+        <div class="grid3 reveal">
+          <div class="card panel"><div class="ic">🔥</div><h3>Streakr</h3><p>Send a friend a photo every day and build a streak together. Missed one? You can restore it for three days.</p></div>
+          <div class="card panel"><div class="ic">♪</div><h3>Music status</h3><p>Show friends what you're listening to, through the desktop app, with Spotify and Apple Music.</p></div>
+          <div class="card panel"><div class="ic">📍</div><h3>Map</h3><p>Share your location with friends, create your own places and get notified when a friend arrives. You choose who can see you.</p></div>
+        </div>
+
+        <article class="feat rev reveal">
+          <div class="feat-t">
+            <span class="kick">Your style</span>
+            <h3>Make it all yours</h3>
+            <p>Pick a dark or light theme and a background that suits you. Infinitum+ and Prime give you extras: your own profile banner, special backgrounds and more.</p>
+            <ul class="ticks"><li>Cosmos, aurora, sunset, ocean and more</li><li>Badges on your profile</li><li>Request Plus and Prime in the app</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis bgs">
+            <img src="../assets/bg-aurora.svg" alt="Aurora background" loading="lazy">
+            <img src="../assets/bg-sunset.svg" alt="Sunset background" loading="lazy">
+            <img src="../assets/bg-ocean.svg" alt="Ocean background" loading="lazy">
+            <img src="../assets/bg-aarde-static.svg" alt="Earth background" loading="lazy">
+          </div></div>
+        </article>
+
+        <article class="feat reveal">
+          <div class="feat-t">
+            <span class="kick">Safe</span>
+            <h3>A good place for everyone</h3>
+            <p>Moderators warn, time out or ban when needed, and users can report messages and people. You can view your devices, log out and delete your account yourself at any time.</p>
+            <ul class="ticks"><li>Clear <a href="legal.html#rules">community rules</a></li><li>A <a href="legal.html#privacy">privacy policy</a> in plain language</li><li>Report messages and people</li></ul>
+          </div>
+          <div class="feat-v"><div class="vis panel shield"><svg viewBox="0 0 24 24" fill="none" stroke="url(#gs)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7bff"/><stop offset=".6" stop-color="#ff62d3"/><stop offset="1" stop-color="#ffc857"/></linearGradient></defs><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== downloaden ===== -->
+    <section id="download" class="sec dl">
+      <div class="wrap">
+        <header class="sec-h reveal"><h2>Download Infinitum</h2><p>Choose how you want to use Infinitum. Your account and friends are the same everywhere.</p></header>
+        <div class="dl-grid reveal">
+          <div class="dl-card panel" data-os="windows">
+            <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.6l8-1.1v7H3zM12 4.4L21 3v8.5h-9zM3 12.5h8v7l-8-1.1zM12 12.5h9V21l-9-1.3z"/></svg></div>
+            <h3>Windows</h3><p>For Windows 10 and 11.</p>
+            <a class="glow wide" id="dlWin" href="#download" aria-disabled="true">Coming soon</a>
+            <button type="button" class="dl-alt" id="altWin" hidden></button>
+          </div>
+          <div class="dl-card panel" data-os="mac">
+            <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></div>
+            <h3>macOS</h3><p>For Macs with Apple silicon or Intel.</p>
+            <a class="glow wide" id="dlMac" href="#download" aria-disabled="true">Coming soon</a>
+            <button type="button" class="dl-alt" id="altMac" hidden></button>
+          </div>
+          <div class="dl-card panel feature" data-os="web">
+            <div class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.200 3 14.800 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
+            <h3>Web app</h3><p>For your browser, phone, tablet, Chromebook and everything in between. No installation needed.</p>
+            <a class="glow wide" href="/web">Open the web app</a>
+          </div>
+        </div>
+        <p class="dl-ver" id="dlVer" hidden></p>
+
+        <div class="how reveal">
+          <h3>How to install Infinitum</h3>
+          <div class="tabs" id="howTabs" role="tablist" aria-label="Choose your device"></div>
+          <div class="how-body panel" id="howBody" role="tabpanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== changelog ===== -->
+    <section id="changelog" class="sec">
+      <div class="wrap narrow">
+        <header class="sec-h reveal"><h2>Changelog</h2><p>What's new in Infinitum?</p></header>
+        <ol class="clog" id="clog"></ol>
+        <button type="button" class="ghost more" id="clMore" hidden></button>
+      </div>
+    </section>
+
+    <!-- ===== support ===== -->
+    <section id="support" class="sec">
+      <div class="wrap narrow">
+        <header class="sec-h reveal"><h2>Need help?</h2><p>Here are the most common questions. If yours isn't listed, we're happy to help.</p></header>
+        <div class="faq reveal" id="faq">
+          <details><summary>How do I create an account?</summary><p>Open the <a href="/web">web app</a> or the desktop app, choose “Create account” and enter a username, email address and password. You can also continue with Google.</p></details>
+          <details><summary>I forgot my password</summary><p>On the login screen, choose “Forgot your account or password?”. You'll get an email to set a new password. Check your spam folder too.</p></details>
+          <details><summary>Does Infinitum work on my phone?</summary><p>Yes. Open <a href="/web">Infinitum</a> in Chrome (Android) or Safari (iPhone and iPad) and add the web app to your home screen. See “How to install Infinitum” above.</p></details>
+          <details><summary>How do I get notifications?</summary><p>In Infinitum, go to Settings and turn on push notifications under “Notifications”. On iPhone this only works if you've added the app to your home screen first (iOS 16.4 or later).</p></details>
+          <details><summary>Does Infinitum cost money?</summary><p>You can use Infinitum for free. Infinitum+ and Prime give you extra features, like your own profile banner. You can request them in the app.</p></details>
+          <details><summary>I want to delete my account</summary><p>You can do that yourself: Settings, Account, Delete account. Deletion is permanent.</p></details>
+        </div>
+        <div class="help panel reveal">
+          <div><h3>Still stuck?</h3><p>Open a support ticket. You'll go straight to the official Infinitum server, where you can ask your question. Only you and our team can see your ticket, and a moderator will help you.</p></div>
+          <a class="glow sup-btn" href="/web#support" id="supportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/></svg>Open a ticket</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== slot ===== -->
+    <section class="cta">
+      <div class="wrap cta-in reveal">
+        <h2>Ready to get started?</h2>
+        <p>Create an account and meet your friends on Infinitum.</p>
+        <div class="hero-cta c"><a class="glow big" href="/web">Open Infinitum</a><a class="ghost big" href="#download">All downloads</a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-brand"><img src="../assets/infinitum-logo.svg" alt="Infinitum"><p>Talk, share and laugh together.</p></div>
+      <div class="foot-col"><h4>Product</h4><a href="#download">Download</a><a href="/web">Web app</a><a href="#changelog">Changelog</a><a href="guide.html">Guide</a></div>
+      <div class="foot-col"><h4>Support</h4><a href="/web#support">Open a ticket</a><a href="#support">Frequently asked questions</a><a href="#download">How to install</a><a href="guide.html#extensie">Extension guide</a><a href="/web">Help in #support</a></div>
+      <div class="foot-col"><h4>Legal</h4><a href="legal.html#terms">Terms of Service</a><a href="legal.html#privacy">Privacy Policy</a><a href="legal.html#rules">Community Rules</a></div>
+    </div>
+    <div class="wrap foot-bot"><span>© <span id="yr">2026</span> Infinitum</span><span class="muted">This website doesn't use tracking or advertising cookies.</span></div>
+  </footer>
+</body>
+</html>
