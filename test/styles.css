@@ -8135,6 +8135,49 @@ html[data-perf="1"] .tl-lijst, html[data-perf="1"] .taal-vraag { animation: none
 @media (prefers-reduced-motion: reduce) { .ei-dlg *, .pf-taal.pf-eend:hover .vlag { animation: none; transition: none; } }
 html[data-perf="1"] .ei-dlg *, html[data-perf="1"] .pf-taal.pf-eend:hover .vlag { animation: none; transition: none; }
 
+/* De eenden van het uiterlijk (js/eendapp.js): rondjes zwemmen bij het laden, en typen op een toetsenbord */
+.eend-laadt { display: flex; align-items: center; gap: 14px; animation: el-in .3s .12s both; }
+.eend-laad { position: relative; flex: none; display: inline-block; width: 104px; height: 58px; }
+.eend-laad.om { width: 96px; height: 96px; }
+.el-water { position: absolute; left: 50%; top: 62%; width: 100px; height: 38px; margin: -19px -50px; border-radius: 50%; background: radial-gradient(closest-side, #3f9be8 55%, #2f7fd0); box-shadow: inset 0 2px 0 #8fcbff, 0 2px 0 #1c4f8a; }
+.el-water::after { content: ''; position: absolute; inset: 17% 15%; border: 2px solid rgba(255, 255, 255, .3); border-radius: 50%; }
+.om .el-water { top: 90%; width: 236px; height: 80px; margin: -40px -118px; z-index: 0; }
+.eend-laad .el-eend { position: absolute; left: 50%; top: 62%; width: 0; height: 0; }
+.om .el-eend { top: 90%; }
+.el-lijf { position: absolute; left: -19px; top: -26px; width: 40px; height: 32.4px; transform-origin: 19px 26px; }
+.om .el-lijf { left: -31px; top: -43px; width: 64px; height: 52px; transform-origin: 31px 43px; }
+.el-lijf svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.el-lijf .open, .el-lijf .el-oog { visibility: hidden; }
+.suf .el-lijf .open, .suf .el-lijf .el-oog { visibility: visible; }
+.suf .el-lijf .dicht { visibility: hidden; }
+.el-kring { position: absolute; left: -17px; top: -4px; width: 34px; height: 11px; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 50%; }
+.om .el-kring { left: -28px; top: -6px; width: 56px; height: 17px; }
+.el-ster { position: absolute; left: 50%; top: 62%; width: 10px; height: 10px; margin: -5px; opacity: 0; }
+.om .el-ster { top: 90%; width: 15px; height: 15px; margin: -7.5px; }
+.el-ster svg { display: block; width: 100%; height: 100%; }
+.om .boot-logo { z-index: 1; }
+.eend-laad.om { margin-bottom: 34px; }
+@keyframes el-in { from { opacity: 0; } }
+.typing:has(.typ-eenden) { align-items: flex-end; height: 22px; }
+.typing:has(.typ-eenden) .ty-t { line-height: 22px; }
+.typ-eenden { display: inline-flex; gap: 4px; }
+.typ-eend { position: relative; width: 66px; height: 36px; animation: te-op .3s cubic-bezier(.2, 1.5, .4, 1) both; }
+.typ-eend svg { position: absolute; left: 0; top: 0; height: 36px; overflow: visible; }
+.te-pik { transform-box: view-box; transform-origin: 38px 52px; animation: te-pik 3.2s calc(var(--i) * -.9s) linear infinite; }
+.te-t { fill: #f4f5ff; animation: te-toets 3.2s calc(var(--i) * -.9s) steps(1) infinite; }
+.te-t:nth-of-type(odd) { animation-name: te-toets2; }
+.typ-eend b { position: absolute; left: 47px; top: 8px; color: #ffd23c; font-size: 13px; font-weight: 800; line-height: 1; opacity: 0; animation: te-letter 1.6s calc(var(--i) * -.9s) ease-out infinite; }
+.typ-eend b:nth-of-type(2) { left: 53px; animation-duration: 3.2s; animation-delay: calc(var(--i) * -.9s + .4s); }
+.typ-eend b:nth-of-type(3) { left: 41px; animation-duration: 3.2s; animation-delay: calc(var(--i) * -.9s + 1s); }
+:root[data-theme="light"] .typ-eend b { color: #b86f00; }
+@keyframes te-op { from { transform: translateY(12px) scale(.6); opacity: 0; } }
+@keyframes te-pik { 0%, 12%, 25%, 37%, 50%, 62% { transform: rotate(3deg); } 6%, 31%, 56% { transform: rotate(31deg); } 18%, 43% { transform: translateX(7px) rotate(29deg); } 68%, 74% { transform: rotate(-13deg); } 82%, 88% { transform: rotate(-9deg) translateX(-2px); } 100% { transform: rotate(3deg); } }
+@keyframes te-toets { 0%, 9%, 34%, 59% { fill: #f4f5ff; } 5%, 30%, 55% { fill: #ffd23c; } }
+@keyframes te-toets2 { 0%, 21%, 46% { fill: #f4f5ff; } 17%, 42% { fill: #ffd23c; } }
+@keyframes te-letter { 0% { transform: translateY(6px) scale(.4); opacity: 0; } 15% { opacity: 1; } 55%, 100% { transform: translate(9px, -17px) rotate(24deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typ-eend, .typ-eend * { animation: none; } }
+html[data-perf="1"] :is(.typ-eend, .typ-eend *) { animation: none; }
+
 /* Eendenpret (js/eendpret.js): kwak sturen en krijgen, de dief, en de verstopte eendjes */
 .kwak-plek, .eend-set { display: contents; }
 .kwak-plek[hidden], .eend-set[hidden] { display: none; }
@@ -8301,6 +8344,8 @@ html[data-perf="1"] :is(.eendje svg, .ef-rij span) { animation: none; }
 /* zwaartekracht */
 .gr-val { inset: 0; pointer-events: auto; overflow: hidden; touch-action: none; }
 .gr-val.pak { cursor: grabbing; }
+.gr-val.bel { pointer-events: none; }
+.gr-val.bel .gr-blok { pointer-events: auto; touch-action: none; }
 .gr-blok { position: absolute; left: 0; top: 0; cursor: grab; will-change: transform; }
 .gr-blok > * { pointer-events: none; }
 .gr-maak { position: fixed; left: 50%; top: calc(16px + var(--sat, 0px)); transform: translateX(-50%); z-index: 2147481001; padding: 11px 20px; animation: sp-uit .3s; }

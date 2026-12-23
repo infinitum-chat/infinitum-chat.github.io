@@ -812,7 +812,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "De afzender van het bericht moet jijzelf zijn.":"You have to be the sender of the message yourself.",
 "De ander":"They",
 "De ander zit niet in dit spraakkanaal.":"The other person isn't in this voice channel.",
-"De animatie bij het wisselen van taal klinkt ook. Tijdens een gesprek blijft hij stil.":"The language switch animation plays sound. It stays silent during a call.",
+"De animaties in de app maken geluid, ook als je in een gesprek zit.":"Animations in the app play sound, even while you're in a call.",
 "De ban van {0} is opgeheven.":"{0}'s ban has been lifted.",
 "De ban van {0} opheffen? Diegene kan dan weer lid worden.":"Lift {0}'s ban? They'll be able to join again.",
 "De beller moet jijzelf zijn.":"You have to be the caller yourself.",

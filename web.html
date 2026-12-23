@@ -42,13 +42,13 @@
     try { if (localStorage.getItem('infinitum-signed-in') === '1') document.documentElement.classList.add('booting'); } catch (e) {}
   </script>
   <script>/* taal: staat dit apparaat niet op Nederlands? Dan het woordenboek vast laden, zodat je geen Nederlands ziet flitsen */
-    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.8"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.2"><\/script>' : '')); } } catch (e) {}</script>
+    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.9"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.2"><\/script>' : '')); } } catch (e) {}</script>
   <link rel="icon" id="favicon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.156">
-  <script type="module" src="js/app.js?v=2.2.246"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.157">
+  <script type="module" src="js/app.js?v=2.2.247"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->
@@ -93,6 +93,9 @@
       </div>
     </div>
   </div>
+
+  <script>/* app op Eends: bij het opstarten zwemt er een eendje om het logo (js/eendapp.js) */
+    try { if (localStorage.getItem('infinitum-lang') === 'eend' && document.documentElement.classList.contains('booting')) import('./js/eendapp.js?v=1.0.0').then(function (m) { var l = document.querySelector('.boot-logo'); if (l && document.documentElement.classList.contains('booting')) m.duizel(l); }).catch(function () {}); } catch (e) {}</script>
 
   <!-- ===== inloggen ===== -->
   <section id="auth" class="auth">

@@ -1,9 +1,9 @@
 /* Grapje: typ 'oeps' en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker komt.
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, kopie, kl, rnd, rustig, LIJN } from './graphulp.js?v=1.0.1';
+import { ding, boedel, klink, kopie, kl, rnd, rustig, LIJN, BEL } from './graphulp.js?v=1.0.2';
 import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.19';
-import { _t } from './i18n.js?v=1.0.8';
+import { _t } from './i18n.js?v=1.0.9';
 
 export const BOUWER = `<svg viewBox="0 0 130 170" aria-hidden="true"><g class="bw-been bw-b1"><path d="M54 122v32" stroke="${LIJN}" stroke-width="19" stroke-linecap="round"/><path d="M54 122v32" stroke="#3f5f94" stroke-width="13" stroke-linecap="round"/><path d="M44 158h22c4 0 4 9 0 9H44z" fill="#6b4a30" stroke="${LIJN}" stroke-width="2.500"/></g><g class="bw-been bw-b2"><path d="M76 122v32" stroke="${LIJN}" stroke-width="19" stroke-linecap="round"/><path d="M76 122v32" stroke="#4a6da8" stroke-width="13" stroke-linecap="round"/><path d="M66 158h22c4 0 4 9 0 9H66z" fill="#6b4a30" stroke="${LIJN}" stroke-width="2.500"/></g>
 <path d="M42 88c0-12 8-18 23-18s23 6 23 18v40H42z" fill="#ff8a3c" stroke="${LIJN}" stroke-width="3"/><path d="M42 98h46M42 112h46" stroke="#ffe34d" stroke-width="6"/><path d="M65 72v56" stroke="${LIJN}" stroke-width="2"/>
@@ -15,7 +15,7 @@ function valbaar() {   // wat er kan vallen: berichten, knoppen, plaatjes en rij
   const W = innerWidth, H = innerHeight, uit = [];
   for (const el of document.querySelectorAll(SEL)) {
     if (uit.length >= 54) break; const r = el.getBoundingClientRect(); if (r.width < 12 || r.height < 12 || r.width > W * .8 || r.height > 260 || r.left < -4 || r.top < 0 || r.right > W + 4 || r.bottom > H + 2) continue;
-    if (uit.some((u) => u.contains(el) || el.contains(u)) || el.querySelector('canvas, video, iframe') || el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false || (!el.innerText?.trim() && !el.querySelector('svg, img, textarea, input') && !/url|gradient/.test(getComputedStyle(el).backgroundImage)) || el.closest('.gr, dialog, [hidden]')) continue; const m = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!m || !(el.contains(m) || m.contains(el))) continue; uit.push(el);
+    if (uit.some((u) => u.contains(el) || el.contains(u)) || el.querySelector('canvas, video, iframe') || el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false || (!el.innerText?.trim() && !el.querySelector('svg, img, textarea, input') && !/url|gradient/.test(getComputedStyle(el).backgroundImage)) || el.closest('.gr, dialog, [hidden], ' + BEL) || el.querySelector(BEL)) continue; const m = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!m || !(el.contains(m) || m.contains(el))) continue; uit.push(el);
   }
   return uit;
 }
@@ -28,7 +28,7 @@ export function zwaar(X) {
     const p = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]].map(([x, y]) => ({ x, y, ox: x, oy: y })); L.push({ el, d, p, w: r.width, h: r.height, x0: r.left, y0: r.top, los: rnd(100, 900) + (r.top / H) * 250, klap: 0 });
   }
   // de echte dingen verbergen, ook als de app ze intussen opnieuw tekent (nieuw bericht, reactie)
-  const weg = new Set(), verstop = (el) => { if (!weg.has(el) && !el.closest('.gr, dialog')) { weg.add(el); el.classList.add('gr-weg'); } }, kijk = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && !veld.contains(n)) { if (n.matches(SEL)) verstop(n); n.querySelectorAll(SEL).forEach(verstop); } });
+  const weg = new Set(), verstop = (el) => { if (!weg.has(el) && !el.closest('.gr, dialog, ' + BEL) && !el.querySelector(BEL)) { weg.add(el); el.classList.add('gr-weg'); } }, kijk = new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && !veld.contains(n)) { if (n.matches(SEL)) verstop(n); n.querySelectorAll(SEL).forEach(verstop); } });
   const toon = () => { kijk.disconnect(); weg.forEach((el) => el.classList.remove('gr-weg')); weg.clear(); }; for (const b of L) verstop(b.el); kijk.observe(document.body, { childList: true, subtree: true }); B.bij(toon);
   const zet = (b) => { const p = b.p, cx = (p[0].x + p[1].x + p[2].x + p[3].x) / 4, cy = (p[0].y + p[1].y + p[2].y + p[3].y) / 4, a = Math.atan2(p[1].y - p[0].y + p[2].y - p[3].y, p[1].x - p[0].x + p[2].x - p[3].x); b.cx = cx; b.cy = cy; b.a = a; b.d.style.transform = `translate(${(cx - b.w / 2).toFixed(1)}px,${(cy - b.h / 2).toFixed(1)}px) rotate(${a.toFixed(4)}rad)`; }; L.forEach(zet);
   /* elk ding is een blokje van vier punten met vaste afstanden; blokjes duwen elkaar weg op de kant waar ze het minst in elkaar zitten */
@@ -46,6 +46,8 @@ export function zwaar(X) {
     V.x += dx * hz; V.y += dy * hz; s.x -= dx * (1 - u) * hv * lam; s.y -= dy * (1 - u) * hv * lam; t.x -= dx * u * hv * lam; t.y -= dy * u * hv * lam;
     const wr = .12, vx = V.x - V.ox, vy = V.y - V.oy, tv = vx * -ny + vy * nx; V.ox += -ny * tv * wr; V.oy += nx * tv * wr; return min;
   }
+  // tijdens een gesprek zijn je belknoppen muurtjes: spullen stuiteren erop en liggen er nooit overheen, en je kunt er gewoon op klikken
+  let muren = []; const muur = () => { const bel = !!X.bel?.(); veld.classList.toggle('bel', bel); muren = !bel ? [] : [...document.querySelectorAll(BEL)].filter((e) => e.offsetWidth > 20).map((e) => { const r = zrect(e), o = H - r.bottom < 90 ? H + 60 : r.bottom, b = { vast: true, p: [[r.left, r.top], [r.right, r.top], [r.right, o], [r.left, o]].map(([x, y]) => ({ x, y, ox: x, oy: y })) }; doos(b); return b; }); }; muur(); B.elke(400, muur);
   let hand = null, tijd = 0, vorige = performance.now(), laatst = 0, laatsteWorp = Date.now(), aan = true, raf = 0;
   const tel = (b, v) => { if (v > 5 && tijd - b.klap > 260 && tijd - laatst > 45) { b.klap = laatst = tijd; snd('bonk', { v: Math.min(.7, .08 + v * .025), p: kl(1.5 - b.w * b.h / 30000, .7, 1.5), pan: kl(b.cx / W * 2 - 1, -1, 1) * .7 }); } };
   function stap() {
@@ -54,6 +56,7 @@ export function zwaar(X) {
     if (hand) { const p = hand.b.p, w = hand.w, gx = p.reduce((s, q, i) => s + q.x * w[i], 0), gy = p.reduce((s, q, i) => s + q.y * w[i], 0), n = w.reduce((s, q) => s + q * q, 0); p.forEach((q, i) => { q.x += (hand.x - gx) * w[i] / n * .35; q.y += (hand.y - gy) * w[i] / n * .35; const d = .12; q.ox += (q.x - q.ox) * d; q.oy += (q.y - q.oy) * d; }); }
     for (let n = 0; n < 7; n++) {
       for (const b of L) { if (b.vast) { doos(b); continue; } stijf(b); for (const p of b.p) { if (p.y > H) { const v = p.y - p.oy; if (!n) tel(b, v); p.y = H; p.oy = H + (v > 3 ? v * .32 : 0); p.ox += (p.x - p.ox) * .22; } if (p.x < 0) { const v = p.x - p.ox; p.x = 0; p.ox = v * .4; } else if (p.x > W) { const v = p.x - p.ox; p.x = W; p.ox = W + v * .4; } } doos(b); }
+      for (const a of L) if (!a.vast) for (const c of muren) { if (a.r < c.l || c.r < a.l || a.o < c.t || c.o < a.t) continue; bots(a, c); for (const p of c.p) { p.x = p.ox; p.y = p.oy; } doos(a); }
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], c = L[j]; if (a.vast || c.vast) continue; if (a.r < c.l || c.r < a.l || a.o < c.t || c.o < a.t) continue; const v = Math.abs(a.p[0].y - a.p[0].oy - c.p[0].y + c.p[0].oy), diep = bots(a, c); if (diep > 1 && !n) tel(a, v); }
     }
   }
