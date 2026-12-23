@@ -1,6 +1,6 @@
 /* Eendenpret, alleen voor wie Eends ontdekt heeft (de app laadt dit bestand pas dan):
    - kwak sturen: de eendknop in een privéchat, alleen als de app op Eends staat. Bij de ander springt een eend in beeld, in elke taal (POST /api/kwak, pb320)
-   - langskomen: om de tien minuten ongeveer duikt er één eend op, nooit meer tegelijk en niet als je typt. Meestal het zwemmende eendje (js/eend.js), soms de dief, de moedereend of Agent Eend (js/eendlangs.js).
+   - langskomen: om de tien minuten ongeveer duikt er één eend op, nooit meer tegelijk en niet als je typt. Meestal het zwemmende eendje (js/eend.js), soms de dief, de moedereend of Agent Eend (js/eendlangs.js) of de ninja, en heel zelden de gouden eend (js/eendninja.js).
      Agent Eend wacht op zijn beurt tot je veel te hard scrolt
    - de dief: pikt een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
@@ -13,7 +13,7 @@ import { kuikenSvg } from './eendteken.js?v=1.0.1';
 import { toetsenbordWeg } from './taalshow.js?v=1.0.5';
 
 /* wie er langskomt: [naam, hoe vaak] */
-const WIE = [['zwem', 60], ['dief', 14], ['moeder', 13], ['agent', 13]], ANDER = '.zwem-eend, .dief-baan, .moeder, .agent, .post-eend, .kwak-in';
+const WIE = [['zwem', 60], ['dief', 10], ['moeder', 10], ['agent', 9], ['ninja', 10], ['goud', 1]], ANDER = '.zwem-eend, .dief-baan, .moeder, .agent, .ninja-baan, .goud-eend, .goud-lucht, .post-eend, .kwak-in';
 const EXTRA = 'infinitum-extra', JACHT = 'infinitum-eendjes', DIEF = 'infinitum-dief', MAX = 3, TIEN = 10, TOON = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* privé */ } };
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', eends = () => lang() === 'eend', mag = () => eends() || get(EXTRA) !== '0', slaap = (ms) => new Promise((a) => setTimeout(a, ms));
@@ -94,7 +94,9 @@ export function maakPret(X) {
   const kies = () => { let n = Math.random() * WIE.reduce((a, w) => a + w[1], 0); for (const [k, g] of WIE) if ((n -= g) < 0) return k; return 'zwem'; };
   async function langs(wie = beurt || kies()) {
     beurt = ''; later(); if (wie === 'agent') { post = true; wie = 'zwem'; } if (wie === 'dief' && await steel()) return;   // geen berichtje om te pikken: dan het zwemmende eendje
-    try { if (wie === 'moeder') { const m = await import('./eendlangs.js?v=1.0.0'); if (magLangs()) ruim = m.moeder({ geluid: X.geluid }); } else { const m = await import('./eend.js?v=1.0.11'); if (magLangs()) ruim = m.zwem({ geluid: X.geluid }); } } catch { /* geen internet: volgende keer */ }
+    try {
+      if (wie === 'ninja' || wie === 'goud') { const m = await import('./eendninja.js?v=1.0.0'); if (!magLangs()) return; ruim = m[wie]({ geluid: X.geluid }); if (ruim) return; }   // geen chat open voor de ninja: dan het zwemmende eendje
+      if (wie === 'moeder') { const m = await import('./eendlangs.js?v=1.0.0'); if (magLangs()) ruim = m.moeder({ geluid: X.geluid }); } else { const m = await import('./eend.js?v=1.0.11'); if (magLangs()) ruim = m.zwem({ geluid: X.geluid }); } } catch { /* geen internet: volgende keer */ }
   }
   /* te hard scrollen: alleen wat je zelf doet telt (wiel, vinger, toets of schuifbalk), niet een sprong van de app */
   const G = { el: null, y: 0, t: 0, l: [], hand: 0 }, hand = () => { G.hand = Date.now(); }, HAND = ['wheel', 'touchmove', 'touchend', 'pointerdown', 'keydown'];
