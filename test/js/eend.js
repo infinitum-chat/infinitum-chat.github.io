@@ -1,8 +1,8 @@
 /* Eends ontdekken en het zwemmende eendje. De app laadt dit bestand pas als het nodig is.
    ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(aan, X): zolang de app op Eends staat zwemt er af en toe een eendje voorbij. */
 import { _t } from './i18n.js?v=1.0.3';
-import { kwak, plons, krak } from './sfx.js?v=2.4.2';
-import { kuikenSvg } from './eendshow.js?v=1.0.2';
+import { plons, piep, EI as KLINK } from './eendgeluid.js?v=1.0.0';
+import { kuikenSvg } from './eendshow.js?v=1.0.3';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
 const EI = 'M60 6C92 6 112 58 112 92c0 32-22 52-52 52S8 124 8 92C8 58 28 6 60 6z', BARST = 'M4 84l14-11 13 13 14-15 13 14 15-14 13 15 14-13 16 12';
@@ -15,15 +15,15 @@ export function ontdek({ h, geluid, probeer }) {
   const zig = 'l14-11 13 13 14-15 13 14 15-14 13 15 14-13 16 12'; const toneel = h('div', { class: 'ei-toneel' });
   toneel.innerHTML = `<span class="ei-licht"></span><div class="ei-rol"><div class="ei-wiebel"><div class="ei-gat">${kuikenSvg(false, 'ei-kuiken')}${kuikenSvg(true, 'ei-kuiken open')}</div>${ei('onder', `M4 84${zig}V150H4z`)}${ei('boven', `M4 84${zig}V0H4z`)}<svg class="ei-barst" viewBox="0 0 120 150" aria-hidden="true"><path d="${BARST}" fill="none" stroke="#7a5a2c" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/></svg></div></div>`;
   const dicht = () => { wacht.forEach(clearTimeout); d.close(); d.remove(); }, straks = (ms, f) => wacht.push(setTimeout(f, ms));
-  const klaar = () => { if (d.classList.contains('klaar')) return; wacht.forEach(clearTimeout); d.classList.add('klaar'); setTimeout(() => d.querySelector('.glow')?.focus({ preventScroll: true }), 420); snd(() => kwak({ v: .3, p: 1.9, l: .14 })); toneel.classList.add('piep'); setTimeout(() => toneel.classList.remove('piep'), 420); };
+  const klaar = () => { if (d.classList.contains('klaar')) return; wacht.forEach(clearTimeout); d.classList.add('klaar'); setTimeout(() => d.querySelector('.glow')?.focus({ preventScroll: true }), 420); snd(KLINK.open); toneel.classList.add('piep'); setTimeout(() => toneel.classList.remove('piep'), 420); };
   d.append(toneel, h('div', { class: 'ei-tekst' }, h('h3', { id: 'eiTitel', text: _t('Je hebt Eends ontdekt!') }), h('p', { text: _t('De geheime taal van de eenden. Eends staat vanaf nu altijd tussen de talen bij Instellingen, onder Weergave.') }),
     h('div', { class: 'ei-knoppen' }, h('button', { class: 'glow', type: 'button', text: _t('Eends proberen'), onclick: () => { dicht(); probeer(); } }), h('button', { class: 'ghost', type: 'button', text: _t('Later'), onclick: dicht }))));
-  d.addEventListener('close', () => { wacht.forEach(clearTimeout); d.remove(); }); toneel.addEventListener('click', () => { if (d.classList.contains('klaar')) { snd(() => kwak({ v: .3, p: 1.9, l: .14 })); toneel.classList.add('piep'); setTimeout(() => toneel.classList.remove('piep'), 260); } else klaar(); });
+  d.addEventListener('close', () => { wacht.forEach(clearTimeout); d.remove(); }); toneel.addEventListener('click', () => { if (d.classList.contains('klaar')) { snd(() => piep()); toneel.classList.add('piep'); setTimeout(() => toneel.classList.remove('piep'), 260); } else klaar(); });
   // telefoon: toetsenbord weg, en niet weer omhoog als het ei dichtgaat (de browser geeft de focus anders terug aan het tekstvak)
   if (matchMedia('(pointer: coarse)').matches) document.activeElement?.blur?.();
   document.body.append(d); d.showModal();
   if (stil) d.querySelector('.glow').focus();
-  if (stil) snd(() => kwak({ v: .3, p: 1.9, l: .14 })); else { straks(1150, () => snd(krak)); straks(1500, () => snd(krak)); straks(1850, () => snd(() => { krak(); krak(.06); })); straks(2250, klaar); }
+  if (stil) snd(() => piep()); else { snd(KLINK.rol); [1150, 1500, 1850].forEach((ms, i) => straks(ms, () => snd(() => KLINK.barst(i)))); straks(2250, klaar); }
 }
 
 /* het zwemmende eendje: komt om de paar minuten langs, bovenop de onderste balk zodat hij geen knoppen bedekt. Klik = kwak en hij duikt weg */
@@ -36,7 +36,7 @@ function langs() {
   b.innerHTML = `<span class="ze-in">${kuikenSvg(false, 'ze-dicht')}${kuikenSvg(true, 'ze-open')}</span><svg class="ze-golf" viewBox="0 0 90 14" aria-hidden="true"><path d="M2 8c7-6 14-6 21 0s14 6 21 0 14-6 21 0 14 6 21 0" fill="none" stroke="#7ec4ff" stroke-width="3" stroke-linecap="round"/></svg><span class="ze-kwak">kwak!</span>`;
   b.style.bottom = Math.max(0, hoogte() - 3) + 'px'; if (naarLinks) b.classList.add('links'); document.body.append(b);
   const a = b.animate([{ transform: `translateX(${naarLinks ? W + 20 : -110}px)` }, { transform: `translateX(${naarLinks ? -110 : W + 20}px)` }], { duration: 9000 + W * 7, easing: 'linear' }); a.onfinish = () => b.remove();
-  b.addEventListener('click', () => { if (b.classList.contains('duik')) return; a.pause(); b.classList.add('duik'); if (X?.geluid()) { kwak({ v: .35, p: 1.7, l: .16 }); setTimeout(() => plons(.08), 420); } setTimeout(() => b.remove(), 1150); });
+  b.addEventListener('click', () => { if (b.classList.contains('duik')) return; a.pause(); b.classList.add('duik'); if (X?.geluid()) { piep(); setTimeout(() => plons(.2), 420); } setTimeout(() => b.remove(), 1150); });
 }
 const plan = (s) => { clearTimeout(klok); klok = setTimeout(langs, s * 1000); };
 export function zwem(aan, opt) { clearTimeout(klok); if (!aan) { X = null; document.querySelector('.zwem-eend')?.remove(); return; } X = opt; plan(opt.eerst ?? 25); }

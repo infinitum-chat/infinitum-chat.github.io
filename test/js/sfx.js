@@ -37,9 +37,8 @@ export function sfx(kind) {
   } catch {}
 }
 
-/* De geluiden bij de animaties: de woordenstorm (js/taalshow.js) en alles van Eends. Ook allemaal ter plekke gemaakt, dus er wordt niets gedownload.
-   Ze gaan samen door één volumeknop met een begrenzer: hard genoeg op een telefoonspeaker, zonder te kraken als er veel tegelijk klinkt.
-   Een kwak is een zaagtand waarvan de toon omhoog en weer omlaag buigt, door drie filters (de 'snavel') die dichtgaan. */
+/* De geluiden bij de animaties: de woordenstorm (js/taalshow.js) en de weg naar de speaker voor alles van Eends (js/eendgeluid.js). Ook allemaal ter plekke gemaakt, dus er wordt niets gedownload.
+   Ze gaan samen door één volumeknop met een begrenzer: hard genoeg op een telefoonspeaker, zonder te kraken als er veel tegelijk klinkt. */
 let bus = null;
 const ctxNu = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!sfxCtx || sfxCtx.state === 'closed') sfxCtx = new AC(); if (sfxCtx.state === 'suspended' || sfxCtx.state === 'interrupted') sfxCtx.resume().catch(() => {}); return sfxCtx; };
 const naar = (c) => { if (bus?.context !== c) { bus = c.createGain(); const l = c.createDynamicsCompressor(); l.threshold.value = -10; l.knee.value = 8; l.ratio.value = 12; l.attack.value = .002; l.release.value = .16; const m = c.createGain(); m.gain.value = .74; bus.connect(l).connect(m).connect(c.destination); } return bus; };
@@ -47,17 +46,21 @@ const naar = (c) => { if (bus?.context !== c) { bus = c.createGain(); const l = 
 export function wek() { try { const c = ctxNu(); if (!c) return; const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0); } catch {} }
 // overgeslagen: wat nog klinkt sterft snel weg
 export function stil() { const b = bus; if (!b) return; bus = null; try { const t = b.context.currentTime; b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(.0001, t + .18); setTimeout(() => b.disconnect(), 400); } catch {} }
-export function kwak({ v = .5, p = 1, l = .24, at = 0 } = {}) {
-  try {
-    const c = ctxNu(); if (!c) return; const t = c.currentTime + .01 + at, uit = c.createGain(), o = c.createOscillator(), rasp = c.createOscillator(), rg = c.createGain(), top = .12 + v * 2.2;
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(185 * p, t); o.frequency.linearRampToValueAtTime(255 * p, t + l * .22); o.frequency.exponentialRampToValueAtTime(150 * p, t + l);
-    rasp.type = 'square'; rasp.frequency.value = 46 * p; rg.gain.value = 22 * p; rasp.connect(rg).connect(o.frequency);
-    uit.gain.setValueAtTime(.0001, t); uit.gain.exponentialRampToValueAtTime(top, t + .018); uit.gain.setValueAtTime(top, t + l * .45); uit.gain.exponentialRampToValueAtTime(.0001, t + l);
-    for (const [f, q, g] of [[1050, 2.4, 1], [2350, 3.4, .6], [560, 1.6, .5]]) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * .7 * Math.sqrt(p), t); b.frequency.linearRampToValueAtTime(f * 1.15 * Math.sqrt(p), t + l * .25); b.frequency.exponentialRampToValueAtTime(f * .55 * Math.sqrt(p), t + l); bg.gain.value = g; o.connect(b).connect(bg).connect(uit); }
-    uit.connect(naar(c)); o.start(t); rasp.start(t); o.stop(t + l + .03); rasp.stop(t + l + .03);
-  } catch {}
+// een kant-en-klare golf afspelen (js/eendgeluid.js). pan = links/rechts (schuift naar `naar`), dof = laagdoorlaat voor een echo ver weg, galm = hoeveel ruimte eromheen
+export function bak(d, sr) { const c = ctxNu(); if (!c) throw new Error('geen geluid'); const b = c.createBuffer(1, d.length, sr); b.getChannelData(0).set(d); return b; }
+const ruimtes = new WeakMap();
+function ruimte(c, b) {
+  let r = ruimtes.get(b); if (r) return r; const n = Math.ceil(c.sampleRate * .9), im = c.createBuffer(2, n, c.sampleRate);
+  for (let k = 0; k < 2; k++) { const d = im.getChannelData(k); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += (Math.random() * 2 - 1 - lp) * (.5 - .38 * t); d[i] = i < c.sampleRate * .012 ? 0 : lp * Math.exp(-t * 6.5); } }
+  r = c.createConvolver(); r.buffer = im; r.connect(b); ruimtes.set(b, r); return r;
 }
-// ruis door een filter dat van a naar b schuift: plons (hoog naar laag), slurp (laag naar hoog), krak (kort en droog), woesj (wind). `piek` = waar in de tijd het hardst
+export function speel(buf, { v = .5, at = 0, pan = 0, naar: heen = pan, dof = 0, galm = 0 } = {}) {
+  const c = ctxNu(); if (!c) return; const t = c.currentTime + .01 + at, s = c.createBufferSource(), g = c.createGain(), b = naar(c); s.buffer = buf; g.gain.value = v; let u = s;
+  if (dof) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dof; u.connect(f); u = f; }
+  if ((pan || heen) && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.setValueAtTime(pan, t); if (heen !== pan) p.pan.linearRampToValueAtTime(heen, t + buf.duration); u.connect(p); u = p; }
+  u.connect(g).connect(b); if (galm) { const w = c.createGain(); w.gain.value = galm; g.connect(w).connect(ruimte(c, b)); } s.start(t);
+}
+// ruis door een filter dat van a naar b schuift: woesj (wind), ritsel (papier). `piek` = waar in de tijd het hardst
 function ruis(l, a, b, v, q = .8, type = 'lowpass', at = 0, piek = 0) {
   try {
     const c = ctxNu(); if (!c) return; const t = c.currentTime + .01 + at, n = Math.ceil(c.sampleRate * l), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -71,10 +74,6 @@ function toon(type, a, b, l, v, at = 0) {
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(.012, l * .2)); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g).connect(naar(c)); o.start(t); o.stop(t + l + .02);
   } catch {}
 }
-export const plons = (v = .16) => { ruis(.75, 2600, 260, v * 3.2); for (let i = 0; i < 4; i++) toon('sine', 380 + i * 130, 900 + i * 220, .07, v * .9, .12 + i * .075); };
-export const slurp = (l = 1) => { ruis(l, 350, 2600, .9, 5, 'bandpass', 0, .7); for (let i = 0; i < l * 14; i++) toon('sine', 240 + i * 26, 420 + i * 60, .05, .09, i * .07); };
-export const krak = (at = 0) => { ruis(.06, 4200, 1500, .8, .9, 'bandpass', at); ruis(.03, 6500, 3000, .5, .9, 'bandpass', at + .035); };
-export const borrel = (n = 8) => { for (let i = 0; i < n; i++) toon('sine', 130 + (i * 53) % 110, 330 + (i * 71) % 190, .09, .2, i * .1); };
 export const woesj = (l = .9, a = 300, b = 2400, v = .5, at = 0, piek = .55) => ruis(l, a, b, v, 1.1, 'bandpass', at, piek);
 export const dreun = (v = .8) => { toon('sine', 150, 38, .7, v); ruis(.35, 1200, 120, v * .5); };
 // de woordenstorm: letters die ritselen, belletjes als de woorden omklappen, en zachte tikjes als ze landen

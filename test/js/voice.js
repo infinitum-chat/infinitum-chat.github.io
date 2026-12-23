@@ -31,7 +31,7 @@ import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openD
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.23';
-import { sfx } from './sfx.js?v=2.4.2';   // v2.2.1
+import { sfx } from './sfx.js?v=2.4.3';   // v2.2.1
 import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.5';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg

@@ -1,7 +1,7 @@
 /* De woordenstorm bij het wisselen van taal. De woorden op je scherm (tabjes, knoppen, koppen) komen los, worden een draaikolk met nog veel meer woorden,
    klappen om naar de andere taal en landen vertaald weer op hun plek. In het midden klapt "Hallo" letter voor letter om naar "Hello".
    Eén canvas over de app; de app zelf wisselt eronder zodra hij helemaal bedekt is (niet herladen, dus een gesprek loopt door). Klik of Esc = overslaan. */
-import { woesj, dreun, ritsel, belletjes, tikjes, stil } from './sfx.js?v=2.4.2';
+import { woesj, dreun, ritsel, belletjes, tikjes, stil } from './sfx.js?v=2.4.3';
 
 const WOORD = [['Hallo', 'Hello'], ['Vrienden', 'Friends'], ['Muziek', 'Music'], ['Samen', 'Together'], ['Praten', 'Talk'], ['Lachen', 'Laugh'], ['Spelen', 'Play'], ['Welkom', 'Welcome'], ['Bericht', 'Message'], ['Vandaag', 'Today'], ['Nieuw', 'New'], ['Bellen', 'Call'],
   ['Kaart', 'Map'], ['Zoeken', 'Search'], ['Wereld', 'World'], ['Sterren', 'Stars'], ['Dromen', 'Dreams'], ['Delen', 'Share'], ['Ja!', 'Yes!'], ['Gezellig', 'Cozy'], ['Goedemorgen', 'Good morning'], ['Tot zo', 'See you'], ['Luisteren', 'Listen'], ['Avontuur', 'Adventure'],
