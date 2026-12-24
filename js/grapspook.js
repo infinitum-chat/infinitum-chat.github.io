@@ -1,8 +1,8 @@
 /* Grapje: 'boe' rond middernacht. Het licht gaat uit en je muis is een zaklamp waarmee je het spook zoekt.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, kl, rnd, belknop } from './graphulp.js?v=1.0.18';
+import { ding, boedel, klink, kl, rnd, belknop } from './graphulp.js?v=1.0.19';
 import { zvw, zvh, zp } from './zoom.js?v=1.2.19';
-import { _t } from './i18n.js?v=1.0.25';
+import { _t } from './i18n.js?v=1.0.26';
 
 export const SPOOK = `<svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 6c30 0 48 22 48 52v70c0 7-7 8-11 3l-8-9c-3-3-7-3-9 0l-9 10c-3 4-8 4-11 0l-9-10c-2-3-6-3-9 0l-8 9c-4 5-11 4-11-3V58C23 28 30 6 60 6z" fill="#f4f6ff" stroke="#8b94c9" stroke-width="3" stroke-linejoin="round"/><path d="M96 34c5 8 7 16 7 26v54" fill="none" stroke="#c9d0f3" stroke-width="6" stroke-linecap="round"/><ellipse cx="46" cy="54" rx="7" ry="10" fill="#22264a"/><ellipse cx="74" cy="54" rx="7" ry="10" fill="#22264a"/><circle cx="48.500" cy="50" r="2.500" fill="#fff"/><circle cx="76.500" cy="50" r="2.500" fill="#fff"/><ellipse cx="36" cy="70" rx="7" ry="4" fill="#ffb3c7" opacity=".8"/><ellipse cx="84" cy="70" rx="7" ry="4" fill="#ffb3c7" opacity=".8"/><ellipse class="sp-mond" cx="60" cy="74" rx="7" ry="9" fill="#22264a"/>
 <path class="sp-l" d="M23 84C10 80 8 68 12 62c8 2 14 8 16 14z" fill="#f4f6ff" stroke="#8b94c9" stroke-width="3" stroke-linejoin="round"/><path class="sp-r" d="M107 84c11-4 13-16 9-22-8 2-14 8-16 14z" fill="#f4f6ff" stroke="#8b94c9" stroke-width="3" stroke-linejoin="round"/></svg>`;

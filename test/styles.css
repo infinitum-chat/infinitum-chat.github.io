@@ -9024,3 +9024,47 @@ html[data-perf="1"] .gw :is(.gw-sneeuw, .gw-knal), html[data-perf="1"] .gw .gw-s
 .ail-w { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; margin-top: 7px; } .ail-naam { font-size: 13px; color: var(--muted); } .ail-naam .ail-link { color: var(--muted); }
 .ail-balk { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgb(var(--sf-rgb, 12 16 40)); } :root[data-theme="light"] .ail-balk { background: rgb(var(--sf-rgb, 255 255 255)); } .ail-balk[hidden] { display: none; } .ail-balk > span { flex: 1; min-width: 0; font-size: 13.5px; }
 @container (max-width: 520px) { .ail-rij { grid-template-columns: 20px 84px minmax(0, 1fr); gap: 10px; padding: 14px 0; } .ail-img { width: 84px; min-height: 50px; } .ail-w { grid-template-columns: 56px minmax(0, 1fr); } .ail-img.kl { width: 56px; } .ail-balk { padding: 8px; } }
+/* pb338: de kleine vraagjes en het meekijken bij de AI-ontwerper (js/aimaak.js) */
+.aik { display: grid; gap: 10px; }
+.aik-kop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-height: 22px; }
+.aik-kop b { font-size: 15px; } .aik-kop small, .aik-uitleg { color: var(--muted); font-size: 13px; }
+.aik-wis { padding: 0; border: 0; background: none; box-shadow: none; font: inherit; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .aik-wis:hover { color: var(--text); } .aik-wis[hidden] { display: none; }
+.aik-rijen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; }
+.aik-rij { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
+.aik-l { font-size: 14px; color: var(--muted); }
+.aik-kies { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 38px; margin: 0; padding: 5px 8px 5px 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.aik-kies:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, transparent); } .aik-kies.on { color: var(--text); font-weight: 600; } .aik-kies.open { border-color: var(--p); }
+.aik-kies > i { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .2s; } .aik-kies.open > i { transform: rotate(180deg); }
+.aik-w { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .aik-w i { flex: none; width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
+.aik-drie { display: flex; min-height: 38px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.aik-drie button { flex: 1 1 auto; min-width: 0; margin: 0; padding: 4px 6px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--muted); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+.aik-drie button:hover:not(:disabled) { color: var(--text); } .aik-drie button.on { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); font-weight: 600; }
+.aik.dicht { opacity: .6; } .aik.dicht :is(.aik-kies, .aik-drie button) { cursor: default; }
+.aik-paneel { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--text) 3%, transparent); animation: aikIn .18s ease-out; } .aik-paneel[hidden] { display: none; }
+@keyframes aikIn { from { opacity: 0; transform: translateY(-4px); } }
+.aik-o { margin: 0; border: 1px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--text); font: inherit; cursor: pointer; transition: background .15s; } .aik-o:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.aik-o.on, .aik-kx.on { border-color: var(--p); background: color-mix(in srgb, var(--p) 14%, transparent); }
+.aik-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 4px; max-height: 268px; overflow-y: auto; overscroll-behavior: contain; }
+.aik-f { display: grid; gap: 1px; align-content: center; min-height: 58px; padding: 7px 10px; text-align: left; overflow: hidden; } .aik-f b { font-size: 18px; font-weight: 400; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .aik-f small { color: var(--muted); font-size: 12px; }
+.aik-uitleg { display: block; margin-top: 8px; }
+.cr-ai-body.werkt > :is(.aik-vak, .cr-ai-lvl, .cr-ai-cost), .cr-ai:has(.cr-ai-body.werkt) > p.hint { display: none; } .cr-ai-res { scroll-margin-top: 14px; } /* tijdens het maken zie je wat de AI doet, niet het formulier */
+.aik-pl canvas.blok { image-rendering: pixelated; }
+.aik-stijlen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .aik-s { display: grid; gap: 5px; padding: 5px 5px 7px; text-align: center; } .aik-s small { font-size: 13px; }
+.aik-pl { display: grid; place-items: center; aspect-ratio: 264 / 168; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); font-size: 22px; } .aik-pl canvas { width: 100%; height: 100%; display: block; }
+.aik-kleuren { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .aik-k { padding: 4px; } .aik-k i { display: block; width: 32px; height: 32px; border-radius: 7px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
+.aik-kx { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; cursor: pointer; } .aik-kx input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; } .aik-kx:focus-within { outline: 2px solid var(--p); outline-offset: 2px; }
+.aikk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.aikk.beeldt { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+.aikk-beeld { display: none; position: relative; min-width: 0; } .aikk.beeldt .aikk-beeld { display: block; }
+.aikk-pv { display: grid; justify-items: center; border-radius: 12px; overflow: hidden; } .aikk.beeldt .aikk-pv { animation: aikkIn .5s ease-out; } .aikk-pv img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.aikk-t { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.aikk-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .aikk-kop b { font-size: 17px; overflow-wrap: anywhere; } .aikk-kop time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.aikk-stap { position: relative; padding-left: 20px; font-size: 15px; } .aikk-stap::before { content: ""; position: absolute; left: 2px; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: var(--p); animation: crLgPulse 1.6s ease-out infinite; } .aikk-stap.nieuw { animation: aikkIn .35s ease-out; }
+.aikk-ander, .aikk-onder { color: var(--muted); font-size: 13px; line-height: 1.45; } .aikk-ander { color: #f0b866; } :root[data-theme="light"] .aikk-ander { color: #8a5a10; }
+.aikk-denk { margin: 2px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--line); min-height: 92px; } .aikk-denk[hidden], .aikk-kl[hidden], .aikk-lagen[hidden], .aikk-ander[hidden] { display: none; } .aikk-denk small { color: var(--muted); font-size: 12.5px; } .aikk-denk b { display: block; margin: 3px 0 1px; font-size: 14px; } .aikk-denk p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.aikk-kl { display: flex; height: 26px; border-radius: 7px; overflow: hidden; } .aikk-kl i { flex: 1; transform-origin: left; animation: aikkKl .4s cubic-bezier(.2, .8, .2, 1) backwards; transition: background .3s; }
+.aikk-lagen { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; padding: 0; list-style: none; font-size: 14px; } .aikk-lagen li:not(:last-child)::after { content: "·"; margin: 0 7px; color: var(--muted); } .aikk-lagen .nieuw { animation: aikkIn .5s ease-out; }
+@keyframes aikkIn { from { opacity: 0; transform: translateY(5px); } }
+@keyframes aikkKl { from { transform: scaleX(0); opacity: 0; } }
+@media (max-width: 620px) { .aik-rijen { grid-template-columns: minmax(0, 1fr); } .aik-kies, .aik-drie { min-height: 42px; } .aik-stijlen { grid-template-columns: repeat(3, minmax(0, 1fr)); } .aikk { padding: 14px; } .aikk.beeldt { grid-template-columns: minmax(0, 1fr); } .aikk-pv { max-width: 300px; margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .aik-paneel, .aikk-pv, .aikk-stap, .aikk-stap::before, .aikk-kl i, .aikk-lagen .nieuw { animation: none !important; } }
