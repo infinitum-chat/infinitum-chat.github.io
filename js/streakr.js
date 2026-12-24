@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.15';
+import { _t, _df } from './i18n.js?v=1.0.16';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
