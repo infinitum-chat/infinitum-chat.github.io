@@ -7976,13 +7976,12 @@ function openProfileEditor() {
   const avNote = h('small', { class: 'pf-gifn', role: 'status' });
   const rmBanner = h('button', { class: 'ghost sm', type: 'button', text: _t('Banner leegmaken'), onclick: () => { d.banner = ''; paint(); } });
 
-  // bannerkleur
-  const color = h('input', { type: 'color', class: 'pf-color', title: _t('Kies een kleur'), 'aria-label': _t('Bannerkleur') });
-  color.value = HEX_RE.test(d.banner) ? d.banner : '#7c5cff';
-  const useColor = (c) => { color.value = c; d.banner = c; paint(); };
-  color.addEventListener('input', () => useColor(color.value));
-  const swatches = ['#7c5cff', '#ff62d3', '#ffc857', '#38bdf8', '#43d17a', '#ff4d5e', '#1b1f3b'].map(c =>
-    h('button', { class: 'sw', type: 'button', title: c, 'aria-label': _t('Kleur {0}', c), style: `background:${c}`, onclick: () => useColor(c) }));
+  // bannerkleur: één knop met een kleurenwiel; die opent de eigen kleurkiezer (js: crcOpen)
+  const color = h('button', { class: 'ghost sm pf-kies', type: 'button', 'aria-haspopup': 'dialog', onclick: () => {
+    if (CRC_POP?.anchor === color) { crcClose(); return; }
+    crcOpen(color, HEX_RE.test(d.banner) ? d.banner : '#7c5cff', (c) => { d.banner = c; paint(); }, { label: _t('Bannerkleur'), geenBasis: true });
+    if (CRC_POP) CRC_POP.anchor = color;
+  } }, h('i', { class: 'pf-wiel', 'aria-hidden': 'true' }), h('span', { text: _t('Kleur kiezen') }));
 
   const paint = () => {
     banner.style.background = imgBg(d.banner, uid + 'b', tierKey(S.profile));
@@ -8070,8 +8069,7 @@ function openProfileEditor() {
     h('div', { class: 'pf-bar' },
       h('button', { class: 'ghost sm' + (plus ? '' : ' locked'), type: 'button', onclick: plus ? choose(setBanner) : needPlus },
         h('span', { text: _t('Bannerafbeelding kiezen') }), plus ? null : h('span', { class: 'tier-chip', text: _t('Plus') })),
-      h('label', { class: 'pf-colorl' }, plus ? _t('of kleur') : _t('Kleur'), color),
-      swatches, rmBanner),
+      color, rmBanner),
     plus ? null : h('p', { class: 'hint pf-plus' }, _t('Met Infinitum+ gebruik je ook een afbeelding als banner. '),
       h('button', { class: 'linkish', type: 'button', text: _t('Bekijk Infinitum+'), onclick: () => openPlans() })),
     BACKEND === 'pocketbase' && sparksVisible() ? h('div', { class: 'pf-sec pf-inv' },
@@ -15918,7 +15916,7 @@ function crcOpen(anchor, value, cb, o = {}) {
     const row = (t, l) => l.length ? h('div', { class: 'crc-row' }, h('small', { text: t }), h('div', { class: 'crc-sws' }, ...l.map(c => sw(c, t)))) : null;
     const uniq = (l) => [...new Set((l || []).filter(c => /^#[0-9a-f]{6}$/i.test(c || '')).map(c => c.toLowerCase()))];
     lists.replaceChildren(...[row(_t('Past erbij'), uniq(o.sugs?.()).slice(0, 6)), row(_t('Jouw ontwerp'), uniq(o.palette?.()).slice(0, 12)), row(_t('Laatst gebruikt'), crcRecent()),
-      row(_t('Basis'), ['#ffffff', '#111827', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'])].filter(Boolean));
+      o.geenBasis ? null : row(_t('Basis'), ['#ffffff', '#111827', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'])].filter(Boolean));
   };
   const drop = window.EyeDropper ? h('button', { class: 'icon-btn sm crc-drop', type: 'button', title: _t('Pipet: een kleur van je scherm pakken'), 'aria-label': _t('Pipet'),
     html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>',
@@ -15933,6 +15931,11 @@ function crcOpen(anchor, value, cb, o = {}) {
   let x = Math.max(8, Math.min(innerWidth - pw - 8, r.left)), y = r.bottom + 6;
   if (y + ph > innerHeight - 8) y = Math.max(8, r.top - ph - 6);
   el.style.left = x - hr.left + 'px'; el.style.top = y - hr.top + 'px';
+  // in een gewoon venster (dialog) telt de plek soms vanaf het scherm en soms vanaf het venster: nameten en bijschuiven, en binnen het venster blijven
+  if (host.matches('dialog')) {
+    const b = host.getBoundingClientRect(), y2 = Math.max(b.top + 8, Math.min(y, b.bottom - ph - 8)), x2 = Math.max(b.left + 8, Math.min(x, b.right - pw - 8)), q = el.getBoundingClientRect();
+    el.style.left = parseFloat(el.style.left) + x2 - q.left + 'px'; el.style.top = parseFloat(el.style.top) + y2 - q.top + 'px';
+  }
   const pop = { el, out: (e) => { if (!el.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) crcClose(); },
     key: (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); crcClose(); anchor.focus?.(); } }, fin: () => { if (moved) crcAddRecent(cur); } };
   CRC_POP = pop;

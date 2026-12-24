@@ -17,6 +17,8 @@ export const CHANGELOG = [
     { tag: 'verbeterd', t: "Plus en Prime koop je nu met Sparks. Aanvragen hoeft niet meer.", en: "You now buy Plus and Prime with Sparks. No more requests needed." },
     { tag: 'verbeterd', t: "Infinitum past goed op tablets, ook met het toetsenbord open, en iPads en tablets hebben een eigen icoontje bij je status.", en: "Infinitum fits tablets properly, even with the keyboard open, and iPads and tablets have their own icon next to your status." },
     { tag: 'verbeterd', t: "Vanuit Profiel bewerken ga je met één knop naar je inventory.", en: "One button takes you from Edit profile to your inventory." },
+    { tag: 'verbeterd', t: "Kies elke kleur die je wilt voor je banner met een kleurkiezer.", en: "Pick any color you like for your banner with a color picker." },
+    { tag: 'verbeterd', t: "Je speeltijd bij de Games-badge staat er nu net zo als bij muziek, bijvoorbeeld 3,3 uur.", en: "Playtime on the Games badge is now written the same way as for music, for example 3.3 hours." },
     { tag: 'verbeterd', t: "Bij YouTube-muziekvideo’s staat alleen nog hoelang je keek.", en: "YouTube music videos now only show how long you watched." },
     { tag: 'verbeterd', t: "Is je account verwijderd, dan word je op al je apparaten uitgelogd en zie je daar waarom.", en: "If your account has been deleted, you are logged out on all your devices and told why." },
     { tag: 'fix', t: "Zet je de schaal op je iPad of iPhone kleiner, dan wordt de tekst ook kleiner.", en: "Setting a smaller scale on your iPad or iPhone now makes the text smaller too." },
