@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.31';
+import { _t } from './i18n.js?v=1.0.32';
 import { zp, zsrect } from './zoom.js?v=1.2.19';
 /* Het bewerkscherm voor een foto (Streakr of verhaal): tekst, tekenen en emoji's rechtstreeks op de foto.
    Een laag staat los van de foto, in delen van de foto (x en y 0 tot 1, maten x de kortste kant), dus hij klopt op elk formaat:
@@ -7,6 +7,7 @@ import { zp, zsrect } from './zoom.js?v=1.2.19';
    Zo kan een verhaal later nog worden aangepast: de foto en de lagen worden los bewaard. */
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const MIC = {
+  gum: svg('<path d="M9 20h11M4.8 14.4l8.8-8.8a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L10.8 20H8.4l-3.6-2.8a2 2 0 0 1 0-2.8zM9.4 10l5.8 5.8"/>'),
   tekst: svg('<path d="M3.5 18 8.5 6l5 12M5.3 14h6.4"/><circle cx="17.7" cy="15" r="3"/><path d="M20.7 12v6"/>'), pen: svg('<path d="M4 20l1.2-4.5L16 4.7a2 2 0 0 1 2.8 0l.5.5a2 2 0 0 1 0 2.8L8.5 18.8z"/><path d="M14 6.7l3.3 3.3"/>'),
   emoji: svg('<circle cx="12" cy="12" r="9"/><path d="M8.3 14.2a4.3 4.3 0 0 0 7.4 0M9 9.5v.01M15 9.5v.01"/>'), klok: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/>'), undo: svg('<path d="M4 9h10a5.5 5.5 0 0 1 0 11H8M4 9l4.5-4.5M4 9l4.5 4.5"/>'),
   bin: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'), back: svg('<path d="M15 5l-7 7 7 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), ok: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), send: svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'), zoek: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')
@@ -38,6 +39,17 @@ function lijn(g, L, W, H) {
   const u = Math.min(W, H), p = L.p; if (p.length < 2) return; g.strokeStyle = L.c; g.lineWidth = L.k * u; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const X = (i) => p[i] / 1000 * W, Y = (i) => p[i + 1] / 1000 * H; g.moveTo(X(0), Y(0));
   if (p.length < 5) g.lineTo(X(p.length - 2) + .01, Y(p.length - 2)); else { for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 2)) / 2, (Y(i) + Y(i + 2)) / 2); g.lineTo(X(p.length - 2), Y(p.length - 2)); } g.stroke();
 }
+/* de gum: een lijn eerst in kleine stapjes hakken (precies zoals hij getekend is), dan alles weghalen wat dicht bij a-b ligt; geeft de stukken die overblijven, of null als hij niet geraakt is */
+function hak(p) {
+  if (p.length < 5) return p.slice(); const uit = [p[0], p[1]], zet = (x, y) => { x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10; if (Math.hypot(x - uit.at(-2), y - uit.at(-1)) >= 3) uit.push(x, y); }; let x = p[0], y = p[1];
+  const boog = (cx, cy, ex, ey) => { const n = Math.max(1, Math.ceil((Math.hypot(cx - x, cy - y) + Math.hypot(ex - cx, ey - cy)) / 5)); for (let i = 1; i <= n; i++) { const t = i / n, s = 1 - t; zet(s * s * x + 2 * s * t * cx + t * t * ex, s * s * y + 2 * s * t * cy + t * t * ey); } x = ex; y = ey; };
+  for (let i = 2; i < p.length - 2; i += 2) boog(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); boog((x + p.at(-2)) / 2, (y + p.at(-1)) / 2, p.at(-2), p.at(-1)); return uit;
+}
+function gumLijn(L, W, H, ax, ay, bx, by, r) {
+  const p = L.d ? L.p : hak(L.p), dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy, rr = r + L.k * Math.min(W, H) / 2, uit = []; let nu = [], raak = false;
+  for (let i = 0; i < p.length; i += 2) { const x = p[i] / 1000 * W - ax, y = p[i + 1] / 1000 * H - ay, t = len ? klem((x * dx + y * dy) / len, 0, 1) : 0; if (Math.hypot(x - t * dx, y - t * dy) < rr) { raak = true; if (nu.length > 2) uit.push(nu); nu = []; } else nu.push(p[i], p[i + 1]); }
+  if (!raak) return null; if (nu.length > 2) uit.push(nu); return uit.map((q) => ({ t: 'lijn', p: q, k: L.k, c: L.c, d: 1 }));
+}
 function teken1(g, L, W, H) {
   if (L.t === 'lijn') return lijn(g, L, W, H);
   const px = L.k * Math.min(W, H); g.save(); g.translate(L.x * W, L.y * H); g.rotate(L.r || 0); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -54,7 +66,7 @@ export function plat(base, lagen) {   // de foto met alles erop, op ware grootte
 /* lagen die van de server terugkomen: alleen wat dit scherm zelf maakt */
 export function leesLagen(s) {
   let l; try { l = JSON.parse(s || '[]'); } catch { return []; } const n = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? klem(v, a, b) : d), kl = (c) => (KLEUR.includes(c) ? c : KLEUR[0]);
-  return (Array.isArray(l) ? l : []).slice(0, 200).map((o) => o?.t === 'lijn' && Array.isArray(o.p) ? { t: 'lijn', p: o.p.filter((v) => typeof v === 'number' && isFinite(v)).slice(0, 8000), k: n(o.k, .002, .2, .02), c: kl(o.c) }
+  return (Array.isArray(l) ? l : []).slice(0, 500).map((o) => o?.t === 'lijn' && Array.isArray(o.p) ? { t: 'lijn', p: o.p.filter((v) => typeof v === 'number' && isFinite(v)).slice(0, 8000), k: n(o.k, .002, .2, .02), c: kl(o.c) }
     : o?.t === 'emoji' || o?.t === 'tekst' ? { t: o.t, s: String(o.s || '').slice(0, o.t === 'emoji' ? 16 : 200), x: n(o.x, -.2, 1.2, .5), y: n(o.y, -.2, 1.2, .5), k: n(o.k, .02, 1.5, .1), r: n(o.r, -99, 99, 0), ...(o.t === 'tekst' ? { f: n(o.f, 0, 3, 0) | 0, c: kl(o.c), b: n(o.b, 0, 2, 0) | 0, w: n(o.w, 1, 90, 10) } : {}) } : null).filter((o) => o && (o.s || o.p?.length > 1));
 }
 
@@ -66,16 +78,19 @@ export function gereedschap(h, ic, tekst, fn) {
 /* o: { base, lagen, kop, terug, terugX (kruisje in plaats van pijl), knoppen: [extra gereedschap], voet: element }; geeft { stop } */
 export function fotoScherm(h, root, o) {
   const lagen = o.lagen, cv = h('canvas', { class: 'fbw-cv', tabindex: '0', 'aria-label': _t('Je foto. Tik om tekst te zetten.') }), beeld = h('div', { class: 'fbw-beeld' }), waas = h('div', { class: 'fbw-waas' }), prul = h('div', { class: 'fbw-prul', html: MIC.bin, 'aria-hidden': 'true' });
-  let klein = null, W = 0, H = 0, raf = 0, kies = null, typt = null, pen = null, sleep = null, lijnX = false, lijnY = false; const vinger = new Map(), oud = [], stand = { kleur: 0, penk: 2, dik: 1, f: 0, b: 0 };
+  let klein = null, W = 0, H = 0, raf = 0, kies = null, typt = null, pen = null, sleep = null, lijnX = false, lijnY = false; const vinger = new Map(), oud = o.oud || [], stand = { kleur: 0, penk: 2, dik: 1, f: 0, b: 0 };
   { const t = document.createElement('canvas'); t.width = 48; t.height = Math.max(1, Math.round(48 * o.base.height / o.base.width)); t.getContext('2d').drawImage(o.base, 0, 0, t.width, t.height); waas.style.backgroundImage = `url(${t.toDataURL('image/jpeg', .7)})`; }
 
   const verf = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(nu); };
   function nu() {
     if (!W) return; const g = cv.getContext('2d'); g.drawImage(klein, 0, 0); tekenLagen(g, W, H, lagen, typt?.L);
     if (sleep?.mv && (lijnX || lijnY)) { g.strokeStyle = '#ffd23f'; g.lineWidth = Math.max(1, W / 400); g.beginPath(); if (lijnX) { g.moveTo(W / 2, 0); g.lineTo(W / 2, H); } if (lijnY) { g.moveTo(0, H / 2); g.lineTo(W, H / 2); } g.stroke(); }
+    if (pen?.gum && pen.bij) { g.beginPath(); g.arc(pen.bij[0], pen.bij[1], gumR(), 0, 7); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = px(3.2); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = px(1.6); g.stroke(); }
     if (kies && !typt && !pen) { const m = maat(kies, W, H), e = px(1); g.save(); g.translate(kies.x * W, kies.y * H); g.rotate(kies.r || 0); g.strokeStyle = '#fff'; g.lineWidth = 1.6 * e; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 4 * e; g.beginPath(); g.roundRect(-m.w / 2 - 5 * e, -m.h / 2 - 5 * e, m.w + 10 * e, m.h + 10 * e, 10 * e); g.stroke();
       if (!vinger.size || sleep?.greep) { g.fillStyle = '#fff'; g.beginPath(); g.arc(m.w / 2 + 5 * e, m.h / 2 + 5 * e, 8 * e, 0, 7); g.fill(); } g.restore(); }
   }
+  const gumR = () => px([9, 15, 26][stand.dik]);
+  const gum = (x, y) => { const [ax, ay] = pen.bij || [x, y]; pen.bij = [x, y]; for (let i = lagen.length - 1; i >= 0; i--) { if (lagen[i].t !== 'lijn') continue; const n = gumLijn(lagen[i], W, H, ax, ay, x, y, gumR()); if (!n) continue; if (!pen.stap) { stap(); pen.stap = true; } lagen.splice(i, 1, ...n); } verf(); };
   const px = (n) => n * W / (cv.clientWidth || 1);   // n schermpixels in canvaspixels
   function pas() {
     const bw = beeld.clientWidth, bh = beeld.clientHeight; if (!bw || !bh) return; const s = Math.min(bw / o.base.width, bh / o.base.height), cw = o.base.width * s, ch = o.base.height * s, d = Math.min(Math.max(1, devicePixelRatio || 1), 2, 1600 / Math.max(cw, ch));
@@ -97,13 +112,15 @@ export function fotoScherm(h, root, o) {
   const greepKnijp = () => { const [a, b] = [...vinger.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
   cv.addEventListener('pointerdown', (e) => {
     if (e.button > 0 || typt) return; e.preventDefault(); cv.focus({ preventScroll: true }); const [x, y] = plek(e); try { cv.setPointerCapture(e.pointerId); } catch { /* al los */ } vinger.set(e.pointerId, [x, y]);
+    if (pen?.gum) { if (vinger.size > 1) return; pen.stap = false; pen.bij = null; pen.wis = e.pointerId; gum(x, y); return; }
     if (pen) { if (vinger.size > 1) return; stap(); pen.L = { t: 'lijn', p: [Math.round(x / W * 1000), Math.round(y / H * 1000)], k: [.008, .018, .04][stand.dik], c: KLEUR[stand.penk] }; lagen.push(pen.L); verf(); return; }
     if (vinger.size === 2) { const L = kies || raak(x, y); if (!L) return; kies = L; if (!sleep?.stap) stap(); sleep = { L, stap: true, mv: true, knijp: greepKnijp(), o: { ...L } }; return; }
     if (vinger.size > 2) return; const g = opGreep(x, y), L = g ? kies : raak(x, y); sleep = { L, x, y, o: L && { ...L }, was: kies, greep: g, stap: false, mv: false }; if (L) { kies = L; if (!g) { lagen.splice(lagen.indexOf(L), 1); lagen.push(L); } } verf();
   });
   cv.addEventListener('pointermove', (e) => {
-    if (!vinger.has(e.pointerId)) { if (e.pointerType === 'mouse' && !pen && !typt) { const [x, y] = plek(e); cv.style.cursor = opGreep(x, y) ? 'nwse-resize' : raak(x, y) ? 'grab' : 'text'; } return; }
+    if (!vinger.has(e.pointerId)) { if (pen?.gum && e.pointerType === 'mouse') { pen.bij = plek(e); verf(); } if (e.pointerType === 'mouse' && !pen && !typt) { const [x, y] = plek(e); cv.style.cursor = opGreep(x, y) ? 'nwse-resize' : raak(x, y) ? 'grab' : 'text'; } return; }
     const [x, y] = plek(e); vinger.set(e.pointerId, [x, y]);
+    if (pen?.gum) { if (pen.wis === e.pointerId) gum(x, y); return; }
     if (pen?.L) { const p = pen.L.p, a = Math.round(x / W * 1000), b = Math.round(y / H * 1000); if (Math.hypot(a - p.at(-2), b - p.at(-1)) >= 4 && p.length < 8000) { p.push(a, b); verf(); } return; }
     if (!sleep?.L) { if (sleep && Math.hypot(x - sleep.x, y - sleep.y) > px(7)) sleep.mv = true; return; } const L = sleep.L, b = sleep.o;
     if (sleep.knijp) { if (vinger.size < 2) return; const n = greepKnijp(), k = sleep.knijp; L.k = klem(b.k * n.d / k.d, .03, 1.2); L.r = recht(b.r + n.a - k.a); L.x = klem(b.x + (n.x - k.x) / W, -.05, 1.05); L.y = klem(b.y + (n.y - k.y) / H, -.05, 1.05); verf(); return; }
@@ -114,10 +131,10 @@ export function fotoScherm(h, root, o) {
   });
   const recht = (r) => { const q = Math.PI / 2, n = Math.round(r / q) * q; return Math.abs(r - n) < .07 ? n : r; };
   const los = (e, af) => {
-    if (!vinger.delete(e.pointerId)) return; if (pen) { pen.L = null; return; } const s = sleep; if (!s) return; if (vinger.size) return; sleep = null; lijnX = lijnY = false; beeld.classList.remove('sleept');
+    if (!vinger.delete(e.pointerId)) return; if (pen) { pen.L = null; if (pen.wis === e.pointerId) { pen.wis = null; if (e.pointerType !== 'mouse') pen.bij = null; verf(); } return; } const s = sleep; if (!s) return; if (vinger.size) return; sleep = null; lijnX = lijnY = false; beeld.classList.remove('sleept');
     if (prul.classList.contains('op')) { prul.classList.remove('op'); if (s.L) { lagen.splice(lagen.indexOf(s.L), 1); kies = null; } } else if (!s.mv && !af) { if (s.L && !s.greep) { if (s.L.t === 'tekst' && (s.was === s.L || e.pointerType !== 'mouse')) return tikTekst(s.L); } else if (!s.L) { if (s.was) kies = null; else return tikTekst(null, s.x / W, s.y / H); } } verf();
   };
-  cv.addEventListener('pointerup', (e) => los(e)); cv.addEventListener('pointercancel', (e) => los(e, true)); cv.addEventListener('dblclick', () => { if (kies?.t === 'tekst' && !typt) tikTekst(kies); });
+  cv.addEventListener('pointerleave', () => { if (pen?.gum && pen.wis == null) { pen.bij = null; verf(); } }); cv.addEventListener('pointerup', (e) => los(e)); cv.addEventListener('pointercancel', (e) => los(e, true)); cv.addEventListener('dblclick', () => { if (kies?.t === 'tekst' && !typt) tikTekst(kies); });
   let wielT = 0; cv.addEventListener('wheel', (e) => { const [x, y] = plek(e), L = kies || raak(x, y); if (!L || pen) return; e.preventDefault(); if (Date.now() - wielT > 600) stap(); wielT = Date.now(); kies = L; L.k = klem(L.k * Math.exp(-e.deltaY * .0015), .03, 1.2); verf(); }, { passive: false });
   const weg = () => { if (!kies) return; stap(); lagen.splice(lagen.indexOf(kies), 1); kies = null; verf(); };
 
@@ -150,7 +167,9 @@ export function fotoScherm(h, root, o) {
   function penUit() { if (!pen) return; pen = null; penB.classList.remove('on'); cv.style.cursor = ''; toonBalk(); verf(); }
   function penAan() {
     if (pen) return penUit(); kies = null; pen = { L: null }; penB.classList.add('on'); emB.classList.remove('on'); cv.style.cursor = 'crosshair'; const dik = h('div', { class: 'fbw-dik' }, [6, 11, 19].map((n, i) => h('button', { type: 'button', class: i === stand.dik ? 'on' : '', 'aria-label': _t('Dikte {0}', i + 1), onclick: () => { stand.dik = i; [...dik.children].forEach((b, k) => b.classList.toggle('on', k === i)); } }, h('i', { style: `width:${n}px;height:${n}px` }))));
-    toonBalk(h('div', { class: 'fbw-rij' }, dik, klaarKnop(penUit)), kleuren(stand.penk, (i) => { stand.penk = i; })); verf();
+    const wis = h('button', { class: 'fbw-gum', type: 'button', html: MIC.gum, title: _t('Gum'), 'aria-label': _t('Gum'), 'aria-pressed': 'false', onclick: () => gumAan(!pen.gum) }), kl = kleuren(stand.penk, (i) => { stand.penk = i; gumAan(false); });
+    const gumAan = (aan) => { pen.gum = aan; pen.bij = null; wis.classList.toggle('on', aan); wis.setAttribute('aria-pressed', String(aan)); kl.classList.toggle('uit', aan); cv.style.cursor = aan ? 'none' : 'crosshair'; verf(); };
+    toonBalk(h('div', { class: 'fbw-rij' }, h('div', { class: 'fbw-dik' }, dik, wis), klaarKnop(penUit)), kl); verf();
   }
   /* emoji's */
   function emojiAan() {

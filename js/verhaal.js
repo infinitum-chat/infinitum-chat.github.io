@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.31';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.0';
+import { _t, _x } from './i18n.js?v=1.0.32';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.1';
 import { zp } from './zoom.js?v=1.2.19';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -148,7 +148,7 @@ export function createVerhaal(X) {
       }
       if (s.music) vanaf(snd, s.music.pv, s.music.s);
       houd('laden', false); if (list[i + 1]?.kind === 'photo') pic(list[i + 1]).then((u) => { if (u) new Image().src = u; });
-      if (queue[qi] !== me() && !s.seen) { s.seen = true; api('seen', { id: s.id }).catch(() => {}); }
+      if (queue[qi] !== me() && !s.seen) { s.seen = true; api('seen', { id: s.id, v: s.v || 0 }).catch(() => {}); }
       prevB.disabled = !qi && !i;
     }
     function stap(d) {
@@ -232,7 +232,9 @@ export function createVerhaal(X) {
       dicht(); X.camera({ id: s.id, base: c, lagen, start: JSON.stringify(lagen), muziek: s.music || null, foto: { kind: 'photo', src: s.src, img: s.src === 'data' ? url : s.img, w: s.w, h: s.h, ...(los ? { basis: j.basis, laag: j.laag } : {}) } });
     } catch (e) { toast(e?.message ? fout(e) : _t('Deze foto kan niet worden geladen.')); }
   }
-  async function bewaar(id, body) { await api('edit', { id, ...body }); toast(_t('Je verhaal is aangepast.')); await load(); }
+  async function bewaar(id, body) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
+    const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
+  }
   async function post(body) { await api('post', body); toast(_t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
   function muziekTool(root, m, zet) {   // "Muziek" in de gereedschapsrij; zet(m) bij elke keuze
     const b = gereedschap(h, IC.music, _t('Muziek'), () => muziek(root, m, (n) => { m = n; teken(); zet(m); })), teken = () => { b.zet(m ? m.t : _t('Muziek'), !!m, !!m); b.title = m ? _t('Muziek of stukje aanpassen') : _t('Muziek erbij zetten'); }; teken(); return b;
