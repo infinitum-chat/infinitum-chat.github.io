@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.33';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.2';
+import { _t, _x } from './i18n.js?v=1.0.34';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.3';
 import { zp } from './zoom.js?v=1.2.19';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -26,7 +26,7 @@ const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 export function createVerhaal(X) {
   const { h, $, S, PROF, toast } = X, on = AAN && X.pb;
-  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
+  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, sm: false, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
   const api = (action, more) => X.pbCall('/api/stories', { action, ...more });
   const me = () => S.me?.uid, live = (l) => (l || []).filter((x) => x.exp > Date.now());
   const items = (uid) => live(uid === me() ? ST.mine : ST.by.get(uid));
@@ -42,7 +42,7 @@ export function createVerhaal(X) {
     try { j = await api('feed'); } catch { return; }   // oude server of even geen verbinding: laat staan wat er was
     if (seq !== ST.seq) return;
     const skew = Date.now() - (+j.now || Date.now()), fix = (l) => (l || []).map((x) => ({ ...x, at: x.at + skew, exp: x.exp + skew }));
-    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
+    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.sm = !!j.snapMuziek; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
     if (j.score) { ST.score = j.score; ST.sc.set(me(), { at: Date.now(), v: j.score }); }
     X.loadProfiles([...ST.by.keys()]); changed();
   }
@@ -111,7 +111,21 @@ export function createVerhaal(X) {
   const lijn = (m) => h('span', { class: 'vh-mz', 'data-user-text': '' }, h('span', { html: IC.music }), h('span', { text: m.a ? m.t + ' · ' + m.a : m.t }));
 
   /* fragmenten van Apple duren 30 seconden; bij een verhaal hoor je er 15, vanaf s. Safari vergeet een plek die je te vroeg zet: daarom #t= en nog een keer als hij geladen is. */
-  const STUK = 15;
+  const STUK = 15, PV = /^https:\/\/audio-ssl\.itunes\.apple\.com\/[A-Za-z0-9_.\/%~-]{1,400}$/;
+  function speler(cls) {   // een geluidje met een knop om het stil te zetten; die keuze geldt overal
+    const snd = new Audio(); snd.volume = .7; snd.preload = 'auto'; let mute = false; try { mute = localStorage.getItem(MUTE) === '1'; } catch { /* privémodus */ }
+    const b = h('button', { class: cls, type: 'button', title: _t('Geluid'), 'aria-label': _t('Geluid'), onclick: (e) => { e.stopPropagation(); mute = !mute; zet(); try { localStorage.setItem(MUTE, mute ? '1' : '0'); } catch { /* privémodus */ } } }), zet = () => { snd.muted = mute; b.innerHTML = mute ? IC.mute : IC.snd; b.setAttribute('aria-pressed', String(!mute)); }; zet(); return [snd, b];
+  }
+  /* muziek bij een Streakr (ook op de normale site te horen). van(s) leest wat de server bewaarde; begin(m) moet meteen in de tik: iPhones laten geluid anders niet toe. */
+  const van = (s) => { let m = s?.music; if (typeof m === 'string') try { m = JSON.parse(m || 'null'); } catch { m = null; } return m && typeof m.t === 'string' && PV.test(m.pv) ? { t: m.t, a: String(m.a || ''), pv: m.pv, s: +m.s || 0 } : null; };
+  function snapGeluid() {
+    const [snd, knop] = speler('stk-cbtn'), regel = h('small'); let m = null, stil = true; knop.hidden = true;
+    const begin = () => Math.max(0, Math.min(STUK, m?.s || 0)), speel = () => { if (m && !stil) snd.play().catch(() => {}); };
+    snd.ontimeupdate = () => { if (m && snd.currentTime >= begin() + STUK) snd.currentTime = begin(); }; snd.onended = () => { snd.currentTime = begin(); speel(); };
+    const uit = () => { stil = true; snd.pause(); };
+    return { knop, regel, uit, aan: () => { stil = false; speel(); }, stop: () => { uit(); m = null; snd.onloadedmetadata = null; snd.removeAttribute('src'); },
+      begin: (n, wacht) => { uit(); m = n; knop.hidden = regel.hidden = !m; regel.replaceChildren(...(m ? [lijn(m)] : [])); if (!m) { snd.removeAttribute('src'); return Promise.resolve(); } vanaf(snd, m.pv, m.s); snd.play().catch(() => {}); if (!wacht) { stil = false; return Promise.resolve(); } snd.pause(); return new Promise((ok) => { snd.oncanplay = ok; snd.onerror = ok; setTimeout(ok, 1500); }); } };
+  }
   function vanaf(snd, pv, s) { const b = Math.max(0, Math.min(STUK, +s || 0)), u = pv + (b ? '#t=' + b : ''); snd.onloadedmetadata = () => { if (snd.src === u && Math.abs(snd.currentTime - b) > .4) snd.currentTime = b; }; snd.src = u; }
 
   /* ---------- bekijken ---------- */
@@ -119,10 +133,9 @@ export function createVerhaal(X) {
     if (!on || document.querySelector('.vh-view, .stk-cam, .stk-view')) return;
     const queue = (o.queue || [uid]).filter((u) => items(u).length), stil = new Set(); let qi = queue.indexOf(uid), list = [], i = 0, x = null, t = 0, dur = 6000, vorig = 0, raf = 0, klaar = false, beurt = 0, ging = document.activeElement;
     if (qi < 0) { toast(_t('Dit verhaal is niet meer te bekijken.')); return; }
-    const snd = new Audio(); snd.volume = .7; snd.preload = 'auto'; let mute = false; try { mute = localStorage.getItem(MUTE) === '1'; } catch { /* privémodus */ } snd.muted = mute;
+    const [snd, muteB] = speler('vh-b');
     const ib = (ic, label, fn, cls = '') => h('button', { class: 'vh-b ' + cls, type: 'button', html: ic, title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); fn(e); } });
     const bars = h('div', { class: 'vh-bars' }), who = h('button', { class: 'vh-who', type: 'button', onclick: (e) => { e.stopPropagation(); const u = queue[qi]; o.back = null; end(); X.openProfile(u); } }), blur = h('div', { class: 'vh-blur' }), body = h('div', { class: 'vh-body' }), onder = h('div', { class: 'vh-onder' });
-    const muteB = ib(mute ? IC.mute : IC.snd, _t('Geluid'), () => { mute = !mute; snd.muted = mute; muteB.innerHTML = mute ? IC.mute : IC.snd; muteB.setAttribute('aria-pressed', String(!mute)); try { localStorage.setItem(MUTE, mute ? '1' : '0'); } catch { /* privémodus */ } });
     const flag = ib(IC.flag, _t('Melden'), () => { const u = queue[qi], s = x; o.back = null; end(); X.report(u, nameOf(u), s.kind === 'text' ? _t('Verhaal: {0}', s.text.slice(0, 150)) : _t('Verhaal: {0}', s.src === 'cld' ? s.img : _t('een foto'))); });
     const stage = h('div', { class: 'vh-stage' }, blur, body, h('div', { class: 'vh-top' }, bars, h('div', { class: 'vh-kop' }, who, muteB, flag, ib(IC.x, _t('Sluiten'), () => end()))), onder);
     const prevB = ib(IC.left, _t('Vorige'), () => stap(-1), 'vh-pijl l'), nextB = ib(IC.right, _t('Volgende'), () => stap(1), 'vh-pijl r');
@@ -303,7 +316,7 @@ export function createVerhaal(X) {
   function muziek(root, nu, kies) {
     const snd = new Audio(); snd.volume = .7; let speelt = null, seq = 0, klok = 0, raf = 0;
     const uit = () => { cancelAnimationFrame(raf); snd.pause(); snd.onloadedmetadata = null; snd.removeAttribute('src'); if (speelt) { speelt.innerHTML = IC.play; speelt.setAttribute('aria-label', _t('Stukje luisteren')); } speelt = null; }, dicht = () => { uit(); clearTimeout(klok); seq++; el.remove(); };
-    const inp = h('input', { class: 'vh-in', type: 'search', placeholder: _t('Zoek een nummer of artiest'), 'aria-label': _t('Zoek een nummer of artiest'), autocomplete: 'off', maxlength: 80 }), res = h('div', { class: 'vh-res' }, h('p', { class: 'hint', text: _t('Er speelt een stukje van 15 seconden mee met je verhaal.') }));
+    const inp = h('input', { class: 'vh-in', type: 'search', placeholder: _t('Zoek een nummer of artiest'), 'aria-label': _t('Zoek een nummer of artiest'), autocomplete: 'off', maxlength: 80 }), res = h('div', { class: 'vh-res' }, h('p', { class: 'hint', text: _t('Er speelt een stukje van 15 seconden mee.') }));
     snd.onended = () => { if (!knipt) uit(); }; let knipt = false;
     const hoes = (r) => (r.art ? h('img', { src: r.art, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'vh-geen', html: IC.music }));
     const row = (r) => { const p = h('button', { class: 'vh-b', type: 'button', html: IC.play, 'aria-label': _t('Stukje luisteren'), onclick: () => { const was = speelt === p; uit(); if (was) return; speelt = p; p.innerHTML = IC.stop; p.setAttribute('aria-label', _t('Stoppen')); snd.src = r.pv; snd.play().catch(uit); } });
@@ -385,5 +398,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, groepRij, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
