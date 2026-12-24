@@ -1,8 +1,8 @@
 /* Grapje: typ 'miauw' en er komt een kat op je typvak liggen. Hij kijkt je muis na, slaapt, mept letters weg en laat zich aaien (niet te lang).
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.19';
+import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.20';
 import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.19';
-import { _t } from './i18n.js?v=1.0.26';
+import { _t } from './i18n.js?v=1.0.27';
 
 const VACHT = '#f0a453', STREEP = '#cf7a2c', BUIK = '#ffe9cf', ROZE = '#f39a9a';
 const kOog = (x) => `<g class="kt-oog"><ellipse cx="${x}" cy="50" rx="8.500" ry="9" fill="#d9f0a0" stroke="${LIJN}" stroke-width="2"/><g class="kt-pup"><ellipse cx="${x}" cy="50" rx="3.600" ry="6" fill="#231a18"/><circle cx="${x + 1.5}" cy="47" r="1.700" fill="#fff"/></g></g>`;

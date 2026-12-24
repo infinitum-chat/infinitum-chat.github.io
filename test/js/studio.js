@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.26';
+import { _t, _ta } from './i18n.js?v=1.0.27';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 
@@ -2282,6 +2282,15 @@ export function createStudio(D) {
     return { u: URL.createObjectURL(await toBlob(strip(P))), f: pl.N, fps: pl.fps, a: P.a, s: P.s, ...(P.m === 'mee' ? { m: 'mee', r: P.r || 'gat' } : {}) };   // pb284: m = schuift mee met de onderdelen (profielthema)
   }
 
-  return { open, fromImage, newProject, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, addPaint, FONTS,
+  // pb345: een project uit lagen van een of meer andere (even groot): lijst = [[laag, project waar hij uit komt]]. Alles wordt gekopieerd
+  function mix(P, lijst) {
+    const Q = { w: P.w, h: P.h, px: P.px, grid: P.grid || 0, fps: P.fps, a: P.a, s: P.s, m: P.m, r: P.r, layers: lijst.map(([l]) => ({ ...l, obj: l.obj ? { ...l.obj } : undefined, _c: undefined })),
+      frames: P.frames.map((f, i) => ({ cells: new Map(lijst.filter(([l]) => !l.obj).map(([l, van]) => [l.id, van.frames[Math.min(i, van.frames.length - 1)].cells.get(l.id)]).filter((x) => x[1]).map(([k, c]) => [k, clone(c)])) })) };
+    if (!Q.layers.length) Q.layers = [newLayer(_t('Laag 1'))];
+    objSync(Q);
+    return Q;
+  }
+
+  return { open, fromImage, newProject, mix, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, addPaint, FONTS,
     restyleProject, countVak, harmony, smartPalette, contrast, SCENES };
 }

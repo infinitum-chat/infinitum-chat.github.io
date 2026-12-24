@@ -2,7 +2,7 @@
    - de voorwaarden: één keer akkoord, daarna steeds in kleine letters onder het AI-venster;
    - een duimpje bij elk ontwerp, en een klein plaatje van het resultaat naar de server;
    - Admin -> Sparks -> AI-ontwerpen: wat mensen vroegen, wat eruit kwam en wat de AI nog niet kent (alleen Nederlands). */
-import { _t } from './i18n.js?v=1.0.26';
+import { _t } from './i18n.js?v=1.0.27';
 
 const DUIM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9H4.2a.7.7 0 0 1-.7-.7v-7.6a.7.7 0 0 1 .7-.7zM7 10.5l4-7a2.3 2.3 0 0 1 2.6 2.7L13 9.500h5.500a2 2 0 0 1 2 2.400l-1.300 6a2 2 0 0 1-2 1.600H7"/></svg>';
 const STAND = ['', 'Snel', 'Slim', 'Slimst'];
