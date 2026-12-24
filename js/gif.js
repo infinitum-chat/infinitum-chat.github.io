@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.30';
+import { _t } from './i18n.js?v=1.0.31';
 /* v1.2.2 pb101: GIF's in de chat (tabblad "GIF" in de emoji-kiezer).
    Zoeken gaat via de Worker (POST /gif), zodat de GIPHY-sleutel geheim blijft; de Worker bewaart de resultaten een tijdje (de gratis
    GIPHY-sleutel mag maar 100 aanvragen per uur voor iedereen samen). De plaatjes zelf komen rechtstreeks van media.giphy.com.

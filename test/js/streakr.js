@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.30';
+import { _t, _df } from './i18n.js?v=1.0.31';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,6 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.30';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.0';   // het nieuwe bewerkscherm (testsite)
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -533,20 +534,20 @@ export function createStreakr(X) {
 
   /* ---------------- camera + versturen ---------------- */
   function openCamera(preUid, o = {}) {   // o.verhaal: op je verhaal zetten in plaats van naar vrienden sturen
-    const VH = X.verhaal(), vh = VH.on && !!o.verhaal; let muziek = null, opVh = false;
+    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null;   // o.bewerk: een geplaatst verhaal aanpassen
     if (!S.me) return;
     const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return; }
     const friends = X.accepted();
     if (!friends.length && !vh) { X.toast(_t('Je hebt nog geen vrienden om een streakr naar te sturen.')); return; }
     if (document.querySelector('.stk-cam') || document.querySelector('.stk-view')) return;
-    const root = h('div', { class: 'stk-cam', role: 'dialog', 'aria-label': vh ? _t('Verhaal maken') : _t('Streakr maken') });
+    const root = h('div', { class: 'stk-cam', role: 'dialog', 'aria-label': bw ? _t('Verhaal bewerken') : vh ? _t('Verhaal maken') : _t('Streakr maken') });
     const kop = () => (vh ? _t('Verhaal') : _t('Streakr')), tekstKnop = (cls) => vh ? h('button', { class: cls, type: 'button', text: _t('Alleen tekst'), onclick: () => { close(); VH.maakTekst(() => openCamera(null, o)); } }) : null;
     onthoud(); document.body.append(root);
     let stream = null, facing = 'environment', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
     let pcCam = false;   // v2.1.4: op de pc gekozen voor de camera (webcam) in plaats van een screenshot
     const picked = new Set(preUid ? [preUid] : []);
     const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
-    const close = () => { alive = false; stopStream(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); terugNaar(); };
+    const close = () => { alive = false; stopStream(); scherm?.stop(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); terugNaar(); };
     const onKey = (e) => { if (e.key === 'Escape' && !sending) close(); };
     document.addEventListener('keydown', onKey);
     // pc: plak een screenshot (Ctrl+V) of sleep een afbeelding erin
@@ -567,7 +568,7 @@ export function createStreakr(X) {
 
     /* stap 1: camera */
     function stepScreen() {
-      stopStream(); base = null; pcCam = false;
+      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; pcCam = false;
       const msg = h('p', { text: _t('Plak een screenshot met Ctrl+V, sleep een afbeelding hierheen, leg je scherm vast of maak een foto met je camera.') });
       const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
       file.addEventListener('change', () => { const f = file.files[0]; if (f) fromFile(f); });
@@ -593,7 +594,7 @@ export function createStreakr(X) {
     }
     function stepCamera() {
       if (!X.isMobile && !pcCam) { stepScreen(); return; }
-      stopStream(); base = null;
+      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = [];
       const gallery = X.isMobile ? _t('Kies een foto uit je galerij.') : _t('Kies een afbeelding of ga terug voor een screenshot.');
       const video = h('video', { class: 'stk-video', autoplay: true, playsinline: true });
       video.muted = true;
@@ -665,7 +666,7 @@ export function createStreakr(X) {
 
     /* stap 2: bijschrift (versleepbaar) en tijd */
     function stepEdit() {
-      stopStream();
+      stopStream(); if (VH.on) return nieuwEdit();
       const view = h('canvas', { class: 'stk-edit-cv' });
       let raf = 0;
       const paint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const c = compose(base, cap, capPos, 640); view.width = c.width; view.height = c.height; view.getContext('2d').drawImage(c, 0, 0); }); };
@@ -692,30 +693,70 @@ export function createStreakr(X) {
         h('div', { class: 'stk-edit' }, view),
         h('div', { class: 'stk-edit-tools' },
           capIn,
-          vh ? h('div', { class: 'vh-rijk' }, VH.muziekKnop(root, (m) => { muziek = m; })) : h('div', { class: 'stk-secs' }, h('small', { text: _t('Zichtbaar voor') }), secBtns)),
-        vh ? verhaalVoet() : h('div', { class: 'stk-cam-foot' }, h('button', { class: 'glow wide', type: 'button', onclick: stepSend }, _t('Verder'))));
+          h('div', { class: 'stk-secs' }, h('small', { text: _t('Zichtbaar voor') }), secBtns)),
+        h('div', { class: 'stk-cam-foot' }, h('button', { class: 'glow wide', type: 'button', onclick: stepSend }, _t('Verder'))));
       paint();
     }
 
-    // een verhaal hoeft niet langs de lijst met vrienden: meteen plaatsen
-    function verhaalVoet() {
-      const err = h('p', { class: 'err' }), b = h('button', { class: 'glow wide', type: 'button', text: _t('Op je verhaal') });
-      b.onclick = async () => { if (sending) return; sending = true; b.disabled = true; b.textContent = _t('Plaatsen…'); err.textContent = '';
-        try { await opVerhaal(await maakFoto()); close(); } catch (e) { sending = false; b.disabled = false; b.textContent = _t('Op je verhaal'); err.textContent = e.message || X.fbErr(e); } };
-      return h('div', { class: 'stk-cam-foot' }, err, b);
+    /* stap 2 op de testsite: tekst, tekenen en emoji's rechtstreeks op de foto (js/maakscherm.js) */
+    const bezig = (b, err, tekst, fn) => async () => { if (sending) return; sending = true; const was = b.textContent; b.disabled = true; b.textContent = tekst; err.textContent = ''; try { await fn(); } catch (e) { sending = false; b.disabled = false; b.textContent = was; err.textContent = e?.code ? X.fbErr(e) : e?.message || _t('Dat lukte niet.'); } };
+    function nieuwEdit() {
+      scherm?.stop(); const err = h('p', { class: 'err' }), naar = !vh && preUid && friends.find(f => X.otherId(f) === preUid), knoppen = [], glow = (text) => h('button', { class: 'glow', type: 'button', text });
+      let voet;
+      if (vh) {
+        knoppen.push(VH.muziekTool(root, muziek, (m) => { muziek = m; })); const b = glow(bw ? _t('Opslaan') : _t('Op je verhaal'));
+        b.onclick = bezig(b, err, bw ? _t('Opslaan…') : _t('Plaatsen…'), async () => { scherm.klaar(); await (bw ? VH.bewaar(bw.id, JSON.stringify(lagen) === bw.start ? { ...bw.foto, music: muziek } : await verhaalFoto()) : VH.post(await verhaalFoto())); close(); }); voet = [b];
+      } else {
+        const sec = () => _t('{0} sec', secs), t = gereedschap(h, MIC.klok, sec(), () => { secs = { 3: 5, 5: 10, 10: 3 }[secs] || 5; t.zet(sec()); }); t.title = _t('Zo lang zien je vrienden de foto'); knoppen.push(t);
+        const kies = () => { scherm.klaar(); nieuwSend(); };
+        if (naar) { const b = glow(_t('Stuur naar {0}', X.otherName(naar))); b.onclick = bezig(b, err, _t('Versturen…'), async () => { scherm.klaar(); await sendSnaps([naar], await maakFoto()); close(); X.toast(_t('Streakr verstuurd!')); }); voet = [h('button', { class: 'fbw-stil', type: 'button', text: _t('Meer vrienden'), onclick: kies }), b]; }
+        else { const b = glow(_t('Kies vrienden')); b.onclick = kies; voet = [b]; }
+      }
+      scherm = fotoScherm(h, root, { base, lagen, kop: bw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, voet)) });
     }
-    const opVerhaal = (p) => VH.post({ kind: 'photo', src: p.src, img: p.img, w: p.w, h: p.h, music: muziek });
+    // bij een verhaal bewaren we de foto en wat erop staat ook los: dan kun je het later nog aanpassen
+    async function verhaalFoto() {
+      const laag = JSON.stringify(lagen), los = lagen.length && storageMode() === 'cloudinary' && laag.length <= 60000;
+      const [p, basis] = await Promise.all([maakFoto(), los ? exportImage(base, '', capPos, true).then((x) => X.uploadMedia(x.blob, 'image/jpeg')).catch(() => '') : '']);
+      return { kind: 'photo', src: p.src, img: p.img, w: p.w, h: p.h, music: muziek, ...(basis ? { basis, laag } : {}) };
+    }
+
+    /* stap 3 op de testsite: naar wie? */
+    function nieuwSend() {
+      scherm?.stop(); scherm = null; const heel = plat(base, lagen), mini = (max, cls) => { const k = Math.min(1, max / Math.max(heel.width, heel.height)), c = h('canvas', { class: cls }); c.width = Math.max(1, Math.round(heel.width * k)); c.height = Math.max(1, Math.round(heel.height * k)); c.getContext('2d').drawImage(heel, 0, 0, c.width, c.height); return c; };
+      const me = myUid(), vandaag = dayStr(), err = h('p', { class: 'err' }), btn = h('button', { class: 'glow', type: 'button' }), gek = h('div', { class: 'fbw-gek' }), lijst = h('div', { class: 'fbw-lijst' }), rijen = new Map();
+      const naam = new Intl.Collator('nl'), kl = [...friends].sort((a, b) => aliveCount(b.id) - aliveCount(a.id) || naam.compare(X.otherName(a), X.otherName(b))), streak = kl.filter((f) => aliveCount(f.id)), rest = kl.filter((f) => !aliveCount(f.id));
+      const rij = (id, av, titel, sub, extra, aan, zet) => { const cb = h('input', { type: 'checkbox' }); cb.checked = aan; cb.addEventListener('change', () => { zet(cb.checked, cb); teken(); }); const r = h('label', { class: 'fbw-vr' }, cb, av, h('span', { class: 'fbw-vn' }, h('b', { text: titel, ...(id ? { 'data-user-text': '' } : {}) }), sub ? h('small', { text: sub, class: extra?.nu ? 'nu' : '' }) : null), extra?.n ? h('span', { class: 'stk-count sm' }, String(extra.n), h('img', { src: FLAME, alt: '' })) : null, h('i', { class: 'fbw-vink', html: MIC.ok })); if (id) rijen.set(id, { r, cb, naam: titel.toLowerCase() }); return r; };
+      const vriend = (f) => { const uid = X.otherId(f), n = aliveCount(f.id), al = stateOf(f.id).d?.sent?.[me] === vandaag; return rij(uid, X.avatar(uid, X.otherName(f), 44, true, true), X.otherName(f), n ? (al ? _t('Vandaag al gestuurd') : _t('Vandaag nog sturen')) : '', { n, nu: n && !al }, picked.has(uid), (v) => { v ? picked.add(uid) : picked.delete(uid); }); };
+      const vhRij = VH.ok() ? rij('', X.avatar(me, S.profile?.username || '', 44, true, true), _t('Jouw verhaal'), VH.can() ? _t('Al je vrienden, 24 uur lang') : _t('Vanaf Infinitum+'), null, opVh, (v, cb) => { if (v && !VH.mag()) v = cb.checked = false; opVh = v; }) : null; vhRij?.classList.add('verhaal');
+      const alles = h('button', { class: 'fbw-alles', type: 'button', onclick: () => { const aan = !streak.every((f) => picked.has(X.otherId(f))); for (const f of streak) { const u = X.otherId(f); aan ? picked.add(u) : picked.delete(u); rijen.get(u).cb.checked = aan; } teken(); } });
+      const kop1 = h('div', { class: 'fbw-kop' }, h('h4', { text: _t('Streaks') }), streak.length > 1 ? alles : null), kop2 = h('div', { class: 'fbw-kop' }, h('h4', { text: streak.length ? _t('Andere vrienden') : _t('Vrienden') })), niks = h('p', { class: 'hint', text: _t('Niemand gevonden.'), hidden: true });
+      const zk = friends.length > 6 ? h('label', { class: 'fbw-zoek' }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let t = 0; for (const x of rijen.values()) { x.r.hidden = !!q && !x.naam.includes(q); if (!x.r.hidden) t++; } if (vhRij) vhRij.hidden = !!q; for (const [k, l] of [[kop1, streak], [kop2, rest]]) k.hidden = !l.some((f) => !rijen.get(X.otherId(f)).r.hidden); niks.hidden = !!t; } })) : null;
+      lijst.append(...[vhRij, ...(streak.length ? [kop1, ...streak.map(vriend)] : []), ...(rest.length ? [kop2, ...rest.map(vriend)] : []), niks].filter(Boolean),
+        h('p', { class: 'fbw-uitleg', text: _t('Kijken kan 1x (Infinitum+ 2x, Prime 3x), opnieuw kijken tot 24 uur na het openen.') + (MY.on ? _t(' Zelf kun je hem {0} terugkijken.', keepText(MY.hours)) : '') }));
+      function teken() {
+        const n = picked.size; btn.disabled = sending || (!n && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (n ? _t('Op je verhaal en naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : n ? _t('Versturen naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Kies een vriend');
+        alles.textContent = streak.every((f) => picked.has(X.otherId(f))) ? _t('Niemand') : _t('Allemaal');
+        gek.replaceChildren(...[...picked].map((u) => rijen.get(u) && h('button', { type: 'button', title: _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), 'aria-label': _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), onclick: () => { if (sending) return; picked.delete(u); rijen.get(u).cb.checked = false; teken(); } }, X.avatar(u, X.otherName(friends.find((f) => X.otherId(f) === u)), 34, true, true), h('i', { html: MIC.x }))).filter(Boolean)); gek.hidden = !n;
+      }
+      btn.onclick = async () => {
+        if (sending || (!picked.size && !opVh)) return; sending = true; err.textContent = ''; teken();
+        try {
+          const v = opVh ? await verhaalFoto() : null, foto = v || await maakFoto(); if (v) { await VH.post(v); opVh = false; }
+          const n = await sendSnaps([...picked].map((u) => friends.find((f) => X.otherId(f) === u)).filter(Boolean), foto);
+          close(); if (n) X.toast(n === 1 ? _t('Streakr verstuurd!') : _t('Streakr verstuurd naar {0} vrienden!', n));
+        } catch (e) { sending = false; err.textContent = e?.code ? X.fbErr(e) : e?.message || _t('Dat lukte niet.'); teken(); }
+      };
+      const waas = h('div', { class: 'fbw-waas' }); waas.style.backgroundImage = `url(${mini(48).toDataURL('image/jpeg', .7)})`;
+      kader(h, root, { kop: _t('Versturen naar'), terug: () => { if (!sending) stepEdit(); }, cls: 'stuur', rechts: mini(120, 'fbw-mini'), beeld: h('div', { class: 'fbw-beeld' }, waas, mini(1280, 'fbw-heel')), zij: h('div', { class: 'fbw-naar' }, zk, lijst), voet: h('div', { class: 'fbw-voet' }, err, gek, h('div', { class: 'fbw-knop' }, btn)) }); teken();
+    }
 
     /* stap 3: kies vrienden en verstuur */
     function stepSend() {
       const list = h('div', { class: 'stk-pick' });
       const btn = h('button', { class: 'glow wide', type: 'button' });
       const err = h('p', { class: 'err' });
-      const refresh = () => { btn.disabled = sending || (!picked.size && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (picked.size ? _t('Op je verhaal en naar {0} {1}', picked.size, picked.size === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : picked.size ? _t('Versturen naar {0} {1}', picked.size, picked.size === 1 ? _t('vriend') : _t('vrienden')) : _t('Kies een vriend'); };
-      if (VH.ok()) {   // dezelfde foto ook (of alleen) op je verhaal
-        const cb = h('input', { type: 'checkbox' }); cb.checked = opVh; cb.addEventListener('change', () => { if (cb.checked && !VH.mag()) cb.checked = false; opVh = cb.checked; refresh(); });
-        list.append(h('label', { class: 'stk-pickrow vh-pick' }, X.avatar(myUid(), S.profile?.username || '', 40, true, true), h('span', { class: 'item-text' }, h('b', { text: _t('Jouw verhaal') }), h('small', { text: VH.can() ? _t('Al je vrienden, 24 uur lang') : _t('Vanaf Infinitum+') })), cb));
-      }
+      const refresh = () => { btn.disabled = sending || !picked.size; btn.textContent = sending ? _t('Versturen…') : picked.size ? _t('Versturen naar {0} {1}', picked.size, picked.size === 1 ? _t('vriend') : _t('vrienden')) : _t('Kies een vriend'); };
       const sorted = [...friends].sort((a, b) => aliveCount(b.id) - aliveCount(a.id) || X.otherName(a).localeCompare(X.otherName(b)));
       for (const f of sorted) {
         const uid = X.otherId(f), c = aliveCount(f.id);
@@ -728,10 +769,10 @@ export function createStreakr(X) {
         list.append(row);
       }
       btn.onclick = async () => {
-        if (sending || (!picked.size && !opVh)) return;
+        if (sending || !picked.size) return;
         sending = true; err.textContent = ''; refresh();
         try {
-          const foto = await maakFoto(); if (opVh) { await opVerhaal(foto); opVh = false; }
+          const foto = await maakFoto();
           const n = await sendSnaps([...picked].map(u => friends.find(f => X.otherId(f) === u)).filter(Boolean), foto);
           close(); if (n) X.toast(n === 1 ? _t('Streakr verstuurd!') : _t('Streakr verstuurd naar {0} vrienden!', n));
         } catch (e) { sending = false; err.textContent = e.message || X.fbErr(e); refresh(); }
@@ -745,7 +786,7 @@ export function createStreakr(X) {
 
     async function maakFoto() {
       const viaCloud = storageMode() === 'cloudinary';
-      const out = await exportImage(base, cap, capPos, viaCloud);
+      const out = await exportImage(plat(base, lagen), cap, capPos, viaCloud);
       let img, src;
       if (viaCloud) { img = await X.uploadMedia(out.blob, 'image/jpeg'); src = 'cld'; } else { img = out.url; src = 'data'; }
       return { img, src, w: out.w, h: out.h };
@@ -765,7 +806,7 @@ export function createStreakr(X) {
       return ok;
     }
 
-    stepCamera();
+    if (bw) { base = bw.base; stepEdit(); } else stepCamera();
   }
 
   /* ---------------- de Streakr-pagina ---------------- */
