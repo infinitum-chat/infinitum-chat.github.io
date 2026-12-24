@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.21';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.22';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,36 +12,37 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.24';
-import { createStreakr } from './streakr.js?v=2.3.28';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.25';
+import { createStreakr } from './streakr.js?v=2.3.29';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.30';
-import { createLastfm } from './lastfm.js?v=2.4.64';
-import { createMusicProfile } from './musicprofile.js?v=1.3.24';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.30';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.36';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.65';
+import { createMusicProfile } from './musicprofile.js?v=1.3.25';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.31';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.37';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.27';
-import { createVoice, VIC } from './voice.js?v=2.4.27';
-import { dockRefresh } from './dock.js?v=2.0.30';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.2';
-import { createShop } from './shoppg.js?v=1.0.0';
-import { createQuests } from './quests.js?v=1.0.3';
-import { createTickets } from './tickets.js?v=1.2.29';
-import { createForum } from './forum.js?v=1.3.26';
-import { createPolls } from './polls.js?v=1.2.40';
+import { createCalls } from './call.js?v=2.4.28';
+import { createVoice, VIC } from './voice.js?v=2.4.28';
+import { dockRefresh } from './dock.js?v=2.0.31';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.3';
+import { createShop } from './shoppg.js?v=1.0.1';
+import { createLeaderboard } from './lbpg.js?v=1.0.0';
+import { createQuests } from './quests.js?v=1.0.4';
+import { createTickets } from './tickets.js?v=1.2.30';
+import { createForum } from './forum.js?v=1.3.27';
+import { createPolls } from './polls.js?v=1.2.41';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.39';
+import { createSched } from './sched.js?v=1.2.40';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.41';
-import { createLangUI } from './langui.js?v=1.0.22';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.42';
+import { createLangUI } from './langui.js?v=1.0.23';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.26';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.26';
-import { buildCamSettings } from './camera.js?v=2.4.23';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.8';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.26';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.39';
+import { createEmbeds } from './embed.js?v=2.4.27';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.27';
+import { buildCamSettings } from './camera.js?v=2.4.24';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.9';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.27';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.40';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6672,14 +6673,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.22')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.23')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.12').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.13').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6692,29 +6693,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.15').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.16').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.14').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.15').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.15')).zwaar(grapX()); } },
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.16')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.14').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.15').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.14').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.15').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.14').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.15').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.14').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.15').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.14').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.15').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.14').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.15').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.13').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.14').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6777,7 +6778,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.19');
+      const m = await import('./eendpret.js?v=1.0.20');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -7652,6 +7653,7 @@ function linkChip(l, onRemove) {
 /* --- reageren op profielwijzigingen van anderen (naam/foto) --- */
 function onProfChange(u) {
   refreshAvatars(); scheduleSidebar(); LFM.paintAll();
+  if (S.tab === 'sparks') LBPG?.profiel(u);
   if (S.tab === 'settings') paintCredits();
   if (S.tab === 'friends') renderFriendList();
   if (S.chat?.type === 'dm' && dmInfo(S.chat.id)?.uid === u) {
@@ -9564,7 +9566,7 @@ function renderInbox() {
 function renderSparks() {
   const sec = sparkSecs().find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
-  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, sec.id === 'create' || sec.id === 'quests' || sec.id === 'giveaways' || sec.id === 'shop' ? null : pageHead(sec.title, sec.sub),
+  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, sec.id === 'create' || sec.id === 'quests' || sec.id === 'giveaways' || sec.id === 'shop' || sec.id === 'leaderboard' ? null : pageHead(sec.title, sec.sub),
     sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'giveaways' ? buildGiveaways() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
   if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();
@@ -12897,48 +12899,21 @@ function buildInventory() {
    Twee lijsten, globaal en van altijd (geen week- of maandstand): meeste Sparks (het huidige saldo, net als de Sparks-badge) en meeste voltooide quests.
    Alleen de top 20 is te zien; de stand van iedereen blijft op de server bewaard (sparks.sparks_balance / quests_completed), zodat wie stijgt er vanzelf in komt.
    POST /api/sparks-leaderboard -> { top, sparks: [{ uid, name, value, rank }], quests: [...], me: { sparks: { value, rank }, quests: { ... } } }.
-   Wordt één keer per keer laden van de pagina opgehaald (geen live updates), net als de Streakr top 10. Er is geen schakelaar: niet uit te zetten of te verbergen. */
-const LB = { data: null, err: '', p: null };
-const LB_KINDS = [
-  _ta({ id: 'sparks', title: 'Meeste Sparks', ic: I.diamond, unit: (n) => spaSparks(n), none: 'Nog niemand heeft Sparks.' }, 'title', 'none'),
-  _ta({ id: 'quests', title: 'Meeste quests', ic: I.quests, unit: (n) => nlNum(n) + (n === 1 ? ' quest' : ' quests'), none: 'Nog niemand heeft een quest voltooid.' }, 'title', 'none')
-];
+   Vanaf pb334 ook: friends (jij en je vrienden), move per rij en since. Wordt opgehaald als je de pagina opent, hooguit één keer per minuut (geen live updates). Er is geen schakelaar: niet uit te zetten of te verbergen. */
+const LB = { data: null, err: '', p: null, at: 0 };
 function lbLoad() {
-  if (LB.data || LB.p || !spaPb() || !S.me) return LB.p;
+  if ((LB.data && Date.now() - LB.at < 60000) || LB.p || !spaPb() || !S.me) return LB.p;
   LB.p = pbCall('/api/sparks-leaderboard', {}).then((d) => {
     if (!Array.isArray(d?.sparks) || !Array.isArray(d?.quests)) throw new Error(_t('Onverwacht antwoord van de server.'));
-    LB.data = d; LB.err = '';
-    loadProfiles([...d.sparks, ...d.quests].map(x => x.uid));
+    LB.data = d; LB.err = ''; LB.at = Date.now();
+    loadProfiles([...d.sparks, ...d.quests, ...(d.friends?.sparks || []), ...(d.friends?.quests || [])].map(x => x.uid));
   }).catch((e) => { LB.err = e?.status === 404 ? _t('Het leaderboard staat nog niet op de server (server-update Sparks stap 17 nodig).') : (e?.message || _t('Het leaderboard laden mislukt.')); })   // mislukt: bij de volgende keer openen opnieuw proberen
     .finally(() => { LB.p = null; });
   return LB.p;
 }
-function buildLeaderboard() {
-  const box = h('div', { class: 'qst lb' });
-  const paint = () => {
-    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: _t('Het leaderboard werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.') }));
-    const d = LB.data;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: LB.err || _t('Leaderboard laden…') }));
-    const top = d.top || 20, me = S.me?.uid;
-    const board = (k) => {
-      const list = d[k.id] || [], my = d.me?.[k.id] || { value: 0, rank: null };
-      const row = (x) => {
-        const name = PROF[x.uid]?.username || x.name || _t('Onbekend');
-        return h('button', { class: 'lb-row' + (x.uid === me ? ' mine' : '') + (x.rank <= 3 ? ' p' + x.rank : ''), type: 'button', title: name + ': ' + k.unit(x.value), onclick: () => openProfile(x.uid) },
-          h('span', { class: 'lb-rank', text: String(x.rank) }), avatar(x.uid, name, 34, true), h('b', { class: 'lb-name', text: name }), h('span', { class: 'lb-val', text: k.unit(x.value) }));
-      };
-      return h('section', { class: 'panel lb-board' },
-        h('h3', { class: 'lb-h' }, h('span', { class: 'lb-ic', html: k.ic }), k.title, h('small', { text: _t('top {0}', top) })),
-        list.length ? h('div', { class: 'lb-list' }, ...list.map(row)) : h('p', { class: 'hint', text: k.none }),
-        h('p', { class: 'lb-me' }, h('span', { text: _t('Jij: ') }), h('b', { text: my.rank ? '#' + my.rank : _t('buiten de top {0}', top) }), ' · ' + k.unit(my.value || 0)));
-    };
-    box.replaceChildren(h('div', { class: 'lb-grid' }, ...LB_KINDS.map(board)),
-      h('p', { class: 'hint', text: _t('Het leaderboard telt alles sinds het begin en wordt bijgewerkt als je de pagina opnieuw laadt. Bij een gelijke stand deel je dezelfde plek.') }));
-  };
-  paint();
-  if (!LB.data) lbLoad()?.then(() => { if (box.isConnected) paint(); });
-  return box;
-}
+// v2.2.283: de pagina zelf staat in js/lbpg.js
+let LBPG = null;
+const buildLeaderboard = () => (LBPG ||= createLeaderboard({ h, I, S, LB, PROF, nlNum, spaPb, lbLoad, avatar, openProfile, ptOf, artSet, gradFor, setView })).build();
 
 /* v2.2.1 pb190: Sparks -> Seasons (season pass). Een season loopt van start tot einde; elke quest die je dan haalt geeft XP (evenveel als de Sparks).
    Elke paar XP een niveau met een beloning in de gratis rij en in de Premium-rij (Plus of Prime). Je haalt ze zelf op. Alles via POST /api/seasons (lib/seasons190.js). */
@@ -15002,7 +14977,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.36')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.37')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15453,7 +15428,7 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.4').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.5').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
