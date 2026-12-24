@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.17';
+import { _t } from './i18n.js?v=1.0.18';
 /* v1.2.2 pb101: berichten inplannen (plusje links van de typbalk -> "Bericht inplannen").
    Je typt een bericht en kiest wanneer het verstuurd wordt (bijv. morgen 08:00). De server verstuurt het op dat moment, ook als je dan
    niet online bent (cron in pb_hooks/sched37.pb.js), met dezelfde controles als bij gewoon versturen. De ontvanger krijgt een gewone
