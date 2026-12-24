@@ -1,6 +1,29 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v3.3.2', title: 'Infinitum 3.3.2', items: [
+    { tag: 'nieuw', t: "Zes pagina’s van Sparks zijn helemaal opnieuw ontworpen: Quests, Giveaways, Shop, Leaderboard, Inventory en Plus & Prime.", en: "Six Sparks pages have been completely redesigned: Quests, Giveaways, Shop, Leaderboard, Inventory and Plus & Prime." },
+    { tag: 'nieuw', t: "Quests zijn kaarten die vollopen met water. Haal je er een, dan vliegen de Sparks naar je saldo.", en: "Quests are cards that fill up with water. Complete one and the Sparks fly to your balance." },
+    { tag: 'nieuw', t: "Giveaways hebben een eigen toneel: het deksel vliegt van het cadeau en de prijzen zweven eruit. Klik op een prijs om hem groot te bekijken.", en: "Giveaways have their own stage: the lid flies off the gift and the prizes float out. Click a prize to see it up close." },
+    { tag: 'nieuw', t: "De shop heeft elke dag een item van de dag, en met het hartje zet je items op je verlanglijst.", en: "The shop has a new item of the day every day, and the heart adds items to your wishlist." },
+    { tag: 'nieuw', t: "In je inventory maak je outfits die je in één keer aandoet, bewaar je favorieten en kiest Verras me een combinatie voor je.", en: "In your inventory you can create outfits to put on in one go, save favorites and let Surprise me pick a combination." },
+    { tag: 'nieuw', t: "Wissel in het leaderboard tussen Sparks en quests, en tussen iedereen en je vrienden. Pijltjes laten zien wie er stijgt.", en: "Switch the leaderboard between Sparks and quests, and between everyone and your friends. Arrows show who is moving up." },
+    { tag: 'nieuw', t: "Een gif als profielfoto die blijft bewegen, vanaf Infinitum+.", en: "A GIF as a profile photo that keeps moving, from Infinitum+." },
+    { tag: 'nieuw', t: "Spraakberichten: met Prime neem je ze op in privéchats en servers. Luisteren kan iedereen, ook op 1,5× of 2× snelheid.", en: "Voice messages: with Prime you can record them in private chats and servers. Everyone can listen, also at 1.5× or 2× speed." },
+    { tag: 'nieuw', t: "Kijk je eigen Streakrs terug, sla ze op of verstuur ze opnieuw. Gratis tot 24 uur na het versturen, met Infinitum+ 2 dagen en met Prime een week.", en: "Replay your own Streakrs, save them or send them again. Free up to 24 hours after sending, 2 days with Infinitum+ and a week with Prime." },
+    { tag: 'nieuw', t: "Blokje Vandaag in je muziekprofiel: hoelang je luisterde, je nummers en artiesten, en hoeveel het gisteren was.", en: "A Today card in your music profile: how long you listened, your songs and artists, and how it compares to yesterday." },
+    { tag: 'nieuw', t: "Speel je een game op je pc, dan zie je die ook bij je eigen naam op je telefoon of tablet.", en: "Playing a game on your PC? You now see it next to your own name on your phone or tablet too." },
+    { tag: 'nieuw', t: "Een animatie als je van thema of achtergrond wisselt.", en: "An animation when you switch themes or backgrounds." },
+    { tag: 'verbeterd', t: "Plus en Prime koop je nu met Sparks. Aanvragen hoeft niet meer.", en: "You now buy Plus and Prime with Sparks. No more requests needed." },
+    { tag: 'verbeterd', t: "Infinitum past goed op tablets, ook met het toetsenbord open, en iPads en tablets hebben een eigen icoontje bij je status.", en: "Infinitum fits tablets properly, even with the keyboard open, and iPads and tablets have their own icon next to your status." },
+    { tag: 'verbeterd', t: "Vanuit Profiel bewerken ga je met één knop naar je inventory.", en: "One button takes you from Edit profile to your inventory." },
+    { tag: 'verbeterd', t: "Bij YouTube-muziekvideo’s staat alleen nog hoelang je keek.", en: "YouTube music videos now only show how long you watched." },
+    { tag: 'verbeterd', t: "Is je account verwijderd, dan word je op al je apparaten uitgelogd en zie je daar waarom.", en: "If your account has been deleted, you are logged out on all your devices and told why." },
+    { tag: 'fix', t: "Zet je de schaal op je iPad of iPhone kleiner, dan wordt de tekst ook kleiner.", en: "Setting a smaller scale on your iPad or iPhone now makes the text smaller too." },
+    { tag: 'fix', t: "De Streakr-pagina springt niet meer naar boven als je een Streakr sluit.", en: "The Streakr page no longer jumps to the top when you close a Streakr." },
+    { tag: 'fix', t: "Een skin die je in Preview bekijkt, blijft staan tot je op Terug klikt.", en: "A skin you are viewing in Preview stays on until you click Back." },
+    { tag: 'fix', t: "De Sparks-badge staat meteen goed in de lijst met je badges.", en: "The Sparks badge now shows up right away in your list of badges." },
+  ] },
   { v: 'v3.2.2', title: 'Infinitum 3.2.2', items: [
     { tag: 'nieuw', t: 'Infinitum is er nu ook in het Engels (bèta). Kies je taal bij Instellingen → Weergave of op het inlogscherm. Berichten en namen van anderen worden nooit vertaald.', en: "Infinitum is now available in English (beta). Choose your language in Settings → Appearance or on the login screen. Messages and names from other people are never translated." },
     { tag: 'nieuw', t: 'Als je van taal wisselt, vliegen de woorden door het scherm.', en: "When you switch languages, words fly across the screen." },

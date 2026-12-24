@@ -5473,6 +5473,12 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .ssa-pick input[type=number] { max-width: 90px; }
 @media (max-width: 640px) { .ssa-lv { grid-template-columns: 24px 1fr; } .ssa-lv > :last-child { grid-column: 2; } .ssa-lv-h { display: none; } }
 /* pb191: Profiel bewerken -> badges verbergen en de volgorde kiezen */
+.pf-inv { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-inv .sub { margin: 0; font-size: 13px; }
+.pf-inv .ghost { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.pf-inv-ic { display: inline-flex; }
+.pf-inv-ic svg { width: 16px; height: 16px; }
+.bd-row[hidden] { display: none; }
 .bd-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .bd-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); transition: opacity .15s, background .15s; }
 .bd-row.drag { opacity: .45; }
@@ -5487,6 +5493,7 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .bd-eye.off { color: var(--muted); position: relative; }
 .bd-eye.off::after { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 2px; background: currentColor; transform: rotate(-35deg); border-radius: 2px; }
 @media (hover: none) { .bd-grip { display: none; } }
+@media (max-width: 480px) { .bd-row { gap: 6px; } .bd-row .bd-ic { flex: none; } .bd-row .bd-grip { display: none; } .bd-row .bd-acts { gap: 0; } .bd-row .badge small { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 /* pb192: één season-badge voor alle seasons (klikken toont de lijst), "Live" bij Seasons in de zijbalk, season-blok bij de quests */
 button.badge.ssn-badge { font: inherit; font-size: 13px; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
 button.badge.ssn-badge:hover, button.badge.ssn-badge.open, button.badge.ssn-badge:focus-visible { border-color: var(--c); }
