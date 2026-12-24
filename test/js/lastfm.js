@@ -1,4 +1,4 @@
-import { _t, _ta, lang } from './i18n.js?v=1.0.29';
+import { _t, _ta, lang } from './i18n.js?v=1.0.30';
 /* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
    Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
    Hoe het werkt:
@@ -1599,6 +1599,9 @@ export function createLastfm(X) {
     itHot(box);   // voor in de rij bij Apple (net als een klik op een fragment)
     return box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then((u) => u || '', () => '');
   }
-  return { artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
+  // muziek bij een verhaal: zoeken bij Apple, alleen nummers met een fragment van 30 s
+  const zoekMuziek = (q) => itGet('https://itunes.apple.com/search?media=music&entity=song&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
+    .filter((r) => r.trackName && /^https:\/\/audio-ssl\.itunes\.apple\.com\//.test(r.previewUrl || '')).map((r) => ({ t: String(r.trackName).slice(0, 120), a: String(r.artistName || '').slice(0, 120), pv: r.previewUrl, art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//.test(r.artworkUrl100 || '') ? r.artworkUrl100 : '' })));
+  return { zoekMuziek, artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
