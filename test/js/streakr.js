@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.32';
+import { _t, _df } from './i18n.js?v=1.0.33';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.32';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.1';   // het nieuwe bewerkscherm (testsite)
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.2';   // het nieuwe bewerkscherm (testsite)
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -534,7 +534,7 @@ export function createStreakr(X) {
 
   /* ---------------- camera + versturen ---------------- */
   function openCamera(preUid, o = {}) {   // o.verhaal: op je verhaal zetten in plaats van naar vrienden sturen
-    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null, stappen = [];   // o.bewerk: een geplaatst verhaal aanpassen
+    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null, stappen = [], pub = vh ? VH.publiek(bw?.verhaal) : null;   // pub = wie je verhaal ziet; o.bewerk: een geplaatst verhaal aanpassen
     if (!S.me) return;
     const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return; }
     const friends = X.accepted();
@@ -705,14 +705,14 @@ export function createStreakr(X) {
       let voet;
       if (vh) {
         knoppen.push(VH.muziekTool(root, muziek, (m) => { muziek = m; })); const b = glow(bw ? _t('Opslaan') : _t('Op je verhaal'));
-        b.onclick = bezig(b, err, bw ? _t('Opslaan…') : _t('Plaatsen…'), async () => { scherm.klaar(); await (bw ? VH.bewaar(bw.id, JSON.stringify(lagen) === bw.start ? { ...bw.foto, music: muziek } : await verhaalFoto()) : VH.post(await verhaalFoto())); close(); }); voet = [b];
+        b.onclick = bezig(b, err, bw ? _t('Opslaan…') : _t('Plaatsen…'), async () => { scherm.klaar(); await (bw ? VH.bewaar(bw.id, JSON.stringify(lagen) === bw.start ? { ...bw.foto, music: muziek } : await verhaalFoto(), pub) : VH.post(await verhaalFoto(), pub)); close(); }); voet = [b];
       } else {
         const sec = () => _t('{0} sec', secs), t = gereedschap(h, MIC.klok, sec(), () => { secs = { 3: 5, 5: 10, 10: 3 }[secs] || 5; t.zet(sec()); }); t.title = _t('Zo lang zien je vrienden de foto'); knoppen.push(t);
         const kies = () => { scherm.klaar(); nieuwSend(); };
         if (naar) { const b = glow(_t('Stuur naar {0}', X.otherName(naar))); b.onclick = bezig(b, err, _t('Versturen…'), async () => { scherm.klaar(); await sendSnaps([naar], await maakFoto()); close(); X.toast(_t('Streakr verstuurd!')); }); voet = [h('button', { class: 'fbw-stil', type: 'button', text: _t('Meer vrienden'), onclick: kies }), b]; }
         else { const b = glow(_t('Versturen...')); b.onclick = kies; voet = [b]; }
       }
-      scherm = fotoScherm(h, root, { base, lagen, oud: stappen, kop: bw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, voet)) });
+      scherm = fotoScherm(h, root, { base, lagen, oud: stappen, kop: bw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, vh && pub && VH.publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, voet)) });
     }
     // bij een verhaal bewaren we de foto en wat erop staat ook los: dan kun je het later nog aanpassen
     async function verhaalFoto() {
@@ -728,21 +728,23 @@ export function createStreakr(X) {
       const naam = new Intl.Collator('nl'), kl = [...friends].sort((a, b) => aliveCount(b.id) - aliveCount(a.id) || naam.compare(X.otherName(a), X.otherName(b))), streak = kl.filter((f) => aliveCount(f.id)), rest = kl.filter((f) => !aliveCount(f.id));
       const rij = (id, av, titel, sub, extra, aan, zet) => { const cb = h('input', { type: 'checkbox' }); cb.checked = aan; cb.addEventListener('change', () => { zet(cb.checked, cb); teken(); }); const r = h('label', { class: 'fbw-vr' }, cb, av, h('span', { class: 'fbw-vn' }, h('b', { text: titel, ...(id ? { 'data-user-text': '' } : {}) }), sub ? h('small', { text: sub, class: extra?.nu ? 'nu' : '' }) : null), extra?.n ? h('span', { class: 'stk-count sm' }, String(extra.n), h('img', { src: FLAME, alt: '' })) : null, h('i', { class: 'fbw-vink', html: MIC.ok })); if (id) rijen.set(id, { r, cb, naam: titel.toLowerCase() }); return r; };
       const vriend = (f) => { const uid = X.otherId(f), n = aliveCount(f.id), al = stateOf(f.id).d?.sent?.[me] === vandaag; return rij(uid, X.avatar(uid, X.otherName(f), 44, true, true), X.otherName(f), n ? (al ? _t('Vandaag al gestuurd') : _t('Vandaag nog sturen')) : '', { n, nu: n && !al }, picked.has(uid), (v) => { v ? picked.add(uid) : picked.delete(uid); }); };
-      const vhRij = VH.ok() ? rij('', X.avatar(me, S.profile?.username || '', 44, true, true), _t('Jouw verhaal'), VH.can() ? _t('Al je vrienden, 24 uur lang') : _t('Vanaf Infinitum+'), null, opVh, (v, cb) => { if (v && !VH.mag()) v = cb.checked = false; opVh = v; }) : null; vhRij?.classList.add('verhaal');
+      pub ||= VH.publiek(); const wieRij = pub && VH.ok() ? h('div', { class: 'fbw-wie', hidden: true }, VH.publiekKnop(root, pub)) : null; let zoekt = false;
+      const vhRij = VH.ok() ? rij('', X.avatar(me, S.profile?.username || '', 44, true, true), _t('Jouw verhaal'), VH.can() ? (pub ? _t('24 uur te zien') : _t('Al je vrienden, 24 uur lang')) : _t('Vanaf Infinitum+'), null, opVh, (v, cb) => { if (v && !VH.mag()) v = cb.checked = false; opVh = v; }) : null; vhRij?.classList.add('verhaal');
+      const grRij = VH.groepRij(root, picked, (l, aan) => { if (sending) return; for (const u of l) { const x = rijen.get(u); if (!x) continue; aan ? picked.add(u) : picked.delete(u); x.cb.checked = aan; } teken(); });
       const alles = h('button', { class: 'fbw-alles', type: 'button', onclick: () => { const aan = !streak.every((f) => picked.has(X.otherId(f))); for (const f of streak) { const u = X.otherId(f); aan ? picked.add(u) : picked.delete(u); rijen.get(u).cb.checked = aan; } teken(); } });
       const kop1 = h('div', { class: 'fbw-kop' }, h('h4', { text: _t('Streaks') }), streak.length > 1 ? alles : null), kop2 = h('div', { class: 'fbw-kop' }, h('h4', { text: streak.length ? _t('Andere vrienden') : _t('Vrienden') })), niks = h('p', { class: 'hint', text: _t('Niemand gevonden.'), hidden: true });
-      const zk = friends.length > 6 ? h('label', { class: 'fbw-zoek' }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let t = 0; for (const x of rijen.values()) { x.r.hidden = !!q && !x.naam.includes(q); if (!x.r.hidden) t++; } if (vhRij) vhRij.hidden = !!q; for (const [k, l] of [[kop1, streak], [kop2, rest]]) k.hidden = !l.some((f) => !rijen.get(X.otherId(f)).r.hidden); niks.hidden = !!t; } })) : null;
-      lijst.append(...[vhRij, ...(streak.length ? [kop1, ...streak.map(vriend)] : []), ...(rest.length ? [kop2, ...rest.map(vriend)] : []), niks].filter(Boolean),
+      const zk = friends.length > 6 ? h('label', { class: 'fbw-zoek' }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let t = 0; for (const x of rijen.values()) { x.r.hidden = !!q && !x.naam.includes(q); if (!x.r.hidden) t++; } if (vhRij) vhRij.hidden = !!q; zoekt = !!q; if (wieRij) wieRij.hidden = zoekt || !opVh; if (grRij) grRij.hidden = zoekt; for (const [k, l] of [[kop1, streak], [kop2, rest]]) k.hidden = !l.some((f) => !rijen.get(X.otherId(f)).r.hidden); niks.hidden = !!t; } })) : null;
+      lijst.append(...[vhRij, wieRij, grRij, ...(streak.length ? [kop1, ...streak.map(vriend)] : []), ...(rest.length ? [kop2, ...rest.map(vriend)] : []), niks].filter(Boolean),
         h('p', { class: 'fbw-uitleg', text: _t('Kijken kan 1x (Infinitum+ 2x, Prime 3x), opnieuw kijken tot 24 uur na het openen.') + (MY.on ? _t(' Zelf kun je hem {0} terugkijken.', keepText(MY.hours)) : '') }));
       function teken() {
-        const n = picked.size; btn.disabled = sending || (!n && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (n ? _t('Op je verhaal en naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : n ? _t('Versturen naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Versturen...');
+        const n = picked.size; if (wieRij) wieRij.hidden = zoekt || !opVh; grRij?.teken(); btn.disabled = sending || (!n && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (n ? _t('Op je verhaal en naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : n ? _t('Versturen naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Versturen...');
         alles.textContent = streak.every((f) => picked.has(X.otherId(f))) ? _t('Niemand') : _t('Allemaal');
         gek.replaceChildren(...[...picked].map((u) => rijen.get(u) && h('button', { type: 'button', title: _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), 'aria-label': _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), onclick: () => { if (sending) return; picked.delete(u); rijen.get(u).cb.checked = false; teken(); } }, X.avatar(u, X.otherName(friends.find((f) => X.otherId(f) === u)), 34, true, true), h('i', { html: MIC.x }))).filter(Boolean)); gek.hidden = !n;
       }
       btn.onclick = async () => {
         if (sending || (!picked.size && !opVh)) return; sending = true; err.textContent = ''; teken();
         try {
-          const v = opVh ? await verhaalFoto() : null, foto = v || await maakFoto(); if (v) { await VH.post(v); opVh = false; }
+          const v = opVh ? await verhaalFoto() : null, foto = v || await maakFoto(); if (v) { await VH.post(v, pub); opVh = false; }
           const n = await sendSnaps([...picked].map((u) => friends.find((f) => X.otherId(f) === u)).filter(Boolean), foto);
           close(); if (n) X.toast(n === 1 ? _t('Streakr verstuurd!') : _t('Streakr verstuurd naar {0} vrienden!', n));
         } catch (e) { sending = false; err.textContent = e?.code ? X.fbErr(e) : e?.message || _t('Dat lukte niet.'); teken(); }
