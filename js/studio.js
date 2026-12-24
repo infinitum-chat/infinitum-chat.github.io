@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.34';
+import { _t, _ta } from './i18n.js?v=1.0.35';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 
@@ -171,7 +171,10 @@ export function createStudio(D) {
     return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error(_t('Dit plaatje kon ik niet laden.'))); i.src = src; });
   }
   const blank = (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return false; return true; };
-  const toBlob = (c) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error(_t('Het plaatje maken lukte niet.'))), 'image/png'));
+  // v2.2.307: Chrome zet een plaatje pas om als de browser even niets te doen heeft; is die druk (animaties), dan doen we het na een halve seconde meteen
+  const toBlob = (c) => new Promise((res, rej) => { let af = false; const klaar = (b) => { if (af) return; af = true; clearTimeout(t); if (b) res(b); else rej(new Error(_t('Het plaatje maken lukte niet.'))); };
+    const t = setTimeout(() => { if (af) return; try { const q = atob(c.toDataURL('image/png').split(',')[1]), u = new Uint8Array(q.length); for (let i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); klaar(new Blob([u], { type: 'image/png' })); } catch { /* dan wachten op de browser */ } }, 500);
+    c.toBlob(klaar, 'image/png'); });
   // pb126: een project bewaren (concepten, IndexedDB) en terugzetten; lege vlakken worden niet bewaard
   async function serialize(P) {
     const frames = [], objs = new Set(P.layers.filter(l => l.obj).map(l => l.id)), imgs = {};
@@ -635,7 +638,9 @@ export function createStudio(D) {
     }
 
     /* --- ongedaan maken --- */
+    const vuil = new Set();   // v2.2.307: lagen waarvan het plaatje op zijn plek is veranderd (samen maken, js/samen.js: alleen die hoeven opnieuw bekeken te worden)
     function push(e, label) {
+      if (e.lid) vuil.add(e.lid);
       hist.push(e); histBytes += e.bytes || 0; fut.length = 0;
       while (hist.length > 1 && histBytes > HIST_MAX) histBytes -= hist.shift().bytes || 0;
       changed();
@@ -652,11 +657,11 @@ export function createStudio(D) {
       const after = x.getImageData(0, 0, W, H);
       { const a = new Uint32Array(before.data.buffer), b = new Uint32Array(after.data.buffer); let i = 0; while (i < a.length && a[i] === b[i]) i++; if (i === a.length) return; }   // pb303: niets veranderd = geen stap
       const put = (d) => { const cc = P.frames[fi]?.cells.get(lid); if (cc) cc.getContext('2d').putImageData(d, 0, 0); };
-      push({ bytes: before.data.length * 2, undo: () => { put(before); goto(fi, lid); }, redo: () => { put(after); goto(fi, lid); } }, label);
+      push({ lid, bytes: before.data.length * 2, undo: () => { put(before); goto(fi, lid); }, redo: () => { put(after); goto(fi, lid); } }, label);
     }
     const goto = (fi, lid) => { if (P.frames[fi]) st.fi = fi; if (lid && P.layers.some(l => l.id === lid)) st.li = lid; };
-    const undo = () => { const e = hist.pop(); if (!e) return; histBytes -= e.bytes || 0; e.undo(); fut.push(e); changed(); drawObj(); };
-    const redo = () => { const e = fut.pop(); if (!e) return; e.redo(); hist.push(e); histBytes += e.bytes || 0; changed(); drawObj(); };
+    const undo = () => { const e = hist.pop(); if (!e) return; histBytes -= e.bytes || 0; e.undo(); if (e.lid) vuil.add(e.lid); fut.push(e); changed(); drawObj(); };
+    const redo = () => { const e = fut.pop(); if (!e) return; e.redo(); if (e.lid) vuil.add(e.lid); hist.push(e); histBytes += e.bytes || 0; changed(); drawObj(); };
     let autoT = 0;
     function changed() {
       st.dirty = true;
@@ -909,7 +914,7 @@ export function createStudio(D) {
       push({ bytes: W * H * 4 * P.frames.length * 2,
         undo: () => { setSrc(before); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = src.id; },
         redo: () => { setSrc(after); P.layers.splice(at, 0, l); P.frames.forEach((f, i) => { if (moved[i]) f.cells.set(l.id, moved[i]); }); st.li = l.id; } }, _t('Naar een eigen laag'));
-      setSel(null);
+      vuil.add(src.id); setSel(null);
       if (anim) { toast(_t('Dit stuk heeft nu een eigen laag die beweegt. Kies hieronder bij Lagen hoe en hoe snel.')); layBox.scrollIntoView?.({ block: 'nearest' }); }
     }
 
@@ -1196,7 +1201,8 @@ export function createStudio(D) {
       const a = [...P.layers], la = st.li, b = [...ls];
       if (a.length === b.length && a.every((l, i) => l === b[i])) return;
       layPut(b, li);
-      push({ bytes: 0, undo: () => layPut(a, la), redo: () => layPut(b, li) }, label);
+      const mee = (x) => [...x, ...P.layers.filter(l => !a.includes(l) && !b.includes(l))];   // v2.2.307: een laag die een ander er intussen bij zette, blijft
+      push({ bytes: 0, undo: () => layPut(mee(a), la), redo: () => layPut(mee(b), li) }, label);
     }
     const nOnd = (ls) => ls.length > 1 ? ls.length + ' onderdelen' : objName(ls[0].obj);
     function objClone(q, dx, dy, k = 1) {
@@ -1573,7 +1579,7 @@ export function createStudio(D) {
       const before = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; }), cells = P.frames.map(f => f.cells.get(l.id));
       P.frames.forEach((f, fi) => { const c = f.cells.get(l.id); if (c && l.visible) { const x = cell(fi, below.id).getContext('2d'); x.globalAlpha = l.opacity; x.drawImage(c, 0, 0); x.globalAlpha = 1; } f.cells.delete(l.id); });
       const after = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; });
-      P.layers.splice(i, 1); st.li = below.id;
+      P.layers.splice(i, 1); st.li = below.id; vuil.add(below.id);
       const setB = (arr) => P.frames.forEach((f, fi) => { if (arr[fi]) f.cells.set(below.id, clone(arr[fi])); else f.cells.delete(below.id); });
       push({ bytes: W * H * 4 * P.frames.length * 2, undo: () => { setB(before); P.layers.splice(i, 0, l); P.frames.forEach((f, fi) => { if (cells[fi]) f.cells.set(l.id, cells[fi]); }); st.li = l.id; },
         redo: () => { setB(after); P.layers.splice(P.layers.indexOf(l), 1); P.frames.forEach(f => f.cells.delete(l.id)); st.li = below.id; } }, _t('Lagen samengevoegd'));
@@ -2264,7 +2270,17 @@ export function createStudio(D) {
       push({ bytes: 0, undo: () => set(before), redo: () => set(after) }, _t('Stijl'));
       drawObj();
     }
-    return { close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el),
+    // v2.2.307: samen maken (js/samen.js zet wat een ander veranderde rechtstreeks in P): alles opnieuw tonen, zonder stap in de geschiedenis. leeg = de stappen kloppen niet meer
+    function bij(leeg) {
+      if (closed) return;
+      if (leeg) { hist.length = fut.length = 0; histBytes = 0; }
+      if (!P.layers.some(l => l.id === st.li)) { st.li = P.layers[P.layers.length - 1].id; st.osel = false; }
+      for (const id of [...more2]) if (!P.layers.some(l => l.id === id)) more2.delete(id);
+      st.fi = Math.min(st.fi, P.frames.length - 1);
+      objSync(P); paint(); drawLayers(); drawFrames(); drawAnim(); drawTop(); schedulePreview();
+      const a = document.activeElement; if (a && objBox.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) drawOBox(); else drawObj();
+    }
+    return { vuil: () => { const l = [...vuil]; vuil.clear(); return l; }, bij, bezig: () => strokeOn, close, destroy, pause, resume, setUnder, refresh: schedulePreview, dirty: () => st.dirty, P, side, extra: (el) => extraSlot.replaceChildren(el),
       restyle, addMany: (list) => objAddMany(list), vakken: () => countVak(P),
       // pb303: waar staat wat je net maakte (de huidige laag); null als die leeg is
       where: () => { const l = layer(), o = l.obj; if (o) return { id: l.id, x: o.x, y: o.y, w: o.w, h: o.h }; const c = P.frames[st.fi]?.cells.get(l.id), b = c && boxOf(c); return b ? { id: l.id, ...b } : null; },
@@ -2291,6 +2307,7 @@ export function createStudio(D) {
     return Q;
   }
 
-  return { open, fromImage, newProject, mix, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, addPaint, FONTS,
+  return { mkCanvas, newLayer, clone, renderObj, objSync, FIT,   // v2.2.307: voor js/samen.js
+    open, fromImage, newProject, mix, isEmpty, strip, toBlob, avgColor, serialize, deserialize, gridSizes, artFrom, addObj, addPaint, FONTS,
     restyleProject, countVak, harmony, smartPalette, contrast, SCENES };
 }

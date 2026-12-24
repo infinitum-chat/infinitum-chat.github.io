@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.34';
+import { _t } from './i18n.js?v=1.0.35';
 /* =====================  Sparks -> Maken (v2.2.278 pb332)  =====================
    De pagina met alles wat je zelf ontworpen hebt. Van boven naar beneden:
    - de banner: Nieuw ontwerp, en je laatste concept om verder te gaan (de kleuren gaan mee met je thema of kleurenschema)
@@ -28,12 +28,13 @@ export function createMaken(D) {
   const btn = (cls, text, onclick, x) => h('button', { class: cls, type: 'button', text, onclick, ...(x || {}) });
 
   const STATUS = {
-    draft: ['', () => _t('Concept')], pending: [' warn', () => _t('In behandeling')], shop: [' ok', () => _t('In de shop')], soon: ['', () => _t('Komt nog in de shop')],
+    draft: ['', () => _t('Concept')], samen: [' ok', () => _t('Samen')], pending: [' warn', () => _t('In behandeling')], shop: [' ok', () => _t('In de shop')], soon: ['', () => _t('Komt nog in de shop')],
     rejected: [' bad', () => _t('Afgekeurd')], withdrawn: ['', () => _t('Ingetrokken')], off: ['', () => _t('Uit de shop gehaald')], gone: ['', () => _t('Verwijderd uit de shop')]
   };
   const TABS = [
     ['all', () => _t('Alles'), (e) => e.st !== 'off' && e.st !== 'gone', () => _t('Niets gevonden.')],
     ['draft', () => _t('Concepten'), (e) => e.st === 'draft', () => _t('Je hebt geen concepten. Alles wat je nog niet hebt ingestuurd, komt hier.')],
+    ['samen', () => _t('Samen'), (e) => e.st === 'samen' || e.o.withNames, () => _t('Niets gevonden.')],
     ['pending', () => _t('In behandeling'), (e) => e.st === 'pending', () => _t('Er wacht nu geen ontwerp op de moderators.')],
     ['shop', () => _t('In de shop'), (e) => e.st === 'shop' || e.st === 'soon', () => _t('Je hebt nog niets in de shop staan.')],
     ['rejected', () => _t('Afgekeurd'), (e) => e.st === 'rejected' || e.st === 'withdrawn', () => _t('Niets afgekeurd. Mooi zo!')],
@@ -56,7 +57,9 @@ export function createMaken(D) {
     const items = new Map(d.items.map(i => [i.id, i])), now = Date.now(), out = [];
     for (const dr of drafts) out.push({ k: 'draft', st: 'draft', id: dr.id, name: dr.name || _t('Naamloos'), cat: dr.cat, rarity: dr.rarity || 'common', tier: dr.tier, price: dr.price, at: dr.at, cloud: !!dr.cloud, description: dr.description, get data() { return draftData(dr); }, o: dr });
     for (const c of cloud) out.push({ k: 'cloud', st: 'draft', id: c.id, name: c.name || _t('Naamloos'), cat: c.cat, rarity: 'common', at: c.at, cloud: true, data: null, o: c });
+    for (const g of CR.samen?.designs || []) out.push({ k: 'samen', st: g.closed ? 'pending' : 'samen', id: g.id, name: g.name || _t('Naamloos'), cat: g.cat, rarity: g.meta?.rarity || 'common', at: g.at, data: g.data, description: g.meta?.description, o: g });   // v2.2.307: samen met vrienden
     for (const s of d.subs) {
+      if (s.status === 'pending' && (CR.samen?.designs || []).some(g => g.closed && g.mine && g.name === s.name && g.cat === s.category)) out.splice(out.findIndex(e => e.k === 'samen' && e.o.closed && e.o.mine && e.name === s.name), 1);   // (die staat er al als inzending)
       if (s.status === 'approved' && items.has(s.item)) continue;
       out.push({ k: 'sub', st: s.status === 'approved' ? 'gone' : s.status, id: s.id, name: s.name, cat: s.category, rarity: s.rarity, tier: s.tier, price: s.price, at: s.at, data: s.data, description: s.description, o: s });
     }
@@ -64,6 +67,8 @@ export function createMaken(D) {
       const s = d.subs.find(x => x.item === i.id);
       out.push({ k: 'item', st: !i.active ? 'off' : i.from > now ? 'soon' : 'shop', id: i.id, name: i.name, cat: i.category, rarity: i.rarity, tier: i.tier, price: i.price, at: i.at || s?.decidedAt || 0, data: i.data, description: i.description || s?.description, sold: i.sold, earned: i.earned, o: i });
     }
+    // items waar je aan meewerkte (die staan op naam van een ander)
+    for (const i of d.shared || []) out.push({ k: 'mede', st: !i.active ? 'off' : i.from > now ? 'soon' : 'shop', id: i.id, name: i.name, cat: i.category, rarity: i.rarity, tier: i.tier, price: i.price, at: i.at, data: i.data, description: i.description, sold: i.sold, earned: i.earned, o: i });
     return out.sort((a, b) => b.at - a.at);
   }
 
@@ -91,12 +96,19 @@ export function createMaken(D) {
       closeDialog(); paint();
     };
     const again = (e) => { closeDialog(); crStudio({ cat: e.cat, v: crFrom(e.cat, e.data), proj: {}, name: e.name, description: e.description || '', rarity: e.rarity, tier: e.tier, price: e.price }, paint); };
+    // v2.2.307: samen
+    const samen = () => (CR.samen && !CR.samen.off ? D.samen?.() : null);
+    const openSamen = async (e) => { const E = await samen().openen(e.o); closeDialog(); crStudio(E, paint); };
+    const metWie = (e) => e.k === 'samen' ? samen().mee(e.o).filter(m => m.uid !== D.S.me.uid).map(m => m.name) : e.o.withNames || [];
+    const wegSamen = async (e) => { if (!confirm(e.o.mine ? _t('“{0}” voor iedereen verwijderen?', e.name) : _t('Uit dit ontwerp stappen? Je kunt er dan niet meer bij.'))) return; await samen().weg(e.o); closeDialog(); paint(); };
     const act = async (body, msg, ask) => { if (ask && !confirm(ask)) return; if (await crAct(body, msg, paint)) closeDialog(); };
     // de knoppen; de eerste is de belangrijkste
     function acts(e, big) {
       const sm = big ? '' : ' sm', o = [];
       if (e.st === 'draft') o.push(btn('glow' + sm, _t('Verder'), busyBtn(() => openDraft(e))), btn('ghost' + sm, _t('Kopiëren'), busyBtn(() => copyDraft(e))), btn('ghost' + sm, _t('Verwijderen'), busyBtn(() => delDraft(e))));
-      if (e.st === 'pending') o.push(btn('ghost' + sm, _t('Intrekken'), () => act({ action: 'withdraw', id: e.id }, _t('Ontwerp ingetrokken.')), { disabled: CR.busy }));
+      if (e.st === 'draft' && big && samen()) o.push(btn('ghost', _t('Samen maken'), busyBtn(async () => { const E = await D.draftOpen(e.k === 'cloud' ? await cloudRec(e) : e.o); closeDialog(); crStudio(E, paint, { samen: true }); }), { title: _t('Samen met vrienden aan dit ontwerp werken') }));
+      if (e.st === 'samen') o.push(btn('glow' + sm, _t('Verder'), busyBtn(() => openSamen(e))), btn('ghost' + sm, e.o.mine ? _t('Verwijderen') : _t('Eruit stappen'), busyBtn(() => wegSamen(e))));
+      if (e.st === 'pending' && e.k !== 'samen') o.push(btn('ghost' + sm, _t('Intrekken'), () => act({ action: 'withdraw', id: e.id }, _t('Ontwerp ingetrokken.')), { disabled: CR.busy }));
       if (e.k === 'sub' && e.st !== 'pending') {
         o.push(btn('ghost' + sm, _t('Opnieuw bewerken'), () => again(e), { disabled: full }));
         if (canDel) o.push(btn('ghost' + sm, _t('Verwijderen'), () => act({ action: 'subDel', id: e.id }, _t('Ontwerp verwijderd.'), _t('“{0}” uit je lijst verwijderen?', e.name)), { disabled: CR.busy }));
@@ -117,17 +129,18 @@ export function createMaken(D) {
     /* ---------- kaartje en groot venster ---------- */
     const chip = (e) => h('span', { class: 'lg-chip mk-st' + STATUS[e.st][0], text: STATUS[e.st][1]() });
     const pic = (e, big) => e.data ? crArt(e.cat, e.data, big) : h('div', { class: 'shop-art mk-noart' }, ic(CLOUD, 'shop-art-ic'));
-    const meta = (e) => e.st === 'draft' ? _t('Bewaard {0}', when(e.at)) + (e.k === 'cloud' ? ' · ' + e.o.n + (e.o.n === 1 ? _t(' versie') : _t(' versies')) : '') : e.sold !== undefined ? _t('{0} verkocht · {1} verdiend', nlNum(e.sold), spaSparks(e.earned)) : '';
+    const meta = (e) => e.k === 'samen' ? (metWie(e).length ? _t('Samen met {0}', metWie(e).join(', ')) : _t('Nog niemand doet mee')) + (e.o.who.length ? ' · ' + _t('{0} is nu bezig', e.o.who.map(x => samen().wieIs(e.o, x.uid).name).join(', ')) : '')
+      : e.st === 'draft' ? _t('Bewaard {0}', when(e.at)) + (e.k === 'cloud' ? ' · ' + e.o.n + (e.o.n === 1 ? _t(' versie') : _t(' versies')) : '') : e.sold !== undefined ? _t('{0} verkocht · {1} verdiend', nlNum(e.sold), spaSparks(e.earned)) : '';
     function card(e, i) {
       const a = acts(e);
       return h('article', { class: 'mk-card rar-' + e.rarity + ' st-' + e.st, style: `--i:${Math.min(i, 14)}` },
         h('div', { class: 'mk-pic' }, pic(e), e === best ? h('span', { class: 'mk-crown', title: _t('Je best verkochte item') }, ic(CROWN)) : null,
           a.length ? h('div', { class: 'mk-acts' }, ...a) : null),
         h('div', { class: 'mk-in' },
-          h('div', { class: 'mk-tags' }, chip(e), e.st === 'draft' ? null : rarTag(e.rarity), tierTag(e.tier)),
-          h('div', { class: 'mk-row' }, btn('mk-name', e.name, () => detail(e)), e.price !== undefined && e.st !== 'draft' ? h('span', { class: 'qst-rw', text: shopPrice(e.price) }) : e.cloud ? h('span', { class: 'mk-cloud', title: _t('Staat ook in je account') }, ic(CLOUD)) : null),
+          h('div', { class: 'mk-tags' }, chip(e), e.st === 'draft' || e.k === 'samen' ? null : rarTag(e.rarity), tierTag(e.tier)),
+          h('div', { class: 'mk-row' }, btn('mk-name', e.name, () => detail(e)), e.price !== undefined && e.st !== 'draft' && e.k !== 'samen' ? h('span', { class: 'qst-rw', text: shopPrice(e.price) }) : e.cloud ? h('span', { class: 'mk-cloud', title: _t('Staat ook in je account') }, ic(CLOUD)) : null),
           h('small', { class: 'mk-cat' }, ic(crCat(e.cat).ic), h('span', { text: crCat(e.cat).t })),
-          e.st === 'pending' ? progress(e.o) : meta(e) ? h('small', { class: 'mk-meta', text: meta(e) }) : null,
+          e.st === 'pending' && e.k !== 'samen' ? progress(e.o) : meta(e) ? h('small', { class: 'mk-meta', text: meta(e) }) : null,
           e.st === 'rejected' && e.o.note ? h('p', { class: 'mk-why', text: _t('Reden: {0}', e.o.note) }) : null,
           h('button', { class: 'icon-btn mk-more', type: 'button', html: DOTS, 'aria-label': _t('Meer over {0}', e.name), onclick: () => detail(e) })));
     }
@@ -137,19 +150,20 @@ export function createMaken(D) {
       const cell = (t, v) => h('div', {}, h('small', { text: t }), h('b', { text: v }));
       openDialog(h('div', { class: 'mk-dt rar-' + e.rarity },
         h('div', { class: 'mk-dt-pic' }, pic(e, true)),
-        h('div', { class: 'mk-dt-top' }, chip(e), e.st === 'draft' ? null : rarTag(e.rarity), tierTag(e.tier), h('span', { class: 'mk-cat' }, ic(crCat(e.cat).ic), h('span', { text: crCat(e.cat).t }))),
+        h('div', { class: 'mk-dt-top' }, chip(e), e.st === 'draft' || e.k === 'samen' ? null : rarTag(e.rarity), tierTag(e.tier), h('span', { class: 'mk-cat' }, ic(crCat(e.cat).ic), h('span', { text: crCat(e.cat).t }))),
         h('h3', { text: e.name }), e.description ? h('p', { class: 'sub', text: e.description }) : null, note ? h('p', { class: 'mk-note', text: note }) : null,
         e.st === 'rejected' && e.o.note ? h('p', { class: 'mk-note bad', text: _t('Reden: {0}', e.o.note) }) : null,
-        e.st === 'pending' ? steps(e.o) : null,
+        metWie(e).length ? h('p', { class: 'mk-note', text: _t('Samen met {0}', metWie(e).join(', ')) + (e.o.share !== undefined ? _t('. Jij krijgt {0}% van wat het voor jullie oplevert.', e.o.share) : '') }) : null,
+        e.st === 'pending' && e.k !== 'samen' ? steps(e.o) : null,
         h('div', { class: 'mk-cells' }, e.price !== undefined ? cell(_t('Prijs'), shopPrice(e.price)) : null, e.sold !== undefined ? cell(_t('Verkocht'), nlNum(e.sold)) : null, e.earned !== undefined ? cell(_t('Verdiend'), spaSparks(e.earned)) : null,
-          e.at ? cell(e.st === 'draft' ? _t('Bewaard') : e.k === 'item' ? _t('In de shop sinds') : _t('Ingestuurd'), day(e.at)) : null),
+          e.at ? cell(e.st === 'draft' || e.k === 'samen' ? _t('Bewaard') : e.k === 'item' ? _t('In de shop sinds') : _t('Ingestuurd'), day(e.at)) : null),
         e.k === 'item' && e.o.remix !== undefined && e.st !== 'off' ? h('label', { class: 'tog mk-remix' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Anderen mogen remixen') }), h('small', { text: _t('Anderen beginnen dan met jouw item. Jij krijgt {0}% van elke verkoop van een remix.', st.remixShare ?? 10) })),
           h('input', { type: 'checkbox', checked: !!e.o.remix, onchange: async (ev) => { const c = ev.target, on = c.checked; c.disabled = true; if (!await crAct({ action: 'itemRemix', id: e.id, on }, on ? _t('Remixen staat aan.') : _t('Remixen staat uit.'), paint)) c.checked = !on; c.disabled = false; } }), h('i')) : null),
         h('div', { class: 'dlg-actions' }, btn('ghost', _t('Sluiten'), closeDialog), ...acts(e, true).reverse()));
     }
 
     /* ---------- banner ---------- */
-    const last = all.find(e => e.k === 'draft'), show = [...all.filter(e => e.st === 'shop' && e.data), ...all.filter(e => e.data && e.st !== 'shop' && e.st !== 'gone' && e.st !== 'off')].filter(e => e !== last).slice(0, last ? 3 : 4);
+    const last = all.find(e => e.k === 'draft' || e.st === 'samen'), show = [...all.filter(e => e.st === 'shop' && e.data), ...all.filter(e => e.data && e.st !== 'shop' && e.st !== 'gone' && e.st !== 'off')].filter(e => e !== last).slice(0, last ? 3 : 4);
     const once = (n, key, make) => { const k = JSON.stringify(key); if (keep[n]?.k !== k || keep[n].paint !== paint) keep[n] = { k, paint, el: make() }; return keep[n].el; };
     const hero = () => {
       const more = h('p', { class: 'mk-uitleg', id: 'mkUitleg', hidden: true, text: _t('Je kunt een profielthema, kleurenschema, rand, chatwolk, muziekskin, gameskin, sidebar-animatie of Sparks-badge maken. Teken het helemaal zelf (met lagen, je eigen afbeeldingen en animaties), of kies kleuren en effecten. Je bepaalt zelf de prijs. Twee moderators kijken ernaar; keuren ze het goed, dan komt het in de shop. Zelf betaal je {0}% minder voor je eigen items.', d.settings.discount) });
@@ -163,7 +177,7 @@ export function createMaken(D) {
           h('div', { class: 'mk-go' }, h('button', { class: 'glow mk-new', type: 'button', disabled: full, onclick: () => crStudio(null, paint) }, ic(PLUS), h('span', { text: _t('Nieuw ontwerp') })), info),
           full ? h('small', { class: 'hint', text: _t('Je hebt al {0} ontwerpen in behandeling. Wacht tot die beoordeeld zijn.', d.pendingMax) }) : null, more),
         h('div', { class: 'mk-stage' }, h('div', { class: 'mk-fls', 'aria-hidden': 'true', inert: true }, ...float),
-          last ? h('div', { class: 'mk-last' }, h('div', { class: 'mk-last-p', 'aria-hidden': 'true', inert: true }, pic(last)), h('div', { class: 'mk-last-t' }, h('span', {}, h('small', { text: _t('Verder waar je was') }), h('b', { text: last.name })), btn('glow sm', _t('Verder'), busyBtn(() => openDraft(last))))) : null));
+          last ? h('div', { class: 'mk-last' }, h('div', { class: 'mk-last-p', 'aria-hidden': 'true', inert: true }, pic(last)), h('div', { class: 'mk-last-t' }, h('span', {}, h('small', { text: _t('Verder waar je was') }), h('b', { text: last.name })), btn('glow sm', _t('Verder'), busyBtn(() => last.k === 'samen' ? openSamen(last) : openDraft(last))))) : null));
     };
 
     /* ---------- cijfers ---------- */
@@ -230,7 +244,7 @@ export function createMaken(D) {
       h('button', { class: 'glow', type: 'button', text: _t('Maak je eerste ontwerp'), disabled: full, onclick: () => crStudio(null, paint) }));
 
     /* ---------- tabbladen en de lijst ---------- */
-    const tabs = TABS.filter(t => t[0] !== 'out' || all.some(t[2])).map(t => [t[0], t[1](), all.filter(t[2]).length]);
+    const tabs = TABS.filter(t => t[0] !== 'out' && t[0] !== 'samen' || all.some(t[2])).map(t => [t[0], t[1](), all.filter(t[2]).length]);
     if (withSets) tabs.push(['sets', _t('Sets'), sets.length]);
     if (!tabs.some(t => t[0] === F.tab)) F.tab = 'all';
     const grid = h('div', { class: 'mk-list' }), tools = h('div', { class: 'mk-tools' }), nav = h('div', { class: 'mk-tabs', role: 'group', 'aria-label': _t('Wat wil je zien?') });
@@ -254,7 +268,8 @@ export function createMaken(D) {
     paintNav();
     const had = document.activeElement?.closest?.('.mk-zoek') && box.contains(document.activeElement) ? document.activeElement.selectionStart : -1;
     const eerst = !box.querySelector('.mk-list'); list(eerst);
-    box.replaceChildren(...[once('hero', [last && [last.id, last.at], show.map(e => [e.id, e.at]), full, d.settings], hero),
+    const vraag = samen() ? (CR.samen.asks || []).map(a => samen().vraagKaart(a, paint)) : [];
+    box.replaceChildren(...[...vraag, once('hero', [last && [last.id, last.at, last.k, last.o.rev], show.map(e => [e.id, e.at]), full, d.settings], hero),
       d.items.length || earned ? once('stats', [earned, d.items.map(i => [i.id, i.sold, i.active, i.name]), d.stats], stats) : null,
       all.length ? h('section', { class: 'mk-all' }, h('div', { class: 'mk-bar-t' }, nav, tools), grid) : CR.drafts ? start() : null].filter(Boolean));
     if (had >= 0) { const i = box.querySelector('.mk-zoek input'); i?.focus(); try { i?.setSelectionRange(had, had); } catch {} }

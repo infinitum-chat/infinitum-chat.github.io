@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.34';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.35';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,41 +12,41 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.37';
-import { createVerhaal } from './verhaal.js?v=1.0.5';   // verhalen en de Streakr-score (testsite)
-import { createStreakr } from './streakr.js?v=2.3.42';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.38';
+import { createVerhaal } from './verhaal.js?v=1.0.6';   // verhalen en de Streakr-score (testsite)
+import { createStreakr } from './streakr.js?v=2.3.43';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
-import { createLastfm } from './lastfm.js?v=2.4.77';
-import { createMusicProfile } from './musicprofile.js?v=1.3.37';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.44';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.49';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.78';
+import { createMusicProfile } from './musicprofile.js?v=1.3.38';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.45';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.50';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.40';
-import { createVoice, VIC } from './voice.js?v=2.4.40';
-import { dockRefresh } from './dock.js?v=2.0.43';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.15';
-import { createShop } from './shoppg.js?v=1.0.13';
-import { createLeaderboard } from './lbpg.js?v=1.0.12';
-import { createInventory } from './invpg.js?v=1.0.12';
-import { createAiLog } from './ailog.js?v=1.0.10';
-import { createQuests } from './quests.js?v=1.0.16';
-import { createTickets } from './tickets.js?v=1.2.42';
-import { createForum } from './forum.js?v=1.3.39';
-import { createPolls } from './polls.js?v=1.2.53';
+import { createCalls } from './call.js?v=2.4.41';
+import { createVoice, VIC } from './voice.js?v=2.4.41';
+import { dockRefresh } from './dock.js?v=2.0.44';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.16';
+import { createShop } from './shoppg.js?v=1.0.14';
+import { createLeaderboard } from './lbpg.js?v=1.0.13';
+import { createInventory } from './invpg.js?v=1.0.13';
+import { createAiLog } from './ailog.js?v=1.0.11';
+import { createQuests } from './quests.js?v=1.0.17';
+import { createTickets } from './tickets.js?v=1.2.43';
+import { createForum } from './forum.js?v=1.3.40';
+import { createPolls } from './polls.js?v=1.2.54';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.52';
+import { createSched } from './sched.js?v=1.2.53';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.54';
-import { createLangUI } from './langui.js?v=1.0.35';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.55';
+import { createLangUI } from './langui.js?v=1.0.36';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.39';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.39';
-import { buildCamSettings } from './camera.js?v=2.4.36';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.21';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.39';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.52';
+import { createEmbeds } from './embed.js?v=2.4.40';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.40';
+import { buildCamSettings } from './camera.js?v=2.4.37';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.22';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.40';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.53';
 
 const APP_VERSION = 'v3.3.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6688,14 +6688,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.35')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.36')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.25').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.26').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6708,29 +6708,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.28').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.29').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.27').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.28').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.29')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.30')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.27').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.28').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.27').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.28').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.27').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.28').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.27').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.28').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.27').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.28').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.27').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.28').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.26').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.27').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6793,7 +6793,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.32');
+      const m = await import('./eendpret.js?v=1.0.33');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -12537,7 +12537,9 @@ const shopPay = (it) => Number.isFinite(it.pay) ? it.pay : it.price;
 const shopPriceEl = (it) => it.off ? h('span', { class: 'shop-pr' }, h('s', { text: shopPrice(it.price) }), h('b', { text: shopPrice(shopPay(it)) })) : h('span', { class: 'qst-rw', text: shopPrice(it.price) });
 const shopOffTag = (it) => it.off ? h('span', { class: 'lg-chip ok shop-off', text: it.why === 'own' ? _t('Jouw ontwerp −{0}%', it.off) : '−' + it.off + '%' }) : null;
 const shT = (it, k = 'name') => (it.creator ? it[k] : _x(it[k])) || '';   // vaste items van Infinitum in je eigen taal; wat iemand zelf maakte blijft zoals het is
-const shopBy = (it) => it.creator ? h('small', { class: 'shop-by', text: _t('door {0}', (it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker'))) }) : null;
+// v2.2.307: wie het maakte; samen gemaakt = alle namen
+const shopWie = (it) => [it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker'), ...(it.withNames || [])].join(' & ');
+const shopBy = (it) => it.creator ? h('small', { class: 'shop-by', text: _t('door {0}', shopWie(it)) }) : null;
 
 // waarom je iets (niet) kunt kopen: { can, text }
 function shopBuyState(it) {
@@ -12642,7 +12644,7 @@ function openShopPreview(it) {
       h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t }), st.owned ? null : shopPg().hart(it, 'los')),
       h('h3', { text: shT(it) }),
       it.description ? h('p', { class: 'sub', text: shT(it, 'description') }) : null,
-      it.creator ? h('p', { class: 'shop-pv-by', text: _t('Ontworpen door {0}. De maker krijgt een deel van wat je betaalt.', (it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker'))) }) : null,
+      it.creator ? h('p', { class: 'shop-pv-by', text: _t('Ontworpen door {0}. De maker krijgt een deel van wat je betaalt.', shopWie(it)) }) : null,
       h('p', { class: 'shop-pv-price' }, it.off ? h('s', { text: shopPrice(it.price) + ' ' }) : null, h('b', { text: shopPrice(pay) }), shopOffTag(it),
         h('small', { text: st.owned ? _t(' · Dit item zit al in je inventory.') : st.can ? _t(' · Saldo daarna: {0}', spaSparks(bal - pay)) : ' · ' + st.why })),
       it.why === 'sale' && it.sale ? h('small', { class: 'hint', text: _t('Korting tot {0}.', new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) }) : null,
@@ -13708,7 +13710,7 @@ function shpaCard(it, all) {
     shopArt(it),
     h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, shpaChip(it), menu)),
     h('b', { class: 'qst-t', text: it.name }),
-    it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + (it.creatorName || 'een gebruiker') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
+    it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + [it.creatorName || 'een gebruiker', ...(it.withNames || [])].join(' & ') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
     it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
     h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
     SHPA.sale === it.id ? shpaSaleForm(it) : null,
@@ -14865,7 +14867,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.49')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.50')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15252,7 +15254,7 @@ async function draftList() {
 const draftDel = (id) => draftTx('readwrite', s => s.delete(id)).catch(() => {});
 // E = CR.edit; over = { veld: project } (een project dat nog open staat in de studio)
 async function draftSave(E, over) {
-  if (!E?.cat || !S.me?.uid) return;
+  if (!E?.cat || !S.me?.uid || E.samen) return;   // v2.2.307: een gedeeld ontwerp staat op de server, niet bij je concepten
   if (!E.did) E.did = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const proj = { ...(E.proj || {}), ...(over || {}) }, sp = {}, v = {}, arts = {};
   for (const [k, x] of Object.entries(E.v || {})) {
@@ -15302,7 +15304,7 @@ async function draftFromCloud(rec, cloudId) {
 }
 // E = de editor; label = naam van de versie ('' = automatisch). Geeft true als het lukte.
 async function draftCloud(E, label, quiet) {
-  if (!E?.cat || !spaPb() || !S.me?.uid) return false;
+  if (!E?.cat || !spaPb() || !S.me?.uid || E.samen) return false;
   try {
     await draftSave(E);
     const rec = await draftCloudRec(E.lastRec);
@@ -15316,7 +15318,11 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.17').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.18').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+/* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
+let SAM = null, SAM_P = null;
+const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.0').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -15329,9 +15335,9 @@ function buildCreate() {
     if (!box.isConnected && box.dataset.on) return;
     box.dataset.on = '1';
     if (!spaPb()) return wacht(_t('De editor werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.'));
-    if (!STU || !MAKEN) {   // v2.2.2: eerst de tekenstudio laden
+    if (!STU || !MAKEN || !SAM) {   // v2.2.2: eerst de tekenstudio laden
       wacht(_t('Laden…'));
-      Promise.all([studioLoad(), makenLoad()]).then(() => { if (box.isConnected) paint(); }, () => { if (box.isConnected) wacht(_t('De editor kon niet laden. Controleer je internet en probeer het opnieuw.')); });
+      Promise.all([studioLoad(), makenLoad(), samLoad()]).then(() => { if (box.isConnected) paint(); }, () => { if (box.isConnected) wacht(_t('De editor kon niet laden. Controleer je internet en probeer het opnieuw.')); });
       return;
     }
     if (!CR.data) return wacht(CR.err || _t('Laden…'));
@@ -15339,12 +15345,14 @@ function buildCreate() {
     // pb126: de concepten (worden apart geladen uit je browser)
     if (!CR.drafts && !CR.draftsLoading) { CR.draftsLoading = true; draftList().then(l => { CR.drafts = l; CR.draftsLoading = false; if (box.isConnected) paint(); }); }
     if (CR.cloud === undefined || CR.cloud === null) { CR.cloud = false; draftCloudList().then(r => { CR.cloud = r || { drafts: [], off: true }; if (box.isConnected) paint(); }); }
+    if (!CR.samen) SAM.laad().then(() => { if (box.isConnected) paint(); });   // v2.2.307 (na samen werken of insturen)
     if (!CR.drafts && CR.draftsLoading && box.querySelector('.mk-hero')) return;   // net iets veranderd: laat staan tot de nieuwe lijst er is
     MAKEN.build(box, paint);
   };
   paint();
   // v2.2.278: ook als we de lijst al hadden: opnieuw ophalen, want een moderator kan ondertussen iets hebben gekeurd of uit de shop gehaald
-  if (spaPb()) crLoad(true).then(() => { if (box.isConnected && (STU && MAKEN)) paint(); });
+  if (spaPb()) crLoad(true).then(() => { if (box.isConnected && (STU && MAKEN && SAM)) paint(); });
+  if (spaPb()) samLoad().then(() => SAM.laad(true)).then(() => { if (box.isConnected && STU && MAKEN) paint(); }, () => {});   // v2.2.307
   return box;
 }
 async function crAct(body, msg, paint) {
@@ -15439,7 +15447,7 @@ const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde',
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
 const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
-const aiMaakLoad = () => import('./aimaak.js?v=1.1.8');   // pb338: de kleine vraagjes en het meekijken
+const aiMaakLoad = () => import('./aimaak.js?v=1.1.9');   // pb338: de kleine vraagjes en het meekijken
 const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
@@ -16468,7 +16476,7 @@ function crHelp(host, draw) {
   host.append(d); document.addEventListener('keydown', key, true);
   d.querySelector('button')?.focus();
 }
-function crStudio(E0, paint) {
+function crStudio(E0, paint, opt) {
   CR.close?.();
   // pb279: twee stappen: Ontwerpen en Klaar maken (naam, prijs en insturen samen)
   const STEPS = [[1, _t('Ontwerpen')], [2, _t('Klaar maken')]];
@@ -16489,6 +16497,7 @@ function crStudio(E0, paint) {
   const tryBtn = h('button', { class: 'ghost sm crs-try', type: 'button', title: _t('Bekijk je ontwerp groot, op verschillende plekken in Infinitum'), 'aria-label': _t('Preview'), onclick: () => openPreview() },
     h('span', { class: 'crs-ph', html: I.eye }), h('span', { class: 'crs-lb', text: _t('Preview') }));   // pb280f: op de telefoon alleen het oogje
   const helpBtn = h('button', { class: 'icon-btn crs-help', type: 'button', title: _t('Hulp en sneltoetsen (?)'), 'aria-label': _t('Hulp en sneltoetsen'), text: '?', onclick: () => openHelp() });
+  const samBtn = h('button', { class: 'ghost sm crs-sam', type: 'button', onclick: () => samOpen() }); samBtn.hidden = true;   // v2.2.307: samen ontwerpen
   // pb279: waarschuwingen (slecht leesbaar, buiten het vak): een knopje bovenaan met een menu en "Maak leesbaar"
   const warnBtn = h('button', { class: 'ghost sm crs-warnb', type: 'button', title: _t('Dingen die je misschien wilt verbeteren') }); warnBtn.hidden = true;
   let warnT = 0;
@@ -16503,7 +16512,7 @@ function crStudio(E0, paint) {
   }
   const top = h('div', { class: 'crs-top' },
     h('button', { class: 'ghost sm crs-x', type: 'button', title: _t('Je ontwerp blijft bewaard bij Concepten'), 'aria-label': _t('Sluiten'), onclick: () => finish() }, h('span', { class: 'crs-ph', text: '✕' }), h('span', { class: 'crs-lb', text: _t('Sluiten') })),
-    catBtn, h('span', { class: 'crs-ur' }, undoBtn, redoBtn), stepsEl, h('div', { class: 'crs-nav' }, warnBtn, helpBtn, tryBtn, prevBtn, nextBtn), h('div', { class: 'crs-modes' }, slotsEl, modeHint));
+    catBtn, h('span', { class: 'crs-ur' }, undoBtn, redoBtn), stepsEl, h('div', { class: 'crs-nav' }, warnBtn, samBtn, helpBtn, tryBtn, prevBtn, nextBtn), h('div', { class: 'crs-modes' }, slotsEl, modeHint));
   const pop = h('div', { class: 'crs-pop' }); pop.hidden = true;
   // Alles (Opmaken): het echte item groot; aanklikken kiest een onderdeel, slepen verplaatst, grepen maken groter en draaien, dubbelklikken = erop tekenen
   const allStage = h('div', { class: 'crs-all-stage' }), allSide = h('div', { class: 'crs-all-side' });
@@ -16550,8 +16559,15 @@ function crStudio(E0, paint) {
     if (!E.v.el) E.v.el = {};
     snap = crSnap(E.cat, E.v);
   }
+  /* v2.2.307: samen: alleen terugzetten wat jij in die stap veranderde; wat een ander intussen aanpaste blijft staan */
+  function vStap(van, naar) {
+    if (!E.samen) return vSet(naar);
+    const leg = (doel, a, b) => { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'el' && JSON.stringify(a[k]) !== JSON.stringify(b[k])) { if (b[k] === undefined) delete doel[k]; else doel[k] = JSON.parse(JSON.stringify(b[k])); } };
+    leg(E.v, van, naar); E.v.el = E.v.el || {}; leg(E.v.el, van.el || {}, naar.el || {});
+    snap = crSnap(E.cat, E.v);
+  }
   async function hApply(e, back) {
-    if (e.t === 'v') vSet(back ? e.a : e.b);
+    if (e.t === 'v') vStap(back ? e.b : e.a, back ? e.a : e.b);
     else if (e.t === 'd') { const api = stus[e.k]; if (api) { back ? api.undo() : api.redo(); if (e.k !== cur) await syncArt(e.k); } }
     else if (e.t === 'p') await pSet(e, back);
     else for (const x of back ? [...e.list].reverse() : e.list) await hApply(x, back);
@@ -16563,7 +16579,7 @@ function crStudio(E0, paint) {
     if (stus[k]) { await syncArt(k); stus[k].pause(); }
     Object.assign(van, { api: stus[k] || null, live: lives[k], ctx: ctx[k], box: elBoxes[k], oud: keepOld.has(k), P: E.proj[k] || null, art: E.v[k] || null, ai: E.ai || null });
     for (const o of [stus, lives, ctx, elBoxes, E.proj]) delete o[k]; keepOld.delete(k); delete E.v[k];
-    vSet(naar.v);
+    vStap(van.v, naar.v);
     if (naar.art) E.v[k] = naar.art; if (naar.P) E.proj[k] = naar.P; if (naar.oud) keepOld.add(k); if (naar.live) lives[k] = naar.live; if (naar.ctx) ctx[k] = naar.ctx; if (naar.box) elBoxes[k] = naar.box; if (naar.ai) E.ai = naar.ai; else delete E.ai;
     if (naar.api) stus[k] = naar.api; naar.api = null; E.touched = true;
     if (open) { cur = ''; await openSlot(k); } else drawAll(true);
@@ -16626,7 +16642,7 @@ function crStudio(E0, paint) {
     try { const r = await pbCall('/api/shop-create', { action: 'draftGet', id: E.cloud }); vers = r.draft.versions; } catch { vers = []; }
   }
   function versBox() {
-    if (!spaPb() || !E) return null;
+    if (!spaPb() || !E || E.samen) return null;
     if (vers === null) { vers = false; versLoad().then(() => { if (panel.cur() === 'gesch') refreshPanel('gesch'); }); }
     const save = h('button', { class: 'glow sm', type: 'button', text: _t('☁ Bewaar versie'), disabled: versBusy, onclick: async () => {
       const label = (prompt(_t('Naam van deze versie (mag leeg):'), '') ?? null);
@@ -16797,7 +16813,7 @@ function crStudio(E0, paint) {
     const k = 1 / (allSc.ss() || 1), mk = (cls, css) => { const n = doc.createElement('i'); n.className = cls; n.style.cssText = css; ov.append(n); return n; };
     ov.replaceChildren();
     const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1), px = 3 * k / sx, py = 3 * k / sy;   // (de rand blijft even dik op het scherm)
-      mk('crs-all-box ' + cls, `position:absolute;visibility:visible;left:${r.left - px}px;top:${r.top - py}px;width:${r.width + 2 * px}px;height:${r.height + 2 * py}px;border-radius:${6 * k}px;`
+      return mk('crs-all-box ' + cls, `position:absolute;visibility:visible;left:${r.left - px}px;top:${r.top - py}px;width:${r.width + 2 * px}px;height:${r.height + 2 * py}px;border-radius:${6 * k}px;`
         + `border-width:${2 * k / sy}px ${2 * k / sx}px;transform:${r.tf};transform-origin:${r.ox + px}px ${r.oy + py}px`); };
     const ids = selIds();
     for (const id of ids) { const r = idBox(id, true); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
@@ -16811,6 +16827,11 @@ function crStudio(E0, paint) {
         const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180, d = 26 * k;
         hd('r', x + d * Math.sin(a), y - d * Math.cos(a), r.rot);
       }
+    }
+    for (const x of sam?.d.who || []) {   // v2.2.307: wat een ander nu gekozen heeft
+      const id = String(x.at || '').startsWith('*:') && x.at.slice(2), r = id && EL_DEF[E.cat].some(d => d[0] === id && d[2] !== 'root') && idBox(id, true); if (!r) continue;
+      const kl = SAM.kleur(sam.d, x.uid), n = box(r, 'mee'), [tx, ty] = r.pt(0, 0); n.style.borderColor = kl;
+      mk('crs-mee', `position:absolute;visibility:visible;left:${tx}px;top:${ty - 20 * k}px;font-size:${11 * k}px;padding:${2 * k}px ${6 * k}px;border-radius:${6 * k}px;background:${kl}`).textContent = SAM.wieIs(sam.d, x.uid).name;
     }
     markLoop();
     if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
@@ -17563,9 +17584,66 @@ function crStudio(E0, paint) {
     ctx[k] = { draw, place, behind: () => setTimeout(behind, 60) };
     draw();
   }
+  /* ---------- v2.2.307: samen ontwerpen ----------
+     sam = de sessie (js/samen.js): die stuurt op wat hier verandert en zet neer wat een ander verandert. */
+  let sam = null, samStus = null, samPop = null, samV = null, samP = 0, samPan = false;
+  const typt = (el) => { const a = document.activeElement; return !!a && el.contains(a) && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color)$/.test(a.type)); };
+  const samNeer = () => { samP = 1; }, samOp = () => { samP = 0; };
+  host.addEventListener('pointerdown', samNeer, true); for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, samOp, true);
+  host.addEventListener('focusout', () => setTimeout(() => { if (samPan && !ended && E && !typt(panel.el)) { samPan = false; refreshPanel(); } }, 0));
+  const samKnop = (fout) => { samBtn.hidden = !E || !SAM || !CR.samen || !!CR.samen.off && !E.samen; if (!samBtn.hidden) SAM.knop(samBtn, E.samen ? sam?.d || E.samenD : null, fout); };
+  function samBegin() {
+    const me = E;
+    sam = SAM.sessie({ E: me, stus: () => ended || E !== me ? samStus || {} : stus, bezig: () => !!act || !!samP || hBusy || !!stus[cur]?.bezig(), voor: () => hCommit(),
+      kunst: async () => { if (!ended && E === me && stus[cur]) await syncArt(cur); }, plek: () => cur === '*' ? '*' + (selIds()[0] ? ':' + selIds()[0] : '') : cur, na: samNa, eruit: samEruit,
+      wie: (d, fout) => { if (ended || E !== me) return; samKnop(fout); samV?.zet(d); if (cur === '*' && !act) allMark(markHov); } });
+    samKnop();
+  }
+  // stoppen met bijhouden (het laatste gaat nog mee); geeft een belofte: gelukt of niet
+  function samUit() { if (!sam) return Promise.resolve(true); const s = sam; sam = null; samStus = stus; samDicht(); CR.samen = null; return s.stop(); }
+  async function samNa(uit) {
+    const raakt = (e, k) => e.t === 'g' ? e.list.some(x => raakt(x, k)) : (e.t === 'd' || e.t === 'p') && e.k === k;
+    const stappenWeg = (k) => { hWeg([...hist, ...fut].filter(e => e.t === 'p' && e.k === k)); hist = hist.filter(e => !raakt(e, k)); fut = fut.filter(e => !raakt(e, k)); drawUR(); };
+    if (uit.v) snap = crSnap(E.cat, E.v);
+    for (const [k, P] of uit.nieuw) {   // de hele tekening is nieuw (of weg)
+      stappenWeg(k); stus[k]?.destroy(); for (const o of [stus, lives, ctx, elBoxes, E.proj]) delete o[k]; keepOld.delete(k);
+      if (P) E.proj[k] = P; else delete E.v[k];
+      if (cur === k) { cur = ''; await openSlot(k); }
+    }
+    for (const k of uit.slots) {
+      if (stus[k] && !uit.nieuw.has(k)) { if (uit.leeg.has(k)) stappenWeg(k); stus[k].bij(uit.leeg.has(k)); }
+      if (stus[k]) await syncArt(k);
+      else if (E.proj[k]) { let a = null; try { a = await studio().artFrom(E.proj[k]); } catch {} const old = E.v[k]?.u; if (a) E.v[k] = a; else delete E.v[k]; if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000); }
+    }
+    if (ended) return;
+    if (uit.v || uit.slots.size) { fxChanged(true); drawTop(); }
+    if (uit.v) { if (typt(panel.el)) samPan = true; else refreshPanel(); }
+    if (step === 2 && !typt(page)) showPage();
+  }
+  function samEruit(tekst) { if (ended) return; sam = null; CR.samen = null; CR.edit = null; teardown(); paint(); toast(tekst); }
+  function samDicht() { samPop?.remove(); samPop = samV = null; }
+  function samOpen() {
+    if (!E || samPop) return; const me = E;
+    samV = SAM.venster({ d: E.samen ? sam?.d || E.samenD : null, waar: (at) => samWaar(me.cat, at), na: (d) => { E.samenD = d; if (sam) sam.d = d; samKnop(); if (step === 2 && !typt(page)) showPage(); },
+      maak: async () => {
+        hCommit(); if (stus[cur]) await syncArt(cur); clearTimeout(saveT); const did = E.did, cl = E.cloud;
+        await SAM.delen(E, stus); if (me !== E || ended) return null;
+        if (did) await draftDel(did); if (cl) pbCall('/api/shop-create', { action: 'draftDel', id: cl }).catch(() => {}); E.did = E.cloud = ''; CR.drafts = null; CR.cloud = null; SAM.laad().then(() => samKnop()); samBegin(); return E.samenD;
+      },
+      stop: async () => {
+        const d = sam?.d || E.samenD;
+        try { if (stus[cur]) await syncArt(cur); await SAM.weg(d); } catch (e) { return toast(e?.message || _t('Dat lukte niet.')); }
+        sam?.weg(); sam = null; samDicht();
+        if (!d.mine) { CR.edit = null; teardown(); paint(); return; }
+        me.samen = ''; me.samenD = null; me.touched = true; await draftSave(me); samKnop(); if (step === 2) showPage(); toast(_t('Je werkt weer alleen aan dit ontwerp. Het staat bij je concepten.'));
+      } });
+    samPop = h('div', { class: 'crs-pop sam-pop', onclick: (e) => { if (e.target === samPop) samDicht(); } }, h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': _t('Samen ontwerpen') },
+      h('div', { class: 'crs-pop-h' }, h('b', { text: _t('Samen ontwerpen') }), h('button', { class: 'ghost sm', type: 'button', text: _t('Sluiten'), onclick: samDicht })), samV.el));
+    host.append(samPop); samPop.querySelector('button')?.focus();
+  }
   function destroyStudios() { hWeg(hist); hWeg(fut); for (const api of Object.values(stus)) api.destroy(); stus = {}; lives = {}; ctx = {}; elBoxes = {}; cur = ''; keepOld = new Set(); }
   function start(E1) {
-    destroyStudios();
+    samUit(); destroyStudios();
     E = E1; CR.edit = E; E.proj = E.proj || {}; E.v.el = E.v.el || {}; step = 1;
     E.sel = []; E.lock = E.lock || {};
     CR.openEl = (k) => openSlot(k);   // pb153b: Tekenen op een onderdeel (vanuit het paneel Onderdeel)
@@ -17575,6 +17653,7 @@ function crStudio(E0, paint) {
     hReset(); showPage();
     if (matchMedia('(max-width: 760px)').matches) panel.fold(true);   // telefoon: eerst het hele ontwerp, het paneel is dicht
     openSlot('*');   // pb279: je begint met het hele item (Opmaken)
+    samKnop(); if (E.samen) samBegin(); else SAM?.laad().then(() => { if (!ended) { samKnop(); if (opt?.samen && !samBtn.hidden) samOpen(); opt = null; } });   // v2.2.307
     crTour(host);
   }
   // naar stap n; bij het verlaten van stap 1 de tekening ophalen (en de basiskleur laten volgen)
@@ -17610,7 +17689,8 @@ function crStudio(E0, paint) {
       const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
       price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
       if (user) draftSoon();
-      earn.textContent = _t('Per verkoop krijg jij {0} ({1}%){2}. Zelf betaal je {3}.', spaSparks(Math.floor(p * st.royalty / 100)), st.royalty, (E.remixOf ? _t(', min het deel voor de maker van het origineel') : ''), shopPrice(Math.round(p * (100 - st.discount) / 100)));
+      if (E.samen && SAM.mee(E.samenD).length > 1) earn.textContent = _t('Per verkoop krijgen jullie samen {0} ({1}%){2}.', spaSparks(Math.floor(p * st.royalty / 100)), st.royalty, (E.remixOf ? _t(', min het deel voor de maker van het origineel') : ''));
+      else earn.textContent = _t('Per verkoop krijg jij {0} ({1}%){2}. Zelf betaal je {3}.', spaSparks(Math.floor(p * st.royalty / 100)), st.royalty, (E.remixOf ? _t(', min het deel voor de maker van het origineel') : ''), shopPrice(Math.round(p * (100 - st.discount) / 100)));
     };
     price.addEventListener('input', () => showP(true)); setRange(); showP(false);
     const remix = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Anderen mogen dit remixen') }), h('small', { text: _t('Dan kunnen anderen jouw ontwerp als begin gebruiken. Verkopen ze een remix, dan krijg jij {0}% van de prijs.', (st.remixShare ?? 10)) })),
@@ -17639,10 +17719,10 @@ function crStudio(E0, paint) {
       catch (e) { toast(e?.message || _t('Uploaden van je tekening mislukte.')); send.disabled = false; send.textContent = _t('Insturen'); return; }
       send.textContent = _t('Insturen…');
       const me = E;
-      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, tier: E.tier, price: p, data, remix: E.remix !== false, ...(E.remixOf ? { remixOf: E.remixOf } : {}) },
+      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, tier: E.tier, price: p, data, remix: E.remix !== false, ...(E.remixOf ? { remixOf: E.remixOf } : {}), ...(E.samen ? { samen: E.samen } : {}) },
         _t('Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.'), () => {});
       if (!ok) { send.disabled = false; send.textContent = _t('Insturen'); return; }
-      clearTimeout(saveT); CR.edit = null;
+      clearTimeout(saveT); CR.edit = null; if (sam) { sam.weg(); sam = null; CR.samen = null; }
       if (me.did) await draftDel(me.did);
       if (me.cloud) { pbCall('/api/shop-create', { action: 'draftDel', id: me.cloud }).catch(() => {}); CR.cloud = null; }
       CR.drafts = null; teardown(); paint();
@@ -17654,11 +17734,12 @@ function crStudio(E0, paint) {
         crRow(_t('Naam'), name), nameWhy, crRow(_t('Omschrijving'), desc), crRow(_t('Voor wie'), tp.ts), crRow(_t('Zeldzaamheid'), tp.rs), tierHint,
         h('label', { class: 'cr-f' }, pLabel, price, pOut), earn, remix,
         E.remixOf ? h('p', { class: 'hint', text: _t('Dit is een remix van "{0}"{1}.', (E.remixName || _t('een ontwerp')), (E.remixMaker ? _t(' van {0}', E.remixMaker) : '')) }) : null,
-        h('div', { class: 'crs-sum' }, line(_t('Soort'), crCat(E.cat).t), line(_t('Tekening'), drawn.length ? drawn.join(', ') : _t('Geen, alleen kleuren'))),
+        h('div', { class: 'crs-sum' }, E.samen ? line(_t('Samen met'), SAM.mee(E.samenD).filter(m => m.uid !== S.me.uid).map(m => m.name).join(', ') || '–') : null, line(_t('Soort'), crCat(E.cat).t), line(_t('Tekening'), drawn.length ? drawn.join(', ') : _t('Geen, alleen kleuren'))),
         warnBox,
         full ? h('p', { class: 'cr-why', text: _t('Je hebt al {0} ontwerpen in behandeling. Wacht tot die beoordeeld zijn; je ontwerp blijft bewaard bij Concepten.', CR.data.pendingMax) }) : null,
-        h('p', { class: 'hint', text: _t('Twee moderators kijken ernaar. Keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt. Je ontwerp wordt intussen bewaard bij Concepten.') }),
-        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Terug naar ontwerpen'), onclick: () => go(1) }), send)));
+        E.samen ? h('p', { class: 'hint' }, E.samenD.mine ? _t('Twee moderators kijken ernaar. Intussen kan niemand het ontwerp aanpassen. Komt het in de shop, dan verdelen jullie wat het oplevert.') : _t('Alleen {0} kan het insturen naar de shop.', SAM.wieIs(E.samenD, E.samenD.owner).name), ' ', h('button', { class: 'sam-lk', type: 'button', text: _t('Wie krijgt wat?'), onclick: () => samOpen() }))
+          : h('p', { class: 'hint', text: _t('Twee moderators kijken ernaar. Keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt. Je ontwerp wordt intussen bewaard bij Concepten.') }),
+        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Terug naar ontwerpen'), onclick: () => go(1) }), E.samen && !E.samenD.mine ? null : send)));
   }
   const preview = () => { const sc = crSceneFit(E.cat, 560); sc.render(crData(E.cat, E.v));   // pb156: de echte weergave
     return h('div', { class: 'panel cr-pv' }, h('b', { text: _t('Voorbeeld') }), h('div', { class: 'cr-pv-art' }, sc.el), h('p', { class: 'hint', text: FX_WHAT[E.cat] || '' }),
@@ -18142,6 +18223,7 @@ if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
   }
   function teardown() {
     if (ended) return;
+    samUit(); window.removeEventListener('pointerup', samOp, true); window.removeEventListener('pointercancel', samOp, true);
     ended = true; clearTimeout(saveT); clearTimeout(hT); destroyStudios(); crcClose(); crMenuClose(); crTourEnd();
     document.removeEventListener('keydown', key, true);
     host.remove(); document.documentElement.classList.remove('stu-open');
@@ -18149,6 +18231,10 @@ if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
   }
   async function finish() {
     await saveNow();
+    if (sam) {   // v2.2.307: eerst het laatste versturen; lukt dat niet, dan een kopie bij je concepten
+      const me = E; crToastSoft(_t('Laatste wijzigingen versturen…'));
+      if (!await samUit()) { Object.assign(me, { samen: '', did: '', cloud: '' }); await draftSave(me); toast(_t('Je laatste wijzigingen konden niet worden verstuurd. Er staat een kopie bij je concepten.')); }
+    }
     if (E?.touched && CR.edit === E) draftCloud(E, '', true).then(ok => { if (ok) { CR.drafts = null; paint(); } });   // pb279: ook in je account (op de achtergrond)
     CR.edit = null; CR.drafts = null; teardown(); paint();
   }
@@ -18157,12 +18243,13 @@ if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
     if (ended || e.defaultPrevented) return;
     if (e.key === 'Escape') {
       if (document.querySelector('.crc-pop, .crm, .crv, .crh')) return;   // eerst het open venstertje of menu (die sluiten zelf)
+      if (samPop) { e.preventDefault(); samDicht(); return; }
       if (popOpen) { e.preventDefault(); E ? closePop() : finish(); return; }
       if (cur === '*' && selIds().length) { e.preventDefault(); allNone(); }
       return;
     }
     const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|radio|range|button|color)$/.test(t.type));
-    if (typing || popOpen || !E || step !== 1 || document.querySelector('.crv, .crh')) return;
+    if (typing || popOpen || samPop || !E || step !== 1 || document.querySelector('.crv, .crh')) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); e.stopPropagation(); redo(); return; }
@@ -18257,7 +18344,7 @@ function buildCreatorAdmin() {
     if (!spaPb() || !d) return box.replaceChildren(spaNote(RV.err));
     const me = S.me.uid;
     const card = (s) => {
-      const mine = s.uid === me, note = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (verplicht bij afkeuren)', 'aria-label': 'Reden' }); note.value = RV.notes[s.id] || '';
+      const mine = s.uid === me || s.makers?.[me] !== undefined, note = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (verplicht bij afkeuren)', 'aria-label': 'Reden' }); note.value = RV.notes[s.id] || '';
       note.addEventListener('input', () => { RV.notes[s.id] = note.value; });
       const vote = async (v) => {
         const t = note.value.trim();
