@@ -13097,7 +13097,7 @@ function buildSparkPlans() {
     const mine = d.mine && d.mine.status !== 'ended' ? d.mine : null, perm = d.perm || 'free';
     const cur = mine && PLN_RANK[mine.tier] > PLN_RANK[perm] ? mine.tier : perm;
     const busy = PLN.busy;
-    const out = [];
+    const out = [];   // v2.2.286: op een breed scherm staan de vakken met z'n tweeën naast elkaar (.pln-in in styles.css)
 
     // 1. jouw abonnement
     {
@@ -13180,7 +13180,16 @@ function buildSparkPlans() {
         h('p', { class: 'pln-sum', text: sum }),
         !PLN.trial && short > 0 ? h('p', { class: 'pln-short', text: _t('Je hebt {0}: je mist nog {1}. Verdien er meer met Quests.', spaSparks(d.balance || 0), spaSparks(short)) }) : null,
         h('div', { class: 'pln-acts' }, buy,
-          h('button', { class: 'linkish', type: 'button', text: _t('Wat zit erin?'), onclick: () => openPlans() }))));
+          h('button', { class: 'linkish pln-watl', type: 'button', text: _t('Wat zit erin?'), onclick: () => openPlans() }))));
+    }
+
+    // wat zit erin: de versie die je kiest licht op (op een smal scherm zit dit achter de link 'Wat zit erin?')
+    {
+      const kies = d.on ? PLN.tier : cur;
+      const grid = h('div', { class: 'plan-grid' }, h('div', { class: 'pg-h pg-corner' }), ...TIER_ORDER.map(t => h('div', { class: 'pg-h' + (t === kies ? ' cur' : '') },
+        h('img', { class: 'pg-ic', src: TIERS[t].icon, alt: '' }), h('b', { text: TIERS[t].name }), h('small', { text: t === cur ? _t('Heb je al') : '' }))));
+      for (const f of featureRows()) grid.append(h('div', { class: 'pg-f', text: String(f.name) }), ...TIER_ORDER.map(t => featureCell(f[t], t === kies)));
+      out.push(h('section', { class: 'panel pln-wat' }, h('h3', { class: 'pln-h', text: _t('Wat zit erin?') }), grid));
     }
 
     // 3. code
@@ -13210,7 +13219,7 @@ function buildSparkPlans() {
         ...(d.giveaways.length ? d.giveaways.map(ga) : [h('p', { class: 'hint', text: _t('Er loopt nu geen loting.') })]),
         ...(d.results?.length ? [h('small', { class: 'pln-sub', text: _t('Uitslagen') }), ...d.results.map(res)] : [])));
     }
-    box.replaceChildren(...out);
+    box.replaceChildren(h('div', { class: 'pln-in' }, ...out));
   };
   PLN.paint = () => { if (box.isConnected) paint(); };
   paint();

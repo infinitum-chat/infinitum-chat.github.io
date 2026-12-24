@@ -5032,7 +5032,10 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 /* v2.0.4 pb169: Sparks -> Plus & Prime (kopen met Sparks) en Admin -> Abonnementen */
 .plan-buy { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(var(--p-rgb), .35); border-radius: 14px; background: rgba(var(--p-rgb), .08); }
 .plan-buy .item-text { flex: 1; min-width: 0; }
-.pln { display: flex; flex-direction: column; gap: 16px; max-width: 860px; }
+.pln { container-type: inline-size; } .pln-in { display: flex; flex-direction: column; gap: 16px; max-width: 860px; } .pln-wat { display: none !important; } .pln-box .hint { padding: 0; }
+@container (min-width: 980px) { .pln-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; } .pln-in > :not(.pln-pick, .pln-wat, .pln-box), .pln-in > .pln-box:last-child:nth-child(odd of .pln-box) { grid-column: 1 / -1; } .pln-in > .pln-wat { display: flex !important; } .pln-watl { display: none; }
+  .pln-in .pln-pers { display: flex; flex-wrap: wrap; } .pln-in .pln-per { flex: 1 1 calc(33% - 10px); } .pln-pick .pln-acts { margin-top: auto; } .pln-wat .plan-grid { flex: 1; min-width: 0; grid-template-columns: minmax(0, 1.9fr) repeat(3, minmax(0, 1fr)); } .pln-wat .plan-grid > * { padding: 7px 8px; } .pln-wat .plan-grid > :nth-last-child(-n+4) { border-bottom: 0; } }
+@container (min-width: 1750px) { .pln-in .pln-per { flex: 1 1 0; min-width: 0; padding: 12px; } }
 .pln .panel { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
 .pln-h { margin: 0; font-size: 15px; }
 .pln-me-h { display: flex; align-items: center; gap: 12px; }
@@ -5055,7 +5058,7 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .pln-per { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font: inherit; }
 .pln-per.on { border-color: var(--p); background: rgba(var(--p-rgb), .1); }
 .pln-per small { color: var(--muted); font-size: 12.5px; }
-.pln-price { display: flex; align-items: baseline; gap: 6px; } .pln-price strong { font-size: 18px; font-variant-numeric: tabular-nums; } .pln-price s { color: var(--muted); font-size: 13px; }
+.pln-price { display: flex; align-items: baseline; gap: 6px; } .pln-price strong { white-space: nowrap; font-size: 18px; font-variant-numeric: tabular-nums; } .pln-price s { color: var(--muted); font-size: 13px; }
 .pln-opts { display: flex; flex-direction: column; gap: 6px; }
 .pln-sum { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; }
 .pln-short { margin: 0; color: var(--bad); font-size: 14px; }
