@@ -285,6 +285,17 @@ export function createAdminTools(D) {
     return by;
   };
 
+  /* pb330: accounts die niet (helemaal) zijn verwijderd. De server houdt de lijst bij (lib/accrest330.js); hij staat in Opslag. */
+  const rest = (action, o) => (PBMODE() ? D.pbCall('/api/account-rest', { action, ...o }) : Promise.reject(new Error('geen')));
+  let restPaint = null;
+  // wat er na het wissen nog over is of misging, in gewone zinnen
+  const overOf = (st, chk) => [...[...chk.values()].filter(s => s.n > 0).map(s => `${s.t.label}: ${fmtN(s.n)} over`), ...[...st.values(), ...chk.values()].filter(s => s.err).map(s => `${s.t.label}: ${s.err}`)].slice(0, 20);
+  const meldKlaar = (uid, name, st, chk) => rest('klaar', { uid, name, err: overOf(st, chk), fotos: [...st.values()].reduce((a, s) => a + s.media.failed, 0) }).then(() => restPaint?.(), () => {});
+  // het inlogaccount is weg: ook uit de bewaarde cijfers van Opslag (die blijven 24 uur staan)
+  function uitCache(uid) {
+    try { const k = 'infinitum-opslag-cache-' + (PBMODE() ? 'pb' : 'fs'), j = JSON.parse(localStorage.getItem(k) || 'null'), l = j?.ext?.auth?.users; if (l) { j.ext.auth.users = l.filter(a => a.u !== uid); localStorage.setItem(k, JSON.stringify(j)); } } catch { /* niet erg */ }
+  }
+
   function openDeleteUser(u) {
     const uid = u.uid, shown = u.username || u.email || uid;
     let token = 0; const stale = (my) => () => my !== token;
@@ -314,8 +325,16 @@ export function createAdminTools(D) {
         p.set(15, 'Aantallen tellen…');
         const st = await runEngine(uid, 'count', plan.tasks, (s, done) => p.set(15 + 85 * done / plan.tasks.length), stale(my));
         if (my !== token) return;
+        if (!plan.user.hasProfile && ![...st.values()].some(s => s.n || s.err)) { await meldKlaar(uid, shown, new Map(), st); if (my === token) nietsView(); return; }
         confirmView(plan, st);
       } catch (e) { if (my === token) fail(e, scan); }
+    }
+
+    function nietsView() {
+      uitCache(uid);
+      body.replaceChildren(head(), h('div', { class: 'du-warn ok' }, h('span', { html: I.check }), h('div', {}, h('b', { text: 'Alles is verwijderd' }), h('p', { text: `Er is niets meer te vinden van ${shown}.` }))),
+        h('div', { class: 'dlg-actions' }, close));
+      D.afterWipe?.(uid);
     }
 
     function confirmView(plan, st) {
@@ -359,6 +378,8 @@ export function createAdminTools(D) {
       const log = h('p', { class: 'sub', text: 'Sluit dit venster niet. Het kan even duren als er veel berichten zijn.' });
       body.replaceChildren(head(), log, p.el);
       try {
+        await rest('start', { uid, name: shown }).catch(() => {});   // pb330: vanaf nu in "Niet goed verwijderd", ook als je dit venster sluit
+        if (my !== token) return;
         const st = await runEngine(uid, 'delete', main, (s, done) => { p.set(3 + 85 * done / main.length, `Verwijderen… ${done} van ${main.length} onderdelen`); }, stale(my));
         if (my !== token) return;
         p.set(92, 'Inlogaccount verwijderen…');
@@ -368,15 +389,17 @@ export function createAdminTools(D) {
         const all = new Map([...st, ...st2]);
         const chk = await runEngine(uid, 'count', plan.tasks, () => {}, stale(my));
         if (my !== token) return;
-        doneView(plan, all, chk);
-      } catch (e) { if (my === token) fail(e, () => wipe(plan, counted)); }
+        await meldKlaar(uid, shown, all, chk);
+        if (my === token) doneView(plan, all, chk);
+      } catch (e) { rest('klaar', { uid, name: shown, err: ['Gestopt: ' + (e.message || e)] }).then(() => restPaint?.(), () => {}); if (my === token) fail(e, () => wipe(plan, counted)); }
     }
 
     function doneView(plan, st, chk) {
       const left = [...chk.values()].filter(s => s.n > 0), errs = [...st.values()].filter(s => s.err);
       const media = [...st.values()].reduce((a, s) => { for (const k in s.media) a[k] += s.media[k]; return a; }, { cld: 0, r2: 0, failed: 0, skipped: 0 });
       const by = sumBy(st), total = [...st.values()].reduce((a, s) => a + s.n, 0);
-      const clean = !left.length && !errs.length;
+      const clean = !left.length && !errs.length && !media.failed;
+      if (!left.some(s => s.t.kind === 'auth')) uitCache(uid);
       const rows = CAT_ORDER.map(id => { const l = by[id]; if (!l) return null; const n = l.reduce((a, s) => a + s.n, 0); return n ? h('li', {}, h('span', { class: 'du-ic sm', html: CAT[id][1] }), h('span', { text: CAT[id][0] }), h('b', { text: fmtN(n) })) : null; }).filter(Boolean);
       const again = h('button', { class: 'glow', type: 'button', text: 'Opnieuw opruimen', onclick: scan });
       const recheck = h('button', { class: 'ghost', type: 'button', text: 'Opnieuw controleren', onclick: scan });
@@ -384,7 +407,7 @@ export function createAdminTools(D) {
         h('div', { class: 'du-warn ' + (clean ? 'ok' : 'bad') }, h('span', { html: clean ? I.check : ADM_IC.alert }), h('div', {},
           h('b', { text: clean ? 'Alles is verwijderd' : 'Bijna klaar: er staat nog iets' }),
           h('p', { text: clean ? `Controle: er is niets meer te vinden van ${shown}. In totaal ${fmtN(total)} documenten en bestanden verwijderd.`
-            : 'Bij de controle stond er nog iets in de database of ging er iets fout. Als het account nog ergens is ingelogd, kan het apparaat binnen een uur een aanwezigheidsdocument terugzetten; dan helpt opnieuw opruimen.' }))),
+            : 'Bij de controle stond er nog iets in de database of ging er iets fout. Als het account nog ergens is ingelogd, kan het apparaat binnen een uur een aanwezigheidsdocument terugzetten; dan helpt opnieuw opruimen.' + (PBMODE() ? ' Je vindt dit account terug bij Opslag → Niet goed verwijderd.' : '') }))),
         rows.length ? h('ul', { class: 'du-done' }, rows) : null,
         left.length ? h('div', { class: 'du-left' }, h('b', { text: 'Nog over:' }), h('ul', {}, left.map(s => h('li', { text: `${s.t.label}: ${fmtN(s.n)}` })))) : null,
         errs.length ? h('div', { class: 'du-left' }, h('b', { text: 'Fouten:' }), h('ul', {}, errs.map(s => h('li', { text: `${s.t.label}: ${s.err}` })))) : null,
@@ -396,6 +419,59 @@ export function createAdminTools(D) {
   }
 
   /* =====================  Opslag  ===================== */
+  /* pb330: "Niet goed verwijderd". Een account blijft hier staan tot echt alles weg is. */
+  function buildRest() {
+    const box = h('div'); let bezig = false;
+    const STATE = { bezig: 'Het verwijderen is niet afgemaakt', rest: 'Niet alles kon worden verwijderd', los: 'Er staan nog gegevens van dit account' };
+    async function alles(items, btn) {
+      if (!confirm(`Van ${items.length === 1 ? 'dit account' : 'deze ' + items.length + ' accounts'} alles wat er nog staat definitief verwijderen?`)) return;
+      bezig = true; let n = 0, mis = 0;
+      for (const it of items) {
+        btn.disabled = true; btn.textContent = `Bezig… ${++n} van ${items.length}`;
+        try {
+          const plan = await adm({ action: 'plan', uid: it.uid });
+          if (plan.user.hasProfile) { mis++; continue; }   // bestaat nog gewoon: alleen los, met bevestigen
+          await rest('start', { uid: it.uid, name: it.name });
+          const main = plan.tasks.filter(t => t.kind !== 'auth'), au = plan.tasks.filter(t => t.kind === 'auth'), nooit = () => false;
+          const st = new Map([...await runEngine(it.uid, 'delete', main, () => {}, nooit), ...(au.length ? await runEngine(it.uid, 'delete', au, () => {}, nooit) : [])]);
+          const chk = await runEngine(it.uid, 'count', plan.tasks, () => {}, nooit);
+          await meldKlaar(it.uid, it.name, st, chk); if (overOf(st, chk).length) mis++; else uitCache(it.uid);
+        } catch (e) { mis++; await rest('klaar', { uid: it.uid, name: it.name, err: ['Gestopt: ' + (e.message || e)] }).catch(() => {}); }
+      }
+      bezig = false; toast(mis ? `${items.length - mis} opgeruimd, ${mis} niet gelukt.` : 'Alles is opgeruimd.'); load();
+    }
+    const row = (it) => {
+      const wat = Object.entries(it.left || {}).map(([l, n]) => `${l}: ${fmtN(n)}`), naam = it.name || 'Onbekende naam';
+      return h('div', { class: 'row orph rest-r' },
+        h('span', { class: 'item-text' }, h('b', { text: naam }), h('small', { class: 'mono', text: it.uid }),
+          h('small', { text: STATE[it.state] + (it.at ? ' · ' + new Date(it.at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '') }),
+          wat.length ? h('small', { text: 'Staat er nog: ' + wat.join(', ') }) : null,
+          it.err.length ? h('small', { class: 'rest-e', text: it.err.join(' · ') }) : null,
+          it.fotos ? h('small', { class: 'rest-e', text: `${fmtN(it.fotos)} ${it.fotos === 1 ? 'foto' : 'foto’s'} bij Cloudinary niet gewist` }) : null),
+        h('span', { class: 'rest-k' },
+          h('button', { class: 'btn-danger sm', type: 'button', text: 'Opruimen…', onclick: () => openDeleteUser({ uid: it.uid, username: it.name }) }),
+          it.vast ? h('button', { class: 'ghost sm', type: 'button', text: 'Uit de lijst', title: 'Alleen uit deze lijst halen, er wordt niets verwijderd', onclick: async (ev) => {
+            if (!confirm(`${naam} uit deze lijst halen? Er wordt niets verwijderd. Staan er nog gegevens, dan komt het account vanzelf terug.`)) return;
+            ev.currentTarget.disabled = true; try { await rest('weg', { uid: it.uid }); } catch (e) { toast(fbErr(e)); } load();
+          } }) : null));
+    };
+    let seq = 0;
+    async function load() {
+      if (bezig) return; const my = ++seq; let r;
+      try { r = await rest('list'); } catch (e) { if (my === seq) box.replaceChildren(...(e?.status === 404 || !PBMODE() ? [] : [h('h4', { class: 'adm-h', text: 'Niet goed verwijderd' }), h('p', { class: 'hint', text: 'Laden lukte niet: ' + (e.message || e) })])); return; }
+      if (my !== seq || !Array.isArray(r?.items)) return;
+      restIds = new Set(r.items.map(x => x.uid)); stgPaint?.();
+      const all = h('button', { class: 'btn-danger sm', type: 'button', text: `Alles opruimen (${r.items.length})` }); all.onclick = () => alles(r.items, all);
+      box.replaceChildren(h('h4', { class: 'adm-h', text: 'Niet goed verwijderd' + (r.items.length ? ` (${r.items.length}${r.more ? '+' : ''})` : '') }),
+        r.items.length ? h('div', { class: 'panel stg-card' }, h('p', { class: 'stg-note', text: 'Van deze accounts is niet alles weg. Ze blijven hier staan tot het opruimen helemaal is gelukt.' }),
+          h('div', { class: 'ov-list rest-l' }, r.items.map(row)), r.items.length > 1 ? all : null) : h('p', { class: 'hint', text: 'Alle verwijderde accounts zijn helemaal opgeruimd.' }));
+    }
+    restPaint = () => { if (box.isConnected) load(); };
+    load();
+    return box;
+  }
+  let restIds = new Set();   // staan al in "Niet goed verwijderd", dus niet nog een keer bij de inlogaccounts zonder profiel
+
   function buildStorage() {
     const root = h('div', { class: 'stg' });
     const PB = PBMODE(), COLL_SET = PB ? PB_COLLS : COLLS;   // v1.0 pb20
@@ -494,11 +570,11 @@ export function createAdminTools(D) {
 
       // inlogaccounts zonder profiel
       const have = new Set(D.SUBS.list.map(u => u.uid));
-      const lost = e?.auth?.ok && D.SUBS.ready && D.SUBS.list.length < 500 ? e.auth.users.filter(a => !have.has(a.u)) : [];
+      const lost = e?.auth?.ok && D.SUBS.ready && D.SUBS.list.length < 500 ? e.auth.users.filter(a => !have.has(a.u) && !restIds.has(a.u)) : [];
       orphans.replaceChildren(
         ...(lost.length ? [h('h4', { class: 'adm-h', text: `Inlogaccounts zonder profiel (${lost.length})` }),
           h('div', { class: 'panel stg-card' }, h('p', { class: 'stg-note', text: 'Deze mensen hebben zich geregistreerd maar hebben geen profiel (bijv. de registratie is onderbroken). Ze nemen alleen een inlogaccount in.' }),
-            h('div', { class: 'ov-list' }, lost.slice(0, 20).map(a => h('div', { class: 'row orph' },
+            h('div', { class: 'ov-list' }, lost.map(a => h('div', { class: 'row orph' },
               h('span', { class: 'item-text' }, h('b', { text: a.e || a.u }), h('small', { text: `aangemaakt ${a.c ? new Date(a.c).toLocaleDateString('nl-NL') : '?'}${a.l ? ' · laatst gezien ' + new Date(a.l).toLocaleDateString('nl-NL') : ''}` })),
               h('button', { class: 'btn-danger sm', type: 'button', text: 'Verwijderen…', onclick: () => openDeleteUser({ uid: a.u, email: a.e }) })))))] : []));
     }
@@ -560,14 +636,14 @@ export function createAdminTools(D) {
         st.err = e.message; kpis.replaceChildren(h('div', { class: 'du-warn bad wide' }, h('span', { html: ADM_IC.alert }), h('div', {}, h('b', { text: 'Opslag laden lukte niet' }), h('p', { text: e.message }))));
       } finally { st.loading = false; refreshBtn.disabled = false; if (!st.err) paint(); }
     }
-    refreshBtn.onclick = () => refresh(false);
+    refreshBtn.onclick = () => { refresh(false); restPaint?.(); };
     buildClean();
     const cached = loadCache();
     if (cached && Date.now() - cached.t < DAY) {
       Object.assign(st, { counts: cached.counts, ext: cached.ext || null, size: cached.size === undefined ? false : cached.size, sizes: cached.sizes || null, sizesKind: cached.sizesKind || '', at: cached.t });
       stamp.textContent = stampText(); paint();
     } else { paint(); refresh(false); }
-    root.append(h('div', { class: 'stg-top' }, stamp, refreshBtn), kpis, usage, colls, cld, clean, orphans, h('h4', { class: 'adm-h', text: 'Snel naar' }), links);
+    root.append(h('div', { class: 'stg-top' }, stamp, refreshBtn), kpis, buildRest(), usage, colls, cld, clean, orphans, h('h4', { class: 'adm-h', text: 'Snel naar' }), links);
     stgPaint = paint;
     return root;
   }

@@ -2647,6 +2647,8 @@ button.ov-tile:hover { transform: translateY(-2px); background: var(--card-h); b
 .ov-list { display: flex; flex-direction: column; gap: 6px; }
 .ov-user { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .row.orph { max-width: none; }
+.rest-l { width: 100%; } .row.rest-r { flex-wrap: wrap; gap: 10px; align-items: flex-start; } .rest-r .item-text { flex: 1 1 240px; min-width: 0; } .rest-r small { white-space: normal; overflow-wrap: anywhere; }
+.row .item-text small.rest-e { color: var(--bad); } .rest-k { display: flex; gap: 8px; flex: none; }
 
 /* ---------- Voorwaarden-editor ---------- */
 .lg { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 18px; align-items: start; }
