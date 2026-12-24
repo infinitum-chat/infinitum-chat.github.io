@@ -9090,6 +9090,8 @@ html[data-perf="1"] .gw :is(.gw-sneeuw, .gw-knal), html[data-perf="1"] .gw .gw-s
 .avatar.big.vh:focus-visible, .vh-t:focus-visible .avatar { outline: 3px solid var(--accent, #7c5cff); outline-offset: 9px; }
 
 .vh-rij { display: flex; gap: 18px; overflow-x: auto; margin: 6px -8px 14px; padding: 12px 14px 8px; scrollbar-width: none; align-items: flex-start; }
+.stk-head + .stk-stats { margin-top: 18px; }
+.stk-wrap.met-vh { grid-template-rows: auto auto auto auto 1fr; } .stk-wrap.met-vh > .stk-side { grid-row: 1 / span 5; }   /* de verhalen zijn een rij extra naast de Top 10 */
 .vh-rij[hidden] { display: none; } .vh-rij::-webkit-scrollbar { display: none; }
 .vh-t { flex: none; width: 72px; display: grid; justify-items: center; gap: 11px; padding: 0; border: 0; background: none; color: var(--text); }
 .vh-t > span:last-child { max-width: 78px; font-size: 12.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
