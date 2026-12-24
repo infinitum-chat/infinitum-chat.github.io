@@ -1,0 +1,142 @@
+/* pb336: rond de AI-ontwerper (server: lib/ailog336.js, POST /api/ai-log):
+   - de voorwaarden: één keer akkoord, daarna steeds in kleine letters onder het AI-venster;
+   - een duimpje bij elk ontwerp, en een klein plaatje van het resultaat naar de server;
+   - Admin -> Sparks -> AI-ontwerpen: wat mensen vroegen, wat eruit kwam en wat de AI nog niet kent (alleen Nederlands). */
+import { _t } from './i18n.js?v=1.0.24';
+
+const DUIM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9H4.2a.7.7 0 0 1-.7-.7v-7.6a.7.7 0 0 1 .7-.7zM7 10.5l4-7a2.3 2.3 0 0 1 2.6 2.7L13 9.500h5.500a2 2 0 0 1 2 2.400l-1.300 6a2 2 0 0 1-2 1.600H7"/></svg>';
+const STAND = ['', 'Snel', 'Slim', 'Slimst'];
+
+export function createAiLog(D) {
+  const { h, toast, pbCall, openDialog, closeDialog, dayLabel, shopCat } = D;
+  let terms = null, wie = '';   // terms: { ver, ok } van de server; null = oude server of nog niet gevraagd
+  const st = (t) => { terms = t && typeof t === 'object' ? t : null; wie = D.uid(); return terms; };
+  const nodig = () => !!terms && !terms.ok;
+
+  /* ---------- voorwaarden ---------- */
+  const REGELS = () => [
+    [_t('Wat gaat naar Google'), _t('Wat je typt gaat naar Google Gemini. Bij Slimst en bij het aanpassen gaat er ook een plaatje van je ontwerp mee, op een voorbeeldprofiel. Typ geen persoonlijke gegevens, ook niet van anderen.')],
+    [_t('Wat wij bewaren'), _t('We bewaren 30 dagen wat je vroeg, wat je liet aanpassen, een plaatje van het resultaat, je duimpje en of je het ontwerp gebruikte. Zo maken we de AI beter. Een stukje van je vraag blijft ook in je eigen Sparks-overzicht staan.')],
+    [_t('Wie het kan zien'), _t('Moderators kunnen dit bekijken. Je naam staat er niet bij, maar een moderator kan die opvragen, bijvoorbeeld bij misbruik. Vragen zonder naam gebruiken we ook om met andere AI-hulpmiddelen nieuwe tekeningen te maken.')],
+    [_t('Wat niet mag'), _t('De huisregels gelden ook hier: geen haat, seks, geweld of echte personen.')],
+    [_t('De AI kan fouten maken'), _t('Kijk zelf of je ontwerp klopt voordat je het gebruikt of instuurt.')]];
+  const regels = () => h('dl', { class: 'ail-regels' }, ...REGELS().flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })]));
+  // het vak om akkoord te gaan; klaar() als het gelukt is, niet() bij weigeren
+  function vraag(klaar, niet) {
+    const vink = h('input', { type: 'checkbox' }), ja = h('button', { class: 'glow', type: 'button', text: _t('Akkoord'), disabled: true });
+    vink.onchange = () => { ja.disabled = !vink.checked; };
+    ja.onclick = async () => {
+      ja.disabled = true;
+      try { st((await pbCall('/api/ai-log', { action: 'accept', ver: terms.ver }))?.terms); klaar(); } catch (e) { ja.disabled = false; toast(e?.message || _t('Dat lukte niet.')); }
+    };
+    return h('div', { class: 'ail-vraag' }, h('h3', { text: _t('Voorwaarden van de AI-ontwerper') }), regels(), h('label', { class: 'ail-vink' }, vink, h('span', { text: _t('Ik heb dit gelezen en ga akkoord.') })),
+      h('small', { class: 'hint', text: _t('Ga je niet akkoord, dan werkt de editor gewoon, alleen zonder AI.') }), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Niet akkoord'), onclick: niet }), ja));
+  }
+  const lees = () => openDialog(h('h3', { text: _t('Voorwaarden van de AI-ontwerper') }), regels(), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Sluiten'), onclick: closeDialog })));
+  // in kleine letters onderaan, elke keer
+  const klein = () => h('small', { class: 'hint ail-klein' }, h('span', { text: terms ? _t('Door de AI te gebruiken ga je akkoord met de voorwaarden: je vraag gaat naar Google Gemini en we bewaren vraag en resultaat 30 dagen. Typ geen persoonlijke gegevens.') : _t('Je vraag gaat naar Google Gemini. Typ geen persoonlijke gegevens.') }), terms ? ' ' : null, terms ? h('button', { type: 'button', class: 'ail-link', text: _t('AI-voorwaarden'), onclick: lees }) : null);
+  // voor de AI per onderdeel: true zodra het mag
+  async function mag() {
+    if (!terms || wie !== D.uid()) st((await pbCall('/api/shop-ai', { action: 'info' }))?.terms);
+    if (!nodig()) return true;
+    return new Promise((ok) => {
+      const dlg = openDialog(vraag(() => { klaar = true; closeDialog(); }, closeDialog)) || document.querySelector('#dlg'); let klaar = false;
+      dlg.addEventListener('close', () => ok(klaar), { once: true });
+    });
+  }
+
+  /* ---------- wat er met een ontwerp gebeurt ---------- */
+  const stuur = (b) => (terms ? pbCall('/api/ai-log', b) : Promise.reject(new Error('oud')));
+  const used = (job, v) => { stuur({ action: 'used', job, v }).catch(() => {}); };
+  async function shot(job, v, b64) {   // verkleinen: het is alleen om te bekijken
+    if (!terms || !b64) return;
+    try {
+      const i = new Image(); i.src = 'data:image/jpeg;base64,' + b64; await i.decode(); const k = Math.min(1, 520 / Math.max(i.width, i.height * .8)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      for (const q of [.8, .6, .4]) { const d = c.toDataURL('image/jpeg', q).split(',')[1]; if (d.length < 145000) { await stuur({ action: 'shot', job, v, image: d }); return; } }
+    } catch { /* zonder plaatje kan het ook */ }
+  }
+  const REDEN = () => [['lelijk', _t('Lelijk')], ['klopt niet', _t('Klopt niet')], ['verkeerde kleur', _t('Verkeerde kleur')], ['onleesbaar', _t('Onleesbaar')]];
+  const oordeel = new Map();   // job/v -> [duim, reden]
+  function duimen(job, v) {
+    if (!terms || !job) return null;
+    const box = h('div', { class: 'ail-duim' }), k = job + '/' + v;
+    const zet = async (rate, why = '') => {
+      const oud = oordeel.get(k); oordeel.set(k, [rate, why]); teken();
+      try { await stuur({ action: 'rate', job, v, rate, why }); } catch (e) { if (oud) oordeel.set(k, oud); else oordeel.delete(k); teken(); toast(e?.message || _t('Dat lukte niet.')); }
+    };
+    const teken = () => {
+      const [r, w] = oordeel.get(k) || [0, ''], f = box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+      const knop = (n, t) => h('button', { type: 'button', class: 'ail-d' + (n < 0 ? ' om' : '') + (r === n ? ' on' : ''), 'data-k': 'd' + n, 'aria-pressed': String(r === n), 'aria-label': t, title: t, html: DUIM, onclick: () => zet(r === n ? 0 : n) });
+      box.replaceChildren(...[h('div', { class: 'ail-dr' }, h('small', { text: r ? _t('Bedankt, zo wordt de AI beter.') : _t('Is dit goed gelukt?') }), knop(1, _t('Goed gelukt')), knop(-1, _t('Niet goed'))),
+        r < 0 ? h('div', { class: 'aio-tips' }, ...REDEN().map(([id, t]) => h('button', { type: 'button', class: w === id ? 'on' : '', 'data-k': id, 'aria-pressed': String(w === id), text: t, onclick: () => zet(-1, w === id ? '' : id) }))) : null].filter(Boolean));
+      if (f) box.querySelector(`[data-k="${f}"]`)?.focus();
+    };
+    teken(); return box;
+  }
+
+  /* ---------- Admin -> Sparks -> AI-ontwerpen ---------- */
+  const FIL = [['alles', 'Alles'], ['nieuw', 'Nog niet gekopieerd'], ['slecht', 'Niet goed'], ['mist', 'Kende hij niet'], ['gebruikt', 'Gebruikt'], ['mislukt', 'Mislukt']];
+  const naamCat = (c) => (c === 'game_skin' ? 'Gamestatus-skin' : shopCat(c).t);
+  const mistN = (l, s) => l.filter((x) => x.startsWith(s + ':')).map((x) => x.slice(s.length + 1));
+  const oordeelT = (x) => (x.rate > 0 ? 'goed' : x.rate < 0 ? 'niet goed' + (x.why ? ' (' + x.why + ')' : '') : '');
+  function tekst(items, mist) {
+    const een = (x, p) => [oordeelT(x) && p + 'Oordeel van de maker: ' + oordeelT(x), x.err && p + 'Mislukt: ' + x.err, x.wat && p + 'Op het ontwerp: ' + x.wat, mistN(x.mist, 'onbekend').length && p + 'Kende de AI niet: ' + mistN(x.mist, 'onbekend').join(', '), mistN(x.mist, 'getekend').length && p + 'Tekende de AI zelf: ' + mistN(x.mist, 'getekend').join(', '), mistN(x.mist, 'mislukt').length && p + 'Tekenen lukte niet: ' + mistN(x.mist, 'mislukt').join(', ')].filter(Boolean);
+    return ['AI-ontwerper van Infinitum. Dit vroegen mensen en dit kwam eruit. Maak hiermee nieuwe of betere tekeningen voor de AI.', ''].concat(items.flatMap((x, i) => [(i + 1) + '. ' + naamCat(x.cat) + ', stand ' + (STAND[x.lvl] || 'Snel') + (x.kind === 'element' ? ', alleen onderdeel ' + x.el : '') + ': "' + x.prompt + '"', ...een(x, '   '), ...x.wijz.flatMap((w) => ['   Daarna aangepast: "' + w.prompt + '"', ...een(w, '      ')]), ''])).concat(mist?.length ? ['Wat de AI nog niet kent (30 dagen): ' + mist.map((m) => m.naam + ' ' + m.n + 'x').join(', ')] : []).join('\n').trim();
+  }
+  async function kopieer(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch { const a = h('textarea', { class: 'inp', rows: 10, readonly: true }); a.value = t; openDialog(h('h3', { text: 'Kopieer deze tekst' }), a, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }))); a.focus(); a.select(); return true; }
+  }
+  function admin() {
+    const box = h('div', { class: 'ail-adm' }), kies = new Map(), img = {};
+    let soort = 'alles', items = [], kop = null, meer = 0, bezig = false, err = '', nr = 0;
+    const lijst = h('div', { class: 'ail-lijst' }), balk = h('div', { class: 'ail-balk' }), boven = h('div', { class: 'ail-kop' }), fil = h('div', { class: 'ail-fil', role: 'group', 'aria-label': 'Filter' });
+    const laad = async (verder) => {
+      const n = ++nr; bezig = true; if (!verder) { items = []; meer = 0; } teken();
+      try {
+        const r = await pbCall('/api/ai-log', { action: 'list', soort, ...(verder ? { voor: meer } : {}) }); if (n !== nr) return;
+        const had = new Set(items.map((x) => x.id)); items = items.concat(r.items.filter((x) => !had.has(x.id))); meer = r.meer; if (r.tel) kop = r; err = ''; haal(r.items);
+      } catch (e) { if (n !== nr) return; err = e?.status === 404 ? 'Dit overzicht werkt zodra de server-update pb336 erop staat.' : e?.message || 'Laden mislukte.'; }
+      bezig = false; teken();
+    };
+    const haal = async (l) => {   // de plaatjes komen los, 8 tegelijk
+      const id = l.flatMap((x) => [x, ...x.wijz]).filter((x) => x.shot && !img[x.id]).map((x) => x.id);
+      for (let i = 0; i < id.length; i += 8) { try { Object.assign(img, (await pbCall('/api/ai-log', { action: 'img', ids: id.slice(i, i + 8) })).img); lijst.querySelectorAll('[data-img]').forEach((e) => { const u = img[e.dataset.img]; if (u && !e.firstChild) vul(e, u); }); } catch { return; } }
+    };
+    const vul = (e, u) => { e.replaceChildren(h('img', { src: 'data:image/jpeg;base64,' + u, alt: 'Resultaat', loading: 'lazy' })); };
+    const plaat = (x, kl) => {
+      if (!x.shot) return h('span', { class: 'ail-img leeg' + (kl ? ' kl' : ''), text: x.ok ? 'Geen plaatje' : 'Mislukt' });
+      const e = h('button', { class: 'ail-img' + (kl ? ' kl' : ''), type: 'button', 'data-img': x.id, 'aria-label': 'Plaatje groot bekijken', onclick: () => { if (img[x.id]) openDialog(h('h3', { text: '“' + x.prompt + '”' }), h('img', { class: 'ail-groot', src: 'data:image/jpeg;base64,' + img[x.id], alt: 'Resultaat' }), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }))); } });
+      if (img[x.id]) vul(e, img[x.id]); return e;
+    };
+    const chips = (x) => [x.rate ? h('span', { class: 'lg-chip ' + (x.rate > 0 ? 'ok' : 'bad'), text: oordeelT(x) }) : null, x.used ? h('span', { class: 'lg-chip ok', text: 'gebruikt' }) : null, !x.ok ? h('span', { class: 'lg-chip bad', text: 'mislukt' }) : null, ...mistN(x.mist, 'onbekend').map((n) => h('span', { class: 'lg-chip warn', text: 'kende niet: ' + n })), ...mistN(x.mist, 'mislukt').map((n) => h('span', { class: 'lg-chip bad', text: 'tekenen mislukt: ' + n })), ...mistN(x.mist, 'getekend').map((n) => h('span', { class: 'lg-chip', text: 'zelf getekend: ' + n })), x.kopie ? h('span', { class: 'lg-chip', text: 'gekopieerd' }) : null].filter(Boolean);
+    const info = (x) => (x.err ? h('small', { text: x.err }) : x.wat ? h('small', { text: 'Op het ontwerp: ' + x.wat }) : null);
+    const rij = (x) => {
+      const c = h('input', { type: 'checkbox', 'aria-label': 'Kies: ' + x.prompt }); c.checked = kies.has(x.id); c.onchange = () => { if (c.checked) kies.set(x.id, x); else kies.delete(x.id); el.classList.toggle('on', c.checked); tekenBalk(); };
+      const nm = h('span', { class: 'ail-naam' }, h('button', { class: 'ail-link', type: 'button', text: 'Naam tonen', onclick: async (e) => { e.target.disabled = true; try { const r = await pbCall('/api/ai-log', { action: 'who', id: x.id }); nm.textContent = 'Van ' + r.name + '. Opgevraagd door ' + r.wie.join(', ') + '.'; } catch (f) { e.target.disabled = false; toast(f?.message || 'Dat lukte niet.'); } } }));
+      const el = h('article', { class: 'ail-rij' + (kies.has(x.id) ? ' on' : '') }, c, plaat(x), h('div', { class: 'ail-t' }, h('b', { text: '“' + x.prompt + '”' }), h('small', { text: [naamCat(x.cat), x.kind === 'element' ? 'onderdeel ' + x.el : 'stand ' + (STAND[x.lvl] || 'Snel'), dayLabel(new Date(x.at)).toLowerCase() + ' ' + new Date(x.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })].join(' · ') }), h('div', { class: 'ail-ch' }, ...chips(x)), info(x),
+        ...x.wijz.map((w) => h('div', { class: 'ail-w' }, plaat(w, true), h('div', { class: 'ail-t' }, h('span', { text: 'Daarna: “' + w.prompt + '”' }), h('div', { class: 'ail-ch' }, ...chips(w)), info(w)))), nm));
+      return el;
+    };
+    const mist = (l, t, d) => (l.length ? h('section', { class: 'ail-mist' }, h('b', { text: t }), h('small', { text: d }), h('p', {}, ...l.slice(0, 30).map((m) => h('span', {}, m.naam, h('i', { text: m.n + '×' }))))) : null);
+    const tekenBalk = () => {
+      const n = kies.size; balk.hidden = !items.length;
+      balk.replaceChildren(h('span', { text: n ? n + ' gekozen' : 'Vink aan wat je doorgeeft' }), h('button', { class: 'ghost sm', type: 'button', text: n ? 'Niets kiezen' : 'Alles kiezen', onclick: () => { if (n) kies.clear(); else items.forEach((x) => kies.set(x.id, x)); teken(); } }),
+        h('button', { class: 'glow sm', type: 'button', text: 'Kopiëren', disabled: !n, onclick: async () => {
+          const l = [...kies.values()]; await kopieer(tekst(l, kop?.mist.filter((m) => m.soort === 'onbekend').slice(0, 40))); toast('Gekopieerd, zonder namen. Plak het in je gesprek met Claude.');
+          try { for (let i = 0; i < l.length; i += 50) await pbCall('/api/ai-log', { action: 'copied', ids: l.slice(i, i + 50).map((x) => x.id) }); l.forEach((x) => { x.kopie = true; }); kies.clear(); teken(); } catch { /* het staat al op het klembord */ }
+        } }));
+    };
+    const teken = () => {
+      const t = kop?.tel, M = kop?.mist || [], onb = M.filter((m) => m.soort === 'onbekend'), zelf = M.filter((m) => m.soort !== 'onbekend');
+      boven.replaceChildren(...[t ? h('p', { class: 'ail-tel', text: t.ontwerpen + ' vragen in 30 dagen: ' + t.gebruikt + ' gebruikt, ' + t.goed + ' goed, ' + t.slecht + ' niet goed en ' + t.mislukt + ' mislukt.' }) : null, mist(onb, 'Kent de AI nog niet', 'De maker kreeg iets in dezelfde sfeer, met een melding erbij.'), mist(zelf, 'Tekent de AI nu zelf', 'Hiervoor is nog geen geschilderde tekening.')].filter(Boolean));
+      fil.replaceChildren(...FIL.map(([id, n]) => h('button', { type: 'button', class: 'shop-chip' + (id === soort ? ' on' : ''), 'aria-pressed': String(id === soort), text: n, onclick: () => { if (id !== soort) { soort = id; kies.clear(); laad(); } } })));
+      lijst.replaceChildren(...[...items.map(rij), err ? h('p', { class: 'hint', text: err }) : bezig ? h('p', { class: 'hint', text: 'Laden…' }) : !items.length ? h('p', { class: 'hint', text: soort === 'alles' ? 'Er is nog niets aan de AI gevraagd.' : 'Hier staat nu niets.' }) : null, meer && !bezig ? h('button', { class: 'ghost sm', type: 'button', text: 'Meer laden', onclick: () => laad(true) }) : null].filter(Boolean));
+      tekenBalk();
+    };
+    box.append(boven, fil, lijst, balk);
+    // pas laden als het tabblad echt te zien is
+    const kijk = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { kijk.disconnect(); laad(); } }); kijk.observe(box); teken(); if (!items.length) lijst.replaceChildren(h('p', { class: 'hint', text: 'Laden…' }));
+    return box;
+  }
+  return { st, nodig, vraag, klein, mag, used, shot, duimen, admin };
+}

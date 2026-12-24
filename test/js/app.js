@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.23';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.24';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,38 +12,39 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.26';
-import { createStreakr } from './streakr.js?v=2.3.30';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.27';
+import { createStreakr } from './streakr.js?v=2.3.31';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.30';
-import { createLastfm } from './lastfm.js?v=2.4.66';
-import { createMusicProfile } from './musicprofile.js?v=1.3.26';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.32';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.38';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.67';
+import { createMusicProfile } from './musicprofile.js?v=1.3.27';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.33';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.39';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.29';
-import { createVoice, VIC } from './voice.js?v=2.4.29';
-import { dockRefresh } from './dock.js?v=2.0.32';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.4';
-import { createShop } from './shoppg.js?v=1.0.2';
-import { createLeaderboard } from './lbpg.js?v=1.0.1';
-import { createInventory } from './invpg.js?v=1.0.1';
-import { createQuests } from './quests.js?v=1.0.5';
-import { createTickets } from './tickets.js?v=1.2.31';
-import { createForum } from './forum.js?v=1.3.28';
-import { createPolls } from './polls.js?v=1.2.42';
+import { createCalls } from './call.js?v=2.4.30';
+import { createVoice, VIC } from './voice.js?v=2.4.30';
+import { dockRefresh } from './dock.js?v=2.0.33';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.5';
+import { createShop } from './shoppg.js?v=1.0.3';
+import { createLeaderboard } from './lbpg.js?v=1.0.2';
+import { createInventory } from './invpg.js?v=1.0.2';
+import { createAiLog } from './ailog.js?v=1.0.0';
+import { createQuests } from './quests.js?v=1.0.6';
+import { createTickets } from './tickets.js?v=1.2.32';
+import { createForum } from './forum.js?v=1.3.29';
+import { createPolls } from './polls.js?v=1.2.43';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.41';
+import { createSched } from './sched.js?v=1.2.42';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.43';
-import { createLangUI } from './langui.js?v=1.0.24';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.44';
+import { createLangUI } from './langui.js?v=1.0.25';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.28';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.28';
-import { buildCamSettings } from './camera.js?v=2.4.25';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.10';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.28';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.41';
+import { createEmbeds } from './embed.js?v=2.4.29';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.29';
+import { buildCamSettings } from './camera.js?v=2.4.26';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.11';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.29';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.42';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6675,14 +6676,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.24')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.25')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.14').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.15').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6695,29 +6696,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.17').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.18').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.16').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.17').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.18')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.19')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.16').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.17').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.16').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.17').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.16').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.17').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.16').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.17').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.16').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.17').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.16').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.17').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.15').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.16').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6780,7 +6781,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.21');
+      const m = await import('./eendpret.js?v=1.0.22');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -12407,7 +12408,8 @@ function buildSparksAllAdmin() {
     ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
     ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
     ['alleitems', 'Alle items', I.inventory, 'Alle items, ook die uit staan: bekijken met Preview en verwijderen.', buildSparksAllItemsAdmin],   // pb185
-    ['editor', 'Editor', I.palette, 'Ontwerpen van gebruikers beoordelen, instellingen en de AI-ontwerper.', buildCreatorAdmin]];
+    ['editor', 'Editor', I.palette, 'Ontwerpen van gebruikers beoordelen, instellingen en de AI-ontwerper.', buildCreatorAdmin],
+    ['ai', 'AI-ontwerpen', I.search, 'Wat mensen aan de AI vroegen en wat eruit kwam. Alles gaat na 30 dagen vanzelf weg.', () => aiLog().admin()]];   // pb336
   if (!PARTS.some(p => p[0] === SPA.part)) SPA.part = 'algemeen';
   const bar = h('div', { class: 'spa-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Sparks' });
   const secs = PARTS.map(([id, title, ic, d, build]) => h('section', { class: 'spa-part panel', id: 'spa-' + id, role: 'tabpanel', 'aria-label': title },
@@ -14940,7 +14942,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.38')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.39')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15391,7 +15393,7 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.6').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.7').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -16242,7 +16244,7 @@ function crEl(E, on, o = {}) {
       const go = h('button', { class: 'ghost sm', type: 'button', text: _t('✦ Doe maar') });
       const run = async () => { const t = q.value.trim(); if (Array.from(t).length < 3) return q.focus(); go.disabled = true; go.textContent = _t('Bezig…'); try { await o.ai(ids[0], t); } finally { go.disabled = false; go.textContent = _t('✦ Doe maar'); } };
       go.onclick = run; q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-      kids.push(h('div', { class: 'cr-el-ai' }, h('small', { text: _t('✦ AI voor {0}', nm(ids[0]).toLowerCase()) }), h('div', { class: 'cr-el-ai-r' }, q, go)));
+      kids.push(h('div', { class: 'cr-el-ai' }, h('small', { text: _t('✦ AI voor {0}', nm(ids[0]).toLowerCase()) }), h('div', { class: 'cr-el-ai-r' }, q, go), aiLog().klein()));
     }
   }
   return h('div', { class: 'cr-el' }, ...kids);
@@ -17090,6 +17092,7 @@ function crStudio(E0, paint) {
   // pb279: AI per onderdeel
   async function elAi(id, q) {
     try {
+      if (!await aiLog().mag()) return;   // pb336: eerst akkoord met de AI-voorwaarden
       const r = await pbCall('/api/shop-ai', { action: 'element', category: E.cat, el: id, prompt: q, cur: E.v.el?.[id] || {} });
       if (!r?.el || typeof r.el !== 'object') throw new Error(_t('De AI gaf geen bruikbare opmaak terug.'));
       const c = elClean(E.cat, { [id]: r.el })?.[id] || {};
@@ -17953,8 +17956,11 @@ function crStudio(E0, paint) {
       return [info?.cfg && !(info.ver >= 311) ? _t('Je server draait nog een oude versie van de AI-ontwerper (pb311 staat er niet op). Daardoor kan de tekening ontbreken.') : '',
         !tpl.stuk && !(tpl.o?.[CR_SLOTS[cat][0][0]] || []).length && cat !== 'profile_border' ? _t('De server stuurde alleen kleuren, zonder tekening.') : '',   // pb311
         tpl.stuk ? _t('Niet alles kon worden geladen, dus er missen onderdelen in de tekening. Ververs de app en probeer het opnieuw.') : '',
-        L.length ? _t('Tekenen lukte nu niet: {0}. Probeer het zo nog eens.', namen) : ''].filter(Boolean);
+        L.length ? _t('Tekenen lukte nu niet: {0}. Probeer het zo nog eens.', namen) : '',
+        r?.onbekend?.length ? _t('Dit kent de AI nog niet: {0}. Hij maakte iets in dezelfde sfeer. We zien dat het gevraagd is en kunnen het toevoegen.', r.onbekend.join(', ')) : ''].filter(Boolean);   // pb336
     };
+    // pb336: een klein plaatje van het resultaat naar de server, voor het overzicht in Admin. Op de achtergrond
+    const bewaar = async (jb, v, tpl) => { if (!info?.terms) return; try { const [d, urls] = await aiArt(cat, tpl), b = await aiShot(cat, d); urls.forEach(u => URL.revokeObjectURL(u)); await aiLog().shot(jb, v, b); } catch {} };
     // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
     function showOut(O) {
       const { tpl, ask } = O.vs[O.i], n = O.vs.length, left = O.left;
@@ -17979,8 +17985,8 @@ function crStudio(E0, paint) {
         h('div', { class: 'aio-side' },
           h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? _t('Gratis gemaakt') : String(paidT || _t('Klaar')).replace(/\.$/, '') })), h('h3', { text: tpl.t }),
             ...(ask ? [_t('Aangepast: {0}', ask), ...(O.vs[O.i].gaps || [])] : O.i ? [] : more).filter(Boolean).map(x => h('small', x.warn ? { class: 'aio-warn', text: x.warn } : { text: x }))),
-          box,
-          h('div', { class: 'aio-act' }, h('button', { class: 'glow', type: 'button', text: _t('Gebruiken'), onclick: () => useTpl(cat, tpl, tpl.t) }),
+          box, aiLog().duimen(O.job, O.vs[O.i].v),
+          h('div', { class: 'aio-act' }, h('button', { class: 'glow', type: 'button', text: _t('Gebruiken'), onclick: () => { aiLog().used(O.job, O.vs[O.i].v); useTpl(cat, tpl, tpl.t); } }),
             h('button', { class: 'ghost', type: 'button', title: _t('Met dezelfde omschrijving opnieuw beginnen'), onclick: () => { ta.value = last; run(); } }, ico('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4.5V11h-6.5"/>'), h('span', { text: _t('Nieuw ontwerp') })),
             h('small', { text: _t('Na Gebruiken kun je alles zelf nog aanpassen.') }))));
       O.seen = true; const ac = tpl.d?.accent || tpl.d?.kleur; if (/^#[0-9a-f]{6}$/i.test(ac || '')) out.style.setProperty('--ac', ac);
@@ -17997,7 +18003,7 @@ function crStudio(E0, paint) {
           const r = await pbCall('/api/shop-ai', { action: 'change', job: O.job, run: job, text, v: O.vs[O.i].v, ...(image ? { image } : {}) });
           if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
           const t2 = await aiPrep(cat, aiTpl(cat, r.design, O.size)), vs = [...O.vs, { v: r.v, tpl: t2, ask: text, gaps: gaps(r, t2).map(warn => ({ warn })) }].slice(-8);   // de server bewaart er ook 8
-          outcome = 'ok'; busy = false;
+          outcome = 'ok'; busy = false; setTimeout(bewaar, 1200, O.job, r.v, t2);
           if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes, from: O.i, fresh: true, draft: '' });
         } catch (e) {
           outcome = 'err'; outMsg = e?.message || _t('Dat lukte niet.'); busy = false;
@@ -18034,7 +18040,7 @@ function crStudio(E0, paint) {
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, mis: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size;
         const r = await pbCall('/api/shop-ai', { action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
@@ -18049,7 +18055,7 @@ function crStudio(E0, paint) {
           } catch {}
           looking = false;
         }
-        outcome = 'ok';
+        outcome = 'ok'; setTimeout(bewaar, 1200, me, v0, tpl);
         if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
         showOut({ job: me, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? _t('Betaald: {0}.', spaSparks(r.paid)) : _t('Dit was gratis.'), ...gaps(r, tpl).map(warn => ({ warn })),
           r.backup ? _t('Het eerste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).') : '', better ? _t('De AI heeft zijn eerste versie teruggekeken en verbeterd.') : ''] });
@@ -18071,15 +18077,20 @@ function crStudio(E0, paint) {
       busy = false; make.textContent = _t('Ontwerp maken'); endLog();
     };
     make.onclick = run;
+    // pb336: eerst akkoord met de voorwaarden (één keer), daarna staan ze in kleine letters onderaan
+    const klein = h('div', {}, aiLog().klein()), gate = h('div', { hidden: true }), body = h('div', { class: 'cr-ai-body' }, ta, lvlBox, cost, h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox, klein);
+    const poort = () => {
+      const n = aiLog().nodig(); gate.hidden = !n; body.hidden = n; klein.replaceChildren(aiLog().klein());
+      if (n) gate.replaceChildren(aiLog().vraag(() => { poort(); ta.focus(); }, () => openTpl(cat))); else gate.replaceChildren();
+    };
     pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': _t('AI-ontwerper') },
       h('div', { class: 'crs-pop-h' }, h('button', { class: 'ghost sm', type: 'button', text: _t('← Sjablonen'), onclick: () => openTpl(cat) }), h('b', { text: _t('✦ AI-ontwerper') }),
         h('button', { class: 'ghost sm', type: 'button', text: E ? _t('Annuleren') : _t('Sluiten'), onclick: () => E ? closePop() : finish() })),
       h('p', { class: 'hint', text: _t('Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.{0}', (E ? _t(' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.') : '')) }),
-      ta, h('small', { class: 'hint cr-ai-priv', text: _t('Wat je hier typt gaat naar Google Gemini; typ geen persoonlijke gegevens. Bij Slimst en bij het aanpassen gaat er ook een plaatje van je ontwerp (op een voorbeeldprofiel) mee.') }), lvlBox, cost,
-      h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox, ver));
+      gate, body, ver));
     drawLog();
     ta.focus();
-    pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; if (r.cfg) ver.textContent = _t('App {0} · server pb{1}', (new URL(import.meta.url).searchParams.get('v') || '?'), (r.ver || _t('ouder dan 309'))); showInfo(); })   // pb311: alleen voor moderators
+    pbCall('/api/shop-ai', { action: 'info' }).then(r => { info = r; aiLog().st(r.terms); poort(); if (r.cfg) ver.textContent = _t('App {0} · server pb{1}', (new URL(import.meta.url).searchParams.get('v') || '?'), (r.ver || _t('ouder dan 309'))); showInfo(); })   // pb311: alleen voor moderators
       .catch(e => { cost.textContent = e?.message || _t('De AI-ontwerper is nu niet bereikbaar.'); });
   }
   // het concept nu bewaren (als je iets hebt gedaan)
@@ -18162,6 +18173,8 @@ async function rvSave(body, msg) {
   RV.busy = false; RV.paint?.();
   return ok;
 }
+// pb336: voorwaarden, duimpjes en het overzicht van de AI-ontwerper (js/ailog.js)
+let AILOG = null; const aiLog = () => (AILOG ||= createAiLog({ h, toast, pbCall, openDialog: (...a) => { openDialog(...a); return dlg; }, closeDialog, dayLabel, shopCat, uid: () => S.me?.uid || '' }));
 /* pb152b: Admin -> Sparks > Editor: de AI-ontwerper (aan/uit, prijzen per abonnement, gratis beurten voor Prime, maximum per dag) */
 function crAiAdmin() {
   const box = h('div', { class: 'panel spa-form cr-set cr-ai-set' });
