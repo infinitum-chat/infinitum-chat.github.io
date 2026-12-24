@@ -8786,3 +8786,6 @@ html[data-theme="light"] .gr-ren .rn-lijf { background: #fff; box-shadow: 0 8px 
   html[data-mob][data-kb="1"] .pane.frp { padding-top: 14px; } html[data-mob][data-kb="1"] .frp-head { display: none; } html[data-mob][data-kb="1"] .frp-bar { margin-top: 12px; }
 }
 @media (min-width: 801px) and (hover: none) { .side-grip { display: none; } }
+
+/* pb331: bewegende profielfoto */
+.pf-gif { margin: -4px 0 12px 16px; } .pf-gif-h, .pf-gifn { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; } .pf-gifn { color: var(--text); } .pf-gifn:empty { display: none; }

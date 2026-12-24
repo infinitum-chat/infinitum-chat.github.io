@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.15';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.16';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,33 +12,33 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.18';
-import { createStreakr } from './streakr.js?v=2.3.22';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.19';
+import { createStreakr } from './streakr.js?v=2.3.23';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.30';
-import { createLastfm } from './lastfm.js?v=2.4.58';
-import { createMusicProfile } from './musicprofile.js?v=1.3.18';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.24';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.30';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.59';
+import { createMusicProfile } from './musicprofile.js?v=1.3.19';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.25';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.31';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.21';
-import { createVoice, VIC } from './voice.js?v=2.4.21';
-import { dockRefresh } from './dock.js?v=2.0.24';
-import { createTickets } from './tickets.js?v=1.2.23';
-import { createForum } from './forum.js?v=1.3.20';
-import { createPolls } from './polls.js?v=1.2.34';
+import { createCalls } from './call.js?v=2.4.22';
+import { createVoice, VIC } from './voice.js?v=2.4.22';
+import { dockRefresh } from './dock.js?v=2.0.25';
+import { createTickets } from './tickets.js?v=1.2.24';
+import { createForum } from './forum.js?v=1.3.21';
+import { createPolls } from './polls.js?v=1.2.35';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.33';
+import { createSched } from './sched.js?v=1.2.34';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.35';
-import { createLangUI } from './langui.js?v=1.0.16';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.36';
+import { createLangUI } from './langui.js?v=1.0.17';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.20';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.20';
-import { buildCamSettings } from './camera.js?v=2.4.17';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.2';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.20';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.33';
+import { createEmbeds } from './embed.js?v=2.4.21';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.21';
+import { buildCamSettings } from './camera.js?v=2.4.18';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.3';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.21';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.34';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -314,13 +314,19 @@ const PROF = {};   // uid -> profieldata (live voor vrienden, eenmalig opgehaald
 // alleen echte jpeg-data-urls of hex-kleuren komen ooit in CSS terecht
 const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const safeImg = (s) => (typeof s === 'string' && IMG_RE.test(s)) ? s : '';
+/* pb331: bewegende profielfoto (gif, vanaf Infinitum+). De stilstaande foto (`avatar`) ligt eronder: die zie je tijdens het laden, in de prestatiestand,
+   als je apparaat minder beweging wil, en als het abonnement is afgelopen. */
+const GIFAV_RE = /^\/api\/files\/avatarGifs\/[A-Za-z0-9]{5,40}\/[A-Za-z0-9_.-]{1,250}\.gif$/, stil = matchMedia('(prefers-reduced-motion: reduce)');
+const gifAv = (uid, p) => (PB_BASE && p && typeof p.avatarGif === 'string' && GIFAV_RE.test(p.avatarGif) && (tierKey(p) !== 'free' || isModUid(uid))) ? PB_BASE.replace(/\/$/, '') + p.avatarGif : '';
+const avBg = (src, gif) => (gif && !stil.matches && document.documentElement.dataset.perf !== '1' ? `center / cover no-repeat url("${gif}"), ` : '') + `center / cover no-repeat url("${src}")`;
+stil.addEventListener?.('change', () => refreshAvatars());
 const safeBanner = (s) => (typeof s === 'string' && (HEX_RE.test(s) || IMG_RE.test(s))) ? s : '';
 const gradFor = (id) => { const hu = hash(id) % 360; return _t('linear-gradient(135deg,hsl({0} 80% 62%),hsl({1} 80% 52%))', hu, (hu + 70) % 360); };
 const letterOf = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
 function paintAvatar(el) {
   const pid = el.dataset.uid || el.dataset.pic;
   const src = pid && safeImg(PROF[pid]?.avatar);
-  if (src) { el.style.background = `center / cover no-repeat url("${src}")`; el.textContent = ''; }
+  if (src) { el.style.background = avBg(src, gifAv(pid, PROF[pid])); el.textContent = ''; }
   else { el.style.background = gradFor(el.dataset.gid); el.textContent = el.dataset.ch; }
   avBorder(el, el.dataset.pic);   // Sparks stap 12: profielrand (alleen bij avatars van gebruikers)
 }
@@ -476,6 +482,7 @@ const DEFAULT_FEATURES = [
   _ta({ id: 'd1', name: 'Berichten, vrienden en servers', free: true, plus: true, prime: true, order: 1 }, 'name'),
   _ta({ id: 'd2', name: 'Banner met eigen kleur', free: true, plus: true, prime: true, order: 2 }, 'name'),
   _ta({ id: 'd2b', name: 'Banner met eigen afbeelding', free: false, plus: true, prime: true, order: 3 }, 'name'),
+  _ta({ id: 'd2e', name: 'Bewegende profielfoto (gif)', free: false, plus: true, prime: true, order: 3.2 }, 'name'),
   _ta({ id: 'd3', name: 'Grotere bestanden versturen', free: false, plus: false, prime: true, order: 4 }, 'name'),
   _ta({ id: 'd3b', name: 'Spraakberichten versturen', free: false, plus: false, prime: true, order: 4.5 }, 'name'),
   _ta({ id: 'd4', name: 'Exclusieve emoji en badges', free: false, plus: false, prime: true, order: 5 }, 'name'),
@@ -6662,14 +6669,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.16')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.17')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.6').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.7').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6682,29 +6689,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.9').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.10').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.8').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.9').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.9')).zwaar(grapX()); } },
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.10')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.8').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.9').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.8').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.9').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.8').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.9').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.8').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.9').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.8').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.9').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.8').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.9').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.7').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.8').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6767,7 +6774,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.13');
+      const m = await import('./eendpret.js?v=1.0.14');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -6803,7 +6810,7 @@ function perfSlow() {
     !!(navigator.deviceMemory && navigator.deviceMemory <= 4) || !!(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
 }
 const perfOn = () => CFG.perf === 'on' || (CFG.perf === 'auto' && perfSlow());
-function applyPerf() { document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
+function applyPerf() { const was = document.documentElement.dataset.perf; document.documentElement.dataset.perf = perfOn() ? '1' : ''; if (was !== undefined && was !== document.documentElement.dataset.perf) setTimeout(refreshAvatars); if (document.documentElement.dataset.scheme) setTimeout(applyScheme); }   // het schema-paneel is in de prestatiemodus minder doorschijnend (later: applyPerf draait al tijdens het laden)
 // pb279: deeltjes (sterren, harten, sneeuw…) in Sparks-items van anderen tonen of niet (per apparaat)
 const PT_OFF_KEY = 'ptOff';
 const applyPtOff = () => { let off = false; try { off = localStorage.getItem(PT_OFF_KEY) === '1'; } catch {} document.documentElement.classList.toggle('pt-off', off); };
@@ -7658,9 +7665,9 @@ const imgBg = (src, id, tier) => {
   if (b && tier && tier === 'free') return gradFor(id);
   return b ? `center / cover no-repeat url("${b}")` : gradFor(id);
 };
-function paintBig(el, src, id, name) {
+function paintBig(el, src, id, name, gif) {
   const s = safeImg(src);
-  el.style.background = s ? `center / cover no-repeat url("${s}")` : gradFor(id);
+  el.style.background = s ? avBg(s, gif) : gradFor(id);
   el.textContent = s ? '' : letterOf(name);
   avBorder(el, id);   // Sparks stap 12: ook de grote avatar op het profiel
 }
@@ -7685,9 +7692,10 @@ function dropTarget(el, onFile) {
 }
 
 // Toont de afbeelding in een vak ter grootte van het resultaat: sleep om te verplaatsen, zoom met schuifbalk of muiswiel.
-async function openCropper(file, outW, outH, { round = false, maxLen = 140000, title = '' } = {}) {
-  let bmp;
-  try { bmp = await createImageBitmap(file); }
+// pb331: gif = een geopende gif (js/gifav.js): dan beweegt het voorbeeld, en krijg je { foto, vak } terug (vak = welk vierkant van de gif je koos).
+async function openCropper(file, outW, outH, { round = false, maxLen = 140000, title = '', gif = null } = {}) {
+  let bmp, gt = 0;
+  try { bmp = gif ? gif.cv : await createImageBitmap(file); }
   catch { toast(_t('Die afbeelding kon niet worden geladen.')); return null; }
 
   return new Promise(resolve => {
@@ -7748,7 +7756,7 @@ async function openCropper(file, outW, outH, { round = false, maxLen = 140000, t
 
     const dl = document.createElement('dialog');
     dl.className = 'crop-dlg';
-    const done = (v) => { if (dl.open) dl.close(); dl.remove(); bmp.close?.(); resolve(v); };
+    const done = (v) => { clearTimeout(gt); if (dl.open) dl.close(); dl.remove(); bmp.close?.(); resolve(v); };
     dl.addEventListener('cancel', e => { e.preventDefault(); done(null); });
     dl.append(h('div', { class: 'dlg-in' },
       h('h3', { text: title || (round ? _t('Profielfoto bijsnijden') : _t('Banner bijsnijden')) }),
@@ -7758,13 +7766,15 @@ async function openCropper(file, outW, outH, { round = false, maxLen = 140000, t
       h('div', { class: 'dlg-actions' },
         h('button', { class: 'ghost', type: 'button', text: _t('Annuleren'), onclick: () => done(null) }),
         h('button', { class: 'glow', type: 'button', text: _t('Gebruiken'), onclick: () => {
+          if (gif) { clearTimeout(gt); gif.reset(); }   // de stilstaande foto is het eerste beeld
           const s = render();
           if (!s) { toast(_t('Die afbeelding is te groot. Probeer een kleinere.')); return; }
-          done(s);
+          const k = base * zoom; done(gif ? { foto: s, vak: { x: -ox / k, y: -oy / k, s: VW / k } } : s);
         } }))));
     document.body.append(dl);
     dl.showModal();
     draw();
+    if (gif && gif.n > 1 && !stil.matches) { const loop = () => { gt = setTimeout(() => { gif.next(); draw(); loop(); }, gif.delay()); }; loop(); }
   });
 }
 
@@ -7867,7 +7877,7 @@ function badgeItems(uid, prof) {
 function openProfileEditor() {
   const p = S.profile || {}, uid = S.me.uid, name = p.username || '?';
   const d = {
-    avatar: safeImg(p.avatar), banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
+    avatar: safeImg(p.avatar), gif: null, banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
     links: (p.links || []).filter(l => parseLink(l))
   };
   const myBadges = badgeChips(uid, p, true);   // pb191: alle badges, ook verborgen, in jouw volgorde
@@ -7907,7 +7917,26 @@ function openProfileEditor() {
     if (!tierAtLeast('plus')) { needPlus(); return; }
     const s = await openCropper(file, 720, 240, { maxLen: 140000 }); if (s) { d.banner = s; paint(); }
   };
-  const setAvatar = async (file) => { const s = await openCropper(file, 160, 160, { round: true, maxLen: 38000 }); if (s) { d.avatar = s; paint(); } };
+  // pb331: een gif blijft bewegen vanaf Infinitum+. d.gif = { blob, url } (nog niet opgeslagen)
+  const magGif = BACKEND === 'pocketbase' && (plus || isModUid(uid)), oudeFoto = d.avatar;
+  let gifBezig = 0;
+  const geenGif = () => { gifBezig++; if (d.gif) URL.revokeObjectURL(d.gif.url); d.gif = null; avNote.textContent = ''; save.disabled = false; };
+  const setAvatar = async (file) => {
+    let g = null, M = null;
+    const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
+    if (isGif && magGif) {
+      if (file.size > 30 * FMB) { toast(_t('Deze gif is te groot (max. {0}).', '30 MB')); return; }
+      try { M = await import('./gifav.js?v=1.0.0'); g = await M.leesGif(await file.arrayBuffer()); if (g.n < 2) g = null; } catch { g = null; }
+    }
+    const s = await openCropper(file, 160, 160, { round: true, maxLen: 38000, gif: g }); if (!s) return;
+    geenGif(); d.avatar = g ? s.foto : s; paint();
+    if (!g) { if (isGif && !magGif && BACKEND === 'pocketbase') toast(_t('Een bewegende profielfoto kan vanaf Infinitum+. Je foto staat nu stil.')); return; }
+    const nr = gifBezig; save.disabled = true; avNote.textContent = _t('Gif klaarmaken… {0}%', 0);
+    let blob = null; try { blob = await M.maakGif(g, s.vak, 1.9 * FMB, (x) => { if (nr === gifBezig) avNote.textContent = _t('Gif klaarmaken… {0}%', Math.round(x * 100)); }); } catch (e) { console.warn('gif', e); }
+    if (nr !== gifBezig) return;   // ondertussen iets anders gekozen
+    save.disabled = false; avNote.textContent = blob ? '' : _t('Deze gif is te lang of te druk om te bewegen. Je foto staat nu stil.');
+    if (blob) { d.gif = { blob, url: URL.createObjectURL(blob) }; paint(); }
+  };
   const choose = (fn) => async () => { const f = await pickFile(); if (f) fn(f); };
 
   const banner = h('button', { class: 'pf-banner', type: 'button', title: plus ? _t('Klik of sleep een afbeelding') : _t('Klik om een bannerkleur te kiezen'),
@@ -7919,7 +7948,8 @@ function openProfileEditor() {
     av, h('span', { class: 'pf-cta', text: _t('Wijzig') }));
   dropTarget(avBtn, setAvatar);
 
-  const rmAv = h('button', { class: 'ghost sm', type: 'button', text: _t('Foto verwijderen'), onclick: () => { d.avatar = ''; paint(); } });
+  const rmAv = h('button', { class: 'ghost sm', type: 'button', text: _t('Foto verwijderen'), onclick: () => { geenGif(); d.avatar = ''; paint(); } });
+  const avNote = h('small', { class: 'pf-gifn', role: 'status' });
   const rmBanner = h('button', { class: 'ghost sm', type: 'button', text: _t('Banner leegmaken'), onclick: () => { d.banner = ''; paint(); } });
 
   // bannerkleur
@@ -7932,7 +7962,7 @@ function openProfileEditor() {
 
   const paint = () => {
     banner.style.background = imgBg(d.banner, uid + 'b', tierKey(S.profile));
-    paintBig(av, d.avatar, uid, name);
+    paintBig(av, d.avatar, uid, name, d.gif ? d.gif.url : d.avatar === oudeFoto ? gifAv(uid, p) : '');
     rmAv.hidden = !d.avatar; rmBanner.hidden = !d.banner;
   };
 
@@ -7994,6 +8024,11 @@ function openProfileEditor() {
       }
       batch.update(doc(db, 'users', uid), upd);
       await batch.commit();
+      if (d.gif) {   // na het opslaan: een andere foto haalt op de server de oude gif weg
+        const fd = new FormData(); fd.append('file', d.gif.blob, 'foto.gif');
+        try { await pbUpload('/api/avatar-gif', fd).promise; URL.revokeObjectURL(d.gif.url); }
+        catch (e) { if (rename) { closeDialog(); toast(_t('Profiel opgeslagen, maar je foto beweegt nog niet: {0}', e.message || fbErr(e))); return; } err.textContent = _t('Profiel opgeslagen, maar je foto beweegt nog niet: {0}', e.message || fbErr(e)); return; }
+      }
       closeDialog(); toast(rename ? _t('Je heet nu {0}.', newName) : _t('Profiel opgeslagen.'));
     } catch (e) { err.textContent = fbErr(e); }
     finally { save.disabled = false; }
@@ -8003,6 +8038,7 @@ function openProfileEditor() {
     h('h3', { text: _t('Jouw profiel') }),
     banner,
     h('div', { class: 'pf-row' }, avBtn, h('div', { class: 'pf-rm' }, rmAv)),
+    h('div', { class: 'pf-gif' }, BACKEND === 'pocketbase' ? h('small', { class: 'pf-gif-h', text: magGif ? _t('Kies een gif voor een bewegende foto.') : _t('Een bewegende foto (gif) kan vanaf Infinitum+.') }) : null, avNote),
     h('div', { class: 'pf-bar' },
       h('button', { class: 'ghost sm' + (plus ? '' : ' locked'), type: 'button', onclick: plus ? choose(setBanner) : needPlus },
         h('span', { text: _t('Bannerafbeelding kiezen') }), plus ? null : h('span', { class: 'tier-chip', text: _t('Plus') })),
@@ -8035,7 +8071,7 @@ function pfNodes(uid, d, o = {}) {
   const links = (d.links || []).map(l => linkChip(l)).filter(Boolean);
   const badges = badgeChips(uid, d);
   const av = h('span', { class: 'avatar big', style: '--s:88px' });
-  paintBig(av, d.avatar, uid, d.username);
+  paintBig(av, d.avatar, uid, d.username, gifAv(uid, d));
   const pt = ptOf(d);
   return [
     (() => { const own = safeBanner(d.banner), b = h('div', { class: 'pf-banner view', style: 'background:' + (pt?.banner && !own ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d))) }); if (pt?.art2 && !own) artSet(b, 'ban', pt.art2); return b; })(),   // pb125: getekende banner (alleen zonder eigen banner)
@@ -15189,7 +15225,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.30')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.31')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };

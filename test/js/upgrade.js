@@ -1,4 +1,4 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.15';
+import { _t, _ta, _df } from './i18n.js?v=1.0.16';
 import { auth, db, googleProvider, PUSH_URL } from './firebase.js?v=0.12';
 import {
   onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut
