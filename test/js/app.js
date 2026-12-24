@@ -15510,7 +15510,7 @@ const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde',
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
 const aiMaakLoad = () => import('./aimaak.js?v=1.0.0');   // pb338: de kleine vraagjes en het meekijken
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.14.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.14.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.15.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.15.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -18065,7 +18065,7 @@ if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, mis: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 1, mis: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size, keus = keuzes?.get(); size0 = size;
         const r = await aiVraag({ action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), ...(keus ? { keuzes: keus } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
