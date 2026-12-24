@@ -1712,7 +1712,7 @@ html[data-z] .stk-cam, html[data-z] .stk-view { inset: 0 auto auto 0; width: cal
 .stk-timer { height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .28); }
 .stk-bar { display: block; width: 100%; height: 100%; background: #fff; transform-origin: left center; animation: stkTimer linear forwards; }
 .stk-view-who { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.stk-view-who small { flex: 1; opacity: .8; }
+.stk-view-who small { flex: 1; opacity: .8; } .stk-view-who small.kort { flex: none; } .stk-my-who small { min-width: 0; } .stk-my-who .vh-mz span:last-child { white-space: nowrap; } .stk-my-who .vh-mz span:first-child { flex: none; }
 /* pb316: je eigen streakrs terugkijken */
 .stk-mine:not([hidden]) { display: block; }
 .stk-my-h { display: flex; align-items: end; gap: 12px; }

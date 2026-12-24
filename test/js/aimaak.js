@@ -2,7 +2,7 @@
    - maakKeuzes: de kleine vraagjes (lettertype, stijl, kleur, licht of donker, drukte, hoeken). Wat je niet kiest, kiest de AI;
    - maakKijk: tijdens het wachten zie je wat de AI echt doet: waar hij mee bezig is, wat hij denkt, de kleuren en lagen die hij koos en het ontwerp dat ontstaat.
    Laadt pas als je de AI-ontwerper opent. */
-import { _t } from './i18n.js?v=1.0.33';
+import { _t } from './i18n.js?v=1.0.34';
 
 /* ---------- de kleine vraagjes ---------- */
 const HARD = ['sierlijk', 'gotisch', 'neonbuis', 'horror', 'graffiti', 'pixel', 'retro'];   // te druk voor de hele app of een chatbericht (zelfde lijst als de server)

@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.33';
+import { _t, _df } from './i18n.js?v=1.0.34';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.33';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.2';   // het nieuwe bewerkscherm (testsite)
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.3';   // het nieuwe bewerkscherm (testsite)
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -326,7 +326,7 @@ export function createStreakr(X) {
     try {
       const j = await pbCall('/api/my-snaps', { action: 'list' }); if (seq !== MY.seq) return;
       const skew = Date.now() - (+j.now || Date.now());   // klok van dit apparaat loopt misschien anders dan die van de server
-      MY.list = (Array.isArray(j.items) ? j.items : []).map(m => ({ id: String(m.id), src: m.src, img: String(m.img || ''), w: +m.w || 0, h: +m.h || 0, t: (+m.at || 0) + skew, exp: (+m.exp || 0) + skew, to: Array.isArray(m.to) ? m.to : [] }));
+      MY.list = (Array.isArray(j.items) ? j.items : []).map(m => ({ id: String(m.id), src: m.src, img: String(m.img || ''), w: +m.w || 0, h: +m.h || 0, t: (+m.at || 0) + skew, exp: (+m.exp || 0) + skew, to: Array.isArray(m.to) ? m.to : [], music: m.music || '' }));
       MY.hours = +j.hours || 24; MY.on = true;
     } catch { if (seq !== MY.seq) return; }   // oude server of even geen verbinding: laat staan wat er was
     fillMine(); if (S.chat?.type === 'dm') decorateChat();
@@ -361,7 +361,7 @@ export function createStreakr(X) {
   function openMine(id) {
     if (document.querySelector('.stk-view') || document.querySelector('.stk-cam')) return;
     let list = mine(), i = list.findIndex(m => m.id === id), busy = false; if (i < 0) { X.toast(_t('Deze Streakr is niet meer te bekijken.')); return; }
-    const img = h('img', { class: 'stk-view-img', alt: _t('Je eigen Streakr'), draggable: 'false' }), who = h('b'), when = h('small');
+    const img = h('img', { class: 'stk-view-img', alt: _t('Je eigen Streakr'), draggable: 'false' }), who = h('b'), when = h('small'), gel = X.verhaal().snapGeluid();
     const ib = (ic, label, fn, cls = '') => h('button', { class: 'stk-cbtn ' + cls, type: 'button', html: ic, title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); fn(); } });
     const act = (ic, label, fn, cls = '') => h('button', { class: 'stk-my-act ' + cls, type: 'button', onclick: (e) => { e.stopPropagation(); fn(); } }, h('span', { html: ic, 'aria-hidden': 'true' }), label);
     const prev = ib(IC.back, _t('Vorige'), () => go(-1), 'nav prev'), next = ib(IC.next, _t('Volgende'), () => go(1), 'nav next');
@@ -369,11 +369,11 @@ export function createStreakr(X) {
     const save = act(IC.save, _t('Opslaan'), async () => { const u = await myPic(cur()); if (!u) return X.toast(_t('Deze foto is niet meer beschikbaar.')); if (u.startsWith('data:')) { const a = h('a', { href: u, download: 'streakr.jpg' }); document.body.append(a); a.click(); a.remove(); } else X.downloadImage(X.safeMedia(cur().img)); });
     const send = act(IC.send, _t('Versturen'), resend), del = act(IC.bin, _t('Wissen'), wipe, 'del');
     const root = h('div', { class: 'stk-view stk-my-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('Je eigen Streakr terugkijken'), tabindex: '-1' }, img, miss,
-      h('div', { class: 'stk-view-top' }, h('div', { class: 'stk-view-who' }, h('span', { class: 'stk-my-who' }, who, when), ib(IC.x, _t('Sluiten'), () => end()))),
+      h('div', { class: 'stk-view-top' }, h('div', { class: 'stk-view-who' }, h('span', { class: 'stk-my-who' }, who, when, gel.regel), gel.knop, ib(IC.x, _t('Sluiten'), () => end()))),
       prev, next, h('div', { class: 'stk-my-acts' }, save, send, del));
     const cur = () => list[i];
     function show() {
-      const m = cur(); who.textContent = _t('Aan {0}', toText(m)); when.textContent = _t('{0} · {1} te zien', sentAt(m.t), leftText(m.exp)); who.title = m.to.map(x => x.n).join(', ');
+      const m = cur(); gel.begin(X.verhaal().muziekVan(m)); who.textContent = _t('Aan {0}', toText(m)); when.textContent = _t('{0} · {1} te zien', sentAt(m.t), leftText(m.exp)); who.title = m.to.map(x => x.n).join(', ');
       prev.hidden = i <= 0; next.hidden = i >= list.length - 1; miss.hidden = true; img.style.visibility = 'hidden';
       const bad = () => { if (cur() === m) miss.hidden = false; };
       img.onload = () => { img.style.visibility = ''; }; img.onerror = bad;
@@ -401,7 +401,7 @@ export function createStreakr(X) {
       } catch (e) { X.toast(X.fbErr(e)); } finally { busy = false; }
     }
     const back = document.activeElement;
-    const end = () => { clearTimeout(askT); document.removeEventListener('keydown', onKey, true); root.remove(); if (back?.isConnected) back.focus?.({ preventScroll: true }); terugNaar(); };
+    const end = () => { gel.stop(); clearTimeout(askT); document.removeEventListener('keydown', onKey, true); root.remove(); if (back?.isConnected) back.focus?.({ preventScroll: true }); terugNaar(); };
     const onKey = (e) => { if (e.key === 'Escape') end(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); else return; e.preventDefault(); e.stopPropagation(); };
     let sx = null, sy = 0, swiped = false;
     root.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; swiped = false; });
@@ -424,16 +424,16 @@ export function createStreakr(X) {
     if (s.views > 0 && !inReplay(s)) { X.toast(_t('Opnieuw kijken kan alleen binnen 24 uur na het openen.')); return; }
     const src = imgSrc(s);
     if (!src) { X.toast(_t('Dit streakr kan niet worden getoond.')); return; }
-    const views = (s.views || 0) + 1; onthoud();
+    const views = (s.views || 0) + 1, gel = X.verhaal().snapGeluid(), mz = X.verhaal().muziekVan(s), geladen = gel.begin(mz, true); onthoud();
     const pre = new Image(); pre.src = src;
     try {
       await Promise.all([
         updateDoc(doc(db, 'snaps', s.id), views === 1 ? { views, state: 'opened', openedAt: serverTimestamp() } : { views, state: 'opened' }),      // eerst tellen, dan tonen: sluit je de app halverwege, dan telt het toch
-        pre.decode().catch(() => {})
+        pre.decode().catch(() => {}), geladen
       ]);
-    } catch (e) { X.toast(X.fbErr(e)); terugNaar(); return; }
+    } catch (e) { gel.stop(); X.toast(X.fbErr(e)); terugNaar(); return; }
     s.views = views; s.state = 'opened'; if (!s.o) s.o = Date.now();
-    const secs = Math.min(10, Math.max(1, Math.round(+s.secs) || 5));
+    const secs = Math.min(mz ? 15 : 10, Math.max(1, Math.round(+s.secs) || 5));
     const left = max - views;
     const fr = X.accepted().find(f => f.id === s.pair || X.otherId(f) === s.from);
     const img = h('img', { class: 'stk-view-img', src, alt: _t('Streakr'), draggable: 'false' });
@@ -442,8 +442,8 @@ export function createStreakr(X) {
       img,
       h('div', { class: 'stk-view-top' },
         h('div', { class: 'stk-timer' }, bar),
-        h('div', { class: 'stk-view-who' }, X.avatar(s.from, s.name, 34, true, true), h('b', { text: s.name || _t('Streakr') }),
-          h('small', { text: left > 0 ? _t('nog {0}x te bekijken', left) : _t('laatste keer') }),
+        h('div', { class: 'stk-view-who' }, X.avatar(s.from, s.name, 34, true, true), mz ? h('span', { class: 'stk-my-who' }, h('b', { text: s.name || _t('Streakr') }), gel.regel) : h('b', { text: s.name || _t('Streakr') }),
+          h('small', { class: mz ? 'kort' : '', text: left > 0 ? _t('nog {0}x te bekijken', left) : _t('laatste keer') }), gel.knop,
           h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: () => end() }))),
       fr ? replyBar() : h('p', { class: 'stk-view-hint', text: _t('Tik om te sluiten') }));
     let done = false, timer = 0;
@@ -461,14 +461,14 @@ export function createStreakr(X) {
       };
       inp.addEventListener('input', () => { send.hidden = !inp.value.trim(); cam.hidden = !!inp.value.trim(); });
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape') end(); });
-      inp.addEventListener('focus', () => { clearTimeout(timer); bar.classList.add('typing'); root.classList.add('paused'); });   // tijdens het typen blijft de foto staan
+      inp.addEventListener('focus', () => { clearTimeout(timer); gel.uit(); bar.classList.add('typing'); root.classList.add('paused'); });   // tijdens het typen blijft de foto staan
       send.addEventListener('click', go);
       cam.addEventListener('click', () => { const uid = s.from; end(); openCamera(uid); });
       bar.addEventListener('click', (e) => e.stopPropagation());
       return bar;
     }
     const end = () => {
-      if (done) return; done = true; clearTimeout(timer);
+      if (done) return; done = true; gel.stop(); clearTimeout(timer);
       document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis);
       vv?.removeEventListener('resize', fit);
       root.remove();
@@ -483,7 +483,7 @@ export function createStreakr(X) {
     const fit = () => { const typ = root.contains(document.activeElement) && document.activeElement.matches('input'); root.style.height = vv && typ ? zp(vv.height) + 'px' : ''; };   // alleen kleiner als je een reactie typt; anders vult hij het hele scherm   // pb164: schermpixels -> app-pixels (GUI-schaal), anders bleef er onderaan een gat
     if (vv) { vv.addEventListener('resize', fit); root.addEventListener('focusin', () => setTimeout(fit, 60)); root.addEventListener('focusout', () => setTimeout(fit, 60)); }
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onVis);
-    document.body.append(root);
+    document.body.append(root); gel.aan();
     timer = setTimeout(end, secs * 1000);
   }
 
@@ -534,7 +534,7 @@ export function createStreakr(X) {
 
   /* ---------------- camera + versturen ---------------- */
   function openCamera(preUid, o = {}) {   // o.verhaal: op je verhaal zetten in plaats van naar vrienden sturen
-    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null, stappen = [], pub = vh ? VH.publiek(bw?.verhaal) : null;   // pub = wie je verhaal ziet; o.bewerk: een geplaatst verhaal aanpassen
+    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, secsVoor = 5, lagen = bw?.lagen || [], scherm = null, stappen = [], pub = vh ? VH.publiek(bw?.verhaal) : null;   // pub = wie je verhaal ziet; o.bewerk: een geplaatst verhaal aanpassen
     if (!S.me) return;
     const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return; }
     const friends = X.accepted();
@@ -707,7 +707,10 @@ export function createStreakr(X) {
         knoppen.push(VH.muziekTool(root, muziek, (m) => { muziek = m; })); const b = glow(bw ? _t('Opslaan') : _t('Op je verhaal'));
         b.onclick = bezig(b, err, bw ? _t('Opslaan…') : _t('Plaatsen…'), async () => { scherm.klaar(); await (bw ? VH.bewaar(bw.id, JSON.stringify(lagen) === bw.start ? { ...bw.foto, music: muziek } : await verhaalFoto(), pub) : VH.post(await verhaalFoto(), pub)); close(); }); voet = [b];
       } else {
-        const sec = () => _t('{0} sec', secs), t = gereedschap(h, MIC.klok, sec(), () => { secs = { 3: 5, 5: 10, 10: 3 }[secs] || 5; t.zet(sec()); }); t.title = _t('Zo lang zien je vrienden de foto'); knoppen.push(t);
+        const sec = () => _t('{0} sec', secs), t = gereedschap(h, MIC.klok, sec(), () => { secs = secs === 10 && muziek ? 15 : { 3: 5, 5: 10 }[secs] || 3; t.zet(sec()); }); t.title = _t('Zo lang zien je vrienden de foto');
+        // met muziek standaard zo lang als het stukje; zonder muziek weer wat het was
+        if (VH.snapMuziek()) knoppen.push(VH.muziekTool(root, muziek, (m) => { if (m && !muziek) { secsVoor = secs; secs = 15; } else if (!m && muziek) secs = secsVoor; muziek = m; t.zet(sec()); }));
+        knoppen.push(t);
         const kies = () => { scherm.klaar(); nieuwSend(); };
         if (naar) { const b = glow(_t('Stuur naar {0}', X.otherName(naar))); b.onclick = bezig(b, err, _t('Versturen…'), async () => { scherm.klaar(); await sendSnaps([naar], await maakFoto()); close(); X.toast(_t('Streakr verstuurd!')); }); voet = [h('button', { class: 'fbw-stil', type: 'button', text: _t('Meer vrienden'), onclick: kies }), b]; }
         else { const b = glow(_t('Versturen...')); b.onclick = kies; voet = [b]; }
@@ -791,14 +794,14 @@ export function createStreakr(X) {
       const out = await exportImage(plat(base, lagen), cap, capPos, viaCloud);
       let img, src;
       if (viaCloud) { img = await X.uploadMedia(out.blob, 'image/jpeg'); src = 'cld'; } else { img = out.url; src = 'data'; }
-      return { img, src, w: out.w, h: out.h };
+      return { img, src, w: out.w, h: out.h, music: muziek };
     }
-    async function sendSnaps(targets, { img, src, w, h: hh }) {
+    async function sendSnaps(targets, { img, src, w, h: hh, music }) {
       let ok = 0;
       for (const f of targets) {
         const ref = doc(collection(db, 'snaps'));
         const b = writeBatch(db);
-        b.set(ref, { from: myUid(), to: X.otherId(f), pair: f.id, name: S.profile?.username || _t('Onbekend'), createdAt: serverTimestamp(), src, img, w, h: hh, secs, views: 0, state: 'new' });
+        b.set(ref, { from: myUid(), to: X.otherId(f), pair: f.id, name: S.profile?.username || _t('Onbekend'), createdAt: serverTimestamp(), src, img, w, h: hh, secs, views: 0, state: 'new', ...(music ? { music: JSON.stringify(music) } : {}) });
         await b.commit();
         ok++;
         registerSend(f).catch(e => console.warn('Streak bijwerken mislukt:', e));
