@@ -725,14 +725,11 @@ export function createPB(env) {
     { const m = take((o) => o.t === 'set' && col0(o) === 'moderation')[0], lg = take((o) => o.t === 'set' && col0(o) === 'modLog')[0], n = take((o) => o.t === 'set' && col0(o) === 'notifications')[0];
       if (m && lg && n) { mark([m, lg, n]);
         calls.push(() => rawFetch('POST', '/api/mod-action', { uid: lg.data.uid, kind: lg.data.kind, reasons: lg.data.reasons, note: lg.data.note, hours: lg.data.hours, notif: { title: n.data.title, text: n.data.text } })); } }
-    // abonnement: stem, direct wijzigen, aanvragen
+    // abonnement: direct wijzigen door een moderator
     { const sub = take((o) => col0(o) === 'subscriptions' && o.ref.segs.length === 2)[0];
       if (sub) {
         const users = take((o) => o.t === 'update' && col0(o) === 'users'), notes = take((o) => o.t === 'set' && col0(o) === 'notifications');
-        const vk = sub.t === 'update' && Object.keys(sub.data).find((k) => k.indexOf('votes.') === 0);
-        if (vk) { mark([sub, ...users, ...notes]); const v = sub.data[vk]; calls.push(() => rawFetch('POST', '/api/sub-vote', { uid: sub.ref.id, vote: v.v, note: v.note || '' })); }
-        else if (sub.t === 'set' && sub.data.status === 'approved' && sub.data.decidedBy) { mark([sub, ...users, ...notes]); calls.push(() => rawFetch('POST', '/api/sub-admin-set', { uid: sub.ref.id, tier: sub.data.tier, note: sub.data.note || '' })); }
-        else if (sub.t === 'set' && sub.data.status === 'pending' && sub.data.form) { mark([sub, ...notes]); calls.push(() => rawFetch('POST', '/api/sub-request', { tier: sub.data.tier, form: sub.data.form })); }
+        if (sub.t === 'set' && sub.data.status === 'approved' && sub.data.decidedBy) { mark([sub, ...users, ...notes]); calls.push(() => rawFetch('POST', '/api/sub-admin-set', { uid: sub.ref.id, tier: sub.data.tier, note: sub.data.note || '' })); }
       } }
     // rapport behandelen (+ reactie, + melding aan de melder)
     { const r = take((o) => o.t === 'update' && col0(o) === 'reports' && o.ref.segs.length === 2)[0];

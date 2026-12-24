@@ -638,7 +638,6 @@ dialog.plans { width: min(780px, calc(96 * var(--vw1, 1vw))); }
 .plan-grid > .pg-a { border-bottom: 0; flex-direction: column; gap: 6px; padding: 14px 8px; }
 .pg-tag { font-size: 12px; font-weight: 700; color: var(--muted); }
 .pg-tag.ok { color: var(--on); }
-.pg-pend { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .linkish { background: none; border: 0; padding: 2px; color: var(--muted); font: 600 12px var(--font); text-decoration: underline; cursor: pointer; }
 .linkish:hover { color: var(--text); }
 .plan-how { margin: 14px 2px 0; font-size: 13px; color: var(--muted); }
@@ -912,22 +911,10 @@ dialog.plans { width: min(780px, calc(96 * var(--vw1, 1vw))); }
 /* =====================  Upgrade-tab (moderators)  ===================== */
 .upg-card { max-width: 760px; margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft, rgba(255, 255, 255, .05)); }
 .upg-top { display: flex; align-items: center; gap: 12px; }
-.upg-tier { flex: none; padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--p), var(--k)); }
-.upg-form { margin-top: 12px; display: grid; gap: 10px; }
 .upg-f small { display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .upg-f p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .upg-chip { padding: 4px 10px; border-radius: 20px; font-size: 13px; border: 1px solid var(--line); background: var(--soft-h, rgba(255, 255, 255, .1)); }
-/* v0.12: stemmen op een abonnementsaanvraag */
-.upg-vlist { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
-.upg-vlist li { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--muted); }
-.upg-vlist li.yes { border-left-color: var(--on); } .upg-vlist li.no { border-left-color: var(--dnd); }
-.upg-vlist small { color: var(--muted); font-size: 13px; }
-.upg-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.upg-act .inp { flex: 1 1 220px; margin: 0; padding: 9px 12px; font-size: 14px; }
 .upg-done { max-width: 760px; }
-.upg-st { flex: none; font-size: 13px; font-weight: 700; }
-.upg-st.approved { color: var(--on); }
-.upg-st.rejected { color: var(--dnd); }
 
 /* =====================  Admin-knop + paneel  ===================== */
 .top-actions { display: flex; align-items: center; gap: 12px; }
@@ -969,6 +956,11 @@ dialog.admin { width: min(860px, calc(96 * var(--vw1, 1vw))); }
 
 /* =====================  webapp (PWA) + telefoon  ===================== */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* v2.2.297: Safari op iPad en iPhone slaat bij tekst de zoom over (zie js/tekstmaat.js). 1: voorbeelden met een eigen zoom rekenen hun letters
+   gewoon zelf uit. 2: een onzichtbaar klein beetje zoom per onderdeel laat Safari elke lettergrootte opnieuw met de schaal uitrekenen. */
+html[data-tm="1"] :is(.mk-fl .shop-art, .mk-best-p .shop-art, .mk-pic > .shop-art, .mk-set-p > .shop-art, .gw-item .shop-art, .crs-tpls .sb-mini > .badge, .wk-a .sb-mini .sb-badge, .wk-da .bd-mini, .wk-set .ms-mini, .wk-set .bd-mini, .wk-set .sb-mini .sb-badge, .iv-cel .bd-mini, .iv-pl > .wk-a, .iv-dlg) { -webkit-text-size-adjust: auto; }
+html[data-tm="2"] { -webkit-text-size-adjust: none; }
+:where(html[data-tm="2"]) :where(:not(svg *)), :where(html[data-tm="2"]) :where(*)::before, :where(html[data-tm="2"]) :where(*)::after, :where(html[data-tm="2"]) :where(input, textarea)::placeholder { zoom: 1.00001; }
 body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 button, a, summary, label, select { touch-action: manipulation; }
 .app { height: var(--app-h, calc(100 * var(--vh1, 1dvh))); }
@@ -1041,8 +1033,6 @@ button, a, summary, label, select { touch-action: manipulation; }
   .dlg-in { padding: 20px 18px; }
   .set-item { padding: 14px; }
   .set-card { padding: 16px; }
-  .upg-act { flex-direction: column; }
-  .upg-act .inp { flex-basis: auto; }
   .nt-card { max-width: none; }
   .adminpg .upg-card, .adminpg .row { max-width: none; }
   .sub-row .row-actions select.inp { min-width: 0; flex: 1; }
@@ -1906,11 +1896,6 @@ dialog .rs-opt .item-text small { display: block; white-space: normal; }
 dialog .mod-reasons { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 @media (max-width: 560px) { dialog .mod-reasons { grid-template-columns: 1fr; } }
 /* pb159: Aanvragen netter */
-.req-head { display: grid; gap: 8px; max-width: 820px; margin-bottom: 14px; } .req-head .hint { margin: 0; }
-.upg-need { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 2px; padding: 4px 10px; border-radius: 20px; font-size: 12.5px; font-weight: 700; }
-.upg-need span { display: inline-flex; } .upg-need svg { width: 14px; height: 14px; } .upg-need small { font-weight: 500; color: var(--muted); }
-.upg-need.is-open { background: rgba(255, 184, 0, .16); color: #ffc857; }
-.upg-need.is-voted { background: rgba(52, 211, 153, .16); color: #34d399; }
 /* pb159: Moderatie op één pagina (tellers, snel modereren, actieve straffen, tabbladen) en rapporten in 3 stappen */
 .mod-page { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
 .mod-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -6914,6 +6899,16 @@ html.mp-open body::before, html.mp-open body::after { display: none; }
 .mp-since { margin: -6px 0 0; }
 .mp-morebtn { align-self: flex-start; }
 .mp-kicker { color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+/* v2.2.297: Vandaag */
+.mp-td { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 26px; align-items: start; }
+.mp-td-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mp-td-ms { font-size: 34px; line-height: 1.1; font-weight: 800; margin-top: 2px; }
+.mp-td-s { font-size: 14px; } .mp-td-g { color: var(--muted); font-size: 13px; } .mp-td-none { margin: 4px 0; }
+.mp-td-clock { height: 46px; margin-top: 10px; } .mp-td-clock .later { opacity: .35; } .mp-td-l .mp-clock-x small { font-size: 11.5px; }
+.mp-td-c { min-width: 0; } .mp-td-c > .mp-kicker { display: block; padding: 0 6px 4px; }
+@container (max-width: 760px) { .mp-td { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mp-td-l { grid-column: 1 / -1; } }
+@container (max-width: 480px) { .mp-td { grid-template-columns: minmax(0, 1fr); } }
+.mp-td-card { container-type: inline-size; }
 /* nu */
 .mp-page[data-page="nu"] { overflow: hidden; }
 .mp-page[data-page="nu"] .mp-pg-b { flex: 1; }

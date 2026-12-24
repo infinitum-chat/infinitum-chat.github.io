@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.27';
+import { _t } from './i18n.js?v=1.0.28';
 /* =====================  Microfoon & ruisonderdrukking (v0.28)  =====================
    Eén plek die de microfoon opent voor bellen (call.js) en spraakkanalen (voice.js), met instellingen zoals Discord/Krisp:
 
