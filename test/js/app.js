@@ -18065,7 +18065,7 @@ if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
       startLog();
       try {
         aiArtLoad().catch(() => {});
-        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 3, mis: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+        ctxP ||= aiCtx(cat).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 2, vormen: 3, mis: 1 }));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
         const ctx = await ctxP, me = job, size = ctx?.size, keus = keuzes?.get(); size0 = size;
         const r = await aiVraag({ action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), ...(keus ? { keuzes: keus } : {}), look: lvl === 3 });
         if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
