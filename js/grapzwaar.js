@@ -1,4 +1,4 @@
-/* Grapje: typ 'oeps' en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker komt.
+/* Grapje: typ 'oeps' en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot je zelf de bouwvakker belt.
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, kopie, kl, rnd, rustig, LIJN, BEL } from './graphulp.js?v=1.0.16';
@@ -47,8 +47,8 @@ export function zwaar(X) {
     const wr = .12, vx = V.x - V.ox, vy = V.y - V.oy, tv = vx * -ny + vy * nx; V.ox += -ny * tv * wr; V.oy += nx * tv * wr; return min;
   }
   // tijdens een gesprek zijn je belknoppen muurtjes: spullen stuiteren erop en liggen er nooit overheen, en je kunt er gewoon op klikken
-  let muren = []; const muur = () => { const bel = !!X.bel?.(); veld.classList.toggle('bel', bel); muren = !bel ? [] : [...document.querySelectorAll(BEL)].filter((e) => e.offsetWidth > 20).map((e) => { const r = zrect(e), o = H - r.bottom < 90 ? H + 60 : r.bottom, b = { vast: true, p: [[r.left, r.top], [r.right, r.top], [r.right, o], [r.left, o]].map(([x, y]) => ({ x, y, ox: x, oy: y })) }; doos(b); return b; }); }; muur(); B.elke(400, muur);
-  let hand = null, tijd = 0, vorige = performance.now(), laatst = 0, laatsteWorp = Date.now(), aan = true, raf = 0;
+  let laatsteWorp = Date.now(), muren = []; const muur = () => { const bel = !!X.bel?.(); if (bel !== veld.classList.contains('bel')) laatsteWorp = Date.now(); veld.classList.toggle('bel', bel); muren = !bel ? [] : [...document.querySelectorAll(BEL)].filter((e) => e.offsetWidth > 20).map((e) => { const r = zrect(e), o = H - r.bottom < 90 ? H + 60 : r.bottom, b = { vast: true, p: [[r.left, r.top], [r.right, r.top], [r.right, o], [r.left, o]].map(([x, y]) => ({ x, y, ox: x, oy: y })) }; doos(b); return b; }); }; muur(); B.elke(400, muur);
+  let hand = null, tijd = 0, vorige = performance.now(), laatst = 0, aan = true, raf = 0;
   const tel = (b, v) => { if (v > 5 && tijd - b.klap > 260 && tijd - laatst > 45) { b.klap = laatst = tijd; snd('bonk', { v: Math.min(.7, .08 + v * .025), p: kl(1.5 - b.w * b.h / 30000, .7, 1.5), pan: kl(b.cx / W * 2 - 1, -1, 1) * .7 }); } };
   function stap() {
     tijd += 1000 / 60;
@@ -60,7 +60,7 @@ export function zwaar(X) {
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], c = L[j]; if (a.vast || c.vast) continue; if (a.r < c.l || c.r < a.l || a.o < c.t || c.o < a.t) continue; const v = Math.abs(a.p[0].y - a.p[0].oy - c.p[0].y + c.p[0].oy), diep = bots(a, c); if (diep > 1 && !n) tel(a, v); }
     }
   }
-  const lus = (nu) => { if (!aan) return; let n = Math.min(3, Math.round((nu - vorige) / (1000 / 60))); if (n > 0) { vorige = nu; while (n--) stap(); for (const b of L) zet(b); } raf = requestAnimationFrame(lus); }; raf = requestAnimationFrame(lus); B.bij(() => { aan = false; cancelAnimationFrame(raf); });
+  const lus = (nu) => { if (!aan) return; raf = requestAnimationFrame(lus); if (!hand && Date.now() - laatsteWorp > 20000) { vorige = nu; return; } /* alles ligt stil: niet blijven rekenen tot je weer iets pakt */ let n = Math.min(3, Math.round((nu - vorige) / (1000 / 60))); if (n > 0) { vorige = nu; while (n--) stap(); for (const b of L) zet(b); } }; raf = requestAnimationFrame(lus); B.bij(() => { aan = false; cancelAnimationFrame(raf); });
   // gooien
   B.op(veld, 'pointerdown', (v) => {
     if (!aan) return; const d = v.target.closest?.('.gr-blok'), b = L.find((q) => q.d === d); if (!b || b.vast) return; v.preventDefault(); try { veld.setPointerCapture(v.pointerId); } catch { /* dan zonder */ } const x = zp(v.clientX), y = zp(v.clientY), c = Math.cos(-b.a), s = Math.sin(-b.a), dx = x - b.cx, dy = y - b.cy, u = kl((dx * c - dy * s) / b.w + .5), w = kl((dx * s + dy * c) / b.h + .5);
@@ -70,7 +70,7 @@ export function zwaar(X) {
   for (const n of ['pointerup', 'pointercancel']) B.op(veld, n, () => { if (hand) { snd('haal', { v: .14 }); hand = null; } veld.classList.remove('pak'); });
   snd('touw', { v: .7, p: .7 }); snd('oei', { v: .4, at: .5 }); veld.animate([0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 350);
   const knop = B.el(document.createElement('button')); knop.type = 'button'; knop.className = 'glow gr-maak'; knop.textContent = _t('Bouwvakker bellen'); B.na(2600, () => document.body.append(knop));
-  let bezig = false; const begin = Date.now();
+  let bezig = false;
   async function repareer() {   // de bouwvakker komt alles terugzetten
     if (bezig) return; bezig = true; knop.remove(); hand = null; const m = B.el(ding('gr-bouw', BOUWER + '<b class="gr-zeg"></b>')), z = m.querySelector('.gr-zeg'), zeg = (t) => { z.textContent = t; z.classList.toggle('aan', !!t); };
     snd('deun', { v: .16 }); m.classList.add('loop'); const eind = W * .56, a = m.animate([{ transform: `translateX(${W + 20}px)` }, { transform: `translateX(${eind}px)` }], { duration: 1500, fill: 'forwards' }); for (let i = 0; i < 5; i++) snd('stamp', { v: .13, at: i * .3, p: 1.5 }); await B.klaar(a);
@@ -80,5 +80,5 @@ export function zwaar(X) {
     await B.wacht(560); m.classList.remove('hamer'); toon(); veld.remove(); snd('ta', { v: .35 }); zeg(_t('Zo, weer gemaakt!')); await B.wacht(1500); zeg(''); m.classList.add('loop', 'terug'); await B.klaar(m.animate([{ transform: `translateX(${eind}px)` }, { transform: `translateX(${W + 20}px)` }], { duration: 1500, fill: 'forwards' })); B.stop();
   }
   const roep = () => repareer().catch(() => {}); knop.onclick = roep; B.op(document, 'keydown', (v) => { if (v.key === 'Escape') { v.stopPropagation(); B.stop(); } }, true); { const w0 = innerWidth; B.op(window, 'resize', () => { if (innerWidth !== w0) B.stop(); }); }
-  B.elke(500, () => { if (!bezig && !hand && ((Date.now() - laatsteWorp > 9000) || Date.now() - begin > 35000)) roep(); }); return B.stop;
+  return B.stop;
 }
