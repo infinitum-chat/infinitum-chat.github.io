@@ -3,7 +3,7 @@
    Eends is geheim: pas als je hem ontdekt hebt (found) staat hij in de lijst, op al je apparaten (userLang.duck, pb319). Weghalen kan ook; dan kun je hem
    opnieuw ontdekken. Op je profiel mag hij pas als de app er een keer op gestaan heeft (userLang.duckUsed).
    Kent de server die route nog niet, dan geldt de keuze alleen op dit apparaat en zijn 'talen op je profiel' en 'fout melden' er niet. */
-import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.25';
+import { _t, _x, lang, clock, setLang, setClock, langChosen, LANGS } from './i18n.js?v=1.0.26';
 
 const F = (b) => `<svg class="vlag" viewBox="0 0 24 16" aria-hidden="true"><g clip-path="url(#vlagHoek)">${b}</g></svg>`;
 const baan = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M0 ${(i * 16 / c.length).toFixed(2)}h24v${(16 / c.length + .1).toFixed(2)}H0z"/>`).join('')), zuil = (...c) => F(c.map((k, i) => `<path fill="${k}" d="M${i * 24 / c.length} 0h${24 / c.length + .1}v16H${i * 24 / c.length}z"/>`).join(''));
