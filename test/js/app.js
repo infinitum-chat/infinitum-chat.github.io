@@ -65,6 +65,7 @@ const IS_TABLET = IS_MOBILE && (IS_IPAD || (() => {
   const ua = navigator.userAgent || '', min = Math.min(screen.width, screen.height);
   return (FAKE_LINUX || /Android/i.test(ua)) && (min >= 600 || (min >= 500 && /Android/i.test(ua) && !/Mobile/i.test(ua)));
 })());
+if (IS_MOBILE) document.documentElement.dataset.mob = '1';   // telefoon of tablet: de app zit vast op het scherm, ook als die breed is (styles.css, "tablets")
 /* v2.3.0: wat voor pc is dit, een laptop of een computer? Dan zien anderen een laptop- of computer-icoontje in plaats van een bolletje.
    1) wat je zelf kiest (Instellingen -> Apparaten, per apparaat bewaard), 2) de desktop-app weet het precies (vanaf 1.1.22),
    3) ChromeOS is altijd een laptop, 4) de batterij: een computer zonder accu meldt altijd "aan de lader, 100%". Lukt niets: '' (gewoon een bolletje). */
@@ -147,13 +148,16 @@ UI_SCALE.apply();
   const measure = zmeasure;   // zie js/zoom.js
   const editing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
   const fit = () => {
-    const r = document.documentElement, hgt = vv ? vv.height : innerHeight;
+    // keer de schaal: zoomt een iPad zelf in, dan meet dit vak kleiner terwijl er geen toetsenbord is (dat gaf een lege balk onderaan)
+    const r = document.documentElement, hgt = vv ? vv.height * (vv.scale || 1) : innerHeight, was = r.dataset.kb;
     base = Math.max(base, hgt, innerHeight);
     const kb = editing() && base - hgt > 120;
     r.dataset.kb = kb ? '1' : '';
     const z = ZM.z;   // v1.2.2: met zoom op <html> zijn css-pixels groter, dus de hoogte delen
     r.style.setProperty('--app-h', hgt / z + 'px');
     r.style.setProperty('--app-top', (vv ? vv.offsetTop : 0) / z + 'px');
+    // tablet: het invulvak waar je in typt hoort boven het toetsenbord te staan
+    if (kb && was !== '1' && IS_MOBILE && innerWidth > 800) requestAnimationFrame(() => document.activeElement?.scrollIntoView?.({ block: 'nearest' }));
     if (!kb && window.scrollY) window.scrollTo(0, 0);
     // v1.2.3: iOS 26-bug in een geïnstalleerde webapp: zie styles.css (html min-height). Daarvoor de schermhoogte in app-pixels.
     r.style.setProperty('--ios-h', screen.height / z + 'px');
@@ -1046,6 +1050,15 @@ function setTab(t) { if (t === 'requests') t = 'friends'; if (t === 'sparks' && 
 function tabBar(t) {
   const c = getComputedStyle(t, '::after'), m = new DOMMatrix(c.transform === 'none' ? '' : c.transform), l = parseFloat(c.left) || 0;
   return { x: t.offsetLeft + l + m.e, w: (t.offsetWidth - l - (parseFloat(c.right) || 0)) * m.a };
+}
+/* De bovenbalk past altijd: is er te weinig ruimte (tablet staand, smal venster, grote schaal), dan wordt hij in stappen compacter (styles.css, data-fit). */
+{
+  const bar = $('.topbar'), L = $('#tabs'), R = $('.top-actions');
+  const past = () => {
+    delete bar.dataset.fit; if (getComputedStyle(bar).display === 'contents') return;   // telefoon: eigen indeling
+    for (let i = 1; i < 5 && L.offsetWidth + R.offsetWidth + 36 > bar.clientWidth; i++) bar.dataset.fit = i;
+  };
+  const ro = new ResizeObserver(past); for (const e of [bar, L, R]) ro.observe(e);
 }
 function tabSlide(from) {
   const t = document.querySelector('.tab.active');
