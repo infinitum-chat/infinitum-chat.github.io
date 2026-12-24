@@ -150,7 +150,8 @@ export function createInventory(D) {
     if (!n) return box.replaceChildren(kop(), h('div', { class: 'wk-leeg' }, h('p', { text: _t('Je hebt nog geen items.') }), h('p', { class: 'hint', text: _t('In de shop koop je ze met je Sparks.') }), h('button', { class: 'wk-koop', type: 'button', text: _t('Naar de shop'), onclick: naarShop })));
     const met = SHOP_CATS.filter(c => van(c.id).length), zonder = SHOP_CATS.filter(c => !van(c.id).length && d.items.some(x => x.category === c.id)), knop = h('button', { class: 'wk-koop', type: 'button', text: _t('Verras me'), title: _t('Kies een willekeurige combinatie uit je eigen spullen'), onclick: verras }), uit = X.d ? h('div', { class: 'iv-out' }) : null, plek = h('div', { class: 'iv-pf' });
     const mis = zonder.length ? h('p', { class: 'iv-mis' }, _t('Nog niets van: {0}.', zonder.map(c => c.t).join(', ')), ' ', h('button', { type: 'button', text: _t('Naar de shop'), onclick: naarShop })) : null;
-    const lijst = () => [h('div', { class: 'iv-top' }, h('div', { class: 'iv-lijst' }, ...met.map(c => h('button', { type: 'button', 'data-aan': c.id, onclick: () => box.querySelector('#iv-' + c.id)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, h('small', { text: c.t }), h('b', {}))), h('div', { class: 'iv-kn' }, knop)), plek), uit, ...met.map(sectie), mis];
+    const kol = [0, 1, 2, 3, 2, 3, 3, 4, 4][met.length] || 4;   // zo veel naast elkaar dat de rijen mooi vol zijn
+    const lijst = () => [h('div', { class: 'iv-top' }, h('div', { class: 'iv-l' }, h('div', { class: 'iv-lijst', style: `--n:${kol};--kol:${kol}` }, ...met.map(c => h('button', { type: 'button', 'data-aan': c.id, onclick: () => box.querySelector('#iv-' + c.id)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, h('span', { class: 'iv-pl' }), h('small', { text: c.t }), h('b', {})))), uit, h('div', { class: 'iv-kn' }, knop)), plek), ...met.map(sectie), mis];
     const draai = () => [h('div', { class: 'iv-twee' }, h('div', { class: 'iv-links' }, plek, knop), h('div', { class: 'iv-rollen' }, ...met.map(band))), uit, mis];
     const p = box.closest('.pane'), top = p?.scrollTop || 0; box.replaceChildren(...[kop(), ...(V.stijl === 'draai' ? draai() : lijst())].filter(Boolean)); if (p && top) p.scrollTop = top;
     bij();
@@ -159,7 +160,7 @@ export function createInventory(D) {
   function bij() {
     if (!box || !SHOP.data || !eigen().length) return;
     box.querySelectorAll('[data-it]').forEach(e => { const it = item(e.dataset.it), on = !!it && aanId(it.category) === it.id; e.classList.toggle('aan', on); e.querySelector('.wk-n').setAttribute('aria-pressed', String(on)); });
-    box.querySelectorAll('[data-aan]').forEach(e => { const it = item(aanId(e.dataset.aan)), b = e.querySelector('b'); b.textContent = it ? shT(it) : _t('Niets'); b.className = it ? '' : 'niets'; });
+    box.querySelectorAll('[data-aan]').forEach(e => { const it = item(aanId(e.dataset.aan)), b = e.querySelector('b'); b.textContent = it ? shT(it) : _t('Niets'); b.className = it ? '' : 'niets'; const pl = e.querySelector('.iv-pl'), k = JSON.stringify(it ? [it.id, aanId('profile_border')] : 0); if (pl.dataset.k !== k) { pl.dataset.k = k; pl.replaceChildren(...(it ? [art(it)] : [])); } });
     box.querySelectorAll('[data-rol]').forEach(e => e.zet());
     box.querySelectorAll('.iv-ster').forEach(b => { const on = fav(b.dataset.ster), t = on ? _t('Uit je favorieten halen') : _t('Bij je favorieten zetten'); b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', t); });
     if (X.d) box.querySelector('.iv-out')?.replaceChildren(...outfits());
