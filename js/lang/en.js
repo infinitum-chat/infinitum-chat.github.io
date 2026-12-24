@@ -6431,6 +6431,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "{0}Wordt verstuurd {1}.":"{0}Will be sent {1}.",
 "{0}nog {1}":"{0}{1} left",
 "{0}werkt ook op je telefoon en als Infinitum dicht is":"{0}also works on your phone and when Infinitum is closed",
+"{0}x te winnen":"{0}x to be won",
 "{0}{1} Sparks afgeschreven voor {2}, tot {3}.":"{0}{1} Sparks charged for {2}, until {3}.",
 "{0}{1} cadeau. Claim het binnen {2} dagen in jullie chat.":"{0}{1} as a gift. Claim it within {2} days in your chat.",
 "{0}{1} is afgelopen.":"{0}{1} has ended.",

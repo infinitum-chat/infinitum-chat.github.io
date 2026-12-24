@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.19';
+import { _t } from './i18n.js?v=1.0.20';
 /* v2.0.2: ben je verbonden met een spraakkanaal of 1-op-1-gesprek, dan staat er geen schuifkaartje op de pagina (pb144: altijd, niet alleen bij een los venster),
    maar onderin de zijbalk (onder de chats/kanalen) een klein balkje: waarmee je verbonden bent, een dempknopje en een ophangknopje.
    Op een telefoon (smal scherm, de zijbalk is weg zodra je in een chat zit) staat hetzelfde als dun balkje bovenaan, behalve als je al in dat gesprek of kanaal zit.
