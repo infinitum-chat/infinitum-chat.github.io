@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.34';
+import { _t } from './i18n.js?v=1.0.35';
 /* =====  Sparks -> Shop (v2.2.282)  =====
    Rustig: geen kaders om de items, het item zelf moet opvallen. Bovenaan het item van de dag (voor iedereen hetzelfde, elke dag een ander), daaronder per soort een rij die je
    opzij schuift. "Alle ..." opent die soort op een eigen pagina; de verlanglijst is er ook een. Wat je al hebt staat achteraan.
@@ -59,7 +59,7 @@ export function createShop(D) {
   /* ---------- bouwstenen ---------- */
   const prijs = (it) => h('span', { class: 'wk-pr' }, it.off ? h('s', { text: nlNum(it.price) }) : null, shopPay(it) === 0 ? h('b', { text: _t('Gratis') }) : h('b', { text: nlNum(shopPay(it)) }), shopPay(it) === 0 ? null : h('i', { text: '✦', 'aria-label': _t('Sparks') }));
   const soort = (it) => [rarName(it.rarity), it.tier && it.tier !== 'free' ? { plus: 'Plus', prime: 'Prime' }[it.tier] : ''].filter(Boolean).join(' · ');
-  const maker = (it) => it.creator ? _t('door {0}', it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker')) : '';
+  const maker = (it) => it.creator ? _t('door {0}', [it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker'), ...(it.withNames || [])].join(' & ')) : '';
   const art = (it) => h('div', { class: 'wk-a wk-' + it.category, 'aria-hidden': 'true', inert: true }, shopArt(it, GROOT.has(it.category)));
   function tegel(it, extra) {
     const own = shopOwned(it.id), door = maker(it);

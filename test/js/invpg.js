@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.34';
+import { _t } from './i18n.js?v=1.0.35';
 /* =====  Sparks -> Inventory (v2.2.284)  =====
    Bovenaan je eigen profielkaart met alles wat je aan hebt. Twee weergaven, met een knop om te wisselen (onthouden op dit apparaat):
    'lijst' (standaard): per soort een rij, een tik doet iets aan of uit; 'draai': per soort een band waar je doorheen draait, wat in het midden staat heb je aan.
@@ -102,7 +102,7 @@ export function createInventory(D) {
 
   /* ---------- items ---------- */
   const art = (it) => h('div', { class: 'wk-a wk-' + it.category, 'aria-hidden': 'true', inert: true }, shopArt(it, GROOT.has(it.category)));
-  const maker = (it) => it.creator ? _t('door {0}', it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker')) : '';
+  const maker = (it) => it.creator ? _t('door {0}', [it.creator === S.me?.uid ? _t('jou') : it.creatorName || _t('een gebruiker'), ...(it.withNames || [])].join(' & ')) : '';
   const teltekst = (cat) => { const l = van(cat), n = new Set([...l, ...SHOP.data.items.filter(x => x.category === cat)].map(x => x.id)).size; return _t('{0} van {1}', l.length, n); };
   // vaste volgorde zolang de pagina open is: aan, favorieten, dan zeldzaam; zo springt er niets weg onder je vinger
   function rijtje(cat) {
