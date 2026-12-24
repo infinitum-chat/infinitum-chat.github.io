@@ -550,10 +550,6 @@ a.linkbtn:hover { border-color: rgb(var(--p-rgb) / .85); background: rgb(var(--p
 .pf-av .pf-cta { bottom: 16px; }
 .drop { outline: 2px dashed var(--c); outline-offset: 3px; }
 .pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.pf-colorl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.pf-color { width: 38px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); cursor: pointer; }
-.sw { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line); border-radius: 50%; transition: transform .15s; }
-.sw:hover { transform: scale(1.18); }
 .count.left { text-align: left; }
 .pf-rm .ghost[hidden], .pf-bar .ghost[hidden] { display: none; }
 .inp:disabled { opacity: .6; cursor: not-allowed; }
@@ -5473,6 +5469,15 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .ssa-pick input[type=number] { max-width: 90px; }
 @media (max-width: 640px) { .ssa-lv { grid-template-columns: 24px 1fr; } .ssa-lv > :last-child { grid-column: 2; } .ssa-lv-h { display: none; } }
 /* pb191: Profiel bewerken -> badges verbergen en de volgorde kiezen */
+.pf-kies { display: inline-flex; align-items: center; gap: 8px; }
+.pf-wiel { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / .35);
+  background: radial-gradient(circle, #fff 0, rgb(255 255 255 / 0) 62%), conic-gradient(#ff3b3b, #ffb800, #f4f000, #2ddc5a, #16d5e8, #3b6bff, #b03bff, #ff3bb0, #ff3b3b); }
+.pf-inv { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-inv .sub { margin: 0; font-size: 13px; }
+.pf-inv .ghost { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.pf-inv-ic { display: inline-flex; }
+.pf-inv-ic svg { width: 16px; height: 16px; }
+.bd-row[hidden] { display: none; }
 .bd-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .bd-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); transition: opacity .15s, background .15s; }
 .bd-row.drag { opacity: .45; }
@@ -5487,6 +5492,7 @@ html.fx-try.stu-open, html.fx-try.stu-open body { overflow: visible; }
 .bd-eye.off { color: var(--muted); position: relative; }
 .bd-eye.off::after { content: ''; position: absolute; left: 7px; right: 7px; top: 50%; height: 2px; background: currentColor; transform: rotate(-35deg); border-radius: 2px; }
 @media (hover: none) { .bd-grip { display: none; } }
+@media (max-width: 480px) { .bd-row { gap: 6px; } .bd-row .bd-ic { flex: none; } .bd-row .bd-grip { display: none; } .bd-row .bd-acts { gap: 0; } .bd-row .badge small { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 /* pb192: één season-badge voor alle seasons (klikken toont de lijst), "Live" bij Seasons in de zijbalk, season-blok bij de quests */
 button.badge.ssn-badge { font: inherit; font-size: 13px; color: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
 button.badge.ssn-badge:hover, button.badge.ssn-badge.open, button.badge.ssn-badge:focus-visible { border-color: var(--c); }
@@ -7466,6 +7472,13 @@ dialog.wst-dlg::backdrop { background: rgba(2, 3, 10, .86); backdrop-filter: blu
 .crc-knob { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); pointer-events: none; }
 .crc-hue { position: relative; height: 14px; border-radius: 7px; cursor: pointer; touch-action: none; background: linear-gradient(90deg, red, #ff0, lime, cyan, blue, #f0f, red); }
 .crc-hue .crc-knob { top: 50%; }
+:root[data-theme="light"] dialog:not(.crs):not(.stu) > .crc-pop { background: #fff; color: var(--text); border-color: var(--line); box-shadow: 0 16px 40px rgb(20 22 58 / .25); }
+input.crc-hue { -webkit-appearance: none; appearance: none; flex: 1; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; }
+input.crc-hue::-webkit-slider-runnable-track { height: 14px; background: none; }
+input.crc-hue::-moz-range-track { height: 14px; background: none; }
+input.crc-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -2px; border: 3px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
+input.crc-hue::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
+input.crc-hue:focus-visible { outline: 2px solid #a99bff; outline-offset: 2px; }
 .crc-line { display: flex; align-items: center; gap: 6px; }
 .crc-now { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgb(255 255 255 / .2); flex: none; }
 .crc-hex { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
@@ -7794,7 +7807,7 @@ dialog .shop-set-arts { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
 .acts > .mq > small.gact { color: #6fe0a6 !important; } :root[data-theme="light"] .acts > .mq > small.gact { color: #12804a !important; }
 .acts > .mq > small.act:not([hidden]) { display: block; }
 @media (prefers-reduced-motion: reduce) { .acts { overflow-x: auto; scrollbar-width: none; } }
-:root[data-theme="light"] .chips .badge:not(.sb-badge) { color: var(--text); }   /* was wit op licht */
+:root[data-theme="light"] .chips .badge:not(.sb-badge), :root[data-theme="light"] .bd-row .badge:not(.sb-badge) { color: var(--text); }   /* was wit op licht */
 :root[data-theme="light"] .gam-badge .bd-ic { color: color-mix(in srgb, var(--c) 62%, #14163a); }
 .gam-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: #fff; background: linear-gradient(140deg, hsl(var(--gh, 250) 62% 52%), hsl(calc(var(--gh, 250) + 42) 60% 36%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22); }
 .gam-ic { position: relative; overflow: hidden; } .gam-ic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; transition: opacity .25s; } .gam-ic.art > img { opacity: 1; }

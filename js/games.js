@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.28';
+import { _t } from './i18n.js?v=1.0.29';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
@@ -9,12 +9,14 @@ const LS = 'inf-games', BEAT = 60000, CACHE = 120000;
 const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6.5h9a5 5 0 0 1 4.9 4l1 4.7a2.6 2.6 0 0 1-4.6 2.1l-1.6-2.1H7.8l-1.6 2.1a2.6 2.6 0 0 1-4.6-2.1l1-4.7a5 5 0 0 1 4.9-4z"/><path d="M8.2 9.2v3.4M6.5 10.9h3.4"/><path d="M15 9.8h.01M17.2 12h.01" stroke-width="2.6"/></svg>';
 export const GAME_IC = IC;
 const nf = (n) => Number(n).toLocaleString('nl-NL');
-/* 5 min, 1 uur 20 min, 12,5 uur, 340 uur */
+/* 5 min, 1 uur 20 min, 12,5 uur, 340 uur (voor quests) */
 export function playTime(ms) {
   const m = Math.floor(ms / 60000); if (m < 60) return m + _t(' min');
   const u = m / 60; if (u < 10) { const r = m % 60; return Math.floor(u) + _t(' uur') + (r ? ' ' + r + _t(' min') : ''); }
   return (u < 100 ? (Math.floor(u * 10) / 10).toLocaleString('nl-NL') : nf(Math.floor(u))) + _t(' uur');
 }
+/* Speeltijd op je profiel en bij de Games-badge: net als bij muziek (3,3 uur; vanaf 100 uur zonder komma). Quests houden uren en minuten (playTime). */
+const speelTijd = (ms) => { const m = Math.floor(ms / 60000), u = m / 60; return m < 60 ? m + _t(' min') : (u >= 100 ? Math.floor(u) : u).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + _t(' uur'); };
 const slug = (n) => String(n || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u2122\u00ae\u00a9'\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 // een vaste kleur per game voor het blokje met het vraagteken
 const hue = (s) => { let n = 0; for (const c of String(s)) n = (n * 31 + c.codePointAt(0)) % 360; return n; };
@@ -96,7 +98,7 @@ export function createGames(X) {
   function nowBlock(uid, demo) { if (demo) return h('div', { class: 'pf-sec pf-game' }, kop(), demoCard(uid)); if (!st.on) return null; const box = h('div', { class: 'pf-sec pf-game', 'data-uid': uid }); fillNow(box); return box; }
   function timeRows(l, max) {
     const top = l[0]?.ms || 1;
-    return l.slice(0, max).map(g => h('div', { class: 'gam-row' }, icon(g.n), h('div', { class: 'gam-t' }, h('div', { class: 'gam-l' }, h('b', { text: g.n }), h('small', { text: playTime(g.ms) })), h('div', { class: 'gam-bar' }, h('i', { style: `width:${Math.max(3, Math.round(g.ms / top * 100))}%` })))));
+    return l.slice(0, max).map(g => h('div', { class: 'gam-row' }, icon(g.n), h('div', { class: 'gam-t' }, h('div', { class: 'gam-l' }, h('b', { text: g.n }), h('small', { text: speelTijd(g.ms) })), h('div', { class: 'gam-bar' }, h('i', { style: `width:${Math.max(3, Math.round(g.ms / top * 100))}%` })))));
   }
   const data = (uid) => cache.get(uid)?.d || null;
   function openAll(uid) {
@@ -104,7 +106,7 @@ export function createGames(X) {
     const list = h('div', { class: 'gam-list' }), sum = h('p', { class: 'sub' }), tabs = h('div', { class: 'opts gam-tabs' });
     const paint = () => {
       tabs.replaceChildren(...[['month', _t('Deze maand')], ['total', _t('Totaal')]].map(([k, t]) => h('button', { class: 'opt' + (tab === k ? ' active' : ''), type: 'button', 'aria-pressed': String(tab === k), text: t, onclick: () => { tab = k; paint(); } })));
-      const l = d[tab]; sum.textContent = l.length ? _t('{0} gespeeld in {1}{2}', playTime(tab === 'month' ? d.monthMs : d.totalMs), l.length, (l.length === 1 ? _t(' game') : _t(' games'))) : _t('Deze maand nog niets gespeeld.');
+      const l = d[tab]; sum.textContent = l.length ? _t('{0} gespeeld in {1}{2}', speelTijd(tab === 'month' ? d.monthMs : d.totalMs), l.length, (l.length === 1 ? _t(' game') : _t(' games'))) : _t('Deze maand nog niets gespeeld.');
       const rows = timeRows(l, 50);
       if (mine) rows.forEach((r, i) => r.append(h('button', { class: 'icon-btn sm', type: 'button', html: X.icons.x, title: _t('Uit je speeltijd halen'), 'aria-label': _t('{0} uit je speeltijd halen', l[i].n), onclick: () => askWipe(l[i]) })));
       list.replaceChildren(...rows);
@@ -135,7 +137,7 @@ export function createGames(X) {
     return h('div', { class: 'who cm-menu mus-pop', role: 'dialog', popover: 'manual', 'aria-label': _t('Games gespeeld via Infinitum') },
       h('div', { class: 'who-h', text: _t('Gespeeld via Infinitum') }),
       h('div', { class: 'mus-stats' },
-        h('div', { class: 'mus-s' }, h('b', { text: playTime(d.totalMs) }), h('small', { text: _t('speeltijd') })),
+        h('div', { class: 'mus-s' }, h('b', { text: speelTijd(d.totalMs) }), h('small', { text: _t('speeltijd') })),
         h('div', { class: 'mus-s' }, h('b', { text: nf(n) }), h('small', { text: n === 1 ? _t('game') : _t('games') }))),
       h('div', { class: 'cm-why' }, h('span', { text: _t('Alleen tijd waarin de desktop-app van Infinitum de game echt zag draaien.') })),
       h('button', { class: 'ghost sm mus-more', type: 'button', text: _t('Games bekijken'), onclick: (e) => { e.stopPropagation(); X.closeMenu?.(); openAll(uid); } }));
