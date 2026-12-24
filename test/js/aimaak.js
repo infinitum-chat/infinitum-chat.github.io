@@ -24,7 +24,7 @@ async function stijlPlaatjes(laadArt, vakken) {
   }
 }
 
-// D: { h, fonts: { naam: css }, art: () => Promise(aiart.js), naam: wat er in het lettertype staat }
+// D: { h, std: de server kent het standaard lettertype (pb344), fonts: { naam: css }, art: () => Promise(aiart.js), naam: wat er in het lettertype staat }
 export function maakKeuzes(D, cat) {
   const { h } = D, mag = (MAG[cat] || '').split(' '), v = onthoud[cat] ||= {}, rijen = {}; let open = '', dicht = false;
   const naam = Array.from(D.naam || 'Infinitum').slice(0, 14).join(''), mooi = (f) => _t(f[0].toUpperCase() + f.slice(1));
@@ -35,7 +35,7 @@ export function maakKeuzes(D, cat) {
   const optie = (k, x, cls, kids, titel) => h('button', { class: 'aik-o ' + cls + ((v[k] ?? '') === (x ?? '') ? ' on' : ''), type: 'button', title: titel, 'aria-label': titel, 'aria-pressed': String((v[k] ?? '') === (x ?? '')), onclick: () => kies(k, x) }, ...kids);
   const vul = {
     lettertype: () => { const l = Object.keys(D.fonts).filter((f) => f !== 'standaard' && !((cat === 'site_theme' || cat === 'chat_bubble') && HARD.includes(f)));
-      paneel.replaceChildren(h('div', { class: 'aik-fonts' }, optie('lettertype', undefined, 'aik-f', [h('b', { text: _t('AI kiest') })]), ...l.map((f) => optie('lettertype', f, 'aik-f', [h('b', { style: 'font-family:' + D.fonts[f], 'data-user-text': '', text: naam }), h('small', { text: mooi(f) })], mooi(f)))),
+      paneel.replaceChildren(h('div', { class: 'aik-fonts' }, optie('lettertype', undefined, 'aik-f', [h('b', { text: _t('AI kiest') })]), ...(D.std ? [optie('lettertype', 'standaard', 'aik-f', [h('b', { 'data-user-text': '', text: naam }), h('small', { text: _t('Standaard') })], _t('Standaard'))] : []), ...l.map((f) => optie('lettertype', f, 'aik-f', [h('b', { style: 'font-family:' + D.fonts[f], 'data-user-text': '', text: naam }), h('small', { text: mooi(f) })], mooi(f)))),
         ...(cat === 'profile_theme' ? [h('small', { class: 'aik-uitleg', text: _t('Een sierletter komt alleen op je naam, de rest blijft goed leesbaar.') })] : [])); },
     stijl: () => { const vak = STIJL().map(([s]) => [s, h('span', { class: 'aik-pl' })]);
       paneel.replaceChildren(h('div', { class: 'aik-stijlen' }, ...STIJL().map(([s, n], i) => optie('stijl', s, 'aik-s', [vak[i][1], h('small', { text: n })], n)), optie('stijl', undefined, 'aik-s', [h('span', { class: 'aik-pl leeg', text: '?' }), h('small', { text: _t('AI kiest') })])));
