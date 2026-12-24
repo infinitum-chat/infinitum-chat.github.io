@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.19';
+import { _t } from './i18n.js?v=1.0.20';
 /* =====================  Sparks -> Giveaways (v2.2.280): het grote toneel  =====================
    Eén giveaway staat groot op het toneel: een getekend cadeau dat openspringt, met de prijzen die eruit zweven. Is de prijs nog geheim, dan blijft de doos dicht en schudt hij.
    Lopen er meer, dan staan ze eronder als kleine cadeaus; klik er een aan en die komt op het toneel. Afgelopen giveaways worden een muur met winnaars.
@@ -20,24 +20,33 @@ const TEK = {
   sparks: svg('0 0 110 110', '<path d="M55 5c5 32 18 45 50 50-32 5-45 18-50 50-5-32-18-45-50-50 32-5 45-18 50-50z" fill="#ffd95e" stroke="#e08a1d" stroke-width="5" stroke-linejoin="round"/><path d="M55 27c3 17 10 25 28 28-18 3-25 10-28 28-3-18-10-25-28-28 18-3 25-11 28-28z" fill="#fff6d2"/>')
 };
 // waar de prijzen zweven: [breedte, x, y, draai, diepte]; de eerste is de hoofdprijs
-const PLEK = [[132, 0, -14, 0, 16], [88, -108, 14, -9, 30], [88, 112, -4, 9, 30], [70, -92, -84, -13, 40], [70, 100, -92, 12, 40]];
+const PLEK = [[132, 0, -14, 0, 16], [100, -112, 12, -9, 30], [100, 116, -6, 9, 30], [78, -98, -88, -13, 40], [78, 104, -96, 12, 40]];
 const beker = svg('0 0 24 24', '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 15v5M8 20h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>');
 
 export function createGiveaways(D) {
-  const { h, I, S, GVA, GVA_KIND, TIERS, nlNum, spaPb, spaWhen, qstLeft, gvaReward, gvaAct, gvaLoad, gvaPing, gvaCelebrate, shopArt, shopCat, rarName, tryItem, avatar, dlgOpen } = D;
+  const { h, I, S, GVA, GVA_KIND, TIERS, nlNum, spaPb, spaWhen, qstLeft, gvaReward, gvaAct, gvaLoad, gvaPing, gvaCelebrate, shopArt, shopCat, rarName, avatar, dlgOpen } = D;
   const stil = () => document.documentElement.dataset.perf === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const p2 = (n) => String(n).padStart(2, '0'), dgn = (n) => n + (n === 1 ? _t(' dag') : _t(' dagen'));
   const lootjes = (n) => n === 1 ? _t('1 lootje') : _t('{0} lootjes', nlNum(n));
   // een heel lichte kleur maken we donkerder, anders is de witte tekst op het toneel niet te lezen
   const kleur = (c) => { if (!/^#[0-9a-f]{6}$/i.test(c || '')) return '#e8418f'; const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), l = (v[0] * .299 + v[1] * .587 + v[2] * .114) / 255; return l <= .58 ? c : `rgb(${v.map(x => Math.round(x * .58 / l)).join(' ')})`; };
-  const lab = (ic, t, x) => h('span', { class: 'gw-lab' + (x || ''), title: t }, h('span', { class: 'mk-ic', html: ic }), h('span', { text: t }));
+  const lab = (ic, t, x, klik) => h(klik ? 'button' : 'span', { class: 'gw-lab' + (x || ''), type: klik ? 'button' : null, title: klik ? _t('Bekijk {0}', t) : t, onclick: klik || null }, h('span', { class: 'mk-ic', html: ic }), h('span', { text: t }));
   let kies = '', alles = false;
 
   /* ---------- het cadeau ---------- */
   const prijsArt = (r) => r?.kind === 'item' && r.info ? h('span', { class: 'gw-item rar-' + r.info.rarity }, shopArt(r.info)) : h('span', { class: 'gw-tek', html: TEK[r?.kind] || TEK.sparks });
-  function prijs(p, i) {
-    const [w, x, y, r, d] = PLEK[i], t = p.reward?.kind === 'item' ? tryItem(p.reward.info) : null;
-    return h(t ? 'button' : 'span', { class: 'gw-prijs', type: t ? 'button' : null, title: t ? _t('Bekijk hoe het eruitziet') : gvaReward(p.reward), 'aria-label': t ? gvaReward(p.reward) + ': ' + _t('Bekijk hoe het eruitziet') : null, onclick: t, style: `--w:${w}px;--x:${x}px;--y:${y}px;--r:${r}deg;--d:${d};--i:${i};--dl:-${(i * 1.3).toFixed(1)}s` }, h('span', { class: 'gw-zw' }, prijsArt(p.reward)));
+  function prijs(p, i, g) {
+    const [w, x, y, r, d] = PLEK[i], t = gvaReward(p.reward);
+    return h('button', { class: 'gw-prijs', type: 'button', title: _t('Bekijk {0}', t), 'aria-label': _t('Bekijk {0}', t), onclick: () => groot(p, g), style: `--w:${w}px;--x:${x}px;--y:${y}px;--r:${r}deg;--d:${d};--i:${i};--dl:-${(i * 1.3).toFixed(1)}s` }, h('span', { class: 'gw-zw' }, prijsArt(p.reward)));
+  }
+  // klik op een prijs: eerst groot bekijken; vandaar kun je naar de preview (Terug brengt je weer hier)
+  function groot(p, g) {
+    const r = p.reward, it = r?.kind === 'item' ? r.info : null, art = it ? shopArt(it, true) : h('div', { class: 'gw-grootart', style: '--q:' + kleur(g.color), html: TEK[r?.kind] || TEK.sparks }), pv = it && D.preview(it, () => groot(p, g));
+    D.openDialog(h('div', { class: 'shop-pv gw-groot' + (it ? ' rar-' + it.rarity : '') }, art,
+      it ? h('div', { class: 'shop-pv-top' }, D.rarTag(it.rarity), h('span', { class: 'shop-cat', text: shopCat(it.category).t })) : null,
+      h('h3', { text: it ? D.shT(it) : gvaReward(r) }), it?.description ? h('p', { class: 'sub', text: D.shT(it, 'description') }) : null,
+      h('p', { class: 'hint', text: g.name + ' · ' + (g.mode === 'all' ? _t('Iedereen die meedoet wint') : _t('{0}x te winnen', p.count)) })),
+    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Sluiten'), onclick: D.closeDialog }), pv ? h('button', { class: 'glow', type: 'button', text: _t('Preview'), title: _t('Bekijk hoe het er echt uitziet in Infinitum (alleen voor jou)'), onclick: pv }) : null));
   }
   function toneel(g) {
     const dicht = !g || !g.revealed, el = h('div', { class: 'gw-mid nw' + (dicht ? ' dicht' : '') });
@@ -45,7 +54,7 @@ export function createGiveaways(D) {
     const opnieuw = () => { el.classList.remove('nw'); void el.offsetWidth; el.classList.add('nw'); };
     el.append(...[h('div', { class: 'gw-gloed' }), h('div', { class: 'gw-grondv', html: GROND }),
       h('div', { class: 'gw-cad' }, h('div', { class: 'gw-kan' }, h('span', { class: 'gw-achter', html: ACHTER }),
-        ...(dicht ? [] : g.prizes.slice(0, PLEK.length).map(prijs).reverse()), conf,
+        ...(dicht ? [] : g.prizes.slice(0, PLEK.length).map((p, i) => prijs(p, i, g)).reverse()), conf,
         h('button', { class: 'gw-voor', type: 'button', html: DOOS, 'aria-label': dicht ? _t('Schud het cadeau') : _t('Open het cadeau nog een keer'), onclick: opnieuw }), h('span', { class: 'gw-deksel', html: DEKSEL })))].filter(Boolean));
     return el;
   }
@@ -62,7 +71,7 @@ export function createGiveaways(D) {
   function labels(g, now) {
     const b = g.bonus || {}, w = g.who || {}, out = [];
     out.push(lab(beker, g.mode === 'all' ? _t('Iedereen die meedoet wint') : g.winners === 1 ? _t('1 winnaar') : _t('{0} winnaars', g.winners)), lab(I.users, g.entrants === 1 ? _t('1 doet mee') : _t('{0} doen mee', nlNum(g.entrants))));
-    if (g.revealed && (g.prizes.length > 1 || (g.mode !== 'all' && g.prizes[0]?.count > 1))) for (const p of g.prizes) out.push(lab(I.gift, (g.mode !== 'all' ? p.count + 'x ' : '') + gvaReward(p.reward), ' prijs'));
+    if (g.revealed && (g.prizes.length > 1 || (g.mode !== 'all' && g.prizes[0]?.count > 1))) for (const p of g.prizes) out.push(lab(I.gift, (g.mode !== 'all' ? p.count + 'x ' : '') + gvaReward(p.reward), ' prijs', () => groot(p, g)));
     if (!g.revealed) {
       if (g.reveal === 'at' && g.revealAt > now) out.push(lab(I.clock, _t('Onthulling: {0}', spaWhen(g.revealAt))));
       const gez = new Set(); for (const p of g.prizes) { const t = [p.kind === 'item' || !p.kind ? (p.category ? shopCat(p.category).t : p.kind ? _t('Item') : '') : GVA_KIND[p.kind], p.rarity ? rarName(p.rarity) : ''].filter(Boolean).join(' · '); if (t && !gez.has(t)) { gez.add(t); out.push(lab(I.gift, t, ' prijs')); } }
@@ -150,7 +159,7 @@ export function createGiveaways(D) {
         muis(k); el.pod.replaceChildren(k);
       }
       if (!g) return;
-      el.lab.replaceChildren(...labels(g, now));
+      const lf = [...el.lab.children].indexOf(document.activeElement); el.lab.replaceChildren(...labels(g, now)); if (lf >= 0) el.lab.children[lf]?.focus?.({ preventScroll: true });
       const f = el.doe.contains(document.activeElement); el.doe.replaceChildren(...doe(g, vers === g.id && !GVA.busy)); if (f) el.doe.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
       const kk = el.pod.querySelector('.gw-klok'); if (kk) tikKlok(kk);
     }

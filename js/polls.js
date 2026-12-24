@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.19';
+import { _t, _ta } from './i18n.js?v=1.0.20';
 /* v1.2.2 pb97: polls in serverkanalen.
    Iemand die in een kanaal mag schrijven maakt een poll (knop naast de fotoknop in de typbalk): een vraag met 2 tot 10 opties.
    Iedereen die het kanaal ziet kan stemmen; de uitslag werkt live bij. Per poll kies je:
