@@ -4519,7 +4519,7 @@ html.stu-open, html.stu-open body { overflow: hidden; }
 .crs-sum-r { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); } .crs-sum-r span { color: var(--muted); }
 .crs-sum-r b { text-align: right; overflow-wrap: anywhere; }
 .crs-pg .cr-why { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: #ffb4b4; }
-.crs-pop { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; overflow-y: auto; padding: 32px 16px; background: rgba(5, 7, 20, .72); backdrop-filter: blur(6px); }
+.crs-pop { position: absolute; inset: 0; z-index: 30; display: grid; place-items: start center; overflow-y: auto; padding: 32px 16px; background: rgba(5, 7, 20, .72); backdrop-filter: blur(6px); }
 .crs-pop-box { width: 100%; max-width: 920px; padding: 18px; display: grid; gap: 14px; }
 .crs-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .crs-pop-h b { font-size: 18px; }
 .crs-pop-box .hint { margin: 0; }
@@ -9046,6 +9046,9 @@ html[data-perf="1"] .gw :is(.gw-sneeuw, .gw-knal), html[data-perf="1"] .gw .gw-s
 .aik-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 4px; max-height: 268px; overflow-y: auto; overscroll-behavior: contain; }
 .aik-f { display: grid; gap: 1px; align-content: center; min-height: 58px; padding: 7px 10px; text-align: left; overflow: hidden; } .aik-f b { font-size: 18px; font-weight: 400; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .aik-f small { color: var(--muted); font-size: 12px; }
 .aik-uitleg { display: block; margin-top: 8px; }
+/* pb345: de AI verder laten werken aan het ontwerp in de editor */
+.cr-ai .uit { display: none !important; }
+.cr-ai-body.hier { display: flex; flex-direction: column; } .cr-ai-body.hier > .cr-ai-lvl { margin-top: 14px; } .cr-ai-body.hier > .dlg-actions { margin-top: 12px; } .cr-ai-body.hier .cr-ai-out { margin-top: 0; }
 .cr-ai-body.werkt > :is(.aik-vak, .cr-ai-lvl, .cr-ai-cost), .cr-ai:has(.cr-ai-body.werkt) > p.hint { display: none; } .cr-ai-res { scroll-margin-top: 14px; } /* tijdens het maken zie je wat de AI doet, niet het formulier */
 .aik-pl canvas.blok { image-rendering: pixelated; }
 .aik-stijlen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .aik-s { display: grid; gap: 5px; padding: 5px 5px 7px; text-align: center; } .aik-s small { font-size: 13px; }

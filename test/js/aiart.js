@@ -643,7 +643,7 @@ let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok'
 let VUUR = null, VO = null, PLK = null;
 export async function ready(p) {
   if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
-  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.3.0'); if (!VO) VO = await import('./aivorm.js?v=1.3.0'); return; }
+  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.4.0'); if (!VO) VO = await import('./aivorm.js?v=1.4.0'); return; }
   if (['stof', 'patroon', 'licht', 'sier'].includes(p.id) || (p.id === 'krans' && SIER.includes(p.kind))) { if (!VL) VL = await import('./aivlak.js?v=1.0.0'); return; }
   if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
@@ -658,7 +658,7 @@ export async function ready(p) {
     p.kind = k; return;
   }
   if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
-  if (PLANES[p.kind]) return; if (!VO) VO = await import('./aivorm.js?v=1.3.0'); if (VO.vorm(p.kind) || FIGS.has(p.kind)) return;
+  if (PLANES[p.kind]) return; if (!VO) VO = await import('./aivorm.js?v=1.4.0'); if (VO.vorm(p.kind) || FIGS.has(p.kind)) return;
   const F = (await import('./aifig.js?v=1.0.0')).default; if (!Object.prototype.hasOwnProperty.call(F, p.kind)) return;
   const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="640" height="640">${F[p.kind]}</svg>`); await im.decode(); FIGS.set(p.kind, im);
 }
