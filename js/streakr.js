@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.31';
+import { _t, _df } from './i18n.js?v=1.0.32';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.31';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.0';   // het nieuwe bewerkscherm (testsite)
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.1';   // het nieuwe bewerkscherm (testsite)
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -534,7 +534,7 @@ export function createStreakr(X) {
 
   /* ---------------- camera + versturen ---------------- */
   function openCamera(preUid, o = {}) {   // o.verhaal: op je verhaal zetten in plaats van naar vrienden sturen
-    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null;   // o.bewerk: een geplaatst verhaal aanpassen
+    const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk; let muziek = bw?.muziek || null, opVh = false, lagen = bw?.lagen || [], scherm = null, stappen = [];   // o.bewerk: een geplaatst verhaal aanpassen
     if (!S.me) return;
     const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return; }
     const friends = X.accepted();
@@ -568,7 +568,7 @@ export function createStreakr(X) {
 
     /* stap 1: camera */
     function stepScreen() {
-      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; pcCam = false;
+      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; stappen = []; pcCam = false;
       const msg = h('p', { text: _t('Plak een screenshot met Ctrl+V, sleep een afbeelding hierheen, leg je scherm vast of maak een foto met je camera.') });
       const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
       file.addEventListener('change', () => { const f = file.files[0]; if (f) fromFile(f); });
@@ -594,7 +594,7 @@ export function createStreakr(X) {
     }
     function stepCamera() {
       if (!X.isMobile && !pcCam) { stepScreen(); return; }
-      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = [];
+      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; stappen = [];
       const gallery = X.isMobile ? _t('Kies een foto uit je galerij.') : _t('Kies een afbeelding of ga terug voor een screenshot.');
       const video = h('video', { class: 'stk-video', autoplay: true, playsinline: true });
       video.muted = true;
@@ -710,9 +710,9 @@ export function createStreakr(X) {
         const sec = () => _t('{0} sec', secs), t = gereedschap(h, MIC.klok, sec(), () => { secs = { 3: 5, 5: 10, 10: 3 }[secs] || 5; t.zet(sec()); }); t.title = _t('Zo lang zien je vrienden de foto'); knoppen.push(t);
         const kies = () => { scherm.klaar(); nieuwSend(); };
         if (naar) { const b = glow(_t('Stuur naar {0}', X.otherName(naar))); b.onclick = bezig(b, err, _t('Versturen…'), async () => { scherm.klaar(); await sendSnaps([naar], await maakFoto()); close(); X.toast(_t('Streakr verstuurd!')); }); voet = [h('button', { class: 'fbw-stil', type: 'button', text: _t('Meer vrienden'), onclick: kies }), b]; }
-        else { const b = glow(_t('Kies vrienden')); b.onclick = kies; voet = [b]; }
+        else { const b = glow(_t('Versturen...')); b.onclick = kies; voet = [b]; }
       }
-      scherm = fotoScherm(h, root, { base, lagen, kop: bw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, voet)) });
+      scherm = fotoScherm(h, root, { base, lagen, oud: stappen, kop: bw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, voet)) });
     }
     // bij een verhaal bewaren we de foto en wat erop staat ook los: dan kun je het later nog aanpassen
     async function verhaalFoto() {
@@ -735,7 +735,7 @@ export function createStreakr(X) {
       lijst.append(...[vhRij, ...(streak.length ? [kop1, ...streak.map(vriend)] : []), ...(rest.length ? [kop2, ...rest.map(vriend)] : []), niks].filter(Boolean),
         h('p', { class: 'fbw-uitleg', text: _t('Kijken kan 1x (Infinitum+ 2x, Prime 3x), opnieuw kijken tot 24 uur na het openen.') + (MY.on ? _t(' Zelf kun je hem {0} terugkijken.', keepText(MY.hours)) : '') }));
       function teken() {
-        const n = picked.size; btn.disabled = sending || (!n && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (n ? _t('Op je verhaal en naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : n ? _t('Versturen naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Kies een vriend');
+        const n = picked.size; btn.disabled = sending || (!n && !opVh); btn.textContent = sending ? _t('Versturen…') : opVh ? (n ? _t('Op je verhaal en naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Op je verhaal')) : n ? _t('Versturen naar {0} {1}', n, n === 1 ? _t('vriend') : _t('vrienden')) : _t('Versturen...');
         alles.textContent = streak.every((f) => picked.has(X.otherId(f))) ? _t('Niemand') : _t('Allemaal');
         gek.replaceChildren(...[...picked].map((u) => rijen.get(u) && h('button', { type: 'button', title: _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), 'aria-label': _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), onclick: () => { if (sending) return; picked.delete(u); rijen.get(u).cb.checked = false; teken(); } }, X.avatar(u, X.otherName(friends.find((f) => X.otherId(f) === u)), 34, true, true), h('i', { html: MIC.x }))).filter(Boolean)); gek.hidden = !n;
       }

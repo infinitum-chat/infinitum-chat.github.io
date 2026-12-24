@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.31';
+import { _t } from './i18n.js?v=1.0.32';
 /* =====================  Sparks -> Giveaways (v2.2.280): het grote toneel  =====================
    Eén giveaway staat groot op het toneel: een getekend cadeau dat openspringt, met de prijzen die eruit zweven. Is de prijs nog geheim, dan blijft de doos dicht en schudt hij.
    Lopen er meer, dan staan ze eronder als kleine cadeaus; klik er een aan en die komt op het toneel. Afgelopen giveaways worden een muur met winnaars.
