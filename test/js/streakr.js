@@ -887,12 +887,14 @@ export function createStreakr(X) {
     setTimeout(() => { if (plek === p) T.forEach((n) => addEventListener(n, p.stop, { capture: true, passive: true })); }, 0); zet();
   }
   function render() {
+    const stats = () => h('div', { id: 'stkStats', class: 'stk-stats' });
     $('#main').replaceChildren(h('div', { class: 'stk' },
       h('div', { class: 'stk-scroll' }, h('div', { class: 'stk-wrap' },
         h('div', { class: 'stk-head' }, flameImg('big'), h('h2', { class: 'stk-logo', text: _t('STREAKR') }), h('span', { id: 'vhScore' }), h('div', { class: 'stk-tools', id: 'stkTools' })),
-        h('div', { id: 'vhRij', class: 'vh-rij', hidden: true }),
+        // met verhalen: eerst de vier blokjes, dan de verhalen, dan de uitleg
+        ...(X.verhaal().on ? [stats(), h('div', { id: 'vhRij', class: 'vh-rij', hidden: true })] : []),
         h('p', { class: 'stk-sub', text: _t('Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.') }),
-        h('div', { id: 'stkStats', class: 'stk-stats' }),
+        X.verhaal().on ? null : stats(),
         // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); smal blijft alles onder elkaar
         h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: _t('Top 10') }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
         h('section', { class: 'stk-main' }, h('div', { id: 'stkMine', class: 'stk-mine', hidden: true }), h('h3', { class: 'stk-h', text: _t('Jouw streaks') }), h('div', { id: 'stkList', class: 'stk-list' }))))));

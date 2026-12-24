@@ -13,8 +13,8 @@ import {
 } from './db.js?v=1.0.33';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.33';
-import { createVerhaal } from './verhaal.js?v=1.0.0';   // verhalen en de Streakr-score (testsite)
-import { createStreakr } from './streakr.js?v=2.3.37';
+import { createVerhaal } from './verhaal.js?v=1.0.1';   // verhalen en de Streakr-score (testsite)
+import { createStreakr } from './streakr.js?v=2.3.38';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
 import { createLastfm } from './lastfm.js?v=2.4.73';
 import { createMusicProfile } from './musicprofile.js?v=1.3.33';   // pb222
