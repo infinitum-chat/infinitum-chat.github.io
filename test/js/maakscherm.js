@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.32';
+import { _t } from './i18n.js?v=1.0.33';
 import { zp, zsrect } from './zoom.js?v=1.2.19';
 /* Het bewerkscherm voor een foto (Streakr of verhaal): tekst, tekenen en emoji's rechtstreeks op de foto.
    Een laag staat los van de foto, in delen van de foto (x en y 0 tot 1, maten x de kortste kant), dus hij klopt op elk formaat:
@@ -7,6 +7,7 @@ import { zp, zsrect } from './zoom.js?v=1.2.19';
    Zo kan een verhaal later nog worden aangepast: de foto en de lagen worden los bewaard. */
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const MIC = {
+  wie: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.3A6.5 6.5 0 0 1 21.5 20"/>'), niet: svg('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 9-6M15.5 15.5l5 5M20.5 15.5l-5 5"/>'), wel: svg('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 9-6M15 18l2.2 2.2 4.3-4.4"/>'), door: svg('<path d="M9 5l7 7-7 7"/>'),
   gum: svg('<path d="M9 20h11M4.8 14.4l8.8-8.8a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L10.8 20H8.4l-3.6-2.8a2 2 0 0 1 0-2.8zM9.4 10l5.8 5.8"/>'),
   tekst: svg('<path d="M3.5 18 8.5 6l5 12M5.3 14h6.4"/><circle cx="17.7" cy="15" r="3"/><path d="M20.7 12v6"/>'), pen: svg('<path d="M4 20l1.2-4.5L16 4.7a2 2 0 0 1 2.8 0l.5.5a2 2 0 0 1 0 2.8L8.5 18.8z"/><path d="M14 6.7l3.3 3.3"/>'),
   emoji: svg('<circle cx="12" cy="12" r="9"/><path d="M8.3 14.2a4.3 4.3 0 0 0 7.4 0M9 9.5v.01M15 9.5v.01"/>'), klok: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/>'), undo: svg('<path d="M4 9h10a5.5 5.5 0 0 1 0 11H8M4 9l4.5-4.5M4 9l4.5 4.5"/>'),

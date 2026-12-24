@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.32';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.1';
+import { _t, _x } from './i18n.js?v=1.0.33';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.2';
 import { zp } from './zoom.js?v=1.2.19';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -26,7 +26,7 @@ const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 export function createVerhaal(X) {
   const { h, $, S, PROF, toast } = X, on = AAN && X.pb;
-  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
+  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
   const api = (action, more) => X.pbCall('/api/stories', { action, ...more });
   const me = () => S.me?.uid, live = (l) => (l || []).filter((x) => x.exp > Date.now());
   const items = (uid) => live(uid === me() ? ST.mine : ST.by.get(uid));
@@ -42,7 +42,7 @@ export function createVerhaal(X) {
     try { j = await api('feed'); } catch { return; }   // oude server of even geen verbinding: laat staan wat er was
     if (seq !== ST.seq) return;
     const skew = Date.now() - (+j.now || Date.now()), fix = (l) => (l || []).map((x) => ({ ...x, at: x.at + skew, exp: x.exp + skew }));
-    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.ok = true;
+    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
     if (j.score) { ST.score = j.score; ST.sc.set(me(), { at: Date.now(), v: j.score }); }
     X.loadProfiles([...ST.by.keys()]); changed();
   }
@@ -59,7 +59,7 @@ export function createVerhaal(X) {
   function onVis() { if (document.visibilityState === 'visible' && Date.now() - laatst > 20000) { laatst = Date.now(); load(); } }
   function stop() {
     ST.seq++; clearInterval(ST.tick); document.removeEventListener('visibilitychange', onVis); document.querySelector('.vh-view')?.__end?.(); document.querySelectorAll('.vh-maak').forEach((e) => e.remove());
-    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
+    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
   }
 
   /* ---------- de ring ---------- */
@@ -165,7 +165,8 @@ export function createVerhaal(X) {
           if (!b.classList.contains('ask')) { b.classList.add('ask'); l.textContent = _t('Zeker weten?'); houd('weg', true); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('ask'); l.textContent = _t('Verwijderen'); houd('weg', false); } }, 3500); return; }
           b.disabled = true; try { await api('delete', { id: s.id }); ST.mine = ST.mine.filter((y) => y.id !== s.id); toast(_t('Je verhaal is verwijderd.')); houd('weg', false); if (!persoon(qi)) end(); changed(); load(); } catch (e) { b.disabled = false; toast(fout(e)); }
         });
-        onder.replaceChildren(h('div', { class: 'vh-eigen' }, wie, h('span', { class: 'vh-acts' }, pas, weg))); return;
+        const p = publiek(s), pub = p && publiekKnop(root, p, async (n) => { const r = await api('wie', { id: s.id, ...pubBody(n) }); s.wie = r.wie || undefined; s.lijst = r.lijst || []; toast(_t('Opgeslagen.')); }, (aan) => houd('pub', aan));
+        onder.replaceChildren(...(pub ? [pub] : []), h('div', { class: 'vh-eigen' }, wie, h('span', { class: 'vh-acts' }, pas, weg))); return;
       }
       const f = X.accepted().find((y) => X.otherId(y) === u); if (!f) { onder.replaceChildren(); return; }
       const reply = () => ({ id: s.id, uid: u, name: nameOf(u), text: KEY, snap: true });
@@ -195,14 +196,14 @@ export function createVerhaal(X) {
     }
     const loop = (n) => { if (klaar) return; raf = requestAnimationFrame(loop); const d = Math.min(100, n - (vorig || n)); vorig = n; if (stil.size || !x) return; t += d; const e = bars.children[i]?.firstChild; if (e) e.style.transform = `scaleX(${Math.min(1, t / dur)})`; if (t >= dur) stap(1); };
     const vv = window.visualViewport, fit = () => { const typ = document.activeElement?.classList.contains('vh-in'); root.style.height = vv && typ ? zp(vv.height) + 'px' : ''; root.style.bottom = vv && typ ? 'auto' : ''; };
-    const onKey = (e) => { if (e.target.classList?.contains('vh-in')) return; if (e.key === 'Escape') { if (onder.querySelector('.vh-lijst')) gezien(x); else end(); } else if (e.key === 'ArrowRight') stap(1); else if (e.key === 'ArrowLeft') stap(-1); else if (e.key === ' ' && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) houd('vast', !stil.has('vast')); else return; e.preventDefault(); e.stopPropagation(); };
+    const onKey = (e) => { if (e.target.classList?.contains('vh-in') || root.querySelector('.vh-mu')) return; if (e.key === 'Escape') { if (onder.querySelector('.vh-lijst')) gezien(x); else end(); } else if (e.key === 'ArrowRight') stap(1); else if (e.key === 'ArrowLeft') stap(-1); else if (e.key === ' ' && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) houd('vast', !stil.has('vast')); else return; e.preventDefault(); e.stopPropagation(); };
     const hid = () => houd('weg2', document.hidden);
     function end() {
       if (klaar) return; klaar = true; beurt++; cancelAnimationFrame(raf); snd.pause(); snd.removeAttribute('src'); document.removeEventListener('keydown', onKey, true); document.removeEventListener('visibilitychange', hid); vv?.removeEventListener('resize', fit);
       root.remove(); changed(); if (o.back) o.back(); else if (ging?.isConnected) ging.focus?.({ preventScroll: true });
     }
     // vasthouden = pauze, tikken = vooruit of (links) terug, vegen = volgende persoon of (omlaag) sluiten
-    let p = null; const knop = (e) => e.target.closest('button, input, .vh-lijst, .vh-onder');
+    let p = null; const knop = (e) => e.target.closest('button, input, .vh-lijst, .vh-onder, .vh-mu');
     root.addEventListener('pointerdown', (e) => { if (knop(e) || e.button > 0) return; p = { x: e.clientX, y: e.clientY, n: Date.now() }; houd('druk', true); p.k = setTimeout(() => root.classList.add('stil'), 260); });
     const los = (e, af) => { if (!p) return; const q = p; p = null; clearTimeout(q.k); root.classList.remove('stil'); houd('druk', false); if (af) return; const dx = e.clientX - q.x, dy = e.clientY - q.y;
       if (dy > 80 && dy > Math.abs(dx) * 1.3) return end(); if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) { if (dx < 0) { if (!(qi < queue.length - 1 && persoon(qi + 1))) end(); } else if (qi > 0) persoon(qi - 1); return; }
@@ -229,13 +230,65 @@ export function createVerhaal(X) {
     try {
       const j = await api('open', { id: s.id }), b = X.safeMedia(j.basis || ''), los = b && X.CLD_BASE && b.startsWith(X.CLD_BASE), lagen = los ? leesLagen(j.laag) : [], url = los ? b : s.src === 'data' ? await pic(s) : X.safeMedia(s.img); if (!url) throw 0;
       const img = new Image(); img.crossOrigin = 'anonymous'; await new Promise((ok, nee) => { img.onload = ok; img.onerror = () => nee(0); img.src = url; }); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-      dicht(); X.camera({ id: s.id, base: c, lagen, start: JSON.stringify(lagen), muziek: s.music || null, foto: { kind: 'photo', src: s.src, img: s.src === 'data' ? url : s.img, w: s.w, h: s.h, ...(los ? { basis: j.basis, laag: j.laag } : {}) } });
+      dicht(); X.camera({ id: s.id, verhaal: s, base: c, lagen, start: JSON.stringify(lagen), muziek: s.music || null, foto: { kind: 'photo', src: s.src, img: s.src === 'data' ? url : s.img, w: s.w, h: s.h, ...(los ? { basis: j.basis, laag: j.laag } : {}) } });
     } catch (e) { toast(e?.message ? fout(e) : _t('Deze foto kan niet worden geladen.')); }
   }
-  async function bewaar(id, body) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
-    const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
+  /* ---------- wie ziet het? al je vrienden, iedereen behalve, of alleen een paar ----------
+     p = { wie: 'all' | 'except' | 'only', except: [uid], only: [uid] }: beide lijsten blijven staan als je van keuze wisselt */
+  function publiek(s) {   // s = een geplaatst verhaal van jezelf; anders begint het met wat je de vorige keer koos
+    if (!ST.aud) return null; const p = { wie: ST.aud.wie, except: [...ST.aud.except], only: [...ST.aud.only] }; if (s) { p.wie = s.wie || 'all'; if (s.wie) p[s.wie] = [...(s.lijst || [])]; } return p;
   }
-  async function post(body) { await api('post', body); toast(_t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
+  function pubBody(p) { if (!p) return {}; if (p.wie === 'only' && !p.only.length) throw new Error(_t('Kies minstens 1 vriend die je verhaal ziet.')); return p.wie === 'all' ? { wie: 'all' } : { wie: p.wie, lijst: p[p.wie] }; }
+  function pubTekst(p) { const l = p.wie === 'all' ? [] : p[p.wie], n = l.length; return p.wie === 'only' ? (n === 1 ? _t('Alleen {0}', nameOf(l[0])) : n ? _t('Alleen {0} vrienden', n) : _t('Nog niemand gekozen')) : !n ? _t('Al je vrienden') : n === 1 ? _t('Iedereen behalve {0}', nameOf(l[0])) : _t('Iedereen behalve {0} vrienden', n); }
+  function publiekKnop(root, p, zet, houd) {   // zet(p) bij een nieuwe keuze (mag wachten op de server), houd(aan) zolang het scherm open is
+    const tk = h('b'), ic = h('span'), teken = () => { tk.textContent = pubTekst(p); tk.toggleAttribute('data-user-text', p.wie !== 'all'); b.dataset.w = p.wie; ic.innerHTML = MIC[{ all: 'wie', except: 'niet', only: 'wel' }[p.wie]]; }, b = h('button', { class: 'vh-wie', type: 'button', title: _t('Wie ziet dit verhaal?'), onclick: (e) => { e.stopPropagation(); houd?.(true); publiekScherm(root, p, async (n) => { await zet?.(n); Object.assign(p, n); teken(); }, () => { houd?.(false); b.focus({ preventScroll: true }); }); } }, ic, h('small', { text: _t('Wie ziet dit?') }), tk, h('i', { html: MIC.door })); teken(); return b;
+  }
+  function publiekScherm(root, oud, klaar, dicht) {
+    let wie = oud.wie, bezig = false; const kies = { except: new Set(oud.except), only: new Set(oud.only) }, naam = new Intl.Collator('nl'), vr = X.accepted().map((f) => ({ uid: X.otherId(f), naam: X.otherName(f) })), eerst = new Set(oud.wie === 'all' ? [] : oud[oud.wie]);
+    vr.sort((a, b) => eerst.has(b.uid) - eerst.has(a.uid) || naam.compare(a.naam, b.naam)); for (const k of ['except', 'only']) for (const u of kies[k]) if (!vr.some((v) => v.uid === u)) kies[k].delete(u); X.loadProfiles(vr.map((v) => v.uid));
+    const err = h('p', { class: 'err' }), ok = h('button', { class: 'glow', type: 'button', text: _t('Klaar'), onclick: async () => { if (bezig || ok.disabled) return; bezig = true; ok.disabled = true; err.textContent = ''; try { await klaar({ wie: wie === 'except' && !kies.except.size ? 'all' : wie, except: [...kies.except], only: [...kies.only] }); weg(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
+    const weg = () => { el.remove(); dicht?.(); }, subs = {}, lijst = h('div', { class: 'vh-pl' }), rijen = new Map(), kop = h('h4'), niks = h('p', { class: 'hint', text: _t('Niemand gevonden.'), hidden: true });
+    const opt = (k, ic, t) => { const r = h('input', { type: 'radio', name: 'vh-wie' }); r.checked = wie === k; r.addEventListener('change', () => { wie = k; teken(); el.scrollTop = 0; }); return h('label', { class: 'fbw-vr vh-opt' }, r, h('span', { class: 'fbw-i', html: ic }), h('span', { class: 'fbw-vn' }, h('b', { text: t }), subs[k] = h('small')), h('i', { class: 'fbw-vink', html: MIC.ok })); };
+    const rij = (v) => { const cb = h('input', { type: 'checkbox' }), sub = h('small', { text: _t('Verborgen: ziet je verhalen nooit') }), terug = h('button', { class: 'vh-hide', type: 'button', text: _t('Weer tonen'), onclick: async (e) => { e.preventDefault(); terug.disabled = true; await verberg(v.uid, false); terug.disabled = false; teken(); } }), vink = h('i', { class: 'fbw-vink' });
+      cb.addEventListener('change', () => { cb.checked ? kies[wie].add(v.uid) : kies[wie].delete(v.uid); teken(); }); rijen.set(v.uid, { cb, sub, terug, vink, v, r: null }); return rijen.get(v.uid).r = h('label', { class: 'fbw-vr' }, cb, X.avatar(v.uid, v.naam, 42, true, true), h('span', { class: 'fbw-vn' }, h('b', { text: v.naam, 'data-user-text': '' }), sub), terug, vink); };
+    const zk = h('label', { class: 'fbw-zoek', hidden: vr.length <= 6 }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0; for (const x of rijen.values()) { x.r.hidden = !!q && !x.v.naam.toLowerCase().includes(q); if (!x.r.hidden) n++; } niks.hidden = !!n; } })), vak = h('div', { class: 'vh-pv' }, kop, zk, lijst, niks);
+    function teken() {
+      const ne = kies.except.size, no = kies.only.size; subs.all.textContent = _t('Iedereen in je vriendenlijst'); subs.except.textContent = ne === 1 ? _t('1 vriend ziet het niet') : ne ? _t('{0} vrienden zien het niet', ne) : _t('Kies wie het niet mag zien'); subs.only.textContent = no === 1 ? _t('1 vriend ziet het') : no ? _t('{0} vrienden zien het', no) : _t('Kies wie het wel mag zien');
+      vak.hidden = wie === 'all'; if (wie !== 'all') { kop.textContent = wie === 'except' ? _t('Wie mag het niet zien?') : _t('Wie mag het zien?'); vak.classList.toggle('niet', wie === 'except'); for (const x of rijen.values()) { const hid = ST.hidden.has(x.v.uid); x.cb.checked = !hid && kies[wie].has(x.v.uid); x.cb.disabled = hid; x.sub.hidden = x.terug.hidden = !hid; x.vink.hidden = hid; x.vink.innerHTML = wie === 'except' ? MIC.x : MIC.ok; } }
+      ok.disabled = bezig || (wie === 'only' && ![...kies.only].some((u) => !ST.hidden.has(u)));
+    }
+    lijst.append(...vr.map(rij)); if (!vr.length) niks.hidden = false;
+    const el = h('div', { class: 'vh-mu vh-pub', tabindex: '-1', role: 'dialog', 'aria-label': _t('Wie ziet dit verhaal?'), onclick: (e) => { e.stopPropagation(); if (e.target === el && !bezig) weg(); } }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'fbw-r', type: 'button', html: MIC.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: weg }), h('b', { text: _t('Wie ziet dit verhaal?') })), h('div', { class: 'vh-ps' }, opt('all', MIC.wie, _t('Al je vrienden')), opt('except', MIC.niet, _t('Iedereen behalve…')), opt('only', MIC.wel, _t('Alleen bepaalde vrienden')), vak), h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, ok))));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); weg(); } e.stopPropagation(); }); root.append(el); teken(); el.focus({ preventScroll: true });
+  }
+  /* ---------- groepjes: in het verzendmenu van een Streakr in één tik meerdere vrienden kiezen ----------
+     picked = de gekozen uid's, wissel(uids, aan) zet ze aan of uit in de lijst eronder */
+  function groepRij(root, picked, wissel) {
+    if (!ST.groepen) return null; let pas = false; const rij = h('div', { class: 'vh-gr' }), knop = h('button', { class: 'fbw-alles', type: 'button', onclick: () => { pas = !pas; el.teken(); } }), el = h('div', { class: 'vh-grv' }, h('div', { class: 'fbw-kop' }, h('h4', { text: _t('Groepjes') }), knop), rij), leden = (g) => { const v = new Set(X.accepted().map((f) => X.otherId(f))); return g.lijst.filter((u) => v.has(u)); };
+    const nieuw = (g) => groepScherm(root, g, [...picked], (n) => { pas = false; el.teken(); if (n && !g) wissel(n.lijst, true); });
+    el.teken = () => {
+      if (!ST.groepen.length) pas = false; knop.hidden = !ST.groepen.length; knop.textContent = pas ? _t('Klaar') : _t('Aanpassen');
+      const kn = ST.groepen.map((g) => { const l = leden(g), aan = !pas && l.length > 0 && l.every((u) => picked.has(u)); return h('button', { class: 'vh-gc' + (aan ? ' on' : ''), type: 'button', 'aria-pressed': String(aan), title: pas ? _t('Groepje aanpassen') : l.map(nameOf).join(', '), disabled: !pas && !l.length, onclick: () => { if (pas) nieuw(g); else wissel(l, !aan); } }, h('span', { html: pas ? MIC.pen : aan ? MIC.ok : MIC.wie }), h('b', { text: g.naam, 'data-user-text': '' }), h('small', { text: String(l.length) })); });
+      if (!pas) kn.push(h('button', { class: 'vh-gc plus', type: 'button', onclick: () => nieuw(null) }, h('span', { html: IC.plus }), h('b', { text: _t('Nieuw groepje') }))); rij.replaceChildren(...kn);
+    };
+    el.teken(); return el;
+  }
+  function groepScherm(root, g, begin, klaar) {   // g = een bestaand groepje; anders een nieuw, met wie je al had aangevinkt
+    const kies = new Set(g ? g.lijst : begin), naam = new Intl.Collator('nl'), vr = X.accepted().map((f) => ({ uid: X.otherId(f), naam: X.otherName(f) })).sort((a, b) => kies.has(b.uid) - kies.has(a.uid) || naam.compare(a.naam, b.naam)); let bezig = false; for (const u of kies) if (!vr.some((v) => v.uid === u)) kies.delete(u); X.loadProfiles(vr.map((v) => v.uid));
+    const err = h('p', { class: 'err' }), inp = h('input', { class: 'vh-in', maxlength: 24, placeholder: _t('Naam, bijvoorbeeld Klas'), 'aria-label': _t('Naam van het groepje'), autocomplete: 'off', enterkeyhint: 'done', value: g?.naam || '' }), kop = h('h4'), niks = h('p', { class: 'hint', text: _t('Niemand gevonden.'), hidden: vr.length > 0 }), rijen = vr.map((v) => { const cb = h('input', { type: 'checkbox' }); cb.checked = kies.has(v.uid); cb.addEventListener('change', () => { cb.checked ? kies.add(v.uid) : kies.delete(v.uid); teken(); }); return { v, r: h('label', { class: 'fbw-vr' }, cb, X.avatar(v.uid, v.naam, 42, true, true), h('span', { class: 'fbw-vn' }, h('b', { text: v.naam, 'data-user-text': '' })), h('i', { class: 'fbw-vink', html: MIC.ok })) }; });
+    inp.value = g?.naam || ''; const weg = () => { el.remove(); }, ok = h('button', { class: 'glow', type: 'button', text: g ? _t('Opslaan') : _t('Groepje maken'), onclick: () => doe(async () => { const n = (await api('groep', { ...(g ? { id: g.id } : {}), naam: inp.value.trim(), lijst: [...kies] })).groep; ST.groepen = g ? ST.groepen.map((y) => (y.id === n.id ? n : y)) : [...ST.groepen, n]; return n; }) });
+    async function doe(fn) { if (bezig) return; bezig = true; teken(); err.textContent = ''; try { const n = await fn(); weg(); klaar(n); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } }
+    const del = g && h('button', { class: 'fbw-stil vh-gweg', type: 'button', text: _t('Verwijderen'), onclick: () => { if (!del.classList.contains('ask')) { del.classList.add('ask'); del.textContent = _t('Zeker weten?'); setTimeout(() => { if (!bezig) { del.classList.remove('ask'); del.textContent = _t('Verwijderen'); } }, 3500); return; } doe(async () => { await api('groepweg', { id: g.id }); ST.groepen = ST.groepen.filter((y) => y.id !== g.id); return null; }); } });
+    const teken = () => { kop.textContent = kies.size === 1 ? _t('1 vriend gekozen') : kies.size ? _t('{0} vrienden gekozen', kies.size) : _t('Wie zit erin?'); ok.disabled = bezig || !inp.value.trim() || !kies.size; if (del) del.disabled = bezig; };
+    const zk = h('label', { class: 'fbw-zoek', hidden: vr.length <= 6 }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0; for (const x of rijen) { x.r.hidden = !!q && !x.v.naam.toLowerCase().includes(q); if (!x.r.hidden) n++; } niks.hidden = !!n; } }));
+    const titel = g ? _t('Groepje aanpassen') : _t('Nieuw groepje'), el = h('div', { class: 'vh-mu vh-pub', tabindex: '-1', role: 'dialog', 'aria-label': titel, onclick: (e) => { e.stopPropagation(); if (e.target === el && !bezig) weg(); } }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'fbw-r', type: 'button', html: MIC.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: weg }), h('b', { text: titel })), inp, h('div', { class: 'vh-ps' }, h('div', { class: 'vh-pv kaal' }, kop, zk, h('div', {}, rijen.map((x) => x.r)), niks)), h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, del, ok))));
+    inp.addEventListener('input', teken); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); if (!bezig) weg(); } e.stopPropagation(); }); root.append(el); teken(); (X.isMobile || g ? el : inp).focus({ preventScroll: true });
+  }
+  async function bewaar(id, body, pub) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
+    const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body, ...pubBody(pub) }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
+  }
+  async function post(body, pub) { const w = pubBody(pub); await api('post', { ...body, ...w }); toast(w.lijst?.length ? _t('Je verhaal staat erop. Zichtbaar voor: {0}.', pubTekst(pub)) : _t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
   function muziekTool(root, m, zet) {   // "Muziek" in de gereedschapsrij; zet(m) bij elke keuze
     const b = gereedschap(h, IC.music, _t('Muziek'), () => muziek(root, m, (n) => { m = n; teken(); zet(m); })), teken = () => { b.zet(m ? m.t : _t('Muziek'), !!m, !!m); b.title = m ? _t('Muziek of stukje aanpassen') : _t('Muziek erbij zetten'); }; teken(); return b;
   }
@@ -288,9 +341,9 @@ export function createVerhaal(X) {
     root.append(el); if (nu) knip(nu, nu.s || 0); else zoekScherm();
   }
   function maakTekst(terug, oud) {   // een verhaal met alleen tekst; oud = een geplaatst verhaal dat je aanpast
-    if (document.querySelector('.vh-view, .vh-maak')) return; const x = { text: oud?.text || '', bg: oud?.bg ?? 1, font: oud?.font || 0 }, doe = oud ? _t('Opslaan') : _t('Op je verhaal'); let music = oud?.music || null, bezig = false;
+    if (document.querySelector('.vh-view, .vh-maak')) return; const x = { text: oud?.text || '', bg: oud?.bg ?? 1, font: oud?.font || 0 }, doe = oud ? _t('Opslaan') : _t('Op je verhaal'); let music = oud?.music || null, bezig = false; const pub = publiek(oud);
     const ta = h('textarea', { class: 'vh-ta', maxlength: 250, rows: 1, placeholder: _t('Typ iets…'), 'aria-label': _t('Tekst van je verhaal') }), kleur = h('div', { class: 'fbw-kl' }), vlak = h('div', { class: 'vh-tx maak', onclick: (e) => { if (!e.target.closest('button')) ta.focus(); } }, ta), err = h('p', { class: 'err' }); ta.value = x.text;
-    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b) : post(b)); sluit(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
+    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b, pub) : post(b, pub)); sluit(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
     const hoog = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
     const lt = gereedschap(h, '<b>Aa</b>', _t('Lettertype'), () => { x.font = (x.font + 1) % FONT.length; teken(); document.fonts?.ready.then(hoog); }); lt.classList.add('letter');
     const teken = () => { stijl(vlak, x, ta.value.length); lt.style.setProperty('--ft', FONT[x.font]); [...kleur.children].forEach((b, k) => { b.classList.toggle('on', k === x.bg); b.setAttribute('aria-pressed', String(k === x.bg)); }); go.disabled = bezig || !ta.value.trim(); go.textContent = bezig ? (oud ? _t('Opslaan…') : _t('Plaatsen…')) : doe; hoog(); };
@@ -298,7 +351,7 @@ export function createVerhaal(X) {
     const onKey = (e) => { if (e.key === 'Escape' && !bezig && !root.querySelector('.vh-mu')) sluit(); }, vv = window.visualViewport, fit = () => { const typ = document.activeElement === ta; root.style.height = vv && typ && X.isMobile ? zp(vv.height) + 'px' : ''; root.style.bottom = root.style.height ? 'auto' : ''; hoog(); };
     const sluit = () => { document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); root.remove(); };
     const root = h('div', { class: 'stk-cam vh-maak', role: 'dialog', 'aria-label': oud ? _t('Verhaal bewerken') : _t('Verhaal maken') });
-    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; })), voet: h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, go)) });
+    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; })), voet: h('div', { class: 'fbw-voet' }, err, pub && publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, go)) });
     ta.addEventListener('input', teken); ta.addEventListener('focus', () => setTimeout(fit, 60)); ta.addEventListener('blur', () => setTimeout(fit, 60)); vv?.addEventListener('resize', fit); document.addEventListener('keydown', onKey);
     document.body.append(root); teken(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -332,5 +385,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, groepRij, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
