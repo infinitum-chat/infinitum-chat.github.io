@@ -37,7 +37,7 @@ import { createSched } from './sched.js?v=1.2.47';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.49';
-import { createLangUI } from './langui.js?v=1.0.30';   // taal kiezen (Nederlands / Engels / Eends)
+import { createLangUI } from './langui.js?v=1.0.31';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
 import { createEmbeds } from './embed.js?v=2.4.34';
@@ -19126,6 +19126,7 @@ const ADM_SECS = [
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },
   { id: 'idd', title: 'Grapjes', d: 'Kleine verrassingen in de chat', ic: I.star, sub: 'Kleine verrassingen in de chat. Je zet ze hier aan of uit, en kiest of alleen moderators ze zien of iedereen.' },
+  { id: 'lang', title: 'Taalfouten', d: 'Gemelde fouten in de vertaling', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M8.5 4v2M11 6c-.8 4-3.4 6.6-7 8M6 9.5c1.2 2 3 3.4 5.5 4.3M12.5 20 17 10l4.5 10M14 17h6"/></svg>', sub: 'Wat mensen melden met "Fout in vertaling melden". Klaar? Vink het af, dan verdwijnt het uit de lijst.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: ADM_TABLE, sub: 'Welke functie bij welk abonnement hoort. Dit is de tabel die gebruikers zien bij de abonnementen.' },
   { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
 ];
@@ -19410,7 +19411,7 @@ function renderAdmin() {
 
   const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'idd' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files' || sec.id === 'servers') return;
+    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'idd' || sec.id === 'lang' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files' || sec.id === 'servers') return;
     if (sec.id === 'map') return;
     if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
     if (sec.id === 'overview') { ADMT.paintOverview(); return; }
@@ -19435,6 +19436,7 @@ function renderAdmin() {
   else if (sec.id === 'servers') body.append(buildServersAdmin());   // v2.2.0 pb178
   else if (sec.id === 'site') body.append(buildSiteAdmin());
   else if (sec.id === 'idd') body.append(buildIddAdmin(), ...Object.keys(GRAPJES).map(buildGrapAdmin));
+  else if (sec.id === 'lang') body.append(LUI.reports());
   else if (sec.id === 'pin') body.append(buildPinPanel());
   else body.append(buildFeatureEditor(() => renderAdmin()));
 
