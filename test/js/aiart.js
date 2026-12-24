@@ -385,9 +385,11 @@ const D = {
   patroon(p) { VL?.patroon(p.x, p.W, p.H, p, p.N, p.R); },
   licht(p) { VL?.licht(p.x, p.W, p.H, { ...p, X: p.X, Y: p.y }, p.N, p.R); },
   sier(p) { VL?.sier(p.x, p.W, p.H, { ...p, Y: p.y }, p.N, p.R); },
+  // een hele plek (js/aiplek.js): savanne, stadion, stad, ...; kl lucht, c2 horizon, kl2 grond, c1 dichtbij, wat = zon of maan
+  plek({ q, x, W, H, X, y, size, n, c1, c2, kl, kind, R, N }) { PLK?.plek(x, W, H, { X, y, size, n, kind, soort: q.soort, c1, c2, kl: kl || c2, kl2: hex(q.kl2 || '#f0e8d8'), wat: hex(q.wat || '#fff3c4'), vx: q.vx || X, vy: q.vy || y - size, R, N }, VO?.silhouet); },
   bij(p) { if (isKerst(p.kind)) return KE?.item(p.x, { ...p, kl2: p.q.kl2 ? hex(p.q.kl2) : null, bare: true }, p.R); if (p.q.rots) ZEE?.rots(p.x, p, p.N, p.R); const g = p.kind.split(':'); if (['dier', 'kasteel', 'boom', 'paddenstoelen'].includes(g[0])) { LOS = true; try { D[g[0]]({ ...p, kind: g[1] || '' }); } finally { LOS = false; } return; }   // zonder eigen heuvel
     if (isZeedier(p.kind)) return ZEE?.dier(p.x, { ...p, w: (p.q.demp || .1) + .06, wat: p.q.wat ? hex(p.q.wat) : null, om: p.q.om }, p.R);
-    if (isSchip(p.kind)) ZEE?.schip(p.x, { ...p, hoek: p.q.hoek }, p.R); else if (PLANES[p.kind] || isPlane(p.kind)) D.ding({ ...p, bare: true }); else figure(p.x, p.kind, p.X, p.q.staan ? p.y - p.size * .46 : p.y, p.size, p.c1, p.c2, !!p.q.staan, p.kl, p.m, p.q.demp); },
+    if (isSchip(p.kind)) ZEE?.schip(p.x, { ...p, hoek: p.q.hoek }, p.R); else if (PLANES[p.kind] || isPlane(p.kind)) D.ding({ ...p, bare: true }); else figure(p.x, p.kind, p.X, p.q.staan ? p.y - p.size * .46 : p.y, p.size, p.c1, p.c2, !!p.q.staan, p.kl, p.m, p.q.demp, p.q.vol, p.q.om); },
   zeilschip({ x, X, y, size, c1, c2 }) {   // driemaster op het water (waterlijn op y); c1 romp, c2 zeilen
     const s = size / 100, P = (a, b) => [X + a * s, y + b * s]; x.lineCap = 'round'; const sail = (a, b, w, h, k) => { const g = x.createLinearGradient(...P(a - w / 2, 0), ...P(a + w / 2, 0)); g.addColorStop(0, css(mix(c2, WHITE, .25))); g.addColorStop(1, css(mix(c2, c1, .42))); x.fillStyle = g; x.beginPath(); x.moveTo(...P(a - w * .44, b)); x.lineTo(...P(a + w * .44, b)); x.quadraticCurveTo(...P(a + w * .5 + k, b + h * .5), ...P(a + w * .54, b + h)); x.quadraticCurveTo(...P(a + k * .5, b + h * .8), ...P(a - w * .5, b + h)); x.quadraticCurveTo(...P(a - w * .4 + k, b + h * .5), ...P(a - w * .44, b)); x.fill(); };
     x.strokeStyle = css(c1); x.lineWidth = 1.1 * s; for (const [a, h] of [[-20, 72], [4, 84], [25, 62]]) { x.beginPath(); x.moveTo(...P(a, -8)); x.lineTo(...P(a, -h)); x.stroke(); for (const [f, w, hh] of [[.34, 24, .27], [.62, 20, .24], [.86, 14, .19]]) sail(a, -h * f - h * hh * .55, w * h / 84, h * hh, -3); } x.lineWidth = .3 * s; for (const l of [[-20, -72, -56, -13], [-20, -72, 4, -84], [4, -84, 25, -62], [25, -62, 40, -11]]) { x.beginPath(); x.moveTo(...P(l[0], l[1])); x.lineTo(...P(l[2], l[3])); x.stroke(); } x.lineWidth = 1.2 * s; x.beginPath(); x.moveTo(...P(-38, -7)); x.lineTo(...P(-57, -13)); x.stroke(); x.fillStyle = css(mix(c2, c1, .12)); x.beginPath(); x.moveTo(...P(-54, -14)); x.quadraticCurveTo(...P(-34, -22), ...P(-22, -56)); x.quadraticCurveTo(...P(-34, -30), ...P(-54, -14)); x.fill();
@@ -638,9 +640,10 @@ let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'bo
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
 let VL = null; const SIER = ['goudlijst', 'artdeco', 'kant', 'klimop', 'bloemen', 'touw', 'klinknagels', 'filigraan', 'lint', 'parels', 'keltisch', 'scheurpapier', 'ijspegels', 'stiksel', 'bamboe', 'ketting', 'drup', 'filmstrip'];
 let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok', 'kerstmuts', 'hulst', 'kerstkrans', 'kerstster', 'kerstbel', 'peperkoek', 'kerstsok', 'kerstkaars', 'pakje', 'pakjes', 'sneeuwman', 'santa', 'rendier', 'arrenslee', 'sneeuwbol'], isKerst = (k) => KERST.includes(k);
-let VUUR = null, VO = null;
+let VUUR = null, VO = null, PLK = null;
 export async function ready(p) {
   if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
+  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.0.0'); if (p.soort && !VO) VO = await import('./aivorm.js?v=1.0.0'); return; }
   if (['stof', 'patroon', 'licht', 'sier'].includes(p.id) || (p.id === 'krans' && SIER.includes(p.kind))) { if (!VL) VL = await import('./aivlak.js?v=1.0.0'); return; }
   if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
@@ -682,13 +685,13 @@ function relief(kind, n, c1, c2, kl) {
   k.putImageData(D, 0, 0); return { a, x0, x1, y0, y1 };
 }
 /* pb339: strakke donkere vormen (js/aivorm.js), net als de wolf voor de maan. Op een badge of een rand om de foto is er geen lucht achter: daar is de vorm zelf licht */
-function strak(x, kind, X, Y, s, c1, c2, grond, kl, m) {
-  const warm = mix(mix(c2, [255, 214, 130], .55), WHITE, .25), wit = c1[0] * .3 + c1[1] * .59 + c1[2] * .11 > 165 && !kl, los = BAAR && !LOS, a = wit && !los ? c1 : los ? kl && (kl[0] * .3 + kl[1] * .59 + kl[2] * .11) > 70 ? kl : mix(kl || c2, WHITE, kl ? .35 : 0) : kl ? donker(mix(kl, BLACK, .35)) : donker(c1), K = los ? [css(a), css(mix(a, [255, 176, 60], .8)), css(mix(a, donker(c1), .42))] : wit ? [css(a), css(mix(a, [255, 176, 60], .7)), css(mix(a, donker(c2), .42))] : [css(a), css(warm), css(mix(a, c2, .4))];
-  const zet = (p, q, u, om) => { if (los) { x.save(); x.shadowColor = css(donker(c1), .75); x.shadowBlur = u * .045; } VO.silhouet(x, kind, p, grond ? q + s * .48 : q, u, K, grond ? 'grond' : los ? 'los' : 'midden', om); if (los) x.restore(); };
+function strak(x, kind, X, Y, s, c1, c2, grond, kl, m, vol, spiegel) {
+  const warm = mix(mix(c2, [255, 214, 130], .55), WHITE, .25), wit = c1[0] * .3 + c1[1] * .59 + c1[2] * .11 > 165 && !kl, los = BAAR && !LOS, a = wit && !los ? c1 : los ? kl && (kl[0] * .3 + kl[1] * .59 + kl[2] * .11) > 70 ? kl : mix(kl || c2, WHITE, kl ? .35 : 0) : kl ? vol ? mix(kl, c1, .22) : donker(mix(kl, BLACK, .35)) : vol ? c1 : donker(c1), K = los ? [css(a), css(mix(a, [255, 176, 60], .8)), css(mix(a, donker(c1), .42))] : wit ? [css(a), css(mix(a, [255, 176, 60], .7)), css(mix(a, donker(c2), .42))] : [css(a), css(warm), css(mix(a, c2, .4))];
+  const zet = (p, q, u, om) => { if (los) { x.save(); x.shadowColor = css(donker(c1), .75); x.shadowBlur = u * .045; } VO.silhouet(x, kind, p, grond ? q + s * .48 : q, u, K, grond ? 'grond' : los ? 'los' : 'midden', !om !== !spiegel); if (los) x.restore(); };
   if (m > 2) zet(X + s * .62, Y - (grond ? 0 : s * .26), s * .5, true); if (m > 1) zet(X - s * .66, Y + (grond ? 0 : s * .2), s * .64); zet(X, Y, s);
 }
-function figure(x, kind, X, Y, s, c1, c2, grond, kl, m, demp) {
-  if (VO && VO.vorm(kind)) return strak(x, kind, X, Y, s, c1, c2, grond, kl, m);
+function figure(x, kind, X, Y, s, c1, c2, grond, kl, m, demp, vol, om) {
+  if (VO && VO.vorm(kind)) return strak(x, kind, X, Y, s, c1, c2, grond, kl, m, vol, om);
   const n = Math.round(clamp(s * 1.5, 48, 620)), r = relief(kind, n, c1, c2, kl); if (!r) return; if (demp) { const k = r.a.getContext('2d'); k.globalCompositeOperation = 'source-atop'; k.fillStyle = css(mix(c1, BLACK, .2), demp); k.fillRect(0, 0, n, n); k.globalCompositeOperation = 'source-over'; }   // 's nachts niet zo fel als overdag
   const bw = (r.x1 - r.x0 + 1) / n, bh = (r.y1 - r.y0 + 1) / n;
   const zet = (p, q, u) => { const z = u * Math.min(1.36 / Math.max(bw, .5), Math.max(1, Math.sqrt(.6 / Math.max(.05, bw * bh)))), top = grond ? q + s * .46 - (r.y1 + 1) / n * z + s * .02 : q - (r.y0 + r.y1 + 1) / 2 / n * z; x.imageSmoothingQuality = 'high';
