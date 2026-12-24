@@ -22,7 +22,7 @@ const VRAAG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" str
 
 export function createGames(X) {
   const { h, S, CFG, toast, pbCall } = X, D = () => window.infinitumDesktop?.games || null;
-  const st = { on: false, cur: null, since: 0, timer: 0, bound: false, started: false, busy: false, asked: 0 };
+  const st = { on: false, cur: null, since: 0, timer: 0, bound: false, started: false, busy: false, asked: 0, left: '', leftAt: 0 };
   const cache = new Map();   // uid -> { at, d }
   const local = (() => { try { const o = JSON.parse(localStorage.getItem(LS) || '{}') || {}; return { off: !!o.off, seen: !!o.seen, own: Array.isArray(o.own) ? o.own : [], hide: Array.isArray(o.hide) ? o.hide : [] }; } catch { return { off: false, seen: false, own: [], hide: [] }; } })();
   const keep = () => { try { localStorage.setItem(LS, JSON.stringify(local)); } catch {} };
@@ -58,9 +58,11 @@ export function createGames(X) {
   /* ---------- wat speelt iemand nu ---------- */
   function nowOf(uid) {
     if (!st.on || !uid) return null;
-    if (uid === S.me?.uid) return st.cur ? { n: st.cur, k: slug(st.cur), s: st.since } : null;
-    const p = X.presence(uid); if (!p?.game) return null;
+    const me = uid === S.me?.uid; if (me && st.cur) return { n: st.cur, k: slug(st.cur), s: st.since };
+    // v2.2.298: speel je op een ander apparaat (je pc), dan zie je dat hier ook bij je eigen naam
+    const p = me ? X.own?.() : X.presence(uid); if (!p?.game) return null;
     let g = p.game; if (typeof g === 'string') { try { g = JSON.parse(g); } catch { return null; } }
+    if (me && g && g.k === st.left && Date.now() - st.leftAt < 8000) return null;   // hier net gestopt: de server haalt het zo weg
     return g && typeof g.n === 'string' && g.n ? { n: g.n.slice(0, 60), k: String(g.k || ''), s: Number(g.s) || 0 } : null;
   }
   // hoe lang al, als klokje dat meeloopt: 4:07 of 1:50:13
@@ -156,6 +158,7 @@ export function createGames(X) {
     if (!m || m.type !== 'now' || !active()) return;
     const n = typeof m.game?.name === 'string' ? m.game.name.trim().slice(0, 60) : '';
     if ((st.cur || '') === n) return;
+    if (st.cur) { st.left = slug(st.cur); st.leftAt = Date.now(); setTimeout(paintAll, 8100); }
     st.cur = n || null; st.since = n ? X.now() : 0; clearInterval(st.timer); st.timer = 0;
     if (n) { beat(); st.timer = setInterval(beat, BEAT); notice(n); } else { api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); cache.delete(S.me.uid); }
     paintAll(); setBox?.();
@@ -163,7 +166,7 @@ export function createGames(X) {
   const cfg = () => ({ own: local.own, hide: local.hide });
   function sync() {
     const d = D(); if (!d) return;
-    if (!active()) { if (st.started) { st.started = false; d.stop(); } if (st.cur) { st.cur = null; clearInterval(st.timer); if (S.me && st.on) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); } paintAll(); return; }
+    if (!active()) { if (st.started) { st.started = false; d.stop(); } if (st.cur) { st.left = slug(st.cur); st.leftAt = Date.now(); st.cur = null; clearInterval(st.timer); if (S.me && st.on) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); } paintAll(); return; }
     if (!st.bound) { st.bound = true; d.onMessage(onMsg); }
     st.started = true; d.start(cfg());
   }
