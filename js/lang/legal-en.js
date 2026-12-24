@@ -55,7 +55,7 @@ Infinitum runs on services of Google (Firebase: login, database, hosting, notifi
 5. Security and Retention Period
 Infinitum applies appropriate technical and organizational security measures to protect personal data against loss, misuse or unauthorized access.
 We do not keep personal data any longer than strictly necessary for the purposes for which it was collected, unless a statutory retention period requires otherwise.
-If you delete your account, your account data, profile, settings, devices, friendships and messages are deleted. Servers you created are also deleted.
+If you delete your account, your account data, profile, settings, devices, friendships and messages are deleted. Servers you created are also deleted. For up to 7 days after that, we keep your user ID, the time and an encrypted, unreadable form of your email address. That lets us tell you at login that your account has been deleted. After that, we delete this automatically too.
 6. Your Rights
 You have the right to view, correct or delete your personal data. You can change your email address, password and username yourself, and you can delete your account yourself in Settings. For a copy of your data or other questions, you can contact the administrators on the platform.
 If you do not agree with how we handle your data, you can file a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens).`,

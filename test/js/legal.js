@@ -3,7 +3,7 @@
    Bestaat er (nog) niets in Firestore, dan worden de standaardteksten hieronder getoond. */
 import { db, enableAnalytics } from './firebase.js?v=1.0.19';
 import { doc, getDoc } from './db.js?v=1.0.33';
-import { _t, _ta, lang } from './i18n.js?v=1.0.14';
+import { _t, _ta, lang } from './i18n.js?v=1.0.15';
 
 export const LEGAL_DOCS = [
   _ta({ id: 'terms', title: 'Algemene voorwaarden' }, 'title'),
@@ -51,7 +51,7 @@ Infinitum wordt geleverd op een "as is" basis. Wij bieden geen garanties met bet
 Infinitum is niet aansprakelijk voor indirecte schade, gederfde winst, bedrijfsstagnatie of dataverlies voortvloeiend uit het gebruik van het platform, voor zover de wet dit toestaat.`,
 
 privacy: `Privacybeleid Infinitum
-Laatst bijgewerkt: 6-11-2026
+Laatst bijgewerkt: 24-12-2026
 
 Bij Infinitum respecteren wij de privacy van alle gebruikers van onze website. Wij zorgen ervoor dat de persoonlijke informatie die je met ons deelt vertrouwelijk wordt behandeld.
 
@@ -79,7 +79,7 @@ Infinitum draait op diensten van Google (Firebase: inloggen, database, hosting, 
 5. Beveiliging en Bewaartermijn
 Infinitum hanteert passende technische en organisatorische beveiligingsmaatregelen om persoonsgegevens te beschermen tegen verlies, misbruik of onbevoegde toegang.
 Wij bewaren persoonsgegevens niet langer dan strikt noodzakelijk is voor de doeleinden waarvoor ze zijn verzameld, tenzij een wettelijke bewaartermijn anders voorschrijft.
-Verwijder je je account, dan worden je accountgegevens, profiel, instellingen, apparaten, vriendschappen en berichten verwijderd. Servers die jij hebt gemaakt, worden ook verwijderd.
+Verwijder je je account, dan worden je accountgegevens, profiel, instellingen, apparaten, vriendschappen en berichten verwijderd. Servers die jij hebt gemaakt, worden ook verwijderd. Tot 7 dagen daarna bewaren we je gebruikers-id, het tijdstip en een versleutelde, niet leesbare vorm van je e-mailadres. Zo kunnen we bij het inloggen zeggen dat je account is verwijderd. Daarna wissen we ook dat automatisch.
 
 6. Jouw Rechten
 Je hebt het recht om je persoonsgegevens in te zien, te laten corrigeren of te laten verwijderen. Je e-mailadres, wachtwoord en gebruikersnaam kun je zelf wijzigen en je account kun je zelf verwijderen via Instellingen. Voor een kopie van je gegevens of andere vragen kun je contact opnemen via de beheerders binnen het platform.
@@ -148,7 +148,7 @@ export function renderLegalText(text) {
 export async function legalNode(id, text) {
   if (lang() !== 'en') return renderLegalText(text);
   try {
-    const m = await import('./lang/legal-en.js?v=1.0.0'), el = renderLegalText(m.legalEn(id, text, LEGAL_DEFAULT[id]));
+    const m = await import('./lang/legal-en.js?v=1.0.1'), el = renderLegalText(m.legalEn(id, text, LEGAL_DEFAULT[id]));
     const p = document.createElement('p'); p.className = 'legal-note'; p.textContent = m.LEGAL_NOTE; el.querySelector('.legal-hero')?.append(p); return el;
   } catch { return renderLegalText(text); }
 }

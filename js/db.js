@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.14';
+import { _t, _x } from './i18n.js?v=1.0.15';
 /* De database-laag van Infinitum (stap 9): één plek die kiest of de app met Firestore of met PocketBase praat.
    Alle bestanden importeren de Firestore-functies (collection, doc, getDoc, onSnapshot, writeBatch, ...) vanaf hier in plaats van van Google.
    - Standaard (v1.0): PocketBase. Alleen ?backend=firestore in de adresbalk geeft die ene pagina Firestore (niet onthouden).
@@ -6,7 +6,7 @@ import { _t, _x } from './i18n.js?v=1.0.14';
    De vertaling naar PocketBase staat in js/pb.js. Inloggen blijft Firebase Auth; pbLogin() wisselt het Firebase-token om voor een PocketBase-sessie. */
 
 import * as FS from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-import { createPB } from './pb.js?v=2.2.9';
+import { createPB } from './pb.js?v=2.2.10';
 
 // het adres van je PocketBase (via Tailscale Funnel)
 const PB_URL = 'https://infinitum-db.tail15ab2e.ts.net';

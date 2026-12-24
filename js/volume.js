@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.14';
+import { _t } from './i18n.js?v=1.0.15';
 /* =====================  Volume per persoon (v0.22)  =====================
    Zet iemand harder of zachter in een gesprek of spraakkanaal (0 t/m 200%). De keuze wordt per persoon op dit toestel bewaard,
    en werkt alleen voor jou: de ander merkt er niets van. Boven 100% gaat het geluid via een WebAudio-versterker (GainNode);
