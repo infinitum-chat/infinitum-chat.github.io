@@ -3,9 +3,9 @@
      weggooien, stoppen en terugluisteren, of meteen versturen. Hooguit 5 minuten
    - ga je weg uit de chat of begint er een gesprek, dan stopt de opname en blijft hij klaarstaan tot je terug bent
    - het bericht is een gewoon bestand (POST /api/chat-file) met daarbij de lengte en het golfje. Een oudere app ziet het als geluidsbestand */
-import { _t, _x } from './i18n.js?v=1.0.14';
+import { _t, _x } from './i18n.js?v=1.0.15';
 import { ZM } from './zoom.js?v=1.2.19';
-import { openMic } from './audio-fx.js?v=1.3.19';
+import { openMic } from './audio-fx.js?v=1.3.20';
 
 const MAX = 300000, KORT = 600, STREEP = 48, TEKENS = '0123456789abcdefghijklmnopqrstuv', SNEL = [1, 1.5, 2], SK = 'inf.spraakSnel';
 /* mp4 eerst: dat speelt elk toestel af, ook een oudere iPhone. Firefox en sommige computers kunnen dat niet maken; die nemen webm of ogg */

@@ -260,7 +260,8 @@ export function createPB(env) {
   async function relogin() {
     if (!loginPromise) loginPromise = (async () => {
       const idToken = await idTokenFn(true);
-      const r = await rawFetch('POST', '/api/fb-login', { idToken }, true);
+      let r; try { r = await rawFetch('POST', '/api/fb-login', globalThis.__infNieuw ? { idToken, nieuw: true } : { idToken }, true); }   // nieuw: je koos zelf "Account maken"
+      catch (e) { if (e.data && e.data.weg) { try { globalThis.__infWeg && globalThis.__infWeg(e); } catch (_) {} } throw e; }   // pb328: je account is verwijderd (zie WEG in app.js)
       token = r.token; RT.pushSubs();
     })().finally(() => { loginPromise = null; });
     return loginPromise;

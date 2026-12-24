@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.14';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.15';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,33 +12,33 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.17';
-import { createStreakr } from './streakr.js?v=2.3.21';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.18';
+import { createStreakr } from './streakr.js?v=2.3.22';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.29';
-import { createLastfm } from './lastfm.js?v=2.4.57';
-import { createMusicProfile } from './musicprofile.js?v=1.3.17';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.23';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.29';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.58';
+import { createMusicProfile } from './musicprofile.js?v=1.3.18';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.24';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.30';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.20';
-import { createVoice, VIC } from './voice.js?v=2.4.20';
-import { dockRefresh } from './dock.js?v=2.0.23';
-import { createTickets } from './tickets.js?v=1.2.22';
-import { createForum } from './forum.js?v=1.3.19';
-import { createPolls } from './polls.js?v=1.2.33';
+import { createCalls } from './call.js?v=2.4.21';
+import { createVoice, VIC } from './voice.js?v=2.4.21';
+import { dockRefresh } from './dock.js?v=2.0.24';
+import { createTickets } from './tickets.js?v=1.2.23';
+import { createForum } from './forum.js?v=1.3.20';
+import { createPolls } from './polls.js?v=1.2.34';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.32';
+import { createSched } from './sched.js?v=1.2.33';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.34';
-import { createLangUI } from './langui.js?v=1.0.15';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.35';
+import { createLangUI } from './langui.js?v=1.0.16';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.19';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.19';
-import { buildCamSettings } from './camera.js?v=2.4.16';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.1';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.19';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.32';
+import { createEmbeds } from './embed.js?v=2.4.20';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.20';
+import { buildCamSettings } from './camera.js?v=2.4.17';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.2';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.20';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.33';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -512,7 +512,53 @@ function setMode(m) {
   $('#aSubmit').textContent = m === 'signup' ? _t('Account maken') : _t('Inloggen');
   $('#aPass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
   $('#aErr').textContent = '';
+  if (WEG.el) WEG.el.hidden = m === 'signup';
 }
+/* pb328: "Je account is verwijderd". De server onthoudt dat 7 dagen (lib/weg328.js).
+   - ben je ergens nog ingelogd, dan word je daar uitgelogd (wegCheck / __infWeg);
+   - op een apparaat waar je ingelogd was, blijft de melding een week op het inlogscherm staan (alleen het tijdstip wordt bewaard);
+   - log je ergens anders in met het oude adres, dan zie je hem ook in plaats van "Onjuiste e-mail of wachtwoord". */
+const WEG = { key: 'infinitum-weg', mail: 'infinitum-mail', ms: 7 * 864e5, el: null, t: 0, bezig: false };
+const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const lsPut = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch {} };
+function wegToon(at, bewaar) {
+  if (bewaar) lsPut(WEG.key, String(at));
+  WEG.el?.remove(); if (!at || Date.now() - at > WEG.ms) { WEG.el = null; if (bewaar) lsPut(WEG.key, ''); return; }
+  $('#aErr').textContent = '';
+  WEG.el = h('div', { class: 'auth-weg', role: 'alert' }, h('span', { html: I.trash, 'aria-hidden': 'true' }),
+    h('div', {}, h('b', { text: _t('Je account is verwijderd.') }),
+      h('p', { text: _t('Dit gebeurde op {0}. Je profiel, vrienden en berichten zijn weg en kunnen niet worden teruggehaald.', new Date(at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })) }),
+      h('button', { class: 'link-btn', type: 'button', text: _t('Nieuw account maken'), onclick: () => { setMode('signup'); $('#aUser').focus(); } })));
+  WEG.el.hidden = mode === 'signup';
+  $('#authSeg').before(WEG.el);
+}
+// hoort dit adres bij een verwijderd account? (een server zonder deze route: gewoon nee)
+async function wegVraag(mail, bewaar) {
+  if (!mail || BACKEND !== 'pocketbase') return false;
+  let r = null; try { r = await pbCall('/api/account-weg', { mail }); } catch { return false; }
+  if (!r?.weg) return false;
+  if (S.started) { if ((S.me?.email || '').toLowerCase() === mail.toLowerCase()) wegUit(r.at); return true; }
+  wegToon(r.at, bewaar); return true;
+}
+// je bent hier nog ingelogd, maar het account bestaat niet meer: uitloggen
+async function wegUit(at) {
+  if (WEG.bezig) return; WEG.bezig = true;
+  wegToon(at, true); if (dlg.open) closeDialog();
+  try { await deleteUser(auth.currentUser); } catch { try { await signOut(auth); } catch {} }   // stond het inlogaccount er nog, dan ook dat weg; mag dat niet meer, dan alleen uitloggen
+  WEG.bezig = false;
+}
+globalThis.__infWeg = (e) => { if (S.started) wegUit(e.data.weg.at); };
+// je profiel of dit apparaat verdween: even later kijken of je hele account weg is (de server wist het account zelf als laatste)
+function wegCheck() {
+  if (!S.started || WEG.t) return;
+  const uid = S.me?.uid, mail = S.me?.email, wacht = [800, 4000, 20000, 90000];
+  const kijk = async () => { WEG.t = 0; if (!S.started || S.me?.uid !== uid || await wegVraag(mail)) return; if (wacht.length) WEG.t = setTimeout(kijk, wacht.shift()); };
+  WEG.t = setTimeout(kijk, wacht.shift());
+}
+// "Account maken" gekozen: dan mag er met een oud adres een nieuw account komen (ook na een omweg via Google)
+function nieuwZet(aan) { globalThis.__infNieuw = !!aan; try { if (aan) sessionStorage.setItem('infinitum-nieuw', '1'); else sessionStorage.removeItem('infinitum-nieuw'); } catch {} }
+try { if (sessionStorage.getItem('infinitum-nieuw')) globalThis.__infNieuw = true; } catch {}
+if (+lsGet(WEG.key)) wegToon(+lsGet(WEG.key), true);
 $('#authSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
 $('#logoutBtn').innerHTML = I.logout;
 
@@ -559,6 +605,7 @@ $('#authForm').addEventListener('submit', async (e) => {
   if (!email || !pass) { err.textContent = _t('Vul je e-mail en wachtwoord in.'); return; }
   if (mode === 'signup' && !$('#aAgree').checked) { err.textContent = _t('Ga akkoord met de voorwaarden om een account te maken.'); return; }
   btn.disabled = true;
+  nieuwZet(mode === 'signup');
   try {
     if (mode === 'signup') {
       const name = $('#aUser').value.trim();
@@ -577,6 +624,7 @@ $('#authForm').addEventListener('submit', async (e) => {
     }
   } catch (ex) {
     S.pendingName = null;
+    if (mode === 'login' && /invalid-credential|wrong-password|user-not-found/.test(ex.code || '') && await wegVraag(email)) return;
     err.textContent = ex.code === 'x' ? ex.message : authErr(ex);
   } finally { btn.disabled = false; }
 });
@@ -584,6 +632,7 @@ $('#authForm').addEventListener('submit', async (e) => {
 $('#aGoogle').addEventListener('click', async () => {
   $('#aErr').textContent = '';
   if (mode === 'signup' && !$('#aAgree').checked) { $('#aErr').textContent = _t('Ga akkoord met de voorwaarden om verder te gaan.'); return; }
+  nieuwZet(mode === 'signup');
   // desktopapp: inloggen gebeurt in je gewone browser (de app krijgt het resultaat via een infinitum://-link terug)
   if (window.infinitumDesktop?.googleLogin) { window.infinitumDesktop.googleLogin(); $('#aErr').textContent = _t('Log in via je browser en kom daarna terug naar de app…'); return; }
   try { await signInWithPopup(auth, googleProvider); }
@@ -602,6 +651,7 @@ window.infinitumDesktop?.onGoogleCredential?.(async (c) => {
 });
 $('#aForgot').addEventListener('click', () => openForgot($('#aMail').value.trim()));
 $('#logoutBtn').addEventListener('click', async () => {
+  WEG.uit = true;
   PIN.ok = false;
   if (setTimer) saveSetNow();
   await Promise.race([deviceLogout(), new Promise(r => setTimeout(r, 1500))]);   // dit apparaat uit je lijst   // wachtende instellingen eerst naar Firebase
@@ -653,6 +703,7 @@ const bootMsg = (t, acts) => { const m = $('#bootMsg'); if (m) m.textContent = t
 const homeName = () => { try { if (S.profile?.username) localStorage.setItem('infinitum-naam', S.profile.username); } catch {} };
 function bootDone() {
   try { localStorage.setItem('infinitum-signed-in', '1'); } catch {}
+  lsPut(WEG.mail, S.me?.email || '');   // alleen zolang je ingelogd bent: om te kunnen zeggen dat je account is verwijderd
   clearTimeout(BOOT.timer); clearTimeout(BOOT.slow); clearTimeout(BOOT.wait); BOOT.n = 0; BOOT.user = null;
   if (!booting()) return;
   $('#boot')?.classList.add('boot-out');
@@ -701,16 +752,18 @@ function bootRetry(user) {
   tick();
 }
 $('#bootRetry')?.addEventListener('click', () => { const u = BOOT.user; if (!u) return; clearTimeout(BOOT.timer); bootMsg(_t('Verbinding maken…')); startSession(u); });
-$('#bootOut')?.addEventListener('click', () => { BOOT.user = null; clearTimeout(BOOT.timer); bootCancel(); signOut(auth).catch(() => {}); });
+$('#bootOut')?.addEventListener('click', () => { BOOT.user = null; WEG.uit = true; clearTimeout(BOOT.timer); bootCancel(); signOut(auth).catch(() => {}); });
 addEventListener('online', () => { const u = BOOT.user; if (u && booting()) { clearTimeout(BOOT.timer); bootMsg(_t('Verbinding maken…')); startSession(u); } });
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    const mail = WEG.uit ? '' : S.me?.email || lsGet(WEG.mail); WEG.uit = false; lsPut(WEG.mail, ''); clearTimeout(WEG.t); WEG.t = 0;
     bootCancel();   // pb129: niet (meer) ingelogd: het inlogscherm
     teardown();
     pbLogout();
     $('#app').hidden = true; $('#auth').hidden = false;
     inviteShowSignup();   // v1.0.41
+    if (mail) wegVraag(mail, true);   // niet zelf uitgelogd: is je account misschien verwijderd?
     return;
   }
   if (S.started && S.me?.uid === user.uid) return;
@@ -731,6 +784,7 @@ async function startSession(user) {
     clearTimeout(BOOT.slow);
     if (booting() && bootRetryable(e)) { bootRetry(user); return; }   // pb129: niet uitloggen, maar opnieuw proberen
     bootCancel();
+    if (e?.data?.weg) { nieuwZet(false); await wegUit(e.data.weg.at); return; }   // pb328
     $('#aErr').textContent = fbErr(e);
     await signOut(auth);
     return;
@@ -738,6 +792,7 @@ async function startSession(user) {
   clearTimeout(BOOT.slow);
   if (!(await deviceStart(user))) return;   // dit apparaat is op afstand uitgelogd
   S.started = true;
+  nieuwZet(false); wegToon(0, true);
   startListeners();
   LFM.start(); GAMES.start();
   inviteClaim();   // v1.0.41: kwam dit account via een uitnodigingslink? Dan koppelt de server het nu (profiel is er al)
@@ -781,7 +836,7 @@ function refreshServers(kicked) {
 }
 function startListeners() {
   const uid = S.me.uid;
-  S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { READY.profile = true; S.profile = s.data() || null; PROF[uid] = S.profile; homeName(); applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
+  S.unsub.profile = onSnapshot(doc(db, 'users', uid), s => { if (S.profile && !s.exists()) { wegCheck(); return; } READY.profile = true; S.profile = s.data() || null; PROF[uid] = S.profile; homeName(); applyTier(); applyAppearance(); renderUserCard(); refreshAvatars(); },
     e => console.error(e));
 
   // jouw instellingen (thema, meldingen, privacy): Firestore -> settings -> <jouw uid>
@@ -6594,14 +6649,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.15')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.16')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.5').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.6').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6614,29 +6669,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.8').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.9').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.7').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.8').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.8')).zwaar(grapX()); } },
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.9')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.7').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.8').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.7').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.8').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.7').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.8').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.7').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.8').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.7').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.8').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.7').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.8').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.6').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.7').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6699,7 +6754,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.12');
+      const m = await import('./eendpret.js?v=1.0.13');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -15121,7 +15176,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.29')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.30')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -18586,8 +18641,8 @@ async function deviceStart(user) {
     }
     await setDoc(ref, { name: deviceName(), createdAt: snap.exists() ? snap.data().createdAt : serverTimestamp(), lastActive: serverTimestamp(), revoked: false });
   } catch (e) { console.warn('Apparaatlijst:', e); return true; }   // een fout hier mag inloggen nooit blokkeren
-  DEV.unsub = onSnapshot(ref, s => { if (s.exists() && s.data().revoked) deviceKicked(); }, () => {});
-  DEV.timer = setInterval(() => updateDoc(ref, { lastActive: serverTimestamp() }).catch(() => {}), 30 * 60 * 1000);
+  DEV.unsub = onSnapshot(ref, s => { if (!s.exists()) wegCheck(); else if (s.data().revoked) deviceKicked(); }, () => {});
+  DEV.timer = setInterval(() => updateDoc(ref, { lastActive: serverTimestamp() }).catch(wegCheck), 30 * 60 * 1000);
   return true;
 }
 function deviceStop() { DEV.loaded = false; DEV.retry = false; DEV.err = ''; DEV.unsub?.(); DEV.unsub = null; clearInterval(DEV.timer); DEV.timer = null; }
@@ -18787,7 +18842,7 @@ async function deleteAccount(pass) {
     if (lower) gone.unshift(doc(db, 'usernames', lower));
     for (const r of gone) { try { await deleteDoc(r); } catch (e) { console.warn('Verwijderen', r.path, e); } }
   }
-  await deleteUser(user);                 // Firestore: de Cloud Function ruimt daarna de rest op (berichten, vriendschappen, servers)
+  try { await deleteUser(user); } catch (e) { if (BACKEND !== 'pocketbase') throw e; console.warn('Inlogaccount', e); await signOut(auth); }   // Firestore: de Cloud Function ruimt daarna de rest op (berichten, vriendschappen, servers)
   toast(_t('Je account is verwijderd.'));
 }
 
