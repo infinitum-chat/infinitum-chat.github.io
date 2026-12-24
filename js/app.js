@@ -346,6 +346,7 @@ let avRaf = 0;
 function refreshAvatars() {
   cancelAnimationFrame(avRaf);
   avRaf = requestAnimationFrame(() => {
+    tryHoud();
     document.querySelectorAll('.avatar[data-gid]').forEach(paintAvatar);
     document.querySelectorAll('.bubble[data-bub]').forEach(paintBubble);   // Sparks stap 13: chatwolkjes (hangen ook van iemands profiel af)
     document.querySelectorAll('.pf-track[data-ms]').forEach((c) => skinTrack(c, c.dataset.ms));   // stap 14: muziekstatus-skins
@@ -6701,8 +6702,8 @@ const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: nul
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
     woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.16').then(m => m.kat(grapX())) },
-  zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.17')).zwaar(grapX()); } },
+  zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.18')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
     woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.16').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
@@ -12643,6 +12644,12 @@ function tryProf(d) {
   const o = { ...d, cosmetics: { ...(d.cosmetics || {}), [TRY.cat]: { data: TRY.data } } };
   if (TRY.cat === 'music_skin' && !LFM.activityOf?.(S.me.uid, d, true)) o.activity = { k: 'music', t: _t('Titel van het nummer'), a: _t('Artiest'), at: Date.now() - 84000, d: 221000, p: 0, pl: true };
   return o;
+}
+// v2.2.287: ververst je profiel tijdens een preview (je speelt, luistert of de shop laadt opnieuw), dan komt het item er meteen weer op
+function tryHoud() {
+  const p = PROF[S.me?.uid];
+  if (!TRY.cat || !TRY.prof || !p || p.cosmetics?.[TRY.cat]?.data === TRY.data) return;
+  TRY.prof = p; TRY.saved = p.cosmetics; p.cosmetics = { ...(p.cosmetics || {}), [TRY.cat]: { data: TRY.data } };
 }
 function fxTry(cat, data, name, back) {
   if (!S.me) return;
