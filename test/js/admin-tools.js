@@ -111,11 +111,10 @@ export function createAdminTools(D) {
       h('b', { text: value }), h('span', { text: label }), hint ? h('small', { text: hint }) : null);
     ovPaint = () => {
       const list = D.SUBS.list, plus = list.filter(u => u.tier === 'plus').length, prime = list.filter(u => u.tier === 'prime').length;
-      const req = D.needsMe().length, rep = D.RPT.open.length;
+      const rep = D.RPT.open.length;
       tiles.replaceChildren(
         tile('Gebruikers', D.SUBS.ready ? fmtN(list.length) + (list.length >= 500 ? '+' : '') : '…', 'met een profiel', '', 'people'),
         tile('Infinitum+ / Prime', D.SUBS.ready ? `${plus} / ${prime}` : '…', 'betalende abonnementen', '', 'people'),
-        tile('Aanvragen voor jou', String(req), req ? 'wacht op jouw stem' : 'alles beoordeeld', req ? 'warn' : 'ok', 'requests'),
         tile('Open rapporten', String(rep), rep ? 'melding van gebruikers' : 'niets open', rep ? 'warn' : 'ok', 'reports'),
         tile('Moderators', String(D.modCount()), 'beheerders', '', 'people'));
       const newest = [...list].filter(u => u.createdAt?.toDate).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()).slice(0, 6);
@@ -124,7 +123,7 @@ export function createAdminTools(D) {
           h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: D.fmtWhen(u.createdAt) }))))) : h('p', { class: 'hint', text: D.SUBS.ready ? 'Nog niemand.' : 'Laden…' }));
     };
     const go2 = [
-      ['requests', 'Aanvragen', 'Upgrade-aanvragen beoordelen', I.star], ['people', 'Mensen', 'Beheren, resetten en accounts wissen', I.user],
+      ['people', 'Mensen', 'Beheren, resetten en accounts wissen', I.user],
       ['mod', 'Moderatie', 'Rapporten, straffen, logboek en spam', I.shield],   // pb159: Rapporten zit nu in Moderatie
       ['storage', 'Opslag', 'Gebruik, opruimen en beheer', ADM_IC.db], ['legal', 'Voorwaarden', 'Teksten bewerken', ADM_IC.file]];
     cards.append(...go2.map(([id, t, d, ic]) => h('button', { class: 'ov-card', type: 'button', onclick: () => go(id) },

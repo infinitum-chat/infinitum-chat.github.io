@@ -1,4 +1,4 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.27';
+import { _t, _ta, _df } from './i18n.js?v=1.0.28';
 /* pb222: muziekprofiel (v1.1.0: grote zijbalk, elk onderdeel een eigen pagina, overzicht met klikbare blokken). Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
    - wat die persoon nu luistert, met de songtekst van LRCLIB (lrclib.net): woord voor woord als dat kan, anders per regel, anders gewone tekst;
      instrumentaal of geen tekst staat er gewoon bij. Loopt mee met de positie als de bron die doorgeeft (desktopapp/extensie).
@@ -844,7 +844,7 @@ export function createMusicProfile(X) {
   }
 
   function ytSec(d) {
-    const a = X.activityOf(MP.uid), nowId = ytIdOf(a), vids = d.videos || [], rec = d.videos_recent || [];
+    const a = X.activityOf(MP.uid), nowId = ytIdOf(a), vids = [...(d.videos || [])].sort((x, y) => y.ms - x.ms), rec = d.videos_recent || [];   // v2.2.297: alleen hoelang; hoe vaak is niet te tellen
     if (!nowId && !vids.length && !rec.length) return null;
     const row = (v, meta) => pvRow(h('li', { class: 'mp-row mp-yrow' }, ytThumbEl(v), h('span', { class: 'mp-rt' }, h('b', { text: v.title }), h('small', { text: v.artist })), h('span', { class: 'mp-rn', text: meta })));
     return h('section', { class: 'mp-sec mp-yt', 'data-nav': 'youtube' },
@@ -852,7 +852,7 @@ export function createMusicProfile(X) {
       nowId ? h('div', { class: 'mp-ynow' }, ytThumbEl({ id: nowId, title: a.t, artist: a.a }, a.d, true),
         h('div', { class: 'mp-rt' }, h('small', { class: 'mp-ylive', text: a.pl === false ? _t('Gepauzeerd') : _t('Kijkt nu') }), h('b', { text: a.t }), h('small', { text: a.a }))) : null,
       vids.length ? h('h5', { class: 'mp-ysub', text: _t('Meest bekeken') }) : null,
-      vids.length ? h('ol', { class: 'mp-list' }, vids.slice(0, MP.more.yt ? 99 : SHOW).map((v) => row(v, fmtN(v.n) + '× · ' + fmtTime(v.ms)))) : null,
+      vids.length ? h('ol', { class: 'mp-list' }, vids.slice(0, MP.more.yt ? 99 : SHOW).map((v) => row(v, fmtTime(v.ms)))) : null,
       vids.length > SHOW ? h('button', { class: 'ghost sm', type: 'button', text: MP.more.yt ? _t('Minder tonen') : _t('Toon meer ({0})', vids.length), onclick: () => { MP.more.yt = !MP.more.yt; paint(); } }) : null,
       rec.length ? h('h5', { class: 'mp-ysub', text: _t('Recent bekeken') }) : null,
       rec.length ? h('ol', { class: 'mp-list' }, rec.map((v) => row(v, ago(v.at)))) : null,
@@ -1802,10 +1802,32 @@ export function createMusicProfile(X) {
         h('div', { class: 'mp-rt' }, h('small', { class: 'mp-ylive', text: a.pl === false ? _t('Gepauzeerd') : DJN[a.dj] ? _t('Draait nu in {0}', DJN[a.dj]) : yt ? _t('Kijkt nu') : _t('Nu aan het luisteren') }), h('b', { text: a.t }), h('small', { text: a.a + (a.al ? ' · ' + a.al : '') }),
           d > 0 && p !== null ? h('span', { class: 'mp-bar mp-ov-prog' }, h('i', { style: 'width:' + (Math.min(1, p / d) * 100).toFixed(1) + '%' })) : null)));
   }
+  /* v2.2.297: Vandaag. Los van de gekozen periode (server pb346: d.today; bij een oudere server is er geen blokje). */
+  function ovToday(d) {
+    const t = d.today;
+    if (!t || !Array.isArray(t.hours)) return null;
+    const dag = new Date(Math.floor(t.day / 10000), Math.floor(t.day / 100) % 100 - 1, t.day % 100).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+    const gist = t.yesterday_ms >= 60000 ? _t('Gisteren: {0}', fmtTime(t.yesterday_ms)) : _t('Gisteren niets geluisterd');
+    const leeg = !t.ms && !t.n && !t.last.length, mx = Math.max(1, ...t.hours);
+    const links = h('div', { class: 'mp-td-l' }, h('small', { class: 'mp-kicker', text: dag }),
+      leeg ? h('p', { class: 'mp-td-none', text: _t('Vandaag nog niets geluisterd.') }) : h('b', { class: 'mp-td-ms', text: fmtTime(t.ms) }),
+      leeg ? null : h('span', { class: 'mp-td-s', text: fmtN(t.n) + (t.n === 1 ? _t(' nummer') : _t(' nummers')) + ' · ' + fmtN(t.artist_count) + (t.artist_count === 1 ? _t(' artiest') : _t(' artiesten')) }),
+      t.video_ms >= 60000 ? h('span', { class: 'mp-td-s', text: _t('{0} aan YouTube-video’s', fmtTime(t.video_ms)) }) : null,
+      t.dj_ms >= 60000 ? h('span', { class: 'mp-td-s', text: _t('{0} gedraaid als DJ', fmtTime(t.dj_ms)) }) : null,
+      h('span', { class: 'mp-td-g', text: gist }),
+      leeg ? null : h('div', { class: 'mp-clock mp-td-clock', 'aria-hidden': 'true' }, t.hours.map((v, i) => h('span', { class: 'mp-cb' + (i === t.hour ? ' now' : '') + (i > t.hour ? ' later' : '') }, h('i', { style: 'height:' + Math.round(v / mx * 100) + '%' })))),
+      leeg ? null : h('div', { class: 'mp-clock-x' }, ['0', '6', '12', '18', '23'].map((x) => h('small', { text: x }))));
+    const lijst = (kop, rijen) => (rijen.length ? h('div', { class: 'mp-td-c' }, h('small', { class: 'mp-kicker', text: kop }), h('ol', { class: 'mp-list mp-ov-list' }, rijen)) : null);
+    const c = ovCard('recent', _t('Vandaag'), _t('Alles'), h('div', { class: 'mp-td' }, links,
+      lijst(_t('Nummers'), t.tracks.slice(0, 4).map((x) => h('li', { class: 'mp-row', 'data-mpt': x.title, 'data-mpa': x.artist }, artFor(x.title, x.artist), h('span', { class: 'mp-rt' }, h('b', { text: x.title }), h('small', { text: x.artist })), h('span', { class: 'mp-rn', text: fmtTime(x.ms) })))),
+      lijst(_t('Artiesten'), t.artists.slice(0, 4).map((x) => artClick(h('li', { class: 'mp-row' }, artAv(x.name, 'sm'), h('span', { class: 'mp-rt' }, h('b', { text: x.name }), h('small', { text: fmtN(x.n) + (x.n === 1 ? _t(' nummer') : _t(' nummers')) })), h('span', { class: 'mp-rn', text: fmtTime(x.ms) })), x.name)))));
+    c.classList.add('mp-td-card'); return c;
+  }
   function overview(d) {
     const out = [];
     const nowC = ovNow();
-    const days = daysIn(d);
+    const days = daysIn(d), tdC = ovToday(d);
+    if (tdC) out.push(tdC);
     out.push(h('div', { class: 'mp-ov-top' + (nowC ? '' : ' solo') }, nowC,
       h('div', { class: 'mp-tiles mp-tiles4' }, tile(fmtTime(d.total.ms), 'luistertijd'), tile(fmtN(d.total.n), d.total.n === 1 ? _t('nummer') : _t('nummers')), tile(fmtN(d.artist_count), d.artist_count === 1 ? _t('artiest') : _t('artiesten')),
         days ? tile(fmtTime(d.total.ms / days), _t('per dag gemiddeld')) : tile(d.genres[0] ? d.genres[0].name : '–', 'top-genre'))));
@@ -1838,7 +1860,7 @@ export function createMusicProfile(X) {
     }
     const a = X.activityOf(MP.uid);
     if ((d.dj && d.dj.length) || (a && DJN[a.dj])) grid.push(ovCard('dj', _t('Gedraaid als DJ'), _t('Bekijk'), h('p', { class: 'mp-ov-line', text: a && DJN[a.dj] ? _t('Draait nu {0} in {1}', a.t, DJN[a.dj]) : (d.dj[0] ? _t('Meest gedraaid: {0} ({1}×)', d.dj[0].title, fmtN(d.dj[0].n)) : '') })));
-    if ((d.videos && d.videos.length) || ytIdOf(a)) grid.push(ovCard('youtube', 'YouTube-muziekvideo’s', _t('Bekijk'), h('p', { class: 'mp-ov-line', text: d.videos && d.videos[0] ? _t('Meest bekeken: {0} ({1}×)', d.videos[0].title, fmtN(d.videos[0].n)) : _t('Kijkt nu een video') })));
+    if ((d.videos && d.videos.length) || ytIdOf(a)) grid.push(ovCard('youtube', 'YouTube-muziekvideo’s', _t('Bekijk'), h('p', { class: 'mp-ov-line', text: d.videos && d.videos[0] ? ((v) => _t('Meest bekeken: {0} ({1})', v.title, fmtTime(v.ms)))([...d.videos].sort((x, y) => y.ms - x.ms)[0]) : _t('Kijkt nu een video') })));
     if (d.playlist) grid.push(ovCard('playlist', _t('YouTube-afspeellijst'), _t('Openen'), h('div', { class: 'mp-ov-now' }, d.playlist.items && d.playlist.items[0] ? h('img', { class: 'mp-art mp-ov-art', src: ytThumb(d.playlist.items[0].id), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
       h('div', { class: 'mp-rt' }, h('b', { text: d.playlist.title }), h('small', { text: _t('{0} video’s', fmtN(d.playlist.count || (d.playlist.items || []).length)) })))));
     out.push(h('div', { class: 'mp-ov-grid' }, grid));
