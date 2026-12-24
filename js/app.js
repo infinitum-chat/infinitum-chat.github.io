@@ -14,7 +14,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.18';
 import { createStreakr } from './streakr.js?v=2.3.22';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.29';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.30';
 import { createLastfm } from './lastfm.js?v=2.4.58';
 import { createMusicProfile } from './musicprofile.js?v=1.3.18';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.24';   // pb306: wat je speelt
@@ -20120,6 +20120,7 @@ const ADMT = createAdminTools({
   LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, renderLegalText, doc, setDoc, serverTimestamp,
   openDialog, closeDialog, dlg,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
+  pbCall,
   afterWipe: (uid) => { delete PROF[uid]; adminView?.render(); }
 });
 
