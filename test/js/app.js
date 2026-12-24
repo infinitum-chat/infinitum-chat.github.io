@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.18';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.19';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,34 +12,35 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.21';
-import { createStreakr } from './streakr.js?v=2.3.25';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.22';
+import { createStreakr } from './streakr.js?v=2.3.26';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.30';
-import { createLastfm } from './lastfm.js?v=2.4.61';
-import { createMusicProfile } from './musicprofile.js?v=1.3.21';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.27';   // pb306: wat je speelt
-import { createPlayer } from './player.js?v=1.0.33';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.62';
+import { createMusicProfile } from './musicprofile.js?v=1.3.22';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.28';   // pb306: wat je speelt
+import { createPlayer } from './player.js?v=1.0.34';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.24';
-import { createVoice, VIC } from './voice.js?v=2.4.24';
-import { dockRefresh } from './dock.js?v=2.0.27';
-import { createQuests } from './quests.js?v=1.0.0';
-import { createTickets } from './tickets.js?v=1.2.26';
-import { createForum } from './forum.js?v=1.3.23';
-import { createPolls } from './polls.js?v=1.2.37';
+import { createCalls } from './call.js?v=2.4.25';
+import { createVoice, VIC } from './voice.js?v=2.4.25';
+import { dockRefresh } from './dock.js?v=2.0.28';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.0';
+import { createQuests } from './quests.js?v=1.0.1';
+import { createTickets } from './tickets.js?v=1.2.27';
+import { createForum } from './forum.js?v=1.3.24';
+import { createPolls } from './polls.js?v=1.2.38';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.36';
+import { createSched } from './sched.js?v=1.2.37';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.19';
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.38';
-import { createLangUI } from './langui.js?v=1.0.19';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.39';
+import { createLangUI } from './langui.js?v=1.0.20';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.23';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.23';
-import { buildCamSettings } from './camera.js?v=2.4.20';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.5';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.23';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.36';
+import { createEmbeds } from './embed.js?v=2.4.24';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.24';
+import { buildCamSettings } from './camera.js?v=2.4.21';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.6';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.24';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.37';
 
 const APP_VERSION = 'v3.2.2';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6670,14 +6671,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.19')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.20')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.9').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.10').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.0').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6690,29 +6691,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.12').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.13').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.11').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.12').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Typ “oeps” en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot de bouwvakker alles weer terugzet.', groot: true,
-    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.12')).zwaar(grapX()); } },
+    woord: /^(o+e+ps(ie)?|oo+ps|whoops)[\s!?.…]*$/i, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.13')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.11').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.12').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.11').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.12').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.11').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.12').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.11').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.12').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.11').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.12').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.11').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.12').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.10').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.11').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6775,7 +6776,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.16');
+      const m = await import('./eendpret.js?v=1.0.17');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -9562,7 +9563,7 @@ function renderInbox() {
 function renderSparks() {
   const sec = sparkSecs().find(x => x.id === NAV.sparks) || SPARK_SECS[0];
   SHOP.paints.clear();   // v1.3.4: alleen de open pagina tekent mee bij nieuwe shopgegevens
-  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, sec.id === 'create' || sec.id === 'quests' ? null : pageHead(sec.title, sec.sub),
+  $('#main').replaceChildren(h('div', { class: 'pane sparkspg' }, sec.id === 'create' || sec.id === 'quests' || sec.id === 'giveaways' ? null : pageHead(sec.title, sec.sub),
     sec.id === 'quests' ? buildQuests() : sec.id === 'shop' ? buildShop() : sec.id === 'inventory' ? buildInventory() : sec.id === 'leaderboard' ? buildLeaderboard() : sec.id === 'season' ? buildSeason() : sec.id === 'giveaways' ? buildGiveaways() : sec.id === 'create' ? buildCreate() : sec.id === 'plans' ? buildSparkPlans() : null));
   if (sec.id === 'quests') questsSync();
   if (sec.id !== 'season' && BACKEND === 'pocketbase' && Date.now() - SSN.at > 120000) ssnLoad();
@@ -13125,8 +13126,6 @@ const GVA = { data: null, err: '', busy: false, at: 0, paint: null, pingAt: 0, l
 const GVA_KIND = _ta({ item: 'Item', sparks: 'Sparks', plus: 'Infinitum+', prime: 'Prime' }, 'item', 'sparks', 'prime');
 const gvaReward = (r) => !r ? '' : r.kind === 'sparks' ? _t('✦ {0} Sparks', nlNum(r.amount)) : r.kind === 'item' ? (r.info?.name || _t('Item')) : r.days + (r.days === 1 ? _t(' dag ') : _t(' dagen ')) + (r.kind === 'plus' ? 'Infinitum+' : _t('Prime'));
 const gvaIcon = (r) => !r ? I.gift : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'prime' ? I.crown : I.star;
-const gvaClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60, p = (n) => String(n).padStart(2, '0');
-  return d ? d + 'd ' + p(hh) + _t('u ') + p(mm) + 'm' : hh ? hh + _t('u ') + p(mm) + 'm ' + p(ss) + 's' : mm + 'm ' + p(ss) + 's'; };
 // het getal bij Giveaways in de zijbalk: giveaways waar je nog aan mee kunt doen + gewonnen prijzen die je nog niet zag
 const gvaBadge = () => (GVA.data?.giveaways || []).reduce((n, g) => n + (g.status === 'live' && !g.joined && !g.block ? 1 : 0) + (g.mine?.claimed && !g.mine.seen ? 1 : 0), 0);
 const gvaLive = () => (GVA.data?.giveaways || []).some(g => g.status === 'live');
@@ -13172,7 +13171,7 @@ function gvaCelebrate(g) {
   const art = item?.info ? shopArt(item.info, true) : h('span', { class: 'gva-win-ic', html: gvaIcon(prizes[0]?.reward) });
   openDialog(h('div', { class: 'gva-win', style: g.color ? '--gva:' + g.color : null },
     h('div', { class: 'gva-stage' }, conf,
-      h('div', { class: 'gva-box', 'aria-hidden': 'true' }, h('span', { class: 'gva-lid' }), h('span', { class: 'gva-body' }), h('span', { class: 'gva-rib' })),
+      h('div', { class: 'gva-box', 'aria-hidden': 'true' }, h('span', { class: 'gva-body', html: CADEAU.DOOS }), h('span', { class: 'gva-lid', html: CADEAU.DEKSEL })),
       h('div', { class: 'gva-got' }, art)),
     h('div', { class: 'gva-win-t' },
       h('small', { text: g.name }),
@@ -13184,115 +13183,10 @@ function gvaCelebrate(g) {
       h('button', { class: 'glow', type: 'button', text: _t('Top!'), onclick: done }))));
   dlg.addEventListener('close', () => { if (!g.mine?.seen) { g.mine.seen = true; pbCall('/api/giveaways', { action: 'seen', id: g.id }).then(gvaSet).catch(() => {}); } }, { once: true });
 }
-function gvaPrize(p, g) {
-  const r = p.reward, it = r?.kind === 'item' ? r.info : null;
-  const many = g.mode !== 'all' && p.count > 1 ? h('span', { class: 'gva-cnt', text: p.count + 'x' }) : null;
-  const try_ = it && FX_PREVIEW[it.category] ? () => fxTry(it.category, it.data, shT(it), () => {}) : null;
-  return h('div', { class: 'gva-prize' + (it ? ' rar-' + it.rarity : ''), title: try_ ? _t('Bekijk hoe het eruitziet') : null, role: try_ ? 'button' : null, tabindex: try_ ? '0' : null, onclick: try_,
-    onkeydown: try_ ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try_(); } } : null },
-    it ? shopArt(it) : h('div', { class: 'shop-art gva-art-k k-' + (r?.kind || '') }, h('span', { class: 'shop-art-ic', html: gvaIcon(r) })),
-    h('div', { class: 'gva-prize-t' }, h('b', { text: gvaReward(r) }),
-      h('span', { class: 'gva-prize-m' }, it ? rarTag(it.rarity) : null, h('small', { text: it ? shopCat(it.category).t : GVA_KIND[r?.kind] || '' }), many)));
-}
-function gvaMystery(g, now) {
-  const chips = [];
-  g.prizes.forEach(p => {
-    if (p.kind) chips.push(h('span', { class: 'lg-chip', text: p.kind === 'item' ? (p.category ? shopCat(p.category).t : _t('Item')) : GVA_KIND[p.kind] }));
-    else if (p.category) chips.push(h('span', { class: 'lg-chip', text: shopCat(p.category).t }));
-    if (p.rarity) chips.push(h('span', { class: 'rar-' + p.rarity }, rarTag(p.rarity)));
-  });
-  return h('div', { class: 'gva-myst' },
-    h('div', { class: 'gva-mbox', 'aria-hidden': 'true' }, h('span', { html: I.gift }), h('b', { text: '?' })),
-    h('div', { class: 'gva-myst-t' },
-      h('b', { text: g.prizes.length > 1 ? _t('Geheime prijzen') : _t('Geheime prijs') }),
-      h('small', { text: g.reveal === 'at' && g.revealAt > now ? _t('Wordt onthuld op {0}.', spaWhen(g.revealAt)) : _t('Je ziet pas bij de uitslag wat het is.') }),
-      chips.length ? h('div', { class: 'gva-hints' }, ...chips) : null,
-      g.hint ? h('p', { class: 'gva-hint' }, h('span', { html: I.bulb }), g.hint) : null));
-}
-function gvaCard(g, now) {
-  const st = { live: [_t('Loopt nu'), 'ok'], soon: [_t('Binnenkort'), 'warn'], drawing: [_t('Wordt geloot'), 'warn'], ended: [_t('Afgelopen'), ''] }[g.status] || ['', ''];
-  const clock = (label, at) => h('div', { class: 'gva-timer' }, h('small', { text: label }), h('b', { class: 'gva-clock', 'data-at': String(at), text: gvaClock(at - now) }));
-  const b = g.bonus || {}, extra = [];
-  if (b.plus) extra.push(_t('Infinitum+ +{0}', b.plus)); if (b.prime) extra.push(_t('Prime +{0}', b.prime));
-  if (b.streak && b.streakDays) extra.push(_t('streak van {0}+ dagen +{1}', b.streakDays, b.streak));
-  if (b.invite) extra.push(_t('per vriend die jij uitnodigde en meedoet +{0}{1}', b.invite, (b.inviteMax ? _t(' (max {0})', b.inviteMax) : '')));
-  if (b.daily) extra.push(_t('elke dag inchecken +{0}{1}', b.daily, (b.dailyMax ? _t(' (max {0})', b.dailyMax) : '')));
-  const who = g.who || {}, req = [];
-  if (who.tiers?.length) req.push(_t('alleen {0}', who.tiers.map(t => TIERS[t]?.name || t).join(_t(' en '))));
-  if (who.minStreak) req.push(_t('streak van minstens {0}{1}', who.minStreak, (who.minStreak === 1 ? _t(' dag') : _t(' dagen'))));
-  if (who.minDays) req.push(_t('account minstens {0}{1} oud', who.minDays, (who.minDays === 1 ? _t(' dag') : _t(' dagen'))));
-  let act = null;
-  if (g.status === 'live') {
-    if (!g.joined) act = g.block ? h('p', { class: 'gva-block' }, h('span', { html: I.lock }), g.block)
-      : h('button', { class: 'glow gva-join', type: 'button', disabled: GVA.busy, html: _t('{0}<span>Meedoen</span>', I.gift), onclick: () => gvaAct({ action: 'join', id: g.id }, _t('Je doet mee! Succes.')) });
-    else act = h('div', { class: 'gva-in' },
-      h('span', { class: 'gva-ok' }, h('span', { html: I.check }), _t('Je doet mee')),
-      g.mode !== 'all' ? h('span', { class: 'gva-tix', title: _t('Hoe meer lootjes, hoe groter je kans') }, h('span', { html: I.ticket }), h('b', { text: String(g.tickets || 1) }), g.tickets === 1 ? _t(' lootje') : _t(' lootjes')) : null,
-      b.daily ? (g.checkedToday ? h('span', { class: 'lg-chip ok', text: _t('Vandaag ingecheckt') })
-        : h('button', { class: 'glow sm', type: 'button', disabled: GVA.busy || (b.dailyMax && g.checkins * b.daily >= b.dailyMax), text: _t('Inchecken (+{0})', b.daily), onclick: () => gvaAct({ action: 'checkin', id: g.id }, _t('Ingecheckt: +{0}{1}', b.daily, (b.daily === 1 ? ' lootje.' : ' lootjes.'))) })) : null);
-  } else if (g.status === 'ended' && g.joined) {
-    const m = g.mine || {};
-    act = m.won && m.claimed ? h('div', { class: 'gva-res won' }, h('span', { html: I.gift }), h('span', {}, h('b', { text: _t('Gewonnen!') }), ' ' + (m.got || '')),
-      h('button', { class: 'ghost sm', type: 'button', text: _t('Bekijk'), onclick: () => gvaCelebrate(g) }))
-      : m.won && m.lost ? h('div', { class: 'gva-res' }, h('span', { html: I.clock }), _t('Je kwam niet op tijd online; je prijs ging naar iemand anders.'))
-      : m.won ? h('div', { class: 'gva-res won' }, h('span', { html: I.gift }), _t('Gewonnen! Je krijgt je prijs zodra je de app opnieuw opent.'))
-      : h('div', { class: 'gva-res' }, h('span', { html: I.x }), _t('Deze keer niet gewonnen. Volgende keer beter!'));
-  } else if (g.status === 'drawing') act = h('p', { class: 'hint', text: _t('De winnaars worden nu getrokken…') });
-  const res = g.results ? h('div', { class: 'gva-results' },
-    h('b', { class: 'gva-sub', text: _t('Uitslag') }),
-    g.results.all != null ? h('p', { class: 'cl-d', text: g.results.all === 1 ? _t('1 persoon deed mee en won.') : _t('{0} mensen deden mee en wonnen allemaal.', g.results.all) })
-      : g.results.winners.length ? h('div', { class: 'gva-wins' }, ...g.results.winners.map(w => h('span', { class: 'gva-w' + (w.uid === S.me?.uid ? ' me' : '') }, h('b', { text: w.name }), h('small', { text: gvaReward(g.prizes[w.prize]?.reward) }))))
-      : h('p', { class: 'cl-d', text: _t('Er deed niemand mee.') })) : null;
-  return h('div', { class: 'panel gva-card s-' + g.status + (g.joined ? ' joined' : ''), style: g.color ? '--gva:' + g.color : null },
-    h('div', { class: 'gva-glow' }),
-    h('div', { class: 'qst-top' }, h('span', { class: 'gva-chips' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }),
-      h('span', { class: 'gva-n', title: _t('Deelnemers') }, h('span', { html: I.users }), nlNum(g.entrants))),
-      g.status === 'live' ? clock(_t('Nog'), g.end) : g.status === 'soon' ? clock(_t('Begint over'), g.start) : h('small', { class: 'cl-d', text: spaWhen(g.end) })),
-    h('b', { class: 'gva-name', text: g.name }),
-    g.description ? h('p', { class: 'gva-desc', text: g.description }) : null,
-    g.revealed ? h('div', { class: 'gva-prizes' }, ...g.prizes.map(p => gvaPrize(p, g))) : gvaMystery(g, now),
-    h('div', { class: 'gva-facts' },
-      h('span', {}, h('span', { html: I.star }), g.mode === 'all' ? _t('Iedereen die meedoet wint') : g.winners === 1 ? _t('1 winnaar') : _t('{0} winnaars', g.winners)),
-      g.status !== 'ended' ? h('span', {}, h('span', { html: I.clock }), _t('Winnaars hebben {0}{1} om online te komen', g.claimDays, (g.claimDays === 1 ? _t(' dag') : _t(' dagen')))) : null,
-      req.length ? h('span', {}, h('span', { html: I.lock }), req.join(' · ')) : null),
-    extra.length && g.status !== 'ended' && g.mode !== 'all' ? h('p', { class: 'gva-extra' }, h('b', { text: _t('Extra lootjes: ') }), extra.join(' · ')) : null,
-    act, res);
-}
-function buildGiveaways() {
-  const box = h('div', { class: 'qst gva' });
-  let shown = '', tick = 0;
-  const paint = () => {
-    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: _t('Giveaways werken alleen met PocketBase.') }));
-    const d = GVA.data;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: GVA.err || _t('Laden…') }));
-    const now = Date.now(), list = d.giveaways || [];
-    const open = list.filter(g => g.status !== 'ended'), old = list.filter(g => g.status === 'ended');
-    box.replaceChildren(...[
-      !list.length ? h('div', { class: 'panel ssn-none gva-none' },
-        h('span', { class: 'ssn-hero gva-hero', html: I.gift }),
-        h('b', { class: 'ssn-none-t', text: _t('Er loopt nu geen giveaway') }),
-        h('p', { class: 'ssn-none-d', text: _t('Bij een giveaway kun je gratis cosmetics, Sparks of Plus en Prime winnen. Doe mee voordat de tijd om is; winnaars krijgen hun prijs zodra ze online komen.') })) : null,
-      ...open.map(g => gvaCard(g, now)),
-      old.length ? h('h3', { class: 'qst-h', text: _t('Afgelopen') }) : null,
-      ...old.map(g => gvaCard(g, now))].filter(Boolean));
-    // een nieuwe prijs: meteen de onthulling (één keer per keer dat je de pagina opent)
-    const fresh = list.find(g => g.mine?.claimed && !g.mine.seen);
-    if (fresh && shown !== fresh.id) { shown = fresh.id; setTimeout(() => { if (box.isConnected && !dlg.open) gvaCelebrate(fresh); else shown = ''; }, 300); }
-  };
-  GVA.paint = paint;
-  paint();
-  if (!GVA.data || Date.now() - GVA.at > 15000) gvaLoad();
-  gvaPing();
-  // de klokjes lopen elke seconde; staat er een op 0, dan opnieuw laden
-  tick = setInterval(() => {
-    if (!box.isConnected) { clearInterval(tick); return; }
-    let reload = false;
-    box.querySelectorAll('.gva-clock[data-at]').forEach(el => { const left = Number(el.dataset.at) - Date.now(); el.textContent = gvaClock(left); if (left <= 0) reload = true; });
-    const ra = (GVA.data?.giveaways || []).some(g => !g.revealed && g.revealAt && g.revealAt <= Date.now());
-    if ((reload || ra) && Date.now() - GVA.at > 5000) gvaLoad();
-  }, 1000);
-  return box;
-}
+// v2.2.280: hoe de pagina eruitziet (het grote toneel met het cadeau) staat in js/giveaways.js
+let GVAPG = null;
+const buildGiveaways = () => (GVAPG ||= createGiveaways({ h, I, S, GVA, GVA_KIND, TIERS, nlNum, spaPb, spaWhen, qstLeft, gvaReward, gvaAct, gvaLoad, gvaPing, gvaCelebrate, shopArt, shopCat, rarName, avatar, setView, dlgOpen: () => dlg.open, mijnNaam: () => S.profile?.username || _t('Jij'),
+  tryItem: (it) => it && FX_PREVIEW[it.category] ? () => fxTry(it.category, it.data, shT(it), () => {}) : null })).build();
 
 /* v2.0.4 pb169: Sparks -> Plus & Prime. Kopen met Sparks (1 week tot 1 jaar), zelf kiezen of het vanzelf verlengt, één keer een gratis proefperiode,
    codes inwisselen en meedoen aan lotingen. Alles gaat via POST /api/plans (lib/plans169.js); de server bepaalt de prijs en zet je abonnement. */
@@ -15155,7 +15049,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.33')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.34')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15606,7 +15500,7 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.1').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.2').then(m => { MAKEN = m.createMaken({ h, I, CR, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud }); }, (e) => { MAKEN_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
