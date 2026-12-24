@@ -1,4 +1,4 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.30';
+import { _t, _ta, _df } from './i18n.js?v=1.0.31';
 /* pb222: muziekprofiel (v1.1.0: grote zijbalk, elk onderdeel een eigen pagina, overzicht met klikbare blokken). Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
    - wat die persoon nu luistert, met de songtekst van LRCLIB (lrclib.net): woord voor woord als dat kan, anders per regel, anders gewone tekst;
      instrumentaal of geen tekst staat er gewoon bij. Loopt mee met de positie als de bron die doorgeeft (desktopapp/extensie).
