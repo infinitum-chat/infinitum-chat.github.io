@@ -17,7 +17,7 @@ import { createStreakr } from './streakr.js?v=2.3.35';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
 import { createLastfm } from './lastfm.js?v=2.4.71';
 import { createMusicProfile } from './musicprofile.js?v=1.3.31';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.37';   // pb306: wat je speelt
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.38';   // pb306: wat je speelt
 import { createPlayer } from './player.js?v=1.0.43';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.34';
@@ -959,6 +959,12 @@ function startListeners() {
     mapRefInit();   // stap 5: automatisch verversen starten (of stoppen als Kaart dicht is)
     MAP.subs.forEach(f => f());
   }, () => {});
+  // wat ik op mijn pc speel (de server zet het op mijn eigen aanwezigheid): zo zie ik het ook op mijn andere apparaten
+  P.own = null;
+  S.unsub.ownPres = onSnapshot(doc(db, 'presence', uid), s => {
+    const d = s.exists() ? s.data() : null, was = String(P.own?.game || ''); P.own = d;
+    if (was !== String(d?.game || '')) GAMES.paintAll();
+  }, () => {});
   // mijn abonnement zoals een moderator het zette (met een bericht erbij)
   S.unsub.sub = onSnapshot(doc(db, 'subscriptions', uid), s => {
     SUB.mine = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null;
@@ -1017,7 +1023,8 @@ function teardown() {
   VOICE.stop();
   stopPresence();
   unsubChat();
-  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'iddCfg', 'grapCfg']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'iddCfg', 'grapCfg', 'ownPres']) { S.unsub[k]?.(); S.unsub[k] = null; }
+  P.own = null;
   clearInterval(CALLQ.timer); CALLQ.timer = 0;
   setIdd({}); setGrap({}); SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
@@ -6072,7 +6079,7 @@ const MODES = [
 const DURS = [_ta([15, '15 minuten'], 1), _ta([60, '1 uur'], 1), _ta([480, '8 uur'], 1), _ta([1440, '24 uur'], 1), _ta([0, 'Voor altijd'], 1)];
 const MODE_KEYS = new Set(MODES.map(m => m[0]));
 
-const P = { data: {}, mob: {}, unsub: {} };   // presence van anderen: data = pc (presence/<uid>), mob = telefoon (presence/<uid>_m)
+const P = { data: {}, mob: {}, unsub: {}, own: null };   // presence van anderen: data = pc (presence/<uid>), mob = telefoon (presence/<uid>_m)
 const NAME = {};                     // uid -> gebruikersnaam (voor de ledenlijst)
 // v2.3.0: wat anderen van je apparaat zien (Instellingen -> Privacy; standaard allebei aan)
 const showDev = () => CFG.privacy.showDev !== false;
@@ -19791,7 +19798,7 @@ const LFM = createLastfm({
 /* pb306: games (js/games.js). `presence` = het pc-record van iemand die nu echt online is; de server haalt `game` weg voor wie het niet mag zien. */
 const GAMES = createGames({
   h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
-  presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), now: () => Date.now() - SKEW.v, deviceId: () => deviceId(),
+  presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), own: () => P.own, now: () => Date.now() - SKEW.v, deviceId: () => deviceId(),
   friends: () => accepted().map(f => ({ uid: otherId(f), name: otherName(f) })), nameOf: (u) => PROF[u]?.username || (u === S.me?.uid ? S.profile?.username : '') || _t('deze persoon'),
   openProfile: (u) => openProfile(u), openPanel: (a, m) => LFM.openPanel(a, m), closeMenu: () => LFM.closeMenu?.(), syncActs: (el) => LFM.syncActs(el), skin: (c, u, d) => skinGame(c, u, d), audText: (k) => privAudText(k),
   openSettings: () => { goPage('settings'); setTimeout(() => goSection('games'), 60); },
