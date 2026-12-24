@@ -380,6 +380,11 @@ const D = {
   kerstslinger(p) { KE?.slinger(p.x, p.W, { ...p, c1: p.q.c1 ? p.c1 : null, c2: p.q.c2 ? p.c2 : WHITE, kl2: p.q.kl2 ? hex(p.q.kl2) : null }, p.R); },
   kerstgrond(p) { KE?.grond(p.x, p.W, p.H, p, p.N, p.R); },
   bokeh(p) { KE?.bokeh(p.x, p.W, p.H, p, p.R); },
+  // pb337: voor alles bruikbaar (js/aivlak.js): materialen, patronen, lichtval en versierde randen
+  stof(p) { VL?.stof(p.x, p.W, p.H, p, p.N, p.R); },
+  patroon(p) { VL?.patroon(p.x, p.W, p.H, p, p.N, p.R); },
+  licht(p) { VL?.licht(p.x, p.W, p.H, { ...p, X: p.X, Y: p.y }, p.N, p.R); },
+  sier(p) { VL?.sier(p.x, p.W, p.H, { ...p, Y: p.y }, p.N, p.R); },
   bij(p) { if (isKerst(p.kind)) return KE?.item(p.x, { ...p, kl2: p.q.kl2 ? hex(p.q.kl2) : null, bare: true }, p.R); if (p.q.rots) ZEE?.rots(p.x, p, p.N, p.R); const g = p.kind.split(':'); if (['dier', 'kasteel', 'boom', 'paddenstoelen'].includes(g[0])) { LOS = true; try { D[g[0]]({ ...p, kind: g[1] || '' }); } finally { LOS = false; } return; }   // zonder eigen heuvel
     if (isZeedier(p.kind)) return ZEE?.dier(p.x, { ...p, w: (p.q.demp || .1) + .06, wat: p.q.wat ? hex(p.q.wat) : null, om: p.q.om }, p.R);
     if (isSchip(p.kind)) ZEE?.schip(p.x, { ...p, hoek: p.q.hoek }, p.R); else if (PLANES[p.kind] || isPlane(p.kind)) D.ding({ ...p, bare: true }); else figure(p.x, p.kind, p.X, p.q.staan ? p.y - p.size * .46 : p.y, p.size, p.c1, p.c2, !!p.q.staan, p.kl, p.m, p.q.demp); },
@@ -477,6 +482,7 @@ const D = {
       const d = sd(a, b); if (d < -W * .02) return; const e = d / (W * .15), up = .62 + .5 * clamp((Y - b) / h * .5 + .5), w = N.f(a / W * 7, b / W * 7 + 3, 3) - .5, r = 1 - Math.abs(2 * N.f(a / W * 9 + w * 2.4, b / W * 5.5 + w, 4) - 1), v = r * 1.15 - Math.max(0, e) / up * .95 - .1; if (v <= 0) return;
       put(o, v < .3 ? mix(mix(c1, BLACK, .3), c1, v / .3) : v < .65 ? mix(c1, c2, (v - .3) / .35) : mix(c2, WHITE, clamp(v - .65) * 1.2), ss(0, .28, v) * ss(-W * .02, W * .004, d));
     });
+    if (VL && VL.SIER.includes(kind)) return VL.ring(x, W, at, L, { q, kind, c1, c2 }, N, R);
     if (kind === 'kerst') return KE?.krans(x, W, H, at, L, { kl, kl2: q.kl2 ? hex(q.kl2) : null }, R);
     if (kind === 'ijs') {
       for (let i = 0; i < 120; i++) { const t = i / 120 + R() * .006, l = W * (.022 + Math.pow(R(), 2.2) * .085), w = (.004 + R() * .006), a = at(t - w, -W * .012), b = at(t + w, -W * .012), e = at(t + (R() - .5) * .012, l), m = at(t, -W * .012), g = x.createLinearGradient(m[0], m[1], e[0], e[1]); g.addColorStop(0, css(c1, .95)); g.addColorStop(1, css(mix(c2, WHITE, .5), .9)); x.fillStyle = g; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(e[0], e[1]); x.lineTo(b[0], b[1]); x.fill(); x.fillStyle = css(WHITE, .4); x.beginPath(); x.moveTo(m[0], m[1]); x.lineTo(e[0], e[1]); x.lineTo(b[0], b[1]); x.fill(); }
@@ -630,10 +636,12 @@ let ZEE = null; const isSchip = (k) => ['boot', 'roeiboot', 'zeilboot', 'motorbo
 const isZeedier = (k) => ['haai', 'walvis', 'dolfijn', 'schildpad', 'octopus'].includes(k);
 let DJ = null; const isGear = (k) => ['djset', 'mixer', 'cdj', 'draaitafel', 'boxen', 'synth', 'drumpad', 'plaat', 'koptelefoon', 'microfoon', 'discobal'].includes(k);
 // de set pas ophalen als een ontwerp hem nodig heeft; drawDecor zelf tekent meteen
+let VL = null; const SIER = ['goudlijst', 'artdeco', 'kant', 'klimop', 'bloemen', 'touw', 'klinknagels', 'filigraan', 'lint', 'parels', 'keltisch', 'scheurpapier', 'ijspegels', 'stiksel', 'bamboe', 'ketting', 'drup', 'filmstrip'];
 let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok', 'kerstmuts', 'hulst', 'kerstkrans', 'kerstster', 'kerstbel', 'peperkoek', 'kerstsok', 'kerstkaars', 'pakje', 'pakjes', 'sneeuwman', 'santa', 'rendier', 'arrenslee', 'sneeuwbol'], isKerst = (k) => KERST.includes(k);
 let VUUR = null;
 export async function ready(p) {
   if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
+  if (['stof', 'patroon', 'licht', 'sier'].includes(p.id) || (p.id === 'krans' && SIER.includes(p.kind))) { if (!VL) VL = await import('./aivlak.js?v=1.0.0'); return; }
   if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
   if (p.id === 'zeegang' || p.id === 'zeevis' || isSchip(p.kind) || isZeedier(p.kind)) { if (!ZEE) ZEE = await import('./aizee.js?v=1.0.0'); return; }
