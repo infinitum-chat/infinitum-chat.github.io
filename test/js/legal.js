@@ -3,7 +3,7 @@
    Bestaat er (nog) niets in Firestore, dan worden de standaardteksten hieronder getoond. */
 import { db, enableAnalytics } from './firebase.js?v=1.0.19';
 import { doc, getDoc } from './db.js?v=1.0.33';
-import { _t, _ta, lang } from './i18n.js?v=1.0.40';
+import { _t, _ta, lang } from './i18n.js?v=1.0.41';
 
 export const LEGAL_DOCS = [
   _ta({ id: 'terms', title: 'Algemene voorwaarden' }, 'title'),
