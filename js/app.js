@@ -16,7 +16,7 @@ import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initC
 import { createVerhaal } from './verhaal.js?v=1.0.14';   // verhalen en de Streakr-score
 import { createStreakr } from './streakr.js?v=2.3.49';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
-import { createLastfm } from './lastfm.js?v=2.4.84';
+import { createLastfm } from './lastfm.js?v=2.4.85';
 import { createMusicProfile } from './musicprofile.js?v=1.3.44';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.50';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.0';   // pb359: samen luisteren
