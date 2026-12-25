@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.37';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.7';
+import { _t, _x } from './i18n.js?v=1.0.38';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.8';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -15,6 +15,7 @@ const IC = {
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), plus: svg('<path d="M12 5.500v13M5.5 12h13"/>'), left: svg('<path d="M15 5l-7 7 7 7"/>'), right: svg('<path d="M9 5l7 7-7 7"/>'),
   send: svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'), bin: svg('<path d="M4 7h16M9 7V4.500h6V7M6.5 7l1 13h9l1-13M10 11v5.500M14 11v5.5"/>'), flag: svg('<path d="M5 21V4M5 4.500c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>'),
   eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), off: svg('<path d="M3 3l18 18M10.6 5.100A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.600C3.9 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>'),
+  ster: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
   music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'), play: svg('<path d="M8 5.500v13l10.5-6.500z"/>', 'currentColor'), stop: svg('<path d="M8 5.500v13M16 5.500v13"/>'),
   snd: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/>'), mute: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), text: svg('<path d="M5 6.500V5h14v1.500M12 5v14M9.5 19h5"/>'),
   tag: svg('<circle cx="12" cy="12" r="3.800"/><path d="M15.8 8.200v5a2.6 2.6 0 0 0 5.2 0V12a9 9 0 1 0-3.6 7.200"/>'), oud: svg('<path d="M3.5 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.500M3.5 3.800v4.700h4.700M12 7.500V12l3.2 2"/>'),
@@ -29,7 +30,7 @@ const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 export function createVerhaal(X) {
   const { h, $, S, PROF, toast } = X, on = AAN && X.pb;
-  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, sm: false, tag: 0, oud: false, oudL: null, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
+  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, nrs: null, nrsOp: 0, sm: false, tag: 0, oud: false, oudL: null, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
   const api = (action, more) => X.pbCall('/api/stories', { action, ...more });
   const me = () => S.me?.uid, live = (l) => (l || []).filter((x) => x.exp > Date.now());
   const items = (uid) => live(uid === me() ? ST.mine : ST.by.get(uid));
@@ -41,13 +42,28 @@ export function createVerhaal(X) {
 
   /* ---------- ophalen ---------- */
   async function load() {
-    if (!on || !me()) return; const seq = ++ST.seq; let j;
+    if (!on || !me()) return; const seq = ++ST.seq, van0 = Date.now(); let j;
     try { j = await api('feed'); } catch { return; }   // oude server of even geen verbinding: laat staan wat er was
     if (seq !== ST.seq) return;
     const skew = Date.now() - (+j.now || Date.now()), fix = (l) => (l || []).map((x) => ({ ...x, at: x.at + skew, exp: x.exp + skew }));
-    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.sm = !!j.snapMuziek; ST.tag = +j.taggen || 0; ST.oud = !!j.oud; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
+    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.sm = !!j.snapMuziek; if (!Array.isArray(j.nummers)) ST.nrs = null; else if (van0 > ST.nrsOp) { ST.nrs = j.nummers; nrsOver(); } ST.tag = +j.taggen || 0; ST.oud = !!j.oud; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
     if (j.score) { ST.score = j.score; ST.sc.set(me(), { at: Date.now(), v: j.score }); }
     X.loadProfiles([...ST.by.keys()]); changed();
+  }
+  /* ---------- favoriete nummers: in je account; kan de server het nog niet, dan op dit apparaat (en later alsnog naar je account) ---------- */
+  const NRS = 50, nrKey = () => 'inf-favnr-' + me(), nrsHier = () => { try { const l = JSON.parse(localStorage.getItem(nrKey()) || '[]'); return Array.isArray(l) ? l.filter((m) => m && typeof m.t === 'string' && PV.test(m.pv)) : []; } catch { return []; } };
+  const favs = () => ST.nrs || nrsHier(), favVan = (r) => favs().find((m) => m.pv === r.pv);
+  async function nrsOver() {
+    const l = nrsHier(), wie = me(); if (!l.length) return;
+    try { const j = await api('nummer', { on: true, lijst: l }); localStorage.removeItem('inf-favnr-' + wie); if (wie === me() && Array.isArray(j.nummers)) { ST.nrs = j.nummers; ST.nrsOp = Date.now(); } } catch { /* volgende keer weer */ }
+  }
+  async function zetFav(r, aan, s = 0) {   // geeft terug of het gelukt is
+    const m = { t: r.t, a: r.a || '', pv: r.pv, art: r.art || '', s }, oud = favs(), was = oud.some((x) => x.pv === m.pv);
+    if (aan && !was && oud.length >= NRS) { toast(_t('Je hebt al {0} favorieten. Haal er eerst een weg.', NRS)); return false; }
+    const l = !aan ? oud.filter((x) => x.pv !== m.pv) : was ? oud.map((x) => (x.pv === m.pv ? m : x)) : [m, ...oud];
+    if (!ST.nrs) { try { localStorage.setItem(nrKey(), JSON.stringify(l)); return true; } catch { toast(_t('Dat lukte niet.')); return false; } }
+    ST.nrs = l; ST.nrsOp = Date.now();
+    try { await api('nummer', { on: aan, lijst: [m] }); ST.nrsOp = Date.now(); return true; } catch (e) { if (ST.nrs === l) ST.nrs = oud; toast(fout(e)); return false; }
   }
   function changed() {
     const sig = [...ST.by.keys(), me()].map((u) => u + state(u) + items(u).map((x) => x.v || 0)).join();
@@ -62,7 +78,7 @@ export function createVerhaal(X) {
   function onVis() { if (document.visibilityState === 'visible' && Date.now() - laatst > 20000) { laatst = Date.now(); load(); } }
   function stop() {
     ST.seq++; clearInterval(ST.tick); document.removeEventListener('visibilitychange', onVis); document.querySelector('.vh-view')?.__end?.(); document.querySelectorAll('.vh-maak').forEach((e) => e.remove());
-    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, tag: 0, oud: false, oudL: null, ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
+    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, nrs: null, tag: 0, oud: false, oudL: null, ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
   }
 
   /* ---------- de ring ---------- */
@@ -409,19 +425,23 @@ export function createVerhaal(X) {
   function muziek(root, nu, kies) {
     const snd = new Audio(); snd.volume = .7; let speelt = null, seq = 0, klok = 0, raf = 0;
     const uit = () => { cancelAnimationFrame(raf); snd.pause(); snd.onloadedmetadata = null; snd.removeAttribute('src'); if (speelt) { speelt.innerHTML = IC.play; speelt.setAttribute('aria-label', _t('Stukje luisteren')); } speelt = null; }, dicht = () => { uit(); clearTimeout(klok); seq++; el.remove(); };
-    const inp = h('input', { class: 'vh-in', type: 'search', placeholder: _t('Zoek een nummer of artiest'), 'aria-label': _t('Zoek een nummer of artiest'), autocomplete: 'off', maxlength: 80 }), res = h('div', { class: 'vh-res' }, h('p', { class: 'hint', text: _t('Er speelt een stukje van 15 seconden mee.') }));
+    const inp = h('input', { class: 'vh-in', type: 'search', placeholder: _t('Zoek een nummer of artiest'), 'aria-label': _t('Zoek een nummer of artiest'), autocomplete: 'off', maxlength: 80 }), res = h('div', { class: 'vh-res' });
     snd.onended = () => { if (!knipt) uit(); }; let knipt = false;
     const hoes = (r) => (r.art ? h('img', { src: r.art, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'vh-geen', html: IC.music }));
-    const row = (r) => { const p = h('button', { class: 'vh-b', type: 'button', html: IC.play, 'aria-label': _t('Stukje luisteren'), onclick: () => { const was = speelt === p; uit(); if (was) return; speelt = p; p.innerHTML = IC.stop; p.setAttribute('aria-label', _t('Stoppen')); snd.src = r.pv; snd.play().catch(uit); } });
-      return h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('button', { class: 'vh-kies', type: 'button', onclick: () => knip(r) }, h('b', { text: r.t }), h('small', { text: r.a })), p); };
-    const zoek = async () => { const q = inp.value.trim(), n = ++seq; clearTimeout(klok); if (q.length < 2) return; uit(); res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken…') }));
-      try { const l = await X.zoekMuziek(q); if (n !== seq) return; res.replaceChildren(...(l.length ? l.map(row) : [h('p', { class: 'hint', text: _t('Niets gevonden.') })])); } catch { if (n === seq) res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken lukt nu even niet. Probeer het zo nog eens.') })); } };
+    const tijd = (n) => '0:' + String(Math.round(n)).padStart(2, '0'), klaar = (m) => { dicht(); kies({ t: m.t, a: m.a, pv: m.pv, art: m.art || '', s: m.s || 0 }); };
+    const ster = (r, s) => { const b = h('button', { class: 'vh-b vh-ster', type: 'button', html: IC.ster, onclick: async () => { const aan = !favVan(r); b.disabled = true; zet(aan); await zetFav(r, aan, s()); b.disabled = false; zet(); } }), zet = (aan = !!favVan(r)) => { b.classList.toggle('on', aan); b.setAttribute('aria-pressed', String(aan)); b.title = aan ? _t('Uit je favorieten halen') : _t('Bij je favorieten zetten'); b.setAttribute('aria-label', b.title); }; zet(); return b; };
+    /* fav: een rij uit je favorieten. Een tik zet hem er meteen bij, met het stukje dat je de vorige keer koos */
+    const row = (r, fav) => { const p = h('button', { class: 'vh-b', type: 'button', html: IC.play, 'aria-label': _t('Stukje luisteren'), onclick: () => { const was = speelt === p; uit(); if (was) return; speelt = p; p.innerHTML = IC.stop; p.setAttribute('aria-label', _t('Stoppen')); vanaf(snd, r.pv, fav ? r.s || 0 : 0); snd.play().catch(uit); } });
+      return h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('button', { class: 'vh-kies', type: 'button', onclick: () => (fav ? klaar(r) : knip(r, favVan(r)?.s || 0)) }, h('b', { text: r.t }), h('small', { text: fav ? [r.a, tijd(r.s || 0) + ' – ' + tijd((r.s || 0) + STUK)].filter(Boolean).join(' · ') : r.a })), p, ster(r, () => r.s || 0)); };
+    const favLijst = () => { const l = favs(); res.replaceChildren(...(l.length ? [h('h4', { text: _t('Favorieten') }), ...l.map((r) => row(r, true))] : [h('p', { class: 'hint', text: _t('Er speelt een stukje van 15 seconden mee.') }), h('p', { class: 'hint', text: _t('Gebruik je een nummer vaker? Tik op de ster, dan staat het hier klaar.') })])); };
+    const zoek = async () => { const q = inp.value.trim(), n = ++seq; clearTimeout(klok); if (!q) { uit(); favLijst(); return; } if (q.length < 2) return; uit(); res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken…') }));
+      try { const l = await X.zoekMuziek(q); if (n !== seq) return; res.replaceChildren(...(l.length ? l.map((r) => row(r)) : [h('p', { class: 'hint', text: _t('Niets gevonden.') })])); } catch { if (n === seq) res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken lukt nu even niet. Probeer het zo nog eens.') })); } };
     inp.addEventListener('input', () => { clearTimeout(klok); klok = setTimeout(zoek, 600); }); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); zoek(); } });
-    const zoekScherm = () => { uit(); knipt = false; vak.replaceChildren(inp, ...(nu ? [h('button', { class: 'vh-geenm', type: 'button', text: _t('Geen muziek'), onclick: () => { dicht(); kies(null); } })] : []), res); inp.focus(); };
+    const zoekScherm = () => { uit(); knipt = false; vak.replaceChildren(inp, ...(nu ? [h('button', { class: 'vh-geenm', type: 'button', text: _t('Geen muziek'), onclick: () => { dicht(); kies(null); } })] : []), res); if (!inp.value.trim()) favLijst(); (X.isMobile && favs().length ? el : inp).focus({ preventScroll: true }); };   // op een telefoon geen toetsenbord over je favorieten
 
     /* kies welke 15 van de 30 seconden: sleep het venster over de balk, je hoort het stukje meteen (en steeds opnieuw) */
     function knip(r, s = 0) {
-      uit(); knipt = true; let lang = 30, sleep = null, aan = true; const max = () => Math.max(0, Math.min(STUK, lang - STUK)), tijd = (n) => '0:' + String(Math.round(n)).padStart(2, '0');
+      uit(); knipt = true; let lang = 30, sleep = null, aan = true; const max = () => Math.max(0, Math.min(STUK, lang - STUK));
       const gf = h('div', { class: 'vh-golf', 'aria-hidden': 'true' }, Array.from({ length: 60 }, () => h('i'))), lijntje = h('u'), win = h('div', { class: 'vh-win' }, lijntje), balk = h('div', { class: 'vh-balk', role: 'slider', tabindex: '0', 'aria-label': _t('Begin van het stukje'), 'aria-valuemin': '0' }, gf, win), tk = h('b', { class: 'vh-tijd' }), eind = h('span');
       const pp = h('button', { class: 'vh-pp', type: 'button', onclick: () => { aan = !aan; speel(); } });
       const teken = () => { win.style.left = s / lang * 100 + '%'; win.style.width = Math.min(1, STUK / lang) * 100 + '%'; tk.textContent = tijd(s) + ' – ' + tijd(Math.min(lang, s + STUK)); eind.textContent = tijd(lang); balk.setAttribute('aria-valuemax', String(max())); balk.setAttribute('aria-valuenow', String(s)); balk.setAttribute('aria-valuetext', tk.textContent);
@@ -435,14 +455,14 @@ export function createVerhaal(X) {
       balk.addEventListener('pointermove', (e) => { if (sleep) zet(sleep.s + (e.clientX - sleep.x) / sleep.b * lang); });
       const los = () => { if (!sleep) return; sleep = null; balk.classList.remove('sleep'); aan = true; spring(); }; balk.addEventListener('pointerup', los); balk.addEventListener('pointercancel', los);
       balk.addEventListener('keydown', (e) => { const d = { ArrowLeft: -.5, ArrowDown: -.5, ArrowRight: .5, ArrowUp: .5, PageDown: -5, PageUp: 5, Home: -99, End: 99 }[e.key]; if (!d) return; e.preventDefault(); zet(s + d); spring(); });
-      vak.replaceChildren(h('div', { class: 'vh-knip' }, h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('span', { class: 'vh-kies' }, h('b', { text: r.t }), h('small', { text: r.a }))),
+      vak.replaceChildren(h('div', { class: 'vh-knip' }, h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('span', { class: 'vh-kies' }, h('b', { text: r.t }), h('small', { text: r.a })), ster(r, () => s)),
         h('div', { class: 'vh-kr' }, pp, tk), balk, h('div', { class: 'vh-uit' }, h('span', { text: '0:00' }), h('span', { text: _t('Sleep om je stukje te kiezen') }), eind),
-        h('button', { class: 'glow wide', type: 'button', text: _t('Dit stukje gebruiken'), onclick: () => { dicht(); kies({ t: r.t, a: r.a, pv: r.pv, art: r.art || '', s }); } }),
+        h('button', { class: 'glow wide', type: 'button', text: _t('Dit stukje gebruiken'), onclick: () => { const f = favVan(r); if (f && (f.s || 0) !== s) zetFav(r, true, s); klaar({ ...r, s }); } }),
         h('div', { class: 'vh-kr mid' }, h('button', { class: 'vh-geenm', type: 'button', text: _t('Ander nummer'), onclick: zoekScherm }), nu ? h('button', { class: 'vh-geenm', type: 'button', text: _t('Geen muziek'), onclick: () => { dicht(); kies(null); } }) : null)));
       teken(); speel(); raf = requestAnimationFrame(loop); balk.focus({ preventScroll: true });
       golf(r.pv).then((l) => { if (!l || !gf.isConnected) return; gf.classList.add('echt'); [...gf.children].forEach((e, k) => { e.style.height = Math.max(8, l[k] * 100) + '%'; }); });
     }
-    const vak = h('div', { class: 'vh-vak' }), el = h('div', { class: 'vh-mu', role: 'dialog', 'aria-label': _t('Muziek kiezen') }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: dicht }), h('b', { text: _t('Muziek') }), h('span', { class: 'stk-cspace' })), vak));
+    const vak = h('div', { class: 'vh-vak' }), el = h('div', { class: 'vh-mu', tabindex: '-1', role: 'dialog', 'aria-label': _t('Muziek kiezen') }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: dicht }), h('b', { text: _t('Muziek') }), h('span', { class: 'stk-cspace' })), vak));
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') dicht(); });
     root.append(el); if (nu) knip(nu, nu.s || 0); else zoekScherm();
   }
