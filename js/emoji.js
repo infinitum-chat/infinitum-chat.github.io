@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.35';
+import { _t, _ta } from './i18n.js?v=1.0.36';
 /* Infinitum emoji: knop + kiezer (categorieën, zoeken, recent gebruikt) en :shortcode:-aanvulling in de typbalk.
    De emojilijst zelf (js/emoji-data.js, ~130 kB) wordt pas geladen als iemand de kiezer opent of een :code typt. */
 
