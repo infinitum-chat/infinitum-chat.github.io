@@ -13,7 +13,7 @@ import {
 } from './db.js?v=1.0.33';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.40';
-import { createVerhaal } from './verhaal.js?v=1.0.9';   // verhalen en de Streakr-score
+import { createVerhaal } from './verhaal.js?v=1.0.10';   // verhalen en de Streakr-score
 import { createStreakr } from './streakr.js?v=2.3.45';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
 import { createLastfm } from './lastfm.js?v=2.4.80';
