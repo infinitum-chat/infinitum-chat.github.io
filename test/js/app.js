@@ -15010,7 +15010,8 @@ function crWith(cat, data, fn) {
   p.cosmetics = { ...(old || {}), [cat]: { data } };
   try { return fn(); } finally { if (made) delete PROF[me]; else p.cosmetics = old; }
 }
-const crFriend = () => { const f = accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: _t('Sam') }; };
+let CR_ANON = false;   // v2.2.317: een foto voor de AI of het logboek: nooit de naam of foto van een echte vriend
+const crFriend = () => { const f = CR_ANON ? null : accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: _t('Sam') }; };
 // pb280e: in de scènes een voorbeeldprofiel (niet je eigen profiel): alleen het ontwerp dat je maakt staat erop
 const CR_DEMO = 'cr-voorbeeld';
 // pb285: v = een ander soort voorbeeldprofiel (Preview): { badges2, biolang, links2, nobio, nostatus, nodev, nomuziek, nolinks }
@@ -15058,6 +15059,7 @@ function crMeCard(uid, name) {
   c.querySelector('.me-name')?.replaceChildren(name);
   const av = c.querySelector('.me > span:first-child');
   if (av) av.replaceChildren(h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(uid, name, 46, true, true), h('i', { class: 'dot s-online' })));
+  if (CR_ANON) { c.querySelectorAll('.acts, .me-act').forEach(n => n.remove()); c.querySelector('.status-pill')?.replaceChildren(h('i', { class: 'sdot s-online' }), _t('Online')); }   // niet je eigen status, game of muziek
   return c;
 }
 function crSceneSidebar(cat, data, full) {
@@ -15094,6 +15096,7 @@ function crSceneApp(cat, data) {
   const top = document.querySelector('.topbar')?.cloneNode(true) || h('header', { class: 'topbar panel' }, h('nav', { class: 'tabs', id: 'tabs' }, h('button', { class: 'tab active', text: _t("DM's") })));
   top.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'dms'));
   top.querySelectorAll('[hidden]').forEach(n => n.hidden = true);
+  if (CR_ANON) top.querySelectorAll('.admin-btn, .unread, .badge').forEach(n => n.remove());
   return h('div', { id: 'app', class: 'app', 'data-view': 'main', 'data-chat': '1' }, top, crSceneSidebar(cat, data), crSceneChat(cat, data));
 }
 function crScene(cat, opt = {}) {
@@ -15148,8 +15151,9 @@ function crScene(cat, opt = {}) {
   }
   function paint() {
     if (!doc || !data) return;
-    const content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data, opt.demo) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
-      : cat === 'sidebar_anim' ? h('div', { class: 'cr-scene-side' }, crSceneSidebar(cat, data)) : crSceneApp(cat, data);
+    CR_ANON = !!opt.anon;
+    let content; try { content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data, opt.demo) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
+      : cat === 'sidebar_anim' ? h('div', { class: 'cr-scene-side' }, crSceneSidebar(cat, data)) : crSceneApp(cat, data); } finally { CR_ANON = false; }
     if (cat === 'site_theme') { const t = schClean(data); if (t?.el) elCss('tyel-scene', 'site_theme', t.el, true); }   // (maakt de keyframes van de frames aan)
     syncCss();   // pas na het bouwen: dan staan ook de nieuwe regels voor de opmaak per onderdeel erin
     doc.body.replaceChildren();
@@ -15543,7 +15547,7 @@ async function aiPrep(cat, tpl) {
   }
   if (tpl.hier && !tpl.o?.[k]?.some(i => i[1]._c && i[1]._c.x <= 1 && i[1]._c.y <= 1 && i[1]._c.c.width >= W - 3 && i[1]._c.c.height >= H * .7)) return tpl;   // pb345: jouw eigen achtergrond: de AI zette er alleen iets op
   if (cat === 'profile_theme' && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c)) aiMatch(tpl, k, W, H);
-  if (cat === 'site_theme' && tpl.d?.glas && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c)) aiMatchSite(tpl, k, W, H);
+  if (cat === 'site_theme') { const e = tpl.d?.glas && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c) ? aiMatchSite(tpl, k, W, H) : null; aiLeesSite(tpl.d, e || [fxHex(tpl.d.achtergrond, '#11142e'), fxHex(tpl.d.achtergrond2 || tpl.d.achtergrond, '#11142e')]); }
   return tpl;
 }
 /* pb292: de kleuren van de kaart laten kloppen met wat er echt geschilderd is, op het plaatje zelf gemeten:
@@ -15562,7 +15566,25 @@ function aiMatchSite(tpl, k, W, H) {
   const l = px.map(hx).sort((a, b) => fxLum(a) - fxLum(b)), ends = [l[Math.floor(n * .03)], l[Math.floor(n * .97)]];
   for (; d.glas > 14; d.glas -= 4) {
     const t = schClean(d), P = '#' + t.vars['--sf-rgb'].trim().split(/[ ,]+/).map(v => (+v).toString(16).padStart(2, '0')).join('');
-    if (ends.every(e => { const b = fxMix(e, P, 1 - d.glas / 100); return fxContrast(t.vars['--text'], b) >= 5.5 && fxContrast(t.vars['--muted'], b) >= 3.6; })) break;
+    if (ends.every(e => { const b = fxMix(e, P, 1 - d.glas / 100); return fxContrast(t.vars['--text'], b) >= 7 && fxContrast(t.vars['--muted'], b) >= 4.5; })) break;
+  }
+  return ends;
+}
+// v2.2.317: koos de AI zelf kleuren voor een onderdeel (kopbalk, berichten, knoppen), dan moet je de tekst daar ook kunnen lezen: gemeten op het vlak met de tekening erachter
+function aiLeesSite(d, ends) {
+  const t = schClean(d); if (!t || !d.el) return;
+  const P = '#' + t.vars['--sf-rgb'].trim().split(/[ ,]+/).map(v => (+v).toString(16).padStart(2, '0')).join(''), vlak = ends.map(e => fxMix(e, P, t.glas ? 1 - fxNum(d.glas, 10, 60, 26) / 100 : .72)), el = d.el = { ...d.el };
+  for (const id of Object.keys(el)) {
+    const o = el[id] = { ...el[id] }, min = id === 'mijn' || id === 'ander' ? 5.6 : 4.8, laagst = (c, l) => Math.min(...l.map(b => fxContrast(c, b)));   // berichten: ook "bewerkt" en de tijd (half doorzichtig) moeten nog te lezen zijn
+    const vl = typeof o.vl === 'string' ? o.vl.match(/#[0-9a-f]{6}/gi) : null, bg = vl || [fxHex(o.bg, ''), fxHex(o.bg2, '')].filter(Boolean);
+    if (!bg.length) { for (const f of ['kl', 'kl2']) if (fxHex(o[f], '')) o[f] = fxEnsure(fxHex(o[f], ''), vlak, min, t.vars['--text']); continue; }
+    let kl = fxHex(o.kl, id === 'mijn' || id === 'knoppen' ? t.vars['--on-p'] : t.vars['--text']);
+    if (laagst(kl, bg) < min) {   // eerst dezelfde kleur lichter of donkerder, dan pas het vlak zelf een beetje
+      const to = laagst('#ffffff', bg) * 1.25 >= laagst('#14141c', bg) ? '#ffffff' : '#14141c'; kl = fxEnsure(kl, bg, min, to);
+      if (!vl) for (const f of ['bg', 'bg2']) { let b = fxHex(o[f], ''); if (!b) continue; for (let i = 0; i < 14 && fxContrast(kl, b) < min; i++) b = fxMix(b, to === '#ffffff' ? '#000000' : '#ffffff', .06); o[f] = b; }
+      else if (laagst(kl, bg) < 4) delete o.vl;
+      o.kl = kl; delete o.kl2;
+    }
   }
 }
 function aiMatch(tpl, k, W, H) {
@@ -15624,8 +15646,8 @@ async function aiArt(cat, tpl) {   // de effect-data met de tekening erin, voor 
   return [d, urls];
 }
 // de echte weergave even buiten beeld opbouwen en er iets mee doen
-async function aiScene(cat, data, fn, w = 588) {
-  const sc = crScene(cat, SCENE_PF.includes(cat) ? { w } : {}), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
+async function aiScene(cat, data, fn, w = 588, anon = false) {
+  const sc = crScene(cat, { anon, ...(SCENE_PF.includes(cat) ? { w } : {}) }), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
   document.body.append(probe);
   try { await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 5000))]); return sc.root() ? await fn(sc) : null; } finally { probe.remove(); }
 }
@@ -15651,8 +15673,9 @@ async function aiCtx(cat, nu) {   // nu: de waarden van het ontwerp in de editor
     });
   } catch { return null; }
 }
-/* Een schermafbeelding (base64-jpeg) van je ontwerp in het voorbeeldprofiel, waarmee de AI zijn eigen werk nakijkt. Een browser kan geen foto van een pagina maken, dus we
-   tekenen de vakken, verlopen, tekeningen en tekst zelf na. Alleen het ontwerp zelf; bij een kleurenschema staan er balkjes in plaats van tekst (daar kan de naam van een vriend staan). */
+/* Een schermafbeelding (base64-jpeg) van je ontwerp in het voorbeeldprofiel, waarmee de AI zijn eigen werk nakijkt. js/ontwerpfoto.js maakt een echte foto. Lukt dat niet, dan
+   tekenen we de vakken, verlopen, tekeningen en tekst zelf na. Altijd met verzonnen namen (opt.anon), nooit met die van een echte vriend. */
+let FOTO_P = null;
 async function aiShot(cat, data) {
   const imgs = new Map();
   for (const a of [data.art, data.art2]) if (a?.u) { const i = new Image(); i.src = a.u; try { await i.decode(); imgs.set(a.u, [i, a.f || 1]); await artDims(a.u, a.f || 1); } catch {} }   // (artDims: de verhouding moet bekend zijn, anders staat de tekening platgedrukt)
@@ -15660,6 +15683,7 @@ async function aiShot(cat, data) {
     const doc = sc.doc(); void doc.body.offsetWidth; await Promise.race([doc.fonts?.ready, new Promise(r => setTimeout(r, 2500))]);   // het lettertype van het ontwerp laadt nu pas
     const win = doc.defaultView, root = sc.root(), full = cat === 'site_theme', R = full ? { left: 0, top: 0, width: 1280, height: 800 } : root.getBoundingClientRect();
     const k = Math.min(3, Math.max(.6, (full ? 960 : 640) / R.width)), c = doc.createElement('canvas'); c.width = Math.round(R.width * k); c.height = Math.round(Math.min(R.height, R.width * 2.2) * k);
+    try { const M = await (FOTO_P ||= import('./ontwerpfoto.js?v=1.0.0').catch((e) => { FOTO_P = null; throw e; })), f = await M.ontwerpFoto(doc, { left: R.left, top: R.top, width: R.width, height: Math.min(R.height, R.width * 2.2) }, k); if (f) return f.toDataURL('image/jpeg', .85).split(',')[1] || ''; } catch (e) { console.warn('Foto van het ontwerp', e); }   // v2.2.317: een echte foto; lukt dat niet, dan tekenen we het hieronder na
     const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#0d0f22'; x.fillRect(0, 0, R.width, R.height);
     const clear = /^(transparent|rgba\(.*, 0\))$/;
     const grad = (css, X, Y, W, H) => {   // "linear-gradient(160deg, rgb(..) 0%, ...)"
@@ -15690,13 +15714,13 @@ async function aiShot(cat, data) {
         x.globalAlpha = op; x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing; x.fillStyle = clear.test(cs.color) || cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)' ? '#ffffff' : cs.color;
         for (const m of n.data.matchAll(/\S+/g)) {
           const g = doc.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); const t = g.getBoundingClientRect(); if (!t.width) continue;
-          if (full) { x.globalAlpha = op * .6; x.fillRect(t.left, t.top + t.height * .3, t.width, t.height * .4); } else x.fillText(cs.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0], t.left - R.left, t.top - R.top + t.height / 2);
+          x.fillText(cs.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0], t.left - R.left, t.top - R.top + t.height / 2);
         }
       }
     };
     walk(full ? doc.body : root, 1);
     return c.toDataURL('image/jpeg', .85).split(',')[1] || '';
-  });
+  }, undefined, true);
 }
 // een nieuw ontwerp vanuit een sjabloon (of leeg): de onderdelen staan meteen in de studio
 // pb279: thema-sjablonen voor elke soort (een stijl met lettertype, deeltjes en tekst-animatie), met labels om te zoeken

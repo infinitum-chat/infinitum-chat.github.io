@@ -3963,6 +3963,8 @@ html[data-perf="1"] .pt::before { animation: none; }
 :root[data-scheme] .mine .bubble, :root[data-scheme] .mine .quote b, :root[data-scheme] .tier-chip, :root[data-scheme] .upg-tier, :root[data-scheme] .adm-tab.active,
 :root[data-scheme] .fo-badge, :root[data-scheme] .legal-num, :root[data-scheme] .sc-val, :root[data-scheme] .poll-ic, :root[data-scheme] .poll-opt.on .poll-mark { color: var(--on-p); }
 :root[data-scheme] .mine .bubble a { color: inherit; }
+:root[data-scheme] :is(.inp, .field input, .composer textarea)::placeholder { color: var(--muted); }
+:root[data-scheme] :is(.chat-head, .topbar, .msg) :is(.avatar, .unread, .badge) { -webkit-text-fill-color: currentColor; }   /* de letter staat op de kleur van de avatar, niet op die van de kopbalk */
 :root[data-scheme] .seg button.active, :root[data-scheme] .legal-tabs button.active { background: linear-gradient(135deg, var(--g1), var(--g3)); color: var(--on-p); }
 :root[data-scheme] .cm:hover, :root[data-scheme] .cm:focus-visible, :root[data-scheme] .cm.on { background: var(--p); color: var(--on-p); }
 :root[data-scheme][data-theme="light"] .meta b { color: var(--text); }
