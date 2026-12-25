@@ -1,8 +1,8 @@
 /* Grapje: bij 'honger' brengt een scooter een pizza. Iedereen in het gesprek kan een punt pakken; wie er een pakt zet een pizza-reactie op het bericht.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, lijn, rnd, rustig } from './graphulp.js?v=1.0.36';
+import { ding, boedel, klink, lijn, rnd, rustig } from './graphulp.js?v=1.0.37';
 import { zvw, zvh } from './zoom.js?v=1.2.20';
-import { _t } from './i18n.js?v=1.0.43';
+import { _t } from './i18n.js?v=1.0.44';
 
 export const SCOOTER = `<svg viewBox="0 0 180 130" aria-hidden="true"><g class="sc-wiel"><circle cx="42" cy="108" r="17" fill="#2c2f3d" stroke="#14161f" stroke-width="3"/><circle cx="42" cy="108" r="7" fill="#cfd5e4"/></g><g class="sc-wiel"><circle cx="142" cy="108" r="17" fill="#2c2f3d" stroke="#14161f" stroke-width="3"/><circle cx="142" cy="108" r="7" fill="#cfd5e4"/></g>
 <path d="M14 98c0-20 12-30 32-30h30c6 0 8 4 9 10l3 16h22l14-50 12-2 14 48c4 2 8 6 9 12h-12c-4-8-12-10-18-4-4 4-5 8-5 12H62c0-14-34-20-38-2z" fill="#e5484d" stroke="#8d2029" stroke-width="3" stroke-linejoin="round"/><path d="M118 38l16-5" stroke="#2c2f3d" stroke-width="7" stroke-linecap="round"/><circle cx="136" cy="46" r="6" fill="#ffe28a" stroke="#8d2029" stroke-width="2"/>

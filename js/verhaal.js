@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.43';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.13';
+import { _t, _x } from './i18n.js?v=1.0.44';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.14';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -107,6 +107,9 @@ export function createVerhaal(X) {
 
   /* ---------- de rij bovenaan Streakr ---------- */
   function blok() { if (!on || !ST.ok) return null; const b = h('div', { class: 'vh-rij' }); vul(b); return b; }   // pb360: dezelfde rij op de beginpagina
+  function nieuw() {   // pb362: vrienden met een verhaal dat je nog niet zag, voor "Gemist" op Vandaag
+    const wie = !on || !ST.ok ? [] : [...ST.by.keys()].filter((u) => state(u) === 'new').sort((a, b) => items(b).at(-1).at - items(a).at(-1).at); return { wie, open: () => wie.length && open(wie[0], { queue: wie }) };
+  }
   function rij() {
     const box = $('#vhRij'); if (!box) return; box.hidden = !on || !ST.ok; box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return; vul(box);
   }
@@ -514,5 +517,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, blok, over: () => ({ left: on && ST.can ? ST.left : 0, max: on && ST.can ? ST.max : 0 }), groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, blok, nieuw, over: () => ({ left: on && ST.can ? ST.left : 0, max: on && ST.can ? ST.max : 0 }), groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
