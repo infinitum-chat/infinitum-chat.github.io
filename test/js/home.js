@@ -1,12 +1,12 @@
-import { _t, _df } from './i18n.js?v=1.0.42';
-/* Beginpagina (pb360): het tabblad met het huisje, helemaal links. Geen chatlijst links, maar snelkoppelingen; rechts blokken met wat er nu gebeurt.
-   - Wie hem ziet bepaalt de server (config/home, Admin -> Beginpagina). Kent de server /api/home nog niet, dan bestaat het tabblad niet en blijft alles zoals het was.
+import { _t, _df } from './i18n.js?v=1.0.43';
+/* Overzicht (pb360, v2.2.320 pb361: niet meer de beginpagina maar het laatste tabblad). Geen chatlijst links, maar snelkoppelingen; rechts blokken met wat er nu gebeurt.
+   - Wie hem ziet bepaalt de server (config/home, Admin -> Tabblad Overzicht). Kent de server /api/home nog niet, dan bestaat het tabblad niet en blijft alles zoals het was.
    - Je indeling staat in je account: { alle: L, tel: L }. `tel` is er alleen als je telefoon en computer apart wilt; anders geldt `alle` overal.
      L = { t: tabbladen op volgorde (gewone en eigen kopjes), h: verborgen tabbladen, ic: alleen iconen, s: snelkoppelingen links, b: blokken op de computer (_1 _2 _3 = kolom), bm: blokken op de telefoon, bh: verborgen blokken, k: kaart | lijst }
    - NAV.home = 'home' (de blokken), 'badges', 'games' of 'bar' (aanpassen). */
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = {
-  huis: P('<path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.6V19a1 1 0 0 0 1 1h3.4v-5.2h3.6V20h3.4a1 1 0 0 0 1-1V9.6"/>'),
+  over: P('<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M10 4v16M10 11.5h10.5"/>'),
   badge: P('<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.6 7.5 21l4.5-2.6L16.5 21l-1.1-7.4"/>'),
   schuif: P('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   greep: P('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'),
@@ -26,7 +26,7 @@ export function createHome(X) {
   const zetPrefs = (p) => { st.prefs = p && typeof p === 'object' && p.alle ? p : { alle: {} }; };
 
   /* ---------- ophalen en bewaren ---------- */
-  // Wat we de vorige keer wisten geldt meteen, zodat de app niet eerst op DM's opent en dan verspringt.
+  // Wat we de vorige keer wisten geldt meteen, zodat het tabblad niet later in beeld springt.
   function begin() { Object.assign(st, { ok: false, aan: false, mode: '', testers: null, uid: S.me.uid, at: 0 }); zetPrefs(null); NAV.home = 'home'; try { const o = JSON.parse(localStorage.getItem(LS()) || 'null'); if (o) { st.aan = !!o.aan; zetPrefs(o.prefs); } } catch { /* rommel */ } return st.aan; }
   let bezig = null;
   function haal() {
@@ -34,9 +34,8 @@ export function createHome(X) {
     return bezig = api('get').then((r) => { if (S.me?.uid !== uid) return; st.ok = true; st.at = Date.now(); st.mode = r.mode || ''; st.testers = r.testers || null; const was = JSON.stringify(st.prefs); if (!wacht) zetPrefs(r.prefs); zetAan(!!r.aan, JSON.stringify(st.prefs) !== was); }, (e) => { if (S.me?.uid === uid && (e?.status === 404 || e?.status === 405)) zetAan(false); }).finally(() => { bezig = null; });
   }
   function zetAan(aan, anders) {
-    const was = st.aan; st.aan = aan; onthoud(); X.renderTabs();
+    st.aan = aan; onthoud(); X.renderTabs();
     if (!aan && S.tab === 'home') { X.setTab('dms'); return; }
-    if (aan && !was && Date.now() - st.start < 8000 && !st.weg && S.tab === 'dms' && !S.activeDm) { huis(); return; }   // de eerste keer: we wisten het nog niet bij het openen
     if (anders && hier()) { X.renderSidebar(); teken(true); }
   }
   let wacht = 0;
@@ -46,7 +45,7 @@ export function createHome(X) {
   }
   function stop() { clearTimeout(wacht); wacht = 0; clearInterval(klok); klok = 0; Object.assign(st, { ok: false, aan: false, mode: '', testers: null, uid: '', at: 0 }); zetPrefs(null); NAV.home = 'home'; ACT = { at: 0, l: null }; GM = { at: 0, d: null }; PL = { at: 0 }; if (kaart) { try { kaart.gm.destroy(); } catch { /* al weg */ } kaart = null; } document.querySelectorAll('#tabs .tab[data-tab^="x:"]').forEach((e) => e.remove()); }
 
-  /* ---------- snelkoppelingen: links op de beginpagina en (als je dat wilt) bovenaan als eigen kopje ---------- */
+  /* ---------- snelkoppelingen: links in het overzicht en (als je dat wilt) bovenaan als eigen kopje ---------- */
   const spk = (id) => ({ mag: X.sparks(id), go: () => X.goSparks(id), nu: () => S.tab === 'sparks' && NAV.sparks === id });
   function alleK() {
     return [
@@ -79,20 +78,21 @@ export function createHome(X) {
   function volgorde(l) { const uit = (l.t || []).slice(); for (const x of STD) if (!uit.includes(x)) uit.push(x); return uit; }
   function tabs() {
     const nav = $('#tabs'), huisje = nav?.querySelector('[data-tab="home"]'); if (!huisje) return; huisje.hidden = !st.aan;
-    const l = st.aan ? L() : {}, ks = st.aan ? alleK() : [], rij = [huisje];
+    const l = st.aan ? L() : {}, ks = st.aan ? alleK() : [], rij = [];
     for (const id of volgorde(l)) {
       if (STD.includes(id)) { const b = nav.querySelector(`[data-tab="${id}"]`); if (b) { b.toggleAttribute('data-uit', (l.h || []).includes(id)); rij.push(b); } continue; }
       const k = ks.find((x) => x.id === id); if (!k) continue; let b = nav.querySelector(`[data-tab="x:${id}"]`);
       if (!b) b = h('button', { class: 'tab', 'data-tab': 'x:' + id }, h('span', { class: 'tab-ic', html: k.ic }), h('span', { class: 'tab-t' }));
       b.title = k.t; const t = b.querySelector('.tab-t'); if (t.textContent !== kort(k)) t.textContent = kort(k); rij.push(b);
     }
+    rij.push(huisje);   // altijd achteraan
     for (const b of [...nav.querySelectorAll('.tab[data-tab^="x:"]')]) if (!rij.includes(b)) b.remove();
     if (rij.some((b, i) => nav.children[i] !== b)) nav.append(...rij);
     nav.toggleAttribute('data-ic', !!l.ic); nav.toggleAttribute('data-vol', rij.filter((b) => !b.hidden && !b.hasAttribute('data-uit')).length > 7);
   }
   // welk tabblad er oplicht: staat het onderdeel waar je bent zelf in de balk, dan dat
   function nu() { if (!st.aan) return S.tab; const l = L().t || [], k = alleK().find((x) => l.includes(x.id) && x.nu?.()); return k ? 'x:' + k.id : S.tab; }
-  function klik(t) { st.weg = true; if (t === 'home') { huis(); return true; } if (t.startsWith('x:')) { alleK().find((k) => 'x:' + k.id === t)?.go(); X.renderTabs(); return true; } return false; }
+  function klik(t) { if (t === 'home') { huis(); return true; } if (t.startsWith('x:')) { alleK().find((k) => 'x:' + k.id === t)?.go(); X.renderTabs(); return true; } return false; }
   function huis() { NAV.home = 'home'; X.setTab('home'); }
   function pagina(id) { NAV.home = id; if (S.tab === 'home') { X.renderTabs(); X.renderSidebar(); X.showMain(); } else X.setTab('home'); }
 
@@ -119,7 +119,7 @@ export function createHome(X) {
       const vs = o.vakken(), v = vs.reduce((a, b) => { const q = (c) => { const k = c.getBoundingClientRect(); return px < k.left ? k.left - px : px > k.right ? px - k.right : 0; }; return q(b) < q(a) ? b : a; });
       const rs = [...v.querySelectorAll(':scope > ' + o.rij)].filter((r2) => r2 !== el && r2.offsetHeight), na = rs.find((r2) => { const k = r2.getBoundingClientRect(); return py < k.top + k.height / 2; }) || null;
       let volgt = el.nextElementSibling; while (volgt && !rs.includes(volgt)) volgt = volgt.nextElementSibling;
-      if (el.parentElement !== v || volgt !== na) { v.insertBefore(el, na); laatst = Date.now(); r = los(); el.style.transform = `translate(${(px - dx - r.left) / z}px, ${(py - dy - r.top) / z}px)`; }
+      if (el.parentElement !== v || volgt !== na) { v.insertBefore(el, na || v.querySelector(':scope > .vast')); laatst = Date.now(); r = los(); el.style.transform = `translate(${(px - dx - r.left) / z}px, ${(py - dy - r.top) / z}px)`; }
     };
     const rol = () => { if (!aan) return; const b = o.rol?.(); if (b) { const k = b.getBoundingClientRect(), s = py < k.top + 50 ? -9 : py > k.bottom - 50 ? 9 : 0; if (s) { b.scrollTop += s; beweeg(); } } raf = requestAnimationFrame(rol); };
     const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; px = ev.clientX; py = ev.clientY; const d = Math.hypot(px - x0, py - y0); if (!aan) { if (vinger ? d > 9 : d < 6) { if (vinger) eind(); return; } if (vinger) return; start(); raf = requestAnimationFrame(rol); } beweeg(); };
@@ -295,7 +295,7 @@ export function createHome(X) {
     if (!klok) klok = setInterval(ververs, 30000);
     if (stil && p === 'games' && box?.isConnected && box.dataset.p === 'games') { const n = h('div', {}, ...gamesPag()), g = box.querySelector('.hm-gp'); if (g._s !== n.innerHTML) { g._s = n.innerHTML; g.replaceChildren(...n.childNodes); } return; }
     const top = stil && box?.isConnected && box.dataset.p === p ? box.scrollTop : 0;
-    const kopje = (t, sub) => h('div', { class: 'hm-top' }, h('button', { class: 'icon-btn', type: 'button', html: I.back, title: _t('Terug'), 'aria-label': _t('Terug naar de beginpagina'), onclick: huis }), h('div', {}, h('h2', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null));
+    const kopje = (t, sub) => h('div', { class: 'hm-top' }, h('button', { class: 'icon-btn', type: 'button', html: I.back, title: _t('Terug'), 'aria-label': _t('Terug naar het overzicht'), onclick: huis }), h('div', {}, h('h2', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null));
     if (p === 'badges') { box = h('div', { class: 'hm hm-pag', 'data-p': p }, ...badgesPag(kopje)); }
     else if (p === 'games') { X.games.load(S.me.uid).then(() => { if (hier() && blad() === 'games') teken(true); }); haalGames(true); const g = h('div', { class: 'hm-gp' }, ...gamesPag()); box = h('div', { class: 'hm hm-pag', 'data-p': p }, kopje(_t('Games'), _t('Wat jij en je vrienden spelen. Je vrienden kiezen zelf of je hun speeltijd ziet.')), g); }
     else if (p === 'bar') box = h('div', { class: 'hm hm-pag', 'data-p': p }, ...aanpas(kopje));
@@ -330,27 +330,28 @@ export function createHome(X) {
     const wasT = () => { if (!l.t) l.t = STD.slice(); };
     const klaar = () => { zetV([...lijst.querySelectorAll('.hm-ti')].map((r) => r.dataset.id)); bewaar(false); };
     const stap = (id, d) => { const r = lijst.querySelector(`[data-id="${id}"]`), n = d < 0 ? r.previousElementSibling : r.nextElementSibling; if (!n || !n.dataset.id) return; d < 0 ? n.before(r) : n.after(r); klaar(); r.querySelector('.hm-gr').focus(); };
-    lijst.append(h('div', { class: 'hm-ti vast' }, h('span', { class: 'hm-gr', html: IC.huis }), h('b', { text: _t('Beginpagina') }), h('small', { text: _t('staat altijd vooraan') })),
+    lijst.append(
       ...tl.map((id) => { const std = STD.includes(id), k = ks.find((x) => x.id === id), b = std ? $(`#tabs [data-tab="${id}"]`) : null, t = std ? b.querySelector('.tab-t').textContent : k.t, uit = (l.h || []).includes(id);
         const r = h('div', { class: 'hm-ti' + (uit ? ' uit' : ''), 'data-id': id }, h('button', { class: 'hm-gr', type: 'button', html: IC.greep, title: _t('Slepen of pijltjes omhoog en omlaag'), 'aria-label': _t('{0} verplaatsen', t), onkeydown: (e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); stap(id, d); } }, onpointerdown: (e) => sleep(e, r, { rij: '.hm-ti:not(.vast)', vakken: () => [lijst], rol: () => box, direct: true, klaar }) }),
           h('span', { class: 'hm-tii', html: std ? b.querySelector('.tab-ic').innerHTML : k.ic }), h('b', { text: t }), std ? wissel(!uit, (aan) => { l.h = (l.h || []).filter((x) => x !== id); if (!aan) l.h.push(id); r.classList.toggle('uit', !aan); bewaar(false); }, _t('{0} tonen', t)) : h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Uit de tabbalk halen'), 'aria-label': _t('{0} uit de tabbalk halen', t), onclick: () => { zetV(l.t.filter((x) => x !== id)); bewaar(); } }));
-        return r; }));
+        return r; }),
+      h('div', { class: 'hm-ti vast' }, h('span', { class: 'hm-gr', html: IC.over }), h('b', { text: _t('Overzicht') }), h('small', { text: _t('staat altijd achteraan') })));
     const kopjes = h('div', { class: 'hm-kl' }, ...ks.map((k) => { const s = l.s || S_STD, z = s.includes(k.id), b = (l.t || []).includes(k.id), pil = (t, aan, go, lb) => h('button', { type: 'button', class: 'hm-pil', 'aria-pressed': String(aan), 'aria-label': lb, text: t, onclick: go });
       return h('div', { class: 'hm-ko' }, h('span', { class: 'hm-tii', html: k.ic }), h('span', { class: 'item-text' }, h('b', { text: k.t }), h('small', { text: k.d })), pil(tel() ? _t('Rij') : _t('Zijbalk'), z, () => { l.s = z ? s.filter((x) => x !== k.id) : [...s, k.id]; bewaar(); }, _t('{0} bij je snelkoppelingen', k.t)), pil(_t('Bovenaan'), b, () => { wasT(); zetV(b ? l.t.filter((x) => x !== k.id) : [...volgorde(l), k.id]); bewaar(); }, _t('{0} in de tabbalk', k.t))); }));
     const vak = (t, d, ...k) => h('section', { class: 'hm-b' }, h('div', { class: 'hm-h' }, h('h3', { text: t })), h('div', { class: 'hm-in' }, d ? h('p', { class: 'hm-stil', text: d }) : null, ...k));
     return [kopje(_t('Tabbalk aanpassen'), _t('Alleen voor jou. Het staat in je account, dus op al je apparaten.')),
       h('div', { class: 'hm-ap' },
         h('div', {}, vak(_t('Tabbalk'), _t('Sleep ze in jouw volgorde en zet uit wat je niet gebruikt.'), lijst, tog(_t('Alleen iconen'), _t('Geen tekst in de tabbalk'), !!l.ic, (a) => { a ? l.ic = true : delete l.ic; bewaar(false); })),
-          vak(_t('Blokken op je beginpagina'), tel() ? _t('Verplaatsen: houd de titel van een blok op de beginpagina even vast en sleep.') : _t('Verplaatsen: sleep een blok op de beginpagina aan zijn titel.'), ...(tel() ? telV() : kolommen().flat()).filter(kan).map((id) => tog(DEF[id].t(), '', !(l.bh || []).includes(id), (a) => { l.bh = (l.bh || []).filter((x) => x !== id); if (!a) l.bh.push(id); bewaar(false); })))),
-        h('div', {}, vak(_t('Meer kopjes'), tel() ? _t('Kies wat er in de rij boven je beginpagina staat, en wat ook in de tabbalk.') : _t('Kies wat er links op je beginpagina staat, en wat ook bovenaan in de tabbalk.'), kopjes),
+          vak(_t('Blokken in je overzicht'), tel() ? _t('Verplaatsen: houd in het overzicht de titel van een blok even vast en sleep.') : _t('Verplaatsen: sleep in het overzicht een blok aan zijn titel.'), ...(tel() ? telV() : kolommen().flat()).filter(kan).map((id) => tog(DEF[id].t(), '', !(l.bh || []).includes(id), (a) => { l.bh = (l.bh || []).filter((x) => x !== id); if (!a) l.bh.push(id); bewaar(false); })))),
+        h('div', {}, vak(_t('Meer kopjes'), tel() ? _t('Kies wat er in de rij boven je overzicht staat, en wat ook in de tabbalk.') : _t('Kies wat er links in je overzicht staat, en wat ook bovenaan in de tabbalk.'), kopjes),
           vak(_t('Apparaten'), '', tog(_t('Telefoon en computer apart'), _t('Dan heeft je telefoon een eigen indeling. Uit = overal hetzelfde.'), !!st.prefs.tel, (a) => { if (a) st.prefs.tel = JSON.parse(JSON.stringify(st.prefs.alle)); else delete st.prefs.tel; bewaar(); }),
             kn(_t('Alles terug naar standaard'), () => { if (!confirm(_t('Je tabbalk, snelkoppelingen en blokken teruggaan naar hoe het begon?'))) return; const p = st.prefs; if (tel() && p.tel) p.tel = {}; else p.alle = {}; bewaar(); }))))];
   }
 
-  /* ---------- Admin -> Beginpagina (alleen Nederlands, net als de rest van Admin) ---------- */
+  /* ---------- Admin -> Tabblad Overzicht (alleen Nederlands, net als de rest van Admin) ---------- */
   function buildAdmin() {
-    const el = h('div', { class: 'adm-card hm-adm' }), zoek = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Iemand zoeken' }), hits = h('div', { class: 'hm-ah' }), wie = h('div', { class: 'hm-aw' }), seg = h('div', { class: 'seg hm-seg', role: 'radiogroup', 'aria-label': 'Wie ziet de beginpagina?' }), uitleg = h('p', { class: 'hint' }), test = h('div', { class: 'hm-at' }, h('b', { text: 'Gekozen mensen' }), wie, zoek, hits); let druk = false;
-    const ST = [['off', 'Uit', 'Niemand ziet de beginpagina, ook jij niet.'], ['mods', 'Admins en moderators', 'Alleen admins en moderators zien de beginpagina. In Infinitum hebben die dezelfde rechten, dus ze horen bij elkaar.'], ['test', 'Ook gekozen mensen', 'Admins, moderators en de mensen hieronder zien de beginpagina.'], ['all', 'Iedereen', 'Iedereen ziet de beginpagina en Infinitum opent daar.']];
+    const el = h('div', { class: 'adm-card hm-adm' }), zoek = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Iemand zoeken' }), hits = h('div', { class: 'hm-ah' }), wie = h('div', { class: 'hm-aw' }), seg = h('div', { class: 'seg hm-seg', role: 'radiogroup', 'aria-label': 'Wie ziet het overzicht?' }), uitleg = h('p', { class: 'hint' }), test = h('div', { class: 'hm-at' }, h('b', { text: 'Gekozen mensen' }), wie, zoek, hits); let druk = false;
+    const ST = [['off', 'Uit', 'Niemand ziet het overzicht, ook jij niet.'], ['mods', 'Admins en moderators', 'Alleen admins en moderators zien het overzicht. In Infinitum hebben die dezelfde rechten, dus ze horen bij elkaar.'], ['test', 'Ook gekozen mensen', 'Admins, moderators en de mensen hieronder zien het overzicht.'], ['all', 'Iedereen', 'Iedereen ziet het overzicht.']];
     const zet = async (mode, testers) => { if (druk) return; druk = true; verf_(); try { const r = await api('config', { mode, ...(testers ? { testers } : {}) }); st.mode = r.mode; st.testers = r.testers || []; toast('Opgeslagen.'); st.at = 0; haal(); } catch (e) { toast(e?.status === 404 ? 'Zet eerst server-update pb360 op de server.' : e?.message || 'Opslaan mislukt.'); } druk = false; verf_(); };
     const mensen = () => X.mensen(), nm = (u) => mensen().find((m) => m.uid === u)?.username || PROF[u]?.username || u;
     const zoekN = () => { const q = zoek.value.trim().toLowerCase(), l = q ? mensen().filter((m) => !st.testers?.includes(m.uid) && String(m.username || '').toLowerCase().includes(q)).slice(0, 8) : []; hits.replaceChildren(...l.map((m) => h('button', { class: 'hm-r', type: 'button', onclick: () => { zoek.value = ''; zoekN(); zet(st.mode, [...(st.testers || []), m.uid]); } }, X.avatar(m.uid, m.username, 32, true, true), h('span', { class: 'item-text' }, h('b', { text: m.username || 'Onbekend' })), h('span', { class: 'hm-plus', html: I.plus })))); };
@@ -359,8 +360,8 @@ export function createHome(X) {
       uitleg.textContent = st.mode ? ST.find((x) => x[0] === st.mode)?.[2] || '' : st.ok ? '' : 'Zet eerst server-update pb360 op de server.'; test.hidden = st.mode !== 'test';
       wie.replaceChildren(...(st.testers?.length ? st.testers.map((u) => h('span', { class: 'hm-chip' }, X.avatar(u, nm(u), 24, true, true), nm(u), h('button', { type: 'button', html: I.x, 'aria-label': nm(u) + ' weghalen', onclick: () => zet(st.mode, st.testers.filter((x) => x !== u)) }))) : [h('p', { class: 'hint', text: 'Nog niemand gekozen.' })]));
     };
-    zoek.addEventListener('input', zoekN); el.append(h('h3', { text: 'Wie ziet de beginpagina?' }), h('p', { class: 'hint', text: 'Het tabblad met het huisje, helemaal links. Wie hem niet ziet, houdt de app zoals hij was.' }), seg, uitleg, test); verf_(); haal().then(verf_); return el;
+    zoek.addEventListener('input', zoekN); el.append(h('h3', { text: 'Wie ziet het overzicht?' }), h('p', { class: 'hint', text: 'Het laatste tabblad bovenaan. Wie het niet ziet, houdt de app zoals hij was.' }), seg, uitleg, test); verf_(); haal().then(verf_); return el;
   }
 
-  return { ikVerf, begin, haal, stop, tabs, nu, klik, huis, zij, teken, soon, buildAdmin, start: (weg) => { st.start = Date.now(); st.weg = !!weg; return haal(); }, aan: () => st.aan, IC };
+  return { ikVerf, begin, haal, stop, tabs, nu, klik, huis, zij, teken, soon, buildAdmin, start: haal, aan: () => st.aan, IC };
 }

@@ -9305,6 +9305,9 @@ button.badge.vh-badge { font: inherit; font-size: 13px; color: inherit; cursor: 
 :root[data-theme="light"] .jam, :root[data-theme="light"] .jam-ask { background: rgb(var(--sf-rgb, 255 255 255) / .99); }
 .jam-kop { display: flex; align-items: center; gap: 2px; padding: 6px 6px 6px 14px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; } .jam-kop b { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jam.sleep, .jam.sleep .jam-kop { cursor: grabbing; } .jam.sleep iframe { pointer-events: none; }
+/* v2.2.320: verborgen in de zijbalk. De video blijft op zijn plek staan (verplaatsen of display:none zou hem laten stoppen), je ziet hem alleen niet. */
+.jam.dok { opacity: 0; z-index: -1; pointer-events: none; animation: none; } .jam.dok * { pointer-events: none !important; }
+.sd-row.sd-jam { border-color: rgb(var(--p-rgb, 124 92 255) / .4); background: rgb(var(--p-rgb, 124 92 255) / .12); } .sd-jam .sd-ic { background: rgb(var(--p-rgb, 124 92 255) / .22); color: var(--text); } .sd-jam .sd-tx small { color: var(--muted); } .sd-jam .sd-hang { background: var(--soft-h, rgba(255, 255, 255, .12)); color: var(--text); }
 .jam-ic { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
 .jam-v { flex: none; display: none; aspect-ratio: 16 / 10; background: #000; } .jam.met .jam-v { display: block; } .jam.uit .jam-v { display: none; } .jam-yt { display: block; width: 100%; height: 100%; border: 0; }
 .jam-in { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 14px; min-height: 0; }
@@ -9329,7 +9332,7 @@ button.badge.vh-badge { font: inherit; font-size: 13px; color: inherit; cursor: 
 }
 @media (prefers-reduced-motion: reduce) { .jam, .jam-ask { animation: none; } }
 
-/* =====================  beginpagina (pb360, js/home.js)  ===================== */
+/* =====================  overzicht (pb360, js/home.js)  ===================== */
 .tab-huis { padding-left: 12px; padding-right: 12px; } .tab-huis .tab-ic svg { width: 23px; height: 23px; }
 .tab[data-uit] { display: none !important; }
 .tabs[data-ic] .tab-t { display: none; } .tabs[data-ic] .tab { padding-left: 13px; padding-right: 13px; } .tabs[data-ic] .tab-ic svg { width: 22px; height: 22px; }

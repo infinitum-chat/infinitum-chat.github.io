@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.42';
+import { _t } from './i18n.js?v=1.0.43';
 /* =====  Sparks -> Shop (v2.2.282)  =====
    Rustig: geen kaders om de items, het item zelf moet opvallen. Bovenaan het item van de dag (voor iedereen hetzelfde, elke dag een ander), daaronder per soort een rij die je
    opzij schuift. "Alle ..." opent die soort op een eigen pagina; de verlanglijst is er ook een. Wat je al hebt staat achteraan.
