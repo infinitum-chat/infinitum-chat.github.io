@@ -42,13 +42,13 @@
     try { if (localStorage.getItem('infinitum-signed-in') === '1') document.documentElement.classList.add('booting'); } catch (e) {}
   </script>
   <script>/* taal: staat dit apparaat niet op Nederlands? Dan het woordenboek vast laden, zodat je geen Nederlands ziet flitsen */
-    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.43"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.21"><\/script>' : '')); } } catch (e) {}</script>
+    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.44"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.22"><\/script>' : '')); } } catch (e) {}</script>
   <link rel="icon" id="favicon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.199">
-  <script type="module" src="js/app.js?v=2.2.298"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.200">
+  <script type="module" src="js/app.js?v=2.2.299"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->
@@ -95,7 +95,7 @@
   </div>
 
   <script>/* app op Eends: bij het opstarten zwemt er een eendje om het logo (js/eendapp.js) */
-    try { if (localStorage.getItem('infinitum-lang') === 'eend' && document.documentElement.classList.contains('booting')) import('./js/eendapp.js?v=1.0.34').then(function (m) { var l = document.querySelector('.boot-logo'); if (l && document.documentElement.classList.contains('booting')) m.duizel(l); }).catch(function () {}); } catch (e) {}</script>
+    try { if (localStorage.getItem('infinitum-lang') === 'eend' && document.documentElement.classList.contains('booting')) import('./js/eendapp.js?v=1.0.35').then(function (m) { var l = document.querySelector('.boot-logo'); if (l && document.documentElement.classList.contains('booting')) m.duizel(l); }).catch(function () {}); } catch (e) {}</script>
 
   <!-- ===== inloggen ===== -->
   <section id="auth" class="auth">
@@ -143,7 +143,7 @@
         <button class="tab" data-tab="streakr" title="Streakr"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg></span><span class="tab-t">Streakr</span><span class="unread" id="stkBadge" hidden></span></button>
         <button class="tab" data-tab="map" title="Kaart" hidden><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="tab-t">Kaart</span></button>
         <button class="tab" data-tab="sparks" title="Sparks"><span class="tab-ic spark"><svg viewBox="0 0 24 24" fill="url(#gradSpark)" aria-hidden="true"><path class="spk-a" d="M10 6C10.7 10.3 13.7 13.3 18 14 13.7 14.7 10.7 17.7 10 22 9.3 17.7 6.3 14.7 2 14 6.3 13.3 9.3 10.3 10 6z"/><path class="spk-b" d="M18 2C18.35 4.2 19.8 5.65 22 6 19.8 6.35 18.35 7.8 18 10 17.65 7.8 16.2 6.35 14 6 16.2 5.65 17.65 4.2 18 2z"/><path class="spk-c" d="M5 2.8C5.2 4 6 4.8 7.2 5 6 5.2 5.2 6 5 7.2 4.8 6 4 5.2 2.8 5 4 4.8 4.8 4 5 2.8z"/></svg></span><span class="tab-t">Sparks</span></button>
-        <button class="tab tab-huis" data-tab="home" title="Overzicht" aria-label="Overzicht" hidden><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M10 4v16M10 11.5h10.5"/></svg></span></button>
+        <button class="tab tab-huis" data-tab="home" title="Vandaag" aria-label="Vandaag" hidden><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="16" r="3.8"/><circle cx="17.5" cy="16" r="3.8"/><path d="M3 14.5 5.6 6.2A1.7 1.7 0 0 1 8.9 6.7L10.3 15M21 14.5l-2.6-8.3a1.7 1.7 0 0 0-3.3.5L13.7 15M9 10.5h6"/></svg></span></button>
       </nav>
       <div class="top-actions">
         <button class="ghost admin-btn" id="adminBtn" type="button" hidden>Admin<span class="unread" id="admBadge" hidden></span></button>

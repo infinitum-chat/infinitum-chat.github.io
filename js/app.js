@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.43';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.44';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,43 +12,43 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.46';
-import { createVerhaal } from './verhaal.js?v=1.0.17';   // verhalen en de Streakr-score
-import { createStreakr } from './streakr.js?v=2.3.52';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.47';
+import { createVerhaal } from './verhaal.js?v=1.0.18';   // verhalen en de Streakr-score
+import { createStreakr } from './streakr.js?v=2.3.53';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
-import { createLastfm } from './lastfm.js?v=2.4.88';
-import { createMusicProfile } from './musicprofile.js?v=1.3.47';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.53';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.3';   // pb359: samen luisteren
-import { createPlayer } from './player.js?v=1.0.58';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.89';
+import { createMusicProfile } from './musicprofile.js?v=1.3.48';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.54';   // pb306: wat je speelt
+import { createJam, JAM_IC } from './jam.js?v=1.0.4';   // pb359: samen luisteren
+import { createPlayer } from './player.js?v=1.0.59';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.50';
-import { createVoice, VIC } from './voice.js?v=2.4.50';
-import { dockRefresh } from './dock.js?v=2.0.52';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.24';
-import { createShop } from './shoppg.js?v=1.0.22';
-import { createLeaderboard } from './lbpg.js?v=1.0.21';
-import { createHome } from './home.js?v=1.0.2';   // pb360: het overzicht
-import { createInventory } from './invpg.js?v=1.0.21';
-import { createAiLog } from './ailog.js?v=1.0.19';
-import { createQuests } from './quests.js?v=1.0.25';
-import { createTickets } from './tickets.js?v=1.2.51';
-import { createForum } from './forum.js?v=1.3.49';
-import { createPolls } from './polls.js?v=1.2.63';
+import { createCalls } from './call.js?v=2.4.51';
+import { createVoice, VIC } from './voice.js?v=2.4.51';
+import { dockRefresh } from './dock.js?v=2.0.53';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.25';
+import { createShop } from './shoppg.js?v=1.0.23';
+import { createLeaderboard } from './lbpg.js?v=1.0.22';
+import { createHome } from './home.js?v=1.0.3';   // pb360: het tabblad Vandaag
+import { createInventory } from './invpg.js?v=1.0.22';
+import { createAiLog } from './ailog.js?v=1.0.20';
+import { createQuests } from './quests.js?v=1.0.26';
+import { createTickets } from './tickets.js?v=1.2.52';
+import { createForum } from './forum.js?v=1.3.50';
+import { createPolls } from './polls.js?v=1.2.64';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.61';
+import { createSched } from './sched.js?v=1.2.62';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.20';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.63';
-import { createLangUI } from './langui.js?v=1.0.44';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.64';
+import { createLangUI } from './langui.js?v=1.0.45';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.49';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.48';
-import { buildCamSettings } from './camera.js?v=2.4.46';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.31';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.48';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.61';
+import { createEmbeds } from './embed.js?v=2.4.50';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.49';
+import { buildCamSettings } from './camera.js?v=2.4.47';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.32';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.49';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.62';
 
 const APP_VERSION = 'v3.4.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -955,7 +955,7 @@ function startListeners() {
   }, () => {});
   // config/idd: het grapje 'niet doen' (Admin -> Grapjes, js/nietdoen.js). Bestaat het niet (server zonder pb322), dan is het uit
   S.unsub.grapCfg = onSnapshot(doc(db, 'config', 'grap'), s => setGrap(s.exists() ? s.data() : {}), () => setGrap({}));   // pb323: de andere grapjes
-  { let eerst = true; S.unsub.homeCfg = onSnapshot(doc(db, 'config', 'home'), () => { if (!eerst) HOME.haal(); eerst = false; }, () => {}); }   // pb360: een moderator verandert wie het overzicht ziet
+  { let eerst = true; S.unsub.homeCfg = onSnapshot(doc(db, 'config', 'home'), () => { if (!eerst) HOME.haal(); eerst = false; }, () => {}); }   // pb360: een moderator verandert wie Vandaag ziet
   S.unsub.iddCfg = onSnapshot(doc(db, 'config', 'idd'), s => { const d = s.exists() ? s.data() : {}; setIdd(d); }, () => setIdd({}));
 
   // config/map: de limieten uit Admin -> Kaart (bewaartijd, verversen). pb183: Kaart staat altijd aan voor iedereen; modOnly telt niet meer. Alleen PocketBase.
@@ -6697,14 +6697,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.45')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.46')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.34').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.35').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.1').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6717,29 +6717,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.37').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.38').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.37').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.38').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.39')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.40')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.37').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.38').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.37').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.38').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.37').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.38').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.37').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.38').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.37').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.38').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.37').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.38').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.36').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.37').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6802,7 +6802,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.42');
+      const m = await import('./eendpret.js?v=1.0.43');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -8235,7 +8235,7 @@ document.addEventListener('click', e => {
 /* =====================  ongelezen berichten (rode teller bij DM's)  =====================
    Per vriend luisteren we naar de (max. 10) berichten van na het laatste moment dat je dat gesprek las.
    Dat moment bewaren we per apparaat in localStorage, dus het werkt ook als je leesbewijzen uit hebt staan. */
-const UNREAD = { on: false, unsub: {}, ids: {} };
+const UNREAD = { on: false, unsub: {}, ids: {}, bel: new Set() };   // bel (pb362): welke ongelezen berichten een gemist gesprek zijn
 let LR = {};
 const NEW_DEVICE_BACK = 7 * 864e5;   // v1.2: zo ver kijkt een nieuw apparaat terug naar ongelezen berichten en vermeldingen
 const lrKey = () => 'infinitum-lastread-' + S.me.uid;
@@ -8356,7 +8356,7 @@ function syncUnread() {
         if (d.uid === S.me?.uid) continue;
         if (d.call && d.call.st !== 'missed') { m.delete(ch.doc.id); continue; }   // pb135: alleen een gemist gesprek telt als ongelezen
         const t = d.createdAt?.toMillis?.() || Date.now();
-        if (t > lastReadOf(id)) m.set(ch.doc.id, t);
+        if (t > lastReadOf(id)) { m.set(ch.doc.id, t); if (d.call) UNREAD.bel.add(ch.doc.id); }
       }
       if (isOpenDm(id)) markSeen(id); else renderUnread();
     }, () => {});
@@ -8547,7 +8547,7 @@ function syncSrvMsgs() {
         if (t <= lastReadChan(key)) continue;
         const mention = !!(s && mentionsMe(s, d)), alert = chanAlert(sid, cid);   // alert = kanaalmelding van een admin: telt voor iedereen als melding
         const isNew = !m.has(ch.doc.id);
-        m.set(ch.doc.id, { t, m: mention || alert });
+        m.set(ch.doc.id, { t, m: mention || alert, w: mention ? d.name || '' : '' });   // w (pb362): wie je noemde
         // eerste keer laden: een vermelding van terwijl je weg was (nog niet gemeld) komt in de rij voor één samenvattende melding
         if (!primed && mention && !isOpenChan(sid, cid)) {
           queueMissed({ id: ch.doc.id, sid, cid, t, uid: d.uid, name: d.name, text: d.text || '', srv: s?.name || _t('een server'), ch: (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen' });
@@ -9447,6 +9447,16 @@ const pageHead = (title, sub) => h('div', { class: 'set-head' },
   h('button', { class: 'icon-btn back', type: 'button', html: I.back, 'aria-label': _t('Terug'), onclick: () => setView('list') }),
   h('div', {}, h('h2', { text: title }), h('p', { class: 'sub', text: sub })));
 
+// een melding aanklikken: gelezen, en naar waar hij over gaat (ook vanaf Vandaag)
+function ntGo(n) {
+  if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || ntIsStory(n)) && n.open) applyOpen(n.open);
+  if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'jam') JAM.melding(n.open);
+  if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); }
+  if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); }
+  if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); }
+  if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); }
+  if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); }
+}
 async function ntMark(list) {
   const todo = list.filter(n => !n.read).slice(0, 400);
   if (!todo.length) return;
@@ -9475,8 +9485,8 @@ function inboxRender() {
     const from = n.type === 'sub_request' ? _t('Jij') : ntIsMap(n) ? _t('Kaart') : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || _t('Een vriend')) : n.type !== 'mod_sparks' && ntIsSparks(n) ? _t('Sparks') : n.type === 'mention' || ntIsStory(n) || n.type === 'jam' ? (n.byName || _t('Iemand')) : (String(n.type).startsWith('mod_') || n.type === 'report_result') ? _t('Moderatie') : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
     out.push(h('div', {
       class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
-      onclick: () => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || ntIsStory(n)) && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'jam') JAM.melding(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } },   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
-      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || ntIsStory(n)) && n.open) applyOpen(n.open); if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'jam') JAM.melding(n.open); if (n.type === 'shop_sub' && sparksVisible()) { NAV.sparks = 'create'; CR.data = null; setTab('sparks'); } if (String(n.type).startsWith('plan_') && sparksVisible()) { NAV.sparks = 'plans'; PLN.data = null; setTab('sparks'); } if ((n.type === 'invite_reward' || n.type === 'quest_done') && sparksVisible()) { NAV.sparks = 'quests'; setTab('sparks'); } if (n.type === 'season_level' && sparksVisible()) { NAV.sparks = 'season'; SSN.data = null; setTab('sparks'); } if (n.type === 'giveaway' && sparksVisible()) { NAV.sparks = 'giveaways'; GVA.at = 0; setTab('sparks'); } } }
+      onclick: () => ntGo(n),   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ntGo(n); } }
     },
       h('span', { class: 'nt-ic t-' + n.type, html: NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
@@ -14882,7 +14892,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.58')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.59')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15337,11 +15347,11 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.26').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.27').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
 /* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
 let SAM = null, SAM_P = null;
 const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
-const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.8').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.9').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -15466,7 +15476,7 @@ const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde',
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
 const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
-const aiMaakLoad = () => import('./aimaak.js?v=1.1.17');   // pb338: de kleine vraagjes en het meekijken
+const aiMaakLoad = () => import('./aimaak.js?v=1.1.18');   // pb338: de kleine vraagjes en het meekijken
 const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.1').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.1&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
@@ -19243,7 +19253,7 @@ function buildReportsPanel() {
 // pb158: eigen icoontjes: het vlammetje van het Streakr-tabblad en een echte tabel (geen vinkje)
 const ADM_FLAME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg>';
 const ADM_TABLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 14.5h18M9 9.5V20"/></svg>';
-const HOME_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M10 4v16M10 11.5h10.5"/></svg>';
+const HOME_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="16" r="3.8"/><circle cx="17.5" cy="16" r="3.8"/><path d="M3 14.5 5.6 6.2A1.7 1.7 0 0 1 8.9 6.7L10.3 15M21 14.5l-2.6-8.3a1.7 1.7 0 0 0-3.3.5L13.7 15M9 10.5h6"/></svg>';
 const ADM_SECS = [
   { id: 'overview', title: 'Overzicht', d: 'Alles in één oogopslag', ic: ADM_IC.dash, sub: 'Hoeveel mensen, wat er openstaat en waar je direct naartoe kunt.' },
   { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
@@ -19261,7 +19271,7 @@ const ADM_SECS = [
   { id: 'idd', title: 'Grapjes', d: 'Kleine verrassingen in de chat', ic: I.star, sub: 'Kleine verrassingen in de chat. Je zet ze hier aan of uit, en kiest of alleen moderators ze zien of iedereen.' },
   { id: 'lang', title: 'Taalfouten', d: 'Gemelde fouten in de vertaling', ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M8.5 4v2M11 6c-.8 4-3.4 6.6-7 8M6 9.5c1.2 2 3 3.4 5.5 4.3M12.5 20 17 10l4.5 10M14 17h6"/></svg>', sub: 'Wat mensen melden met "Fout in vertaling melden". Klaar? Vink het af, dan verdwijnt het uit de lijst.' },
   { id: 'table', title: 'Tabel', d: 'Functies per versie', ic: ADM_TABLE, sub: 'Welke functie bij welk abonnement hoort. Dit is de tabel die gebruikers zien bij de abonnementen.' },
-  { id: 'home', title: 'Tabblad Overzicht', d: 'Wie het overzicht ziet', ic: HOME_IC, sub: 'Het laatste tabblad bovenaan, na Sparks: een overzicht van chats, Streakr, vrienden, games en de kaart.' },
+  { id: 'home', title: 'Tabblad Vandaag', d: 'Wie Vandaag ziet', ic: HOME_IC, sub: 'Het laatste tabblad bovenaan, na Sparks: wat je miste, wat vandaag nog kan, wat je vrienden doen en hoe je week was.' },
   { id: 'pin', title: 'Pincode', d: 'Je pincode voor Admin wijzigen', ic: ADM_IC.key, sub: 'Elke moderator heeft een eigen pincode om Admin te openen, zodat niemand zomaar iets kan doen op een computer waar jij bent ingelogd. Je vult hem elke keer opnieuw in als je Admin opent. De standaard pincode is 123456: verander hem hier.' }
 ];
 const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };
@@ -20011,16 +20021,15 @@ const STK = createStreakr({
   goDm: (id) => { S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(true); showMain(); }
 });
 
-/* =====================  overzicht (pb360)  =====================  de pagina zelf staat in js/home.js */
-const homeWhen = (f) => Math.max(S.meta[f.id]?.lastAt?.toMillis?.() || 0, NEW_FRIEND.get(f.id) || 0, S.meta[f.id]?.lastAt ? 0 : f.createdAt?.toMillis?.() || 0);
-const homeSoort = (ch) => !['voice', 'tickets', 'forum'].includes(ch.type);
+/* =====================  Vandaag (pb360, pb362)  =====================  de pagina zelf staat in js/home.js */
+const homeTeken = (b) => (String(b.id).startsWith('season-') ? { html: I.season } : BADGE_ICONS.includes(b.icon) ? { html: I[b.icon] } : { teken: String(b.icon || '★').slice(0, 4) });
 function homeBadges() {   // alle badges die er zijn, met hoe je ze krijgt; een badge zonder uitleg blijft geheim tot je hem hebt
   const uid = S.me.uid, p = S.profile, heb = new Set(badgeItems(uid, p).map(x => x.key)), sn = ssnNow();
   const uit = badgeDefs().map(badgeFix).sort((a, b) => (Number(a.order) || 99) - (Number(b.order) || 99) || String(a.name).localeCompare(String(b.name))).map(b => {
     const id = String(b.id), auto = b.auto || id, van = Array.isArray(b.users) && b.users.includes(uid), season = id.startsWith('season-');
     if (season && SPK.seasonBadges === false) return null;
     const o = { heb: season ? van : heb.has(id), kleur: HEX_RE.test(b.color) ? b.color : '#7c5cff', naam: _x(String(b.name || _t('Badge'))), uitleg: _x(String(b.description || '')) };
-    if (season) o.html = I.season; else if (BADGE_ICONS.includes(b.icon)) o.html = I[b.icon]; else o.teken = String(b.icon || '★').slice(0, 4);
+    Object.assign(o, homeTeken(b));
     if (auto === 'memberSince') o.uitleg = p?.createdAt?.toDate?.() ? _t('Lid sinds {0}. Die krijgt iedereen.', dateFmt.format(p.createdAt.toDate())) : _t('Die krijgt iedereen.');
     else if (auto === 'plus' || auto === 'prime') { o.uitleg = o.heb ? _t('Bij je abonnement.') : auto === 'plus' ? _t('Neem Infinitum+.') : _t('Neem Infinitum Prime.'); if (canBuyPlans()) { o.knop = _t('Bekijken'); o.go = goSparkPlans; } }
     else if (id === 'moderator' || id === 'admin') o.uitleg = _t('Voor mensen die Infinitum helpen beheren. Die kun je niet aanvragen.');
@@ -20036,23 +20045,26 @@ function homeBadges() {   // alle badges die er zijn, met hoe je ze krijgt; een 
   if (GAMES.on()) extra('games', _t('Games'), I.game, '#34d399', _t('Speel minstens 10 minuten een game met de desktop-app open.'));
   return uit;
 }
+function homeGemist() {   // pb362: alles wat ongelezen is, behalve gewone berichten (die staan bij DM's en Servers)
+  const gebeld = accepted().map(f => { const l = [...(UNREAD.ids[f.id] || [])].filter(([id]) => UNREAD.bel.has(id)); return { fid: f.id, uid: otherId(f), naam: otherName(f), n: l.length, at: Math.max(0, ...l.map(x => x[1])) }; }).filter(x => x.n);
+  const genoemd = S.servers.flatMap(s => (SU.ch[s.id] || []).map(ch => { const l = [...(SU.ids[chKey(s.id, ch.id)]?.values() || [])].filter(x => x.m), wie = [...new Set(l.map(x => x.w).filter(Boolean))];
+    return { sid: s.id, cid: ch.id, kanaal: ch.name || 'algemeen', server: s.name, n: l.length, wie: wie.length === 1 ? wie[0] : '', at: Math.max(0, ...l.map(x => x.t)) }; })).filter(x => x.n);
+  const meld = INBOX.list.filter(n => !n.read).map(n => ({ ic: NT_ICON[n.type] || I.bell, titel: _x(n.title) || _t('Melding'), tekst: _x(n.text || ''), at: n.createdAt?.toMillis?.() || 0, go: () => (ntIsMap(n) ? (ntGo(n), mapOpenNotif(n)) : ntDoel(n) ? ntGo(n) : (ntGo(n), goPage('inbox'))) }));
+  const nieuw = (a, b) => b.at - a.at; return { gebeld: gebeld.sort(nieuw), genoemd: genoemd.sort(nieuw), meld: meld.sort(nieuw) };
+}
+const ntDoel = (n) => (ntIsStory(n) && n.open) || /^(srv_|plan_)/.test(n.type) || ['jam', 'shop_sub', 'invite_reward', 'quest_done', 'season_level', 'giveaway'].includes(n.type);   // deze gaan bij een klik ergens heen
 const homeInstel = (sec) => { goPage('settings'); setTimeout(() => goSection(sec), 60); };
 const HOME = createHome({
   h, $, S, I, PROF, NAV, toast, fbErr, pbCall, pb: BACKEND === 'pocketbase', avatar, dotted, loadProfiles, zoom: () => ZM.z || 1,
   openCtx, renderTabs, renderSidebar: () => renderSidebar(), showMain: () => showMain(), setTab, goPage, goSparks, openProfile: (u) => openProfile(u), bewerk: () => openProfileEditor(), instel: homeInstel, servers: () => openDiscover(),
-  tijd: (d) => tf.format(d), dag: (d) => dayLabel(d), datum: (ms) => dateFmt.format(new Date(ms)), geleden: (ts) => mapAgo(ts), nl: nlNum, telT: unreadText,
+  tijd: (d) => tf.format(d), dag: (d) => dayLabel(d), datum: (ms) => dateFmt.format(new Date(ms)), geleden: (ts) => mapAgo(ts), nl: nlNum,
   sparks: (id) => sparksVisible() && (id !== 'create' || createVisible()), tabMag: (id) => (id === 'map' ? mapVisible() : id === 'sparks' ? sparksVisible() : true),
   muziek: () => MPROF.hub(), muziekAan: () => MP_ON() && BACKEND === 'pocketbase', camera: () => STK.openCamera(), verhaalMaak: () => VH.maak(), verhalen: () => VH.on && VH.ok(), verhaalOver: () => VH.over(),
   // chats en servers
-  chats: () => [...accepted()].sort((a, b) => homeWhen(b) - homeWhen(a)).map(f => { const m = S.meta[f.id];
-    return { id: f.id, uid: otherId(f), naam: otherName(f), at: m?.lastAt?.toMillis?.() || 0, nieuw: unreadOf(f.id) > 0, badge: unreadBadge(f.id), tekst: lockHidesPrev(f.id) ? _t('Vergrendelde chat') : m?.lastText ? (m.lastUid === S.me.uid ? _t('Jij: ') : '') + stdText(m.lastText) : _t('Begin een gesprek') }; }),
   goDm: (id) => frOpen({ id }), goKanaal: (sid, cid) => { S.activeServer = sid; S.activeChannel = cid; S.tab = 'servers'; renderTabs(); renderSidebar(true); showMain(); },
-  servers_: () => S.servers, srvAvatar: (sid, n) => srvAvatar(serverInfo(sid) || { id: sid, name: '?' }, n), blok: (u) => isBlocked(u),
-  kanalenKlaar: () => READY.servers && S.servers.every(s => SU.ch[s.id] !== undefined),
-  kanalen: () => S.servers.flatMap(s => (SU.ch[s.id] || []).filter(ch => homeSoort(ch) && canView(s, ch)).map(ch => ({ sid: s.id, cid: ch.id, kanaal: ch.name || 'algemeen', server: s.name }))).slice(0, 90),
-  laatste: async (sid, cid) => { const d = (await getDocs(query(chanMsgCol(sid, cid), orderBy('createdAt', 'desc'), limit(1)))).docs[0]?.data(); return d ? { uid: d.uid || '', naam: d.name || '', tekst: stdText(String(d.text || '')).replace(/\s+/g, ' ').slice(0, 140), at: d.createdAt?.toMillis?.() || 0 } : null; },
-  srvNieuw: (sid, cid) => { const m = SU.ids[chKey(sid, cid)]; let n = 0; if (m) for (const x of m.values()) if (x.m) n++; return { n: m?.size || 0, m: n }; },
-  srvSom: () => Object.values(SU.ids).reduce((a, m) => a + m.size, 0),
+  srvAvatar: (sid, n) => srvAvatar(serverInfo(sid) || { id: sid, name: '?' }, n), goEvent: (sid, id) => { const s = serverInfo(sid); if (!s) return; S.activeServer = sid; S.activeChannel = null; S.tab = 'servers'; renderTabs(); renderSidebar(true); showMain(); openEvents(s, id); },
+  gemist: homeGemist, verhaalNieuw: () => VH.nieuw(), vert: (t) => _x(String(t || '')), questTel: (q) => _t('{0} van {1} {2}', qstAmt(q, q.progress), qstAmt(q, q.target), qstUnit(q)).trim(), mee: (uid) => JAM.knop(uid, true),
+  badge: (id) => { const b = BADGES.find(x => String(x.id) === id); if (!b || (id.startsWith('season-') && SPK.seasonBadges === false)) return null; const f = badgeFix(b); return { naam: _x(String(f.name || _t('Badge'))), kleur: HEX_RE.test(f.color) ? f.color : '#7c5cff', ...homeTeken(f) }; },
   // vrienden
   vrienden: () => accepted().map(f => ({ fid: f.id, uid: otherId(f), naam: otherName(f), online: frOn(otherId(f)) })), status: frStatus, luistert: (u) => LFM.activityOf(u),
   verzoeken: () => incoming().map(f => ({ uid: otherId(f), naam: otherName(f), ja: async () => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }, nee: async () => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } } })),

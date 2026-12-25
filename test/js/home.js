@@ -1,20 +1,22 @@
-import { _t, _df } from './i18n.js?v=1.0.43';
-/* Overzicht (pb360, v2.2.320 pb361: niet meer de beginpagina maar het laatste tabblad). Geen chatlijst links, maar snelkoppelingen; rechts blokken met wat er nu gebeurt.
-   - Wie hem ziet bepaalt de server (config/home, Admin -> Tabblad Overzicht). Kent de server /api/home nog niet, dan bestaat het tabblad niet en blijft alles zoals het was.
+import { _t, _df } from './i18n.js?v=1.0.44';
+/* Vandaag (pb360 als beginpagina, pb361 het laatste tabblad, pb362 deze naam en inhoud). Links snelkoppelingen, rechts blokken met wat je nergens anders bij elkaar ziet:
+     gemist (alleen als er iets is), nog (wat vandaag afloopt), bij (wat je vrienden doen) en week (jouw week naast de week ervoor). Streakr, games, kaart en abonnement staan standaard uit.
+     Quests, giveaways, events, badges en je week komen van /api/home { action: 'vandaag' }; kent de server dat niet, dan blijven die delen weg.
+   - Wie hem ziet bepaalt de server (config/home, Admin -> Tabblad Vandaag). Kent de server /api/home nog niet, dan bestaat het tabblad niet en blijft alles zoals het was.
    - Je indeling staat in je account: { alle: L, tel: L }. `tel` is er alleen als je telefoon en computer apart wilt; anders geldt `alle` overal.
-     L = { t: tabbladen op volgorde (gewone en eigen kopjes), h: verborgen tabbladen, ic: alleen iconen, s: snelkoppelingen links, b: blokken op de computer (_1 _2 _3 = kolom), bm: blokken op de telefoon, bh: verborgen blokken, k: kaart | lijst }
+     L = { t: tabbladen op volgorde (gewone en eigen kopjes), h: verborgen tabbladen, ic: alleen iconen, s: snelkoppelingen links, b: blokken op de computer (_1 _2 _3 = kolom), bm: blokken op de telefoon, bh: verborgen blokken (aan_<blok> = een blok dat standaard uit staat heb je aangezet), k: kaart | lijst }
    - NAV.home = 'home' (de blokken), 'badges', 'games' of 'bar' (aanpassen). */
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC = {
-  over: P('<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M10 4v16M10 11.5h10.5"/>'),
+  over: P('<circle cx="6.5" cy="16" r="3.8"/><circle cx="17.5" cy="16" r="3.8"/><path d="M3 14.5 5.6 6.2A1.7 1.7 0 0 1 8.9 6.7L10.3 15M21 14.5l-2.6-8.3a1.7 1.7 0 0 0-3.3.5L13.7 15M9 10.5h6"/>'),
   badge: P('<circle cx="12" cy="9" r="5.5"/><path d="M8.6 13.6 7.5 21l4.5-2.6L16.5 21l-1.1-7.4"/>'),
   schuif: P('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   greep: P('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'),
   flits: P('<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>'), cam: P('<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>')
 };
 const dagF = _df({ weekday: 'short', day: 'numeric', month: 'short' });
-const STD = ['dms', 'servers', 'friends', 'streakr', 'map', 'sparks'], BLOK = ['chats', 'streakr', 'plan', 'spelen', 'kaart', 'vrienden'];
-const PC = ['_1', 'chats', '_2', 'streakr', 'plan', 'spelen', '_3', 'kaart', 'vrienden'], TEL = ['chats', 'streakr', 'vrienden', 'spelen', 'kaart', 'plan'];
+const STD = ['dms', 'servers', 'friends', 'streakr', 'map', 'sparks'], BLOK = ['gemist', 'nog', 'bij', 'week', 'spelen', 'streakr', 'kaart', 'plan'], UIT = ['spelen', 'streakr', 'kaart', 'plan'];   // UIT: standaard uit
+const PC = ['_1', 'gemist', 'nog', 'spelen', '_2', 'bij', 'streakr', '_3', 'week', 'kaart', 'plan'], TEL = ['gemist', 'nog', 'bij', 'week', 'spelen', 'streakr', 'kaart', 'plan'];
 const S_STD = ['badges', 'games'];
 
 export function createHome(X) {
@@ -43,9 +45,9 @@ export function createHome(X) {
     onthoud(); X.renderTabs(); X.renderSidebar(); if (teken_ && hier()) teken(true);
     clearTimeout(wacht); wacht = setTimeout(async () => { const p = JSON.stringify(st.prefs); try { await api('set', { prefs: st.prefs }); } catch (e) { toast(X.fbErr(e)); } if (JSON.stringify(st.prefs) === p) wacht = 0; }, 500);
   }
-  function stop() { clearTimeout(wacht); wacht = 0; clearInterval(klok); klok = 0; Object.assign(st, { ok: false, aan: false, mode: '', testers: null, uid: '', at: 0 }); zetPrefs(null); NAV.home = 'home'; ACT = { at: 0, l: null }; GM = { at: 0, d: null }; PL = { at: 0 }; if (kaart) { try { kaart.gm.destroy(); } catch { /* al weg */ } kaart = null; } document.querySelectorAll('#tabs .tab[data-tab^="x:"]').forEach((e) => e.remove()); }
+  function stop() { clearTimeout(wacht); wacht = 0; clearInterval(klok); klok = 0; Object.assign(st, { ok: false, aan: false, mode: '', testers: null, uid: '', at: 0 }); zetPrefs(null); NAV.home = 'home'; VD = { at: 0, d: null }; GM = { at: 0, d: null }; PL = { at: 0 }; if (kaart) { try { kaart.gm.destroy(); } catch { /* al weg */ } kaart = null; } document.querySelectorAll('#tabs .tab[data-tab^="x:"]').forEach((e) => e.remove()); }
 
-  /* ---------- snelkoppelingen: links in het overzicht en (als je dat wilt) bovenaan als eigen kopje ---------- */
+  /* ---------- snelkoppelingen: links op de pagina en (als je dat wilt) bovenaan als eigen kopje ---------- */
   const spk = (id) => ({ mag: X.sparks(id), go: () => X.goSparks(id), nu: () => S.tab === 'sparks' && NAV.sparks === id });
   function alleK() {
     return [
@@ -142,34 +144,75 @@ export function createHome(X) {
   }
   const mens = (uid, maat = 40) => X.dotted(uid, naam(uid), maat);
   const kaalP = (uid, n) => X.avatar(uid, n || naam(uid), 40, true, true);   // zonder apparaat-icoon en verhaalrand: rustiger
-  // voorbeeldtekst zonder opmaaktekens en zonder lange links
-  const kaal = (s) => String(s || '').replace(/\|\|[\s\S]*?\|\|/g, '•••').replace(/https?:\/\/(?:www\.)?([^\s\/?#]+)[^\s]*/gi, '$1').replace(/```\w*|`|\*\*|~~|__/g, '').replace(/(^|: )(?:#{1,6}|>|-#|[-*]) +/g, '$1').replace(/\s+/g, ' ').trim();
-  const nieuwEerst = (l, f) => { const n = l.filter(f); return [...n, ...l.filter((x) => !f(x))]; };
   const naam = (uid) => (uid === S.me?.uid ? S.profile?.username : PROF[uid]?.username || X.vrienden().find((v) => v.uid === uid)?.naam) || _t('Onbekend');
   const duur = (ms) => { const m = Math.floor(ms / 6e4); return m < 60 ? _t('{0} min', m) : m % 60 && m < 600 ? _t('{0} u {1} min', Math.floor(m / 60), m % 60) : _t('{0} uur', Math.floor(m / 60)); };
 
-  /* ---------- blok: chats en serveractiviteit ---------- */
-  let ACT = { at: 0, l: null };
-  async function haalAct(nu_) {
-    const wachtTijd = nu_ ? 6000 : 60000; if (ACT.bezig || Date.now() - ACT.at < wachtTijd) return; const ks = X.kanalen(); if (!ks.length) { if (X.kanalenKlaar()) { ACT.l = []; soon(); } return; }
-    ACT.bezig = true; const uid = S.me.uid; let l = null;
-    try { l = (await Promise.all(ks.map((k) => X.laatste(k.sid, k.cid).then((m) => (m ? { ...k, ...m } : null), () => undefined)))); } catch { l = null; }
-    ACT.bezig = false; if (S.me?.uid !== uid) return; ACT.at = Date.now(); if (l) { ACT.l = l.filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 30); soon(); }
+  /* ---------- gegevens van de server (pb362) ---------- */
+  let VD = { at: 0, d: null };
+  async function haalVandaag(nu_) {
+    if (VD.bezig || Date.now() - VD.at < (nu_ ? 45000 : 300000)) return; VD.bezig = true; const uid = S.me.uid; let d = null; try { d = await api('vandaag'); } catch { /* oudere server of geen verbinding */ }
+    if (S.me?.uid !== uid) return; VD = { at: Date.now(), d: d || VD.d, klaar: true }; soon();
   }
-  function chats() {
-    const ch = nieuwEerst(X.chats(), (c) => c.nieuw).slice(0, 5), srv = nieuwEerst((ACT.l || []).filter((m) => m.at && !X.blok(m.uid)), (m) => X.srvNieuw(m.sid, m.cid).n > 0).slice(0, 3), stil = !srv.length && ACT.l && X.servers_().length;
-    return [
-      h('div', { class: 'hm-deel' }, kop(_t('Chats'), kn(_t('Alles'), () => X.setTab('dms'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(ch.length ? ch.map((c) => rij({ av: kaalP(c.uid, c.naam), n: c.naam, t: kaal(c.tekst), w: wanneer(c.at), tel: c.badge, nieuw: c.nieuw, go: () => X.goDm(c.id) }))
-        : [leeg(_t('Nog geen chats. Voeg een vriend toe, dan kunnen jullie praten.'), kn(_t('Vriend toevoegen'), () => X.setTab('friends')))]))),
-      stil ? null : h('div', { class: 'hm-deel' }, kop(_t('In je servers'), kn(_t('Alles'), () => X.setTab('servers'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(srv.length ? srv.map((m) => { const u = X.srvNieuw(m.sid, m.cid); return rij({ av: X.srvAvatar(m.sid, 40), n: '#' + m.kanaal, bij: m.server, t: `${m.uid === S.me.uid ? _t('Jij') : m.naam || naam(m.uid)}: ${kaal(m.tekst) || _t('Bijlage')}`, w: wanneer(m.at), nieuw: u.n > 0, tel: u.m ? h('span', { class: 'unread', text: X.telT(u.m) }) : u.n ? h('i', { class: 'hm-stip' }) : null, go: () => X.goKanaal(m.sid, m.cid) }); })
-        : [leeg(ACT.l ? _t('Je zit nog in geen server.') : _t('Laden…'), ACT.l && !X.servers_().length ? kn(_t('Servers zoeken'), X.servers) : null)])))
-    ].filter(Boolean);
+  const teg = (ic, cls = '') => h('span', { class: 'hm-tk ' + cls, html: ic });
+  const inU = (ms) => { const m = Math.max(1, Math.round((ms - Date.now()) / 6e4)); return m < 60 ? _t('nog {0} min', m) : m < 2880 ? _t('nog {0} uur', Math.floor(m / 60)) : _t('nog {0} dagen', Math.floor(m / 1440)); };
+
+  /* ---------- blok: gemist (weg als er niets is) ---------- */
+  function gemist() {
+    const g = X.gemist(), o = X.streakr(), req = X.verzoeken(), vh = X.verhaalNieuw(), uit = [], MAX = 8;
+    for (const c of g.gebeld) uit.push(rij({ av: kaalP(c.uid, c.naam), n: c.naam, t: c.n > 1 ? _t('belde je {0} keer', c.n) : _t('belde je'), w: wanneer(c.at), nieuw: true, go: () => X.goDm(c.fid) }));
+    for (const q of req) uit.push(rij({ av: kaalP(q.uid, q.naam), n: q.naam, t: _t('wil vrienden worden'), nieuw: true, go: () => X.openProfile(q.uid), r: [h('button', { class: 'btn-ok', type: 'button', html: I.check, title: _t('Accepteren'), 'aria-label': _t('Accepteren'), onclick: q.ja }), h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Weigeren'), 'aria-label': _t('Weigeren'), onclick: q.nee })] }));
+    for (const m of g.genoemd) uit.push(rij({ av: X.srvAvatar(m.sid, 40), n: '#' + m.kanaal, bij: m.server, t: m.n > 1 ? _t('Je bent {0} keer genoemd', m.n) : m.wie ? _t('{0} noemde je', m.wie) : _t('Je bent genoemd'), w: wanneer(m.at), nieuw: true, go: () => X.goKanaal(m.sid, m.cid) }));
+    for (const s of o.nieuw) uit.push(rij({ av: kaalP(s.uid), n: naam(s.uid), t: s.n > 1 ? _t('stuurde {0} Streakrs', s.n) : _t('stuurde een Streakr'), nieuw: true, go: s.open, r: [kn(_t('Open'), s.open, 'glow sm')] }));
+    if (vh.wie.length) uit.push(rij({ av: vh.wie.length > 1 ? h('span', { class: 'hm-st hm-duo' }, ...vh.wie.slice(0, 2).map((u) => X.avatar(u, naam(u), 28, true, true))) : kaalP(vh.wie[0]), n: vh.wie.length > 1 ? _t('{0} nieuwe verhalen', vh.wie.length) : _t('Nieuw verhaal'), t: _t('van {0}', vh.wie.slice(0, 3).map(naam).join(', ') + (vh.wie.length > 3 ? '…' : '')), nieuw: true, go: vh.open, r: [kn(_t('Bekijk'), vh.open, 'ghost sm')] }));
+    for (const n of g.meld) uit.push(rij({ av: teg(n.ic), n: n.titel, t: n.tekst, w: wanneer(n.at), nieuw: true, go: n.go }));
+    const over = uit.length - MAX; return over > 0 ? [h('div', { class: 'hm-lijst' }, ...uit.slice(0, MAX)), kn(_t('En nog {0} meldingen', over), () => X.goPage('inbox'), 'linkish hm-meer')] : uit.length ? [h('div', { class: 'hm-lijst' }, ...uit)] : [];
   }
 
-  /* ---------- blok: Streakr ---------- */
+  /* ---------- blok: vandaag nog ---------- */
+  function nog() {
+    const o = X.streakr(), d = VD.d, uit = [], red = o.streaks.filter((s) => s.gevaar && !s.ik).sort((a, b) => b.n - a.n);
+    const uur = o.uur < 1 ? _t('nog {0} min', Math.max(1, Math.round(o.uur * 60))) : _t('nog {0} uur', Math.floor(o.uur));
+    for (const s of red.slice(0, 4)) uit.push(rij({ av: kaalP(s.uid), n: naam(s.uid), sub: h('small', {}, _t('Red je streak'), ' · ', h('span', { class: o.uur <= 5 ? 'hm-uur rood' : '', text: uur })), go: s.stuur, r: [vlam(o, s.n)] }));
+    for (const e of d?.events || []) if ((e.end || e.start + 72e5) > Date.now()) uit.push(rij({ av: X.srvAvatar(e.sid, 40), n: e.title, t: (e.start <= Date.now() ? _t('Nu bezig') : (new Date(e.start).toDateString() === new Date().toDateString() ? '' : _t('Morgen') + ' ') + X.tijd(new Date(e.start))) + ' · ' + e.server + (e.me ? ' · ' + _t('je gaat') : ''), go: () => X.goEvent(e.sid, e.id) }));
+    for (const g of d?.giveaways || []) if (g.end > Date.now()) uit.push(rij({ av: teg(I.gift), n: g.name, t: _t('Giveaway') + ' · ' + inU(g.end), go: () => X.goSparks('giveaways'), r: [kn(_t('Meedoen'), () => X.goSparks('giveaways'))] }));
+    for (const q of d?.quests || []) uit.push(rij({ av: teg(I.quests), n: X.vert(q.title), sub: h('span', { class: 'hm-qb' }, h('i', { style: `--v:${Math.min(1, q.progress / q.target).toFixed(3)}` }), h('small', { text: X.questTel(q) + (q.ends ? ' · ' + inU(q.ends) : '') })), go: () => X.goSparks('quests'), r: [h('span', { class: 'hm-sk' }, h('span', { html: I.diamond }), X.nl(q.reward))] }));
+    return uit.length ? [h('div', { class: 'hm-lijst' }, ...uit)] : [leeg(VD.klaar ? _t('Je bent helemaal bij. Er loopt vandaag niets meer af.') : _t('Laden…'))];
+  }
+
+  /* ---------- blok: bij je vrienden ---------- */
+  function bij() {
+    const alle = X.vrienden(), uit = [], l = alle.filter((v) => v.online).map((v) => ({ ...v, g: X.games.nowOf(v.uid), a: X.luistert(v.uid) })).sort((a, b) => (b.g ? 2 : b.a ? 1 : 0) - (a.g ? 2 : a.a ? 1 : 0) || a.naam.localeCompare(b.naam));
+    const o = X.streakr(), bd = (VD.d?.badges || []).map((b) => ({ ...b, b: X.badge(b.badge) })).filter((b) => b.b && alle.some((v) => v.uid === b.uid)).slice(0, 4);
+    if (o.verhalen) uit.push(o.verhalen);
+    if (l.length) uit.push(h('div', { class: 'hm-lijst' }, ...l.slice(0, 12).map((v) => {
+      const mee = v.a ? X.mee(v.uid) : null, sub = v.g ? h('small', {}, _t('speelt {0}', v.g.n), ...(v.g.s ? [' · ', X.games.clock(v.g.s)] : [])) : null, t = v.a ? '♪ ' + v.a.t + (v.a.a ? ' – ' + v.a.a : '') : X.status(v.uid);
+      return rij({ av: mens(v.uid), n: v.naam, t, sub, go: () => X.openProfile(v.uid), r: [v.g ? X.games.icon(v.g.n, 'hm-gi klein') : null, mee, h('button', { class: 'icon-btn', type: 'button', html: I.comment, title: _t('Bericht'), 'aria-label': _t('Bericht aan {0}', v.naam), onclick: () => X.goDm(v.fid) })].filter(Boolean) });
+    })));
+    if (bd.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Nieuwe badges')), ...bd.map((b) => rij({ av: kaalP(b.uid), n: naam(b.uid), t: _t('kreeg {0}', b.b.naam), go: () => X.openProfile(b.uid), r: [h('time', { class: 'hm-uur', text: wanneer(b.at) }), h('span', { class: 'hm-bi klein', style: `--c:${b.b.kleur}`, title: b.b.naam, ...(b.b.html ? { html: b.b.html } : { text: b.b.teken }) })] }))));
+    if (!l.length) uit.push(leeg(alle.length ? _t('Er is nu niemand online.') : _t('Je hebt nog geen vrienden.'), alle.length ? null : kn(_t('Vriend toevoegen'), () => X.setTab('friends'))));
+    return uit;
+  }
+
+  /* ---------- blok: jouw week (de laatste 7 dagen, met de 7 dagen daarvoor eronder) ---------- */
+  function week() {
+    const w = VD.d?.week, o = X.streakr(), best = o.streaks.slice().sort((a, b) => b.n - a.n)[0], uit = [];
+    if (!VD.klaar) return [leeg(_t('Laden…'))]; if (!w && !best) return [];
+    const maat = (naam_, ic, [nu_, was], f, go) => { const top = Math.max(nu_, was, 1), staaf = (v, cls) => h('i', { class: cls, style: `--v:${Math.max(v ? .02 : 0, v / top).toFixed(3)}` });
+      return h('button', { class: 'hm-wk', type: 'button', onclick: go }, h('span', { class: 'hm-wt' }, h('span', { html: ic }), naam_), h('b', { text: f(nu_) }), h('span', { class: 'hm-wb', 'aria-hidden': 'true' }, staaf(nu_, 'nu'), staaf(was, 'was')), h('small', { text: was ? _t('vorige week {0}', f(was)) : _t('vorige week niets') })); };
+    const iets = (a) => a && a[0] + a[1] > 0;
+    if (w && iets(w.games)) uit.push(maat(_t('Gespeeld'), I.game, w.games, duur, () => pagina('games')));
+    if (w && iets(w.muziek)) uit.push(maat(_t('Muziek geluisterd'), I.music, w.muziek, duur, X.muziek));
+    if (w && iets(w.sparks) && X.sparks('quests')) uit.push(maat(_t('Sparks verdiend'), I.diamond, w.sparks, X.nl, () => X.goSparks('quests')));
+    const top = [w?.top ? h('button', { class: 'hm-wk half', type: 'button', onclick: X.muziek }, h('span', { class: 'hm-wt' }, _t('Meest geluisterd')), h('b', { text: w.top.t, 'data-user-text': '' }), h('small', { text: [w.top.a, w.top.n === 1 ? _t('1 keer') : _t('{0} keer', w.top.n)].filter(Boolean).join(' · ') })) : null,
+      best ? h('button', { class: 'hm-wk half', type: 'button', onclick: () => X.goDm(best.fid) }, h('span', { class: 'hm-wt' }, _t('Beste streak')), h('b', {}, vlam(o, best.n)), h('small', { text: _t('met {0}', naam(best.uid)) })) : null].filter(Boolean);
+    if (top.length) uit.push(h('div', { class: 'hm-w2' }, ...top));
+    if (!uit.some((x) => x.matches('.hm-wk'))) uit.push(h('p', { class: 'hm-stil', text: _t('Speel, luister of doe een quest, dan zie je hier hoe je week was.') }));
+    return uit;
+  }
+
+  /* ---------- blok: Streakr (standaard uit) ---------- */
   function streakr() {
     const o = X.streakr(), uit = [], nieuw = o.nieuw, gevaar = o.streaks.filter((s) => s.gevaar).sort((a, b) => b.n - a.n), best = o.streaks.slice().sort((a, b) => b.n - a.n).slice(0, 6);
-    if (o.verhalen) uit.push(o.verhalen);
     if (nieuw.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Nieuwe Streakrs'), h('span', { class: 'hm-n', text: String(nieuw.length) })), ...nieuw.slice(0, 3).map((s) => rij({ av: kaalP(s.uid), n: naam(s.uid), t: s.n > 1 ? _t('{0} nieuwe Streakrs', s.n) : _t('Nieuwe Streakr'), nieuw: true, go: s.open, r: [kn(_t('Open'), s.open, 'glow sm')] }))));
     if (gevaar.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Loopt vandaag af'), h('span', { class: 'hm-uur' + (o.uur <= 5 ? ' rood' : ''), text: o.uur < 1 ? _t('nog {0} min', Math.max(1, Math.round(o.uur * 60))) : _t('nog {0} uur', Math.floor(o.uur)) })),
       ...gevaar.slice(0, 3).map((s) => rij({ av: kaalP(s.uid), n: naam(s.uid), t: s.ik ? _t('Wacht op een Streakr terug') : _t('Stuur vandaag nog een Streakr'), go: s.stuur, r: [vlam(o, s.n), s.ik ? null : h('button', { class: 'icon-btn', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen naar {0}', naam(s.uid)), onclick: s.stuur })] }))));
@@ -239,20 +282,14 @@ export function createHome(X) {
     const sig = ps.map((p) => p.id).sort().join(); if (kaart.sig !== sig) { kaart.sig = sig; requestAnimationFrame(() => kaart?.gm.fit(ps)); }
   }
 
-  /* ---------- blok: vrienden ---------- */
-  function vrienden() {
-    const req = X.verzoeken(), l = X.vrienden().filter((v) => v.online).map((v) => ({ ...v, g: X.games.nowOf(v.uid), a: X.luistert(v.uid) })).sort((a, b) => (b.g ? 2 : b.a ? 1 : 0) - (a.g ? 2 : a.a ? 1 : 0) || a.naam.localeCompare(b.naam)), alle = X.vrienden().length;
-    return [...(req.length ? [kop(req.length === 1 ? _t('Vriendschapsverzoek') : _t('Vriendschapsverzoeken'), h('span', { class: 'hm-n', text: String(req.length) })), ...req.slice(0, 4).map((q) => rij({ av: X.avatar(q.uid, q.naam, 40, true, true), n: q.naam, t: _t('wil vrienden worden'), nieuw: true, go: () => X.openProfile(q.uid), r: [h('button', { class: 'btn-ok', type: 'button', html: I.check, title: _t('Accepteren'), 'aria-label': _t('Accepteren'), onclick: q.ja }), h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Weigeren'), 'aria-label': _t('Weigeren'), onclick: q.nee })] }))] : []),
-      l.length ? h('div', { class: 'hm-lijst' }, ...l.slice(0, 40).map((v) => rij({ av: mens(v.uid), n: v.naam, t: v.g ? _t('speelt {0}', v.g.n) : v.a ? '♪ ' + v.a.t + (v.a.a ? ' – ' + v.a.a : '') : X.status(v.uid), go: () => X.openProfile(v.uid), r: [h('button', { class: 'icon-btn', type: 'button', html: I.comment, title: _t('Bericht'), 'aria-label': _t('Bericht aan {0}', v.naam), onclick: () => X.goDm(v.fid) })] })))
-        : leeg(alle ? _t('Er is nu niemand online.') : _t('Je hebt nog geen vrienden.'), alle ? null : kn(_t('Vriend toevoegen'), () => X.setTab('friends')))];
-  }
-
   /* ---------- de pagina met blokken ---------- */
   const DEF = {
-    chats: { t: () => _t('Chats en servers'), maak: chats }, streakr: { t: () => _t('Streakr'), go: () => X.setTab('streakr'), maak: streakr }, plan: { t: () => _t('Abonnement'), go: () => X.plannen(), maak: plan },
-    spelen: { t: () => _t('Dit spelen je vrienden'), go: () => pagina('games'), maak: spelen, mag: () => X.games.on() }, kaart: { t: () => _t('Kaart'), go: () => X.setTab('map'), mag: () => X.kaartMag() }, vrienden: { t: () => _t('Vrienden'), go: () => X.setTab('friends'), maak: vrienden, extra: () => { const n = X.vrienden().filter((v) => v.online).length; return n ? _t('{0} online', n) : ''; } }
+    gemist: { t: () => _t('Gemist'), maak: gemist }, nog: { t: () => _t('Vandaag nog'), maak: nog }, week: { t: () => _t('Jouw week'), maak: week, extra: () => _t('laatste 7 dagen') },
+    bij: { t: () => _t('Bij je vrienden'), go: () => X.setTab('friends'), maak: bij, extra: () => { const n = X.vrienden().filter((v) => v.online).length; return n ? _t('{0} online', n) : ''; } },
+    spelen: { t: () => _t('Dit spelen je vrienden'), go: () => pagina('games'), maak: spelen, mag: () => X.games.on() }, streakr: { t: () => _t('Streakr'), go: () => X.setTab('streakr'), maak: streakr }, kaart: { t: () => _t('Kaart'), go: () => X.setTab('map'), mag: () => X.kaartMag() }, plan: { t: () => _t('Abonnement'), go: () => X.plannen(), maak: plan }
   };
-  const kan = (id) => DEF[id] && DEF[id].mag?.() !== false, toon = (id) => kan(id) && !(L().bh || []).includes(id);
+  const kan = (id) => DEF[id] && DEF[id].mag?.() !== false, zicht = (id) => (UIT.includes(id) ? (L().bh || []).includes('aan_' + id) : !(L().bh || []).includes(id)), toon = (id) => kan(id) && zicht(id);
+  const zetZicht = (id, aan) => { const l = L(); l.bh = (l.bh || []).filter((x) => x !== id && x !== 'aan_' + id); if (UIT.includes(id) ? aan : !aan) l.bh.push(UIT.includes(id) ? 'aan_' + id : id); };
   function kolommen() {   // computer: drie kolommen; een blok dat nog niet in je indeling staat komt op zijn gewone plek
     const uit = [[], [], []]; let k = 0; const l = L().b || PC;
     for (const x of l) { if (/^_[123]$/.test(x)) k = +x[1] - 1; else if (BLOK.includes(x)) uit[k].push(x); }
@@ -266,7 +303,7 @@ export function createHome(X) {
     const hoofd = h('div', { class: 'hm-h', title: _t('Sleep om te verplaatsen'), onpointerdown: (e) => { if (e.target.closest('.hm-wis')) return; sleep(e, el, { rij: '.hm-b', vakken: () => [...box.querySelectorAll('.hm-k')], rol: () => box, klaar: bewaarBlokken }); } }, titel, h('small', { class: 'hm-ex' }),
       id === 'kaart' ? h('div', { class: 'hm-wis', role: 'group', 'aria-label': _t('Kaart of lijst') }, ...[['kaart', _t('Kaart')], ['lijst', _t('Lijst')]].map(([k, t]) => h('button', { type: 'button', 'data-k': k, text: t, onclick: () => { L().k = k; bewaar(false); verf('kaart'); } }))) : null);
     const el = h('section', { class: 'hm-b hm-' + id, 'data-b': id, 'aria-label': d.t() }, hoofd, in_);
-    hoofd.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (e.pointerType === 'touch') return; X.openCtx(e.clientX, e.clientY, [{ icon: I.eye, label: _t('Blok verbergen'), run: () => { const l = L(); l.bh = [...(l.bh || []).filter((x) => x !== id), id]; bewaar(); toast(_t('Verborgen. Terugzetten kan bij Tabbalk aanpassen.')); } }, { icon: IC.schuif, label: _t('Aanpassen'), run: () => pagina('bar') }]); });
+    hoofd.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (e.pointerType === 'touch') return; X.openCtx(e.clientX, e.clientY, [{ icon: I.eye, label: _t('Blok verbergen'), run: () => { zetZicht(id, false); bewaar(); toast(_t('Verborgen. Terugzetten kan bij Tabbalk aanpassen.')); } }, { icon: IC.schuif, label: _t('Aanpassen'), run: () => pagina('bar') }]); });
     return el;
   }
   function bewaarBlokken() {
@@ -276,26 +313,27 @@ export function createHome(X) {
     bewaar(false); smal();
   }
   function ikVerf() { const e = hier() && box?.querySelector('.hm-ik'), n = S.profile?.username || ''; if (!e || (e._n === n && n)) return; e._n = n; e.children[0].replaceChildren(X.dotted(S.me.uid, n, 42)); e.children[1].textContent = n; }
-  function smal() { box?.querySelectorAll('.hm-k').forEach((k) => k.classList.toggle('leeg', !k.children.length)); const n = box ? [...box.querySelectorAll('.hm-k')].filter((k) => k.children.length).length : 0; box?.style.setProperty('--kn', n || 1); }
+  function smal() { box?.querySelectorAll('.hm-k').forEach((k) => k.classList.toggle('leeg', ![...k.children].some((b) => !b.hidden))); const n = box ? box.querySelectorAll('.hm-k:not(.leeg)').length : 0; box?.style.setProperty('--kn', n || 1); }
   function verf(id) {
     const el = box?.querySelector(`.hm-b[data-b="${id}"]`); if (!el) return; const in_ = el.querySelector('.hm-in'), d = DEF[id];
     if (d.extra) { const t = d.extra(), s = el.querySelector('.hm-ex'); if (s.textContent !== t) s.textContent = t; }
     if (id === 'kaart') { const hoe = L().k === 'lijst' ? 'lijst' : 'kaart'; el.querySelectorAll('.hm-wis button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === hoe))); kaartBlok(in_); return; }
-    const n = h('div', {}, ...d.maak()), s = n.innerHTML; if (in_._s === s) return; in_._s = s;
+    const n = h('div', {}, ...d.maak()), s = n.innerHTML; if (in_._s === s) return; const weg = !n.childNodes.length; if (el.hidden !== weg) { el.hidden = weg; smal(); }   // niets gemist: het blok is er even niet
+     in_._s = s;
     const plek = [...in_.querySelectorAll('.hm-lijst, .vh-rij, .hm-best')].map((x) => [x.scrollTop, x.scrollLeft]), top = in_.scrollTop; in_.replaceChildren(...n.childNodes); in_.scrollTop = top; [...in_.querySelectorAll('.hm-lijst, .vh-rij, .hm-best')].forEach((x, i) => { if (plek[i]) { x.scrollTop = plek[i][0]; x.scrollLeft = plek[i][1]; } });
   }
   function verfAlles() { if (hier() && blad() === 'home' && !document.documentElement.classList.contains('hm-sleept')) for (const id of BLOK) verf(id); }
   let straks = 0;
-  function soon() { if (straks || !hier() || blad() === 'bar' || document.hidden) return; straks = setTimeout(() => { straks = 0; if (!hier()) return; if (blad() === 'home') { verfAlles(); haalAct(ACT.n !== (ACT.n = X.srvSom())); } else if (blad() === 'games') teken(true); }, 250); }
+  function soon() { if (straks || !hier() || blad() === 'bar' || document.hidden) return; straks = setTimeout(() => { straks = 0; if (!hier()) return; if (blad() === 'home') { verfAlles(); } else if (blad() === 'games') teken(true); }, 250); }
   let klok = 0;
-  function ververs() { if (!hier() || document.hidden) return; if (Date.now() - st.at > 600000) haal(); if (blad() === 'games') { haalGames(); return; } if (blad() !== 'home') return; verfAlles(); if (toon('chats')) haalAct(); if (toon('plan')) haalPlan(); if (toon('spelen')) haalGames(); if (toon('kaart')) X.kaartLaad(); }
+  function ververs(eerst) { if (!hier() || document.hidden) return; if (Date.now() - st.at > 600000) haal(); if (blad() === 'games') { haalGames(); return; } if (blad() !== 'home') return; verfAlles(); haalVandaag(eerst); if (toon('plan')) haalPlan(); if (toon('spelen')) haalGames(); if (toon('kaart')) X.kaartLaad(); }
 
   function teken(stil) {
     const main = $('#main'), p = blad(), een = tel(); breed = een;
-    if (!klok) klok = setInterval(ververs, 30000);
+    if (!klok) klok = setInterval(() => ververs(), 30000);
     if (stil && p === 'games' && box?.isConnected && box.dataset.p === 'games') { const n = h('div', {}, ...gamesPag()), g = box.querySelector('.hm-gp'); if (g._s !== n.innerHTML) { g._s = n.innerHTML; g.replaceChildren(...n.childNodes); } return; }
     const top = stil && box?.isConnected && box.dataset.p === p ? box.scrollTop : 0;
-    const kopje = (t, sub) => h('div', { class: 'hm-top' }, h('button', { class: 'icon-btn', type: 'button', html: I.back, title: _t('Terug'), 'aria-label': _t('Terug naar het overzicht'), onclick: huis }), h('div', {}, h('h2', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null));
+    const kopje = (t, sub) => h('div', { class: 'hm-top' }, h('button', { class: 'icon-btn', type: 'button', html: I.back, title: _t('Terug'), 'aria-label': _t('Terug naar Vandaag'), onclick: huis }), h('div', {}, h('h2', { text: t }), sub ? h('p', { class: 'sub', text: sub }) : null));
     if (p === 'badges') { box = h('div', { class: 'hm hm-pag', 'data-p': p }, ...badgesPag(kopje)); }
     else if (p === 'games') { X.games.load(S.me.uid).then(() => { if (hier() && blad() === 'games') teken(true); }); haalGames(true); const g = h('div', { class: 'hm-gp' }, ...gamesPag()); box = h('div', { class: 'hm hm-pag', 'data-p': p }, kopje(_t('Games'), _t('Wat jij en je vrienden spelen. Je vrienden kiezen zelf of je hun speeltijd ziet.')), g); }
     else if (p === 'bar') box = h('div', { class: 'hm hm-pag', 'data-p': p }, ...aanpas(kopje));
@@ -308,7 +346,7 @@ export function createHome(X) {
       ikVerf(); smal(); if (!box.querySelector('.hm-b')) box.append(leeg(_t('Je hebt alle blokken verborgen.'), kn(_t('Aanpassen'), () => pagina('bar'))));
     }
     main.replaceChildren(box); box.scrollTop = top;
-    if (p === 'home') { verfAlles(); if (toon('chats')) haalAct(); const uid = S.me.uid; setTimeout(() => { if (S.me?.uid === uid) ververs(); }, 700); }   // de rest pas als de pagina staat
+    if (p === 'home') { verfAlles(); const uid = S.me.uid; haalVandaag(true); setTimeout(() => { if (S.me?.uid === uid) ververs(true); }, 700); }   // de rest pas als de pagina staat
   }
   addEventListener('resize', () => { if (hier() && breed !== null && breed !== tel()) { X.renderTabs(); X.renderSidebar(); teken(true); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ververs(); });
@@ -335,23 +373,23 @@ export function createHome(X) {
         const r = h('div', { class: 'hm-ti' + (uit ? ' uit' : ''), 'data-id': id }, h('button', { class: 'hm-gr', type: 'button', html: IC.greep, title: _t('Slepen of pijltjes omhoog en omlaag'), 'aria-label': _t('{0} verplaatsen', t), onkeydown: (e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); stap(id, d); } }, onpointerdown: (e) => sleep(e, r, { rij: '.hm-ti:not(.vast)', vakken: () => [lijst], rol: () => box, direct: true, klaar }) }),
           h('span', { class: 'hm-tii', html: std ? b.querySelector('.tab-ic').innerHTML : k.ic }), h('b', { text: t }), std ? wissel(!uit, (aan) => { l.h = (l.h || []).filter((x) => x !== id); if (!aan) l.h.push(id); r.classList.toggle('uit', !aan); bewaar(false); }, _t('{0} tonen', t)) : h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Uit de tabbalk halen'), 'aria-label': _t('{0} uit de tabbalk halen', t), onclick: () => { zetV(l.t.filter((x) => x !== id)); bewaar(); } }));
         return r; }),
-      h('div', { class: 'hm-ti vast' }, h('span', { class: 'hm-gr', html: IC.over }), h('b', { text: _t('Overzicht') }), h('small', { text: _t('staat altijd achteraan') })));
+      h('div', { class: 'hm-ti vast' }, h('span', { class: 'hm-gr', html: IC.over }), h('b', { text: _t('Vandaag') }), h('small', { text: _t('staat altijd achteraan') })));
     const kopjes = h('div', { class: 'hm-kl' }, ...ks.map((k) => { const s = l.s || S_STD, z = s.includes(k.id), b = (l.t || []).includes(k.id), pil = (t, aan, go, lb) => h('button', { type: 'button', class: 'hm-pil', 'aria-pressed': String(aan), 'aria-label': lb, text: t, onclick: go });
       return h('div', { class: 'hm-ko' }, h('span', { class: 'hm-tii', html: k.ic }), h('span', { class: 'item-text' }, h('b', { text: k.t }), h('small', { text: k.d })), pil(tel() ? _t('Rij') : _t('Zijbalk'), z, () => { l.s = z ? s.filter((x) => x !== k.id) : [...s, k.id]; bewaar(); }, _t('{0} bij je snelkoppelingen', k.t)), pil(_t('Bovenaan'), b, () => { wasT(); zetV(b ? l.t.filter((x) => x !== k.id) : [...volgorde(l), k.id]); bewaar(); }, _t('{0} in de tabbalk', k.t))); }));
     const vak = (t, d, ...k) => h('section', { class: 'hm-b' }, h('div', { class: 'hm-h' }, h('h3', { text: t })), h('div', { class: 'hm-in' }, d ? h('p', { class: 'hm-stil', text: d }) : null, ...k));
     return [kopje(_t('Tabbalk aanpassen'), _t('Alleen voor jou. Het staat in je account, dus op al je apparaten.')),
       h('div', { class: 'hm-ap' },
         h('div', {}, vak(_t('Tabbalk'), _t('Sleep ze in jouw volgorde en zet uit wat je niet gebruikt.'), lijst, tog(_t('Alleen iconen'), _t('Geen tekst in de tabbalk'), !!l.ic, (a) => { a ? l.ic = true : delete l.ic; bewaar(false); })),
-          vak(_t('Blokken in je overzicht'), tel() ? _t('Verplaatsen: houd in het overzicht de titel van een blok even vast en sleep.') : _t('Verplaatsen: sleep in het overzicht een blok aan zijn titel.'), ...(tel() ? telV() : kolommen().flat()).filter(kan).map((id) => tog(DEF[id].t(), '', !(l.bh || []).includes(id), (a) => { l.bh = (l.bh || []).filter((x) => x !== id); if (!a) l.bh.push(id); bewaar(false); })))),
-        h('div', {}, vak(_t('Meer kopjes'), tel() ? _t('Kies wat er in de rij boven je overzicht staat, en wat ook in de tabbalk.') : _t('Kies wat er links in je overzicht staat, en wat ook bovenaan in de tabbalk.'), kopjes),
+          vak(_t('Blokken op Vandaag'), tel() ? _t('Verplaatsen: houd op Vandaag de titel van een blok even vast en sleep.') : _t('Verplaatsen: sleep op Vandaag een blok aan zijn titel.'), ...(tel() ? telV() : kolommen().flat()).filter(kan).map((id) => tog(DEF[id].t(), id === 'gemist' ? _t('Alleen te zien als je iets gemist hebt') : '', zicht(id), (a) => { zetZicht(id, a); bewaar(false); })))),
+        h('div', {}, vak(_t('Meer kopjes'), tel() ? _t('Kies wat er in de rij bovenaan Vandaag staat, en wat ook in de tabbalk.') : _t('Kies wat er links op Vandaag staat, en wat ook bovenaan in de tabbalk.'), kopjes),
           vak(_t('Apparaten'), '', tog(_t('Telefoon en computer apart'), _t('Dan heeft je telefoon een eigen indeling. Uit = overal hetzelfde.'), !!st.prefs.tel, (a) => { if (a) st.prefs.tel = JSON.parse(JSON.stringify(st.prefs.alle)); else delete st.prefs.tel; bewaar(); }),
             kn(_t('Alles terug naar standaard'), () => { if (!confirm(_t('Je tabbalk, snelkoppelingen en blokken teruggaan naar hoe het begon?'))) return; const p = st.prefs; if (tel() && p.tel) p.tel = {}; else p.alle = {}; bewaar(); }))))];
   }
 
-  /* ---------- Admin -> Tabblad Overzicht (alleen Nederlands, net als de rest van Admin) ---------- */
+  /* ---------- Admin -> Tabblad Vandaag (alleen Nederlands, net als de rest van Admin) ---------- */
   function buildAdmin() {
-    const el = h('div', { class: 'adm-card hm-adm' }), zoek = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Iemand zoeken' }), hits = h('div', { class: 'hm-ah' }), wie = h('div', { class: 'hm-aw' }), seg = h('div', { class: 'seg hm-seg', role: 'radiogroup', 'aria-label': 'Wie ziet het overzicht?' }), uitleg = h('p', { class: 'hint' }), test = h('div', { class: 'hm-at' }, h('b', { text: 'Gekozen mensen' }), wie, zoek, hits); let druk = false;
-    const ST = [['off', 'Uit', 'Niemand ziet het overzicht, ook jij niet.'], ['mods', 'Admins en moderators', 'Alleen admins en moderators zien het overzicht. In Infinitum hebben die dezelfde rechten, dus ze horen bij elkaar.'], ['test', 'Ook gekozen mensen', 'Admins, moderators en de mensen hieronder zien het overzicht.'], ['all', 'Iedereen', 'Iedereen ziet het overzicht.']];
+    const el = h('div', { class: 'adm-card hm-adm' }), zoek = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Iemand zoeken' }), hits = h('div', { class: 'hm-ah' }), wie = h('div', { class: 'hm-aw' }), seg = h('div', { class: 'seg hm-seg', role: 'radiogroup', 'aria-label': 'Wie ziet Vandaag?' }), uitleg = h('p', { class: 'hint' }), test = h('div', { class: 'hm-at' }, h('b', { text: 'Gekozen mensen' }), wie, zoek, hits); let druk = false;
+    const ST = [['off', 'Uit', 'Niemand ziet Vandaag, ook jij niet.'], ['mods', 'Admins en moderators', 'Alleen admins en moderators zien Vandaag. In Infinitum hebben die dezelfde rechten, dus ze horen bij elkaar.'], ['test', 'Ook gekozen mensen', 'Admins, moderators en de mensen hieronder zien Vandaag.'], ['all', 'Iedereen', 'Iedereen ziet Vandaag.']];
     const zet = async (mode, testers) => { if (druk) return; druk = true; verf_(); try { const r = await api('config', { mode, ...(testers ? { testers } : {}) }); st.mode = r.mode; st.testers = r.testers || []; toast('Opgeslagen.'); st.at = 0; haal(); } catch (e) { toast(e?.status === 404 ? 'Zet eerst server-update pb360 op de server.' : e?.message || 'Opslaan mislukt.'); } druk = false; verf_(); };
     const mensen = () => X.mensen(), nm = (u) => mensen().find((m) => m.uid === u)?.username || PROF[u]?.username || u;
     const zoekN = () => { const q = zoek.value.trim().toLowerCase(), l = q ? mensen().filter((m) => !st.testers?.includes(m.uid) && String(m.username || '').toLowerCase().includes(q)).slice(0, 8) : []; hits.replaceChildren(...l.map((m) => h('button', { class: 'hm-r', type: 'button', onclick: () => { zoek.value = ''; zoekN(); zet(st.mode, [...(st.testers || []), m.uid]); } }, X.avatar(m.uid, m.username, 32, true, true), h('span', { class: 'item-text' }, h('b', { text: m.username || 'Onbekend' })), h('span', { class: 'hm-plus', html: I.plus })))); };
@@ -360,7 +398,7 @@ export function createHome(X) {
       uitleg.textContent = st.mode ? ST.find((x) => x[0] === st.mode)?.[2] || '' : st.ok ? '' : 'Zet eerst server-update pb360 op de server.'; test.hidden = st.mode !== 'test';
       wie.replaceChildren(...(st.testers?.length ? st.testers.map((u) => h('span', { class: 'hm-chip' }, X.avatar(u, nm(u), 24, true, true), nm(u), h('button', { type: 'button', html: I.x, 'aria-label': nm(u) + ' weghalen', onclick: () => zet(st.mode, st.testers.filter((x) => x !== u)) }))) : [h('p', { class: 'hint', text: 'Nog niemand gekozen.' })]));
     };
-    zoek.addEventListener('input', zoekN); el.append(h('h3', { text: 'Wie ziet het overzicht?' }), h('p', { class: 'hint', text: 'Het laatste tabblad bovenaan. Wie het niet ziet, houdt de app zoals hij was.' }), seg, uitleg, test); verf_(); haal().then(verf_); return el;
+    zoek.addEventListener('input', zoekN); el.append(h('h3', { text: 'Wie ziet Vandaag?' }), h('p', { class: 'hint', text: 'Het laatste tabblad bovenaan. Wie het niet ziet, houdt de app zoals hij was.' }), seg, uitleg, test); verf_(); haal().then(verf_); return el;
   }
 
   return { ikVerf, begin, haal, stop, tabs, nu, klik, huis, zij, teken, soon, buildAdmin, start: haal, aan: () => st.aan, IC };
