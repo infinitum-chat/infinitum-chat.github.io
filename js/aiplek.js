@@ -4,7 +4,7 @@
    kleuren: c1 = dichtbij (donkerste), c2 = horizon, kl = bovenin de lucht, kl2 = de grond onderaan, wat = zon of maan. Kleuren en keuze komen van de server (PLEK15 in ai152.js) */
 const TAU = Math.PI * 2, W_ = [255, 255, 255], B_ = [0, 0, 0];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lum = (c) => (c[0] * .3 + c[1] * .59 + c[2] * .11) / 255;
-let vorm_, x, W, H, X, y, S, n, c1, c2, kl, kl2, zon, R, N, licht, vx, vy, soort, teken;
+let vorm_, x, W, H, X, y, S, n, c1, c2, kl, kl2, zon, R, N, licht, vx, vy, soort, teken, eiland = false;
 const L = (k) => mix(c1, c2, k);   // k: 0 = dichtbij, 1 = weg in de verte
 const vul = (c, a) => { x.fillStyle = Array.isArray(c) ? css(c, a) : c; };
 function vlak(f, c, stap = 4) { vul(c); x.beginPath(); x.moveTo(-4, H + 4); for (let a = -4; a <= W + stap; a += stap) x.lineTo(a, f(a)); x.lineTo(W + 4, H + 4); x.fill(); }
@@ -37,7 +37,8 @@ function gatenblad(a, b, l, g, c) { x.save(); x.translate(a, b); x.rotate(g); co
 const varen = (a, b, h, c) => { for (let i = 0; i < 7; i++) blad(a, b, h * (.7 + R() * .4), -Math.PI * (.1 + i / 6 * .8), c, .1); };
 const cactus = (a, b, h, c) => { lijn([[a, b], [a, b - h]], h * .17, c); lijn([[a, b - h * .38], [a - h * .26, b - h * .4], [a - h * .27, b - h * .7]], h * .11, c); lijn([[a, b - h * .52], [a + h * .24, b - h * .54], [a + h * .25, b - h * .86]], h * .11, c); };
 const vogels = (a, b, s, c) => { for (let i = 0; i < 5; i++) { const p = a + (R() - .5) * s * 2.2, q = b + (R() - .5) * s, w = s * (.09 + R() * .09); x.strokeStyle = css(c); x.lineWidth = Math.max(1, w * .16); x.beginPath(); x.moveTo(p - w, q - w * .3); x.quadraticCurveTo(p - w * .4, q - w * .6, p, q); x.quadraticCurveTo(p + w * .4, q - w * .6, p + w, q - w * .3); x.stroke(); } };
-function bergen(voet, h, c, f = 3, wit) { const g = golf(f, 5), F = (a) => voet - h * Math.pow(clamp((g(a) - .22) * 1.75), 1.25); vlak(F, c, 3); if (wit) { for (let a = 0; a < W; a += 3) { const t = F(a), d = voet - h * .52; if (t < d) { const e = Math.min(d + (N.l(a / W * 40, 2) - .5) * h * .22, t + h * .34); vul(wit); x.fillRect(a, t, 3.4, Math.max(0, e - t)); } } } return F; }
+const top_ = (v) => (v > .75 ? .75 + .3 * (1 - Math.exp((.75 - v) / .3)) : clamp(v));   // een hoge top loopt rond af in plaats van plat
+function bergen(voet, h, c, f = 3, wit) { const g = golf(f, 5), F = (a) => voet - h * Math.pow(top_((g(a) - .22) * 1.75), 1.25); vlak(F, c, 3); if (wit) { const d = voet - h * .52; let P = []; const klaar = () => { if (P.length > 1) { vul(wit); x.beginPath(); P.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](q[0], q[1])); for (let i = P.length - 1; i >= 0; i--) x.lineTo(P[i][0], P[i][2]); x.fill(); } P = []; }; for (let a = -3; a <= W + 3; a += 3) { const t = F(a); if (t < d) P.push([a, t, Math.max(t, Math.min(d + (N.l(a / W * 40, 2) - .5) * h * .22, t + h * .34))]); else klaar(); } klaar(); } return F; }
 const heuvel = (voet, h, c, f = 2) => { const g = golf(f, 2), F = (a) => voet - h * g(a); vlak(F, c); return F; };
 const weer = (vrij, k) => { for (let t = 0; t < 40; t++) { const a = R() * W; if (Math.abs(a - X) > vrij * S) return a; } void k; return X < W / 2 ? W * .9 : W * .1; };   // een plek die het figuur niet in de weg zit
 const mens = (a, b, s, c) => { rond(a, b - s, s * .34, c); vul(c); x.beginPath(); x.ellipse(a, b, s * .55, s * .7, 0, Math.PI, 0); x.fill(); };
@@ -50,6 +51,36 @@ const bleek = () => { const z = zon; zon = mix(z, W_, .78); lucht(); zon = z; };
 const hek = (b, h, c, d = .2, van = 0, tot = W) => { for (let a = van; a < tot; a += S * d) { vul(c); x.fillRect(a - S * .012, b - h, S * .024, h + 2); poly([[a - S * .032, b - h], [a, b - h - S * .09], [a + S * .032, b - h]], c); } for (const k of [.22, .82]) { vul(c); x.fillRect(van, b - h * k, tot - van, S * .02); } };
 const lucifer = () => (licht ? L(.3) : [255, 206, 120]);   // licht achter een raam
 const TINT = () => [zon, mix(zon, W_, .4), mix(kl, c1, .2), mix(c2, zon, .5), mix(zon, c1, .2)];
+// spitse toppen met een ruwe kam en sneeuw erop
+function toppen(voet, h, c, stap, wit) {
+  const P = [], st = S * stap; for (let a = -st * (.3 + R() * .7); a < W + st; a += st * (.62 + R() * .7)) P.push([a, .5 + R() * .5, st * (.75 + R() * .5), st * (.75 + R() * .5)]);
+  const q = R() * 90, F = (a) => { let m = 0; for (const [p, k, u, v] of P) { const d = (a - p) / (a < p ? -u : v); if (d < 1.6) m = Math.max(m, k * (1 - Math.pow(d / 1.6, .82))); } const z = (N.l(a / S * 5 + q, 4) - .5) * .2 + (N.l(a / S * 17 + q, 2) - .5) * .06; return voet - h * clamp(m + z * Math.min(1, m * 2.4)); }; vlak(F, c, 2);
+  if (!wit) return; let L0 = [], L1 = []; const klaar = () => { if (L0.length > 2) poly(L0.concat(L1), wit); L0 = []; L1 = []; };
+  for (let a = -2; a <= W + 2; a += 2) { const b = F(a), u = N.l(a / S * 3.4 + q, 2) - .5, z = Math.abs((a / S * 5 + u * 3 + q) % 1 * 2 - 1), e = voet - h * (.66 - u * .22 - z * .1 * (.4 + N.l(a / S * 2 + q + 9, 1) * 1.2)); if (b < e) { L0.push([a, b]); L1.unshift([a, e]); } else klaar(); } klaar();
+}
+function dal(vuur) {
+  const h = y - S * .1, bron = [], g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, css(kl)); g0.addColorStop(.45, css(mix(kl, c2, .5))); g0.addColorStop(1, css(c2)); x.fillStyle = g0; x.fillRect(0, 0, W, H);
+  if (!licht && lum(c2) < .6) for (let i = 0; i < W * H / 6500; i++) { const b = R() * h * .8; rond(R() * W, b, .5 + R() * 1.2, W_, (.25 + R() * .6) * (1 - b / h)); }
+  if (n) { const r = n * S; gloed(vx, vy, r * 3.2, zon, licht ? .5 : .4); rond(vx, vy, r, zon); } if (licht) for (let i = 0; i < 3 + W / 500; i++) wolk(R() * W, h * (.12 + R() * .35), S * (.35 + R() * .5), mix(c2, W_, .75), .8);
+  const ho0 = n >= .3 ? .68 : 1; toppen(h, S * 1.6 * ho0, L(.86), 1.15, mix(c2, W_, licht ? .8 : .42));
+  if (vuur) {   // echte pijlen: elke straal buigt naar beneden en wordt dunner, met de weerschijn op de bergen
+    const K = [zon, mix(zon, W_, .5), licht ? mix(kl, c1, .35) : mix(kl, W_, .6), licht ? [214, 84, 74] : mix(zon, [255, 120, 90], .45)], ho = Math.max(S * .34, h - S * 1.5);
+    for (const [d, e, r, i, m] of [[1.32, .1, .5, 0, 30], [-.98, .34, .36, 2, 24], [2.5, .42, .36, 2, 24], [.66, .02, .22, 3, 18], [3.6, 0, .46, 1, 28], [-1.9, 0, .44, 0, 28], [4.9, .3, .4, 3, 24]]) { const a = kant(d, d), b = ho + S * e; if (a < -S || a > W + S) continue; bron.push([a, r, K[i]]); gloed(a, b, S * r * 1.9, K[i], licht ? .3 : .42);
+      for (let k = 0; k < m; k++) { const g = k / m * TAU + i, l = S * r * [1, .72, .9, .5][k % 4], c = k % 3 ? K[i] : K[1], Q = []; for (let u = 0; u <= 8; u++) { const t = .16 + u / 8 * .84; Q.push([a + Math.cos(g) * l * t, b + Math.sin(g) * l * t + l * .2 * t * t]); } for (let u = 0; u < 8; u++) lijn([Q[u], Q[u + 1]], S * (.011 - u * .0009), c, .25 + u * .09); rond(Q[8][0], Q[8][1], S * .012, k % 2 ? c : W_); if (k % 4 === 0) rond(Q[8][0] + Math.cos(g) * S * .035, Q[8][1] + S * .03, S * .007, c, .8); } gloed(a, b, S * .1, W_, .9);
+      const P = []; for (let u = 0; u <= 10; u++) P.push([a + Math.sin(u * .4 + i) * S * .015, b + S * .06 + (h - b) * u / 10]); for (let u = 0; u < 10; u++) lijn([P[u], P[u + 1]], S * .008, K[1], .5 * (1 - u / 10)); } }
+  toppen(h, S * 1.08 * ho0, L(.7), .82, licht ? mix(c2, W_, .55) : mix(c2, W_, .16)); if (vuur) for (const [a, r, c] of bron) gloed(a, h - S * .75, S * r * 1.5, c, licht ? .1 : .13); mist(h, S * .3, licht ? .4 : .22); gloed(X, h - S * .45, S * 1.1, mix(c2, W_, .4), licht ? .6 : .42);
+  toppen(h, S * .56, L(.52), .5); const rand = golf(7, 3), oever = (a) => h - S * .1 * rand(a), dn = L(.36); vlak(oever, dn); for (let i = 0; i < 46 * W / 720; i++) { const a = R() * W; if (Math.abs(a - X) < S * .5) continue; den(a, oever(a) + S * .03, S * (.1 + R() * .13), dn); }
+  // het water met de weerschijn
+  const w0 = mix(c2, c1, licht ? .14 : .34), g = x.createLinearGradient(0, h, 0, Math.min(H, h + S * 1.5)); g.addColorStop(0, css(w0)); g.addColorStop(.35, css(mix(mix(kl, w0, .5), kl2, .35))); g.addColorStop(1, css(kl2)); x.fillStyle = g; x.fillRect(0, h, W, H - h + 2);
+  for (let i = 0; i < 80 * W / 720; i++) { const t = Math.pow(R(), 1.6); vul(mix(c2, W_, .5), (1 - t) * (licht ? .5 : .22)); x.fillRect(R() * W, h + S * (.015 + t * .75), S * (.05 + R() * .16) * (.5 + t), Math.max(1, S * .007)); }
+  for (const [a, r, c] of bron) for (let k = 0; k < 22; k++) { const t = k / 22, w = S * r * (.7 - t * .3) * (.4 + R() * .8); vul(c, (licht ? .35 : .4) * (1 - t)); x.beginPath(); x.ellipse(a + (R() - .5) * S * r * .7, h + S * (.05 + t * .85), w * .5, S * .009, 0, 0, TAU); x.fill(); }
+  if (soort) { const a = kant(1.35, 1.35); const c = L(licht ? .4 : .26); vorm_(soort, a, h + S * .02, S * 1.05, c, licht ? mix(c2, W_, .75) : [255, 214, 140], 0, mix(c, c2, .3)); vul(L(licht ? .3 : .22)); x.beginPath(); x.ellipse(a, h + S * .02, S * .72, S * .035, 0, 0, TAU); x.fill(); }
+  // de rots of de landtong waar het figuur op staat, met de spiegeling van de verlichte ramen
+  const sp = mix([255, 206, 120], W_, .15), q = soort ? kant(1.35, 1.35) : X; if (!licht) for (let i = 0; i < 9; i++) { const a = q + (i / 8 - .5) * S * .95; for (let k = 0; k < 9; k++) { const t = k / 9; vul(sp, .42 * (1 - t) * (.4 + R() * .6)); x.fillRect(a + (R() - .5) * S * .04, y + S * (.1 + t * .5), S * (.02 + R() * .04), Math.max(1, S * .009)); } }
+  if (!eiland) { const pl = plat(.05), oe = golf(5, 3), f = (a) => pl(a) + S * .05 * (oe(a) - oe(X)); grond(f, licht ? .4 : .5); pol(f, mix(kl2, c1, .75), .1); for (let i = 0; i < 5; i++) { const a = weer(.75); if (soort && Math.abs(a - q) < S * .7) continue; den(a, f(a) + S * .02, S * (.3 + R() * .25), mix(c1, kl2, .1)); } return; }
+  const lt = mix(c1, kl2, licht ? .3 : .22), k0 = golf(9, 4), br = .86; vul(lt); x.beginPath(); x.moveTo(X - S * br, y + S * .035); for (let i = 0; i <= 40; i++) { const u = i / 40 * 2 - 1; x.lineTo(X + u * S * br, y + S * .012 - S * .02 * (1 - u * u) - S * .02 * k0(X + u * S * 3) * (1 - Math.abs(u))); } for (let i = 40; i >= 0; i--) { const u = i / 40 * 2 - 1; x.lineTo(X + u * S * br, y + S * (.035 + .075 * Math.sqrt(1 - u * u) * (.55 + k0(X + u * S * 9) * .8))); } x.fill();
+  for (const [d, e, r] of [[-1, .075, .05], [1.04, .07, .04], [-1.16, .1, .025], [.72, .15, .03], [-.6, .16, .035]]) { vul(lt); x.beginPath(); x.ellipse(X + d * S * br, y + S * e, S * r, S * r * .55, 0, Math.PI, 0); x.fill(); }
+}
 const DEK = {   // elke plek
   savanne() { lucht(); vogels(W * .35, y * .5, S * .6, L(.4)); heuvel(y - S * .02, S * .34, L(.74)); for (let i = 0; i < 5; i++) acacia(weer(.7), y - S * (.03 + R() * .03), S * (.24 + R() * .16), L(.62)); vlak(() => y - S * .04, L(.58)); acacia(X > W * .5 ? X - S * (1.15 + R() * .35) : X + S * 1.4, y + S * .02, S * (1 + R() * .25), L(.2)); const f = plat(); grond(f, .5); pol(f, mix(kl2, c1, .62), .16, 1.2); },
   jungle() { lucht(0); gloed(X, y - S * .7, S * 2.2, mix(c2, W_, .5), .8); for (const [k, m] of [[.8, 9], [.6, 7]]) { for (let i = 0; i < m; i++) stam(R() * W, S * (.05 + R() * .06) * (1.5 - k), L(k), y - S * .1 * k, 2); vlak(((g) => (a) => y - S * (.22 * k) * (.4 + g(a)))(golf(9)), L(k)); } for (let i = 0; i < 6; i++) { const a = weer(.45), l = y * (.3 + R() * .5); lijn([[a, -4], [a + S * .04, l * .5], [a - S * .02, l]], S * .014, L(.4)); for (let j = 0; j < 7; j++) blad(a, l * (j + 1) / 8, S * .09, j % 2 ? .5 : 2.6, L(.4), .3); } for (let i = 0; i < 8; i++) varen(weer(.55), y + S * .05, S * (.3 + R() * .2), L(.36)); const f = plat(.03); grond(f, .7); pol(f, mix(kl2, c1, .8), .1); for (const [a, b, g] of [[0, y * .05, .55], [0, y * .3, .2], [-S * .1, y * .62, -.25], [W, y * .02, 2.5], [W + S * .1, y * .26, 2.95]]) gatenblad(a, b, S * (.55 + R() * .25), g, L(.08)); for (let i = 0; i < 6; i++) blad(R() * W, -S * .05, S * (.4 + R() * .3), 1 + R() * 1.1, L(.14), .16); },
@@ -134,6 +165,9 @@ const DEK = {   // elke plek
     gloed(X, y - S * .45, S * 1.05, mix(c2, W_, .5), licht ? .8 : .5); for (const [k, h] of [[.74, .78], [.5, .5]]) for (let a = -4; a < W;) { const w = S * (.13 + R() * .16), e = S * h * (.4 + R() * .75) * (Math.abs(a + w / 2 - X) < S * .55 ? .55 : 1), c = L(k); vul(c); x.fillRect(a, y - e, w + 1, e + 4); if (R() < .25) lijn([[a + w / 2, y - e], [a + w / 2, y - e - S * .12]], S * .012, c); vul(licht ? mix(c2, W_, .7) : [255, 214, 140], licht ? .6 : .75); for (let v = y - e + S * .05; v < y - S * .05; v += S * .075) for (let u = a + S * .025; u < a + w - S * .03; u += S * .05) if (R() < .42) x.fillRect(u, v, S * .02, S * .032); a += w; }
     const f = plat(.02); grond(f, .36); pol(f, mix(kl2, c1, .5), .05);
   },
+  /* pb355: een meer tussen hoge bergen, waar een kasteel op zijn rots staat; dalvuur = met vuurwerk achter de toppen. soort = een kasteel in de verte, als er iets anders vooraan staat */
+  dal() { dal(0); },
+  dalvuur() { dal(1); },
   /* pb345: oud en nieuw */
   feestzaal() {   // slingers, vlaggetjes, discobollen aan het plafond en een dansvloer
     const g0 = x.createLinearGradient(0, 0, 0, y); g0.addColorStop(0, css(kl)); g0.addColorStop(1, css(c2)); x.fillStyle = g0; x.fillRect(0, 0, W, H); const K = [zon, mix(zon, W_, .5), mix(kl, licht ? c1 : W_, .3), mix(c2, licht ? zon : W_, .45)];
@@ -203,8 +237,8 @@ function strook() {   // smalle strook (muziek, chatwolk): waar de tekst staat w
 }
 export const PLEKKEN = Object.keys(DEK);
 export function plek(X0, W0, H0, p, silhouet) {
-  x = X0; W = W0; H = H0; X = p.X; y = p.y; S = p.size; n = p.n; ({ c1, c2, kl, kl2, R, N, vx, vy } = p); zon = p.wat; licht = lum(kl2) > .45; soort = p.soort || '';
-  vorm_ = (k, a, b, s, c, licht_, om) => silhouet && silhouet(x, k, a, b, s, [css(c), css(licht_ || mix(c2, W_, .6)), css(mix(c, licht_ || c2, .4))], 'grond', om);
+  x = X0; W = W0; H = H0; X = p.X; y = p.y; S = p.size; n = p.n; ({ c1, c2, kl, kl2, R, N, vx, vy } = p); zon = p.wat; licht = lum(kl2) > .45; soort = p.soort || ''; eiland = !!p.eiland;
+  vorm_ = (k, a, b, s, c, licht_, om, half) => silhouet && silhouet(x, k, a, b, s, [css(c), css(licht_ || mix(c2, W_, .6)), css(half || mix(c, licht_ || c2, .4))], 'grond', om);
   teken = (a, b, s, c, om) => soort && silhouet && silhouet(x, soort, a, b, s, [css(c), css(kl), css(mix(c, kl, .45))], 'los', om);
   const f = DEK[p.kind]; if (!f) return; x.save(); f(); if (W / H > 3) strook(); x.restore();
 }

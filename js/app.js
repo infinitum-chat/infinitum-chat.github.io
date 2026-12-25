@@ -15453,7 +15453,7 @@ const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 
 let AIART_P = null;
 const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
 const aiMaakLoad = () => import('./aimaak.js?v=1.1.11');   // pb338: de kleine vraagjes en het meekijken
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.0').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.0&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
+const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.1').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.1&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
 async function aiDraw(svg, W, H, fade) {
@@ -18141,7 +18141,7 @@ function crStudio(E0, paint, opt) {
       if (!st) { const k = CR_SLOTS[cat][0][0], v = crFrom(cat, crTplData(cat, tpl)); ai.v0 = JSON.parse(JSON.stringify(crData(cat, v))); st = { cat, k, v, P: crTplProj(cat, tpl)[k] || null, ai }; if (!E.name) E.name = tpl.t; }
       const me = E; E.aiVs = null; await pZet(st, O.vs[O.i].ask ? _t('AI: {0}', O.vs[O.i].ask) : _t('Ontwerp van de AI')); if (me === E) closePop();
     }
-    const ctxVan = async () => (await (ctxP ||= aiCtx(cat, hier && E ? crData(cat, E.v) : null).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 2, vormen: 5, mis: 1 }))));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
+    const ctxVan = async () => (await (ctxP ||= aiCtx(cat, hier && E ? crData(cat, E.v) : null).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 2, vormen: 6, mis: 1 }))));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
     const startLog = () => {
       stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
       pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
