@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.41';
+import { _t, _df } from './i18n.js?v=1.0.42';
 /* Beginpagina (pb360): het tabblad met het huisje, helemaal links. Geen chatlijst links, maar snelkoppelingen; rechts blokken met wat er nu gebeurt.
    - Wie hem ziet bepaalt de server (config/home, Admin -> Beginpagina). Kent de server /api/home nog niet, dan bestaat het tabblad niet en blijft alles zoals het was.
    - Je indeling staat in je account: { alle: L, tel: L }. `tel` is er alleen als je telefoon en computer apart wilt; anders geldt `alle` overal.
@@ -141,6 +141,10 @@ export function createHome(X) {
     return h('div', { class: 'hm-r' + (o.nieuw ? ' nieuw' : '') }, h('button', { class: 'hm-rl', type: 'button', onclick: o.go }, ...in_), ...o.r);
   }
   const mens = (uid, maat = 40) => X.dotted(uid, naam(uid), maat);
+  const kaalP = (uid, n) => X.avatar(uid, n || naam(uid), 40, true, true);   // zonder apparaat-icoon en verhaalrand: rustiger
+  // voorbeeldtekst zonder opmaaktekens en zonder lange links
+  const kaal = (s) => String(s || '').replace(/\|\|[\s\S]*?\|\|/g, '•••').replace(/https?:\/\/(?:www\.)?([^\s\/?#]+)[^\s]*/gi, '$1').replace(/```\w*|`|\*\*|~~|__/g, '').replace(/(^|: )(?:#{1,6}|>|-#|[-*]) +/g, '$1').replace(/\s+/g, ' ').trim();
+  const nieuwEerst = (l, f) => { const n = l.filter(f); return [...n, ...l.filter((x) => !f(x))]; };
   const naam = (uid) => (uid === S.me?.uid ? S.profile?.username : PROF[uid]?.username || X.vrienden().find((v) => v.uid === uid)?.naam) || _t('Onbekend');
   const duur = (ms) => { const m = Math.floor(ms / 6e4); return m < 60 ? _t('{0} min', m) : m % 60 && m < 600 ? _t('{0} u {1} min', Math.floor(m / 60), m % 60) : _t('{0} uur', Math.floor(m / 60)); };
 
@@ -153,22 +157,22 @@ export function createHome(X) {
     ACT.bezig = false; if (S.me?.uid !== uid) return; ACT.at = Date.now(); if (l) { ACT.l = l.filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 30); soon(); }
   }
   function chats() {
-    const ch = X.chats(), srv = (ACT.l || []).filter((m) => m.at && !X.blok(m.uid));
+    const ch = nieuwEerst(X.chats(), (c) => c.nieuw).slice(0, 5), srv = nieuwEerst((ACT.l || []).filter((m) => m.at && !X.blok(m.uid)), (m) => X.srvNieuw(m.sid, m.cid).n > 0).slice(0, 3), stil = !srv.length && ACT.l && X.servers_().length;
     return [
-      h('div', { class: 'hm-deel' }, kop(_t('Chats'), kn(_t('Alles'), () => X.setTab('dms'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(ch.length ? ch.slice(0, 25).map((c) => rij({ av: mens(c.uid), n: c.naam, t: c.tekst, w: wanneer(c.at), tel: c.badge, nieuw: c.nieuw, go: () => X.goDm(c.id) }))
+      h('div', { class: 'hm-deel' }, kop(_t('Chats'), kn(_t('Alles'), () => X.setTab('dms'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(ch.length ? ch.map((c) => rij({ av: kaalP(c.uid, c.naam), n: c.naam, t: kaal(c.tekst), w: wanneer(c.at), tel: c.badge, nieuw: c.nieuw, go: () => X.goDm(c.id) }))
         : [leeg(_t('Nog geen chats. Voeg een vriend toe, dan kunnen jullie praten.'), kn(_t('Vriend toevoegen'), () => X.setTab('friends')))]))),
-      h('div', { class: 'hm-deel' }, kop(_t('In je servers'), kn(_t('Alles'), () => X.setTab('servers'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(srv.length ? srv.map((m) => { const u = X.srvNieuw(m.sid, m.cid); return rij({ av: X.srvAvatar(m.sid, 40), n: '#' + m.kanaal, bij: m.server, t: `${m.uid === S.me.uid ? _t('Jij') : m.naam || naam(m.uid)}: ${m.tekst || _t('Bijlage')}`, w: wanneer(m.at), nieuw: u.n > 0, tel: u.m ? h('span', { class: 'unread', text: X.telT(u.m) }) : u.n ? h('i', { class: 'hm-stip' }) : null, go: () => X.goKanaal(m.sid, m.cid) }); })
-        : [leeg(ACT.l ? (X.servers_().length ? _t('Nog stil in je servers.') : _t('Je zit nog in geen server.')) : _t('Laden…'), ACT.l && !X.servers_().length ? kn(_t('Servers zoeken'), X.servers) : null)])))
-    ];
+      stil ? null : h('div', { class: 'hm-deel' }, kop(_t('In je servers'), kn(_t('Alles'), () => X.setTab('servers'), 'linkish')), h('div', { class: 'hm-lijst' }, ...(srv.length ? srv.map((m) => { const u = X.srvNieuw(m.sid, m.cid); return rij({ av: X.srvAvatar(m.sid, 40), n: '#' + m.kanaal, bij: m.server, t: `${m.uid === S.me.uid ? _t('Jij') : m.naam || naam(m.uid)}: ${kaal(m.tekst) || _t('Bijlage')}`, w: wanneer(m.at), nieuw: u.n > 0, tel: u.m ? h('span', { class: 'unread', text: X.telT(u.m) }) : u.n ? h('i', { class: 'hm-stip' }) : null, go: () => X.goKanaal(m.sid, m.cid) }); })
+        : [leeg(ACT.l ? _t('Je zit nog in geen server.') : _t('Laden…'), ACT.l && !X.servers_().length ? kn(_t('Servers zoeken'), X.servers) : null)])))
+    ].filter(Boolean);
   }
 
   /* ---------- blok: Streakr ---------- */
   function streakr() {
-    const o = X.streakr(), uit = [], nieuw = o.nieuw, gevaar = o.streaks.filter((s) => s.gevaar).sort((a, b) => b.n - a.n), best = o.streaks.slice().sort((a, b) => b.n - a.n).slice(0, 8);
+    const o = X.streakr(), uit = [], nieuw = o.nieuw, gevaar = o.streaks.filter((s) => s.gevaar).sort((a, b) => b.n - a.n), best = o.streaks.slice().sort((a, b) => b.n - a.n).slice(0, 6);
     if (o.verhalen) uit.push(o.verhalen);
-    uit.push(h('div', { class: 'hm-deel' }, kop(_t('Nieuwe Streakrs'), nieuw.length ? h('span', { class: 'hm-n', text: String(nieuw.length) }) : null), ...(nieuw.length ? nieuw.slice(0, 6).map((s) => rij({ av: mens(s.uid), n: naam(s.uid), t: s.n > 1 ? _t('{0} nieuwe Streakrs', s.n) : _t('Nieuwe Streakr'), nieuw: true, go: s.open, r: [kn(_t('Open'), s.open, 'glow sm')] })) : [h('p', { class: 'hm-stil', text: _t('Je hebt alles gezien.') })])));
+    if (nieuw.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Nieuwe Streakrs'), h('span', { class: 'hm-n', text: String(nieuw.length) })), ...nieuw.slice(0, 3).map((s) => rij({ av: kaalP(s.uid), n: naam(s.uid), t: s.n > 1 ? _t('{0} nieuwe Streakrs', s.n) : _t('Nieuwe Streakr'), nieuw: true, go: s.open, r: [kn(_t('Open'), s.open, 'glow sm')] }))));
     if (gevaar.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Loopt vandaag af'), h('span', { class: 'hm-uur' + (o.uur <= 5 ? ' rood' : ''), text: o.uur < 1 ? _t('nog {0} min', Math.max(1, Math.round(o.uur * 60))) : _t('nog {0} uur', Math.floor(o.uur)) })),
-      ...gevaar.slice(0, 5).map((s) => rij({ av: mens(s.uid), n: naam(s.uid), t: s.ik ? _t('Jij hebt al gestuurd, {0} nog niet', naam(s.uid)) : _t('Stuur vandaag nog een Streakr'), go: s.stuur, r: [vlam(o, s.n), s.ik ? null : h('button', { class: 'icon-btn', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen naar {0}', naam(s.uid)), onclick: s.stuur })] }))));
+      ...gevaar.slice(0, 3).map((s) => rij({ av: kaalP(s.uid), n: naam(s.uid), t: s.ik ? _t('Wacht op een Streakr terug') : _t('Stuur vandaag nog een Streakr'), go: s.stuur, r: [vlam(o, s.n), s.ik ? null : h('button', { class: 'icon-btn', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen naar {0}', naam(s.uid)), onclick: s.stuur })] }))));
     if (best.length) uit.push(h('div', { class: 'hm-deel' }, kop(_t('Beste streaks')), h('div', { class: 'hm-best' }, ...best.map((s) => h('button', { type: 'button', class: 'hm-bst', title: _t('{0} dagen met {1}', s.n, naam(s.uid)), onclick: () => X.goDm(s.fid) }, X.avatar(s.uid, naam(s.uid), 44, true, true), h('b', { text: naam(s.uid), 'data-user-text': '' }), vlam(o, s.n))))));
     if (!best.length && !nieuw.length) uit.push(leeg(_t('Stuur elke dag allebei een Streakr en je streak groeit.'), kn(_t('Streakr sturen'), X.camera)));
     return uit;
@@ -203,7 +207,10 @@ export function createHome(X) {
   function spelen() {
     const nu_ = speeltNu(), bezet = new Set(nu_.map((v) => v.g.n)), l = (GM.d?.games || []).filter((g) => !bezet.has(g.n));
     if (!nu_.length && !l.length) return [leeg(GM.d || GM.fout ? _t('Je vrienden speelden deze week nog niets.') : _t('Laden…'))];
-    return [h('div', { class: 'hm-lijst' }, ...nu_.slice(0, 5).map(nuRij), ...l.slice(0, Math.max(3, 8 - nu_.length)).map(gRij))];
+    // één rij van drie plaatjes: eerst wat er nu gespeeld wordt, daarna het meest gespeelde van deze week
+    const nuG = [...nu_.reduce((m, v) => m.set(v.g.n, [...(m.get(v.g.n) || []), v]), new Map())].map(([n, wie]) => ({ n, wie, nu: true })), alles = [...nuG, ...l].slice(0, 3);
+    return [h('div', { class: 'hm-top3' }, ...alles.map((g) => { const een_ = g.wie.length === 1 && (g.n_wie || 1) === 1, w = een_ ? naam(g.wie[0].uid) : _t('{0} vrienden', g.n_wie || g.wie.length);
+      return h('button', { type: 'button', class: 'hm-sp' + (g.nu ? ' nu' : ''), title: g.n, onclick: () => (g.nu && een_ ? X.openProfile(g.wie[0].uid) : pagina('games')) }, X.games.icon(g.n, 'hm-gb'), h('b', { text: g.n }), h('small', {}, g.nu ? h('i', {}) : null, g.nu ? _t('{0} speelt nu', w) : _t('{0}, deze week', w))); }))];
   }
   function gamesPag() {
     const me = S.me.uid, d = X.games.data(me), rang = GM.d?.rang || [], max = rang[0]?.ms || 1, ik = X.games.nowOf(me), vak = (t, ...k) => h('section', { class: 'hm-b' }, h('div', { class: 'hm-h' }, h('h3', { text: t })), h('div', { class: 'hm-in' }, ...k.filter(Boolean))), nu_ = speeltNu();

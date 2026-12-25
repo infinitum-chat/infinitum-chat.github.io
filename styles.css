@@ -9404,3 +9404,14 @@ html.hm-sleept .hm-k.leeg { display: flex; min-height: 90px; border: 2px dashed 
 @media (prefers-reduced-motion: reduce) { .hm-b { animation: none; } }
 @media (max-width: 1500px) { .hm-pc .hm-tgs:has(> :nth-child(4)) .hm-tg { flex-basis: 40%; } }
 @media (min-width: 801px) and (max-width: 1000px) { .hm-pc { grid-template-columns: minmax(0, 1fr); } .hm-pc .hm-k:first-of-type { grid-row: auto; } }
+/* rustiger (v2.2.319): minder regels, meer lucht; de regels vullen samen de hoogte */
+.hm-in { gap: 18px; } .hm-kaart .hm-in, .hm-plan .hm-in { gap: 12px; } .hm-h { padding: 15px 18px 9px; } .hm-kop h4 { font-weight: 600; } .hm-kop .linkish { text-decoration: none; font-weight: 600; color: var(--muted); } .hm-kop .linkish:hover { color: var(--text); text-decoration: underline; }
+.hm-top3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .hm-sp { display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; padding: 8px; border: 0; border-radius: 15px; background: none; color: inherit; text-align: left; } .hm-sp:hover { background: rgb(127 127 160 / .13); } .hm-sp b, .hm-sp small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hm-sp b { margin-top: 5px; font-size: 14px; font-weight: 600; } .hm-sp small { color: var(--muted); font-size: 12.5px; }
+.hm-gb { width: 100% !important; height: auto !important; aspect-ratio: 16 / 11; border-radius: 12px; } .hm-sp small i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #43d17a; }
+@media (min-width: 1181px) {
+  .hm-pc .hm-chats .hm-deel { flex: 5 1 0; } .hm-pc .hm-chats .hm-deel + .hm-deel { flex: 3 1 0; max-height: none; padding-top: 14px; } .hm-pc .hm-chats .hm-lijst > .hm-r { flex: 1 1 56px; min-height: 54px; max-height: 90px; }
+  .hm-pc .hm-streakr, .hm-pc .hm-spelen { flex: 1 0 auto; min-height: 0; } .hm-pc .hm-streakr .hm-in, .hm-pc .hm-spelen .hm-in { justify-content: space-between; } .hm-pc .hm-kaart { flex: 1 1 0; } .hm-pc .hm-vrienden { flex: 0 1 auto; min-height: 170px; max-height: 55%; }
+}
+@media (min-width: 1181px) and (min-height: 1000px) { .hm-pc .hm-chats .hm-lijst .avatar { --s: 50px !important; } .hm-pc .hm-chats .hm-r { gap: 15px; } .hm-pc .hm-chats .hm-r .item-text b { font-size: 16px; } .hm-pc .hm-chats .hm-r .item-text small { font-size: 14px; margin-top: 2px; } }
+@media (min-width: 1181px) and (max-height: 900px) { .hm-pc .hm-streakr .hm-deel:has(> .hm-best):not(:only-child) { display: none; } }
+@media (min-width: 1181px) { .hm-pc .hm-kaart .smap { min-height: 170px; } }
