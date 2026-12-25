@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.41';
+import { _t } from './i18n.js?v=1.0.42';
 /* v1.3.4: linkvoorbeelden onder een bericht (zoals Discord).
    Stuur je een link en geeft die website een voorbeeld op (Open Graph / Twitter-kaart: titel, beschrijving, plaatje), dan staat er een kaartje onder het bericht.
    - De Worker (POST /embed) haalt de pagina op, niet je browser: zo ziet de website jouw IP-adres niet, en werkt het ook bij sites zonder CORS.
