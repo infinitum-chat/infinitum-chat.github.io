@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.36';
+import { _t, _df } from './i18n.js?v=1.0.37';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.36';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.5';   // het nieuwe bewerkscherm (testsite)
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.6';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -698,7 +698,7 @@ export function createStreakr(X) {
       paint();
     }
 
-    /* stap 2 op de testsite: tekst, tekenen en emoji's rechtstreeks op de foto (js/maakscherm.js) */
+    /* stap 2: tekst, tekenen en emoji's rechtstreeks op de foto (js/maakscherm.js) */
     const bezig = (b, err, tekst, fn) => async () => { if (sending) return; sending = true; const was = b.textContent; b.disabled = true; b.textContent = tekst; err.textContent = ''; try { await fn(); } catch (e) { sending = false; b.disabled = false; b.textContent = was; err.textContent = e?.code ? X.fbErr(e) : e?.message || _t('Dat lukte niet.'); } };
     function nieuwEdit() {
       scherm?.stop(); const err = h('p', { class: 'err' }), naar = !vh && preUid && friends.find(f => X.otherId(f) === preUid), knoppen = [], glow = (text) => h('button', { class: 'glow', type: 'button', text });
@@ -724,7 +724,7 @@ export function createStreakr(X) {
       return { kind: 'photo', src: p.src, img: p.img, w: p.w, h: p.h, music: muziek, ...(basis ? { basis, laag } : {}) };
     }
 
-    /* stap 3 op de testsite: naar wie? */
+    /* stap 3: naar wie? */
     function nieuwSend() {
       scherm?.stop(); scherm = null; const heel = plat(base, lagen), mini = (max, cls) => { const k = Math.min(1, max / Math.max(heel.width, heel.height)), c = h('canvas', { class: cls }); c.width = Math.max(1, Math.round(heel.width * k)); c.height = Math.max(1, Math.round(heel.height * k)); c.getContext('2d').drawImage(heel, 0, 0, c.width, c.height); return c; };
       const me = myUid(), vandaag = dayStr(), err = h('p', { class: 'err' }), btn = h('button', { class: 'glow', type: 'button' }), gek = h('div', { class: 'fbw-gek' }), lijst = h('div', { class: 'fbw-lijst' }), rijen = new Map();

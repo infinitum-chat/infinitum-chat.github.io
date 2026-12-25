@@ -1,6 +1,18 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v3.4.0', title: 'Infinitum 3.4.0', items: [
+    { tag: 'nieuw', t: "Verhalen: plaats een foto of tekst, met muziek erbij als je wilt. Je vrienden zien het 24 uur via het rondje om je profielfoto en kunnen reageren met een emoji of een bericht. Plaatsen kan vanaf Infinitum+, kijken kan iedereen.", en: "Stories: post a photo or text, with music if you like. Your friends can see it for 24 hours through the ring around your profile photo and can reply with an emoji or a message. Posting is available from Infinitum+, everyone can watch." },
+    { tag: 'nieuw', t: "Kies per verhaal wie het ziet: al je vrienden, iedereen behalve een paar, of alleen bepaalde vrienden. Je ziet ook wie er gekeken heeft.", en: "Choose who can see each story: all your friends, everyone except a few, or only certain friends. You can also see who viewed it." },
+    { tag: 'nieuw', t: "Tag vrienden in je verhaal. Ze krijgen een melding en kunnen het op hun eigen verhaal zetten, met jouw naam erbij.", en: "Tag friends in your story. They get a notification and can add it to their own story, with your name on it." },
+    { tag: 'nieuw', t: "Bij Oude verhalen kijk je je eigen verhalen tot 2 weken na het plaatsen terug. Je kunt ze opslaan of opnieuw plaatsen.", en: "Under Old stories you can look back at your own stories for up to 2 weeks after posting. Save them or post them again." },
+    { tag: 'nieuw', t: "Een Streakr-score met een eigen badge op je profiel.", en: "A Streakr score with its own badge on your profile." },
+    { tag: 'nieuw', t: "Zet muziek bij een Streakr of verhaal en kies zelf welke 15 seconden je hoort.", en: "Add music to a Streakr or story and pick which 15 seconds are played." },
+    { tag: 'nieuw', t: "Maak groepjes met een eigen naam bij het versturen van een Streakr. Met één tik kies je iedereen erin.", en: "Create named groups when sending a Streakr. One tap selects everyone in it." },
+    { tag: 'nieuw', t: "Samen ontwerpen bij Sparks → Maken: deel een ontwerp met vrienden en werk er tegelijk live aan. Gratis met 1 vriend, met Infinitum+ met 3 en met Prime met 5.", en: "Design together in Sparks → Create: share a design with friends and work on it live at the same time. Free with 1 friend, with 3 on Infinitum+ and 5 on Prime." },
+    { tag: 'verbeterd', t: "Een nieuw bewerkscherm voor Streakrs: zet tekst, tekeningen en emoji’s rechtstreeks op je foto, en gum weg wat niet goed is.", en: "A new editing screen for Streakrs: put text, drawings and emoji directly on your photo, and erase what isn't right." },
+    { tag: 'verbeterd', t: "Het verzendmenu van Streakrs is vernieuwd: je streaks staan bovenaan en je kunt vrienden zoeken.", en: "The Streakr send menu has been redesigned: your streaks are at the top and you can search for friends." },
+  ] },
   { v: 'v3.3.2', title: 'Infinitum 3.3.2', items: [
     { tag: 'nieuw', t: "Zes pagina’s van Sparks zijn helemaal opnieuw ontworpen: Quests, Giveaways, Shop, Leaderboard, Inventory en Plus & Prime.", en: "Six Sparks pages have been completely redesigned: Quests, Giveaways, Shop, Leaderboard, Inventory and Plus & Prime." },
     { tag: 'nieuw', t: "Quests zijn kaarten die vollopen met water. Haal je er een, dan vliegen de Sparks naar je saldo.", en: "Quests are cards that fill up with water. Complete one and the Sparks fly to your balance." },
