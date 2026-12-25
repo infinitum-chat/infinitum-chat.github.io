@@ -3896,7 +3896,8 @@ function renderRequestLists() {
    Berichten: kanaal `general` staat op servers/{sid}/messages (zoals vroeger), andere kanalen op servers/{sid}/channels/{cid}/messages.
    Berichten met mentions hebben `mentions: { everyone, roles[], users[] }`. De Cloud Function maakt meldingen aan. */
 const dlg = $('#dlg');
-const openDialog = (...nodes) => { dlg.classList.remove('wide', 'plans', 'admin', 'bgs', 'srvset', 'ssfull', 'lightbox', 'lbx', 'mprof', 'cf-dlg', 'plsh-dlg', 'mpwrv'); dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
+const openDialog = (...nodes) => { dlg.className = '';   // alles van het vorige venster weg: anders hield een profiel bijvoorbeeld de breedte van Servers zoeken
+  dlg.replaceChildren(h('div', { class: 'dlg-in' }, ...nodes)); if (!dlg.open) dlg.showModal(); };
 const closeDialog = () => { if (dlg.open) dlg.close(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); });
 // pb211: een tweede venster bovenop de serverinstellingen (verplaatsen, categorie, kanaal maken, event…), zodat je niet uit de instellingen valt
@@ -8150,6 +8151,7 @@ function pfNodes(uid, d, o = {}) {
 /* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
    Een profielthema met een tekening, losse onderdelen of een andere plek voor de foto is op de gewone indeling ontworpen: daar blijft die staan. */
 const pfVast = (t) => !!t && !!(t.art || t.ty?.el || (t.plek && t.plek !== 'links'));
+const PF_HOOG = 640;   // een profiel is 540 breed en minstens zo hoog, dus altijd hoger dan breed (op een telefoon is het dat al)
 function pfShort(din, d) {
   din.classList.add('pf-kort');
   const bio = din.querySelector(':scope > .pf-bio'), chips = din.querySelector('.pf-badges > .chips');
@@ -8173,8 +8175,14 @@ function pfShort(din, d) {
       for (let i = l.length - 1; i > 0; i--) { l[i].classList.add('pf-weg'); nog.textContent = '+' + (++n); nog.setAttribute('aria-label', _t('Nog {0} badges tonen', n)); if (nog.offsetTop < rows[1] + 6) break; }
     }
   };
-  const ro = new ResizeObserver(() => { if (!din.isConnected) return ro.disconnect(); if (din.clientWidth !== w) { w = din.clientWidth; fit(); } });
-  ro.observe(din); fit(); w = din.clientWidth;
+  // weinig op je profiel: de ruimte komt boven de knoppen (bij je eigen profiel boven de zin onderaan), zodat de rest op zijn plek blijft
+  const vul = () => {
+    const act = din.querySelector(':scope > .dlg-actions'), el = act?.offsetHeight ? act : din.querySelector(':scope > .pf-hint'); if (!el) return;
+    const nu = parseFloat(el.style.paddingTop) || 0, wil = din.clientWidth < 500 ? 0 : Math.max(0, Math.round(Math.min(PF_HOOG, zvh() * .92 - 4) - (din.offsetHeight - nu)));
+    if (Math.abs(wil - nu) >= 1) el.style.paddingTop = wil ? wil + 'px' : '';
+  };
+  const ro = new ResizeObserver(() => { if (!din.isConnected) return ro.disconnect(); if (din.clientWidth !== w) { w = din.clientWidth; fit(); } vul(); });
+  ro.observe(din); fit(); w = din.clientWidth; vul();
 }
 async function openProfile(uid, o = {}) {
   await Promise.all([STK.loadTop().catch(() => {}), GAMES.load(uid), VH.loadScore(uid)]);
