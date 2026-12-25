@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.39';
+import { _t } from './i18n.js?v=1.0.40';
 /* =====================  Sparks -> Maken: samen ontwerpen (v2.2.307 pb352)  =====================
    Een ontwerp delen met vrienden en er tegelijk aan werken. De server (lib/samen352.js) bewaart het ontwerp in losse stukjes met een sleutel:
      m:naam (gegevens) · v:instelling · e:onderdeel · p:vlak (de tekening) · l:vlak:laag · a:vlak (een plaatje zonder lagen) · x:pv (klein voorbeeld voor de pagina Maken)
@@ -9,7 +9,7 @@ import { _t } from './i18n.js?v=1.0.39';
 const MENS = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.6 3-5.6 6.2-5.6s5.6 2 6.2 5.6M16 5a3.2 3.2 0 0 1 0 6.1M18.2 14.6c1.7.8 2.7 2.4 3 4.9"/></svg>';
 const META = ['name', 'description', 'rarity', 'tier', 'price', 'remix', 'remixOf', 'remixName', 'remixMaker'];
 const KLEUR = ['#a78bfa', '#34d399', '#f472b6', '#fbbf24', '#38bdf8', '#fb923c'];
-const PNG = 'data:image/png;base64,', LID = /^[A-Za-z0-9_-]{1,40}$/;
+const BEELD = /^data:image\/(png|webp);base64,/, LID = /^[A-Za-z0-9_-]{1,40}$/;
 
 export function createSamen(D) {
   const { h, I, CR, S, toast, soft, pbCall, studio, avatar, accepted, otherId, otherName, crFrom, crData, crSlots, elClean, ANIM, ART_URL, nlNum } = D;
@@ -59,15 +59,15 @@ export function createSamen(D) {
     v.el = v.el || {}; for (const id of ids) if (el[id]) v.el[id] = el[id]; else delete v.el[id];
     return true;
   }
-  async function blob(u) { if (typeof u !== 'string' || !u.startsWith(PNG)) return null; try { return await (await fetch(u)).blob(); } catch { return null; } }
+  async function blob(u) { if (typeof u !== 'string' || !BEELD.test(u)) return null; try { return await (await fetch(u)).blob(); } catch { return null; } }
   async function doek(u, w, hh) {
     const b = await blob(u); if (!b) return null;
-    try { const bm = await createImageBitmap(b), c = studio().mkCanvas(w || Math.min(4096, bm.width), hh || Math.min(4096, bm.height)); c.getContext('2d').drawImage(bm, 0, 0); bm.close?.(); return c; } catch { return null; }
+    try { const bm = await createImageBitmap(b), c = studio().mkCanvas(w || Math.min(4096, bm.width), hh || Math.min(4096, bm.height)); c.getContext('2d').drawImage(bm, 0, 0, w || bm.width, hh || bm.height); bm.close?.(); return c; } catch { return null; }
   }
   // een plaatje zonder lagen: { u: PNG of een adres van onze opslag, f, fps, a, s }
   async function plaat(a) {
     if (!a || typeof a !== 'object') return null;
-    const b = ART_URL.test(a.u) ? null : await blob(a.u); if (!b && !ART_URL.test(a.u)) return null;
+    let b = ART_URL.test(a.u) ? null : await blob(a.u); if (b?.type === 'image/webp') { const c = await doek(a.u); b = c && await studio().toBlob(c); } if (!b && !ART_URL.test(a.u)) return null;
     return { u: b ? URL.createObjectURL(b) : a.u, f: Math.round(num(a.f, 1, 24, 1)), fps: Math.round(num(a.fps, 1, 24, 8)), a: ANIM.includes(a.a) ? a.a : 'geen', s: num(a.s, 1, 20, 4), ...(a.m === 'mee' ? { m: 'mee', r: studio().FIT.includes(a.r) ? a.r : 'gat' } : {}) };
   }
   const schoonO = (o) => {
@@ -120,7 +120,36 @@ export function createSamen(D) {
     for (const k of base.keys()) if (!nu.has(k)) w.set(k, undefined);
     return w;
   }
-  const dataUrl = async (c) => { const b = await studio().toBlob(c); return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); }); };
+  const leesB = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+  const dataUrl = async (c) => leesB(await studio().toBlob(c));
+  /* v2.2.317: de server neemt hoogstens 3 MB per stukje. Een grote foto is als PNG al gauw meer: dan gaat hij als webp, en past hij nog niet (of kan deze browser geen webp maken)
+     dan kleiner. max = hoeveel tekens het mag zijn, f = aantal frames naast elkaar (die moeten even breed blijven). */
+  const LICHT = 500000, STUK = 2700000, RONDE = 2800000;
+  const webp = (c, q) => new Promise((res) => { const t = setTimeout(() => res(null), 4000); try { c.toBlob((b) => { clearTimeout(t); res(b?.type === 'image/webp' ? b : null); }, 'image/webp', q); } catch { clearTimeout(t); res(null); } });
+  async function beeld(c, max, f = 1) {
+    let u = await dataUrl(c); if (u.length <= Math.min(LICHT, max)) return u;
+    for (let k = 1; k > .05; k *= .75) {
+      let d = c;
+      if (k < 1) { const w = Math.max(1, Math.round(c.width / f * k)) * f, hh = Math.max(1, Math.round(c.height * k)); d = studio().mkCanvas(w, hh); const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, hh); u = await dataUrl(d); }
+      const b = await webp(d, .92); if (b) { const t = await leesB(b); if (t.length < u.length) u = t; }
+      if (u.length <= max) return u;
+    }
+    return u;
+  }
+  // het pakket in porties (lijstjes sleutels), zodat het ook met traag internet aankomt. los = elk zwaar stuk apart: dan houdt een te groot stuk de rest niet tegen
+  const zwaar = (put, k) => /^[la]:/.test(k) && !!put[k];
+  function porties(put, ks, los) {
+    const uit = [ks.filter(k => !zwaar(put, k))]; let n = uit[0].reduce((a, k) => a + (put[k]?.length || 0), 0);
+    for (const k of ks) { if (!zwaar(put, k)) continue; if (uit.at(-1).length && (los || n + put[k].length > RONDE)) { uit.push([]); n = 0; } uit.at(-1).push(k); n += put[k].length; }
+    return uit;
+  }
+  // één portie; de volgorde van de lagen noemt alleen lagen die er al zijn (heeft) of nu meegaan, en gaat dus met elke portie lagen mee
+  function portie(put, ks, heeft) {
+    const o = {}; for (const k of ks) o[k] = put[k];
+    for (const k of ks) if (k[0] === 'l') { const q = 'p:' + k.slice(2, k.indexOf(':', 2)); if (put[q]) o[q] = put[q]; }
+    for (const k of Object.keys(o)) if (k[0] === 'p' && o[k]) { const q = JSON.parse(o[k]); q.order = q.order.filter(id => { const l = 'l:' + k.slice(2) + ':' + id; return l in o || heeft(l); }); o[k] = JSON.stringify(q); }
+    return o;
+  }
   // de veranderde stukjes klaarmaken om te versturen (eerst alles vastpakken, dan pas rustig omzetten: intussen mag je doortekenen)
   async function pak(E, stus, w) {
     const put = {}, werk = [];
@@ -131,11 +160,11 @@ export function createSamen(D) {
       else if (s === 'v') put[key] = JSON.stringify(E.v[k]);
       else if (s === 'e') put[key] = JSON.stringify(E.v.el[k]);
       else if (s === 'p') { const P = stus?.[k]?.P || E.proj[k]; put[key] = JSON.stringify({ ...pmeta(P), grid: P.grid || 0 }); }
-      else if (s === 'a') { const a = { ...E.v[k] }; werk.push(async () => { if (a.u.startsWith('blob:')) { const im = await createImageBitmap(await (await fetch(a.u)).blob()), c = studio().mkCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); a.u = await dataUrl(c); } put[key] = JSON.stringify({ u: a.u, f: a.f, fps: a.fps, a: a.a, s: a.s, m: a.m, r: a.r }); }); }
+      else if (s === 'a') { const a = { ...E.v[k] }; werk.push(async () => { if (a.u.startsWith('blob:')) { const im = await createImageBitmap(await (await fetch(a.u)).blob()), c = studio().mkCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); a.u = await beeld(c, STUK, a.f || 1); } put[key] = JSON.stringify({ u: a.u, f: a.f, fps: a.fps, a: a.a, s: a.s, m: a.m, r: a.r }); }); }
       else if (s === 'l') {
         const i = k.indexOf(':'), P = stus?.[k.slice(0, i)]?.P || E.proj[k.slice(0, i)], l = P.layers.find(q => q.id === k.slice(i + 1)), o = JSON.parse(JSON.stringify(lmeta(l)));
         const img = l.obj && l._img ? studio().clone(l._img) : null, cells = l.obj ? [] : P.frames.map(f => { const c = f.cells.get(l.id); return c && pixels(c) ? studio().clone(c) : null; });
-        werk.push(async () => { if (img) o.img = await dataUrl(img); if (cells.length) o.cells = await Promise.all(cells.map(c => c ? dataUrl(c) : '')); put[key] = JSON.stringify(o); });
+        werk.push(async () => { if (img) o.img = await beeld(img, STUK); if (cells.length) { const max = Math.floor(STUK / Math.max(1, cells.filter(Boolean).length)); o.cells = await Promise.all(cells.map(c => c ? beeld(c, max) : '')); } put[key] = JSON.stringify(o); });
       }
     }
     await Promise.all(werk.map(f => f()));
@@ -221,7 +250,7 @@ export function createSamen(D) {
      X (van crStudio): E, stus(), bezig(), voor() (openstaande stappen vastleggen), na(uit) (opnieuw tekenen), eruit(tekst), plek() (waar je bent), wie(ontwerp) */
   function sessie(X) {
     const E = X.E, s = { X, E, id: E.samen, rev: E.samenRev || 0, d: E.samenD, base: new Map(), uit: false, vlucht: null, laatst: 0, pv: Date.now(), nieuwPv: false, fout: 0, stil: '' };
-    s.base = stand(E, X.stus(), null);
+    s.base = stand(E, X.stus(), null); for (const k of E.samenOpen || []) s.base.delete(k); delete E.samenOpen;   // (wat bij het delen nog niet aankwam)
     const wacht = () => (document.hidden ? 15000 : s.d?.who.length ? 1900 : 5000);
     async function ronde(slot) {
       const w = anders(stand(E, X.stus(), s.base), s.base), sein = [...w.keys()].join();
@@ -229,19 +258,27 @@ export function createSamen(D) {
       const put = w.size && !dicht ? await pak(E, X.stus(), w) : {};
       if (Object.keys(put).length) s.nieuwPv = true;
       if (s.nieuwPv && (slot || Date.now() - s.pv > 20000)) { if (X.kunst) await X.kunst(); put['x:pv'] = await klein(E); s.nieuwPv = false; s.pv = Date.now(); }
-      let r; s.at = X.plek();
-      try { r = await call('sync', { id: s.id, since: s.rev, put, at: s.at, ...(slot ? { bye: true } : {}) }); }
-      catch (e) {
-        if (e?.status === 404) { klaar(); if (!slot) X.eruit(_t('Dit ontwerp wordt niet meer met je gedeeld.')); return true; }
-        if (e?.status === 400 && Object.keys(put).length && !slot) { s.stil = sein; if (!/ingestuurd/.test(e.message || '')) toast(e.message); return false; }
-        throw e;
+      let r = null, net = null, te = null, rev = s.rev; s.at = X.plek(); const terug = {}, weg = (k) => { const t = w.get(k); if (t === undefined) s.base.delete(k); else s.base.set(k, t); };
+      const por = porties(put, Object.keys(put)), open = new Set(Object.keys(put));
+      while (por.length) {
+        const ks = por.shift(), deel = portie(put, ks, (k) => s.base.has(k));
+        try { r = await call('sync', { id: s.id, since: rev, put: deel, at: s.at, ...(slot && !por.length ? { bye: true } : {}) }); }
+        catch (e) {
+          if (e?.status === 404) { klaar(); if (!slot) X.eruit(_t('Dit ontwerp wordt niet meer met je gedeeld.')); return true; }
+          if (e?.status !== 400 || !ks.length) { net = e; break; }
+          if (ks.length > 1 && ks.some(k => zwaar(put, k))) por.unshift(...porties(put, ks, true).filter(x => x.length)); else te = e;   // dit stuk wil de server niet: de rest gaat gewoon door
+          continue;
+        }
+        rev = r.rev; Object.assign(terug, r.parts);
+        for (const k of Object.keys(deel)) if (k[0] !== 'p' || deel[k] === put[k]) { open.delete(k); if (w.has(k)) weg(k); }
       }
-      if (!dicht) for (const [k, t] of w) if (t === undefined) s.base.delete(k); else s.base.set(k, t);
+      if (te && !slot) { s.stil = [...w.keys()].filter(k => open.has(k)).join(); s.waarom = _t('Niet alles kon worden gedeeld: {0}', te.message); if (!/ingestuurd/.test(te.message || '')) toast(s.waarom); }
+      if (net || te && (slot || !r)) { if (!slot && Object.keys(terug).length) await verwerk(E, terug, s); s.rev = rev; if (net || slot) throw net || te; s.laatst = Date.now(); X.wie(s.d, s.waarom); return false; }
       s.fout = 0; s.laatst = Date.now(); const voor = s.d; s.d = E.samenD = r.design;
       if (!slot && r.design.closed) { klaar(); X.eruit(_t('Dit ontwerp is ingestuurd. Je kunt het weer aanpassen als het wordt afgekeurd of ingetrokken.')); return true; }
-      if (!slot && r.parts && Object.keys(r.parts).length) await verwerk(E, r.parts, s);
-      s.rev = r.rev;
-      if (!s.uit) { for (const x of r.design.who) if (!voor?.who.some(y => y.uid === x.uid)) soft(_t('{0} doet nu mee', wieIs(r.design, x.uid).name)); X.wie(r.design); }
+      if (!slot && Object.keys(terug).length) await verwerk(E, terug, s);
+      s.rev = rev;   // pas nu: ging het verwerken mis, dan halen we het de volgende keer nog eens op
+      if (!s.uit) { for (const x of r.design.who) if (!voor?.who.some(y => y.uid === x.uid)) soft(_t('{0} doet nu mee', wieIs(r.design, x.uid).name)); X.wie(r.design, s.stil && s.waarom); }
       return !w.size || !dicht;
     }
     function tik() {
@@ -253,7 +290,7 @@ export function createSamen(D) {
     const klaar = () => { s.uit = true; clearInterval(klok); };
     s.nu = () => { s.laatst = 0; tik(); };
     // stoppen: het laatste stukje nog versturen. false = dat lukte niet
-    s.stop = async () => { if (s.uit) return true; klaar(); try { await s.vlucht; } catch {} let t; try { return await Promise.race([ronde(true), new Promise((_, rej) => { t = setTimeout(() => rej(new Error('traag')), 12000); })]); } catch { return false; } finally { clearTimeout(t); } };
+    s.stop = async () => { if (s.uit) return true; klaar(); try { await s.vlucht; } catch {} let t; try { return await Promise.race([ronde(true), new Promise((_, rej) => { t = setTimeout(() => rej(new Error('traag')), 30000); })]); } catch { return false; } finally { clearTimeout(t); } };
     s.weg = klaar; setTimeout(tik, 50);
     return s;
   }
@@ -268,8 +305,9 @@ export function createSamen(D) {
   // een eigen ontwerp gaan delen (E = wat er in de editor staat)
   async function delen(E, stus) {
     const w = stand(E, stus, null), parts = await pak(E, stus, w); parts['x:pv'] = await klein(E);
-    const r = await call('make', { cat: E.cat, name: E.name || '', parts });
+    const por = porties(parts, Object.keys(parts)), een = portie(parts, por[0], () => false), r = await call('make', { cat: E.cat, name: E.name || '', parts: een });
     E.samen = r.design.id; E.samenRev = r.design.rev; E.samenD = r.design; CR.samen = null;
+    E.samenOpen = Object.keys(parts).filter(k => een[k] !== parts[k]);   // de rest gaat meteen daarna, als de sessie begint
   }
 
   /* ---------- het venster: wie doet er mee, en wie krijgt wat ---------- */
@@ -345,7 +383,7 @@ export function createSamen(D) {
     const w = d ? d.who : [];
     b.classList.toggle('aan', !!d); b.classList.toggle('uit', !!fout);
     b.replaceChildren(...(w.length ? w.slice(0, 3).map(x => { const a = avatar(x.uid, wieIs(d, x.uid).name, 24, true, true); a.style.setProperty('--sam', kleur(d, x.uid)); a.classList.add('sam-av'); return a; }) : [h('span', { class: 'sam-ic', html: MENS })]), h('span', { class: 'crs-lb', text: _t('Samen') }));
-    b.title = fout ? _t('Even geen verbinding. Je wijzigingen worden verstuurd zodra het weer lukt.') : w.length ? w.map(x => wieIs(d, x.uid).name + ': ' + D.waar(d.cat, x.at)).join('\n') : d ? _t('Samen aan dit ontwerp werken') : _t('Samen met vrienden aan dit ontwerp werken');
+    b.title = typeof fout === 'string' && fout ? fout : fout ? _t('Even geen verbinding. Je wijzigingen worden verstuurd zodra het weer lukt.') : w.length ? w.map(x => wieIs(d, x.uid).name + ': ' + D.waar(d.cat, x.at)).join('\n') : d ? _t('Samen aan dit ontwerp werken') : _t('Samen met vrienden aan dit ontwerp werken');
     b.setAttribute('aria-label', b.title);
   }
   return { laad, openen, delen, sessie, venster, vraagKaart, weg, knop, kleur, wieIs, mee };

@@ -2,7 +2,7 @@
    - de voorwaarden: één keer akkoord, daarna steeds in kleine letters onder het AI-venster;
    - een duimpje bij elk ontwerp, en een klein plaatje van het resultaat naar de server;
    - Admin -> Sparks -> AI-ontwerpen: wat mensen vroegen, wat eruit kwam en wat de AI nog niet kent (alleen Nederlands). */
-import { _t } from './i18n.js?v=1.0.39';
+import { _t } from './i18n.js?v=1.0.40';
 
 const DUIM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9H4.2a.7.7 0 0 1-.7-.7v-7.6a.7.7 0 0 1 .7-.7zM7 10.5l4-7a2.3 2.3 0 0 1 2.6 2.7L13 9.500h5.500a2 2 0 0 1 2 2.400l-1.300 6a2 2 0 0 1-2 1.600H7"/></svg>';
 const STAND = ['', 'Snel', 'Slim', 'Slimst'];
@@ -51,8 +51,8 @@ export function createAiLog(D) {
   async function shot(job, v, b64) {   // verkleinen: het is alleen om te bekijken
     if (!terms || !b64) return;
     try {
-      const i = new Image(); i.src = 'data:image/jpeg;base64,' + b64; await i.decode(); const k = Math.min(1, 520 / Math.max(i.width, i.height * .8)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
-      for (const q of [.8, .6, .4]) { const d = c.toDataURL('image/jpeg', q).split(',')[1]; if (d.length < 145000) { await stuur({ action: 'shot', job, v, image: d }); return; } }
+      const i = new Image(); i.src = 'data:image/jpeg;base64,' + b64; await i.decode(); const c = document.createElement('canvas');   // v2.2.317: groot genoeg om de tekst te lezen
+      for (const [m, q] of [[960, .82], [960, .68], [760, .72], [520, .7], [520, .4]]) { const k = Math.min(1, m / Math.max(i.width, i.height * .8)); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q).split(',')[1]; if (d.length < 145000) { await stuur({ action: 'shot', job, v, image: d }); return; } }
     } catch { /* zonder plaatje kan het ook */ }
   }
   const REDEN = () => [['lelijk', _t('Lelijk')], ['klopt niet', _t('Klopt niet')], ['verkeerde kleur', _t('Verkeerde kleur')], ['onleesbaar', _t('Onleesbaar')], ...(terms?.anders ? [['anders', _t('Anders')]] : [])];   // anders: zelf typen (server vanaf pb358)
@@ -98,12 +98,12 @@ export function createAiLog(D) {
   const PERBLAD = 6;
   async function blad(l) {   // l: [{ nr, x, b64 }] -> png
     const im = await Promise.all(l.map(async (o) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + o.b64; await i.decode(); return i; }));
-    const kol = Math.min(3, l.length), W = 500, G = 20, KOP = 84, c = document.createElement('canvas'), g = c.getContext('2d'), rijen = [];
-    for (let i = 0; i < l.length; i += kol) rijen.push(Math.max(...im.slice(i, i + kol).map((m) => m.height * Math.min(1.4, W / m.width))));
+    const kol = l.length < 3 ? 1 : 2, W = 960, G = 20, KOP = 84, c = document.createElement('canvas'), g = c.getContext('2d'), rijen = [];
+    for (let i = 0; i < l.length; i += kol) rijen.push(Math.max(...im.slice(i, i + kol).map((m) => m.height * Math.min(1.4, W / m.width, 1000 / m.height))));
     c.width = kol * (W + G) + G; c.height = Math.ceil(rijen.reduce((a, r) => a + r + KOP + G, G)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     const past = (t, b) => { if (g.measureText(t).width <= b) return t; while (t && g.measureText(t + '…').width > b) t = t.slice(0, -1); return t.trimEnd() + '…'; };
     let y = G; l.forEach((o, i) => {
-      if (i && i % kol === 0) y += rijen[i / kol - 1] + KOP + G; const x = G + (i % kol) * (W + G), k = Math.min(1.4, W / im[i].width);
+      if (i && i % kol === 0) y += rijen[i / kol - 1] + KOP + G; const x = G + (i % kol) * (W + G), k = Math.min(1.4, W / im[i].width, 1000 / im[i].height);
       g.fillStyle = '#111'; g.font = '700 38px system-ui, sans-serif'; g.fillText(o.nr, x, y + 38); const n = g.measureText(o.nr).width + 14;
       g.font = '600 22px system-ui, sans-serif'; g.fillText(past(o.x.prompt, W - n), x + n, y + 34); g.fillStyle = '#b3261e'; g.font = '500 20px system-ui, sans-serif'; g.fillText(past(oordeelT(o.x), W), x, y + 68); g.drawImage(im[i], x, y + KOP, im[i].width * k, im[i].height * k);
     });

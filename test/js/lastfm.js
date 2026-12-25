@@ -1,4 +1,4 @@
-import { _t, _ta, lang } from './i18n.js?v=1.0.39';
+import { _t, _ta, lang } from './i18n.js?v=1.0.40';
 /* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
    Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
    Hoe het werkt:
@@ -289,10 +289,11 @@ export function createLastfm(X) {
     const me = S.me?.uid, list = listeners();
     const row = (uid) => {
       const a = activityOf(uid), name = uid === me ? _t('Jij') : (PROF[uid]?.username || _t('Iemand'));
-      return h('button', { class: 'mus-trow', type: 'button', 'data-uid': uid, onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(uid); } },
+      const b = h('button', { class: 'mus-trow', type: 'button', 'data-uid': uid, onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(uid); } },
         X.avatar ? X.avatar(uid, PROF[uid]?.username || name, 32, true, true) : null,
         h('span', { class: 'mus-tt' }, h('b', { text: name }), h('small', { text: (a.pl === false ? '⏸ ' : isYt(a) ? '▶ ' : NOTE + ' ') + a.t + ' – ' + a.a })),
-        artEl(a.i, 'mus-tart', a));
+        artEl(a.i, 'mus-tart', a)), mee = X.jam?.().knop(uid, true);   // pb359: meeluisteren
+      return mee ? h('div', { class: 'mus-trw' }, b, mee) : b;
     };
     return h('div', { class: 'who cm-menu mus-pop mus-top-pop', role: 'dialog', popover: 'manual', 'aria-label': _t('Wie luistert er nu?') },
       (() => { const P = mpOn() && X.player ? X.player() : null, m = P ? P.mini(() => { closeMenu(); X.openMusicProfile(me, null, 'mylists'); }) : null;
@@ -303,6 +304,7 @@ export function createLastfm(X) {
       X.openMusicHub ? h('button', { class: 'mus-hubbtn', type: 'button', onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicHub(); } },   // pb278: de hoofdpagina
         h('span', { class: 'mus-hub-ic', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 4.5v9"/><circle cx="15.5" cy="14" r="1.8"/><path d="M17 4.5l3 1"/></svg>' }),
         h('span', { class: 'mus-hub-t' }, h('b', { text: _t('Muziek van iedereen') }), h('small', { text: _t('Ranglijst, populair en ieders profiel') })), h('span', { class: 'mus-hub-go', 'aria-hidden': 'true', text: '›' })) : null,
+      X.jam?.().hubKnop() || null,   // pb359: samen luisteren
       h('div', { class: 'who-h', text: list.length ? _t('Luistert nu') : _t('Muziek') }),
       list.length ? h('div', { class: 'mus-tlist' }, list.map(row)) : h('p', { class: 'hint mus-tnone', text: _t('Niemand luistert nu iets (jij en je vrienden).') }),
       me ? h('button', { class: 'ghost sm mus-more', type: 'button', text: _t('Mijn muziekprofiel'), onclick: (e) => { e.stopPropagation(); closeMenu(); X.openMusicProfile(me); } }) : null);
@@ -1115,7 +1117,7 @@ export function createLastfm(X) {
     box.dataset.k = pfKey(a);
     box.style.display = a ? '' : 'none';
     if (!a) { box.replaceChildren(); return; }
-    box.replaceChildren(...[h('h4', { text: a.dj ? _t('Draait nu') : a.pl === false ? _t('Gepauzeerd') : _t('Luistert nu naar') }), trackCard(a, undefined, box.dataset.uid), djEl(a), approxEl(box.dataset.uid, a)].filter(Boolean));
+    box.replaceChildren(...[h('h4', { text: a.dj ? _t('Draait nu') : a.pl === false ? _t('Gepauzeerd') : _t('Luistert nu naar') }), trackCard(a, undefined, box.dataset.uid), djEl(a), approxEl(box.dataset.uid, a), X.jam?.().knop(box.dataset.uid)].filter(Boolean));
   }
   function paintPf(box) {
     const a = activityOf(box.dataset.uid, null, true);
@@ -1467,6 +1469,7 @@ export function createLastfm(X) {
     items.push(item('melding koppelen herinnering', false,
       toggle(_t('Melding om muziek te koppelen'), _t('Een melding als je Infinitum opent en nog niets hebt gekoppeld. Uit = die melding komt niet meer.'),
         cfg().prompt !== 'never', (on) => { cfg().prompt = on ? 'ask' : 'never'; X.saveSet(); })));
+    if (X.jam?.().aan) items.push(item('meeluisteren samen luisteren jam vrienden', false, toggle(_t('Vrienden mogen meeluisteren'), _t('Zij horen dan via hun eigen Spotify of YouTube wat jij luistert. Je ziet altijd wie er meeluistert.'), !X.jam().uit, (on) => X.jam().zetUit(!on))));   // pb359
     const el = sec('muziek', _t('Muziekstatus'), ...items);
     queueMicrotask(paintSum); spStatus();   // pb147
     if (amOn()) amStatus();   // pb255
@@ -1602,6 +1605,9 @@ export function createLastfm(X) {
   // muziek bij een verhaal: zoeken bij Apple, alleen nummers met een fragment van 30 s
   const zoekMuziek = (q) => itGet('https://itunes.apple.com/search?media=music&entity=song&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
     .filter((r) => r.trackName && /^https:\/\/audio-ssl\.itunes\.apple\.com\//.test(r.previewUrl || '')).map((r) => ({ t: String(r.trackName).slice(0, 120), a: String(r.artistName || '').slice(0, 120), pv: r.previewUrl, art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//.test(r.artworkUrl100 || '') ? r.artworkUrl100 : '' })));
-  return { zoekMuziek, artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
+  // pb359: nummers voor de wachtrij van een jam (met de lengte; een fragment is niet nodig)
+  const zoekNummers = (q) => itGet('https://itunes.apple.com/search?media=music&entity=song&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
+    .filter((r) => r.trackName && r.artistName && r.trackTimeMillis > 1e4).map((r) => ({ t: String(r.trackName).slice(0, 120), a: String(r.artistName).slice(0, 120), d: Math.round(r.trackTimeMillis), i: /^https:\/\/is\d-ssl\.mzstatic\.com\//.test(r.artworkUrl100 || '') ? r.artworkUrl100 : '' })));
+  return { zoekMuziek, zoekNummers, artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
 }
