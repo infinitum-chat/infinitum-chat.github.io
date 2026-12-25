@@ -139,7 +139,7 @@ export function createVerhaal(X) {
   /* ---------- bekijken ---------- */
   function open(uid, o = {}) {
     if (!on || document.querySelector('.vh-view, .stk-cam, .stk-view')) return;
-    const bron = (u) => o.oud || items(u), queue = (o.queue || [uid]).filter((u) => bron(u).length), stil = new Set(); let qi = queue.indexOf(uid), list = [], i = 0, x = null, t = 0, dur = 6000, vorig = 0, raf = 0, klaar = false, beurt = 0, ging = document.activeElement;
+    const bron = (u) => o.oud || items(u), queue = (o.queue || [uid]).filter((u) => bron(u).length), stil = new Set(); let qi = queue.indexOf(uid), list = [], i = 0, x = null, t = 0, dur = 6000, vorig = 0, raf = 0, klaar = false, beurt = 0, ging = document.activeElement, muis = !ging?.matches?.(':focus-visible');
     if (qi < 0) { toast(_t('Dit verhaal is niet meer te bekijken.')); return; }
     const [snd, muteB] = speler('vh-b');
     const ib = (ic, label, fn, cls = '') => h('button', { class: 'vh-b ' + cls, type: 'button', html: ic, title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); fn(e); } });
@@ -238,7 +238,10 @@ export function createVerhaal(X) {
     const hid = () => houd('weg2', document.hidden);
     function end() {
       if (klaar) return; klaar = true; beurt++; cancelAnimationFrame(raf); snd.pause(); snd.removeAttribute('src'); document.removeEventListener('keydown', onKey, true); document.removeEventListener('visibilitychange', hid); vv?.removeEventListener('resize', fit);
-      root.remove(); changed(); if (o.back) o.back(); else if (ging?.isConnected) ging.focus?.({ preventScroll: true });
+      root.remove(); changed(); if (o.back) o.back(); else if (ging?.isConnected) {
+        if (muis && ging !== document.body) { const uit = () => { ging.classList.remove('vh-stil'); ging.removeEventListener('blur', uit); ging.removeEventListener('keydown', uit); }; ging.classList.add('vh-stil'); ging.addEventListener('blur', uit); ging.addEventListener('keydown', uit); }   // met de muis geopend: na Esc of typen geen focusrand om het rondje
+        ging.focus?.({ preventScroll: true });
+      }
     }
     // vasthouden = pauze, tikken = vooruit of (links) terug, vegen = volgende persoon of (omlaag) sluiten
     let p = null; const knop = (e) => e.target.closest('button, input, .vh-lijst, .vh-onder, .vh-mu');
