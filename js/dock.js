@@ -1,9 +1,9 @@
-import { _t } from './i18n.js?v=1.0.42';
+import { _t } from './i18n.js?v=1.0.43';
 /* v2.0.2: ben je verbonden met een spraakkanaal of 1-op-1-gesprek, dan staat er geen schuifkaartje op de pagina (pb144: altijd, niet alleen bij een los venster),
    maar onderin de zijbalk (onder de chats/kanalen) een klein balkje: waarmee je verbonden bent, een dempknopje en een ophangknopje.
    Op een telefoon (smal scherm, de zijbalk is weg zodra je in een chat zit) staat hetzelfde als dun balkje bovenaan, behalve als je al in dat gesprek of kanaal zit.
    Klik op de naam: naar het gesprek of kanaal (of naar het losse venster). call.js en voice.js zetten hun eigen regel met dockSet(key, info) en halen hem weg met dockSet(key, null).
-   info = { kind: 'voice' | 'call', title, sub, icon, hangIcon, hangLabel, onOpen, onHang, muted, micIcon, micOffIcon, onMute, here() } */
+   info = { kind: 'voice' | 'call' | 'jam' (v2.2.320: samen luisteren, met een pauzeknop via muteLabel + onMute), title, sub, icon, hangIcon, hangLabel, onOpen, onHang, muted, micIcon, micOffIcon, onMute, here() } */
 const items = new Map();
 let side = null, top = null;
 
@@ -35,8 +35,8 @@ function row(it, key) {
   tx.onclick = () => cur().onOpen?.();
   r.append(ic, tx);
   if (it.onMute) {
-    const lbl = it.muted ? _t('Microfoon aanzetten') : _t('Microfoon dempen');
-    const mb = mk('button', 'sd-mute' + (it.muted ? ' on' : ''), { type: 'button', title: lbl, 'aria-label': lbl, 'aria-pressed': String(!!it.muted) });
+    const lbl = it.muteLabel || (it.muted ? _t('Microfoon aanzetten') : _t('Microfoon dempen'));
+    const mb = mk('button', 'sd-mute' + (it.muted ? ' on' : ''), { type: 'button', title: lbl, 'aria-label': lbl, ...(it.muteLabel ? {} : { 'aria-pressed': String(!!it.muted) }) });
     mb.innerHTML = (it.muted ? it.micOffIcon : it.micIcon) || '';
     mb.onclick = () => cur().onMute?.();
     r.append(mb);
@@ -49,7 +49,7 @@ function row(it, key) {
 }
 // pb154: alleen opnieuw opbouwen wat echt veranderd is. Eerst werd het balkje bij elke kleine update (elke paar seconden) helemaal vervangen,
 // en speelde het verschijn-animatietje telkens opnieuw: dan sprong het steeds op en neer. Nu blijft een regel staan en wordt hij alleen bijgewerkt.
-const sigOf = (it) => [it.kind, it.title, it.muted ? 1 : 0, it.openLabel, it.hangLabel, it.icon, it.onMute ? 1 : 0].join('\u0001');   // zonder sub: die (bijv. de beltijd) wordt los bijgewerkt
+const sigOf = (it) => [it.kind, it.title, it.muted ? 1 : 0, it.openLabel, it.hangLabel, it.icon, it.onMute ? 1 : 0, it.muteLabel].join('\u0001');   // zonder sub: die (bijv. de beltijd) wordt los bijgewerkt
 function sync(host, list) {
   const have = new Map([...host.children].map((n) => [n.dataset.key, n]));
   const want = list.map(([key, it]) => {
