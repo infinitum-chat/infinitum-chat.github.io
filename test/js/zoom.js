@@ -45,6 +45,7 @@ function plain(fn) {
 }
 const pads = (cs) => [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft];
 let seen = '';
+const zicht = () => { const v = window.visualViewport; return v ? v.height * (v.scale || 1) : 0; };   // wat er nu echt zichtbaar is
 export function zmeasure() {
   if (!document.body) return;
   const root = document.documentElement, z = ZM.z;
@@ -56,14 +57,14 @@ export function zmeasure() {
   // hoe deze browser getBoundingClientRect met zoom teruggeeft (Chrome: met zoom, Safari: zonder)
   ZM.k = (rectProbe.getBoundingClientRect().width / 100) || 1;
   // niets veranderd sinds de vorige keer: dan hoeft de zoom er niet af (dit wordt bij bijna elke tik aangeroepen)
-  const now = [z, innerWidth, innerHeight, ZM.k, ...pads(getComputedStyle(insetProbe))].join();
+  const now = [z, innerWidth, innerHeight, Math.round(zicht()), ZM.k, ...pads(getComputedStyle(insetProbe))].join();
   if (now === seen) return;
   seen = now;
   // echte veilige randen en de volle hoogte in schermpixels: even zonder zoom uitlezen (er wordt tussendoor niets getekend)
   const [ins, full] = plain(() => [pads(getComputedStyle(insetProbe)).map((v) => parseFloat(v) || 0), root.clientHeight]);
   VARS.slice(0, 4).forEach((k, i) => set(k, ins[i] / z + 'px'));
   // innerHeight krimpt op de iPhone mee met het toetsenbord (en blijft soms zo staan); de pagina zelf niet, dus de grootste telt
-  set('--vw1', innerWidth / z / 100 + 'px'); set('--vh1', Math.max(innerHeight, full) / z / 100 + 'px');
+  set('--vw1', innerWidth / z / 100 + 'px'); set('--vh1', Math.max(innerHeight, full, zicht()) / z / 100 + 'px');
   root.dataset.z = String(Math.round(z * 100));
 }
 let late = 0;

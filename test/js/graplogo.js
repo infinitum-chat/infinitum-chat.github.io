@@ -2,7 +2,7 @@
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, kl, rustig, LIJN } from './graphulp.js?v=1.0.30';
-import { zrect, zvw } from './zoom.js?v=1.2.19';
+import { zrect, zvw } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 const BLIK = (n) => `<svg viewBox="0 0 120 50" class="lg-ogen"><g class="lg-o"><ellipse cx="36" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle cx="40" cy="31" r="6" fill="#231a18"/><ellipse cx="84" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle cx="80" cy="31" r="6" fill="#231a18"/></g>${n ? `<path d="M14 6l38 14M106 6L68 20" stroke="${LIJN}" stroke-width="8" stroke-linecap="round"/>` : ''}</svg>`;

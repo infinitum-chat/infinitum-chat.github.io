@@ -6,7 +6,7 @@ import { _t, _ta, _df } from './i18n.js?v=1.0.37';
      meest geluisterde artiesten (met procent van alle nummers), nummers, genres (MusicBrainz), luisterklok, recent geluisterd en de smaakmatch met jou.
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
-import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.19';   // pb241: GUI-schaal (slepen van de venstertjes)
+import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.20';   // pb241: GUI-schaal (slepen van de venstertjes)
 
 const LRC = 'https://lrclib.net/api/';
 const PERIODS = [_ta(['7d', '7 dagen'], 1), _ta(['4w', '4 weken'], 1), _ta(['12m', '12 maanden'], 1), _ta(['all', 'Altijd'], 1)];

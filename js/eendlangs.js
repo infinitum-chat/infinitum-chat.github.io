@@ -3,11 +3,11 @@
    - agent: scrol je veel te hard, dan schrijft Agent Eend je een bekeuring. De boete is één kwak; betaal je niet, dan blijft het bij een waarschuwing
    Alleen op jouw scherm. Geven een functie terug die alles meteen opruimt. */
 import { _t } from './i18n.js?v=1.0.37';
-import { zrect, zp, zvw, zvh, ZM } from './zoom.js?v=1.2.19';
+import { zrect, zp, zvw, zvh, ZM } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, kuiken, plons, ting } from './eendgeluid.js?v=1.0.1';
 import { KUIKEN, SNAVEL, kuikenSvg, pad, poot } from './eendteken.js?v=1.0.1';
-import { hoogte } from './eend.js?v=1.0.38';
+import { hoogte } from './eend.js?v=1.0.39';
 
 const kl = (v, a, b) => Math.max(a, Math.min(b, v)), maak = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; if (tag === 'button') { e.type = 'button'; e.tabIndex = -1; e.setAttribute('aria-hidden', 'true'); } return e; };
 const GOLF = '<svg class="mo-golf" viewBox="0 0 90 14"><path d="M2 8c7-6 14-6 21 0s14 6 21 0 14-6 21 0 14 6 21 0" fill="none" stroke="#7ec4ff" stroke-width="3" stroke-linecap="round"/></svg>';

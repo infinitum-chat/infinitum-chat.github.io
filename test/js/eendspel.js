@@ -3,11 +3,11 @@
    - race: kies allebei een eend; tikken laat hem harder zwemmen
    De server beslist wanneer de eend ontploft en wie er wint. js/eendpret.js laadt dit bestand als de server het kan. */
 import { _t, _x } from './i18n.js?v=1.0.37';
-import { zrect, zvw } from './zoom.js?v=1.2.19';
+import { zrect, zvw } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, ting, waai, dreun, piep, druppel } from './eendgeluid.js?v=1.0.1';
 import { KUIKEN, SNAVEL, pad } from './eendteken.js?v=1.0.1';
-import { hoogte } from './eend.js?v=1.0.38';
+import { hoogte } from './eend.js?v=1.0.39';
 
 const PAD = '/api/eendspel', MIJN = 'infinitum-eendspel', RANG = { wacht: 0, bezig: 1, klaar: 2, weg: 2 }, ACTIEF = (r) => r.state === 'wacht' || r.state === 'bezig', stand = (r) => RANG[r.state] * 1e6 + (r.kind === 'heet' ? r.n || 0 : (r.ta || 0) + (r.tb || 0));
 const BAAN = 100, STROOM = 4, SLAG = .9, TIKKEN = 9;   // race: moet gelijk zijn aan de server (lib/spel326.js)

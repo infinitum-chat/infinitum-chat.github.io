@@ -5,7 +5,7 @@ import { _t, _ta } from './i18n.js?v=1.0.37';
    dus zonder opnieuw te onderhandelen. Hier staat wat bellen (call.js) en spraakkanalen (voice.js) allebei gebruiken.
    v2.3.2: instellingen (welke camera, kwaliteit, spiegelen), groot maken, volledig scherm en een klein beeld in de hoek (wisselen + slepen). */
 
-import { zp } from './zoom.js?v=1.2.19';
+import { zp } from './zoom.js?v=1.2.20';
 
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 export const CAM_IC = {

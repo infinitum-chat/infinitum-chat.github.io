@@ -1,7 +1,7 @@
 /* Grapje: bij 'ik kom zo' zakt er heel langzaam een luiaard aan een touw naar beneden.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.30';
-import { zvw, zvh } from './zoom.js?v=1.2.19';
+import { zvw, zvh } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 const PELS = '#9b8468', PELS2 = '#7d6850', SNUIT = '#ecdcbf';

@@ -1667,7 +1667,8 @@ dialog:has(> .dlg-in > .dev-list) { width: min(500px, calc(94 * var(--vw1, 1vw))
 }
 /* pb163: GUI-schaal onder (of boven) 100%: Safari rekent inset: 0 niet om met de zoom op <html>, waardoor er onderaan (en rechts) een gat bleef
    waar je de pagina eronder zag. Met de schermmaat in app-pixels (--vw1/--vh1 uit js/zoom.js) vult het venster altijd het hele scherm. */
-html[data-z] .stk-cam, html[data-z] .stk-view { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); }
+html[data-mob] .stk-cam, html[data-mob] .stk-view { bottom: auto; height: max(100%, var(--vol-h, 0px)); }   /* de iPhone onthoudt soms de hoogte van toen het toetsenbord open was; --vol-h is wat er echt zichtbaar is */
+html[data-z] .stk-cam, html[data-z] .stk-view { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: max(calc(100 * var(--vh1, 1dvh)), var(--vol-h, 0px)); }
 .stk-cam-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
 .stk-cam-top b { font: 800 16px/1 'Syne', var(--font); letter-spacing: .04em; text-transform: uppercase; }
 .stk-cspace { width: 40px; }
@@ -9104,7 +9105,8 @@ html[data-perf="1"] .gw :is(.gw-sneeuw, .gw-knal), html[data-perf="1"] .gw .gw-s
 .vh-leeg { align-self: center; margin: 0 0 18px; max-width: 300px; font-size: 13.5px; color: var(--muted); }
 
 .vh-view { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; gap: 18px; background: rgb(4 4 12 / .94); color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; outline: none; animation: pop .2s ease both; }
-html[data-z] .vh-view { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: calc(100 * var(--vh1, 1dvh)); }
+html[data-mob] .vh-view { bottom: auto; height: max(100%, var(--vol-h, 0px)); }
+html[data-z] .vh-view { inset: 0 auto auto 0; width: calc(100 * var(--vw1, 1vw)); height: max(calc(100 * var(--vh1, 1dvh)), var(--vol-h, 0px)); }
 .vh-stage { position: relative; container-type: size; overflow: hidden; width: 100%; height: 100%; background: #0b0b14; }
 .vh-blur, .vh-body { position: absolute; inset: 0; } .vh-blur { inset: -30px; filter: blur(26px) brightness(.55); }
 html[data-perf="1"] .vh-blur { filter: none; opacity: .25; }

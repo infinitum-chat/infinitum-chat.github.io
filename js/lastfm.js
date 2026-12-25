@@ -13,7 +13,7 @@ import { _t, _ta, lang } from './i18n.js?v=1.0.37';
      Infinitum het Client ID; de server (lib/spotify147.js) kijkt elke minuut bij Spotify en zet activity met src:'sp' en bg:true. Die status is van de server:
      deze pagina haalt hem nooit weg (clear). Wie meekijkt (profiel open, of het nummer is volgens de berekening afgelopen) vraagt de server meteen te kijken
      ("poke", hooguit 1x per 10 s per persoon). Is de persoon offline (Infinitum dicht), dan staat er bij zijn nummer dat het ongeveer klopt. */
-import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 
 const BEAT = 150000;         // zelfde nummer nog steeds aan het afspelen: elke 2,5 min het tijdstip verversen
 const STALE = 330000;        // geen verversing in 5,5 min -> bij anderen weg
