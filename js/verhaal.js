@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.40';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.10';
+import { _t, _x } from './i18n.js?v=1.0.41';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.11';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -68,7 +68,7 @@ export function createVerhaal(X) {
   function changed() {
     const sig = [...ST.by.keys(), me()].map((u) => u + state(u) + items(u).map((x) => x.v || 0)).join();
     if (sig !== ST.sig) { ST.sig = sig; X.refreshAvatars(); document.querySelectorAll('.quote[data-vh]').forEach(duim); }
-    rij();
+    rij(); X.wijzig?.();
   }
   function start() {
     if (!on) return; stop(); load();
@@ -106,8 +106,11 @@ export function createVerhaal(X) {
   }
 
   /* ---------- de rij bovenaan Streakr ---------- */
+  function blok() { if (!on || !ST.ok) return null; const b = h('div', { class: 'vh-rij' }); vul(b); return b; }   // pb360: dezelfde rij op de beginpagina
   function rij() {
-    const box = $('#vhRij'); if (!box) return; box.hidden = !on || !ST.ok; box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return;
+    const box = $('#vhRij'); if (!box) return; box.hidden = !on || !ST.ok; box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return; vul(box);
+  }
+  function vul(box) {
     const mijn = items(me()), lijst = [...ST.by.keys()].filter((u) => items(u).length).sort((a, b) => (state(a) === 'new' ? 0 : 1) - (state(b) === 'new' ? 0 : 1) || items(b).at(-1).at - items(a).at(-1).at);
     const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can, ST.oud]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
     const tile = (uid, label, go, aria) => { const a = X.avatar(uid, nameOf(uid), 60, true, true); ring(a, uid); return h('button', { class: 'vh-t', type: 'button', 'aria-label': aria, onclick: go }, a, h('span', { text: label })); };
@@ -511,5 +514,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, blok, over: () => ({ left: on && ST.can ? ST.left : 0, max: on && ST.can ? ST.max : 0 }), groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
