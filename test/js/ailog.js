@@ -2,7 +2,7 @@
    - de voorwaarden: één keer akkoord, daarna steeds in kleine letters onder het AI-venster;
    - een duimpje bij elk ontwerp, en een klein plaatje van het resultaat naar de server;
    - Admin -> Sparks -> AI-ontwerpen: wat mensen vroegen, wat eruit kwam en wat de AI nog niet kent (alleen Nederlands). */
-import { _t } from './i18n.js?v=1.0.38';
+import { _t } from './i18n.js?v=1.0.39';
 
 const DUIM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9H4.2a.7.7 0 0 1-.7-.7v-7.6a.7.7 0 0 1 .7-.7zM7 10.5l4-7a2.3 2.3 0 0 1 2.6 2.7L13 9.500h5.500a2 2 0 0 1 2 2.400l-1.300 6a2 2 0 0 1-2 1.600H7"/></svg>';
 const STAND = ['', 'Snel', 'Slim', 'Slimst'];
@@ -16,8 +16,8 @@ export function createAiLog(D) {
   /* ---------- voorwaarden ---------- */
   const REGELS = () => [
     [_t('Wat gaat naar Google'), _t('Wat je typt gaat naar Google Gemini. Bij Slimst en bij het aanpassen gaat er ook een plaatje van je ontwerp mee, op een voorbeeldprofiel. Typ geen persoonlijke gegevens, ook niet van anderen.')],
-    [_t('Wat wij bewaren'), _t('We bewaren 30 dagen wat je vroeg, wat je liet aanpassen, een plaatje van het resultaat, je duimpje en of je het ontwerp gebruikte. Zo maken we de AI beter. Een stukje van je vraag blijft ook in je eigen Sparks-overzicht staan.')],
-    [_t('Wie het kan zien'), _t('Moderators kunnen dit bekijken. Je naam staat er niet bij, maar een moderator kan die opvragen, bijvoorbeeld bij misbruik. Vragen zonder naam gebruiken we ook om met andere AI-hulpmiddelen nieuwe tekeningen te maken.')],
+    [_t('Wat wij bewaren'), _t('We bewaren 30 dagen wat je vroeg, wat je liet aanpassen, een plaatje van het resultaat, je duimpje, wat je daar zelf bij typt en of je het ontwerp gebruikte. Zo maken we de AI beter. Een stukje van je vraag blijft ook in je eigen Sparks-overzicht staan.')],
+    [_t('Wie het kan zien'), _t('Moderators kunnen dit bekijken. Je naam staat er niet bij, maar een moderator kan die opvragen, bijvoorbeeld bij misbruik. Vragen, plaatjes en opmerkingen gebruiken we zonder naam ook om met andere AI-hulpmiddelen nieuwe tekeningen te maken.')],
     [_t('Wat niet mag'), _t('De huisregels gelden ook hier: geen haat, seks, geweld of echte personen.')],
     [_t('De AI kan fouten maken'), _t('Kijk zelf of je ontwerp klopt voordat je het gebruikt of instuurt.')]];
   const regels = () => h('dl', { class: 'ail-regels' }, ...REGELS().flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })]));
@@ -55,22 +55,29 @@ export function createAiLog(D) {
       for (const q of [.8, .6, .4]) { const d = c.toDataURL('image/jpeg', q).split(',')[1]; if (d.length < 145000) { await stuur({ action: 'shot', job, v, image: d }); return; } }
     } catch { /* zonder plaatje kan het ook */ }
   }
-  const REDEN = () => [['lelijk', _t('Lelijk')], ['klopt niet', _t('Klopt niet')], ['verkeerde kleur', _t('Verkeerde kleur')], ['onleesbaar', _t('Onleesbaar')]];
-  const oordeel = new Map();   // job/v -> [duim, reden]
+  const REDEN = () => [['lelijk', _t('Lelijk')], ['klopt niet', _t('Klopt niet')], ['verkeerde kleur', _t('Verkeerde kleur')], ['onleesbaar', _t('Onleesbaar')], ...(terms?.anders ? [['anders', _t('Anders')]] : [])];   // anders: zelf typen (server vanaf pb358)
+  const oordeel = new Map();   // job/v -> [duim, reden, eigen tekst]
   function duimen(job, v) {
     if (!terms || !job) return null;
     const box = h('div', { class: 'ail-duim' }), k = job + '/' + v;
-    const zet = async (rate, why = '') => {
-      const oud = oordeel.get(k); oordeel.set(k, [rate, why]); teken();
-      try { await stuur({ action: 'rate', job, v, rate, why }); } catch (e) { if (oud) oordeel.set(k, oud); else oordeel.delete(k); teken(); toast(e?.message || _t('Dat lukte niet.')); }
+    let typ = null;   // het tekstvak bij Anders: open zolang je typt
+    const zet = async (rate, why = '', note = '') => {
+      const oud = oordeel.get(k); typ = null; oordeel.set(k, [rate, why, note]); teken();
+      try { await stuur({ action: 'rate', job, v, rate, why, ...(note ? { note } : {}) }); if (note) toast(_t('Bedankt, je uitleg is verstuurd.')); } catch (e) { if (oud) oordeel.set(k, oud); else oordeel.delete(k); if (note) typ = note; teken(); toast(e?.message || _t('Dat lukte niet.')); }
     };
     const teken = () => {
-      const [r, w] = oordeel.get(k) || [0, ''], f = box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+      const [r, w, eigen] = oordeel.get(k) || [0, '', ''], f = box.contains(document.activeElement) ? document.activeElement.dataset.k : '';
       const knop = (n, t) => h('button', { type: 'button', class: 'ail-d' + (n < 0 ? ' om' : '') + (r === n ? ' on' : ''), 'data-k': 'd' + n, 'aria-pressed': String(r === n), 'aria-label': t, title: t, html: DUIM, onclick: () => zet(r === n ? 0 : n) });
       box.replaceChildren(...[h('div', { class: 'ail-dr' }, h('small', { text: r ? _t('Bedankt, zo wordt de AI beter.') : _t('Is dit goed gelukt?') }), knop(1, _t('Goed gelukt')), knop(-1, _t('Niet goed'))),
-        r < 0 ? h('div', { class: 'aio-tips' }, ...REDEN().map(([id, t]) => h('button', { type: 'button', class: w === id ? 'on' : '', 'data-k': id, 'aria-pressed': String(w === id), text: t, onclick: () => zet(-1, w === id ? '' : id) }))) : null].filter(Boolean));
+        r < 0 ? h('div', { class: 'aio-tips' }, ...REDEN().map(([id, t]) => h('button', { type: 'button', class: (id === 'anders' && typ !== null) || (typ === null && w === id) ? 'on' : '', 'data-k': id, 'aria-pressed': String(w === id), text: t, onclick: () => { if (id !== 'anders') return zet(-1, w === id ? '' : id); typ = typ === null ? eigen || '' : null; teken(); box.querySelector('textarea')?.focus(); } }))) : null,
+        r < 0 && typ !== null ? uitleg() : r < 0 && eigen ? h('small', { class: 'ail-eigen', 'data-user-text': '', text: '“' + eigen + '”' }) : null].filter(Boolean));
       if (f) box.querySelector(`[data-k="${f}"]`)?.focus();
     };
+    function uitleg() {
+      const a = h('textarea', { class: 'inp', rows: 3, maxlength: 300, placeholder: _t('Bijvoorbeeld: de draak staat ondersteboven'), 'aria-label': _t('Wat is er niet goed?') }), ok = h('button', { class: 'glow sm', type: 'button', text: _t('Versturen'), onclick: () => { const n = a.value.trim(); if (n) zet(-1, 'anders', n); } });
+      a.value = typ; ok.disabled = !typ.trim(); a.addEventListener('input', () => { typ = a.value; ok.disabled = !typ.trim(); }); a.addEventListener('keydown', (e) => { e.stopPropagation(); });
+      return h('div', { class: 'ail-uitleg' }, a, h('div', { class: 'ail-dr' }, h('small', { text: _t('Moderators kunnen dit lezen. Typ geen persoonlijke gegevens.') }), ok));
+    }
     teken(); return box;
   }
 
@@ -78,17 +85,39 @@ export function createAiLog(D) {
   const FIL = [['alles', 'Alles'], ['nieuw', 'Nog niet gekopieerd'], ['slecht', 'Niet goed'], ['mist', 'Kende hij niet'], ['gebruikt', 'Gebruikt'], ['mislukt', 'Mislukt']];
   const naamCat = (c) => (c === 'game_skin' ? 'Gamestatus-skin' : shopCat(c).t);
   const mistN = (l, s) => l.filter((x) => x.startsWith(s + ':')).map((x) => x.slice(s.length + 1));
-  const oordeelT = (x) => (x.rate > 0 ? 'goed' : x.rate < 0 ? 'niet goed' + (x.why ? ' (' + x.why + ')' : '') : '');
+  const oordeelT = (x) => (x.rate > 0 ? 'goed' : x.rate < 0 ? 'niet goed' + (x.note ? ': “' + x.note + '”' : x.why ? ' (' + x.why + ')' : '') : '');
+  const plNr = (i, j) => (i + 1) + (j ? '.' + (j + 1) : '');   // nummer van een plaatje: 2 = vraag 2, 2.2 = na de eerste aanpassing
   function tekst(items, mist) {
-    const een = (x, p) => [oordeelT(x) && p + 'Oordeel van de maker: ' + oordeelT(x), x.err && p + 'Mislukt: ' + x.err, x.wat && p + 'Op het ontwerp: ' + x.wat, mistN(x.mist, 'onbekend').length && p + 'Kende de AI niet: ' + mistN(x.mist, 'onbekend').join(', '), mistN(x.mist, 'getekend').length && p + 'Tekende de AI zelf: ' + mistN(x.mist, 'getekend').join(', '), mistN(x.mist, 'mislukt').length && p + 'Tekenen lukte niet: ' + mistN(x.mist, 'mislukt').join(', ')].filter(Boolean);
-    return ['AI-ontwerper van Infinitum. Dit vroegen mensen en dit kwam eruit. Maak hiermee nieuwe of betere tekeningen voor de AI.', ''].concat(items.flatMap((x, i) => [(i + 1) + '. ' + naamCat(x.cat) + ', stand ' + (STAND[x.lvl] || 'Snel') + (x.kind === 'element' ? ', alleen onderdeel ' + x.el : '') + ': "' + x.prompt + '"', ...een(x, '   '), ...x.wijz.flatMap((w) => ['   Daarna aangepast: "' + w.prompt + '"', ...een(w, '      ')]), ''])).concat(mist?.length ? ['Wat de AI nog niet kent (30 dagen): ' + mist.map((m) => m.naam + ' ' + m.n + 'x').join(', ')] : []).join('\n').trim();
+    const een = (x, p, nr) => [x.shot && p + 'Plaatje: ' + nr, oordeelT(x) && p + 'Oordeel van de maker: ' + oordeelT(x), x.err && p + 'Mislukt: ' + x.err, x.wat && p + 'Op het ontwerp: ' + x.wat, mistN(x.mist, 'onbekend').length && p + 'Kende de AI niet: ' + mistN(x.mist, 'onbekend').join(', '), mistN(x.mist, 'getekend').length && p + 'Tekende de AI zelf: ' + mistN(x.mist, 'getekend').join(', '), mistN(x.mist, 'mislukt').length && p + 'Tekenen lukte niet: ' + mistN(x.mist, 'mislukt').join(', ')].filter(Boolean);
+    return ['AI-ontwerper van Infinitum. Dit vroegen mensen en dit kwam eruit. Maak hiermee nieuwe of betere tekeningen voor de AI.', ''].concat(items.flatMap((x, i) => [(i + 1) + '. ' + naamCat(x.cat) + ', stand ' + (STAND[x.lvl] || 'Snel') + (x.kind === 'element' ? ', alleen onderdeel ' + x.el : '') + ': "' + x.prompt + '"', ...een(x, '   ', plNr(i, 0)), ...x.wijz.flatMap((w, j) => ['   Daarna aangepast: "' + w.prompt + '"', ...een(w, '      ', plNr(i, j + 1))]), ''])).concat(mist?.length ? ['Wat de AI nog niet kent (30 dagen): ' + mist.map((m) => m.naam + ' ' + m.n + 'x').join(', ')] : []).join('\n').trim();
   }
   async function kopieer(t) {
     try { await navigator.clipboard.writeText(t); return true; } catch { const a = h('textarea', { class: 'inp', rows: 10, readonly: true }); a.value = t; openDialog(h('h3', { text: 'Kopieer deze tekst' }), a, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }))); a.focus(); a.select(); return true; }
   }
+  /* de plaatjes van wat je koos op één blad (er past maar één plaatje op het klembord), met dezelfde nummers als in de tekst */
+  const PERBLAD = 6;
+  async function blad(l) {   // l: [{ nr, x, b64 }] -> png
+    const im = await Promise.all(l.map(async (o) => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + o.b64; await i.decode(); return i; }));
+    const kol = Math.min(3, l.length), W = 500, G = 20, KOP = 84, c = document.createElement('canvas'), g = c.getContext('2d'), rijen = [];
+    for (let i = 0; i < l.length; i += kol) rijen.push(Math.max(...im.slice(i, i + kol).map((m) => m.height * Math.min(1.4, W / m.width))));
+    c.width = kol * (W + G) + G; c.height = Math.ceil(rijen.reduce((a, r) => a + r + KOP + G, G)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    const past = (t, b) => { if (g.measureText(t).width <= b) return t; while (t && g.measureText(t + '…').width > b) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+    let y = G; l.forEach((o, i) => {
+      if (i && i % kol === 0) y += rijen[i / kol - 1] + KOP + G; const x = G + (i % kol) * (W + G), k = Math.min(1.4, W / im[i].width);
+      g.fillStyle = '#111'; g.font = '700 38px system-ui, sans-serif'; g.fillText(o.nr, x, y + 38); const n = g.measureText(o.nr).width + 14;
+      g.font = '600 22px system-ui, sans-serif'; g.fillText(past(o.x.prompt, W - n), x + n, y + 34); g.fillStyle = '#b3261e'; g.font = '500 20px system-ui, sans-serif'; g.fillText(past(oordeelT(o.x), W), x, y + 68); g.drawImage(im[i], x, y + KOP, im[i].width * k, im[i].height * k);
+    });
+    return new Promise((ok, nee) => c.toBlob((b) => (b ? ok(b) : nee(new Error('Het plaatje maken lukte niet.'))), 'image/png'));
+  }
+  async function kopieerPlaat(maak) {   // maak: belofte van de png. Meteen in de klik doorgeven, anders weigert Safari
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': maak })]); return true; } catch {
+      const u = URL.createObjectURL(await maak);
+      openDialog(h('h3', { text: 'Plaatjes' }), h('p', { class: 'hint', text: 'Kopiëren mag hier niet vanzelf. Klik met rechts op het plaatje (of houd het ingedrukt) om het te kopiëren, of bewaar het.' }), h('img', { class: 'ail-groot', src: u, alt: 'De gekozen plaatjes' }), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Sluiten', onclick: closeDialog }), h('a', { class: 'glow', href: u, download: 'ai-ontwerpen.png', text: 'Bewaren' }))); setTimeout(() => URL.revokeObjectURL(u), 6e5); return false;
+    }
+  }
   function admin() {
     const box = h('div', { class: 'ail-adm' }), kies = new Map(), img = {};
-    let soort = 'alles', items = [], kop = null, meer = 0, bezig = false, err = '', nr = 0;
+    let soort = 'alles', items = [], kop = null, meer = 0, bezig = false, err = '', nr = 0, bl = 0, blVan = '';   // bl: welk blad met plaatjes nu aan de beurt is
     const lijst = h('div', { class: 'ail-lijst' }), balk = h('div', { class: 'ail-balk' }), boven = h('div', { class: 'ail-kop' }), fil = h('div', { class: 'ail-fil', role: 'group', 'aria-label': 'Filter' });
     const laad = async (verder) => {
       const n = ++nr; bezig = true; if (!verder) { items = []; meer = 0; } teken();
@@ -118,13 +147,20 @@ export function createAiLog(D) {
       return el;
     };
     const mist = (l, t, d) => (l.length ? h('section', { class: 'ail-mist' }, h('b', { text: t }), h('small', { text: d }), h('p', {}, ...l.slice(0, 30).map((m) => h('span', {}, m.naam, h('i', { text: m.n + '×' }))))) : null);
+    const platen = () => [...kies.values()].flatMap((x, i) => [x, ...x.wijz].map((w, j) => ({ nr: plNr(i, j), x: w }))).filter((o) => o.x.shot);
+    const plaatjes = async (e) => {
+      const al = platen(), n = Math.ceil(al.length / PERBLAD), dit = al.slice(bl * PERBLAD, (bl + 1) * PERBLAD), b = e.currentTarget; b.disabled = true;
+      const maak = (async () => { const mis = dit.map((o) => o.x.id).filter((id) => !img[id]); if (mis.length) Object.assign(img, (await pbCall('/api/ai-log', { action: 'img', ids: mis })).img); const l = dit.filter((o) => img[o.x.id]).map((o) => ({ ...o, b64: img[o.x.id] })); if (!l.length) throw new Error('Deze plaatjes staan niet meer op de server.'); return blad(l); })();
+      try { if (await kopieerPlaat(maak)) toast(n > 1 ? 'Blad ' + (bl + 1) + ' van ' + n + ' gekopieerd. Plak het, en klik dan voor het volgende.' : 'Plaatjes gekopieerd. Plak ze bij de tekst.'); bl = (bl + 1) % n; } catch (f) { toast(f?.message || 'Dat lukte niet.'); }
+      tekenBalk();
+    };
     const tekenBalk = () => {
-      const n = kies.size; balk.hidden = !items.length;
+      const n = kies.size, pl = platen(), sig = pl.map((o) => o.x.id).join(), bn = Math.ceil(pl.length / PERBLAD); if (sig !== blVan) { blVan = sig; bl = 0; } balk.hidden = !items.length;
       balk.replaceChildren(h('span', { text: n ? n + ' gekozen' : 'Vink aan wat je doorgeeft' }), h('button', { class: 'ghost sm', type: 'button', text: n ? 'Niets kiezen' : 'Alles kiezen', onclick: () => { if (n) kies.clear(); else items.forEach((x) => kies.set(x.id, x)); teken(); } }),
         h('button', { class: 'glow sm', type: 'button', text: 'Kopiëren', disabled: !n, onclick: async () => {
-          const l = [...kies.values()]; await kopieer(tekst(l, kop?.mist.filter((m) => m.soort === 'onbekend').slice(0, 40))); toast('Gekopieerd, zonder namen. Plak het in je gesprek met Claude.');
-          try { for (let i = 0; i < l.length; i += 50) await pbCall('/api/ai-log', { action: 'copied', ids: l.slice(i, i + 50).map((x) => x.id) }); l.forEach((x) => { x.kopie = true; }); kies.clear(); teken(); } catch { /* het staat al op het klembord */ }
-        } }));
+          const l = [...kies.values()]; await kopieer(tekst(l, kop?.mist.filter((m) => m.soort === 'onbekend').slice(0, 40))); toast('Gekopieerd, zonder namen. Plak het in je gesprek met Claude.' + (platen().length ? ' Daarna kun je de plaatjes kopiëren.' : ''));
+          try { for (let i = 0; i < l.length; i += 50) await pbCall('/api/ai-log', { action: 'copied', ids: l.slice(i, i + 50).map((x) => x.id) }); l.forEach((x) => { x.kopie = true; }); teken(); } catch { /* het staat al op het klembord */ }
+        } }), pl.length ? h('button', { class: 'ghost sm', type: 'button', text: bn > 1 ? 'Plaatjes kopiëren (' + (bl + 1) + ' van ' + bn + ')' : 'Plaatjes kopiëren', onclick: plaatjes }) : '');
     };
     const teken = () => {
       const t = kop?.tel, M = kop?.mist || [], onb = M.filter((m) => m.soort === 'onbekend'), zelf = M.filter((m) => m.soort !== 'onbekend');
