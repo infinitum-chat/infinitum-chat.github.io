@@ -1,10 +1,12 @@
-import { _t, _x } from './i18n.js?v=1.0.35';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.4';
+import { _t, _x } from './i18n.js?v=1.0.36';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.5';
 import { zp } from './zoom.js?v=1.2.19';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
    - Een ring om een profielfoto = er is een verhaal: gekleurd als je het nog niet zag, grijs als je het al bekeek. De ring ligt om de Sparks-rand heen.
      Klik op een foto met een gekleurde ring = het verhaal, anders het profiel. Op het profiel zelf opent de foto met een ring altijd het verhaal.
+   - Na 24 uur zien je vrienden het niet meer; zelf kijk je het nog tot 2 weken na het plaatsen terug bij Oude verhalen (pb353).
+   - Je kunt vrienden taggen in je verhaal (pb353): zij krijgen een melding en kunnen het op hun eigen verhaal zetten. Dan staat jouw verhaal als kaartje met je naam op hun verhaal.
    - Staat voorlopig alleen op de testsite aan (AAN wordt daar door de kopie van test/ op true gezet). Op de gewone site gebeurt er niets, op één ding na:
      een antwoord op een verhaal staat in een DM, en dat moet je overal kunnen lezen (quote). */
 const AAN = true;
@@ -15,7 +17,9 @@ const IC = {
   send: svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>'), bin: svg('<path d="M4 7h16M9 7V4.500h6V7M6.5 7l1 13h9l1-13M10 11v5.500M14 11v5.5"/>'), flag: svg('<path d="M5 21V4M5 4.500c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>'),
   eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), off: svg('<path d="M3 3l18 18M10.6 5.100A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.600C3.9 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>'),
   music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'), play: svg('<path d="M8 5.500v13l10.5-6.500z"/>', 'currentColor'), stop: svg('<path d="M8 5.500v13M16 5.500v13"/>'),
-  snd: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/>'), mute: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), text: svg('<path d="M5 6.500V5h14v1.500M12 5v14M9.5 19h5"/>')
+  snd: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/>'), mute: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), text: svg('<path d="M5 6.500V5h14v1.500M12 5v14M9.5 19h5"/>'),
+  tag: svg('<circle cx="12" cy="12" r="3.800"/><path d="M15.8 8.200v5a2.6 2.6 0 0 0 5.2 0V12a9 9 0 1 0-3.6 7.200"/>'), oud: svg('<path d="M3.5 12a8.500 8.500 0 1 0 2.600-6.100L3.500 8.500M3.5 3.800v4.700h4.700M12 7.500V12l3.2 2"/>'),
+  her: svg('<path d="M4 12V9.500A3.500 3.500 0 0 1 7.500 6H19M16 3l3 3-3 3M20 12v2.500a3.500 3.500 0 0 1-3.500 3.500H5M8 21l-3-3 3-3"/>'), save: svg('<path d="M12 4v11M7.5 11l4.500 4.500 4.500-4.500M5 20h14"/>')
 };
 /* de volgorde ligt vast: de server bewaart alleen het nummer */
 const BG = [['#14162b', '#fff'], ['linear-gradient(165deg,#28518f,#0f2146)', '#fff'], ['linear-gradient(165deg,#6a3a9c,#2b1147)', '#fff'], ['linear-gradient(165deg,#13776d,#07403c)', '#fff'], ['linear-gradient(165deg,#c4623a,#64260f)', '#fff'],
@@ -26,7 +30,7 @@ const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 export function createVerhaal(X) {
   const { h, $, S, PROF, toast } = X, on = AAN && X.pb;
-  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, sm: false, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
+  const ST = { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, sm: false, tag: 0, oud: false, oudL: null, ok: false, seq: 0, sig: '', tick: 0, pics: new Map(), sc: new Map() };
   const api = (action, more) => X.pbCall('/api/stories', { action, ...more });
   const me = () => S.me?.uid, live = (l) => (l || []).filter((x) => x.exp > Date.now());
   const items = (uid) => live(uid === me() ? ST.mine : ST.by.get(uid));
@@ -42,7 +46,7 @@ export function createVerhaal(X) {
     try { j = await api('feed'); } catch { return; }   // oude server of even geen verbinding: laat staan wat er was
     if (seq !== ST.seq) return;
     const skew = Date.now() - (+j.now || Date.now()), fix = (l) => (l || []).map((x) => ({ ...x, at: x.at + skew, exp: x.exp + skew }));
-    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.sm = !!j.snapMuziek; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
+    ST.mine = fix(j.mine); ST.by = new Map((j.people || []).map((p) => [p.uid, fix(p.items)])); ST.can = !!j.can; ST.max = +j.max || 0; ST.left = +j.left || 0; ST.hidden = new Set(j.hidden || []); ST.aud = j.aud && Array.isArray(j.aud.except) && Array.isArray(j.aud.only) ? j.aud : null; ST.groepen = Array.isArray(j.groepen) ? j.groepen : null; ST.sm = !!j.snapMuziek; ST.tag = +j.taggen || 0; ST.oud = !!j.oud; ST.ok = true;   // geen aud: een server die dit nog niet kan, dan ook geen keuze laten zien
     if (j.score) { ST.score = j.score; ST.sc.set(me(), { at: Date.now(), v: j.score }); }
     X.loadProfiles([...ST.by.keys()]); changed();
   }
@@ -59,7 +63,7 @@ export function createVerhaal(X) {
   function onVis() { if (document.visibilityState === 'visible' && Date.now() - laatst > 20000) { laatst = Date.now(); load(); } }
   function stop() {
     ST.seq++; clearInterval(ST.tick); document.removeEventListener('visibilitychange', onVis); document.querySelector('.vh-view')?.__end?.(); document.querySelectorAll('.vh-maak').forEach((e) => e.remove());
-    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
+    Object.assign(ST, { by: new Map(), mine: [], can: false, max: 0, left: 0, score: null, hidden: new Set(), aud: null, groepen: null, tag: 0, oud: false, oudL: null, ok: false, sig: '' }); ST.pics.clear(); ST.sc.clear();
   }
 
   /* ---------- de ring ---------- */
@@ -90,24 +94,29 @@ export function createVerhaal(X) {
   function rij() {
     const box = $('#vhRij'); if (!box) return; box.hidden = !on || !ST.ok; box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return;
     const mijn = items(me()), lijst = [...ST.by.keys()].filter((u) => items(u).length).sort((a, b) => (state(a) === 'new' ? 0 : 1) - (state(b) === 'new' ? 0 : 1) || items(b).at(-1).at - items(a).at(-1).at);
-    const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
+    const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can, ST.oud]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
     const tile = (uid, label, go, aria) => { const a = X.avatar(uid, nameOf(uid), 60, true, true); ring(a, uid); return h('button', { class: 'vh-t', type: 'button', 'aria-label': aria, onclick: go }, a, h('span', { text: label })); };
     const eigen = h('div', { class: 'vh-ik' }, tile(me(), _t('Jouw verhaal'), () => (items(me()).length ? open(me()) : maak()), mijn.length ? _t('Je verhaal bekijken') : _t('Verhaal plaatsen')),
       h('button', { class: 'vh-plus', type: 'button', html: IC.plus, title: _t('Verhaal plaatsen'), 'aria-label': _t('Verhaal plaatsen'), onclick: maak }));
-    box.replaceChildren(eigen, ...lijst.map((u) => tile(u, nameOf(u), () => open(u, { queue: lijst.filter((x) => state(x) === state(u)) }), _t('Verhaal van {0} bekijken', nameOf(u)))),
+    const oudB = ST.oud ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
+    box.replaceChildren(eigen, ...oudB, ...lijst.map((u) => tile(u, nameOf(u), () => open(u, { queue: lijst.filter((x) => state(x) === state(u)) }), _t('Verhaal van {0} bekijken', nameOf(u)))),
       ...(lijst.length ? [] : [h('p', { class: 'vh-leeg', text: _t('Verhalen van je vrienden komen hier te staan. Ze zijn 24 uur te zien.') })]));
-    box.querySelectorAll('.vh-t > span').forEach((s, i) => { if (i) s.setAttribute('data-user-text', ''); });
+    box.querySelectorAll('.vh-t:not(.vh-oudb) > span').forEach((s, i) => { if (i) s.setAttribute('data-user-text', ''); });
   }
 
   /* ---------- de foto van een verhaal ---------- */
-  async function pic(x, klein) {
-    if (x.src !== 'data') { const u = X.safeMedia(x.img); return u && X.CLD_BASE && u.startsWith(X.CLD_BASE) ? X.CLD_BASE + (klein ? 'c_fill,w_120,h_160,q_auto,f_auto/' : 'c_limit,w_1280,q_auto:good,f_jpg/') + u.slice(X.CLD_BASE.length) : u || ''; }
+  async function pic(x, klein) {   // klein = een plaatje van 120 breed, 'mid' = 360 (voor het overzicht)
+    if (x.src !== 'data') { const u = X.safeMedia(x.img); return u && X.CLD_BASE && u.startsWith(X.CLD_BASE) ? X.CLD_BASE + (klein ? (klein === 'mid' ? 'c_fill,w_360,h_640,q_auto,f_auto/' : 'c_fill,w_120,h_160,q_auto,f_auto/') : 'c_limit,w_1280,q_auto:good,f_jpg/') + u.slice(X.CLD_BASE.length) : u || ''; }
     const k = x.id + '-' + (x.v || 0); if (!ST.pics.has(k)) { const p = api('img', { id: x.id }).then((j) => (IMG_RE.test(j.img || '') ? j.img : '')).catch(() => ''); ST.pics.set(k, p); p.then((v) => { if (!v) ST.pics.delete(k); }); }
     return ST.pics.get(k);
   }
   const bg = (x) => BG[x.bg] || BG[0];
   function tekst(x) { const n = x.text.length, el = h('div', { class: 'vh-tx', 'data-user-text': '' }, h('p', { text: x.text })); stijl(el, x, n); return el; }
   function stijl(el, x, n) { const [b, c] = bg(x); el.style.background = b; el.style.color = c; el.style.setProperty('--fs', (n < 25 ? 11 : n < 60 ? 8.6 : n < 120 ? 6.8 : 5.4) + 'cqw'); el.dataset.f = String(x.font); el.style.setProperty('--ft', FONT[x.font] || FONT[0]); }
+  function kaart(s, inh) {   // een herplaatst verhaal: het echte verhaal als kaartje, met de naam van de maker erboven en de eigen regel eronder
+    const u = s.van.uid, ft = h('div', { class: 'vh-kin' + (s.kind === 'text' ? ' t' : '') }, inh); if (s.kind !== 'text' && s.w && s.h) ft.style.aspectRatio = String(Math.max(.5, Math.min(1.9, s.w / s.h)));
+    return h('div', { class: 'vh-her' }, h('div', { class: 'vh-kaart' }, h('button', { class: 'vh-kk', type: 'button', 'data-uid': u, 'aria-label': _t('Profiel van {0}', s.van.name) }, X.avatar(u, s.van.name, 28, true, true), h('b', { text: s.van.name, 'data-user-text': '' })), ft), s.bij ? h('p', { class: 'vh-bij', text: s.bij, 'data-user-text': '' }) : null);
+  }
   const lijn = (m) => h('span', { class: 'vh-mz', 'data-user-text': '' }, h('span', { html: IC.music }), h('span', { text: m.a ? m.t + ' · ' + m.a : m.t }));
 
   /* fragmenten van Apple duren 30 seconden; bij een verhaal hoor je er 15, vanaf s. Safari vergeet een plek die je te vroeg zet: daarom #t= en nog een keer als hij geladen is. */
@@ -131,7 +140,7 @@ export function createVerhaal(X) {
   /* ---------- bekijken ---------- */
   function open(uid, o = {}) {
     if (!on || document.querySelector('.vh-view, .stk-cam, .stk-view')) return;
-    const queue = (o.queue || [uid]).filter((u) => items(u).length), stil = new Set(); let qi = queue.indexOf(uid), list = [], i = 0, x = null, t = 0, dur = 6000, vorig = 0, raf = 0, klaar = false, beurt = 0, ging = document.activeElement;
+    const bron = (u) => o.oud || items(u), queue = (o.queue || [uid]).filter((u) => bron(u).length), stil = new Set(); let qi = queue.indexOf(uid), list = [], i = 0, x = null, t = 0, dur = 6000, vorig = 0, raf = 0, klaar = false, beurt = 0, ging = document.activeElement;
     if (qi < 0) { toast(_t('Dit verhaal is niet meer te bekijken.')); return; }
     const [snd, muteB] = speler('vh-b');
     const ib = (ic, label, fn, cls = '') => h('button', { class: 'vh-b ' + cls, type: 'button', html: ic, title: label, 'aria-label': label, onclick: (e) => { e.stopPropagation(); fn(e); } });
@@ -143,7 +152,7 @@ export function createVerhaal(X) {
     const houd = (k, v) => { v ? stil.add(k) : stil.delete(k); root.classList.toggle('stil', stil.has('vast')); if (stil.size) snd.pause(); else if (x?.music && snd.src) snd.play().catch(() => {}); };
 
     function persoon(n, eind) {
-      const u = queue[n]; list = items(u); if (!list.length) return false; qi = n; const nieuw = list.findIndex((s) => !s.seen);
+      const u = queue[n]; list = bron(u); if (!list.length) return false; qi = n; const nieuw = list.findIndex((s) => !s.seen);
       i = u === me() ? (o.id ? Math.max(0, list.findIndex((s) => s.id === o.id)) : 0) : o.id ? Math.max(0, list.findIndex((s) => s.id === o.id)) : eind ? list.length - 1 : Math.max(0, nieuw); o.id = '';
       who.replaceChildren(X.avatar(u, nameOf(u), 36, true, true), h('span', {}, h('b', { text: nameOf(u), 'data-user-text': '' }), h('small'))); who.setAttribute('aria-label', _t('Profiel van {0}', nameOf(u)));
       flag.hidden = u === me(); bars.replaceChildren(...list.map(() => h('i', {}, h('u')))); toon(); return true;
@@ -151,13 +160,14 @@ export function createVerhaal(X) {
     async function toon() {
       const b = ++beurt, s = x = list[i]; t = 0; stil.delete('laden'); stil.add('laden'); snd.pause(); snd.removeAttribute('src'); onder.querySelector('.vh-lijst')?.remove(); stil.delete('lijst');
       [...bars.children].forEach((e, k) => { e.firstChild.style.transform = `scaleX(${k < i ? 1 : 0})`; });
-      who.querySelector('small').replaceChildren(ago(s.at), ...(s.music ? [lijn(s.music)] : [])); muteB.hidden = !s.music;
+      who.querySelector('small').replaceChildren(o.oud ? wanneer(s.at) : ago(s.at), ...(s.music ? [lijn(s.music)] : [])); muteB.hidden = !s.music;
+      root.classList.toggle('her', !!s.van); const zet = (el) => { body.replaceChildren(s.van ? kaart(s, el) : el); body.querySelector('.vh-kk')?.addEventListener('click', (e) => { e.stopPropagation(); o.back = null; end(); X.openProfile(s.van.uid); }); };
       dur = s.music ? 15000 : s.kind === 'text' ? Math.min(11000, 4500 + s.text.length * 38) : 6000; onderkant(s);
-      if (s.kind === 'text') { body.replaceChildren(tekst(s)); blur.style.background = bg(s)[0]; }
+      if (s.kind === 'text') { zet(tekst(s)); blur.style.background = bg(s)[0]; }
       else {
         const u = await pic(s); if (b !== beurt) return; const img = h('img', { class: 'vh-img', alt: _t('Verhaal van {0}', nameOf(queue[qi])), draggable: 'false' });
         const goed = u && await new Promise((r) => { img.onload = () => r(true); img.onerror = () => r(false); img.src = u; setTimeout(() => r(img.naturalWidth > 0), 12000); }); if (b !== beurt) return;
-        if (goed) { body.replaceChildren(img); blur.style.background = `center / cover no-repeat url("${u}")`; } else { body.replaceChildren(h('p', { class: 'vh-mis', text: _t('Deze foto kan niet worden geladen.') })); dur = 2500; }
+        if (goed) { zet(img); blur.style.background = `center / cover no-repeat url("${u}")`; } else { body.replaceChildren(h('p', { class: 'vh-mis', text: _t('Deze foto kan niet worden geladen.') })); dur = 2500; }
       }
       if (s.music) vanaf(snd, s.music.pv, s.music.s);
       houd('laden', false); if (list[i + 1]?.kind === 'photo') pic(list[i + 1]).then((u) => { if (u) new Image().src = u; });
@@ -168,18 +178,34 @@ export function createVerhaal(X) {
       if (d > 0) { if (i < list.length - 1) { i++; toon(); } else if (!(qi < queue.length - 1 && persoon(qi + 1))) end(); }
       else if (i > 0) { i--; toon(); } else if (!(qi > 0 && persoon(qi - 1, true))) toon();
     }
+    const naam1 = (t) => h('button', { type: 'button', text: '@' + t.name, 'data-user-text': '', 'aria-label': _t('Profiel van {0}', t.name), onclick: (e) => { e.stopPropagation(); o.back = null; end(); X.openProfile(t.uid); } });
+    const tagRij = (s) => { const l = (s.tags || []).filter((t) => t.uid !== me()); return l.length ? [h('div', { class: 'vh-tags' }, l.map(naam1))] : []; };
+    const knopZeker = (b, l, was, fn) => { if (!b.classList.contains('ask')) { b.classList.add('ask'); l.textContent = _t('Zeker weten?'); houd('weg', true); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('ask'); l.textContent = was; houd('weg', false); } }, 3500); return; } b.disabled = true; fn().catch((e) => { b.disabled = false; toast(fout(e)); }); };
+    /* jij staat op dit verhaal: op je eigen verhaal zetten, of je tag eraf halen */
+    function getagd(s, f) {
+      if (!ST.tag || !(s.tags || []).some((t) => t.uid === me())) return []; const al = live(ST.mine).some((y) => y.vanSid === s.id), l = h('span', { text: _t('Tag weghalen') });
+      const af = h('button', { class: 'vh-taf', type: 'button', onclick: (e) => { e.stopPropagation(); knopZeker(af, l, _t('Tag weghalen'), async () => { await api('untag', { id: s.id }); s.tags = s.tags.filter((t) => t.uid !== me()); s.deel = undefined; houd('weg', false); toast(_t('Je staat niet meer op dit verhaal.')); if (x === s) onderkant(s); }); } }, l);
+      const op = s.deel ? h('button', { class: 'vh-op', type: 'button', disabled: al, onclick: (e) => { e.stopPropagation(); if (!ST.can) { o.back = null; end(); mag(); return; } if (!mag()) return; houd('her', true); herplaats(root, s, nameOf(queue[qi]), (ja) => { houd('her', false); if (ja && x === s) onderkant(s); }); } }, h('span', { html: al ? MIC.ok : IC.her }), h('span', { text: al ? _t('Staat op je verhaal') : _t('Op mijn verhaal') })) : null;
+      return [h('div', { class: 'vh-mij' }, h('b', { text: _t('Jij bent getagd') }), af, op)];
+    }
     function onderkant(s) {
       const u = queue[qi];
       if (u === me()) {
         const wie = h('button', { class: 'vh-gezien', type: 'button', onclick: (e) => { e.stopPropagation(); gezien(s); } }, h('span', { html: IC.eye }), h('span', { text: s.n === 1 ? _t('1 keer gezien') : s.n ? _t('{0} keer gezien', s.n) : _t('Nog niet gezien') }));
         const act = (ic, label, fn) => { const l = h('small', { text: label }), b = h('button', { class: 'vh-act', type: 'button', onclick: (e) => { e.stopPropagation(); fn(b, l); } }, h('span', { html: ic }), l); return b; };
         const pas = act(MIC.pen, _t('Bewerken'), (b) => { b.disabled = true; houd('pas', true); bewerk(s, () => { o.back = null; end(); }).finally(() => { b.disabled = false; houd('pas', false); }); });
+        if (o.oud) {   // alleen nog voor jezelf te zien
+          const dl = act(IC.save, _t('Opslaan'), (b) => { b.disabled = true; bewaarFoto(s).catch((e) => toast(e?.message ? fout(e) : _t('Deze foto kan niet worden geladen.'))).finally(() => { b.disabled = false; }); }), nog = act(IC.her, _t('Opnieuw plaatsen'), (b) => { if (!ST.can) { o.back = null; end(); mag(); return; } if (!mag()) return; b.disabled = true; houd('pas', true); bewerk(s, () => { o.back = null; end(); }, true).finally(() => { b.disabled = false; houd('pas', false); }); });
+          const wis = act(IC.bin, _t('Verwijderen'), (b, l) => knopZeker(b, l, _t('Verwijderen'), async () => { await api('delete', { id: s.id }); o.oud = o.oud.filter((y) => y !== s); ST.oudL = (ST.oudL || []).filter((y) => y.id !== s.id); toast(_t('Je verhaal is verwijderd.')); houd('weg', false); if (!persoon(qi)) end(); load(); }));
+          wie.lastChild.textContent = String(s.n || 0); wie.setAttribute('aria-label', s.n === 1 ? _t('1 keer gezien') : _t('{0} keer gezien', s.n || 0));
+          onder.replaceChildren(...tagRij(s), h('p', { class: 'vh-nog', text: _t('Alleen jij ziet dit, {0}.', nog14(s)) }), h('div', { class: 'vh-eigen' }, wie, h('span', { class: 'vh-acts' }, ...(s.van ? [] : [nog, dl]), wis))); return;
+        }
         const weg = act(IC.bin, _t('Verwijderen'), async (b, l) => {
           if (!b.classList.contains('ask')) { b.classList.add('ask'); l.textContent = _t('Zeker weten?'); houd('weg', true); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('ask'); l.textContent = _t('Verwijderen'); houd('weg', false); } }, 3500); return; }
           b.disabled = true; try { await api('delete', { id: s.id }); ST.mine = ST.mine.filter((y) => y.id !== s.id); toast(_t('Je verhaal is verwijderd.')); houd('weg', false); if (!persoon(qi)) end(); changed(); load(); } catch (e) { b.disabled = false; toast(fout(e)); }
         });
         const p = publiek(s), pub = p && publiekKnop(root, p, async (n) => { const r = await api('wie', { id: s.id, ...pubBody(n) }); s.wie = r.wie || undefined; s.lijst = r.lijst || []; toast(_t('Opgeslagen.')); }, (aan) => houd('pub', aan));
-        onder.replaceChildren(...(pub ? [pub] : []), h('div', { class: 'vh-eigen' }, wie, h('span', { class: 'vh-acts' }, pas, weg))); return;
+        onder.replaceChildren(...tagRij(s), ...(pub ? [pub] : []), h('div', { class: 'vh-eigen' }, wie, h('span', { class: 'vh-acts' }, ...(s.van ? [] : [pas]), weg))); return;
       }
       const f = X.accepted().find((y) => X.otherId(y) === u); if (!f) { onder.replaceChildren(); return; }
       const reply = () => ({ id: s.id, uid: u, name: nameOf(u), text: KEY, snap: true });
@@ -192,7 +218,7 @@ export function createVerhaal(X) {
         const groot = h('span', { class: 'vh-pop', text: m, 'aria-hidden': 'true' }); stage.append(groot); setTimeout(() => groot.remove(), 900);
         try { const r = await api('react', { id: s.id, emoji: m }); if (r.first) await X.sendDm(f.id, m, reply()); } catch (err) { s.react = was; em.forEach((b) => b.classList.toggle('on', b.textContent === was)); toast(err?.code ? X.fbErr(err) : fout(err)); }
       } }));
-      onder.replaceChildren(h('div', { class: 'vh-ems' }, em), h('div', { class: 'vh-ant' }, inp, go));
+      onder.replaceChildren(...tagRij(s), ...getagd(s, f), h('div', { class: 'vh-ems' }, em), h('div', { class: 'vh-ant' }, inp, go));
     }
     async function gezien(s) {
       if (onder.querySelector('.vh-lijst')) { onder.querySelector('.vh-lijst').remove(); houd('lijst', false); return; }
@@ -237,13 +263,13 @@ export function createVerhaal(X) {
   }
   function maak() { if (mag()) X.camera(); }
   /* een geplaatst verhaal aanpassen: een tekst gaat terug naar het tekstscherm, een foto naar het bewerkscherm met de lagen er weer los op */
-  async function bewerk(s, dicht) {
+  async function bewerk(s, dicht, nieuw) {   // nieuw: een oud verhaal opnieuw plaatsen (het oude blijft staan)
     const lock = X.modStatus(); if (lock) { toast(X.modLockText(lock)); return; }
-    if (s.kind === 'text') { dicht(); maakTekst(null, s); return; }
+    if (s.kind === 'text') { dicht(); maakTekst(null, s, nieuw); return; }
     try {
       const j = await api('open', { id: s.id }), b = X.safeMedia(j.basis || ''), los = b && X.CLD_BASE && b.startsWith(X.CLD_BASE), lagen = los ? leesLagen(j.laag) : [], url = los ? b : s.src === 'data' ? await pic(s) : X.safeMedia(s.img); if (!url) throw 0;
       const img = new Image(); img.crossOrigin = 'anonymous'; await new Promise((ok, nee) => { img.onload = ok; img.onerror = () => nee(0); img.src = url; }); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-      dicht(); X.camera({ id: s.id, verhaal: s, base: c, lagen, start: JSON.stringify(lagen), muziek: s.music || null, foto: { kind: 'photo', src: s.src, img: s.src === 'data' ? url : s.img, w: s.w, h: s.h, ...(los ? { basis: j.basis, laag: j.laag } : {}) } });
+      dicht(); X.camera({ id: s.id, nieuw: !!nieuw, verhaal: s, base: c, lagen, start: JSON.stringify(lagen), muziek: s.music || null, foto: { kind: 'photo', src: s.src, img: s.src === 'data' ? url : s.img, w: s.w, h: s.h, ...(los ? { basis: j.basis, laag: j.laag } : {}) } });
     } catch (e) { toast(e?.message ? fout(e) : _t('Deze foto kan niet worden geladen.')); }
   }
   /* ---------- wie ziet het? al je vrienden, iedereen behalve, of alleen een paar ----------
@@ -274,6 +300,66 @@ export function createVerhaal(X) {
     const el = h('div', { class: 'vh-mu vh-pub', tabindex: '-1', role: 'dialog', 'aria-label': _t('Wie ziet dit verhaal?'), onclick: (e) => { e.stopPropagation(); if (e.target === el && !bezig) weg(); } }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'fbw-r', type: 'button', html: MIC.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: weg }), h('b', { text: _t('Wie ziet dit verhaal?') })), h('div', { class: 'vh-ps' }, opt('all', MIC.wie, _t('Al je vrienden')), opt('except', MIC.niet, _t('Iedereen behalve…')), opt('only', MIC.wel, _t('Alleen bepaalde vrienden')), vak), h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, ok))));
     el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); weg(); } e.stopPropagation(); }); root.append(el); teken(); el.focus({ preventScroll: true });
   }
+  /* ---------- vrienden taggen ----------
+     tg = { lijst: [uid], deel: true | false | null }: deel = mogen zij het op hun eigen verhaal zetten; null = nog niets gekozen, dan alleen als al je vrienden het verhaal zien */
+  function taggen(s) { return ST.tag ? { lijst: (s?.tags || []).map((t) => t.uid), deel: s?.tags ? !!s.deel : null } : null; }
+  const mdeel = (tg, pub) => tg.deel ?? (!pub || pub.wie === 'all');
+  const tagBody = (tg, pub) => (tg ? { tags: tg.lijst, deel: mdeel(tg, pub) } : {});
+  const tagTekst = (tg) => (tg.lijst.length === 1 ? nameOf(tg.lijst[0]) : _t('{0} vrienden', tg.lijst.length));
+  function tagTool(root, tg, pub) {   // in de gereedschapsrij
+    if (!tg) return null; const b = gereedschap(h, IC.tag, _t('Taggen'), () => tagScherm(root, tg, pub, teken)), teken = () => { const n = tg.lijst.length; b.zet(n ? tagTekst(tg) : _t('Taggen'), !!n, n === 1); b.title = _t('Vrienden taggen in je verhaal'); }; teken(); return b;
+  }
+  function tagKnop(root, tg, pub) {   // in het verzendmenu, onder "Wie ziet dit?"
+    if (!tg) return null; const tk = h('b'), teken = () => { const n = tg.lijst.length; tk.textContent = n ? tagTekst(tg) : _t('Niemand'); tk.toggleAttribute('data-user-text', n === 1); }, b = h('button', { class: 'vh-wie', type: 'button', onclick: (e) => { e.preventDefault(); e.stopPropagation(); tagScherm(root, tg, pub, () => { teken(); b.focus({ preventScroll: true }); }); } }, h('span', { html: IC.tag }), h('small', { text: _t('Wie tag je?') }), tk, h('i', { html: MIC.door })); teken(); return b;
+  }
+  function tagScherm(root, tg, pub, klaar) {
+    const kies = new Set(tg.lijst), naam = new Intl.Collator('nl'), vr = X.accepted().map((f) => ({ uid: X.otherId(f), naam: X.otherName(f) })).sort((a, b) => kies.has(b.uid) - kies.has(a.uid) || naam.compare(a.naam, b.naam)); let deel = mdeel(tg, pub), zelf = tg.deel !== null; for (const u of kies) if (!vr.some((v) => v.uid === u)) kies.delete(u); X.loadProfiles(vr.map((v) => v.uid));
+    const kop = h('h4'), niks = h('p', { class: 'hint', text: _t('Niemand gevonden.'), hidden: vr.length > 0 }), rijen = vr.map((v) => { const cb = h('input', { type: 'checkbox' }), sub = h('small', { text: _t('Verborgen: ziet je verhalen nooit') }), vink = h('i', { class: 'fbw-vink', html: MIC.ok }), terug = h('button', { class: 'vh-hide', type: 'button', text: _t('Weer tonen'), onclick: async (e) => { e.preventDefault(); terug.disabled = true; await verberg(v.uid, false); terug.disabled = false; teken(); } });
+      cb.addEventListener('change', () => { cb.checked ? kies.add(v.uid) : kies.delete(v.uid); teken(); }); return { v, cb, sub, terug, vink, r: h('label', { class: 'fbw-vr' }, cb, X.avatar(v.uid, v.naam, 42, true, true), h('span', { class: 'fbw-vn' }, h('b', { text: v.naam, 'data-user-text': '' }), sub), terug, vink) }; });
+    const dcb = h('input', { type: 'checkbox' }), dsub = h('small'), drij = h('label', { class: 'fbw-vr vh-deel' }, dcb, h('span', { class: 'fbw-i', html: IC.her }), h('span', { class: 'fbw-vn' }, h('b', { text: _t('Zij mogen het herplaatsen') }), dsub), h('i', { class: 'fbw-vink', html: MIC.ok })); dcb.addEventListener('change', () => { deel = dcb.checked; zelf = true; teken(); });
+    const teken = () => { const n = kies.size; kop.textContent = n ? _t('{0} van de {1} gekozen', n, ST.tag) : _t('Wie staat erop?'); drij.hidden = !n; dcb.checked = deel; dsub.textContent = deel ? _t('Op hun eigen verhaal, met jouw naam erbij. Hun vrienden zien het dan ook.') : _t('Nu kunnen ze het alleen bekijken.');
+      for (const y of rijen) { const hid = ST.hidden.has(y.v.uid); if (hid) kies.delete(y.v.uid); y.cb.checked = kies.has(y.v.uid); y.cb.disabled = hid || (n >= ST.tag && !y.cb.checked); y.sub.hidden = y.terug.hidden = !hid; y.vink.hidden = hid; } };
+    const weg = () => { el.remove(); klaar(); }, ok = h('button', { class: 'glow', type: 'button', text: _t('Klaar'), onclick: () => { tg.lijst = [...kies]; tg.deel = zelf ? deel : null; weg(); } });
+    const zk = h('label', { class: 'fbw-zoek', hidden: vr.length <= 6 }, h('span', { html: MIC.zoek }), h('input', { type: 'search', placeholder: _t('Zoek een vriend'), 'aria-label': _t('Zoek een vriend'), autocomplete: 'off', oninput: (e) => { const q = e.target.value.trim().toLowerCase(); let n = 0; for (const y of rijen) { y.r.hidden = !!q && !y.v.naam.toLowerCase().includes(q); if (!y.r.hidden) n++; } niks.hidden = !!n; } }));
+    const el = h('div', { class: 'vh-mu vh-pub', tabindex: '-1', role: 'dialog', 'aria-label': _t('Vrienden taggen'), onclick: (e) => { e.stopPropagation(); if (e.target === el) weg(); } }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'fbw-r', type: 'button', html: MIC.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: weg }), h('b', { text: _t('Vrienden taggen') })), h('div', { class: 'vh-ps' }, h('p', { class: 'vh-uitl', text: _t('Ze krijgen een melding en zien dit verhaal altijd, ook als je het maar voor een paar vrienden plaatst.') }), drij, h('div', { class: 'vh-pv' }, kop, zk, h('div', {}, rijen.map((y) => y.r)), niks)), h('div', { class: 'fbw-voet' }, h('div', { class: 'fbw-knop' }, ok))));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); weg(); } e.stopPropagation(); }); root.append(el); teken(); el.focus({ preventScroll: true });
+  }
+  /* het verhaal van een ander, waar jij op staat, op je eigen verhaal zetten: het kaartje, een regel van jezelf erbij en wie het ziet */
+  function herplaats(root, s, wie, klaar) {
+    let bezig = false; const pub = publiek(), err = h('p', { class: 'err' }), inp = h('input', { class: 'vh-in', maxlength: 100, placeholder: _t('Schrijf er iets bij (hoeft niet)'), 'aria-label': _t('Schrijf er iets bij (hoeft niet)'), autocomplete: 'off', enterkeyhint: 'done' }), vb = h('div', { class: 'vh-vb' }), weg = (ja) => { el.remove(); klaar(ja === true); }, naam = s.van?.name || wie, van = { ...s, van: { uid: zoekItem(s.id)?.[0] || '', name: naam } };
+    if (s.kind === 'text') vb.append(kaart(van, tekst(s))); else pic(s).then((u) => { if (u) vb.append(kaart(van, h('img', { class: 'vh-img', src: u, alt: '' }))); });
+    const go = h('button', { class: 'glow', type: 'button', text: _t('Op mijn verhaal zetten'), onclick: async () => { if (bezig) return; bezig = go.disabled = true; go.textContent = _t('Plaatsen…'); err.textContent = ''; try { await api('herplaats', { id: s.id, bij: inp.value.trim(), ...pubBody(pub) }); await load(); toast(_t('Het staat op je verhaal, met de naam van {0} erbij.', naam)); weg(true); } catch (e) { err.textContent = fout(e); bezig = go.disabled = false; go.textContent = _t('Op mijn verhaal zetten'); } } });
+    const el = h('div', { class: 'vh-mu vh-pub', tabindex: '-1', role: 'dialog', 'aria-label': _t('Op mijn verhaal zetten'), onclick: (e) => { e.stopPropagation(); if (e.target === el && !bezig) weg(); } }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'fbw-r', type: 'button', html: MIC.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: () => { if (!bezig) weg(); } }), h('b', { text: _t('Verhaal van {0}', naam) })), h('div', { class: 'vh-ps vh-hp' }, vb, inp, pub ? publiekKnop(root, pub) : null), h('div', { class: 'fbw-voet' }, err, h('div', { class: 'fbw-knop' }, go))));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } }); el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !bezig) { e.preventDefault(); weg(); } e.stopPropagation(); }); root.append(el); el.focus({ preventScroll: true });
+  }
+  /* ---------- oude verhalen: tot 2 weken na het plaatsen, alleen voor jezelf ---------- */
+  const wanneer = (t) => { const d = new Date(t); return X.dayLabel(d) + ', ' + X.tijd(d); };
+  const nog14 = (s) => { const u = (s.tot - Date.now()) / 36e5, d = Math.floor(u / 24); return d > 1 ? _t('nog {0} dagen', d) : d === 1 ? _t('nog 1 dag') : u >= 2 ? _t('nog {0} uur', Math.floor(u)) : _t('bijna weg'); };
+  async function oudScherm(terug) {   // terug = je komt uit het bekijken: zelfde plek in de lijst
+    const vak = h('div', { class: 'vh-oud' }), dagen = (l) => { const m = new Map(); for (const s of l) { const k = X.dayLabel(new Date(s.at)); if (!m.has(k)) m.set(k, []); m.get(k).unshift(s); } return [...m]; };   // nieuwste dag eerst, per dag op volgorde
+    const tegel = (s, dag) => { const b = h('button', { class: 'vh-ot', type: 'button', 'aria-label': _t('Verhaal van {0}', wanneer(s.at)), onclick: () => { ST.oudS = X.scroller()?.scrollTop || 0; X.closeDialog(); open(me(), { oud: dag, id: s.id, back: () => oudScherm(true) }); } }); if (s.kind === 'text') b.append(tekst(s)); else pic(s, 'mid').then((u) => { if (u) b.style.backgroundImage = `url("${u}")`; });
+      b.append(h('span', { class: 'vh-om' }, h('span', { html: IC.eye }), String(s.n || 0), s.van ? h('span', { html: IC.her, title: _t('Verhaal van {0}', s.van.name) }) : null), h('small', { text: nog14(s) })); return b; };
+    const teken = () => { const l = (ST.oudL || []).filter((s) => s.tot > Date.now()); vak.replaceChildren(...(l.length ? dagen(l).map(([k, d]) => h('section', {}, h('h4', { text: k }), h('div', { class: 'vh-og' }, d.map((s) => tegel(s, d))))) : [h('p', { class: 'hint', text: _t('Je hebt geen oude verhalen meer.') })])); };
+    X.openDialog(h('h3', { text: _t('Oude verhalen') }), h('p', { class: 'hint', text: _t('Alleen jij ziet ze. Na 2 weken verdwijnen ze vanzelf.') }), vak); X.breed();
+    if (ST.oudL) teken(); else vak.append(h('p', { class: 'hint', text: _t('Laden…') })); if (terug) { const e = X.scroller(); if (e) e.scrollTop = ST.oudS || 0; return; }
+    try { const j = await api('oud'), sk = Date.now() - (+j.now || Date.now()); ST.oudL = (j.items || []).map((s) => ({ ...s, at: s.at + sk, tot: s.tot + sk })); if (vak.isConnected) teken(); } catch (e) { if (!ST.oudL) vak.replaceChildren(h('p', { class: 'hint', text: fout(e) })); }
+  }
+  async function bewaarFoto(s) {   // opslaan op je apparaat; een verhaal met alleen tekst wordt eerst een foto
+    const u = s.kind === 'text' ? await tekstFoto(s) : s.src === 'data' ? await pic(s) : X.safeMedia(s.img); if (!u) throw 0;
+    if (!u.startsWith('data:')) { X.downloadImage(u); return; } const a = h('a', { href: u, download: 'verhaal.jpg' }); document.body.append(a); a.click(); a.remove();
+  }
+  async function tekstFoto(s) {
+    const W = 1080, H = 1920, c = document.createElement('canvas'), g = c.getContext('2d'), [b, kl] = bg(s), n = s.text.length, m = /^(\d+) ([\d.]+)em\/([\d.]+) (.+)$/.exec(FONT[s.font] || FONT[0]), px = W * (n < 25 ? .11 : n < 60 ? .086 : n < 120 ? .068 : .054) * m[2], ft = `${m[1]} ${px}px ${m[4].startsWith('var') ? getComputedStyle(document.documentElement).getPropertyValue('--font').trim() || 'sans-serif' : m[4]}`; c.width = W; c.height = H;
+    const k = b.match(/#[0-9a-f]{6}/gi); if (k?.length > 1) { const v = g.createLinearGradient(W * .37, 0, W * .63, H); v.addColorStop(0, k[0]); v.addColorStop(1, k[1]); g.fillStyle = v; } else g.fillStyle = b; g.fillRect(0, 0, W, H);
+    await document.fonts?.load(ft).catch(() => {}); g.font = ft; g.fillStyle = kl; g.textAlign = 'center'; g.textBaseline = 'middle'; const max = W * .82, uit = [];
+    for (const r of s.text.split('\n')) { let nu = ''; for (let w of r.split(' ')) { const p = nu ? nu + ' ' + w : w; if (g.measureText(p).width <= max) { nu = p; continue; } if (nu) uit.push(nu); while (g.measureText(w).width > max && w.length > 1) { let q = w.length - 1; while (q > 1 && g.measureText(w.slice(0, q)).width > max) q--; uit.push(w.slice(0, q)); w = w.slice(q); } nu = w; } uit.push(nu); }
+    const lh = px * m[3]; uit.forEach((r, i) => g.fillText(r, W / 2, H / 2 + (i - (uit.length - 1) / 2) * lh)); return c.toDataURL('image/jpeg', .92);
+  }
+  /* een melding (je bent getagd, of je verhaal is herplaatst) opent het verhaal */
+  async function naar(id, uid) {
+    if (!on || !id) return; if (uid === S.me?.uid) uid = me(); if (!items(uid).some((y) => y.id === id)) await load(); if (items(uid).some((y) => y.id === id)) { X.closeDialog(); X.loadProfiles([uid]); open(uid, { id }); } else toast(_t('Dit verhaal is niet meer te bekijken.'));
+  }
+
   /* ---------- groepjes: in het verzendmenu van een Streakr in één tik meerdere vrienden kiezen ----------
      picked = de gekozen uid's, wissel(uids, aan) zet ze aan of uit in de lijst eronder */
   function groepRij(root, picked, wissel) {
@@ -298,10 +384,10 @@ export function createVerhaal(X) {
     inp.addEventListener('input', teken); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
     el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); if (!bezig) weg(); } e.stopPropagation(); }); root.append(el); teken(); (X.isMobile || g ? el : inp).focus({ preventScroll: true });
   }
-  async function bewaar(id, body, pub) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
-    const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body, ...pubBody(pub) }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
+  async function bewaar(id, body, pub, tg) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
+    const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body, ...pubBody(pub), ...tagBody(tg, pub) }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
   }
-  async function post(body, pub) { const w = pubBody(pub); await api('post', { ...body, ...w }); toast(w.lijst?.length ? _t('Je verhaal staat erop. Zichtbaar voor: {0}.', pubTekst(pub)) : _t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
+  async function post(body, pub, tg) { const w = pubBody(pub); await api('post', { ...body, ...w, ...tagBody(tg, pub) }); toast(w.lijst?.length ? _t('Je verhaal staat erop. Zichtbaar voor: {0}.', pubTekst(pub)) : _t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
   function muziekTool(root, m, zet) {   // "Muziek" in de gereedschapsrij; zet(m) bij elke keuze
     const b = gereedschap(h, IC.music, _t('Muziek'), () => muziek(root, m, (n) => { m = n; teken(); zet(m); })), teken = () => { b.zet(m ? m.t : _t('Muziek'), !!m, !!m); b.title = m ? _t('Muziek of stukje aanpassen') : _t('Muziek erbij zetten'); }; teken(); return b;
   }
@@ -353,10 +439,10 @@ export function createVerhaal(X) {
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') dicht(); });
     root.append(el); if (nu) knip(nu, nu.s || 0); else zoekScherm();
   }
-  function maakTekst(terug, oud) {   // een verhaal met alleen tekst; oud = een geplaatst verhaal dat je aanpast
-    if (document.querySelector('.vh-view, .vh-maak')) return; const x = { text: oud?.text || '', bg: oud?.bg ?? 1, font: oud?.font || 0 }, doe = oud ? _t('Opslaan') : _t('Op je verhaal'); let music = oud?.music || null, bezig = false; const pub = publiek(oud);
+  function maakTekst(terug, bron, nieuw) {   // een verhaal met alleen tekst; bron = een geplaatst verhaal dat je aanpast, of (nieuw) opnieuw plaatst
+    if (document.querySelector('.vh-view, .vh-maak')) return; const oud = nieuw ? null : bron, x = { text: bron?.text || '', bg: bron?.bg ?? 1, font: bron?.font || 0 }, doe = oud ? _t('Opslaan') : _t('Op je verhaal'); let music = bron?.music || null, bezig = false; const pub = publiek(oud), tg = taggen(oud);
     const ta = h('textarea', { class: 'vh-ta', maxlength: 250, rows: 1, placeholder: _t('Typ iets…'), 'aria-label': _t('Tekst van je verhaal') }), kleur = h('div', { class: 'fbw-kl' }), vlak = h('div', { class: 'vh-tx maak', onclick: (e) => { if (!e.target.closest('button')) ta.focus(); } }, ta), err = h('p', { class: 'err' }); ta.value = x.text;
-    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b, pub) : post(b, pub)); sluit(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
+    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b, pub, tg) : post(b, pub, tg)); sluit(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
     const hoog = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
     const lt = gereedschap(h, '<b>Aa</b>', _t('Lettertype'), () => { x.font = (x.font + 1) % FONT.length; teken(); document.fonts?.ready.then(hoog); }); lt.classList.add('letter');
     const teken = () => { stijl(vlak, x, ta.value.length); lt.style.setProperty('--ft', FONT[x.font]); [...kleur.children].forEach((b, k) => { b.classList.toggle('on', k === x.bg); b.setAttribute('aria-pressed', String(k === x.bg)); }); go.disabled = bezig || !ta.value.trim(); go.textContent = bezig ? (oud ? _t('Opslaan…') : _t('Plaatsen…')) : doe; hoog(); };
@@ -364,7 +450,7 @@ export function createVerhaal(X) {
     const onKey = (e) => { if (e.key === 'Escape' && !bezig && !root.querySelector('.vh-mu')) sluit(); }, vv = window.visualViewport, fit = () => { const typ = document.activeElement === ta; root.style.height = vv && typ && X.isMobile ? zp(vv.height) + 'px' : ''; root.style.bottom = root.style.height ? 'auto' : ''; hoog(); };
     const sluit = () => { document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); root.remove(); };
     const root = h('div', { class: 'stk-cam vh-maak', role: 'dialog', 'aria-label': oud ? _t('Verhaal bewerken') : _t('Verhaal maken') });
-    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; })), voet: h('div', { class: 'fbw-voet' }, err, pub && publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, go)) });
+    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; }), tagTool(root, tg, pub)), voet: h('div', { class: 'fbw-voet' }, err, pub && publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, go)) });
     ta.addEventListener('input', teken); ta.addEventListener('focus', () => setTimeout(fit, 60)); ta.addEventListener('blur', () => setTimeout(fit, 60)); vv?.addEventListener('resize', fit); document.addEventListener('keydown', onKey);
     document.body.append(root); teken(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -398,5 +484,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
