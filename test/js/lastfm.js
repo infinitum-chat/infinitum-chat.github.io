@@ -750,6 +750,8 @@ export function createLastfm(X) {
   /* pb231: iTunes-verzoeken in een rij (hooguit 2 tegelijk). Een muziekprofiel vroeg tientallen hoesjes tegelijk op; Apple remde dat af of het duurde
      langer dan 4 seconden, en dan bleef het muzieknootje staan (terwijl het fragment later, bij één klik, wel lukte). Nu: in de rij, 10 seconden de tijd,
      bij een fout nog 2x opnieuw (na 2 en 6 seconden), en wat gevonden is wordt 14 dagen op dit apparaat onthouden. */
+  // v2.2.317: met media=music stuurt Apple een iPhone en iPad door naar de Muziek-app (musics://...) en mislukt het zoeken. media=all met entity=song geeft precies dezelfde nummers, zonder doorsturen
+  const IT_ZOEK = 'https://itunes.apple.com/search?media=all&entity=song';
   const IT_Q = [], IT_MAX = 2, IT_KEY = 'inf_itunes_v1', IT_DAYS = 14 * 864e5;
   let itRun = 0, itMem = null;
   /* pb257: Apple staat zo'n 20 zoekopdrachten per minuut toe (anders blokkeert het het hele adres). Hoezen voor lijsten komen nu van Deezer;
@@ -885,7 +887,7 @@ export function createLastfm(X) {
     };
     const pick = (j) => { let hit = null, best = 0; for (const r of j && Array.isArray(j.results) ? j.results : []) { const sc = score(r); if (sc > best) { best = sc; hit = r; } } return hit; };
     let itErr = false;   // pb256c: Apple gaf een fout (of blokkeert): dan toch Deezer proberen, maar 'niet gevonden' niet onthouden
-    const q = (term) => itTry('https://itunes.apple.com/search?media=music&entity=song&limit=10&term=' + encodeURIComponent(term), box).then(pick, (e) => { itErr = true; if (e && e.blocked) throw e; return null; });
+    const q = (term) => itTry(IT_ZOEK + '&limit=10&term=' + encodeURIComponent(term), box).then(pick, (e) => { itErr = true; if (e && e.blocked) throw e; return null; });
     const terms = [a.a + ' ' + a.t, ar1 + ' ' + bareT, bareT].filter((x, i, l) => x && x.trim() && l.indexOf(x) === i).slice(0, noDz ? 1 : 3);   // pb257: Deezer had niets: Apple nog één keer (niet drie: Apple telt elke vraag)
     box.p = vid ? Promise.resolve(null) : terms.reduce((pr, term) => pr.then((hit) => hit || q(term)), Promise.resolve(null)).catch(() => null)   // pb229: een fout (te veel verzoeken) niet onthouden: later opnieuw
       .then(hit => {
@@ -1603,10 +1605,10 @@ export function createLastfm(X) {
     return box.p.then((v) => pvFresh(v) || pvDeezer(a, v)).then((u) => u || '', () => '');
   }
   // muziek bij een verhaal: zoeken bij Apple, alleen nummers met een fragment van 30 s
-  const zoekMuziek = (q) => itGet('https://itunes.apple.com/search?media=music&entity=song&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
+  const zoekMuziek = (q) => itGet(IT_ZOEK + '&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
     .filter((r) => r.trackName && /^https:\/\/audio-ssl\.itunes\.apple\.com\//.test(r.previewUrl || '')).map((r) => ({ t: String(r.trackName).slice(0, 120), a: String(r.artistName || '').slice(0, 120), pv: r.previewUrl, art: /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//.test(r.artworkUrl100 || '') ? r.artworkUrl100 : '' })));
   // pb359: nummers voor de wachtrij van een jam (met de lengte; een fragment is niet nodig)
-  const zoekNummers = (q) => itGet('https://itunes.apple.com/search?media=music&entity=song&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
+  const zoekNummers = (q) => itGet(IT_ZOEK + '&country=nl&limit=15&term=' + encodeURIComponent(q), { hot: true }).then((j) => (Array.isArray(j?.results) ? j.results : [])
     .filter((r) => r.trackName && r.artistName && r.trackTimeMillis > 1e4).map((r) => ({ t: String(r.trackName).slice(0, 120), a: String(r.artistName).slice(0, 120), d: Math.round(r.trackTimeMillis), i: /^https:\/\/is\d-ssl\.mzstatic\.com\//.test(r.artworkUrl100 || '') ? r.artworkUrl100 : '' })));
   return { zoekMuziek, zoekNummers, artEl, closeMenu, ownVideo, topBtn, start, stop, refresh, clear, settingsLoaded, activityOf, actEl, actsEl, syncActs, paintAll, callBadge, profileBlock, badge, settingsSec, openSetup, openPanel, mpCard, posOf, pvBtn, pvStop, trackArt, pvUrl, pvSilent: PV_SILENT,
     dmMedia: () => (enabled() ? st.dmMedia : null), spInfo: () => SP, spRefresh: () => spStatus() };   // pb249: voor de speler (player.js)   // openPanel: ook voor de Sparks-badge (stap 16)
