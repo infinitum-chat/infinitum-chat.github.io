@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.36';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.5';
+import { _t, _x } from './i18n.js?v=1.0.37';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.6';
 import { zp } from './zoom.js?v=1.2.19';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -7,9 +7,8 @@ import { zp } from './zoom.js?v=1.2.19';
      Klik op een foto met een gekleurde ring = het verhaal, anders het profiel. Op het profiel zelf opent de foto met een ring altijd het verhaal.
    - Na 24 uur zien je vrienden het niet meer; zelf kijk je het nog tot 2 weken na het plaatsen terug bij Oude verhalen (pb353).
    - Je kunt vrienden taggen in je verhaal (pb353): zij krijgen een melding en kunnen het op hun eigen verhaal zetten. Dan staat jouw verhaal als kaartje met je naam op hun verhaal.
-   - Staat voorlopig alleen op de testsite aan (AAN wordt daar door de kopie van test/ op true gezet). Op de gewone site gebeurt er niets, op één ding na:
-     een antwoord op een verhaal staat in een DM, en dat moet je overal kunnen lezen (quote). */
-const AAN = false;
+   - Sinds v3.4.0 voor iedereen aan. Een antwoord op een verhaal staat in een DM, en dat moet je altijd kunnen lezen (quote). */
+const AAN = true;
 
 const svg = (p, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC = {

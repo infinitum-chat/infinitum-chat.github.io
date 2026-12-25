@@ -5539,6 +5539,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Verhaal van {0} bekijken":"View {0}'s story",
 "Verhaal wissen":"Delete story",
 "Verhaal: {0}":"Story: {0}",
+"Verhalen plaatsen (Plus 5, Prime 15 per dag)":"Post stories (Plus 5, Prime 15 per day)",
 "Verhalen van je vrienden komen hier te staan. Ze zijn 24 uur te zien.":"Your friends' stories will show up here. You can see them for 24 hours.",
 "Verkeerde kleur":"Wrong color",
 "Verkeerde pincode.":"Wrong PIN.",
