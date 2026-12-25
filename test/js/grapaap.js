@@ -1,7 +1,7 @@
 /* Grapje: zet je een schakelaar te vaak om, dan komt er een aap die hem steeds terugzet.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.30';
-import { zrect, zvh } from './zoom.js?v=1.2.19';
+import { zrect, zvh } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 export const AAP = `<svg viewBox="0 0 150 120" aria-hidden="true"><path class="ap-staart" d="M38 100C14 104 4 84 14 70c6-8 16-4 14 4" fill="none" stroke="${LIJN}" stroke-width="10" stroke-linecap="round"/><path class="ap-staart" d="M38 100C14 104 4 84 14 70c6-8 16-4 14 4" fill="none" stroke="#8a5a36" stroke-width="5" stroke-linecap="round"/>

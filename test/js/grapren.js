@@ -2,7 +2,7 @@
    Wat je ziet springen is een kopie, het echte is zolang onzichtbaar. Na een paar sprongen is hij moe en kun je gewoon klikken; doe je niets, dan loopt hij terug.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, kopie, klink, lijn, kl, rnd, rustig, LIJN } from './graphulp.js?v=1.0.30';
-import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.19';
+import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 const OGEN = `<svg viewBox="0 0 120 50" class="lg-ogen"><g class="lg-o"><ellipse cx="36" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle class="rn-p" cx="36" cy="28" r="6" fill="#231a18"/><ellipse cx="84" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle class="rn-p" cx="84" cy="28" r="6" fill="#231a18"/></g></svg>`;

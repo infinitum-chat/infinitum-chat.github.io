@@ -17,7 +17,7 @@ import { _t } from './i18n.js?v=1.0.37';
    ingezet (replaceTrack), dus zonder opnieuw te onderhandelen. `sharing` in het aanwezigheidsdocument meldt wie deelt.
    v2.3.1: de camera gaat op dezelfde manier over een tweede (lege) videoverbinding; `cam` in het aanwezigheidsdocument meldt wiens camera aan staat. */
 import { db } from './firebase.js?v=1.0.19';
-import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal
+import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
 import { createPip } from './pip.js?v=2.4.39';
 import { dockSet } from './dock.js?v=2.0.46';
@@ -26,13 +26,13 @@ import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=2.4.1'
 import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.42';
 import { guardShare } from './echo-guard.js?v=1.3.42';
 import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.42';
-import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.1';   // v2.4.0: pijltjes naast microfoon, camera en stream
+import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.2';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.41';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.33';
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.39';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.40';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)

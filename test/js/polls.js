@@ -10,7 +10,7 @@ import { _t, _ta } from './i18n.js?v=1.0.37';
 
    Lezen: servers/<sid>/channels/<cid>/polls via pb.js (collectie polls, zelfde leesregel als kanaalberichten), en je eigen stemmen
    (collectie pollVotes, alleen je eigen records zijn leesbaar). Schrijven: alleen POST /api/poll (pb_hooks/lib/polls25.js). */
-import { zsrect } from './zoom.js?v=1.2.19';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createPolls(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot } = D;

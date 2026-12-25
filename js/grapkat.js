@@ -1,7 +1,7 @@
 /* Grapje: typ 'miauw' en er komt een kat op je typvak liggen. Hij kijkt je muis na, slaapt, mept letters weg en laat zich aaien (niet te lang).
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.30';
-import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.19';
+import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 const VACHT = '#f0a453', STREEP = '#cf7a2c', BUIK = '#ffe9cf', ROZE = '#f39a9a';

@@ -3,7 +3,7 @@
      Een omgekeerd woord draait vanzelf terug, of als je erop tikt. Alleen op jouw scherm; het bericht zelf verandert niet
    - goud: heel zeldzaam. Vliegt in drie tellen voorbij; tik je hem aan, dan regent het gouden veren
    Geven een functie terug die alles meteen opruimt, of null als het nu niet kan. */
-import { zrect, zvw, zvh } from './zoom.js?v=1.2.19';
+import { zrect, zvw, zvh } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, ting, waai, dreun } from './eendgeluid.js?v=1.0.1';
 import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';

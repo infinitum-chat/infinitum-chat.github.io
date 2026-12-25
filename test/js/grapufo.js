@@ -2,7 +2,7 @@
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, kopie, kl, rnd, rustig } from './graphulp.js?v=1.0.30';
-import { zrect, zvw, zvh } from './zoom.js?v=1.2.19';
+import { zrect, zvw, zvh } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 export const UFO = `<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M58 52C58 24 76 8 100 8s42 16 42 44z" fill="#bff3ff" fill-opacity=".55" stroke="#4d86a8" stroke-width="3"/><g class="uf-man"><path d="M80 52c0-14 6-24 20-24s20 10 20 24z" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2.500"/><ellipse cx="92" cy="40" rx="4" ry="6" fill="#1c2b16" transform="rotate(-14 92 40)"/><ellipse cx="108" cy="40" rx="4" ry="6" fill="#1c2b16" transform="rotate(14 108 40)"/>${lijn('M88 29l-5-9M112 29l5-9', '#3f7a2c', 2.5)}<circle cx="82" cy="18" r="3.500" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2"/><circle cx="118" cy="18" r="3.500" fill="#8fe06a" stroke="#3f7a2c" stroke-width="2"/></g>

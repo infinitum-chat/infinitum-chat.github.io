@@ -3,7 +3,7 @@
    en gaat de eend na het hertekenen gewoon verder waar hij was. */
 import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';
 import { kwak, ting } from './eendgeluid.js?v=1.0.1';
-import { zrect } from './zoom.js?v=1.2.19';
+import { zrect } from './zoom.js?v=1.2.20';
 
 const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1';
 const EEND = `<svg viewBox="-44 -66 88 86" aria-hidden="true">${poot(-8, 'pe-poot')}${poot(6, 'pe-poot')}<g class="pe-lijf">${pad(KUIKEN.slice(0, 3))}<path fill="none" stroke="#7a4a22" stroke-width="2.400" d="M12-19-12 1"/><rect x="-22" y="-6" width="18" height="13" rx="2.500" fill="#9a6233"/><path fill="#c98a52" d="M-22-3.500c0-3 18-3 18 0l-9 6z"/><path fill="#fff" d="M-19-10h11v5h-11z"/><path fill="none" stroke="#e2574c" stroke-width="1" d="M-19-10l5.500 4 5.500-4"/>

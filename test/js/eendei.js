@@ -2,7 +2,7 @@
    Je vriend ziet in de chat alleen dat er ergens een ei ligt en moet terugscrollen. De tekst komt pas bij het openen van de server; tot dan weet de app hem niet.
    js/eendpret.js laadt dit bestand als de server het kan. */
 import { _t, _x } from './i18n.js?v=1.0.37';
-import { zrect } from './zoom.js?v=1.2.19';
+import { zrect } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { krak, piep, ting, plons, kwak } from './eendgeluid.js?v=1.0.1';
 import { kuikenSvg } from './eendteken.js?v=1.0.1';

@@ -1,7 +1,7 @@
 /* Grapje: bij 'honger' brengt een scooter een pizza. Iedereen in het gesprek kan een punt pakken; wie er een pakt zet een pizza-reactie op het bericht.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, rnd, rustig } from './graphulp.js?v=1.0.30';
-import { zvw, zvh } from './zoom.js?v=1.2.19';
+import { zvw, zvh } from './zoom.js?v=1.2.20';
 import { _t } from './i18n.js?v=1.0.37';
 
 export const SCOOTER = `<svg viewBox="0 0 180 130" aria-hidden="true"><g class="sc-wiel"><circle cx="42" cy="108" r="17" fill="#2c2f3d" stroke="#14161f" stroke-width="3"/><circle cx="42" cy="108" r="7" fill="#cfd5e4"/></g><g class="sc-wiel"><circle cx="142" cy="108" r="17" fill="#2c2f3d" stroke="#14161f" stroke-width="3"/><circle cx="142" cy="108" r="7" fill="#cfd5e4"/></g>

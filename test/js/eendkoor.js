@@ -6,7 +6,7 @@ import { bak, speel } from './sfx.js?v=2.4.4';
 import { kwakGolf, SR, plons, ting, waai } from './eendgeluid.js?v=1.0.1';
 import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';
 import { LIED } from './eendmuziek.js?v=1.0.0';
-import { hoogte } from './eend.js?v=1.0.38';
+import { hoogte } from './eend.js?v=1.0.39';
 
 const T0 = 1.5, U = .265, EIND = T0 + 32 * U, hz = (n) => 440 * 2 ** ((n - 69) / 12), LAAG = [48, 48, 53, 48, 55, 48, 55, 48];   // T0: wanneer het begint; U: duur van een halve tel
 const TWEE = { 72: 67, 74: 71, 76: 72, 77: 74, 79: 76, 81: 77 };   // de tweede stem onder elke noot van het wijsje
