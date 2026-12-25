@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.38';
+import { _t, _df } from './i18n.js?v=1.0.39';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.38';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.8';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.9';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
