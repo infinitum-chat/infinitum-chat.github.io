@@ -1,9 +1,9 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.62';
-import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.3';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.3';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.1';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.1';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.1';
+import { _t, _x, _df } from './i18n.js?v=1.0.63';
+import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.4';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.4';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.2';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.2';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.2';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -12,7 +12,7 @@ import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.1';
    - Wie hem ziet, bepaalt de server (config/feed, Admin -> Feed; begint bij alleen admins). Kent de server /api/feed niet, dan bestaat het tabblad niet.
    - me() = het profiel dat je nu op de Feed gebruikt: jijzelf of een extra profiel (st.als, js/feedplus.js); echt() = altijd jijzelf.
    - NAV.feed = 'jou' (posts die bij je passen; een oude server geeft de nieuwste openbare posts), 'zoek' (js/feedzoek.js), 'volg' (wie jij volgt), 'video' (één video per keer), 'mij' (je eigen Feed-profiel), 'u:<uid>' (dat van een ander) of 'k:#onderwerp' en 'k:@plek|NL' (alles daarover).
-   - Herplaatsen (pb367, st.v >= 4): p.h = hoe vaak, p.her = door jou, p.door = wie die jij volgt het deed (dan staat de post op dat moment in je lijst). st.w = welk blad van een profiel: '', 'her' of 'bw' (bewaard, alleen bij jezelf).
+   - Herplaatsen (pb367, st.v >= 4): p.h = hoe vaak, p.her = door jou, p.hp = dan op je privéprofiel (pb372, st.v >= 9), p.door = wie die jij volgt het deed (dan staat de post op dat moment in je lijst). st.w = welk blad van een profiel: '', 'her' of 'bw' (bewaard, alleen bij jezelf).
    - Samen posten, kaarten, Sparks voor een maker en de pagina van een server (pb370, st.v >= 7): js/feedsamen.js.
    - Posts staan altijd onder elkaar. Op een breed scherm staat rechts wie je kunt volgen; is het smal, dan staat dat blok tussen de posts.
    - Reacties: op de computer een paneel rechts (de post of video schuift naar links), op de telefoon een blad dat van onderen komt (praatLos). */
@@ -202,7 +202,7 @@ export function createFeed(X) {
   const kijk = createKijk({
     h, url, toast, naam, av, ago, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => (p.mk?.length ? P7.wieMaakte(p) : naar(p.uid, !!p.prv)), gezicht: (p, s) => P7.gezicht(p, s), namen: (p) => P7.namen(p), rijk: (s) => P5.hash(h('span', {}, X.richText(s))), bij: (p) => [P5.regel(p), p.poll || p.vraag ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: p.poll ? PLUS_IC.poll : PLUS_IC.vraag }), p.poll ? _t('Stem mee') : p.vraag.t) : p.kaart ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: P7.icoonK(p.kaart) }), P7.woord(p.kaart)) : null, p.hand ? h('small', { class: 'fd-hd' }, _t('door') + ' ', naam(p.hand, 'span')) : null], kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
     volg: (p) => (p.uid !== me() && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null),
-    acties: (p) => [houd(p, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => tikH(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }), h('small', { text: p.n ? nr(p.n) : '' }))), praatKnop(p) ? h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat }), h('small', { text: p.r ? nr(p.r) : '' })) : null, herKan(p) ? h('button', { class: 'fd-her' + (p.her ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), onclick: () => herplaats(p) }, h('i', { html: IC.her }), h('small', { text: p.h ? nr(p.h) : '' })) : null, P5.kan() && !p.hid ? h('button', { type: 'button', 'aria-label': _t('Sturen'), title: _t('Sturen'), onclick: () => P5.stuur(p) }, h('i', { html: PLUS_IC.stuur })) : null, P5.kan() && !p.hid ? P5.bewaarK(p) : null].filter(Boolean)
+    acties: (p) => [houd(p, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => tikH(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }), h('small', { text: p.n ? nr(p.n) : '' }))), praatKnop(p) ? h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat }), h('small', { text: p.r ? nr(p.r) : '' })) : null, herKan(p) ? h('button', { class: 'fd-her' + (p.her ? ' aan' : p.prv ? ' uit' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), onclick: (e) => { e.stopPropagation(); herplaats(p, e.currentTarget); } }, h('i', { html: IC.her }), h('small', { text: p.h ? nr(p.h) : '' })) : null, P5.kan() && !p.hid ? h('button', { type: 'button', 'aria-label': _t('Sturen'), title: _t('Sturen'), onclick: () => P5.stuur(p) }, h('i', { html: PLUS_IC.stuur })) : null, P5.kan() && !p.hid ? P5.bewaarK(p) : null].filter(Boolean)
   });
   /* De reacties. Op de computer staat de post altijd links en de reacties altijd rechts: bij een post in het venster (open), op het kopje Video's in een paneel naast de video. Is er weinig plek (telefoon), dan een blad van onderen.
      wissel = er kwam een andere video in beeld terwijl het paneel open stond: dan alleen de inhoud vervangen */
@@ -234,20 +234,35 @@ export function createFeed(X) {
   }
 
   /* ---------- herplaatsen ---------- */
-  const herE = (p) => p.uid === me() || P7.ikOp(p), herKan = (p) => st.v > 3 && p.h != null && !p.prv && !p.sw, herMag = (p) => herKan(p) && !herE(p) && !p.hid, herT = (p) => (herE(p) ? _t('Herplaatst door') : p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen'));
-  async function herplaats(p) {
-    if (herE(p)) { mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }); return; } if (p.herD) return; p.herD = true; const aan = !p.her, was = p.h, zetten = (v, n) => { p.her = v; p.h = Math.max(0, n); verfR(p); if (v) elk(p.id, (e) => e.querySelector('.fd-her')?.classList.add('net')); };
-    zetten(aan, was + (aan ? 1 : -1)); try { const r = await api('her', { id: p.id, aan }); ping(r.nid); if (r.h !== p.h) zetten(aan, r.h); vergeetProf(me()); if (aan) toast(st.open ? _t('Herplaatst. Je volgers zien deze post nu ook.') : _t('Herplaatst. Je goedgekeurde volgers zien deze post nu ook.')); } catch (e) { zetten(!aan, was); toast(fout(e)); } p.herD = false;
+  const herE = (p) => p.uid === me() || P7.ikOp(p), herKan = (p) => st.v > 3 && !p.sw && (p.h != null || p.prv), herMag = (p) => herKan(p) && !p.prv && !herE(p) && !p.hid, herT = (p) => (p.prv ? _t('Herplaatsen') : herE(p) ? _t('Herplaatst door') : p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen'));
+  const nietH = (p) => (p.prv ? _t('Deze post is privé. Die kun je niet herplaatsen.') : herE(p) ? _t('Je eigen post kun je niet herplaatsen.') : _t('Deze post kun je nu niet herplaatsen.'));
+  const herKeus = () => st.v > 8 && st.open && st.dicht && !isP(me());   // openbaar én privé aan: dan kies je bij wie je herplaatst (pb372)
+  /* el = de knop waar het menu bij komt, na = wat er na een keuze gebeurt */
+  function herplaats(p, el, na) {
+    if (p.prv) { toast(nietH(p)); return; } if (herE(p)) { mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }); return; } if (p.herD) return;
+    if (!herKeus()) { na?.(); doeHer(p, !p.her); return; }
+    if (!el?.isConnected) el = document.querySelector(`[data-fp="${CSS.escape(p.id)}"] .fd-her`); if (!el) return;
+    const r = X.rect(el), zij = !!el.closest('.fd-va'), k = (icon, label, aan, prv) => ({ icon, label, run: () => { na?.(); doeHer(p, aan, prv); } });
+    X.openCtx(zij ? r.left - 236 : r.left, zij ? r.top - 20 : Math.max(8, r.top - 104), p.her ? [p.hp ? k(IC.wereld, _t('Openbaar maken'), true, false) : k(IC.slot, _t('Privé maken'), true, true), k(I.x, _t('Niet meer herplaatsen'), false)] : [k(IC.wereld, _t('Openbaar herplaatsen'), true, false), k(IC.slot, _t('Privé herplaatsen'), true, true)]);
   }
-  /* Het hartje 3 seconden inhouden = herplaatsen. Je ziet wat er gaat gebeuren en een balkje dat volloopt; eerder loslaten of wegschuiven is stoppen. Kort tikken is gewoon een hartje. */
+  async function doeHer(p, aan, prv) {
+    const van = [p.her, p.h, p.hp], zetten = (v, n, hp) => { p.her = v; p.h = Math.max(0, n); p.hp = !!hp; verfR(p); if (v) elk(p.id, (e) => e.querySelector('.fd-her')?.classList.add('net')); }; p.herD = true;
+    zetten(aan, van[1] + (aan ? 1 : 0) - (van[0] ? 1 : 0), prv); try { const r = await api('her', { id: p.id, aan, ...(prv === undefined ? {} : { prv }) }); ping(r.nid); const hp = r.hp ?? (aan && !st.open); if (r.h !== p.h || hp !== p.hp) zetten(aan, r.h, hp); vergeetProf(me()); if (aan) toast(!hp ? _t('Openbaar herplaatst. Al je volgers zien deze post nu ook.') : _t('Privé herplaatst. Alleen wie je privéprofiel mag volgen, ziet dit.')); } catch (e) { zetten(...van); toast(fout(e)); } p.herD = false;
+  }
+  /* Het hartje 3 seconden inhouden = herplaatsen. Je ziet wat er gaat gebeuren en een balkje dat volloopt; eerder loslaten of wegschuiven is stoppen. Kort tikken is gewoon een hartje. Kan deze post niet, dan staat er waarom. */
   const HOUD = 3000; let naH = false; const tikH = (p) => { if (!naH) hart(p); };
   function houd(p, b) {
-    if (!herMag(p)) return b; b.classList.add('fd-ho'); b.title = _t('Houd 3 seconden ingedrukt om te herplaatsen'); let s = null;
-    const stop = () => { if (!s) return; clearTimeout(s.t); clearTimeout(s.k); s.el?.remove(); s = null; removeEventListener('pointerup', los, true); removeEventListener('pointercancel', los, true); removeEventListener('pointermove', weg_, true); }, los = () => { if (s?.el || naH) { naH = true; setTimeout(() => { naH = false; }, 60); } stop(); }, weg_ = (e) => { if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 26) { if (s.el) naH = true; s.t && clearTimeout(s.t); clearTimeout(s.k); s.el?.remove(); s.el = null; } };
+    if (!herKan(p)) return b; const mag_ = herMag(p); b.classList.add('fd-ho'); if (mag_) b.title = _t('Houd 3 seconden ingedrukt om te herplaatsen'); let s = null;
+    const slik = (e) => { e.stopPropagation(); e.preventDefault(); }, weg_ = () => { if (!s) return; clearTimeout(s.t); clearTimeout(s.k); s.el?.remove(); s.el = null; };
+    const stop = () => { if (!s) return; weg_(); s = null; removeEventListener('pointerup', los, true); removeEventListener('pointercancel', los, true); removeEventListener('pointermove', schuif, true); };
+    const los = () => { if (s?.was) { naH = true; addEventListener('click', slik, true); setTimeout(() => { naH = false; removeEventListener('click', slik, true); }, 60); } stop(); }, schuif = (e) => { if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 44) weg_(); };   // een duim ligt nooit helemaal stil
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('pointerdown', (e) => {
-      if (e.button || !e.isPrimary) return; stop(); s = { x: e.clientX, y: e.clientY }; addEventListener('pointerup', los, true); addEventListener('pointercancel', los, true); addEventListener('pointermove', weg_, true);
-      s.t = setTimeout(() => { s.el = h('span', { class: 'fd-hou', style: `--d:${HOUD - 300}ms` }, h('b', { text: p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen') }), h('u')); b.append(s.el); s.k = setTimeout(() => { naH = true; s.el.remove(); s.el = null; try { navigator.vibrate?.(30); } catch { /* mag niet */ } herplaats(p); }, HOUD - 300); }, 300);
+      if (e.button || !e.isPrimary) return; stop(); s = { x: e.clientX, y: e.clientY }; addEventListener('pointerup', los, true); addEventListener('pointercancel', los, true); addEventListener('pointermove', schuif, true);
+      s.t = setTimeout(() => {
+        s.was = true; s.el = h('span', { class: 'fd-hou' + (mag_ ? '' : ' niet'), style: `--d:${HOUD - 300}ms` }, h('b', { text: !mag_ ? nietH(p) : p.her && !herKeus() ? _t('Niet meer herplaatsen') : _t('Herplaatsen') }), mag_ ? h('u') : null); b.append(s.el);
+        if (mag_) s.k = setTimeout(() => { weg_(); try { navigator.vibrate?.(30); } catch { /* mag niet */ } herplaats(p, b); }, HOUD - 300);
+      }, 300);
     });
     return b;
   }
@@ -256,7 +271,7 @@ export function createFeed(X) {
   const voorproef = (p) => (p.top && !X.isBlocked(p.top.uid) ? h('button', { class: 'fd-top', type: 'button', onclick: () => praatLos(p) }, naam(p.top.uid), ' ' + p.top.text) : null);
   const praatKnop = (p) => (st.v < 2 || p.r == null || (p.kr === 'niemand' && !p.r) || (p.wie === 'niemand' && !p.r) ? null : h('button', { class: 'fd-hart fd-pr', type: 'button', html: IC.praat, 'aria-label': _t('Reacties'), title: _t('Reacties'), onclick: (e) => { const i = e.currentTarget.closest('.fd-los')?.querySelector('.fd-ri textarea'); if (i) i.focus(); else praatLos(p); } }));
   const rij = (p, los) => h('footer', {}, houd(p, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), html: p.hart ? IC.vol : IC.hart, onclick: () => tikH(p) })), p.n ? h('button', { class: 'fd-n', type: 'button', text: nr(p.n), 'aria-label': _t('Wie vindt dit leuk?'), onclick: () => mensen(_t('Vinden dit leuk'), 'wie', { id: p.id }) }) : null, praatKnop(p), p.r && st.v > 1 ? h('button', { class: 'fd-n', type: 'button', text: nr(p.r), 'aria-label': _t('Reacties'), onclick: (e) => e.currentTarget.previousSibling.click() }) : null,
-    herKan(p) ? h('button', { class: 'fd-hart fd-her' + (p.her ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), html: IC.her, onclick: () => herplaats(p) }) : null, herKan(p) && p.h ? h('button', { class: 'fd-n', type: 'button', text: nr(p.h), 'aria-label': _t('Herplaatst door'), onclick: () => mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }) }) : null, P5.kan() ? P5.stuurK(p) : null, P5.kan() ? P5.bewaarK(p) : null);
+    herKan(p) ? h('button', { class: 'fd-hart fd-her' + (p.her ? ' aan' : p.prv ? ' uit' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), html: IC.her, onclick: (e) => { e.stopPropagation(); herplaats(p, e.currentTarget); } }) : null, herKan(p) && p.h ? h('button', { class: 'fd-n', type: 'button', text: nr(p.h), 'aria-label': _t('Herplaatst door'), onclick: () => mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }) }) : null, P5.kan() ? P5.stuurK(p) : null, P5.kan() ? P5.bewaarK(p) : null);
   // aantal reacties of de voorproef is veranderd
   const verfR = (p) => elk(p.id, (e) => { if (e.verf) e.verf(); if (!e.matches('.fd-post')) return; const los = !!e.closest('.fd-los'); e.querySelector(':scope > footer')?.replaceWith(rij(p, los)); if (!los) { e.querySelector(':scope > .fd-top')?.remove(); const v = voorproef(p); if (v) e.append(v); } });
   const elk = (id, f) => document.querySelectorAll(`[data-fp="${CSS.escape(id)}"]`).forEach(f);

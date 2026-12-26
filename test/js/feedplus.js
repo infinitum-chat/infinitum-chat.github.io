@@ -1,4 +1,4 @@
-import { _t, lang } from './i18n.js?v=1.0.62';
+import { _t, lang } from './i18n.js?v=1.0.63';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -218,7 +218,7 @@ export function createPlus(X, C) {
   const link = (id) => location.origin + location.pathname.replace(/[^/]*$/, '') + 'web.html#fp=' + id;
   function stuur(p) {
     const vh = !p.prv && X.verhalen().on, kop = async (e) => { const b = e.currentTarget.querySelector('b'); try { await navigator.clipboard.writeText(link(p.id)); b.textContent = _t('Gekopieerd'); } catch { b.textContent = _t('Kopiëren lukte niet'); } };
-    const boven = h('div', { class: 'fd-sb' }, vh ? h('button', { type: 'button', onclick: () => opVerhaal(p) }, h('span', { html: IC.verhaal }), h('b', { text: _t('Op je verhaal') })) : null, h('button', { type: 'button', onclick: kop }, h('span', { html: IC.link }), h('b', { text: _t('Link kopiëren') })), C.herMag(p) ? h('button', { type: 'button', class: p.her ? 'aan' : '', onclick: () => { X.closeDialog(); C.herplaats(p); } }, h('span', { html: C.IC.her }), h('b', { text: p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen') })) : null, C.P7().magGeef(p) ? h('button', { type: 'button', onclick: () => { X.closeDialog(); C.P7().geef(p); } }, h('span', { html: C.SAMEN_IC.spark }), h('b', { text: _t('Sparks geven') })) : null, p.prv ? h('p', { class: 'hint', text: _t('Deze post staat op een privéprofiel. Alleen wie hem al mag zien, kan hem openen.') }) : null);
+    const boven = h('div', { class: 'fd-sb' }, vh ? h('button', { type: 'button', onclick: () => opVerhaal(p) }, h('span', { html: IC.verhaal }), h('b', { text: _t('Op je verhaal') })) : null, h('button', { type: 'button', onclick: kop }, h('span', { html: IC.link }), h('b', { text: _t('Link kopiëren') })), C.herMag(p) ? h('button', { type: 'button', class: p.her ? 'aan' : '', onclick: (e) => { e.stopPropagation(); C.herplaats(p, e.currentTarget, X.closeDialog); } }, h('span', { html: C.IC.her }), h('b', { text: p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen') })) : null, C.P7().magGeef(p) ? h('button', { type: 'button', onclick: () => { X.closeDialog(); C.P7().geef(p); } }, h('span', { html: C.SAMEN_IC.spark }), h('b', { text: _t('Sparks geven') })) : null, p.prv ? h('p', { class: 'hint', text: _t('Deze post staat op een privéprofiel. Alleen wie hem al mag zien, kan hem openen.') }) : null);
     X.stuurDoor({ text: link(p.id), titel: _t('Post sturen'), boven });
   }
   /* de post als plaatje, voor op je verhaal. Een tik daar opent de post. */
