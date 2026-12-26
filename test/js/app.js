@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.62';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.63';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,43 +12,43 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.55';
-import { createVerhaal } from './verhaal.js?v=1.0.26';   // verhalen en de Streakr-score
-import { createFeed, FEED_IC } from './feed.js?v=1.0.6';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.61';
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.56';
+import { createVerhaal } from './verhaal.js?v=1.0.27';   // verhalen en de Streakr-score
+import { createFeed, FEED_IC } from './feed.js?v=1.0.7';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.62';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
-import { createLastfm } from './lastfm.js?v=2.4.97';
-import { createMusicProfile } from './musicprofile.js?v=1.3.56';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.62';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.12';   // pb359: samen luisteren
-import { createPlayer } from './player.js?v=1.0.67';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { createLastfm } from './lastfm.js?v=2.4.98';
+import { createMusicProfile } from './musicprofile.js?v=1.3.57';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.63';   // pb306: wat je speelt
+import { createJam, JAM_IC } from './jam.js?v=1.0.13';   // pb359: samen luisteren
+import { createPlayer } from './player.js?v=1.0.68';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.59';
-import { createVoice, VIC } from './voice.js?v=2.4.59';
-import { dockRefresh } from './dock.js?v=2.0.61';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.33';
-import { createShop } from './shoppg.js?v=1.0.31';
-import { createLeaderboard } from './lbpg.js?v=1.0.30';
-import { createInventory } from './invpg.js?v=1.0.30';
-import { createAiLog } from './ailog.js?v=1.0.28';
-import { createQuests } from './quests.js?v=1.0.34';
-import { createTickets } from './tickets.js?v=1.2.60';
-import { createForum } from './forum.js?v=1.3.58';
-import { createPolls } from './polls.js?v=1.2.72';
+import { createCalls } from './call.js?v=2.4.60';
+import { createVoice, VIC } from './voice.js?v=2.4.60';
+import { dockRefresh } from './dock.js?v=2.0.62';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.34';
+import { createShop } from './shoppg.js?v=1.0.32';
+import { createLeaderboard } from './lbpg.js?v=1.0.31';
+import { createInventory } from './invpg.js?v=1.0.31';
+import { createAiLog } from './ailog.js?v=1.0.29';
+import { createQuests } from './quests.js?v=1.0.35';
+import { createTickets } from './tickets.js?v=1.2.61';
+import { createForum } from './forum.js?v=1.3.59';
+import { createPolls } from './polls.js?v=1.2.73';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.70';
+import { createSched } from './sched.js?v=1.2.71';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.20';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.72';
-import { createLangUI } from './langui.js?v=1.0.53';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.73';
+import { createLangUI } from './langui.js?v=1.0.54';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.58';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.57';
-import { buildCamSettings } from './camera.js?v=2.4.55';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.40';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.57';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.70';
+import { createEmbeds } from './embed.js?v=2.4.59';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.58';
+import { buildCamSettings } from './camera.js?v=2.4.56';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.41';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.58';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.71';
 
 const APP_VERSION = 'v3.4.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -6713,14 +6713,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.54')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.55')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.43').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.44').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.1').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6733,29 +6733,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.46').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.47').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.46').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.47').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.48')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.49')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.46').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.47').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.46').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.47').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.46').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.47').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.46').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.47').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.46').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.47').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.46').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.47').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.45').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.46').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6818,7 +6818,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.51');
+      const m = await import('./eendpret.js?v=1.0.52');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -14945,7 +14945,7 @@ const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'ach
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.67')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.68')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -15400,11 +15400,11 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.35').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.36').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
 /* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
 let SAM = null, SAM_P = null;
 const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
-const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.17').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.18').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -15529,7 +15529,7 @@ const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde',
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
 const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
-const aiMaakLoad = () => import('./aimaak.js?v=1.1.26');   // pb338: de kleine vraagjes en het meekijken
+const aiMaakLoad = () => import('./aimaak.js?v=1.1.27');   // pb338: de kleine vraagjes en het meekijken
 const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.1').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.1&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
