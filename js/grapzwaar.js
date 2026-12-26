@@ -1,9 +1,9 @@
 /* Grapje: typ 'oeps' en alles op je scherm valt naar beneden. Je kunt ermee gooien, tot je zelf de bouwvakker belt.
    De echte knoppen en berichten blijven staan: wat je ziet bewegen is een kopie, het echte is zolang onzichtbaar.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, kopie, kl, rnd, rustig, LIJN, BEL } from './graphulp.js?v=1.0.39';
+import { ding, boedel, klink, kopie, kl, rnd, rustig, LIJN, BEL } from './graphulp.js?v=1.0.40';
 import { zrect, zvw, zvh, zp } from './zoom.js?v=1.2.20';
-import { _t } from './i18n.js?v=1.0.46';
+import { _t } from './i18n.js?v=1.0.47';
 
 export const BOUWER = `<svg viewBox="0 0 130 170" aria-hidden="true"><g class="bw-been bw-b1"><path d="M54 122v32" stroke="${LIJN}" stroke-width="19" stroke-linecap="round"/><path d="M54 122v32" stroke="#3f5f94" stroke-width="13" stroke-linecap="round"/><path d="M44 158h22c4 0 4 9 0 9H44z" fill="#6b4a30" stroke="${LIJN}" stroke-width="2.500"/></g><g class="bw-been bw-b2"><path d="M76 122v32" stroke="${LIJN}" stroke-width="19" stroke-linecap="round"/><path d="M76 122v32" stroke="#4a6da8" stroke-width="13" stroke-linecap="round"/><path d="M66 158h22c4 0 4 9 0 9H66z" fill="#6b4a30" stroke="${LIJN}" stroke-width="2.500"/></g>
 <path d="M42 88c0-12 8-18 23-18s23 6 23 18v40H42z" fill="#ff8a3c" stroke="${LIJN}" stroke-width="3"/><path d="M42 98h46M42 112h46" stroke="#ffe34d" stroke-width="6"/><path d="M65 72v56" stroke="${LIJN}" stroke-width="2"/>

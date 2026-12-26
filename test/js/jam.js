@@ -1,5 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.46';
-import { dockSet } from './dock.js?v=2.0.55';
+import { _t, _ta } from './i18n.js?v=1.0.47';
+import { dockSet } from './dock.js?v=2.0.56';
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.20';
 /* =====================  Samen luisteren (v2.2.316 pb359)  =====================
    Meeluisteren met een vriend, of een jam met één wachtrij voor iedereen. De server (lib/jam359.js) weet welk nummer er speelt en waar het is; deze app vraagt dat elke paar tellen.
