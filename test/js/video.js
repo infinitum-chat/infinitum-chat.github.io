@@ -1,17 +1,19 @@
-import { _t } from './i18n.js?v=1.0.51';
+import { _t } from './i18n.js?v=1.0.52';
 import { zsrect } from './zoom.js?v=1.2.20';
 /* Video's voor de Feed (pb366): opnemen, inkorten met een omslag, en kleiner maken. Alles gebeurt in de browser; de server krijgt een kant-en-klare mp4.
      opnemen(X, { max })          -> Promise<File|null>    camera met geluid, stopt vanzelf bij max seconden
+     schermOpnemen(X)             -> Promise<File|null>    je scherm (computer), met geluid en als je wilt je microfoon. Mag langer dan een post: daarna kort je hem in
      inkorten(X, file, { max })   -> Promise<res|null>     res = { file, van, tot, geluid, omslag (jpg), src, w, h, d }
      verwerk(res, voortgang)      -> { klaar: Promise<{ blob, w, h }>, stop }   720p, H.264, het begin van het bestand vooraan zodat hij meteen speelt
    Het rekenwerk doet Mediabunny (js/fx/mediabunny.js, MPL-2.0), dat pas geladen wordt als iemand een video kiest. */
 const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC = { x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), flip: svg('<path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/>'), geluid: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), stil: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), speel: svg('<path d="M8 5.500l11 6.500-11 6.500z" fill="currentColor"/>') };
-const KORT = 720, LANG = 1600, BIT = 2.4e6, MIN = 1;
+const SCHERM = 300, KORT = 720, LANG = 1600, BIT = 2.4e6, MIN = 1;
 let mb = null; const lib = () => (mb ||= import('./fx/mediabunny.js?v=1.0.0').catch((e) => { mb = null; throw e; }));
 export const klok = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export const kanMaken = () => typeof VideoDecoder === 'function' && typeof VideoEncoder === 'function';
 export const kanOpnemen = () => kanMaken() && typeof MediaRecorder === 'function' && !!navigator.mediaDevices?.getUserMedia;
+export const kanScherm = () => kanMaken() && typeof MediaRecorder === 'function' && !!navigator.mediaDevices?.getDisplayMedia;
 export const isVideo = (f) => /^video\//.test(f?.type || '') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f?.name || '');
 const NIET = () => _t('Deze video kan je apparaat niet lezen. Kies een andere, of neem hem opnieuw op.');
 
@@ -39,6 +41,32 @@ export function opnemen(X, o) {
     };
     knop.onclick = () => { if (rec?.state === 'recording') { if (performance.now() - t0 < 700) return; clearInterval(tik); knop.disabled = true; rec.stop(); } else if (stream) begin(); };
     flip.onclick = () => { kant = kant === 'user' ? 'environment' : 'user'; start(); }; x.onclick = () => dicht(); document.addEventListener('keydown', toets, true); document.addEventListener('visibilitychange', zicht); document.body.append(root); start();
+  });
+}
+
+/* ---------- je scherm opnemen ---------- */
+let bezigS = false;
+export function schermOpnemen(X) {
+  const { h } = X; if (bezigS) return Promise.resolve(null); return new Promise((klaar) => {
+    let door = false; const mic = h('input', { type: 'checkbox' }), err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'glow', type: 'button', text: _t('Kies je scherm') }); try { mic.checked = localStorage.getItem('inf-scherm-mic') === '1'; } catch { /* geen opslag */ }
+    X.openDialog(h('h3', { text: _t('Scherm opnemen') }), h('div', { class: 'vid-scherm' }, h('p', { class: 'sub', text: _t('Neem een venster, een tabblad of je hele scherm op. Daarna kies je het stuk dat je wilt plaatsen.') }), h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Mijn stem ook opnemen') }), h('small', { text: _t('Met je microfoon.') })), mic, h('i')), err), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: _t('Annuleren') }), go)); X.bijSluiten(() => { if (!door) klaar(null); });
+    go.onclick = async () => {
+      go.disabled = true; err.textContent = ''; let s = null, m = null, ac = null; const vid = { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } }; try { localStorage.setItem('inf-scherm-mic', mic.checked ? '1' : '0'); } catch { /* geen opslag */ }
+      try { try { s = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'include' }); } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') throw e; s = await navigator.mediaDevices.getDisplayMedia({ video: vid }); } }
+      catch (e) { go.disabled = false; if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') err.textContent = _t('Je scherm opnemen lukt niet in deze browser.'); return; }
+      const uit = () => { for (const x of [s, m]) x?.getTracks().forEach((t) => t.stop()); ac?.close().catch(() => {}); };
+      if (!go.isConnected) { uit(); return; } if (mic.checked) try { m = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { X.toast(_t('Ik kan je microfoon niet gebruiken. Je stem komt er niet bij.')); }
+      const beeld = s.getVideoTracks()[0], gl = [...s.getAudioTracks(), ...(m?.getAudioTracks() || [])]; let spoor = gl[0] || null;
+      if (gl.length > 1) try { ac = new AudioContext(); const d = ac.createMediaStreamDestination(); for (const t of gl) ac.createMediaStreamSource(new MediaStream([t])).connect(d); ac.resume().catch(() => {}); spoor = d.stream.getAudioTracks()[0]; } catch { spoor = gl[0]; }
+      const type = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)), delen = []; let rec = null, t0 = 0, tik = 0, over = false;
+      try { rec = new MediaRecorder(new MediaStream([beeld, spoor].filter(Boolean)), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 }); } catch { uit(); go.disabled = false; err.textContent = _t('Je scherm opnemen lukt niet in deze browser.'); return; }
+      const stop = () => { if (rec.state === 'recording') rec.stop(); }, tijd = h('time', { text: '0:00' }), pil = h('div', { class: 'vid-pil', role: 'status' }, h('i'), h('span', { text: _t('Je scherm wordt opgenomen') }), tijd, h('button', { type: 'button', text: _t('Stoppen'), onclick: stop }));
+      const verf = () => { const n = (performance.now() - t0) / 1000; tijd.textContent = klok(Math.floor(n)); if (n >= SCHERM && !over) { over = true; X.toast(_t('Een opname duurt hooguit {0} minuten. Kies nu het stuk dat je wilt.', SCHERM / 60)); stop(); } };
+      // op de achtergrond lopen tellers trager; de stukjes van de opname komen wel gewoon binnen
+      rec.ondataavailable = (e) => { if (e.data?.size) delen.push(e.data); if (rec.state === 'recording') verf(); }; beeld.addEventListener('ended', stop);
+      rec.onstop = () => { bezigS = false; clearInterval(tik); uit(); pil.remove(); try { window.focus(); } catch { /* mag niet */ } const soort = (rec.mimeType || type || 'video/webm').split(';')[0]; klaar(delen.length ? new File(delen, 'scherm.' + (soort.includes('mp4') ? 'mp4' : 'webm'), { type: soort }) : null); }; rec.onerror = () => { X.toast(_t('De opname is gestopt.')); stop(); };
+      door = true; bezigS = true; X.closeDialog(); rec.start(1000); t0 = performance.now(); document.body.append(pil); tik = setInterval(verf, 250);
+    };
   });
 }
 

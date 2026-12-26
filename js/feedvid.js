@@ -1,7 +1,8 @@
-import { _t } from './i18n.js?v=1.0.51';
-import { klok } from './video.js?v=1.0.0';
+import { _t } from './i18n.js?v=1.0.52';
+import { klok } from './video.js?v=1.0.1';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt zonder geluid zodra hij goed in beeld is, één tegelijk. Tik = verder in het kopje Video's.
+   - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)
    - bouw(pane) / plak(l)  het kopje Video's: één video per keer, vegen, scrollen of pijltjes voor de volgende. Alleen die in beeld en die erna zijn geladen.
    Of video's vanzelf spelen, onthoudt dit apparaat (Instellingen -> Weergave). Bij databesparing of minder beweging doen ze dat niet. */
 const svg = (p, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -38,24 +39,27 @@ export function createKijk(C) {
   function bouw(pane, o) {
     const vb = h('div', { class: 'fd-vb', tabindex: '-1' }), op = h('button', { type: 'button', html: IC.op, title: _t('Vorige video'), 'aria-label': _t('Vorige video'), onclick: () => stap(-1) }), neer = h('button', { type: 'button', html: IC.neer, title: _t('Volgende video'), 'aria-label': _t('Volgende video'), onclick: () => stap(1) });
     const terug = o.terug ? h('button', { class: 'fd-vterug', type: 'button', html: IC.terug, 'aria-label': _t('Terug'), onclick: o.terug }) : null; pane.append(vb, h('div', { class: 'fd-vpij' }, op, neer), terug || ''); pane.toggleAttribute('data-terug', !!terug);
-    V = { pane, vb, l: [], nu: null, op, neer, o, voet: h('div', { class: 'fd-voet' }) }; vb.append(V.voet); V.io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting && e.intersectionRatio > .6) actief(e.target.x); }, { root: vb, threshold: [.61] });
-    new ResizeObserver(() => { const i = V?.l.indexOf(V.nu); if (V?.vb === vb && i > 0 && vb.clientHeight && Math.abs(vb.scrollTop - V.nu.el.offsetTop) > 4 && Date.now() - (V.rol || 0) > 400) vb.scrollTop = V.nu.el.offsetTop; }).observe(vb); vb.addEventListener('scroll', () => { V && (V.rol = Date.now()); }, { passive: true });
+    V = { pane, vb, l: [], nu: null, op, neer, o, voet: h('div', { class: 'fd-voet' }) }; vb.append(V.voet); V.io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting && e.intersectionRatio > .6) { if (e.target.x) actief(e.target.x); else if (V?.klaar) opEind(true); } }, { root: vb, threshold: [.61] });
+    new ResizeObserver(() => { const i = V?.l.indexOf(V.nu); if (V?.vb === vb && i > 0 && !V.eind && vb.clientHeight && Math.abs(vb.scrollTop - V.nu.el.offsetTop) > 4 && Date.now() - (V.rol || 0) > 400) vb.scrollTop = V.nu.el.offsetTop; }).observe(vb); vb.addEventListener('scroll', () => { V && (V.rol = Date.now()); }, { passive: true });
   }
+  // de bladzijde na de laatste video: daar staat alles stil
+  function opEind(aan) { if (!V || V.eind === aan) return; V.eind = aan; if (aan) { if (V.nu) { V.nu.v.pause(); V.nu.wil = false; } } else if (V.nu) { V.nu.wil = true; V.nu.start(); } pijl(); }
+  function eind(aan) { if (!V) return; V.klaar = aan; if (aan) V.io.observe(V.voet); else { V.io.unobserve(V.voet); V.eind = false; } pijl(); }
   function plak(l, bij) { if (!V) return; for (const p of l) { const f = p.foto.find((x) => x === bij) || p.foto.find((x) => x.v); if (!f || V.l.some((x) => x.p === p)) continue; const x = dia(p, f); V.l.push(x); V.voet.before(x.el); V.io.observe(x.el); } if (!V.nu && V.l[0]) { const x = V.l[Math.min(V.o.begin || 0, V.l.length - 1)]; if (x !== V.l[0]) V.vb.scrollTop = x.el.offsetTop; actief(x); } else rond(); pijl(); }
-  const pijl = () => { if (!V) return; V.l = V.l.filter((x) => x.el.isConnected); const i = V.l.indexOf(V.nu); V.op.disabled = i < 1; V.neer.disabled = i >= V.l.length - 1; };
-  function stap(d) { if (!V) return; pijl(); const x = V.l[V.l.indexOf(V.nu) + d]; if (x) V.vb.scrollTo({ top: x.el.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  const pijl = () => { if (!V) return; V.l = V.l.filter((x) => x.el.isConnected); const i = V.l.indexOf(V.nu); V.op.disabled = i < 1 && !V.eind; V.neer.disabled = V.eind || (i >= V.l.length - 1 && !V.klaar); };
+  function stap(d) { if (!V) return; pijl(); const i = V.l.indexOf(V.nu) + (V.eind && d < 0 ? 0 : d), x = V.eind && d > 0 ? null : V.l[i], el = x?.el || (d > 0 && V.klaar && !V.eind && i === V.l.length ? V.voet : null); if (el) V.vb.scrollTo({ top: el.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   // alleen de video in beeld en die ernaast laden
   const rond = () => { const i = V.l.indexOf(V.nu); V.l.forEach((y, j) => { const mag = Math.abs(j - i) <= 1; if (mag && !y.v.src) { y.v.preload = j >= i ? 'auto' : 'metadata'; y.v.src = C.url(y.f.v); } else if (!mag && y.v.src) { y.v.removeAttribute('src'); y.v.load(); } }); };
   function actief(x) {
-    if (!V || V.nu === x) return; const oud = V.nu; V.nu = x; if (oud) { oud.v.pause(); oud.wil = false; } pijl(); const i = V.l.indexOf(x);
+    if (!V) return; if (V.nu === x) { opEind(false); return; } V.eind = false; const oud = V.nu; V.nu = x; if (oud) { oud.v.pause(); oud.wil = false; } pijl(); const i = V.l.indexOf(x);
     rond(); if (oud && oud.v.src) oud.v.currentTime = 0;
-    x.wil = true; x.start(); V.o.bij?.(i, V.l.length);
+    x.wil = true; x.start(); V.o.bij?.(i, V.l.length, x.p);
   }
   const naam = (p) => h('button', { class: 'fd-vn', type: 'button', onclick: () => C.naar(p) }, C.naam(p.uid));
   function dia(p, f) {
     const r = Math.min(2.4, Math.max(.4, f.w && f.h ? f.w / f.h : .5625)), v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none', class: r < .72 ? 'vol' : '' }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), g = h('button', { type: 'button' }), balk = h('input', { class: 'fd-vl', type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': _t('Plek in de video') });
     const t = p.text ? h('p', { class: 'fd-vt kort', onclick: () => t.classList.toggle('kort') }, C.rijk(p.text)) : null, act = h('div', { class: 'fd-va' }), vlak = h('div', { class: 'fd-vd' }, v, pl), x = { p, f, v, g, wil: false };
-    const onder = h('div', { class: 'fd-vo' }, h('div', { class: 'fd-vw' }, C.av(p.uid, 38), h('span', { class: 'item-text' }, naam(p), h('small', { text: C.ago(p.at) })), C.volg(p)), t); vlak.append(onder, balk);
+    const onder = h('div', { class: 'fd-vo' }, C.door(p), h('div', { class: 'fd-vw' }, C.av(p.uid, 38), h('span', { class: 'item-text' }, naam(p), h('small', { text: C.ago(p.at) })), C.volg(p)), t); vlak.append(onder, balk);
     const verf = () => { act.replaceChildren(...C.acties(p), h('button', { type: 'button', class: 'fd-vm', html: IC.meer, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => C.menu(e, p) }), g); knopG(g, luidV); };
     x.el = h('section', { class: 'fd-v', 'data-fp': p.id, style: `--r:${r.toFixed(4)}` }, vlak, act); x.el.x = x; x.el.verf = verf; verf();
     x.start = () => { vlak.classList.remove('stil'); speel(v, luidV, () => { luidV = false; V?.l.forEach((y) => knopG(y.g, false)); }); }; g.onclick = () => { luidV = !luidV || v.muted; v.muted = !luidV; V.l.forEach((y) => knopG(y.g, luidV)); };
@@ -67,5 +71,5 @@ export function createKijk(C) {
     if (!V?.pane.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .stk-cam, .mk-laag') || (e.target.closest?.('input, textarea, select, [contenteditable="true"]') && !e.target.matches('.fd-vl'))) return; const k = e.key;
     if (k === 'ArrowDown' || k === 'PageDown') stap(1); else if (k === 'ArrowUp' || k === 'PageUp') stap(-1); else if (k === ' ' && !e.target.closest?.('button')) V.nu?.wissel(); else if (k === 'm' || k === 'M') V.nu?.g.click(); else return; e.preventDefault();
   }, true);
-  return { film, bouw, plak, weg: () => { V?.io.disconnect(); V = null; }, open: () => !!V?.pane.isConnected };
+  return { film, bouw, plak, eind, boven: () => V?.vb.scrollTo({ top: 0, behavior: V.l.length > 6 ? 'auto' : 'smooth' }), weg: () => { V?.io.disconnect(); V = null; }, open: () => !!V?.pane.isConnected };
 }
