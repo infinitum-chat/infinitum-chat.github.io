@@ -1,9 +1,10 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.65';
-import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.7';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.6';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.4';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.4';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.4';
+import { _t, _x, _df } from './i18n.js?v=1.0.66';
+import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.8';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.7';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.5';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.5';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.5';
+import { zeker } from './zeker.js?v=1.0.0';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -321,7 +322,7 @@ export function createFeed(X) {
       e.stopPropagation(); const q = X.rect(e.currentTarget), inDlg = !!el.closest('#dlg'), mijn = c.uid === me(), n = nm(c.uid), weg_ = async (a, b) => { try { const r = await api(a, b); if (a === 'rmod') { st.meld = +r.meld || 0; X.renderAdmin(); laad_(); } else { eruit(c, ouder); tel(r.r); } } catch (er) { toast(fout(er)); } };
       X.openCtx(q.right - 200, q.bottom + 6, [mijn ? { icon: I.pencil, label: _t('Bewerken'), run: () => { op = null; ed = c; invoer(); } } : null, own && !ouder && !c.hid ? { icon: I.pin, label: c.pin ? _t('Niet meer vastzetten') : _t('Bovenaan vastzetten'), run: async () => { const aan = !c.pin; try { await api('rpin', { id: c.id, aan }); for (const x of l) delete x.pin; if (aan) { c.pin = true; l = [c, ...l.filter((x) => x !== c)]; } verf(); top(); } catch (er) { toast(fout(er)); } } } : null,
         mijn ? null : { icon: I.flag, label: _t('Reactie melden'), danger: true, run: () => { X.report(c.uid, n, (reasons, note) => api('rmeld', { id: c.id, reasons, note }), _t('Reactie van {0} melden', n)); if (inDlg) X.bijSluiten(() => setTimeout(() => { if (st === van && !document.querySelector('#dlg[open]')) open(p, { praat: true }); }, 60)); } },
-        !mijn && X.isMod() ? { icon: IC.oog, label: 'Verbergen (moderator)', run: () => weg_('rmod', { id: c.id, doe: 'verberg' }) } : null, mijn || own ? { icon: I.trash, label: _t('Verwijderen'), danger: true, run: () => { if (confirm(c.an ? _t('Deze reactie en de antwoorden verwijderen?') : _t('Deze reactie verwijderen?'))) weg_('rweg', { id: c.id }); } } : null]);
+        !mijn && X.isMod() ? { icon: IC.oog, label: 'Verbergen (moderator)', run: () => weg_('rmod', { id: c.id, doe: 'verberg' }) } : null, mijn || own ? { icon: I.trash, label: _t('Verwijderen'), danger: true, run: async () => { if (await zeker(c.an ? _t('Deze reactie en de antwoorden verwijderen?') : _t('Deze reactie verwijderen?'), _t('Verwijderen'))) weg_('rweg', { id: c.id }); } } : null]);
     }
     let concept = '';
     function invoer() {
@@ -354,7 +355,17 @@ export function createFeed(X) {
     try { const [p] = zet([(await api('post', { id })).post]); vanP([p]); if (k === 'w' && p.vraag && p.uid === me()) { P5.vlijst(p, () => opnieuw(p)); return; } open(p, { praat: !'hmdtwojsn'.includes(k), bij: c }); } catch (e) { toast(fout(e)); }
   }
   // Er kwam een melding binnen. Geeft true als je er al naar kijkt.
-  function binnen(o) { const { k, id } = deel(o); if (k === 'q' || k === 'v') { st.vr = null; vergeetProf(me()); haal(); } if (k === 'u' || k === 'j' || k === 'y') haal(true); if (k === 'j' && st.p.has(id)) api('post', { id }).then((r) => { const [p] = zet([r.post]); vanP([p]); opnieuw(p); }, () => {}); if (k === 'm' || k === 'g') vers(); if (!praatje || praatje.id !== id || document.hidden || !'rak'.includes(k)) return false; praatje.her(); return true; }
+  function binnen(o) { const { k, id } = deel(o); if (k === 'q' || k === 'v') { st.vr = null; vergeetProf(me()); haal(); } if (k === 'u' || k === 'j' || k === 'y') haal(true); if (k === 'j' && st.p.has(id)) api('post', { id }).then((r) => { const [p] = zet([r.post]); vanP([p]); opnieuw(p); }, () => {}); if (k === 'm' || k === 'g') vers(); if (!praatje || praatje.id !== id || !praatje.el.isConnected || document.hidden || !'rak'.includes(k)) return false; praatje.her(); return true; }
+  // meteen antwoorden vanuit een melding (js/melding.js); null = bij deze melding kan dat niet
+  function snelTerug(o, na) {
+    const { k, id, c, als } = deel(o); if (!st.aan || st.v < 2 || als !== st.als || !id || !'ra'.includes(k) || !mag('reageer')) return null;
+    return async (text) => { const r = await api('reageer', { id, text, ...(c ? { op: c } : {}) }); ping(r.nids); na?.(); };
+  }
+  // de post en de reacties voor rechts op de pagina Meldingen; null = deze melding gaat niet over een post
+  async function vak(o) {
+    const { k, id, c, als } = deel(o); if (!st.aan || !id || als !== st.als || 'ugvqmy'.includes(k)) return null; const van = st, [p] = zet([(await api('post', { id })).post]); if (st !== van) return null; vanP([p]);
+    const praat = st.v > 1 ? reacties(p, c) : null; if (praat) { praatje = { id: p.id, her: praat.her, el: praat.el }; } return h('div', { class: 'fd-vak' }, kaart(p, true), praat?.el);
+  }
   function instel() {   // Instellingen -> Meldingen
     if (!st.aan || st.v < 2) return null; const rij_ = (k, t, d) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !st.uit.includes(k); cb.addEventListener('change', async () => { const uit = st.uit.filter((x) => x !== k).concat(cb.checked ? [] : [k]); try { st.uit = (await api('soorten', { uit })).uit; } catch (e) { toast(fout(e)); } cb.checked = !st.uit.includes(k); }); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: t }), h('small', { text: d })), cb, h('i')); };
     return [rij_('reactie', _t('Feed: reacties'), st.v > 4 ? _t('Ook als iemand je tagt of iets op je vraag stuurt.') : _t('Een melding als iemand op je post of reactie reageert.')), rij_('hart', _t('Feed: hartjes'), st.v > 3 ? _t('Ook als iemand je post herplaatst. Op dezelfde post komen ze samen.') : _t('Hartjes op dezelfde post komen samen in één melding.')), rij_('volg', _t('Feed: volgers'), _t('Een melding als iemand je volgt of wil volgen.'))];
@@ -544,5 +555,5 @@ export function createFeed(X) {
   /* ---------- deel 7: samen posten, kaarten, Sparks, Streakr terug, serverpagina's (js/feedsamen.js) ---------- */
   const P7 = createSamen(X, { api, st: () => st, me, ik: echt, nm, naam, av, knop, vraag, fout, nr, ga, naar, zet, vanP, open, opnieuw, vergeet, mag, hier, IC, P5, haal, wissel, maker, tab: () => { X.renderTabs(); if (S.tab === 'feed') X.renderSidebar(); }, dichtP: () => praatP?.dicht(true), versProf: () => { vergeetProf(me()); if (hier() && wie() === me()) teken(); }, neemP: (r) => P5.neem(r), verfP: () => { if (hier()) teken(); }, vers: () => { vers(); if (hier()) teken(); }, verzoeken: () => pane?.querySelectorAll('.fd-smh').forEach((e) => e.replaceChildren(...[P7.verzoeken()].filter(Boolean))) });
 
-  return { begin, start: haal, haal, stop, laadP: (u) => P5.laadP(u), naar, chatKaart: (id) => P5.chatKaart(id), openPost: async (id) => { if (!st.ok) await haal(); melding('feed:p:' + id); }, zij, teken, buildAdmin, profKnop, naamWijzig, vers: () => { vers(); if (hier()) teken(); }, rust: () => { kijk.weg(); P5.stopM(); }, aan: () => st.aan, srvBlad: (s, D) => (st.aan && P7.kan() ? P7.srvBlad(s, D) : null), srvKan: () => st.aan && P7.kan(), meldT: (o, t) => (/^feed:(m|y|j:-)/.test(o || '') || /^\d+ dagen op rij$/.test(t) ? _x(t) : t), badge: () => (st.aan ? st.vraag + st.uitn.length + st.sam.length : 0), meld: () => st.meld, klik: () => ga(blad()), melding, binnen, icoon, instel, doel, instelVideo, nieuw: nieuwMet, video: () => (st.aan && st.gekozen && st.v > 2 && st.video && !st.video.uit ? st.video : null) };
+  return { begin, start: haal, haal, stop, laadP: (u) => P5.laadP(u), naar, chatKaart: (id) => P5.chatKaart(id), openPost: async (id) => { if (!st.ok) await haal(); melding('feed:p:' + id); }, zij, teken, buildAdmin, profKnop, naamWijzig, vers: () => { vers(); if (hier()) teken(); }, rust: () => { kijk.weg(); P5.stopM(); }, aan: () => st.aan, srvBlad: (s, D) => (st.aan && P7.kan() ? P7.srvBlad(s, D) : null), srvKan: () => st.aan && P7.kan(), meldT: (o, t) => (/^feed:(m|y|j:-)/.test(o || '') || /^\d+ dagen op rij$/.test(t) ? _x(t) : t), badge: () => (st.aan ? st.vraag + st.uitn.length + st.sam.length : 0), meld: () => st.meld, klik: () => ga(blad()), melding, binnen, antwoord: snelTerug, vak, uitn: () => (st.aan ? st.uitn.length + st.sam.length : 0), volgV: () => (st.aan ? st.vraag : 0), icoon, instel, doel, instelVideo, nieuw: nieuwMet, video: () => (st.aan && st.gekozen && st.v > 2 && st.video && !st.video.uit ? st.video : null) };
 }

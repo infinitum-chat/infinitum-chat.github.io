@@ -6,6 +6,7 @@
    Het wissen en het gebruik lezen gaat via de Cloudflare Worker (POST /admin): alleen de Worker heeft de rechten om een
    inlogaccount te verwijderen en om overal in Firestore te zoeken. Zie worker.js en README (v0.37). */
 import { BACKEND, PB_ADDR } from './db.js?v=1.0.33';
+import { zeker } from './zeker.js?v=1.0.0';
 const PBMODE = () => BACKEND === 'pocketbase';   // stap 10: de Worker moet weten welke database je gebruikt
 
 const ico = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -179,7 +180,7 @@ export function createAdminTools(D) {
 
     async function load(id, force) {
       if (!force && id === cur) return;
-      if (!force && isDirty() && !confirm('Je hebt wijzigingen die nog niet zijn opgeslagen. Weggooien?')) return;
+      if (!force && isDirty() && !await zeker('Je hebt wijzigingen die nog niet zijn opgeslagen. Weggooien?', 'Weggooien')) return;
       cur = id; msg.textContent = ''; msg.className = 'lg-msg';
       title.textContent = D.LEGAL_DOCS.find(d => d.id === id).title;
       ta.disabled = true; ta.value = 'Laden…'; paintDocs();
@@ -204,8 +205,8 @@ export function createAdminTools(D) {
     }
     save.onclick = doSave;
     revert.onclick = () => { ta.value = base; msg.textContent = ''; onInput(); };
-    dflt.onclick = () => {
-      if (ta.value.trim() && ta.value !== D.LEGAL_DEFAULT[cur] && !confirm('De huidige tekst in het veld wordt vervangen door de standaardtekst (nog niet opgeslagen). Doorgaan?')) return;
+    dflt.onclick = async () => {
+      if (ta.value.trim() && ta.value !== D.LEGAL_DEFAULT[cur] && !await zeker('De huidige tekst in het veld wordt vervangen door de standaardtekst (nog niet opgeslagen). Doorgaan?')) return;
       ta.value = D.LEGAL_DEFAULT[cur]; msg.className = 'lg-msg'; msg.textContent = 'Standaardtekst ingevuld. Klik op Opslaan om hem te publiceren.'; onInput();
     };
     addBtn.onclick = () => {
@@ -423,7 +424,7 @@ export function createAdminTools(D) {
     const box = h('div'); let bezig = false;
     const STATE = { bezig: 'Het verwijderen is niet afgemaakt', rest: 'Niet alles kon worden verwijderd', los: 'Er staan nog gegevens van dit account' };
     async function alles(items, btn) {
-      if (!confirm(`Van ${items.length === 1 ? 'dit account' : 'deze ' + items.length + ' accounts'} alles wat er nog staat definitief verwijderen?`)) return;
+      if (!await zeker(`Van ${items.length === 1 ? 'dit account' : 'deze ' + items.length + ' accounts'} alles wat er nog staat definitief verwijderen?`, 'Verwijderen')) return;
       bezig = true; let n = 0, mis = 0;
       for (const it of items) {
         btn.disabled = true; btn.textContent = `Bezig… ${++n} van ${items.length}`;
@@ -450,7 +451,7 @@ export function createAdminTools(D) {
         h('span', { class: 'rest-k' },
           h('button', { class: 'btn-danger sm', type: 'button', text: 'Opruimen…', onclick: () => openDeleteUser({ uid: it.uid, username: it.name }) }),
           it.vast ? h('button', { class: 'ghost sm', type: 'button', text: 'Uit de lijst', title: 'Alleen uit deze lijst halen, er wordt niets verwijderd', onclick: async (ev) => {
-            if (!confirm(`${naam} uit deze lijst halen? Er wordt niets verwijderd. Staan er nog gegevens, dan komt het account vanzelf terug.`)) return;
+            if (!await zeker(`${naam} uit deze lijst halen? Er wordt niets verwijderd. Staan er nog gegevens, dan komt het account vanzelf terug.`, 'Weghalen')) return;
             ev.currentTarget.disabled = true; try { await rest('weg', { uid: it.uid }); } catch (e) { toast(fbErr(e)); } load();
           } }) : null));
     };
@@ -600,7 +601,7 @@ export function createAdminTools(D) {
           catch (e) { out.className = 'cl-out err'; out.textContent = e.message; } finally { find.disabled = false; }
         };
         go.onclick = async () => {
-          if (!confirm(`${fmtN(found)} ${a.unit} definitief verwijderen?`)) return;
+          if (!await zeker(`${fmtN(found)} ${a.unit} definitief verwijderen?`, 'Verwijderen')) return;
           go.disabled = find.disabled = true; let n = 0;
           try {
             for (let i = 0; i < 400; i++) { const r = await adm({ action: 'maint', task: a.id, days: days(), dry: false }); n += r.n; out.className = 'cl-out'; out.textContent = `Bezig… ${fmtN(n)} verwijderd`; if (!r.more) break; }

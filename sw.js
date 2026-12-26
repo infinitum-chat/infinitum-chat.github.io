@@ -1,13 +1,16 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.344';
+const VERSION = 'infinitum-v2.2.345';
+// alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'index.html', 'web.html', 'upgrade.html', 'legal.html', 'site/landing.css?v=4', 'site/landing.js?v=54', 'site/lang.js?v=1', 'site/ticket.js?v=1', 'site/ticket.css?v=1', 'en/', 'en/guide.html', 'en/legal.html', 'site/changelog.js?v=56', 'handleiding.html', 'site/site.json', 'styles.css?v=2.2.222',
-  'js/app.js?v=2.2.312', 'js/gifav.js?v=1.0.0', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.10', 'js/feedvid.js?v=1.0.7', 'js/feedplus.js?v=1.0.4', 'js/feedzoek.js?v=1.0.4', 'js/feedsamen.js?v=1.0.4', 'js/video.js?v=1.0.6', 'js/maken.js?v=1.0.38', 'js/jam.js?v=1.0.15', 'js/ontwerpfoto.js?v=1.0.0', 'js/samen.js?v=1.0.20', 'js/shoppg.js?v=1.0.34', 'js/lbpg.js?v=1.0.33', 'js/invpg.js?v=1.0.33', 'js/ailog.js?v=1.0.31', 'js/quests.js?v=1.0.37', 'js/giveaways.js?v=1.0.36', 'js/studio.js?v=2.2.70', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.65', 'js/langui.js?v=1.0.56', 'js/taalshow.js?v=1.0.5', 'js/eendgeluid.js?v=1.0.1', 'js/eendteken.js?v=1.0.1', 'js/eendapp.js?v=1.0.46', 'js/eenddans.js?v=1.0.0', 'js/eendpost.js?v=1.0.1', 'js/eendlangs.js?v=1.0.46', 'js/eendninja.js?v=1.0.1', 'js/eendkoor.js?v=1.0.45', 'js/eendei.js?v=1.0.45', 'js/eendspel.js?v=1.0.44', 'js/eendtyp.js?v=1.0.2', 'js/spraak.js?v=1.0.43', 'js/eendpret.js?v=1.0.54', 'js/nietdoen.js?v=1.0.49', 'js/graphulp.js?v=1.0.48', 'js/grapkat.js?v=1.0.49', 'js/grapzwaar.js?v=1.0.51', 'js/grapluiaard.js?v=1.0.49', 'js/grappizza.js?v=1.0.49', 'js/grapspook.js?v=1.0.49', 'js/graplogo.js?v=1.0.49', 'js/grapaap.js?v=1.0.49', 'js/grapufo.js?v=1.0.49', 'js/grapren.js?v=1.0.48', 'js/eendfeest.js?v=1.0.1', 'js/eendmuziek.js?v=1.0.0', 'js/eendshow.js?v=1.0.5', 'js/eend.js?v=1.0.57', 'js/lang/eends.js?v=1.0.43', 'js/legal.js?v=1.2.58', 'js/admin-tools.js?v=2.0.31', 'js/maakscherm.js?v=1.0.25', 'js/verhaal.js?v=1.0.29', 'js/streakr.js?v=2.3.65', 'js/lastfm.js?v=2.4.100', 'js/games.js?v=1.0.65', 'js/musicprofile.js?v=1.3.59', 'js/player.js?v=1.0.70', 'js/call.js?v=2.4.62', 'js/camera.js?v=2.4.58', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.57', 'js/dock.js?v=2.0.64', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1', 'js/share-quality.js?v=2.4.56', 'js/voice.js?v=2.4.62', 'js/tickets.js?v=1.2.63', 'js/forum.js?v=1.3.61', 'js/polls.js?v=1.2.75', 'js/sched.js?v=1.2.73', 'js/gif.js?v=1.2.75', 'js/embed.js?v=2.4.61', 'js/zoom.js?v=1.2.20', 'js/volume.js?v=1.3.60', 'js/echo-guard.js?v=1.3.60', 'js/fx/echo-worklet.js?v=1.3.4', 'js/audio-fx.js?v=1.3.60', 'js/audio-settings.js?v=1.3.60', 'js/dj.js?v=2.0.59', 'js/fx/pcm-worklet.js?v=1.3.4', 'js/fx/gate-worklet.js?v=1.3.3', 'js/fx/rnnoise-worklet.js?v=1.3.3', 'js/fx/rnnoise.wasm?v=1.3.3', 'js/fx/rnnoise_simd.wasm?v=1.3.3', 'js/emoji.js?v=1.2.73', 'js/emoji-data.js?v=1.0.19',
-  'manifest.webmanifest', 'manifest-xm.webmanifest', 'js/pwa-icon.js?v=1.0.0',
-  'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg',
-  'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg', 'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg',
-  'assets/hero-background.svg', 'assets/bg-melkweg-static.svg', 'assets/bg-aarde-static.svg', 'assets/bg-mars-static.svg', 'assets/bg-maan-static.svg', 'assets/bg-aurora.svg', 'assets/bg-sunset.svg', 'assets/bg-ocean.svg',
-  'assets/icons/icon-192.png', 'assets/icons/icon-512.png'
+  './', 'site/landing.css?v=4', 'site/landing.js?v=54', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.223', 'js/app.js?v=2.2.313', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.0', 'js/zeker.js?v=1.0.0', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.11',
+  'js/feedvid.js?v=1.0.8', 'js/feedplus.js?v=1.0.5', 'js/feedzoek.js?v=1.0.5', 'js/feedsamen.js?v=1.0.5', 'js/video.js?v=1.0.7', 'js/jam.js?v=1.0.16', 'js/shoppg.js?v=1.0.35', 'js/lbpg.js?v=1.0.34', 'js/invpg.js?v=1.0.34',
+  'js/ailog.js?v=1.0.32', 'js/quests.js?v=1.0.38', 'js/giveaways.js?v=1.0.37', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.66', 'js/langui.js?v=1.0.57', 'js/spraak.js?v=1.0.44',
+  'js/legal.js?v=1.2.59', 'js/admin-tools.js?v=2.0.32', 'js/maakscherm.js?v=1.0.26', 'js/verhaal.js?v=1.0.30', 'js/streakr.js?v=2.3.66', 'js/lastfm.js?v=2.4.101', 'js/games.js?v=1.0.66', 'js/musicprofile.js?v=1.3.60',
+  'js/player.js?v=1.0.71', 'js/call.js?v=2.4.63', 'js/camera.js?v=2.4.59', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.58', 'js/dock.js?v=2.0.65', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
+  'js/share-quality.js?v=2.4.57', 'js/voice.js?v=2.4.63', 'js/tickets.js?v=1.2.64', 'js/forum.js?v=1.3.62', 'js/polls.js?v=1.2.76', 'js/sched.js?v=1.2.74', 'js/gif.js?v=1.2.76', 'js/embed.js?v=2.4.62', 'js/zoom.js?v=1.2.20',
+  'js/volume.js?v=1.3.61', 'js/echo-guard.js?v=1.3.61', 'js/audio-fx.js?v=1.3.61', 'js/audio-settings.js?v=1.3.61', 'js/dj.js?v=2.0.60', 'js/emoji.js?v=1.2.74', 'manifest.webmanifest', 'manifest-xm.webmanifest',
+  'js/pwa-icon.js?v=1.0.0', 'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg', 'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg',
+  'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg', 'assets/hero-background.svg', 'assets/icons/icon-192.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -62,7 +65,7 @@ const VAST = {   // teksten die alleen in een pushmelding voorkomen
   'Infinitum testpush': 'Infinitum test push', 'Werkt! Zo komen echte meldingen binnen.': 'It works! This is what real notifications look like.', 'Je hebt nog 1 ongelezen bericht open staan.': 'You still have 1 unread message.',
   'vraagt Infinitum Prime aan': 'is requesting Infinitum Prime', 'vraagt Infinitum+ aan': 'is requesting Infinitum+'
 };
-try { importScripts('js/lang/eends.js?v=1.0.43'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
+try { importScripts('js/lang/eends.js?v=1.0.44'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
 async function vertaal(p) {
   const hit = await caches.open('infinitum-taal').then((c) => c.match('/taal.json')); if (!hit) return;
   const eig = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined), W = await hit.json(), D = W.d || {}, tag = String(p.tag || ''), K = W.l === 'eend' ? self.__INF_KWEK && self.__INF_KWEK.kwek : null; if (W.l === 'eend' && !K) return;

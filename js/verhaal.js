@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.65';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.25';
+import { _t, _x } from './i18n.js?v=1.0.66';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.26';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.

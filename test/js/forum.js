@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.65';
+import { _t, _ta } from './i18n.js?v=1.0.66';
 /* v1.2 pb87: ideeënkanaal (kanaalsoort "forum"), zoals een forumkanaal in Discord.
    Leden plaatsen een post (titel + tekst): een idee, of waar het kanaal voor bedoeld is. Iedereen die het kanaal ziet kan duimpje omhoog of
    omlaag geven en eronder reageren (bijv. een vraag aan de maker). Het team (Berichten beheren of kanaalrecht "beheren") kan een status
@@ -10,7 +10,8 @@ import { _t, _ta } from './i18n.js?v=1.0.65';
    v1.2.1: reacties op een post die je maakte of waarop je reageerde komen als melding (notifications, type forum). Die tellen mee bij Servers
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
-import { zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zsrect } from './zoom.js?v=1.2.20';
+import { zeker } from './zeker.js?v=1.0.0';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;
@@ -199,7 +200,7 @@ export function createForum(D) {
   }
   const copy = (t) => { if (D.copyText) D.copyText(t); else navigator.clipboard?.writeText(String(t || '')); toast(_t('Gekopieerd.')); };
   async function delPost(v, p) {
-    if (!confirm(_t('Post "{0}" verwijderen?\nDe reacties verdwijnen ook.', p.title))) return;
+    if (!await zeker(_t('Post "{0}" verwijderen?\nDe reacties verdwijnen ook.', p.title), _t('Verwijderen'))) return;
     v.deleting = p.id;
     try { await call({ action: 'delete', id: p.id }); toast(_t('Post verwijderd.')); if (FO.view === v && v.sel === p.id) { select(null); paint(); } } catch { v.deleting = ''; }
   }
@@ -227,7 +228,7 @@ export function createForum(D) {
     items.push({ icon: I.copy, label: _t('Bericht kopiëren'), run: () => copy(m.text) });
     items.push({ icon: I.fwd, label: _t('Doorsturen'), run: () => D.forward?.(m.text || '') });
     if (mine && canPost(v)) items.push({ icon: I.pencil, label: _t('Bewerken'), run: () => startEdit(v, p, m) });
-    if (mine || mod) items.push({ icon: I.trash, label: _t('Verwijderen'), danger: true, run: () => { if (confirm(_t('Deze reactie verwijderen?'))) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } });
+    if (mine || mod) items.push({ icon: I.trash, label: _t('Verwijderen'), danger: true, run: async () => { if (await zeker(_t('Deze reactie verwijderen?'), _t('Verwijderen'))) call({ action: 'uncomment', id: p.id, comment: m.id }).catch(() => {}); } });
     if (!mine) items.push(...otherItems(v, p, m, m.uid, m.name));
     return items;
   }

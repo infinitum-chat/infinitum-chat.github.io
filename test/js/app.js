@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.65';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.66';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,43 +12,45 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.58';
-import { createVerhaal } from './verhaal.js?v=1.0.29';   // verhalen en de Streakr-score
-import { createFeed, FEED_IC } from './feed.js?v=1.0.10';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.65';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
-import { createLastfm } from './lastfm.js?v=2.4.100';
-import { createMusicProfile } from './musicprofile.js?v=1.3.59';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.65';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.15';   // pb359: samen luisteren
-import { createPlayer } from './player.js?v=1.0.70';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.59';
+import { createVerhaal } from './verhaal.js?v=1.0.30';   // verhalen en de Streakr-score
+import { createFeed, FEED_IC } from './feed.js?v=1.0.11';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.66';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.32';
+import { createLastfm } from './lastfm.js?v=2.4.101';
+import { createMusicProfile } from './musicprofile.js?v=1.3.60';   // pb222
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.66';   // pb306: wat je speelt
+import { createJam, JAM_IC } from './jam.js?v=1.0.16';   // pb359: samen luisteren
+import { createPlayer } from './player.js?v=1.0.71';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.62';
-import { createVoice, VIC } from './voice.js?v=2.4.62';
-import { dockRefresh } from './dock.js?v=2.0.64';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.36';
-import { createShop } from './shoppg.js?v=1.0.34';
-import { createLeaderboard } from './lbpg.js?v=1.0.33';
-import { createInventory } from './invpg.js?v=1.0.33';
-import { createAiLog } from './ailog.js?v=1.0.31';
-import { createQuests } from './quests.js?v=1.0.37';
-import { createTickets } from './tickets.js?v=1.2.63';
-import { createForum } from './forum.js?v=1.3.61';
-import { createPolls } from './polls.js?v=1.2.75';
+import { createCalls } from './call.js?v=2.4.63';
+import { createVoice, VIC } from './voice.js?v=2.4.63';
+import { dockRefresh } from './dock.js?v=2.0.65';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.37';
+import { createShop } from './shoppg.js?v=1.0.35';
+import { createLeaderboard } from './lbpg.js?v=1.0.34';
+import { createInventory } from './invpg.js?v=1.0.34';
+import { createAiLog } from './ailog.js?v=1.0.32';
+import { createQuests } from './quests.js?v=1.0.38';
+import { createTickets } from './tickets.js?v=1.2.64';
+import { createForum } from './forum.js?v=1.3.62';
+import { createPolls } from './polls.js?v=1.2.76';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.73';
+import { createSched } from './sched.js?v=1.2.74';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.20';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.75';
-import { createLangUI } from './langui.js?v=1.0.56';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.76';
+import { createLangUI } from './langui.js?v=1.0.57';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.61';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.60';
-import { buildCamSettings } from './camera.js?v=2.4.58';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.43';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.60';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.73';
+import { createEmbeds } from './embed.js?v=2.4.62';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.61';
+import { buildCamSettings } from './camera.js?v=2.4.59';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.44';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.61';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.74';
+import { zeker, vulIn } from './zeker.js?v=1.0.0';
+import { createMeldingen } from './melding.js?v=1.0.0';
 
 const APP_VERSION = 'v3.4.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -125,12 +127,8 @@ const osName = (os, dev) => os === 'ios' && dev === 'tablet' ? 'iPadOS' : OS_NAM
     for (const ev of ['chargingchange', 'levelchange', 'dischargingtimechange']) b.addEventListener(ev, look);
   } catch {}
 })();
-// v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
-const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
 // PocketBase-beheer van dit project en het logo ervan (witte versie, wordt op een donker vlak getoond)
 const PB_ADMIN = () => String(PB_BASE || '').replace(/\/+$/, '');
-const PB_LOGO = () => PB_ADMIN() + '/_/images/logo_white.svg';
-const firestoreUserUrl = (uid) => PB_ADMIN() ? `${PB_ADMIN()}/_/#/collections?collection=users&recordId=${encodeURIComponent(uid)}` : `https://console.firebase.google.com/u/0/project/chat-a5794/firestore/databases/-default-/data/~2Fusers~2F${encodeURIComponent(uid)}`;
 document.querySelectorAll('.app-ver').forEach(el => { el.textContent = _t('Infinitum {0}', APP_VERSION); });
 
 initCookies();   // cookievenster (blokkeert de pagina tot er een keuze is gemaakt)
@@ -395,13 +393,16 @@ function toastsOnTop(tb) {
   if (!tb.showPopover || !document.querySelector('dialog[open]')) return;
   try { if (!tb.popover) tb.popover = 'manual'; if (tb.matches(':popover-open')) tb.hidePopover(); tb.showPopover(); } catch {}
 }
-function toast(text) {
-  const t = h('div', { class: 'toast', text });
-  // v0.33: in volledig scherm ligt #toasts achter de stream; dan komt de melding in het fullscreen-element zelf
-  const fe = document.fullscreenElement || document.querySelector('.pfs');
-  if (fe) { t.classList.add('in-fs'); fe.append(t); } else { const tb = $('#toasts'); tb.append(t); toastsOnTop(tb); }
-  setTimeout(() => t.remove(), 3800);
+// grote stukken die je niet meteen nodig hebt (js/sparksmaker.js, js/beheer.js) laden we pas als je ze opent
+const LUI_M = new Map(), LUI_P = new Map();
+function lui(naam, haal, A) {
+  if (LUI_M.has(naam)) return Promise.resolve(LUI_M.get(naam));
+  if (!LUI_P.has(naam)) LUI_P.set(naam, haal().then((m) => { const x = m.default(A()); LUI_M.set(naam, x); return x; }).catch((e) => { console.error('[laden]', naam, e); LUI_P.delete(naam); toast(_t('Laden is niet gelukt. Controleer je internet of ververs de pagina.')); return null; }));
+  return LUI_P.get(naam);
 }
+// js/melding.js: korte info onderaan (toast) en kaarten van andere mensen waar je meteen op kunt antwoorden
+const MELD = createMeldingen({ h, I, avatar: (uid, name, size) => avatar(uid, name, size, true), fout: (e) => fbErr(e), boven: (tb) => toastsOnTop(tb) });
+function toast(text, ga) { MELD.toast(text, ga); }
 
 // onSnapshot met automatisch opnieuw proberen. Een tijdelijke fout (vlak na inloggen, even geen verbinding, regels die net
 // bijwerken) beëindigt een gewone luisteraar voorgoed; deze probeert het tot 3x opnieuw en meldt pas daarna iets.
@@ -1035,7 +1036,7 @@ function teardown() {
   unsubChat();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'feedCfg', 'iddCfg', 'grapCfg', 'ownPres']) { S.unsub[k]?.(); S.unsub[k] = null; }
   P.own = null;
-  clearInterval(CALLQ.timer); CALLQ.timer = 0;
+  clearInterval(CALLQ.timer); CALLQ.timer = 0; MELD.leeg();
   setIdd({}); setGrap({}); SPK.modOnly = true; SPK.badge = true; SPK.seasonBadges = true; SPK.create = true; LOCK.data = lockEmpty(); LOCK.ready = false; LOCK.open.clear(); LOCK.last = null; QST.data = null; QST.err = ''; QST.at = 0; clearInterval(QST.timer); QST.timer = 0;
   try { window.infinitumDesktop?.setBadge?.(0); } catch {}
   for (const t of [...NT.keys()]) ntClose(t);   // pb128
@@ -1258,9 +1259,11 @@ function showMain(pageView) {
   showMainView(pageView);
   memPaneSync();   // pb210: de ledenlijst rechts (alleen bij een tekstkanaal van een server)
   CALLS.refresh(); dockRefresh();   // v2.0.2 pb144: in de chat met degene met wie je belt staat het gesprek bovenin; het telefoonbalkje volgt mee
+  if (S.tab === 'dms' && S.activeDm) MELD.wegBij('dm:' + S.activeDm); else if (S.tab === 'servers' && S.activeServer && S.activeChannel) MELD.wegBij('server:' + S.activeServer + ':' + S.activeChannel);
   mainKey = mainKeyOf();
   if (mainKey === before) $('#main').getAnimations({ subtree: true }).forEach(a => { if (ENTER_ANIMS.includes(a.animationName)) a.finish(); });
 }
+const srvLaatst = (id) => { const k = 'infinitum-server:' + (S.me?.uid || ''); try { if (id) localStorage.setItem(k, id); else return localStorage.getItem(k) || ''; } catch { /* privévenster */ } return ''; };
 function showMainView(pageView) {
   if (S.tab !== 'feed') FEED.rust();   // weg van de Feed: video's en muziek meteen stil
   unsubChat();
@@ -1282,12 +1285,12 @@ function showMainView(pageView) {
   if (S.tab === 'sparks') { renderSparks(); setView(keep()); return; }
   if (S.tab === 'map') { renderMap(); setView('main'); return; }
   const type = S.tab === 'dms' ? 'dm' : 'server';
-  if (type === 'server' && !S.activeServer && S.servers.length && matchMedia('(min-width: 801px)').matches) {   // desktop: meteen de officiële (of eerste) server openen
-    S.activeServer = (S.servers.find(x => x.official) || [...S.servers].sort((a, b) => a.name.localeCompare(b.name))[0]).id; renderSidebar();
+  if (type === 'server' && !S.activeServer && S.servers.length) {   // meteen een server openen: op je telefoon die van de vorige keer, anders de officiële (of eerste)
+    S.activeServer = ((matchMedia('(max-width: 800px)').matches && serverInfo(srvLaatst())) || S.servers.find(x => x.official) || [...S.servers].sort((a, b) => a.name.localeCompare(b.name))[0]).id; renderSidebar();
   }
   const id = type === 'dm' ? S.activeDm : S.activeServer;
   if (type === 'server' && id && serverInfo(id)) {
-    syncChannels();
+    srvLaatst(id); syncChannels();
     const ch = S.activeChannel && chanById(serverInfo(id), S.activeChannel);
     if (ch && canView(serverInfo(id), ch) && ch.type === 'voice') { unsubChat(); TICKETS.close(); FORUM.close(); openVoiceRoom(serverInfo(id), ch); setView('main'); return; }
     if (ch && canView(serverInfo(id), ch) && ch.type === 'tickets') { unsubChat(); FORUM.close(); openTicketRoom(serverInfo(id), ch); setView('main'); return; }
@@ -1492,7 +1495,7 @@ function renderEmpty(type) {
   $('#main').replaceChildren(h('div', { class: 'empty' },
     h('img', { src: myTier().logo, alt: myTier().name, 'data-tier-logo': true }),
     h('h2', { text: type === 'dm' ? _t('Kies een gesprek') : type === 'channel' ? _t('Kies een kanaal') : _t('Kies een server') }),
-    h('p', { text: type === 'dm' ? _t('Selecteer een vriend links om te chatten.') : type === 'channel' ? _t('Selecteer links een kanaal van deze server.') : _t('Selecteer een server links, of maak er zelf een.') })));
+    h('p', { text: type === 'dm' ? _t('Kies links met wie je wilt praten. Nieuwe mensen voeg je toe bij Vrienden.') : type === 'channel' ? _t('Selecteer links een kanaal van deze server.') : _t('Selecteer een server links, of maak er zelf een.') })));
 }
 
 function buildHead(type, id) {
@@ -1518,7 +1521,7 @@ function buildHead(type, id) {
       // pb210: uitnodigen, instellingen en verlaten zitten nu in het servermenu (zoals Discord); hier alleen de ledenlijst aan/uit
       // v3.1.2: en een driepuntjesmenu met de gestuurde bestanden van dit kanaal
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: _t('Meer'), 'aria-label': _t('Meer opties'), onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); const cid = S.activeChannel;
-        openCtx(Math.max(8, r.right - 190 * ZM.z), r.bottom + 6, [{ icon: FILE_ICON, label: _t('Gestuurde bestanden'), run: () => openChatFiles('server', id, cid, _t('In {0}', (srvSimple(s) ? s.name : '#' + ch.name))) }]); } }),
+        openCtx(Math.max(8, r.right - 190 * ZM.z), r.bottom + 6, [BACKEND === 'pocketbase' ? { icon: I.search, label: _t('Zoeken in dit kanaal'), run: () => openChatZoek('server', id, cid, _t('In {0}', (srvSimple(s) ? s.name : '#' + ch.name))) } : null, { icon: FILE_ICON, label: _t('Gestuurde bestanden'), run: () => openChatFiles('server', id, cid, _t('In {0}', (srvSimple(s) ? s.name : '#' + ch.name))) }]); } }),
       h('button', { class: 'icon-btn mem-toggle', type: 'button', html: I.users, title: _t('Ledenlijst'), 'aria-label': _t('Ledenlijst tonen of verbergen'), 'aria-pressed': 'false', onclick: (e) => { e.stopPropagation(); toggleMemPane(); } })
       ].filter(Boolean));   // geen null meegeven: append(null) zet de tekst "null" in de kop
   }
@@ -1705,6 +1708,7 @@ function openChat(type, id) {
     c0.loadingMore = true; c0.anchor = { h: list.scrollHeight, t: list.scrollTop };
     c0.limit += PAGE; subscribe(c0.limit);
   };
+  c0.tot = (n) => { const list = $('#msgList'); if (!list || n <= c0.limit) return; c0.stick = false; c0.loadingMore = true; c0.anchor = { h: list.scrollHeight, t: list.scrollTop }; c0.limit = n; subscribe(n); };   // terugladen tot een bepaald bericht
   const onMsgs = snap => {
     if (S.chat !== c0) return;
     // servermeldingen: alleen voor de server die open staat terwijl je tabblad op de achtergrond is
@@ -1712,8 +1716,8 @@ function openChat(type, id) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
         const at = _t('server:{0}:{1}', id, c0.cid || GENERAL);
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name });
-        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name });
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id });
       }
     }
     const was = primed; primed = true;
@@ -3380,8 +3384,21 @@ function quoteEl(r) {
   return h('button', { class: 'quote', type: 'button', title: _t('Naar het originele bericht'), onclick: () => jumpTo(r.id) },
     h('b', { text: String(r.name || _t('Onbekend')) }), h('span', { class: 'quote-t', text: txt }));
 }
-function jumpTo(id) {
-  const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(String(id))}"]`);
+const msgEl = (id) => document.querySelector(`#msgList .msg[data-mid="${CSS.escape(String(id))}"]`);
+const TERUG_MAX = 1500;   // verder terug laden we niet in één keer
+// staat het bericht nog niet op het scherm, dan laden we de chat terug tot daar
+async function laadTot(id) {
+  const c = S.chat; if (!c?.tot || BACKEND !== 'pocketbase') return false;
+  try {
+    const d = await getDoc(doc(c.col, String(id))), at = d.exists() && d.data().createdAt?.toMillis?.(); if (!at) return false;
+    const n = (await getDocs(query(c.col, where('createdAt', '>=', Timestamp.fromMillis(at)), orderBy('createdAt', 'desc'), limit(TERUG_MAX)))).docs.length; if (n >= TERUG_MAX || S.chat !== c) return S.chat !== c;
+    c.tot(n + 15); for (let i = 0; i < 60 && S.chat === c && !msgEl(id); i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 180)); return S.chat !== c || !!msgEl(id);
+  } catch (e) { console.warn('[terug]', e); return false; }
+}
+async function jumpTo(id, na) {
+  let el = msgEl(id);
+  if (!el && !na && await laadTot(id)) { if (msgEl(id)) jumpTo(id, true); return; }
   if (!el) { toast(_t('Dat bericht staat te ver terug om te tonen.')); return; }
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
@@ -4392,43 +4409,6 @@ async function slaCount(force) {
   try { const r = await srvApi('srv-listing-admin', { action: 'list' }); slaSetCount((r.items || []).filter(x => x.status === 'pending').length); } catch {}
   SLA.asking = false;
 }
-function buildListingAdmin() {
-  const box = h('div', { class: 'adm-card sla' });
-  const load = async (action, sid, reason) => {
-    SLA.busy = true; paint();
-    try { const r = await srvApi('srv-listing-admin', action === 'list' ? { action } : { action, sid, reason }); SLA.items = r.items || []; SLA.err = ''; slaSetCount(SLA.items.filter(x => x.status === 'pending').length); }
-    catch (e) { SLA.err = srvErr(e); if (!SLA.items) SLA.items = []; }
-    SLA.busy = false; paint();
-  };
-  const ask = (it, action) => {
-    const reason = prompt(action === 'reject' ? `Waarom wordt “${it.name}” niet goedgekeurd? (de eigenaar ziet dit)` : `Waarom wordt “${it.name}” verborgen? (de eigenaar ziet dit)`, '');
-    if (reason === null) return;
-    load(action, it.sid, reason.trim());
-  };
-  const tabs = [['pending', 'Wachtend'], ['approved', 'Goedgekeurd'], ['rejected', 'Afgewezen'], ['hidden', 'Verborgen']];
-  const paint = () => {
-    const list = (SLA.items || []).filter(x => x.status === SLA.filter);
-    const n = (k) => (SLA.items || []).filter(x => x.status === k).length;
-    box.classList.toggle('busy', SLA.busy);
-    box.replaceChildren(
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.compass }), h('span', { class: 'item-text' }, h('b', { text: 'Servers zoeken: advertenties' }), h('small', { text: 'Keur goed welke servers bij Servers zoeken staan. De eigenaar krijgt een melding.' }))),
-      h('div', { class: 'sla-tabs' }, tabs.map(([k, t]) => h('button', { class: 'disc-tag' + (SLA.filter === k ? ' on' : ''), type: 'button', text: t + (SLA.items ? ' (' + n(k) + ')' : ''), onclick: () => { SLA.filter = k; paint(); } }))),
-      SLA.err ? h('p', { class: 'err', text: SLA.err }) : null,
-      h('div', { class: 'fla-list' }, SLA.items === null ? h('p', { class: 'hint', text: 'Laden…' }) : list.length ? list.map(it => h('div', { class: 'fla-row sla-row' },
-        srvAvatar({ name: it.name, icon: it.icon }, 40),
-        h('div', { class: 'fla-main' }, h('b', { text: it.name }),
-          h('small', { text: `van @${it.ownerName} · ${it.members} ${it.members === 1 ? 'lid' : 'leden'} · ${it.joinMode === 'request' ? 'op aanvraag' : 'direct lid worden'}` + (it.reason ? ' · reden: ' + it.reason : '') }),
-          h('p', { class: 'sla-desc', text: it.desc }),
-          it.tags.length ? h('div', { class: 'disc-ctags' }, it.tags.map(tg => h('span', { class: 'disc-tag', text: tg }))) : null),
-        h('div', { class: 'fla-acts' },
-          it.status !== 'approved' ? h('button', { class: 'glow sm', type: 'button', disabled: SLA.busy, text: 'Goedkeuren', onclick: () => load('approve', it.sid) }) : null,
-          it.status === 'pending' ? h('button', { class: 'ghost sm', type: 'button', disabled: SLA.busy, text: 'Afwijzen', onclick: () => ask(it, 'reject') }) : null,
-          it.status === 'approved' ? h('button', { class: 'ghost sm danger', type: 'button', disabled: SLA.busy, text: 'Verbergen', onclick: () => ask(it, 'hide') }) : null)))
-        : h('p', { class: 'hint', text: SLA.filter === 'pending' ? 'Er wacht niets op goedkeuring.' : 'Niets in deze lijst.' })));
-  };
-  paint(); load('list');
-  return box;
-}
 
 /* --- Events --- */
 const EVT = {};   // sid -> { items, canManage, at, loading }
@@ -4496,7 +4476,7 @@ function evMenu(s, e) {
   ];
 }
 async function evCancel(s, e) {
-  if (!confirm(_t('Event “{0}” afgelasten? Wie meedoet krijgt een melding.', e.title))) return;
+  if (!await zeker(_t('Event “{0}” afgelasten? Wie meedoet krijgt een melding.', e.title), _t('Afgelasten'))) return;
   await evAct(s, { action: 'cancel', id: e.id }, _t('Event afgelast.'));
 }
 // het venster met alle events van de server
@@ -4690,7 +4670,7 @@ function mentionInsert(name) {
   ta.value += pre + ins; ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; ta.dispatchEvent(new Event('input'));
 }
 async function kickMember(s, uid, name) {
-  if (!confirm(_t('{0} uit de server zetten?', name))) return;
+  if (!await zeker(_t('{0} uit de server zetten?', name), _t('Uit de server zetten'))) return;
   await upd(s, { members: arrayRemove(uid), [`mroles.${uid}`]: deleteField() }, _t('{0} is uit de server gezet.', name));
 }
 /* --- pb212: time-out en verbannen (de server controleert alles opnieuw: /api/srv-mod) --- */
@@ -4757,7 +4737,7 @@ function ssBans(s) {
   if (!c) { BANS[s.id] = { loading: true }; bansLoad(s.id); }
   if (!c?.items) return h('p', { class: 'hint', text: _t('Laden…') });
   const unban = async (b, btn) => {
-    if (!confirm(_t('De ban van {0} opheffen? Diegene kan dan weer lid worden.', b.name))) return;
+    if (!await zeker(_t('De ban van {0} opheffen? Diegene kan dan weer lid worden.', b.name), _t('Opheffen'))) return;
     btn.disabled = true;
     try { await modApi({ sid: s.id, action: 'unban', uid: b.uid }); c.items = c.items.filter(x => x.uid !== b.uid); toast(_t('De ban van {0} is opgeheven.', b.name)); }
     catch (e) { toast(srvErr(e)); }
@@ -4857,7 +4837,7 @@ function ssAutomod(s) {
     } catch (e) { return fail(amErr(e)); }
   } };
   const clearLog = async (btn) => {
-    if (!confirm(_t('Het logboek van de woordfilter wissen?'))) return;
+    if (!await zeker(_t('Het logboek van de woordfilter wissen?'), _t('Wissen'))) return;
     btn.disabled = true;
     try { const r = await srvApi('srv-automod', { sid: s.id, action: 'save', data: { on: d.on, words: d.words, punish: d.punish, minutes: d.minutes, after: d.after, exempt: d.exempt, clearLog: true } }); c.data.log = r.data.log || []; toast(_t('Logboek gewist.')); }
     catch (e) { toast(amErr(e)); }
@@ -4871,7 +4851,7 @@ function ssAutomod(s) {
     h('span', { class: 'set-lbl', text: _t('Verboden woorden ({0}/300)', st.words.length) }),
     h('div', { class: 'sl-tags am-words' }, st.words.map(w => h('span', { class: 'disc-tag on' }, w, h('button', { class: 'sl-tagx', type: 'button', 'aria-label': _t('Woord {0} weghalen', w), html: I.x, onclick: () => { st.words = st.words.filter(x => x !== w); renderSS(); } }))), inp,
       h('button', { class: 'ghost sm', type: 'button', text: _t('Toevoegen'), disabled: full, onclick: () => addWords(inp.value) })),
-    st.words.length > 1 ? h('button', { class: 'link-btn am-clear', type: 'button', text: _t('Alle woorden weghalen'), onclick: () => { if (confirm(_t('Alle woorden uit de lijst weghalen?'))) { st.words = []; renderSS(); } } }) : null,
+    st.words.length > 1 ? h('button', { class: 'link-btn am-clear', type: 'button', text: _t('Alle woorden weghalen'), onclick: async () => { if (await zeker(_t('Alle woorden uit de lijst weghalen?'), _t('Weghalen'))) { st.words = []; renderSS(); } } }) : null,
     h('small', { class: 'hint am-help' }, _t('Hoofdletters, accenten en trucjes als d0m, k.u.t of k u t maken niet uit. Met een sterretje: '), h('b', { text: 'dom*' }), _t(' (begint met), '), h('b', { text: '*hoofd' }), _t(' (eindigt op), '), h('b', { text: '*dom*' }), _t(' (komt erin voor). Plak gerust een hele lijst, gescheiden door komma’s.')),
     err,
     h('div', { class: 'am-try-box' }, tryIn, tryOut),
@@ -4900,7 +4880,7 @@ function ssAutomod(s) {
       : h('p', { class: 'hint ss-empty', text: _t('Nog niets tegengehouden.') }));
 }
 async function deleteChannel(s, ch) {
-  if (!confirm(_t('Kanaal #{0} verwijderen? De berichten zijn dan weg.', ch.name))) return false;
+  if (!await zeker(_t('Kanaal #{0} verwijderen? De berichten zijn dan weg.', ch.name), _t('Verwijderen'))) return false;
   try { await deleteDoc(doc(db, 'servers', s.id, 'channels', ch.id)); if (S.activeChannel === ch.id) { S.activeChannel = null; showMain(); } return true; } catch (e) { toast(fbErr(e)); return false; }
 }
 
@@ -4925,7 +4905,7 @@ function openCatDialog(s, cat) {
 }
 async function deleteCat(s, cat) {
   const cur = serverInfo(s.id) || s, inCat = chanList(cur).filter(c => chanParent(cur, c) === cat.id);
-  if (!confirm(_t('Categorie “{0}” verwijderen?{1}', cat.name, inCat.length ? _t(' De {0} kanalen erin blijven bestaan en komen bovenaan te staan.', inCat.length) : ''))) return;
+  if (!await zeker(_t('Categorie “{0}” verwijderen?{1}', cat.name, inCat.length ? _t(' De {0} kanalen erin blijven bestaan en komen bovenaan te staan.', inCat.length) : ''), _t('Verwijderen'))) return;
   if (!await upd(cur, { [`cats.${cat.id}`]: deleteField() }, _t('Categorie verwijderd.'))) return;
   CATCOL.delete(catKey(s.id, cat.id));
   try { const b = writeBatch(db); let n = 0; for (const c of inCat) if (!c.virtual) { b.update(doc(db, 'servers', s.id, 'channels', c.id), { parent: '' }); n++; } if (n) await b.commit(); } catch (e) { console.warn('Kanalen losmaken mislukt', e); }
@@ -5188,12 +5168,12 @@ function openServerName(simple) {
   inp.focus();
 }
 async function leaveServer(s) {
-  if (s.official || !confirm(_t('Server "{0}" verlaten?', s.name))) return;
+  if (s.official || !await zeker(_t('Server "{0}" verlaten?', s.name), _t('Verlaten'))) return;
   try { await updateDoc(doc(db, 'servers', s.id), { members: arrayRemove(S.me.uid), [`mroles.${S.me.uid}`]: deleteField() }); }
   catch (e) { toast(fbErr(e)); }
 }
 async function deleteServer(s) {
-  if (s.official || !confirm(_t('Server "{0}" voor iedereen verwijderen?', s.name))) return;
+  if (s.official || !await zeker(_t('Server "{0}" voor iedereen verwijderen?', s.name), _t('Verwijderen'))) return;
   try {
     const batch = writeBatch(db);
     for (const c of (S.channels[s.id] || [])) batch.delete(doc(db, 'servers', s.id, 'channels', c.id));
@@ -5716,7 +5696,7 @@ function ssUpgrade(s) {
       h('small', { text: own ? _t('Wil je kanalen, rollen, een woordfilter of events? Zet de server dan om naar een volledige server. Dat kan niet meer terug.') : _t('Alleen de eigenaar kan deze server omzetten naar een volledige server.') })),
     own ? h('button', { class: 'glow sm', type: 'button', text: _t('Omzetten naar volledige server'), onclick: async () => {
       if (ssDirty()) { ssShake(); return; }
-      if (!confirm(_t('"{0}" omzetten naar een volledige server?\n\nJe krijgt kanalen, rollen en alle andere instellingen. Dit kan niet meer ongedaan worden gemaakt.', s.name))) return;
+      if (!await zeker(_t('"{0}" omzetten naar een volledige server?\n\nJe krijgt kanalen, rollen en alle andere instellingen. Dit kan niet meer ongedaan worden gemaakt.', s.name))) return;
       if (await upd(s, { simple: false }, _t('De server is nu een volledige server.'))) { S.activeChannel = S.activeChannel || GENERAL; renderSidebar(); }
     } }) : null);
 }
@@ -5826,7 +5806,7 @@ function ssChannelEditor(s, cid) {
         st.pend[k] = '';
       }
     }
-    if (st.acl.view !== null && !st.acl.view.length && !confirm(_t('Er is geen enkele rol of lid gekozen die dit kanaal mag zien: alleen beheerders zien het dan. Doorgaan?'))) return false;
+    if (st.acl.view !== null && !st.acl.view.length && !await zeker(_t('Er is geen enkele rol of lid gekozen die dit kanaal mag zien: alleen beheerders zien het dan. Doorgaan?'))) return false;
     st.name = nm;
     const acl = Object.fromEntries(Object.entries(st.acl).filter(([, v]) => v !== null));
     const hasAcl = Object.keys(acl).length > 0;
@@ -5931,7 +5911,7 @@ function ssRoleEditor(s, rid) {
     if (await save()) { ssView.draft = null; ssView.sub = { kind: 'role', id: st.newId }; ssView.rtab = 'mem'; renderSS(); } else b.disabled = false;
   } });
   const del = rid && !isEv ? h('button', { class: 'ghost sm danger', type: 'button', text: _t('Rol verwijderen'), onclick: async () => {
-    if (!confirm(_t('Rol “{0}” verwijderen? Leden raken deze rol kwijt.', cur.name))) return;
+    if (!await zeker(_t('Rol “{0}” verwijderen? Leden raken deze rol kwijt.', cur.name), _t('Verwijderen'))) return;
     const next = { ...roles }; delete next[rid];
     const data = { [`roles.${rid}`]: deleteField(), permIdx: buildIdx(next) };
     for (const [u, a] of Object.entries(s.mroles || {})) if (a.includes(rid)) { const f = a.filter(x => x !== rid); data[`mroles.${u}`] = f.length ? f : deleteField(); }
@@ -6714,14 +6694,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.57')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.58')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.46').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.47').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.1').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6734,29 +6714,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.49').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.50').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.49').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.50').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.51')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.52')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.49').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.50').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.49').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.50').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.49').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.50').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.49').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.50').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.49').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.50').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.49').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.50').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.48').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.49').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6819,7 +6799,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.54');
+      const m = await import('./eendpret.js?v=1.0.55');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -6956,11 +6936,25 @@ async function ntClose(tag) {
 function ntSync() {   // bij elke verandering in ongelezen: is een chat met een melding nu gelezen, dan de melding weg
   for (const [tag, x] of NT) { const u = ntUnread(tag); if (u > 0) x.seen = true; else if (u === 0 && x.seen) ntClose(tag); }
 }
+// een melding terwijl je kijkt: een kaart waar je meteen op kunt antwoorden (chat, kanaal of vriendschapsverzoek)
+function meldKaart(title, text, go, open, from) {
+  const [soort, id, cid0] = String(open || '').split(':'), cid = cid0 && cid0 !== 'undefined' ? cid0 : GENERAL, o = { sleutel: open || '', kop: title, tekst: text, uid: from?.uid, naam: from?.name, open: go };
+  if (soort === 'dm' && dmInfo(id) && !lockHidesNotif(id)) o.antwoord = async (t) => { await sendMessage(await metEmoji(t), null, false, { type: 'dm', id, cid: null, col: collection(db, 'chats', id, 'messages') }); markSeen(id); };
+  else if (soort === 'server' && from?.mid) {
+    const s = serverInfo(id), ch = s && chanById(s, cid);
+    if (ch && !['voice', 'tickets', 'forum'].includes(ch.type) && canSend(s, ch)) o.antwoord = async (t) => { await sendMessage(await metEmoji(t), { id: from.mid, uid: from.uid, name: from.name || '', text: text || '' }, false, { type: 'server', id, cid, col: chanMsgCol(id, cid) }); markSeenChan(id, cid); };
+  } else if (soort === 'requests' && from) {
+    const vr = () => incoming().find((f) => otherId(f) === from.uid); o.sleutel += from.uid; o.open = null;
+    o.knoppen = [{ t: _t('Accepteren'), hoofd: true, run: async () => { const f = vr(); if (f) try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } } }, { t: _t('Weigeren'), run: async () => { const f = vr(); if (f) try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } } }];
+  } else if (soort === 'ticket') o.icoon = I.ticket;
+  MELD.kaart(o);
+}
+const metEmoji = async (t) => { if (hasShortcode(t)) { try { await loadEmoji(); return replaceShortcodes(t); } catch { /* dan blijft het zoals getypt */ } } return t; };
 function notify(kind, title, body, go, open = '', from = null) {
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview && !(String(open).startsWith('dm:') && lockHidesNotif(String(open).slice(3))) ? body : _t('Nieuw bericht');   // pb206: vergrendelde chat zonder tekst
-  if (isVisible() && document.hasFocus()) { toast(`${title}: ${text}`); return; }
+  if (isVisible() && document.hasFocus()) { meldKaart(title, text, go, open, from); return; }
   if (CFG.notif.desktop && canDesktop() && !localStorage.getItem('infinitum-push')) {
     const tag = ntTag(open, kind), opts = { body: text, icon: NOTIF_LOGO, badge: 'assets/icons/badge-96.png', tag, data: { open } };
     if (ntUnread(tag) >= 0) NT.set(tag, { seen: ntUnread(tag) > 0 });
@@ -8077,7 +8071,7 @@ function openProfileEditor() {
     const rename = !locked && newName !== name;
     if (rename) {
       if (!/^[A-Za-z0-9_.]{2,20}$/.test(newName)) { err.textContent = _t('Gebruikersnaam: 2–20 tekens, alleen letters, cijfers, _ en .'); return; }
-      if (!confirm(_t('Je wordt "{0}". Daarna kun je je naam een week lang niet meer wijzigen. Doorgaan?', newName))) return;
+      if (!await zeker(_t('Je wordt "{0}". Daarna kun je je naam een week lang niet meer wijzigen. Doorgaan?', newName))) return;
     }
     save.disabled = true;
     try {
@@ -8115,7 +8109,7 @@ function openProfileEditor() {
 
   // naar de inventory: wat je hier al veranderde gaat anders ongemerkt verloren
   const stand = () => JSON.stringify([d.avatar, d.gif?.url, d.banner, d.links, nameInp.value, statusInp.value, ta.value, myBadges.filter(x => !x.wacht && x.key !== 'sparks').map(x => x.key), [...bdHidden]]), begin = stand();
-  const naarInv = () => { if (stand() !== begin && !confirm(_t('Je hebt nog niet opgeslagen. Ga je naar je inventory, dan ben je deze wijzigingen kwijt. Doorgaan?'))) return; geenGif(); goSparks('inventory'); };
+  const naarInv = async () => { if (stand() !== begin && !await zeker(_t('Je hebt nog niet opgeslagen. Ga je naar je inventory, dan ben je deze wijzigingen kwijt. Doorgaan?'))) return; geenGif(); goSparks('inventory'); };
 
   openDialog(
     h('h3', { text: _t('Jouw profiel') }),
@@ -8555,7 +8549,7 @@ function announceMissed() {
   list.sort((a, b) => b.t - a.t);
   const x = list[0], open = _t('server:{0}:{1}', x.sid, x.cid), go = () => applyOpen(open);
   if (list.length === 1) {
-    notify('mention', _t('{0} noemde je in {1} #{2} terwijl je weg was', x.name || _t('Iemand'), x.srv, x.ch), x.text || '', go, open, { uid: x.uid, name: x.name });
+    notify('mention', _t('{0} noemde je in {1} #{2} terwijl je weg was', x.name || _t('Iemand'), x.srv, x.ch), x.text || '', go, open, { uid: x.uid, name: x.name, mid: x.id });
   } else {
     const who = [...new Set(list.map(y => y.name || _t('Iemand')))];
     const names = who.length <= 3 ? who.join(', ') : _t('{0} en {1} anderen', who.slice(0, 2).join(', '), who.length - 2);
@@ -8606,8 +8600,8 @@ function syncSrvMsgs() {
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
         if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
-          if (mention) notify(alert ? 'channel' : 'mention', _t('{0} noemde je in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name });
-          else notify('channel', _t('{0} in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name });
+          if (mention) notify(alert ? 'channel' : 'mention', _t('{0} noemde je in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id });
+          else notify('channel', _t('{0} in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id });
         }
       }
       primed = true;
@@ -8659,36 +8653,18 @@ function renderPremiumBadge() {
   }
   const ib = $('#inboxBadge');
   if (ib) { const u = S.me ? unreadInbox() : 0; ib.hidden = !u; ib.textContent = unreadText(u); }
-  if (S.tab === 'admin' || S.tab === 'inbox') scheduleSidebar();
+  if (S.tab === 'admin' || S.tab === 'inbox') scheduleSidebar(); if (S.tab === 'inbox' && MVAK.mod) meldVak();
 }
 
 // melding: toast als je kijkt, anders een bureaubladmelding
-function inform(title, text, go = openPlans) {
+// van = { uid, name } als hij van iemand anders komt: dan een kaart, met antwoord() als je meteen kunt reageren
+function inform(title, text, go = openPlans, van = null) {
   if (manualState() === 'dnd') return;
-  if (isVisible() && document.hasFocus()) { toast(text ? `${title}: ${text}` : title); return; }
+  if (isVisible() && document.hasFocus()) {
+    if (van) MELD.kaart({ sleutel: van.sleutel || '', kop: title, tekst: text, uid: van.uid, naam: van.name, icoon: van.icoon, open: go, openT: _t('Bekijken'), antwoord: van.antwoord }); else toast(text ? `${title}: ${text}` : title, go);
+    return;
+  }
   notify('requests', title, text, go);
-}
-
-// admin: het abonnement van iemand direct wijzigen of stopzetten (tier = 'free'), met een optioneel bericht
-async function adminSetTier(u, tier, note, btns) {
-  btns.forEach(b => { b.disabled = true; });
-  try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'subscriptions', u.uid), {
-      username: String(u.username || _t('Onbekend')).slice(0, 20), tier, status: 'approved',
-      decidedBy: S.me.uid, decidedAt: serverTimestamp(), note: String(note || '').trim().slice(0, 200)
-    });
-    batch.update(doc(db, 'users', u.uid), { tier });
-    const msg = String(note || '').trim().slice(0, 200);
-    const nref = doc(collection(db, 'notifications'));
-    batch.set(nref, notifDoc(u.uid, 'sub_changed',
-      tier === 'free' ? 'Je abonnement is stopgezet' : 'Je hebt nu ' + TIERS[tier].name,
-      msg || (tier === 'free' ? 'Een moderator heeft je abonnement stopgezet.' : 'Een moderator heeft je abonnement gewijzigd.')));
-    await batch.commit();
-    pushPing({ type: 'inbox', nid: nref.id });
-    toast(tier === 'free' ? _t('Abonnement van {0} is stopgezet.', u.username || _t('gebruiker')) : _t('{0} heeft nu {1}.', u.username || _t('Gebruiker'), TIERS[tier].name));
-    return true;
-  } catch (e) { toast(fbErr(e)); btns.forEach(b => { b.disabled = false; }); return false; }
 }
 
 // admin-paneel: live lijst van alle mensen (alleen zolang het paneel openstaat)
@@ -8733,133 +8709,6 @@ function planAction(t, mine) {
 
 const featSort = (a, b) => (Number.isFinite(+a.order) ? +a.order : 999) - (Number.isFinite(+b.order) ? +b.order : 999) || String(a.name).localeCompare(String(b.name));
 const featureRows = () => [...(FEATURES.length ? FEATURES : DEFAULT_FEATURES)].filter(f => f && f.name).sort(featSort);
-
-// admin: de tabel "welke functie zit in welk abonnement" aanpassen (Firestore -> features)
-function buildFeatureEditor(onDone) {
-  const seeded = !FEATURES.length;   // nog niets in Firestore: dan slaan we alle standaardrijen op
-  const rows = featureRows().map(f => ({ id: f.id, orig: f, name: String(f.name), free: f.free, plus: f.plus, prime: f.prime }));
-  const gone = [];
-  const list = h('div', { class: 'fe-list' });
-  const err = h('p', { class: 'err' });
-  const mode = (v) => v === true ? 'yes' : (typeof v === 'string' && v.trim() ? 'txt' : 'no');
-  const norm = (v) => v === true ? true : (typeof v === 'string' && v.trim() ? v.trim().slice(0, 30) : false);
-
-  const cell = (r, t) => {
-    const sel = h('select', { class: 'inp fe-sel', 'aria-label': TIERS[t].name },
-      h('option', { value: 'yes', text: 'Ja' }), h('option', { value: 'no', text: 'Nee' }), h('option', { value: 'txt', text: 'Tekst' }));
-    const txt = h('input', { class: 'inp fe-txt', maxlength: 30, placeholder: 'bijv. 10 MB', autocomplete: 'off' });
-    sel.value = mode(r[t]); txt.value = typeof r[t] === 'string' ? r[t] : '';
-    const box = h('div', { class: 'fe-cell' }, h('small', { class: 'fe-lab', text: TIERS[t].name }), sel, txt);
-    const sync = () => { txt.hidden = sel.value !== 'txt'; r[t] = sel.value === 'yes' ? true : sel.value === 'no' ? false : txt.value; box.dataset.v = sel.value; };   // pb158: kleur per keuze
-    sel.addEventListener('change', sync); txt.addEventListener('input', sync); sync();
-    return box;
-  };
-
-  const paint = () => {
-    list.replaceChildren(...rows.map((r, i) => {
-      const nm = h('input', { class: 'inp fe-name', maxlength: 60, autocomplete: 'off', placeholder: 'Naam van de functie' });
-      nm.value = r.name; nm.addEventListener('input', () => { r.name = nm.value; });
-      const move = (d) => () => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; paint(); };
-      // pb158: één regel per functie, met de versies als kolommen (op een telefoon weer onder elkaar)
-      return h('div', { class: 'fe-row', role: 'row' },
-        h('span', { class: 'fe-nr', text: String(i + 1) }), nm,
-        ...TIER_ORDER.map(t => cell(r, t)),
-        h('div', { class: 'fe-acts' },
-          h('button', { class: 'ghost sm', type: 'button', html: I.up, title: 'Omhoog', 'aria-label': 'Omhoog', disabled: i === 0, onclick: move(-1) }),
-          h('button', { class: 'ghost sm', type: 'button', html: I.down, title: 'Omlaag', 'aria-label': 'Omlaag', disabled: i === rows.length - 1, onclick: move(1) }),
-          h('button', { class: 'btn-no', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Functie verwijderen',
-            onclick: () => { const [x] = rows.splice(i, 1); if (x.id) gone.push(x.id); paint(); } })));
-    }));
-    count.textContent = rows.length === 1 ? '1 functie' : rows.length + ' functies';
-  };
-  const count = h('small', { class: 'fe-count' });
-  const head = h('div', { class: 'fe-head', role: 'row', 'aria-hidden': 'true' }, h('span', { text: '#' }), h('span', { text: 'Functie' }), ...TIER_ORDER.map(t => h('span', { text: TIERS[t].name })), h('span'));
-
-  const close = () => onDone?.();
-  const add = h('button', { class: 'ghost sm', type: 'button', text: '+ Functie toevoegen', onclick: () => {
-    rows.push({ id: null, orig: null, name: '', free: false, plus: false, prime: false }); paint();
-    list.lastElementChild?.querySelector('.fe-name')?.focus();
-  } });
-  const cancel = h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: close });
-  const save = h('button', { class: 'glow', type: 'button', text: 'Tabel opslaan' });
-  save.onclick = async () => {
-    err.textContent = '';
-    if (rows.some(r => !r.name.trim())) { err.textContent = 'Elke functie heeft een naam nodig.'; return; }
-    save.disabled = true;
-    try {
-      const ops = [];
-      rows.forEach((r, i) => {
-        const data = { name: r.name.trim().slice(0, 60), order: i + 1, free: norm(r.free), plus: norm(r.plus), prime: norm(r.prime) };
-        const o = r.orig;
-        const same = !seeded && o && o.name === data.name && +o.order === data.order && norm(o.free) === data.free && norm(o.plus) === data.plus && norm(o.prime) === data.prime;
-        if (same) return;
-        ops.push(setDoc(doc(db, 'features', r.id || doc(collection(db, 'features')).id), data));
-      });
-      for (const id of gone) ops.push(deleteDoc(doc(db, 'features', id)));
-      await Promise.all(ops);
-      toast('Tabel opgeslagen.');
-      close();
-    } catch (e) { err.textContent = fbErr(e); }
-    finally { save.disabled = false; }
-  };
-
-  paint();
-  return h('div', { class: 'fe' },
-    h('div', { class: 'adm-card-h fe-h' }, h('span', { class: 'set-ic', html: ADM_TABLE }), h('span', { class: 'item-text' }, h('b', { text: 'Tabel bewerken' }),
-      h('small', { text: 'Kies per versie of de functie erbij zit (Ja), niet erbij zit (Nee) of een eigen tekst heeft, zoals "10 MB". Met de pijltjes verander je de volgorde.' })), count),
-    h('div', { class: 'fe-table', role: 'table', 'aria-label': 'Functies per versie' }, head, list),
-    h('div', { class: 'fe-foot' }, add, err, h('div', { class: 'dlg-actions' }, cancel, save)));
-}
-
-// admin: abonnement van één gebruiker wijzigen (v1.0 pb48: staat nu in het ⋮-menu van Mensen, niet meer in de rij zelf)
-function openTierDialog(u) {
-  const cur = tierKey(u), shown = u.username || 'gebruiker';
-  const sel = h('select', { class: 'inp', 'aria-label': 'Abonnement van ' + shown },
-    TIER_ORDER.map(t => h('option', { value: t, text: t === 'free' ? 'Gratis (stopzetten)' : TIERS[t].name })));
-  sel.value = cur;
-  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Bericht aan de gebruiker (optioneel), bijvoorbeeld waarom je het abonnement wijzigt' });
-  const err = h('p', { class: 'err' });
-  const go = h('button', { class: 'btn-ok', type: 'button', text: 'Toepassen' });
-  go.onclick = async () => {
-    err.textContent = '';
-    if (sel.value === cur) { err.textContent = 'Kies eerst een ander abonnement.'; return; }
-    if (await adminSetTier(u, sel.value, note.value, [go])) closeDialog();
-  };
-  openDialog(h('h3', { text: `Abonnement van ${shown}` }),
-    h('p', { class: 'sub', text: `Nu: ${TIERS[cur].name}. De gebruiker krijgt een melding met jouw bericht.` }),
-    h('label', { class: 'lbl', text: 'Nieuw abonnement' }), sel,
-    h('label', { class: 'lbl', text: 'Bericht (optioneel)' }), note, err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
-}
-
-// admin: één abonnee in de lijst; alle acties zitten in het ⋮-menu
-function subscriberRow(u) {
-  const cur = tierKey(u);
-  const copy = h('button', { class: 'uid-copy', type: 'button', html: I.copy, title: 'User-ID kopiëren', 'aria-label': 'User-ID van ' + (u.username || 'gebruiker') + ' kopiëren',
-    onclick: async () => { try { await navigator.clipboard.writeText(u.uid); toast('User-ID gekopieerd.'); } catch { toast('User-ID: ' + u.uid); } } });
-  // ⋮-menu: abonnement wijzigen, profiel resetten, moderatie, account verwijderen
-  const moreBtn = h('button', { class: 'icon-btn more-btn', type: 'button', html: I.more, title: 'Meer opties', 'aria-label': 'Meer opties voor ' + (u.username || 'gebruiker'),
-    onclick: e => {
-      e.stopPropagation();
-      const r = zsrect(moreBtn);
-      const items = [{ icon: I.star, label: 'Abonnement wijzigen…', run: () => openTierDialog(u) },
-        { icon: I.user, label: 'Profiel resetten', run: () => openResetDialog(u) }];
-      if (PB_ADMIN()) items.push({ icon: `<img class="pb-ic" src="${PB_LOGO()}" alt="" width="18" height="18">`, label: 'Openen in PocketBase', run: () => window.open(firestoreUserUrl(u.uid), '_blank', 'noopener,noreferrer') });
-      if (!(u.uid === S.me.uid || isModUid(u.uid))) {
-        items.push({ icon: I.shield, label: 'Moderatie', run: () => openModDialog(u) });
-        items.push({ icon: I.trash, label: 'Account verwijderen…', danger: true, run: () => ADMT.openDeleteUser(u) });
-      }
-      openCtx(r.right - 200 * ZM.z, r.bottom + 4, items);
-    } });
-  // v1.0 pb49: compacte kaart, zodat er meerdere naast elkaar passen (zie .pp-grid in styles.css)
-  const isMod = BADGES.some(b => b.id === 'moderator' && Array.isArray(b.users) && b.users.includes(u.uid));
-  return h('div', { class: 'pp-card' },
-    avatar(u.uid, u.username, 40, true),
-    h('div', { class: 'pp-main' },
-      h('div', { class: 'pp-top' }, h('b', { text: u.username || 'Onbekend' }), cur !== 'free' ? h('span', { class: 'pp-tier ' + cur, text: TIERS[cur].name }) : null, isMod ? h('span', { class: 'pp-tier mod', text: 'moderator' }) : null),
-      h('div', { class: 'pp-id' }, h('code', { class: 'uid', text: u.uid }), copy)),
-    moreBtn);
-}
 
 function buildPlans() {
   const mine = tierKey(S.profile), sub = SUB.mine, out = [];
@@ -8909,6 +8758,8 @@ const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.ch
   mod_warning: I.shield, mod_inspect: I.shield, mod_timeout: I.lock, mod_ban: I.x, mod_lifted: I.check, mod_sparks: I.diamond, sparks_gift: I.diamond, plan_gift: I.gift, shop_sub: I.palette, jam: JAM_IC, story_tag: I.at, story_repost: I.at, report_result: I.flag, report_takeover: I.flag, place: I.pin, place_req: I.pin, place_ok: I.check, place_ask: I.pin, place_ask_ok: I.check, place_ask_no: I.x, place_mod: I.pin, plan_renewed: I.star, plan_ended: I.star, plan_soon: I.star, plan_won: I.star, invite_reward: I.diamond, shop_removed: I.shop, quest_done: I.quests, season_level: I.season, giveaway: I.gift, chat_lock: I.lock };   // pb184: Sparks voor een uitgenodigde vriend
 const ntVisitor = (n) => /^visitor_/.test(String(n.by || ''));   // pb321: ticket van een bezoeker zonder account
 const ntIsStory = (n) => /^story_/.test(String(n.type || ''));   // pb353: getagd in een verhaal, of jouw verhaal is herplaatst (alleen waar verhalen aan staan)
+// van wie een melding komt (null = van de app zelf of van een moderator: die blijven anoniem)
+const ntVan = (n, mid = '') => (n.by && n.byName && n.by !== S.me?.uid && !['sparks', 'moderation', 'server', 'system'].includes(n.by) && (/^(feed|jam|forum|sparks_gift|plan_gift|srv_join_req|srv_invite)$/.test(n.type) || ntIsStory(n) || ntIsMap(n)) ? { uid: n.by, name: n.byName, sleutel: mid, antwoord: n.type === 'feed' ? FEED.antwoord(n.open, () => (mid ? updateDoc(doc(db, 'notifications', mid), { read: true }) : null)) : null } : null);
 const ntStory = (n) => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); applyOpen(n.open); };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
@@ -8936,11 +8787,6 @@ const SPARK_SECS = [
 ];
 const ntMatch = (n, f) => f === 'all' || (f === 'unread' && !n.read) || (f === 'sub' && (String(n.type).startsWith('sub_') || String(n.type).startsWith('plan_'))) || (f === 'profile' && n.type === 'profile_reset') || (f === 'mod' && (String(n.type).startsWith('mod_') || n.type === 'report_result' || n.type === 'report_takeover')) || (f === 'map' && ntIsMap(n)) || (f === 'sparks' && ntIsSparks(n)) || (f === 'feed' && n.type === 'feed');
 
-const notifDoc = (uid, type, title, text) => ({
-  uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
-  by: S.me.uid, byName: String(S.profile?.username || _t('Moderator')).slice(0, 20), createdAt: serverTimestamp(), read: false
-});
-
 
 /* =====================  moderatie (v0.12): waarschuwing -> time-out -> ban  =====================
    moderation/<uid>  { warns, timeouts, timeoutAt, timeoutHours, banned, last: { kind, reasons, note, at }, updatedAt }   (jijzelf + admins lezen, alleen admins schrijven)
@@ -8950,9 +8796,6 @@ const notifDoc = (uid, type, title, text) => ({
    en wanneer staan in modLog (kind 'sparks', met sparks = echt afgehaald en asked = ingevuld). De gebruiker krijgt de anonieme melding mod_sparks. Alleen PocketBase.
    Geen verplichte trap meer: een time-out of ban kan altijd, ook bij 0 waarschuwingen en 0 time-outs (ook in firestore.rules). */
 const MOD = { me: null, timer: 0 };
-const MOD_REASONS = _ta(['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
-  'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Andere huisregels overtreden'], 0, 1, 2, 3, 4, 5, 6, 7);
-const MOD_HOURS = [_ta([1, '1 uur'], 1), _ta([6, '6 uur'], 1), _ta([24, '24 uur'], 1), _ta([72, '3 dagen'], 1), _ta([168, '7 dagen'], 1)];
 const timeoutEnd = (m) => { const t = m?.timeoutAt?.toMillis?.() || 0; return t && m.timeoutHours > 0 ? t + m.timeoutHours * 36e5 : 0; };
 // { kind: 'ban' } | { kind: 'timeout', until } | null
 function modStatus(m) {
@@ -9013,276 +8856,9 @@ function paintBan(on) {
   el.replaceChildren(box);
 }
 
-// de anonieme melding: afzender is altijd "Moderatie", nooit de moderator zelf
-const modNotifDoc = (uid, type, title, text) => ({
-  uid, type, title: String(title).slice(0, 80), text: String(text || '').slice(0, 400),
-  by: 'moderation', byName: _t('Moderator'), createdAt: serverTimestamp(), read: false
-});
-const modBody = (reasons, note) => [reasons.length ? `Reden: ${reasons.join(', ')}.` : '', note ? (reasons.length ? 'Toelichting: ' : 'Reden: ') + note : ''].filter(Boolean).join('\n');
-
-async function applyModAction(u, kind, { reasons, note, hours }) {
-  const ref = doc(db, 'moderation', u.uid);
-  const prevSnap = await getDoc(ref), prev = prevSnap.exists() ? prevSnap.data() : {};
-  const warns = prev.warns || 0, tos = prev.timeouts || 0;
-  const data = { warns: warns + (kind === 'warn' ? 1 : 0), timeouts: tos + (kind === 'timeout' ? 1 : 0), banned: kind === 'ban', updatedAt: serverTimestamp(),
-    last: { kind, reasons, note, at: serverTimestamp() } };
-  if (kind === 'timeout') { data.timeoutAt = serverTimestamp(); data.timeoutHours = hours; }
-  else {
-    if (prev.timeoutAt) data.timeoutAt = prev.timeoutAt;
-    data.timeoutHours = kind === 'lift' ? 0 : (prev.timeoutHours || 0);
-    if (!prev.timeoutAt && !data.timeoutHours) delete data.timeoutHours;
-  }
-  const name = String(u.username || 'Onbekend').slice(0, 20);
-  const body = modBody(reasons, note), label = (MOD_HOURS.find(x => x[0] === hours) || [0, ''])[1];
-  const n = {
-    warn: ['mod_warning', 'Waarschuwing van de moderators', `Dit is een waarschuwing. Gaat het nog een keer mis, dan kan een time-out of ban volgen.\n\n${body}`],
-    timeout: ['mod_timeout', `Je hebt een time-out van ${label}`, `Je kunt tot ${modWhen(Date.now() + hours * 36e5)} geen berichten sturen. Gaat het daarna weer mis, dan kan een ban volgen.\n\n${body}`],
-    ban: ['mod_ban', 'Je account is geblokkeerd', `Je kunt Infinitum niet meer gebruiken.\n\n${body}`],
-    lift: ['mod_lifted', 'Je beperking is opgeheven', 'Een moderator heeft je time-out of ban opgeheven. Houd je aan de huisregels.']
-  }[kind];
-  const batch = writeBatch(db), nref = doc(collection(db, 'notifications'));
-  batch.set(ref, data);
-  batch.set(doc(collection(db, 'modLog')), { uid: u.uid, name, kind, reasons, note, hours: kind === 'timeout' ? hours : 0,
-    by: S.me.uid, byName: String(S.profile?.username || 'Moderator').slice(0, 20), at: serverTimestamp() });
-  batch.set(nref, modNotifDoc(u.uid, n[0], n[1], n[2]));
-  await batch.commit();
-  pushPing({ type: 'inbox', nid: nref.id });
-  toast({ warn: `${name} is anoniem gewaarschuwd.`, timeout: `${name} heeft een time-out van ${label}.`, ban: `${name} is geband.`, lift: `De beperking van ${name} is opgeheven.` }[kind]);
-}
-
-// de stand van één persoon ophalen (zoals vroeger in openModDialog)
-async function loadModState(uid) {
-  // v1.0 pb47: de moderatielijst (/api/mod-admin) is de bron van de waarheid: dezelfde lijst als in Admin -> Moderatie, die wel de echte stand toont.
-  // Een rechtstreeks getDoc geeft een moderator bij PocketBase niets (of een leeg record) terug, waardoor alles op 0 stond en Opheffen uit stond.
-  let st = null;
-  try { const all = await getDocs(collection(db, 'moderation')); const m = all.docs.find(d => d.id === uid || d.data()?.uid === uid); st = m ? m.data() : null; } catch (_) {}
-  if (!st) { const sn = await getDoc(doc(db, 'moderation', uid)); st = sn.exists() ? sn.data() : null; }
-  return st;
-}
-const modStandText = (st) => {
-  const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
-  return _t('{0} · {1} waarschuwing{2} · {3} time-out{4}', st?.banned ? _t('Geband') : cur ? _t('Time-out tot {0}', modWhen(cur.until)) : _t('Geen beperking'), warns, warns === 1 ? '' : _t('en'), tos, tos === 1 ? '' : 's');
-};
-const MOD_KIND_GO = { warn: 'Anoniem waarschuwen', timeout: 'Time-out geven', ban: 'Ban geven', lift: 'Opheffen', sparks: 'Sparks afhalen', none: 'Verder zonder straf' };
-// pb159: wat er gedaan is, in één zin (voor stap 3 van een melding en de reactie aan de andere moderators)
-function modSumText(s) {
-  if (!s) return '';
-  const what = { warn: _t('Anoniem gewaarschuwd'), timeout: _t('Time-out van {0} gegeven', (MOD_HOURS.find(x => x[0] === s.hours) || [0, s.hours + _t(' uur')])[1]), ban: _t('Geband'),
-    lift: _t('Beperking opgeheven'), sparks: _t('{0} Sparks afgehaald', nlNum(s.taken || 0)), none: _t('Geen (extra) straf gegeven') }[s.kind] || s.kind;
-  return [what + (s.deleted ? _t(' en het bericht verwijderd') : '') + '.', s.reasons?.length ? _t('Reden: {0}.', s.reasons.join(', ')) : '', s.note ? _t('Toelichting: {0}', s.note) : ''].filter(Boolean).join(' ');
-}
-
-/* pb159: het formulier van Modereren, los gebouwd zodat het zowel in de dialoog als in stap 2 van een melding werkt.
-   Wat je invult blijft in deze elementen staan, ook als je tussen stappen heen en weer gaat. */
-function buildModForm(u, st, { pre, none } = {}) {
-  const warns = st?.warns || 0, tos = st?.timeouts || 0, cur = modStatus(st);
-  const kinds = [
-    ...(none ? [{ id: 'none', t: 'Geen straf', d: 'Je straft deze persoon niet, bijvoorbeeld omdat er geen overtreding is.', ok: true }] : []),
-    { id: 'warn', t: 'Waarschuwing', d: 'Anonieme waarschuwing in het meldingencentrum van de gebruiker.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
-    { id: 'timeout', t: 'Tijdelijke time-out', d: 'De gebruiker kan een tijd geen berichten sturen.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
-    { id: 'ban', t: 'Ban', d: 'Het account wordt geblokkeerd.', ok: !st?.banned, why: 'Deze gebruiker is al geband.' },
-    { id: 'lift', t: 'Opheffen', d: 'Beëindig de huidige time-out of ban.', ok: !!cur, why: 'Er is niets om op te heffen.' },
-    { id: 'sparks', t: 'Sparks afhalen', d: 'Straf met een reden; het saldo komt nooit onder 0.', ok: spaPb(), why: 'Dit werkt alleen met PocketBase.' }
-  ];
-  let kind = kinds.find(k => k.id === pre && k.ok)?.id || (st?.banned ? 'lift' : tos >= 1 ? 'ban' : warns >= 1 ? 'timeout' : 'warn');
-  const f = { onChange: null };
-  const radios = kinds.map(k => {
-    const r = h('input', { type: 'radio', name: 'modkind', value: k.id, disabled: !k.ok });
-    r.checked = k.id === kind;
-    r.addEventListener('change', () => { kind = k.id; sync(); });
-    return h('label', { class: 'up-check rs-opt' + (k.ok ? '' : ' off'), title: k.ok ? '' : k.why }, r,
-      h('span', { class: 'item-text' }, h('b', { text: k.t }), h('small', { text: k.ok ? k.d : k.why })));
-  });
-  const boxes = MOD_REASONS.map(t => { const cb = h('input', { type: 'checkbox', value: t }); return h('label', { class: 'up-check' }, cb, h('span', { text: t })); });
-  const hoursSel = h('select', { class: 'inp', 'aria-label': 'Duur van de time-out' }, MOD_HOURS.map(([v, l]) => h('option', { value: String(v), text: l })));
-  hoursSel.value = '24';
-  const note = h('textarea', { class: 'inp', rows: 2, maxlength: 200, placeholder: 'Extra toelichting aan de gebruiker (optioneel als je een reden aanvinkt)' });
-  const reasonBox = h('div', {}, h('label', { class: 'lbl', text: 'Reden (vink aan wat past)' }), h('div', { class: 'mod-reasons' }, boxes), h('label', { class: 'lbl', text: 'Toelichting' }), note);
-  const hoursBox = h('div', {}, h('label', { class: 'lbl', text: 'Duur van de time-out' }), hoursSel);
-  // Sparks stap 8: hoeveel Sparks eraf; het huidige saldo wordt opgehaald zodra je deze optie kiest
-  const amount = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', placeholder: 'Bijv. 50', 'aria-label': 'Aantal Sparks om af te halen' });
-  const balHint = h('small', { class: 'hint mod-spk-bal' });
-  let bal = null, balAsked = false;
-  const sparksBox = h('div', {}, h('label', { class: 'lbl', text: 'Aantal Sparks' }), amount, balHint);
-  const paintBal = () => { balHint.textContent = bal == null ? 'Saldo ophalen…' : 'Huidig saldo: ' + spaSparks(bal) + '.' + (bal ? ' Vul je meer in, dan gaat het saldo naar 0.' : ' Er is niets af te halen.'); };
-  const loadBal = async () => {
-    if (balAsked) return; balAsked = true; paintBal();
-    try { bal = (await pbCall('/api/sparks-penalty', { action: 'balance', uid: u.uid })).balance; paintBal(); }
-    catch (e) { balHint.textContent = e?.message || 'Saldo ophalen mislukt.'; }
-  };
-  const sync = () => {
-    reasonBox.hidden = kind === 'lift' || kind === 'none'; hoursBox.hidden = kind !== 'timeout'; sparksBox.hidden = kind !== 'sparks';
-    if (kind === 'sparks') loadBal();
-    f.onChange?.();
-  };
-  f.nodes = [...radios, sparksBox, reasonBox, hoursBox];
-  f.kind = () => kind;
-  f.label = () => MOD_KIND_GO[kind];
-  f.cls = () => kind === 'ban' || kind === 'sparks' ? 'btn-no' : 'btn-ok';
-  // uitvoeren; geeft een samenvatting terug, null als je annuleert, en gooit een Error met een nette tekst
-  f.run = async () => {
-    const reasons = boxes.map(l => l.firstChild).filter(c => c.checked).map(c => _nl(c.value)), txt = note.value.trim().slice(0, 200);
-    if (kind === 'none') return { kind };
-    if (kind !== 'lift' && !reasons.length && txt.length < 5) throw new Error('Vink minstens één reden aan of schrijf een toelichting (minimaal 5 tekens).');
-    if (kind === 'ban' && !confirm(`${u.username || 'Deze gebruiker'} echt bannen? Het account is daarna geblokkeerd.`)) return null;
-    if (kind === 'sparks') {
-      const n = Number(amount.value);
-      if (amount.value === '' || !Number.isInteger(n) || n < 1) throw new Error('Vul een geheel aantal Sparks in (minimaal 1).');
-      if (bal === 0) throw new Error('Deze gebruiker heeft geen Sparks.');
-      let r;
-      try { r = await pbCall('/api/sparks-penalty', { action: 'take', uid: u.uid, amount: n, reasons, note: txt }); }
-      catch (e) { throw new Error(e?.message || 'Sparks afhalen mislukt.'); }
-      toast(`${u.username || 'Gebruiker'}: ${spaSparks(r.taken).replace('✦ ', '−✦ ')} afgehaald. Saldo nu ${spaSparks(r.balance)}.`);
-      return { kind, reasons, note: txt, taken: r.taken };
-    }
-    const s = { kind, reasons: kind === 'lift' ? [] : reasons, note: kind === 'lift' ? '' : txt, hours: +hoursSel.value };
-    try { await applyModAction(u, kind, s); } catch (e) { throw new Error(fbErr(e)); }
-    return s;
-  };
-  sync();
-  return f;
-}
-
-async function openModDialog(u, pre) {
-  if (u.uid === S.me.uid || isModUid(u.uid)) { toast(_t('Je kunt jezelf of een andere moderator niet modereren.')); return; }
-  let st = null;
-  try { st = await loadModState(u.uid); } catch (e) { toast(fbErr(e)); return; }
-  const f = buildModForm(u, st, { pre });
-  const err = h('p', { class: 'err' });
-  const go = h('button', { class: 'btn-ok', type: 'button' });
-  f.onChange = () => { go.textContent = f.label(); go.className = f.cls(); };
-  f.onChange();
-  go.onclick = async () => {
-    err.textContent = ''; go.disabled = true;
-    try { if (await f.run()) { closeDialog(); return; } } catch (e) { err.textContent = e.message; }
-    go.disabled = false;
-  };
-  openDialog(
-    h('h3', { text: _t('{0} modereren', u.username || _t('Gebruiker')) }),
-    h('p', { class: 'sub', text: _t('{0}. De gebruiker ziet de reden in zijn meldingen, maar nooit welke moderator het deed.', modStandText(st)) }),
-    ...f.nodes, err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }), go));
-}
-
-// hoe lang een straf nog duurt
-function modLeft(until) {
-  const m = Math.max(1, Math.ceil((until - Date.now()) / 60000));
-  if (m < 60) return _t('nog {0} min', m);
-  const hrs = Math.floor(m / 60);
-  if (hrs < 48) return _t('nog {0} u{1}', hrs, m % 60 ? ' ' + (m % 60) + _t(' min') : '');
-  return _t('nog {0} dagen', Math.round(hrs / 24));
-}
-
 /* Admin -> Moderatie (pb159): één pagina met bovenaan tellers, zoeken met snelle acties en wie nu een straf heeft,
    en daaronder tabbladen: Rapporten, Mensen, Logboek en Spam. (Rapporten was eerst een eigen onderdeel.) */
 const MODV = { list: [], log: [], ready: false, paint: null, tab: 'reports', tick: 0 };
-const MOD_IC = { log: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), find: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>') };
-const MOD_TABS = [_ta(['reports', 'Rapporten', I.flag], 1), _ta(['people', 'Mensen', I.user], 1), _ta(['log', 'Logboek', MOD_IC.log], 1), _ta(['spam', 'Spam', I.megaphone], 1)];
-function buildModPanel() {
-  const find = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek een gebruiker op naam of user-ID…', autocomplete: 'off', 'aria-label': 'Zoek een gebruiker' });
-  const hits = h('div', { class: 'mod-hits' }), statsEl = h('div', { class: 'mod-stats' }), activeEl = h('div'), listEl = h('div'), logEl = h('div');
-  const nameOf = (uid) => SUBS.list.find(u => u.uid === uid)?.username || PROF[uid]?.username || 'Onbekend';
-  const KIND = { warn: 'waarschuwing', timeout: 'time-out', ban: 'ban', lift: 'opgeheven', sparks: 'Sparks afgehaald' };
-  // Sparks stap 8: hoeveel er echt af ging (en wat er gevraagd werd, als het saldo lager was)
-  const spk = (l) => l.kind !== 'sparks' ? '' : ` (${spaSparks(Number(l.sparks) || 0).replace('✦ ', '−✦ ')}${Number(l.asked) > Number(l.sparks) ? ', gevraagd ' + nlNum(Number(l.asked)) : ''})`;
-  const btn = (text, cls, onclick) => h('button', { class: cls + ' sm', type: 'button', text, onclick });
-  const row = (u, sub, ...acts) => h('div', { class: 'row plan-req sub-row' }, avatar(u.uid, u.username, 36, true),
-    h('span', { class: 'item-text' }, h('b', { text: u.username || 'Onbekend' }), h('small', { text: sub })),
-    h('div', { class: 'row-actions' }, ...(acts.length ? acts : [btn('Modereren', 'ghost', () => openModDialog(u))])));
-  const spamLive = () => Object.entries(SPAMV.locks || {}).map(([uid, k]) => ({ uid, k, until: (k?.at?.toMillis?.() || 0) + (k?.minutes || SPAM_MIN) * 60000 })).filter(x => x.until > Date.now());
-  const lift = (u) => async (e) => {
-    if (!confirm(`De beperking van ${u.username || 'deze gebruiker'} opheffen? De gebruiker krijgt hiervan een melding.`)) return;
-    const b = e.currentTarget; b.disabled = true;
-    try { await applyModAction(u, 'lift', { reasons: [], note: '', hours: 0 }); } catch (er) { toast(fbErr(er)); b.disabled = false; }
-  };
-  const liftSpam = (x) => async (e) => {
-    const b = e.currentTarget; b.disabled = true;
-    try { await deleteDoc(doc(db, 'spamLocks', x.uid)); toast(`Spam-time-out van ${x.k?.name || nameOf(x.uid)} opgeheven.`); } catch (er) { toast(fbErr(er)); b.disabled = false; }
-  };
-  const tabBar = h('div', { class: 'spa-tabs mod-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Moderatie' });
-  const parts = {};
-  const tabText = (id, title) => id === 'reports' && RPT.open.length ? `${title} (${RPT.open.length})` : title;
-  const show = (id) => {
-    MODV.tab = id;
-    MOD_TABS.forEach(([tid, title], i) => { parts[tid].hidden = tid !== id; const t = tabBar.children[i]; t.classList.toggle('on', tid === id); t.setAttribute('aria-selected', String(tid === id)); t.lastChild.textContent = tabText(tid, title); });
-  };
-  const goTab = (id) => { show(id); tabBar.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-  const paintTop = () => {
-    const now = new Date(), today = (t) => { const d = t?.toDate?.(); return d && d.toDateString() === now.toDateString(); };
-    const tos = MODV.list.filter(m => !m.banned && modStatus(m)?.kind === 'timeout'), bans = MODV.list.filter(m => m.banned), sp = spamLive();
-    const review = RPT.open.filter(r => r.status === 'review').length;
-    const stat = (n, t, d, tone, tab) => h('button', { class: 'ov-tile mod-stat ' + (n ? tone : 'ok'), type: 'button', onclick: () => goTab(tab) },
-      h('b', { text: String(n) }), h('span', { text: t }), h('small', { text: d }));
-    statsEl.replaceChildren(
-      stat(RPT.open.length, 'Open rapporten', review ? `${review} in behandeling` : RPT.open.length ? 'nog niemand mee bezig' : 'niets open', 'warn', 'reports'),
-      stat(tos.length + sp.length, 'Actieve time-outs', sp.length ? `${sp.length} wegens spam` : 'nu geldig', 'warn', 'people'),
-      stat(bans.length, 'Bans', 'accounts geblokkeerd', 'bad', 'people'),
-      stat(SPAMV.log.filter(l => today(l.at)).length, 'Spam vandaag', 'automatisch gedetecteerd', 'warn', 'spam'));
-    // wie nu een straf heeft: eerst wat het eerst afloopt, bans onderaan
-    const act = [
-      ...tos.map(m => ({ u: { uid: m.uid, username: nameOf(m.uid) }, until: modStatus(m).until, why: m.last, kind: 'timeout' })),
-      ...sp.map(x => ({ u: { uid: x.uid, username: x.k?.name || nameOf(x.uid) }, until: x.until, why: { note: x.k?.reason }, kind: 'spam', x })),
-      ...bans.map(m => ({ u: { uid: m.uid, username: nameOf(m.uid) }, until: Infinity, why: m.last, kind: 'ban' }))
-    ].sort((a, b) => a.until - b.until);
-    const whyText = (w) => [Array.isArray(w?.reasons) ? w.reasons.join(', ') : '', w?.note || ''].filter(Boolean).join(' — ');
-    activeEl.replaceChildren(h('h4', { class: 'plans-sec', text: `Actieve straffen — ${act.length}` }),
-      ...(!act.length ? [h('p', { class: 'hint', text: 'Niemand heeft nu een time-out of ban.' })] : act.map(a => {
-        const head = a.kind === 'ban' ? 'Ban · blijft tot je hem opheft' : `${a.kind === 'spam' ? 'Spam-time-out' : 'Time-out'} · ${modLeft(a.until)} (tot ${modWhen(a.until)})`;
-        const why = whyText(a.why);
-        return h('div', { class: 'row plan-req sub-row mod-active ' + a.kind }, avatar(a.u.uid, a.u.username, 36, true),
-          h('span', { class: 'item-text' }, h('b', { text: a.u.username || 'Onbekend' }), h('small', { text: head + (why ? ' · ' + why : '') })),
-          h('div', { class: 'row-actions' }, btn('Opheffen', 'ghost', a.kind === 'spam' ? liftSpam(a.x) : lift(a.u))));
-      })));
-    MOD_TABS.forEach(([tid, title], i) => { const t = tabBar.children[i]; if (t) t.lastChild.textContent = tabText(tid, title); });
-  };
-  MODV.top = paintTop;
-  const paintHits = () => {
-    const q = find.value.trim().toLowerCase();
-    const found = q.length < 2 ? [] : SUBS.list.filter(u => u.uid !== S.me.uid && !isModUid(u.uid) && (String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))).slice(0, 8);
-    hits.replaceChildren(...found.map(u => {
-      const m = MODV.list.find(x => x.uid === u.uid);
-      return row(u, m ? modStandText(m) : TIERS[tierKey(u)].name,
-        btn('Waarschuwen', 'ghost', () => openModDialog(u, 'warn')), btn('Time-out', 'ghost', () => openModDialog(u, 'timeout')),
-        btn('Ban', 'btn-no', () => openModDialog(u, 'ban')), btn('Meer…', 'ghost', () => openModDialog(u)));
-    }), ...(q.length >= 2 && !found.length ? [h('p', { class: 'hint', text: SUBS.ready ? 'Niemand gevonden.' : 'Laden…' })] : []));
-  };
-  const paint = () => {
-    paintHits(); paintTop();
-    const lst = [...MODV.list].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
-    listEl.replaceChildren(h('p', { class: 'hint', text: 'Iedereen die ooit een waarschuwing, time-out of ban kreeg, met de huidige stand. Nieuwste bovenaan.' }),
-      ...(!lst.length ? [h('p', { class: 'hint', text: 'Nog niemand gewaarschuwd.' })] : lst.map(m => row({ uid: m.uid, username: nameOf(m.uid) }, modStandText(m)))));
-    logEl.replaceChildren(h('p', { class: 'hint', text: 'Elke actie van een moderator: wie, wat, bij wie en waarom. Alleen moderators zien dit.' }),
-      ...(!MODV.ready ? [h('p', { class: 'hint', text: 'Laden…' })] : !MODV.log.length ? [h('p', { class: 'hint', text: 'Nog geen acties.' })]
-        : MODV.log.map(l => h('div', { class: 'row upg-done mod-log ' + (l.kind || '') },
-          h('span', { class: 'mod-kind', text: KIND[l.kind] || l.kind }),
-          h('span', { class: 'item-text' },
-            h('b', { text: `${l.name || 'Onbekend'}${l.kind === 'timeout' ? ` · ${(MOD_HOURS.find(x => x[0] === l.hours) || [0, l.hours + ' uur'])[1]}` : ''}${spk(l)}` }),
-            h('small', { text: `door ${l.byName || 'moderator'} · ${fmtWhen(l.at)}${l.reasons?.length ? ' · ' + l.reasons.join(', ') : ''}${l.note ? ' · ' + l.note : ''}` }))))));
-  };
-  find.addEventListener('input', paintHits);
-  MODV.paint = paint;
-  S.unsub.modp?.(); S.unsub.modlog?.(); MODV.ready = false;
-  S.unsub.modp = onSnapshot(collection(db, 'moderation'), snap => { MODV.list = snap.docs.map(d => ({ uid: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); paint(); }, e => toast(fbErr(e)));
-  S.unsub.modlog = onSnapshot(query(collection(db, 'modLog'), orderBy('at', 'desc'), limit(40)), snap => {
-    MODV.log = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); MODV.ready = true; paint();
-  }, e => toast(fbErr(e)));
-  parts.reports = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Rapporten' }, buildReportsPanel());
-  parts.people = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Mensen' }, listEl);
-  parts.log = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Logboek' }, logEl);
-  parts.spam = h('section', { class: 'mod-part', role: 'tabpanel', 'aria-label': 'Spam' }, buildSpamPanel());
-  tabBar.append(...MOD_TABS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', onclick: () => show(id) }, h('span', { html: ic }), h('span', { text: title }))));
-  // de resterende tijd van time-outs bijwerken zolang deze pagina openstaat
-  clearInterval(MODV.tick); MODV.tick = setInterval(() => { if (MODV.top === paintTop && document.contains(statsEl)) { paintTop(); RPT.paint?.(); } else clearInterval(MODV.tick); }, 30000);
-  paint();
-  show(MOD_TABS.some(t => t[0] === MODV.tab) ? MODV.tab : 'reports');
-  return h('div', { class: 'mod-page' },
-    statsEl,
-    h('div', { class: 'adm-card mod-quick' },
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: MOD_IC.find }), h('span', { class: 'item-text' }, h('b', { text: 'Iemand modereren' }), h('small', { text: 'Zoek een gebruiker en waarschuw, geef een time-out of ban direct. De gebruiker ziet nooit welke moderator het deed.' }))),
-      find, hits),
-    h('div', { class: 'adm-card mod-act' }, activeEl),
-    tabBar, ...MOD_TABS.map(([id]) => parts[id]));
-}
 
 /* =====================  spamdetectie (v0.18): automatische time-out van 2 minuten  =====================
    Detectie gebeurt in de app (sendMessage). Bij spam krijgt de gebruiker 2 minuten time-out, met uitleg waarom, en komt er een
@@ -9383,46 +8959,6 @@ function spamDialog(hit) {
     h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: _t('Begrepen'), onclick: closeDialog })));
 }
 
-// Admin -> Moderatie: spam-logboek (wie, wat, wanneer + de exacte berichten) en actieve time-outs
-const SPAMV = { log: [], locks: {}, ready: false, paint: null };
-function buildSpamPanel() {
-  const box = h('div');
-  const paint = () => {
-    const live = (l) => { const k = SPAMV.locks[l.uid], a = k?.at?.toMillis?.(), b = l.at?.toMillis?.(); return !!(k && a && a === b && a + (k.minutes || SPAM_MIN) * 60000 > Date.now()); };
-    box.replaceChildren(
-      h('p', { class: 'hint', text: _t('Wie meer dan een paar berichten te snel, steeds hetzelfde of vooral links stuurt, krijgt automatisch {0} minuten time-out. Hier staat wie, wat, wanneer en welke berichten precies.', SPAM_MIN) }),
-      ...(!SPAMV.ready ? [h('p', { class: 'hint', text: _t('Laden…') })] : !SPAMV.log.length ? [h('p', { class: 'hint', text: _t('Nog geen spam gedetecteerd.') })]
-        : SPAMV.log.map(l => {
-          const msgs = Array.isArray(l.msgs) ? l.msgs : [];
-          const lift = live(l) ? h('button', { class: 'ghost sm', type: 'button', text: _t('Time-out opheffen'), onclick: async (e) => {
-            e.currentTarget.disabled = true;
-            try { await deleteDoc(doc(db, 'spamLocks', l.uid)); toast(_t('Spam-time-out van {0} opgeheven.', l.name || _t('gebruiker'))); } catch (er) { toast(fbErr(er)); e.currentTarget.disabled = false; }
-          } }) : null;
-          return h('div', { class: 'row upg-done spam-row' },
-            h('span', { class: 'item-text' },
-              h('b', { text: _t('{0} — spam, {1} min time-out{2}', l.name || _t('Onbekend'), l.minutes || SPAM_MIN, live(l) ? _t(' (loopt nog)') : '') }),
-              h('small', { text: _t('{0} · {1} · {2} · user-ID {3}', fmtWhen(l.at), (SPAM_RULES[l.rule] || {}).name || l.rule, l.reason || '', l.uid) }),
-              h('details', { class: 'spam-msgs' },
-                h('summary', { text: _t('{0} bericht{1} bekijken', msgs.length, msgs.length === 1 ? '' : _t('en')) }),
-                ...msgs.map(m => h('div', { class: 'spam-msg' },
-                  h('small', { text: `${modWhen(+m.at || 0)} · ${m.where || ''}${m.sent === false ? _t(' · NIET verstuurd (geblokkeerd)') : ''}` }),
-                  h('p', { text: String(m.text || '') }))))),
-            lift ? h('div', { class: 'row-actions' }, lift) : null);
-        })));
-    MODV.top?.();   // pb159: tellers en actieve straffen bovenaan bijwerken
-  };
-  SPAMV.paint = paint; SPAMV.ready = false;
-  S.unsub.spamlog?.(); S.unsub.spamlocks?.();
-  S.unsub.spamlog = onSnapshot(query(collection(db, 'spamLog'), orderBy('at', 'desc'), limit(40)), snap => {
-    SPAMV.log = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })); SPAMV.ready = true; paint();
-  }, e => toast(fbErr(e)));
-  S.unsub.spamlocks = onSnapshot(collection(db, 'spamLocks'), snap => {
-    SPAMV.locks = Object.fromEntries(snap.docs.map(d => [d.id, d.data({ serverTimestamps: 'estimate' })])); paint();
-  }, () => {});
-  paint();
-  return box;
-}
-
 function startInbox(uid) {
   let primed = false;
   S.unsub.inbox = onSnapshot(query(collection(db, 'notifications'), where('uid', '==', uid), limit(200)), snap => {
@@ -9446,14 +8982,14 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (ntVisitor(d)) continue;   // de tickets melden dit zelf
-        if (ntIsStory(d)) { if (VH.on) { VH.load(); inform(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d })); } continue; }   // pb353
-        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d })); continue; }   // pb365
-        if (d.type === 'jam') { JAM.melding(d.open).then(() => { if (!d.open || !isVisible()) inform(d.title || _t('Samen luisteren'), d.text || '', () => JAM.melding(d.open)); }); continue; }   // pb359
+        if (ntIsStory(d)) { if (VH.on) { VH.load(); inform(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); } continue; }   // pb353
+        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); continue; }   // pb365
+        if (d.type === 'jam') { JAM.melding(d.open).then(() => { if (!d.open || !isVisible()) inform(d.title || _t('Samen luisteren'), d.text || '', () => JAM.melding(d.open), ntVan(d, ch.doc.id)); }); continue; }   // pb359
         if (d.type === 'game_start') continue;   // bestaat niet meer (een oudere server kan hem nog sturen): meteen weer weg, zie hierboven
-        if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || _t('Nieuwe reactie'), d.text || '', () => applyOpen(d.open)); continue; }
-        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || _t('Server'), d.text || '', () => srvNoteOpen(d)); continue; }   // pb211
+        if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || _t('Nieuwe reactie'), d.text || '', () => applyOpen(d.open), ntVan(d, ch.doc.id)); continue; }
+        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || _t('Server'), d.text || '', () => srvNoteOpen(d), ntVan(d, ch.doc.id)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || _t('Melding'), d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || _t('Melding'), d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')), ntVan(d, ch.doc.id));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     }
@@ -9503,7 +9039,22 @@ const pageHead = (title, sub) => h('div', { class: 'set-head' },
 // een melding aanklikken: gelezen, en naar waar hij over gaat
 // een melding over de Feed of Sparks heeft een knop Bekijken; op de melding zelf tikken is alleen gelezen (net als bij Kaart)
 const ntBekijk = (n) => (n.type === 'feed' && !/^feed:m:-/.test(n.open || '')) || (sparksVisible() && (['shop_sub', 'invite_reward', 'quest_done', 'season_level', 'giveaway'].includes(n.type) || String(n.type).startsWith('plan_')));
-const ntTik = (n) => { if (!ntBekijk(n)) ntGo(n); else if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); };
+const ntBreed = () => matchMedia('(min-width: 1200px)').matches;   // genoeg plek voor de inhoud naast de lijst
+const MVAK = { id: '', mod: null };
+function meldVak() {   // rechts op de pagina Meldingen: de melding die je aanklikte, of wat er op je wacht (js/meldvak.js)
+  const el = $('#ntVak'); if (!el || !ntBreed()) return; if (MVAK.id && !INBOX.list.some((n) => n.id === MVAK.id)) MVAK.id = '';
+  if (MVAK.mod) { MVAK.mod.teken(el, INBOX.list.find((n) => n.id === MVAK.id)); return; }
+  import('./meldvak.js?v=1.0.0').then((m) => { MVAK.mod ||= m.createMeldVak({
+    h, I, avatar: (u, n, s) => avatar(u, n, s, true), incoming, otherId, otherName, loadProfiles, accept: async (f) => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }, weiger: async (f) => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } },
+    chats: () => accepted().map((f) => ({ id: f.id, uid: otherId(f), naam: otherName(f), n: unreadOf(f.id), tekst: lockHidesNotif(f.id) ? _t('Nieuw bericht') : stdText(S.meta[f.id]?.lastText || '') })).filter((x) => x.n > 0), naarChat: (id) => applyOpen('dm:' + id), prijzen: () => (sparksVisible() ? ssnNow()?.ready || 0 : 0), naarSeason: () => { NAV.sparks = 'season'; setTab('sparks'); }, FEED, naarFeed: () => setTab('feed'),
+    titel: (n) => _x(n.title) || _t('Melding'), tekst: (n) => (n.type === 'feed' && n.byName ? FEED.meldT(n.open, n.text) : _x(n.text)), van: ntAfz, mens: (n) => ntVan(n), icoon: (n) => (n.type === 'feed' ? FEED.icoon(n.open) : NT_ICON[n.type] || I.bell), tijd: (n) => { const d = n.createdAt?.toDate?.() || new Date(); return dayLabel(d) + ' ' + tf.format(d); },
+    kaartVraag: (n) => (n.type === 'place_ask' ? mapAskActs(n) : null), knop: (n) => (ntIsMap(n) ? (['place_ask', 'place_ask_no'].includes(n.type) ? null : () => { mapOpenNotif(n); }) : ntBekijk(n) || ntIsStory(n) || n.type === 'jam' || (String(n.type).startsWith('srv_') && n.open) ? () => ntGo(n) : null), dicht: () => { MVAK.id = ''; inboxRender(); }
+  }); meldVak(); }).catch((e) => console.warn('[meldvak]', e));
+}
+const ntTik = (n) => {
+  if (ntBreed()) { MVAK.id = n.id; if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); inboxRender(); return; }
+  if (!ntBekijk(n)) ntGo(n); else if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {});
+};
 function ntGo(n) {
   if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); if ((n.type === 'mention' || ntIsStory(n)) && n.open) applyOpen(n.open);
   if (String(n.type).startsWith('srv_')) srvNoteOpen(n); if (n.type === 'jam') JAM.melding(n.open); if (n.type === 'feed') FEED.melding(n.open);
@@ -9524,23 +9075,26 @@ async function ntDelete(list) {
   catch (e) { toast(fbErr(e)); }
 }
 
+const ntAfz = (n) => n.type === 'sub_request' ? _t('Jij') : ntIsMap(n) ? _t('Kaart') : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || _t('Een vriend')) : n.type !== 'mod_sparks' && ntIsSparks(n) ? _t('Sparks') : n.type === 'mention' || ntIsStory(n) || n.type === 'jam' || (n.type === 'feed' && n.byName) ? (n.byName || _t('Iemand')) : (n.type === 'feed' || String(n.type).startsWith('mod_') || n.type === 'report_result') ? _t('Moderatie') : `Moderator ${n.byName || ''}`.trim();   // van wie; moderatiemeldingen zijn anoniem
+matchMedia('(min-width: 1200px)').addEventListener?.('change', () => { if (S.tab === 'inbox') { const el = $('#ntVak'); el?.replaceChildren(); inboxRender(); } });
 function inboxRender() {
   const box = $('#ntList'); if (!box) return;
   const f = NAV.inbox, rows = INBOX.list.filter(n => ntMatch(n, f));
   const bar = $('#ntBar');
   if (bar) bar.replaceChildren(
     h('button', { class: 'ghost sm', type: 'button', text: _t('Alles als gelezen'), disabled: !rows.some(n => !n.read), onclick: () => ntMark(rows) }),
-    h('button', { class: 'ghost sm', type: 'button', text: _t('Alles wissen'), disabled: !rows.length, onclick: () => { if (confirm(_t('{0} melding{1} wissen?', rows.length, rows.length === 1 ? '' : _t('en')))) ntDelete(rows); } }));
+    h('button', { class: 'ghost sm', type: 'button', text: _t('Alles wissen'), disabled: !rows.length, onclick: async () => { if (await zeker(_t('{0} melding{1} wissen?', rows.length, rows.length === 1 ? '' : _t('en')), _t('Wissen'))) ntDelete(rows); } }));
   if (!INBOX.ready) { box.replaceChildren(h('p', { class: 'hint', text: _t('Laden…') })); return; }
+  meldVak();
   if (!rows.length) { box.replaceChildren(h('p', { class: 'hint', text: f === 'unread' ? _t('Je hebt alles gelezen. 🎉') : _t('Hier staan nog geen meldingen.') })); return; }
   const out = []; let day = '';
   for (const n of rows) {
     const d = n.createdAt?.toDate?.() || new Date();
     const dk = dayKey(d);
     if (dk !== day) { day = dk; out.push(h('h4', { class: 'plans-sec', text: dayLabel(d) })); }
-    const from = n.type === 'sub_request' ? _t('Jij') : ntIsMap(n) ? _t('Kaart') : n.type === 'sparks_gift' || n.type === 'plan_gift' ? (n.byName || _t('Een vriend')) : n.type !== 'mod_sparks' && ntIsSparks(n) ? _t('Sparks') : n.type === 'mention' || ntIsStory(n) || n.type === 'jam' || (n.type === 'feed' && n.byName) ? (n.byName || _t('Iemand')) : (n.type === 'feed' || String(n.type).startsWith('mod_') || n.type === 'report_result') ? _t('Moderatie') : `Moderator ${n.byName || ''}`.trim();   // moderatiemeldingen zijn anoniem
+    const from = ntAfz(n);
     out.push(h('div', {
-      class: 'nt-card' + (n.read ? '' : ' new'), role: 'button', tabindex: '0',
+      class: 'nt-card' + (n.read ? '' : ' new') + (MVAK.id === n.id && ntBreed() ? ' open' : ''), role: 'button', tabindex: '0',
       onclick: () => ntTik(n),   // pb120: een Kaart-melding aanklikken = gelezen; naar de kaart gaat met Bekijken
       onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ntTik(n); } }
     },
@@ -9566,9 +9120,8 @@ function renderInbox() {
   const f = NT_FILTERS.find(x => x.id === NAV.inbox) || NT_FILTERS[0];
   $('#main').replaceChildren(h('div', { class: 'pane inboxpg' },
     pageHead(_t('Meldingen'), f.id === 'all' ? _t('Al je meldingen, zodat je ze kunt terugzien.') : f.d + '.'),
-    h('div', { class: 'nt-bar', id: 'ntBar' }),
-    h('div', { id: 'ntList' })));
-  inboxRender();
+    h('div', { class: 'nt-twee' }, h('div', {}, h('div', { class: 'nt-bar', id: 'ntBar' }), h('div', { id: 'ntList' })), h('aside', { class: 'nt-vak', id: 'ntVak', 'aria-live': 'polite' }))));
+  MVAK.id = ''; inboxRender();
 }
 
 function renderSparks() {
@@ -9790,7 +9343,7 @@ function mapPanelBody(id) {
   const st = MAP.st;
   if (id === 'privacy') {
     const stop = h('button', { class: 'glow sm danger', type: 'button', disabled: MAP.busy, text: _t('Stop alles en wis mijn locatiegegevens'), onclick: async () => {
-      if (!confirm(_t('Kaart voor jou uitzetten en al je locatiegegevens wissen (ook je plaatsen)? Anderen zien je locatie dan niet meer. Je kunt later opnieuw toestemming geven.'))) return;
+      if (!await zeker(_t('Kaart voor jou uitzetten en al je locatiegegevens wissen (ook je plaatsen)? Anderen zien je locatie dan niet meer. Je kunt later opnieuw toestemming geven.'), _t('Uitzetten en wissen'))) return;
       if (await mapAct('stop')) toast(_t('Kaart staat uit en je locatiegegevens zijn gewist.'));
     } });
     return [
@@ -10104,8 +9657,8 @@ function mapOtBox() {
       h('div', { class: 'map-acts' }, h('button', { class: 'glow', type: 'button', disabled: MOT.busy, text: MOT.busy ? _t('Bezig…') : _t('Koppel OwnTracks'), onclick: () => otCall('link', { mode: MOT.mode }) })),
       h('p', { class: 'hint', text: _t('Je krijgt een geheime code. Daarmee mag alleen jouw OwnTracks jouw positie sturen. Ontkoppelen of "Stop alles" maakt de code meteen ongeldig.') }));
   }
-  const relink = async () => { if (!confirm(_t('Een nieuwe instel-link maken? De code die OwnTracks nu gebruikt, werkt dan niet meer.'))) return; await otCall('link', { mode: st.mode }); };
-  const unlink = async () => { if (!confirm(_t('OwnTracks ontkoppelen? Infinitum neemt dan geen posities meer aan van OwnTracks. Je kunt OwnTracks daarna van je telefoon verwijderen.'))) return; if (await otCall('unlink')) toast(_t('OwnTracks is ontkoppeld.')); };
+  const relink = async () => { if (!await zeker(_t('Een nieuwe instel-link maken? De code die OwnTracks nu gebruikt, werkt dan niet meer.'))) return; await otCall('link', { mode: st.mode }); };
+  const unlink = async () => { if (!await zeker(_t('OwnTracks ontkoppelen? Infinitum neemt dan geen posities meer aan van OwnTracks. Je kunt OwnTracks daarna van je telefoon verwijderen.'), _t('Ontkoppelen'))) return; if (await otCall('unlink')) toast(_t('OwnTracks is ontkoppeld.')); };
   return h('div', { class: 'panel map-pnl map-ot' }, ...head,
     h('b', { class: 'ot-sub', text: _t('Werkt het?') }), otCheck(st),
     MOT.cfg ? otSetup(MOT.cfg) : null,
@@ -10653,7 +10206,7 @@ async function mapSetMode(mode) {
   if (MAP.audBusy || mode === mapMode()) return;
   if (mode === 'everyone') {
     const n = MAP.ov ? MAP.ov.friends.length : 0;
-    if (!confirm(_t('{0} kunnen je positie zien zolang je hem deelt, ook vrienden die je later toevoegt. Doorgaan?', (n ? _t('Al je {0} vrienden', n) : _t('Al je vrienden'))))) { mapPaint(); return; }
+    if (!await zeker(_t('{0} kunnen je positie zien zolang je hem deelt, ook vrienden die je later toevoegt. Doorgaan?', (n ? _t('Al je {0} vrienden', n) : _t('Al je vrienden'))))) { mapPaint(); return; }
   }
   const res = await mapAud('mode', { mode });
   if (res) { MAP.edit = null; toast(mode === 'nobody' ? _t('Spookmodus aan: niemand ziet je positie.') : _t('Je deelt nu met: {0}.', MAP_MODES.find(m => m.id === mode).t.toLowerCase())); }
@@ -10700,7 +10253,7 @@ function mapListSection(aud) {
       h('div', { class: 'map-acts' },
         h('button', { class: 'ghost sm', type: 'button', disabled: MAP.audBusy, text: _t('Bewerk'), 'aria-label': _t('Lijst {0} bewerken', l.name), onclick: () => mapEditList(l) }),
         h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.audBusy, text: _t('Wis'), 'aria-label': _t('Lijst {0} wissen', l.name), onclick: async () => {
-          if (!confirm(_t('De lijst "{0}" wissen? De vrienden zelf blijven gewoon je vrienden.', l.name))) return;
+          if (!await zeker(_t('De lijst "{0}" wissen? De vrienden zelf blijven gewoon je vrienden.', l.name), _t('Wissen'))) return;
           if (await mapAud('list-delete', { id: l.id })) toast(_t('Lijst gewist.'));
         } })));
   });
@@ -10762,14 +10315,14 @@ async function mapSetPrec(uid, v) {
 }
 async function mapSetPrecDef(v) {
   if (v === mapPrecDef()) return;
-  if (v === 'exact' && !confirm(_t('Alle vrienden zonder eigen keuze zien je dan exact. Doorgaan?'))) { mapPaint(); return; }
+  if (v === 'exact' && !await zeker(_t('Alle vrienden zonder eigen keuze zien je dan exact. Doorgaan?'))) { mapPaint(); return; }
   const res = await mapAud('prec-default', { precision: v });
   if (res) toast(_t('Standaard: vrienden zonder eigen keuze zien je {0}.', mapPrecShort(v)));
 }
 async function mapSetPrecList(l, v) {
   if (!v) return;
   const n = l.members.length;
-  if (v === 'exact' && !confirm(_t('De {0} op de lijst "{1}" zien je dan exact. Doorgaan?', (n === 1 ? 'vriend' : n + _t(' vrienden')), l.name))) { mapPaint(); return; }
+  if (v === 'exact' && !await zeker(_t('De {0} op de lijst "{1}" zien je dan exact. Doorgaan?', (n === 1 ? 'vriend' : n + _t(' vrienden')), l.name))) { mapPaint(); return; }
   const res = await mapAud('prec-list', { id: l.id, precision: v });
   if (res) toast(_t('{0} van "{1}": {2}.', (res.applied === 1 ? _t('1 vriend') : _t('{0} vrienden', res.applied)), l.name, (v === 'default' ? _t('volgens de standaard') : mapPrecShort(v))));
 }
@@ -10923,8 +10476,8 @@ function mapPickCard() {
 }
 async function mapPlaceShare(pl, on) {
   const nf = mapFollowersOf(pl.id).length;
-  if (!on && nf && !confirm(nf === 1 ? _t('Er volgt iemand deze plaats. Die krijgt dan geen meldingen meer, en moet het opnieuw vragen als je de naam later weer deelt. Doorgaan?') : _t('{0} mensen volgen deze plaats. Zij krijgen dan geen meldingen meer, en moeten het opnieuw vragen als je de naam later weer deelt. Doorgaan?', nf))) { mapPaint(); return; }
-  if (on && !confirm(_t('Vrienden die je exact zien, zien dan "bij {0}" als je daar bent. De plek zelf en de straal zien ze niet. Doorgaan?', pl.name))) { mapPaint(); return; }
+  if (!on && nf && !await zeker(nf === 1 ? _t('Er volgt iemand deze plaats. Die krijgt dan geen meldingen meer, en moet het opnieuw vragen als je de naam later weer deelt. Doorgaan?') : _t('{0} mensen volgen deze plaats. Zij krijgen dan geen meldingen meer, en moeten het opnieuw vragen als je de naam later weer deelt. Doorgaan?', nf))) { mapPaint(); return; }
+  if (on && !await zeker(_t('Vrienden die je exact zien, zien dan "bij {0}" als je daar bent. De plek zelf en de straal zien ze niet. Doorgaan?', pl.name))) { mapPaint(); return; }
   const res = await mapPlaceAct('place-share', { id: pl.id, shared: on });
   if (res) toast(on ? _t('De naam "{0}" wordt nu gedeeld met vrienden die je exact zien.', pl.name) : _t('"{0}" is weer privé.', pl.name));
 }
@@ -10953,7 +10506,7 @@ function mapPlaceEditor() {
       h('button', { class: 'glow sm', type: 'button', disabled: busy, 'data-fk': 'pl-save', text: _t('Opslaan'), onclick: async () => {
         if (!E.name.trim()) { toast(_t('Geef de plaats een naam.')); MAP.focusFk = 'pl-name'; mapPaint(); return; }
         if (E.lat == null) { toast(_t('Kies eerst waar de plaats is.')); MAP.focusFk = 'pl-pick'; mapPaint(); return; }
-        if (E.shared && !(E.id && (mapPlaces().find(p => p.id === E.id) || {}).shared) && !confirm(_t('Vrienden die je exact zien, zien dan "bij {0}" als je daar bent. Doorgaan?', E.name.trim()))) return;
+        if (E.shared && !(E.id && (mapPlaces().find(p => p.id === E.id) || {}).shared) && !await zeker(_t('Vrienden die je exact zien, zien dan "bij {0}" als je daar bent. Doorgaan?', E.name.trim()))) return;
         const res = await mapPlaceAct('place-save', { id: E.id || undefined, name: E.name, lat: E.lat, lng: E.lng, radius: E.radius, shared: !!E.shared });
         if (res && MAP.plEdit === E) { MAP.plEdit = null; MAP.plErr = ''; mapPaint(); toast(_t('Plaats "{0}" opgeslagen.', res.saved.name)); }
       } }),
@@ -10975,7 +10528,7 @@ function mapPlacesPanel(sub) {
         h('button', { class: 'ghost sm', type: 'button', text: _t('Toon'), 'aria-label': _t('Toon {0} op de kaart', pl.name), onclick: () => mapShowPlace(pl) }),
         h('button', { class: 'ghost sm', type: 'button', disabled: MAP.plBusy, text: _t('Bewerk'), 'aria-label': _t('{0} bewerken', pl.name), onclick: () => mapEditPlace(pl) }),
         h('button', { class: 'ghost sm danger', type: 'button', disabled: MAP.plBusy, text: _t('Wis'), 'aria-label': _t('{0} wissen', pl.name), onclick: async () => {
-          if (!confirm(_t('De plaats "{0}" wissen?{1}', pl.name, (mapFollowersOf(pl.id).length ? _t(' Wie hem volgt, krijgt dan geen meldingen meer.') : '')))) return;
+          if (!await zeker(_t('De plaats "{0}" wissen?{1}', pl.name, (mapFollowersOf(pl.id).length ? _t(' Wie hem volgt, krijgt dan geen meldingen meer.') : '')), _t('Wissen'))) return;
           if (await mapPlaceAct('place-delete', { id: pl.id })) toast(_t('Plaats gewist.'));
         } })));
   });
@@ -11113,7 +10666,7 @@ function mapAlertsPanel(sub) {
     out.push(h('p', { class: 'cl-d', text: _t('Vrienden die een melding krijgen als jij bij een van je plaatsen aankomt of vertrekt. Dat kan alleen als jij het toestaat.') }));
     if (reqs.length) out.push(h('h4', { class: 'map-h4', text: _t('Verzoeken aan jou') }), h('div', { class: 'map-frs' }, reqs.map(x => row(x.uid, mapName(x.uid), _t('wil een melding als je bij {0} aankomt of vertrekt', x.place.name),
       btn(_t('Toestaan'), 'glow', async () => {
-        if (!confirm(_t('{0} krijgt dan een melding als je bij {1} aankomt of vertrekt, zolang hij je exact mag zien. Hij ziet nooit waar {2} ligt. Je kunt het altijd stoppen. Toestaan?', mapName(x.uid), x.place.name, x.place.name))) return;
+        if (!await zeker(_t('{0} krijgt dan een melding als je bij {1} aankomt of vertrekt, zolang hij je exact mag zien. Hij ziet nooit waar {2} ligt. Je kunt het altijd stoppen. Toestaan?', mapName(x.uid), x.place.name, x.place.name))) return;
         if (await mapWatchAct('watch-answer', { id: x.id, accept: true })) toast(_t('{0} volgt nu {1}.', mapName(x.uid), x.place.name));
       }, mapName(x.uid) + ' toestaan'),
       btn(_t('Weigeren'), 'ghost', async () => { if (await mapWatchAct('watch-answer', { id: x.id, accept: false })) toast(_t('Geweigerd. {0} kan het pas over 24 uur opnieuw vragen.', mapName(x.uid))); }, mapName(x.uid) + ' weigeren')))));
@@ -11121,7 +10674,7 @@ function mapAlertsPanel(sub) {
     if (reqs.length) out.push(h('h4', { class: 'map-h4', text: _t('Volgt je al') }));
     out.push(fol.length ? h('div', { class: 'map-frs' }, fol.map(x => row(x.uid, mapName(x.uid) + ' · ' + x.place.name, x.live ? _t('krijgt een melding bij aankomst en vertrek') : (MAP_WHY[x.why] || _t('krijgt nu niets')),
       btn(_t('Stoppen'), 'ghost danger', async () => {
-        if (!confirm(_t('{0} krijgt dan geen meldingen meer over {1}. Hij kan het pas over 24 uur opnieuw vragen. Stoppen?', mapName(x.uid), x.place.name))) return;
+        if (!await zeker(_t('{0} krijgt dan geen meldingen meer over {1}. Hij kan het pas over 24 uur opnieuw vragen. Stoppen?', mapName(x.uid), x.place.name), _t('Stoppen'))) return;
         if (await mapWatchAct('watch-stop', { id: x.id })) toast(_t('{0} volgt {1} niet meer.', mapName(x.uid), x.place.name));
       }, _t('{0} laten stoppen met volgen van {1}', mapName(x.uid), x.place.name)))))
       : h('p', { class: 'hint', text: _t('Niemand volgt jou.') }));
@@ -11137,7 +10690,7 @@ function mapAlertsPanel(sub) {
         : _t('niet toegestaan{0}', (x.retry_at > now ? _t(' · opnieuw vragen kan vanaf {0}', mapDay(x.retry_at)) : ''));
       const lbl = x.status === 'pending' ? _t('Intrekken') : x.status === 'active' ? _t('Stoppen') : _t('Weghalen');
       return row(x.uid, nm + ' · ' + x.place, sub, btn(lbl, 'ghost', async () => {
-        if (x.status === 'active' && !confirm(_t('Geen meldingen meer over {0} bij {1}?', nm, x.place))) return;
+        if (x.status === 'active' && !await zeker(_t('Geen meldingen meer over {0} bij {1}?', nm, x.place), _t('Stoppen'))) return;
         if (await mapWatchAct('watch-stop', { id: x.id })) toast(x.status === 'active' ? _t('Je volgt {0} bij {1} niet meer.', nm, x.place) : x.status === 'pending' ? _t('Verzoek ingetrokken.') : _t('Weggehaald.'));
       }, lbl + ': ' + nm + _t(' bij ') + x.place));
     })) : h('p', { class: 'hint', text: _t('Je volgt nog niemand.') }));
@@ -11204,15 +10757,6 @@ function renderMap() {
     if (MAP.st && MAP.st.enabled && !MAP.busy && !MAP.geo) mapOvLoad(); else if (MAP.st && MAP.st.position && !MAP.busy && !MAP.geo) mapPaint(true);
   }, 30000);
 }
-
-// Admin -> Kaart zonder PocketBase (pb183: de schakelaar "Kaart tonen aan iedereen" is weg; Kaart staat altijd aan voor iedereen)
-function buildMapSwitch() {
-  return h('div', { class: 'panel' }, h('p', { class: 'hint', text: _t('Kaart werkt alleen met PocketBase.') }));
-}
-
-/* Stap 10: Admin -> Kaart. Naast de schakelaar: limieten (bewaartijd en minimale verversing), gebruiksinzicht (alleen aantallen) en "Wis alle posities".
-   Alles via POST /api/map-admin (alleen moderators); de server controleert de waarden zelf ook. */
-const MAP_TTL_H = [1, 2, 3, 4, 6, 8, 12, 24];
 const MAP_MIN_EVERY = [1, 5, 15, 30, 60];
 const MAPA = { stats: null, err: '', busy: false };
 const mapCfgLim = () => {
@@ -11221,162 +10765,7 @@ const mapCfgLim = () => {
 };
 const mapHours = (n) => n === 1 ? _t('1 uur') : n + _t(' uur');
 const mapMins = (n) => n === 1 ? _t('1 minuut') : n + _t(' minuten');
-/* pb165: Admin -> Kaart opnieuw: status met cijfers, "Mensen" (wie Kaart gebruikt en hoe, nooit waar), limieten en de gevarenzone.
-   Mensen komt van POST /api/map-admin { action: "people" }; "Delen stoppen" bij één persoon is { action: "person-pause", uid }. */
-const MAPA_IC = {
-  pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
-  people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/>'),
-  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
-  warn: svg('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>'),
-  find: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')
-};
-const MAPA_MODE = _ta({ everyone: 'Alle vrienden', people: 'Bepaalde mensen', list: 'Lijsten', nobody: 'Niemand (spookmodus)' }, 'everyone', 'people', 'list', 'nobody');
-const MAPA_PREC = _ta({ exact: 'Exact', approx: 'Ongeveer (~1 km)', city: 'Alleen de stad' }, 'exact', 'approx', 'city');
-const MAPA_EXTRA = _ta({ battery: 'batterij', moving: 'onderweg', still: 'stil sinds' }, 'still');
 Object.assign(MAPA, { people: null, total: 0, pErr: '', q: '', filter: 'all', pausing: '' });
-function buildMapAdmin() {
-  if (BACKEND !== 'pocketbase') return buildMapSwitch();
-  const box = h('div', { class: 'adm-cards mapa2' });
-  const statusCard = h('div', { class: 'adm-card' }), peopleCard = h('div', { class: 'adm-card' }), limCard = h('div', { class: 'adm-card' }), wipeCard = h('div', { class: 'adm-card mapa-danger' });
-  const errEl = h('p', { class: 'map-err', role: 'alert' });
-  let saving = false;
-  const call = async (body) => {
-    MAPA.busy = true; MAPA.err = ''; paint();
-    let r = null;
-    try { r = await pbCall('/api/map-admin', body); if (r && r.stats) MAPA.stats = r.stats; else if (r && body.action === 'stats') MAPA.stats = r; if (r && Array.isArray(r.people)) { MAPA.people = r.people; MAPA.total = r.total || r.people.length; MAPA.pErr = ''; } }
-    catch (e) { MAPA.err = e?.message || 'Dat lukte niet.'; if (body.action === 'people') MAPA.pErr = /Onbekende actie/.test(MAPA.err) ? 'De server kent dit nog niet. Werk eerst PocketBase bij.' : MAPA.err; }
-    MAPA.busy = false; paint();
-    return r;
-  };
-  const refresh = () => Promise.all([call({ action: 'stats' }), call({ action: 'people' })]);
-  const head = (ic, t, d, ...extra) => h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })), ...extra);
-
-  // 1. status: schakelaar en cijfers
-  const paintStatus = () => {
-    const st = MAPA.stats, n = (x) => nlNum(x || 0);
-    const tile = (v, t, d, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: v }), h('span', { text: t }), h('small', { text: d }));
-    const kids = [
-      head(MAPA_IC.pin, 'Kaart', 'Locatie delen met vrienden. Staat aan voor iedereen.',   // pb183: geen schakelaar meer
-        h('span', { class: 'intro-pill on', text: 'Voor iedereen' }))
-    ];
-    if (st) {
-      kids.push(h('div', { class: 'ov-tiles' },
-        tile(n(st.users_on), 'Kaart aan', 'gaven toestemming', 'ok'),
-        tile(n(st.sharing_now), 'Delen nu', 'een positie die nog staat', st.sharing_now ? 'warn' : ''),
-        tile(n(st.shared_last_hour), 'Afgelopen uur', 'deelden hun positie'),
-        tile(n(st.auto_users), 'Automatisch verversen', n(st.auto_devices) + (st.auto_devices === 1 ? ' apparaat' : ' apparaten'))));
-      const m = st.modes || {}, tot = ['everyone', 'people', 'list', 'nobody'].reduce((a, k) => a + (m[k] || 0), 0);
-      if (tot) kids.push(h('div', { class: 'mapa-mix' }, h('small', { text: 'Met wie delen ze' }),
-        h('div', { class: 'mapa-bar' }, ...['everyone', 'people', 'list', 'nobody'].filter(k => m[k]).map(k => h('i', { class: 'mm-' + k, style: `flex:${m[k]}`, title: MAPA_MODE[k] + ': ' + m[k] }))),
-        h('div', { class: 'mapa-leg' }, ...['everyone', 'people', 'list', 'nobody'].map(k => h('span', {}, h('i', { class: 'mm-' + k }), MAPA_MODE[k] + ' ', h('b', { text: n(m[k]) }))))));
-      kids.push(h('div', { class: 'mapa-small' },
-        ...[['Plaatsen', st.places], ['Deellijsten', st.lists], ['Toegestane vrienden', st.allowed], ['Aankomstmeldingen', st.watches_active], ['Gevraagd', st.watches_pending]]
-          .map(([k, v]) => h('span', {}, k + ' ', h('b', { text: n(v) })))));
-    } else kids.push(h('p', { class: 'hint', text: MAPA.busy ? 'Cijfers laden…' : 'Geen cijfers.' }));
-    kids.push(h('div', { class: 'mapa-foot' }, h('small', { class: 'hint', text: st ? 'Bijgewerkt om ' + tf.format(new Date(st.at || Date.now())) + '.' : '' }),
-      h('button', { class: 'ghost sm', type: 'button', text: MAPA.busy ? 'Bezig…' : 'Vernieuwen', disabled: MAPA.busy, onclick: refresh })));
-    statusCard.replaceChildren(...kids);
-  };
-
-  // 2. mensen
-  const list = h('div', { class: 'mapa-list' }), countEl = h('small', { class: 'mapa-count' });
-  const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam…', autocomplete: 'off', 'aria-label': 'Zoek een persoon', value: MAPA.q });
-  search.addEventListener('input', () => { MAPA.q = search.value; paintList(); });
-  const segBox = h('div', { class: 'mod-seg', role: 'group', 'aria-label': 'Welke mensen' });
-  const FILTERS = [['all', 'Iedereen', () => true], ['sharing', 'Delen nu', p => p.sharing], ['on', 'Kaart aan', p => p.on], ['off', 'Kaart uit', p => !p.on]];
-  const pause = async (p) => {
-    if (!confirm(`Het delen van ${p.name} stoppen?\n\nZijn of haar positie wordt gewist, automatisch verversen gaat uit en ${p.name} komt op spookmodus (niemand ziet hem of haar). Toestemming, lijsten en plaatsen blijven. ${p.name} krijgt hier een melding over, zonder jouw naam.`)) return;
-    MAPA.pausing = p.uid; paintList();
-    const r = await call({ action: 'person-pause', uid: p.uid });
-    MAPA.pausing = '';
-    if (r?.ok) { toast(`Delen van ${p.name} is gestopt.`); if (r.nid) pushPing({ type: 'inbox', nid: r.nid }); }
-    paint();
-  };
-  const row = (p) => {
-    const status = p.sharing ? ['Deelt nu', 'on', p.last_ts ? mapAgo(p.last_ts) : ''] : p.on ? ['Aan', 'idle', 'deelt nu niets'] : ['Uit', 'off', p.consented_at ? 'zette Kaart uit' : 'nooit aangezet'];
-    const chips = [];
-    if (p.on) {
-      chips.push(['Delen met', MAPA_MODE[p.mode] + (p.mode === 'people' ? ` (${p.allowed})` : p.mode === 'list' ? ` (${p.lists})` : '')]);
-      chips.push(['Nauwkeurig', MAPA_PREC[p.prec] || p.prec]);
-      if (p.auto) chips.push(['Verversen', `automatisch op ${p.auto} ${p.auto === 1 ? 'apparaat' : 'apparaten'}`]);
-      if (p.extras?.length) chips.push(['Extra', p.extras.map(x => MAPA_EXTRA[x] || x).join(', ')]);
-      if (p.places) chips.push(['Plaatsen', String(p.places)]);
-      if (p.following || p.followers) chips.push(['Meldingen', `volgt ${p.following} · gevolgd door ${p.followers}`]);
-    }
-    if (!p.open) chips.push(['Let op', 'Kaart staat voor deze persoon dicht']);
-    const canPause = p.on && (p.sharing || p.auto > 0);   // alleen als er echt iets gedeeld wordt of automatisch ververst
-    return h('div', { class: 'mapa-row' + (p.sharing ? ' live' : '') },
-      avatar(p.uid, p.name, 40, true),
-      h('div', { class: 'mapa-main' },
-        h('div', { class: 'mapa-name' }, h('b', { text: p.name }), p.mod ? h('span', { class: 'mapa-mod', text: 'Moderator' }) : null,
-          h('span', { class: 'mapa-st ' + status[1], text: status[0] }), status[2] ? h('small', { text: status[2] }) : null),
-        chips.length ? h('div', { class: 'mapa-chips' }, ...chips.map(([k, v]) => h('span', { class: 'mapa-chip' }, h('small', { text: k }), v))) : null),
-      canPause ? h('button', { class: 'ghost sm mapa-stop', type: 'button', disabled: MAPA.busy || MAPA.pausing === p.uid, text: MAPA.pausing === p.uid ? 'Bezig…' : 'Delen stoppen', onclick: () => pause(p) }) : null);
-  };
-  const paintList = () => {
-    const all = MAPA.people || [];
-    segBox.replaceChildren(...FILTERS.map(([id, t, fn]) => h('button', { class: 'mod-seg-b' + (MAPA.filter === id ? ' on' : ''), type: 'button', text: `${t} — ${all.filter(fn).length}`, onclick: () => { MAPA.filter = id; paintList(); } })));
-    const q = MAPA.q.trim().toLowerCase(), fn = (FILTERS.find(f => f[0] === MAPA.filter) || FILTERS[0])[2];
-    const rows = all.filter(fn).filter(p => !q || p.name.toLowerCase().includes(q));
-    countEl.textContent = MAPA.people ? `${rows.length} van ${MAPA.total}${MAPA.total > all.length ? ' (de eerste ' + all.length + ')' : ''}` : '';
-    list.replaceChildren(...(MAPA.pErr ? [h('p', { class: 'map-err', role: 'alert', text: MAPA.pErr })]
-      : !MAPA.people ? [h('p', { class: 'hint', text: 'Laden…' })]
-      : rows.length ? rows.map(row) : [h('p', { class: 'mapa-empty', text: all.length ? 'Niemand gevonden.' : 'Nog niemand heeft Kaart gebruikt.' })]));
-  };
-  const paintPeople = () => {
-    peopleCard.replaceChildren(
-      head(MAPA_IC.people, 'Mensen', 'Wie Kaart gebruikt en hoe. Je ziet nooit wáár iemand is: geen locatie en geen namen van plaatsen.'),
-      h('div', { class: 'mapa-tools' }, h('div', { class: 'mapa-search' }, h('span', { html: MAPA_IC.find }), search), segBox),
-      countEl, list);
-    paintList();
-  };
-
-  // 3. limieten
-  const paintLimits = () => {
-    const cur = mapCfgLim();
-    const ttl = h('select', { class: 'inp', 'aria-label': 'Bewaartijd', disabled: MAPA.busy }, ...MAP_TTL_H.map(n => h('option', { value: String(n), text: mapHours(n) + (n === 2 ? ' (standaard)' : '') })));
-    if (!MAP_TTL_H.includes(cur.ttlH)) ttl.append(h('option', { value: String(cur.ttlH), text: mapHours(cur.ttlH) }));
-    ttl.value = String(cur.ttlH);
-    const ev = h('select', { class: 'inp', 'aria-label': 'Minimale verversing', disabled: MAPA.busy }, ...MAP_MIN_EVERY.map(n => h('option', { value: String(n), text: n === 1 ? 'Geen extra grens (eens per minuut, standaard)' : 'Hooguit elke ' + mapMins(n) })));
-    ev.value = String(cur.minEvery);
-    const save = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', disabled: true, onclick: async () => {
-      const ttlH = Number(ttl.value), minEvery = Number(ev.value);
-      if (ttlH < cur.ttlH && !confirm('Bewaartijd korter maken naar ' + mapHours(ttlH) + '? Posities die al langer staan, verdwijnen dan meteen.')) return;
-      const r = await call({ action: 'limits', ttlH, minEvery });
-      if (r && r.data) { MAP.cfg = Object.assign({}, MAP.cfg, r.data); toast('Limieten opgeslagen.' + (r.purged ? ' ' + r.purged + (r.purged === 1 ? ' positie is' : ' posities zijn') + ' meteen verlopen.' : '')); paint(); call({ action: 'people' }); }
-    } });
-    const dirty = () => { save.disabled = MAPA.busy || (Number(ttl.value) === cur.ttlH && Number(ev.value) === cur.minEvery); };
-    ttl.addEventListener('change', dirty); ev.addEventListener('change', dirty);
-    limCard.replaceChildren(
-      head(MAPA_IC.sliders, 'Limieten', `Nu: posities blijven ${mapHours(cur.ttlH)} staan, automatisch verversen ${cur.minEvery === 1 ? 'hooguit eens per minuut' : 'hooguit elke ' + mapMins(cur.minEvery)}.`),
-      h('div', { class: 'mapa-grid' },
-        h('label', { class: 'intro-lbl' }, h('small', { text: 'Bewaartijd: hoe lang een gedeelde positie blijft staan' }), ttl),
-        h('label', { class: 'intro-lbl' }, h('small', { text: 'Minimale verversing: hoe vaak automatisch verversen hooguit mag' }), ev)),
-      h('p', { class: 'hint', text: 'Gebruikers zien snellere keuzes dan niet meer, en de server slaat te snelle automatische posities over. Handmatig delen blijft gewoon werken. Een kortere bewaartijd geldt meteen, ook voor posities die er al staan.' }),
-      h('div', { class: 'map-acts' }, save));
-  };
-
-  // 4. gevarenzone
-  const paintWipe = () => {
-    wipeCard.replaceChildren(
-      head(MAPA_IC.warn, 'Alle posities wissen', 'Wist de positie van iedereen (ook van moderators) en zet automatisch verversen overal uit, zodat posities niet meteen terugkomen. Toestemming, deellijsten, plaatsen en meldingen blijven staan. Handig bij een probleem.'),
-      h('div', { class: 'map-acts' }, h('button', { class: 'glow sm danger', type: 'button', text: 'Wis alle posities', disabled: MAPA.busy, onclick: async () => {
-        if (!confirm('Echt de positie van iedereen wissen? Dit kan niet ongedaan worden gemaakt.')) return;
-        const r = await call({ action: 'wipe-positions' });
-        if (r) { toast((r.wiped === 1 ? '1 positie' : nlNum(r.wiped || 0) + ' posities') + ' gewist' + (r.auto_off ? '; automatisch verversen staat bij ' + nlNum(r.auto_off) + (r.auto_off === 1 ? ' persoon' : ' mensen') + ' uit.' : '.')); call({ action: 'people' }); }
-      } })));
-  };
-  const paint = () => {
-    if (!box.isConnected && box.dataset.on) { MAP.subs.delete(paint); return; }   // pagina weg: niet meer bijwerken
-    paintStatus(); paintPeople(); paintLimits(); paintWipe(); errEl.textContent = MAPA.err; errEl.hidden = !MAPA.err;
-  };
-  MAP.subs.add(paint);
-  paint();
-  box.append(errEl, statusCard, peopleCard, limCard, wipeCard);
-  requestAnimationFrame(() => { box.dataset.on = '1'; });
-  if (!MAPA.busy) refresh();
-  return box;
-}
 
 /* =====================  Sparks (v0.37, stap 1: fundament)  =====================
    Cosmetische valuta (zoals Orbs bij Discord): geen enkel functievoordeel.
@@ -11386,106 +10775,6 @@ const SPK = { last: 0, modOnly: true, badge: true, seasonBadges: true, create: t
 const sparksVisible = () => !!S.me && (isMod() || SPK.modOnly === false);   // moderators altijd; anderen alleen als de schakelaar aan staat
 const createVisible = () => isMod() || SPK.create !== false;   // pb203: tabblad Maken (moderators altijd)
 const sparkSecs = () => SPARK_SECS.filter(x => x.id !== 'create' || createVisible());
-
-// Admin -> Sparks: knopje om Sparks voor alle gebruikers te tonen of alleen voor moderators
-/* v2.4.1 pb202: Alles resetten (Sparks-saldo, items, quests en eventueel de season-voortgang van iedereen). Kiezen wat, dan een venster met hoeveel er
-   weggaat en RESET typen. De server doet het in één keer (POST /api/sparks-reset, lib/sparksreset202.js). */
-function sparksResetBox() {
-  const opt = (k, t, d, on) => { const cb = h('input', { type: 'checkbox', 'data-k': k }); cb.checked = on; return h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d }))); };
-  const opts = [
-    opt('sparks', 'Sparks van iedereen naar 0', 'Het saldo gaat naar 0. Dit staat ook in het logboek.', true),
-    opt('items', 'Items: niemand heeft meer iets', 'Alle gekochte en verdiende items gaan uit ieders inventory en worden afgelegd. De items blijven gewoon in de shop.', true),
-    opt('quests', 'Quests voltooid naar 0', 'Iedereen begint weer bij 0: ook de voortgang van quests die nog bezig zijn begint opnieuw.', true),
-    opt('seasons', 'Season-voortgang', 'XP en opgehaalde beloningen in de seasons. Season-badges blijven.', false)];
-  const pick = () => Object.fromEntries(opts.map(l => { const cb = l.querySelector('input'); return [cb.dataset.k, cb.checked]; }));
-  const go = h('button', { class: 'glow danger sm', type: 'button', text: 'Resetten…', onclick: async () => {
-    const o = pick();
-    if (!Object.values(o).some(Boolean)) { toast('Kies wat je wilt resetten.'); return; }
-    go.disabled = true;
-    let c; try { c = await pbCall('/api/sparks-reset', { action: 'count' }); } catch (e) { toast(e?.status === 404 ? 'De server kent dit nog niet: zet eerst de server-update pb202 op PocketBase.' : (e?.message || 'Laden mislukt.')); go.disabled = false; return; }
-    go.disabled = false;
-    const lines = [o.sparks && `${nlNum(c.sparks)} ${c.sparks === 1 ? 'persoon' : 'mensen'} met samen ✦ ${nlNum(c.total)} Sparks gaan naar 0`,
-      o.items && `${nlNum(c.items)} ${c.items === 1 ? 'item' : 'items'} gaan uit de inventory`,
-      o.quests && `${nlNum(c.quests)} voltooide ${c.quests === 1 ? 'quest gaat' : 'quests gaan'} weg`,
-      o.seasons && `${nlNum(c.seasons)} season-${c.seasons === 1 ? 'voortgang gaat' : 'voortgangen gaan'} weg`].filter(Boolean);
-    const inp = h('input', { class: 'inp', placeholder: 'Typ RESET', autocomplete: 'off', 'aria-label': 'Typ RESET om te bevestigen' });
-    const yes = h('button', { class: 'glow danger', type: 'button', text: 'Alles resetten', disabled: true, onclick: async () => {
-      yes.disabled = true;
-      try {
-        const r = await pbCall('/api/sparks-reset', { action: 'reset', ...o, confirm: 'RESET' });
-        closeDialog(); QST.data = null; QST.vers = []; SHOP.data = null; SSN.data = null; LB.data = null;
-        toast('Gereset: ' + [o.sparks && '✦ ' + nlNum(r.done.total) + ' Sparks weg', o.items && nlNum(r.done.items) + ' items', o.quests && nlNum(r.done.quests) + ' quests', o.seasons && nlNum(r.done.seasons) + ' season-voortgangen'].filter(Boolean).join(', ') + '.');
-      } catch (e) { toast(e?.message || 'Resetten mislukt.'); yes.disabled = inp.value.trim() !== 'RESET'; }
-    } });
-    inp.addEventListener('input', () => { yes.disabled = inp.value.trim() !== 'RESET'; });
-    openDialog(h('h3', { text: 'Weet je het zeker?' }),
-      h('p', { class: 'cl-d', text: 'Dit geldt voor iedereen en kan niet ongedaan worden gemaakt:' }),
-      h('ul', { class: 'rs-list' }, ...lines.map(t => h('li', { text: t }))),
-      spaField('Typ RESET om te bevestigen', inp),
-      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), yes));
-    setTimeout(() => inp.focus(), 50);
-  } });
-  return h('div', { class: 'panel spa-reset' },
-    h('b', { text: 'Alles resetten' }),
-    h('small', { class: 'hint', text: 'Voor een nieuwe start: kies wat er voor iedereen terug naar 0 gaat. Je ziet eerst hoeveel er weggaat en moet het bevestigen.' }),
-    ...opts, h('div', { class: 'spa-acts' }, go));
-}
-function buildSparksAdmin() {
-  const box = h('div', { class: 'spa-gen' });
-  const resetBox = spaPb() ? sparksResetBox() : null;   // pb202: één keer bouwen, zodat de vinkjes blijven staan
-  let saving = false;
-  // config/sparks wordt in zijn geheel geschreven: beide schakelaars gaan altijd samen mee
-  const save = async (patch, msg) => {
-    if (saving) return;
-    saving = true; paint();
-    try {
-      if ('seasonBadges' in patch || 'create' in patch) {   // pb191: rechtstreeks naar de server (die bewaart de andere schakelaars zoals ze waren)
-        const r = await pbCall('/api/sparks-config', patch);
-        if ('seasonBadges' in patch) SPK.seasonBadges = r?.data ? r.data.seasonBadges !== false : patch.seasonBadges;
-        if ('create' in patch) SPK.create = r?.data ? r.data.create !== false : patch.create;   // pb203
-        SPK.subs.forEach(f => f());
-      } else await setDoc(doc(db, 'config', 'sparks'), { modOnly: SPK.modOnly !== false, badge: SPK.badge !== false, ...patch, updatedAt: serverTimestamp(), by: S.me.uid });
-      toast(msg);
-    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-    saving = false; paint();
-  };
-  const paint = () => {
-    const everyone = SPK.modOnly === false, badge = SPK.badge !== false;
-    const cb = h('input', { type: 'checkbox' });
-    cb.checked = everyone; cb.disabled = saving;
-    cb.addEventListener('change', () => save({ modOnly: !cb.checked }, cb.checked ? 'Sparks is nu zichtbaar voor iedereen.' : 'Sparks is nu alleen nog zichtbaar voor moderators.'));
-    const cb2 = h('input', { type: 'checkbox' });   // Sparks stap 16
-    cb2.checked = badge; cb2.disabled = saving;
-    cb2.addEventListener('change', () => save({ badge: cb2.checked }, cb2.checked ? 'De Sparks-badge staat weer op profielen.' : 'De Sparks-badge is nu verborgen.'));
-    const cb3 = h('input', { type: 'checkbox' });   // pb191
-    cb3.checked = SPK.seasonBadges !== false; cb3.disabled = saving;
-    const cb4 = h('input', { type: 'checkbox' });   // pb203
-    cb4.checked = SPK.create !== false; cb4.disabled = saving;
-    cb4.addEventListener('change', () => save({ create: cb4.checked }, cb4.checked ? 'Iedereen ziet het tabblad Maken weer.' : 'Het tabblad Maken is nu alleen nog zichtbaar voor moderators.'));
-    cb3.addEventListener('change', () => save({ seasonBadges: cb3.checked }, cb3.checked ? 'Season-badges staan weer op profielen.' : 'Season-badges zijn nu bij iedereen verborgen.'));
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Sparks is nog in aanbouw. Standaard zien alleen moderators het tabblad. Zet dit aan om het voor alle gebruikers te tonen.' }),
-      h('label', { class: 'tog' },
-        h('span', { class: 'tog-text' },
-          h('b', { text: 'Sparks tonen aan iedereen' }),
-          h('small', { text: everyone ? 'Aan: alle gebruikers zien het Sparks-tabblad.' : 'Uit: alleen moderators zien het Sparks-tabblad.' })), cb, h('i')),
-      h('label', { class: 'tog' },
-        h('span', { class: 'tog-text' },
-          h('b', { text: 'Sparks-badge op profielen tonen' }),
-          h('small', { text: badge ? 'Aan: wie een Sparks-badge draagt, toont zijn saldo en plek in de top 20 (alleen aan wie Sparks ziet' + (everyone ? ').' : ', nu dus alleen moderators).') : 'Uit: niemand ziet Sparks-badges; wie er een heeft, houdt hem in zijn inventory.' })), cb2, h('i')),
-      spaPb() ? h('label', { class: 'tog' },
-        h('span', { class: 'tog-text' },
-          h('b', { text: 'Maken tonen aan iedereen' }),
-          h('small', { text: SPK.create !== false ? 'Aan: iedereen die Sparks ziet, ziet ook het tabblad Maken.' : 'Uit: alleen moderators zien het tabblad Maken. De rest van Sparks blijft gewoon zichtbaar.' })), cb4, h('i')) : '',
-      h('label', { class: 'tog' },
-        h('span', { class: 'tog-text' },
-          h('b', { text: 'Season-badges op profielen tonen' }),
-          h('small', { text: SPK.seasonBadges !== false ? 'Aan: wie een season-badge haalde, ziet die op zijn profiel (tenzij hij hem zelf verbergt).' : 'Uit: season-badges staan bij niemand op het profiel; iedereen houdt ze wel en ze komen terug als je dit weer aanzet.' })), cb3, h('i')), resetBox || '');
-  };
-  SPK.subs.add(paint);
-  paint();
-  return box;
-}
 /* =====================  Quests (v1.0.35, Sparks stap 2)  =====================
    De quests staan in PocketBase (collectie `quests`: title, description, type, target, reward, active) en zijn voor iedereen hetzelfde.
    De server (POST /api/quests-sync) telt jouw voortgang, rondt voltooide quests af (Sparks bijschrijven, quests_completed +1; elke quest maar één keer per gebruiker)
@@ -11601,920 +10890,9 @@ function callQuestStart() {
   if (BACKEND !== 'pocketbase' || CALLQ.timer) return;
   CALLQ.timer = setInterval(() => { if (S.me && callQuestActive()) pbCall('/api/sparks-call', {}).catch(() => {}); }, CALLQ.every);
 }
-
-/* =====================  Admin -> Sparks > Quests en Sparks > Events (v1.0.36, Sparks stap 3)  =====================
-   Moderators maken hier quests en events aan, bewerken ze, zetten ze aan of uit en verwijderen ze. Alles gaat via de server (POST /api/sparks-admin, alleen moderators),
-   dus alleen in PocketBase-modus. Elk antwoord van de server is de volledige lijst { quests, events }; het scherm tekent zich daaruit opnieuw.
-   Events bestaan alleen als je ze hier maakt (er zit er niets standaard in). Een event heeft een naam, start, einde en een bonus: dubbele Sparks of eigen extra quests.
-   Extra quests horen bij één event en staan in dat event; de gewone lijst bij Sparks > Quests toont alleen quests zonder event. */
-const SPA = { data: null, err: '', busy: false, loading: false, paint: null, paints: [], edit: null, evEdit: null, pEdit: null, qView: 'all', qMonth: '', newMonth: '' };
-// v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
-const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
-const SPA_UNITS = _ta({ call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal',
-  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal', game_time: 'minuten', games_played: 'aantal', game_together: 'minuten', game_play: 'minuten', feed_posts: 'aantal', feed_together: 'aantal' }, 'feed_posts', 'feed_together', 'call_time', 'streak', 'music_time', 'new_artists', 'tracks_listened', 'invites', 'place_arrivals', 'places_created', 'messages_sent', 'streakrs_sent', 'reactions', 'reaction_emoji', 'msg_char', 'game_time', 'games_played', 'game_together', 'game_play');   // pb208, pb306
-/* pb208: het veld voor de emoji (reaction_emoji) of het teken (msg_char); alleen zichtbaar bij die twee typen. Geeft { el, get, sync }. */
-function spaParamField(type, value) {
-  const dl = h('datalist', { id: 'spa-games-' + Math.random().toString(36).slice(2, 8) }, [...new Set(['Minecraft', 'Fortnite', 'Roblox', 'VALORANT', 'Rocket League', 'League of Legends', 'Counter-Strike 2', 'Grand Theft Auto V', ...(SPA.data?.games || [])])].map(n => h('option', { value: n })));   // pb306
-  const inp = h('input', { class: 'inp', maxlength: 16, autocomplete: 'off', 'aria-label': 'Emoji of teken' }); inp.value = value || '';
-  const lbl = h('small'), hint = h('small', { class: 'hint' });
-  const el = h('label', { class: 'intro-lbl spa-param' }, lbl, inp, hint, dl);
-  const sync = () => {
-    const t = QST_TYPES[type.value] || {};
-    el.hidden = !t.param;
-    lbl.textContent = t.param || '';
-    const gm = type.value === 'game_play'; inp.maxLength = gm ? 60 : 16; if (gm) inp.setAttribute('list', dl.id); else inp.removeAttribute('list');
-    if (gm) { inp.placeholder = 'Bijv. Minecraft'; hint.textContent = 'De naam zoals hij op een profiel staat. Alleen speeltijd van deze game telt.'; return; }
-    inp.placeholder = type.value === 'reaction_emoji' ? 'Bijv. 🔥' : 'Bijv. ! of ?';
-    hint.textContent = type.value === 'reaction_emoji' ? 'Eén emoji. Alleen reacties met deze emoji tellen.' : 'Een teken of stukje tekst (1 tot 10 tekens). Berichten waar dit in staat tellen; hoofdletters maken niet uit.';
-  };
-  type.addEventListener('change', sync); sync();
-  return { el, get: () => (QST_TYPES[type.value] || {}).param ? inp.value.trim() : '', check: () => { const t = QST_TYPES[type.value] || {}; if (t.param && !inp.value.trim()) { toast(type.value === 'game_play' ? 'Vul de naam van een game in.' : type.value === 'reaction_emoji' ? 'Kies een emoji.' : 'Vul een teken in, bijv. ! of ?'); return false; } return true; } };
-}
-const SPA_BONUS = _ta({ double_sparks: 'Dubbele Sparks', extra_quests: 'Eigen extra quests' }, 'double_sparks', 'extra_quests');
 const spaWhen = (t) => { const d = new Date(t); return df.format(d) + ' ' + tf.format(d); };
-const spaLocal = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
 const spaPb = () => BACKEND === 'pocketbase';
 const spaSparks = (n) => '✦ ' + nlNum(n) + (n === 1 ? _t(' Spark') : _t(' Sparks'));
-
-async function spaLoad() {
-  if (!spaPb() || SPA.busy || SPA.loading) return;
-  SPA.loading = true;
-  try { SPA.data = await pbCall('/api/sparks-admin', { action: 'list' }); SPA.err = ''; }
-  catch (e) { if (!SPA.data) SPA.err = e?.message || _t('Laden mislukt.'); }
-  SPA.loading = false;
-  SPA.paint?.();
-}
-// Eén wijziging naar de server. Bij succes: `after` (formulier sluiten) en het scherm opnieuw tekenen. Bij een fout blijft alles staan zoals het was, zodat niets wat je typte verloren gaat.
-async function spaSave(body, msg, after) {
-  if (SPA.busy) return false;
-  SPA.busy = true;
-  try {
-    SPA.data = await pbCall('/api/sparks-admin', body); SPA.err = '';
-    SPA.busy = false; after?.(); SPA.paint?.(); if (msg) toast(msg);
-    return true;
-  } catch (e) { SPA.busy = false; toast(e?.message || _t('Opslaan mislukt.')); return false; }
-}
-const spaField = (label, input) => h('label', { class: 'intro-lbl' }, h('small', { text: label }), input);
-const spaNote = (err) => h('p', { class: 'hint', text: spaPb() ? (err || _t('Laden…')) : _t('Dit werkt alleen met PocketBase. Open Infinitum zonder ?backend=firestore.') });
-// pb185: maanden ("JJJJ-MM"), een eigen bevestigingsvenster (confirm() werkt niet overal) en wanneer een quest meedoet
-const spaMonthName = (m) => { const [y, mo] = String(m).split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); };
-const spaMonthAdd = (m, n) => { const [y, mo] = String(m).split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
-const spaThisMonth = () => SPA.data?.month || new Date().toISOString().slice(0, 7);
-// pb189: weken in de maand (week 1 vanaf de 1e, 2 vanaf de 8e, 3 vanaf de 15e, 4 vanaf de 22e); 0 = de hele maand
-const SPA_WEEK_DAY = [1, 1, 8, 15, 22];
-const spaWeekName = (w) => w ? _t('Week {0} (vanaf de {1}e)', w, SPA_WEEK_DAY[w]) : _t('Hele maand');
-const spaWhenQ = (q) => { if (q.season) return _t('Season-quest: {0}', ((SSA.data?.seasons || []).find(x => x.id === q.season)?.name || 'alleen tijdens de season')); const b = q.event ? '' : q.monthly ? (q.month ? _t('Elke maand vanaf {0}', spaMonthName(q.month)) : _t('Elke maand opnieuw')) : q.month ? _t('Alleen {0}', spaMonthName(q.month)) : ''; return b && q.week ? b + ' · ' + spaWeekName(q.week).toLowerCase() : b; };
-const spaInMonth = (q, m) => !q.event && (q.monthly ? (!q.month || q.month <= m) : q.month === m);
-// pb186: één knop met drie puntjes in plaats van een rij knoppen op een kaartje
-const cardMenu = (label, items) => h('button', { class: 'icon-btn card-more', type: 'button', html: I.more, title: _t('Meer opties'), 'aria-label': _t('Meer opties voor {0}', label),
-  onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openCtx(r.right - 210 * ZM.z, r.bottom + 6, items.filter(Boolean)); } });
-function spaConfirm(title, text, yes, onYes) {
-  openDialog(h('h3', { text: title }), h('p', { class: 'cl-d', text }),
-    h('div', { class: 'dlg-actions' },
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }),
-      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); onYes(); }, text: yes })));
-}
-// maand + elke maand: dezelfde twee velden in het questformulier, het presetvenster en de maandplanner
-function spaWhenFields(month, monthly, week) {
-  const m = h('input', { class: 'inp', type: 'month', 'aria-label': _t('Maand (leeg = altijd)') }); m.value = month || '';
-  const ev = h('input', { type: 'checkbox' }); ev.checked = !!monthly;
-  const wk = h('select', { class: 'inp', 'aria-label': _t('Week') }, ...[0, 1, 2, 3, 4].map(w => h('option', { value: String(w), text: spaWeekName(w) }))); wk.value = String(week || 0);   // pb189
-  const sync = () => { wk.disabled = !ev.checked && !/^\d{4}-\d{2}$/.test(m.value); };
-  m.addEventListener('input', sync); ev.addEventListener('change', sync); sync();
-  const el = h('div', { class: 'spa-when' },
-    h('div', { class: 'spa-row' }, spaField(_t('Maand (leeg = altijd)'), m), spaField(_t('Komt erbij in'), wk)),
-    h('label', { class: 'up-check rs-opt' }, ev, h('span', { class: 'item-text' }, h('b', { text: _t('Elke maand opnieuw') }), h('small', { text: _t('Iedereen kan hem elke maand weer halen. Met een maand erbij: vanaf die maand.') }))),
-    h('small', { class: 'hint', text: _t('Met een week komt de quest pas vanaf die week in de maand erbij en loopt hij tot het eind van de maand. Alleen met een maand of elke maand.') }));
-  return { el, get: () => { const month = /^\d{4}-\d{2}$/.test(m.value) ? m.value : '', monthly = ev.checked; return { month, monthly, week: month || monthly ? Number(wk.value) : 0 }; } };
-}
-
-// formulier voor een nieuwe (q = null) of bestaande quest; evId = het event waar een nieuwe extra quest bij hoort ('' = gewone quest)
-function spaQuestForm(q, evId) {
-  const title = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Zeven dagen op rij', autocomplete: 'off', 'aria-label': 'Titel' }); title.value = q?.title || '';
-  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = q?.description || '';
-  const type = h('select', { class: 'inp', 'aria-label': 'Type' }, ...Object.keys(QST_TYPES).map(k => h('option', { value: k, text: QST_TYPES[k].label })));
-  type.value = q?.type || 'streak';
-  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = q ? String(q.target) : '';
-  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = q ? String(q.reward) : '';
-  const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
-  type.addEventListener('change', onType); onType();
-  const prm = spaParamField(type, q?.param);   // pb208
-  const on = h('input', { type: 'checkbox' }); on.checked = q ? !!q.active : !!SPA.newMonth;
-  const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly, q ? q.week : SPA.newWeek);   // pb185 (extra quests van een event lopen met het event mee)
-  const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.paint?.(); } });
-  go.onclick = async () => {
-    const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
-    if (!t) { toast('Geef de quest een titel.'); return; }
-    if (target.value === '' || !Number.isInteger(n) || n < 1) { toast('Het doel is een geheel getal vanaf 1.'); return; }
-    if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
-    if (!prm.check()) return;
-    go.disabled = cancel.disabled = true;
-    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
-      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; });
-    if (!ok) go.disabled = cancel.disabled = false;
-  };
-  return h('div', { class: 'panel spa-form' },
-    spaField('Titel', title), spaField('Omschrijving', desc),
-    h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
-    prm.el,
-    when?.el,
-    h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Aan' }), h('small', { text: 'Uit: de quest bestaat wel, maar niemand ziet hem.' }))),
-    h('div', { class: 'intro-acts' }, go, cancel));
-}
-
-// pb189: kiezen in welke week van de maand een quest erbij komt
-function spaWeekPick(q) {
-  openDialog(h('h3', { text: _t('“{0}” verplaatsen', q.title) }),
-    h('p', { class: 'cl-d', text: _t('In welke week van de maand komt deze quest erbij? Hij loopt daarna tot het eind van de maand.{0}', (q.type === 'streak' && q.target > 7 ? _t(' Let op: een streak van {0} dagen is in een latere week misschien niet meer te halen.', q.target) : '')) }),
-    h('div', { class: 'spa-weeks' }, ...[0, 1, 2, 3, 4].map(w => h('button', { class: (w === (q.week || 0) ? 'glow' : 'ghost') + ' sm', type: 'button', text: spaWeekName(w),
-      onclick: async () => { closeDialog(); if (w !== (q.week || 0)) await spaSave({ action: 'quest-week', id: q.id, week: w }, _t('Staat nu in: {0}.', spaWeekName(w).toLowerCase())); } }))),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') })));
-}
-function spaQuestCard(q) {
-  if (SPA.edit === q.id) return spaQuestForm(q, q.event);
-  const t = QST_TYPES[q.type] || { label: q.type, unit: '' };
-  const menu = cardMenu(q.title, [
-    { icon: q.active ? I.x : I.check, label: q.active ? 'Zet uit' : 'Zet aan', run: () => spaSave({ action: 'quest-active', id: q.id, active: !q.active }, q.active ? 'Quest staat uit.' : 'Quest staat aan.') },
-    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.edit = q.id; SPA.paint?.(); } },
-    !q.event && (q.month || q.monthly) ? { icon: I.calendar, label: 'Andere week', run: () => spaWeekPick(q) } : null,   // pb189
-    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
-      spaConfirm('Quest verwijderen?', `“${q.title}” gaat weg. Al verdiende Sparks blijven bij de gebruikers staan.`, 'Verwijderen', () => spaSave({ action: 'quest-delete', id: q.id }, 'Quest verwijderd.')) }]);
-  const when = spaWhenQ(q);
-  return h('div', { class: 'panel spa-card' + (q.active ? '' : ' off') },
-    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip' + (q.active ? ' ok' : ''), text: q.active ? 'Aan' : 'Uit' }), menu)),
-    h('b', { class: 'qst-t', text: q.title }),
-    when ? h('small', { class: 'qst-when', text: when }) : null,
-    q.description ? h('p', { class: 'cl-d', text: q.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(q.target) + ' ' + qstUnit(q) }), h('span', { class: 'qst-rw', title: 'Beloning', text: spaSparks(q.reward) })));
-}
-
-/* pb185: kant-en-klare quests (op de server, collectie questPresets): gebruiken (altijd, in een maand of elke maand), bewerken, verwijderen, nieuwe maken */
-function spaPresetForm(p) {
-  const title = h('input', { class: 'inp', maxlength: 60, autocomplete: 'off', 'aria-label': _t('Titel') }); title.value = p?.title || '';
-  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: _t('Omschrijving (mag leeg)'), 'aria-label': _t('Omschrijving') }); desc.value = p?.description || '';
-  const type = h('select', { class: 'inp', 'aria-label': _t('Type') }, ...Object.keys(QST_TYPES).map(k => h('option', { value: k, text: QST_TYPES[k].label }))); type.value = p?.type || 'call_time';
-  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': _t('Doel') }); target.value = p ? String(p.target) : '';
-  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': _t('Beloning in Sparks') }); reward.value = p ? String(p.reward) : '';
-  const tl = h('small'), onType = () => { tl.textContent = _t('Doel (in {0})', SPA_UNITS[type.value]); }; type.addEventListener('change', onType); onType();
-  const prm = spaParamField(type, p?.param);   // pb208
-  const mon = h('input', { type: 'checkbox' }); mon.checked = !!p?.monthly;
-  const go = h('button', { class: 'glow sm', type: 'button', text: p ? _t('Opslaan') : _t('Toevoegen') });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: _t('Annuleren'), onclick: () => { SPA.pEdit = null; SPA.paint?.(); } });
-  go.onclick = async () => {
-    const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
-    if (!t) { toast(_t('Geef de quest een titel.')); return; }
-    if (!Number.isInteger(n) || n < 1) { toast(_t('Het doel is een geheel getal vanaf 1.')); return; }
-    if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast(_t('De beloning is een geheel getal vanaf 0.')); return; }
-    if (!prm.check()) return;
-    go.disabled = true;
-    if (!await spaSave({ action: 'preset-save', id: p?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, monthly: mon.checked }, p ? _t('Opgeslagen.') : _t('Kant-en-klare quest toegevoegd.'), () => { SPA.pEdit = null; })) go.disabled = false;
-  };
-  return h('div', { class: 'panel spa-form' }, spaField(_t('Titel'), title), spaField(_t('Omschrijving'), desc),
-    h('div', { class: 'spa-row' }, spaField(_t('Type'), type), h('label', { class: 'intro-lbl' }, tl, target), spaField(_t('Beloning (Sparks)'), reward)),
-    prm.el,
-    h('label', { class: 'up-check rs-opt' }, mon, h('span', { class: 'item-text' }, h('b', { text: _t('Hoort bij het maandpakket') }), h('small', { text: _t('Gaat mee met “Maandpakket inplannen” en komt dan elke maand terug.') }))),
-    h('div', { class: 'intro-acts' }, go, cancel));
-}
-/* pb186: hoe de Sparks rondgaan. Het maandpakket (presets met "maandpakket") komt elke maand terug; zo verdient iemand die gewoon actief is
-   genoeg om Plus te betalen of items te kopen. Plus 600 en Prime 1500 per maand zijn de standaardprijzen (Admin -> Sparks > Plus & Prime). */
-function spaEconomy(presets, quests) {
-  const pack = presets.filter(p => p.monthly), sum = pack.reduce((a, p) => a + p.reward, 0);
-  const live = quests.filter(q => q.monthly && q.active && !q.event).reduce((a, q) => a + q.reward, 0);
-  const row = (a, b) => h('div', { class: 'spa-eco-r' }, h('span', { text: a }), h('b', { text: b }));
-  return h('div', { class: 'panel spa-eco' },
-    h('b', { class: 'qst-t', text: 'Hoe de Sparks rondgaan' }),
-    h('p', { class: 'cl-d', text: 'Het maandpakket komt elke maand terug. Wie gewoon actief is, haalt zo genoeg om Plus te betalen of items te kopen; wie (bijna) alles haalt, kan Prime betalen. Voor de duurste items moet je sparen.' }),
-    h('div', { class: 'spa-eco-g' },
-      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Verdienen per maand' }),
-        row('Af en toe (makkelijke quests)', '≈ ✦ 240'), row('Gewoon actief (+ normale quests)', '≈ ✦ 640'), row('Fanatiek (alles)', '≈ ✦ ' + nlNum(sum || 1200)),
-        row('Uitgenodigde vriend', 'per vriend (Uitnodigen)'), row('Event met dubbele Sparks', '2x zoveel')),
-      h('div', {}, h('small', { class: 'spa-eco-h', text: 'Uitgeven (standaardprijzen)' }),
-        row('Infinitum+ per maand', '✦ 600 (jaar: ~432/mnd)'), row('Prime per maand', '✦ 1.000 (jaar: ~720/mnd)'),
-        row('Common / Uncommon', '✦ 25–80 · een paar dagen'), row('Rare / Epic', '✦ 120–250 · 1–2 weken'), row('Mythic / Legendary', '✦ 450–800 · 1 maand'), row('Sparkling', '✦ 1.500 · 2–3 maanden'))),
-    h('p', { class: 'hint', text: 'Maandpakket: ' + pack.length + ' quests, samen ✦ ' + nlNum(sum) + ' per maand. Nu aan als maandquest: ✦ ' + nlNum(live) + '. Tip: zet de streak-hersteller (Shop) op ongeveer ✦ 150–200, dan kan ook iemand die af en toe online is er een kopen.' }));
-}
-// venster: een kant-en-klare quest inplannen (month = de maand die al gekozen is in de maandplanner)
-function spaPresetUse(p, month) {
-  const w = spaWhenFields(month || '', !month && !!p.monthly);   // pb186: presets uit het maandpakket staan standaard op elke maand
-  const go = h('button', { class: 'glow', type: 'button', text: _t('Inplannen'), onclick: async () => {
-    go.disabled = true; const v = w.get();
-    if (await spaSave({ action: 'preset-use', id: p.id, ...v }, v.monthly ? _t('Quest komt nu elke maand terug.') : v.month ? _t('Quest ingepland in {0}.', spaMonthName(v.month)) : _t('Quest staat nu aan.'))) closeDialog(); else go.disabled = false;
-  } });
-  openDialog(h('h3', { text: _t('“{0}” inplannen', p.title) }),
-    h('p', { class: 'cl-d', text: (p.description ? p.description + ' ' : '') + nlNum(p.target) + ' ' + qstUnit(p) + ' · ' + spaSparks(p.reward) }),
-    w.el, h('p', { class: 'hint', text: _t('Laat de maand leeg om hem altijd aan te zetten. De quest komt in je lijst en staat meteen aan.') }),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }), go));
-}
-function spaPresetCard(p, month) {
-  if (SPA.pEdit === p.id) return spaPresetForm(p);
-  const t = QST_TYPES[p.type] || { label: p.type, unit: '' };
-  return h('div', { class: 'panel spa-card' },
-    h('div', { class: 'qst-top' }, h('span', { class: 'qst-tag', text: t.label }), h('span', { class: 'card-top-r' }, p.monthly ? h('span', { class: 'lg-chip', title: _t('Hoort bij het maandpakket'), text: _t('Maand') }) : null,
-      month ? null : cardMenu(p.title, [
-        { icon: I.pencil, label: _t('Bewerken'), run: () => { SPA.pEdit = p.id; SPA.paint?.(); } },
-        { icon: I.trash, label: _t('Verwijderen'), danger: true, run: () =>
-          spaConfirm(_t('Kant-en-klare quest verwijderen?'), _t('“{0}” gaat uit de lijst. Quests die je er al mee maakte blijven bestaan.', p.title), _t('Verwijderen'), () => spaSave({ action: 'preset-delete', id: p.id }, _t('Verwijderd.'))) }]))),
-    h('b', { class: 'qst-t', text: p.title }),
-    p.description ? h('p', { class: 'cl-d', text: p.description }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: nlNum(p.target) + ' ' + qstUnit(p) }), h('span', { class: 'qst-rw', text: spaSparks(p.reward) })),
-    h('div', { class: 'cl-act' },
-      h('button', { class: 'glow sm', type: 'button', text: month ? _t('In {0}', spaMonthName(month).split(' ')[0]) : _t('Inplannen'), onclick: () => spaPresetUse(p, month) })));
-}
-
-function buildSparksQuestsAdmin() {
-  const box = h('div', { class: 'spa' });
-  SPA.edit = null; SPA.evEdit = null;
-  const paint = () => {
-    const d = SPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
-    const qs = d.quests.filter(q => !q.event), presets = d.presets || [];
-    const view = SPA.qView || 'all', month = SPA.qMonth || spaThisMonth();
-    const seg = h('div', { class: 'mod-seg spa-qseg', role: 'tablist' }, ...[['all', 'Alle quests'], ['plan', 'Maandplanner'], ['presets', 'Kant-en-klaar (' + presets.length + ')']].map(([id, lbl]) =>
-      h('button', { class: 'mod-seg-b' + (view === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(view === id), text: lbl, onclick: () => { SPA.qView = id; SPA.edit = null; SPA.pEdit = null; paint(); } })));
-    let body;
-    if (view === 'plan') {
-      const inM = qs.filter(q => spaInMonth(q, month)), always = qs.filter(q => !q.month && !q.monthly && q.active).length;
-      const nav = h('div', { class: 'spa-month' },
-        h('button', { class: 'ghost sm', type: 'button', text: '‹', 'aria-label': 'Vorige maand', onclick: () => { SPA.qMonth = spaMonthAdd(month, -1); paint(); } }),
-        h('b', { text: spaMonthName(month) + (month === spaThisMonth() ? ' (nu)' : '') }),
-        h('button', { class: 'ghost sm', type: 'button', text: '›', 'aria-label': 'Volgende maand', onclick: () => { SPA.qMonth = spaMonthAdd(month, 1); paint(); } }),
-        month !== spaThisMonth() ? h('button', { class: 'ghost sm', type: 'button', text: 'Deze maand', onclick: () => { SPA.qMonth = ''; paint(); } }) : null);
-      body = [nav,
-        h('p', { class: 'hint', text: 'Quests die in ' + spaMonthName(month) + ' meedoen: die alleen in deze maand staan, en die elke maand terugkomen. Daarnaast ' + (always === 1 ? 'staat er 1 quest' : 'staan er ' + always + ' quests') + ' altijd aan (zie Alle quests).' }),
-        SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' },
-          h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest in ' + spaMonthName(month).split(' ')[0], onclick: () => { SPA.edit = 'new'; SPA.newMonth = month; SPA.newWeek = 0; paint(); } }),
-          qs.some(q => q.monthly) ? h('button', { class: 'ghost sm', type: 'button', text: 'Verdeel over de weken', title: 'Verdeel alle quests die elke maand terugkomen over de 4 weken',
-            onclick: () => spaConfirm('Verdelen over de weken?', 'Alle quests die elke maand terugkomen, worden eerlijk verdeeld over week 1 tot 4 (elke week ongeveer evenveel Sparks). Lange streaks blijven vooraan. Daarna kun je per quest nog een andere week kiezen.', 'Verdelen', () => spaSave({ action: 'spread' }, 'Verdeeld over de weken.')) }) : null),
-        // pb189: per week: wat de hele maand meedoet, en wat er in week 1 tot 4 bijkomt
-        ...(inM.length ? [0, 1, 2, 3, 4].flatMap(w => { const l = inM.filter(q => (q.week || 0) === w); if (!l.length) return [];
-          const sum = l.filter(q => q.active).reduce((a, q) => a + q.reward, 0);
-          return [h('h4', { class: 'qst-h spa-wk-h' }, h('span', { text: spaWeekName(w) }), h('small', { text: (l.length === 1 ? '1 quest' : l.length + ' quests') + ' · ' + spaSparks(sum) })), h('div', { class: 'qst-list' }, ...l.map(spaQuestCard))]; })
-          : [h('p', { class: 'hint', text: 'Er staat nog niets ingepland in deze maand.' })]),
-        presets.length ? h('h4', { class: 'qst-h', text: 'Kant-en-klaar inplannen in ' + spaMonthName(month).split(' ')[0] }) : null,
-        presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, month))) : null];
-    } else if (view === 'presets') {
-      const packN = presets.filter(p => p.monthly && !qs.some(q => q.monthly && q.title === p.title)).length;
-      body = [h('p', { class: 'hint', text: 'Klaar gemaakte quests. Met Inplannen maak je er een echte quest van: altijd, in één maand of elke maand opnieuw. Deze lijst staat op de server; je kunt hem aanpassen.' }),
-        spaEconomy(presets, qs),
-        SPA.pEdit === 'new' ? spaPresetForm(null) : h('div', { class: 'spa-acts' },
-          h('button', { class: 'glow sm', type: 'button', text: packN ? 'Maandpakket inplannen (' + packN + ')' : 'Maandpakket staat al aan', disabled: !packN, title: 'Zet alle quests van het maandpakket aan; ze komen elke maand terug',
-            onclick: () => spaConfirm('Maandpakket inplannen?', packN + (packN === 1 ? ' quest komt' : ' quests komen') + ' erbij en komen elke maand terug. Ze komen in stukjes: verdeeld over de 4 weken van de maand (de 1e, 8e, 15e en 22e komen er nieuwe bij). In de Maandplanner kun je per quest een andere week kiezen.', 'Inplannen', () => spaSave({ action: 'preset-pack' }, '', () => { const d = SPA.data || {}, f = d.failed || [];   // pb188: zeggen wat er wel en niet lukte
-              toast(f.length ? (d.made ? d.made + (d.made === 1 ? ' quest staat' : ' quests staan') + ' aan. ' : '') + 'Niet gelukt: ' + f.join(', ') + '.' : 'Maandpakket staat aan.'); })) }),
-          h('button', { class: 'ghost sm', type: 'button', text: 'Nieuwe kant-en-klare quest', onclick: () => { SPA.pEdit = 'new'; paint(); } })),
-        presets.length ? h('div', { class: 'qst-list' }, ...presets.map(p => spaPresetCard(p, ''))) : h('p', { class: 'hint', text: 'Er zijn geen kant-en-klare quests.' })];
-    } else {
-      body = [h('p', { class: 'hint', text: 'Quests zijn voor iedereen hetzelfde. Een nieuwe quest staat standaard uit: zet hem aan als hij klaar is. Verwijder je een quest, dan blijven al verdiende Sparks bij de gebruikers staan.' }),
-        SPA.edit === 'new' ? spaQuestForm(null, '') : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe quest', onclick: () => { SPA.edit = 'new'; SPA.newMonth = ''; paint(); } })),
-        qs.length ? h('div', { class: 'qst-list' }, ...qs.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen quests.' })];
-    }
-    box.replaceChildren(...[seg, ...body].filter(Boolean));
-  };
-  spaReg(paint); paint(); spaLoad();
-  return box;
-}
-
-function spaEventForm(ev) {
-  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Winterfeest', autocomplete: 'off', 'aria-label': 'Naam van het event' }); name.value = ev?.name || '';
-  const t0 = new Date(); t0.setMinutes(0, 0, 0); t0.setHours(t0.getHours() + 1);
-  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(ev ? ev.start : t0.getTime());
-  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(ev ? ev.end : t0.getTime() + 7 * 864e5);
-  const bonus = h('select', { class: 'inp', 'aria-label': 'Bonus' }, ...Object.keys(SPA_BONUS).map(k => h('option', { value: k, text: SPA_BONUS[k] })));
-  bonus.value = ev?.bonus || 'double_sparks';
-  const go = h('button', { class: 'glow sm', type: 'button', text: ev ? 'Opslaan' : 'Event aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.evEdit = null; SPA.paint?.(); } });
-  go.onclick = async () => {
-    const n = name.value.trim(), a = new Date(start.value).getTime(), b = new Date(end.value).getTime();
-    if (!n) { toast('Geef het event een naam.'); return; }
-    if (!isFinite(a) || !isFinite(b)) { toast('Vul een start en een einde in.'); return; }
-    if (b <= a) { toast('Het einde moet na de start liggen.'); return; }
-    go.disabled = cancel.disabled = true;
-    const ok = await spaSave({ action: 'event-save', id: ev?.id, name: n, start: a, end: b, bonus: bonus.value }, ev ? 'Event opgeslagen.' : 'Event aangemaakt.', () => { SPA.evEdit = null; });
-    if (!ok) go.disabled = cancel.disabled = false;
-  };
-  return h('div', { class: 'panel spa-form' },
-    spaField('Naam', name),
-    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde', end), spaField('Bonus', bonus)),
-    h('div', { class: 'intro-acts' }, go, cancel));
-}
-
-function spaEventCard(ev, quests) {
-  if (SPA.evEdit === ev.id) return spaEventForm(ev);
-  const now = Date.now(), st = now < ev.start ? ['Gepland', 'warn'] : now < ev.end ? ['Bezig', 'ok'] : ['Afgelopen', ''];
-  const extra = ev.bonus === 'extra_quests';
-  const menu = cardMenu(ev.name, [
-    { icon: I.pencil, label: 'Bewerken', run: () => { SPA.evEdit = ev.id; SPA.paint?.(); } },
-    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
-      spaConfirm('Event verwijderen?', `“${ev.name}” gaat weg.` + (quests.length ? ` De ${quests.length === 1 ? 'extra quest' : quests.length + ' extra quests'} van dit event gaan ook weg.` : '') + ' Al verdiende Sparks blijven bij de gebruikers staan.', 'Verwijderen', () => spaSave({ action: 'event-delete', id: ev.id }, 'Event verwijderd.')) }]);
-  return h('div', { class: 'panel spa-ev' },
-    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: ev.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
-    h('p', { class: 'cl-d', text: spaWhen(ev.start) + ' tot ' + spaWhen(ev.end) }),
-    h('div', {}, h('span', { class: 'qst-tag', text: SPA_BONUS[ev.bonus] || ev.bonus })),
-    extra ? h('div', { class: 'spa-evq' },
-      h('h4', { class: 'qst-h', text: 'Extra quests' }),
-      quests.length ? h('div', { class: 'qst-list' }, ...quests.map(spaQuestCard)) : h('p', { class: 'hint', text: 'Dit event heeft nog geen extra quests.' }),
-      SPA.edit === 'new:' + ev.id ? spaQuestForm(null, ev.id)
-        : h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Extra quest toevoegen', onclick: () => { SPA.edit = 'new:' + ev.id; SPA.paint?.(); } }))) : null);
-}
-
-function buildSparksEventsAdmin() {
-  const box = h('div', { class: 'spa' });
-  SPA.edit = null; SPA.evEdit = null;
-  const paint = () => {
-    const d = SPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
-    box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'Een event is tijdelijk: het heeft een start, een einde en een bonus. Zolang het loopt, ziet iedereen het bovenaan bij Sparks > Quests (de komende 14 dagen staat het er al als "Binnenkort"). Dubbele Sparks: quests en uitgenodigde vrienden leveren 2x zoveel op. Eigen extra quests: die doen alleen mee zolang het event loopt.' }),
-      SPA.evEdit === 'new' ? spaEventForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw event', onclick: () => { SPA.evEdit = 'new'; paint(); } })),
-      d.events.length ? h('div', { class: 'spa-evs' }, ...d.events.map(ev => spaEventCard(ev, d.quests.filter(q => q.event === ev.id)))) : h('p', { class: 'hint', text: 'Er zijn nog geen events.' })].filter(Boolean));
-  };
-  spaReg(paint); paint(); spaLoad();
-  return box;
-}
-
-/* v2.2.1 pb190: Admin -> Sparks > Seasons. Seasons inplannen (start, einde, XP per niveau, beloningen per niveau in de gratis en de Premium-rij).
-   Bij elke season rekent de server uit of er genoeg quests zijn om de hele pass te halen; zo niet: een waarschuwing en "Automatisch aanvullen"
-   (season-quests uit de kant-en-klare lijst). Alles via POST /api/seasons-admin (lib/seasons190.js). */
-const SSA = { data: null, err: '', busy: false, edit: null, items: null, paints: [] };
-const ssaPaint = () => SSA.paints.forEach(f => f());
-async function ssaLoad() {
-  if (!spaPb()) return;
-  try { SSA.data = await pbCall('/api/seasons-admin', { action: 'list' }); SSA.err = ''; }
-  catch (e) { SSA.err = e?.status === 404 ? _t('De server kent seasons nog niet: zet eerst de server-update pb190 op PocketBase.') : (e?.message || _t('Laden mislukt.')); }
-  if (!SSA.items) { try { SSA.items = (await pbCall('/api/shop-admin', { action: 'list' }))?.items || []; } catch { SSA.items = []; } }
-  ssaPaint();
-}
-async function ssaAct(body, msg) {
-  if (SSA.busy) return null;
-  SSA.busy = true;
-  try { const r = await pbCall('/api/seasons-admin', body); SSA.data = r; SSA.busy = false; ssaPaint(); if (msg) toast(typeof msg === 'function' ? msg(r) : msg); return r; }
-  catch (e) { SSA.busy = false; toast(e?.message || _t('Opslaan mislukt.')); return null; }
-}
-const ssaCheckText = (c) => c.ok ? _t('Genoeg quests: er is {0} XP te halen, de hele pass kost {1} XP.', nlNum(c.max), nlNum(c.need))
-  : _t('Te weinig quests: er is maar {0} XP te halen, de hele pass kost {1} XP ({2} tekort).', nlNum(c.max), nlNum(c.need), nlNum(c.short));
-const ssaFillMsg = (r) => { const f = r.filled || { made: 0, short: 0 }; return (f.made ? f.made + (f.made === 1 ? _t(' season-quest') : _t(' season-quests')) + ' toegevoegd. ' : _t('Geen quests meer om toe te voegen. ')) + (f.short ? _t('Nog {0} XP tekort: maak de pass korter of voeg zelf quests toe.', nlNum(f.short)) : _t('Er zijn nu genoeg quests.')); };
-const ssaDefLevels = (n) => Array.from({ length: n }, (x, i) => ({ free: i === n - 1 ? { kind: 'badge' } : { kind: 'sparks', amount: 25 + 5 * i }, premium: (i + 1) % 5 === 0 ? { kind: 'plus', days: 3 } : { kind: 'sparks', amount: 50 + 10 * i } }));
-// één beloning kiezen: soort + bedrag/dagen/item
-function ssaRewardPick(r, label) {
-  const kind = h('select', { class: 'inp', 'aria-label': label + ': soort' }, h('option', { value: '', text: 'Niets' }), ...Object.keys(SSN_KIND).map(k => h('option', { value: k, text: SSN_KIND[k] })));
-  const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': label + ': aantal' });
-  const item = h('select', { class: 'inp', 'aria-label': label + ': item' }, ...(SSA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + (!it.active ? ' (uit de shop)' : it.shopFrom > Date.now() ? ' (shop vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + ')' : '') })));
-  // pb201: wat er met het item in de shop gebeurt (wordt bij opslaan toegepast)
-  const shop = h('select', { class: 'inp', 'aria-label': label + ': shop', title: 'Wat er met dit item in de shop gebeurt' },
-    h('option', { value: '', text: 'Shop: niet aanraken' }), h('option', { value: 'after', text: 'Na de season in de shop' }), h('option', { value: 'excl', text: 'Exclusief (nooit in de shop)' }));
-  kind.value = r?.kind || ''; num.value = r?.amount || r?.days || '';
-  if (r?.kind === 'item') { item.value = r.item; shop.value = r.shop || ''; }
-  const sync = () => { num.hidden = !['sparks', 'plus', 'prime'].includes(kind.value); item.hidden = shop.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
-  kind.addEventListener('change', sync); sync();
-  return { el: h('div', { class: 'ssa-pick' }, kind, num, item, shop), get: () => {
-    const k = kind.value, n = Number(num.value);
-    if (!k) return null;
-    if (k === 'sparks') return { kind: k, amount: n };
-    if (k === 'plus' || k === 'prime') return { kind: k, days: n };
-    if (k === 'item') return shop.value ? { kind: k, item: item.value, shop: shop.value } : { kind: k, item: item.value };
-    return { kind: k };
-  } };
-}
-function ssaForm(s) {
-  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Winterseason', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = s?.name || '';
-  const desc = h('textarea', { class: 'inp', maxlength: 300, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = s?.description || '';
-  const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() + 1);
-  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(s ? s.start : t0.getTime());
-  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(s ? s.end : t0.getTime() + 21 * 864e5);
-  const color = h('input', { class: 'inp ssa-color', type: 'color', 'aria-label': 'Kleur' }); color.value = s?.color || '#a78bfa';
-  const xpl = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'XP per niveau' }); xpl.value = String(s?.xpPerLevel || 100);
-  const count = h('input', { class: 'inp', type: 'number', min: 1, max: 100, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal niveaus' });
-  let levels = s ? s.levels.map(l => ({ ...l })) : ssaDefLevels(10), picks = [];
-  count.value = String(levels.length);
-  const lvBox = h('div', { class: 'ssa-levels' }), res = h('p', { class: 'hint ssa-check' });
-  // pb201: delen met een slot, en na hoeveel dagen de niet-exclusieve items in de shop komen
-  const shopAfter = h('input', { class: 'inp', type: 'number', min: 0, max: 90, step: 1, inputmode: 'numeric', 'aria-label': 'Dagen na de season tot de shop' }); shopAfter.value = String(s?.shopAfter ?? 2);
-  let partRows = [];
-  const ptBox = h('div', { class: 'ssa-parts' });
-  const partRow = (p) => {
-    const nm = h('input', { class: 'inp', maxlength: 40, placeholder: 'Bijv. Oud en Nieuw', 'aria-label': 'Naam van het deel' }); nm.value = p?.name || '';
-    const from = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Vanaf niveau' }); from.value = String(p?.from || 1);
-    const opens = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Open vanaf' }); opens.value = p?.opens ? spaLocal(p.opens) : '';
-    const closes = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Sluit op' }); closes.value = p?.closes ? spaLocal(p.closes) : '';
-    const row = { get: () => ({ name: nm.value.trim(), from: Math.floor(Number(from.value) || 0), opens: opens.value ? new Date(opens.value).getTime() : 0, closes: closes.value ? new Date(closes.value).getTime() : 0 }) };
-    row.el = h('div', { class: 'ssa-part' }, spaField('Naam', nm), spaField('Vanaf niveau', from), spaField('Op slot tot (leeg = meteen open)', opens), spaField('Ophalen kan tot (leeg = tot het einde)', closes),
-      h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Deel weghalen', 'aria-label': 'Deel weghalen', onclick: () => { partRows = partRows.filter(x => x !== row); paintParts(); } }));
-    return row;
-  };
-  const paintParts = () => ptBox.replaceChildren(...partRows.map(r => r.el),
-    h('button', { class: 'ghost sm', type: 'button', text: 'Deel toevoegen', onclick: () => { const last = partRows[partRows.length - 1]?.get(); partRows.push(partRow({ from: last ? last.from + 1 : 1 })); paintParts(); } }));
-  partRows = (s?.parts || []).map(partRow); paintParts();
-  const read = () => picks.map(p => ({ free: p.free.get(), premium: p.premium.get() }));
-  const paintLv = () => {
-    picks = levels.map((l, i) => ({ free: ssaRewardPick(l.free, 'Niveau ' + (i + 1) + ' gratis'), premium: ssaRewardPick(l.premium, 'Niveau ' + (i + 1) + ' Premium') }));
-    lvBox.replaceChildren(h('div', { class: 'ssa-lv ssa-lv-h' }, h('span', { text: '#' }), h('small', { text: 'Gratis' }), h('small', { text: 'Premium (Plus/Prime)' })),
-      ...picks.map((p, i) => h('div', { class: 'ssa-lv' }, h('b', { text: String(i + 1) }), p.free.el, p.premium.el)));
-  };
-  count.addEventListener('change', () => {
-    const n = Math.max(1, Math.min(100, Math.floor(Number(count.value) || 1))); count.value = String(n);
-    levels = read(); const def = ssaDefLevels(n);
-    levels = n <= levels.length ? levels.slice(0, n) : levels.concat(def.slice(levels.length));
-    paintLv(); check();
-  });
-  paintLv();
-  const body = () => ({ id: s?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(), xpPerLevel: Number(xpl.value), levels: read(),
-    parts: partRows.map(r => r.get()), shopAfter: Math.floor(Number(shopAfter.value) || 0) });
-  const valid = (b) => {
-    if (!b.name) return 'Geef de season een naam.';
-    if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
-    if (b.end <= b.start) return 'Het einde moet na de start liggen.';
-    if (!Number.isInteger(b.xpPerLevel) || b.xpPerLevel < 1) return 'XP per niveau is een geheel getal vanaf 1.';
-    const bad = b.levels.findIndex(l => [l.free, l.premium].some(r => r && ((r.kind === 'sparks' && !(r.amount >= 1)) || ((r.kind === 'plus' || r.kind === 'prime') && !(r.days >= 1)) || (r.kind === 'item' && !r.item))));
-    if (bad >= 0) return 'Niveau ' + (bad + 1) + ': vul het aantal of het item in.';
-    const pb = b.parts.findIndex((p, i) => !p.name || p.from < 1 || p.from > b.levels.length || (i && p.from <= b.parts[i - 1].from) || (p.opens && p.closes && p.closes <= p.opens));
-    if (pb >= 0) return 'Deel ' + (pb + 1) + ': geef een naam, een niveau dat bestaat (hoger dan het deel ervoor) en laat het na de opening sluiten.';
-    return !(b.shopAfter >= 0 && b.shopAfter <= 90) ? 'Dagen tot de shop: 0 tot 90.' : '';
-  };
-  let lastShort = 0;
-  const showRes = (c) => { lastShort = c.ok ? 0 : c.short; res.className = 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'); res.textContent = (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c); fillBtn.hidden = c.ok; };
-  let ct = 0;
-  const check = () => { clearTimeout(ct); ct = setTimeout(async () => {
-    const b = body(); if (valid(b)) return;
-    try { const r = await pbCall('/api/seasons-admin', { ...b, action: 'check' }); showRes(r.checked); } catch (e) { res.className = 'hint ssa-check warn'; res.textContent = e?.message || 'Controleren lukte niet.'; }
-  }, 400); };
-  [start, end, xpl].forEach(x => x.addEventListener('change', check)); name.addEventListener('input', check);
-  lvBox.addEventListener('change', check);
-  const save = async (fill) => {
-    const b = body(), err = valid(b); if (err) { toast(err); return; }
-    go.disabled = fillBtn.disabled = true;
-    const r = await ssaAct({ ...b, action: 'save', fill: !!fill }, (r) => r.filled ? 'Season opgeslagen. ' + ssaFillMsg(r) : r.checked && !r.checked.ok ? 'Season opgeslagen, maar: ' + ssaCheckText(r.checked) : 'Season opgeslagen.');
-    if (r) { SSA.edit = null; ssaPaint(); } else go.disabled = fillBtn.disabled = false;
-  };
-  const go = h('button', { class: 'glow sm', type: 'button', text: s ? 'Opslaan' : 'Season inplannen', onclick: () => save(false) });
-  const fillBtn = h('button', { class: 'ghost sm', type: 'button', text: 'Opslaan en automatisch aanvullen', hidden: true, title: 'Maakt season-quests uit de kant-en-klare lijst tot er genoeg XP te halen is', onclick: () => save(true) });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SSA.edit = null; ssaPaint(); } });
-  check();
-  return h('div', { class: 'panel spa-form ssa-form' },
-    h('div', { class: 'spa-row' }, spaField('Naam', name), spaField('Kleur', color)), spaField('Omschrijving', desc),
-    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde', end)),
-    h('div', { class: 'spa-row' }, spaField('XP per niveau', xpl), spaField('Aantal niveaus', count)),
-    h('small', { class: 'hint', text: 'XP: elke quest die iemand tijdens de season haalt, geeft evenveel XP als hij Sparks oplevert. Premium-beloningen zijn voor wie Plus of Prime heeft.' }),
-    lvBox, res,
-    h('b', { class: 'ssa-sub', text: 'Delen met een slot' }),
-    h('small', { class: 'hint', text: 'Een deel begint bij een niveau en loopt tot het volgende deel. XP telt altijd door, maar de beloningen van een deel kun je pas ophalen als het open is (en niet meer na de sluitdatum). Geen delen = alles meteen open.' }),
-    ptBox,
-    h('b', { class: 'ssa-sub', text: 'Shop' }),
-    h('div', { class: 'spa-row' }, spaField('Niet-exclusieve items in de shop: dagen na het einde', shopAfter)),
-    h('small', { class: 'hint', text: 'Kies bij elk item in de pass: "Na de season in de shop" (eerst alleen in de pass, daarna te koop), "Exclusief" (nooit in de shop) of "niet aanraken". Dit wordt toegepast als je opslaat.' }),
-    h('div', { class: 'intro-acts' }, go, fillBtn, cancel));
-}
-function ssaCard(s) {
-  if (SSA.edit === s.id) return ssaForm(s);
-  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
-  const c = s.check;
-  const menu = cardMenu(s.name, [
-    { icon: I.eye, label: 'Inhoud bekijken', run: () => ssaView(s) },   // pb210
-    { icon: I.pencil, label: 'Bewerken', run: () => { SSA.edit = s.id; ssaPaint(); } },
-    !c.ok && s.status !== 'ended' ? { icon: I.quests, label: 'Automatisch aanvullen', run: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) } : null,
-    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
-      spaConfirm('Season verwijderen?', `“${s.name}” gaat weg.` + (s.players ? ` ${s.players === 1 ? '1 persoon heeft' : s.players + ' mensen hebben'} al XP: die voortgang gaat ook weg (opgehaalde beloningen blijven).` : '') + ' Season-quests gaan uit.', 'Verwijderen',
-        () => ssaAct({ action: 'delete', id: s.id, force: s.players > 0 }, 'Season verwijderd.')) }]);
-  return h('div', { class: 'panel spa-ev ssa-card', style: s.color ? '--ssn:' + s.color : '' },
-    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: s.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
-    h('p', { class: 'cl-d', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + s.levels.length + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' + (s.players ? ' · ' + s.players + (s.players === 1 ? ' speler' : ' spelers') : '') }),
-    (s.parts || []).length ? h('p', { class: 'cl-d', text: 'Delen: ' + s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || s.levels.length + 1) - 1;
-      return p.name + ' (niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ', op slot tot ' + spaWhen(p.opens) : '') + (p.closes ? ', ophalen tot ' + spaWhen(p.closes) : '') + ')'; }).join(' · ') }) : null,
-    (() => { const n = s.levels.reduce((a, l) => a + [l.free, l.premium].filter(r => r?.kind === 'item' && r.shop).length, 0);
-      return n ? h('p', { class: 'cl-d', text: 'Shop: niet-exclusieve items ' + (s.shopAfter ? s.shopAfter + (s.shopAfter === 1 ? ' dag' : ' dagen') + ' na het einde' : 'meteen na het einde') + ' in de shop (' + spaWhen(s.end + (s.shopAfter || 0) * 864e5) + ').' }) : null; })(),
-    h('p', { class: 'hint ssa-check ' + (c.ok ? 'ok' : 'warn'), text: (c.ok ? '✓ ' : '⚠ ') + ssaCheckText(c) + (c.seasonQuests ? ' (' + c.seasonQuests + ' season-quests)' : '') }),
-    ssaThumbs(s),
-    h('div', { class: 'spa-acts' },
-      h('button', { class: 'ghost sm', type: 'button', html: I.eye + '<span>Inhoud bekijken</span>', onclick: () => ssaView(s) }),   // pb210
-      !c.ok && s.status !== 'ended' ? h('button', { class: 'glow sm', type: 'button', text: 'Automatisch aanvullen', onclick: () => ssaAct({ action: 'fill', id: s.id }, ssaFillMsg) }) : null));
-}
-/* pb210: wat er in een season zit, al vóór hij begint. Een venster met de pass zoals spelers hem zien (per niveau gratis en Premium, met de delen)
-   en een lijst met alle items. Klik op een item voor het grote voorbeeld en "Preview in de app"; met Terug kom je weer hier. */
-const ssaItem = (r) => r?.kind === 'item' ? (SSA.items || []).find(x => x.id === r.item) || null : null;
-const ssaShopText = (r) => r?.shop === 'excl' ? _t('Exclusief') : r?.shop === 'after' ? _t('Na de season in de shop') : '';
-// alle items in de pass: [{ it, r, level, row }]
-const ssaItems = (s) => s.levels.flatMap((l, i) => ['free', 'premium'].map(row => ({ r: l[row], level: i + 1, row })).filter(x => x.r?.kind === 'item').map(x => ({ ...x, it: ssaItem(x.r) })));
-// een rijtje knopjes met de items op het kaartje (soort-icoon + naam, in de kleur van de zeldzaamheid)
-function ssaThumbs(s) {
-  const list = ssaItems(s).filter(x => x.it);
-  if (!list.length) return null;
-  const more = list.length - 8;
-  return h('div', { class: 'ssa-thumbs', title: list.map(x => x.it.name).join(', ') },
-    ...list.slice(0, 8).map(x => h('button', { class: 'ssa-thumb rar-' + x.it.rarity, type: 'button', title: _t('{0} · {1} · niveau {2}{3}', x.it.name, rarName(x.it.rarity), x.level, (x.row === 'premium' ? _t(' (Premium)') : '')), onclick: () => shpaPreview(x.it, () => ssaView(s, 'items')) },
-      h('span', { class: 'ssa-thumb-ic', html: shopCat(x.it.category).ic }), h('span', { class: 'ssa-thumb-t', text: x.it.name }))),
-    more > 0 ? h('button', { class: 'ssa-thumb more', type: 'button', text: _t('+{0} meer', more), 'aria-label': _t('Alle items bekijken'), onclick: () => ssaView(s, 'items') }) : null);
-}
-function ssaView(s, tab) {
-  tab = tab || 'pass';
-  const back = () => ssaView(s, tab);
-  const items = ssaItems(s), max = s.levels.length, now = Date.now();
-  const sum = (row, k) => s.levels.reduce((n, l) => n + (l[row]?.kind === k ? Number(k === 'sparks' ? l[row].amount : l[row].days) || 0 : 0), 0);
-  const stat = (v, t) => h('div', { class: 'ssn-stat' }, h('b', { text: v }), h('small', { text: t }));
-  const st = s.status === 'planned' ? ['Gepland', 'warn'] : s.status === 'live' ? ['Loopt', 'ok'] : ['Afgelopen', ''];
-  const open = (x) => { if (x.it) shpaPreview(x.it, back); else toast('Dit item bestaat niet meer in de shop.'); };
-  const cell = (l, row) => {
-    const r = s.levels[l - 1][row];
-    if (!r) return h('div', { class: 'ssn-cell empty' }, h('small', { text: '—' }));
-    const it = ssaItem(r), lbl = r.kind === 'item' ? (it ? it.name : 'Onbekend item') : ssnReward(r);
-    const shut = ssnShut(s, l, now);
-    return h(r.kind === 'item' ? 'button' : 'div', { class: 'ssn-cell ssa-cell k-' + r.kind + (row === 'premium' ? ' prem' : '') + (l === max ? ' final' : '') + (shut ? ' shut' : '') + (it ? ' rar-' + it.rarity : ''),
-      type: r.kind === 'item' ? 'button' : null, title: lbl + (it ? ' · ' + shopCat(it.category).t + ' · klik voor het voorbeeld' : ''),
-      onclick: r.kind === 'item' ? () => open({ it }) : null },
-      l === max ? h('span', { class: 'ssn-tag', text: 'Eindbeloning' }) : r.shop === 'excl' ? h('span', { class: 'ssn-tag excl', text: 'Exclusief' }) : null,
-      it ? shopArt(it) : h('span', { class: 'ssn-ic', html: ssnIcon(r) }),
-      h('b', { class: 'ssn-rw', text: lbl }),
-      it ? h('small', { class: 'ssa-cell-sub', text: rarName(it.rarity) + ' · ' + shopCat(it.category).t }) : null);
-  };
-  const cols = s.levels.map((x, i) => { const pt = ssnPart(s, i + 1), first = pt && pt.from === i + 1, shut = ssnShut(s, i + 1, now);
-    return h('div', { class: 'ssn-col' + (i + 1 === max ? ' last' : '') + (first && i ? ' part-start' : '') },
-      h('div', { class: 'ssn-lvw' }, first ? h('span', { class: 'ssn-part' + (shut ? ' shut' : ''), title: pt.name, html: shut ? I.lock : '' }, pt.name) : null, h('b', { class: 'ssn-lv', text: String(i + 1) })), cell(i + 1, 'free'), cell(i + 1, 'premium')); });
-  const pass = h('div', { class: 'ssn-track ssa-track' }, h('div', { class: 'ssn-rows' }, h('span', { text: 'Niveau' }), h('span', {}, h('i', { html: I.star }), 'Gratis'), h('span', { class: 'prem' }, h('i', { html: I.crown }), 'Premium')), ...cols);
-  const list = items.length ? h('div', { class: 'shop-grid ssa-grid' }, ...items.map(x => {
-    const it = x.it, tag = ssaShopText(x.r);
-    return h('button', { class: 'panel shop-card ssa-icard' + (it ? ' rar-' + it.rarity : ' off'), type: 'button', onclick: () => open(x), 'aria-label': (it ? it.name : 'Onbekend item') + ', niveau ' + x.level },
-      it ? shopArt(it) : h('div', { class: 'shop-art' }, h('span', { class: 'shop-art-ic', html: I.inventory })),
-      h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, it ? rarTag(it.rarity) : null, it ? h('span', { class: 'shop-cat', text: shopCat(it.category).t }) : null)),
-      h('b', { class: 'qst-t', text: it ? it.name : 'Onbekend item (weg uit de shop)' }),
-      h('div', { class: 'ssa-imeta' }, h('span', { class: 'lg-chip' + (x.row === 'premium' ? ' warn' : ''), text: 'Niveau ' + x.level + ' · ' + (x.row === 'premium' ? 'Premium' : 'Gratis') }),
-        tag ? h('span', { class: 'lg-chip' + (x.r.shop === 'excl' ? ' excl' : ''), text: tag }) : null));
-  })) : h('p', { class: 'hint', text: 'Er zitten geen items in deze pass, alleen Sparks, dagen Plus/Prime of de season-badge.' });
-  const seg = h('div', { class: 'mod-seg', role: 'tablist' }, ...[['pass', 'Pass'], ['items', 'Items (' + items.length + ')']].map(([id, lbl]) =>
-    h('button', { class: 'mod-seg-b' + (tab === id ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(tab === id), text: lbl, onclick: () => ssaView(s, id) })));
-  const excl = items.filter(x => x.r.shop === 'excl').length;
-  openDialog(
-    h('div', { class: 'ssa-view', style: s.color ? '--ssn:' + s.color : '' },
-      h('div', { class: 'qst-top' }, h('h3', { text: s.name }), h('span', { class: 'lg-chip ' + st[1], text: st[0] })),
-      h('p', { class: 'sub', text: spaWhen(s.start) + ' tot ' + spaWhen(s.end) + ' · ' + max + ' niveaus · ' + nlNum(s.xpPerLevel) + ' XP per niveau' }),
-      s.description ? h('p', { class: 'cl-d', text: s.description }) : null,
-      h('div', { class: 'ssn-stats ssa-stats' },
-        stat(String(items.length), items.length === 1 ? 'item' : 'items' + (excl ? ' (' + excl + ' exclusief)' : '')),
-        stat('✦ ' + nlNum(sum('free', 'sparks')), 'Sparks gratis'),
-        stat('✦ ' + nlNum(sum('premium', 'sparks')), 'Sparks Premium'),
-        stat(String(sum('free', 'plus') + sum('premium', 'plus') + sum('free', 'prime') + sum('premium', 'prime')), 'dagen Plus/Prime')),
-      (s.parts || []).length ? h('div', { class: 'ssn-parts' }, ...s.parts.map((p, i) => { const to = (s.parts[i + 1]?.from || max + 1) - 1, shut = p.opens && now < p.opens;
-        return h('div', { class: 'ssn-pt' + (shut ? ' shut' : ' open') }, h('span', { class: 'ssn-pt-ic', html: shut ? I.lock : I.check }),
-          h('span', { class: 'ssn-pt-t' }, h('b', { text: p.name }), h('small', { text: 'Niveau ' + p.from + (to > p.from ? '–' + to : '') + (p.opens ? ' · op slot tot ' + ssnDay(p.opens) : '') + (p.closes ? ' · ophalen t/m ' + ssnDay(p.closes - 1) : '') }))); })) : null,
-      seg,
-      tab === 'items' ? list : pass,
-      h('p', { class: 'hint', text: tab === 'items' ? 'Klik op een item voor het grote voorbeeld en "Preview in de app".' : 'Zo zien spelers de pass. Klik op een item voor het grote voorbeeld.' })),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Sluiten' }),
-      h('button', { class: 'glow', type: 'button', text: 'Bewerken', onclick: () => { closeDialog(); SSA.edit = s.id; ssaPaint(); } })));
-  dlg.classList.add('admin');
-}
-function buildSeasonsAdmin() {
-  const box = h('div', { class: 'spa' });
-  SSA.edit = null;
-  const paint = () => {
-    if (!spaPb()) return box.replaceChildren(spaNote(''));
-    const d = SSA.data;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: SSA.err || 'Laden…' }));
-    const list = d.seasons || [];
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Een season is een periode met een eigen pass. Er hoeft er niet altijd een te lopen, en ze mogen niet overlappen. Bij het inplannen kijkt de server of er genoeg quests zijn om de hele pass te halen.' }),
-      SSA.edit === 'new' ? ssaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe season', onclick: () => { SSA.edit = 'new'; paint(); } })),
-      list.length ? h('div', { class: 'spa-evs' }, ...list.slice().reverse().map(ssaCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen seasons.' }));
-  };
-  SSA.paints.push(() => { if (box.isConnected || !SSA.data) paint(); });
-  paint();
-  ssaLoad();
-  return box;
-}
-
-// v1.0.42: Admin -> Sparks: alles op één pagina (zichtbaarheid, quests, events, uitnodigen; v1.3.4: inactiviteit en shop)
-/* pb271: Admin -> Sparks > Giveaways. Een giveaway maken: prijzen (items, ook die uit de shop of exclusief, Sparks, Plus- of Prime-dagen), loting of
-   iedereen wint, wanneer je ziet wat het is (meteen, pas bij de uitslag, of op een moment) met hints, wie mee mag doen, extra lootjes, meldingen,
-   hoeveel dagen een winnaar heeft om online te komen en of de uitslag openbaar is. Deelnemers bekijken, opnieuw loten, nu beëindigen en verwijderen.
-   Alles via POST /api/giveaways-admin (lib/giveaways271.js). */
-const GWA = { data: null, err: '', busy: false, edit: null, items: null, paints: [] };
-const gwaPaint = () => GWA.paints.forEach(f => f());
-async function gwaLoad() {
-  if (!spaPb()) return;
-  try { GWA.data = await pbCall('/api/giveaways-admin', { action: 'list' }); GWA.err = ''; }
-  catch (e) { GWA.err = e?.status === 404 ? 'De server kent giveaways nog niet: zet eerst de server-update pb271 op PocketBase.' : (e?.message || 'Laden mislukt.'); }
-  if (!GWA.items) { try { GWA.items = (await pbCall('/api/shop-admin', { action: 'list' }))?.items || []; } catch { GWA.items = []; } }
-  gwaPaint();
-}
-async function gwaAct(body, msg) {
-  if (GWA.busy) return null;
-  GWA.busy = true;
-  try { const r = await pbCall('/api/giveaways-admin', body); if (r.giveaways) GWA.data = r; GWA.busy = false; gwaPaint(); const m = r.note || (typeof msg === 'function' ? msg(r) : msg); if (m) toast(m); return r; }
-  catch (e) { GWA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return null; }
-}
-const gwaNum = (v, max, label) => { const n = h('input', { class: 'inp', type: 'number', min: 0, max, step: 1, inputmode: 'numeric', 'aria-label': label }); n.value = v ? String(v) : ''; n.placeholder = '0'; return n; };
-const gwaInt = (el) => Math.max(0, Math.floor(Number(el.value) || 0));
-const gwaBox = (label, checked) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!checked; return { cb, el: h('label', { class: 'gwa-cb' }, cb, h('span', { text: label })) }; };
-function gwaPrizeRow(p, onDel) {
-  const r = p?.reward || { kind: 'item' };
-  const kind = h('select', { class: 'inp', 'aria-label': 'Soort prijs' }, ...Object.keys(GVA_KIND).map(k => h('option', { value: k, text: k === 'plus' ? 'Infinitum+-dagen' : k === 'prime' ? 'Prime-dagen' : GVA_KIND[k] })));
-  const num = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal' });
-  const item = h('select', { class: 'inp', 'aria-label': 'Item' }, ...(GWA.items || []).map(it => h('option', { value: it.id, text: it.name + ' · ' + shopCat(it.category).t + ' · ' + rarName(it.rarity) + (!it.active ? ' (uit de shop)' : '') })));
-  const count = h('input', { class: 'inp gwa-count', type: 'number', min: 1, max: 500, step: 1, inputmode: 'numeric', 'aria-label': 'Aantal winnaars', title: 'Zoveel winnaars krijgen deze prijs' });
-  kind.value = r.kind; num.value = r.amount || r.days || ''; count.value = String(p?.count || 1);
-  if (r.kind === 'item' && r.item) item.value = r.item;
-  const sync = () => { num.hidden = kind.value === 'item'; item.hidden = kind.value !== 'item'; num.placeholder = kind.value === 'sparks' ? 'Sparks' : 'Dagen'; };
-  kind.addEventListener('change', sync); sync();
-  const row = { count, get: () => {
-    const k = kind.value, n = Math.floor(Number(num.value) || 0), c = Math.floor(Number(count.value) || 0);
-    const reward = k === 'item' ? { kind: k, item: item.value } : k === 'sparks' ? { kind: k, amount: n } : { kind: k, days: n };
-    return { reward, count: c };
-  } };
-  row.el = h('div', { class: 'gwa-prize' }, h('b', { class: 'gwa-pn' }), kind, num, item, h('label', { class: 'gwa-cnt-l' }, h('small', { text: 'winnaars' }), count),
-    h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Prijs weghalen', 'aria-label': 'Prijs weghalen', onclick: () => onDel(row) }));
-  return row;
-}
-function gwaForm(g) {
-  const c = g?.cfg || {}, done = !!g?.state?.drawn;
-  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Wintergiveaway', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = g?.name || '';
-  const desc = h('textarea', { class: 'inp', maxlength: 400, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = g?.description || '';
-  const color = h('input', { class: 'inp ssa-color', type: 'color', 'aria-label': 'Kleur' }); color.value = g?.color || '#f472b6';
-  const t0 = new Date(); t0.setSeconds(0, 0);
-  const start = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Start' }); start.value = spaLocal(g ? g.start : t0.getTime());
-  const end = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Einde' }); end.value = spaLocal(g ? g.end : t0.getTime() + 3 * 864e5);
-  // winnen
-  const mode = h('select', { class: 'inp', 'aria-label': 'Wie wint' }, h('option', { value: 'draw', text: 'Loting: een aantal winnaars' }), h('option', { value: 'all', text: 'Iedereen die meedoet wint' }));
-  mode.value = c.mode || 'draw';
-  let rows = [];
-  const pzBox = h('div', { class: 'gwa-prizes' });
-  const del = (row) => { if (rows.length < 2) return toast('Er moet minstens één prijs zijn.'); rows = rows.filter(x => x !== row); paintPz(); };
-  const paintPz = () => {
-    const all = mode.value === 'all';
-    rows.forEach((r, i) => { r.el.querySelector('.gwa-pn').textContent = all ? '•' : (i + 1) + 'e'; r.el.querySelector('.gwa-cnt-l').hidden = all; });
-    pzBox.replaceChildren(...rows.map(r => r.el), rows.length < 10 ? h('button', { class: 'ghost sm', type: 'button', text: 'Prijs toevoegen', onclick: () => { rows.push(gwaPrizeRow({ reward: { kind: 'sparks', amount: 100 }, count: 1 }, del)); paintPz(); } }) : null);
-  };
-  rows = (c.prizes?.length ? c.prizes : [{ reward: { kind: 'item', item: GWA.items?.[0]?.id }, count: 1 }]).map(p => gwaPrizeRow(p, del));
-  mode.addEventListener('change', () => { paintPz(); syncAll(); });
-  paintPz();
-  // onthulling
-  const reveal = h('select', { class: 'inp', 'aria-label': 'Wanneer zie je de prijs' }, h('option', { value: 'open', text: 'Meteen zichtbaar' }), h('option', { value: 'end', text: 'Mysterie tot de uitslag' }), h('option', { value: 'at', text: 'Onthullen op een moment' }));
-  reveal.value = c.reveal || 'open';
-  const revealAt = h('input', { class: 'inp', type: 'datetime-local', 'aria-label': 'Onthullen op' }); revealAt.value = c.revealAt ? spaLocal(c.revealAt) : '';
-  const half = h('button', { class: 'ghost sm', type: 'button', text: 'Halverwege', title: 'Precies tussen de start en het einde', onclick: () => { const a = new Date(start.value).getTime(), b = new Date(end.value).getTime(); if (isFinite(a) && isFinite(b)) revealAt.value = spaLocal(a + Math.round((b - a) / 2)); } });
-  const hCat = gwaBox('Soort en categorie (bijv. "Item · Profielthema")', c.hints?.category), hRar = gwaBox('Zeldzaamheid', c.hints?.rarity);
-  const hText = h('input', { class: 'inp', maxlength: 200, placeholder: 'Eigen hint (mag leeg), bijv. "Iets met sneeuw…"', 'aria-label': 'Eigen hint' }); hText.value = c.hints?.text || '';
-  const atRow = h('div', { class: 'spa-row' }, spaField('Onthullen op', revealAt), h('div', { class: 'gwa-half' }, half));
-  const hintBox = h('div', { class: 'gwa-sub-box' }, h('small', { class: 'hint', text: 'Hints: wat iedereen al vóór de onthulling ziet.' }), h('div', { class: 'gwa-cbs' }, hCat.el, hRar.el), hText);
-  // wie mag meedoen
-  const tiers = c.who?.tiers?.length ? c.who.tiers : ['free', 'plus', 'prime'];
-  const tb = { free: gwaBox('Gratis', tiers.includes('free')), plus: gwaBox('Infinitum+', tiers.includes('plus')), prime: gwaBox('Prime', tiers.includes('prime')) };
-  const minStreak = gwaNum(c.who?.minStreak, 3650, 'Minimale streak'), minDays = gwaNum(c.who?.minDays, 3650, 'Minimale leeftijd van het account');
-  const owned = h('select', { class: 'inp', 'aria-label': 'Als je het item al hebt' }, h('option', { value: 'block', text: 'Kan niet meedoen' }), h('option', { value: 'sparks', text: 'Mag meedoen; bij winst Sparks' }));
-  owned.value = c.owned || 'block';
-  const ownedSparks = gwaNum(c.ownedSparks, 1000000, 'Sparks als je het item al hebt'); ownedSparks.placeholder = 'prijs van het item';
-  const ownedRow = spaField('Sparks bij winst (leeg = de prijs van het item)', ownedSparks);
-  // extra lootjes
-  const bo = c.bonus || {};
-  const bPlus = gwaNum(bo.plus, 100, 'Extra lootjes Infinitum+'), bPrime = gwaNum(bo.prime, 100, 'Extra lootjes Prime');
-  const bSd = gwaNum(bo.streakDays, 3650, 'Streak vanaf dagen'), bS = gwaNum(bo.streak, 100, 'Extra lootjes streak');
-  const bInv = gwaNum(bo.invite, 100, 'Extra lootjes per vriend'), bInvM = gwaNum(bo.inviteMax, 1000, 'Maximaal voor vrienden');
-  const bDay = gwaNum(bo.daily, 100, 'Extra lootjes per dag inchecken'), bDayM = gwaNum(bo.dailyMax, 1000, 'Maximaal voor inchecken');
-  const bonusBox = h('div', { class: 'gwa-sub-box' },
-    h('small', { class: 'hint', text: 'Iedereen heeft 1 lootje. Hoe meer lootjes, hoe groter de kans. Leeg of 0 = uit. Bij "iedereen wint" doen lootjes niets.' }),
-    h('div', { class: 'spa-row' }, spaField('Infinitum+: extra', bPlus), spaField('Prime: extra', bPrime)),
-    h('div', { class: 'spa-row' }, spaField('Streak van minstens (dagen)', bSd), spaField('… geeft extra', bS)),
-    h('div', { class: 'spa-row' }, spaField('Per uitgenodigde vriend die ook meedoet', bInv), spaField('Maximaal (leeg = geen max)', bInvM)),
-    h('div', { class: 'spa-row' }, spaField('Per dag inchecken in het tabje', bDay), spaField('Maximaal (leeg = geen max)', bDayM)));
-  // meldingen, ophalen, uitslag
-  const nStart = gwaBox('Melding als de giveaway begint (voor iedereen die mee mag doen)', c.notify?.start ?? true);
-  const nSoon = gwaBox('Herinnering als hij bijna voorbij is (voor wie nog niet meedoet)', c.notify?.soon);
-  const soonH = gwaNum(c.notify?.soonHours || 24, 720, 'Uren voor het einde');
-  const soonRow = spaField('Herinnering: zoveel uur voor het einde', soonH);
-  const claim = h('input', { class: 'inp', type: 'number', min: 1, max: 60, step: 1, inputmode: 'numeric', 'aria-label': 'Dagen om online te komen' }); claim.value = String(c.claimDays || 3);
-  const pub = gwaBox('Uitslag openbaar (iedereen ziet wie er won)', c.public !== false);
-  const syncAll = () => {
-    const r = reveal.value;
-    atRow.hidden = r !== 'at'; hintBox.hidden = r === 'open';
-    ownedRow.hidden = owned.value !== 'sparks';
-    soonRow.hidden = !nSoon.cb.checked;
-    bonusBox.querySelectorAll('input').forEach(x => { x.disabled = mode.value === 'all'; });
-  };
-  reveal.addEventListener('change', syncAll); owned.addEventListener('change', syncAll); nSoon.cb.addEventListener('change', syncAll); syncAll();
-  const body = () => ({ id: g?.id, name: name.value.trim(), description: desc.value.trim(), color: color.value, start: new Date(start.value).getTime(), end: new Date(end.value).getTime(),
-    cfg: { mode: mode.value, prizes: rows.map(r => r.get()), reveal: reveal.value, revealAt: reveal.value === 'at' ? new Date(revealAt.value).getTime() : 0,
-      hints: { category: hCat.cb.checked, rarity: hRar.cb.checked, text: hText.value.trim() },
-      who: { tiers: Object.keys(tb).filter(k => tb[k].cb.checked), minStreak: gwaInt(minStreak), minDays: gwaInt(minDays) },
-      owned: owned.value, ownedSparks: gwaInt(ownedSparks),
-      bonus: { plus: gwaInt(bPlus), prime: gwaInt(bPrime), streakDays: gwaInt(bSd), streak: gwaInt(bS), invite: gwaInt(bInv), inviteMax: gwaInt(bInvM), daily: gwaInt(bDay), dailyMax: gwaInt(bDayM) },
-      notify: { start: nStart.cb.checked, soon: nSoon.cb.checked, soonHours: gwaInt(soonH) || 24 },
-      claimDays: Math.floor(Number(claim.value) || 0), public: pub.cb.checked } });
-  const valid = (b) => {
-    if (!b.name) return 'Geef de giveaway een naam.';
-    if (!isFinite(b.start) || !isFinite(b.end)) return 'Vul een start en een einde in.';
-    if (b.end <= b.start) return 'Het einde moet na de start liggen.';
-    const bad = b.cfg.prizes.findIndex(p => (p.reward.kind === 'item' && !p.reward.item) || (p.reward.kind === 'sparks' && !(p.reward.amount >= 1)) || ((p.reward.kind === 'plus' || p.reward.kind === 'prime') && !(p.reward.days >= 1)) || (b.cfg.mode === 'draw' && !(p.count >= 1)));
-    if (bad >= 0) return 'Prijs ' + (bad + 1) + ': vul het item, het aantal of het aantal winnaars in.';
-    if (b.cfg.reveal === 'at' && !(b.cfg.revealAt > b.start && b.cfg.revealAt < b.end)) return 'Onthullen: kies een moment tussen de start en het einde.';
-    if (!b.cfg.who.tiers.length) return 'Kies minstens één abonnement dat mee mag doen.';
-    if (b.cfg.bonus.streak && !b.cfg.bonus.streakDays) return 'Extra lootjes voor de streak: vul ook in vanaf hoeveel dagen.';
-    if (!(b.cfg.claimDays >= 1 && b.cfg.claimDays <= 60)) return 'Dagen om online te komen: 1 tot 60.';
-    return '';
-  };
-  const go = h('button', { class: 'glow sm', type: 'button', text: g ? 'Opslaan' : 'Giveaway inplannen', onclick: async () => {
-    const b = body(), err = done ? (b.name ? '' : 'Geef de giveaway een naam.') : valid(b); if (err) { toast(err); return; }
-    go.disabled = true;
-    const r = await gwaAct({ ...b, action: 'save' }, g ? 'Giveaway opgeslagen.' : 'Giveaway ingepland.');
-    if (r) { GWA.edit = null; gwaPaint(); } else go.disabled = false;
-  } });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { GWA.edit = null; gwaPaint(); } });
-  const sub = (t) => h('b', { class: 'ssa-sub', text: t });
-  const form = h('div', { class: 'panel spa-form ssa-form gwa-form' },
-    done ? h('p', { class: 'hint ssa-check warn', text: 'De loting is al geweest: alleen de naam, de omschrijving, de kleur en de openbare uitslag kun je nog veranderen.' }) : null,
-    h('div', { class: 'spa-row' }, spaField('Naam', name), spaField('Kleur', color)), spaField('Omschrijving', desc),
-    h('div', { class: 'spa-row' }, spaField('Start', start), spaField('Einde (dan wordt er geloot)', end)),
-    sub('Prijzen'),
-    spaField('Wie wint', mode),
-    h('small', { class: 'hint', text: 'Bij een loting gaat de 1e prijs naar de eerst getrokken winnaar(s), de 2e naar de volgende, enzovoort. Items mogen ook uit de shop of exclusief zijn.' }),
-    pzBox,
-    sub('Onthulling'),
-    spaField('Wanneer zie je wat het is', reveal), atRow, hintBox,
-    h('small', { class: 'hint', text: 'De onthulling en de uitslag krijgen altijd een melding.' }),
-    sub('Wie mag meedoen'),
-    h('div', { class: 'gwa-cbs' }, tb.free.el, tb.plus.el, tb.prime.el),
-    h('div', { class: 'spa-row' }, spaField('Streak van minstens (dagen, leeg = maakt niet uit)', minStreak), spaField('Account minstens (dagen oud)', minDays)),
-    h('div', { class: 'spa-row' }, spaField('Heeft het item al', owned), ownedRow),
-    sub('Extra kansen'), bonusBox,
-    sub('Meldingen en ophalen'),
-    h('div', { class: 'gwa-cbs col' }, nStart.el, nSoon.el), soonRow,
-    h('div', { class: 'spa-row' }, spaField('Dagen om online te komen', claim)),
-    h('small', { class: 'hint', text: 'Een winnaar krijgt de prijs pas als hij de app opent. Lukt dat niet binnen deze dagen, dan gaat de prijs naar een andere deelnemer.' }),
-    h('div', { class: 'gwa-cbs' }, pub.el),
-    h('div', { class: 'intro-acts' }, go, cancel));
-  if (done) form.querySelectorAll('input, select, textarea, .gwa-prizes button').forEach(x => { if (![name, desc, color, pub.cb].includes(x)) x.disabled = true; });
-  return form;
-}
-// deelnemers (met lootjes en wie wat won); opnieuw loten
-async function gwaEntries(g) {
-  let d = null;
-  const body = h('div', { class: 'gwa-ents' }, h('p', { class: 'hint', text: 'Laden…' }));
-  const paint = () => {
-    if (!d) return;
-    const prizeName = (i) => gvaReward(g.prizeInfo?.[i]?.reward) || 'Prijs ' + (i + 1);
-    body.replaceChildren(!d.entries.length ? h('p', { class: 'hint', text: 'Er doet nog niemand mee.' }) : h('div', { class: 'gwa-ent-list' }, ...d.entries.map(e => h('div', { class: 'gwa-ent' + (e.prize >= 0 && !e.lost ? ' won' : '') },
-      h('span', { class: 'item-text' }, h('b', { text: e.name }),
-        h('small', { text: 'Meegedaan ' + spaWhen(e.at) + ' · ' + e.tickets + (e.tickets === 1 ? ' lootje' : ' lootjes') + (e.checkins ? ' · ' + e.checkins + 'x ingecheckt' : '') })),
-      e.prize >= 0 ? h('span', { class: 'gwa-ent-r' },
-        h('span', { class: 'lg-chip ' + (e.lost ? 'bad' : e.claimedAt ? 'ok' : 'warn'), text: e.rerolled ? 'Opnieuw geloot' : e.lost ? 'Te laat' : e.claimedAt ? 'Opgehaald' : 'Wacht tot ' + spaWhen(e.deadline) }),
-        h('small', { text: g.cfg.mode === 'all' ? 'Alle prijzen' : prizeName(e.prize) }),
-        !e.lost && g.cfg.mode !== 'all' ? h('button', { class: 'ghost sm', type: 'button', text: 'Opnieuw loten', title: 'Geef deze prijs aan een andere deelnemer (een prijs die al is opgehaald, blijft bij deze persoon)',
-          onclick: () => spaConfirm('Opnieuw loten?', `${e.name} verliest de prijs ${e.claimedAt ? '(die al is opgehaald: die houdt hij)' : ''} en er wordt een nieuwe winnaar getrokken uit de deelnemers die nog niets wonnen.`, 'Opnieuw loten',
-            async () => { const r = await gwaAct({ action: 'reroll', id: g.id, entry: e.id }); if (r?.entries) { d.entries = r.entries; gwaEntries(g); } }) }) : null) : null))));
-  };
-  openDialog(h('h3', { text: 'Deelnemers: ' + g.name }), body, h('div', { class: 'dlg-actions' }, h('button', { class: 'glow', type: 'button', text: 'Sluiten', onclick: closeDialog })));
-  try { d = await pbCall('/api/giveaways-admin', { action: 'entries', id: g.id }); paint(); }
-  catch (e) { body.replaceChildren(h('p', { class: 'hint', text: e?.message || 'Laden mislukt.' })); }
-}
-function gwaCard(g) {
-  if (GWA.edit === g.id) return gwaForm(g);
-  const st = { planned: ['Gepland', 'warn'], live: ['Loopt', 'ok'], drawing: ['Wordt geloot', 'warn'], ended: ['Afgelopen', ''] }[g.status] || ['', ''];
-  const c = g.cfg;
-  const menu = cardMenu(g.name, [
-    { icon: I.users, label: 'Deelnemers', run: () => gwaEntries(g) },
-    { icon: I.pencil, label: 'Bewerken', run: () => { GWA.edit = g.id; gwaPaint(); } },
-    g.status === 'live' ? { icon: I.clock, label: 'Nu beëindigen en loten', run: () => spaConfirm('Nu beëindigen?', `“${g.name}” stopt nu en de winnaars worden meteen getrokken.`, 'Beëindigen', () => gwaAct({ action: 'end', id: g.id }, 'Giveaway beëindigd: de winnaars zijn getrokken.')) } : null,
-    { icon: I.trash, label: 'Verwijderen', danger: true, run: () =>
-      spaConfirm('Giveaway verwijderen?', `“${g.name}” gaat weg.` + (g.entrants ? ` ${g.entrants === 1 ? '1 persoon doet' : g.entrants + ' mensen doen'} mee; die deelnames gaan ook weg.` : '') + (g.claimed ? ` Al opgehaalde prijzen blijven.` : ''), 'Verwijderen',
-        () => gwaAct({ action: 'delete', id: g.id, force: g.entrants > 0 }, 'Giveaway verwijderd.')) }].filter(Boolean));
-  const REV = { open: 'Meteen zichtbaar', end: 'Mysterie tot de uitslag', at: 'Onthulling op ' + (c.revealAt ? spaWhen(c.revealAt) : '?') };
-  return h('div', { class: 'panel spa-ev ssa-card gwa-card', style: g.color ? '--ssn:' + g.color : '' },
-    h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: g.name }), h('span', { class: 'card-top-r' }, h('span', { class: 'lg-chip ' + st[1], text: st[0] }), menu)),
-    h('p', { class: 'cl-d', text: spaWhen(g.start) + ' tot ' + spaWhen(g.end) + ' · ' + (c.mode === 'all' ? 'iedereen wint' : g.winners + (g.winners === 1 ? ' winnaar' : ' winnaars')) + ' · ' + REV[c.reveal] }),
-    h('div', { class: 'gwa-pz' }, ...(g.prizeInfo || []).map((p, i) => h('span', { class: 'lg-chip' }, (c.mode === 'all' ? '' : (i + 1) + 'e: ') + (gvaReward(p.reward) || 'verwijderd item') + (c.mode !== 'all' && p.count > 1 ? ' (' + p.count + 'x)' : '')))),
-    h('p', { class: 'cl-d', text: nlNum(g.entrants) + (g.entrants === 1 ? ' deelnemer' : ' deelnemers') + (g.status === 'ended' ? ' · ' + g.won + ' gewonnen · ' + g.claimed + ' opgehaald' : '') + ' · ' + c.claimDays + (c.claimDays === 1 ? ' dag' : ' dagen') + ' om online te komen' }),
-    h('div', { class: 'spa-acts' },
-      h('button', { class: 'ghost sm', type: 'button', html: I.users + '<span>Deelnemers</span>', onclick: () => gwaEntries(g) }),
-      g.status === 'live' ? h('button', { class: 'ghost sm', type: 'button', text: 'Nu beëindigen', onclick: () => spaConfirm('Nu beëindigen?', `“${g.name}” stopt nu en de winnaars worden meteen getrokken.`, 'Beëindigen', () => gwaAct({ action: 'end', id: g.id }, 'Giveaway beëindigd: de winnaars zijn getrokken.')) }) : null));
-}
-function buildGiveawaysAdmin() {
-  const box = h('div', { class: 'spa' });
-  GWA.edit = null;
-  const paint = () => {
-    if (!spaPb()) return box.replaceChildren(spaNote(''));
-    const d = GWA.data;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: GWA.err || 'Laden…' }));
-    const list = d.giveaways || [];
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Bij een giveaway doen mensen zelf mee (Sparks → Giveaways). Bij het einde trekt de server de winnaars. Een winnaar krijgt de prijs pas als hij de app opent; komt hij niet op tijd, dan gaat de prijs naar iemand anders.' }),
-      GWA.edit === 'new' ? gwaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuwe giveaway', onclick: () => { GWA.edit = 'new'; paint(); } })),
-      list.length ? h('div', { class: 'spa-evs' }, ...list.map(gwaCard)) : h('p', { class: 'hint', text: 'Er zijn nog geen giveaways.' }));
-  };
-  GWA.paints.push(() => { if (box.isConnected || !GWA.data) paint(); });
-  paint();
-  gwaLoad();
-  return box;
-}
-
-function buildSparksAllAdmin() {
-  SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = []; GWA.paints = [];
-  // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
-  const PARTS = [
-    ['algemeen', 'Algemeen', I.gear, 'Wie het Sparks-tabblad ziet en of de Sparks- en season-badges op profielen staan.', buildSparksAdmin],
-    ['quests', 'Quests', I.quests, 'Opdrachten waarmee iedereen Sparks verdient.', buildSparksQuestsAdmin],
-    ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
-    ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
-    ['giveaways', 'Giveaways', I.gift, 'Giveaways met cosmetics, Sparks of Plus en Prime: wie mee mag doen, wanneer je ziet wat het is en wie er wint.', buildGiveawaysAdmin],   // pb271
-    ['uitnodigen', 'Uitnodigen', I.user, 'Hoeveel Sparks je krijgt voor een uitgenodigde vriend.', buildSparksInviteAdmin],
-    ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
-    ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
-    ['alleitems', 'Alle items', I.inventory, 'Alle items, ook die uit staan: bekijken met Preview en verwijderen.', buildSparksAllItemsAdmin],   // pb185
-    ['editor', 'Editor', I.palette, 'Ontwerpen van gebruikers beoordelen, instellingen en de AI-ontwerper.', buildCreatorAdmin],
-    ['ai', 'AI-ontwerpen', I.search, 'Wat mensen aan de AI vroegen en wat eruit kwam. Alles gaat na 30 dagen vanzelf weg.', () => aiLog().admin()]];   // pb336
-  if (!PARTS.some(p => p[0] === SPA.part)) SPA.part = 'algemeen';
-  const bar = h('div', { class: 'spa-tabs', role: 'tablist', 'aria-label': 'Onderdelen van Sparks' });
-  const secs = PARTS.map(([id, title, ic, d, build]) => h('section', { class: 'spa-part panel', id: 'spa-' + id, role: 'tabpanel', 'aria-label': title },
-    h('div', { class: 'spa-part-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: d }))), build()));
-  const show = (id) => {
-    SPA.part = id;
-    PARTS.forEach(([pid], i) => { secs[i].hidden = pid !== id; const t = bar.children[i]; t.classList.toggle('on', pid === id); t.setAttribute('aria-selected', String(pid === id)); });
-    requestAnimationFrame(() => { const t = bar.querySelector('.on'); if (t) bar.scrollLeft = t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2; });   // telefoon: het gekozen tabblad in beeld
-  };
-  bar.append(...PARTS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', 'data-part': id, onclick: () => { show(id); bar.closest('.panel, main')?.scrollTo?.({ top: 0 }); } }, h('span', { html: ic }), title)));
-  show(SPA.part);
-  return h('div', { class: 'spa-all' }, bar, ...secs);
-}
-
-// Sparks stap 6: Admin -> Sparks > Uitnodigen: het aantal Sparks per uitgenodigde vriend (0 = geen Sparks, de uitnodiging telt dan wel mee)
-function buildSparksInviteAdmin() {
-  const box = h('div', { class: 'spa' });
-  SPA.edit = null; SPA.evEdit = null;
-  const paint = () => {
-    const d = SPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
-    const amount = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning per uitgenodigde vriend in Sparks' }); amount.value = String(Math.max(0, Math.floor(Number(d.inviteReward) || 0)));
-    const go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan' });
-    go.onclick = async () => {
-      const n = Number(amount.value);
-      if (amount.value === '' || !Number.isInteger(n) || n < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
-      go.disabled = true;
-      const ok = await spaSave({ action: 'invite-reward', reward: n }, 'Beloning opgeslagen.');
-      if (!ok) go.disabled = false;
-    };
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Iedereen heeft een persoonlijke uitnodigingslink (te vinden op Sparks -> Quests). Maakt een nieuw account via die link zijn account af, dan krijgt de uitnodiger dit aantal Sparks. Een nieuw account levert maar één keer iets op, nooit voor jezelf en alleen voor echt nieuwe accounts. Staat het op 0, dan krijgt niemand Sparks, maar de uitnodiging telt wel mee voor het aantal vrienden en voor quests van het type Uitnodigen.' }),
-      h('div', { class: 'panel spa-form' }, spaField('Beloning per uitgenodigde vriend (Sparks)', amount), h('div', { class: 'intro-acts' }, go)));
-  };
-  spaReg(paint); paint(); spaLoad();
-  return box;
-}
-
-// Sparks stap 7 (v1.3.4): Admin -> Sparks > Inactiviteit. Wie een week niet online komt verliest Sparks, elke extra week meer (oplopend); het saldo komt nooit onder 0.
-// De server rekent het uit (pb_hooks/lib/sparks38.js, elk uur) en logt alles; hier staan de bedragen en de laatste afschrijvingen en meldingen.
-function buildSparksDecayAdmin() {
-  const box = h('div', { class: 'spa' });
-  let draft = null;
-  const paint = () => {
-    const d = SPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SPA.err));
-    if (!d.decay) return box.replaceChildren(h('p', { class: 'hint', text: 'De server kent dit onderdeel nog niet: zet eerst de server-update van Sparks stap 7 (pb103) op PocketBase.' }));
-    const c = draft || (draft = { ...d.decay.config });
-    const pct = c.mode !== 'fixed';
-    const num = (key, label) => {
-      const el = h('input', { class: 'inp', type: 'number', min: 0, max: pct ? 100 : 1000000, step: 1, inputmode: 'numeric', 'aria-label': label });
-      el.value = String(c[key]);
-      el.oninput = () => { c[key] = el.value === '' ? '' : Number(el.value); preview.textContent = previewText(); };
-      return spaField(label + (pct ? ' (%)' : ' (Sparks)'), el);
-    };
-    const on = h('input', { type: 'checkbox' }); on.checked = !!c.on;
-    on.onchange = () => { c.on = on.checked; paint(); };
-    const mode = h('select', { class: 'inp', 'aria-label': 'Hoe er Sparks afgaan' },
-      h('option', { value: 'percent', text: 'Een percentage van het saldo' }), h('option', { value: 'fixed', text: 'Een vast aantal Sparks' }));
-    mode.value = pct ? 'percent' : 'fixed';
-    mode.onchange = () => { c.mode = mode.value; if (c.mode === 'percent') for (const k of ['first', 'step', 'max']) c[k] = Math.min(100, Number(c[k]) || 0); paint(); };
-    const warn = h('select', { class: 'inp', 'aria-label': 'Melding na hoeveel dagen' }, ...[1, 2, 3, 4, 5, 6].map(n => h('option', { value: String(n), text: n + (n === 1 ? ' dag' : ' dagen') + ' zonder online' })));
-    warn.value = String(c.warn_days || 6);
-    warn.onchange = () => { c.warn_days = Number(warn.value); };
-    const previewText = () => {
-      const f = Number(c.first) || 0, st = Number(c.step) || 0, mx = Math.max(f, Number(c.max) || 0), u = pct ? '%' : ' Sparks';
-      const wk = []; for (let k = 1; k <= 4; k++) wk.push('week ' + k + ': ' + nlNum(Math.min(mx, f + (k - 1) * st)) + u);
-      return 'Per week zonder online: ' + wk.join(' · ') + (f + 4 * st > mx ? '' : ' · …') + '; nooit meer dan ' + nlNum(mx) + u + ' per week.';
-    };
-    const preview = h('p', { class: 'hint spa-dec-prev', text: previewText() });
-    const go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan' });
-    go.onclick = async () => {
-      const body = { action: 'decay-save', on: !!c.on, mode: pct ? 'percent' : 'fixed', first: Number(c.first), step: Number(c.step), max: Number(c.max), warn_days: Number(c.warn_days) };
-      for (const k of ['first', 'step', 'max']) if (c[k] === '' || !Number.isInteger(body[k]) || body[k] < 0 || (pct && body[k] > 100)) { toast(pct ? 'Vul gehele percentages van 0 tot 100 in.' : 'Vul gehele aantallen vanaf 0 in.'); return; }
-      if (body.max < body.first) { toast('Maximaal per week moet minstens zo hoog zijn als de eerste week.'); return; }
-      go.disabled = true;
-      const ok = await spaSave(body, 'Inactiviteit opgeslagen.', () => { draft = null; });
-      if (!ok) go.disabled = false;
-    };
-    const log = d.decay.log || [];
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Komt iemand minstens één keer per week online, dan gebeurt er niets. Is iemand bijna een week niet online geweest, dan krijgt hij een pushmelding: "Binnenkort gaan er Sparks af, kom online om ze te behouden." Na een volle week zonder online gaan er Sparks af, en elke extra week meer. Het saldo komt nooit onder 0. Er telt alleen tijd vanaf het moment dat je dit aanzet: wie al lang weg was, verliest niets met terugwerkende kracht.' }),
-      h('div', { class: 'panel spa-form' },
-        h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'Sparks laten afgaan bij inactiviteit' }), h('small', { text: c.on ? 'Aan: de server controleert dit elk uur.' : 'Uit: niemand verliest Sparks.' }))),
-        spaField('Hoe er Sparks afgaan', mode),
-        h('div', { class: 'spa-row' }, num('first', 'Eerste week'), num('step', 'Elke week erbij'), num('max', 'Maximaal per week')),
-        spaField('Melding sturen na', warn),
-        preview,
-        h('div', { class: 'intro-acts' }, go)),
-      h('h4', { class: 'spa-dec-h', text: 'Laatste afschrijvingen en meldingen' }),
-      log.length ? h('div', { class: 'spa-dec-log' }, ...log.map(x => h('div', { class: 'spa-dec-it' + (x.reason === 'warn' ? ' warn' : '') },
-        h('b', { text: x.name || x.uid }),
-        h('span', { text: x.reason === 'warn' ? 'melding gestuurd (week ' + x.week + ' komt eraan)' : spaSparks(Math.abs(x.delta)).replace('✦ ', '−✦ ') + ' (week ' + x.week + ') · saldo ' + nlNum(x.balance) }),
-        h('time', { text: spaWhen(x.at) }))))
-        : h('p', { class: 'hint', text: 'Nog niets: er is nog niemand een week weggebleven.' }));
-  };
-  spaReg(paint); paint(); spaLoad();
-  return box;
-}
 
 /* =====================  Shop en inventory (v1.3.4, Sparks stap 9)  =====================
    Alles is cosmetisch. De items staan in PocketBase (collectie `shopItems`) en worden beheerd in Admin -> Sparks > Shop; er zitten standaard geen items in.
@@ -12832,26 +11210,6 @@ function goRestorerShop() {
   if (S.tab === 'sparks') { renderSidebar(); showMain('main'); } else setTab('sparks');
   setView('main');   // op een telefoon meteen de shop, niet het menu
 }
-// Admin -> Sparks > Shop: de prijs van een streak-hersteller
-function srhAdmin() {
-  const box = h('div', { class: 'panel spa-form srh-admin' });
-  const inp = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': _t('Prijs van een streak-hersteller in Sparks') });
-  const go = h('button', { class: 'glow sm', type: 'button', text: _t('Opslaan'), disabled: true });
-  go.onclick = async () => {
-    const n = Number(inp.value);
-    if (inp.value === '' || !Number.isInteger(n) || n < 1) { toast(_t('De prijs is een geheel getal vanaf 1.')); return; }
-    go.disabled = true;
-    try { await pbCall('/api/streak-restorers', { action: 'price', price: n }); toast(_t('Prijs opgeslagen.')); if (SRH.d) SRH.d.price = n; }
-    catch (e) { toast(e?.message || _t('Opslaan mislukt.')); }
-    go.disabled = false;
-  };
-  box.append(h('h4', { class: 'spa-dec-h', text: _t('Streak-hersteller') }),
-    h('p', { class: 'hint', text: _t('Iedereen kan streak-herstellers kopen in de shop, zolang hij er (gratis met Prime + gekocht) minder dan 5 heeft. Standaard kost er een 500 Sparks.') }),
-    spaField(_t('Prijs van een streak-hersteller (Sparks)'), inp), h('div', { class: 'intro-acts' }, go));
-  pbCall('/api/streak-restorers', { action: 'info' }).then(d => { inp.value = String(d.price); go.disabled = false; })
-    .catch(() => { box.replaceChildren(h('p', { class: 'hint', text: _t('Streak-herstellers kopen: zet eerst de server-update pb136 op PocketBase.') })); });
-  return box;
-}
 
 // Inventory: al je items; uitrusten of afleggen; sorteren op zeldzaamheid, naam of categorie
 // v2.2.284: de pagina zelf staat in js/invpg.js
@@ -12882,7 +11240,6 @@ const buildLeaderboard = () => (LBPG ||= createLeaderboard({ h, I, S, LB, PROF, 
 /* v2.2.1 pb190: Sparks -> Seasons (season pass). Een season loopt van start tot einde; elke quest die je dan haalt geeft XP (evenveel als de Sparks).
    Elke paar XP een niveau met een beloning in de gratis rij en in de Premium-rij (Plus of Prime). Je haalt ze zelf op. Alles via POST /api/seasons (lib/seasons190.js). */
 const SSN = { data: null, err: '', busy: false, paint: null, at: 0 };
-const SSN_KIND = _ta({ sparks: 'Sparks', item: 'Item', plus: 'Plus-dagen', prime: 'Prime-dagen', badge: 'Season-badge' }, 'sparks', 'item', 'plus', 'prime', 'badge');
 const ssnReward = (r) => !r ? '' : r.kind === 'sparks' ? '✦ ' + nlNum(r.amount) : r.kind === 'item' ? (r.info?.name || _t('Item')) : r.kind === 'badge' ? _t('Season-badge')
   : r.days + (r.days === 1 ? _t(' dag ') : _t(' dagen ')) + (r.kind === 'plus' ? _t('Plus') : _t('Prime'));
 const ssnIcon = (r) => !r ? '' : r.kind === 'sparks' ? I.diamond : r.kind === 'item' ? (shopCat(r.info?.category).ic || I.inventory) : r.kind === 'badge' ? I.star : I.star;
@@ -13136,7 +11493,7 @@ function buildSparkPlans() {
           h('div', { class: 'pln-me-acts' },
             h('label', { class: 'tog pln-tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Vanzelf verlengen') })), cb, h('i')),
             (trial ? mine.keep : mine.keep || mine.auto) ? h('button', { class: 'ghost sm', type: 'button', text: _t('Opzeggen'), disabled: busy,
-              onclick: () => { if (confirm(trial ? _t('Proefperiode opzeggen? Je betaalt niets en houdt {0} tot {1}.', TIERS[mine.tier].name, plnDate(mine.until)) : _t('Opzeggen? Je houdt {0} tot {1} en er gaan geen Sparks meer af.', TIERS[mine.tier].name, plnDate(mine.until)))) plnAct({ action: 'cancel' }); } }) : null));
+              onclick: async () => { if (await zeker(trial ? _t('Proefperiode opzeggen? Je betaalt niets en houdt {0} tot {1}.', TIERS[mine.tier].name, plnDate(mine.until)) : _t('Opzeggen? Je houdt {0} tot {1} en er gaan geen Sparks meer af.', TIERS[mine.tier].name, plnDate(mine.until)), _t('Opzeggen'))) plnAct({ action: 'cancel' }); } }) : null));
       } else if (mine) rows.push(h('p', { class: 'pln-what', text: mine.source === 'giveaway' ? _t('Gewonnen in een loting. Het stopt vanzelf op de einddatum.') : _t('Via een code. Het stopt vanzelf op de einddatum.') }));
       out.push(h('section', { class: 'panel pln-me' }, ...rows));
     }
@@ -13184,8 +11541,8 @@ function buildSparkPlans() {
         : _t('Je betaalt nu {0} voor {1} {2}.{3}', spaSparks(x.pay), PLN_P[PLN.period], TIERS[PLN.tier].name, (PLN.auto ? _t(` Daarna verlengt het steeds vanzelf, tot je opzegt.`) : _t(' Daarna stopt het vanzelf.')));
       const buy = h('button', { class: 'glow', type: 'button', disabled: busy || (!PLN.trial && short > 0) || !can(PLN.tier),
         text: busy ? _t('Even geduld…') : PLN.trial ? _t('Start {0} dagen gratis', d.trial.days) : _t('Koop voor ✦ {0}', nlNum(x.pay)),
-        onclick: () => {
-          if (!PLN.trial && !confirm(_t('{0} voor {1} kopen voor {2}?', TIERS[PLN.tier].name, PLN_P[PLN.period], spaSparks(x.pay)))) return;
+        onclick: async () => {
+          if (!PLN.trial && !await zeker(_t('{0} voor {1} kopen voor {2}?', TIERS[PLN.tier].name, PLN_P[PLN.period], spaSparks(x.pay)))) return;
           plnAct({ action: 'buy', tier: PLN.tier, period: PLN.period, auto: PLN.auto, trial: PLN.trial, pay: x.pay });
         } });
       out.push(h('section', { class: 'panel pln-pick' },
@@ -13227,7 +11584,7 @@ function buildSparkPlans() {
         h('img', { src: TIERS[g.tier].icon, alt: '' }),
         h('span', { class: 'item-text' }, h('b', { text: g.title }), g.text ? h('small', { class: 'pln-ga-t', text: g.text }) : null,
           h('small', { text: _t('{0} × {1} dagen {2} · trekking {3} · {4} {5}', g.winners, g.days, TIERS[g.tier].name, plnDate(g.endsAt), g.entries, g.entries === 1 ? _t('deelnemer') : _t('deelnemers')) })),
-        g.in ? h('button', { class: 'ghost sm', type: 'button', text: _t('Je doet mee ✓'), title: _t('Niet meer meedoen'), disabled: busy, onclick: () => { if (confirm(_t('Niet meer meedoen aan deze loting?'))) plnAct({ action: 'leave', id: g.id }); } })
+        g.in ? h('button', { class: 'ghost sm', type: 'button', text: _t('Je doet mee ✓'), title: _t('Niet meer meedoen'), disabled: busy, onclick: async () => { if (await zeker(_t('Niet meer meedoen aan deze loting?'), _t('Stoppen'))) plnAct({ action: 'leave', id: g.id }); } })
           : h('button', { class: 'glow sm', type: 'button', text: _t('Doe mee'), disabled: busy, onclick: () => plnAct({ action: 'enter', id: g.id }) }));
       const res = (g) => h('div', { class: 'pln-res' + (g.won ? ' won' : '') }, h('b', { text: g.title }),
         h('small', { text: g.status === 'cancelled' ? _t('Gaat niet door') : g.won ? _t('Gewonnen: {0} dagen {1}! 🎉', g.days, TIERS[g.tier].name) : _t('Niet gewonnen, volgende keer beter.') }));
@@ -13244,122 +11601,6 @@ function buildSparkPlans() {
   return box;
 }
 
-/* Admin -> Abonnementen (pb169): prijzen, korting per duur, tijdelijke actie, proefperiode, codes en lotingen. POST /api/plans-admin (moderators). */
-const PLNA = { d: null, err: '', busy: false, paint: null };
-async function plnaCall(body, msg) {
-  if (PLNA.busy) return false;
-  PLNA.busy = true; PLNA.paint?.();
-  let ok = false;
-  try { PLNA.d = await pbCall('/api/plans-admin', body); PLNA.err = ''; ok = true; if (msg) toast(msg); } catch (e) { toast(e?.message || _t('Dat lukte niet.')); }
-  PLNA.busy = false; PLNA.paint?.();
-  return ok;
-}
-const plnaLocal = (ms) => { const d = new Date(ms - new Date().getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
-const plnaMs = (v) => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
-/* =====================  v2.1.0 pb174: Admin -> Bestanden  =====================
-   Alle geüploade bestanden (POST /api/files-admin): tellers, zoeken en filteren, gevaarlijke bestanden apart,
-   bekijken/afspelen, naar het bericht, langer bewaren en verwijderen. DM-bestanden: alleen naam, grootte, wie en wanneer (privacy). */
-const FLA = { d: null, err: '', busy: false, paint: null, f: { q: '', user: '', kind: 'all', where: 'all', risky: false, sort: 'new', page: 1 } };
-async function flaCall(body, msg) {
-  if (FLA.busy) return false;
-  FLA.busy = true; FLA.paint?.();
-  let ok = false;
-  try { const d = await pbCall('/api/files-admin', { ...FLA.f, ...body }); FLA.d = d; FLA.f.page = d.page || 1; FLA.err = ''; ok = true; if (msg || d.done) toast(msg || d.done); }
-  catch (e) { FLA.err = e?.message || _t('Laden lukte niet.'); if (FLA.d) toast(FLA.err); }
-  FLA.busy = false; FLA.paint?.();
-  return ok;
-}
-const FLA_KINDS = [_ta(['all', 'Alle soorten'], 1), _ta(['audio', 'Muziek en geluid'], 1), _ta(['video', 'Video'], 1), _ta(['image', 'Afbeeldingen'], 1), _ta(['doc', 'Documenten'], 1), _ta(['archive', 'Archieven (zip)'], 1), _ta(['other', 'Overig'], 1)];
-const flaAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? _t('zojuist') : m < 60 ? _t('{0} min geleden', m) : m < 1440 ? _t('{0} uur geleden', Math.floor(m / 60)) : _t('{0} dagen geleden', Math.floor(m / 1440)); };
-function flaGoMsg(it) {
-  if (!it.sid) return;
-  applyOpen(_t('server:{0}:{1}', it.sid, it.cid || GENERAL));
-  if (!it.mid) return;
-  let n = 0;
-  const t = setInterval(() => { const el = document.querySelector(`#msgList .msg[data-mid="${CSS.escape(it.mid)}"]`); if (el || ++n > 20) { clearInterval(t); if (el) jumpTo(it.mid); else toast(_t('Het bericht staat te ver terug om te tonen.')); } }, 250);
-}
-function flaDelete(it) {
-  openDialog(h('h3', { text: _t('Bestand verwijderen?') }),
-    h('p', { class: 'sub', text: _t('“{0}” ({1}, van @{2}) wordt meteen verwijderd. In de chat staat dan “Verwijderd door een moderator”. Dit kun je niet ongedaan maken.', it.name, fmtBytes(it.size), it.uname) }),
-    h('div', { class: 'dlg-actions' },
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }),
-      h('button', { class: 'glow danger', type: 'button', onclick: () => { closeDialog(); flaCall({ action: 'delete', id: it.id }); }, text: _t('Verwijderen') })));
-}
-function buildFilesAdmin() {
-  const box = h('div', { class: 'adm-cards fla' });
-  const sel = (val, opts, label, fn) => { const s = h('select', { class: 'inp fla-sel', 'aria-label': label }, ...opts.map(([v, t]) => h('option', { value: v, text: t }))); s.value = val; s.addEventListener('change', () => fn(s.value)); return s; };
-  let qT = 0;
-  const reload = () => { FLA.f.page = 1; flaCall({ action: 'list' }); };
-  const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op bestandsnaam…', value: FLA.f.q, 'aria-label': 'Zoek op bestandsnaam' });
-  const uIn = h('input', { class: 'inp', type: 'search', placeholder: '@gebruiker', value: FLA.f.user, 'aria-label': 'Zoek op gebruiker' });
-  const typed = () => { clearTimeout(qT); qT = setTimeout(() => { FLA.f.q = qIn.value.trim(); FLA.f.user = uIn.value.trim(); reload(); }, 350); };
-  qIn.addEventListener('input', typed); uIn.addEventListener('input', typed);
-  const filters = h('div', { class: 'fla-filters' }, qIn, uIn,
-    sel(FLA.f.kind, FLA_KINDS, 'Soort', (v) => { FLA.f.kind = v; reload(); }),
-    sel(FLA.f.where, [['all', 'DM’s en servers'], ['chan', 'Alleen servers'], ['dm', 'Alleen DM’s']], 'Waar', (v) => { FLA.f.where = v; reload(); }),
-    sel(FLA.f.sort, [['new', 'Nieuwste eerst'], ['big', 'Grootste eerst'], ['exp', 'Verloopt het eerst']], 'Sorteren', (v) => { FLA.f.sort = v; reload(); }));
-  const statsBox = h('div'), riskTabs = h('div', { class: 'fla-tabs' }), listBox = h('div', { class: 'fla-list' }), pager = h('div', { class: 'fla-pager' });
-  const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: n }), h('span', { text: t }), h('small', { text: s }));
-  const row = (it) => {
-    const icon = it.risky ? FILE_WARN : FILE_ICON, ext = (it.name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
-    const left = it.forever ? 'voor altijd bewaard' : it.kept ? 'langer bewaard · ' + fileLeft(it) : fileLeft(it);
-    const f = { id: it.id, name: it.name, size: it.size, risky: it.risky, exp: it.exp, path: it.path };
-    let player = null;
-    if (it.path && !it.risky) player = AUDIO_EXT.test(it.name) ? (PLAYERS.get('a:' + fileUrl(f)) || (() => { const p = audioPlayer(fileUrl(f), it.name); PLAYERS.set('a:' + fileUrl(f), p); return p; })())
-      : VIDEO_EXT.test(it.name) ? (PLAYERS.get('v:' + fileUrl(f)) || (() => { const p = videoPlayer(fileUrl(f)); PLAYERS.set('v:' + fileUrl(f), p); return p; })()) : null;
-    const keepBtn = h('button', { class: 'ghost sm', type: 'button', disabled: FLA.busy, text: 'Bewaren ▾', onclick: (e) => {
-      e.stopPropagation(); const r = zsrect(e.currentTarget);
-      openCtx(r.left, r.bottom + 4, [
-        { icon: I.star, label: '7 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 7 }) },
-        { icon: I.star, label: '30 dagen (vanaf nu)', run: () => flaCall({ action: 'keep', id: it.id, days: 30 }) },
-        { icon: I.star, label: 'Voor altijd', run: () => flaCall({ action: 'keep', id: it.id, days: 0 }) },
-        ...(it.kept ? [{ icon: I.x, label: 'Normaal (' + (it.dur ? 30 : 3) + ' dagen na uploaden)', run: () => flaCall({ action: 'keep', id: it.id, days: -1 }) }] : [])]);
-    } });
-    return h('div', { class: 'fla-row' + (it.risky ? ' risky' : '') },
-      h('span', { class: 'fla-ic', html: icon }, ext ? h('small', { text: ext.toUpperCase() }) : null),
-      h('div', { class: 'fla-main' },
-        h('b', { text: it.name, title: it.name }),
-        h('small', { text: fmtBytes(it.size) + ' · @' + it.uname + ' · ' + flaAgo(it.at) + ' · ' + left }),
-        h('small', { class: 'fla-where' }, it.scope === 'dm' ? h('span', { class: 'fla-lock', text: '🔒 ' + it.where + ' — privé, niet te openen' }) : h('span', { text: it.where }),
-          it.risky ? h('span', { class: 'fla-warn', text: ' · kan gevaarlijk zijn' }) : null, it.used ? null : h('span', { class: 'fla-warn', text: ' · (nog) niet in een bericht' })),
-        player),
-      h('div', { class: 'fla-acts' },
-        it.path ? h('button', { class: 'ghost sm', type: 'button', text: 'Downloaden', onclick: () => downloadChatFile(f) }) : null,
-        it.sid ? h('button', { class: 'ghost sm', type: 'button', text: 'Naar bericht', onclick: () => flaGoMsg(it) }) : null,
-        keepBtn,
-        h('button', { class: 'ghost sm danger', type: 'button', disabled: FLA.busy, text: 'Verwijderen', onclick: () => flaDelete(it) })));
-  };
-  const paint = () => {
-    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
-    const d = FLA.d;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: FLA.err || 'Laden…' }));
-    const st = d.stats;
-    statsBox.replaceChildren(h('div', { class: 'ov-tiles' },
-      tile(nlNum(st.count), 'Bestanden', 'staan nu op de server'), tile(fmtBytes(st.bytes), 'Opslag', 'samen', st.bytes > 5 * 1024 ** 3 ? 'warn' : ''),
-      tile(nlNum(st.chan.count), 'In servers', fmtBytes(st.chan.bytes)), tile(nlNum(st.dm.count), 'In DM’s', fmtBytes(st.dm.bytes)),
-      tile(nlNum(st.risky), 'Gevaarlijk', 'krijgen een waarschuwing', st.risky ? 'warn' : 'ok'), tile(nlNum(st.kept), 'Langer bewaard', 'door een moderator')),
-      st.top.length ? h('div', { class: 'fla-top' }, h('b', { text: 'Gebruikt de meeste opslag' }),
-        ...st.top.map((u, i) => h('button', { class: 'fla-top-u', type: 'button', title: 'Alleen bestanden van @' + u.uname, onclick: () => { uIn.value = u.uname; FLA.f.user = u.uname; reload(); } },
-          h('span', { text: (i + 1) + '. @' + u.uname }), h('small', { text: u.count + ' · ' + fmtBytes(u.bytes) })))) : null);
-    riskTabs.replaceChildren(
-      h('button', { class: 'fla-tab' + (FLA.f.risky ? '' : ' on'), type: 'button', text: 'Alle bestanden', onclick: () => { FLA.f.risky = false; reload(); } }),
-      h('button', { class: 'fla-tab warn' + (FLA.f.risky ? ' on' : ''), type: 'button', text: 'Gevaarlijke bestanden' + (st.risky ? ' (' + st.risky + ')' : ''), onclick: () => { FLA.f.risky = true; reload(); } }));
-    listBox.replaceChildren(...(d.items.length ? d.items.map(row) : [h('p', { class: 'hint', text: FLA.f.q || FLA.f.user || FLA.f.kind !== 'all' || FLA.f.where !== 'all' || FLA.f.risky ? 'Geen bestanden gevonden met deze filters.' : 'Er staan nog geen bestanden op de server.' })]));
-    pager.replaceChildren(...(d.pages > 1 ? [
-      h('button', { class: 'ghost sm', type: 'button', disabled: d.page <= 1 || FLA.busy, text: '← Vorige', onclick: () => { FLA.f.page = d.page - 1; flaCall({ action: 'list' }); } }),
-      h('small', { text: 'Pagina ' + d.page + ' van ' + d.pages + ' · ' + nlNum(d.total) + ' bestanden' }),
-      h('button', { class: 'ghost sm', type: 'button', disabled: d.page >= d.pages || FLA.busy, text: 'Volgende →', onclick: () => { FLA.f.page = d.page + 1; flaCall({ action: 'list' }); } })] : [h('small', { text: nlNum(d.total) + ' bestand' + (d.total === 1 ? '' : 'en') })]));
-    if (!box.childNodes.length || box.firstChild?.classList?.contains('hint')) box.replaceChildren(
-      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Overzicht' }), h('small', { text: 'Bestanden verlopen na 3 dagen en spraakberichten na 30, tenzij een moderator ze langer bewaart.' }))), statsBox),
-      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.search || FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Bestanden' }), h('small', { text: 'Zoek, filter en beheer.' }))), riskTabs, filters, listBox, pager));
-    box.classList.toggle('busy', FLA.busy);
-  };
-  FLA.paint = paint;
-  paint();
-  flaCall({ action: 'list' });
-  return box;
-}
-
 /* =====================  v2.2.0 pb178: Admin -> Servers  =====================
    Moderators zien alle servers (POST /api/inspect-list) en kunnen een server inspecteren (POST /api/inspect-start):
    1 keer per week per server, de inspectie duurt 1 uur en de maker krijgt een melding.
@@ -13367,8 +11608,6 @@ function buildFilesAdmin() {
    en berichten verwijderen die de regels breken (/api/inspect-delete). */
 const SIA_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>';
 const SIA = { list: null, q: '', err: '', busy: false, d: null, sid: '', cid: '', paint: null, tick: 0 };
-const siaLeft = (until) => { const m = Math.max(0, Math.ceil((until - Date.now()) / 60000)); return m + ' min'; };
-const siaWhen = (ms) => { const d = new Date(ms); return `${dayLabel(d)} ${tf.format(d)}`; };
 async function siaLoad() {
   SIA.busy = true; SIA.paint?.();
   try { const r = await pbCall('/api/inspect-list', { q: SIA.q }); SIA.list = r.servers || []; SIA.err = ''; }
@@ -13387,511 +11626,9 @@ async function siaOpen(sid, cid, older, sub) {   // sub (pb179): { post } of { t
   }
   SIA.busy = false; SIA.paint?.();
 }
-// pb180: meeluisteren in een spraakkanaal
-function siaListen(d, ch) {
-  const go = async () => {
-    closeDialog();
-    if (CALLS.inCall()) { toast('Beëindig eerst je gesprek.'); return; }
-    try {
-      const r = await pbCall('/api/inspect-listen', { sid: SIA.sid, cid: d.cid });
-      await VOICE.join(SIA.sid, d.cid, { listen: true, until: r.until, name: ch?.name || 'spraak', sname: d.server?.name || '' });
-    } catch (e) { toast(e?.message || 'Meeluisteren lukte niet.'); }
-    SIA.paint?.();
-  };
-  openDialog(h('h3', { text: 'Meeluisteren?' }),
-    h('p', { class: 'sub', text: `Je luistert mee in “${ch?.name || 'spraakkanaal'}”: je hoort iedereen en ziet gedeelde schermen. Je microfoon blijft uit.` }),
-    h('div', { class: 'ins-rule' },
-      h('p', { text: 'Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding. In de lijst sta je als “Moderator”, zonder je naam of profielfoto.' }),
-      h('p', { text: 'Het meeluisteren stopt vanzelf na 15 minuten (of eerder als de inspectie afloopt).' })),
-    h('div', { class: 'dlg-actions' },
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
-      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Meeluisteren' })));
-}
 function siaListenEnd(sid, cid) {
   pbCall('/api/inspect-listen', { sid, cid, on: false }).catch(() => {});
   if (SIA.d && SIA.sid === sid && SIA.cid === cid) siaOpen(sid, cid);
-}
-function siaStart(s) {
-  const go = async () => {
-    closeDialog(); SIA.busy = true; SIA.paint?.();
-    try { await pbCall('/api/inspect-start', { sid: s.id }); SIA.busy = false; await siaOpen(s.id, ''); }
-    catch (e) { SIA.busy = false; toast(e?.message || 'Inspecteren lukte niet.'); siaLoad(); }
-  };
-  if (s.live) { go(); return; }   // loopt nog: gewoon verder kijken
-  openDialog(h('h3', { text: 'Server inspecteren?' }),
-    h('p', { class: 'sub', text: `Je bekijkt “${s.name}” van @${s.ownerName} 1 uur lang: alle kanalen (ook verborgen kanalen) en berichten. Je kunt berichten verwijderen die de regels breken.` }),
-    h('div', { class: 'ins-rule' },
-      h('p', { text: 'De maker krijgt een melding dat een moderator in de server heeft gekeken (jouw naam staat er niet bij).' }),
-      h('p', { text: 'Je kunt deze server daarna pas over een week weer inspecteren. Andere servers kan je gewoon inspecteren.' })),
-    h('div', { class: 'dlg-actions' },
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
-      h('button', { class: 'glow', type: 'button', onclick: go, text: 'Inspecteren' })));
-}
-// pb179: ook posts, reacties, tickets en ticketberichten (m.coll); een post of ticket neemt alles eronder mee
-const SIA_WHAT = { forumPosts: ['Post', 'De post van @{n} en alle reacties eronder worden voor iedereen verwijderd.', 'Post verwijderd.'], forumComments: ['Reactie', 'De reactie van @{n} wordt voor iedereen verwijderd.', 'Reactie verwijderd.'],
-  tickets: ['Ticket', 'Het ticket van @{n} en alle berichten erin worden verwijderd.', 'Ticket verwijderd.'], ticketMessages: ['Bericht', 'Het bericht van @{n} in dit ticket wordt verwijderd.', 'Bericht verwijderd.'] };
-function siaDelete(m) {
-  const w = SIA_WHAT[m.coll] || ['Bericht', 'Het bericht van @{n} wordt voor iedereen verwijderd.', 'Bericht verwijderd.'];
-  const quote = m.title ? m.title + (m.text ? ' — ' + m.text : '') : m.text;
-  openDialog(h('h3', { text: w[0] + ' verwijderen?' }),
-    h('p', { class: 'sub', text: w[1].replace('{n}', m.name || 'onbekend') + ' Dit kun je niet ongedaan maken.' }),
-    quote ? h('p', { class: 'ins-quote', text: quote.length > 300 ? quote.slice(0, 300) + '…' : quote }) : null,
-    h('div', { class: 'dlg-actions' },
-      h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }),
-      h('button', { class: 'glow danger', type: 'button', text: 'Verwijderen', onclick: async () => {
-        closeDialog();
-        try {
-          await pbCall('/api/inspect-delete', { sid: SIA.sid, mid: m.id, coll: m.coll || 'channelMessages' });
-          toast(w[2]);
-          if (SIA.d?.thread?.id === m.id) { await siaOpen(SIA.sid, SIA.cid); return; }   // de open post/het open ticket is weg: terug naar de lijst
-          if (SIA.d) { SIA.d.messages = SIA.d.messages.filter(x => x.id !== m.id); if (SIA.d.items) SIA.d.items = SIA.d.items.filter(x => x.id !== m.id); }
-          SIA.paint?.();
-        }
-        catch (e) { toast(e?.message || 'Verwijderen lukte niet.'); }
-      } })));
-}
-function buildServersAdmin() {
-  const box = h('div', { class: 'adm-cards sia' });
-  const lsa = spaSrv() ? buildListingAdmin() : null;   // pb211: advertenties voor Servers zoeken keuren
-  let qT = 0;
-  const qIn = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op servernaam of maker…', value: SIA.q, 'aria-label': 'Zoek servers' });
-  qIn.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { SIA.q = qIn.value.trim(); siaLoad(); }, 350); });
-  const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
-    h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), sub ? h('small', { text: sub }) : null)), ...kids);
-  const srvRow = (s) => {
-    const state = s.live ? h('span', { class: 'sia-st live', text: 'Inspectie loopt · nog ' + siaLeft(s.live) })
-      : s.nextAt ? h('span', { class: 'sia-st wait', text: 'Weer mogelijk ' + siaWhen(s.nextAt) }) : null;
-    return h('div', { class: 'fla-row sia-row' },
-      srvAvatar(s, 40),
-      h('div', { class: 'fla-main' },
-        h('b', { text: s.name || 'Server', title: s.name }),
-        h('small', { text: `van @${s.ownerName} · ${s.members} ${s.members === 1 ? 'lid' : 'leden'}` + (s.member ? ' · jij bent lid' : '') + (s.official ? ' · officieel' : '') + (s.lastAt ? ' · laatst door jou: ' + siaWhen(s.lastAt) : '') }),
-        state),
-      h('div', { class: 'fla-acts' },
-        h('button', { class: s.live ? 'glow sm' : 'ghost sm', type: 'button', disabled: SIA.busy || (!!s.nextAt && !s.live), text: s.live ? 'Verder kijken' : s.nextAt ? 'Deze week gedaan' : 'Inspecteren', onclick: () => siaStart(s) })));
-  };
-  const msgRow = (m) => {
-    const when = m.createdAt ? siaWhen(m.createdAt) : '';
-    const img = m.image?.url ? safeImg(m.image.url) : '';
-    return h('div', { class: 'sia-msg' },
-      avatar(m.uid, m.name, 34, true),
-      h('div', { class: 'sia-mb' },
-        h('div', { class: 'sia-mh' }, h('b', { text: m.name || 'Onbekend' }), h('small', { text: when + (m.editedAt ? ' · bewerkt' : '') })),
-        m.replyTo?.name ? h('small', { class: 'sia-reply', text: '↪ antwoord op @' + m.replyTo.name + (m.replyTo.text ? ': ' + String(m.replyTo.text).slice(0, 80) : '') }) : null,
-        m.text ? h('p', { class: 'sia-txt', text: m.text }) : null,
-        img ? h('a', { href: img, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: img, alt: 'Afbeelding', loading: 'lazy' })) : null,
-        m.file?.name ? h('small', { class: 'sia-file' }, h('span', { html: FILE_ICON }), ' ' + m.file.name + (m.file.removed ? ' (verwijderd)' : '')) : null),
-      h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Bericht verwijderen', onclick: () => siaDelete(m) }));
-  };
-  const paintInspect = () => {
-    const d = SIA.d, sv = d.server;
-    const back = h('button', { class: 'ghost sm', type: 'button', onclick: () => { SIA.d = null; SIA.sid = ''; siaLoad(); }, html: I.back + 'Alle servers' });
-    const chans = h('div', { class: 'sia-chans', role: 'list' }, ...d.channels.map(c => h('button', {
-      class: 'sia-ch' + (c.cid === d.cid ? ' on' : '') + (sv.member && c.hidden ? ' hid' : ''), type: 'button', role: 'listitem', disabled: SIA.busy,
-      title: sv.member && c.hidden ? 'Verborgen voor jou: dit kanaal zie je normaal niet' : c.name, onclick: () => siaOpen(SIA.sid, c.cid) },
-      h('span', { class: 'sia-ci', html: chIcon(c) }), h('span', { class: 'sia-cn', text: c.name }),
-      sv.member && c.hidden ? h('span', { class: 'sia-hid', html: VIC.eyeOff, title: 'Verborgen voor jou' }) : null)));
-    const cur = d.channels.find(c => c.cid === d.cid);
-    const fo = cur?.type === 'forum', tix = cur?.type === 'tickets';
-    // pb179: ideeën- en ticketkanalen: eerst de lijst met posts/tickets, klik = openen met reacties/berichten
-    const itemRow = (it) => h('div', { class: 'sia-item' },
-      h('button', { class: 'sia-it-main', type: 'button', disabled: SIA.busy, onclick: () => siaOpen(SIA.sid, d.cid, false, fo ? { post: it.id } : { ticket: it.id }) },
-        h('b', { text: it.title }),
-        it.text ? h('small', { class: 'sia-it-txt', text: it.text }) : null,
-        h('small', { text: `@${it.name || 'onbekend'} · ${it.createdAt ? siaWhen(it.createdAt) : ''} · ${it.count} ${fo ? (it.count === 1 ? 'reactie' : 'reacties') : (it.count === 1 ? 'bericht' : 'berichten')}` + (it.status ? ' · ' + it.status : '') })),
-      h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(it) }));
-    let msgs;
-    if (d.kind === 'posts' || d.kind === 'tickets') {
-      msgs = h('div', { class: 'sia-msgs sia-items' }, ...(d.items?.length ? d.items.map(itemRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen posts in dit kanaal.' : 'Nog geen tickets in dit kanaal.' })]));
-    } else if (d.kind === 'voice') {
-      // pb180: spraakkanaal: wie zit erin, en meeluisteren (max. 15 minuten, de anderen zien een balk en krijgen een melding)
-      const lis = VOICE.listening(), here = !!lis && lis.sid === SIA.sid && lis.cid === d.cid;
-      if (here) msgs = h('div', { class: 'sia-msgs sia-voice' }, VOICE.room({ id: SIA.sid, name: sv.name, members: [] }, { id: d.cid, name: cur?.name || 'spraak' }, { canJoin: false, canMod: false, canActOn: () => false }));
-      else {
-        const ppl = d.items || [];
-        msgs = h('div', { class: 'sia-msgs sia-voice' },
-          ppl.length ? h('div', { class: 'sia-vlist' }, ...ppl.map(p => h('div', { class: 'sia-vp' },
-            p.mod ? h('span', { class: 'avatar vmod-av', style: '--s:34px', html: I.shield }) : avatar(p.uid, p.name, 34, true),
-            h('b', { text: p.name + (p.me ? ' (jij)' : '') }),
-            h('small', { text: [p.mod ? 'luistert mee' : '', p.muted ? 'gedempt' : '', p.deaf ? 'geluid uit' : '', p.sharing ? 'deelt scherm' : ''].filter(Boolean).join(' · ') }))))
-            : h('p', { class: 'hint', text: 'Er zit nu niemand in dit spraakkanaal.' }),
-          h('div', { class: 'sia-vacts' },
-            h('button', { class: 'glow', type: 'button', disabled: SIA.busy || !ppl.some(p => !p.me && !p.mod), html: VIC.speaker + '<span>Meeluisteren</span>', onclick: () => siaListen(d, cur) }),
-            h('button', { class: 'ghost sm', type: 'button', disabled: SIA.busy, text: 'Vernieuwen', onclick: () => siaOpen(SIA.sid, d.cid) })),
-          h('small', { class: 'hint', text: lis ? 'Je luistert nu al mee in een ander kanaal; dat stopt dan.' : 'Hooguit 15 minuten, zonder microfoon. Je hoort het geluid en ziet gedeelde schermen. Iedereen in het kanaal ziet een balk “Er luistert nu een moderator mee” en krijgt een melding; jouw naam zien ze niet.' }));
-      }
-    } else if (d.kind === 'thread' && d.thread) {
-      const t = d.thread;
-      msgs = h('div', { class: 'sia-msgs' },
-        h('button', { class: 'ghost sm sia-tback', type: 'button', html: I.back + (fo ? 'Alle posts' : 'Alle tickets'), onclick: () => siaOpen(SIA.sid, d.cid) }),
-        h('div', { class: 'sia-thread' },
-          h('div', { class: 'sia-mh' }, h('b', { text: t.title }), h('small', { text: `@${t.name || 'onbekend'} · ${t.createdAt ? siaWhen(t.createdAt) : ''}` + (t.status ? ' · ' + t.status : '') }),
-            h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': (fo ? 'Post' : 'Ticket') + ' verwijderen', onclick: () => siaDelete(t) })),
-          t.text ? h('p', { class: 'sia-txt', text: t.text }) : null,
-          ...(t.images || []).map(u => safeImg(u)).filter(Boolean).map(u => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: u, alt: 'Afbeelding', loading: 'lazy' })))),
-        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: fo ? 'Nog geen reacties.' : 'Nog geen berichten in dit ticket.' })]));
-    } else {
-      msgs = h('div', { class: 'sia-msgs' },
-        d.more ? h('button', { class: 'ghost sm sia-more', type: 'button', disabled: SIA.busy, text: 'Oudere berichten laden', onclick: () => siaOpen(SIA.sid, d.cid, true) }) : null,
-        ...(d.messages.length ? d.messages.map(msgRow) : [h('p', { class: 'hint', text: cur ? 'Geen berichten in dit kanaal.' : 'Deze server heeft nog geen kanalen.' })]));
-    }
-    box.replaceChildren(card(I.shield, 'Inspectie: ' + sv.name, `van @${sv.ownerName} · ${sv.members} ${sv.members === 1 ? 'lid' : 'leden'}` + (sv.member ? ' · jij bent lid: verborgen kanalen hebben een oogje' : ''),
-      h('div', { class: 'sia-bar' }, back, h('span', { class: 'sia-st live', text: 'Nog ' + siaLeft(d.until) + ' om te kijken' })),
-      h('div', { class: 'sia-view' }, chans,
-        h('div', { class: 'sia-pane' },
-          cur ? h('div', { class: 'sia-ph' }, h('span', { html: chIcon(cur) }), h('b', { text: cur.name }), sv.member && cur.hidden ? h('small', { class: 'sia-hidtag', text: 'verborgen voor jou' }) : null) : null,
-          msgs))));
-    if (!SIA.busy) { const el = box.querySelector('.sia-msgs'); if (el) el.scrollTop = SIA.older || (d.kind && d.kind !== 'msgs') ? 0 : el.scrollHeight; }   // na 'oudere berichten' bovenaan blijven
-  };
-  const paint = () => {
-    if (!box.isConnected && box.childNodes.length) { clearInterval(SIA.tick); return; }
-    box.classList.toggle('busy', SIA.busy);
-    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
-    if (SIA.d) return paintInspect();
-    const list = SIA.list;
-    const rows = !list ? [h('p', { class: 'hint', text: SIA.err || 'Laden…' })]
-      : list.length ? list.map(srvRow) : [h('p', { class: 'hint', text: SIA.q ? 'Geen servers gevonden.' : 'Er zijn nog geen servers.' })];
-    box.replaceChildren(lsa || '', card(SIA_ICON, 'Alle servers' + (list ? ' — ' + list.length : ''), 'Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd.',
-      qIn, h('div', { class: 'fla-list' }, ...rows)));
-  };
-  SIA.paint = () => { const f = document.activeElement === qIn; paint(); if (f) qIn.focus(); };
-  clearInterval(SIA.tick);
-  SIA.tick = setInterval(() => { if (!box.isConnected) { clearInterval(SIA.tick); return; } if (SIA.d && Date.now() > SIA.d.until) { toast('Je inspectie is afgelopen.'); SIA.d = null; SIA.sid = ''; siaLoad(); return; } if (!SIA.busy) { const t = box.querySelector('.sia-bar .sia-st'); if (t && SIA.d) t.textContent = 'Nog ' + siaLeft(SIA.d.until) + ' om te kijken'; } }, 30000);
-  paint();
-  if (SIA.d && SIA.sid) siaOpen(SIA.sid, SIA.cid); else siaLoad();
-  return box;
-}
-
-function buildPlansAdmin() {
-  const box = h('div', { class: 'adm-cards plna' });
-  const card = (ic, title, sub, ...kids) => h('div', { class: 'adm-card' },
-    h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), sub ? h('small', { text: sub }) : null)), ...kids);
-  const numIn = (v, min, max, label, w) => h('input', { class: 'inp plna-num', type: 'number', min, max, step: 1, value: String(v), 'aria-label': label, style: w ? 'width:' + w : null });
-  const tog = (label, sub, on, fn) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!on; cb.disabled = PLNA.busy; cb.addEventListener('change', () => fn(cb.checked)); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), sub ? h('small', { text: sub }) : null), cb, h('i')); };
-  const paint = () => {
-    if (!box.isConnected && box.childNodes.length) return;
-    if (!spaPb()) return box.replaceChildren(h('p', { class: 'hint', text: 'Werkt alleen met PocketBase.' }));
-    const d = PLNA.d;
-    if (!d) return box.replaceChildren(h('p', { class: 'hint', text: PLNA.err || 'Laden…' }));
-    const st = d.settings, busy = PLNA.busy, now = Date.now();
-    const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: nlNum(n) }), h('span', { text: t }), h('small', { text: s }));
-    const saleLive = st.sale.pct > 0 && st.sale.until > now;
-
-    // 1. overzicht
-    const pill = h('span', { class: 'intro-pill ' + (st.on ? 'on' : 'off'), text: st.on ? 'Aan' : 'Uit' });
-    const ov = h('div', { class: 'adm-card' },
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.star }), h('span', { class: 'item-text' }, h('b', { text: 'Plus en Prime met Sparks' }), h('small', { text: st.on ? 'Iedereen met Sparks kan Plus en Prime kopen.' : 'Kopen staat uit. Lopende abonnementen lopen gewoon door.' })), pill),
-      h('div', { class: 'ov-tiles' }, tile(d.stats.plus, 'Plus gekocht', 'loopt nu', 'ok'), tile(d.stats.prime, 'Prime gekocht', 'loopt nu', 'ok'), tile(d.stats.trial, 'In proefperiode', 'nog niet betaald', ''),
-        tile(d.stats.spent30, 'Sparks uitgegeven', 'laatste 30 dagen', '')),
-      h('div', { class: 'intro-acts' }, h('button', { class: st.on ? 'ghost' : 'glow', type: 'button', disabled: busy, text: st.on ? 'Kopen uitzetten' : 'Kopen aanzetten',
-        onclick: () => plnaCall({ action: 'settings', on: !st.on }, st.on ? 'Kopen staat uit.' : 'Kopen staat aan.') })));
-
-    // 2. prijzen
-    const base = { plus: numIn(st.plus, 1, 1000000, 'Maandprijs Plus'), prime: numIn(st.prime, 1, 1000000, 'Maandprijs Prime') };
-    const disc = {}, off = {};
-    const prev = h('div', { class: 'plna-prev' });
-    const calc = () => {
-      const nice = (n) => n >= 100 ? Math.round(n / 5) * 5 : Math.round(n);
-      const M = { w1: 0.25, m1: 1, m3: 3, m6: 6, y1: 12 };
-      prev.replaceChildren(h('div', { class: 'plna-prow head' }, h('span'), ...['plus', 'prime'].map(t => h('b', { text: TIERS[t].name }))),
-        ...d.periods.map(p => h('div', { class: 'plna-prow' + (off[p].checked ? '' : ' off') }, h('span', { text: PLN_P[p] }),
-          ...['plus', 'prime'].map(t => h('span', { text: off[p].checked ? '✦ ' + nlNum(Math.max(1, nice((+base[t].value || 0) * M[p] * (1 - (+disc[p].value || 0) / 100)))) : 'uit' })))));
-    };
-    const rows = d.periods.map(p => {
-      disc[p] = numIn(st.disc[p], -100, 90, 'Korting ' + PLN_P[p], '80px'); off[p] = h('input', { type: 'checkbox' }); off[p].checked = !st.off[p];
-      disc[p].addEventListener('input', calc); off[p].addEventListener('change', calc);
-      return h('div', { class: 'plna-per' }, h('label', { class: 'up-check' }, off[p], h('b', { text: PLN_P[p] })), h('span', { class: 'plna-pct', title: 'Korting in procent (negatief = duurder)' }, disc[p], h('small', { text: '% korting' })));
-    });
-    base.plus.addEventListener('input', calc); base.prime.addEventListener('input', calc); calc();
-    const savePrices = h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Prijzen opslaan', onclick: () => {
-      const o = {}, ds = {}; for (const p of d.periods) { o[p] = !off[p].checked; ds[p] = Math.round(+disc[p].value); }
-      plnaCall({ action: 'settings', plus: Math.round(+base.plus.value), prime: Math.round(+base.prime.value), disc: ds, off: o }, 'Prijzen opgeslagen.');
-    } });
-    const prices = card(I.diamond || I.star, 'Prijzen', 'Een maandprijs per abonnement, en per duur een korting. Een negatieve korting maakt het duurder (zo kost een week naar verhouding meer).',
-      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Plus per maand' }), base.plus), h('label', {}, h('small', { text: 'Prime per maand' }), base.prime)),
-      h('div', { class: 'plna-pers' }, ...rows), prev, h('div', { class: 'intro-acts' }, savePrices));
-
-    // 3. actie
-    const pct = numIn(saleLive ? st.sale.pct : 20, 1, 90, 'Actie-korting', '90px');
-    const until = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(saleLive ? st.sale.until : now + 7 * 864e5), 'aria-label': 'Actie tot' });
-    const sp = h('input', { type: 'checkbox' }); sp.checked = saleLive ? st.sale.plus : true;
-    const sP = h('input', { type: 'checkbox' }); sP.checked = saleLive ? st.sale.prime : true;
-    const sale = card(I.flag || I.star, 'Actie', saleLive ? `Nu ${st.sale.pct}% korting tot ${plnDate(st.sale.until)}.` : 'Er loopt nu geen actie. Een actie geeft tijdelijk korting bovenop de gewone prijzen.',
-      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Korting (%)' }), pct), h('label', {}, h('small', { text: 'Tot en met' }), until)),
-      h('div', { class: 'plna-checks' }, h('label', { class: 'up-check' }, sp, h('b', { text: 'Plus' })), h('label', { class: 'up-check' }, sP, h('b', { text: 'Prime' }))),
-      h('div', { class: 'intro-acts' },
-        h('button', { class: 'glow', type: 'button', disabled: busy, text: saleLive ? 'Actie aanpassen' : 'Actie starten', onclick: () => plnaCall({ action: 'settings', sale: { pct: Math.round(+pct.value), until: plnaMs(until.value), plus: sp.checked, prime: sP.checked } }, 'Actie opgeslagen.') }),
-        saleLive ? h('button', { class: 'ghost', type: 'button', disabled: busy, text: 'Actie stoppen', onclick: () => plnaCall({ action: 'settings', sale: { pct: 0 } }, 'Actie gestopt.') }) : null));
-
-    // 4. proefperiode
-    const tdays = numIn(st.trial.days, 1, 31, 'Dagen proefperiode', '80px');
-    const tp = h('input', { type: 'checkbox' }); tp.checked = st.trial.plus;
-    const tP = h('input', { type: 'checkbox' }); tP.checked = st.trial.prime;
-    const trial = card(I.check, 'Proefperiode', 'Eén keer per account (minstens 7 dagen oud). Bij het kopen kiezen mensen "eerste week gratis" en betalen ze pas daarna.',
-      tog('Proefperiode aan', '', st.trial.on, (v) => plnaCall({ action: 'settings', trial: { on: v } }, v ? 'Proefperiode aan.' : 'Proefperiode uit.')),
-      h('div', { class: 'plna-base' }, h('label', {}, h('small', { text: 'Dagen' }), tdays)),
-      h('div', { class: 'plna-checks' }, h('label', { class: 'up-check' }, tp, h('b', { text: 'Plus' })), h('label', { class: 'up-check' }, tP, h('b', { text: 'Prime' }))),
-      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Opslaan', onclick: () => plnaCall({ action: 'settings', trial: { days: Math.round(+tdays.value), plus: tp.checked, prime: tP.checked } }, 'Proefperiode opgeslagen.') })));
-
-    // 5. codes
-    const cCode = h('input', { class: 'inp', maxlength: 24, placeholder: 'KERST25', autocomplete: 'off', 'aria-label': 'Code' });
-    const cTier = h('select', { class: 'inp', 'aria-label': 'Abonnement' }, h('option', { value: 'plus', text: 'Plus' }), h('option', { value: 'prime', text: 'Prime' }));
-    const cDays = numIn(7, 1, 366, 'Dagen', '80px'), cMax = numIn(100, 0, 100000, 'Hoe vaak (0 = onbeperkt)', '90px');
-    const cUntil = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(now + 14 * 864e5), 'aria-label': 'Geldig tot' });
-    const cNote = h('input', { class: 'inp', maxlength: 120, placeholder: 'Waarvoor (alleen voor admins)', autocomplete: 'off', 'aria-label': 'Notitie' });
-    const codeRow = (c) => {
-      const dead = (c.until && c.until <= now) || (c.maxUses && c.uses >= c.maxUses);
-      return h('div', { class: 'plna-item' + (c.active && !dead ? '' : ' off') },
-        h('code', { text: c.code }),
-        h('span', { class: 'item-text' }, h('b', { text: `${c.days} dagen ${TIERS[c.tier].name}` }),
-          h('small', { text: `${c.uses}${c.maxUses ? ' / ' + c.maxUses : ''} keer gebruikt` + (c.until ? ' · tot ' + plnDate(c.until) : '') + (dead ? ' · voorbij' : '') + (c.note ? ' · ' + c.note : '') })),
-        h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Kopiëren', onclick: () => navigator.clipboard?.writeText(c.code).then(() => toast('Code gekopieerd.')) }),
-        h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: c.active ? 'Uitzetten' : 'Aanzetten', onclick: () => plnaCall({ action: 'code-active', id: c.id, active: !c.active }) }),
-        c.uses ? null : h('button', { class: 'icon-btn', type: 'button', html: I.trash, title: 'Weghalen', 'aria-label': 'Code weghalen', disabled: busy, onclick: () => { if (confirm('Code ' + c.code + ' weghalen?')) plnaCall({ action: 'code-delete', id: c.id }, 'Code weggehaald.'); } }));
-    };
-    const codes = card(I.key || ADM_IC.key, 'Codes', 'Maak een code die mensen kunnen inwisselen bij Sparks → Plus & Prime. Iedereen kan een code één keer gebruiken.',
-      h('div', { class: 'plna-form' },
-        h('label', {}, h('small', { text: 'Code' }), cCode), h('label', {}, h('small', { text: 'Abonnement' }), cTier), h('label', {}, h('small', { text: 'Dagen' }), cDays),
-        h('label', {}, h('small', { text: 'Hoe vaak (0 = onbeperkt)' }), cMax), h('label', {}, h('small', { text: 'Geldig tot' }), cUntil), h('label', { class: 'wide' }, h('small', { text: 'Notitie' }), cNote)),
-      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Code maken', onclick: async () => {
-        if (await plnaCall({ action: 'code-save', code: cCode.value.trim(), tier: cTier.value, days: Math.round(+cDays.value), maxUses: Math.round(+cMax.value), until: plnaMs(cUntil.value), note: cNote.value.trim() }, 'Code gemaakt.')) cCode.value = '';
-      } })),
-      ...(d.codes.length ? [h('div', { class: 'plna-list' }, ...d.codes.map(codeRow))] : [h('p', { class: 'hint', text: 'Nog geen codes.' })]));
-
-    // 6. lotingen
-    const gTitle = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Kerstloting', autocomplete: 'off', 'aria-label': 'Naam' });
-    const gText = h('input', { class: 'inp', maxlength: 300, placeholder: 'Korte uitleg voor iedereen (mag leeg)', autocomplete: 'off', 'aria-label': 'Uitleg' });
-    const gTier = h('select', { class: 'inp', 'aria-label': 'Abonnement' }, h('option', { value: 'plus', text: 'Plus' }), h('option', { value: 'prime', text: 'Prime' }));
-    const gDays = numIn(30, 1, 366, 'Dagen', '80px'), gWin = numIn(3, 1, 1000, 'Winnaars', '80px');
-    const gEnd = h('input', { class: 'inp', type: 'datetime-local', value: plnaLocal(now + 7 * 864e5), 'aria-label': 'Trekking' });
-    const gaRow = (g) => h('div', { class: 'plna-item' + (g.status === 'open' ? '' : ' off') },
-      h('img', { class: 'plna-gic', src: TIERS[g.tier].icon, alt: '' }),
-      h('span', { class: 'item-text' }, h('b', { text: g.title }),
-        h('small', { text: `${g.winners} × ${g.days} dagen ${TIERS[g.tier].name} · ${g.entries} ${g.entries === 1 ? 'deelnemer' : 'deelnemers'} · ` + (g.status === 'open' ? 'trekking ' + plnDate(g.endsAt) : g.status === 'drawn' ? 'getrokken' : 'gestopt') }),
-        g.won?.length ? h('small', { class: 'plna-won', text: 'Winnaars: ' + g.won.map(w => w.name).join(', ') }) : null),
-      g.status === 'open' ? h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Nu trekken', onclick: () => { if (confirm('Nu de winnaars trekken? Dit kan niet terug.')) plnaCall({ action: 'ga-draw', id: g.id }, 'Getrokken.'); } }) : null,
-      g.status === 'open' ? h('button', { class: 'ghost sm', type: 'button', disabled: busy, text: 'Stoppen', onclick: () => { if (confirm('Deze loting stoppen? Deelnemers krijgen een melding.')) plnaCall({ action: 'ga-cancel', id: g.id }, 'Loting gestopt.'); } }) : null);
-    const gas = card(I.bell, 'Lotingen', 'Iedereen kan meedoen met één knop. Op de einddatum kiest de server willekeurig de winnaars; zij krijgen een melding.',
-      h('div', { class: 'plna-form' },
-        h('label', { class: 'wide' }, h('small', { text: 'Naam' }), gTitle), h('label', { class: 'wide' }, h('small', { text: 'Uitleg' }), gText),
-        h('label', {}, h('small', { text: 'Abonnement' }), gTier), h('label', {}, h('small', { text: 'Dagen' }), gDays), h('label', {}, h('small', { text: 'Winnaars' }), gWin), h('label', {}, h('small', { text: 'Trekking' }), gEnd)),
-      h('div', { class: 'intro-acts' }, h('button', { class: 'glow', type: 'button', disabled: busy, text: 'Loting starten', onclick: async () => {
-        if (await plnaCall({ action: 'ga-save', title: gTitle.value.trim(), text: gText.value.trim(), tier: gTier.value, days: Math.round(+gDays.value), winners: Math.round(+gWin.value), endsAt: plnaMs(gEnd.value) }, 'Loting gestart.')) { gTitle.value = ''; gText.value = ''; }
-      } })),
-      ...(d.giveaways.length ? [h('div', { class: 'plna-list' }, ...d.giveaways.map(gaRow))] : [h('p', { class: 'hint', text: 'Nog geen lotingen.' })]));
-
-    box.replaceChildren(ov, prices, sale, trial, codes, gas);
-  };
-  PLNA.paint = () => { if (box.isConnected) paint(); };
-  paint();
-  if (spaPb()) plnaCall({ action: 'get' });
-  return box;
-}
-
-/* Admin -> Sparks > Shop: items maken, bewerken, aan/uit zetten en verwijderen (POST /api/shop-admin, alleen moderators).
-   Een item verwijderen kan alleen zolang niemand het heeft; anders zet je het uit (wie het kocht houdt het). */
-const SHPA = { data: null, err: '', busy: false, loading: false, edit: null, paint: null, paints: [], all: { f: 'all', cat: '', q: '' } };
-// pb185: de tabbladen Shop en Alle items gebruiken dezelfde gegevens; elk meldt zijn tekenfunctie aan
-const shpaReg = (paint) => { SHPA.paints.push(paint); SHPA.paint = () => SHPA.paints.forEach(f => f()); };
-async function shpaLoad() {
-  if (!spaPb() || SHPA.loading || SHPA.busy) return;
-  SHPA.loading = true;
-  try { const r = await pbCall('/api/shop-admin', { action: 'list' }); if (!Array.isArray(r?.items)) throw new Error('De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.'); SHPA.data = catsFrom(r); SHPA.err = ''; }
-  catch (e) { if (!SHPA.data) SHPA.err = e?.status === 404 ? 'De server kent de shop nog niet: zet eerst de server-update van Sparks stap 9 (pb105) op PocketBase.' : (e?.message || 'Laden mislukt.'); }
-  SHPA.loading = false;
-  SHPA.paint?.();
-}
-async function shpaSave(body, msg, after) {
-  if (SHPA.busy) return false;
-  SHPA.busy = true;
-  try { const r = await pbCall('/api/shop-admin', body); if (!Array.isArray(r?.items)) throw new Error('Onverwacht antwoord van de server.'); SHPA.data = catsFrom(r); SHPA.busy = false; after?.(); SHPA.paint?.(); if (msg) toast(msg); SHOP.data = null; return true; }   // de shop zelf laadt opnieuw als je hem opent
-  catch (e) { SHPA.busy = false; toast(e?.message || 'Opslaan mislukt.'); return false; }
-}
-function shpaForm(it) {
-  const name = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Gouden rand', autocomplete: 'off', 'aria-label': 'Naam' }); name.value = it?.name || '';
-  const cat = h('select', { class: 'inp', 'aria-label': 'Categorie' }, ...SHOP_CATS.map(c => h('option', { value: c.id, text: c.t }))); cat.value = it?.category || SHOP_CATS[0].id;
-  const tp = tierPicker(SHPA.data?.tiers, it?.tier, it?.rarity || 'common', () => paintPrev()), rar = tp.rs;   // pb176: eerst het abonnement, dan een zeldzaamheid die daarbij past
-  const price = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs in Sparks' }); price.value = it ? String(it.price) : '';
-  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = it?.description || '';
-  const data = h('textarea', { class: 'inp mono shpa-data', rows: 4, spellcheck: 'false', placeholder: '{ }', 'aria-label': 'Effect-data (JSON)' });
-  data.value = it && it.data && Object.keys(it.data).length ? JSON.stringify(it.data, null, 2) : '';
-  const on = h('input', { type: 'checkbox' }); on.checked = it ? !!it.active : false;
-  // afbeelding/preview: uploaden zoals een foto in de chat (Cloudinary); het adres gaat naar de server
-  let image = it?.image || '';
-  const prev = h('div', { class: 'shpa-prev' });
-  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
-  const up = h('button', { class: 'ghost sm', type: 'button', text: 'Afbeelding kiezen', onclick: () => file.click() });
-  const rm = h('button', { class: 'ghost sm', type: 'button', text: 'Weghalen', onclick: () => { image = ''; paintPrev(); } });
-  // stap 10+: per categorie uitleg over de effect-data, een sjabloon, en een live voorbeeld van het effect
-  const help = h('small', { class: 'hint shpa-help' });
-  const tpl = h('button', { class: 'ghost sm', type: 'button', text: 'Sjabloon invullen', onclick: () => {
-    const t = FX_TEMPLATES[cat.value]; if (!t) return;
-    if (data.value.trim() && !confirm('De effect-data vervangen door het sjabloon?')) return;
-    data.value = JSON.stringify(t, null, 2); paintPrev();
-  } });
-  const dataNow = () => { try { const v = JSON.parse(data.value || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return null; } };
-  const paintPrev = () => {
-    prev.className = 'shpa-prev rar-' + rar.value;
-    const d = dataNow();
-    prev.replaceChildren(shopArt({ image, category: cat.value, data: d || {} }));
-    rm.hidden = !image; up.textContent = image ? 'Andere afbeelding' : 'Afbeelding kiezen';
-    const fx = !!FX_PREVIEW[cat.value];
-    up.hidden = fx; rm.hidden = fx || !image;   // met een effect is het voorbeeld het effect zelf
-    tpl.hidden = !FX_TEMPLATES[cat.value];
-    help.textContent = (FX_HELP[cat.value] ? 'Effect-data: ' + FX_HELP[cat.value] : 'Voor deze categorie doet de effect-data nog niets; dat komt in een volgende stap.') + (d === null ? ' (Nu geen geldige JSON.)' : '');
-  };
-  cat.onchange = paintPrev; data.addEventListener('input', paintPrev);
-  file.onchange = async () => {
-    const f = file.files[0]; file.value = '';
-    if (!f) return;
-    if (!/^image\//.test(f.type || '')) { toast('Kies een afbeelding (jpg, png, webp of gif).'); return; }
-    up.disabled = true; up.textContent = 'Uploaden…';
-    try { const p = await prepareImage(f); image = await uploadMedia(p.blob, p.type); }
-    catch (e) { toast(e?.message || 'Uploaden mislukt.'); }
-    up.disabled = false; paintPrev();
-  };
-  paintPrev();
-  const go = h('button', { class: 'glow sm', type: 'button', text: it ? 'Opslaan' : 'Item aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SHPA.edit = null; SHPA.paint?.(); } });
-  go.onclick = async () => {
-    const n = name.value.trim(), pr = Number(price.value);
-    if (!n) { toast('Geef het item een naam.'); return; }
-    if (price.value === '' || !Number.isInteger(pr) || pr < 0) { toast('De prijs is een geheel getal vanaf 0.'); return; }
-    let eff = {};
-    if (data.value.trim()) {
-      try { eff = JSON.parse(data.value); } catch { toast('Effect-data is geen geldige JSON.'); return; }
-      if (!eff || typeof eff !== 'object' || Array.isArray(eff)) { toast('Effect-data moet een JSON-object zijn, bijv. { "kleur": "#ff00aa" }.'); return; }
-    }
-    go.disabled = cancel.disabled = true;
-    const ok = await shpaSave({ action: 'save', id: it?.id, name: n, category: cat.value, price: pr, rarity: rar.value, tier: tp.tier(), image, description: desc.value.trim(), data: eff, active: on.checked },
-      it ? 'Item opgeslagen.' : 'Item aangemaakt.', () => { SHPA.edit = null; });
-    if (!ok) go.disabled = cancel.disabled = false;
-  };
-  return h('div', { class: 'panel spa-form shpa-form' },
-    h('div', { class: 'shpa-top' }, h('div', { class: 'shpa-img' }, prev, h('div', { class: 'spa-acts' }, up, rm), file),
-      h('div', { class: 'shpa-main' }, spaField('Naam', name), h('div', { class: 'spa-row' }, spaField('Categorie', cat), spaField('Abonnement', tp.ts), spaField('Zeldzaamheid', rar), spaField('Prijs (Sparks)', price)))),
-    spaField('Omschrijving', desc),
-    spaField('Effect-data (JSON; mag leeg)', data), h('div', { class: 'shpa-fx' }, help, tpl),
-    h('label', { class: 'up-check rs-opt' }, on, h('span', { class: 'item-text' }, h('b', { text: 'In de shop' }), h('small', { text: 'Uit: het item bestaat wel, maar staat niet in de shop. Wie het al heeft, houdt het.' }))),
-    h('div', { class: 'intro-acts' }, go, cancel));
-}
-// pb201: aan, uit, of aan maar pas later in de shop (shopFrom, bijv. na een season)
-const shpaLater = (it) => it.active && it.shopFrom > Date.now();
-const shpaChip = (it) => shpaLater(it) ? h('span', { class: 'lg-chip warn', title: 'Staat aan, maar komt pas op ' + new Date(it.shopFrom).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' in de shop', text: 'Vanaf ' + new Date(it.shopFrom).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) })
-  : h('span', { class: 'lg-chip' + (it.active ? ' ok' : ''), text: it.active ? 'In de shop' : 'Uit' });
-function shpaCard(it, all) {
-  if (SHPA.edit === it.id) return shpaForm(it);
-  // pb185: verwijderen en Preview alleen bij Alle items; pb186: alles in het menu met de drie puntjes
-  const menu = cardMenu(it.name, [
-    all ? { icon: I.eye, label: 'Preview', run: () => shpaPreview(it) } : null,
-    { icon: it.active ? I.x : I.check, label: it.active ? 'Uit de shop halen' : 'In de shop zetten', run: () => shpaSave({ action: 'active', id: it.id, active: !it.active }, it.active ? 'Item staat niet meer in de shop.' : 'Item staat in de shop.') },
-    shpaLater(it) ? { icon: I.check, label: 'Meteen in de shop zetten', run: () => shpaSave({ action: 'save', id: it.id, name: it.name, category: it.category, price: it.price, rarity: it.rarity, image: it.image || '', description: it.description || '', data: it.data || {}, active: true, shopFrom: 0 }, 'Item staat nu in de shop.') } : null,
-    { icon: I.pencil, label: 'Bewerken', run: () => { SHPA.edit = it.id; SHPA.paint?.(); } },
-    { icon: I.diamond, label: it.sale ? 'Korting aanpassen' : 'Korting geven', run: () => { SHPA.sale = SHPA.sale === it.id ? null : it.id; SHPA.paint?.(); } },
-    all ? { icon: I.trash, label: 'Verwijderen', danger: true, run: () => shpaDelete(it) } : null]);
-  return h('div', { class: 'panel shop-card spa-card rar-' + it.rarity + (it.active ? '' : ' off') },
-    shopArt(it),
-    h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(it.rarity), tierTag(it.tier)), h('span', { class: 'card-top-r' }, shpaChip(it), menu)),
-    h('b', { class: 'qst-t', text: it.name }),
-    it.creator ? h('small', { class: 'shop-by', text: 'Ontwerp van ' + [it.creatorName || 'een gebruiker', ...(it.withNames || [])].join(' & ') + ' · maker verdiende ' + spaSparks(it.earned || 0) }) : null,
-    it.sale ? h('small', { class: 'shop-by', text: '−' + it.sale.pct + '% tot ' + new Date(it.sale.until).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : null,
-    h('div', { class: 'qst-foot' }, h('small', { text: it.owners === 1 ? '1 eigenaar' : nlNum(it.owners) + ' eigenaren' }), h('span', { class: 'qst-rw', text: shopPrice(it.price) })),
-    SHPA.sale === it.id ? shpaSaleForm(it) : null,
-    all ? h('div', { class: 'cl-act' }, h('button', { class: 'ghost sm', type: 'button', text: 'Preview', onclick: () => shpaPreview(it) })) : null);
-}
-/* pb185: Alle items: even naar een item kijken (groot voorbeeld + Preview in de echte app) en verwijderen.
-   Heeft iemand het item al, dan vraagt het venster of je het zeker weet en of de kopers hun Sparks terugkrijgen. */
-function shpaPreview(it, back) {   // back: terug naar het venster waar je vandaan kwam (pb210: season-inhoud)
-  openDialog(
-    h('div', { class: 'shop-pv rar-' + it.rarity },
-      shopArt(it, true),
-      h('div', { class: 'shop-pv-top' }, rarTag(it.rarity), tierTag(it.tier), h('span', { class: 'shop-cat', text: shopCat(it.category).t }), shpaChip(it)),
-      h('h3', { text: it.name }),
-      it.description ? h('p', { class: 'sub', text: it.description }) : null,
-      h('p', { class: 'shop-pv-price' }, h('b', { text: shopPrice(it.price) }), h('small', { text: ' · ' + (it.owners === 1 ? '1 eigenaar' : nlNum(it.owners || 0) + ' eigenaren') })),
-      h('p', { class: 'hint', text: FX_WHAT[it.category] || '' })),
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: back || closeDialog, text: back ? 'Terug' : 'Sluiten' }),
-      FX_PREVIEW[it.category] ? h('button', { class: 'glow shop-try', type: 'button', text: 'Preview in de app', title: 'Bekijk hoe het er echt uitziet in Infinitum (alleen voor jou)',
-        onclick: () => fxTry(it.category, it.data, it.name, () => shpaPreview(it, back)) }) : null));
-}
-function shpaDelete(it) {
-  const n = it.owners || 0;
-  const yes = h('input', { type: 'radio', name: 'shpa-refund', checked: true }), no = h('input', { type: 'radio', name: 'shpa-refund' });
-  const go = h('button', { class: 'glow danger', type: 'button', text: n ? 'Toch verwijderen' : 'Verwijderen', onclick: async () => {
-    go.disabled = true;
-    const refund = n > 0 && yes.checked;
-    const ok = await shpaSave({ action: 'delete', id: it.id, force: n > 0, refund }, n ? (refund ? 'Item verwijderd. De kopers kregen hun Sparks terug.' : 'Item verwijderd, zonder terugbetalen.') : 'Item verwijderd.');
-    if (ok) closeDialog(); else go.disabled = false;
-  } });
-  openDialog(h('h3', { text: n ? 'Weet je zeker dat je dit wilt verwijderen?' : 'Item verwijderen?' }),
-    h('div', { class: 'shpa-del-it' }, shopArt(it), h('b', { text: it.name })),
-    h('p', { class: 'cl-d', text: n
-      ? (n === 1 ? 'Iemand heeft' : nlNum(n) + ' mensen hebben') + ' dit item gekocht. Het verdwijnt ook uit hun inventory (en van hun profiel als ze het uitgerust hebben). Ze krijgen een melding.'
-      : '“' + it.name + '” gaat definitief weg. Nog niemand heeft het gekocht.' }),
-    n ? h('div', { class: 'shpa-del-opts', role: 'radiogroup', 'aria-label': 'Sparks terug?' },
-      h('label', { class: 'up-check rs-opt' }, yes, h('span', { class: 'item-text' }, h('b', { text: 'Ja, ze krijgen hun Sparks terug' }), h('small', { text: 'Iedereen krijgt terug wat die er zelf voor betaalde.' }))),
-      h('label', { class: 'up-check rs-opt' }, no, h('span', { class: 'item-text' }, h('b', { text: 'Nee, ze krijgen niets terug' }), h('small', { text: 'Het item is gewoon weg.' })))) : null,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: 'Annuleren' }), go));
-}
-function buildSparksAllItemsAdmin() {
-  const box = h('div', { class: 'spa' });
-  const F = SHPA.all;
-  const search = h('input', { class: 'inp', type: 'search', placeholder: 'Zoek op naam', autocomplete: 'off', 'aria-label': 'Zoek een item' });
-  search.addEventListener('input', () => { F.q = search.value.trim().toLowerCase(); paint(); });
-  const ctl = h('div', { class: 'shpa-all-h' }), head = h('div', { class: 'shpa-all-h' }, ctl, search);   // (het zoekveld blijft staan, zodat je de focus houdt)
-  const grid = h('div');
-  const paint = () => {
-    const d = SHPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
-    const items = d.items, off = items.filter(x => !x.active).length;
-    const chip = (id, lbl, n) => h('button', { class: 'mod-seg-b' + (F.f === id ? ' on' : ''), type: 'button', text: lbl + ' (' + n + ')', onclick: () => { F.f = id; paint(); } });
-    const cat = h('select', { class: 'inp', 'aria-label': 'Categorie' }, h('option', { value: '', text: 'Alle categorieën' }), ...SHOP_CATS.map(c => h('option', { value: c.id, text: c.t }))); cat.value = F.cat;
-    cat.onchange = () => { F.cat = cat.value; paint(); };
-    ctl.replaceChildren(h('div', { class: 'mod-seg' }, chip('all', 'Alles', items.length), chip('on', 'In de shop', items.length - off), chip('off', 'Uit', off)), cat);
-    const list = items.filter(x => (F.f === 'all' || (F.f === 'on') === !!x.active) && (!F.cat || x.category === F.cat) && (!F.q || x.name.toLowerCase().includes(F.q)));
-    grid.replaceChildren(...(list.length ? SHOP_CATS.map(c => { const l = list.filter(x => x.category === c.id); return l.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + l.length }), h('div', { class: 'shop-grid' }, ...l.map(x => shpaCard(x, true)))) : null; }).filter(Boolean)
-      : [h('p', { class: 'hint', text: 'Geen items gevonden.' })]));
-    if (!box.contains(head)) box.replaceChildren(h('p', { class: 'hint', text: 'Alle items, ook die uit staan. Bekijk een item met Preview, of verwijder het. Heeft iemand het al gekocht, dan kies je of die de Sparks terugkrijgt.' }), head, grid);
-  };
-  shpaReg(paint);
-  paint(); shpaLoad();
-  return box;
-}
-// editor: korting voor iedereen op één item, een aantal dagen (of uren) lang; 0% haalt de korting eraf
-function shpaSaleForm(it) {
-  const pct = h('input', { class: 'inp', type: 'number', min: 5, max: 90, step: 1, inputmode: 'numeric', 'aria-label': 'Korting in procent' }); pct.value = String(it.sale?.pct || 25);
-  const days = h('input', { class: 'inp', type: 'number', min: 1, max: 2160, step: 1, inputmode: 'numeric', 'aria-label': 'Hoe lang, in uren' }); days.value = '72';
-  const go = h('button', { class: 'glow sm', type: 'button', text: 'Korting zetten', onclick: () => {
-    const p = Number(pct.value), hrs = Number(days.value);
-    if (!Number.isInteger(p) || p < 5 || p > 90) { toast('Korting: 5 tot 90 procent.'); return; }
-    if (!Number.isInteger(hrs) || hrs < 1 || hrs > 2160) { toast('Duur: 1 tot 2160 uur (90 dagen).'); return; }
-    shpaSave({ action: 'sale', id: it.id, pct: p, until: Date.now() + hrs * 36e5 }, 'Korting staat aan: −' + p + '% voor ' + hrs + ' uur.', () => { SHPA.sale = null; });
-  } });
-  return h('div', { class: 'cr-sale' }, spaField('Korting (%)', pct), spaField('Hoe lang (uren)', days),
-    h('div', { class: 'cl-act' }, go, it.sale ? h('button', { class: 'ghost sm', type: 'button', text: 'Korting eraf', onclick: () => shpaSave({ action: 'sale', id: it.id, pct: 0 }, 'Korting weggehaald.', () => { SHPA.sale = null; }) }) : null));
-}
-function buildSparksShopAdmin() {
-  const box = h('div', { class: 'spa' });
-  SHPA.edit = null; SHPA.srh = null;
-  const paint = () => {
-    const d = SHPA.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(SHPA.err));
-    box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'De items die nu in de shop staan. Alles is cosmetisch. Een nieuw item staat standaard uit: zet het aan bij Alle items als het klaar is. Uitgezette items, Preview en verwijderen vind je bij Alle items. De zeldzaamheid loopt van Common (laag) via Uncommon, Rare, Epic, Mythic en Legendary tot Sparkling (hoogst).' }),
-      d.items.some(x => !x.active) ? h('p', { class: 'hint' }, (n => n === 1 ? '1 item staat uit. ' : n + ' items staan uit. ')(d.items.filter(x => !x.active).length),
-        h('button', { class: 'linkish', type: 'button', text: 'Naar Alle items', onclick: () => document.querySelector('.spa-tab[data-part="alleitems"]')?.click() })) : null,
-      SHPA.srh || (SHPA.srh = srhAdmin()),   // pb136: prijs van een streak-hersteller
-      SHPA.edit === 'new' ? shpaForm(null) : h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Nieuw item', onclick: () => { SHPA.edit = 'new'; paint(); } }),
-        d.items.some(x => x.data?._test === true) ? h('button', { class: 'ghost sm danger', type: 'button', text: 'Testitems weghalen', onclick: () => {
-          const n = d.items.filter(x => x.data?._test === true).length;
-          spaConfirm('Testitems weghalen?', `${n === 1 ? 'Het testitem' : 'Alle ' + n + ' testitems'} (met "_test": true in de effect-data) gaan weg. Wie er een kocht, krijgt de Sparks terug.`, 'Weghalen', () => shpaSave({ action: 'remove-tests' }, 'Testitems weggehaald.'));
-        } }) : null),
-      !d.items.length ? h('p', { class: 'hint', text: 'Er zijn nog geen items.' }) : null,
-      ...SHOP_CATS.map(c => { const list = d.items.filter(x => x.category === c.id && (x.active || SHPA.edit === x.id)); return list.length ? h('div', { class: 'shpa-cat' }, h('h4', { class: 'spa-dec-h', text: c.t + ' — ' + list.length }), h('div', { class: 'shop-grid' }, ...list.map(x => shpaCard(x, false)))) : null; })].filter(Boolean));
-  };
-  shpaReg(paint);
-  paint(); shpaLoad();
-  return box;
 }
 
 /* =====================  Cosmetica uit de shop: effecten (Sparks stap 10+)  =====================
@@ -13984,13 +11721,6 @@ function ptAnchors(host) {
     out[k] = [(r.top - hr.top) / s - host.clientTop, (r.bottom - hr.top) / s - host.clientTop];
   }
   return out;
-}
-// de stroken meten (in het voorbeeldprofiel van de editor): een strook begint halverwege de ruimte tussen twee onderdelen
-function ptBands(host) {
-  const W = host.clientWidth || 1, A = ptAnchors(host), pm = (y) => Math.max(0, Math.min(5000, Math.round(y * 1000 / W)));
-  const ks = Object.keys(A).sort((x, y) => A[x][0] - A[y][0]), b = [['top', 0, 0]];
-  ks.forEach((k, i) => { const t = A[k][0], y0 = Math.max(b[b.length - 1][1], pm(i ? (A[ks[i - 1]][1] + t) / 2 : t - 8)); b.push([k, y0, pm(t)]); });
-  return b;
 }
 // de stroken in een echte profielkaart neerzetten (en opnieuw als de kaart verandert: muziek, lettertypen, links)
 // r = hoe een strook zich aanpast als zijn onderdeel bij iemand hoger of lager is (pb285):
@@ -14184,9 +11914,6 @@ const EL_DEF = {
 };
 // pb181c: onderdelen die binnen een ander onderdeel vallen. In Alles kies je het geheel (één blokje); op het tekenvlak van dat geheel klik en sleep je ze los.
 const EL_SUB = { music_skin: { equalizer: ['streep1', 'streep2', 'streep3', 'streep4'] } };
-// pb304: in de lijst bij Lagen staan deze ingeklapt onder hun hoofdonderdeel
-const EL_NEST = { profile_theme: { vakmuziek: 'muziek', vakbadges: 'badges', vaklinks: 'links', bericht: 'knoppen', vriend: 'knoppen', sluiten: 'knoppen', kopmuziek: 'kopjes', kopbadges: 'kopjes', koplinks: 'kopjes' },
-  music_skin: { tijdnu: 'tijd', tijdtot: 'tijd', voortgang: 'balk' } };
 const EL_SUBOF = Object.fromEntries(Object.entries(EL_SUB).map(([c, m]) => [c, Object.fromEntries(Object.entries(m).flatMap(([p, l]) => l.map(x => [x, p])))]));
 // pb153b: onderdelen waar je in de grote editor op kunt tekenen. pb155: [breedte, hoogte] = de echte maat van het onderdeel (CSS-pixels, zoals in het
 // voorbeeld); het tekenvlak is groter: er zit EL_PADF ruimte omheen (EL_PAD), en wat je daar tekent steekt op het echte item buiten het onderdeel uit.
@@ -14213,18 +11940,9 @@ for (const [cat, m] of Object.entries(EL_ART)) for (const id of Object.keys(m)) 
 // pb153b: waar het item begint in het voorbeeld (FX_PREVIEW), en welke elementen bij welk onderdeel horen (voor aanklikken in de editor)
 const EL_ROOT = { profile_theme: '.pt-mini', site_theme: '.sch-mini', profile_border: '.bd-mini > .avatar', chat_bubble: '.cb-row.mine .bubble', music_skin: '.pf-track', game_skin: '.gam-card',
   sidebar_anim: '.sa-row.on', sparks_badge: '.sb-badge' };
-function elTargets(root, cat, real) {
-  const out = [];
-  for (const [id, , , live, mini] of EL_DEF[cat] || []) for (const x of (cat === 'site_theme' && !real ? mini : live) || []) {
-    if (x === '' || x.startsWith('::')) { out.push([id, root]); continue; }
-    try { root.querySelectorAll(x.startsWith('>') ? ':scope ' + x : x).forEach(n => out.push([id, n])); } catch { /* selector die hier niet kan */ }
-  }
-  return out;
-}
 // de schone el van de effect-data (alleen bekende onderdelen en eigenschappen met geldige waarden), of null
 // pb280i: effecten op de avatar horen bij een profielrand, op je muziekstatus bij een muziekstatus-skin; niet bij een profielthema
 const EL_NOFX = { profile_theme: ['avatar', 'muziek'] }, EL_FXK = ['fx', 'fc', 'fs', 'hk'];   // + ronde hoeken (pb280j)
-const EL_NOFX_WHY = _ta({ avatar: 'Voor je avatar maak je daarvoor een profielrand.', muziek: 'Voor je muziekstatus maak je daarvoor een muziekstatus-skin.' }, 'avatar', 'muziek');
 const elNoFx = (cat, id) => !!EL_NOFX[cat]?.includes(id);
 function elClean(cat, raw) {
   const defs = EL_DEF[cat];
@@ -14882,16 +12600,6 @@ const FX_TEMPLATES = {
   sidebar_anim: { type: 'verloop', kleur: '#34d399', kleur2: '#a78bfa', snelheid: 4 },
   sparks_badge: { kleur: '#7c3aed', kleur2: '#ec4899', glans: true }
 };
-const FX_HELP = _ta({
-  profile_theme: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), accent, tekst, patroon (geen, stippen, strepen, ruit, sterren, golven, of bewegend: noorderlicht, sneeuw of twinkel), patroonkleur (tweede kleur van noorderlicht en twinkel, of de kleur van de sneeuw; mag weg), banner en banner2 (alleen als iemand geen eigen banner heeft). Kleuren als #rrggbb. Is de tekst niet goed leesbaar, dan kiest de app zelf wit of donker.',
-  site_theme: 'modus (donker of licht), achtergrond en achtergrond2 (verloop achter de app; laat achtergrond2 weg voor één kleur), hoek (0–360), paneel (kleur van zijbalk, menu’s en vensters; mag weg), tekst, accent (knoppen, je eigen berichten) en accent2 (meldingen, het verloop). Kleuren als #rrggbb. De app houdt tekst en accenten altijd leesbaar: te weinig contrast wordt vanzelf bijgesteld.',
-  profile_border: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur), of kleuren: een lijst van 2 tot 6 kleuren rondom (bijv. ["#ff0000", "#00ff00", "#0000ff"]); dikte (1–6, bij een avatar van 40 px; kleine avatars krijgen naar verhouding een dunnere rand), gloed (0–12), animatie (geen, puls, draai, vuurwerk: vonken in de kleuren die rond de avatar uit elkaar spatten, of kaars: een warme gloed die flakkert) en snelheid (2–20 seconden per rondje of per knal). Kleuren als #rrggbb. Animatie en gloed zie je alleen bij grotere avatars, niet in de prestatiemodus en niet bij "minder beweging".',
-  chat_bubble: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en hoek (0–360). Kleuren als #rrggbb. De tekstkleur kiest de app zelf (wit of donker), zodat het altijd leesbaar is. Iedereen ziet jouw wolkjes in deze kleur.',
-  music_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (voortgangsbalk, hoesje zonder plaatje, equalizer), rand en equalizer (true of false: bewegende balkjes terwijl er iets speelt). Kleuren als #rrggbb. Titel en artiest blijven altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. De equalizer staat stil bij pauze, in de prestatiemodus en bij "minder beweging".',
-  game_skin: 'achtergrond en achtergrond2 (verloop; laat achtergrond2 weg voor één kleur), hoek (0–360), tekst, accent (controller en de kleur van het effect), rand en effect (geen, scanlijnen, puls, glans of pixels). Kleuren als #rrggbb. De naam van de game blijft altijd leesbaar: is de tekst te zwak, dan kiest de app zelf wit of donker. Het effect staat stil in de prestatiemodus en bij "minder beweging".',
-  sidebar_anim: 'type (gloed, glinster, verloop, golf, sneeuw of noorderlicht), kleur, kleur2 (tweede kleur voor verloop en golf, de glans van glinster, of de tint onder de sneeuw (kleur = de vlokjes); mag weg) en snelheid (1–10 seconden). Kleuren als #rrggbb. Het kleurt de achtergrond van jouw chat in de chatlijst van anderen, en je eigen kaart linksboven. De kleur ligt er doorzichtig over, zodat naam en laatste bericht leesbaar blijven. Bewegen doet het alleen even als de chat verschijnt en terwijl iemand er met de muis op staat; bij "minder beweging" en in de prestatiemodus blijft het stil.',
-  sparks_badge: 'kleur en kleur2 (verloop; laat kleur2 weg voor één kleur) en glans (true of false: een glans die over de badge schuift als je er met de muis op staat). Kleuren als #rrggbb. Saldo en plek komen van de server; in de top 20 staat je plek erbij, daarbuiten alleen je saldo.'
-}, 'profile_theme', 'site_theme', 'chat_bubble', 'music_skin', 'game_skin', 'sidebar_anim', 'sparks_badge');
 // het voorbeeld van een item: bij een categorie met een effect het effect zelf, anders het plaatje of het icoon
 // wat een item doet als je het uitrust (in het voorbeeld in de shop)
 const FX_WHAT = _ta({
@@ -14945,16 +12653,13 @@ const ED_SCHEMA = {
 // pb125: waar een tekening kan komen per categorie: [veld in de effect-data, plek in ART_SLOT]
 const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: [['art', 'sch']], profile_border: [['art', 'bd']], chat_bubble: [['art', 'cb']],
   music_skin: [['art', 'ms']], game_skin: [['art', 'gs']], sidebar_anim: [['art', 'sa']], sparks_badge: [['art', 'sb']] };
-// pb125: welke kleuren onder een tekening liggen (achtergrond en tweede kleur): die volgen de tekening, voor leesbare tekst
-const CR_BASE = { pt: ['achtergrond', 'achtergrond2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'], ms: ['achtergrond', 'achtergrond2'], gs: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'] };
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.70')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.71')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
-const crRand = () => '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
 // het ontwerp (zoals de editor het bijhoudt) -> effect-data voor de server; de kleurenring wordt kleur/kleur2 (+ kleuren bij 3 of meer)
 function crData(cat, v) {
   const out = {};
@@ -14997,59 +12702,6 @@ function crFrom(cat, d) {
   }
   return v;
 }
-// pb284: schuift de profielachtergrond mee, dan in het voorbeeldprofiel meten waar de onderdelen staan (zie ptBands)
-async function crFlowB(cat, data) {
-  const a = cat === 'profile_theme' && data?.art;
-  if (!a) return data;
-  if (a.m !== 'mee') { if (a.b || a.v) { data.art = { ...a }; delete data.art.b; delete data.art.v; } return data; }
-  const b = await crBandsOf(cat, data), v = {};
-  for (const x of Object.keys(a.v || {})) { const vb = await crBandsOf(cat, data, { [x]: true }); if (vb) v[x] = { ...a.v[x], b: vb }; }   // pb286
-  // pas aan het eind een nieuw object (artClean onthoudt een tekening per object: een object dat daarna nog verandert, zou oud blijven)
-  const out = { ...a }; delete out.v;
-  if (b) out.b = b;
-  if (Object.keys(v).length) out.v = v;
-  data.art = out;
-  return data;
-}
-// de stroken van het voorbeeldprofiel (demo = een variant, zie CR_DEMO_V), of null
-async function crBandsOf(cat, data, demo) {
-  const sc = crScene(cat, { demo }), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
-  document.body.append(probe);
-  try { await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]); const t = sc.root(); return t ? ptBands(t) : null; }
-  catch { return null; } finally { probe.remove(); }
-}
-// pb286: het begin van een variant: je gewone tekening, per strook uitgerekt naar dat soort profiel (S2 = het tekenvlak van de variant)
-async function crWarpVar(cat, v, S2) {
-  const base = v.art, data = crData(cat, v);
-  const [bb, vb] = [await crBandsOf(cat, data), await crBandsOf(cat, data, S2.demo)];
-  if (!bb || !vb) return null;
-  const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = base.u; });
-  const n = base.f || 1, fw = img.naturalWidth / n, px = fw / 1000, Hb = img.naturalHeight, Hv = Math.round(S2.h * fw / S2.w);
-  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = Hv;
-  const x = c.getContext('2d');
-  bb.forEach(([k, y0], i) => {
-    const j = vb.findIndex(q => q[0] === k); if (j < 0) return;
-    const s0 = y0 * px, s1 = Math.min(Hb, i + 1 < bb.length ? bb[i + 1][1] * px : Hb), d0 = vb[j][1] * px, d1 = Math.min(Hv, j + 1 < vb.length ? vb[j + 1][1] * px : Hv);
-    if (s1 - s0 >= 1 && d1 - d0 >= 1) x.drawImage(img, 0, s0, c.width, s1 - s0, 0, d0, c.width, d1 - d0);
-  });
-  const blob = await new Promise(r => c.toBlob(r, 'image/png')), url = URL.createObjectURL(blob);
-  try { return await studio().fromImage(url, S2.w, S2.h, n, { fps: base.fps, a: base.a, s: base.s }); } finally { setTimeout(() => URL.revokeObjectURL(url), 3000); }
-}
-// pb125: tekeningen die nog alleen in je browser staan (blob:) uploaden; geeft de effect-data met de echte adressen terug
-async function crUpload(cat, v) {
-  const data = crData(cat, v);
-  for (const [k] of crSlots(cat)) {
-    const ek = k[0] === '@' ? k.slice(1) : '', vx = k[0] === '~' ? k.slice(1) : '', a = ek ? data.el?.[ek]?.art : vx ? data.art?.v?.[vx] : data[k];   // pb153b: ook de tekeningen op onderdelen (pb286: en de varianten)
-    if (!a || !a.u.startsWith('blob:')) continue;
-    const blob = await (await fetch(a.u)).blob();
-    if (blob.size > MAX_UP) throw new Error(_t('Je tekening is te groot om te uploaden (max. 10 MB). Gebruik minder frames.'));
-    const url = await uploadMedia(blob, 'image/png');
-    if (!ART_URL.test(url)) throw new Error(_t('De opslag gaf geen PNG-plaatje terug. Vraag een beheerder om de upload-instelling van Cloudinary te controleren.'));
-    if (ek) data.el[ek].art = { ...a, u: url }; else if (vx) data.art.v[vx] = { ...a, u: url }; else data[k] = { ...a, u: url };
-    v[k] = { ...a, u: url };   // bij een tweede poging niet opnieuw uploaden
-  }
-  return crFlowB(cat, data);
-}
 async function crLoad(force) {
   if (!spaPb() || !S.me || CR.loading || (CR.data && !force)) return;
   CR.loading = true;
@@ -15066,260 +12718,9 @@ function crRange(st, cat, rar) {
   return lo <= hi ? [lo, hi] : [r.min, r.max];
 }
 const crArt = (cat, data, big) => { MINI_DEMO = true; try { return shopArt({ category: cat, data, image: '', rarity: 'common' }, big); } finally { MINI_DEMO = false; } };
-
-/* ---------- pb156: de echte weergave in de editor ----------
-   Alles, het voorbeeld rechtsboven, de stap Gegevens en het onderdeel op zijn tekenvlak laten het ontwerp zien zoals het echt in Infinitum staat:
-   je eigen profielvenster, een echte chat, de echte zijbalk of het hele scherm. Dat gebeurt in een eigen documentje (iframe, zelfde site) met
-   dezelfde CSS als de app, zodat ook regels voor de hele pagina (licht/donker, het kleurenschema) precies kloppen. De inhoud bouwt de app zelf
-   (pfNodes, avatar, chatwolk, enz.); je eigen uitgeruste items blijven staan, alleen het ontwerp van deze categorie komt erover.
-   Een scène heeft een vaste maat (SCENE_SIZE, profiel: de hoogte van het venster) en wordt verkleind getoond (scale). */
-const SCENE_SIZE = { site_theme: [1280, 800], chat_bubble: [760, 560], sidebar_anim: [340, 520] };
-const SCENE_PF = ['profile_theme', 'profile_border', 'sparks_badge', 'music_skin', 'game_skin'];
-const SCENE_ROOT = { profile_theme: '#dlg > .dlg-in', profile_border: '.pf-row > .avatar', sparks_badge: '.sb-badge', music_skin: '.pf-track', game_skin: '.gam-card',
-  chat_bubble: '.bubble.cr-me', sidebar_anim: '.item.cr-me', site_theme: ':root' };
-// fn() bouwen terwijl jouw profiel even het ontwerp van categorie `cat` draagt (alles gaat in één keer, dus niemand anders ziet het)
-function crWith(cat, data, fn) {
-  const me = CR_DEMO;   // pb280f: het voorbeeldprofiel, niet jouw eigen profiel
-  if (cat === 'site_theme') return fn();
-  const made = !PROF[me], p = PROF[me] || (PROF[me] = { username: _t('Jij') });
-  const old = p.cosmetics;
-  p.cosmetics = { ...(old || {}), [cat]: { data } };
-  try { return fn(); } finally { if (made) delete PROF[me]; else p.cosmetics = old; }
-}
 let CR_ANON = false;   // v2.2.317: een foto voor de AI of het logboek: nooit de naam of foto van een echte vriend
-const crFriend = () => { const f = CR_ANON ? null : accepted()[0]; return f ? { uid: otherId(f), name: otherName(f) } : { uid: 'cr-vriend', name: _t('Sam') }; };
 // pb280e: in de scènes een voorbeeldprofiel (niet je eigen profiel): alleen het ontwerp dat je maakt staat erop
 const CR_DEMO = 'cr-voorbeeld';
-// pb285: v = een ander soort voorbeeldprofiel (Preview): { badges2, biolang, links2, nobio, nostatus, nodev, nomuziek, nolinks }
-const CR_DEMO_V = [['badges2', '2 rijen badges'], ['links2', '2 rijen links'], _ta(['biolang', 'Lange bio'], 1), _ta(['nobio', 'Geen bio'], 1), _ta(['nostatus', 'Geen status'], 1), _ta(['nodev', 'Geen apparaat'], 1), _ta(['nomuziek', 'Geen muziek'], 1), _ta(['nolinks', 'Geen links'], 1)];
-function crDemoProf(cat, data, v = {}) {
-  const t = new Date(Date.now() - 400 * 864e5);
-  return { username: _t('Voorbeeld'), tier: 'prime', createdAt: { toDate: () => t, toMillis: () => +t },
-    bio: v.nobio ? '' : v.biolang ? _t('Hier staat je bio. Sommige mensen schrijven hier veel meer: over wat ze leuk vinden, waar ze vandaan komen, welke muziek ze luisteren en waarom je ze een bericht moet sturen.') : _t('Hier staat je bio.'),
-    status: v.nostatus ? '' : _t('Hier staat je status.'),
-    links: v.nolinks ? [] : v.links2 ? ['voorbeeld.nl', 'mijnsite.nl', 'youtube.com', 'twitch.tv', 'github.com', 'spotify.com'] : ['voorbeeld.nl'],
-    activity: v.nomuziek ? null : { k: 'music', t: _t('Titel van het nummer'), a: _t('Artiest'), at: Date.now() - 84000, d: 221000, p: 0, pl: true },
-    cosmetics: { [cat]: { data } } };
-}
-function crSceneProfile(cat, data, v = {}) {
-  const me = CR_DEMO, had = Object.prototype.hasOwnProperty.call(PROF, me), old = PROF[me], d = PROF[me] = crDemoProf(cat, data, v);
-  return (() => { try {
-    const din = h('div', { class: 'dlg-in' }, ...pfNodes(me, d, { mine: true, demo: true, game: cat === 'game_skin' }));
-    // pb166: anderen zien bij jou Vriend toevoegen of Bericht: hier allebei als voorbeeld, zodat je ze ook kunt zien en slepen
-    // pb284c: ook de regel met het apparaat (bij echte profielen meestal te zien), zodat je daar ook op kunt tekenen
-    const dev = din.querySelector('.pf-dev'); if (dev && !v.nodev) { dev.hidden = false; dev.replaceChildren(h('i', { class: 'sdot pf-dev-ic s-online', 'data-dev': 'desktop' }), h('span', { text: _t('Computer · Windows') })); }
-    if (v.badges2) { const ch = din.querySelector('.pf-badges .chips'), b0 = ch?.lastElementChild;   // pb285: meer badges, zodat ze op 2 rijen staan
-      if (b0) for (const t of [_t('Moderator'), _t('Streakr'), _t('Sparks'), _t('Muziek'), _t('Vroege vogel')]) { const c = b0.cloneNode(true), lb = c.querySelector('b') || c; lb.textContent = t; ch.append(c); } }
-    din.querySelector('.dlg-actions .pf-close')?.before(h('button', { class: 'btn-ok pf-friend', type: 'button', text: _t('Vriend toevoegen') }), h('button', { class: 'btn-ok pf-msg', type: 'button', text: _t('Bericht') }));
-    if (cat !== 'profile_theme') din.classList.add('pf-kort', 'pf-ruim');   // dezelfde korte indeling als in het echt; een thema ontwerp je op de gewone indeling (pfVast), en een kaartje op de gewone hoogte
-    const pt = ptOf(d); if (pt) applyProfileTheme(din, pt);
-    if (cat === 'sparks_badge') {   // de badge zoals op je profiel (achteraan bij Badges), met voorbeeldcijfers: de echte komen van de server
-      const b = sbClean(data), old = din.querySelector('.sb-badge');
-      const el = b ? h('button', { class: 'badge sb-badge', type: 'button' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: _t('Sparks') }), h('small', { text: '1.250 · #12' })) : null;
-      if (el) sbStyle(el, b);
-      if (old) { if (el) old.replaceWith(el); else old.remove(); }
-      else if (el) { const chips = din.querySelector('.pf-badges .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: _t('Badges') }), h('div', { class: 'chips' }, el))); }
-    }
-    return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
-  } finally { if (had) PROF[me] = old; else delete PROF[me]; } })();
-}
-function crSceneItem(uid, name, last, extra) {
-  return h('button', { class: 'item' + (extra || ''), type: 'button' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(uid, name, 42, true, true), h('i', { class: 'dot s-online' })),
-    h('span', { class: 'item-text' }, h('b', { text: name }), h('small', { text: last })));
-}
-// pb280f: je eigen kaart linksboven (de knoppen van de echte app), maar met het voorbeeldprofiel
-function crMeCard(uid, name) {
-  const c = document.querySelector('.sidebar > .me')?.cloneNode(true);
-  if (!c) return null;
-  c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  c.querySelector('.me-name')?.replaceChildren(name);
-  const av = c.querySelector('.me > span:first-child');
-  if (av) av.replaceChildren(h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(uid, name, 46, true, true), h('i', { class: 'dot s-online' })));
-  if (CR_ANON) { c.querySelectorAll('.acts, .me-act').forEach(n => n.remove()); c.querySelector('.status-pill')?.replaceChildren(h('i', { class: 'sdot s-online' }), _t('Online')); }   // niet je eigen status, game of muziek
-  return c;
-}
-function crSceneSidebar(cat, data, full) {
-  const me = CR_DEMO, myName = _t('Jij'), fr = crFriend();
-  const meCard = crMeCard(me, myName) || h('div', { class: 'me' }, h('span', { class: 'av-wrap', style: '--s:46px' }, avatar(me, myName, 46, true, true)), h('div', { class: 'me-text' }, h('span', { class: 'me-name', text: myName })));
-  const list = h('div', { class: 'side-list', id: 'sideList' });
-  if (cat === 'sidebar_anim') {   // zo zien anderen jouw chat in hun lijst (en jij je eigen kaart linksboven)
-    const mine = crSceneItem(me, myName, _t('Zo zien anderen jouw chat'), ' cr-me');
-    const a = saClean(data); saApply(mine, a); saApply(meCard, a);
-    list.append(crSceneItem(fr.uid, fr.name, _t('Hoi! 👋')), mine, crSceneItem('cr-b', _t('Robin'), _t('Tot zo')));
-  } else list.append(crSceneItem(fr.uid, fr.name, _t('Jij: Goed! En jij?'), ' active'), crSceneItem('cr-b', _t('Robin'), _t('Tot zo')), crSceneItem('cr-c', _t('Noor'), _t('Haha ja')));
-  return h('aside', { class: 'sidebar panel' }, meCard, h('div', { class: 'flowline' }), h('h3', { class: 'side-title', text: _t('Directe berichten') }), list,
-    h('div', { class: 'app-ver', text: _t('Infinitum') }));
-}
-function crSceneChat(cat, data) {
-  const me = CR_DEMO, fr = crFriend();
-  const t = _df({ hour: '2-digit', minute: '2-digit' }).format(new Date());
-  const bub = (uid, ...kids) => { const b = h('div', { class: 'bubble' }, ...kids); b.dataset.bub = uid; crWith(cat, data, () => paintBubble(b)); return b; };
-  const msg = (mine, b, first) => h('div', { class: 'msg ' + (mine ? 'mine' : 'theirs') + (first ? '' : ' grouped') },
-    !mine ? h('div', { class: 'msg-av' }, first ? avatar(fr.uid, fr.name, 34, true, true) : null) : null,
-    h('div', { class: 'msg-body' }, first ? h('div', { class: 'meta' }, !mine ? h('b', { text: fr.name }) : null, h('time', { text: t })) : null, h('div', { class: 'bwrap' }, b)));
-  const special = bub(me, _t('Kijk, mijn nieuwe chatwolk! '), h('a', { href: 'https://infinitum.chat', target: '_blank', rel: 'noopener', text: 'infinitum.chat' }), h('small', { class: 'edited', text: _t(' (bewerkt)') }));
-  special.classList.add('cr-me');
-  return h('main', { class: 'main panel', id: 'main' },
-    h('div', { class: 'chat-head', id: 'chatHead' }, h('span', { class: 'av-wrap', style: '--s:42px' }, avatar(fr.uid, fr.name, 42, true, true), h('i', { class: 'dot s-online' })),
-      h('div', { class: 'grow' }, h('h2', { text: fr.name }), h('small', { text: _t('Online') }))),
-    h('div', { class: 'msgs', id: 'msgList' }, h('div', { class: 'day', text: _t('Vandaag') }),
-      msg(false, bub(fr.uid, _t('Hoi! Hoe gaat het? 👋')), true), msg(false, bub(fr.uid, _t('Heb je mijn bericht gezien?')), false),
-      msg(true, bub(me, _t('Goed! En met jou?')), true), msg(true, special, false)),
-    h('div', { class: 'composer' }, h('button', { class: 'icon-btn attach add-btn', type: 'button', html: I.plus || '+' }), h('button', { class: 'icon-btn attach emoji-btn', type: 'button', html: I.smile || '☺' }),
-      h('div', { class: 'box' }, h('textarea', { rows: 1, placeholder: _t('Bericht aan {0}', fr.name), tabindex: '-1' })), h('button', { class: 'glow send', type: 'button', html: I.send || '➤' })));
-}
-function crSceneApp(cat, data) {
-  const top = document.querySelector('.topbar')?.cloneNode(true) || h('header', { class: 'topbar panel' }, h('nav', { class: 'tabs', id: 'tabs' }, h('button', { class: 'tab active', text: _t("DM's") })));
-  top.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'dms'));
-  top.querySelectorAll('[hidden]').forEach(n => n.hidden = true);
-  if (CR_ANON) top.querySelectorAll('.admin-btn, .unread, .badge').forEach(n => n.remove());
-  return h('div', { id: 'app', class: 'app', 'data-view': 'main', 'data-chat': '1' }, top, crSceneSidebar(cat, data), crSceneChat(cat, data));
-}
-function crScene(cat, opt = {}) {
-  const [W0, H0] = opt.w ? [opt.w, opt.h || 0] : SCENE_SIZE[cat] || [588, 0];   // pb279: opt.w/h = een ander scherm (telefoon in het voorbeeld)
-  const frame = h('iframe', { class: 'cr-scene-f', title: _t('Voorbeeld'), tabindex: '-1', 'aria-hidden': 'true' });
-  const box = h('div', { class: 'cr-scene' + (opt.cls ? ' ' + opt.cls : '') }, frame);
-  let bubI = -1, doc = null, data = null, W = W0, H = H0 || 640, sc = 1, waits = [], loaded = null;
-  frame.srcdoc = _t('<!doctype html><html><head><meta charset="utf-8"><base href="{0}"></head><body></body></html>', new URL('.', location.href).href.replace(/"/g, '%22'));
-  frame.addEventListener('load', () => {
-    doc = frame.contentDocument;
-    const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => { const n = doc.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; doc.head.append(n); return new Promise(r => { n.onload = n.onerror = r; }); });
-    const fix = doc.createElement('style');
-    fix.textContent = 'html, body { overflow: hidden !important; } body { min-height: 0; } dialog.cr-scene-dlg { position: relative; inset: auto; margin: 24px auto; max-height: none; animation: none; overflow: visible; }'
-      + ' .msgs { overflow: hidden; } *, *::before, *::after { transition: none !important; }'
-      + ' .cr-scene-chat, .cr-scene-side { height: 100vh; box-sizing: border-box; padding: 12px; display: grid; } .cr-scene-chat > *, .cr-scene-side > * { min-height: 0; }'
-      + (opt.glass ? ' html:root, html:root body { background: transparent !important; } html:root body::before, html:root body::after, #schArt { display: none !important; } ' : '')
-      + (opt.only ? ' html:root, html:root body, html:root body::before, html:root body::after, #schArt { background: transparent !important; } * { visibility: hidden !important; } .stu-live-on, .stu-live-on * { visibility: visible !important; } ' : '');
-    doc.head.append(fix);
-    loaded = Promise.all(links).then(() => doc.fonts?.ready);
-    loaded.then(() => { paint(); for (const r of waits.splice(0)) r(); });
-  });
-  function rootAttrs() {
-    const r = doc.documentElement, m = document.documentElement;
-    for (const a of [...r.attributes]) r.removeAttribute(a.name);
-    for (const a of m.attributes) r.setAttribute(a.name, a.value);
-    r.classList.remove('stu-open', 'fx-try', 'pt-off');
-    r.style.removeProperty('zoom');   // pb280d: de GUI-schaal niet in de scène (die wordt al passend geschaald); anders klopten de kaders en het aanklikken niet
-    r.style.setProperty('--vh1', H / 100 + 'px'); r.style.setProperty('--vw1', W / 100 + 'px');
-    for (const k of ['--app-h', '--ios-h']) r.style.setProperty(k, H + 'px');
-    r.style.setProperty('--app-top', '0px');
-    // pb181c: het documentje is alleen doorzichtig als het iframe en het document hetzelfde kleurschema hebben. 'normal' kan dat niet garanderen: op het
-    // iframe volgt het de pagina (meta "dark light", dus donker als je computer donker staat), in het documentje is het licht. Dan tekent Chrome het wit.
-    let cs = opt.only || opt.glass ? 'light' : getComputedStyle(m).colorScheme;
-    if (!cs || cs === 'normal' || cs.includes(' ')) cs = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    r.style.setProperty('color-scheme', cs, 'important'); frame.style.colorScheme = cs;   // (zelfde als de pagina, anders tekent de browser het documentje ondoorzichtig)
-    if (cat !== 'site_theme') return;
-    for (const k of SCH_VARS) r.style.removeProperty(k);
-    for (const c of [...r.classList]) if (c.startsWith('tyel-')) r.classList.remove(c);
-    const t = schClean(data);
-    doc.getElementById('schArt')?.remove();
-    if (t?.glas) r.dataset.glas = '1'; else delete r.dataset.glas;
-    if (!t) { delete r.dataset.scheme; return; }
-    for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
-    r.dataset.scheme = '1'; r.dataset.theme = t.light ? 'light' : 'dark';
-    if (t.el) { r.classList.add('tyel-scene'); doc.getElementById('crElCss').textContent = elCss('tyel-scene', 'site_theme', t.el, true); }
-    if (t.art) { const a = h('div', { id: 'schArt', class: 'sch-art', 'aria-hidden': 'true' }); artSet(a, 'sch', t.art); doc.body.prepend(a); }
-  }
-  function syncCss() {   // de regels die de app zelf maakt (opmaak per onderdeel, frames van tekeningen, enz.)
-    doc.head.querySelectorAll('style.cr-dyn').forEach(n => n.remove());
-    for (const st of document.querySelectorAll('head > style')) { const n = doc.createElement('style'); n.className = 'cr-dyn'; n.textContent = st.textContent; doc.head.append(n); }
-    const own = doc.createElement('style'); own.className = 'cr-dyn'; own.id = 'crElCss'; doc.head.append(own);
-  }
-  function paint() {
-    if (!doc || !data) return;
-    CR_ANON = !!opt.anon;
-    let content; try { content = SCENE_PF.includes(cat) ? crSceneProfile(cat, data, opt.demo) : cat === 'chat_bubble' ? h('div', { class: 'cr-scene-chat' }, crSceneChat(cat, data))
-      : cat === 'sidebar_anim' ? h('div', { class: 'cr-scene-side' }, crSceneSidebar(cat, data)) : crSceneApp(cat, data); } finally { CR_ANON = false; }
-    if (cat === 'site_theme') { const t = schClean(data); if (t?.el) elCss('tyel-scene', 'site_theme', t.el, true); }   // (maakt de keyframes van de frames aan)
-    syncCss();   // pas na het bouwen: dan staan ook de nieuwe regels voor de opmaak per onderdeel erin
-    doc.body.replaceChildren();
-    if (!SCENE_SIZE[cat] && !opt.w) W = Math.max(320, Math.min(W0, innerWidth));   // profiel: op een telefoon is je profiel ook smaller, dus de echte breedte van je scherm
-    rootAttrs();
-    if (opt.only || opt.glass) for (const n of [doc.documentElement, doc.body]) n.style.setProperty('background', 'transparent', 'important');   // pb181b: nooit een dichte achtergrond over je tekening
-    doc.body.append(content);
-    const gr = document.getElementById('gradSend')?.closest('svg')?.cloneNode(true); if (gr) doc.body.append(gr);   // pb303: de kleurverlopen van de iconen (verstuurknop, Sparks)
-    // pb285: in de Preview: de profielachtergrond schuift mee zoals in een echt profiel (de stroken zijn in het gewone voorbeeldprofiel gemeten)
-    const din = opt.flow ? content.querySelector?.('.dlg-in') : null, ae = din?.querySelector(':scope > .fx-art[data-slot="pt"]'), pa = ae && ptOf({ cosmetics: { [cat]: { data } } })?.art;
-    if (ae && pa?.m === 'mee' && pa.b) { const pl = ptFlow(din, ae, pa, false); for (const ms of [200, 800, 2000]) setTimeout(pl, ms); }
-    if (!H0) { H = Math.ceil(content.getBoundingClientRect().height + 48); doc.documentElement.style.setProperty('--vh1', H / 100 + 'px'); }
-    frame.style.width = W + 'px'; frame.style.height = H + 'px';
-    fit();
-    opt.onPaint?.(api);
-  }
-  function fit(s) {
-    if (s) sc = s;
-    else if (opt.fit) sc = opt.fit(W, H) || sc;
-    const v = !s && opt.view?.(W, H);   // pb303: ingezoomd op het item: een uitsnede van de scène
-    if (v) { sc = v.s; frame.style.transform = `translate(${v.x}px, ${v.y}px) scale(${sc})`; box.style.width = v.w + 'px'; box.style.height = v.h + 'px'; return; }
-    frame.style.transform = `scale(${sc})`;
-    box.style.width = W * sc + 'px'; box.style.height = H * sc + 'px';
-  }
-  const api = {
-    el: box, frame, cat,
-    render(d) { data = d; if (doc && loaded) loaded.then(() => paint()); return new Promise(r => { if (doc && loaded) loaded.then(r); else waits.push(r); }); },
-    doc: () => doc, size: () => [W, H], scale: () => sc, fit,
-    root: () => doc && (cat === 'site_theme' ? doc.documentElement : doc.querySelector(SCENE_ROOT[cat])),
-    // pb303: chat: elk eigen bericht is aan te klikken; `all` = alle, anders het bericht dat je aanklikte (of het laatste)
-    targets(all) {
-      const r = api.root(); if (!r) return [];
-      const l = elTargets(r, cat, true);
-      if (cat !== 'chat_bubble') return l;
-      const own = [...doc.querySelectorAll('.msg.mine .bubble')], pk = own[bubI];
-      if (all) return own.flatMap(b => elTargets(b, cat, true));
-      return pk && pk !== r ? [...elTargets(pk, cat, true), ...l.filter(([i, n]) => n !== r)] : l;
-    },
-    focusOn(t) { if (cat === 'chat_bubble') bubI = [...doc.querySelectorAll('.msg.mine .bubble')].findIndex(b => b.contains(t)); },
-    // van een punt op het scherm naar het element in de scène
-    // pb280d: alles in schermpixels (zoals clientX/Y van de muis), ook met een GUI-schaal (zoom op de pagina): fr = de scène op het scherm, ss = schermpixels per punt in de scène
-    fr() { const r = zrect(frame), z = ZM.z || 1; return { left: r.left * z, top: r.top * z, width: r.width * z, height: r.height * z }; },
-    ss() { return (api.fr().width / W) || sc; },
-    at(x, y) { const fr = api.fr(), k = api.ss(); return doc?.elementFromPoint((x - fr.left) / k, (y - fr.top) / k) || null; },
-    rect(n) { const fr = api.fr(), k = api.ss(), r = glRect(n); return { left: fr.left + r.left * k, top: fr.top + r.top * k, width: r.width * k, height: r.height * k }; }
-  };
-  return api;
-}
-// de ruimte voor een gloed om afgekapte tekst (--gl in styles.css) telt in de editor niet mee: het kader staat om de letters, en tekenen gaat op de gewone maat
-const glOn = (n) => !!n?.ownerDocument?.defaultView && n.ownerDocument.defaultView.getComputedStyle(n).getPropertyValue('--glp').trim() === '1';
-function glRect(n) {
-  const r = n.getBoundingClientRect(); if (!glOn(n)) return r;
-  const c = n.ownerDocument.defaultView.getComputedStyle(n), k = n.offsetWidth ? r.width / n.offsetWidth : 1, x = parseFloat(c.paddingLeft) * k || 0, y = parseFloat(c.paddingTop) * k || 0;
-  return { left: r.left + x, top: r.top + y, width: Math.max(0, r.width - 2 * x), height: Math.max(0, r.height - 2 * y) };
-}
-const glUit = (n) => { if (n && glOn(n)) for (const k of ['padding', 'margin']) n.style.setProperty(k, '0', 'important'); };
-// de echte maat (CSS-pixels) van onderdeel `id` in de scène, of null
-async function crMeasure(cat, data, id, demo) {
-  const sc = crScene(cat, { demo }), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
-  document.body.append(probe);
-  try {
-    await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 4000))]);
-    const t = id ? sc.targets().find(([i]) => i === id)?.[1] : sc.root();   // pb280f: '' = het item zelf
-    if (!t) return null; if (id) glUit(t);
-    for (const x of ['translate', 'scale', 'rotate']) t.style.setProperty(x, 'none', 'important');
-    const r = t.getBoundingClientRect();
-    return r.width >= 2 && r.height >= 2 ? [Math.round(r.width), Math.round(r.height)] : null;
-  } finally { probe.remove(); }
-}
-// een scène die zich aanpast aan de breedte van waar hij staat (voorbeeld rechtsboven, stap Gegevens)
-function crSceneFit(cat, maxH, demo) {
-  const sc = crScene(cat, { demo, cls: 'fit', fit: (W, H) => { const pw = sc.el.parentElement?.clientWidth || 260; return Math.min(1, pw / W, maxH ? maxH / H : 9); } });
-  new ResizeObserver(() => sc.fit()).observe(sc.el);
-  return sc;
-}
-// pb304: een klein item (muziekkaartje, rand, badge) ingezoomd bekijken; sc.zoom(false) = het hele profiel. [ruimte eromheen, hoogte t.o.v. het item, hoogste vergroting]
-const SCENE_ZOOM = { chat_bubble: [24, 5.5, 2], sidebar_anim: [16, 4.4, 1.9], music_skin: [16, 1.5, 2.2], game_skin: [16, 1.6, 2.2], profile_border: [70, 1.7, 3.2], sparks_badge: [34, 4, 4.2] };
-function crSceneZoom(cat, maxH) {
-  const Z = SCENE_ZOOM[cat]; if (!Z) return crSceneFit(cat, maxH);
-  let near = true;
-  const pw = () => (sc.el.closest('.aio-stage') || sc.el.parentElement?.parentElement)?.clientWidth || 260;   // (de vakken ertussen zijn zo breed als hun inhoud)
-  const sc = crScene(cat, { cls: 'fit', fit: (W, H) => Math.min(1, pw() / W, maxH / H), view: (W, H) => {
-    const q = near && sc.root()?.getBoundingClientRect(); if (!q?.width) return null;
-    const w = Math.min(pw(), 560), s = Math.min(w / (q.width + Z[0] * 2), Z[2]), hh = Math.min(maxH, q.height * Z[1] * s), at = (v, c, full) => Math.min(0, Math.max(v - full * s, v / 2 - c * s));
-    return { s, x: at(w, q.left + q.width / 2, W), y: at(hh, q.top + q.height / 2, H), w, h: hh };
-  } });
-  addEventListener('resize', function f() { if (sc.el.isConnected) sc.fit(); else removeEventListener('resize', f); });
-  sc.zoom = (v) => { near = v; sc.fit(); };
-  return sc;
-}
 /* pb126: concepten. Je ontwerp wordt in deze browser bewaard (IndexedDB), met de lagen en frames uit de tekenstudio: na elke wijziging (na 1,5 s rust),
    bij Klaar in de studio en elke paar seconden terwijl je tekent. Op de pagina Maken staan ze onder Concepten (Verder of Verwijderen); maximaal DRAFT_MAX,
    de oudste valt eraf. Na insturen verdwijnt het concept. Alleen in je eigen browser: niets gaat naar de server. */
@@ -15339,28 +12740,6 @@ async function draftList() {
   try { return ((await draftTx('readonly', s => s.getAll())) || []).filter(d => d.uid === me).sort((a, b) => b.at - a.at); } catch { return []; }
 }
 const draftDel = (id) => draftTx('readwrite', s => s.delete(id)).catch(() => {});
-// E = CR.edit; over = { veld: project } (een project dat nog open staat in de studio)
-async function draftSave(E, over) {
-  if (!E?.cat || !S.me?.uid || E.samen) return;   // v2.2.307: een gedeeld ontwerp staat op de server, niet bij je concepten
-  if (!E.did) E.did = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const proj = { ...(E.proj || {}), ...(over || {}) }, sp = {}, v = {}, arts = {};
-  for (const [k, x] of Object.entries(E.v || {})) {
-    if (x && typeof x === 'object' && !Array.isArray(x) && x.u) {
-      if (x.u.startsWith('blob:')) { try { arts[k] = { ...x, u: await (await fetch(x.u)).blob() }; } catch {} }
-      else v[k] = x;
-    } else v[k] = x;
-  }
-  for (const [k, P] of Object.entries(proj)) if (P) { try { sp[k] = await studio().serialize(P); } catch {} }
-  const rec = { id: E.did, uid: S.me.uid, at: Date.now(), cat: E.cat, name: E.name || '', description: E.description || '', rarity: E.rarity, tier: E.tier, price: E.price, v, arts, proj: sp,
-    cloud: E.cloud || '', remix: E.remix, remixOf: E.remixOf || '', remixName: E.remixName || '', remixMaker: E.remixMaker || '', ...(E.ai ? { ai: E.ai } : {}) };
-  E.lastRec = rec;
-  try {
-    await draftTx('readwrite', s => s.put(rec));
-    const all = await draftList();
-    for (const d of all.slice(DRAFT_MAX)) await draftDel(d.id);
-    CR.drafts = null;
-  } catch { /* geen opslag in deze browser (bijv. privé venster): dan geen concepten */ }
-}
 // een concept weer openen in de editor
 async function draftOpen(d) {
   const v = { ...d.v }, proj = {};
@@ -15374,42 +12753,21 @@ async function draftOpen(d) {
   return { cat: d.cat, v, proj, name: d.name, description: d.description, rarity: d.rarity, tier: d.tier, price: d.price, did: d.id,
     cloud: d.cloud || '', remix: d.remix, remixOf: d.remixOf || '', remixName: d.remixName || '', remixMaker: d.remixMaker || '', ...(d.ai ? { ai: d.ai } : {}) };
 }
-/* pb279: concepten ook in je account (crDrafts op de server), met versies. Het concept gaat als JSON mee: plaatjes (blobs) worden data-URL's.
-   Bij sluiten van de editor gaat er automatisch een versie heen; in Geschiedenis kun je zelf een versie bewaren of een oude terugzetten.
-   Hoeveel concepten en versies je mag bewaren hangt af van je abonnement (de server zegt het: limits). */
-const blobUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
-async function draftCloudRec(rec) {
-  const arts = {};
-  for (const [k, a] of Object.entries(rec.arts || {})) { try { arts[k] = { ...a, u: a.u instanceof Blob ? await blobUrl(a.u) : a.u }; } catch {} }
-  const { uid, ...rest } = rec;
-  return { ...rest, arts };
-}
 async function draftFromCloud(rec, cloudId) {
   const arts = {};
   for (const [k, a] of Object.entries(rec.arts || {})) { try { arts[k] = { ...a, u: typeof a.u === 'string' && a.u.startsWith('data:') ? await (await fetch(a.u)).blob() : a.u }; } catch {} }
   return { ...rec, arts, cloud: cloudId, id: rec.id || 'd' + Date.now().toString(36) };
-}
-// E = de editor; label = naam van de versie ('' = automatisch). Geeft true als het lukte.
-async function draftCloud(E, label, quiet) {
-  if (!E?.cat || !spaPb() || !S.me?.uid || E.samen) return false;
-  try {
-    await draftSave(E);
-    const rec = await draftCloudRec(E.lastRec);
-    const r = await pbCall('/api/shop-create', { action: 'draftSave', ...(E.cloud ? { id: E.cloud } : {}), cat: E.cat, name: E.name || '', rec, label: label || '' });
-    if (r?.id && r.id !== E.cloud) { E.cloud = r.id; await draftSave(E); }
-    CR.cloud = r; return true;
-  } catch (e) { if (!quiet) toast(e?.message || _t('Bewaren in je account lukte niet.')); return false; }
 }
 async function draftCloudList() {
   try { return await pbCall('/api/shop-create', { action: 'drafts' }); } catch { return null; }
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.38').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.39').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
 /* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
 let SAM = null, SAM_P = null;
 const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
-const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.20').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.21').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -15451,543 +12809,17 @@ async function crAct(body, msg, paint) {
   CR.busy = false; paint();
   return ok;
 }
-/* pb151: de editor is één scherm met de tekenstudio erin. Nieuw ontwerp opent de studio met de vraag wat je wilt maken; bovenaan staan de stappen
-   1 Ontwerpen (tekenen en rechts de kleuren en effecten), 2 Gegevens (naam, omschrijving, zeldzaamheid, prijs) en 3 Insturen. Een profielthema heeft twee
-   tekeningen (achtergrond en banner): de wisselknop bovenaan kiest welke je tekent; het voorbeeld toont ze samen. Onder het tekenvlak liggen de kleuren van het item. */
-const CR_UNDER = { pt: ['achtergrond', 'achtergrond2'], ban: ['banner', 'banner2'], sch: ['achtergrond', 'achtergrond2'], cb: ['kleur', 'kleur2'],
-  ms: ['achtergrond', 'achtergrond2'], gs: ['achtergrond', 'achtergrond2'], sa: ['kleur', 'kleur2'], sb: ['kleur', 'kleur2'] };
-const CR_SLOT_T = _ta({ pt: 'Achtergrond', ban: 'Banner', sch: 'Achtergrond', bd: 'Rand', cb: 'Wolkje', ms: 'Kaart', gs: 'Kaart', sa: 'Je chat', sb: 'Icoon' }, 'pt', 'ban', 'sch', 'bd', 'cb', 'ms', 'gs', 'sa', 'sb');
-// pb153b: alle tekenvlakken van een categorie: die van het item zelf (CR_SLOTS) en één per onderdeel (veld '@onderdeel' in het ontwerp)
-// pb280f: een tweede kleur die uit staat: welke kleur er dan echt gebruikt wordt (die tonen we in het vakje)
-const CR_OFF2 = { achtergrond2: 'achtergrond', kleur2: 'kleur', banner2: 'banner', accent2: 'accent', patroonkleur: 'accent', effectkleur: 'accent', randkleur: 'accent', rand: 'accent', paneel: 'achtergrond' };
 const crSlots = (cat) => [...(CR_SLOTS[cat] || []), ...Object.keys(EL_ART[cat] || {}).map(id => ['@' + id, elSlot(cat, id)]),
   ...(cat === 'profile_theme' ? Object.keys(PT_VAR).map(x => ['~' + x, 'pt~' + x]) : [])];   // pb286: '~variant' = de achtergrond voor een ander soort profiel
-function crUnder(slot, v) {
-  const es = ART_SLOT[slot]?.el;   // pb153b: onder een onderdeel ligt zijn eigen achtergrond (als je die koos)
-  if (es) { const s = v.el?.[es] || {}; return s.bg ? (s.bg2 ? _t('linear-gradient(135deg, {0}, {1})', s.bg, s.bg2) : s.bg) : ''; }
-  if (slot === 'bd') return gradFor(CR_DEMO);   // pb280f: het voorbeeld-avatar (zoals in de scène)
-  const u = CR_UNDER[slot], a = u && v[u[0]];
-  if (!a) return '';
-  return v[u[1]] ? _t('linear-gradient({0}deg, {1}, {2})', typeof v.hoek === 'number' && slot !== 'ban' ? v.hoek : 135, a, v[u[1]]) : a;
-}
-function crNew(cat, tpl) {
-  const st = CR.data.settings;
-  const rar0 = CR.data.rarities[0] || 'common';
-  return { cat, v: crFrom(cat, crTplData(cat, tpl)), proj: {}, name: '', description: '', rarity: rar0, price: crRange(st, cat, rar0)[0] };
-}
-/* pb152: sjablonen om mee te beginnen. d = kleuren en opmaak (over FX_TEMPLATES heen), o = onderdelen per tekening-veld (zie CR_SLOTS):
-   [soort, eigenschappen] zoals studio().addObj ze kent, met x/y/w/h als deel van het vlak (rel); font = naam uit studio().FONTS; anim/as = animatie van het onderdeel */
-const CR_TPL = {
-  profile_border: [
-    _ta({ t: 'Goud', d: { kleuren: ['#fde68a', '#f59e0b', '#b45309'], dikte: 3, gloed: 6, animatie: 'puls', snelheid: 3 } }, 't'),
-    _ta({ t: 'Regenboog', d: { kleuren: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dikte: 3.5, gloed: 4, animatie: 'draai', snelheid: 4 } }, 't'),
-    { t: 'IJs', d: { kleuren: ['#e0f2fe', '#7dd3fc', '#818cf8'], dikte: 2.5, gloed: 8, animatie: 'geen', snelheid: 4 } },
-    _ta({ t: 'Vuurwerk', d: { kleuren: ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#f97316'], dikte: 3, gloed: 0, animatie: 'vuurwerk', snelheid: 3 } }, 't'),
-    _ta({ t: 'Kaarslicht', d: { kleuren: ['#fde68a', '#f59e0b', '#ea580c'], dikte: 3, gloed: 10, animatie: 'kaars', snelheid: 3 } }, 't')]
-};
-// de effect-data van een sjabloon (geen sjabloon = de standaardkleuren)
-/* pb280: Leeg beginnen is echt leeg: de rustige kleuren van de app zelf, geen patroon, verloop, gloed of animatie (alleen wat de categorie verplicht heeft) */
-const FX_BLANK = {
-  profile_theme: { achtergrond: '#11142e', tekst: '#eceeff', accent: '#a5abd8', patroon: 'geen', banner: '#262b52' },
-  site_theme: { modus: 'donker', achtergrond: '#0b0e24', tekst: '#eceeff', accent: '#7c5cff' },
-  profile_border: { kleur: '#8d93bd', dikte: 1, gloed: 0, animatie: 'geen' },
-  chat_bubble: { kleur: '#262b52' },
-  music_skin: { achtergrond: '#14183a', tekst: '#eceeff', accent: '#8d93bd', equalizer: false },
-  game_skin: { achtergrond: '#14183a', tekst: '#eceeff', accent: '#8d93bd' },
-  sidebar_anim: { type: 'gloed', kleur: '#8d93bd', snelheid: 6 },
-  sparks_badge: { kleur: '#8d93bd', glans: false }
-};
-const crTplData = (cat, tpl) => tpl?.ai ? { ...(FX_BLANK[cat] || {}), ...(tpl.d || {}) }   // pb290: een AI-ontwerp krijgt nooit kleuren of een patroon van ons voorbeeldsjabloon erbij
-  : tpl ? { ...Object.fromEntries(Object.entries(FX_TEMPLATES[cat] || {}).filter(([k]) => k !== '_test')), ...(tpl.d || {}) } : { ...(FX_BLANK[cat] || {}) };
-// de tekeningen van een sjabloon als studio-projecten: { veld: project }
-function crTplProj(cat, tpl, still) {   // still: zonder animaties (snel, voor het voorbeeld in de keuzelijst)
-  const out = {}, F = studio().FONTS;
-  // pb345: elke laag onthoudt hoe hij gemaakt is, zodat de AI er later mee verder kan (js/aiverder.js): i = de regel uit het ontwerp, g = waar hij stond, o = hoe een losse tekst of vorm eruitzag
-  const merk = (l, t, d0) => {
-    if (still) return; d0._id ||= 'a' + Math.random().toString(36).slice(2, 9); const o = l.obj, p = JSON.parse(JSON.stringify(d0, (k, x) => (k[0] === '_' ? undefined : x)));
-    l.ai = { id: d0._id, i: [t, p], ...(o ? { g: [o.x, o.y, o.w, o.h] } : {}), ...(d0.waas ? { waas: 1 } : {}), ...(o && o.t !== 'foto' ? { o: { ...Object.fromEntries(['txt', 'emoji', 'vorm', 'font', 'f1', 'f2', 'sc', 'sw', 'fx'].map(k => [k, o[k]])), x: o.x, y: o.y, w: o.w, h: o.h, r: o.r } } : {}) };
-  };
-  for (const [k, slot] of CR_SLOTS[cat] || []) {
-    const list = tpl?.o?.[k]; if (!list?.length) continue;
-    const S2 = ART_SLOT[slot], P = studio().newProject(tpl.size?.[0] || S2.w, tpl.size?.[1] || S2.h, S2.px);
-    for (const [t, d0] of list) {
-      if (t === 'tekening' || t === 'decor') {   // pb290: een eigen tekening van de AI, pb292: een element uit de beeldbibliotheek (aiPrep heeft er al een plaatje van gemaakt)
-        const c = d0._c, l = c && studio().addObj(P, 'foto', { x: c.x, y: c.y, w: c.c.width, h: c.c.height, name: d0.name || (['ding', 'figuur', 'bij'].includes(d0.id) && d0.kind ? (k => k[0].toUpperCase() + k.slice(1))(d0.kind.split(':').pop()) : AI_DECOR[d0.id]) || _t('Tekening'), op: d0.op, ...(still || !d0.anim ? {} : { anim: d0.anim, as: d0.as }) }, c.c);
-        if (l) merk(l, t, d0);
-        continue;
-      }
-      if (t === 'sjabloon') { const had = new Set(P.layers); studio().addPaint?.(P, d0.id, d0.c1, d0.c2); for (const l of P.layers) if (!had.has(l)) merk(l, t, d0); continue; }   // pb287b: geschilderde achtergrond (AI, stand Slimst)
-      const d = { rel: true, ...d0 }; if (d.font) d.font = (F.find(f => f[0] === d.font) || F[0])[1]; if (still) delete d.anim; const l = studio().addObj(P, t, d); merk(l, t, d0);
-    }
-    out[k] = P;
-  }
-  return out;
-}
-/* ---------- pb290: de AI-ontwerper tekent zelf ----------
-   De server stuurt tekeningen als (opgeschoonde) SVG. aiPrep maakt er plaatjes van; crTplProj zet elk als eigen laag in de studio (verplaatsen, draaien, weghalen kan dus). */
-const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde', kristal: 'Kristal', sterren: 'Sterren', stralen: 'Lichtstralen', gloed: 'Gloed', noorderlicht: 'Noorderlicht', wolken: 'Wolken', mist: 'Mist', maan: 'Maan', zon: 'Zon', planeet: 'Planeet',
-  kwal: 'Kwal', vuurwerk: 'Vuurwerk', bliksem: 'Bliksem', harten: 'Harten', tak: 'Tak', vogels: 'Vogels', bergen: 'Bergen', heuvels: 'Heuvels', bos: 'Bos', stad: 'Stad', zee: 'Zee', golven: 'Golven', raster: 'Raster', vlammen: 'Vlammen', vonken: 'Vonken',
-  regen: 'Regen', sneeuw: 'Sneeuw', bloesem: 'Bloesem', bubbels: 'Bubbels', bokeh: 'Lichtjes', lijnen: 'Lijnen', korrel: 'Korrel', krans: 'Krans',
-  nevel: 'Ruimtenevel', marmer: 'Marmer', inkt: 'Inkt', papier: 'Papierlagen', waaiers: 'Waaiers', printplaat: 'Printplaat', meteoren: 'Vallende sterren', vuurvliegjes: 'Vuurvliegjes', confetti: 'Confetti', regenboog: 'Regenboog', waterdruppels: 'Druppels', halftoon: 'Stippenraster',
-  stelsel: 'Sterrenstelsel', verduistering: 'Verduistering', lampionnen: 'Lampionnen', ballonnen: 'Luchtballonnen', vlinders: 'Vlinders', vissen: 'Vissen', bloem: 'Bloem', eiland: 'Zwevend eiland', zeilschip: 'Zeilschip', dier: 'Dier', boom: 'Boom', kasteel: 'Kasteel', paddenstoelen: 'Paddenstoelen',
-  palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', plek: 'Achtergrond', djpaneel: 'Mengpaneel', vormen: 'Vormpjes', zeegang: 'Golven', zeevis: 'Vissen', bij: 'Onderwerp', kerstslinger: 'Kersttakken', kerstgrond: 'Sneeuw', bokeh: 'Lampjes', stof: 'Materiaal', patroon: 'Patroon', licht: 'Licht', sier: 'Versierde rand' }, 'lucht', 'vloeiend', 'zijde', 'kristal', 'sterren', 'stralen', 'gloed', 'noorderlicht', 'wolken', 'mist', 'maan', 'zon', 'planeet', 'kwal', 'vuurwerk', 'bliksem', 'harten', 'tak', 'vogels', 'bergen', 'heuvels', 'bos', 'stad', 'zee', 'golven', 'raster', 'vlammen', 'vonken', 'regen', 'sneeuw', 'bloesem', 'bubbels', 'bokeh', 'lijnen', 'korrel', 'krans', 'nevel', 'marmer', 'inkt', 'papier', 'waaiers', 'printplaat', 'meteoren', 'vuurvliegjes', 'confetti', 'regenboog', 'waterdruppels', 'halftoon', 'stelsel', 'verduistering', 'lampionnen', 'ballonnen', 'vlinders', 'vissen', 'bloem', 'eiland', 'zeilschip', 'dier', 'boom', 'kasteel', 'paddenstoelen', 'palmen', 'bloemenveld', 'gras', 'vulkaan', 'cactussen', 'rif', 'rotsen', 'tribune', 'equalizer', 'ding', 'figuur', 'djpaneel', 'vormen', 'zeegang', 'zeevis', 'bij', 'kerstslinger', 'kerstgrond', 'bokeh', 'stof', 'patroon', 'licht', 'sier');
-const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 let AIART_P = null;
-const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
-const aiMaakLoad = () => import('./aimaak.js?v=1.1.29');   // pb338: de kleine vraagjes en het meekijken
-const aiArtLoad = () => AIART_P || (AIART_P = import('./aiart.js?v=1.19.1').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.1&r=' + Date.now()))).catch(e => { AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
-// pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
-const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
-async function aiDraw(svg, W, H, fade) {
-  const img = new Image(); img.width = W; img.height = H;
-  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('tekening')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });   // als plaatje: er kan niets in draaien en niets van buiten laden
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
-  return aiLayer(c, x, W, H, fade);
-}
-function aiLayer(c, x, W, H, fade, side) {
-  if (side) { const g = x.createLinearGradient(W * side[0], 0, W * side[1], 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
-  if (fade) {   // onderaan zacht overlopen in je achtergrondkleur: een echt profiel kan langer zijn dan de tekening (anders zie je daar een harde rand)
-    const g = x.createLinearGradient(0, H * .84, 0, H); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
-  }
-  const d = x.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;   // alleen het getekende stuk, zodat je de laag goed kunt vastpakken
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 2) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
-  if (x1 < 0) return null;
-  const k = document.createElement('canvas'); k.width = x1 - x0 + 1; k.height = y1 - y0 + 1; k.getContext('2d').drawImage(c, -x0, -y0);
-  return { c: k, x: x0, y: y0, edge: x0 <= 1 || y0 <= 1 || x1 >= W - 2 || y1 >= H - 2 };
-}
-// de schuif "Hoe slim": het knopje volgt je vinger of muis vloeiend, veert op zijn plek en kleurt mee; op Slimst gaat hij stromen en sprankelen.
-// Eronder zit een gewone <input type=range>, zodat toetsenbord en schermlezer blijven werken. names = [Snel, Slim, Slimst]; onPick(n) bij een andere stand
-function aiSlider(names, start, onPick) {
-  const N = names.length - 1, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const inp = h('input', { type: 'range', min: 1, max: N + 1, step: 1, class: 'aisl-in', 'aria-label': _t('Hoe slim de AI is') });
-  const dust = h('span', { class: 'aisl-dust' }); for (let i = 0; i < 16; i++) { const d = h('i'); d.style.cssText = `--y:${8 + (i * 37) % 84}%;--s:${1.5 + (i * 7 % 5) * .5}px;--t:${2.4 + (i * 13 % 9) * .28}s;--d:${-(i * 53 % 40) / 10}s`; dust.append(d); }
-  const thumb = h('span', { class: 'aisl-th' }); thumb.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.1 6.1a2.6 2.6 0 0 0 1.5 1.5l6 2-6 2a2.6 2.6 0 0 0-1.5 1.5L12 21.5l-2.1-5.9a2.6 2.6 0 0 0-1.5-1.5l-6-2 6-2a2.6 2.6 0 0 0 1.5-1.5z"/></svg>';
-  const dots = names.map((_, i) => { const d = h('i', { class: 'aisl-dot' }); d.style.setProperty('--at', i / N); return d; });
-  const tr = h('div', { class: 'aisl-tr', 'aria-hidden': 'true' }, h('span', { class: 'aisl-fill' }, h('i', { class: 'aisl-c2' }), h('i', { class: 'aisl-c3' }), dust, h('i', { class: 'aisl-sheen' })), ...dots, thumb);
-  const labs = names.map((t, i) => { const l = h('span', { text: t, onclick: () => { if (!inp.disabled) set(i + 1, true); } }); l.style.setProperty('--at', i / N); return l; });
-  const el = h('div', { class: 'aisl' }, inp, tr, h('div', { class: 'aisl-labs', 'aria-hidden': 'true' }, ...labs));
-  let lvl = start, x = (start - 1) / N, v = 0, to = x, raf = 0, t0 = 0, drag = null;
-  const paint = () => {
-    const c = Math.max(-.02, Math.min(1.02, x)), st = el.style, k = Math.min(.22, Math.abs(v) * .055);
-    st.setProperty('--p', c.toFixed(4)); st.setProperty('--a2', Math.max(0, Math.min(1, c * N)).toFixed(3)); st.setProperty('--a3', Math.max(0, Math.min(1, (c * N - (N - 1)) * 1.15)).toFixed(3));
-    st.setProperty('--sx', (1 + k).toFixed(3)); st.setProperty('--sy', (1 - k * .55).toFixed(3));
-    dots.forEach((d, i) => d.classList.toggle('in', i / N <= c + .01));
-  };
-  // veer: tijdens slepen stijf (volgt je vinger), na loslaten met een kleine naveer
-  const step = (t) => {
-    let dt = Math.min(.04, (t - t0) / 1000); t0 = t; const K = drag ? 900 : 260, D = drag ? 58 : 23;
-    for (; dt > 0; dt -= .004) { const q = Math.min(.004, dt); v += ((to - x) * K - v * D) * q; x += v * q; }
-    if (!el.isConnected) { raf = 0; return; }
-    if (Math.abs(to - x) < .0005 && Math.abs(v) < .005) { x = to; v = 0; raf = 0; paint(); return; }
-    paint(); raf = requestAnimationFrame(step);
-  };
-  const go = (p) => { to = p; if (calm() || !el.isConnected) { x = to; v = 0; paint(); return; } if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(step); } };
-  const mark = (tell) => {
-    el.dataset.lvl = lvl; inp.value = String(lvl); inp.setAttribute('aria-valuetext', names[lvl - 1]); labs.forEach((l, i) => l.classList.toggle('on', i === lvl - 1));
-    if (!tell) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); onPick(lvl);
-  };
-  function set(n, tell) { n = Math.max(1, Math.min(N + 1, n)); const nw = n !== lvl; lvl = n; if (nw) mark(tell); if (!drag) go((n - 1) / N); }
-  const at = (e) => { const r = tr.getBoundingClientRect(), pad = r.height / 2; return (e.clientX - r.left - pad) / Math.max(1, r.width - 2 * pad); };
-  const lead = (p) => { p = Math.max(0, Math.min(1, p)); const s = Math.round(p * N) / N, d = p - s; go(s + d * Math.min(1, .45 + Math.abs(d) * N * 1.1)); const n = Math.round(p * N) + 1; if (n !== lvl) { set(n, true); try { if (drag?.touch) navigator.vibrate?.(8); } catch {} } };   // bij een stand trekt hij een beetje vast
-  tr.addEventListener('pointerdown', (e) => {
-    if (inp.disabled || e.button) return; e.preventDefault(); inp.focus({ preventScroll: true }); const p = at(e), near = Math.abs(p - x) < .1;
-    drag = { id: e.pointerId, off: near ? p - x : 0, touch: e.pointerType === 'touch' }; try { tr.setPointerCapture(e.pointerId); } catch {} el.classList.add('drag'); lead(p - drag.off);
-  });
-  tr.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) lead(at(e) - drag.off); });
-  const end = (e) => { if (!drag || e.pointerId !== drag.id) return; drag = null; el.classList.remove('drag'); go((lvl - 1) / N); };
-  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) tr.addEventListener(k, end);
-  inp.addEventListener('input', () => set(Number(inp.value) || 1, true));
-  mark(false); paint();
-  return { el, set: (n) => set(n, true), lock: (b) => { inp.disabled = !!b; el.classList.toggle('off', !!b); if (b && drag) { drag = null; el.classList.remove('drag'); go((lvl - 1) / N); } } };
-}
-async function aiPrep(cat, tpl) {
-  const [k, slot] = CR_SLOTS[cat][0], S2 = ART_SLOT[slot], [W, H] = tpl.size || [S2.w, S2.h];
-  for (const it of tpl.o?.[k] || []) {
-    if (it[0] === 'decor' && !it[1]._c) {   // pb292
-      try {
-        const A = await aiArtLoad(), k2 = cat === 'sparks_badge' ? 4 : 1, q = { ...it[1] }; delete q.op;
-        if (k2 > 1) { for (const f of ['x', 'y', 'size']) if (q[f]) q[f] *= k2; q.bare = true; } else if (cat === 'profile_border') q.bare = true;   // een klein icoon: groot schilderen en verkleinen, zonder gloed (die zou je als vierkant zien)
-        await A.ready(q);   // pb295: de silhouetten laden pas als een ontwerp er een gebruikt
-        let c = A.drawDecor(W * k2, H * k2, q);
-        if (c && k2 > 1) { const m = document.createElement('canvas'); m.width = W; m.height = H; const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); c = m; }
-        if (c && q.st) c = A.applyStyle(c, q.st, q.s1, q.s2, !AI_SOFT.includes(q.id), q.seed);   // pb293: tekenstijl
-        it[1]._c = c ? aiLayer(c, c.getContext('2d', { willReadFrequently: true }), W, H, slot === 'pt', q.id === 'sier' ? null : tpl.side || aiSide(cat, tpl.d)) : null;
-      } catch (e) { it[1]._c = null; tpl.stuk = (tpl.stuk || 0) + 1; console.warn('AI-ontwerper: laag niet geschilderd', it[1].id, e); }
-      await new Promise(r => setTimeout(r));   // de app blijft reageren
-    }
-    if (it[0] !== 'tekening' || it[1]._c) continue;
-    try { it[1]._c = await aiDraw(it[1].svg, W, H, slot === 'pt'); } catch { it[1]._c = null; }
-    if (it[1]._c?.edge && ['zweven', 'draaien', 'schudden', 'stuiteren', 'puls'].includes(it[1].anim)) delete it[1].anim;   // zit vast aan de rand: dan zou je bij het bewegen een gat zien
-  }
-  if (tpl.hier && !tpl.o?.[k]?.some(i => i[1]._c && i[1]._c.x <= 1 && i[1]._c.y <= 1 && i[1]._c.c.width >= W - 3 && i[1]._c.c.height >= H * .7)) return tpl;   // pb345: jouw eigen achtergrond: de AI zette er alleen iets op
-  if (cat === 'profile_theme' && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c)) aiMatch(tpl, k, W, H);
-  if (cat === 'site_theme') { const e = tpl.d?.glas && tpl.o?.[k]?.some(i => i[0] === 'decor' && i[1]._c) ? aiMatchSite(tpl, k, W, H) : null; aiLeesSite(tpl.d, e || [fxHex(tpl.d.achtergrond, '#11142e'), fxHex(tpl.d.achtergrond2 || tpl.d.achtergrond, '#11142e')]); }
-  return tpl;
-}
-/* pb292: de kleuren van de kaart laten kloppen met wat er echt geschilderd is, op het plaatje zelf gemeten:
-   - de achtergrond onder en voorbij de scène krijgt de kleur van de onderkant (een lang profiel loopt dan ongemerkt door);
-   - de tekst wordt licht of donker, wat het best leest achter je naam en bio; is het daar te druk of te flets, dan komt er een zachte waas achter;
-   - knoppen en banner die de AI niet zelf kleurde, krijgen rustige tinten uit de scène (en niet onze standaard roze). */
-// pb302: kleurenschema: het verloop achter de tekening past bij wat er geschilderd is, en de panelen zijn zo doorzichtig als kan zonder dat tekst slecht leest
-function aiMatchSite(tpl, k, W, H) {
-  const c = document.createElement('canvas'); c.width = 96; c.height = Math.round(96 * H / W); const x = c.getContext('2d', { willReadFrequently: true }), d = tpl.d, s = 96 / W;
-  x.fillStyle = fxHex(d.achtergrond, '#11142e'); x.fillRect(0, 0, c.width, c.height);
-  for (const [, p] of tpl.o[k]) if (p._c) { x.globalAlpha = p.op || 1; x.drawImage(p._c.c, p._c.x * s, p._c.y * s, p._c.c.width * s, p._c.c.height * s); }
-  const q = x.getImageData(0, 0, c.width, c.height).data, hx = (v) => '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join(''), px = [];
-  for (let i = 0; i < q.length; i += 4) px.push([q[i], q[i + 1], q[i + 2]]);
-  const avg = (l) => hx([0, 1, 2].map(i => l.reduce((n, v) => n + v[i], 0) / l.length)), n = px.length;
-  d.achtergrond = avg(px.slice(0, Math.floor(n * .3))); d.achtergrond2 = avg(px.slice(Math.floor(n * .65))); d.hoek = 180;
-  const l = px.map(hx).sort((a, b) => fxLum(a) - fxLum(b)), ends = [l[Math.floor(n * .03)], l[Math.floor(n * .97)]];
-  for (; d.glas > 14; d.glas -= 4) {
-    const t = schClean(d), P = '#' + t.vars['--sf-rgb'].trim().split(/[ ,]+/).map(v => (+v).toString(16).padStart(2, '0')).join('');
-    if (ends.every(e => { const b = fxMix(e, P, 1 - d.glas / 100); return fxContrast(t.vars['--text'], b) >= 7 && fxContrast(t.vars['--muted'], b) >= 4.5; })) break;
-  }
-  return ends;
-}
-// v2.2.317: koos de AI zelf kleuren voor een onderdeel (kopbalk, berichten, knoppen), dan moet je de tekst daar ook kunnen lezen: gemeten op het vlak met de tekening erachter
-function aiLeesSite(d, ends) {
-  const t = schClean(d); if (!t || !d.el) return;
-  const P = '#' + t.vars['--sf-rgb'].trim().split(/[ ,]+/).map(v => (+v).toString(16).padStart(2, '0')).join(''), vlak = ends.map(e => fxMix(e, P, t.glas ? 1 - fxNum(d.glas, 10, 60, 26) / 100 : .72)), el = d.el = { ...d.el };
-  for (const id of Object.keys(el)) {
-    const o = el[id] = { ...el[id] }, min = id === 'mijn' || id === 'ander' ? 5.6 : 4.8, laagst = (c, l) => Math.min(...l.map(b => fxContrast(c, b)));   // berichten: ook "bewerkt" en de tijd (half doorzichtig) moeten nog te lezen zijn
-    const vl = typeof o.vl === 'string' ? o.vl.match(/#[0-9a-f]{6}/gi) : null, bg = vl || [fxHex(o.bg, ''), fxHex(o.bg2, '')].filter(Boolean);
-    if (!bg.length) { for (const f of ['kl', 'kl2']) if (fxHex(o[f], '')) o[f] = fxEnsure(fxHex(o[f], ''), vlak, min, t.vars['--text']); continue; }
-    let kl = fxHex(o.kl, id === 'mijn' || id === 'knoppen' ? t.vars['--on-p'] : t.vars['--text']);
-    if (laagst(kl, bg) < min) {   // eerst dezelfde kleur lichter of donkerder, dan pas het vlak zelf een beetje
-      const to = laagst('#ffffff', bg) * 1.25 >= laagst('#14141c', bg) ? '#ffffff' : '#14141c'; kl = fxEnsure(kl, bg, min, to);
-      if (!vl) for (const f of ['bg', 'bg2']) { let b = fxHex(o[f], ''); if (!b) continue; for (let i = 0; i < 14 && fxContrast(kl, b) < min; i++) b = fxMix(b, to === '#ffffff' ? '#000000' : '#ffffff', .06); o[f] = b; }
-      else if (laagst(kl, bg) < 4) delete o.vl;
-      o.kl = kl; delete o.kl2;
-    }
-  }
-}
-function aiMatch(tpl, k, W, H) {
-  const c = document.createElement('canvas'); c.width = 72; c.height = Math.round(72 * H / W); const x = c.getContext('2d', { willReadFrequently: true }), d = tpl.d;
-  x.fillStyle = fxHex(d.achtergrond, '#11142e'); x.fillRect(0, 0, c.width, c.height);
-  for (const [, p] of tpl.o[k]) if (p._c) { x.globalAlpha = p.op || 1; x.drawImage(p._c.c, p._c.x * 72 / W, p._c.y * 72 / W, p._c.c.width * 72 / W, p._c.c.height * 72 / W); }
-  const hx = (v) => '#' + v.map(n => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0')).join('');
-  const px = (a, b, w, e) => { const q = x.getImageData(Math.round(a * 72), Math.round(b * c.height), Math.max(1, Math.round(w * 72)), Math.max(1, Math.round(e * c.height))).data, o = []; for (let i = 0; i < q.length; i += 4) o.push([q[i], q[i + 1], q[i + 2]]); return o; };
-  const avg = (l) => hx([0, 1, 2].map(i => l.reduce((n, v) => n + v[i], 0) / l.length));
-  const low = avg(px(0, .76, 1, .06)), top = avg(px(0, .03, 1, .1));
-  d.achtergrond = top; d.achtergrond2 = low; d.hoek = 180; d.hoeken ??= 16;
-  const cr = (a, b) => { const p = fxLum(a), q = fxLum(b); return (Math.max(p, q) + .05) / (Math.min(p, q) + .05); };
-  const zones = [...px(.04, .24, .42, .2), ...px(.04, .44, .9, .06), ...px(.04, .62, .9, .24)].map(hx).sort((a, b) => fxLum(a) - fxLum(b)), vlak = tpl.o[k].some(([t, p]) => t === 'decor' && (p.id === 'stof' || p.id === 'patroon')), dark = zones[Math.floor(zones.length * .1)], light = zones[Math.floor(zones.length * (vlak ? .88 : .94))], midden = zones[zones.length >> 1];
-  const tint = fxMix(top, low, .5), T = [fxMix('#ffffff', tint, .08), fxMix('#0a0a10', tint, .12)], worst = (t) => Math.min(cr(t, dark), cr(t, light));
-  const own = fxHex(d.tekst, ''), text = own && worst(own) >= 4.5 ? own : (vlak ? cr(T[0], midden) >= cr(T[1], midden) : worst(T[0]) >= worst(T[1])) ? T[0] : T[1]; d.tekst = text;   // een materiaal of patroon: kijk naar de kleur van het vlak zelf, niet naar een kaars of een stip
-  const isL = fxLum(text) > .4;
-  if (worst(text) < 5.6) {   // een zachte waas over de scène, alleen zo sterk als nodig
-    const to = isL ? fxMix(low, '#000000', .55) : fxMix(low, '#ffffff', .6), bad = isL ? light : dark; let a = .1; while (a < .7 && cr(text, fxMix(bad, to, a)) < 6.4) a += .04;   // 6,4: kleine tekst (artiest, tijd, status) staat half doorzichtig
-    const s = document.createElement('canvas'); s.width = W; s.height = H; const y = s.getContext('2d'), g = y.createLinearGradient(0, 0, W, 0), rgb = fxRgb(to).join(',');
-    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.42, `rgba(${rgb},${a})`); g.addColorStop(.75, `rgba(${rgb},${(a * .25).toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},${(a * .2).toFixed(3)})`); y.fillStyle = g; y.fillRect(0, 0, W, H);
-    const v = document.createElement('canvas'); v.width = W; v.height = H; const z = v.getContext('2d'), g2 = z.createLinearGradient(0, H * .44, 0, H); g2.addColorStop(0, `rgba(${rgb},0)`); g2.addColorStop(.16, `rgba(${rgb},${a})`); g2.addColorStop(1, `rgba(${rgb},${a})`); z.fillStyle = g2; z.fillRect(0, 0, W, H);
-    y.globalAlpha = .85; y.drawImage(v, 0, 0);
-    const g3 = y.createLinearGradient(0, H * .84, 0, H); g3.addColorStop(0, 'rgba(0,0,0,1)'); g3.addColorStop(1, 'rgba(0,0,0,0)'); y.globalAlpha = 1; y.globalCompositeOperation = 'destination-in'; y.fillStyle = g3; y.fillRect(0, 0, W, H);   // een kaart kan langer zijn dan de tekening: geen harde rand onderaan
-    d.achtergrond2 = fxMix(low, to, a);
-    tpl.o[k].push(['decor', { id: 'mist', waas: 1, name: _t('Waas (leesbaarheid)'), _c: { c: s, x: 0, y: 0, edge: true } }]);
-  }
-  // pb299: ptClean kijkt naar deze twee kleuren (onder de tekening zie je ze niet). Een donkere lucht bovenaan maakte donkere tekst op een lichte waas toch wit
-  for (const f of ['achtergrond', 'achtergrond2']) for (let i = 0; i < 20 && (cr(text, d[f]) < 5 || cr(text, fxMix(d.achtergrond, d.achtergrond2, .5)) < 5); i++) d[f] = fxMix(d[f], isL ? '#000000' : '#ffffff', .1);
-  // het accent (kopjes, voortgangsbalk) moet ook leesbaar zijn
-  const sat = (h) => { const v = fxRgb(h), m = Math.max(...v); return m ? (m - Math.min(...v)) / m * Math.sqrt(m / 255) : 0; };
-  const pool = tpl.o[k].filter(([t, p]) => t === 'decor' && p._c && p.id !== 'lucht' && p.name === undefined).flatMap(([, p]) => p.st === 'duotoon' ? [p.s2] : [p.c1, p.c2]).filter(Boolean).sort((a, b) => sat(b) - sat(a));   // geen accent gekozen: de sprekendste kleur uit de scène
-  let acc = fxHex(tpl.d0?.accent, pool[0] || avg(px(.6, .3, .36, .14))); for (let i = 0; i < 12 && Math.min(cr(acc, dark), cr(acc, light)) < 3.6; i++) acc = fxMix(acc, isL ? '#ffffff' : '#000000', .14); d.accent = acc;
-  if (!tpl.d0?.banner) { const m = avg(px(.02, .2, .96, .05)); d.banner = fxMix(fxMix(m, acc, .16), '#ffffff', isL ? .05 : .1); d.banner2 = fxMix(top, isL ? acc : '#ffffff', isL ? .08 : .2); /* de lucht vlak onder de banner loopt er zo in door */ }
-  if (d.el?.kaart) { const kk = { ...d.el.kaart }; for (const f of ['bg', 'bg2', 'vl']) delete kk[f]; d.el = { ...d.el, kaart: kk }; }   // een eigen kaartkleur zou onder de scène uitsteken
-  const el = d.el = { ...(d.el || {}) }, base = fxMix(low, isL ? '#ffffff' : '#000000', .1), btn = fxMix(base, acc, .3);
-  const knop = { bg: btn, bg2: fxMix(btn, low, .3), rd: 1, rk: fxMix(btn, isL ? '#ffffff' : '#000000', .22), kl: cr(T[0], btn) >= cr(T[1], btn) ? T[0] : T[1] };
-  for (const id of ['vriend', 'bericht']) { const own2 = { ...(el.knoppen || {}), ...(el[id] || {}) }; if (!own2.bg && !own2.vl) el[id] = { ...(el[id] || {}), ...knop }; }
-  // koos de AI zelf kleuren, dan moet je de tekst nog wel kunnen lezen (was: wit op crème)
-  for (const id of new Set([...Object.keys(el), ...(el.knoppen ? ['vriend', 'bericht', 'sluiten'] : [])])) {
-    const btn = ['vriend', 'bericht', 'sluiten'].includes(id), o = { ...(btn ? el.knoppen || {} : {}), ...(el[id] || {}) }, b = fxHex(o.bg, ''), kl = fxHex(o.kl, '');
-    if (b) { const b2 = fxHex(o.bg2, b), ok = (t) => Math.min(cr(t, b), cr(t, b2)), now = kl || (btn ? '#ffffff' : text); if (ok(now) < 4.5) el[id] = { ...(el[id] || {}), kl: ok('#ffffff') >= ok('#14141c') ? '#ffffff' : '#14141c' }; }
-    else if (kl && !btn) { let q = kl; for (let i = 0; i < 12 && Math.min(cr(q, dark), cr(q, light)) < 3.6; i++) q = fxMix(q, isL ? '#ffffff' : '#000000', .14); el[id].kl = q; }
-  }
-}
-// een antwoord van de server -> een sjabloon voor de editor. Zonder eigen banner zie je op een profiel de bannerkleur van het thema: een rustige kleur uit het ontwerp zelf
-function aiTpl(cat, design, size) {
-  const d = { ...(design.d || {}) };
-  if (cat === 'profile_theme' && !d.banner) {
-    // een donker ontwerp: dezelfde kleur maar lichter (mengen met het accent wordt al snel modderig); licht of bijna grijs: een tikje van het accent
-    const a = fxHex(d.achtergrond, '#11142e'), b = fxHex(d.achtergrond2, a), c = fxHex(d.accent, b), [r, g, u] = fxRgb(a), mx = Math.max(r, g, u, 1), grey = mx - Math.min(r, g, u) < 14;
-    const up = (k) => '#' + [r, g, u].map(v => Math.min(255, Math.round(v * Math.max(1, (mx + k) / mx))).toString(16).padStart(2, '0')).join('');
-    if (fxLum(a) > .3 || grey) { d.banner = fxMix(a, c, .3); d.banner2 = fxMix(b, c, .12); } else { d.banner = up(62); d.banner2 = up(20); }
-  }
-  return { ai: true, t: design.name || 'AI-ontwerp', d0: { ...(design.d || {}) }, d, o: design.o || {}, size };
-}
-async function aiArt(cat, tpl) {   // de effect-data met de tekening erin, voor het voorbeeld en de schermafbeelding
-  const d = crTplData(cat, tpl), urls = [];
-  for (const [k, P] of Object.entries(crTplProj(cat, tpl, true))) { try { const a = await studio().artFrom(P); if (a) { urls.push(a.u); d[k] = a; } } catch {} }
-  return [d, urls];
-}
-// de echte weergave even buiten beeld opbouwen en er iets mee doen
-async function aiScene(cat, data, fn, w = 588, anon = false) {
-  const sc = crScene(cat, { anon, ...(SCENE_PF.includes(cat) ? { w } : {}) }), probe = h('div', { class: 'cr-scene-probe', 'aria-hidden': 'true' }, sc.el);
-  document.body.append(probe);
-  try { await Promise.race([sc.render(data), new Promise(r => setTimeout(r, 5000))]); return sc.root() ? await fn(sc) : null; } finally { probe.remove(); }
-}
-// hoe groot het tekenvlak is en waar de onderdelen staan: { size: [b, h], boxes: { onderdeel: [x, y, b, h] } }
-async function aiCtx(cat, nu) {   // nu: de waarden van het ontwerp in de editor (anders een leeg ontwerp)
-  const slot = CR_SLOTS[cat][0][1], S2 = ART_SLOT[slot];
-  if (slot === 'bd') return { size: [BD_WIDE, BD_WIDE] };   // pb292: met ruimte om de foto, zodat een krans ernaast past
-  if (slot === 'sb') return { size: [S2.w, S2.h] };
-  try {
-    // op een telefoon is de kaart smaller, dus de banner komt verder over de tekening heen: low = tot waar (in punten van het tekenvlak)
-    const low = cat === 'profile_theme' ? await aiScene(cat, nu || crTplData(cat, null), (sc) => {
-      const r = sc.root().getBoundingClientRect(), q = sc.targets().find(([i]) => i === 'banner')?.[1]?.getBoundingClientRect();
-      return q ? Math.round((q.bottom - r.top) * S2.w / r.width) : 0;
-    }, 390) : 0;
-    return await aiScene(cat, nu || crTplData(cat, null), (sc) => {
-      const r = cat === 'site_theme' ? { left: 0, top: 0, width: 1280, height: 800 } : sc.root().getBoundingClientRect(), k = S2.w / r.width, boxes = {};
-      for (const [id, el] of sc.targets()) {
-        const q = el.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || el === sc.root()) continue;
-        const b = [(q.left - r.left) * k, (q.top - r.top) * k, q.width * k, q.height * k].map(Math.round), o = boxes[id];
-        boxes[id] = o ? [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[0] + o[2], b[0] + b[2]) - Math.min(o[0], b[0]), Math.max(o[1] + o[3], b[1] + b[3]) - Math.min(o[1], b[1])] : b;
-      }
-      return { size: [S2.w, Math.max(48, Math.min(S2.w * 2, Math.round(S2.w * r.height / r.width)))], boxes, ...(low ? { low } : {}) };
-    });
-  } catch { return null; }
-}
 /* Een schermafbeelding (base64-jpeg) van je ontwerp in het voorbeeldprofiel, waarmee de AI zijn eigen werk nakijkt. js/ontwerpfoto.js maakt een echte foto. Lukt dat niet, dan
    tekenen we de vakken, verlopen, tekeningen en tekst zelf na. Altijd met verzonnen namen (opt.anon), nooit met die van een echte vriend. */
 let FOTO_P = null;
-async function aiShot(cat, data) {
-  const imgs = new Map();
-  for (const a of [data.art, data.art2]) if (a?.u) { const i = new Image(); i.src = a.u; try { await i.decode(); imgs.set(a.u, [i, a.f || 1]); await artDims(a.u, a.f || 1); } catch {} }   // (artDims: de verhouding moet bekend zijn, anders staat de tekening platgedrukt)
-  return aiScene(cat, data, async (sc) => {
-    const doc = sc.doc(); void doc.body.offsetWidth; await Promise.race([doc.fonts?.ready, new Promise(r => setTimeout(r, 2500))]);   // het lettertype van het ontwerp laadt nu pas
-    const win = doc.defaultView, root = sc.root(), full = cat === 'site_theme', R = full ? { left: 0, top: 0, width: 1280, height: 800 } : root.getBoundingClientRect();
-    const k = Math.min(3, Math.max(.6, (full ? 960 : 640) / R.width)), c = doc.createElement('canvas'); c.width = Math.round(R.width * k); c.height = Math.round(Math.min(R.height, R.width * 2.2) * k);
-    try { const M = await (FOTO_P ||= import('./ontwerpfoto.js?v=1.0.0').catch((e) => { FOTO_P = null; throw e; })), f = await M.ontwerpFoto(doc, { left: R.left, top: R.top, width: R.width, height: Math.min(R.height, R.width * 2.2) }, k); if (f) return f.toDataURL('image/jpeg', .85).split(',')[1] || ''; } catch (e) { console.warn('Foto van het ontwerp', e); }   // v2.2.317: een echte foto; lukt dat niet, dan tekenen we het hieronder na
-    const x = c.getContext('2d'); x.scale(k, k); x.fillStyle = '#0d0f22'; x.fillRect(0, 0, R.width, R.height);
-    const clear = /^(transparent|rgba\(.*, 0\))$/;
-    const grad = (css, X, Y, W, H) => {   // "linear-gradient(160deg, rgb(..) 0%, ...)"
-      const m = /linear-gradient\((?:([-\d.]+)deg,\s*)?((?:rgba?\([^)]*\)[^,)]*,?\s*)+)\)/.exec(css); if (!m) return null;
-      const a = (m[1] === undefined ? 180 : +m[1]) * Math.PI / 180, L = Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a)), cx = X + W / 2, cy = Y + H / 2, dx = Math.sin(a) * L / 2, dy = -Math.cos(a) * L / 2;
-      const g = x.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy), st = [...m[2].matchAll(/(rgba?\([^)]*\))\s*([\d.]+%)?/g)];
-      st.forEach((q, i) => g.addColorStop(Math.min(1, Math.max(0, q[2] ? parseFloat(q[2]) / 100 : st.length > 1 ? i / (st.length - 1) : 0)), q[1])); return g;
-    };
-    const path = (X, Y, W, H, r) => { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, W, H, Math.min(r, W / 2, H / 2)); else x.rect(X, Y, W, H); };
-    const walk = (el, op) => {
-      const cs = win.getComputedStyle(el); if (cs.display === 'none') return;
-      op *= parseFloat(cs.opacity); if (!(op > .02)) return;
-      const q = el.getBoundingClientRect(), X = q.left - R.left, Y = q.top - R.top, W = q.width, H = q.height, see = cs.visibility !== 'hidden';
-      if (see && W > 0 && H > 0) {
-        const rad = parseFloat(cs.borderTopLeftRadius) * (/%$/.test(cs.borderTopLeftRadius) ? Math.min(W, H) / 100 : 1) || 0; x.globalAlpha = op;
-        if (!clear.test(cs.backgroundColor)) { x.fillStyle = cs.backgroundColor; path(X, Y, W, H, rad); x.fill(); }
-        if (cs.webkitBackgroundClip !== 'text' && cs.backgroundImage !== 'none') { const g = grad(cs.backgroundImage, X, Y, W, H); if (g) { x.fillStyle = g; path(X, Y, W, H, rad); x.fill(); } }
-        if (el.classList.contains('fx-art')) {
-          const im = [...imgs].find(([u]) => el.style.getPropertyValue('--art').includes(u))?.[1], fr = el.querySelector('.fx-fr')?.getBoundingClientRect();
-          if (im && fr) { x.save(); path(X, Y, W, H, rad); x.clip(); x.drawImage(im[0], 0, 0, im[0].width / im[1], im[0].height, fr.left - R.left, fr.top - R.top, fr.width, fr.height); x.restore(); }
-          return;
-        }
-        const bw = parseFloat(cs.borderTopWidth); if (bw > 0 && cs.borderTopStyle !== 'none' && !clear.test(cs.borderTopColor)) { x.strokeStyle = cs.borderTopColor; x.lineWidth = bw; path(X + bw / 2, Y + bw / 2, W - bw, H - bw, rad); x.stroke(); }
-      }
-      for (const n of el.childNodes) {
-        if (n.nodeType === 1) { if (n.localName !== 'svg' && n.localName !== 'style') walk(n, op); continue; }
-        if (n.nodeType !== 3 || !see || !n.data.trim()) continue;
-        x.globalAlpha = op; x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing; x.fillStyle = clear.test(cs.color) || cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)' ? '#ffffff' : cs.color;
-        for (const m of n.data.matchAll(/\S+/g)) {
-          const g = doc.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); const t = g.getBoundingClientRect(); if (!t.width) continue;
-          x.fillText(cs.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0], t.left - R.left, t.top - R.top + t.height / 2);
-        }
-      }
-    };
-    walk(full ? doc.body : root, 1);
-    return c.toDataURL('image/jpeg', .85).split(',')[1] || '';
-  }, undefined, true);
-}
-// een nieuw ontwerp vanuit een sjabloon (of leeg): de onderdelen staan meteen in de studio
-// pb279: thema-sjablonen voor elke soort (een stijl met lettertype, deeltjes en tekst-animatie), met labels om te zoeken
-const CR_TPL_TAGS = [_ta(['', 'Alles'], 1), _ta(['donker', 'Donker'], 1), _ta(['licht', 'Licht'], 1), _ta(['beweegt', 'Beweegt'], 1), _ta(['feestdagen', 'Feestdagen'], 1), _ta(['tekening', 'Met tekening'], 1)];
-const CR_TPL_THUMB = { profile_theme: [360, 520], site_theme: [560, 420], music_skin: [420, 186], game_skin: [420, 110], chat_bubble: [420, 74], sidebar_anim: [420, 100] };   // zo groot schilderen we het voorbeeld op het kaartje
 let AITPL_P = null;
-const aiTplLoad = () => AITPL_P || (AITPL_P = import('./aitpl.js?v=1.0.1').catch(e => { AITPL_P = null; throw e; }));
-// de geschilderde sjablonen staan in js/aitpl.js; de ringen van een profielrand hebben geen tekening nodig
-async function crTplList(cat) {
-  const base = (CR_TPL[cat] || []).map(t => ({ ...t, tags: 'donker beweegt' })), M = await aiTplLoad();
-  return [...M.THEMES.map(t => ({ t: t.t, p: t.id, k: t.k, tags: (cat === 'site_theme' || cat === 'sparks_badge' || cat === 'chat_bubble' ? t.tags.replace(' beweegt', '') : t.tags) + (cat === 'profile_border' || cat === 'sidebar_anim' ? ' beweegt' : '') })), ...base];
-}
 /* de voorbeelden op de kaartjes zijn vooraf geschilderd (assets/tpl, gemaakt met dezelfde code): ze staan er dan meteen, ook op een telefoon.
    mini.json: { v, c: { soort: { sjabloon: effect-data } } }; een plaatje heet <soort>-<sjabloon>.webp. Past v niet of ontbreekt er een, dan schilderen we hem hier. */
 let TPLMINI_P = null;
 const TPL_DIR = new URL('/assets/tpl/', location.origin).href;
-const crTplMini = async (cat, id) => {
-  if (cat === 'game_skin') { const d = await crTplMini('music_skin', id); if (d) delete d.equalizer; return d; }   // pb312: hetzelfde schilderij als het muziekkaartje
-  const J = await (TPLMINI_P ||= fetch(TPL_DIR + 'mini.json?v=1.0.0').then(r => r.ok ? r.json() : null).catch(() => null)), d = J?.c?.[cat]?.[id]; if (!d) return null;
-  if (!d.art) return { ...d };
-  try { const r = await fetch(TPL_DIR + cat + '-' + id + '.webp?v=' + J.v); return r.ok ? { ...d, art: { ...d.art, u: URL.createObjectURL(await r.blob()) } } : null; } catch { return null; }
-};
-// een geschilderd sjabloon uitwerken op de gevraagde maat (klein voor het kaartje, echt formaat als je het kiest)
-async function crTplPaint(cat, tpl, size) {
-  if (!tpl?.p) return tpl;
-  const M = await aiTplLoad(), S2 = ART_SLOT[CR_SLOTS[cat][0][1]], z = size || (cat === 'profile_border' ? [BD_WIDE, BD_WIDE] : M.SIZE[cat]) || [S2.w, S2.h];
-  const T = aiTpl(cat, M.design(tpl.p, cat, z[0], z[1]), z); if (cat === 'sidebar_anim') T.side = [.52, .9];   // de tekst heeft de kleur van de app (licht of donker): het schilderij blijft daar weg
-  return aiPrep(cat, T);
-}
-/* het kaartje van de AI-ontwerper: een wens wordt getypt en het schilderij dat erbij hoort verschijnt. De drie scènes zijn echt geschilderd (js/aiart.js);
-   bij minder beweging of de prestatiestand staat er een stil. */
-const CR_AI_DEMO = [_ta(['noorderlicht', 'noorderlicht boven de bergen'], 1), _ta(['zonsondergang', 'zonsondergang met palmen'], 1), _ta(['ruimte', 'planeet in een paarse nevel'], 1)];
-function crAiCard(cat) {
-  const txt = h('span', { class: 'ait-t' }), pics = h('div', { class: 'ait-pics' }), el = h('div', { class: 'crs-tpl-pv ait', 'aria-hidden': 'true' }, h('div', { class: 'ait-in' }, pics, h('i', { class: 'ait-shine' }), h('div', { class: 'ait-ask' }, h('i', { class: 'ait-star', html: AIT_STAR }), txt)));
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perf === '1', wait = (ms) => new Promise(r => setTimeout(r, ms)), list = calm ? CR_AI_DEMO.slice(0, 1) : CR_AI_DEMO;
-  const pic = async ([id], i) => {
-    const [M, A] = await Promise.all([aiTplLoad(), aiArtLoad()]), W = 400, H = cat === 'profile_theme' ? 500 : 250, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
-    for (const [, p] of M.design(id, cat === 'profile_theme' ? 'profile_theme' : 'site_theme', W, H).o.art) { await A.ready(p); const l = A.drawDecor(W, H, p); if (l) { x.globalAlpha = p.op || 1; x.drawImage(l, 0, 0); } await wait(8); }
-    pics.append(c); return c;
-  };
-  (async () => {
-    await wait(0); const done = [];
-    txt.textContent = list[0][1];
-    try { done.push(await pic(list[0], 0)); } catch { return; }
-    done[0].classList.add('on'); if (calm) return;
-    for (let i = 1; el.isConnected; i++) {
-      await wait(3200); const n = i % list.length; if (!el.isConnected) return;
-      try { done[n] ||= await pic(list[n], n); } catch { return; }
-      if (document.hidden) { i--; continue; }
-      for (let t = txt.textContent; t && el.isConnected; t = t.slice(0, -2)) { txt.textContent = t.slice(0, -2); await wait(16); }
-      for (let k = 1; k <= list[n][1].length && el.isConnected; k++) { txt.textContent = list[n][1].slice(0, k); await wait(38); }
-      await wait(260); done.forEach((c, j) => c?.classList.toggle('on', j === n));
-    }
-  })();
-  return el;
-}
-const AIT_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.1 6.1a2.6 2.6 0 0 0 1.5 1.5l6 2-6 2a2.6 2.6 0 0 0-1.5 1.5L12 21.5l-2.1-5.9a2.6 2.6 0 0 0-1.5-1.5l-6-2 6-2a2.6 2.6 0 0 0 1.5-1.5z"/></svg>';
-function crFromTpl(cat, tpl) {
-  const E = crNew(cat, tpl);
-  E.proj = crTplProj(cat, tpl);
-  return E;
-}
-/* pb152b: stijl-knoppen. Een stijl is een palet (zoals studio().smartPalette het maakt: bg1/bg2 achtergrond, c1/c2 kleuren, accent, text, fx effectkleur, dark)
-   met een lettertype (font), tekst-effect (tfx) en ronde hoeken (r). crApplyPal zet het op de velden die de categorie heeft; crRestyler maakt de onderdelen passend. */
-const CR_STYLES = [
-  _ta({ t: 'Neon', dark: true, bg1: '#05010f', bg2: '#1a0b2e', c1: '#22d3ee', c2: '#f0abfc', accent: '#22d3ee', text: '#e0f2fe', fx: '#db2777', font: 'mono', tfx: 'gloed', r: 6 }, 't'),
-  _ta({ t: 'Pastel', dark: false, bg1: '#fdf2f8', bg2: '#e0e7ff', c1: '#f9a8d4', c2: '#a5b4fc', accent: '#a855f7', text: '#4c1d95', fx: '#fbcfe8', font: 'rond', tfx: 'geen', r: 22 }, 't'),
-  _ta({ t: 'Retro', dark: false, bg1: '#fef3c7', bg2: '#fed7aa', c1: '#ea580c', c2: '#0d9488', accent: '#b45309', text: '#431407', fx: '#fdba74', font: 'dik', tfx: 'schaduw', r: 10 }, 't'),
-  _ta({ t: 'Goud', dark: true, bg1: '#140f05', bg2: '#3b2a08', c1: '#fbbf24', c2: '#fde68a', accent: '#f59e0b', text: '#fef3c7', fx: '#f59e0b', font: 'serif', tfx: 'gloed', r: 14 }, 't'),
-  _ta({ t: 'Oceaan', dark: true, bg1: '#03141f', bg2: '#0b3550', c1: '#38bdf8', c2: '#2dd4bf', accent: '#38bdf8', text: '#e0f7ff', fx: '#0369a1', font: 'rond', tfx: 'schaduw', r: 18 }, 't'),
-  _ta({ t: 'Natuur', dark: false, bg1: '#ecfdf5', bg2: '#d9f99d', c1: '#16a34a', c2: '#84cc16', accent: '#15803d', text: '#14532d', fx: '#bbf7d0', font: 'serif', tfx: 'geen', r: 12 }, 't'),
-  _ta({ t: 'Minimaal', dark: false, bg1: '#ffffff', bg2: '', c1: '#111827', c2: '#6b7280', accent: '#111827', text: '#111827', fx: '#e5e7eb', font: 'sans', tfx: 'geen', r: 4 }, 't'),
-  _ta({ t: 'Candy', dark: false, bg1: '#fce7f3', bg2: '#ddd6fe', c1: '#ec4899', c2: '#8b5cf6', accent: '#db2777', text: '#831843', fx: '#ffffff', font: 'rond', tfx: 'omlijning', r: 24 }, 't')
-];
-const crMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
-function crApplyPal(cat, v, p) {
-  const sch = Object.fromEntries(ED_SCHEMA[cat].map(x => [x[0], x]));
-  const set = (k, val) => { if (sch[k] && val !== undefined) v[k] = val; };
-  set('modus', p.dark ? 'donker' : 'licht');
-  set('achtergrond', p.bg1); set('achtergrond2', p.bg2 || ''); set('tekst', p.text); set('accent', p.accent); set('accent2', p.c2);
-  set('banner', p.c1); set('banner2', p.c2); set('paneel', crMix(p.bg1, p.text, p.dark ? .07 : .03));
-  set('kleur', p.c1); set('kleur2', p.c2); set('rand', p.accent);
-  if (sch.kleuren) v.kleuren = [...new Set([p.c1, p.accent, p.c2])];
-  if (sch.lettertype && p.font) v.lettertype = p.font;
-  if (sch.teksteffect && p.tfx) { v.teksteffect = sch.teksteffect[3].includes(p.tfx) ? p.tfx : 'gloed'; v.effectkleur = v.teksteffect === 'geen' ? '' : p.fx; }
-  if (sch.hoeken && typeof p.r === 'number') v.hoeken = p.r;
-  if (sch.randkleur && v.randdikte !== '') v.randkleur = p.accent;
-  if (cat === 'profile_theme') {   // pb303: Vriend toevoegen en Bericht kleuren mee, met een leesbare tekst erop
-    const S = studio(), low = (t) => Math.min(S.contrast(t, p.c1), S.contrast(t, p.c2)), one = (t) => S.contrast(t, p.accent);
-    const two = Math.max(low('#ffffff'), low('#111827')) >= 4.5, f = two ? low : one, kl = f('#ffffff') >= f('#111827') ? '#ffffff' : '#111827';
-    v.el = v.el || {};
-    for (const id of ['bericht', 'vriend']) { const o = { ...(v.el[id] || {}), bg: two ? p.c1 : p.accent, kl }; if (two) o.bg2 = p.c2; else delete o.bg2; delete o.vl; v.el[id] = o; }
-  }
-}
-// de onderdelen passend maken: vormen krijgen de kleuren van het palet, tekst een leesbare kleur op wat eronder ligt en het lettertype van de stijl
-function crRestyler(v, p) {
-  const S = studio(), font = { sans: _t('Sans'), serif: _t('Serif'), mono: _t('Mono'), rond: _t('Rond'), hand: _t('Handschrift'), dik: _t('Dik') }[p.font];
-  const F = font && S.FONTS.find(f => f[0] === font), cols = [p.c1, p.accent, p.c2];
-  return (slot) => (o, l, i) => {
-    const u = CR_UNDER[slot], base = (u && v[u[0]]) || p.bg1;
-    if (o.t === 'tekst') {
-      o.f1 = S.contrast(p.text, base) >= 4.5 ? p.text : [p.accent, '#ffffff', '#111827'].sort((a, b) => S.contrast(b, base) - S.contrast(a, base))[0];
-      o.f2 = ''; if (F) o.font = F[1];
-      if (o.fx !== 'geen') o.fxc = p.fx;
-    } else if (o.t === 'vorm') {
-      o.f1 = cols[i % 3]; if (o.f2) o.f2 = cols[(i + 1) % 3];
-      if (o.fx !== 'geen') o.fxc = o.f1;
-      if (o.sw) o.sc = p.accent;
-    }
-  };
-}
-const crRow = (label, ...kids) => h('label', { class: 'cr-f' }, h('span', { class: 'cr-l', text: label }), ...kids);
-// de knoppen voor de kleuren en effecten van een categorie; on() na elke wijziging
-function crCtrls(E, on) {
-  const colorIn = (val, cb, label, k) => crColor(val, cb, { label, sugs: k ? () => sugs(k) : null, palette: () => crPalOf(E.v) });   // pb279: eigen kleurkiezer
-  // pb152b: passende kleuren naast een kleurveld: bij tekst leesbare kleuren op de achtergrond, anders kleuren die bij de rest passen
-  const S = studio(), bgKey = ['achtergrond', 'kleur'].find(x => E.v[x]);
-  const sugs = (k) => {
-    const bg = E.v[bgKey] || '#1b1f3b', ref = k === bgKey || k === 'achtergrond2' || k === 'kleur2' ? (E.v.accent || E.v.banner || E.v.kleur2 || bg) : bg;
-    const l = k === 'tekst' ? ['#ffffff', '#111827', ...S.harmony(bg)].filter(c => S.contrast(c, bg) >= 4.5) : S.harmony(ref);
-    return [...new Set(l)].filter(c => c !== E.v[k]).slice(0, 4);
-  };
-  let rows = [];
-  const fillSug = ([k, el]) => el.replaceChildren(...sugs(k).map(c => h('button', { class: 'cr-sug', type: 'button', style: 'background:' + c, title: _t('Past erbij: {0}', c), 'aria-label': _t('Kleur {0}', c),
-    onclick: () => { E.v[k] = c; draw(); on(); } })));
-  const sugRow = (k) => { const el = h('span', { class: 'cr-sugs', role: 'group', 'aria-label': _t('Past erbij') }); rows.push([k, el]); fillSug([k, el]); return el; };
-  const sugAll = () => rows.forEach(fillSug);
-  const ctrl = ([k, t, label, a, b, step, unit, def]) => {
-    if (t === 'color') { const i = colorIn(E.v[k], (c, done) => { E.v[k] = c; on(); if (done) sugAll(); }, label, k); return crRow(label, i); }
-    if (t === 'color2') {
-      const cb = h('input', { type: 'checkbox', 'aria-label': _t('{0} aan', label) }); cb.checked = !!E.v[k];
-      // pb280f: staat hij uit, dan het vakje in de kleur die nu echt gebruikt wordt (geen willekeurige kleur); aanzetten kiest een kleur die erbij past
-      const base = () => fxHex(E.v[CR_OFF2[k]] || '', '') || fxHex(E.v.accent || E.v.kleur || E.v.achtergrond || '', '') || '#7c5cff';
-      const ci = colorIn(E.v[k] || base(), (c) => { E.v[k] = c; cb.checked = true; on(); }, label, k);
-      cb.addEventListener('change', () => {
-        if (cb.checked && ci.dataset.v === base()) ci.set(sugs(k)[0] || crRand());
-        E.v[k] = cb.checked ? ci.dataset.v : ''; if (!cb.checked) ci.set(base()); on();
-      });
-      return crRow(label, h('span', { class: 'cr-opt' }, cb, ci));
-    }
-    if (t === 'range') {
-      const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: E.v[k], 'aria-label': label });
-      const show = () => { out.textContent = String(+inp.value).replace('.', ',') + unit; inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); };
-      inp.addEventListener('input', () => { E.v[k] = +inp.value; show(); on(); }); show();
-      return crRow(label, inp, out);
-    }
-    if (t === 'sec') return h('h4', { class: 'cr-sec', text: label });   // pb152: kopje
-    if (t === 'font') {   // pb279: veel lettertypen: een keuzelijst (in het lettertype zelf)
-      const se = h('select', { class: 'inp sm cr-font', 'aria-label': label }, ...TY_FONT_KEYS.map(x => h('option', { value: x, text: x[0].toUpperCase() + x.slice(1), style: TY_FONTS[x] ? 'font-family:' + TY_FONTS[x] : null })));
-      se.value = E.v[k] || 'standaard'; se.style.fontFamily = TY_FONTS[se.value] || '';
-      se.addEventListener('change', () => { E.v[k] = se.value; se.style.fontFamily = TY_FONTS[se.value] || ''; on(); });
-      return crRow(label, se);
-    }
-    if (t === 'enum') return crRow(label, h('div', { class: 'cr-chips' }, ...(t === 'font' ? TY_FONT_KEYS : a).map(x => h('button', { class: 'shop-chip' + (E.v[k] === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
-      style: t === 'font' && TY_FONTS[x] ? 'font-family:' + TY_FONTS[x] : null,
-      onclick: (ev) => { E.v[k] = x; ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); on(); } }))));
-    if (t === 'range2') {   // pb152: een schuif die je eerst aanzet (uit = standaard)
-      const cb = h('input', { type: 'checkbox', 'aria-label': _t('{0} aan', label) }); cb.checked = E.v[k] !== '';
-      const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: E.v[k] === '' ? def : E.v[k], 'aria-label': label });
-      const show = () => { out.textContent = cb.checked ? inp.value + unit : _t('standaard'); inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); inp.classList.toggle('off', !cb.checked); };
-      inp.addEventListener('input', () => { cb.checked = true; E.v[k] = +inp.value; show(); on(); });
-      cb.addEventListener('change', () => { E.v[k] = cb.checked ? +inp.value : ''; show(); on(); }); show();
-      return crRow(label, h('span', { class: 'cr-opt rg' }, cb, inp), out);
-    }
-    if (t === 'bool') {
-      const cb = h('input', { type: 'checkbox' }); cb.checked = !!E.v[k];
-      cb.addEventListener('change', () => { E.v[k] = cb.checked; on(); });
-      return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: label }), h('small', { text: a || '' })), cb, h('i'));
-    }
-    if (t === 'el') return null;   // pb279: Onderdelen hebben een eigen tabblad
-    if (t === 'ring') {
-      const list = h('div', { class: 'cr-ring' });
-      const draw = () => list.replaceChildren(...E.v.kleuren.map((c, i) => h('span', { class: 'cr-ring-it' }, colorIn(c, (x) => { E.v.kleuren[i] = x; on(); }, _t('Kleur {0}', (i + 1))),
-        E.v.kleuren.length > 1 ? h('button', { class: 'icon-btn sm', type: 'button', html: I.x, title: _t('Kleur weghalen'), 'aria-label': _t('Kleur weghalen'), onclick: () => { E.v.kleuren.splice(i, 1); draw(); on(); } }) : null)),
-        E.v.kleuren.length < 6 ? h('button', { class: 'ghost sm', type: 'button', html: _t('{0}<span>Kleur</span>', I.plus), onclick: () => { E.v.kleuren.push(crRand()); draw(); on(); } }) : null);
-      draw();
-      return crRow(label, list, h('small', { class: 'cr-hint', text: _t('1 tot 6 kleuren. Vanaf 3 loopt het verloop rond je avatar.') }));
-    }
-    return null;
-  };
-  const box = h('div', { class: 'cr-ctrls' });
-  // pb303: wat nu niets doet, staat er niet (richting zonder verloop, effectkleur zonder effect, snelheid zonder animatie, randkleur zonder rand)
-  const NEED = { hoek: v => v.achtergrond2 || v.kleur2, effectkleur: v => v.teksteffect && v.teksteffect !== 'geen', patroonkleur: v => ['noorderlicht', 'sneeuw', 'twinkel'].includes(v.patroon),
-    snelheid: v => (v.animatie || v.type) !== 'geen', randkleur: v => v.randdikte !== '' && v.randdikte !== undefined, banner2: v => v.banner };
-  let nd = [];
-  const need = () => { for (const [f, n] of nd) n.hidden = !f(E.v); };
-  const on0 = on; on = () => { need(); on0(); };
-  const draw = () => { rows = []; nd = []; box.replaceChildren(...ED_SCHEMA[E.cat].map(x => { const n = ctrl(x); if (n && NEED[x[0]]) nd.push([NEED[x[0]], n]); return n; }).filter(Boolean)); need(); };
-  draw();
-  return { box, draw };
-}
 // pb153: het paneel Onderdelen: kies een onderdeel en zet per eigenschap iets aan (uit = zoals het ontwerp het al doet)
 /* ---------- pb279: de nieuwe Sparks-editor ----------
    Een eigen kleurkiezer (vlak + tint + hex, pipet, passende kleuren, de kleuren van je ontwerp en de laatst gebruikte), een paneel met tabbladen
@@ -16063,284 +12895,9 @@ function crcOpen(anchor, value, cb, o = {}) {
   setTimeout(() => { if (CRC_POP === pop) { document.addEventListener('pointerdown', pop.out, true); document.addEventListener('keydown', pop.key, true); } }, 0);
   sv.focus({ preventScroll: true });
 }
-// een kleurvakje dat de kiezer opent; btn.set(kleur) zet het van buitenaf
-function crColor(val, onInput, o = {}) {
-  let v = val || '#7c5cff';
-  const btn = h('button', { class: 'crc-btn' + (o.sm ? ' sm' : ''), type: 'button', title: o.label || _t('Kleur'), 'aria-label': (o.label || _t('Kleur')) + ': ' + v });
-  const show = () => { btn.style.setProperty('--c', v); btn.dataset.v = v; btn.setAttribute('aria-label', (o.label || _t('Kleur')) + ': ' + v); };
-  show();
-  btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (CRC_POP && CRC_POP.anchor === btn) return crcClose(); crcOpen(btn, v, (c, done) => { v = c; show(); onInput(c, done); }, o); if (CRC_POP) CRC_POP.anchor = btn; });
-  btn.set = (c) => { if (c) { v = c; show(); } };
-  return btn;
-}
-
-// het paneel met tabbladen: tabs = [[id, naam, icoon (svg), () => inhoud]]; op een telefoon schuift het als paneel omhoog uit de balk onderin
-function crPanel() {
-  const bar = h('div', { class: 'crp-tabs', role: 'tablist' }), body = h('div', { class: 'crp-body', role: 'tabpanel' });
-  // pb303: op een telefoon is het paneel eerst laag (je ontwerp blijft zichtbaar); aan de greep trek je het hoger, lager of dicht
-  const PH = { low: .3, hi: .62 };
-  const grip = h('button', { class: 'crp-grip', type: 'button', 'aria-label': _t('Paneel hoger of lager maken (slepen of tikken)') });
-  const setH = (v) => el.style.setProperty('--ph', Math.round(v) + 'px');
-  let gd = null;
-  grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture?.(e.pointerId); gd = { y: e.clientY, h: el.classList.contains('fold') ? 0 : body.offsetHeight, moved: false }; });
-  grip.addEventListener('pointermove', (e) => { if (!gd) return; const d = gd.y - e.clientY; if (Math.abs(d) > 4) gd.moved = true; if (!gd.moved) return;
-    const v = Math.max(0, Math.min(innerHeight * PH.hi, gd.h + d)); el.classList.toggle('fold', v < 40); if (v >= 40) setH(v); });
-  const gend = (e) => { if (!gd) return; const g = gd; gd = null; if (g.moved || e.type !== 'pointerup') return; cyc(); };
-  grip.addEventListener('pointerup', gend); grip.addEventListener('pointercancel', gend);
-  const cyc = () => { if (el.classList.contains('fold')) { setH(innerHeight * PH.low); api.fold(false); } else if (body.offsetHeight < innerHeight * .45) setH(innerHeight * PH.hi); else { setH(innerHeight * PH.low); api.fold(true); } };
-  grip.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cyc(); } });
-  const el = h('div', { class: 'crp' }, bar, grip, body);
-  let tabs = [], cur = '', badges = {};
-  const draw = () => bar.replaceChildren(...tabs.map(([id, t, ic]) => h('button', { class: 'crp-tab' + (id === cur ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(id === cur), 'data-tab': id,
-    html: _t('{0}<span>{1}</span>{2}', (ic || ''), t, (badges[id] ? _t('<i class="crp-badge">{0}</i>', badges[id]) : '')),
-    onclick: () => { if (id === cur && !el.classList.contains('fold')) { if (matchMedia('(max-width: 760px)').matches) api.fold(true); return; } api.show(id); } })));
-  const api = {
-    el,
-    set(list, want) { tabs = list; const id = tabs.some(t => t[0] === want) ? want : tabs.some(t => t[0] === cur) ? cur : tabs[0]?.[0]; cur = ''; api.show(id, true); },
-    show(id, quiet) {
-      const t = tabs.find(x => x[0] === id); if (!t) return;
-      const same = cur === id; cur = id; el.dataset.tab = id;
-      if (!quiet) el.classList.remove('fold');
-      body.replaceChildren(...[t[3]()].flat(Infinity).filter(Boolean));
-      if (!same) body.scrollTop = 0;
-      draw(); api.onShow?.(id);
-    },
-    refresh(id) { if (!id || id === cur) api.show(cur, true); },
-    cur: () => cur,
-    fold(v) { el.classList.toggle('fold', v); },
-    badge(id, n) { if ((badges[id] || 0) === (n || 0)) return; badges[id] = n || 0; draw(); }
-  };
-  return api;
-}
-const CRP_IC = {
-  ontwerp: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10.5" cy="7" r="1.4" fill="currentColor"/><circle cx="15.5" cy="8" r="1.4" fill="currentColor"/></svg>',
-  onderdeel: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 7.5h7M16.5 4v7M4 16.5h7" stroke="currentColor" stroke-width="2"/></svg>',
-  lagen: '<svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 13 9 5 9-5M3 17.5l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
-  gesch: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 3v5h5M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  teken: '<svg viewBox="0 0 24 24"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L9 17.8 5 19l1.2-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 22h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  toevoeg: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
-};
-
-/* pb279: de geschiedenis van het ontwerp (de waarden in E.v, zonder de tekeningen: die hebben hun eigen geschiedenis in de studio) en een
-   leesbare naam voor een wijziging ("Naam: kleur", "Achtergrond", "3 onderdelen verplaatst"). */
-function crSnap(cat, v) {
-  const o = JSON.parse(JSON.stringify(v || {}));
-  for (const [k] of crSlots(cat)) delete o[k];
-  return o;
-}
-const CR_KEY_T = _ta({ achtergrond: 'Achtergrond', achtergrond2: 'Tweede kleur', hoek: 'Richting verloop', tekst: 'Tekstkleur', accent: 'Accent', accent2: 'Tweede accent', patroon: 'Patroon', patroonkleur: 'Patroonkleur',
-  banner: 'Banner', banner2: 'Tweede bannerkleur', modus: 'Modus', paneel: 'Panelen', kleuren: 'Kleuren', dikte: 'Dikte', gloed: 'Gloed', animatie: 'Animatie', snelheid: 'Snelheid', kleur: 'Kleur',
-  kleur2: 'Tweede kleur', rand: 'Rand', equalizer: 'Equalizer', type: 'Effect', glans: 'Glans', lettertype: 'Lettertype', teksteffect: 'Tekst-effect', effectkleur: 'Effectkleur', hoeken: 'Ronde hoeken',
-  randdikte: 'Rand', randkleur: 'Randkleur', plek: 'Plek', deeltjes: 'Deeltjes', foto: 'Foto', verloop: 'Verloop' }, 'achtergrond', 'achtergrond2', 'hoek', 'tekst', 'accent', 'accent2', 'patroon', 'patroonkleur', 'banner', 'banner2', 'modus', 'paneel', 'kleuren', 'dikte', 'gloed', 'animatie', 'snelheid', 'kleur', 'kleur2', 'rand', 'equalizer', 'glans', 'lettertype', 'teksteffect', 'effectkleur', 'hoeken', 'randdikte', 'randkleur', 'plek', 'deeltjes', 'foto', 'verloop');
-function crDiffLabel(cat, a, b) {
-  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => k !== 'el' && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
-  const ea = a.el || {}, eb = b.el || {}, ids = [...new Set([...Object.keys(ea), ...Object.keys(eb)])].filter(id => JSON.stringify(ea[id]) !== JSON.stringify(eb[id]));
-  const nm = (id) => (EL_DEF[cat].find(d => d[0] === id) || [, id])[1];
-  if (ids.length > 1 && !keys.length) {
-    const moved = ids.every(id => { const x = ea[id] || {}, y = eb[id] || {}; return Object.keys({ ...x, ...y }).every(k => k === 'x' || k === 'y' || x[k] === y[k]); });
-    return ids.length + ' onderdelen ' + (moved ? 'verplaatst' : 'aangepast');
-  }
-  if (ids.length === 1 && !keys.length) {
-    const x = ea[ids[0]] || {}, y = eb[ids[0]] || {}, ks = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => JSON.stringify(x[k]) !== JSON.stringify(y[k]));
-    if (!Object.keys(y).length) return nm(ids[0]) + ' hersteld';
-    if (ks.every(k => k === 'x' || k === 'y')) return nm(ids[0]) + ' verplaatst';
-    return nm(ids[0]) + ': ' + ks.map(k => (EL_P[k]?.[1] || k).toLowerCase().replace(/ \(.*\)$/, '')).slice(0, 2).join(', ');
-  }
-  if (keys.length > 3 || (keys.length && ids.length)) return _t('Stijl veranderd');
-  return keys.map(k => CR_KEY_T[k] || k).join(', ') || _t('Wijziging');
-}
-
-// pb279: de belangrijkste eigenschappen per soort onderdeel (eerst te zien); de rest staat onder Meer instellingen
-const EL_MAIN = { txt: ['kl', 'lt', 'fx', 'ta', 'gr'], box: ['bg', 'kl', 'hk', 'fx', 'gr'], both: ['bg', 'kl', 'lt', 'hk', 'fx'], root: ['bg', 'hk', 'fx', 'an', 'pt'], rtxt: ['kl', 'lt', 'fx', 'ta'], bar: ['kl', 'ho', 'fx'] };
-// alle kleuren van een ontwerp (voor "Jouw ontwerp" in de kleurkiezer en het ontwerp-palet)
-function crPalOf(v) {
-  const out = [], add = (c) => { if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) out.push(c.toLowerCase()); };
-  for (const [k, x] of Object.entries(v || {})) {
-    if (k === 'el') { for (const s of Object.values(x || {})) for (const [kk, y] of Object.entries(s || {})) if (EL_P[kk]?.[0] === 'color') add(y); }
-    else if (k === 'kleuren' && Array.isArray(x)) x.forEach(add);
-    else if (k === 'verloop' && Array.isArray(x)) x.forEach(s => add(s?.c));
-    else if (k === 'deeltjes' && x) { add(x.k); add(x.k2); }
-    else add(x);
-  }
-  const n = {}; for (const c of out) n[c] = (n[c] || 0) + 1;
-  return Object.keys(n).sort((a, b) => n[b] - n[a]);
-}
-// een kleur overal in het ontwerp vervangen (het ontwerp-palet)
-function crPalSwap(v, from, to) {
-  from = from.toLowerCase();
-  const sw = (c) => typeof c === 'string' && c.toLowerCase() === from ? to : c;
-  for (const [k, x] of Object.entries(v)) {
-    if (k === 'el') { for (const s of Object.values(x || {})) for (const kk of Object.keys(s)) if (EL_P[kk]?.[0] === 'color') s[kk] = sw(s[kk]); }
-    else if (k === 'kleuren' && Array.isArray(x)) v[k] = x.map(sw);
-    else if (k === 'verloop' && Array.isArray(x)) x.forEach(s => { if (s) s.c = sw(s.c); });
-    else if (k === 'deeltjes' && x) { x.k = sw(x.k); if (x.k2) x.k2 = sw(x.k2); }
-    else if (typeof x === 'string') v[k] = sw(x);
-  }
-}
-/* pb153 + pb279: het paneel Onderdeel: het gekozen onderdeel (of meerdere) opmaken. Eerst de belangrijkste dingen, de rest onder Meer instellingen;
-   een ↺ zet een eigenschap terug op wat het ontwerp al doet. o = { pick(id), act(naam, id), align(soort), ai(id, vraag) } (van de editor). */
-// pb303: een instelling staat er pas als hij iets doet (bijv. de kleur van het effect pas als er een effect is)
-const EL_NEED = { kl2: s => s.kl && !s.bg && !s.vl, bg: s => !s.vl, bg2: s => s.bg && !s.vl, fc: s => s.fx || s.hv === 'oplichten', fs: s => s.fx, rk: s => s.rd > 0, as: s => s.an, pk: s => s.pt, pg: s => s.pt };
-// en een onderdeel staat er pas als het te zien is: de equalizer als hij aan staat; de avatar bij een profielrand (daar doet geen enkele instelling iets) alleen als een oud ontwerp hem gebruikt
-const elShown = (E, id) => !!E.v.el?.[id] || !(E.cat === 'profile_border' && id === 'foto' || E.cat === 'music_skin' && !E.v.equalizer && (id === 'equalizer' || EL_SUBOF.music_skin?.[id]));
-const EL_START = { fs: 100, la: 0, hk: 12, rd: 2, op: 100, gr: 100, x: 0, y: 0, dr: 0, as: 3, br: 2.5, ho: 100, zi: 0 };
 let CR_EL_MORE = false;
-// pb289: wat de AI niet aanpast (zelfde lijst als NO_AI op de server): je profielfoto kies je zelf, je muziekstatus en profielrand zijn eigen ontwerpen
-const EL_NOAI = { profile_theme: ['banner', 'avatar', 'muziek', 'vakmuziek', 'kopmuziek'], profile_border: ['foto'], sidebar_anim: ['avatar'] };
-function crEl(E, on, o = {}) {
-  const defs = EL_DEF[E.cat]; if (!defs) return null;
-  if (!E.v.el || typeof E.v.el !== 'object') E.v.el = {};
-  const sel = (E.sel || []).filter(id => defs.some(d => d[0] === id));
-  if (E.elSel === '' && !sel.length) {   // pb280l: niets gekozen (klik naast het ontwerp): eerst een onderdeel kiezen
-    const ps = h('select', { class: 'inp sm cr-el-pick', 'aria-label': _t('Onderdeel kiezen') }, h('option', { value: '', text: _t('Kies een onderdeel…') }),
-      ...defs.filter(d => !EL_SUBOF[E.cat]?.[d[0]] && elShown(E, d[0])).map(([id, t]) => h('option', { value: id, text: t + (E.v.el[id] ? ' •' : '') })));
-    ps.addEventListener('change', () => { if (ps.value) o.pick?.(ps.value); });
-    return h('div', { class: 'cr-el' }, h('div', { class: 'cr-el-head' }, ps), h('p', { class: 'hint', text: _t('Klik een onderdeel aan in je ontwerp om het op te maken, of kies er hierboven een.') }));
-  }
-  if (!defs.some(d => d[0] === E.elSel)) E.elSel = defs[0][0];
-  const ids = sel.length > 1 ? sel : [E.elSel];
-  const def = (id) => defs.find(d => d[0] === id);
-  const st = (id) => E.v.el[id] || {};
-  const nm = (id) => def(id)[1];
-  const setAll = (k, v) => {
-    for (const id of ids) {
-      if (!EL_KIND[def(id)[2]].includes(k)) continue;
-      const s = { ...st(id) };
-      if (v === undefined) delete s[k]; else s[k] = v;
-      if (Object.keys(s).length) E.v.el[id] = s; else delete E.v.el[id];
-    }
-    need(); on();
-  };
-  const needs = []; let moreEl = null;   // [eigenschap, rij]
-  const need = () => { for (const [k, n] of needs) n.hidden = !ids.some(id => EL_NEED[k](st(id))); if (moreEl) moreEl.hidden = [...moreEl.lastElementChild.children].every(n => n.hidden); };
-  const first = st(ids[0]), can = (k) => ids.every(id => EL_KIND[def(id)[2]].includes(k));
-  const pal = () => crPalOf(E.v);
-  const reset = (k, has) => h('button', { class: 'icon-btn sm cr-rs', type: 'button', title: _t('Terug naar standaard'), 'aria-label': _t('Terug naar standaard'), disabled: !has, html: '↺',
-    onclick: (e) => { e.preventDefault(); setAll(k, undefined); o.redraw?.(); } });
-  const row = (label, ...kids) => h('div', { class: 'cr-f cr-ep' }, h('span', { class: 'cr-l', text: label }), ...kids);
-  const prop = (k) => { const n = prop0(k); if (n && EL_NEED[k]) needs.push([k, n]); return n; };
-  const prop0 = (k) => {
-    const [t, label, a, b, step, unit] = EL_P[k], v = first[k], has = v !== undefined && v !== false;
-    if (t === 'bool') return null;   // (dik en schuin staan als knopjes bij het lettertype)
-    if (t === 'grad') return row(label, crGrad(v, (val) => { setAll(k, val); if (val === undefined) o.redraw?.(); }, { c1: first.bg || CR.elLook?.(ids[0], 'bg'), c2: first.bg2 || crMix(first.bg || CR.elLook?.(ids[0], 'bg') || '#7c5cff', '#000000', .4), palette: pal }));
-    if (t === 'color') {
-      // pb280f: bij "standaard" de kleur die het onderdeel nu echt heeft (gemeten in de weergave)
-      const dflt = k === 'fc' ? (first.kl || '#ffffff') : CR.elLook?.(ids[0], k) || (k === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : k === 'kl' ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff'));
-      const sw = crColor(v || dflt, (c) => { setAll(k, c); rs.disabled = false; auto.hidden = true; }, { label, palette: pal, sm: true });
-      const auto = h('small', { class: 'cr-auto', text: _t('standaard') }); auto.hidden = has;
-      const rs = reset(k, has);
-      return row(label, h('span', { class: 'cr-ev' }, auto, sw, rs));
-    }
-    if (t === 'num') {
-      const out = h('output', { class: 'cr-val' }), inp = h('input', { type: 'range', class: 'vol-range', min: a, max: b, step, value: has ? v : EL_START[k] ?? a, 'aria-label': label });
-      const rs = reset(k, has);
-      const show = (on2) => { out.textContent = on2 ? String(+inp.value).replace('.', ',') + unit : _t('standaard'); inp.style.setProperty('--p', ((inp.value - a) / (b - a) * 100) + '%'); inp.classList.toggle('off', !on2); };
-      inp.addEventListener('input', () => { show(true); rs.disabled = false; setAll(k, +inp.value); }); show(has);
-      return row(label, h('span', { class: 'cr-ev rg' }, inp, out, rs));
-    }
-    const list = t === 'font' ? TY_FONT_KEYS : a, none = t === 'font' ? 'standaard' : 'geen', now = v || none;
-    if (t === 'font' || list.length > 5) {
-      const se = h('select', { class: 'inp sm', 'aria-label': label }, ...list.map(x => h('option', { value: x, text: x === 'geen' ? _t('Geen') : x[0].toUpperCase() + x.slice(1), style: t === 'font' && TY_FONTS[x] ? 'font-family:' + TY_FONTS[x] : null })));
-      se.value = now;
-      se.addEventListener('change', () => setAll(k, se.value === none ? undefined : se.value));
-      if (t === 'font') { se.style.fontFamily = TY_FONTS[now] || ''; se.addEventListener('change', () => { se.style.fontFamily = TY_FONTS[se.value] || ''; }); }
-      const bi = t === 'font' && can('dk') ? h('span', { class: 'cr-bi' }, ...['dk', 'sc'].map(x => h('button', { class: 'shop-chip cr-b-' + x + (first[x] ? ' on' : ''), type: 'button', text: x === 'dk' ? 'B' : 'I', title: x === 'dk' ? _t('Dik') : _t('Schuin'), 'aria-pressed': String(!!first[x]),
-        onclick: (e) => { const on2 = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on2); e.currentTarget.setAttribute('aria-pressed', String(on2)); setAll(x, on2 || undefined); } }))) : null;
-      return row(label, h('span', { class: 'cr-ev' }, se, bi));
-    }
-    return row(label, h('div', { class: 'cr-chips' }, ...list.map(x => h('button', { class: 'shop-chip' + (now === x ? ' on' : ''), type: 'button', text: x[0].toUpperCase() + x.slice(1),
-      onclick: (ev) => { ev.currentTarget.parentNode.querySelectorAll('.shop-chip').forEach(c => c.classList.toggle('on', c === ev.currentTarget)); setAll(k, x === none ? undefined : x); } }))));
-  };
-  // de keuzelijst met alle onderdelen (om er een te kiezen zonder te klikken op het ontwerp)
-  const pickSel = h('select', { class: 'inp sm cr-el-pick', 'aria-label': _t('Onderdeel kiezen') }, ...defs.filter(d => (!EL_SUBOF[E.cat]?.[d[0]] && elShown(E, d[0])) || ids.includes(d[0])).map(([id, t]) =>
-    h('option', { value: id, text: t + (E.v.el[id] ? ' •' : '') })));
-  pickSel.value = ids.length > 1 ? '' : E.elSel;
-  if (ids.length > 1) pickSel.prepend(h('option', { value: '', text: _t('{0} onderdelen gekozen', ids.length) })), pickSel.value = '';
-  pickSel.addEventListener('change', () => { if (pickSel.value) o.pick?.(pickSel.value); });
-  const k1 = def(ids[0])[2], hid = ids.every(id => st(id).uit), lock = ids.every(id => E.lock?.[id]);
-  const tb = (ic, t, fn, on2) => h('button', { class: 'icon-btn sm' + (on2 ? ' on' : ''), type: 'button', title: t, 'aria-label': t, 'aria-pressed': on2 === undefined ? null : String(!!on2), html: ic, onclick: fn });
-  const head = h('div', { class: 'cr-el-head' }, pickSel,
-    can('uit') ? tb(hid ? CR_IC.eyeOff : CR_IC.eye, hid ? _t('Tonen') : _t('Verbergen'), () => { setAll('uit', hid ? undefined : true); o.redraw?.(); }, hid) : null,
-    can('x') ? tb(lock ? CR_IC.lock : CR_IC.unlock, lock ? _t('Vastgezet: klik om los te maken') : _t('Vastzetten (niet per ongeluk verslepen)'), () => o.act?.('lock'), lock) : null,
-    tb(CR_IC.reset, ids.length > 1 ? _t('Deze onderdelen herstellen') : nm(ids[0]) + ' herstellen', () => o.act?.('reset')),
-    ids.length === 1 && (EL_ART[E.cat]?.[ids[0]] || k1 === 'root' || ids[0] === 'banner') ? tb(CR_IC.brush, _t('Tekenen op {0}', nm(ids[0]).toLowerCase()), () => o.act?.('draw')) : null);
-  const kids = [head];
-  if (hid) { kids.push(h('p', { class: 'hint cr-el-off', text: _t('{0} verborgen. Klik op het oogje om {1} weer te tonen.', (ids.length > 1 ? _t('Deze onderdelen zijn') : _t('{0} is', nm(ids[0]))), (ids.length > 1 ? _t('ze') : _t('het'))) })); }
-  else {
-    if (ids.length > 1) {
-      const al = (k, t, ic) => h('button', { class: 'icon-btn sm', type: 'button', title: t, 'aria-label': t, html: ic, onclick: () => o.align?.(k) });
-      kids.push(h('div', { class: 'cr-el-multi' },
-        h('div', { class: 'cr-chips' }, ...ids.map(id => h('button', { class: 'shop-chip', type: 'button', text: nm(id), title: _t('Alleen {0} kiezen', nm(id).toLowerCase()), onclick: () => o.pick?.(id) }))),
-        can('x') ? h('div', { class: 'cr-align', role: 'group', 'aria-label': _t('Uitlijnen') }, h('small', { text: _t('Uitlijnen') }),
-          al('l', _t('Links uitlijnen'), CR_IC.al), al('c', _t('Midden (horizontaal)'), CR_IC.ac), al('r', _t('Rechts uitlijnen'), CR_IC.ar),
-          al('t', _t('Boven uitlijnen'), CR_IC.at), al('m', _t('Midden (verticaal)'), CR_IC.am), al('b', _t('Onder uitlijnen'), CR_IC.ab),
-          ids.length > 2 ? al('dh', _t('Gelijk verdelen (naast elkaar)'), CR_IC.dh) : null, ids.length > 2 ? al('dv', _t('Gelijk verdelen (onder elkaar)'), CR_IC.dv) : null) : null));
-    }
-    const kinds = ids.map(id => def(id)[2]);
-    const noFx = ids.some(id => elNoFx(E.cat, id));
-    const all = EL_KIND[kinds[0]].filter(k => k !== 'uit' && kinds.every(x => EL_KIND[x].includes(k)) && !(noFx && EL_FXK.includes(k)));
-    const main = (EL_MAIN[kinds[0]] || []).filter(k => all.includes(k));
-    // pb280g: met een effect (gloed, schaduw, omlijning) staat de kleur van dat effect er meteen onder
-    if (all.includes('fc') && main.includes('fx')) main.splice(main.indexOf('fx') + 1, 0, 'fc', 'fs');   // pb280h: + hoe heftig
-    const more = all.filter(k => !main.includes(k) && EL_P[k][0] !== 'bool');
-    const noFxRow = noFx ? row(_t('Effect en ronde hoeken'), h('small', { class: 'hint cr-nofx', text: _t('Dit kan hier niet. {0}', [...new Set(ids.filter(id => elNoFx(E.cat, id)).map(id => EL_NOFX_WHY[id]))].join(' ')) })) : null;
-    kids.push(h('div', { class: 'cr-el-props' }, ...main.map(prop), noFxRow));
-    if (more.length) {
-      const det = h('details', { class: 'cr-more' }, h('summary', { text: _t('Meer instellingen') }), h('div', { class: 'cr-el-props' }, ...more.map(prop)));
-      det.open = CR_EL_MORE; det.addEventListener('toggle', () => { CR_EL_MORE = det.open; });
-      kids.push(det); moreEl = det;
-    }
-    need();
-    if (o.ai && ids.length === 1 && !(EL_NOAI[E.cat] || []).includes(ids[0])) {   // pb279: AI per onderdeel
-      const q = h('input', { class: 'inp sm', maxlength: 160, placeholder: _t('Bijv. maak het neon en laat het zweven'), 'aria-label': _t('Wat moet de AI met {0} doen?', nm(ids[0]).toLowerCase()) });
-      const go = h('button', { class: 'ghost sm', type: 'button', text: _t('✦ Doe maar') });
-      const run = async () => { const t = q.value.trim(); if (Array.from(t).length < 3) return q.focus(); go.disabled = true; go.textContent = _t('Bezig…'); try { await o.ai(ids[0], t); } finally { go.disabled = false; go.textContent = _t('✦ Doe maar'); } };
-      go.onclick = run; q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
-      kids.push(h('div', { class: 'cr-el-ai' }, h('small', { text: _t('✦ AI voor {0}', nm(ids[0]).toLowerCase()) }), h('div', { class: 'cr-el-ai-r' }, q, go), aiLog().klein()));
-    }
-  }
-  return h('div', { class: 'cr-el' }, ...kids);
-}
-const CR_IC = {
-  eye: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  eyeOff: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="4" y="11" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  unlock: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="4" y="11" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  reset: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  brush: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L9 17.8 5 19l1.2-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
-  al: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 3v18" stroke="currentColor" stroke-width="2"/><rect x="7" y="6" width="12" height="4" rx="1" fill="currentColor"/><rect x="7" y="14" width="7" height="4" rx="1" fill="currentColor"/></svg>',
-  ac: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v18" stroke="currentColor" stroke-width="2"/><rect x="5" y="6" width="14" height="4" rx="1" fill="currentColor"/><rect x="8" y="14" width="8" height="4" rx="1" fill="currentColor"/></svg>',
-  ar: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M20 3v18" stroke="currentColor" stroke-width="2"/><rect x="5" y="6" width="12" height="4" rx="1" fill="currentColor"/><rect x="10" y="14" width="7" height="4" rx="1" fill="currentColor"/></svg>',
-  at: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 4h18" stroke="currentColor" stroke-width="2"/><rect x="6" y="7" width="4" height="12" rx="1" fill="currentColor"/><rect x="14" y="7" width="4" height="7" rx="1" fill="currentColor"/></svg>',
-  am: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 12h18" stroke="currentColor" stroke-width="2"/><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="8" width="4" height="8" rx="1" fill="currentColor"/></svg>',
-  ab: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 20h18" stroke="currentColor" stroke-width="2"/><rect x="6" y="5" width="4" height="12" rx="1" fill="currentColor"/><rect x="14" y="10" width="4" height="7" rx="1" fill="currentColor"/></svg>',
-  dh: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="7" width="4" height="10" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="10" rx="1" fill="currentColor"/><rect x="17" y="7" width="4" height="10" rx="1" fill="currentColor"/></svg>',
-  dv: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="7" y="3" width="10" height="4" rx="1" fill="currentColor"/><rect x="7" y="10" width="10" height="4" rx="1" fill="currentColor"/><rect x="7" y="17" width="10" height="4" rx="1" fill="currentColor"/></svg>'
-};
 /* ---------- pb279: hulpjes van de editor: menu, zachte melding, verloop, deeltjes, foto-kleuren, waarschuwingen, voorbeeld, rondleiding, hulp ---------- */
 let CRM = null;
-function crMenuClose() { if (!CRM) return; const m = CRM; CRM = null; m.off(); m.el.remove(); }
-// items: [label, fn, sneltoets, uit, aan, icoon] of null (= streepje)
-function crMenu(x, y, items, host) {
-  crMenuClose();
-  const list = items.filter((it, i, l) => it || (i && l[i - 1] && i < l.length - 1));
-  const el = h('div', { class: 'crm', role: 'menu' }, ...list.map(it => it ? h('button', { class: 'crm-i' + (it[4] ? ' on' : ''), type: 'button', role: 'menuitem', disabled: !!it[3],
-    onclick: () => { crMenuClose(); it[1](); } }, it[5] ? h('i', { class: 'crm-ic', html: it[5], 'aria-hidden': 'true' }) : null, h('span', { text: it[0] }), it[2] ? h('kbd', { text: it[2] }) : null) : h('hr')));
-  (host || document.body).append(el);
-  const r = el.getBoundingClientRect();
-  el.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
-  el.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
-  const btns = () => [...el.querySelectorAll('.crm-i:not(:disabled)')];
-  const down = (e) => { if (!el.contains(e.target)) crMenuClose(); };
-  const key = (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); crMenuClose(); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); const l = btns(), i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus(); }
-  };
-  setTimeout(() => document.addEventListener('pointerdown', down, true), 0);
-  document.addEventListener('keydown', key, true);
-  CRM = { el, off: () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); } };
-  btns()[0]?.focus({ preventScroll: true });
-}
 // een zachte melding onderin de editor (ongedaan maken e.d.), die de vorige vervangt
 let crTsT = 0;
 function crToastSoft(text) {
@@ -16350,2183 +12907,22 @@ function crToastSoft(text) {
   t.textContent = text; t.classList.add('on');
   clearTimeout(crTsT); crTsT = setTimeout(() => t.classList.remove('on'), 1600);
 }
-// verloop-bewerker: "hoek,#kleur plek,#kleur plek,…" (2 tot 6 kleuren); slepen = plek, klikken op de balk = kleur erbij, dubbelklik = kleur weg
-function crGrad(val, onInput, o = {}) {
-  const parse = (v) => { if (!v || !EL_VL_RE.test(v)) return null; const [a, ...st] = v.split(','); return { a: +a, s: st.map(x => { const [c, p] = x.split(' '); return [c, +p]; }) }; };
-  let g = parse(val) || { a: 135, s: [[o.c1 || '#7c5cff', 0], [o.c2 || '#ff5fa2', 100]] }, sel = 0;
-  const str = () => g.a + ',' + [...g.s].sort((x, y) => x[1] - y[1]).map(([c, p]) => c + ' ' + p).join(',');
-  const bar = h('div', { class: 'crg-bar', title: _t('Klik om een kleur toe te voegen; sleep de bolletjes; dubbelklik om er een weg te halen') });
-  const knobs = h('div', { class: 'crg-knobs' });
-  const ang = h('input', { type: 'range', class: 'vol-range', min: 0, max: 355, step: 5, value: g.a, 'aria-label': _t('Richting van het verloop') });
-  const angOut = h('output', { class: 'cr-val' });
-  const dial = h('span', { class: 'crg-dial', 'aria-hidden': 'true' }, h('i'));
-  const sw = h('span', { class: 'crg-c' });
-  const off = h('button', { class: 'ghost sm', type: 'button', text: _t('Geen verloop'), onclick: () => { onInput(undefined, true); o.onOff?.(); } });
-  const emit = (done) => { draw(); onInput(str(), done); };
-  function draw() {
-    bar.style.background = `linear-gradient(90deg, ${[...g.s].sort((x, y) => x[1] - y[1]).map(([c, p]) => c + ' ' + p + '%').join(', ')})`;
-    knobs.replaceChildren(...g.s.map(([c, p], i) => {
-      const k = h('button', { class: 'crg-k' + (i === sel ? ' on' : ''), type: 'button', style: `left:${p}%;--c:${c}`, 'aria-label': _t('Kleur {0} op {1}%', (i + 1), p) });
-      k.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); e.stopPropagation(); sel = i; draw(); k.setPointerCapture?.(e.pointerId);
-        const b = bar.getBoundingClientRect();
-        const mv = (ev) => { g.s[i][1] = Math.max(0, Math.min(100, Math.round((ev.clientX - b.left) / b.width * 100))); emit(false); };
-        const up = () => { k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); emit(true); };
-        k.addEventListener('pointermove', mv); k.addEventListener('pointerup', up);
-      });
-      k.addEventListener('dblclick', () => { if (g.s.length > 2) { g.s.splice(i, 1); sel = 0; emit(true); } });
-      k.addEventListener('keydown', (e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); g.s[i][1] = Math.max(0, Math.min(100, g.s[i][1] + d * 5)); emit(true); } if ((e.key === 'Delete' || e.key === 'Backspace') && g.s.length > 2) { g.s.splice(i, 1); sel = 0; emit(true); } });
-      return k;
-    }));
-    ang.value = g.a; angOut.textContent = g.a + '°'; dial.style.setProperty('--a', g.a + 'deg'); ang.style.setProperty('--p', g.a / 355 * 100 + '%');
-    sw.replaceChildren(crColor(g.s[sel][0], (c, done) => { g.s[sel][0] = c; emit(done); }, { label: _t('Kleur {0}', (sel + 1)), sm: true, palette: o.palette }));
-  }
-  bar.addEventListener('pointerdown', (e) => {
-    if (g.s.length >= 6) return toast(_t('Een verloop heeft hoogstens 6 kleuren.'));
-    const b = bar.getBoundingClientRect(), p = Math.round((e.clientX - b.left) / b.width * 100);
-    const srt = [...g.s].sort((x, y) => x[1] - y[1]), nb = srt.find(x => x[1] >= p) || srt[srt.length - 1];
-    g.s.push([nb[0], p]); sel = g.s.length - 1; emit(true);
-  });
-  ang.addEventListener('input', () => { g.a = +ang.value; emit(false); });
-  ang.addEventListener('change', () => emit(true));
-  draw();
-  const presets = [[_t('Zonsondergang'), '#ff7e5f', '#feb47b'], [_t('Oceaan'), '#00c6ff', '#0072ff'], [_t('Neon'), '#f72585', '#4cc9f0'], [_t('Bos'), '#134e5e', '#71b280'], [_t('Regenboog'), '#ff5f6d', '#ffc371', '#47e891', '#3ec7ff', '#a66bff']];
-  const pre = h('div', { class: 'crg-pre' }, ...presets.map(([t, ...cs]) => h('button', { class: 'crg-p', type: 'button', title: t, 'aria-label': _t('Verloop {0}', t), style: `background:linear-gradient(90deg, ${cs.join(', ')})`,
-    onclick: () => { g = { a: g.a, s: cs.map((c, i) => [c, Math.round(i / (cs.length - 1) * 100)]) }; sel = 0; emit(true); } })));
-  return h('div', { class: 'crg' }, h('div', { class: 'crg-track' }, bar, knobs), h('div', { class: 'crg-row' }, sw, dial, ang, angOut), pre, val ? off : null);
-}
-// pb279: Effecten in het tabblad Ontwerp: deeltjes en verloop op het hele item (het onderdeel "root")
-function crExtras(E, on, note) {
-  const root = (EL_DEF[E.cat] || []).find(d => d[2] === 'root'); if (!root) return [];
-  const id = root[0], s = () => E.v.el?.[id] || {};
-  const set = (k, v) => { E.v.el = E.v.el || {}; const o = { ...s() }; if (v === undefined) delete o[k]; else o[k] = v; if (Object.keys(o).length) E.v.el[id] = o; else delete E.v.el[id]; };
-  const out = [h('h4', { class: 'cr-sec', text: _t('Effecten') })];
-  if (E.cat !== 'site_theme') {
-    const box = h('div', { class: 'cr-pt' });
-    const drawPt = () => box.replaceChildren(...EL_PT.map(t => {
-      const svg = t === 'geen' ? '' : `<svg viewBox="0 0 70 70" width="26" height="26" fill="currentColor" stroke="currentColor">${EL_PT_SVG[t]}</svg>`;
-      return h('button', { class: 'shop-chip cr-pt-b' + ((s().pt || 'geen') === t ? ' on' : ''), type: 'button', 'aria-pressed': String((s().pt || 'geen') === t), title: t === 'geen' ? _t('Geen deeltjes') : _t('Deeltjes: {0}', t),
-        html: _t('{0}<span>{1}</span>', svg, (t === 'geen' ? _t('Geen') : t[0].toUpperCase() + t.slice(1))), onclick: () => { set('pt', t === 'geen' ? undefined : t); drawPt(); drawMore(); note(_t('Deeltjes: {0}', t)); on(); } });
-    }));
-    const more = h('div', { class: 'cr-pt-more' });
-    const drawMore = () => {
-      more.hidden = !s().pt; if (more.hidden) return more.replaceChildren();
-      const sz = h('input', { type: 'range', class: 'vol-range', min: 50, max: 200, step: 10, value: s().pg || 100, 'aria-label': _t('Grootte van de deeltjes') });
-      sz.addEventListener('input', () => { set('pg', +sz.value === 100 ? undefined : +sz.value); on(); });
-      sz.addEventListener('change', () => note(_t('Grootte van de deeltjes')));
-      more.replaceChildren(h('div', { class: 'cr-f cr-ep' }, h('span', { class: 'cr-l', text: _t('Kleur') }), crColor(s().pk || E.v.accent || E.v.kleur || '#ffffff', (c, done) => { set('pk', c); on(); if (done) note(_t('Kleur van de deeltjes')); }, { label: _t('Kleur van de deeltjes'), sm: true, palette: () => crPalOf(E.v) })),
-        h('div', { class: 'cr-f cr-ep' }, h('span', { class: 'cr-l', text: _t('Grootte') }), sz));
-    };
-    drawPt(); drawMore();
-    out.push(h('div', { class: 'cr-f' }, h('span', { class: 'cr-l', text: _t('Deeltjes') }), box, more,
-      h('small', { class: 'hint', text: _t('Zweven over je hele item. Wie liever geen bewegende effecten ziet, kan ze uitzetten in de instellingen.') })));
-  }
-  const gbox = h('div', { class: 'cr-f' });
-  const drawG = () => gbox.replaceChildren(h('span', { class: 'cr-l', text: _t('Verloop met meer kleuren') }),
-    s().vl ? crGrad(s().vl, (v, done) => { set('vl', v); on(); if (done) { note(v ? _t('Verloop') : _t('Verloop weg')); if (!v) drawG(); } }, { palette: () => crPalOf(E.v) })
-      : h('button', { class: 'ghost sm', type: 'button', text: _t('+ Verloop maken'), title: _t('Een achtergrond met 2 tot 6 kleuren, in elke richting'), onclick: () => {
-        set('vl', '135,' + (E.v.achtergrond || E.v.kleur || '#7c5cff') + ' 0,' + (E.v.achtergrond2 || E.v.accent || E.v.kleur2 || '#ff5fa2') + ' 100'); note(_t('Verloop')); on(); drawG(); } }));
-  drawG();
-  out.push(gbox);
-  return out;
-}
-// pb279: de belangrijkste kleuren uit een foto (klein maken, kleuren in bakjes, de grootste die genoeg verschillen)
-async function crPhotoColors(f) {
-  const bmp = await createImageBitmap(f);
-  const c = document.createElement('canvas'), n = 64; c.width = n; c.height = Math.max(1, Math.round(n * bmp.height / bmp.width));
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  const d = x.getImageData(0, 0, c.width, c.height).data, bins = new Map();
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 128) continue;
-    const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4, b = bins.get(k) || [0, 0, 0, 0];
-    b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++; bins.set(k, b);
-  }
-  const all = [...bins.values()].sort((a, b) => b[3] - a[3]).map(b => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]), out = [];
-  for (const q of all) { if (out.every(o => Math.hypot(o[0] - q[0], o[1] - q[1], o[2] - q[2]) > 48)) out.push(q); if (out.length >= 6) break; }
-  return out.map(q => '#' + q.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
-}
 // pb279: alle emoji (met zoeken) als sticker, en je eigen stickers (op dit apparaat, hoogstens 40)
 let CR_EMO = null;
-async function crEmojiPick(anchor, cb) {
-  if (!CR_EMO) { CR_EMO = createEmojiPicker({ touch: IS_MOBILE, label: _t('Kies een sticker'), onPick: (ch) => { const f = CR_EMO.cb; CR_EMO.close(); f?.(ch); } }); CR_EMO.el.classList.add('rx-pop', 'cr-emo'); }
-  CR_EMO.cb = cb;
-  (document.querySelector('.crs') || document.body).append(CR_EMO.el);
-  const r = anchor.getBoundingClientRect(), w = Math.min(360, innerWidth - 20);
-  const place = () => { CR_EMO.el.style.width = w + 'px'; CR_EMO.el.style.left = Math.max(10, Math.min(r.left, innerWidth - w - 10)) + 'px'; const hh = CR_EMO.el.getBoundingClientRect().height || 400; CR_EMO.el.style.top = Math.max(10, Math.min(r.bottom + 6, innerHeight - hh - 10)) + 'px'; };
-  const p = CR_EMO.open(); place(); await p; if (CR_EMO.isOpen()) place();
-}
-const CR_STK_KEY = 'crStickers';
-const crStickers = () => { try { const l = JSON.parse(localStorage.getItem(CR_STK_KEY) || '[]'); return Array.isArray(l) ? l.filter(s => s && s.o && typeof s.o.t === 'string') : []; } catch { return []; } };
-function crStickerSave(o, n) {
-  const l = crStickers(); l.unshift({ o, n: n || _t('Sticker') });
-  try { localStorage.setItem(CR_STK_KEY, JSON.stringify(l.slice(0, 40))); toast(_t('Bewaard bij Toevoegen > Mijn stickers.')); } catch { toast(_t('Bewaren lukte niet (te weinig ruimte in je browser).')); }
-}
-function crStickerDel(i) { const l = crStickers(); l.splice(i, 1); try { localStorage.setItem(CR_STK_KEY, JSON.stringify(l)); } catch {} }
-// pb279: waarschuwingen: slecht leesbaar (met Maak leesbaar), buiten het vak, lijkt op iets uit de shop
-function crWarnCalc(E) {
-  const out = [], v = E.v, pair = (a, b) => typeof a === 'string' && typeof b === 'string' && /^#[0-9a-f]{6}$/i.test(a) && /^#[0-9a-f]{6}$/i.test(b);
-  const best = (bg) => fxContrast('#ffffff', bg) >= fxContrast('#111111', bg) ? '#ffffff' : '#111111';
-  if (pair(v.tekst, v.achtergrond) && fxContrast(v.tekst, v.achtergrond) < 3)
-    out.push({ t: 'read', msg: _t('De tekst is slecht te lezen op de achtergrond.'), fix: () => { v.tekst = best(v.achtergrond); } });
-  for (const [id, t, kind] of EL_DEF[E.cat] || []) {
-    const s = v.el?.[id]; if (!s || s.uit) continue;
-    if ((kind === 'both' || kind === 'box') && pair(s.kl, s.bg) && fxContrast(s.kl, s.bg) < 3) out.push({ t: 'read', msg: _t('{0}: de tekst is slecht te lezen op de achtergrond.', t), fix: () => { s.kl = best(s.bg); delete s.kl2; } });
-    if (s.op !== undefined && s.op < 30) out.push({ t: 'read', msg: _t('{0} is bijna doorzichtig ({1}%).', t, s.op), fix: () => { s.op = 60; } });
-    if (Math.abs(s.x || 0) > 400 || Math.abs(s.y || 0) > 300) out.push({ t: 'out', msg: _t('{0} staat ver weg; misschien valt het buiten het vak.', t), fix: () => { delete s.x; delete s.y; } });
-  }
-  return out;
-}
-async function crWarnList(E, box, o = {}) {
-  const ws = crWarnCalc(E);
-  const row = (w) => h('div', { class: 'cr-warn ' + w.t }, h('span', { text: w.msg }), w.fix ? h('button', { class: 'ghost sm', type: 'button', text: w.t === 'out' ? _t('Terugzetten') : _t('Maak leesbaar'), onclick: () => { w.fix(); o.fix?.(); } }) : null);
-  box.replaceChildren(...ws.map(row));
-  if (o.vak) box.append(h('div', { class: 'cr-warn out' }, h('span', { text: _t('Er steekt iets buiten het vak van je tekening ({0} keer). Dat is niet erg: het steekt straks ook uit.', o.vak) })));
-  if (!o.similar) return;
-  try {
-    const r = await pbCall('/api/shop-create', { action: 'similar', category: E.cat, data: crData(E.cat, E.v) });
-    if (box.isConnected && r?.items?.length) box.append(h('div', { class: 'cr-warn same' }, h('span', { text: _t('Dit lijkt erg op {0} uit de shop. Moderators keuren te gelijke ontwerpen vaak af.', r.items.slice(0, 3).map(x => '"' + x.name + '"').join(', ')) }),
-      o.goDesign ? h('button', { class: 'ghost sm', type: 'button', text: _t('Aanpassen'), onclick: () => o.goDesign() }) : null));
-  } catch {}
-}
-// pb279: groot voorbeeld in de editor: op verschillende plekken, als telefoon of computer, en echt uitproberen
-const CRV_PLACES = { profile_theme: [_ta(['pf', 'Profiel'], 1)], profile_border: [_ta(['pf', 'Profiel'], 1)], music_skin: [_ta(['pf', 'Profiel'], 1)], game_skin: [_ta(['pf', 'Profiel'], 1)], sparks_badge: [_ta(['pf', 'Profiel'], 1)],
-  chat_bubble: [_ta(['chat', 'Chat'], 1)], sidebar_anim: [_ta(['side', 'Chatlijst'], 1)], site_theme: [_ta(['app', 'Hele app'], 1)] };
-function crPreview(host, cat, data, name, realFn) {
-  host.querySelector(':scope > .crv')?.remove();
-  let place = 'scene', dev = matchMedia('(max-width: 760px)').matches ? 'tel' : 'pc';
-  const stage = h('div', { class: 'crv-stage' });
-  // pb285: profielthema: het voorbeeldprofiel omzetten (2 rijen badges, geen links, ...), en een meeschuivende tekening zoals in het echt
-  const pt = cat === 'profile_theme', demo = {}, demoBar = pt ? h('div', { class: 'crv-demo', role: 'group', 'aria-label': _t('Voorbeeldprofiel') }) : null;
-  if (pt && data?.art?.m === 'mee' && !data.art.b) crFlowB(cat, { ...data }).then(d => { if (d.art?.b && wrap.isConnected) { data = d; draw(); } });
-  const tabs = h('div', { class: 'crv-tabs', role: 'tablist' }), devs = h('div', { class: 'crv-devs', role: 'group', 'aria-label': _t('Scherm') });
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  function draw() {
-    const pl = [...(CRV_PLACES[cat] || []), ['card', _t('Shopkaart')]];
-    if (place === 'scene') place = pl[0][0];
-    tabs.replaceChildren(...pl.map(([k, t]) => h('button', { class: 'shop-chip' + (k === place ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(k === place), text: t, onclick: () => { place = k; draw(); } })));
-    devs.replaceChildren(...[['tel', _t('Telefoon')], ['pc', _t('Computer')]].map(([k, t]) => h('button', { class: 'shop-chip' + (k === dev ? ' on' : ''), type: 'button', text: t, disabled: place === 'card', onclick: () => { dev = k; draw(); } })));
-    if (place === 'card') {
-      stage.replaceChildren(h('div', { class: 'crv-cards' }, ...[false, true].map(big => h('div', { class: 'panel shop-card crv-card' }, crArt(cat, data, big), h('b', { text: name }), h('small', { class: 'hint', text: crCat(cat).t })))));
-      return;
-    }
-    const tel = dev === 'tel', frame = h('div', { class: 'crv-dev ' + dev });
-    if (demoBar) demoBar.replaceChildren(h('span', { class: 'hint', text: _t('Voorbeeldprofiel:') }), ...CR_DEMO_V.map(([k, t]) => h('button', { class: 'shop-chip' + (demo[k] ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(!!demo[k]),
-      onclick: () => { demo[k] = !demo[k]; draw(); } })));
-    const sc = crScene(cat, { demo: pt ? { ...demo } : undefined, flow: pt, w: tel ? 390 : null, h: tel ? 760 : null, fit: (W, H) => { const b = stage.getBoundingClientRect(); return Math.max(.2, Math.min(tel ? 1 : 1.4, (b.width - 64) / W, (b.height - 64) / H)); } });
-    frame.append(sc.el); stage.replaceChildren(frame);
-    sc.render(data);
-  }
-  const wrap = h('div', { class: 'crv', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('Voorbeeld') },
-    h('div', { class: 'crv-top' }, h('b', { text: _t('Voorbeeld: {0}', name) }), tabs, devs,
-      realFn ? h('button', { class: 'ghost sm', type: 'button', text: _t('Echt uitproberen'), title: _t('Draag het even echt in de app (alleen jij ziet het)'), onclick: () => { close(); realFn(); } }) : null,
-      h('button', { class: 'glow sm', type: 'button', text: _t('Sluiten'), onclick: close })), demoBar, stage);
-  host.append(wrap); draw();
-  document.addEventListener('keydown', key, true);
-  wrap.querySelector('.crv-top .glow')?.focus();
-}
-// pb279: korte rondleiding (één keer), sneltoetsen en hulp
-const CR_TOUR_KEY = 'crTour1';
 let CRT = null;
-function crTourEnd() { CRT?.remove(); CRT = null; }
-function crTour(host, force) {
-  if (!force) { try { if (localStorage.getItem(CR_TOUR_KEY)) return; } catch {} }
-  try { localStorage.setItem(CR_TOUR_KEY, '1'); } catch {}
-  const steps = [['.crs-modes', _t('Bovenaan kies je wat je doet: Opmaken (het hele item: aanklikken, slepen, aan de hoekjes trekken) of Tekenen op de achtergrond of een onderdeel.')],
-    ['.crp-tabs', _t('Hier vind je alles van wat je aangeklikt hebt: Ontwerp (kleuren, stijlen, effecten), Onderdeel, Lagen en Geschiedenis.')],
-    ['.crs-ur', _t('Alles kun je ongedaan maken: met deze knoppen, Ctrl+Z, of op een telefoon met twee vingers tikken.')],
-    ['.crs-try', _t('Bekijk je ontwerp groot, op verschillende plekken, als telefoon of als computer.')],
-    ['.crs-help', _t('Hier staan alle sneltoetsen en kun je deze rondleiding opnieuw doen. Veel plezier!')]];
-  let i = 0;
-  const show = () => {
-    crTourEnd();
-    const [q, t] = steps[i], n = host.querySelector(q);
-    if (!n || !n.getClientRects().length) { if (++i < steps.length) return show(); return; }
-    const r = n.getBoundingClientRect();
-    const tip = h('div', { class: 'crt', role: 'dialog', 'aria-label': _t('Rondleiding') }, h('p', { text: t }),
-      h('div', { class: 'crt-a' }, h('small', { text: (i + 1) + ' / ' + steps.length }), h('button', { class: 'ghost sm', type: 'button', text: _t('Overslaan'), onclick: crTourEnd }),
-        h('button', { class: 'glow sm', type: 'button', text: i < steps.length - 1 ? _t('Volgende') : _t('Klaar'), onclick: () => { if (++i < steps.length) show(); else crTourEnd(); } })));
-    host.append(tip); CRT = tip;
-    const tr = tip.getBoundingClientRect(), below = r.bottom + tr.height + 12 < innerHeight;
-    tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - tr.width / 2, innerWidth - tr.width - 8)) + 'px';
-    tip.style.top = (below ? r.bottom + 10 : Math.max(8, r.top - tr.height - 10)) + 'px';
-    tip.classList.toggle('up', !below);
-    n.classList.add('crt-hl'); setTimeout(() => n.classList.remove('crt-hl'), 1800);
-    tip.querySelector('.glow')?.focus({ preventScroll: true });
-  };
-  setTimeout(() => { if (host.isConnected) show(); }, 700);
-}
-function crHelp(host, draw) {
-  host.querySelector(':scope > .crh')?.remove();
-  const keys = [[_t('Klik'), _t('Onderdeel kiezen')], [_t('Shift + klik of slepen over leeg vlak'), _t('Meer onderdelen tegelijk kiezen')],
-    ['Pijltjes (Shift = 10 px)', _t('Gekozen onderdelen verschuiven')], [_t('Hoekjes slepen'), _t('Groter of kleiner')], [_t('Bolletje erboven slepen'), _t('Draaien (Shift = per 15°)')], [_t('Ctrl + scrollen'), _t('Groter of kleiner')],
-    [_t('Dubbelklik'), _t('Tekenen op dat onderdeel')], [_t('Rechtsklik'), _t('Menu: stijl kopiëren, verbergen, voor/achter…')], [_t('Ctrl + C / Ctrl + V'), _t('Stijl kopiëren / plakken')], [_t('Ctrl + A'), _t('Alles kiezen')],
-    [_t('H of Delete'), _t('Verbergen / tonen')], ['L', _t('Vastzetten / losmaken')], [_t('[ en ]'), _t('Naar achteren / naar voren')], [_t('Esc'), _t('Niets meer kiezen')]];
-  const alg = [[_t('Ctrl + Z'), _t('Ongedaan maken')], [_t('Ctrl + Y of Ctrl + Shift + Z'), _t('Opnieuw')], ['?', _t('Deze hulp')]];
-  const touch = [[_t('Knijpen'), _t('Inzoomen (op een onderdeel bij Opmaken: groter/kleiner en draaien)')], [_t('Twee vingers tikken'), _t('Ongedaan maken')], [_t('Lang drukken'), _t('Menu')], [_t('Dubbeltikken'), _t('Opmaken: tekenen op dat onderdeel. Tekenen: tekst aanpassen')]];
-  // pb304: alle toetsen van de tekenstudio
-  const dTools = [['A', _t('Kiezen en verslepen')], ['B', _t('Penseel')], ['E', _t('Gum')], ['S', _t('Spuitbus')], ['G', _t('Emmer (vullen)')], ['I', _t('Pipet (kleur pakken)')], ['L', _t('Lijn')], ['R', _t('Rechthoek')], ['O', _t('Ovaal')], ['U', _t('Verloop')], ['T', _t('Tekst')],
-    ['K', _t('Vormen en stickers')], ['M', _t('Selecteren')], ['V', _t('Laag verplaatsen')]];
-  const dKeys = [[_t('Klik'), _t('Tekst, vorm of foto kiezen')], [_t('Shift + klik of slepen over leeg vlak'), _t('Meer tegelijk kiezen')], [_t('Dubbelklik op tekst'), _t('Tekst aanpassen')], [_t('Rechtsklik'), _t('Menu: kopiëren, voor/achter, vastzetten…')],
-    [_t('Ctrl + C / X / V'), _t('Kopiëren, knippen en plakken')], [_t('Ctrl + D'), _t('Dupliceren')], [_t('Ctrl + A'), _t('Alles kiezen')], [_t('Pijltjes (Shift = 10)'), _t('Verschuiven')], [_t('Delete'), _t('Verwijderen')], [_t('Alt + slepen'), _t('Niet vastklikken aan andere onderdelen')],
-    ['X', _t('Eerste en tweede kleur wisselen')], [_t('[ en ]'), _t('Dunner / dikker')], [_t('+ en - (of Ctrl + scrollen)'), _t('In- en uitzoomen')], ['0', _t('Passend in beeld')], [_t('Spatie + slepen'), _t('Beeld verschuiven')], [_t('Esc'), _t('Niets meer kiezen')]];
-  const close = () => { d.remove(); document.removeEventListener('keydown', key, true); };
-  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  const tbl = (l) => h('dl', { class: 'crh-l' }, ...l.flatMap(([k, t]) => [h('dt', {}, h('kbd', { text: k })), h('dd', { text: t })]));
-  const d = h('div', { class: 'crh', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('Hulp en sneltoetsen') },
-    h('div', { class: 'panel crh-box' }, h('div', { class: 'crs-pop-h' }, h('b', { text: _t('Hulp en sneltoetsen') }), h('button', { class: 'ghost sm', type: 'button', text: _t('Sluiten'), onclick: close })),
-      h('h4', { class: 'cr-sec', text: _t('Overal') }), tbl(alg),
-      ...(draw ? (l) => [...l.slice(4), ...l.slice(0, 4)] : (l) => l)([h('h4', { class: 'cr-sec', text: _t('Bij Opmaken') }), tbl(keys), h('h4', { class: 'cr-sec', text: _t('Telefoon en tablet') }), tbl(touch),
-        h('h4', { class: 'cr-sec', text: _t('Bij tekenen') }), tbl(dKeys), h('h4', { class: 'cr-sec', text: _t('Bij tekenen: gereedschap') }), h('div', { class: 'crh-t' }, ...dTools.map(([k, t]) => h('span', {}, h('kbd', { text: k }), t)))]),
-      h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Rondleiding opnieuw'), onclick: () => { close(); crTour(host, true); } }))));
-  d.addEventListener('pointerdown', (e) => { if (e.target === d) close(); });
-  host.append(d); document.addEventListener('keydown', key, true);
-  d.querySelector('button')?.focus();
-}
-function crStudio(E0, paint, opt) {
-  CR.close?.();
-  // pb279: twee stappen: Ontwerpen en Klaar maken (naam, prijs en insturen samen)
-  const STEPS = [[1, _t('Ontwerpen')], [2, _t('Klaar maken')]];
-  let E = null, step = 1, cur = '', stus = {}, keepOld = new Set(), saveT = 0, popOpen = false, ended = false;
-  const body = h('div', { class: 'crs-body' });
-  const page = h('div', { class: 'crs-page' }); page.hidden = true;
-  const panel = crPanel();
-  const refreshPanel = (id) => panel.refresh(id);
-  const catBtn = h('button', { class: 'ghost sm crs-cat', type: 'button', onclick: () => openPop() });
-  const stepsEl = h('nav', { class: 'crs-steps', 'aria-label': _t('Stappen') });
-  const slotsEl = h('div', { class: 'crs-slots', role: 'group', 'aria-label': _t('Wat doe je') });
-  const modeHint = h('small', { class: 'crs-mode-hint' });
-  const prevBtn = h('button', { class: 'ghost sm', type: 'button', text: _t('Vorige'), onclick: () => go(step - 1) });
-  const nextBtn = h('button', { class: 'glow sm', type: 'button', text: _t('Volgende'), onclick: () => go(step + 1) });
-  const undoBtn = h('button', { class: 'icon-btn crs-undo', type: 'button', title: _t('Ongedaan maken (Ctrl+Z)'), 'aria-label': _t('Ongedaan maken'), html: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', onclick: () => undo() });
-  const redoBtn = h('button', { class: 'icon-btn crs-redo', type: 'button', title: _t('Opnieuw (Ctrl+Y)'), 'aria-label': _t('Opnieuw'), html: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="m15 14 5-5-5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', onclick: () => redo() });
-  // pb279: Preview opent een venster in de editor (op verschillende plekken, telefoon of computer)
-  const tryBtn = h('button', { class: 'ghost sm crs-try', type: 'button', title: _t('Bekijk je ontwerp groot, op verschillende plekken in Infinitum'), 'aria-label': _t('Preview'), onclick: () => openPreview() },
-    h('span', { class: 'crs-ph', html: I.eye }), h('span', { class: 'crs-lb', text: _t('Preview') }));   // pb280f: op de telefoon alleen het oogje
-  const helpBtn = h('button', { class: 'icon-btn crs-help', type: 'button', title: _t('Hulp en sneltoetsen (?)'), 'aria-label': _t('Hulp en sneltoetsen'), text: '?', onclick: () => openHelp() });
-  const samBtn = h('button', { class: 'ghost sm crs-sam', type: 'button', onclick: () => samOpen() }); samBtn.hidden = true;   // v2.2.307: samen ontwerpen
-  // pb279: waarschuwingen (slecht leesbaar, buiten het vak): een knopje bovenaan met een menu en "Maak leesbaar"
-  const warnBtn = h('button', { class: 'ghost sm crs-warnb', type: 'button', title: _t('Dingen die je misschien wilt verbeteren') }); warnBtn.hidden = true;
-  let warnT = 0;
-  function crWarnSoon() {
-    clearTimeout(warnT);
-    warnT = setTimeout(() => {
-      if (!E || ended) return;
-      const ws = crWarnCalc(E);
-      warnBtn.hidden = !ws.length || step !== 1; warnBtn.textContent = '⚠ ' + ws.length;
-      warnBtn.onclick = () => { const r = warnBtn.getBoundingClientRect(); crMenu(r.left, r.bottom + 4, crWarnCalc(E).map(w => [w.msg + (w.fix ? (w.t === 'out' ? _t('  → terugzetten') : _t('  → maak leesbaar')) : ''), () => { w.fix?.(); hNote(w.t === 'out' ? _t('Teruggezet') : _t('Leesbaar gemaakt')); refreshPanel(); fxChanged(); }, '', !w.fix]), host); };
-    }, 600);
-  }
-  const top = h('div', { class: 'crs-top' },
-    h('button', { class: 'ghost sm crs-x', type: 'button', title: _t('Je ontwerp blijft bewaard bij Concepten'), 'aria-label': _t('Sluiten'), onclick: () => finish() }, h('span', { class: 'crs-ph', text: '✕' }), h('span', { class: 'crs-lb', text: _t('Sluiten') })),
-    catBtn, h('span', { class: 'crs-ur' }, undoBtn, redoBtn), stepsEl, h('div', { class: 'crs-nav' }, warnBtn, samBtn, helpBtn, tryBtn, prevBtn, nextBtn), h('div', { class: 'crs-modes' }, slotsEl, modeHint));
-  const pop = h('div', { class: 'crs-pop' }); pop.hidden = true;
-  // Alles (Opmaken): het echte item groot; aanklikken kiest een onderdeel, slepen verplaatst, grepen maken groter en draaien, dubbelklikken = erop tekenen
-  const allStage = h('div', { class: 'crs-all-stage' }), allSide = h('div', { class: 'crs-all-side' });
-  // pb303: bij een klein item (rand, badge, muziekkaartje) begin je ingezoomd; met de knop zie je het hele profiel
-  const ZOOM_IN = { profile_border: 2.1, sparks_badge: 2, music_skin: 1.18, game_skin: 1.18 };
-  let allIn = true, allInR = null;
-  const inBtn = h('button', { class: 'ghost sm crs-in', type: 'button', onclick: () => { allIn = !allIn; allInR = null; drawIn(); allSc?.fit(); allMark(); } });
-  const drawIn = () => { inBtn.hidden = !E || !ZOOM_IN[E.cat]; inBtn.textContent = allIn ? _t('Heel profiel') : _t('Inzoomen'); inBtn.setAttribute('aria-pressed', String(!allIn)); };
-  function allView(W, H) {
-    const k = E && allIn && ZOOM_IN[E.cat], b = zrect(allStage); if (!k || !b.width) return null;
-    const st = getComputedStyle(allStage), w = b.width - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), hh = b.height - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
-    if (!allInR) { const q = allSc?.root()?.getBoundingClientRect(); if (!q?.width || w < 60 || hh < 60) return null; allInR = { x: q.left + q.width / 2, y: q.top + q.height / 2, w: q.width, h: q.height }; }   // (blijft staan tijdens het aanpassen, zodat het beeld niet verspringt)
-    const s = Math.min(w / (allInR.w * k), hh / (allInR.h * k), 4.5), at = (v, c, full) => full * s <= v ? (v - full * s) / 2 : Math.min(0, Math.max(v - full * s, v / 2 - c * s));
-    return { s, x: at(w, allInR.x, W), y: at(hh, allInR.y, H), w, h: hh };
-  }
-  const all = h('div', { class: 'crs-all' }, h('div', { class: 'crs-all-main' }, allStage, inBtn), allSide);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (cur === '*' && allSc) { allSc.fit(); allZoom = allSc.scale(); allMark(); } }).observe(allStage);
-  all.hidden = true;
-  const host = h('div', { class: 'crs', role: 'dialog', 'aria-modal': 'true', 'aria-label': _t('Sparks-editor') }, top, h('div', { class: 'crs-main' }, body, all, page, pop));
-
-  /* ---------- pb279: geschiedenis (ongedaan maken van alles) ----------
-     Een stap is een wijziging van het ontwerp (t 'v': de waarden ervoor en erna, zonder tekeningen), een stap in een tekening (t 'd': die zit in de
-     studio van tekenvlak k) of een groep (t 'g', bijv. een stijl die kleuren én onderdelen in tekeningen verandert). */
-  const H_MAX = 150;
-  let hist = [], fut = [], snap = null, hT = 0, hLabel = '';
-  const hWeg = (l) => l.forEach(e => { for (const s of [e.a, e.b]) if (e.t === 'p' && s.api && s.api !== stus[e.k]) { s.api.destroy(); s.api = null; } });   // pb345: een bewaarde studio opruimen
-  const hReset = () => { hWeg(hist); hWeg(fut); hist = []; fut = []; snap = E ? crSnap(E.cat, E.v) : null; clearTimeout(hT); hLabel = ''; drawUR(); };
-  function hNote(label) { if (label) hLabel = label; clearTimeout(hT); hT = setTimeout(hCommit, 400); }
-  function hCommit() {
-    clearTimeout(hT);
-    if (!E || !snap) return;
-    const now = crSnap(E.cat, E.v);
-    if (JSON.stringify(now) === JSON.stringify(snap)) { hLabel = ''; return; }
-    hAdd({ t: 'v', a: snap, b: now, label: hLabel || crDiffLabel(E.cat, snap, now) });
-    snap = now; hLabel = '';
-  }
-  function hAdd(e) { e.at = Date.now(); hist.push(e); if (hist.length > H_MAX) hWeg([hist.shift()]); hWeg(fut); fut = []; drawUR(); }
-  const hDraw = (k, label) => { hCommit(); hAdd({ t: 'd', k, label: label || _t('Tekenen') }); };
-  function hMerge(i0, label) { hCommit(); const l = hist.splice(i0); if (l.length > 1) hAdd({ t: 'g', list: l, label }); else if (l.length) { l[0].label = label; hist.push(l[0]); drawUR(); } }
-  function vSet(o) {   // waarden terugzetten; de tekeningen blijven zoals ze in hun studio staan
-    const keep = {};
-    for (const [k] of crSlots(E.cat)) if (E.v[k]) keep[k] = E.v[k];
-    E.v = { ...JSON.parse(JSON.stringify(o)), ...keep };
-    if (!E.v.el) E.v.el = {};
-    snap = crSnap(E.cat, E.v);
-  }
-  /* v2.2.307: samen: alleen terugzetten wat jij in die stap veranderde; wat een ander intussen aanpaste blijft staan */
-  function vStap(van, naar) {
-    if (!E.samen) return vSet(naar);
-    const leg = (doel, a, b) => { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'el' && JSON.stringify(a[k]) !== JSON.stringify(b[k])) { if (b[k] === undefined) delete doel[k]; else doel[k] = JSON.parse(JSON.stringify(b[k])); } };
-    leg(E.v, van, naar); E.v.el = E.v.el || {}; leg(E.v.el, van.el || {}, naar.el || {});
-    snap = crSnap(E.cat, E.v);
-  }
-  async function hApply(e, back) {
-    if (e.t === 'v') vStap(back ? e.b : e.a, back ? e.a : e.b);
-    else if (e.t === 'd') { const api = stus[e.k]; if (api) { back ? api.undo() : api.redo(); if (e.k !== cur) await syncArt(e.k); } }
-    else if (e.t === 'p') await pSet(e, back);
-    else for (const x of back ? [...e.list].reverse() : e.list) await hApply(x, back);
-  }
-  /* pb345: de AI paste het ontwerp aan: de waarden en de hoofdtekening in één keer wisselen (t 'p', k = het tekenvak, a en b = ervoor en erna).
-     De studio van ervoor blijft op pauze klaarstaan, zodat je na ongedaan maken ook de stappen dáárvoor nog terug kunt. */
-  async function pSet(e, back) {
-    const k = e.k, naar = back ? e.a : e.b, van = back ? e.b : e.a, open = cur === k;
-    if (stus[k]) { await syncArt(k); stus[k].pause(); }
-    Object.assign(van, { api: stus[k] || null, live: lives[k], ctx: ctx[k], box: elBoxes[k], oud: keepOld.has(k), P: E.proj[k] || null, art: E.v[k] || null, ai: E.ai || null });
-    for (const o of [stus, lives, ctx, elBoxes, E.proj]) delete o[k]; keepOld.delete(k); delete E.v[k];
-    vStap(van.v, naar.v);
-    if (naar.art) E.v[k] = naar.art; if (naar.P) E.proj[k] = naar.P; if (naar.oud) keepOld.add(k); if (naar.live) lives[k] = naar.live; if (naar.ctx) ctx[k] = naar.ctx; if (naar.box) elBoxes[k] = naar.box; if (naar.ai) E.ai = naar.ai; else delete E.ai;
-    if (naar.api) stus[k] = naar.api; naar.api = null; E.touched = true;
-    if (open) { cur = ''; await openSlot(k); } else drawAll(true);
-  }
-  // een nieuwe stand (uit js/aiverder.js) in de editor zetten, als één stap die je ongedaan kunt maken
-  async function pZet(st, label) {
-    if (hBusy) return; hCommit(); hBusy = true;
-    try {
-      let art = null; if (st.P) try { art = await studio().artFrom(st.P); } catch {}
-      const e = { t: 'p', k: st.k, label, a: { v: crSnap(E.cat, E.v) }, b: { v: crSnap(E.cat, st.v), P: st.P, art, ai: st.ai } };
-      await pSet(e, false); hAdd(e);
-    } finally { hBusy = false; }
-    fxChanged(true); refreshPanel(); if (cur === '*') { mountPanel('*'); allMark(); } draftSoon();
-  }
-  let hBusy = false;
-  async function undo() {
-    if (!E || hBusy || step !== 1) return;
-    hCommit();
-    const e = hist.pop(); if (!e) return;
-    hBusy = true; try { await hApply(e, true); } finally { hBusy = false; }
-    fut.push(e); afterH(e.label, _t('Ongedaan: '));
-  }
-  async function redo() {
-    if (!E || hBusy || step !== 1) return;
-    const e = fut.pop(); if (!e) return;
-    hBusy = true; try { await hApply(e, false); } finally { hBusy = false; }
-    hist.push(e); afterH(e.label, _t('Opnieuw: '));
-  }
-  // naar een punt in de geschiedenis (n = aantal stappen dat gedaan blijft)
-  async function hGoto(n) { hCommit(); while (hist.length > n && !hBusy) await undo(); while (hist.length < n && fut.length && !hBusy) await redo(); }
-  function afterH(label, pre) {
-    fxChanged(true); refreshPanel(); drawUR();
-    if (cur === '*') allMark();
-    crToastSoft(pre + label);
-  }
-  function drawUR() {
-    undoBtn.disabled = !hist.length; redoBtn.disabled = !fut.length;
-    undoBtn.title = hist.length ? _t('Ongedaan maken: {0} (Ctrl+Z)', hist[hist.length - 1].label) : _t('Ongedaan maken (Ctrl+Z)');
-    redoBtn.title = fut.length ? _t('Opnieuw: {0} (Ctrl+Y)', fut[fut.length - 1].label) : _t('Opnieuw (Ctrl+Y)');
-    panel.badge('gesch', 0);
-    if (panel.cur() === 'gesch') refreshPanel('gesch');
-  }
-  function histList() {
-    const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'net' : s < 3600 ? Math.round(s / 60) + _t(' min') : Math.round(s / 3600) + _t(' u'); };
-    const row = (label, t, n, state) => h('button', { class: 'crs-h-row ' + state, type: 'button', onclick: () => hGoto(n), title: state === 'fut' ? _t('Opnieuw doen tot hier') : _t('Terug naar hier') },
-      h('span', { text: label }), t ? h('small', { text: ago(t) }) : null);
-    const rows = [row(_t('Begin'), 0, 0, hist.length ? 'done' : 'now'), ...hist.map((e, i) => row(e.label, e.at, i + 1, i === hist.length - 1 ? 'now' : 'done')),
-      ...[...fut].reverse().map((e, i) => row(e.label, e.at, hist.length + i + 1, 'fut'))];
-    const list = h('div', { class: 'crs-h-list', role: 'list' }, ...rows);
-    requestAnimationFrame(() => list.querySelector('.now')?.scrollIntoView({ block: 'nearest' }));
-    return [h('h4', { class: 'cr-sec', text: _t('Geschiedenis') }),
-      h('p', { class: 'hint', text: _t('Alles wat je doet: kleuren, onderdelen, slepen en tekenen. Klik op een stap om terug te gaan; grijze stappen kun je opnieuw doen.') }),
-      h('div', { class: 'crs-h-acts' }, h('button', { class: 'ghost sm', type: 'button', text: _t('↶ Ongedaan'), disabled: !hist.length, onclick: () => undo() }),
-        h('button', { class: 'ghost sm', type: 'button', text: _t('↷ Opnieuw'), disabled: !fut.length, onclick: () => redo() })), list, versBox()];
-  }
-  // pb279: versies in je account (bewaren met een naam, of een oude terugzetten)
-  let vers = null, versBusy = false;
-  async function versLoad() {
-    if (!E?.cloud) { vers = []; return; }
-    try { const r = await pbCall('/api/shop-create', { action: 'draftGet', id: E.cloud }); vers = r.draft.versions; } catch { vers = []; }
-  }
-  function versBox() {
-    if (!spaPb() || !E || E.samen) return null;
-    if (vers === null) { vers = false; versLoad().then(() => { if (panel.cur() === 'gesch') refreshPanel('gesch'); }); }
-    const save = h('button', { class: 'glow sm', type: 'button', text: _t('☁ Bewaar versie'), disabled: versBusy, onclick: async () => {
-      const label = (prompt(_t('Naam van deze versie (mag leeg):'), '') ?? null);
-      if (label === null) return;
-      versBusy = true; refreshPanel('gesch');
-      if (stus[cur]) await syncArt(cur);
-      const ok = await draftCloud(E, label.trim() || _t('Bewaard'));
-      versBusy = false; if (ok) { crToastSoft(_t('Versie bewaard in je account')); await versLoad(); }
-      refreshPanel('gesch');
-    } });
-    const when = (t) => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const back = async (v) => {
-      if (!confirm(_t('Teruggaan naar de versie van {0}? Wat je nu hebt, wordt eerst als versie bewaard.', when(v.at)))) return;
-      versBusy = true; refreshPanel('gesch');
-      try {
-        if (E.touched) { if (stus[cur]) await syncArt(cur); await draftCloud(E, _t('Voor het terugzetten'), true); }
-        const r = await pbCall('/api/shop-create', { action: 'draftGet', id: E.cloud, at: v.at });
-        const E2 = await draftOpen(await draftFromCloud(r.rec, E.cloud));
-        CR.edit = null; crStudio(E2, paint); crToastSoft(_t('Versie teruggezet'));
-      } catch (er) { toast(er?.message || _t('Terugzetten lukte niet.')); versBusy = false; refreshPanel('gesch'); }
-    };
-    return h('div', { class: 'crs-vers' },
-      h('h4', { class: 'cr-sec', text: _t('Versies in je account') }),
-      h('p', { class: 'hint', text: _t('Een versie blijft bewaard, ook op je andere apparaten. Als je de editor sluit, gaat er ook vanzelf een versie heen.{0}', (CR.cloud?.limits ? _t(' Je mag er {0} per concept hebben; de oudste valt eraf.', CR.cloud.limits.versions) : '')) }),
-      save,
-      vers === false ? h('small', { class: 'hint', text: _t('Laden…') })
-        : vers.length ? h('div', { class: 'crs-h-list crs-vers-list', role: 'list' }, ...vers.map((v, i) => h('button', { class: 'crs-h-row' + (i ? ' done' : ' now'), type: 'button', disabled: versBusy || !i, title: i ? _t('Terug naar deze versie') : _t('Dit is de nieuwste versie'),
-          onclick: () => back(v) }, h('span', { text: v.label || _t('Automatisch') }), h('small', { text: when(v.at) }))))
-        : h('small', { class: 'hint', text: _t('Nog geen versies in je account.') }));
-  }
-
-  /* ---------- Alles (Opmaken) ---------- */
-  let allZoom = 1, allRaf = 0, allFx = 0, allSc = null, allNew = false, allSeen = '';
-  let act = null;   // wat de muis of vinger nu doet: { t: 'drag' | 'marq' | 'scale' | 'rot' | 'pinch', ... }
-  const allLayer = h('div', { class: 'crs-all-hit', 'aria-hidden': 'true' });
-  function drawAll() {
-    if (cur !== '*' || !E) return;
-    if (!allSc || allSc.cat !== E.cat || !allSc.el.isConnected) {
-      if (!allSc || allSc.cat !== E.cat) allSc = crScene(E.cat, { fit: (W, H) => { const b = zrect(allStage); return !b.width ? 1 : Math.max(.15, Math.min(2.5, (b.width - 40) / W, (b.height - 40) / H)); }, view: allView, onPaint: () => requestAnimationFrame(() => {
-        allMark(); crWarnSoon();
-        if (allNew) { allNew = false; }
-      }) }), allNew = true, allIn = true, allInR = null, drawIn();
-      allStage.replaceChildren(allSc.el, allLayer);
-    }
-    allSc.render(crData(E.cat, E.v)).then(() => { allZoom = allSc.scale(); });
-  }
-  const selIds = () => { const l = (E.sel || []).filter(id => EL_DEF[E.cat].some(d => d[0] === id)); return l.length ? l : E.elSel ? [E.elSel] : []; };
-  // pb280f: bij tekst telt alleen de tekst zelf (niet de lege ruimte ernaast); x, y = het punt op het scherm
-  const isTxt = (id) => elKind(id) === 'txt';
-  function txtRect(n) { const rg = n.ownerDocument.createRange(); rg.selectNodeContents(n); const q = rg.getBoundingClientRect(); return q.width || q.height ? rg : null; }
-  function allHit(t, x, y, pick) {
-    if (!t || !allSc) return null;
-    let best = null;
-    if (pick) allSc.focusOn(t);
-    for (const [id, n] of allSc.targets(true)) {
-      if (!n.contains(t) || EL_SUBOF[E.cat]?.[id]) continue;   // pb181c: streepjes horen bij de equalizer (één blokje)
-      if (x !== undefined && isTxt(id)) { const rg = txtRect(n), q = rg && allSc.rect(rg), m = 6; if (q && (x < q.left - m || x > q.left + q.width + m || y < q.top - m || y > q.top + q.height + m)) continue; }
-      const r = n.getBoundingClientRect(), a = r.width * r.height;
-      if (!best || a <= best[2]) best = [id, n, a];   // pb166: even groot (kopjes / Kopje Badges): het onderdeel dat later in de lijst staat, het preciezere
-    }
-    return best;
-  }
-  // de rechthoek van een onderdeel op het scherm (alle stukjes samen; bijv. Kopjes zijn er meer)
-  function idRect(id) {
-    let r = null;
-    for (const [i, n] of allSc.targets()) {
-      if (i !== id) continue;
-      const tr = isTxt(id) && txtRect(n), q = allSc.rect(tr || n); if (!q.width && !q.height) continue;
-      r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
-    }
-    return r && { ...r, width: r.right - r.left, height: r.bottom - r.top, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 };
-  }
-  /* pb280: het kader zoals het onderdeel er echt uitziet: de maat zonder verschuiven/schalen/draaien, en die drie daarna op het kader zelf.
-     Zo draait en schaalt het kader mee (een rechte rechthoek eromheen klopte niet na draaien). Geeft null als er niets te zien is. */
-  // local = in de punten van de scène zelf (voor de kaders die in de scène getekend worden), anders op het scherm
-  function idBox(id, local) {
-    const ns = allSc.targets().filter(([i]) => i === id).map(([, n]) => n);
-    if (!ns.length) return null;
-    const win = ns[0].ownerDocument.defaultView, cs = win.getComputedStyle(ns[0]), sc = local ? 1 : allSc.ss();
-    const rectOf = local ? (n) => { const q = n.getBoundingClientRect(); return { left: q.left + win.scrollX, top: q.top + win.scrollY, width: q.width, height: q.height }; } : (n) => allSc.rect(n);
-    const num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
-    const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], scl = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [];
-    const rot = cs.rotate && cs.rotate !== 'none' ? num(cs.rotate.split(' ').pop(), 0) : 0;
-    let og = cs.transformOrigin.split(' ').map(v => num(v, 0));
-    const keep = ns.map(n => ['translate', 'scale', 'rotate', 'transition'].map(k => [k, n.style.getPropertyValue(k), n.style.getPropertyPriority(k)]));
-    for (const n of ns) for (const k of ['transition', 'translate', 'scale', 'rotate']) n.style.setProperty(k, 'none', 'important');
-    let r = null, first = null;
-    const txt = isTxt(id);
-    for (const n of ns) {
-      const tr = txt && txtRect(n), q = rectOf(tr || n); if (!q.width && !q.height) continue;   // pb280f: bij tekst het kader om de tekst zelf
-      if (!first) first = tr ? rectOf(n) : q;   // (het draaipunt hoort bij het element)
-      r = r ? { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.left + q.width), bottom: Math.max(r.bottom, q.top + q.height) } : { left: q.left, top: q.top, right: q.left + q.width, bottom: q.top + q.height };
-    }
-    ns.forEach((n, i) => { for (const [k, v, pr] of keep[i]) if (k !== 'transition') { if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); } });
-    void ns[0].offsetWidth;   // eerst de oude stand terug, dan pas de overgang (anders animeert hij van 'none' terug)
-    ns.forEach((n, i) => { const [k, v, pr] = keep[i][3]; if (v) n.style.setProperty(k, v, pr); else n.style.removeProperty(k); });
-    if (!r) return null;
-    if (txt) {   // pb280f: tekst draait en schaalt om --txo (de kant waar de tekst begint); zonder schaal of draaiing maakt het draaipunt niet uit
-      const v = (cs.getPropertyValue('--txo').trim() || '0 50%').split(/\s+/), pc = (x) => /%$/.test(x) ? num(x, 0) / 100 : num(x, 0) / 100;
-      og = [pc(v[0]) * first.width / sc, pc(v[1] ?? '50%') * first.height / sc];
-    }
-    const w = r.right - r.left, hh = r.bottom - r.top;
-    const b = { left: r.left, top: r.top, width: w, height: hh, tx: num(tr[0], 0) * sc, ty: num(tr[1], 0) * sc, sx: num(scl[0], 1), sy: num(scl[1] ?? scl[0], 1), rot,
-      ox: first.left - r.left + og[0] * sc, oy: first.top - r.top + og[1] * sc };
-    // een punt (fx, fy in 0..1 van het kader) op het scherm, met alle omzettingen
-    b.pt = (fx, fy) => {
-      const a = b.rot * Math.PI / 180, x = (fx * w - b.ox) * b.sx, y = (fy * hh - b.oy) * b.sy;
-      return [b.left + b.ox + b.tx + x * Math.cos(a) - y * Math.sin(a), b.top + b.oy + b.ty + x * Math.sin(a) + y * Math.cos(a)];
-    };
-    b.tf = `translate(${b.tx}px, ${b.ty}px) rotate(${b.rot}deg) scale(${b.sx}, ${b.sy})`;
-    return b;
-  }
-  // pb280b: waar staat (0,0) van het vlak echt? Even meten met een onzichtbaar puntje, zodat kaders en grepen kloppen wat de browser ook doet (schuiven, uitlijnen, randen)
-  function stageO() {   // -> [x0, y0, f]: een plek op het scherm (sx, sy) staat in het vlak op left = (sx - x0) / f (f = de GUI-schaal)
-    const pr = (l) => { const n = h('i', { class: 'crs-all-box crs-probe', 'aria-hidden': 'true', style: `left:${l}px;top:${l}px;width:0;height:0;visibility:hidden` }); allStage.append(n); const r = n.getBoundingClientRect(); n.remove(); return r; };
-    const a = pr(0), b = pr(1000);
-    return [a.left, a.top, ((b.left - a.left) / 1000) || 1];
-  }
-  // pb280f: groter/kleiner aan een hoek: het punt aan de overkant (in punten van de scène, vanaf het draaipunt, zonder schaal) blijft staan
-  function scaleAct(id, c, e) {
-    const b = idBox(id); if (!b || !c) return null;
-    // tekst: horizontaal blijft de kant waar de tekst begint staan (daar ligt het draaipunt, --txo), dan klopt het ook bij een langere of kortere naam
-    const k = allSc.ss() || 1, fx = isTxt(id) ? b.ox / (b.width || 1) : c[1] === 'w' ? 1 : 0, fy = c[0] === 'n' ? 1 : 0, [ax, ay] = b.pt(fx, fy);
-    // u = het ankerpunt t.o.v. het draaipunt, in de eigen richting van het onderdeel en zonder schaal (scène-punten)
-    const u = [(fx * b.width - b.ox) / k, (fy * b.height - b.oy) / k];
-    const st = E.v.el?.[id] || {};
-    return { t: 'scale', id, cx: ax, cy: ay, d0: Math.hypot(e.clientX - ax, e.clientY - ay) || 1, gr0: st.gr ?? 100, u, rot: b.rot || 0, x0: st.x || 0, y0: st.y || 0 };
-  }
-  // welke greep (s = groter/kleiner, r = draaien) ligt onder dit punt op het scherm, of ''
-  function hdlAt(x, y) {
-    if (!hdlPts.length || !allSc) return '';
-    const fr = allSc.fr(), sc = allSc.ss() || 1, px = (x - fr.left) / sc, py = (y - fr.top) / sc;
-    let best = '', bd = Infinity;
-    for (const p of hdlPts) { const d = Math.hypot(px - p.x, py - p.y); if (d <= p.rad && d < bd) { bd = d; best = p.h; hdlLast = p.c; } }
-    return best;
-  }
-  const canK = (id, k) => EL_KIND[elKind(id)]?.includes(k);
-  // kaders om de gekozen onderdelen (met grepen als je er één kiest) en om waar de muis is
-  /* pb280b: de kaders en grepen worden in de scène zelf getekend (een laagje bovenop), in dezelfde punten als het onderdeel. Zo zitten ze er altijd precies
-     omheen, hoe de browser de scène ook schaalt of verschuift. De grepen pak je met de muis via hdlPts (ook in punten van de scène). */
-  let hdlPts = [], markHov = '', markRaf = 0, hdlLast = '';
-  // pb280c: bewegen er onderdelen (animatie zoals Puls, Zweven of Wiebelen, op het onderdeel of op de kaart eromheen), dan elke frame opnieuw meten,
-  // zodat het kader meebeweegt in plaats van op de plek te blijven waar het onderdeel was toen je het aanklikte
-  const MOVE_AN = /^ty-(an-(puls|zweven|draaien|wiebelen|stuiteren)|ta-(golf|glitch)|hv-schud)$/;
-  function markMoving() {
-    const doc = allSc?.doc(); if (!doc?.getAnimations) return false;
-    return doc.getAnimations().some(a => a.playState === 'running' && MOVE_AN.test(a.animationName || '') && !a.effect?.pseudoElement);
-  }
-  function markLoop() {
-    if (markRaf) return;
-    const tick = () => {
-      markRaf = 0;
-      if (ended || !allSc || cur !== '*' || act || (!selIds().length && !markHov) || !markMoving()) return;
-      allMark(markHov, true);
-    };
-    markRaf = requestAnimationFrame(tick);
-  }
-  function allMark(hover, loop, own) {
-    if (!allSc || cur !== '*') return;
-    markHov = hover || '';
-    const b = allStage.getBoundingClientRect(), doc = allSc.doc();
-    hdlPts = [];
-    if (!doc?.body) return;
-    let ov = doc.getElementById('crsOv');
-    if (!ov) { ov = doc.createElement('div'); ov.id = 'crsOv'; ov.setAttribute('aria-hidden', 'true'); }
-    if (ov.parentNode !== doc.body || ov !== doc.body.lastElementChild) doc.body.append(ov);
-    ov.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none;visibility:visible';
-    const k = 1 / (allSc.ss() || 1), mk = (cls, css) => { const n = doc.createElement('i'); n.className = cls; n.style.cssText = css; ov.append(n); return n; };
-    ov.replaceChildren();
-    const box = (r, cls) => { const sx = Math.abs(r.sx || 1), sy = Math.abs(r.sy || 1), px = 3 * k / sx, py = 3 * k / sy;   // (de rand blijft even dik op het scherm)
-      return mk('crs-all-box ' + cls, `position:absolute;visibility:visible;left:${r.left - px}px;top:${r.top - py}px;width:${r.width + 2 * px}px;height:${r.height + 2 * py}px;border-radius:${6 * k}px;`
-        + `border-width:${2 * k / sy}px ${2 * k / sx}px;transform:${r.tf};transform-origin:${r.ox + px}px ${r.oy + py}px`); };
-    const ids = selIds();
-    for (const id of ids) { const r = idBox(id, true); if (r) box(r, 'sel' + (E.lock?.[id] ? ' lock' : '')); }
-    if (own) box(own, 'hov');
-    if (hover && !ids.includes(hover)) { const r = idBox(hover, true); if (r) box(r, 'hov'); }
-    if (ids.length === 1 && !act && !E.lock?.[ids[0]] && !E.v.el?.[ids[0]]?.uit) {   // grepen: hoeken = groter/kleiner, bolletje bovenaan = draaien
-      const id = ids[0], r = idBox(id, true), coarse = matchMedia('(pointer: coarse)').matches, sz = (coarse ? 22 : 12) * k;
-      const hd = (cls, x, y, rot) => { hdlPts.push({ h: cls[0], c: cls.split(' ')[1] || '', x, y, rad: sz * .9 + 4 * k }); mk('crs-hdl ' + cls, `position:absolute;visibility:visible;left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-width:${2 * k}px` + (rot ? `;rotate:${rot}deg` : '')); };
-      if (r && canK(id, 'gr')) for (const [c, fx, fy] of [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]]) { const [x, y] = r.pt(fx, fy); hd('s ' + c, x, y); }
-      if (r && canK(id, 'dr')) {   // het bolletje staat boven het midden van de bovenkant, in de richting waarin het onderdeel gedraaid is
-        const [x, y] = r.pt(.5, 0), a = r.rot * Math.PI / 180, d = 26 * k;
-        hd('r', x + d * Math.sin(a), y - d * Math.cos(a), r.rot);
-      }
-    }
-    for (const x of sam?.d.who || []) {   // v2.2.307: wat een ander nu gekozen heeft
-      const id = String(x.at || '').startsWith('*:') && x.at.slice(2), r = id && EL_DEF[E.cat].some(d => d[0] === id && d[2] !== 'root') && idBox(id, true); if (!r) continue;
-      const kl = SAM.kleur(sam.d, x.uid), n = box(r, 'mee'), [tx, ty] = r.pt(0, 0); n.style.borderColor = kl;
-      mk('crs-mee', `position:absolute;visibility:visible;left:${tx}px;top:${ty - 20 * k}px;font-size:${11 * k}px;padding:${2 * k}px ${6 * k}px;border-radius:${6 * k}px;background:${kl}`).textContent = SAM.wieIs(sam.d, x.uid).name;
-    }
-    markLoop();
-    if (ids[0] && allSeen !== ids.join()) { allSeen = ids.join(); const r = idRect(ids[0]); if (r && (r.top < b.top || r.bottom > b.bottom)) allStage.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 2); }
-  }
-  const elKind = (id) => (EL_DEF[E.cat].find(d => d[0] === id) || [])[2];
-  // pb280f: welke kleur heeft onderdeel id nu echt (voor het vakje bij "standaard"); k = bg (achtergrond), rk (rand) of een tekstkleur
-  CR.elLook = (id, k) => {
-    const n = allSc?.targets().find(([i]) => i === id)?.[1]; if (!n) return '';
-    const win = n.ownerDocument.defaultView, rgb = (c) => { const m = /rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+)(%?))?/.exec(c || ''); if (!m) return ''; const a = m[4] === undefined ? 1 : +m[4] / (m[5] ? 100 : 1); return a < .05 ? '' : '#' + [m[1], m[2], m[3]].map(x => Math.round(+x).toString(16).padStart(2, '0')).join(''); };
-    if (k === 'bg') {
-      const of = (cs) => rgb(cs.backgroundColor) || rgb((/rgba?\([^)]*\)/.exec(cs.backgroundImage) || [''])[0]);
-      for (let x = n; x && x.nodeType === 1; x = x.parentElement) { const c = of(win.getComputedStyle(x)) || (x === n ? of(win.getComputedStyle(x, '::before')) || of(win.getComputedStyle(x, '::after')) : ''); if (c) return c; }
-      return '';
-    }
-    const cs = win.getComputedStyle(n);
-    return k === 'rk' ? rgb(cs.borderTopColor) || rgb(cs.color) : rgb(cs.color);
-  };
-  function allPick(id, add) {
-    let l = selIds();
-    if (add) l = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
-    else l = [id];
-    if (!l.length) l = [id];
-    E.sel = l; E.elSel = l[l.length - 1];
-    allMark(); refreshPanel('onderdeel');
-    if (panel.cur() !== 'onderdeel' && panel.cur() !== 'lagen') panel.show('onderdeel'); else panel.fold(false);
-  }
-  const allSet = (id, k, v) => { E.v.el = E.v.el || {}; const s = { ...(E.v.el[id] || {}) }; if (v === undefined) delete s[k]; else s[k] = v; if (Object.keys(s).length) E.v.el[id] = s; else delete E.v.el[id]; };
-  const allSoon = () => { cancelAnimationFrame(allRaf); allRaf = requestAnimationFrame(() => drawAll()); clearTimeout(allFx); allFx = setTimeout(() => { fxChanged(); }, 400); };
-  const clampXY = (v) => Math.max(-1000, Math.min(1000, Math.round(v)));
-  const movable = (ids) => ids.filter(id => canK(id, 'x') && !E.lock?.[id]);
-  const pts = new Map();
-  let lastTap = { id: '', t: 0 }, longT = 0, twoTap = null;
-  /* pb304: je eigen tekst, vormen en foto's (uit een tekening) aanklikken in Opmaken: dan ga je naar die tekening, met dat ding gekozen.
-     Alleen als je het daar ook ziet: niet achter een dicht vlak (knop, banner), niet als er tekst van het profiel op ligt, en niet als het (bijna) alles vult. */
-  function ownAt(x, y, hit) {
-    if (!allSc) return null;
-    const doc = allSc.doc(), fr = allSc.fr(), k = allSc.ss(), px = (x - fr.left) / k, py = (y - fr.top) / k; if (!doc) return null;
-    const win = doc.defaultView, dicht = (n, tot) => { for (; n && n !== tot && n.nodeType === 1; n = n.parentElement) { const c = win.getComputedStyle(n), m = /rgba?\([^)]*?(?:[,/]\s*([\d.]+)(%?))?\)$/.exec(c.backgroundColor) || [], a = /^rgba|\//.test(c.backgroundColor) ? +m[1] / (m[2] ? 100 : 1) : 1; if (c.backgroundImage !== 'none' && !/rgba\([^)]*, 0?\.\d+\)/.test(c.backgroundImage) || a > .6) return true; } return false; };
-    for (const el of [...doc.querySelectorAll('.fx-art[data-slot]')].reverse()) {
-      if (el.classList.contains('flow')) continue;
-      const s = slots().find(q => q[1] === el.dataset.slot || ART_SLOT[q[1]]?.el && '@' + ART_SLOT[q[1]].el === '@' + el.dataset.slot); if (!s) continue;
-      const P = stus[s[0]]?.P || E.proj[s[0]], id = ART_SLOT[s[1]]?.el; if (!P || id && E.v.el?.[id]?.dr) continue;
-      const r = el.querySelector('.fx-fr')?.getBoundingClientRect(); if (!r?.width || px < r.left || px > r.right || py < r.top || py > r.bottom) continue;
-      const f = P.w / r.width, X = (px - r.left) * f, Y = (py - r.top) * (P.h / r.height);
-      for (let i = P.layers.length - 1; i >= 0; i--) {
-        const l = P.layers[i], o = l.obj; if (!o || !l.visible || l.locked || o.t === 'vak') continue;
-        const a = -(o.r || 0) * Math.PI / 180, dx = X - o.x - o.w / 2, dy = Y - o.y - o.h / 2;
-        if (Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) > o.w / 2 || Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) > o.h / 2) continue;
-        if (o.w * o.h > P.w * P.h * .4) continue;
-        if (hit && el.parentElement !== hit[1] && !hit[1].contains(el)) { if (/txt/.test(elKind(hit[0])) || hit[1].getBoundingClientRect().width * hit[1].getBoundingClientRect().height < o.w * o.h / f / f * .8 || dicht(doc.elementFromPoint(px, py), el.parentElement)) continue; }
-        return { k: s[0], id: l.id, r: { left: r.left + o.x / f, top: r.top + o.y / f, width: o.w / f, height: o.h / f, ox: o.w / f / 2, oy: o.h / f / 2, tf: _t('rotate({0}deg)', o.r || 0), sx: 1, sy: 1 } };
-      }
-    }
-    return null;
-  }
-  async function openOwn(w) {
-    await openSlot(w.k);
-    if (cur !== w.k || !stus[w.k]) return;
-    stus[w.k].pick(w.id);
-    if (panel.cur() !== 'toevoeg') panel.show('toevoeg', true);
-    if (!E.ownTip) { E.ownTip = true; crToastSoft(_t('Dit staat in je tekening: hier pas je het aan. Klik op Opmaken om terug te gaan.')); }
-  }
-  allStage.addEventListener('pointerdown', (e) => {
-    if (e.button === 2) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    clearTimeout(longT);
-    if (pts.size === 2) {   // twee vingers: knijpen (groter/kleiner en draaien) of tikken (= ongedaan maken)
-      const [a, b] = [...pts.values()], id = selIds()[0];
-      twoTap = { t: e.timeStamp, moved: false };
-      act = id && !E.lock?.[id] && canK(id, 'gr') ? { t: 'pinch', id, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), gr0: E.v.el?.[id]?.gr ?? 100, dr0: E.v.el?.[id]?.dr ?? 0 } : null;
-      e.preventDefault(); return;
-    }
-    const hdl = hdlAt(e.clientX, e.clientY);
-    if (hdl) {
-      const id = selIds()[0], r = idRect(id); if (!r) return;
-      e.preventDefault(); allStage.setPointerCapture(e.pointerId);
-      act = hdl === 's' ? scaleAct(id, hdlLast, e) || { t: 'scale', id, cx: r.cx, cy: r.cy, d0: Math.hypot(e.clientX - r.cx, e.clientY - r.cy) || 1, gr0: E.v.el?.[id]?.gr ?? 100 }
-        : { t: 'rot', id, cx: r.cx, cy: r.cy, a0: Math.atan2(e.clientY - r.cy, e.clientX - r.cx), dr0: E.v.el?.[id]?.dr ?? 0 };
-      return;
-    }
-    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY, true);
-    const touch = e.pointerType === 'touch';
-    const own = !e.shiftKey && !e.ctrlKey && !e.metaKey && ownAt(e.clientX, e.clientY, x);
-    if (own) { if (!touch) e.preventDefault(); lastTap = { id: '', t: 0 }; act = { t: 'own', own, x0: e.clientX, y0: e.clientY }; return; }
-    if (!x) {
-      if (touch) { act = { t: 'tap0', x0: e.clientX, y0: e.clientY }; return; }   // (op een telefoon: gewoon schuiven; een tik zonder schuiven = niets meer gekozen)
-      e.preventDefault();
-      if (!e.shiftKey && !e.ctrlKey && !e.metaKey) allNone();   // pb280l: klik naast het ontwerp = niets meer gekozen
-      const b = allStage.getBoundingClientRect();
-      act = { t: 'marq', x0: e.clientX, y0: e.clientY, base: e.shiftKey ? selIds() : [], el: h('i', { class: 'crs-marq' }), b };
-      allStage.append(act.el); allStage.setPointerCapture(e.pointerId);
-      return;
-    }
-    e.preventDefault();
-    if (lastTap.id === x[0] && e.timeStamp - lastTap.t < 400) { lastTap = { id: '', t: 0 }; act = null; allOpen(x[0]); return; }   // dubbelklik (of dubbeltik)
-    lastTap = { id: x[0], t: e.timeStamp };
-    const add = e.shiftKey || e.ctrlKey || e.metaKey;
-    if (add) { allPick(x[0], true); return; }
-    if (!selIds().includes(x[0])) allPick(x[0]);
-    if (touch) longT = setTimeout(() => { if (act && !act.moved) { act = null; allMenu(e.clientX, e.clientY, x[0]); } }, 550);   // lang drukken = menu
-    const ids = movable(selIds());
-    if (!ids.length) { act = null; return; }
-    act = { t: 'drag', ids, sx: e.clientX, sy: e.clientY, start: Object.fromEntries(ids.map(id => [id, [E.v.el?.[id]?.x || 0, E.v.el?.[id]?.y || 0]])), moved: false };
-    allStage.setPointerCapture(e.pointerId);
-  });
-  allStage.addEventListener('pointermove', (e) => {
-    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!act) { const hh = hdlAt(e.clientX, e.clientY); allStage.style.cursor = hh === 's' ? 'nwse-resize' : hh === 'r' ? 'grab' : ''; if (hh) return; const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY), own = ownAt(e.clientX, e.clientY, x); if (own) allStage.style.cursor = 'pointer'; allMark(own ? '' : x?.[0], false, own?.r); return; }
-    if (act.t === 'pinch') {
-      if (pts.size < 2) return;
-      const [a, b] = [...pts.values()], d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
-      if (Math.abs(d - act.d0) > 8 || Math.abs(an - act.a0) > .08) twoTap = null;
-      allSet(act.id, 'gr', Math.max(40, Math.min(250, Math.round(act.gr0 * d / act.d0 / 5) * 5)));
-      if (canK(act.id, 'dr')) { let r = act.dr0 + (an - act.a0) * 180 / Math.PI; r = ((r + 540) % 360) - 180; allSet(act.id, 'dr', Math.round(r)); }
-      allSoon(); return;
-    }
-    if (act.t === 'drag') {
-      const dx = e.clientX - act.sx, dy = e.clientY - act.sy;
-      if (!act.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
-      act.moved = true; clearTimeout(longT);
-      for (const id of act.ids) { const [x0, y0] = act.start[id]; allSet(id, 'x', clampXY(x0 + dx / allSc.ss()) || undefined); allSet(id, 'y', clampXY(y0 + dy / allSc.ss()) || undefined); }
-      allSoon(); return;
-    }
-    if (act.t === 'scale') {
-      const d = Math.hypot(e.clientX - act.cx, e.clientY - act.cy), g = Math.max(40, Math.min(250, Math.round(act.gr0 * d / act.d0 / 5) * 5));
-      allSet(act.id, 'gr', g);
-      if (act.u) {   // pb280f: de hoek aan de overkant blijft staan (bij tekst: de kant waar de tekst begint, zodat het ook klopt bij een langere of kortere naam)
-        const f = act.gr0 / 100 - g / 100, a = act.rot * Math.PI / 180, wx = (act.u[0] * Math.cos(a) - act.u[1] * Math.sin(a)) * f, wy = (act.u[0] * Math.sin(a) + act.u[1] * Math.cos(a)) * f;
-        allSet(act.id, 'x', clampXY(act.x0 + wx) || undefined); allSet(act.id, 'y', clampXY(act.y0 + wy) || undefined);
-      }
-      allSoon(); return;
-    }
-    if (act.t === 'rot') {
-      let r = act.dr0 + (Math.atan2(e.clientY - act.cy, e.clientX - act.cx) - act.a0) * 180 / Math.PI;
-      r = ((r + 540) % 360) - 180; if (e.shiftKey) r = Math.round(r / 15) * 15; else if (Math.abs(r - Math.round(r / 45) * 45) < 4) r = Math.round(r / 45) * 45;
-      allSet(act.id, 'dr', Math.round(r) || undefined); allSoon(); return;
-    }
-    if (act.t === 'marq') {
-      const l = Math.min(act.x0, e.clientX), t = Math.min(act.y0, e.clientY), w = Math.abs(e.clientX - act.x0), hh = Math.abs(e.clientY - act.y0), b = allStage.getBoundingClientRect();
-      const [mx, my, mf] = stageO(); Object.assign(act.el.style, { left: (l - mx) / mf + 'px', top: (t - my) / mf + 'px', width: w / mf + 'px', height: hh / mf + 'px' });
-      if (w + hh < 6) return;
-      const hit = [];
-      for (const [id] of EL_DEF[E.cat]) { if (EL_SUBOF[E.cat]?.[id] || elKind(id) === 'root') continue; const r = idRect(id); if (r && r.left < l + w && r.right > l && r.top < t + hh && r.bottom > t) hit.push(id); }
-      const l2 = [...new Set([...act.base, ...hit])];
-      E.sel = l2; E.elSel = l2[l2.length - 1] || ''; allMark();
-    }
-  });
-  // pb280l: niets meer gekozen (klik naast het ontwerp, of Esc)
-  function allNone() { if (!selIds().length) return; E.sel = []; E.elSel = ''; allMark(); refreshPanel('onderdeel'); }
-  function allUp(e) {
-    pts.delete(e.pointerId); clearTimeout(longT);
-    if (twoTap && pts.size === 0) { const quick = e.timeStamp - twoTap.t < 280; twoTap = null; if (quick) { act = null; undo(); return; } }
-    if (!act || pts.size) return;
-    const a = act; act = null;
-    if (a.t === 'tap0') { if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 10 && e.type === 'pointerup') allNone(); return; }
-    if (a.t === 'own') { if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 8 && e.type === 'pointerup') openOwn(a.own); return; }
-    if (a.t === 'marq') { a.el.remove(); if (selIds().length) refreshPanel('onderdeel'); allMark(); return; }
-    if (a.t === 'drag' && !a.moved) { allMark(); return; }
-    clearTimeout(allFx); fxChanged(); refreshPanel('onderdeel'); allMark();
-  }
-  allStage.addEventListener('pointerup', allUp); allStage.addEventListener('pointercancel', allUp);
-  allStage.addEventListener('wheel', (e) => {   // Ctrl + scrollen op een onderdeel = groter of kleiner (gewoon scrollen schuift de pagina)
-    if (!e.ctrlKey && !e.metaKey) return;
-    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); if (!x || !canK(x[0], 'gr') || E.lock?.[x[0]]) return;
-    e.preventDefault();
-    if (!selIds().includes(x[0])) allPick(x[0]);
-    const g = E.v.el?.[x[0]]?.gr ?? 100;
-    allSet(x[0], 'gr', Math.max(40, Math.min(250, g + (e.deltaY < 0 ? 5 : -5)))); allSoon();
-  }, { passive: false });
-  allStage.addEventListener('contextmenu', (e) => {
-    const x = allHit(allSc?.at(e.clientX, e.clientY), e.clientX, e.clientY); if (!x) return;
-    e.preventDefault();
-    if (!selIds().includes(x[0])) allPick(x[0]);
-    allMenu(e.clientX, e.clientY, x[0]);
-  });
-  allStage.addEventListener('scroll', () => allMark(), { passive: true });
-  function allOpen(id) {
-    if (EL_ART[E.cat]?.[id]) openSlot('@' + id);
-    else if (E.cat === 'profile_theme' && id === 'banner') openSlot('art2');
-    else if (elKind(id) === 'root' || E.cat === 'profile_border') openSlot(slots()[0][0]);
-    else toast(_t('Op dit onderdeel kun je niet tekenen; je kunt het wel opmaken bij Onderdeel.'));
-  }
-  // acties op de gekozen onderdelen (menu, knoppen bij Onderdeel en sneltoetsen)
-  function elAct(kind, ids = selIds()) {
-    if (!E || !ids.length) return;
-    const nm = (id) => (EL_DEF[E.cat].find(d => d[0] === id) || [, id])[1];
-    const label = ids.length > 1 ? ids.length + ' onderdelen' : nm(ids[0]);
-    if (kind === 'copy') { const s = { ...(E.v.el?.[ids[0]] || {}) }; for (const k of ['x', 'y', 'zi', 'uit', 'art']) delete s[k]; CR.clip = s; toast(_t('Stijl van {0} gekopieerd.', nm(ids[0]).toLowerCase())); return; }
-    if (kind === 'paste') {
-      if (!CR.clip) return toast(_t('Kopieer eerst de stijl van een onderdeel (rechtsklik of Ctrl+C).'));
-      for (const id of ids) for (const [k, v] of Object.entries(CR.clip)) if (canK(id, k)) allSet(id, k, v);
-      hNote(_t('Stijl geplakt op {0}', label.toLowerCase()));
-    } else if (kind === 'hide') { const on = !ids.every(id => E.v.el?.[id]?.uit); for (const id of ids) if (canK(id, 'uit')) allSet(id, 'uit', on || undefined); hNote(label + (on ? ' verborgen' : ' getoond')); }
-    else if (kind === 'lock') { const on = !ids.every(id => E.lock?.[id]); E.lock = E.lock || {}; for (const id of ids) { if (on) E.lock[id] = true; else delete E.lock[id]; } E.touched = true; draftSoon(); refreshPanel(); allMark(); return toast(on ? _t('{0} vastgezet: dit kun je niet meer per ongeluk verslepen.', label) : label + ' losgemaakt.'); }
-    else if (kind === 'reset') { for (const id of ids) delete E.v.el?.[id]; hNote(label + ' hersteld'); }
-    else if (kind === 'draw') return allOpen(ids[0]);
-    else if (kind === 'front' || kind === 'back' || kind === 'top' || kind === 'bottom') {
-      for (const id of ids) { if (!canK(id, 'zi')) continue; const z = E.v.el?.[id]?.zi || 0; const n = kind === 'front' ? z + 1 : kind === 'back' ? z - 1 : kind === 'top' ? 10 : -10; allSet(id, 'zi', Math.max(-10, Math.min(10, n)) || undefined); }
-      hNote(label + ({ front: _t(' naar voren'), back: _t(' naar achteren'), top: _t(' helemaal naar voren'), bottom: _t(' helemaal naar achteren') })[kind]);
-    } else if (kind === 'all') { E.sel = EL_DEF[E.cat].filter(d => d[2] !== 'root' && !EL_SUBOF[E.cat]?.[d[0]]).map(d => d[0]); E.elSel = E.sel[0]; allMark(); refreshPanel(); return; }
-    fxChanged(); refreshPanel(); allMark();
-  }
-  // uitlijnen en gelijk verdelen (meerdere onderdelen)
-  function elAlign(k) {
-    const ids = movable(selIds()); if (ids.length < 2 || !allSc) return toast(_t('Kies eerst minstens twee onderdelen die je kunt verplaatsen (Shift + klik).'));
-    const rs = ids.map(id => [id, idRect(id)]).filter(x => x[1]);
-    const L = Math.min(...rs.map(x => x[1].left)), R = Math.max(...rs.map(x => x[1].right)), T = Math.min(...rs.map(x => x[1].top)), B = Math.max(...rs.map(x => x[1].bottom));
-    const mv = (id, dx, dy) => { const s = E.v.el?.[id] || {}; if (dx) allSet(id, 'x', clampXY((s.x || 0) + dx / allSc.ss()) || undefined); if (dy) allSet(id, 'y', clampXY((s.y || 0) + dy / allSc.ss()) || undefined); };
-    if (k === 'dh' || k === 'dv') {
-      const hz = k === 'dh', srt = [...rs].sort((a, b) => hz ? a[1].cx - b[1].cx : a[1].cy - b[1].cy), a0 = hz ? srt[0][1].cx : srt[0][1].cy, a1 = hz ? srt[srt.length - 1][1].cx : srt[srt.length - 1][1].cy;
-      srt.forEach(([id, r], i) => { const want = a0 + (a1 - a0) * i / (srt.length - 1); if (hz) mv(id, want - r.cx, 0); else mv(id, 0, want - r.cy); });
-    } else for (const [id, r] of rs) {
-      if (k === 'l') mv(id, L - r.left, 0); else if (k === 'r') mv(id, R - r.right, 0); else if (k === 'c') mv(id, (L + R) / 2 - r.cx, 0);
-      else if (k === 't') mv(id, 0, T - r.top); else if (k === 'b') mv(id, 0, B - r.bottom); else if (k === 'm') mv(id, 0, (T + B) / 2 - r.cy);
-    }
-    hNote({ l: _t('Links uitgelijnd'), r: _t('Rechts uitgelijnd'), c: 'Midden uitgelijnd', t: _t('Boven uitgelijnd'), b: _t('Onder uitgelijnd'), m: _t('Midden uitgelijnd'), dh: _t('Gelijk verdeeld'), dv: _t('Gelijk verdeeld') }[k]);
-    fxChanged(); allMark();
-  }
-  // het menu bij rechtsklik of lang drukken
-  function allMenu(x, y, id) {
-    const ids = selIds(), one = ids.length === 1, hid = ids.every(i => E.v.el?.[i]?.uit), lock = ids.every(i => E.lock?.[i]);
-    const z = ids.some(i => canK(i, 'zi'));
-    crMenu(x, y, [
-      [_t('Stijl kopiëren'), () => elAct('copy'), 'Ctrl+C', !one],
-      [_t('Stijl plakken'), () => elAct('paste'), 'Ctrl+V', !CR.clip],
-      null,
-      [hid ? _t('Tonen') : _t('Verbergen'), () => elAct('hide'), 'H'],
-      [lock ? _t('Losmaken') : _t('Vastzetten'), () => elAct('lock'), 'L', !ids.some(i => canK(i, 'x'))],
-      [_t('Herstellen'), () => elAct('reset'), ''],
-      one ? [_t('Tekenen op dit onderdeel'), () => elAct('draw'), _t('Dubbelklik')] : null,
-      z ? null : undefined,
-      z ? [_t('Naar voren'), () => elAct('front'), ']'] : null,
-      z ? [_t('Naar achteren'), () => elAct('back'), '['] : null,
-      z ? [_t('Helemaal naar voren'), () => elAct('top'), ''] : null,
-      z ? [_t('Helemaal naar achteren'), () => elAct('bottom'), ''] : null,
-      null,
-      [_t('Alles kiezen'), () => elAct('all'), 'Ctrl+A']
-    ].filter(x => x !== undefined), host);
-  }
-  // pb279: AI per onderdeel
-  async function elAi(id, q) {
-    try {
-      if (!await aiLog().mag()) return;   // pb336: eerst akkoord met de AI-voorwaarden
-      const r = await pbCall('/api/shop-ai', { action: 'element', category: E.cat, el: id, prompt: q, cur: E.v.el?.[id] || {} });
-      if (!r?.el || typeof r.el !== 'object') throw new Error(_t('De AI gaf geen bruikbare opmaak terug.'));
-      const c = elClean(E.cat, { [id]: r.el })?.[id] || {};
-      const keep = E.v.el?.[id] || {};
-      E.v.el[id] = { ...(keep.x !== undefined ? { x: keep.x } : {}), ...(keep.y !== undefined ? { y: keep.y } : {}), ...c };
-      hNote('AI: ' + (EL_DEF[E.cat].find(d => d[0] === id) || [, id])[1]);
-      fxChanged(); refreshPanel(); allMark();
-      toast(r.paid ? _t('Klaar! Dat kostte {0}. Ctrl+Z maakt het ongedaan.', spaSparks(r.paid)) : _t('Klaar! Ctrl+Z maakt het ongedaan.'));
-    } catch (e) { toast(e?.status === 404 ? _t('De AI voor onderdelen staat nog niet op de server (server-update nodig).') : (e?.message || _t('Dat lukte niet.'))); }
-  }
-  const elOpts = () => ({ pick: (id) => allPick(id), act: (k) => elAct(k), align: (k) => elAlign(k), ai: (id, q) => elAi(id, q), redraw: () => refreshPanel('onderdeel') });
-  const onEl = () => { fxChanged(); if (cur === '*') allMark(); };
-  let lives = {}, elBoxes = {};
-  // pb181b: wat in de balk staat (in deze volgorde, alleen wat het soort onderdeel kan); de rest staat rechts bij Onderdelen
-  const LIVE_KEYS = ['lt', 'kl', 'bg', 'dk', 'sc', 'br', 'ho', 'fx', 'gr'];
-  function liveMount(k) {
-    const api = stus[k], S2 = elBoxes[k] || ART_SLOT[slots().find(x => x[0] === k)?.[1]];
-    if (!api?.stage || !S2?.el) return;
-    const id = S2.el, def = EL_DEF[E.cat].find(d => d[0] === id), b = S2.box;
-    const holder = h('div', { class: 'stu-live', tabindex: '0', role: 'button', 'aria-label': _t('{0}: klik om op te maken', def[1]), title: def[1] + (EL_SUB[E.cat]?.[id] ? _t(': klik (met het gereedschap Onderdelen) op een streepje om het los aan te passen of te slepen, of ernaast voor het geheel') : _t(': klik (met het gereedschap Onderdelen) om lettertype, kleur en grootte te kiezen')),
-      style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px` });
-    const bar = h('div', { class: 'stu-livebar', role: 'toolbar', 'aria-label': _t('Opmaak van {0}', def[1].toLowerCase()) }); bar.hidden = true;
-    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'dblclick']) bar.addEventListener(t, (e) => e.stopPropagation());
-    api.stage.append(holder); api.wrap.append(bar);
-    let on = false;
-    // pb181c: tid = wat je hier aan het opmaken bent: het onderdeel zelf, of een stukje erin (een streepje van de equalizer)
-    const subs = EL_SUB[E.cat]?.[id] || [];
-    let tid = id;
-    const tdef = () => EL_DEF[E.cat].find(d => d[0] === tid);
-    const mark = h('i', { class: 'stu-live-mark', 'aria-hidden': 'true' }); mark.hidden = true;
-    const cur = () => E.v.el?.[tid] || {};
-    const setEl = (key, v, more) => {
-      E.v.el = E.v.el || {};
-      const s0 = { ...cur(), ...(more || {}) };
-      if (v === undefined) delete s0[key]; else s0[key] = v;
-      if (Object.keys(s0).length) E.v.el[tid] = s0; else delete E.v.el[tid];
-      E.elSel = tid; E.sel = [tid]; refreshPanel('onderdeel'); fxChanged();
-    };
-    // pb156: het onderdeel komt uit de echte weergave (scène met alleen dat onderdeel zichtbaar), verschoven en vergroot tot het precies in het vak valt
-    const sc = crScene(E.cat, { only: true, onPaint: () => placeIn() });
-    sc.el.classList.add('stu-live-sc');
-    holder.append(sc.el, mark);
-    function placeIn() {
-      const t = sc.targets().find(([i]) => i === id)?.[1];
-      const hid = !!E.v.el?.[id]?.uit;
-      holder.classList.toggle('uit', hid);   // pb181b: verborgen: geen (reuzen)weergave, alleen een melding in het vak
-      if (!t || hid) { sc.el.style.visibility = 'hidden'; mark.hidden = true; return drawBar(); }
-      t.classList.add('stu-live-on'); glUit(t);
-      const ts = t.style;
-      for (const x of ['translate', 'scale', 'rotate', 'border-image', 'animation']) ts.setProperty(x, 'none', 'important');   // (plek en grootte gelden voor het hele onderdeel met tekening)
-      if (getComputedStyle(t).backgroundClip !== 'text') ts.setProperty('background', 'transparent', 'important');   // de achtergrond ligt al onder het tekenvlak
-      const r = t.getBoundingClientRect(), tw = r.width || 1, th = r.height || 1, f = Math.min(b.w / tw, b.h / th);
-      sc.fit(1);
-      sc.el.style.visibility = '';
-      sc.el.style.transform = `translate(${b.w / 2 - (r.left + tw / 2) * f}px, ${b.h / 2 - (r.top + th / 2) * f}px) scale(${f})`;
-      drawMark(); drawBar();
-    }
-    // pb181c: de stukjes (streepjes) op het scherm, en een kader om het gekozen stukje
-    function subRects() {
-      const fr = sc.frame.getBoundingClientRect(), z = fr.width / (sc.frame.offsetWidth || 1);
-      return sc.targets().filter(([i]) => subs.includes(i)).map(([i, n]) => { const r = n.getBoundingClientRect(), p = n.parentElement.getBoundingClientRect(), dy = parseFloat(getComputedStyle(n).translate.split(' ')[1]) || 0;   // (hoogte van de hele kolom: het streepje zelf springt op en neer)
-        return [i, { l: fr.left + r.left * z, t: fr.top + (p.top + dy) * z, w: r.width * z, h: p.height * z }, z]; });
-    }
-    function subAt(x, y) {
-      let best = null;
-      for (const [i, r, z] of subRects()) {
-        const dx = Math.max(r.l - x, 0, x - r.l - r.w), dy = Math.max(r.t - y, 0, y - r.t - r.h), d = Math.hypot(dx, dy);
-        if (d <= 6 && (!best || d < best[1])) best = [i, d, z];   // (een paar pixels speling: de streepjes zijn smal)
-      }
-      return best;
-    }
-    function drawMark() {
-      const r = tid !== id && on && subRects().find(([i]) => i === tid)?.[1];
-      mark.hidden = !r; if (!r) return;
-      const hr = holder.getBoundingClientRect(), k = hr.width / b.w || 1;
-      Object.assign(mark.style, { left: (r.l - hr.left) / k + 'px', top: (r.t - hr.top) / k + 'px', width: r.w / k + 'px', height: r.h / k + 'px' });
-    }
-    function draw() { sc.render(crData(E.cat, E.v)); }
-    // pb181b: een eenvoudige balk met alleen de belangrijkste dingen van dit soort onderdeel (zelfde waarden als Onderdelen rechts; Meer… = de rest daar).
-    // De balk wordt één keer gebouwd en daarna alleen bijgewerkt: zo blijft de kleurenkiezer open terwijl je sleept.
-    let barSync = null;
-    function drawBar() {
-      if (!on) { bar.hidden = true; return; }
-      if (!barSync) barSync = buildBar(LIVE_KEYS.filter(k => EL_KIND[tdef()[2]].includes(k) && !(elNoFx(E.cat, tdef()[0]) && EL_FXK.includes(k))));
-      barSync(); bar.hidden = false; place();
-    }
-    function buildBar(keys) {
-      const syncs = [], idle = (n) => document.activeElement !== n;
-      const def = tdef(), kids = [h('b', { class: 'stu-lb-t', text: def[1] })];
-      for (const key of keys) {
-        const [t, label, a, b, step, unit] = EL_P[key];
-        if (t === 'bool') {
-          const chip = h('button', { class: 'shop-chip stu-lb-' + key, type: 'button', text: key === 'dk' ? 'B' : 'I', title: label, onclick: () => setEl(key, cur()[key] ? undefined : true) });
-          syncs.push(() => { const v = !!cur()[key]; chip.classList.toggle('on', v); chip.setAttribute('aria-pressed', String(v)); });
-          kids.push(chip);
-        } else if (t === 'color') {
-          const txt = def[2] === 'txt' || def[2] === 'rtxt' || def[2] === 'both', name = key === 'bg' ? _t('Achtergrond') : txt ? _t('Tekstkleur') : _t('Kleur');
-          const dflt = () => key === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : txt ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff');
-          const ci = crColor(dflt(), (c) => setEl(key, c), { label: name, sm: true, palette: () => crPalOf(E.v) });   // pb279: eigen kleurkiezer
-          syncs.push(() => { ci.set(cur()[key] || dflt()); });
-          kids.push(h('label', { class: 'stu-lb-c' }, h('span', { text: name }), ci));
-        } else if (t === 'num') {
-          const name = { gr: _t('Grootte'), br: _t('Breedte'), ho: _t('Hoogte'), hk: _t('Hoeken') }[key] || label, d = key === 'br' ? 0.5 : key === 'hk' ? 2 : 10;
-          const out = h('output'), val = () => cur()[key] ?? EL_START[key];
-          const go = (sgn) => { const v = Math.max(a, Math.min(b, Math.round((val() + sgn * d) / step) * step)); setEl(key, v === EL_START[key] && key !== 'hk' ? undefined : v); };
-          const minus = h('button', { class: 'ghost sm', type: 'button', text: '−', 'aria-label': _t('{0} kleiner', name), onclick: () => go(-1) });
-          const plus = h('button', { class: 'ghost sm', type: 'button', text: '+', 'aria-label': _t('{0} groter', name), onclick: () => go(1) });
-          syncs.push(() => { const v = val(); out.textContent = String(v).replace('.', ',') + unit.trim(); minus.disabled = v <= a; plus.disabled = v >= b; });
-          kids.push(h('span', { class: 'stu-lb-gr', role: 'group', 'aria-label': name, title: name }, h('small', { text: name }), minus, out, plus));
-        } else {
-          const list = t === 'font' ? TY_FONT_KEYS : a, none = t === 'font' ? 'standaard' : 'geen';
-          const se = h('select', { class: 'inp sm', 'aria-label': label, title: label }, ...list.map(v => h('option', { value: v, text: v === 'geen' ? _t('Geen {0}', label.toLowerCase()) : v[0].toUpperCase() + v.slice(1),
-            style: t === 'font' && TY_FONTS[v] ? 'font-family:' + TY_FONTS[v] : null })));
-          se.addEventListener('change', () => setEl(key, se.value === none ? undefined : se.value));
-          syncs.push(() => { if (idle(se)) se.value = cur()[key] || none; });
-          kids.push(se);
-        }
-      }
-      kids.push(h('button', { class: 'ghost sm', type: 'button', text: _t('Meer…'), title: _t('Alle instellingen van dit onderdeel (rechts bij Onderdelen)'),
-        onclick: () => { E.elSel = tid; E.sel = [tid]; panel.show('onderdeel'); } }));
-      bar.replaceChildren(...kids);
-      return () => syncs.forEach(f => f());
-    }
-    function place() {
-      if (bar.hidden) return;
-      bar.classList.remove('dock');
-      const hr = holder.getBoundingClientRect(), wr = api.wrap.getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight;
-      let top = hr.top - wr.top - bh - 10;
-      if (top < 6) top = hr.bottom - wr.top + 10;
-      if (top + bh > wr.height - 6) { bar.classList.add('dock'); bar.style.left = bar.style.top = ''; return; }   // (geen plek, zoals op een telefoon: één rij bovenin om door te schuiven)
-      bar.style.left = Math.max(6, Math.min(wr.width - bw - 6, hr.left - wr.left + hr.width / 2 - bw / 2)) + 'px';
-      bar.style.top = Math.max(6, top) + 'px';
-    }
-    function sel(v) {
-      if (on === v) return;
-      on = v; holder.classList.toggle('on', v);
-      if (v && E.elSel !== tid) { E.elSel = tid; E.sel = [tid]; refreshPanel('onderdeel'); }   // pb181: rechts bij Onderdelen staat dan hetzelfde onderdeel als in de balk
-      drawMark(); drawBar();
-    }
-    function pick(t) { if (t === tid) return; tid = t; barSync = null; if (on) { E.elSel = tid; E.sel = [tid]; refreshPanel('onderdeel'); } drawMark(); drawBar(); }
-    // pb181c: klik op een streepje = dat streepje (slepen verplaatst het); ergens anders in het vak = het hele onderdeel
-    let drag = null, dragRaf = 0;
-    holder.addEventListener('pointerdown', (e) => {
-      if (api.tool() !== 'obj') return;
-      e.stopPropagation(); e.preventDefault();
-      const hit = subs.length ? subAt(e.clientX, e.clientY) : null;
-      pick(hit ? hit[0] : id); sel(true);
-      if (!hit) return;
-      const s0 = cur();
-      drag = { sx: e.clientX, sy: e.clientY, x0: s0.x || 0, y0: s0.y || 0, z: hit[2], moved: false };
-      holder.setPointerCapture(e.pointerId);
-    });
-    holder.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      e.stopPropagation();
-      const c = (v) => Math.max(-1000, Math.min(1000, Math.round(v)));
-      const x = c(drag.x0 + (e.clientX - drag.sx) / drag.z), y = c(drag.y0 + (e.clientY - drag.sy) / drag.z);
-      if (!drag.moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 3) return;
-      drag.moved = true; drag.x = x; drag.y = y;
-      cancelAnimationFrame(dragRaf); dragRaf = requestAnimationFrame(() => setEl('x', drag?.x || undefined, { y: drag?.y }));
-    });
-    const dragEnd = () => { drag = null; };
-    holder.addEventListener('pointerup', dragEnd); holder.addEventListener('pointercancel', dragEnd);
-    holder.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sel(!on); } });
-    api.wrap.addEventListener('pointerdown', (e) => { if (!holder.contains(e.target)) sel(false); });
-    lives[k] = { draw, place, tool: (t) => { if (t !== 'obj') sel(false); } };
-    draw();
-  }
-  const slots = () => (E && crSlots(E.cat)) || [];
-  const draftSoon = () => { if (!E) return; E.touched = true; clearTimeout(saveT); const me = E; saveT = setTimeout(() => { if (CR.edit === me) draftSave(me); }, 1500); };
-  // pb279: de knoppen bovenaan: Opmaken (het hele item), tekenen op het item zelf, en "Tekenen op ▾" voor de onderdelen (een lijstje)
-  const SLOT_IC = '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L9 17.8 5 19l1.2-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-  const ALL_IC = '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 9 2 12l3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  function drawTop() {
-    catBtn.replaceChildren(...(E ? [h('span', { text: crCat(E.cat).t }), h('span', { class: 'crs-caret', text: '▾' })] : [h('span', { text: _t('Kies wat je maakt') })]));
-    catBtn.disabled = step !== 1;
-    stepsEl.replaceChildren(...STEPS.map(([n, t]) => h('button', { class: 'crs-step' + (n === step ? ' on' : '') + (n < step ? ' did' : ''), type: 'button', disabled: !E,
-      'aria-current': n === step ? 'step' : null, onclick: () => go(n) }, h('i', { text: String(n) }), h('span', { text: t }))));
-    const sl = slots(), chip = (k, t, tip, ic) => h('button', { class: 'shop-chip crs-mode' + (k === cur ? ' on' : '') + (E?.v[k] ? ' crs-drawn' : ''), type: 'button', 'aria-pressed': String(k === cur),
-      html: _t('{0}<span>{1}</span>', (ic || ''), t), title: tip, onclick: () => openSlot(k) });
-    slotsEl.hidden = modeHint.hidden = step !== 1 || !E;
-    // pb280e: alleen het eerste vlak (de achtergrond) als knop; de banner en de onderdelen staan onder "Tekenen op…"
-    const main = sl.filter(([k]) => k[0] !== '@'), els = [...main.slice(1), ...sl.filter(([k]) => k[0] === '@')], on = els.find(([k]) => k === cur) || null;
-    const elBtn = els.length ? h('button', { class: 'shop-chip crs-mode crs-elmode' + (on ? ' on' : '') + (els.some(([k]) => E?.v[k]) ? ' crs-drawn' : ''), type: 'button', 'aria-haspopup': 'menu',
-      html: _t('{0}<span>{1}</span><span class="crs-caret">▾</span>', SLOT_IC, (on ? _t('Tekenen op: {0}', ART_SLOT[on[1]].t) : _t('Tekenen op…'))), title: _t('Kies een onderdeel om op te tekenen (je tekening komt achter de tekst)'),
-      onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); crMenu(r.left, r.bottom + 4, els.map(([k, slot]) => [ART_SLOT[slot].t + (E.v[k] ? '  •' : ''), () => openSlot(k), '', false, k === cur]), host); } }) : null;
-    slotsEl.replaceChildren(chip('*', _t('Opmaken'), _t('Het hele item: klik een onderdeel aan om het op te maken, sleep het, of trek aan de hoekjes'), ALL_IC),
-      h('span', { class: 'crs-slots-sep' }),
-      ...main.slice(0, 1).map(([k, slot]) => chip(k, CR_SLOT_T[slot] || ART_SLOT[slot].t, _t('Tekenen: {0}', ART_SLOT[slot].t), SLOT_IC)), ...[elBtn].filter(Boolean));
-    modeHint.textContent = !E ? '' : cur === '*' ? _t('Klik een onderdeel aan om het op te maken. Sleep om te verplaatsen, trek aan de hoekjes, rechtsklik voor meer. Shift + klik kiest er meer tegelijk.')
-      : cur[0] === '@' || slots().find(x => x[0] === cur)?.[1] === 'ban' ? _t('Je tekent op {0}; wat buiten het vak komt, steekt straks uit. De rest van het ontwerp zie je zoals het echt staat.', (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase())
-      : ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.vk ? _t('Je tekent de achtergrond voor profielen met {0}. Alleen de strook bij dat onderdeel wordt gebruikt, de rest komt uit je gewone achtergrond.{1}', PT_VAR[ART_SLOT[slots().find(x => x[0] === cur)?.[1]].vk][1].toLowerCase(), (E.v.art?.m === 'mee' ? '' : _t(' Let op: dit werkt alleen als je gewone achtergrond op Schuift mee staat.')))   // pb286
-      : slots().find(x => x[0] === cur)?.[1] === 'sch' ? _t('Let op: de zijbalk, de chat en de bovenbalk liggen over de achtergrond heen. Je ziet hier precies wat er straks zichtbaar is.')   // pb280f
-      : _t('Je tekent op {0}{1}', (ART_SLOT[slots().find(x => x[0] === cur)?.[1]]?.t || '').toLowerCase(), (['bd', 'sb'].includes(slots().find(x => x[0] === cur)?.[1]) ? _t('. Rechts zie je meteen hoe het staat.') : _t('. Je ziet precies wat straks zichtbaar is: wat voor je tekening ligt, ligt er hier ook voor.')));
-    prevBtn.hidden = step === 1; nextBtn.hidden = step === 2 || !E; tryBtn.hidden = !E;
-    undoBtn.parentElement.hidden = step !== 1 || !E;
-  }
-  // de tekening van een slot (k) uit de studio halen voor het voorbeeld, het concept en het insturen
-  async function syncArt(k, base) {
-    const api = stus[k]; if (!api || !E) return;
-    const me = E;
-    E.proj[k] = api.P;
-    if (keepOld.has(k) && studio().isEmpty(api.P)) return;   // je oude tekening kon niet geopend worden en je hebt niets nieuws getekend: de oude blijft
-    let a = null; try { a = await studio().artFrom(api.P); } catch {}
-    if (me !== E || stus[k] !== api) { if (a) URL.revokeObjectURL(a.u); return; }   // (pb345: of intussen gewisseld)
-    const old = E.v[k]?.u;
-    if (a) E.v[k] = a; else delete E.v[k];
-    if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000);
-    // bedekt de tekening (bijna) de hele achtergrond, dan de basiskleur gelijk maken aan de tekening: zo kiest de app een leesbare tekstkleur
-    const slot = (CR_SLOTS[E.cat] || []).find(x => x[0] === k)?.[1], b = CR_BASE[slot];
-    if (base && a && b) {
-      const m = studio().avgColor(api.P);
-      if (m.hex && m.cover > .5 && E.v[b[0]] !== m.hex) { E.v[b[0]] = m.hex; E.v[b[1]] = ''; hNote(_t('Achtergrond past bij je tekening')); refreshPanel(); fxChanged(); toast(_t('De achtergrondkleur past nu bij je tekening, zodat tekst erop leesbaar blijft.')); }
-    }
-  }
-  function fxChanged(noHist) {
-    if (!E) return;
-    for (const [k, slot] of slots()) stus[k]?.setUnder(crUnder(slot, E.v));
-    stus[cur]?.refresh(); draftSoon();
-    lives[cur]?.draw();   // pb155
-    ctx[cur]?.draw();   // pb303
-    if (cur === '*' && !act) drawAll();   // pb153b
-    if (!noHist) hNote();
-    crWarnSoon();
-  }
-  /* ---------- het paneel rechts (op een telefoon: onderin) ---------- */
-  // Ontwerp: stijlen, Verras me, AI, kleuren uit een foto, de kleuren van je ontwerp en alle instellingen van het item
-  function tabOntwerp() {
-    const fx = crCtrls(E, () => { fxChanged(); });
-    const palRow = h('div', { class: 'cr-pal' });
-    const drawPal = () => palRow.replaceChildren(...crPalOf(E.v).slice(0, 10).map(c => { let from = c; return crColor(c, (to, done) => { crPalSwap(E.v, from, to); E.proj && slots().forEach(([k]) => { if (stus[k]) stus[k].recolor(from, to, done); }); from = to; fxChanged(); if (done) { hNote(_t('Kleur overal vervangen')); refreshPanel(); } }, { label: _t('Deze kleur overal vervangen'), sm: true, palette: () => crPalOf(E.v) }); }));
-    drawPal();
-    const fotoIn = h('input', { type: 'file', accept: 'image/*', hidden: true });
-    fotoIn.addEventListener('change', async () => { const f = fotoIn.files?.[0]; fotoIn.value = ''; if (f) await fromPhoto(f); });
-    return [h('div', { class: 'crs-fx-h' }, h('h4', { text: _t('Stijl') }),
-      h('span', { class: 'crs-fx-acts' }, h('button', { class: 'ghost sm', type: 'button', text: _t('Verras me'), title: _t('Een nieuw kleurenpalet dat bij elkaar past, met lettertype en effect'), onclick: () => surprise() }),
-        h('button', { class: 'ghost sm cr-ai-btn', type: 'button', text: _t('✦ AI'), title: _t('Laat de AI je ontwerp aanpassen'), onclick: () => openAI(E.cat, true) }))),
-      h('div', { class: 'cr-styles', role: 'group', 'aria-label': _t('Stijlen') }, ...CR_STYLES.map(p => h('button', { class: 'shop-chip cr-style', type: 'button', title: _t('Stijl {0}: kleuren, lettertype en effect', p.t),
-        onclick: () => applyLook(p) }, h('i', { style: `background:linear-gradient(135deg, ${p.bg1} 0 45%, ${p.c1} 45% 72%, ${p.c2} 72%)` }), h('span', { text: p.t })))),
-      h('button', { class: 'ghost sm cr-photo-pal', type: 'button', html: _t('<span>Kleuren uit een foto…</span>'), title: _t('Kies een foto; de editor maakt er een kleurenpalet van'), onclick: () => fotoIn.click() }), fotoIn,
-      h('div', { class: 'cr-pal-box' }, h('small', { class: 'cr-l', text: _t('Kleuren van je ontwerp') }), palRow, h('small', { class: 'hint', text: _t('Verander een kleur hier, dan verandert hij overal in je ontwerp mee.') })),
-      h('h4', { class: 'cr-sec', text: _t('Kleuren en effecten') }),
-      h('small', { class: 'stu-hint', text: E.cat === 'profile_border' ? _t('De kleurenring zit om je avatar; wat je tekent komt eroverheen.') : _t('Deze kleuren liggen onder je tekening en gelden voor de tekst en waar je niets tekent.') }),
-      fx.box, ...crExtras(E, () => { fxChanged(); }, (l) => hNote(l))];
-  }
-  // Lagen (Opmaken): alle onderdelen in één lijst: tonen/verbergen, vastzetten, voor/achter (slepen of pijltjes) en de tekeningen
-  function tabLagen() {
-    const defs = EL_DEF[E.cat].filter(d => !EL_SUBOF[E.cat]?.[d[0]] && elShown(E, d[0]));
-    const z = (id) => E.v.el?.[id]?.zi || 0;
-    const order = [...defs].map((d, i) => [d, i]).sort((a, b) => (z(b[0][0]) - z(a[0][0])) || (b[1] - a[1])).map(x => x[0]);
-    let dragId = '';
-    const nest = EL_NEST[E.cat] || {}, open = E.nestOpen = E.nestOpen || {}, kidsOf = (id) => order.filter(d => nest[d[0]] === id);
-    const mk = ([id, t]) => {
-      const s = E.v.el?.[id] || {}, hid = !!s.uit, lock = !!E.lock?.[id], sel = selIds().includes(id), drawn = !!E.v['@' + id];
-      const kids = kidsOf(id), isOpen = kids.length && (open[id] || kids.some(d => selIds().includes(d[0])));
-      const row = h('div', { class: 'crs-l-row' + (sel ? ' on' : '') + (hid ? ' off' : '') + (nest[id] ? ' sub' : ''), role: 'listitem', draggable: canK(id, 'zi') ? 'true' : null, 'data-id': id },
-        h('button', { class: 'icon-btn sm', type: 'button', html: hid ? CR_IC.eyeOff : CR_IC.eye, disabled: !canK(id, 'uit'), title: hid ? _t('Tonen') : _t('Verbergen'), 'aria-label': (hid ? _t('Toon ') : _t('Verberg ')) + t, onclick: () => elAct('hide', [id]) }),
-        h('button', { class: 'icon-btn sm', type: 'button', html: lock ? CR_IC.lock : CR_IC.unlock, disabled: !canK(id, 'x'), title: lock ? _t('Losmaken') : _t('Vastzetten'), 'aria-label': (lock ? _t('Maak los: ') : _t('Zet vast: ')) + t, onclick: () => elAct('lock', [id]) }),
-        h('button', { class: 'crs-l-name', type: 'button', onclick: (e) => { allPick(id, e.shiftKey || e.ctrlKey || e.metaKey); if (cur !== '*') openSlot('*'); } },
-          h('span', { text: t }), Object.keys(s).length ? h('i', { class: 'crs-l-dot', title: _t('Aangepast') }) : null, drawn ? h('small', { text: '✎', title: _t('Heeft een tekening') }) : null),
-        kids.length ? h('button', { class: 'crs-l-more', type: 'button', 'aria-expanded': String(!!isOpen), title: isOpen ? _t('Inklappen') : _t('Losse stukjes laten zien'), 'aria-label': (isOpen ? _t('Klap in: ') : _t('Losse stukjes van ')) + t, onclick: () => { open[id] = !isOpen; if (isOpen && kids.some(d => selIds().includes(d[0]))) allPick(id); refreshPanel('lagen'); } }, h('i', { text: kids.length + (kids.some(d => E.v.el?.[d[0]]) ? ' •' : '') }), isOpen ? '▾' : '▸') : null,
-        canK(id, 'zi') ? h('span', { class: 'crs-l-z' }, h('button', { class: 'icon-btn sm', type: 'button', text: '↑', title: _t('Naar voren'), 'aria-label': _t('{0} naar voren', t), onclick: () => elAct('front', [id]) }),
-          h('button', { class: 'icon-btn sm', type: 'button', text: '↓', title: _t('Naar achteren'), 'aria-label': _t('{0} naar achteren', t), onclick: () => elAct('back', [id]) })) : null);
-      row.addEventListener('dragstart', (e) => { dragId = id; e.dataTransfer.effectAllowed = 'move'; row.classList.add('drag'); });
-      row.addEventListener('dragend', () => row.classList.remove('drag'));
-      row.addEventListener('dragover', (e) => { if (dragId && canK(id, 'zi') && nest[dragId] === nest[id]) { e.preventDefault(); row.classList.add('over'); } });
-      row.addEventListener('dragleave', () => row.classList.remove('over'));
-      row.addEventListener('drop', (e) => {   // de volgorde in de lijst wordt voor/achter (bovenaan = voorste)
-        e.preventDefault(); row.classList.remove('over'); if (!dragId || dragId === id || nest[dragId] !== nest[id]) return;
-        const l = order.map(d => d[0]).filter(x => canK(x, 'zi') && x !== dragId && nest[x] === nest[id]), at = l.indexOf(id);
-        l.splice(at, 0, dragId);
-        l.forEach((x, i) => allSet(x, 'zi', Math.max(-10, Math.min(10, Math.round((l.length / 2 - i)))) || undefined));
-        hNote(_t('Volgorde veranderd')); fxChanged(); refreshPanel('lagen');
-      });
-      return isOpen ? [row, ...kids.map(mk)] : row;
-    };
-    const rows = order.filter(d => !nest[d[0]] || !order.some(q => q[0] === nest[d[0]])).map(mk).flat(2);
-    const drawn = ([k]) => E.v[k] || k === cur, dOf = (l) => l.map(([k, slot]) => h('button', { class: 'crs-l-row crs-l-art' + (k === cur ? ' on' : ''), type: 'button', onclick: () => openSlot(k) },
-      h('span', { html: SLOT_IC }), h('span', { class: 'crs-l-name', text: ART_SLOT[slot].t }), h('small', { text: E.v[k] ? _t('getekend') : _t('leeg') })));
-    const has = slots().filter(drawn), leeg = slots().filter(q => !drawn(q));
-    return [h('h4', { class: 'cr-sec', text: _t('Onderdelen') }), h('p', { class: 'hint', text: _t('Bovenaan staat wat vooraan ligt. Sleep om de volgorde te veranderen.') }),
-      h('div', { class: 'crs-l-list', role: 'list' }, ...rows),
-      h('h4', { class: 'cr-sec', text: _t('Tekeningen') }), has.length ? h('div', { class: 'crs-l-list' }, ...dOf(has)) : h('p', { class: 'hint', text: _t('Je hebt nog niets getekend.') }),
-      leeg.length ? h('details', { class: 'cr-more', open: !!E.leegOpen, ontoggle: (e) => { E.leegOpen = e.target.open; } }, h('summary', { text: _t('Ergens anders op tekenen ({0})', leeg.length) }), h('div', { class: 'crs-l-list' }, ...dOf(leeg))) : null];
-  }
-  const tabsAll = () => [['ontwerp', _t('Ontwerp'), CRP_IC.ontwerp, tabOntwerp], ['onderdeel', _t('Onderdeel'), CRP_IC.onderdeel, () => crEl(E, onEl, elOpts())],
-    ['lagen', _t('Lagen'), CRP_IC.lagen, tabLagen], ['gesch', _t('Geschiedenis'), CRP_IC.gesch, histList]];
-  function tabsStudio(k) {
-    const s = stus[k].secs, el = k[0] === '@' ? k.slice(1) : '';
-    return [['teken', _t('Tekenen'), CRP_IC.teken, () => [s.col, s.tpl, s.anim]], ['toevoeg', _t('Toevoegen'), CRP_IC.toevoeg, () => [s.obj, s.add]], ['lagen', _t('Lagen'), CRP_IC.lagen, () => [s.lay]],
-      ['ontwerp', _t('Ontwerp'), CRP_IC.ontwerp, tabOntwerp],
-      el ? ['onderdeel', _t('Onderdeel'), CRP_IC.onderdeel, () => { E.elSel = el; E.sel = [el]; return crEl(E, onEl, elOpts()); }] : null,
-      ['gesch', _t('Geschiedenis'), CRP_IC.gesch, histList]].filter(Boolean);
-  }
-  function mountPanel(k) {
-    if (k === '*') { allSide.replaceChildren(panel.el); panel.set(tabsAll(), panel.cur() === 'teken' || panel.cur() === 'toevoeg' ? 'onderdeel' : panel.cur()); return; }
-    const api = stus[k]; if (!api) return;
-    api.side.replaceChildren(api.secs.pv, panel.el);
-    if (matchMedia('(max-width: 760px)').matches) panel.fold(true);   // telefoon: eerst het tekenvlak
-    panel.set(tabsStudio(k), panel.cur() === 'gesch' ? 'gesch' : k[0] === '@' && panel.cur() === 'onderdeel' ? 'onderdeel' : 'teken');
-  }
-  // pb152b: een stijl (of Verras me) op het hele ontwerp: de kleuren en opmaak, en alle onderdelen in alle tekeningen (één stap ongedaan maken)
-  async function applyLook(p, scene, label) {
-    if (!E) return;
-    const me = E, fn = crRestyler(E.v, p), i0 = (hCommit(), hist.length);
-    if (scene && stus[cur] && studio().isEmpty(stus[cur].P) && !stus[cur].P.layers.some(l => l.obj)) stus[cur].addMany(scene);
-    crApplyPal(E.cat, E.v, p);
-    refreshPanel(); fxChanged(true); hCommit2(label || _t('Stijl {0}', (p.t || '')));
-    for (const [k, slot] of slots()) {
-      if (stus[k]) { stus[k].restyle(fn(slot)); if (k !== cur) syncArt(k); continue; }
-      if (!E.proj[k]) continue;
-      studio().restyleProject(E.proj[k], fn(slot));
-      let a = null; try { a = await studio().artFrom(E.proj[k]); } catch {}
-      if (me !== E || stus[k]) { if (a) URL.revokeObjectURL(a.u); return; }
-      const old = E.v[k]?.u;
-      if (a) E.v[k] = a; else delete E.v[k];
-      if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000);
-    }
-    if (me === E) hMerge(i0, label || _t('Stijl {0}', (p.t || '')));
-    stus[cur]?.refresh();
-  }
-  function hCommit2(label) { hLabel = label; hCommit(); }
-  // pb303: elke keer echt anders (andere tint, om en om licht en donker) en altijd leesbaar (kleuren met genoeg verschil, gewone lettertypen)
-  let surH = -999, surD = null, surF = '';
-  function surprise() {
-    const pick = (l) => l[Math.floor(Math.random() * l.length)], S = studio();
-    const hue = (c) => crcHsv(c)[0], far = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
-    let p = null, best = -1;
-    for (let i = 0; i < 60; i++) {
-      const q = S.smartPalette(), bg2 = q.bg2 || q.bg1;
-      const rd = Math.min(S.contrast(q.text, q.bg1), S.contrast(q.text, bg2)), ac = Math.min(S.contrast(q.accent, q.bg1), S.contrast(q.accent, bg2));
-      const sc = Math.min(rd, 7) + 1.5 * Math.min(ac, 3) + (surH < 0 || far(hue(q.bg1), surH) > 70 ? 6 : 0) + (surD === null || q.dark !== surD ? 2 : 0) + Math.random();
-      if (sc > best) { best = sc; p = q; }
-    }
-    const font = pick(['sans', 'serif', 'rond', 'zacht', 'bubbel', 'chic', 'scifi', 'funky', 'lobster', 'sport'].filter(x => x !== surF));
-    surH = hue(p.bg1); surD = p.dark; surF = font;
-    p = { ...p, font, tfx: p.dark ? pick(['geen', 'geen', 'gloed', 'schaduw']) : 'geen', r: Math.round(Math.random() * 24) };
-    const slot = slots().find(x => x[0] === cur)?.[1], sc = slot && slot !== 'bd' && slot !== 'sb' ? pick(S.SCENES) : null;
-    const empty = sc && stus[cur] && S.isEmpty(stus[cur].P) && !stus[cur].P.layers.some(l => l.obj);
-    applyLook(p, empty ? sc[1] : null, _t('Verras me'));
-    crToastSoft(_t('Nieuwe kleuren{0}. Klik nog eens voor iets anders.', (empty ? _t(' en de scène {0}', sc[0]) : '')));
-  }
-  // pb279: kleuren uit een foto (de meest voorkomende, verschillende kleuren) als stijl
-  async function fromPhoto(f) {
-    try {
-      const l = await crPhotoColors(f);
-      if (l.length < 2) return toast(_t('In deze foto vond ik te weinig verschillende kleuren.'));
-      const byL = [...l].sort((a, b) => fxLum(a) - fxLum(b)), dark = fxLum(byL[0]) < .25;
-      const bg1 = dark ? byL[0] : byL[byL.length - 1], bg2 = dark ? byL[1] : byL[byL.length - 2];
-      const rest = l.filter(c => c !== bg1 && c !== bg2), text = fxLum(bg1) > .45 ? '#111827' : '#ffffff';
-      applyLook({ t: _t('uit foto'), dark: fxLum(bg1) < .45, bg1, bg2, c1: rest[0] || l[0], c2: rest[1] || l[1], accent: rest[0] || l[0], text, fx: rest[2] || rest[0] || l[0] }, null, _t('Kleuren uit foto'));
-      toast(_t('Kleuren uit je foto gebruikt. Niet mooi? Ctrl+Z.'));
-    } catch { toast(_t('Deze foto kon ik niet lezen.')); }
-  }
-  async function openSlot(k) {
-    if (!E || k === cur && (stus[k] || k === '*')) return;
-    const me = E, prev = cur;
-    cur = k; drawTop(); crcClose(); crMenuClose();
-    if (prev && stus[prev]) { stus[prev].pause(); syncArt(prev).then(() => { stus[cur]?.refresh(); drawTop(); if (cur === '*') drawAll(); }); }
-    all.hidden = k !== '*' || step !== 1; body.hidden = k === '*' || step !== 1;   // pb153b
-    if (k === '*') { mountPanel('*'); drawAll(true); return; }
-    if (stus[k]) { mountPanel(k); stus[k].resume(); return; }
-    const slot = slots().find(x => x[0] === k)[1], c0 = E.v[k];
-    let S2 = ART_SLOT[slot], project = E.proj[k] || null;
-    if (S2.el) {   // pb156: het tekenvlak van een onderdeel heeft de echte maat van dat onderdeel (gemeten in de echte weergave), met ruimte eromheen
-      const m = await crMeasure(E.cat, crData(E.cat, E.v), S2.el);
-      if (me !== E || cur !== k || ended) return;
-      S2 = { ...S2, ...elCanvas(E.cat, S2.el, m) };
-      if (project) {   // een eerder begonnen tekening houdt haar maat; het vak volgt de echte verhouding
-        const p = EL_PAD(E.cat, S2.el), [cw, ch] = m || EL_ART[E.cat][S2.el], kx = project.w / (cw + 2 * p), ky = project.h / (ch + 2 * p);
-        S2 = { ...S2, w: project.w, h: project.h, box: { x: Math.round(p * kx), y: Math.round(p * ky), w: Math.round(cw * kx), h: Math.round(ch * ky) } };
-      }
-      elBoxes[k] = S2;
-    } else if (slot === 'bd') {
-      // pb280f: het randvlak is groter dan de avatar (768, de avatar 512 in het midden), zodat je óm de avatar kunt tekenen; een oude rand houdt haar maat
-      const d = project ? [project.w, project.h] : c0?.u ? await artDims(c0.u, c0.f) : null;
-      if (me !== E || cur !== k || ended) return;
-      if (!d || d[0] >= BD_WIDE) { const W0 = d ? d[0] : 768, a = Math.round(W0 / 1.5); S2 = { ...S2, w: W0, h: W0, box: { x: Math.round((W0 - a) / 2), y: Math.round((W0 - a) / 2), w: a, h: a } }; }
-      else S2 = { ...S2, w: d[0], h: d[1] };
-      elBoxes[k] = S2;
-    } else if (S2.host !== undefined && !project) {
-      // pb280f: het tekenvlak krijgt de vorm van het echte onderdeel; een oude tekening houdt haar eigen maat
-      const d = c0?.u ? await artDims(c0.u, c0.f) : null, m = d ? null : await crMeasure(E.cat, crData(E.cat, E.v), S2.host, S2.demo);
-      if (me !== E || cur !== k || ended) return;
-      if (d) S2 = { ...S2, w: d[0], h: d[1] };
-      else if (m) S2 = { ...S2, h: Math.max(48, Math.min(S2.w * 2, Math.round(S2.w * m[1] / m[0]))) };
-      elBoxes[k] = S2;
-    }
-    if (S2.vk && !project && !c0?.u && E.v.art?.u) {   // pb286: een nieuwe variant begint met je gewone tekening, uitgerekt naar dat soort profiel
-      try { project = await crWarpVar(E.cat, E.v, S2); } catch {}
-      if (me !== E || cur !== k || ended) return;
-    }
-    if (!project && c0?.u) {
-      try { project = await studio().fromImage(c0.u, S2.w, S2.h, c0.f, { fps: c0.fps, a: c0.a, s: c0.s, m: c0.m, r: c0.r, px: S2.px }); }
-      catch { keepOld.add(k); toast(_t('Je eerdere tekening kon ik niet openen om verder te tekenen. Je begint met een leeg vlak; teken je niets, dan blijft de oude staan.')); }
-    }
-    if (me !== E || cur !== k || ended) return;
-    let pvSc = null;
-    stus[k] = studio().open({ mount: body, tool: 'obj', title: S2.t, w: S2.w, h: S2.h, px: S2.px, project, maxFrames: Math.min(24, Math.floor(12288 / S2.w)),
-      box: S2.box, boxLabel: S2.box ? _t('{0} (teken er gerust omheen: dat steekt straks uit)', S2.t) : '',   // pb155
-      onPlace: () => { lives[k]?.place(); ctx[k]?.place(); }, onTool: (t) => lives[k]?.tool(t),
-      kind: slot === 'bd' ? 'border' : slot === 'sb' ? 'icon' : 'bg',
-      guide: slot === 'bd' ? 'avatar' : '', under: crUnder(slot, E.v),
-      avatar: null,   // pb280f: onder de rand het voorbeeld-avatar (under), niet je eigen foto
-      onEscape: () => { if (popOpen) closePop(); },
-      onAutosave: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); },
-      // pb279: alles in één geschiedenis: elke stap in de tekening meldt zich hier; Ctrl+Z en de knoppen gaan via de editor
-      emojiPick: crEmojiPick, myStickers: crStickers, saveSticker: crStickerSave, delSticker: crStickerDel,   // pb279
-      hostUndo: true, onPush: (label) => { if (me === E) { hDraw(k, label); ctx[k]?.behind(); } }, onUndo: () => undo(),
-      menu: (x, y, items) => crMenu(x, y, items, host),   // pb304: rechtsklik, lang drukken en Meer gereedschap
-      onObjEdit: () => { if (panel.cur() !== 'toevoeg') panel.show('toevoeg'); else panel.fold(false); },
-      onObjSel: (on) => { if (on && me === E && cur === k && !['toevoeg', 'lagen'].includes(panel.cur())) panel.show('toevoeg', true); },
-      preview: (art) => { pvSc = pvSc || crSceneFit(me.cat, Math.round(Math.min(460, innerHeight * .26)), S2.demo); const d = crData(me.cat, { ...me.v, [k]: art }); if (S2.vk) d.art = art || undefined; pvSc.render(d); return pvSc.el; },   // pb286: een variant op zijn eigen voorbeeldprofiel   // pb156: de echte weergave
-      flow: slot === 'pt' && !S2.box, onFlow: async () => { me.touched = true; await syncArt(k); if (CR.edit === me) draftSave(me); fxChanged(); },   // pb284: vast of meeschuiven
-      noAnim: !!S2.el,   // pb153b: op een onderdeel geen "animatie van alles" (het onderdeel zelf beweeg je bij Onderdeel)
-      // pb152b: de kleuren van je ontwerp (voor Past erbij) en wat onder dit vlak ligt (voor de leesbaarheid van tekst)
-      palette: () => crPalOf(me.v),
-      bg: () => { if (S2.el) { const s = me.v.el?.[S2.el]; return s?.bg ? [s.bg, s.bg2].filter(Boolean) : []; } const u = CR_UNDER[slot]; return u ? [me.v[u[0]], me.v[u[1]]].filter(Boolean) : []; } });
-    E.proj[k] = stus[k].P;
-    if (slot === 'sch' && !E.schNote) { E.schNote = true; toast(_t('Let op: de panelen van de app liggen over deze achtergrond. Je tekening zie je straks alleen tussen en om de panelen.')); }   // pb280f
-    mountPanel(k);
-    liveMount(k);   // pb155
-    ctxMount(k);   // pb279: de rest van het ontwerp om het tekenvlak heen
-    if (step !== 1) stus[k].pause();
-  }
-  // pb279: tekenen in de echte weergave: om het tekenvlak heen (en er vaag overheen bij een achtergrond) staat de rest van je ontwerp
-  let ctx = {};
-  function ctxMount(k) {
-    const api = stus[k], slot = slots().find(x => x[0] === k)?.[1], S2 = elBoxes[k] || ART_SLOT[slot];
-    if (!api?.stage || !S2 || slot === 'bd' || slot === 'sb') return;
-    /* pb303: je ziet precies wat er straks te zien is.
-       - Achtergrond en banner: het echte ontwerp ligt over je tekening heen, zonder zijn eigen achtergrond (daar zit jouw tekening). Wat achter de banner,
-         knoppen of andere vlakken valt, zie je dus niet.
-       - Een onderdeel (naam, badge, …): de rest van het ontwerp ligt onder je tekening. Is het onderdeel verplaatst, gedraaid of vergroot, dan draait de rest
-         tegengesteld mee: je tekent altijd op het onderdeel zelf, en je ziet waar het echt staat. */
-    const id = S2.el || (slot === 'ban' ? 'banner' : ''), onTop = !S2.el;
-    const sc = crScene(E.cat, { cls: 'stu-ctx-sc', demo: S2.demo, glass: onTop });   // pb286: een variant: het voorbeeldprofiel met die variant
-    const lay = h('div', { class: 'stu-ctx' + (onTop ? ' top' : ''), 'aria-hidden': 'true' }, sc.el);
-    const tog = h('label', { class: 'stu-chk stu-ctx-tog' }, h('input', { type: 'checkbox', checked: true }), h('span', { text: onTop ? _t('Ontwerp eroverheen') : _t('Ontwerp eromheen') }));
-    tog.querySelector('input').addEventListener('change', (e) => { lay.hidden = !e.target.checked; api.stage.classList.toggle('noctx', lay.hidden); });
-    if (onTop) api.stage.append(lay); else api.stage.prepend(lay);
-    api.addOpt?.(tog);
-    let busy = false, again = false, banner = null;
-    const imp = (n, o) => { for (const [x, v] of Object.entries(o)) n.style.setProperty(x, v, 'important'); };
-    // de stand van een onderdeel (verschoven, gedraaid, geschaald) als matrix, in punten van de scène
-    function stand(n) {
-      if (n._st) return n._st;
-      const cs = n.ownerDocument.defaultView.getComputedStyle(n), num = (v, d) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
-      const t = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ') : [], z = cs.scale && cs.scale !== 'none' ? cs.scale.split(' ') : [], a = cs.rotate && cs.rotate !== 'none' ? num(cs.rotate.split(' ').pop(), 0) : 0;
-      const og = cs.transformOrigin.split(' ').map(v => num(v, 0));
-      imp(n, { translate: 'none', scale: 'none', rotate: 'none', animation: 'none' });
-      const r = n.getBoundingClientRect(), ox = r.left + og[0], oy = r.top + og[1], sx = num(z[0], 1) || 1, sy = num(z[1] ?? z[0], 1) || 1;
-      return (n._st = { r, m: new DOMMatrix().translate(ox + num(t[0], 0), oy + num(t[1], 0)).rotate(a).scale(sx, sy).translate(-ox, -oy), plain: !t.length && !z.length && !a });
-    }
-    function glass(root, t) {   // de achtergrond van het item (en van alles erachter) weg: daar komt jouw tekening
-      if (E.cat === 'site_theme') return;
-      const kill = { background: 'none', 'background-color': 'transparent', 'backdrop-filter': 'none', '-webkit-backdrop-filter': 'none' };
-      if (id !== 'banner') { for (let n = root; n && n.nodeType === 1; n = n.parentElement) imp(n, n === root ? kill : { ...kill, 'box-shadow': 'none', 'border-color': 'transparent' }); root.querySelectorAll(':scope > .fx-art[data-slot]').forEach(n => imp(n, { visibility: 'hidden' })); return; }
-      // de banner: alleen een gat op de plek van de banner; de kaart eromheen blijft zoals hij is
-      const q = stand(t), rr = root.getBoundingClientRect(), doc = root.ownerDocument, r = q.r, R = q.plain ? Math.min(parseFloat(doc.defaultView.getComputedStyle(t).borderTopLeftRadius) || 0, r.height / 2) : 0;
-      const pt = (x, y) => { const c = q.m.transformPoint(new DOMPoint(x, y)); return (c.x - rr.left).toFixed(2) + ' ' + (c.y - rr.top).toFixed(2); };
-      const hole = R ? `M${pt(r.left + R, r.top)}H${(r.right - R - rr.left).toFixed(2)}A${R} ${R} 0 0 1 ${pt(r.right, r.top + R)}V${(r.bottom - R - rr.top).toFixed(2)}A${R} ${R} 0 0 1 ${pt(r.right - R, r.bottom)}H${(r.left + R - rr.left).toFixed(2)}A${R} ${R} 0 0 1 ${pt(r.left, r.bottom - R)}V${(r.top + R - rr.top).toFixed(2)}A${R} ${R} 0 0 1 ${pt(r.left + R, r.top)}Z`
-        : `M${pt(r.left, r.top)}L${pt(r.right, r.top)}L${pt(r.right, r.bottom)}L${pt(r.left, r.bottom)}Z`;
-      const clip = _t('path(evenodd, "M0 0H{0}V{1}H0Z{2}")', rr.width, rr.height, hole);
-      if (!root._gl) {
-        const cs = doc.defaultView.getComputedStyle(root), bg = doc.createElement('i'); root._gl = bg;
-        bg.style.cssText = 'position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none'; bg.style.background = cs.background; root.prepend(bg);
-        const st = doc.createElement('style'); root._gs = st; doc.head.append(st);
-        imp(root, kill); for (let n = root.parentElement; n; n = n.parentElement) imp(n, { ...kill, 'box-shadow': 'none' });
-        imp(t, kill); imp(t, { visibility: 'hidden' });
-      }
-      imp(root._gl, { 'clip-path': clip }); root._gs.textContent = `.dlg-in::before, .dlg-in > .fx-art { clip-path: ${clip} !important; }`;
-    }
-    function place() {
-      const root = sc.root(), t = id ? sc.targets().find(([i]) => i === id)?.[1] : root;
-      if (!t || !root) { lay.style.visibility = 'hidden'; return; }
-      if (id) glUit(t);
-      const b = S2.box || { x: 0, y: 0, w: api.P.w, h: api.P.h };
-      sc.fit(1);
-      if (onTop) glass(root, t); else imp(t, { visibility: 'hidden' });   // (het onderdeel zelf staat al op het tekenvlak)
-      const q = id ? stand(t) : { r: t.getBoundingClientRect(), m: null }, r = q.r;
-      const top = ART_SLOT[slot]?.top && !S2.box;   // pb280m: profielkaart: de tekening ligt vast aan de bovenkant, zo breed als de kaart
-      const f = top ? b.w / (r.width || 1) : Math.min(b.w / (r.width || 1), b.h / (r.height || 1));
-      const cx = b.x + (b.w - r.width * f) / 2, cy = top ? b.y : b.y + (b.h - r.height * f) / 2;
-      let m = new DOMMatrix().translate(cx, cy).scale(f).translate(-r.left, -r.top);
-      if (q.m) m = m.multiply(q.m.inverse());
-      sc.el.style.transform = m.toString();
-      lay.style.visibility = '';
-      // zelfde ronde hoeken als het item, als het vlak er precies op past
-      const rad = !S2.el && !S2.box && E.cat !== 'site_theme' && Math.abs(r.height * f - b.h) < 6 ? t.ownerDocument.defaultView.getComputedStyle(t) : null;   // (een chatwolkje heeft niet overal dezelfde hoek)
-      api.stage.style.setProperty('--cr', rad ? ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map(c => (parseFloat(rad['border' + c + 'Radius']) || 0) * f + 'px').join(' ') : '0px');
-      const bn = slot === 'pt' && sc.targets().find(([i]) => i === 'banner')?.[1], br = bn ? bn.getBoundingClientRect() : null;
-      banner = br?.width ? { x: cx + (br.left - r.left) * f, y: cy + (br.top - r.top) * f, w: br.width * f, h: br.height * f } : null;
-    }
-    // melding als wat je net maakte (bijna) helemaal achter de banner valt; één keer per laag
-    const told = new Set();
-    function behind() {
-      const w = banner && !lay.hidden && api.where?.(); if (!w || told.has(w.id)) return;
-      const ix = Math.max(0, Math.min(w.x + w.w, banner.x + banner.w) - Math.max(w.x, banner.x)), iy = Math.max(0, Math.min(w.y + w.h, banner.y + banner.h) - Math.max(w.y, banner.y));
-      if (ix * iy < w.w * w.h * .6) return;
-      told.add(w.id);
-      toast(_t('Dit ligt achter de banner en is straks niet te zien. Sleep het lager, of teken op de banner zelf: Tekenen op… > Banner.'));
-    }
-    const dat = () => { const d = crData(E.cat, E.v); if (S2.vk) { if (E.v[k]) d.art = { ...E.v[k] }; else delete d.art; } if (onTop && !S2.vk) { delete d[k]; } return d; };   // pb286: bij een variant die tekening
-    const draw = () => { if (busy) { again = true; return; } busy = true; sc.render(dat()).then(() => { busy = false; requestAnimationFrame(place); if (again) { again = false; draw(); } }); };
-    sc.el.addEventListener('load', place, true);
-    ctx[k] = { draw, place, behind: () => setTimeout(behind, 60) };
-    draw();
-  }
-  /* ---------- v2.2.307: samen ontwerpen ----------
-     sam = de sessie (js/samen.js): die stuurt op wat hier verandert en zet neer wat een ander verandert. */
-  let sam = null, samStus = null, samPop = null, samV = null, samP = 0, samPan = false;
-  const typt = (el) => { const a = document.activeElement; return !!a && el.contains(a) && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color)$/.test(a.type)); };
-  const samNeer = () => { samP = 1; }, samOp = () => { samP = 0; };
-  host.addEventListener('pointerdown', samNeer, true); for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, samOp, true);
-  host.addEventListener('focusout', () => setTimeout(() => { if (samPan && !ended && E && !typt(panel.el)) { samPan = false; refreshPanel(); } }, 0));
-  const samKnop = (fout) => { samBtn.hidden = !E || !SAM || !CR.samen || !!CR.samen.off && !E.samen; if (!samBtn.hidden) SAM.knop(samBtn, E.samen ? sam?.d || E.samenD : null, fout); };
-  function samBegin() {
-    const me = E;
-    sam = SAM.sessie({ E: me, stus: () => ended || E !== me ? samStus || {} : stus, bezig: () => !!act || !!samP || hBusy || !!stus[cur]?.bezig(), voor: () => hCommit(),
-      kunst: async () => { if (!ended && E === me && stus[cur]) await syncArt(cur); }, plek: () => cur === '*' ? '*' + (selIds()[0] ? ':' + selIds()[0] : '') : cur, na: samNa, eruit: samEruit,
-      wie: (d, fout) => { if (ended || E !== me) return; samKnop(fout); samV?.zet(d); if (cur === '*' && !act) allMark(markHov); } });
-    samKnop();
-  }
-  // stoppen met bijhouden (het laatste gaat nog mee); geeft een belofte: gelukt of niet
-  function samUit() { if (!sam) return Promise.resolve(true); const s = sam; sam = null; samStus = stus; samDicht(); CR.samen = null; return s.stop(); }
-  async function samNa(uit) {
-    const raakt = (e, k) => e.t === 'g' ? e.list.some(x => raakt(x, k)) : (e.t === 'd' || e.t === 'p') && e.k === k;
-    const stappenWeg = (k) => { hWeg([...hist, ...fut].filter(e => e.t === 'p' && e.k === k)); hist = hist.filter(e => !raakt(e, k)); fut = fut.filter(e => !raakt(e, k)); drawUR(); };
-    if (uit.v) snap = crSnap(E.cat, E.v);
-    for (const [k, P] of uit.nieuw) {   // de hele tekening is nieuw (of weg)
-      stappenWeg(k); stus[k]?.destroy(); for (const o of [stus, lives, ctx, elBoxes, E.proj]) delete o[k]; keepOld.delete(k);
-      if (P) E.proj[k] = P; else delete E.v[k];
-      if (cur === k) { cur = ''; await openSlot(k); }
-    }
-    for (const k of uit.slots) {
-      if (stus[k] && !uit.nieuw.has(k)) { if (uit.leeg.has(k)) stappenWeg(k); stus[k].bij(uit.leeg.has(k)); }
-      if (stus[k]) await syncArt(k);
-      else if (E.proj[k]) { let a = null; try { a = await studio().artFrom(E.proj[k]); } catch {} const old = E.v[k]?.u; if (a) E.v[k] = a; else delete E.v[k]; if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000); }
-    }
-    if (ended) return;
-    if (uit.v || uit.slots.size) { fxChanged(true); drawTop(); }
-    if (uit.v) { if (typt(panel.el)) samPan = true; else refreshPanel(); }
-    if (step === 2 && !typt(page)) showPage();
-  }
-  function samEruit(tekst) { if (ended) return; sam = null; CR.samen = null; CR.edit = null; teardown(); paint(); toast(tekst); }
-  function samDicht() { samPop?.remove(); samPop = samV = null; }
-  function samOpen() {
-    if (!E || samPop) return; const me = E;
-    samV = SAM.venster({ d: E.samen ? sam?.d || E.samenD : null, waar: (at) => samWaar(me.cat, at), na: (d) => { E.samenD = d; if (sam) sam.d = d; samKnop(); if (step === 2 && !typt(page)) showPage(); },
-      maak: async () => {
-        hCommit(); if (stus[cur]) await syncArt(cur); clearTimeout(saveT); const did = E.did, cl = E.cloud;
-        await SAM.delen(E, stus); if (me !== E || ended) return null;
-        if (did) await draftDel(did); if (cl) pbCall('/api/shop-create', { action: 'draftDel', id: cl }).catch(() => {}); E.did = E.cloud = ''; CR.drafts = null; CR.cloud = null; SAM.laad().then(() => samKnop()); samBegin(); return E.samenD;
-      },
-      stop: async () => {
-        const d = sam?.d || E.samenD;
-        try { if (stus[cur]) await syncArt(cur); await SAM.weg(d); } catch (e) { return toast(e?.message || _t('Dat lukte niet.')); }
-        sam?.weg(); sam = null; samDicht();
-        if (!d.mine) { CR.edit = null; teardown(); paint(); return; }
-        me.samen = ''; me.samenD = null; me.touched = true; await draftSave(me); samKnop(); if (step === 2) showPage(); toast(_t('Je werkt weer alleen aan dit ontwerp. Het staat bij je concepten.'));
-      } });
-    samPop = h('div', { class: 'crs-pop sam-pop', onclick: (e) => { if (e.target === samPop) samDicht(); } }, h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': _t('Samen ontwerpen') },
-      h('div', { class: 'crs-pop-h' }, h('b', { text: _t('Samen ontwerpen') }), h('button', { class: 'ghost sm', type: 'button', text: _t('Sluiten'), onclick: samDicht })), samV.el));
-    host.append(samPop); samPop.querySelector('button')?.focus();
-  }
-  function destroyStudios() { hWeg(hist); hWeg(fut); for (const api of Object.values(stus)) api.destroy(); stus = {}; lives = {}; ctx = {}; elBoxes = {}; cur = ''; keepOld = new Set(); }
-  function start(E1) {
-    samUit(); destroyStudios();
-    E = E1; CR.edit = E; E.proj = E.proj || {}; E.v.el = E.v.el || {}; step = 1;
-    E.sel = []; E.lock = E.lock || {};
-    CR.openEl = (k) => openSlot(k);   // pb153b: Tekenen op een onderdeel (vanuit het paneel Onderdeel)
-    if (!CR.data.rarities.includes(E.rarity)) E.rarity = CR.data.rarities[0] || 'common';
-    if (!tierFits(CR.data.settings.tiers, E.tier, E.rarity)) E.tier = tierForRar(CR.data.settings.tiers, E.rarity);   // pb176
-    if (E.remix === undefined) E.remix = true;
-    hReset(); showPage();
-    if (matchMedia('(max-width: 760px)').matches) panel.fold(true);   // telefoon: eerst het hele ontwerp, het paneel is dicht
-    openSlot('*');   // pb279: je begint met het hele item (Opmaken)
-    samKnop(); if (E.samen) samBegin(); else SAM?.laad().then(() => { if (!ended) { samKnop(); if (opt?.samen && !samBtn.hidden) samOpen(); opt = null; } });   // v2.2.307
-    crTour(host);
-  }
-  // naar stap n; bij het verlaten van stap 1 de tekening ophalen (en de basiskleur laten volgen)
-  async function go(n) {
-    if (!E || n < 1 || n > 2 || n === step) return;
-    crcClose(); crMenuClose();
-    if (step === 1) { hCommit(); stus[cur]?.pause(); await syncArt(cur, true); }
-    step = n;
-    if (step === 1) { if (stus[cur]) { mountPanel(cur); stus[cur].resume(); } else if (cur === '*') { mountPanel('*'); drawAll(true); } else openSlot(cur || '*'); }
-    showPage();
-  }
-  function showPage() {
-    drawTop();
-    page.hidden = step === 1; body.hidden = step !== 1 || cur === '*'; all.hidden = step !== 1 || cur !== '*';
-    if (step === 2) page.replaceChildren(pageReady());
-    else page.replaceChildren();
-  }
-  // pb279: Klaar maken: naam, omschrijving, voor wie, zeldzaamheid, prijs, controle en insturen in één scherm
-  function pageReady() {
-    const st = CR.data.settings, full = CR.data.subs.filter(s => s.status === 'pending').length >= CR.data.pendingMax;
-    let range = crRange(st, E.cat, E.rarity);
-    const name = h('input', { class: 'inp', maxlength: 40, placeholder: _t('Bijv. Zonsondergang'), autocomplete: 'off', 'aria-label': _t('Naam'), 'aria-describedby': 'crNameWhy' }); name.value = E.name || '';
-    const nameWhy = h('small', { class: 'cr-why cr-name-why', id: 'crNameWhy' });
-    const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 3, placeholder: _t('Omschrijving (mag leeg)'), 'aria-label': _t('Omschrijving') }); desc.value = E.description || '';
-    desc.addEventListener('input', () => { E.description = desc.value; draftSoon(); });
-    const tp = tierPicker(st.tiers, E.tier, E.rarity, (t, r) => { E.tier = t; E.rarity = r; setRange(); showP(true); }, CR.data.rarities);
-    E.tier = tp.tier(); E.rarity = tp.rar();
-    const tierHint = h('small', { class: 'hint', text: _t('Gratis: iedereen kan het kopen. Infinitum+ of Prime: alleen leden met dat abonnement (Prime kan ook Plus-items kopen). Hoe hoger het abonnement, hoe zeldzamer.') });
-    const price = h('input', { type: 'range', class: 'vol-range', step: 1, 'aria-label': _t('Prijs') });
-    const pLabel = h('span', { class: 'cr-l' }), pOut = h('output', { class: 'cr-val' }), earn = h('small', { class: 'hint' });
-    const setRange = () => { range = crRange(st, E.cat, E.rarity); price.min = range[0]; price.max = range[1]; price.value = Math.min(range[1], Math.max(range[0], E.price || range[0])); pLabel.textContent = _t('Prijs ({0} tot {1})', shopPrice(range[0]), shopPrice(range[1])); };
-    const showP = (user) => {
-      const p = +price.value; E.price = p; pOut.textContent = shopPrice(p);
-      price.style.setProperty('--p', (range[1] > range[0] ? (p - range[0]) / (range[1] - range[0]) * 100 : 0) + '%');
-      if (user) draftSoon();
-      if (E.samen && SAM.mee(E.samenD).length > 1) earn.textContent = _t('Per verkoop krijgen jullie samen {0} ({1}%){2}.', spaSparks(Math.floor(p * st.royalty / 100)), st.royalty, (E.remixOf ? _t(', min het deel voor de maker van het origineel') : ''));
-      else earn.textContent = _t('Per verkoop krijg jij {0} ({1}%){2}. Zelf betaal je {3}.', spaSparks(Math.floor(p * st.royalty / 100)), st.royalty, (E.remixOf ? _t(', min het deel voor de maker van het origineel') : ''), shopPrice(Math.round(p * (100 - st.discount) / 100)));
-    };
-    price.addEventListener('input', () => showP(true)); setRange(); showP(false);
-    const remix = h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Anderen mogen dit remixen') }), h('small', { text: _t('Dan kunnen anderen jouw ontwerp als begin gebruiken. Verkopen ze een remix, dan krijg jij {0}% van de prijs.', (st.remixShare ?? 10)) })),
-      h('input', { type: 'checkbox', checked: E.remix !== false }), h('i'));
-    remix.querySelector('input').addEventListener('change', (e) => { E.remix = e.target.checked; draftSoon(); });
-    const drawn = slots().filter(([k]) => E.v[k]).map(([, slot]) => ART_SLOT[slot].t);
-    const vak = slots().reduce((n, [k]) => n + (stus[k] ? stus[k].vakken() : E.proj[k] ? studio().countVak(E.proj[k]) : 0), 0);   // pb152b
-    const warnBox = h('div', { class: 'cr-warns' });
-    const send = h('button', { class: 'glow', type: 'button', text: _t('Insturen') });
-    let asked = false;   // pb303: de melding over de naam pas als je probeert in te sturen
-    const check = () => {
-      const bad = asked && (E.name || '').trim().length < 2;
-      nameWhy.textContent = bad ? _t('Geef je ontwerp een naam (minstens 2 tekens).') : '';
-      name.classList.toggle('bad', bad);
-      send.disabled = CR.busy || full;
-    };
-    name.addEventListener('input', () => { E.name = name.value; draftSoon(); check(); });
-    check();
-    crWarnList(E, warnBox, { vak, goDesign: () => go(1), fix: () => { hNote(_t('Leesbaar gemaakt')); refreshPanel(); fxChanged(); go(1); }, similar: true });
-    send.onclick = async () => {
-      const n = (E.name || '').trim(); if (n.length < 2) { asked = true; name.focus(); return check(); }
-      const [lo, hi] = crRange(st, E.cat, E.rarity), p = Math.min(hi, Math.max(lo, E.price || lo));
-      send.disabled = true;
-      let data;
-      try { send.textContent = _t('Uploaden…'); data = await crUpload(E.cat, E.v); }
-      catch (e) { toast(e?.message || _t('Uploaden van je tekening mislukte.')); send.disabled = false; send.textContent = _t('Insturen'); return; }
-      send.textContent = _t('Insturen…');
-      const me = E;
-      const ok = await crAct({ action: 'submit', name: n, description: (E.description || '').trim(), category: E.cat, rarity: E.rarity, tier: E.tier, price: p, data, remix: E.remix !== false, ...(E.remixOf ? { remixOf: E.remixOf } : {}), ...(E.samen ? { samen: E.samen } : {}) },
-        _t('Ingestuurd! Moderators gaan ernaar kijken; je krijgt een melding als er een besluit is.'), () => {});
-      if (!ok) { send.disabled = false; send.textContent = _t('Insturen'); return; }
-      clearTimeout(saveT); CR.edit = null; if (sam) { sam.weg(); sam = null; CR.samen = null; }
-      if (me.did) await draftDel(me.did);
-      if (me.cloud) { pbCall('/api/shop-create', { action: 'draftDel', id: me.cloud }).catch(() => {}); CR.cloud = null; }
-      CR.drafts = null; teardown(); paint();
-    };
-    setTimeout(() => { if (name.isConnected && !name.value) name.focus(); }, 0);
-    const line = (k, v) => h('div', { class: 'crs-sum-r' }, h('span', { text: k }), h('b', { text: v }));
-    return h('div', { class: 'crs-pg' }, preview(),
-      h('div', { class: 'panel cr-pane' }, h('b', { text: _t('Klaar maken') }),
-        crRow(_t('Naam'), name), nameWhy, crRow(_t('Omschrijving'), desc), crRow(_t('Voor wie'), tp.ts), crRow(_t('Zeldzaamheid'), tp.rs), tierHint,
-        h('label', { class: 'cr-f' }, pLabel, price, pOut), earn, remix,
-        E.remixOf ? h('p', { class: 'hint', text: _t('Dit is een remix van "{0}"{1}.', (E.remixName || _t('een ontwerp')), (E.remixMaker ? _t(' van {0}', E.remixMaker) : '')) }) : null,
-        h('div', { class: 'crs-sum' }, E.samen ? line(_t('Samen met'), SAM.mee(E.samenD).filter(m => m.uid !== S.me.uid).map(m => m.name).join(', ') || '–') : null, line(_t('Soort'), crCat(E.cat).t), line(_t('Tekening'), drawn.length ? drawn.join(', ') : _t('Geen, alleen kleuren'))),
-        warnBox,
-        full ? h('p', { class: 'cr-why', text: _t('Je hebt al {0} ontwerpen in behandeling. Wacht tot die beoordeeld zijn; je ontwerp blijft bewaard bij Concepten.', CR.data.pendingMax) }) : null,
-        E.samen ? h('p', { class: 'hint' }, E.samenD.mine ? _t('Twee moderators kijken ernaar. Intussen kan niemand het ontwerp aanpassen. Komt het in de shop, dan verdelen jullie wat het oplevert.') : _t('Alleen {0} kan het insturen naar de shop.', SAM.wieIs(E.samenD, E.samenD.owner).name), ' ', h('button', { class: 'sam-lk', type: 'button', text: _t('Wie krijgt wat?'), onclick: () => samOpen() }))
-          : h('p', { class: 'hint', text: _t('Twee moderators kijken ernaar. Keuren ze het goed, dan komt het in de shop en verdien je Sparks als iemand het koopt. Je ontwerp wordt intussen bewaard bij Concepten.') }),
-        h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: _t('Terug naar ontwerpen'), onclick: () => go(1) }), E.samen && !E.samenD.mine ? null : send)));
-  }
-  const preview = () => { const sc = crSceneFit(E.cat, 560); sc.render(crData(E.cat, E.v));   // pb156: de echte weergave
-    return h('div', { class: 'panel cr-pv' }, h('b', { text: _t('Voorbeeld') }), h('div', { class: 'cr-pv-art' }, sc.el), h('p', { class: 'hint', text: FX_WHAT[E.cat] || '' }),
-      h('button', { class: 'ghost sm', type: 'button', text: _t('Groot bekijken op andere plekken'), onclick: () => openPreview() })); };
-  // pb279: Preview: groot, in de editor, op verschillende plekken en als telefoon of computer
-  async function openPreview() {
-    if (!E) return;
-    const me = E;
-    if (step === 1 && stus[cur]) await syncArt(cur);
-    if (me !== E) return;
-    crPreview(host, E.cat, crData(E.cat, E.v), (E.name || '').trim() || _t('je ontwerp'), async () => fxTry(E.cat, await crFlowB(E.cat, crData(E.cat, E.v)), (E.name || '').trim() || _t('je ontwerp'), () => {}));   // pb284: met de stroken
-  }
-  const openHelp = () => crHelp(host, cur !== '*');
-  function openPop() {
-    if (step !== 1) return;
-    popOpen = true; pop.hidden = false;
-    const st = CR.data.settings;
-    pop.replaceChildren(h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': _t('Wat wil je maken?') },
-      h('div', { class: 'crs-pop-h' }, h('b', { text: _t('Wat wil je maken?') }), h('button', { class: 'ghost sm', type: 'button', text: E ? _t('Annuleren') : _t('Sluiten'), onclick: () => E ? closePop() : finish() })),
-      E ? h('p', { class: 'hint', text: _t('Kies je iets anders, dan begin je een nieuw ontwerp. Wat je nu hebt, blijft bewaard bij Concepten.') }) : null,
-      h('div', { class: 'cr-cats' }, ...SHOP_CATS.map(c => h('button', { class: 'panel cr-cat' + (E?.cat === c.id ? ' on' : ''), type: 'button', onclick: () => pick(c.id) },
-        crArt(c.id, FX_TEMPLATES[c.id] || {}), h('b', { text: c.t }),
-        h('small', { text: (() => { const rs = CR.data.rarities.map(r => crRange(st, c.id, r)); return rs.length ? shopPrice(Math.min(...rs.map(x => x[0]))) + _t(' tot ') + shopPrice(Math.max(...rs.map(x => x[1]))) : ''; })() }))))));
-    pop.querySelector('.cr-cat')?.focus();
-  }
-  function closePop() { popOpen = false; pop.hidden = true; pop.replaceChildren(); tplWipe(); }
-  async function pick(cat) {
-    if (E && E.cat === cat) return closePop();
-    openTpl(cat);
-  }
-  // pb152: tweede vraag in de pop-up: met welk sjabloon begin je (of leeg)
-  const tplSeen = new Map();   // geschilderde voorbeelden van de soort die je nu bekijkt: id -> effect-data
-  let tplCat = '', tplUrls = [];
-  const tplWipe = () => { for (const u of tplUrls.splice(0)) URL.revokeObjectURL(u); tplSeen.clear(); };
-  function openTpl(cat) {
-    if (tplCat !== cat) { tplWipe(); tplCat = cat; }
-    let all = [], tag = '', failed = false, busy = false;
-    const live = () => grid.isConnected && !busy;
-    // de voorbeelden worden een voor een geschilderd, en alleen wat je (bijna) ziet: zo blijft een telefoon vlot
-    const queue = []; let run = false;
-    const next = async () => {
-      if (run) return; run = true;
-      while (queue.length && live()) {
-        const [tpl, pv] = queue.shift(); if (!pv.isConnected || tplSeen.has(tpl.p)) { if (tplSeen.has(tpl.p)) show(tpl, pv); continue; }
-        const m = await crTplMini(cat, tpl.p); if (tplCat !== cat) { if (m?.art) URL.revokeObjectURL(m.art.u); break; }
-        if (m) { if (m.art) tplUrls.push(m.art.u); tplSeen.set(tpl.p, m); if (pv.isConnected) show(tpl, pv); continue; }
-        try { const [d, urls] = await aiArt(cat, await crTplPaint(cat, tpl, CR_TPL_THUMB[cat])); if (tplCat !== cat) { urls.forEach(u => URL.revokeObjectURL(u)); break; } tplUrls.push(...urls); tplSeen.set(tpl.p, d); } catch { tplSeen.set(tpl.p, null); }
-        if (pv.isConnected) show(tpl, pv);
-        await new Promise(r => setTimeout(r, 12));
-      }
-      run = false;
-    };
-    const show = (tpl, pv) => { const d = tplSeen.get(tpl.p); pv.classList.remove('wait'); if (d) pv.replaceChildren(crArt(cat, d)); };
-    const eye = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { eye.unobserve(e.target); queue.push([e.target._tpl, e.target]); } next(); }, { rootMargin: '240px' });
-    const card = (tpl) => {
-      const pv = h('div', { class: 'crs-tpl-pv' });
-      if (tpl?.p) {
-        if (tplSeen.get(tpl.p)) show(tpl, pv);
-        else { pv.classList.add('wait'); const w = h('div', { class: 'crs-tpl-wait' }); w.style.background = `linear-gradient(160deg, ${tpl.k[0]}, ${tpl.k[1]})`; pv.append(w); pv._tpl = tpl; eye.observe(pv); }
-      } else pv.append(tpl ? crArt(cat, crTplData(cat, tpl)) : h('div', { class: 'crs-tpl-nul' }, h('i', { text: '+' })));
-      const b = h('button', { class: 'panel cr-cat crs-tpl' + (tpl ? '' : ' leeg'), type: 'button', onclick: () => choose(tpl, b) }, pv, h('b', { text: tpl ? tpl.t : _t('Leeg beginnen') }), tpl ? null : h('small', { text: _t('Helemaal zelf ontwerpen') }));
-      return b;
-    };
-    const choose = async (tpl, b) => {
-      if (busy) return; busy = true;
-      if (!tpl?.p) return useTpl(cat, tpl);
-      b.classList.add('bezig'); b.setAttribute('aria-busy', 'true'); pop.querySelectorAll('button, input').forEach(x => { x.disabled = true; });
-      let full = null;
-      try { full = await crTplPaint(cat, tpl, (await aiCtx(cat).catch(() => null))?.size); } catch {}
-      if (!b.isConnected) return;   // intussen gesloten
-      if (full) return useTpl(cat, full);
-      busy = false; b.classList.remove('bezig'); b.removeAttribute('aria-busy'); pop.querySelectorAll('button, input').forEach(x => { x.disabled = false; });
-      toast(_t('Dit sjabloon kon niet laden. Probeer het nog eens.'));
-    };
-    // pb279: zoeken en labels
-    const q = h('input', { class: 'inp sm', type: 'search', placeholder: _t('Zoek een sjabloon (bijv. kerst, neon, zee)'), 'aria-label': _t('Zoek een sjabloon') });
-    const tagRow = h('div', { class: 'cr-chips' });
-    const grid = h('div', { class: 'cr-cats crs-tpls', 'data-cat': cat });
-    const drawTags = () => tagRow.replaceChildren(...CR_TPL_TAGS.filter(([k]) => !k || all.some(t => t.tags.includes(k))).map(([k, t]) => h('button', { class: 'shop-chip' + (k === tag ? ' on' : ''), type: 'button', text: t, 'aria-pressed': String(k === tag), onclick: () => { tag = k; drawTags(); drawGrid(); } })));
-    // altijd eerst Leeg beginnen, dan de AI-ontwerper, dan de sjablonen
-    const drawGrid = () => {
-      const s = q.value.trim().toLowerCase();
-      const l = all.filter(t => (!tag || t.tags.includes(tag)) && (!s || (t.t + ' ' + t.tags).toLowerCase().includes(s)));
-      eye.disconnect(); queue.length = 0;
-      grid.replaceChildren(leeg, ai, ...l.map(card));
-      if (failed) grid.append(h('p', { class: 'hint crs-tpl-geen', text: _t('De sjablonen konden niet laden. Kijk of je internet hebt en open dit nog eens.') }));
-      else if (all.length && !l.length) grid.append(h('p', { class: 'hint crs-tpl-geen', text: _t('Geen sjabloon gevonden. Probeer een ander woord, of laat de AI er een maken.') }));
-    };
-    const leeg = card(null), ai = h('button', { class: 'panel cr-cat crs-tpl ai', type: 'button', onclick: () => openAI(cat) }, crAiCard(cat), h('b', { text: _t('AI-ontwerper') }), h('small', { text: _t('Beschrijf wat je wilt') }));
-    q.addEventListener('input', drawGrid);
-    pop.replaceChildren(h('div', { class: 'panel crs-pop-box', role: 'dialog', 'aria-label': _t('Kies een sjabloon') },
-      h('div', { class: 'crs-pop-h' }, h('button', { class: 'ghost sm', type: 'button', text: _t('← Andere soort'), onclick: () => openPop() }), h('b', { text: _t('{0}: kies een sjabloon', crCat(cat).t) }),
-        h('button', { class: 'ghost sm', type: 'button', text: E ? _t('Annuleren') : _t('Sluiten'), onclick: () => E ? closePop() : finish() })),
-      h('p', { class: 'hint', text: _t('Een sjabloon is een begin: alles (kleuren, opmaak en onderdelen) kun je daarna aanpassen, verslepen of weghalen.') }),
-      h('div', { class: 'crs-tpl-find' }, q, tagRow), grid));
-    drawGrid();
-    leeg.focus();
-    crTplList(cat).then(l => { all = l; }, () => { failed = true; all = (CR_TPL[cat] || []).map(t => ({ ...t, tags: '' })); }).then(() => { if (grid.isConnected) { drawTags(); drawGrid(); } });
-  }
-  // een nieuw ontwerp beginnen vanuit een sjabloon (of leeg, of wat de AI maakte)
-  async function useTpl(cat, tpl, name, ai) {
-    pop.querySelectorAll('button, textarea').forEach(b => { b.disabled = true; });
-    if (E) await saveNow();
-    if (ended) return;
-    const E1 = crFromTpl(cat, tpl);
-    if (name) { E1.name = name; E1.touched = true; }
-    if (ai) E1.ai = ai;   // pb345: zodat de AI er later mee verder kan
-    closePop(); start(E1);
-    // de tekeningen die nog niet in de studio open staan (zoals de banner) alvast maken, voor het voorbeeld en het insturen
-    for (const [k, P] of Object.entries(E1.proj)) {
-      if (stus[k]) continue;
-      let a = null; try { a = await studio().artFrom(P); } catch {}
-      if (a && E === E1 && !stus[k] && !E1.v[k]) E1.v[k] = a; else if (a) URL.revokeObjectURL(a.u);
-    }
-    if (E === E1 && step === 1 && cur === '*') drawAll(true);   // pb287b: de tekening(en) staan nu klaar: het hele ontwerp opnieuw tekenen (anders zag je ze pas later)
-  }
-  /* pb152b: de AI-ontwerper. Je beschrijft wat je wilt; de server vraagt Google Gemini om een ontwerp in dezelfde vorm als een sjabloon
-     (kleuren, opmaak en onderdelen), controleert het en rekent pas af als er een bruikbaar ontwerp is. Daarna kun je alles nog aanpassen. */
-  const aiPause = {};   // pb288: stand -> tot wanneer hij even niet kan (na een mislukte poging); blijft staan als je het venster opnieuw opent
-  /* pb345: hier = geopend vanuit de editor: dan gaat de AI verder met wat er staat (js/aiverder.js) en ga je niet terug naar de sjablonen. Is het ontwerp nog leeg, dan maakt hij
-     iets nieuws, maar ook dat komt gewoon in dit ontwerp (en je kunt het ongedaan maken) */
-  function openAI(cat, hier) {
-    let V = null; const wacht = {};   // V: js/aiverder.js; wacht: job -> aanpassingen over
-    popOpen = true; pop.hidden = false;
-    const ver = h('small', { class: 'hint cr-ai-ver' });
-    let info = null, busy = false, last = '', ctxP = null;
-    const ta = h('textarea', { class: 'inp', maxlength: 300, rows: 3, placeholder: _t('Bijv. een rustige oceaan bij nacht met zwevende kwallen en zachte blauwe kleuren'), 'aria-label': _t('Wat wil je?') });
-    const cost = h('p', { class: 'hint cr-ai-cost', text: _t('Even kijken wat het kost…') });
-    const make = h('button', { class: 'glow', type: 'button', text: _t('Ontwerp maken'), disabled: true });
-    const res = h('div', { class: 'cr-ai-res' });
-    // pb287: hoe slim de AI is (1 Snel, 2 Slim, 3 Slimst); slimmer = mooier en meer (ook lettertypes, effecten en deeltjes op de onderdelen), maar duurder
-    const LVL_TXT = { 1: _t('Snel: een geschilderde scène in een eigen stijl, met je naam en knoppen in bijpassende kleuren. Het snelst en goedkoopst.'),
-      2: _t('Slim: een rijkere scène met meer lagen, en alle onderdelen in stijl, met effecten en beweging.'),
-      3: _t('Slimst: het slimste model en de meeste lagen. Bekijkt zijn eigen ontwerp op je profiel en verbetert het daarna. Duurt het langst.') };
-    let lvl = Math.min(3, Math.max(1, Number(localStorage.getItem('crAiLvl')) || 1));
-    const slider = aiSlider([_t('Snel'), _t('Slim'), _t('Slimst')], lvl, (n) => { lvl = n; try { localStorage.setItem('crAiLvl', String(lvl)); } catch {} showInfo(); drawLog?.(); });
-    const lvlName = h('b', { class: 'cr-ai-lvl-name' }), lvlCostB = h('span', { class: 'cr-ai-lvl-cost' }), lvlHints = [1, 2, 3].map((n) => h('small', { class: 'hint', text: LVL_TXT[n] }));   // alle drie op dezelfde plek: dan verspringt het venster niet
-    const lvlBox = h('div', { class: 'cr-ai-lvl', hidden: true }, h('div', { class: 'cr-ai-lvl-top' }, h('span', { text: _t('Hoe slim') }), lvlName, lvlCostB),
-      slider.el, h('div', { class: 'cr-ai-lvl-hints' }, ...lvlHints));
-    // pb287c: "Wat gebeurt er?": een logboek van wat de server doet (welk model, hoe lang, wat er misging), live tijdens het wachten
-    // Één regel per model (in plaats van een regel per gebeurtenis); alleen de tijden lopen elke seconde door, de rest wordt pas opnieuw getekend als er iets verandert
-    let logOpen = localStorage.getItem('crAiLog') === '1', prog = null, job = '', pollT = 0, tickT = 0;
-    let runT0 = 0, runT1 = 0, outcome = '', outMsg = '', aiFail = false, looking = false, logSig = '', logSeen = new Set();
-    const LI = { spark: '<path d="M12 3l1.9 5.6a2.5 2.5 0 0 0 1.5 1.5L21 12l-5.6 1.9a2.5 2.5 0 0 0-1.5 1.5L12 21l-1.9-5.6a2.5 2.5 0 0 0-1.5-1.5L3 12l5.6-1.9a2.5 2.5 0 0 0 1.5-1.5z"/>',
-      ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', bad: '<path d="M7 7l10 10M17 7L7 17"/>', skip: '<path d="M7 12h10"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>' };
-    const li = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + LI[k] + '</svg>';
-    const lgOrb = h('span', { class: 'cr-lg-orb' }), lgT = h('b'), lgS = h('small'), lgTime = h('span', { class: 'cr-lg-time', 'aria-hidden': 'true' }), lgList = h('ol', { class: 'cr-lg-list' });
-    const logBox = h('div', { class: 'cr-lg' },
-      h('div', { class: 'cr-lg-head' }, lgOrb, h('div', { class: 'cr-lg-tt', role: 'status' }, lgT, lgS), lgTime), lgList,
-      h('details', { class: 'cr-lg-how' }, h('summary', { text: _t('Hoe werkt dit?') }),
-        h('p', { text: _t('De AI kiest kleuren en opmaak en tekent zelf, in lagen. Elke laag kun je daarna verplaatsen, aanpassen of weghalen. Bij Slimst kijkt hij zijn ontwerp terug op een schermafbeelding van het voorbeeldprofiel en verbetert het één keer.{0}', (cat === 'profile_theme' ? _t(' Je profielfoto, je muziekstatus, de banner en de rand om de kaart laat de AI met rust.') : '')) }),
-        h('p', { text: _t('Zolang een model goed bezig is, mag het doorwerken. Heeft het te druk of loopt het vast, dan gaat je vraag vanzelf naar het volgende. Dat kost niets extra.') })));
-    const logBtn = h('button', { class: 'ghost sm', type: 'button', onclick: () => { logOpen = !logOpen; try { localStorage.setItem('crAiLog', logOpen ? '1' : '0'); } catch {} drawLog(); } });
-    const clock = (ms) => { const n = Math.max(0, Math.round(ms / 1000)); return n < 60 ? n + ' s' : Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
-    const mName = (m) => { const l = /-latest$/.test(m); return String(m || '').replace(/-latest$/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') + (l ? ' (nieuwste)' : ''); };
-    const why = (c) => c === 503 || c === 500 ? _t('Te druk') : c === 404 ? _t('Niet beschikbaar') : c === 429 ? _t('Limiet bereikt') : c === 0 ? _t('Te traag') : c === -3 ? _t('Vastgelopen') : c === -4 ? _t('Te lang bezig') : c === -1 ? _t('Onleesbaar antwoord') : c === -2 ? _t('Geweigerd') : _t('Fout {0}', c);
-    // de klok van de server kan anders lopen dan die van jou: reken met het verschil bij de start
-    const tickLog = () => {
-      lgTime.textContent = runT0 ? clock((busy ? Date.now() : runT1) - runT0) : '';
-      const a = lgList.querySelector('[data-at]'); if (a) a.textContent = clock(Date.now() - (runT0 - (prog?.start || 0)) - Number(a.dataset.at));
-    };
-    function drawLog() {
-      logBtn.textContent = logOpen ? _t('Verberg wat er gebeurt') : _t('Wat gebeurt er?');
-      logBtn.setAttribute('aria-expanded', String(logOpen));
-      logBox.hidden = !logOpen;
-      if (!logOpen) return;
-      const st = prog?.steps || [], chg = st[0]?.what === 'aanpassen', last = st[st.length - 1], sig = [job, st.length, busy, outcome, looking].join('|');
-      if (sig === logSig) return tickLog();
-      logSig = sig;
-      const models = st.find(x => x.t === 'start')?.models || [], lookI = st.findIndex(x => x.t === 'look'), tries = st.filter((x, i) => x.t === 'try' && (lookI < 0 || i < lookI)), okS = st.find(x => x.t === 'ok'), doneS = st.find(x => x.t === 'done');
-      const state = busy ? 'busy' : outcome || 'idle';
-      const [t, sub] = state === 'idle' ? [_t('Klaar om te beginnen'), _t('Klik op Ontwerp maken, dan zie je hier welk model bezig is.')]
-        : state === 'ok' ? [chg ? _t('Je aanpassing is klaar') : _t('Je ontwerp is klaar'), (okS ? (chg ? _t('Aangepast door ') : _t('Gemaakt door ')) + mName(okS.m) : _t('Gelukt')) + (doneS ? (doneS.paid ? _t(' voor ') + spaSparks(doneS.paid) : _t(', gratis')) : '')]
-        : state === 'err' ? [_t('Het is niet gelukt'), aiFail && tries.length > 1 ? _t('Geen van de {0} modellen kreeg het ontwerp af.', tries.length) : outMsg]
-        : ['draw', 'dtry', 'dfail'].includes(last?.t) ? [_t('De AI tekent {0}', (st.filter(x => x.t === 'draw').pop()?.naam || 'iets nieuws')), _t('Dit bestond nog niet, dus hij tekent het zelf.')]
-        : last?.t === 'look' ? [_t('Eigen ontwerp bekijken'), _t('De AI ziet nu hoe het er echt uitziet.')]
-        : st.some(x => x.t === 'look') && last?.t === 'try' ? [mName(last.m) + ' verbetert', _t('Hij haalt fouten eruit en werkt de tekening bij.')]
-        : looking ? [_t('Schermafbeelding maken'), _t('Daarmee bekijkt de AI zijn eigen ontwerp.')]
-        : last?.t === 'check' || last?.t === 'ok' || last?.t === 'done' ? [_t('Ontwerp controleren'), _t('Wat niet mag of niet klopt, gaat eraf.')]
-        : tries.length ? [mName(tries[tries.length - 1].m) + (chg ? _t(' past je ontwerp aan') : ' ontwerpt'), tries.length > 1 ? _t('Poging {0} van {1}, de vorige lukte niet.', tries.length, (models.length || tries[0].of)) : _t('Dit kan even duren.')]
-        : [_t('Model kiezen'), _t('Je vraag gaat naar de server.')];
-      logBox.dataset.state = state;
-      lgOrb.innerHTML = li(state === 'ok' ? 'ok' : state === 'err' ? 'bad' : 'spark');
-      lgT.textContent = t; lgS.textContent = sub;
-      const row = (key, cls, icon, name, right) => {
-        const el = h('li', { class: cls + (logSeen.has(key) ? '' : ' new') }, h('i', { class: 'cr-lg-dot', html: icon ? li(icon) : '' }), h('span', { class: 'cr-lg-n', text: name }), ...right);
-        logSeen.add(key); return el;
-      };
-      const rows = tries.map((x) => {
-        const end = st.slice(st.indexOf(x) + 1).find(y => (y.t === 'ok' || y.t === 'fail') && y.m === x.m);
-        const key = x.m + (end ? end.t : '');
-        if (!end) return busy ? row(key, 'now', '', mName(x.m), [h('em', { text: _t('Denkt na') }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: _t('Gestopt') })]);
-        if (end.t === 'ok' && state === 'err' && aiFail) return row(key + '-bad', 'fail', 'skip', mName(x.m), [h('em', { text: _t('Onbruikbaar ontwerp') }), h('time', { text: clock(end.s * 1000) })]);   // wel antwoord, maar geen goed ontwerp
-        return end.t === 'ok' ? row(key, 'ok', 'ok', mName(x.m), [h('em', { text: chg ? _t('Aangepast') : _t('Ontwerp gemaakt') }), h('time', { text: clock(end.s * 1000) })])
-          : row(key, 'fail', 'skip', mName(x.m), [h('em', { text: why(end.code), title: end.code > 0 ? _t('Foutcode {0}', end.code) : '' }), h('time', { text: clock(end.s * 1000) })]);
-      });
-      for (const x of st.filter(x => x.t === 'draw')) { const end = st.slice(st.indexOf(x) + 1).find(y => ['drawn', 'nodraw'].includes(y.t) && y.naam === x.naam), k = 'dr' + x.naam + (end?.t || ''), n = _t('Zelf tekenen: {0}', x.naam);   // pb308: wat de bibliotheek niet heeft
-        rows.push(!end ? (busy ? row(k, 'now', '', n, [h('em', { text: _t('Tekent') }), h('time', { 'data-at': x.at })]) : row(k, 'fail', 'skip', n, [h('em', { text: _t('Gestopt') })])) : end.t === 'drawn' ? row(k, 'ok', 'ok', n, [h('em', { text: _t('Getekend') }), h('time', { text: clock(end.at - x.at) })]) : row(k, 'fail', 'skip', n, [h('em', { text: _t('Lukte niet') })])); }
-      const left = models.length - tries.length;
-      if (okS && state !== 'err') rows.push(state === 'busy' ? row('check', 'now', '', _t('Controleren'), []) : row('checked', 'ok', 'ok', _t('Controleren'), [h('em', { text: _t('In orde') })]));
-      else if (!okS && busy && left > 0) rows.push(row('more', 'more', 'more', left === 1 ? _t('Nog 1 model achter de hand') : _t('Nog {0} modellen achter de hand', left), []));
-      if (lookI >= 0) for (const x of st.slice(lookI).filter(y => y.t === 'try')) {   // pb290: de tweede ronde
-        const end = st.slice(st.indexOf(x) + 1).find(y => (y.t === 'ok' || y.t === 'fail') && y.m === x.m), nm = _t('Verbeteren met {0}', mName(x.m)), key = 'look' + x.m + (end ? end.t : '');
-        rows.push(!end ? (busy ? row(key, 'now', '', nm, [h('em', { text: _t('Bekijkt en verbetert') }), h('time', { 'data-at': x.at })]) : row(key, 'fail', 'skip', nm, [h('em', { text: _t('Gestopt') })]))
-          : end.t === 'ok' && !st.some(y => y.t === 'keep') ? row(key, 'ok', 'ok', nm, [h('em', { text: _t('Verbeterd') }), h('time', { text: clock(end.s * 1000) })])
-          : row(key, 'fail', 'skip', nm, [h('em', { text: end.t === 'ok' ? _t('Eerste ontwerp was beter') : why(end.code) }), h('time', { text: clock(end.s * 1000) })]));
-      }
-      else if (looking) rows.push(row('shot', 'now', '', _t('Eigen ontwerp bekijken'), []));
-      lgList.hidden = !rows.length;
-      lgList.replaceChildren(...rows);
-      tickLog();
-    }
-    const stopPoll = () => { clearTimeout(pollT); clearInterval(tickT); pollT = tickT = 0; };
-    const poll = async (id) => {
-      try { const r = await pbCall('/api/shop-ai', { action: 'progress', job: id, sv: kijk?.sv() }); if (id === job && r?.progress) prog = r.progress; } catch {}
-      if (id !== job) return;
-      drawLog(); if (busy) kijk?.update(prog);
-      if (busy) pollT = setTimeout(() => poll(id), 1200);
-    };
-    /* pb338: kleine vraagjes en meekijken (js/aimaak.js). kijk = wat er nu op het scherm meekijkt: { update(voortgang), sv() } */
-    let kijk = null, keuzes = null, maakM = null; const vragen = h('div', { class: 'aik-vak', hidden: true });
-    const vraagjes = async () => {
-      if (!(info?.ver >= 338) || keuzes) return;
-      try { maakM = await aiMaakLoad(); keuzes = maakM.maakKeuzes({ h, std: info.ver >= 344, fonts: TY_FONTS, art: aiArtLoad, naam: S.me?.displayName || S.me?.username }, cat); keuzes.slot(busy); vragen.replaceChildren(keuzes.el); vragen.hidden = false; } catch { /* geen internet: dan zonder */ }
-    };
-    const laagNaam = (id, k) => (['ding', 'figuur', 'bij'].includes(id) && k ? k[0].toUpperCase() + k.slice(1) : AI_DECOR[id]);
-    // het ontwerp tot nu toe, op het voorbeeldprofiel
-    const kijkScene = (size) => { const sc = crSceneZoom(cat, 300); return { el: sc.el, render: async (d, toon) => { const tpl = d.o && d.t ? d : await aiPrep(cat, aiTpl(cat, d, size)), [x, urls] = await aiArt(cat, tpl); tplUrls.push(...urls); toon?.(); await sc.render(x); } }; };
-    /* een vraag aan de AI kan minuten duren. Valt de verbinding intussen weg, dan werkt de server gewoon door en halen we het antwoord later op */
-    const aiVraag = async (body) => {
-      const nieuw = info?.ver >= 338;
-      try { return await pbCall('/api/shop-ai', nieuw ? { ...body, ophalen: 1 } : body); }
-      catch (e) {
-        if (!nieuw || !(!e?.status || e.status === 408 || e.status >= 502)) throw e;
-        for (let i = 0, mis = 0; i < 200 && pop.isConnected; i++) {
-          await new Promise(r => setTimeout(r, i ? 3000 : 1500)); let r = null; try { r = await pbCall('/api/shop-ai', { action: 'result', of: body.action, job: body.run || body.job }); } catch { continue; }
-          if (r?.uit) return r.uit; if (r?.fout) throw new Error(_x(r.fout)); if (!r?.bezig && ++mis > 1) throw e;
-        }
-        throw e;
-      }
-    };
-    const lvlCost = () => (info?.levels || []).find(l => l.n === lvl)?.cost ?? info?.cost;
-    const paused = (n) => (aiPause[n] || 0) > Date.now();
-    const costOf = (n) => (info?.levels || []).find(l => l.n === n)?.cost ?? info?.cost ?? 0;
-    const lvlT = (n) => (info?.levels || []).find(l => l.n === n)?.t || ['', _t('Snel'), _t('Slim'), _t('Slimst')][n];
-    const can = () => info && info.on && info.left !== 0 && info.balance >= lvlCost() && !paused(lvl);
-    const showInfo = () => {
-      make.disabled = busy || !can() || Array.from(ta.value.trim()).length < 2; keuzes?.slot(busy); standNu?.ready();
-      if (!info) return;
-      const multi = Array.isArray(info.levels) && info.levels.length > 1;
-      lvlBox.hidden = !multi || !info.on; slider.lock(busy);
-      if (multi) { const L = info.levels.find(l => l.n === lvl); lvlBox.dataset.lvl = lvl; lvlName.textContent = L?.t || ''; lvlCostB.textContent = L?.cost ? spaSparks(L.cost) : _t('Gratis'); lvlHints.forEach((x, i) => x.classList.toggle('on', i === lvl - 1)); }
-      if (paused(lvl) && !busy) { cost.textContent = _t('{0} lukte net niet en heeft pauze tot {1}. Een lagere stand kan nu al.', lvlT(lvl), new Date(aiPause[lvl]).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })); return; }
-      if (multi && lvl > 1) {
-        const c = lvlCost();
-        cost.textContent = !info.on ? _t('De AI-ontwerper staat nu uit.') : info.left === 0 ? _t('Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.')
-          : (c ? _t('Een ontwerp op deze stand kost {0}. Je hebt er {1}.{2}', spaSparks(c), nlNum(info.balance), (info.balance < c ? _t(' Dat is te weinig.') : '')) : _t('Deze stand is nu gratis voor jou.'))
-            + (info.left > 0 ? _t(' Vandaag kun je nog {0} keer.', info.left) : '') + _t(' Je betaalt alleen als er een ontwerp uit komt.');
-        return;
-      }
-      const t = !info.on ? _t('De AI-ontwerper staat nu uit.')
-        : info.left === 0 ? _t('Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.')
-        : (info.cost === 0 ? _t('Gratis: je hebt nog {0} gratis {1} (Prime, per 24 uur).', info.free, (info.free === 1 ? 'ontwerp' : 'ontwerpen'))
-          : _t('Een ontwerp kost {0}. Je hebt er {1}.{2}{3}', spaSparks(info.cost), nlNum(info.balance), (info.balance < info.cost ? _t(' Dat is te weinig.') : ''), (info.tier === 'free' ? _t(' Met Plus is het goedkoper, met Prime heb je er elke dag een paar gratis.') : '')))
-          + (info.left > 0 ? _t(' Vandaag kun je nog {0} keer.', info.left) : '') + _t(' Je betaalt alleen als er een ontwerp uit komt.');
-      cost.textContent = t;
-    };
-    ta.addEventListener('input', showInfo);
-    // pb290: het ontwerp zoals het er echt uitziet (het voorbeeldprofiel, een chat, …), niet het kleine kaartje uit de shop: dat sneed de tekening af
-    // pb345: een versie is een ontwerp van de AI (tpl) of een stand uit de editor (st, met jouw eigen lagen erbij)
-    const beeld = async (x) => {
-      if (!x.st) return aiArt(cat, x.tpl);
-      const { v, k, P } = x.st, d = { ...v }, urls = []; delete d[k];
-      if (P) try { const a = await studio().artFrom({ ...P, layers: P.layers.map(l => ({ ...l, anim: 'geen' })) }); if (a) { urls.push(a.u); d[k] = a; } } catch {}
-      return [crData(cat, d), urls];
-    };
-    let pvAll = false;   // pb304: bij een klein item: false = ingezoomd op het item, true = het hele profiel
-    const preview = (x, old, dir) => {   // old, dir: wisselen van versie: het vak houdt zijn maat en het nieuwe ontwerp schuift erin zodra het getekend is
-      const sc = crSceneZoom(cat, 460), pv = h('div', { class: 'cr-ai-pv' + (old ? ' load' : '') }, sc.el);
-      if (sc.zoom) { sc.zoom(!pvAll); pv._zoom = sc.zoom; }
-      if (old) { pv.style.minWidth = old.offsetWidth + 'px'; pv.style.minHeight = old.offsetHeight + 'px'; pv.style.setProperty('--dir', dir || 1); }
-      const show = () => { pv.classList.remove('load'); pv.style.minWidth = pv.style.minHeight = ''; };
-      beeld(x).then(([d, urls]) => { tplUrls.push(...urls); return sc.render(d); }).then(show, show);
-      return pv;
-    };
-    // pb309: eerlijk zeggen wat er mist: een oude server, lagen die niet geschilderd konden worden, of iets wat de AI niet getekend kreeg
-    const gaps = (r, tpl) => {
-      const L = r?.mislukt || [], namen = L.length > 1 ? L.slice(0, -1).join(', ') + _t(' en ') + L[L.length - 1] : L[0];
-      return [info?.cfg && !(info.ver >= 311) ? _t('Je server draait nog een oude versie van de AI-ontwerper (pb311 staat er niet op). Daardoor kan de tekening ontbreken.') : '',
-        !tpl.stuk && !tpl.st && !(tpl.o?.[CR_SLOTS[cat][0][0]] || []).length && cat !== 'profile_border' ? _t('De server stuurde alleen kleuren, zonder tekening.') : '',   // pb311
-        tpl.stuk ? _t('Niet alles kon worden geladen, dus er missen onderdelen in de tekening. Ververs de app en probeer het opnieuw.') : '',
-        L.length ? _t('Tekenen lukte nu niet: {0}. Probeer het zo nog eens.', namen) : '',
-        r?.onbekend?.length ? _t('Dit kent de AI nog niet: {0}. Hij maakte iets in dezelfde sfeer. We zien dat het gevraagd is en kunnen het toevoegen.', r.onbekend.join(', ')) : ''].filter(Boolean);   // pb336
-    };
-    // pb336: een klein plaatje van het resultaat naar de server, voor het overzicht in Admin. Op de achtergrond
-    const bewaar = async (jb, v, x) => { if (!info?.terms) return; try { const [d, urls] = await beeld(x), b = await aiShot(cat, d); urls.forEach(u => URL.revokeObjectURL(u)); await aiLog().shot(jb, v, b); } catch {} };
-    // pb291: het ontwerp dat er nu staat: O = { job, size, left (aanpassingen over: -1 = geen maximum, undefined = oude server), vs: [{ v (nummer op de server), tpl, ask }], i (welke je ziet), notes }
-    function showOut(O) {
-      const { tpl, ask, st } = O.vs[O.i], n = O.vs.length, jb = O.vs[O.i].job ?? O.job, nr = O.vs[O.i].v, betaalt = !!st && !wacht[jb], left = st ? wacht[jb] || 0 : O.left, mag = left || betaalt;   // betaalt (pb345): niets gratis meer over, of niet door de AI gemaakt
-      const ico = (d, c) => { const e = h('span', { class: c || 'aio-i', 'aria-hidden': 'true' }); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; return e; };
-      const q = h('textarea', { rows: 2, maxlength: 200, placeholder: _t('Bijv. maak de maan kleiner'), 'aria-label': _t('Wat moet er anders?') });
-      const go = h('button', { class: 'aio-send', type: 'button', 'aria-label': _t('Laat de AI dit aanpassen'), title: _t('Aanpassen'), disabled: true }, ico('<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>')), msg = h('small', { role: 'status' });
-      const ready = () => { go.disabled = busy || (betaalt && !can()) || Array.from(q.value.trim()).length < 3; };
-      if (st) { lvlBox.classList.toggle('uit', !betaalt); standNu = { ready: () => { ready(); if (!busy && betaalt && !msg.classList.contains('cr-ai-err')) msg.textContent = leftT(); } }; }
-      const leftT = () => betaalt ? betaalT(st) : left < 0 ? _t('Zo vaak je wilt (moderator).') : _t('Nog {0} keer voor dit ontwerp. Kost geen Sparks.', left);
-      // tikken vult alleen het vak: je kunt er nog iets bij typen, want je hebt maar een paar keer
-      const tips = [[_t('Donkerder'), _t('maak het donkerder')], [_t('Lichter'), _t('maak het lichter')], [_t('Rustiger'), _t('maak het rustiger')], [_t('Meer details'), 'voeg meer details toe'], [_t('Andere kleuren'), 'gebruik andere kleuren'], [_t('Ander lettertype'), _t('gebruik een ander lettertype')]];
-      const box = left === undefined && !st ? null : h('section', { class: 'aio-chg' }, h('b', { text: st && n === 1 ? _t('Wat moet er anders?') : _t('Nog iets veranderen?') }),
-        mag ? h('div', { class: 'aio-field' }, q, go) : null,
-        mag ? h('div', { class: 'aio-tips' }, ...tips.map(([t, v]) => h('button', { type: 'button', text: t, onclick: () => { const o = q.value.trim(); if (!o.toLowerCase().includes(v)) q.value = (o ? o + ', ' + v : v.charAt(0).toUpperCase() + v.slice(1)).slice(0, 200); ready(); q.focus(); } }))) : null, msg);
-      msg.textContent = mag ? leftT() : n > 1 ? _t('Je aanpassingen voor dit ontwerp zijn op.{0}', (info?.tier === 'plus' ? _t(' Met Prime kan het 3 keer.') : '')) : _t('Met Plus kun je de AI elk ontwerp 1 keer laten aanpassen, met Prime 3 keer.');
-      const to = (i) => { if (!busy && i !== O.i) showOut({ ...O, i, from: O.i, draft: q.value }); };   // from: daar begint het bolletje
-      if (O.draft) { q.value = O.draft; }
-      const vers = n > 1 ? h('div', { class: 'aio-vs', role: 'group', 'aria-label': _t('Versies') }, h('small', { text: _t('Versie') }), h('i', { class: 'aio-vb', 'aria-hidden': 'true' }),
-        ...O.vs.map((x, i) => h('button', { type: 'button', text: String(i + 1), class: (i === O.i ? 'on' : '') + (O.fresh && i === O.i ? ' new' : ''), 'aria-pressed': String(i === O.i), 'aria-label': _t('Versie {0}{1}', (i + 1), (x.ask ? ': ' + x.ask : '')), title: x.ask || (x.st ? _t('Zoals het nu in de editor staat') : _t('Eerste versie')), onclick: () => to(i) }))) : null;
-      const nuT = st && !ask ? _t('Zo staat het nu in de editor') : '', [paidT, ...more] = nuT ? [nuT, ...hints(st)] : O.vs[O.i].notes || O.notes, gratis = /gratis/.test(paidT || '');
-      const out = h('div', { class: 'cr-ai-out' + (O.seen ? '' : ' in') + (['music_skin', 'game_skin', 'chat_bubble'].includes(cat) ? ' breed' : '') },
-        h('div', { class: 'aio-stage' }, h('div', { class: 'aio-pv' }, preview(O.vs[O.i], O.from === undefined ? null : res.querySelector('.cr-ai-pv'), O.i - O.from), h('div', { class: 'aio-busy', 'aria-hidden': 'true' }, h('span', { text: _t('Aan het aanpassen…') }))), SCENE_ZOOM[cat] ? h('button', { class: 'ghost sm', type: 'button', text: pvAll ? _t('Inzoomen') : _t('Heel profiel'), onclick: (e) => { pvAll = !pvAll; e.currentTarget.textContent = pvAll ? _t('Inzoomen') : _t('Heel profiel'); const pv = res.querySelector('.cr-ai-pv'); pv.style.minWidth = pv.style.minHeight = ''; pv._zoom?.(!pvAll); } }) : null, vers),
-        h('div', { class: 'aio-side' },
-          h('header', { class: 'aio-head' }, h('span', { class: 'aio-chip' + (gratis ? ' ok' : '') }, ico(gratis || nuT ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), h('span', { text: gratis ? (st ? _t('Gratis aangepast') : _t('Gratis gemaakt')) : String(paidT || _t('Klaar')).replace(/\.$/, '') })), h('h3', { text: st ? E?.name || st.ai?.name || shopCat(cat).t : tpl.t }),
-            ...(ask ? [_t('Aangepast: {0}', ask), ...(O.vs[O.i].gaps || [])] : O.i ? [] : more).filter(Boolean).map(x => h('small', x.warn ? { class: 'aio-warn', text: x.warn } : { text: x }))),
-          box, aiLog().duimen(jb, nr),
-          h('div', { class: 'aio-act' }, st && !ask ? h('button', { class: 'glow', type: 'button', text: _t('Terug naar de editor'), onclick: () => closePop() })
-            : h('button', { class: 'glow', type: 'button', text: _t('Gebruiken'), onclick: () => gebruik(O, tpl, st, jb, nr) }),
-            st ? null : h('button', { class: 'ghost', type: 'button', title: _t('Met dezelfde omschrijving opnieuw beginnen'), onclick: () => { ta.value = last; run(); } }, ico('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4.5V11h-6.5"/>'), h('span', { text: _t('Nieuw ontwerp') })),
-            h('small', { text: st ? (ask ? _t('Na Gebruiken staat dit in de editor. Met ↶ ga je terug naar hoe het was.') : _t('Er verandert pas iets als je op Gebruiken klikt.')) : _t('Na Gebruiken kun je alles zelf nog aanpassen.') }))));
-      O.seen = true; const ac = (st ? st.v : tpl.d)?.accent || (st ? st.v : tpl.d)?.kleur; if (/^#[0-9a-f]{6}$/i.test(ac || '')) out.style.setProperty('--ac', ac);
-      const change = async () => {
-        const text = q.value.trim();
-        if (busy) return;
-        if (Array.from(text).length < 3 || (betaalt && !can())) return q.focus();
-        busy = true; showInfo(); const lock = [...out.querySelectorAll('button, textarea')].filter(b => !b.disabled); lock.forEach(b => { b.disabled = true; });
-        out.classList.add('busy'); msg.classList.remove('cr-ai-err'); msg.textContent = _t('De AI past je ontwerp aan. Dit kan even duren.');
-        startLog(); kijk = { update: (P) => { const L = P?.live, l = P?.steps?.[P.steps.length - 1]; if (maakM && L) msg.textContent = maakM.STAP(L.stap, L.teken) + '…' + (L.kop && !['schrijft', 'tekent'].includes(L.stap) ? ' ' + L.kop : ''); }, sv: () => 0 };
-        try {
-          let image = '';
-          try { const [d, urls] = await beeld(O.vs[O.i]); image = await aiShot(cat, d) || ''; urls.forEach(u => URL.revokeObjectURL(u)); } catch {}   // zonder plaatje kan het ook
-          if (st) {   // pb345: verder met wat er in de editor staat
-            const me = E, N = V.nu(st), ctx = await ctxVan(), size = st.P ? [st.P.w, st.P.h] : ctx.size;
-            const r = await aiVraag({ action: 'change', category: cat, job: jb || '', run: job, text, ctx: { ...ctx, size }, nu: N, prompt: st.ai?.prompt || '', ...(betaalt ? { betaal: 1, level: lvl } : {}), ...(image ? { image } : {}) });
-            if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
-            const s2 = await V.meng(st, N, r, size, text), x = { v: r.v, job: r.job, st: s2, ask: text, notes: [r.paid ? _t('Betaald: {0}.', spaSparks(r.paid)) : _t('Dit was gratis.')], gaps: [...gaps(r, { ...s2.tpl, st: 1 }).map(warn => ({ warn })), ...(s2.zelfde ? [{ warn: _t('De AI veranderde niets. Omschrijf het anders, dan probeert hij het opnieuw.') }] : [])] };
-            const vs = [...O.vs, x]; if (vs.length > 8) vs.splice(1, 1); if (r.info) info = r.info; wacht[r.job] = r.changes; if (E && E === me) E.aiVs = vs.slice(1);
-            outcome = 'ok'; busy = false; setTimeout(bewaar, 1200, r.job, r.v, x);
-            if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, from: O.i, fresh: true, draft: '' });
-            endLog(); return;
-          }
-          const r = await aiVraag({ action: 'change', job: O.job, run: job, text, v: O.vs[O.i].v, ...(image ? { image } : {}) });
-          if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
-          const t2 = await aiPrep(cat, aiTpl(cat, r.design, O.size)), vs = [...O.vs, { v: r.v, tpl: t2, ask: text, gaps: gaps(r, t2).map(warn => ({ warn })) }].slice(-8);   // de server bewaart er ook 8
-          outcome = 'ok'; busy = false; setTimeout(bewaar, 1200, O.job, r.v, { tpl: t2 });
-          if (pop.isConnected && !pop.hidden && out.isConnected) showOut({ ...O, vs, i: vs.length - 1, left: r.changes, from: O.i, fresh: true, draft: '' });
-        } catch (e) {
-          outcome = 'err'; outMsg = e?.message || _t('Dat lukte niet.'); busy = false;
-          lock.forEach(b => { b.disabled = false; }); out.classList.remove('busy');
-          msg.classList.add('cr-ai-err'); msg.textContent = outMsg + ' ' + leftT(); q.focus();
-        }
-        endLog();
-      };
-      go.onclick = change; q.addEventListener('input', ready); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); change(); } });
-      const foc = !!document.activeElement?.closest?.('.aio-vs') && res.contains(document.activeElement);
-      res.replaceChildren(out); ready();
-      if (!vers) return;
-      // het witte bolletje glijdt naar de gekozen versie: eerst rekt het uit tot daar, dan trekt de achterkant bij
-      const bs = [...vers.querySelectorAll('button')], ball = vers.querySelector('.aio-vb'), b = bs[O.i], a = bs[O.from ?? O.i] || b, box2 = (l, r) => ({ left: l + 'px', width: (r - l) + 'px' });
-      const place = () => { ball.style.left = b.offsetLeft + 'px'; ball.style.top = b.offsetTop + 'px'; ball.style.width = b.offsetWidth + 'px'; ball.style.height = b.offsetHeight + 'px'; };
-      place(); new ResizeObserver(place).observe(vers);
-      if (foc) b.focus({ preventScroll: true });
-      if (a === b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const l0 = a.offsetLeft, r0 = l0 + a.offsetWidth, l1 = b.offsetLeft, r1 = l1 + b.offsetWidth, y0 = a.offsetTop + 'px', y1 = b.offsetTop + 'px', k = l1 > l0 ? 1 : -1, sq = k > 0 ? box2(l1 + 5, r1) : box2(l1, r1 - 5);
-      ball.animate(y0 !== y1 ? [{ ...box2(l0, r0), top: y0 }, { ...box2(l1, r1), top: y1 }]
-        : [{ ...box2(l0, r0), easing: 'cubic-bezier(.4,0,.6,1)' }, { ...box2(Math.min(l0, l1), Math.max(r0, r1)), offset: .4, easing: 'cubic-bezier(.3,0,.2,1)' }, { ...sq, offset: .72, easing: 'ease-out' }, box2(l1, r1)], { duration: 460 + Math.min(160, Math.abs(O.i - O.from) * 40) });
-      b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.8)', offset: .45 }, { transform: 'scale(1.18)', offset: .75 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
-    }
-    // pb345: wat er in de editor staat, als eerste versie; daarna wat de AI er deze keer al van maakte
-    let standNu = null;
-    const hints = (st) => { const L = V.nu(st), k = L.o[st.k].length; return [k && L.los ? _t('Je eigen lagen blijven bovenop liggen; de AI verandert alleen zijn eigen lagen en de kleuren.') : L.los ? _t('Deze lagen maakte je zelf (of ze zijn van vóór deze versie). Die kan de AI niet veranderen; hij kan er wel iets bij maken en de kleuren aanpassen.') : _t('Vertel wat er anders moet. Wat je niet noemt, blijft staan.')]; };
-    const betaalT = (st) => { const c = lvlCost(); return !info?.on ? _t('De AI-ontwerper staat nu uit.') : info.left === 0 ? _t('Je hebt de AI-ontwerper vandaag al vaak genoeg gebruikt. Morgen kan het weer.')
-      : (c && st.ai?.job ? _t('Je gratis aanpassingen voor dit ontwerp zijn op.') + ' ' : '') + (c ? _t('Aanpassen kost {0}. Je hebt er {1}.', spaSparks(c), nlNum(info.balance)) + (info.balance < c ? _t(' Dat is te weinig.') : '') : _t('Aanpassen is nu gratis voor jou.')) + (info.changes > 0 ? ' ' + (info.changes === 1 ? _t('Daarna kan het nog 1 keer gratis.') : _t('Daarna kan het nog {0} keer gratis.', info.changes)) : ''); };
-    async function verder() {
-      V = await aiVerderLoad(); const k = V.vakVan(cat), a = E.v[k];
-      if (stus[k]) await syncArt(k); let P = stus[k]?.P || E.proj[k] || null;
-      if (!P && a?.u) { const [w, hh] = await artDims(a.u, a.f || 1); P = await studio().fromImage(a.u, w, hh, a.f, { fps: a.fps, a: a.a, s: a.s, m: a.m, r: a.r, px: ART_SLOT[CR_SLOTS[cat][0][1]].px }); }
-      const st = { cat, k, v: { ...JSON.parse(JSON.stringify(E.v)) }, P: P && studio().mix(P, P.layers.map(l => [l, P])), ai: E.ai || null };
-      if (V.leeg(st, FX_BLANK[cat])) return false;
-      wacht[st.ai?.job || ''] = info.over || 0;
-      showOut({ vs: [{ v: st.ai?.v, job: st.ai?.job || '', st }, ...(E.aiVs || [])], i: 0, notes: [], job: '' }); return true;
-    }
-    // Gebruiken: in de editor zetten (als één stap in de geschiedenis), of een nieuw ontwerp beginnen
-    async function gebruik(O, tpl, st, jb, nr) {
-      aiLog().used(jb, nr); const ai = st ? null : { job: jb, v: nr, lvl: O.lvl || 1, prompt: O.vraag || '', name: tpl.t, d0: JSON.parse(JSON.stringify(tpl.d0 || {})) };
-      if (!hier || !E) { if (ai) ai.v0 = JSON.parse(JSON.stringify(crData(cat, crFrom(cat, crTplData(cat, tpl))))); return useTpl(cat, tpl, tpl.t, ai); }
-      pop.querySelectorAll('button, textarea').forEach(b => { b.disabled = true; });
-      if (!st) { const k = CR_SLOTS[cat][0][0], v = crFrom(cat, crTplData(cat, tpl)); ai.v0 = JSON.parse(JSON.stringify(crData(cat, v))); st = { cat, k, v, P: crTplProj(cat, tpl)[k] || null, ai }; if (!E.name) E.name = tpl.t; }
-      const me = E; E.aiVs = null; await pZet(st, O.vs[O.i].ask ? _t('AI: {0}', O.vs[O.i].ask) : _t('Ontwerp van de AI')); if (me === E) closePop();
-    }
-    const ctxVan = async () => (await (ctxP ||= aiCtx(cat, hier && E ? crData(cat, E.v) : null).then(c => ({ size: [ART_SLOT[CR_SLOTS[cat][0][1]].w, ART_SLOT[CR_SLOTS[cat][0][1]].h], ...(c || {}), decor: 1, lib: 2, ding: 1, set: 2, typ: 1, fig: 1, vrm: 1, glas: 1, gear: 1, kr: 1, dj2: 1, zee: 1, kerst: 1, brand: 1, vlak: 1, vorm: 2, vormen: 6, mis: 1 }))));   // (decor en lib: hoe groot de bibliotheek van deze app is; decor: deze app kent de beeldbibliotheek)   // de maten van het echte onderdeel, zodat de AI weet waar banner, naam en knoppen staan
-    const startLog = () => {
-      stopPoll(); job = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); prog = null; runT0 = Date.now(); runT1 = 0; outcome = outMsg = ''; aiFail = false; logSeen = new Set(); drawLog();
-      pollT = setTimeout(() => poll(job), 800); tickT = setInterval(() => { if (logOpen) tickLog(); }, 1000);
-    };
-    const endLog = () => { showInfo(); runT1 = Date.now(); stopPoll(); if (pop.isConnected && !pop.hidden) poll(job); };   // nog één keer ophalen, zodat het logboek de laatste stap laat zien
-    const run = async () => {
-      const q = ta.value.trim();
-      if (busy || !can() || Array.from(q).length < 2) return;
-      busy = true; last = q; make.textContent = _t('Bezig met ontwerpen…'); showInfo();
-if (info?.ver >= 338) await vraagjes(); kijk = null; let size0;
-      const kk = maakM ? maakM.maakKijk({ h, laag: laagNaam, model: mName, why, taal: lang(), scene: () => kijkScene(size0) }, lvl) : null;
-      if (kk) { kijk = kk; res.replaceChildren(kk.el); body.classList.add('werkt'); } else res.replaceChildren(h('div', { class: 'aio-wait', role: 'status' }, h('i', { 'aria-hidden': 'true' }), h('b', { text: _t('Je ontwerp wordt gemaakt') }), h('small', { text: lvl > 1 ? _t('De AI denkt goed na. Dit kan een paar minuten duren; bij "Wat gebeurt er?" zie je hoe ver hij is.') : _t('De AI denkt na. Dit duurt meestal een paar seconden.') })));
-      startLog();
-      try {
-        aiArtLoad().catch(() => {});
-        const ctx = await ctxVan(), me = job, size = ctx?.size, keus = keuzes?.get(); size0 = size;
-        const r = await aiVraag({ action: 'make', category: cat, prompt: q, job, ...(lvl > 1 && info?.levels ? { level: lvl } : {}), ...(ctx ? { ctx } : {}), ...(keus ? { keuzes: keus } : {}), look: lvl === 3 });
-        if (!r?.design) throw new Error(_t('Onverwacht antwoord van de server.'));
-        if (r.info) info = r.info;
-        let tpl = await aiPrep(cat, aiTpl(cat, r.design, size)), better = false, v0 = 1;
-        if (r.look && pop.isConnected && !pop.hidden) {   // pb290 (Slimst): de AI bekijkt zijn eigen ontwerp en verbetert het één keer; lukt dat niet, dan houd je het eerste
-          looking = true; drawLog(); kk?.klaar(tpl);
-          try {
-            const [d, urls] = await aiArt(cat, tpl), image = await aiShot(cat, d); urls.forEach(u => URL.revokeObjectURL(u));
-            const r2 = image ? await aiVraag({ action: 'improve', job: me, image }) : null;
-            if (r2?.design) { tpl = await aiPrep(cat, aiTpl(cat, r2.design, size)); better = true; v0 = r2.v || 1; }
-          } catch {}
-          looking = false;
-        }
-        outcome = 'ok'; setTimeout(bewaar, 1200, me, v0, { tpl });
-        if (!pop.isConnected || pop.hidden) { busy = false; stopPoll(); return; }   // venster dicht: ook stoppen met de voortgang opvragen
-        showOut({ job: me, lvl, vraag: q, size, left: r.changes, vs: [{ v: v0, tpl }], i: 0, notes: [r.paid ? _t('Betaald: {0}.', spaSparks(r.paid)) : _t('Dit was gratis.'), ...gaps(r, tpl).map(warn => ({ warn })),
-          r.backup ? _t('Het eerste model had het druk, dus een ander model heeft dit gemaakt (met dezelfde mogelijkheden).') : '', better ? _t('De AI heeft zijn eerste versie teruggekeken en verbeterd.') : ''] });
-      } catch (e) {   // pb152c: de fout ook in het venster zelf, zodat je hem niet mist
-        looking = false; outcome = 'err'; outMsg = e?.message || _t('Dat lukte niet.');
-        try { const g = await pbCall('/api/shop-ai', { action: 'progress', job }); if (g?.progress) prog = g.progress; } catch {}
-        // lag het aan de modellen (en niet aan bijvoorbeeld te weinig Sparks)? Dan deze stand even niet, en een lagere aanbieden
-        const st = prog?.steps || [], er = st.find(x => x.t === 'error');
-        aiFail = st.some(x => x.t === 'try') && er?.ai !== false;
-        const lower = aiFail && info?.levels ? [2, 1].filter(n => n < lvl && !paused(n)) : [];
-        if (lower.length) { aiPause[lvl] = Date.now() + 120000; setTimeout(() => { if (cost.isConnected) showInfo(); }, 120500); }
-        const pick = (n) => { slider.set(n); ta.value = last; run(); };
-        res.replaceChildren(lower.length
-          ? h('div', { class: 'cr-ai-fail', role: 'alert' }, h('b', { text: _t('{0} lukte nu niet', lvlT(lvl)) }), h('small', { text: _t('Het heeft niets gekost. Een lagere stand vraagt minder van de AI en is sneller klaar.') }),
-            h('div', { class: 'cr-ai-fail-b' }, ...lower.map((n) => h('button', { class: 'ghost', type: 'button', disabled: info.balance < costOf(n), onclick: () => pick(n) },
-              h('span', { text: _t('Probeer met {0}', lvlT(n)) }), h('small', { text: costOf(n) ? spaSparks(costOf(n)) : _t('gratis') })))))
-          : h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: outMsg }));
-      }
-      kijk = null; kk?.stop(); if (body.classList.contains('werkt')) { body.classList.remove('werkt'); res.scrollIntoView({ block: 'start' }); } busy = false; make.textContent = _t('Ontwerp maken'); endLog();
-    };
-    make.onclick = run;
-    // pb336: eerst akkoord met de voorwaarden (één keer), daarna staan ze in kleine letters onderaan
-    const klein = h('div', {}, aiLog().klein()), gate = h('div', { hidden: true }), body = h('div', { class: 'cr-ai-body' }, ta, vragen, lvlBox, cost, h('div', { class: 'dlg-actions' }, logBtn, make), res, logBox, klein), kop = h('p', { class: 'hint' }), acties = make.parentElement;
-    const poort = () => {
-      const n = aiLog().nodig(); gate.hidden = !n; body.hidden = n; klein.replaceChildren(aiLog().klein());
-      if (n) gate.replaceChildren(aiLog().vraag(() => { poort(); if (ta.isConnected) ta.focus(); }, () => hier ? closePop() : openTpl(cat))); else gate.replaceChildren();
-    };
-    pop.replaceChildren(h('div', { class: 'panel crs-pop-box cr-ai', role: 'dialog', 'aria-label': _t('AI-ontwerper') },
-      h('div', { class: 'crs-pop-h' }, hier ? null : h('button', { class: 'ghost sm', type: 'button', text: _t('← Sjablonen'), onclick: () => openTpl(cat) }), h('b', { text: _t('✦ AI-ontwerper') }),
-        h('button', { class: 'ghost sm', type: 'button', text: E && !hier ? _t('Annuleren') : _t('Sluiten'), onclick: () => E ? closePop() : finish() })),
-      kop, gate, body, ver));
-    const nieuwT = () => { kop.textContent = _t('Beschrijf wat je wilt: kleuren, sfeer, dingen die erop moeten. De AI maakt een ontwerp met kleuren, opmaak en onderdelen, dat je daarna zelf nog kunt aanpassen.{0}', (E && !hier ? _t(' Gebruik je het, dan begin je een nieuw ontwerp; wat je nu hebt, blijft bewaard bij Concepten.') : '')); };
-    // pb345: in de editor eerst kijken of er al iets staat. Zo ja: verder daarmee, zonder het vak en de vragen voor een nieuw ontwerp
-    const maakVak = [ta, vragen, cost, make], klaarV = async () => {
-      if (!hier) return; let ok = false;
-      if (info?.ver >= 345) { body.classList.add('hier'); try { ok = await verder(); } catch (e) { console.warn('AI-ontwerper: verder', e); res.replaceChildren(h('p', { class: 'cr-why cr-ai-err', role: 'alert', text: _t('Je ontwerp kon niet worden geopend voor de AI. Sluit dit venster en probeer het opnieuw.') })); acties.hidden = lvlBox.hidden = true; return; } }
-      else if (Object.keys(E.proj || {}).length || E.v[CR_SLOTS[cat][0][0]]) { hier = false; }   // de server kan dit nog niet: dan zoals het was
-      if (ok) { kop.textContent = _t('De AI gaat verder met wat er in de editor staat. Vertel wat er anders moet; de rest blijft staan.'); acties.append(logBtn); res.after(lvlBox, acties); res.querySelector('textarea')?.focus({ preventScroll: true }); return; }
-      body.classList.remove('hier'); maakVak.forEach(x => x.classList.remove('uit')); nieuwT(); showInfo(); ta.focus();
-    };
-    if (hier) { maakVak.forEach(x => x.classList.add('uit')); lvlBox.classList.add('uit'); kop.textContent = _t('Even kijken wat er al staat…'); } else nieuwT();
-    drawLog();
-    if (!hier) ta.focus();
-    pbCall('/api/shop-ai', { action: 'info', ...(hier ? { job: E?.ai?.job || '' } : {}) }).then(async (r) => { info = r; aiLog().st(r.terms); poort(); await klaarV(); if (!body.classList.contains('hier')) vraagjes(); if (r.cfg) ver.textContent = _t('App {0} · server pb{1}', (new URL(import.meta.url).searchParams.get('v') || '?'), (r.ver || _t('ouder dan 309'))); showInfo(); })   // pb311: alleen voor moderators
-      .catch(e => { const t = e?.message || _t('De AI-ontwerper is nu niet bereikbaar.'); cost.textContent = t; if (hier) kop.textContent = t; });
-  }
-  // het concept nu bewaren (als je iets hebt gedaan)
-  async function saveNow() {
-    clearTimeout(saveT);
-    if (!E) return;
-    if (Object.values(stus).some(a => a.dirty())) E.touched = true;
-    if (stus[cur]) await syncArt(cur);
-    if ((E.touched || E.did) && CR.edit === E) await draftSave(E);
-  }
-  function teardown() {
-    if (ended) return;
-    samUit(); window.removeEventListener('pointerup', samOp, true); window.removeEventListener('pointercancel', samOp, true);
-    ended = true; clearTimeout(saveT); clearTimeout(hT); destroyStudios(); crcClose(); crMenuClose(); crTourEnd();
-    document.removeEventListener('keydown', key, true);
-    host.remove(); document.documentElement.classList.remove('stu-open');
-    if (CR.close === teardown) CR.close = null;
-  }
-  async function finish() {
-    await saveNow();
-    if (sam) {   // v2.2.307: eerst het laatste versturen; lukt dat niet, dan een kopie bij je concepten
-      const me = E; crToastSoft(_t('Laatste wijzigingen versturen…'));
-      if (!await samUit()) { Object.assign(me, { samen: '', did: '', cloud: '' }); await draftSave(me); toast(_t('Je laatste wijzigingen konden niet worden verstuurd. Er staat een kopie bij je concepten.')); }
-    }
-    if (E?.touched && CR.edit === E) draftCloud(E, '', true).then(ok => { if (ok) { CR.drafts = null; paint(); } });   // pb279: ook in je account (op de achtergrond)
-    CR.edit = null; CR.drafts = null; teardown(); paint();
-  }
-  // pb279: sneltoetsen (niet terwijl je typt)
-  const key = (e) => {
-    if (ended || e.defaultPrevented) return;
-    if (e.key === 'Escape') {
-      if (document.querySelector('.crc-pop, .crm, .crv, .crh')) return;   // eerst het open venstertje of menu (die sluiten zelf)
-      if (samPop) { e.preventDefault(); samDicht(); return; }
-      if (popOpen) { e.preventDefault(); E ? closePop() : finish(); return; }
-      if (cur === '*' && selIds().length) { e.preventDefault(); allNone(); }
-      return;
-    }
-    const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|radio|range|button|color)$/.test(t.type));
-    if (typing || popOpen || samPop || !E || step !== 1 || document.querySelector('.crv, .crh')) return;
-    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (mod && k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? redo() : undo(); return; }
-    if (mod && k === 'y') { e.preventDefault(); e.stopPropagation(); redo(); return; }
-    if (e.key === '?' && !mod) { e.preventDefault(); openHelp(); return; }
-    if (cur !== '*') return;   // de rest hoort bij Opmaken; in de tekenstudio gelden haar eigen toetsen
-    const ids = selIds();
-    if (mod && k === 'a') { e.preventDefault(); elAct('all'); return; }
-    if (!ids.length) return;
-    if (mod && k === 'c') { e.preventDefault(); elAct('copy'); return; }
-    if (mod && k === 'v') { e.preventDefault(); elAct('paste'); return; }
-    if (mod) return;
-    if (e.key === 'Delete' || e.key === 'Backspace' || k === 'h') { e.preventDefault(); elAct('hide'); return; }
-    if (k === 'l') { e.preventDefault(); elAct('lock'); return; }
-    if (e.key === ']') { e.preventDefault(); elAct('front'); return; }
-    if (e.key === '[') { e.preventDefault(); elAct('back'); return; }
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (d) {
-      e.preventDefault();
-      const m = movable(ids); if (!m.length) return;
-      const n = e.shiftKey ? 10 : 1;
-      for (const id of m) { const s = E.v.el?.[id] || {}; allSet(id, 'x', clampXY((s.x || 0) + d[0] * n) || undefined); allSet(id, 'y', clampXY((s.y || 0) + d[1] * n) || undefined); }
-      hNote(m.length > 1 ? _t('{0} onderdelen verplaatst', m.length) : (EL_DEF[E.cat].find(x => x[0] === m[0]) || [, ''])[1] + ' verplaatst');
-      allSoon(); clearTimeout(arT); arT = setTimeout(() => refreshPanel('onderdeel'), 500);
-    }
-  };
-  let arT = 0;
-  document.addEventListener('keydown', key, true);
-  CR.close = teardown;
-  document.body.append(host); document.documentElement.classList.add('stu-open');
-  if (E0) start(E0); else { drawTop(); openPop(); }
-}
-
-/* ---------- Admin -> Sparks > Editor: ontwerpen beoordelen en de instellingen ---------- */
-async function rvLoad() {
-  if (!spaPb() || RV.loading) return;
-  RV.loading = true;
-  try { const r = await pbCall('/api/shop-review', { action: 'list' }); if (!Array.isArray(r?.pending)) throw new Error(_t('Onverwacht antwoord van de server.')); RV.data = catsFrom(r); RV.err = ''; }
-  catch (e) { RV.err = e?.status === 404 ? _t('De editor staat nog niet op de server: zet eerst de server-update op PocketBase.') : (e?.message || _t('Laden mislukt.')); }
-  RV.loading = false; RV.paint?.();
-}
-async function rvSave(body, msg) {
-  if (RV.busy) return false;
-  RV.busy = true; RV.paint?.();
-  let ok = false;
-  try { const r = await pbCall('/api/shop-review', body); if (!Array.isArray(r?.pending)) throw new Error(_t('Onverwacht antwoord van de server.')); RV.data = catsFrom(r); ok = true; if (msg) toast(msg); SHOP.data = null; CR.data = null; }
-  catch (e) { toast(e?.message || _t('Dat lukte niet.')); }
-  RV.busy = false; RV.paint?.();
-  return ok;
-}
+// De Sparks-editor: zelf een cosmetic ontwerpen (Sparks -> Maken). Staat in js/sparksmaker.js en wordt pas geladen als je het opent.
+const MAKER_A = () => ({
+  _t, _ta, _df, _x, lang, pbCall, ZM, zrect, createEmojiPicker, zeker, IS_MOBILE, h, I, PROF, gradFor, avatar, toast, S, accepted, otherId, otherName, MAX_UP, uploadMedia, 
+    pfNodes, nlNum, spaPb, spaSparks, tierFits, tierForRar, tierPicker, SHOP_CATS, shopCat, shopPrice, fxTry, fxHex, fxRgb, fxLum, fxContrast, fxMix, fxNum, ART_URL, ART_SLOT, 
+    PT_VAR, ptAnchors, ptFlow, BD_WIDE, artDims, artSet, TY_FONTS, TY_FONT_KEYS, EL_PT, EL_VL_RE, EL_P, EL_KIND, EL_DEF, EL_SUB, EL_SUBOF, EL_ART, EL_PAD, elCanvas, EL_FXK, 
+    elNoFx, elClean, elCss, EL_PT_SVG, ptOf, applyProfileTheme, fxEnsure, schClean, SCH_VARS, paintBubble, saClean, saApply, sbClean, sbStyle, FX_TEMPLATES, FX_WHAT, CR, 
+    ED_SCHEMA, CR_SLOTS, studio, crData, crFrom, crCat, crRange, crArt, CR_DEMO, DRAFT_MAX, draftTx, draftList, draftDel, draftOpen, draftFromCloud, samWaar, crAct, crSlots, 
+    TPL_DIR, crcHsv, crcClose, crcOpen, crToastSoft, aiLog,
+  vulIn, get CR_ANON() { return CR_ANON; }, set CR_ANON(v) { CR_ANON = v; }, get SAM() { return SAM; }, get AIART_P() { return AIART_P; }, set AIART_P(v) { AIART_P = v; }, get FOTO_P() { return FOTO_P; }, set FOTO_P(v) { FOTO_P = v; }, get AITPL_P() { return AITPL_P; }, set AITPL_P(v) { AITPL_P = v; }, get TPLMINI_P() { return TPLMINI_P; }, set TPLMINI_P(v) { TPLMINI_P = v; }, get CRC_POP() { return CRC_POP; }, get CR_EL_MORE() { return CR_EL_MORE; }, set CR_EL_MORE(v) { CR_EL_MORE = v; }, get CRM() { return CRM; }, set CRM(v) { CRM = v; }, get CR_EMO() { return CR_EMO; }, set CR_EMO(v) { CR_EMO = v; }, get CRT() { return CRT; }, set CRT(v) { CRT = v; }
+});
+async function crStudio(...a) { const m = await lui('sparksmaker.js?v=1.0.0', () => import('./sparksmaker.js?v=1.0.0'), MAKER_A); return m ? m.crStudio(...a) : undefined; }
 // pb336: voorwaarden, duimpjes en het overzicht van de AI-ontwerper (js/ailog.js)
 let AILOG = null; const aiLog = () => (AILOG ||= createAiLog({ h, toast, pbCall, openDialog: (...a) => { openDialog(...a); return dlg; }, closeDialog, dayLabel, shopCat, uid: () => S.me?.uid || '' }));
-/* pb152b: Admin -> Sparks > Editor: de AI-ontwerper (aan/uit, prijzen per abonnement, gratis beurten voor Prime, maximum per dag) */
-function crAiAdmin() {
-  const box = h('div', { class: 'panel spa-form cr-set cr-ai-set' });
-  let cfg = null, busy = false, err = '';
-  const num = (v, label) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': label }); i.value = String(v); return i; };
-  const paint = () => {
-    if (!cfg) return box.replaceChildren(h('small', { class: 'hint', text: err || 'AI-instellingen laden…' }));
-    const on = h('input', { type: 'checkbox', 'aria-label': 'AI-ontwerper aan' }); on.checked = cfg.on;
-    const f = { costFree: num(cfg.costFree, 'Prijs gratis account'), costPlus: num(cfg.costPlus, 'Prijs Plus'), primeFree: num(cfg.primeFree, 'Gratis per 24 uur voor Prime'),
-      costPrime: num(cfg.costPrime, 'Prijs Prime daarna'), dailyMax: num(cfg.dailyMax, 'Maximum per 24 uur'),
-      ...(cfg.lvl2x !== undefined ? { lvl2x: num(cfg.lvl2x, 'Slim: keer de prijs'), lvl3x: num(cfg.lvl3x, 'Slimst: keer de prijs') } : {}) };
-    const save = h('button', { class: 'glow sm', type: 'button', text: 'AI-instellingen opslaan', disabled: busy, onclick: async () => {
-      const body = { action: 'settings', on: on.checked, ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, Number(i.value)])) };
-      if (Object.values(body).some(v => typeof v === 'number' && (!Number.isInteger(v) || v < 0))) { toast('Vul overal een heel getal in (0 of meer).'); return; }
-      busy = true; paint();
-      try { const r = await pbCall('/api/shop-ai', body); if (r?.cfg) cfg = r.cfg; toast('AI-instellingen opgeslagen.'); } catch (e) { toast(e?.message || 'Dat lukte niet.'); }
-      busy = false; paint();
-    } });
-    box.replaceChildren(
-      h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'AI-ontwerper aan' }), h('small', { text: 'Gebruikers kunnen in de editor een ontwerp laten maken door Google Gemini.' })), on, h('i')),
-      h('small', { class: 'hint', text: cfg.key ? 'Sleutel staat op de server. Model: ' + cfg.model + '.' : 'Er staat nog geen GEMINI_API_KEY op de server: zolang die er niet is, staat de AI-ontwerper voor iedereen uit.' }),
-      spaField('Prijs voor een gratis account (Sparks)', f.costFree), spaField('Prijs voor Plus (Sparks)', f.costPlus),
-      spaField('Prime: gratis ontwerpen per 24 uur', f.primeFree), spaField('Prime: prijs daarna (Sparks)', f.costPrime),
-      spaField('Maximum per persoon per 24 uur (0 = geen maximum)', f.dailyMax),
-      ...(f.lvl2x ? [spaField('Stand Slim: keer de prijs', f.lvl2x), spaField('Stand Slimst: keer de prijs', f.lvl3x),
-        h('small', { class: 'hint', text: 'De prijs hierboven geldt voor de stand Snel. Slim en Slimst kosten dat maal dit getal (gratis Prime-beurten gelden alleen voor Snel).'
-          + (Array.isArray(cfg.models) ? ' Modellen: Snel ' + cfg.models[0] + ' · Slim ' + cfg.models[1] + ' · Slimst ' + cfg.models[2] + '.' : '') })] : []),
-      h('small', { class: 'hint', text: 'Er wordt alleen betaald als er een bruikbaar ontwerp uit komt. Mislukte pogingen tellen niet mee.' }),
-      h('div', { class: 'intro-acts' }, save));
-  };
-  pbCall('/api/shop-ai', { action: 'info' }).then(r => { cfg = r?.cfg || null; err = cfg ? '' : 'Alleen moderators zien deze instellingen.'; paint(); })
-    .catch(e => { err = (e?.message || 'Laden mislukte.') + ' (Staat de server-update van de AI-ontwerper erop?)'; paint(); });
-  paint();
-  return box;
-}
-function buildCreatorAdmin() {
-  const box = h('div', { class: 'spa' });
-  const aiBox = crAiAdmin();
-  const paint = () => {
-    const d = RV.data;
-    if (!spaPb() || !d) return box.replaceChildren(spaNote(RV.err));
-    const me = S.me.uid;
-    const card = (s) => {
-      const mine = s.uid === me || s.makers?.[me] !== undefined, note = h('input', { class: 'inp', maxlength: 200, placeholder: 'Reden (verplicht bij afkeuren)', 'aria-label': 'Reden' }); note.value = RV.notes[s.id] || '';
-      note.addEventListener('input', () => { RV.notes[s.id] = note.value; });
-      const vote = async (v) => {
-        const t = note.value.trim();
-        if (v === 'reject' && t.length < 5) { toast('Schrijf bij afkeuren een korte reden voor de maker (minstens 5 tekens).'); note.focus(); return; }
-        if (await rvSave({ action: 'vote', id: s.id, v, note: t }, v === 'approve' ? 'Goedgekeurd.' : 'Afgekeurd.')) delete RV.notes[s.id];
-      };
-      return h('div', { class: 'panel cr-rv rar-' + s.rarity },
-        h('div', { class: 'cr-rv-art' }, crArt(s.category, s.data, true)),
-        h('div', { class: 'cr-rv-main' },
-          h('div', { class: 'qst-top' }, h('span', { class: 'shop-tags' }, rarTag(s.rarity), tierTag(s.tier)), h('span', { class: 'qst-rw', text: shopPrice(s.price) })),
-          h('b', { class: 'qst-t', text: s.name }),
-          h('small', { class: 'shop-cat', text: crCat(s.category).t + ' · door ' + s.makerName + ' · ' + dayLabel(new Date(s.at)).toLowerCase() }),
-          s.description ? h('p', { class: 'cr-why', text: s.description }) : null,
-          (() => {   // pb126: zeldzaamheid en prijs aanpassen (de maker krijgt een melding)
-            const tp = tierPicker(d.settings.tiers, s.tier, s.rarity, () => show()), sel = tp.rs;   // pb176: abonnement + zeldzaamheid
-            tp.ts.classList.add('sm'); sel.classList.add('sm');
-            const pi = h('input', { class: 'inp sm', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Prijs' }); pi.value = String(s.price);
-            const hint = h('small', { class: 'hint' });
-            const show = () => { const r = crRange(d.settings, s.category, sel.value); hint.textContent = 'Normaal bij deze zeldzaamheid: ' + shopPrice(r[0]) + ' tot ' + shopPrice(r[1]) + '.'; };
-            show();
-            return h('div', { class: 'cr-rv-edit' }, tp.ts, sel, pi, h('button', { class: 'ghost sm', type: 'button', text: 'Aanpassen', disabled: RV.busy,
-              onclick: () => { const v = Number(pi.value); if (!Number.isInteger(v) || v < 0) { toast('Vul een prijs in (een heel getal).'); pi.focus(); return; } rvSave({ action: 'edit', id: s.id, rarity: sel.value, tier: tp.tier(), price: v }, 'Aangepast. De maker krijgt een melding.'); } }), hint);
-          })(),
-          h('div', { class: 'cr-votes' }, ...(s.votes.length ? s.votes.map(v => h('span', { class: 'lg-chip' + (v.v === 'approve' ? ' ok' : ' bad'), title: v.note || '', text: (v.by === me ? 'Jij' : v.byName) + ': ' + (v.v === 'approve' ? 'voor' : 'tegen') + (v.v === 'reject' && v.note ? ' (' + v.note + ')' : '') })) : [h('small', { text: 'Nog geen stemmen.' })])),
-          mine ? h('small', { class: 'hint', text: 'Jouw eigen ontwerp: telt als jouw goedkeuring. De volgende moderator beslist (bij 1-1 de derde).' })
-            : s.mine ? h('small', { class: 'hint', text: 'Je hebt al gestemd. ' + (s.yes === 1 && s.no === 1 ? 'Het is 1-1: een derde moderator beslist.' : 'Er is nog een stem nodig.') })
-            : h('div', { class: 'cr-rv-act' }, note, h('button', { class: 'glow sm', type: 'button', text: 'Goedkeuren', disabled: RV.busy, onclick: () => vote('approve') }),
-              h('button', { class: 'ghost sm danger', type: 'button', text: 'Afkeuren', disabled: RV.busy, onclick: () => vote('reject') }))));
-    };
-    // instellingen
-    const st = d.settings;
-    const num = (v, label) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': label }); i.value = String(v); return i; };
-    const roy = num(st.royalty, 'Aandeel van de maker in procent'), disc = num(st.discount, 'Korting voor de maker in procent');
-    const rmx = num(st.remixShare ?? 10, 'Deel voor de maker van het origineel bij een remix in procent'); rmx.max = 50;   // pb279
-    const pr = Object.fromEntries(SHOP_CATS.map(c => [c.id, [num(st.prices[c.id][0], 'Minimumprijs ' + c.t), num(st.prices[c.id][1], 'Maximumprijs ' + c.t)]]));
-    // pb126: per zeldzaamheid: mogen makers hem kiezen, en voor welke prijs
-    const rr = Object.fromEntries(RARITY.map(r => { const x = st.rarities?.[r.id] || { on: r.id !== 'sparkling', min: 0, max: 100000 }; const cb = h('input', { type: 'checkbox', 'aria-label': r.t + ' mag gekozen worden' }); cb.checked = x.on; return [r.id, [cb, num(x.min, 'Minimumprijs ' + r.t), num(x.max, 'Maximumprijs ' + r.t)]]; }));
-    // pb176: per abonnement de laagste en hoogste zeldzaamheid (een oudere server stuurt `tiers` niet mee: dan staat dit er niet)
-    const rarSel = (v, label) => { const x = h('select', { class: 'inp', 'aria-label': label }, ...RARITY.map((r, i) => h('option', { value: String(i), text: r.t }))); x.value = String(v); return x; };
-    const tr = st.tiers ? Object.fromEntries(SHOP_TIERS.map(t => [t.id, [rarSel(st.tiers[t.id][0], 'Laagste zeldzaamheid ' + t.t), rarSel(st.tiers[t.id][1], 'Hoogste zeldzaamheid ' + t.t)]])) : null;
-    if (tr) tr.free[0].disabled = true;   // Gratis begint altijd bij Common
-    const saveSt = h('button', { class: 'glow sm', type: 'button', text: 'Instellingen opslaan', disabled: RV.busy, onclick: () => {
-      const prices = Object.fromEntries(SHOP_CATS.map(c => [c.id, pr[c.id].map(i => Number(i.value))]));
-      const rarities = Object.fromEntries(RARITY.map(r => [r.id, { on: rr[r.id][0].checked, min: Number(rr[r.id][1].value), max: Number(rr[r.id][2].value) }]));
-      const tiers = tr ? Object.fromEntries(SHOP_TIERS.map(t => [t.id, tr[t.id].map(x => Number(x.value))])) : null;
-      rvSave({ action: 'settings', royalty: Number(roy.value), discount: Number(disc.value), prices, ...(st.remixShare !== undefined ? { remixShare: Number(rmx.value) } : {}), ...(st.rarities ? { rarities } : {}), ...(tiers ? { tiers } : {}) }, 'Instellingen van de editor opgeslagen.');
-    } });
-    box.replaceChildren(...[
-      h('p', { class: 'hint', text: 'Gebruikers kunnen bij Sparks -> Maken zelf items ontwerpen. Een ontwerp komt pas in de shop als twee moderators het goedkeuren; zijn ze het oneens, dan beslist een derde. Een moderator die zelf iets instuurt, keurt het daarmee al goed: de volgende moderator beslist (bij afkeuren de derde). Bij afkeuren krijgt de maker de reden in zijn meldingen.' }),
-      h('h4', { class: 'spa-dec-h', text: 'Te beoordelen — ' + d.pending.length }),
-      d.pending.length ? h('div', { class: 'cr-rv-list' }, ...d.pending.map(card)) : h('p', { class: 'hint', text: 'Er wacht niets op een beoordeling.' }),
-      h('h4', { class: 'spa-dec-h', text: 'Instellingen' }),
-      h('div', { class: 'panel spa-form cr-set' },
-        spaField('Aandeel van de maker per verkoop (%)', roy), spaField('Korting voor de maker op zijn eigen items (%)', disc),
-        st.remixShare !== undefined ? spaField('Deel voor de maker van het origineel bij een remix (%, max. 50)', rmx) : null,
-        h('small', { class: 'hint', text: 'De rest van de prijs verdwijnt gewoon. De maker kiest zijn prijs tussen het minimum en maximum van de categorie:' }),
-        h('div', { class: 'cr-set-grid' }, h('b', { text: 'Categorie' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
-          ...SHOP_CATS.flatMap(c => [h('span', { text: c.t }), pr[c.id][0], pr[c.id][1]])),
-        st.rarities ? h('small', { class: 'hint', text: 'Zeldzaamheden die makers mogen kiezen (iedereen, niet alleen moderators), met de prijs per zeldzaamheid. Een maker kiest zijn prijs waar de grenzen van de categorie en de zeldzaamheid overlappen; overlappen ze niet, dan gelden die van de zeldzaamheid.' }) : null,
-        st.rarities ? h('div', { class: 'cr-set-grid rar' }, h('b', { text: 'Zeldzaamheid' }), h('b', { text: 'Min' }), h('b', { text: 'Max' }),
-          ...RARITY.flatMap(r => [h('label', { class: 'cr-set-rar' }, rr[r.id][0], rarTag(r.id)), rr[r.id][1], rr[r.id][2]])) : null,
-        tr ? h('small', { class: 'hint', text: 'Abonnementen: elk item in de shop (ook die van moderators) is voor Gratis, Infinitum+ of Prime. Kies per abonnement de laagste en hoogste zeldzaamheid. Kopen kan alleen met dat abonnement of hoger, en zonder abonnement kan niemand iets boven het maximum van Gratis kopen. Wat iemand al heeft, houdt hij.' }) : null,
-        tr ? h('div', { class: 'cr-set-grid' }, h('b', { text: 'Abonnement' }), h('b', { text: 'Laagste' }), h('b', { text: 'Hoogste' }),
-          ...SHOP_TIERS.flatMap(t => [h('span', { text: t.t }), tr[t.id][0], tr[t.id][1]])) : null,
-        h('div', { class: 'intro-acts' }, saveSt)),
-      h('h4', { class: 'spa-dec-h', text: 'AI-ontwerper' }), aiBox,
-      d.decided.length ? h('h4', { class: 'spa-dec-h', text: 'Laatst beslist' }) : null,
-      d.decided.length ? h('div', { class: 'cr-done' }, ...d.decided.map(s => h('div', { class: 'cr-done-it' },
-        h('span', { class: 'lg-chip' + (s.status === 'approved' ? ' ok' : ' bad'), text: s.status === 'approved' ? 'In de shop' : 'Afgekeurd' }),
-        h('b', { text: s.name }), h('small', { text: crCat(s.category).t + ' · door ' + s.makerName + (s.status === 'rejected' && s.note ? ' · ' + s.note : '') })))) : null].filter(Boolean));
-  };
-  RV.paint = paint;
-  paint(); rvLoad();
-  return box;
-}
 
 
 /* =====================  account, apparaten, vergeten, voorwaarden (v0.10)  =====================
@@ -18780,10 +13176,6 @@ async function deleteAccount(pass) {
    Alleen moderators lezen meldingen. De gemelde ziet nooit wie meldde; de melder krijgt een anonieme melding bij het besluit. */
 const REPORT_REASONS = _ta(['Spam of reclame', 'Beledigen, pesten of intimideren', 'Haat of discriminatie', 'Ongepaste of schokkende inhoud',
   'Oplichting of verdacht gedrag', 'Doen alsof je iemand anders bent', 'Persoonlijke gegevens van anderen delen', 'Iets anders'], 0, 1, 2, 3, 4, 5, 6, 7);
-const RPT_PLANS = _ta({ investigate: 'Ik ga dit onderzoeken', watch: 'In de gaten houden', delete: 'Bericht verwijderen', warn: 'De persoon waarschuwen',
-  timeout: 'Time-out geven', ban: 'Ban geven', none: 'Geen actie nodig' }, 'investigate', 'watch', 'delete', 'warn', 'timeout', 'ban', 'none');
-const RPT_OUTCOMES = _ta({ action: 'Er is actie ondernomen', none: 'Geen overtreding gevonden', evidence: 'Onvoldoende bewijs', dup: 'Al eerder afgehandeld' }, 'none', 'evidence', 'dup');
-const RPT_STATUS = _ta({ open: 'Open', review: 'In behandeling', done: 'Afgehandeld' }, 'open', 'review', 'done');
 const RPT_BEFORE = 20, RPT_AFTER = 10, RPT_TAKEOVER_MS = 30 * 60000;   // pb160: berichtgeschiedenis bij een melding, en na 30 minuten overnemen
 const RPT = { ctxOpen: new Set(), open: [], done: [], doneReady: false, expanded: new Set(), notes: {}, noteUnsub: {}, paint: null, dirty: false, acted: {}, view: 'open' };   // pb159: acted = wat je in stap 2 deed
 
@@ -18829,6 +13221,7 @@ function openUserMenu(x, y, uid, name, dmId) {
   const f = accepted().find(a => otherId(a) === uid);
   openCtx(Math.max(8, x), y, [
     { icon: I.user, label: _t('Profiel bekijken'), run: () => openProfile(uid) },
+    dmId && BACKEND === 'pocketbase' ? { icon: I.search, label: _t('Zoeken in deze chat'), run: () => openChatZoek('dm', dmId, null, _t('In je chat met {0}', name)) } : null,
     dmId ? { icon: FILE_ICON, label: _t('Gestuurde bestanden'), run: () => openChatFiles('dm', dmId, null, _t('In je chat met {0}', name)) } : null,   // v3.1.2: alle bestanden en foto's van deze chat
     dmId && BACKEND === 'pocketbase' ? { icon: I.lock, label: chatLocked(dmId) ? _t('Vergrendeling…') : _t('Chat vergrendelen…'), run: () => openChatLockDlg(dmId, name) } : null,   // pb206
     f ? { icon: I.trash, label: _t('Vriend verwijderen'), danger: true, run: () => removeFriend(f) } : null,
@@ -18857,6 +13250,13 @@ async function chatFilesLoad(col) {
   const list = out.filter((m) => !seen.has(m.id) && seen.add(m.id) && !isBlocked(m.uid))
     .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
   return { list, full };
+}
+// zoeken in een gesprek (driepuntjesmenu); het venster staat in js/chatzoek.js en wordt pas geladen als je het opent
+async function openChatZoek(type, id, cid, waar) {
+  try {
+    const { chatZoek } = await import('./chatzoek.js?v=1.0.0');
+    chatZoek({ h, I, avatar: (u, n, s) => avatar(u, n, s, true), openDialog, closeDialog, klas: (...k) => dlg.classList.add(...k), naam: (m) => (m.uid === S.me.uid ? _t('Jij') : PROF[m.uid]?.username || m.name || _t('Onbekend')), profielen: loadProfiles, blok: isBlocked, naar: (m) => setTimeout(() => jumpTo(m.id), 60), fout: fbErr, api: (path) => globalThis.__infPB.api('GET', path) }, { soort: type, id, cid: cid || GENERAL, waar });
+  } catch (e) { toast(_t('Het zoekvenster laden is niet gelukt. Probeer het nog eens.')); }
 }
 function openChatFiles(type, id, cid, where_) {
   const col = type === 'dm' ? collection(db, 'chats', id, 'messages') : chanMsgCol(id, cid);
@@ -19019,294 +13419,6 @@ function stopRptPanel() {
   for (const id of Object.keys(RPT.noteUnsub)) rptNotes(id, false);
 }
 
-async function rptUpdate(r, upd, note) {
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'reports', r.id), { ...upd, updatedAt: serverTimestamp() });
-  if (note) batch.set(doc(collection(db, 'reports', r.id, 'notes')), { by: S.me.uid, byName: String(S.profile?.username || 'Moderator').slice(0, 20), text: note.text, plan: note.plan || '', createdAt: serverTimestamp() });
-  await batch.commit();
-}
-const myName = () => String(S.profile?.username || _t('Moderator')).slice(0, 20);
-async function rptReact(r, plan, text) {
-  const upd = { noteCount: (r.noteCount || 0) + 1 };
-  if (rptLockedForMe(r)) plan = '';   // pb160: een ander heeft de melding: alleen reageren, geen plan
-  if (plan) { upd.plan = plan; upd.planBy = myName(); }
-  if (r.status === 'open') { upd.status = 'review'; upd.reviewBy = myName(); }
-  await rptUpdate(r, upd, { text, plan });
-}
-/* pb159: een melding afhandelen in 3 stappen, in één venster: 1 Oppakken -> 2 Modereren -> 3 Afronden.
-   Wat je in een stap invult of doet blijft bovenaan zichtbaar in de volgende stap. Stap 2 zet ook een reactie bij de melding,
-   zodat andere moderators (en jij later) zien wat er gedaan is. */
-const RPT_STEPS = _ta(['Oppakken', 'Modereren', 'Afronden'], 0, 1, 2);
-const rptStep = (r) => r.status === 'done' ? 4 : r.status === 'open' ? 1 : RPT.acted[r.id] ? 3 : 2;
-function rptStepper(cur) {
-  return h('ol', { class: 'rpt-steps', 'aria-label': 'Stappen' }, RPT_STEPS.map((t, i) => {
-    const n = i + 1, st = n < cur ? 'done' : n === cur ? 'now' : 'todo';
-    return h('li', { class: 'rpt-step ' + st, 'aria-current': st === 'now' ? 'step' : null }, h('span', { class: 'rpt-step-n', html: st === 'done' ? I.check : String(n) }), h('span', { text: t }));
-  }));
-}
-function rptEvidence(r, compact) {
-  const c = r.ctx || {};
-  if (r.type !== 'message') return null;
-  const where = c.kind === 'dm' ? 'Direct bericht' : c.kind === 'server' ? `Server ${c.sname || ''} · #${c.cname || 'algemeen'}` : '';
-  // pb160: standaard de 3 berichten ervoor; Meer bekijken toont alles wat is meegestuurd (tot 20 ervoor en 10 erna)
-  const before = Array.isArray(c.before) ? c.before : [], after = Array.isArray(c.after) ? c.after : [];
-  const line = (b, cls) => h('p', { class: cls }, h('b', { text: String(b.n || '?') + ': ' }), String(b.t || ''));
-  const box = h('div', { class: 'rpt-ev' });
-  const paint = () => {
-    const open = RPT.ctxOpen.has(r.id), shown = open ? before : before.slice(-3);
-    const hidden = before.length - shown.length + (open ? 0 : after.length);
-    box.replaceChildren(
-      h('small', { text: `${where}${c.at ? ' · ' + modWhen(+c.at) : ''}` }),
-      ...(open && before.length > 3 ? [h('small', { class: 'rpt-sep', text: `${before.length} berichten ervoor` })] : []),
-      ...shown.map(b => line(b, 'rpt-before')),
-      h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
-      ...(c.img && safeMedia(c.img) ? [h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' })] : []),
-      ...(open && after.length ? [h('small', { class: 'rpt-sep', text: 'Daarna' }), ...after.map(b => line(b, 'rpt-before rpt-after'))] : []),
-      ...(before.length > 3 || after.length ? [h('button', { class: 'linkish rpt-more', type: 'button', text: open ? 'Minder bekijken' : `Meer bekijken (${hidden} bericht${hidden === 1 ? '' : 'en'})`,
-        onclick: () => { if (open) RPT.ctxOpen.delete(r.id); else RPT.ctxOpen.add(r.id); paint(); } })] : []),
-      ...(c.kind === 'dm' && !compact ? [h('small', { class: 'hint', text: 'Dit is een privégesprek: het bewijs is door de melder meegestuurd en kan niet door jullie worden gecontroleerd.' })] : []));
-  };
-  paint();
-  return box;
-}
-
-/* pb160: één moderator tegelijk. Wie een melding oppakt heeft hem (reviewUid); anderen kunnen alleen reageren of vragen om hem over te nemen.
-   Gebeurt er 30 minuten na die vraag niets, dan mag de vrager hem zonder toestemming overnemen (de server controleert dit ook). */
-const rptMs = (v) => v?.toMillis?.() ?? (v ? Date.parse(String(v).replace(' ', 'T')) || 0 : 0);
-const rptHolder = (r) => r.status === 'review' ? String(r.reviewUid || '') : '';
-const rptLockedForMe = (r) => !!rptHolder(r) && rptHolder(r) !== S.me.uid;
-async function rptTakeover(r, action, btn) {
-  if (action === 'force' && !confirm(`Deze melding overnemen van ${r.reviewBy || 'de andere moderator'}? Die krijgt daar een melding van.`)) return;
-  if (btn) btn.disabled = true;
-  try {
-    const res = await pbCall('/api/report-takeover', { id: r.id, action });
-    if (res?.nid) pushPing({ type: 'inbox', nid: res.nid });
-    const now = { toMillis: () => Date.now() }, loc = RPT.open.find(x => x.id === r.id) || r, none = { takeoverUid: '', takeoverName: '', takeoverAt: null };
-    if (action === 'ask') Object.assign(loc, { takeoverUid: S.me.uid, takeoverName: myName(), takeoverAt: now });
-    else if (action === 'refuse') Object.assign(loc, none, { reviewAt: now });
-    else Object.assign(loc, { reviewUid: loc.takeoverUid, reviewBy: loc.takeoverName, reviewAt: now }, none);
-    toast({ ask: `Gevraagd. ${r.reviewBy || 'De moderator'} krijgt een melding.`, refuse: 'Je gaat zelf verder met deze melding.', accept: 'De melding is overgedragen.', force: 'Je hebt de melding overgenomen.' }[action]);
-    RPT.paint?.(true); MODV.top?.();
-  } catch (e) { toast(fbErr(e)); if (btn) btn.disabled = false; }
-}
-function rptLockBox(r) {
-  const holder = rptHolder(r);
-  if (!holder || !spaPb()) return null;
-  const btn = (text, cls, action) => { const b = h('button', { class: cls + ' sm', type: 'button', text }); b.onclick = () => rptTakeover(r, action, b); return b; };
-  if (holder === S.me.uid) {
-    if (!r.takeoverUid) return null;
-    return h('div', { class: 'rpt-lock ask' }, h('span', { class: 'rpt-lock-ic', html: I.user }),
-      h('span', { class: 'item-text' }, h('b', { text: `${r.takeoverName || 'Een moderator'} wil deze melding overnemen` }),
-        h('small', { text: 'Geef hem vrij, of ga zelf verder. Doe je 30 minuten niets, dan mag die moderator hem overnemen.' })),
-      h('div', { class: 'rpt-lock-acts' }, btn(`Geef aan ${r.takeoverName || 'moderator'}`, 'btn-ok', 'accept'), btn('Ik ga zelf verder', 'ghost', 'refuse')));
-  }
-  const at = rptMs(r.takeoverAt), left = at + RPT_TAKEOVER_MS - Date.now(), quiet = rptMs(r.reviewAt) <= at;
-  let sub, act = null;
-  if (r.takeoverUid === S.me.uid) {
-    if (left > 0) sub = `Je vroeg om hem over te nemen. Gebeurt er niets, dan kun je hem over ${Math.max(1, Math.ceil(left / 60000))} min zelf overnemen.`;
-    else if (quiet) { sub = 'Er is 30 minuten na je vraag niets met de melding gebeurd. Je mag hem nu overnemen.'; act = btn('Nu overnemen', 'btn-ok', 'force'); }
-    else { sub = `${r.reviewBy || 'De moderator'} is na je vraag nog met de melding bezig geweest.`; act = btn('Opnieuw vragen', 'ghost', 'ask'); }
-  } else if (r.takeoverUid) sub = `${r.takeoverName || 'Een andere moderator'} heeft al gevraagd om hem over te nemen.`;
-  else { sub = 'Je kunt reageren, maar niet afhandelen. Wil je hem zelf doen? Vraag om hem over te nemen.'; act = btn('Vragen om over te nemen', 'ghost', 'ask'); }
-  return h('div', { class: 'rpt-lock' }, h('span', { class: 'rpt-lock-ic', html: I.lock }),
-    h('span', { class: 'item-text' }, h('b', { text: `In behandeling bij ${r.reviewBy || 'een andere moderator'}` }), h('small', { text: sub })),
-    act ? h('div', { class: 'rpt-lock-acts' }, act) : null);
-}
-
-async function openRptFlow(r) {
-  const c = r.ctx || {}, target = { uid: r.targetUid, username: r.targetName };
-  const canDel = r.type === 'message' && c.kind === 'server' && c.sid === OFFICIAL;
-  const isMine = target.uid === S.me.uid || isModUid(target.uid);
-  let step = Math.min(rptStep(r), 3), took = r.status !== 'open' ? { by: r.reviewBy || _t('een moderator'), plan: r.plan } : null;
-  const err = h('p', { class: 'err' });
-  const stepEl = h('div'), recap = h('div', { class: 'rpt-recap' });
-  const go = h('button', { class: 'btn-ok', type: 'button' });
-
-  // stap 1: oppakken (met een optioneel plan en een reactie voor de andere moderators)
-  const planSel = h('select', { class: 'inp', 'aria-label': _t('Wat ga je doen?') }, h('option', { value: '', text: _t('Nog geen plan') }), ...Object.entries(RPT_PLANS).map(([k, t]) => h('option', { value: k, text: t })));
-  const planNote = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: _t('Reactie voor de andere moderators (optioneel)') });
-  const p1 = h('div', { class: 'rpt-pane' },
-    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
-    r.note ? h('div', { class: 'upg-f' }, h('small', { text: _t('Toelichting van de melder') }), h('p', { text: r.note })) : null,
-    rptEvidence(r),
-    r.status === 'open'
-      ? h('div', {}, h('p', { class: 'hint', text: _t('Neem de melding in behandeling. Andere moderators zien dan dat jij ermee bezig bent.') }),
-        h('label', { class: 'lbl', text: _t('Plan (optioneel)') }), planSel, h('label', { class: 'lbl', text: _t('Reactie (optioneel)') }), planNote)
-      : h('p', { class: 'hint', text: _t('Deze melding is al in behandeling bij {0}.', r.reviewBy || _t('een moderator')) }));
-
-  // in stap 2 en 3 kun je de melding zelf nog openklappen
-  const peek = h('details', { class: 'rpt-peek' }, h('summary', { text: _t('Melding bekijken') }),
-    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
-    r.note ? h('div', { class: 'upg-f' }, h('small', { text: _t('Toelichting van de melder') }), h('p', { text: r.note })) : null, rptEvidence(r, true));
-
-  // stap 2: modereren (het formulier wordt pas gebouwd als je hier komt, want dan halen we de stand op)
-  const p2 = h('div', { class: 'rpt-pane' }, h('p', { class: 'hint', text: _t('Stand ophalen…') }));
-  let form = null, delCb = null, formAsked = false;
-  const buildP2 = async () => {
-    if (formAsked) return; formAsked = true;
-    if (isMine) { p2.replaceChildren(h('p', { class: 'hint', text: _t('Je kunt jezelf of een andere moderator niet modereren. Ga verder zonder straf.') })); paint(); return; }
-    let st = null;
-    try { st = await loadModState(target.uid); } catch (e) { p2.replaceChildren(h('p', { class: 'err', text: fbErr(e) })); formAsked = false; return; }
-    form = buildModForm(target, st, { none: true, pre: ['warn', 'timeout', 'ban', 'none'].includes(r.plan) ? r.plan : undefined });
-    form.onChange = paint;
-    delCb = canDel ? h('input', { type: 'checkbox' }) : null;
-    if (delCb) delCb.checked = r.plan === 'delete';
-    p2.replaceChildren(
-      h('p', { class: 'sub', text: `${r.targetName || _t('Gebruiker')}: ${modStandText(st)}.` }),
-      h('label', { class: 'lbl', text: _t('Wat doe je met deze persoon?') }), ...form.nodes,
-      ...(delCb ? [h('label', { class: 'up-check rpt-del' }, delCb, h('span', { text: _t('Ook het gemelde bericht uit de officiële server verwijderen') }))] : []));
-    paint();
-  };
-
-  // stap 3: afronden; de uitkomst staat al goed op basis van stap 2
-  const radios = Object.entries(RPT_OUTCOMES).map(([k, t]) => { const rd = h('input', { type: 'radio', name: 'rptout', value: k }); return h('label', { class: 'up-check rs-opt' }, rd, h('span', { class: 'item-text' }, h('b', { text: t }))); });
-  const outcome = () => radios.map(l => l.firstChild).find(x => x.checked)?.value || 'action';
-  const setOutcome = (k) => radios.forEach(l => { l.firstChild.checked = l.firstChild.value === k; });
-  const msg = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: _t('Bericht aan de melder (optioneel)') });
-  const notify = h('input', { type: 'checkbox' }); notify.checked = true;
-  const p3 = h('div', { class: 'rpt-pane' },
-    h('label', { class: 'lbl', text: _t('Uitkomst') }), ...radios, h('label', { class: 'lbl', text: _t('Bericht aan de melder') }), msg,
-    h('label', { class: 'up-check' }, notify, h('span', { text: _t('Stuur de melder een melding (anoniem, zonder jouw naam)') })));
-  const acted0 = RPT.acted[r.id];
-  setOutcome(acted0 && acted0.kind === 'none' && !acted0.deleted ? 'none' : 'action');
-
-  // bovenaan: wat er in de vorige stappen is gedaan, zodat je het niet hoeft te onthouden
-  const paintRecap = () => {
-    const acted = RPT.acted[r.id], lines = [];
-    if (step > 1) lines.push(['1', took ? _t('Opgepakt door {0}{1}.', took.by, took.plan ? _t(' · plan: ') + (RPT_PLANS[took.plan] || took.plan) : '') : _t('Opgepakt.')]);
-    if (step > 2) lines.push(['2', acted ? modSumText(acted) : _t('Al eerder gedaan; zie de reacties van moderators bij de melding.')]);
-    recap.hidden = !lines.length;
-    recap.replaceChildren(h('small', { text: _t('Wat je al hebt gedaan') }), ...lines.map(([n, t]) => h('p', {}, h('b', { text: _t('Stap {0}: ', n) }), t)));
-  };
-  const paint = () => {
-    stepEl.replaceChildren(rptStepper(step));
-    p1.hidden = step !== 1; p2.hidden = step !== 2; p3.hidden = step !== 3; peek.hidden = step === 1;
-    paintRecap();
-    if (step === 1) { go.textContent = r.status === 'open' ? _t('In behandeling nemen') : _t('Verder'); go.className = 'btn-ok'; }
-    else if (step === 2) { go.textContent = form ? form.label() : _t('Verder zonder straf'); go.className = form ? form.cls() : 'btn-ok'; go.disabled = !form && !isMine; if (!form) buildP2(); }
-    else { go.textContent = _t('Afronden'); go.className = 'btn-ok'; go.disabled = false; }
-  };
-  go.onclick = async () => {
-    err.textContent = ''; go.disabled = true;
-    try {
-      if (step === 1) {
-        if (r.status === 'open') {
-          const text = planNote.value.trim().slice(0, 500), plan = planSel.value;
-          if (text) await rptReact(r, plan, text);
-          else await rptUpdate(r, { status: 'review', reviewBy: myName(), ...(plan ? { plan, planBy: myName() } : {}) });
-          r.status = 'review'; r.reviewUid = S.me.uid; took = { by: 'jou', plan };
-        }
-        step = 2;
-      } else if (step === 2) {
-        const s = form ? await form.run() : { kind: 'none' };
-        if (!s) { go.disabled = false; return; }   // geannuleerd (bijv. de ban niet bevestigd)
-        if (delCb?.checked) {
-          try { await deleteDoc(doc(chanMsgCol(c.sid, c.cid), c.mid)); s.deleted = true; } catch (e) { toast(_t('Bericht verwijderen mislukt: {0}', fbErr(e))); }
-        }
-        RPT.acted[r.id] = s;
-        const plan = { warn: 'warn', timeout: 'timeout', ban: 'ban', none: s.deleted ? 'delete' : 'none' }[s.kind] || (s.deleted ? 'delete' : '');
-        try { await rptReact(r, plan, modSumText(s).slice(0, 500)); } catch (e) { console.warn('Reactie bij melding niet opgeslagen:', e); }
-        setOutcome(s.kind === 'none' && !s.deleted ? 'none' : 'action');
-        step = 3;
-      } else {
-        const text = msg.value.trim().slice(0, 200), out = outcome();
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'reports', r.id), { status: 'done', outcome: out, outcomeNote: text, handledBy: S.me.uid, handledByName: myName(), handledAt: serverTimestamp(), updatedAt: serverTimestamp() });
-        let nref = null;
-        if (notify.checked && r.reporterUid) {
-          nref = doc(collection(db, 'notifications'));
-          batch.set(nref, modNotifDoc(r.reporterUid, 'report_result', 'Je melding is behandeld',
-            `Bedankt voor je melding over ${r.targetName || 'een gebruiker'}. ${_nl(RPT_OUTCOMES[out])}.${text ? '\n\n' + text : ''}`));
-        }
-        await batch.commit();
-        if (nref) pushPing({ type: 'inbox', nid: nref.id });
-        delete RPT.acted[r.id];
-        closeDialog(); toast(_t('Melding afgerond.'));
-        return;
-      }
-    } catch (e) { err.textContent = e?.message && !e?.code ? e.message : fbErr(e); }
-    go.disabled = false;
-    paint();
-  };
-  openDialog(h('h3', { text: _t('Melding afhandelen') }),
-    h('p', { class: 'sub', text: _t('{0} {1} · gemeld door {2} · {3}', r.type === 'message' ? _t('Bericht van') : _t('Gebruiker'), r.targetName || _t('onbekend'), r.reporterName || _t('onbekend'), fmtWhen(r.createdAt)) }),
-    stepEl, recap, peek, p1, p2, p3, err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Sluiten') }), go));
-  dlg.classList.add('wide');
-  paint();
-}
-
-function rptCard(r) {
-  const open = RPT.expanded.has(r.id), notes = RPT.notes[r.id] || [];
-  const done = r.status === 'done', step = rptStep(r);
-  const ta = h('textarea', { class: 'inp', rows: 2, maxlength: 500, placeholder: 'Reageer voor de andere moderators…' });
-  const sel = h('select', { class: 'inp', 'aria-label': 'Wat ga je doen?' }, h('option', { value: '', text: 'Alleen reageren (geen plan)' }), ...Object.entries(RPT_PLANS).map(([k, t]) => h('option', { value: k, text: 'Plan: ' + t })));
-  const send = h('button', { class: 'ghost sm', type: 'button', text: 'Reageren' });
-  send.onclick = async () => {
-    const text = ta.value.trim();
-    if (text.length < 3) { toast('Schrijf een korte reactie (minimaal 3 tekens).'); return; }
-    send.disabled = true;
-    try { await rptReact(r, sel.value, text); ta.value = ''; } catch (e) { toast(fbErr(e)); }
-    send.disabled = false;
-  };
-  const locked = !done && rptLockedForMe(r);
-  if (locked) sel.hidden = true;
-  const acts = done
-    ? [h('button', { class: 'ghost sm', type: 'button', text: 'Heropenen', onclick: () => rptUpdate(r, { status: 'open', handledAt: deleteField(), handledBy: deleteField(), handledByName: deleteField(), outcome: deleteField(), outcomeNote: deleteField() }).catch(e => toast(fbErr(e))) })]
-    : locked ? [] : [h('button', { class: 'btn-ok sm', type: 'button', text: `Stap ${step}: ${RPT_STEPS[step - 1]}`, onclick: () => openRptFlow(r) })];
-  return h('div', { class: 'upg-card rpt-card' + (done ? ' is-done' : '') },
-    h('div', { class: 'upg-top' },
-      avatar(r.targetUid, r.targetName, 44, true),
-      h('span', { class: 'item-text' },
-        h('b', { text: (r.type === 'message' ? 'Bericht van ' : 'Gebruiker ') + (r.targetName || 'Onbekend') }),
-        h('small', { text: `Gemeld door ${r.reporterName || 'onbekend'} · ${fmtWhen(r.createdAt)} · user-ID ${r.targetUid}` })),
-      h('span', { class: 'rpt-st ' + r.status, text: RPT_STATUS[r.status] || r.status })),
-    rptStepper(step),
-    done ? null : rptLockBox(r),
-    h('div', { class: 'chips' }, (r.reasons || []).map(x => h('span', { class: 'upg-chip', text: String(x) }))),
-    r.note ? h('div', { class: 'upg-f' }, h('small', { text: 'Toelichting van de melder' }), h('p', { text: r.note })) : null,
-    rptEvidence(r, true),
-    r.plan || (r.reviewBy && !locked) || done ? h('p', { class: 'rpt-plan' },
-      done ? `Afgehandeld door ${r.handledByName || 'moderator'}: ${RPT_OUTCOMES[r.outcome] || ''}${r.outcomeNote ? ' — ' + r.outcomeNote : ''}`
-        : [r.reviewBy && !locked ? `In behandeling bij ${r.reviewBy}. ` : '', r.plan ? `Plan (${r.planBy || 'moderator'}): ${RPT_PLANS[r.plan] || r.plan}` : ''].join('')) : null,
-    h('div', { class: 'rpt-acts' }, ...acts,
-      h('button', { class: 'linkish', type: 'button', text: open ? 'Reacties verbergen' : `Reacties van moderators${r.noteCount ? ` (${r.noteCount})` : ''}`,
-        onclick: () => { if (open) { RPT.expanded.delete(r.id); rptNotes(r.id, false); } else { RPT.expanded.add(r.id); rptNotes(r.id, true); } RPT.paint?.(true); } })),
-    open ? h('div', { class: 'rpt-notes' },
-      ...(!notes.length ? [h('p', { class: 'hint', text: r.noteCount ? 'Laden…' : 'Nog geen reacties.' })] : notes.map(n => h('div', { class: 'rpt-note' },
-        h('b', { text: n.byName || 'Moderator' }), h('small', { text: ` · ${fmtWhen(n.createdAt)}` }), n.plan ? h('span', { class: 'upg-chip', text: 'Plan: ' + (RPT_PLANS[n.plan] || n.plan) }) : null, h('p', { text: n.text })))),
-      done ? null : h('div', { class: 'rpt-reply' }, ta, sel, send)) : null);
-}
-
-function buildReportsPanel() {
-  const box = h('div');
-  const inField = () => box.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  const paint = (force) => {
-    if (!force && inField()) { RPT.dirty = true; return; }   // niet opnieuw tekenen terwijl een moderator typt
-    RPT.dirty = false;
-    const open = [...RPT.open].sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-    const done = [...RPT.done].sort((a, b) => (b.handledAt?.toMillis?.() || 0) - (a.handledAt?.toMillis?.() || 0));
-    const seg = (id, t) => h('button', { class: 'mod-seg-b' + (RPT.view === id ? ' on' : ''), type: 'button', text: t, onclick: () => { RPT.view = id; paint(true); } });
-    box.replaceChildren(
-      h('div', { class: 'mod-seg', role: 'group', 'aria-label': _t('Welke rapporten') }, seg('open', _t('Open — {0}', open.length)), seg('done', _t('Afgehandeld{0}', RPT.doneReady ? ' — ' + done.length : ''))),
-      ...(RPT.view === 'done'
-        ? (!RPT.doneReady ? [h('p', { class: 'hint', text: _t('Laden…') })] : !done.length ? [h('p', { class: 'hint', text: _t('Nog niets afgehandeld.') })] : done.map(rptCard))
-        : [h('p', { class: 'hint', text: _t('Werk een melding af in 3 stappen: 1 oppakken, 2 de persoon modereren (of niet), 3 afronden met een bericht aan de melder. Wat je invult blijft in het venster zichtbaar. De oudste melding staat bovenaan.') }),
-          ...(open.length ? open.map(rptCard) : [h('p', { class: 'hint', text: _t('Er zijn geen openstaande meldingen.') })])]));
-    refreshAvatars();
-    MODV.top?.();
-  };
-  box.addEventListener('focusout', () => setTimeout(() => { if (RPT.dirty && !inField()) paint(); }, 0));
-  RPT.paint = paint;
-  for (const id of RPT.expanded) rptNotes(id, true);
-  S.unsub.rptdone?.();
-  S.unsub.rptdone = onSnapshot(query(collection(db, 'reports'), orderBy('handledAt', 'desc'), limit(30)), snap => {
-    RPT.done = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).filter(r => r.status === 'done'); RPT.doneReady = true; paint();
-  }, e => toast(fbErr(e)));
-  paint();
-  return box;
-}
-
 /* =====================  Admin-pagina (knop "Admin", alleen voor moderators)  =====================
    Zijbalk: Mensen (beheren + profiel resetten), Tabel (functies per versie). */
 // pb158: eigen icoontjes: het vlammetje van het Streakr-tabblad en een echte tabel (geen vinkje)
@@ -19334,321 +13446,25 @@ const ADM_SECS = [
 ];
 const fmtWhen = (t) => { const d = t?.toDate?.(); return d ? `${dayLabel(d)} ${tf.format(d)}` : ''; };
 
-// profiel en/of gebruikersnaam van iemand resetten, met een verplichte reactie die de gebruiker als melding krijgt
-function openResetDialog(u) {
-  const label = (cb, t, d) => h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })));
-  const cbName = h('input', { type: 'checkbox' }), cbProf = h('input', { type: 'checkbox' });
-  const msg = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: _t('Reactie aan de gebruiker, bijv. waarom je dit doet (verplicht)') });
-  const err = h('p', { class: 'err' });
-  const go = h('button', { class: 'btn-ok', type: 'button', text: _t('Resetten') });
-  go.onclick = async () => {
-    err.textContent = '';
-    const text = msg.value.trim();
-    if (!cbName.checked && !cbProf.checked) { err.textContent = _t('Kies wat je wilt resetten.'); return; }
-    if (text.length < 5) { err.textContent = _t('Schrijf een korte reactie voor de gebruiker (minimaal 5 tekens).'); return; }
-    go.disabled = true;
-    try { await resetProfile(u, { name: cbName.checked, prof: cbProf.checked, text }); closeDialog(); }
-    catch (e) { err.textContent = fbErr(e); go.disabled = false; }
-  };
-  openDialog(
-    h('h3', { text: _t('{0} resetten', u.username || _t('Gebruiker')) }),
-    h('p', { class: 'sub', text: _t('De gebruiker krijgt hiervan een melding met jouw reactie.') }),
-    label(cbName, _t('Gebruikersnaam'), _t('Wordt vervangen door een automatische naam (gebruiker1234). De gebruiker kan zelf later weer een naam kiezen.')),
-    label(cbProf, _t('Profiel'), _t('Wist profielfoto, banner, bio, links en status.')),
-    h('label', { class: 'lbl', text: _t('Reactie') }), msg, err,
-    h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }), go));
-}
-
-async function resetProfile(u, { name, prof, text }) {
-  if (BACKEND === 'pocketbase') {   // PocketBase: de server doet het (zonder de schrijfregels van gewone gebruikers in de weg)
-    const r = await pbCall('/api/profile-reset', { uid: u.uid, name: !!name, prof: !!prof, text });
-    if (r && r.nid) pushPing({ type: 'inbox', nid: r.nid });
-    toast(_t('{0} is gereset.', u.username || _t('Gebruiker')));
-    return;
-  }
-  const batch = writeBatch(db), upd = {}, did = [];
-  if (prof) {
-    Object.assign(upd, { avatar: '', banner: '', bio: '', links: [], status: '' });
-    did.push('je profielfoto, banner, bio, links en status zijn gewist');
-  }
-  if (name) {
-    let nn = '';
-    for (let i = 0; i < 8 && !nn; i++) {
-      const cand = 'gebruiker' + (1000 + Math.floor(Math.random() * 9000));
-      if (!(await getDoc(doc(db, 'usernames', cand))).exists()) nn = cand;
-    }
-    if (!nn) throw new Error(_t('Kon geen vrije gebruikersnaam vinden. Probeer het nog eens.'));
-    const old = u.usernameLower || String(u.username || '').toLowerCase();
-    if (old) batch.delete(doc(db, 'usernames', old));
-    batch.set(doc(db, 'usernames', nn), { uid: u.uid });
-    Object.assign(upd, { username: nn, usernameLower: nn });
-    did.push('je gebruikersnaam is nu ' + nn);
-  }
-  batch.update(doc(db, 'users', u.uid), upd);
-  const nref = doc(collection(db, 'notifications'));
-  batch.set(nref, notifDoc(u.uid, 'profile_reset', 'Je profiel is aangepast door een moderator',
-    `${text}\n\nWat er is aangepast: ${did.join('; ')}.`));
-  await batch.commit();
-  pushPing({ type: 'inbox', nid: nref.id });
-  toast(_t('{0} is gereset.', u.username || _t('Gebruiker')));
-}
-
 /* ---------- pincode voor Admin ---------- */
 const pinNeeded = () => BACKEND === 'pocketbase' && !!S.me;   // ook als de badges nog laden: wie geen moderator is, wordt toch uit Admin gestuurd
 const pinLockedNow = () => pinNeeded() && !PIN.ok;
-
-/* Een pincodeveld dat Chrome niet als wachtwoord ziet (dus geen "wachtwoord opslaan?" en geen invullen): gewoon een tekstveld
-   waarvan CSS de tekens als bolletjes toont. */
-const pinField = (label, extra) => h('input', Object.assign({ class: 'inp pin-hide', type: 'text', name: 'x' + Math.random().toString(36).slice(2, 8), autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: 64, inputmode: 'text', 'aria-label': label, 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other' }, extra || {}));
-
-/* ---------- vingerafdruk / gezicht (WebAuthn), per apparaat en per browser ----------
-   Aanzetten: de browser maakt een sleutel in Touch ID / Face ID / Windows Hello / vingerafdruk (met verplichte controle van jou), en dit apparaat
-   krijgt een eigen geheim. Op de server staat alleen een hash van dat geheim (modPins.devices); in de browser (localStorage, dus alleen dit apparaat
-   en deze browser) staan het geheim en de sleutel-id. Ontgrendelen: eerst vraagt de browser om je vingerafdruk/gezicht, daarna stuurt de app het geheim naar de server. */
-const BIO_IC = svg('<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>');
-const bioKey = () => 'infinitum.modbio.' + (S.me?.uid || '');
-function bioGet() { try { const j = JSON.parse(localStorage.getItem(bioKey()) || 'null'); return j && j.id && j.token && j.cred ? j : null; } catch (_) { return null; } }
-function bioSet(v) { try { if (v) localStorage.setItem(bioKey(), JSON.stringify(v)); else localStorage.removeItem(bioKey()); } catch (_) { /* opslag geblokkeerd: dan werkt het alleen niet */ } }
-const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 let bioAvail = null;
-async function bioSupported() {
-  if (bioAvail !== null) return bioAvail;
-  try { bioAvail = !!(window.isSecureContext && window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
-  catch (_) { bioAvail = false; }
-  return bioAvail;
-}
-function deviceLabel() {
-  const ua = navigator.userAgent || '';
-  const os = IS_IPAD ? 'iPadOS' : /iPhone/.test(ua) ? 'iOS' : MY_OS === 'android' ? _t('Android') : /Mac OS X/.test(ua) ? _t('Mac') : /Windows/.test(ua) ? _t('Windows') : /CrOS/.test(ua) ? _t('ChromeOS') : /Linux/.test(ua) ? _t('Linux') : 'apparaat';
-  const br = /Edg\//.test(ua) ? _t('Edge') : /OPR\//.test(ua) ? _t('Opera') : /Firefox\//.test(ua) ? _t('Firefox') : /Chrome\//.test(ua) ? _t('Chrome') : /Safari\//.test(ua) ? _t('Safari') : _t('Browser');
-  return br + _t(' op ') + os;
-}
-const bioCancelled = (e) => e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
-async function bioEnable(pin) {
-  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
-  const cred = await navigator.credentials.create({ publicKey: {
-    rp: { name: _t('Infinitum') },
-    user: { id: new TextEncoder().encode(S.me.uid).slice(0, 64), name: String(S.profile?.username || 'moderator'), displayName: String(S.profile?.username || _t('Moderator')) },
-    challenge: rnd(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
-    timeout: 60000, attestation: 'none' } });
-  if (!cred) throw new Error(_t('Er is geen vingerafdruk of gezicht ingesteld op dit apparaat.'));
-  const token = b64u(rnd(32));
-  const r = await pbCall('/api/mod-pin', { action: 'device-add', pin, token, name: deviceLabel() });
-  bioSet({ id: r.id, token, cred: b64u(cred.rawId) });
-}
-async function bioUnlock() {
-  const b = bioGet(); if (!b) throw new Error(_t('Vingerafdruk of gezicht staat niet aan op dit apparaat.'));
-  await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64u(b.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
-  try { return await pbCall('/api/mod-pin', { action: 'device', id: b.id, token: b.token }); }
-  catch (e) { if (/niet meer geregistreerd/.test(String(e?.nl || e?.message))) bioSet(null); throw e; }
-}
-
-function renderPinGate() {
-  stopRptPanel();
-  $('#app').setAttribute('data-lock', ''); setView('main');   // pb162: de hele pagina is het pincodescherm, de zijbalk met onderdelen is weg
-  adminView = null; syncSubsWatch();
-  const inp = pinField(_t('Pincode'), { class: 'inp pin-hide pin-inp', placeholder: _t('Pincode') });
-  const err = h('p', { class: 'err pin-err', role: 'alert' });
-  const go = h('button', { class: 'glow wide', type: 'button' }, h('span', { html: I.lock }), _t('Ontgrendelen'));
-  const bioBtn = h('button', { class: 'glow wide pin-bio', type: 'button', hidden: true }, h('span', { html: BIO_IC }), _t('Vingerafdruk of gezicht'));
-  const or = h('p', { class: 'pin-or', hidden: true, text: _t('of met je pincode') });
-  const card = h('div', { class: 'pin-card panel' },
-    h('span', { class: 'pin-ic', html: I.lock }),
-    h('h3', { text: _t('Admin is vergrendeld') }),
-    h('p', { class: 'sub', text: _t('Vul je pincode in om verder te gaan.') }),
-    bioBtn, or, inp, err, go);
-  let busy = false;
-  const finish = (r) => {
-    PIN.ok = true; PIN.isDefault = !!r.isDefault;
-    if (PIN.isDefault) { NAV.admin = 'pin'; toast(_t('Je gebruikt nog de standaardpincode 123456. Kies hier een eigen pincode.')); }
-    renderSidebar(); renderAdmin();
-    const viaNote = SLA.go; SLA.go = false;   // pb213: via een melding gekomen -> meteen dat onderdeel
-    setView(PIN.isDefault || viaNote ? 'main' : 'list');   // pb162: na het ontgrendelen op de telefoon eerst de lijst met onderdelen (op de computer staat alles naast elkaar)
-  };
-  const fail = (e) => {
-    busy = false; go.disabled = bioBtn.disabled = false;
-    err.textContent = fbErr(e);
-    if (!bioGet()) { bioBtn.hidden = true; or.hidden = true; }
-    inp.value = ''; inp.focus();
-    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-  };
-  const submit = async () => {
-    if (busy) return;
-    const pin = inp.value;
-    if (!pin) { inp.focus(); return; }
-    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
-    try { finish(await pbCall('/api/mod-pin', { action: 'check', pin })); } catch (e) { fail(e); }
-  };
-  const tryBio = async (quiet) => {
-    if (busy) return;
-    busy = true; go.disabled = bioBtn.disabled = true; err.textContent = '';
-    try { finish(await bioUnlock()); }
-    catch (e) {
-      if (bioCancelled(e)) { busy = false; go.disabled = bioBtn.disabled = false; if (!quiet) err.textContent = _t('Geannuleerd. Probeer het opnieuw of gebruik je pincode.'); inp.focus(); return; }
-      fail(e);
-    }
-  };
-  go.addEventListener('click', submit);
-  bioBtn.addEventListener('click', () => tryBio(false));
-  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
-  $('#main').replaceChildren(h('div', { class: 'pane adminpg pin-page' }, h('div', { class: 'pin-wrap' }, card)));
-  if (bioGet()) {   // dit apparaat heeft vingerafdruk/gezicht aan: meteen vragen, en de pincode blijft eronder staan
-    bioSupported().then((yes) => {
-      if (!yes || !bioGet() || !card.isConnected) return;
-      bioBtn.hidden = or.hidden = false;
-      tryBio(true);
-    });
-  }
-  setTimeout(() => { if (!bioGet()) inp.focus(); }, 60);
-}
-
-function buildPinPanel() {
-  const o = pinField(_t('Oude pincode')), n1 = pinField(_t('Nieuwe pincode')), n2 = pinField(_t('Nieuwe pincode nogmaals'));
-  const err = h('p', { class: 'err', role: 'alert' });
-  const go = h('button', { class: 'glow', type: 'button', text: _t('Pincode wijzigen') });
-  const save = async () => {
-    err.textContent = '';
-    if (!o.value) { err.textContent = _t('Vul je oude pincode in.'); o.focus(); return; }
-    if (n1.value.length < 6) { err.textContent = _t('Een nieuwe pincode heeft minimaal 6 tekens.'); n1.focus(); return; }
-    if (n1.value !== n2.value) { err.textContent = _t('De twee nieuwe pincodes komen niet overeen.'); n2.focus(); return; }
-    go.disabled = true;
-    try {
-      await pbCall('/api/mod-pin', { action: 'change', old: o.value, new1: n1.value, new2: n2.value });
-      PIN.isDefault = false; o.value = n1.value = n2.value = '';
-      const hadBio = !!bioGet(); bioSet(null);   // de server zet alle apparaten uit bij een nieuwe pincode
-      toast(hadBio ? _t('Je pincode is gewijzigd. Vingerafdruk of gezicht staat nu uit: zet het opnieuw aan.') : _t('Je pincode is gewijzigd.'));
-      renderAdmin();
-    } catch (e) { err.textContent = fbErr(e); }
-    go.disabled = false;
-  };
-  go.addEventListener('click', save);
-  for (const el of [o, n1, n2]) el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') save(); });
-
-  // vingerafdruk / gezicht: alleen tonen als dit apparaat het kan
-  const bioBox = h('div', { class: 'pin-bio-box' });
-  const paintBio = async () => {
-    const yes = await bioSupported();
-    let devices = [];
-    try { devices = (await pbCall('/api/mod-pin', { action: 'device-list' })).devices || []; } catch (_) { devices = null; }
-    const mine = bioGet();
-    if (mine && devices && !devices.some(d => d.id === mine.id)) { bioSet(null); }   // staat niet meer op de server
-    const on = !!bioGet();
-    if (!bioBox.isConnected && !bioBox.parentNode) return;
-    const err2 = h('p', { class: 'err', role: 'alert' });
-    const rows = [h('h4', { class: 'plans-sec', text: _t('Vingerafdruk of gezicht') })];
-    if (!yes) {
-      rows.push(h('p', { class: 'hint', text: on ? _t('Staat aan, maar dit apparaat of deze browser ondersteunt het nu niet. Gebruik je pincode.') : _t('Dit apparaat of deze browser ondersteunt geen vingerafdruk of gezicht (Touch ID, Face ID, Windows Hello). Je pincode blijft werken.') }));
-    } else if (!on) {
-      const pin = pinField(_t('Je pincode'), { placeholder: _t('Je pincode') });
-      const en = h('button', { class: 'glow', type: 'button' }, h('span', { html: BIO_IC }), _t('Aanzetten op dit apparaat'));
-      const doEnable = async () => {
-        err2.textContent = '';
-        if (!pin.value) { err2.textContent = _t('Vul eerst je pincode in.'); pin.focus(); return; }
-        en.disabled = true;
-        try { await bioEnable(pin.value); toast(_t('Vingerafdruk of gezicht staat aan op dit apparaat.')); paintBio(); }
-        catch (e) { err2.textContent = bioCancelled(e) ? _t('Geannuleerd: er is niets aangezet.') : fbErr(e); en.disabled = false; }
-      };
-      en.addEventListener('click', doEnable);
-      pin.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') doEnable(); });
-      rows.push(h('p', { class: 'hint', text: _t('Open Admin dan met je vingerafdruk of gezicht in plaats van je pincode. Dit geldt alleen voor dit apparaat en deze browser; je pincode blijft altijd werken.') }), pin, err2, en);
-    } else {
-      const off = h('button', { class: 'ghost', type: 'button', text: _t('Uitzetten op dit apparaat') });
-      off.addEventListener('click', async () => {
-        off.disabled = true;
-        try { await pbCall('/api/mod-pin', { action: 'device-remove', id: bioGet().id }); bioSet(null); toast(_t('Vingerafdruk of gezicht staat uit op dit apparaat.')); paintBio(); }
-        catch (e) { err2.textContent = fbErr(e); off.disabled = false; }
-      });
-      rows.push(h('p', { class: 'pin-on', text: _t('Staat aan op dit apparaat.') }), err2, off);
-    }
-    if (devices && devices.length) {
-      rows.push(h('h4', { class: 'plans-sec', text: _t('Apparaten met vingerafdruk of gezicht') }),
-        ...devices.map(d => h('div', { class: 'row pin-dev' },
-          h('span', { class: 'item-text' }, h('b', { text: _x(d.name) + (bioGet()?.id === d.id ? _t(' (dit apparaat)') : '') }), h('small', { text: _t('Aangezet op {0}', new Date(d.at).toLocaleDateString('nl-NL')) })),
-          h('button', { class: 'ghost sm', type: 'button', text: _t('Uitzetten'), onclick: async (ev) => {
-            ev.currentTarget.disabled = true;
-            try { await pbCall('/api/mod-pin', { action: 'device-remove', id: d.id }); if (bioGet()?.id === d.id) bioSet(null); paintBio(); }
-            catch (e) { toast(fbErr(e)); ev.currentTarget.disabled = false; }
-          } }))));
-    }
-    bioBox.replaceChildren(...rows);
-  };
-  setTimeout(paintBio, 0);
-
-  return h('div', { class: 'pin-form' },
-    PIN.isDefault ? h('div', { class: 'pin-warn' }, h('b', { text: _t('Je gebruikt nog de standaardpincode.') }), h('small', { text: _t('Iedereen kent 123456. Kies hieronder een eigen pincode van minimaal 6 tekens (cijfers, letters of tekens).') })) : null,
-    h('label', { class: 'lbl', text: _t('Oude pincode') }), o,
-    h('label', { class: 'lbl', text: _t('Nieuwe pincode (minimaal 6 tekens)') }), n1,
-    h('label', { class: 'lbl', text: _t('Nieuwe pincode nogmaals') }), n2,
-    err, go,
-    h('p', { class: 'hint', text: _t('Na 5 foute pogingen is je pincode 5 minuten geblokkeerd. Admin vergrendelt zichzelf zodra je het verlaat, uitlogt of de pagina ververst: je vult je pincode (of vingerafdruk) elke keer opnieuw in. Een nieuwe pincode zet vingerafdruk en gezicht op alle apparaten weer uit.') }),
-    bioBox);
-}
-
-function renderAdmin() {
-  if (pinLockedNow()) { renderPinGate(); return; }
-  $('#app').removeAttribute('data-lock');
-  const sec = ADM_SECS.find(x => x.id === NAV.admin) || ADM_SECS[0];
-  const body = h('div', { class: 'adm-pane' });
-  const search = h('input', { class: 'inp', type: 'search', placeholder: _t('Zoek op gebruikersnaam of user-ID…'), autocomplete: 'off', 'aria-label': _t('Zoek een gebruiker') });
-  const fbBar = h('div', { class: 'fb-bar' },
-    h('a', { class: 'glow sm fb-link', href: FIREBASE_OVERVIEW, target: '_blank', rel: 'noopener noreferrer', text: _t('Firebase-inlogaccounts ↗') }),
-    h('small', { text: _t('Hier beheer je de inlogaccounts. De gegevens zelf staan in PocketBase.') }));
-  const count = h('h4', { class: 'plans-sec' });
-  const list = h('div', { class: 'pp-grid' });
-  let dirty = false;
-
-  const paintPeople = () => {
-    const q = search.value.trim().toLowerCase();
-    const rows = SUBS.list.filter(u => !q || String(u.username || '').toLowerCase().includes(q) || String(u.uid).toLowerCase().includes(q))
-      .sort((a, b) => TIER_ORDER.indexOf(tierKey(b)) - TIER_ORDER.indexOf(tierKey(a)) || String(a.username).localeCompare(String(b.username)));
-    count.textContent = _t('Mensen — {0}{1}', rows.length, q ? _t(' gevonden') : '');
-    if (!SUBS.ready) list.replaceChildren(h('p', { class: 'hint', text: _t('Laden…') }));
-    else if (!rows.length) list.replaceChildren(h('p', { class: 'hint', text: _t('Niemand gevonden.') }));
-    else list.replaceChildren(...rows.slice(0, 100).map(subscriberRow),
-      ...(rows.length > 100 ? [h('p', { class: 'hint', text: _t('De eerste 100 worden getoond. Gebruik het zoekveld om iemand te vinden.') })] : []));
-  };
-  search.addEventListener('input', paintPeople);
-
-  const inField = () => body.contains(document.activeElement) && document.activeElement !== search && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  const render = () => {
-    if (sec.id === 'table' || sec.id === 'legal' || sec.id === 'streakr' || sec.id === 'sparks' || sec.id === 'intro' || sec.id === 'site' || sec.id === 'idd' || sec.id === 'lang' || sec.id === 'pin' || sec.id === 'plans' || sec.id === 'files' || sec.id === 'servers') return;
-    if (sec.id === 'map' || sec.id === 'feed') return;
-    if (sec.id === 'storage') { if (SUBS.ready) ADMT.paintStorage?.(); return; }
-    if (sec.id === 'overview') { ADMT.paintOverview(); return; }
-    if (sec.id === 'mod') { MODV.paint?.(); RPT.paint?.(); return; }
-    if (inField()) { dirty = true; return; }   // niet opnieuw tekenen terwijl een moderator typt
-    dirty = false;
-    paintPeople();
-  };
-  body.addEventListener('focusout', () => setTimeout(() => { if (dirty && !inField()) render(); }, 0));
-
-  if (sec.id === 'people') body.append(fbBar, search, count, list);
-  else if (sec.id === 'legal') body.append(ADMT.buildLegalEditor());
-  else if (sec.id === 'overview') body.append(ADMT.buildOverview((id) => { if (id === 'reports') { MODV.tab = 'reports'; id = 'mod'; } NAV.admin = id; renderSidebar(); showMain('main'); }));
-  else if (sec.id === 'storage') body.append(ADMT.buildStorage());
-  else if (sec.id === 'mod') body.append(buildModPanel());
-  else if (sec.id === 'streakr') body.append(STK.buildAdmin());
-  else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
-  else if (sec.id === 'map') body.append(buildMapAdmin());
-  else if (sec.id === 'feed') body.append(FEED.buildAdmin());
-  else if (sec.id === 'intro') body.append(buildIntroAdmin());
-  else if (sec.id === 'plans') body.append(buildPlansAdmin());
-  else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174
-  else if (sec.id === 'servers') body.append(buildServersAdmin());   // v2.2.0 pb178
-  else if (sec.id === 'site') body.append(buildSiteAdmin());
-  else if (sec.id === 'idd') body.append(buildIddAdmin(), ...Object.keys(GRAPJES).map(buildGrapAdmin));
-  else if (sec.id === 'lang') body.append(LUI.reports());
-  else if (sec.id === 'pin') body.append(buildPinPanel());
-  else body.append(buildFeatureEditor(() => renderAdmin()));
-
-  if (sec.id !== 'mod') { stopRptPanel(); clearInterval(MODV.tick); MODV.top = null; }
-  adminView = { render };
-  $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, pageHead(sec.title, sec.sub), body));
-  syncSubsWatch();
-  render();
-}
+// Het beheerpaneel (Admin). Staat in js/beheer.js en wordt pas geladen als je het opent.
+const BEHEER_A = () => ({
+  _t, _ta, _x, _nl, db, BACKEND, pbCall, collection, doc, getDoc, getDocs, setDoc, deleteDoc, query, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, deleteField, 
+    ADM_IC, VIC, ZM, zsrect, wek, zeker, IS_IPAD, MY_OS, PB_ADMIN, $, h, svg, I, PROF, safeImg, avatar, refreshAvatars, tf, dayLabel, toast, fbErr, TIERS, tierKey, S, 
+    FEATURES, PIN, setView, renderSidebar, showMain, isMediaText, safeMedia, thumbUrl, prepareImage, uploadMedia, FILE_ICON, FILE_WARN, fmtBytes, fileUrl, fileLeft, 
+    downloadChatFile, AUDIO_EXT, VIDEO_EXT, audioPlayer, videoPlayer, PLAYERS, jumpTo, openCtx, dlg, openDialog, closeDialog, OFFICIAL, GENERAL, chanMsgCol, chIcon, srvAvatar, 
+    srvApi, srvErr, spaSrv, SLA, slaSetCount, IDD, setIdd, iddShow, GRAP, GRAPJES, setGrap, grapStart, LUI, pushPing, applyOpen, BADGES, TIER_ORDER, SUBS, syncSubsWatch, 
+    featureRows, NAV, modStatus, modWhen, isModUid, MODV, SPAM_MIN, SPAM_RULES, pageHead, MAP, mapAgo, MAP_MIN_EVERY, MAPA, mapCfgLim, mapHours, mapMins, SPK, QST, QST_TYPES, 
+    qstUnit, nlNum, spaWhen, spaPb, spaSparks, RARITY, rarName, SHOP_TIERS, tierTag, tierPicker, SHOP_CATS, catsFrom, shopCat, SHOP, shopArt, rarTag, shopPrice, fxTry, SRH, 
+    LB, SSN, ssnReward, ssnIcon, ssnPart, ssnShut, ssnDay, GVA_KIND, gvaReward, PLN_P, plnDate, SIA_ICON, SIA, siaLoad, siaOpen, FX_TEMPLATES, FX_WHAT, FX_PREVIEW, CR, RV, 
+    crCat, crRange, crArt, aiLog, RPT_TAKEOVER_MS, RPT, rptNotes, stopRptPanel, ADM_TABLE, ADM_SECS, fmtWhen, pinLockedNow, introUrlOk, openIntro, ADMT, VOICE, CALLS, FEED, 
+    STK,
+  vulIn, get adminView() { return adminView; }, set adminView(v) { adminView = v; }, get bioAvail() { return bioAvail; }, set bioAvail(v) { bioAvail = v; }
+});
+function renderAdmin() { const m = LUI_M.get('beheer.js?v=1.0.0'); if (m) return m.renderAdmin(); $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, h('p', { class: 'hint', text: _t('Laden…') }))); lui('beheer.js?v=1.0.0', () => import('./beheer.js?v=1.0.0'), BEHEER_A).then((x) => { if (x && S.tab === 'admin') renderAdmin(); }); }
 
 $('#adminBtn').addEventListener('click', () => togglePage('admin'));
 $('#inboxBtn').innerHTML = _t('{0}<span class="bell-t">Meldingen</span><span class="unread" id="inboxBadge" hidden></span>', I.bell);
@@ -19734,170 +13550,6 @@ async function introCheck() {
     introMark(tag);
     openIntro(c.url, false);
   } finally { INTRO.busy = false; }
-}
-
-/* Admin -> Video (pb161): status, cijfers (wie hem zag), instellen en opnieuw tonen. */
-const INTRO_IC = { play: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>'),
-  set: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
-  redo: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>') };
-function buildIntroAdmin() {
-  const box = h('div', { class: 'adm-cards intro-adm2' });
-  let cur = { enabled: false, url: '', rev: 0 }, saving = false, loaded = false, stats = null, statsErr = false;
-  const loadStats = async () => {
-    if (!spaPb()) return;
-    try { stats = await pbCall('/api/intro', { action: 'stats' }); statsErr = false; } catch { statsErr = true; }
-    paint();
-  };
-  const save = async (next, msg) => {
-    if (saving) return; saving = true; paint();
-    try {
-      await setDoc(doc(db, 'config', 'intro'), { enabled: next.enabled, url: next.url, rev: next.rev, updatedAt: serverTimestamp(), by: S.me.uid });
-      cur = next; toast(msg);
-    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-    saving = false; paint(); loadStats();
-  };
-  const ago = (ms) => fmtWhen({ toDate: () => new Date(ms) });
-  const paint = () => {
-    const live = cur.enabled && introUrlOk(cur.url);
-    const state = !loaded ? ['Laden…', ''] : live ? ['Aan', 'on'] : cur.url ? ['Uit', 'off'] : ['Geen video', 'off'];
-    const pill = h('span', { class: 'intro-pill ' + state[1], text: state[0] });
-
-    // 1. status en cijfers
-    const tiles = [];
-    if (spaPb() && stats && !statsErr) {
-      const pct = stats.accounts ? Math.round(stats.seen / stats.accounts * 100) : 0;
-      const tile = (n, t, d, tone) => h('div', { class: 'ov-tile ' + tone }, h('b', { text: String(n) }), h('span', { text: t }), h('small', { text: d }));
-      tiles.push(h('div', { class: 'ov-tiles intro-tiles' },
-        tile(stats.seen, 'Hebben hem gezien', stats.accounts ? `${pct}% van ${stats.accounts} accounts` : 'deze video', 'ok'),
-        tile(Math.max(0, stats.accounts - stats.seen), 'Nog niet gezien', live ? 'krijgen hem bij hun volgende bezoek' : 'video staat uit', live ? 'warn' : ''),
-        tile(stats.ever, 'Ooit een video gezien', 'ook een eerdere link of versie', '')));
-      tiles.push(h('div', { class: 'intro-bar', role: 'img', 'aria-label': `${pct}% heeft de video gezien` }, h('i', { style: `width:${pct}%` })));
-      if (stats.recent?.length) tiles.push(h('div', { class: 'intro-recent' }, h('small', { text: 'Laatst bekeken door' }),
-        h('div', { class: 'intro-ppl' }, ...stats.recent.map(p => h('span', { class: 'intro-p' }, avatar(p.uid, p.name, 22, true), h('b', { text: p.name }), h('small', { text: ago(p.at) }))))));
-    } else if (spaPb() && statsErr) tiles.push(h('p', { class: 'hint', text: 'De cijfers konden niet geladen worden. Staat de nieuwste serverversie erop?' }));
-    else if (spaPb() && loaded) tiles.push(h('p', { class: 'hint', text: 'Cijfers laden…' }));
-    const statusCard = h('div', { class: 'adm-card' },
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.play }),
-        h('span', { class: 'item-text' }, h('b', { text: 'Welkomstvideo' }), h('small', { text: live ? 'Wie hem nog niet zag, krijgt hem één keer te zien.' : 'Niemand krijgt nu een video te zien.' })), pill),
-      ...(cur.url ? [h('div', { class: 'intro-cur' }, h('small', { text: 'Huidige link' }), h('a', { href: cur.url, target: '_blank', rel: 'noopener noreferrer', text: cur.url }),
-        h('small', { class: 'intro-ver', text: `versie ${cur.rev + 1}` }))] : []),
-      ...tiles);
-
-    // 2. instellen
-    const cb = h('input', { type: 'checkbox' }); cb.checked = cur.enabled; cb.disabled = saving || !loaded;
-    const url = h('input', { class: 'inp', type: 'url', maxlength: 290, placeholder: 'https://… (leeg laten = geen video)', autocomplete: 'off', 'aria-label': 'Link naar de video' }); url.value = cur.url; url.disabled = saving || !loaded;
-    const sub = h('small');
-    const go = h('button', { class: 'glow', type: 'button', text: saving ? 'Opslaan…' : 'Opslaan', disabled: saving || !loaded });
-    const subText = () => {
-      const u = url.value.trim();
-      sub.textContent = !u ? 'Geen link ingevuld: niemand krijgt een video te zien.' : cb.checked ? 'Aan: iedereen die hem nog niet zag, krijgt hem te zien.' : 'Uit: niemand krijgt de video te zien.';
-      go.disabled = saving || !loaded || (cb.checked === cur.enabled && u === cur.url);
-    };
-    cb.addEventListener('change', subText); url.addEventListener('input', subText); subText();
-    const bad = (u) => u !== '' && !introUrlOk(u);
-    go.onclick = () => {
-      const u = url.value.trim();
-      if (bad(u)) { toast('De link moet met https:// beginnen.'); return; }
-      // Geen link = geen video: dan staat hij ook uit, en niemand krijgt iets te zien.
-      const on = cb.checked && u !== '';
-      save({ enabled: on, url: u, rev: cur.rev }, !u ? 'Opgeslagen. Geen link: niemand krijgt een video.' : u !== cur.url && on ? 'Opgeslagen. Nieuwe link: iedereen ziet de video opnieuw.' : 'Opgeslagen.');
-    };
-    const prev = h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { const u = url.value.trim(); if (!introUrlOk(u)) { toast('Vul eerst een geldige https-link in.'); return; } openIntro(u, true); } });
-    const setCard = h('div', { class: 'adm-card' },
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.set }),
-        h('span', { class: 'item-text' }, h('b', { text: 'Instellen' }), h('small', { text: 'Verander je de link, dan zien ook mensen die de vorige al zagen de nieuwe.' }))),
-      h('label', { class: 'up-check rs-opt' }, cb, h('span', { class: 'item-text' }, h('b', { text: 'Video tonen aan wie hem nog niet zag' }), sub)),
-      h('label', { class: 'intro-lbl' }, h('small', { text: 'Link naar de video' }), url),
-      h('div', { class: 'intro-acts' }, go, prev));
-
-    // 3. opnieuw tonen
-    const again = h('button', { class: 'ghost', type: 'button', text: 'Opnieuw tonen aan iedereen', disabled: saving || !loaded || !live,
-      onclick: () => { if (!confirm('Iedereen, ook wie de video al zag, krijgt hem bij het volgende bezoek nog een keer te zien. Doorgaan?')) return; save({ ...cur, rev: cur.rev + 1 }, 'Klaar: iedereen ziet de video opnieuw.'); } });
-    const againCard = h('div', { class: 'adm-card' },
-      h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: INTRO_IC.redo }),
-        h('span', { class: 'item-text' }, h('b', { text: 'Opnieuw tonen' }), h('small', { text: 'Video aangepast maar de link is hetzelfde gebleven? Laat hem dan iedereen nog een keer zien.' }))),
-      h('div', { class: 'intro-acts' }, again),
-      h('p', { class: 'hint intro-note', text: 'Wat iemand zag, wordt per account op de server onthouden: ook op een ander apparaat of na het wissen van de browser ziet hij hem niet nog eens. Bezoekers die nog niet ingelogd zijn: per browser, en bij het inloggen gaat dat mee naar hun account.' }));
-    box.replaceChildren(statusCard, setCard, againCard);
-  };
-  paint();
-  getDoc(doc(db, 'config', 'intro')).then(s => { if (s.exists()) { const d = s.data(); cur = { enabled: d.enabled === true, url: String(d.url || ''), rev: Math.max(0, Math.floor(Number(d.rev) || 0)) }; } loaded = true; paint(); })
-    .catch(() => { loaded = true; paint(); });
-  loadStats();
-  return box;
-}
-
-/* v1.0 pb59: Admin -> Downloads. Links die de homepage (index.html) voor de knoppen Windows en macOS gebruikt. Opslag: config/site { windowsUrl, macUrl, version } */
-function buildSiteAdmin() {
-  const box = h('div', { class: 'panel intro-adm' });
-  let cur = { windowsUrl: '', macUrl: '', version: '' }, saving = false, loaded = false;
-  const urlOk = (u) => u === '' || /^https:\/\/[^\s"'<>]{4,390}$/.test(u);
-  const save = async (next) => {
-    if (saving) return; saving = true; paint();
-    try {
-      await setDoc(doc(db, 'config', 'site'), { windowsUrl: next.windowsUrl, macUrl: next.macUrl, version: next.version, updatedAt: serverTimestamp(), by: S.me.uid });
-      cur = next; toast('Opgeslagen. De homepage gebruikt de nieuwe links meteen (of binnen een minuut).');
-    } catch (e) { toast(e?.code ? fbErr(e) : (e?.message || 'Opslaan mislukt.')); }
-    saving = false; paint();
-  };
-  const paint = () => {
-    const mk = (label, key, ph) => {
-      const inp = h('input', { class: 'inp', type: 'url', maxlength: 400, placeholder: ph, autocomplete: 'off', 'aria-label': label }); inp.value = cur[key]; inp.disabled = saving || !loaded;
-      return { inp, row: h('label', { class: 'intro-lbl' }, h('small', { text: label }), inp) };
-    };
-    const win = mk('Link voor Windows', 'windowsUrl', 'https://… (leeg = Binnenkort beschikbaar)');
-    const mac = mk('Link voor macOS', 'macUrl', 'https://… (leeg = Binnenkort beschikbaar)');
-    const ver = h('input', { class: 'inp', type: 'text', maxlength: 40, placeholder: 'bijv. 1.0.0 (mag leeg)', autocomplete: 'off', 'aria-label': 'Versie van de desktopapp' }); ver.value = cur.version; ver.disabled = saving || !loaded;
-    const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', disabled: saving || !loaded });
-    go.onclick = () => {
-      const w = win.inp.value.trim(), m = mac.inp.value.trim();
-      if (!urlOk(w) || !urlOk(m)) { toast('Een link moet met https:// beginnen.'); return; }
-      save({ windowsUrl: w, macUrl: m, version: ver.value.trim().slice(0, 40) });
-    };
-    const open = h('a', { class: 'ghost', href: './', target: '_blank', rel: 'noopener', text: 'Homepage bekijken' });
-    box.replaceChildren(
-      h('p', { class: 'hint', text: 'Dit zijn de downloadknoppen op de homepage. Een gewone link naar het bestand werkt het best (bijv. de “Releases”-pagina van je GitHub-repo of een direct .exe/.dmg-bestand).' }),
-      win.row, mac.row,
-      h('label', { class: 'intro-lbl' }, h('small', { text: 'Versie (staat onder de knoppen)' }), ver),
-      h('div', { class: 'intro-acts' }, go, open),
-      h('p', { class: 'hint', text: 'Telefoon, tablet en Chromebook gebruiken de webversie (/web); daar is geen link voor nodig.' }));
-  };
-  paint();
-  getDoc(doc(db, 'config', 'site')).then(s => { if (s.exists()) { const d = s.data(); cur = { windowsUrl: String(d.windowsUrl || ''), macUrl: String(d.macUrl || ''), version: String(d.version || '') }; } loaded = true; paint(); })
-    .catch(() => { loaded = true; paint(); });
-  return box;
-}
-
-/* pb322: Admin -> Grapjes. Opslag: config/idd { mode: off | mods | all, user, word }; de server bepaalt wie en welk woord */
-function buildIddAdmin() {
-  const box = h('div', { class: 'adm-card idd-adm' }); let saving = false;
-  const KEUS = [['off', 'Uit', 'Niemand ziet het.'], ['mods', 'Alleen moderators', 'Alleen moderators zien het ventje.'], ['all', 'Iedereen', 'Iedereen die het gesprek open heeft ziet het ventje.']];
-  const save = async (mode) => {
-    if (saving || mode === IDD.mode) return; saving = true; paint();
-    try { const r = await pbCall('/api/idd-config', { mode }); setIdd(r?.data || { ...IDD, mode }); toast('Opgeslagen.'); } catch (e) { toast(e?.status === 404 ? 'Zet eerst server-update pb322 op de server.' : e?.message || 'Opslaan mislukt.'); }
-    saving = false; paint();
-  };
-  const paint = () => {
-    const wat = IDD.user ? `Typt ${IDD.user} het woord “${IDD.word}” in een gesprek dat open staat, dan springt er een getekend ventje in beeld dat met zijn vinger “niet doen” zwaait, met grappige geluidjes.` : 'Zet eerst server-update pb322 op de server.';
-    box.replaceChildren(h('h3', { text: 'Niet doen!' }), h('p', { class: 'hint', text: wat }),
-      h('div', { class: 'seg seg3', role: 'radiogroup', 'aria-label': 'Wie ziet het ventje?' }, KEUS.map(([k, t]) => h('button', { type: 'button', role: 'radio', class: IDD.mode === k ? 'active' : '', 'aria-checked': String(IDD.mode === k), disabled: saving || !IDD.user, text: t, onclick: () => save(k) }))),
-      h('p', { class: 'hint', text: KEUS.find(([k]) => k === IDD.mode)[2] }),
-      h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: iddShow })));
-  };
-  IDD.subs.clear(); GRAP.subs.clear(); IDD.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
-}
-function buildGrapAdmin(k) {   // pb323: per grapje dezelfde keuze
-  const box = h('div', { class: 'adm-card idd-adm', 'data-grap': k }), g = GRAPJES[k]; let saving = false;
-  const save = async (mode) => {
-    if (saving || mode === GRAP.mode[k]) return; saving = true; paint();
-    try { const r = await pbCall('/api/grap-config', { key: k, mode }); setGrap(r?.data || { ...GRAP.mode, [k]: mode }); toast('Opgeslagen.'); } catch (e) { toast(e?.status === 404 ? `Zet eerst server-update pb${g.pb || 323} op de server.` : e?.message || 'Opslaan mislukt.'); }
-    saving = false; paint();
-  };
-  const paint = () => box.replaceChildren(h('h3', { text: g.titel }), h('p', { class: 'hint', text: g.uitleg }),
-    h('div', { class: 'seg seg3', role: 'radiogroup', 'aria-label': 'Voor wie werkt dit grapje?' }, [['off', 'Uit'], ['mods', 'Alleen moderators'], ['all', 'Iedereen']].map(([m, t]) => h('button', { type: 'button', role: 'radio', class: GRAP.mode[k] === m ? 'active' : '', 'aria-checked': String(GRAP.mode[k] === m), disabled: saving || !GRAP.heeft?.has(k), text: t, onclick: () => save(m) }))),
-    ...(GRAP.heeft?.has(k) ? [] : [h('p', { class: 'hint', text: `Zet eerst server-update pb${g.pb || 323} op de server.` })]),
-    h('div', { class: 'intro-acts' }, h('button', { class: 'ghost', type: 'button', text: 'Voorbeeld bekijken', onclick: () => { wek(); grapStart(k, true); } })));
-  GRAP.subs.add(() => { if (box.isConnected) paint(); }); paint(); return box;
 }
 
 /* =====================  Support-tickets (v1.2)  ===================== */

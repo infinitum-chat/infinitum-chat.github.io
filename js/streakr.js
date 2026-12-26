@@ -1,5 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.65';
-import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.6';
+import { _t, _df } from './i18n.js?v=1.0.66';
+import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.7';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,9 +10,9 @@ import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.10';
+import { FEED_IC } from './feed.js?v=1.0.11';
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.25';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.26';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -139,7 +139,7 @@ export function createStreakr(X) {
           if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
           const s = ch.doc.data(); if (s.state !== 'new') continue;
           loadNames([s.from]);
-          X.notify('dm', s.name || _t('Streakr'), _t('heeft een streakr gestuurd'), () => X.setTab('streakr'), 'streakr');
+          X.notify('dm', s.name || _t('Streakr'), _t('heeft een streakr gestuurd'), () => X.setTab('streakr'), 'streakr', { uid: s.from, name: s.name || _t('Streakr') });
         }
       }
       ST.firstIn = false;
@@ -896,6 +896,7 @@ export function createStreakr(X) {
       // met verhalen: de ronde plus rechtsonder
       if (!X.verhaal().on) tools.replaceChildren(h('button', { class: 'glow sm', type: 'button', onclick: (e) => begin(e.currentTarget), html: _t('{0}Nieuwe streakr', IC.cam) }));
     }
+    const ul = $('#stkUitleg'); if (ul) ul.hidden = friends.filter((f) => aliveCount(f.id) > 0).length > 1;   // de uitleg is voor wie nog moet beginnen
     fillStats(friends);
     X.verhaal().rij(); $('#vhScore')?.replaceChildren(...[X.verhaal().on && badge(myUid())].filter(Boolean));
     fillMine();
@@ -954,11 +955,11 @@ export function createStreakr(X) {
         h('div', { class: 'stk-head' }, flameImg('big'), h('h2', { class: 'stk-logo', text: _t('STREAKR') }), h('span', { id: 'vhScore' }), h('div', { class: 'stk-tools', id: 'stkTools' })),
         // met verhalen: eerst de vier blokjes, dan de verhalen, dan de uitleg
         ...(X.verhaal().on ? [stats(), h('div', { class: 'vh-rij', hidden: true })] : []),
-        h('p', { class: 'stk-sub', text: _t('Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.') }),
+        h('p', { class: 'stk-sub', id: 'stkUitleg', hidden: true, text: _t('Stuur elke dag allebei minstens één streakr om je streak te houden. Op de pc stuur je screenshots, afbeeldingen of een foto met je webcam, op je telefoon foto’s. Je kunt ze 1x bekijken (Infinitum+ 2x, Prime 3x); opnieuw kijken kan tot 24 uur na het openen.') }),
         X.verhaal().on ? null : stats(),
-        // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); smal blijft alles onder elkaar
-        h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: _t('Top 10') }), h('div', { id: 'stkTop', class: 'stk-topstrip' })),
-        h('section', { class: 'stk-main' }, h('div', { id: 'stkMine', class: 'stk-mine', hidden: true }), h('h3', { class: 'stk-h', text: _t('Jouw streaks') }), h('div', { id: 'stkList', class: 'stk-list' })))), X.verhaal().on ? X.maakKnop() : null));
+        h('section', { class: 'stk-main' }, h('div', { id: 'stkMine', class: 'stk-mine', hidden: true }), h('h3', { class: 'stk-h', text: _t('Jouw streaks') }), h('div', { id: 'stkList', class: 'stk-list' })),
+        // v2.3.0: op een breed scherm staat de Top 10 rechts naast de rest (helemaal zichtbaar); op je telefoon eerst je eigen streaks en daaronder de Top 10
+        h('section', { class: 'stk-side' }, h('h3', { class: 'stk-h top', text: _t('Top 10') }), h('div', { id: 'stkTop', class: 'stk-topstrip' })))), X.verhaal().on ? X.maakKnop() : null));
     fill(); loadMine();
     if (plek) $('.stk-scroll').scrollTop = plek.top;
     loadTop().then(() => { if (S.tab === 'streakr') fillTop(); });

@@ -1,4 +1,5 @@
-import { _t } from './i18n.js?v=1.0.65';
+import { _t } from './i18n.js?v=1.0.66';
+import { zeker } from './zeker.js?v=1.0.0';
 /* =====================  Sparks -> Maken (v2.2.278 pb332)  =====================
    De pagina met alles wat je zelf ontworpen hebt. Van boven naar beneden:
    - de banner: Nieuw ontwerp, en je laatste concept om verder te gaan (de kleuren gaan mee met je thema of kleurenschema)
@@ -89,7 +90,7 @@ export function createMaken(D) {
       closeDialog(); toast(_t('Kopie gemaakt.')); paint();
     };
     const delDraft = async (e) => {
-      if (!confirm(e.k === 'cloud' ? _t('Dit concept uit je account verwijderen?') : _t('Dit concept verwijderen?'))) return;
+      if (!await zeker(e.k === 'cloud' ? _t('Dit concept uit je account verwijderen?') : _t('Dit concept verwijderen?'), _t('Verwijderen'))) return;
       const id = e.k === 'cloud' ? e.id : e.o.cloud;
       if (e.k === 'draft') { await D.draftDel(e.id); CR.drafts = null; }
       if (id) { try { CR.cloud = await pbCall('/api/shop-create', { action: 'draftDel', id }); } catch (er) { if (e.k === 'cloud') throw er; } }
@@ -100,8 +101,8 @@ export function createMaken(D) {
     const samen = () => (CR.samen && !CR.samen.off ? D.samen?.() : null);
     const openSamen = async (e) => { const E = await samen().openen(e.o); closeDialog(); crStudio(E, paint); };
     const metWie = (e) => e.k === 'samen' ? samen().mee(e.o).filter(m => m.uid !== D.S.me.uid).map(m => m.name) : e.o.withNames || [];
-    const wegSamen = async (e) => { if (!confirm(e.o.mine ? _t('“{0}” voor iedereen verwijderen?', e.name) : _t('Uit dit ontwerp stappen? Je kunt er dan niet meer bij.'))) return; await samen().weg(e.o); closeDialog(); paint(); };
-    const act = async (body, msg, ask) => { if (ask && !confirm(ask)) return; if (await crAct(body, msg, paint)) closeDialog(); };
+    const wegSamen = async (e) => { if (!await zeker(e.o.mine ? _t('“{0}” voor iedereen verwijderen?', e.name) : _t('Uit dit ontwerp stappen? Je kunt er dan niet meer bij.'), e.o.mine ? _t('Verwijderen') : _t('Eruit stappen'))) return; await samen().weg(e.o); closeDialog(); paint(); };
+    const act = async (body, msg, ask) => { if (ask && !await zeker(ask)) return; if (await crAct(body, msg, paint)) closeDialog(); };
     // de knoppen; de eerste is de belangrijkste
     function acts(e, big) {
       const sm = big ? '' : ' sm', o = [];

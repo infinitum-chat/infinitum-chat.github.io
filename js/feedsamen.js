@@ -1,5 +1,6 @@
-import { _t, _df } from './i18n.js?v=1.0.65';
-import { isP, PLUS_IC } from './feedplus.js?v=1.0.4';
+import { _t, _df } from './i18n.js?v=1.0.66';
+import { isP, PLUS_IC } from './feedplus.js?v=1.0.5';
+import { zeker } from './zeker.js?v=1.0.0';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.
    - Samen posten: p.mk = wie er ook op staat, p.mw = wie nog moet antwoorden, p.mi = jij bent gevraagd, p.sw = hij staat er pas op als iedereen akkoord is, p.mn = wie nee zei (alleen voor de maker).
    - st.sam = vragen die op jouw antwoord wachten, st.mijl = streaks waar je nu samen een post van kunt maken (50, 100 of 365 dagen).
@@ -130,7 +131,7 @@ export function createSamen(X, C) {
     ui.append(C.P5.banVak(w, p.id, D.kijk) || '', h('div', { class: 'ss-ov' }, h('div', { class: 'ss-ov-ic' }, h('span', { class: 'ss-icon' }, a), h('div', { class: 'ss-row' }, h('button', { class: 'ghost sm', type: 'button', text: _t('Foto kiezen'), onclick: async () => { const f = await X.pickFile(); if (!f) return; const q = await X.openCropper(f, 160, 160, { round: true, maxLen: 38000 }); if (q) { w.foto = q; verfF(); D.kijk(); } } })), h('small', { class: 'hint', text: p.nv === 1 ? _t('1 volger') : _t('{0} volgers', nr(p.nv)) })),
       h('div', { class: 'ss-col' }, h('label', { class: 'ss-col' }, h('span', { class: 'set-lbl', text: _t('Naam') }), n), h('label', { class: 'ss-col' }, h('span', { class: 'set-lbl', text: _t('Bio') }), b))),
       h('label', { class: 'ss-col fd-srl' }, h('span', { class: 'set-lbl', text: _t('Wie mag hier posten?') }), rol, h('small', { class: 'hint', text: _t('Zij kiezen dit profiel op de Feed met Wisselen. Wie de server beheert, mag altijd.') })), h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Laat zien wie iets plaatst') }), h('small', { text: _t('De naam van de maker staat dan bij elke post.') })), cb, h('i')),
-      h('div', { class: 'fd-srk' }, knop('ghost sm', _t('Pagina bekijken'), () => { X.closeDialog(); naar(p.id); }), knop('btn-no sm', _t('Pagina weghalen'), () => { if (!confirm(_t('De Feed-pagina van {0} weghalen? Alle posts, reacties en volgers ervan gaan voorgoed weg.', s.name))) return; api('pgwis', { id: p.id, als: '' }).then((r) => { C.neemP(r); sv.d = null; if (st().als === p.id) C.wissel('', true); C.vers(); D.leeg(); toast(_t('Pagina weggehaald.')); }, (e) => toast(fout(e))); })));
+      h('div', { class: 'fd-srk' }, knop('ghost sm', _t('Pagina bekijken'), () => { X.closeDialog(); naar(p.id); }), knop('btn-no sm', _t('Pagina weghalen'), async () => { if (!await zeker(_t('De Feed-pagina van {0} weghalen? Alle posts, reacties en volgers ervan gaan voorgoed weg.', s.name), _t('Weghalen'))) return; api('pgwis', { id: p.id, als: '' }).then((r) => { C.neemP(r); sv.d = null; if (st().als === p.id) C.wissel('', true); C.vers(); D.leeg(); toast(_t('Pagina weggehaald.')); }, (e) => toast(fout(e))); })));
     return ui;
   }
 

@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.65';
+import { _t, _ta } from './i18n.js?v=1.0.66';
 /* v1.2.2 pb97: polls in serverkanalen.
    Iemand die in een kanaal mag schrijven maakt een poll (knop naast de fotoknop in de typbalk): een vraag met 2 tot 10 opties.
    Iedereen die het kanaal ziet kan stemmen; de uitslag werkt live bij. Per poll kies je:
@@ -10,7 +10,8 @@ import { _t, _ta } from './i18n.js?v=1.0.65';
 
    Lezen: servers/<sid>/channels/<cid>/polls via pb.js (collectie polls, zelfde leesregel als kanaalberichten), en je eigen stemmen
    (collectie pollVotes, alleen je eigen records zijn leesbaar). Schrijven: alleen POST /api/poll (pb_hooks/lib/polls25.js). */
-import { zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zsrect } from './zoom.js?v=1.2.20';
+import { zeker } from './zeker.js?v=1.0.0';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createPolls(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot } = D;
@@ -119,7 +120,7 @@ export function createPolls(D) {
       onclick: (e) => { e.stopPropagation(); const r = zsrect(e.currentTarget); menu(r.left, r.bottom + 4); } }) : null;
     const menu = (x, y) => D.openCtx(x, y, [
       open ? { icon: I.lock, label: _t('Poll sluiten'), run: () => call({ action: 'close', id: p.id }).then(() => toast(_t('De poll is gesloten.'))).catch(() => {}) } : null,
-      { icon: I.trash, label: _t('Poll verwijderen'), danger: true, run: () => { if (confirm(_t('Deze poll verwijderen? De stemmen gaan ook weg.'))) call({ action: 'delete', id: p.id }).catch(() => {}); } },
+      { icon: I.trash, label: _t('Poll verwijderen'), danger: true, run: async () => { if (await zeker(_t('Deze poll verwijderen? De stemmen gaan ook weg.'), _t('Verwijderen'))) call({ action: 'delete', id: p.id }).catch(() => {}); } },
     ].filter(Boolean));
     if (manage) el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY); });
     el.append(
