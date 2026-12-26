@@ -1,4 +1,4 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.47';
+import { _t, _x, _df } from './i18n.js?v=1.0.48';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -92,15 +92,15 @@ export function createFeed(X) {
     if (!st.gekozen) { if (st.ok) pane.append(kiesPagina()); else { pane.append(h('div', { class: 'fd-laad' })); haal(); } return; }
     const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id) }, t, id === 'mij' && st.vraag ? h('i', { class: 'unread', text: String(st.vraag) }) : null))), w);
     if (uid) profiel(w, uid); else lijst(w);
-    if (!uid || uid === me()) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Nieuwe post'), onclick: () => maker() }));
+    if (!uid || uid === me()) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Nieuwe post'), onclick: maakPost }));
     pane.scrollTop = top; pane.addEventListener('scroll', () => { if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
     let b = 0; const mt = () => kols() * 2 + naast(); ro = new ResizeObserver(() => { const n = mt(); if (n !== b) { b = n; schik(); } }); ro.observe(pane); b = mt(); schik(); laadVr();
   }
   const breed = () => pane?.clientWidth || 0, kols = () => (breed() >= 1960 ? 3 : breed() >= 1340 ? 2 : 1), naast = () => breed() >= 960;
   const meer = () => { const u = wie(), o = u ? prof(u) : null; if (u) { if (o?.meer) laadProfiel(u, true); } else laad(true); };
   function lijst(w) {
-    const o = st.l[blad()]; w.append(h('div', { class: 'fd-mid' }, h('button', { class: 'fd-nieuw', type: 'button', onclick: () => maker() }, av(me(), 40), h('span', { text: _t('Wat wil je delen?') }), h('i', { html: IC.foto })), h('div', { class: 'fd-ks' }), h('div', { class: 'fd-voet' })), h('aside', { class: 'fd-re' }));
-    if (!o || Date.now() - o.at > OUD) laad(); laadRechts(); tekenRe();
+    const o = st.l[blad()]; w.append(h('div', { class: 'fd-mid' }, X.verhalen().on ? h('div', { class: 'vh-rij', 'data-feed': '', hidden: true }) : null, h('button', { class: 'fd-nieuw', type: 'button', onclick: () => maker() }, av(me(), 40), h('span', { text: _t('Wat wil je delen?') }), h('i', { html: IC.foto })), h('div', { class: 'fd-ks' }), h('div', { class: 'fd-voet' })), h('aside', { class: 'fd-re' }));
+    if (!o || Date.now() - o.at > OUD) laad(); laadRechts(); tekenRe(); X.verhalen().rij();
   }
   // posts verdelen: steeds in de kortste kolom, zodat de nieuwste bovenaan blijven staan
   const hoogte = (p) => 130 + Math.min(260, Math.ceil(p.text.length / 60) * 24) + (p.foto.length ? 620 * hoog(p.foto[0]) : 0);
@@ -115,7 +115,7 @@ export function createFeed(X) {
     v.replaceChildren(...(o.fout ? [h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { o.fout = ''; voet(); laad(!!o.l.length); }, IC.her)] : o.bezig || !o.at ? [h('span', { class: 'fd-draai' })] : !zie && !o.meer ? leeg() : o.meer ? [h('span', { class: 'fd-draai' })] : [h('p', { text: _t('Je bent helemaal bij.') })]));
     if (o.meer && !o.bezig && !o.fout && pane.scrollHeight - pane.clientHeight < 300) laad(true);
   }
-  const leeg = () => (blad() === 'volg' ? [h('b', { text: _t('Nog niets te zien') }), h('p', { text: _t('Hier komen de posts van mensen die je volgt.') }), knop('ghost', _t('Bekijk Voor jou'), () => ga('jou'))] : [h('b', { text: _t('Nog geen posts') }), h('p', { text: _t('Plaats de eerste en laat zien wat je doet.') }), knop('glow', _t('Nieuwe post'), () => maker())]);
+  const leeg = () => (blad() === 'volg' ? [h('b', { text: _t('Nog niets te zien') }), h('p', { text: _t('Hier komen de posts van mensen die je volgt.') }), knop('ghost', _t('Bekijk Voor jou'), () => ga('jou'))] : [h('b', { text: _t('Nog geen posts') }), h('p', { text: _t('Plaats de eerste en laat zien wat je doet.') }), knop('glow', _t('Nieuwe post'), maakPost)]);
 
   /* ---------- het blok rechts ---------- */
   function tekenRe() {
@@ -293,7 +293,9 @@ export function createFeed(X) {
     for (const [max, q] of [[2048, .87], [1600, .8]]) { const k = Math.min(1, max / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), hh = Math.max(1, Math.round(b.height * k)), c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, hh); g.drawImage(b, 0, 0, w, hh); const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q)); if (blob && blob.size < 3.9 * 1048576) { b.close?.(); return { blob, w, h: hh }; } }
     b.close?.(); throw new Error(_t('Deze foto is te groot.'));
   }
-  function maker(p) {
+  // de ronde plus: op de telefoon het maakscherm (camera eerst), met de post al klaar; op de pc het postvenster
+  const maakPost = () => (X.isMobile && X.verhalen().on ? X.camera({ post: true }) : maker());
+  function maker(p, files) {
     if (!st.gekozen) { ga('jou'); return; } const vast = !!p && Date.now() - st.skew > (p.tot || 0), fs = (p?.foto || []).map((f) => ({ id: f.id, src: url(f.p), v: 1 })), was = fs.map((f) => f.id).join();
     const t = h('textarea', { class: 'inp fd-inv', maxlength: TEKST, rows: 4, placeholder: _t('Wat wil je delen?'), 'aria-label': _t('Tekst van je post') }), rj = h('div', { class: 'fd-fs' }), err = h('p', { class: 'err', role: 'alert' }), tl = h('span', { class: 'fd-tel' }), inp = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true }), go = h('button', { class: 'glow', type: 'button' });
     t.value = p ? p.text : st.concept || ''; let wieR = p?.wie || ''; let prv = p ? !!p.prv : wie() === me() && hier() ? !!kant(me()) : !st.open; let klaar = false, stuurt = false, sleept = null;
@@ -308,15 +310,43 @@ export function createFeed(X) {
     inp.addEventListener('change', () => { erbij(inp.files); inp.value = ''; }); t.addEventListener('input', () => { groei(); staat(); }); t.addEventListener('paste', (e) => { const l = [...(e.clipboardData?.files || [])]; if (l.length && !vast) { e.preventDefault(); erbij(l); } });
     go.onclick = async () => {
       stuurt = true; err.textContent = ''; staat(); const o = { text: t.value, ...(p ? {} : { prv }), ...(st.v > 1 ? { wie: wieR } : {}) }, ids = fs.map((f) => f.id); if (!p || ids.join() !== was) o.foto = ids;
-      try { const r = await api(p ? 'wijzig' : 'plaats', p ? { id: p.id, ...o } : o), [q] = zet([r.post]); klaar = true; X.closeDialog(); if (p) { elk(p.id, (e) => { if (e.matches('.fd-post')) e.replaceWith(kaart(q)); }); toast(_t('Opgeslagen.')); if (wie()) laadProfiel(wie()); } else { for (const k of ['jou', 'volg']) if (st.l[k]) st.l[k].l.unshift(q); vergeetProf(me()); st.kant[me()] = prv; st.rol = {}; toast(q.hid ? _t('Een moderator bekijkt je post eerst. Daarna zien anderen hem.') : _t('Je post staat erop.')); if (hier()) { if (blad().startsWith('u:')) ga('mij'); else { if (pane) pane.scrollTop = 0; teken(); } } } }
+      try { const r = await api(p ? 'wijzig' : 'plaats', p ? { id: p.id, ...o } : o), [q] = zet([r.post]); klaar = true; X.closeDialog(); if (p) { elk(p.id, (e) => { if (e.matches('.fd-post')) e.replaceWith(kaart(q)); }); toast(_t('Opgeslagen.')); if (wie()) laadProfiel(wie()); } else { toast(erop(q, prv)); }}
       catch (e) { stuurt = false; err.textContent = fout(e); staat(); }
     };
     const wis = () => { if (!p) st.concept = klaar || dicht.zeker ? '' : t.value; for (const f of fs) { f.weg = true; f.stop?.(); if (f.src.startsWith('blob:')) URL.revokeObjectURL(f.src); } }, dicht = () => { if (!p && !klaar && (t.value.trim() || fs.length) && !dicht.zeker) { dicht.zeker = 1; err.textContent = _t('Je post is nog niet geplaatst. Klik nog een keer om hem weg te gooien.'); return; } X.closeDialog(); };
     const waar = h('small'), kies = !p && st.open && st.dicht ? h('div', { class: 'seg fd-kant', role: 'radiogroup', 'aria-label': _t('Op welk profiel?') }) : null, zeg = () => { waar.replaceChildren(h('span', { html: prv ? IC.slot : IC.wereld }), prv ? _t('Alleen je goedgekeurde volgers') : st.nieuw > Date.now() - st.skew ? _t('Eerst alleen je vrienden, want je account is nieuw') : _t('Iedereen op de Feed')); kies?.replaceChildren(...[[false, _t('Openbaar'), IC.wereld], [true, _t('Privé'), IC.slot]].map(([v, s, ic]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(prv === v), class: prv === v ? 'active' : '', onclick: () => { prv = v; zeg(); } }, h('span', { class: 'fd-i', html: ic }), s))); }; zeg();
-    const reag = st.v > 1 ? h('label', { class: 'fd-wr', title: _t('Wie mag reageren?') }, h('span', { html: IC.praat }), h('b', { text: _t('Wie mag reageren?') }), h('select', { class: 'inp', 'aria-label': _t('Wie mag reageren?'), onchange: (e) => { wieR = e.target.value; } }, [['', _t('Iedereen')], ['volgers', _t('Volgers')], ['vrienden', _t('Vrienden')], ['niemand', _t('Niemand')]].map(([v, s]) => { const o = h('option', { value: v, text: s }); o.selected = v === wieR; return o; }))) : null;
+    const reag = reageren(wieR, (v) => { wieR = v; });
     const doos = h('div', { class: 'fd-maak' }, h('div', { class: 'fd-mk' }, av(me(), 40), h('span', { class: 'item-text' }, naam(me()), waar), kies), t, rj, vast && fs.length ? h('p', { class: 'hint', text: _t('Foto’s aanpassen kan alleen het eerste half uur.') }) : null, inp, err, h('div', { class: 'dlg-actions' }, reag, tl, h('button', { class: 'ghost', type: 'button', onclick: dicht, text: _t('Annuleren') }), go));
     doos.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); doos.classList.add('over'); } }); doos.addEventListener('dragleave', () => doos.classList.remove('over')); doos.addEventListener('drop', (e) => { doos.classList.remove('over'); if (vast || !e.dataTransfer?.files?.length) return; e.preventDefault(); erbij(e.dataTransfer.files); });
-    X.openDialog(h('h3', { text: p ? _t('Post bewerken') : _t('Nieuwe post') }), doos); X.dlgKlas('fd-mkd'); X.bijSluiten(wis); verf(); groei(); if (!X.isMobile) t.focus();
+    X.openDialog(h('h3', { text: p ? _t('Post bewerken') : _t('Nieuwe post') }), doos); X.dlgKlas('fd-mkd'); X.bijSluiten(wis); verf(); groei(); if (files) erbij(files); if (!X.isMobile) t.focus();
+  }
+
+  const reageren = (nu, zet) => (st.v > 1 ? h('label', { class: 'fd-wr', title: _t('Wie mag reageren?') }, h('span', { html: IC.praat }), h('b', { text: _t('Wie mag reageren?') }), h('select', { class: 'inp', 'aria-label': _t('Wie mag reageren?'), onchange: (e) => zet(e.target.value) }, [['', _t('Iedereen')], ['volgers', _t('Volgers')], ['vrienden', _t('Vrienden')], ['niemand', _t('Niemand')]].map(([v, s]) => { const o = h('option', { value: v, text: s }); o.selected = v === nu; return o; }))) : null);
+  // een nieuwe post staat meteen bovenaan; geeft terug wat er gemeld moet worden
+  function erop(q, prv) {
+    for (const k of ['jou', 'volg']) if (st.l[k]) st.l[k].l.unshift(q); vergeetProf(me()); st.kant[me()] = prv; st.rol = {}; if (hier()) { if (blad().startsWith('u:')) ga('mij'); else { if (pane) pane.scrollTop = 0; teken(); } }
+    return q.hid ? _t('Een moderator bekijkt je post eerst. Daarna zien anderen hem.') : _t('Je post staat erop.');
+  }
+  /* De post als plek in het maakscherm (js/streakr.js, "Waar moet hij heen?"). Geeft null als je de Feed niet ziet.
+     el = wat je bij een post kunt kiezen, sub() = de regel onder de naam, kan() = mag er geplaatst worden, plaats({ foto: blob, text }) */
+  function doel(anders) {
+    if (!st.aan) return null; const n = { open: false, dicht: false }; let prv = !st.open, wieR = '', id = '';
+    const t = h('textarea', { class: 'mk-ta', maxlength: TEKST, rows: 2, placeholder: _t('Schrijf er iets bij…'), 'aria-label': _t('Tekst van je post') }); t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight + 2) + 'px'; });
+    const seg = h('div', { class: 'mk-seg' }), teken_ = () => {
+      if (!st.gekozen) { seg.setAttribute('role', 'group'); seg.replaceChildren(h('p', { text: _t('Dit is je eerste post. Wie mag hem zien?') }), ...SOORT().map(([k, s, d, ic]) => h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(n[k]), class: n[k] ? 'aan' : '', title: d, onclick: () => { n[k] = !n[k]; prv = !n.open; teken_(); anders(); } }, h('span', { html: ic }), s))); }
+      else if (st.open && st.dicht) { seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', _t('Op welk profiel?')); seg.replaceChildren(...[[false, _t('Openbaar'), IC.wereld], [true, _t('Privé'), IC.slot]].map(([v, s, ic]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(prv === v), class: prv === v ? 'aan' : '', onclick: () => { prv = v; teken_(); anders(); } }, h('span', { html: ic }), s))); } else seg.hidden = true;
+    }; teken_();
+    return {
+      el: h('div', { class: 'mk-post' }, t, seg, reageren('', (v) => { wieR = v; })), toon: (aan) => { t.hidden = !aan; }, meer: () => st.gekozen, kan: () => st.gekozen || n.open || n.dicht,
+      sub: () => (!st.gekozen && !n.open && !n.dicht ? _t('Blijft op je Feed-profiel') : prv ? _t('Alleen je goedgekeurde volgers') : st.nieuw > Date.now() - st.skew ? _t('Eerst alleen je vrienden, want je account is nieuw') : _t('Iedereen op de Feed')),
+      async plaats({ foto, text }) {
+        try {
+          if (!st.gekozen) { await zetProf(n); prv = !st.open; }
+          if (foto && !id) { const k = await klein(foto), fd = new FormData(); fd.append('file', k.blob, 'foto.jpg'); fd.append('w', k.w); fd.append('h', k.h); id = (await X.pbUpload('/api/feed-foto', fd, () => {}).promise).foto.id; }
+          return erop(zet([(await api('plaats', { text: text ?? t.value, foto: foto ? [id] : [], prv, ...(st.v > 1 ? { wie: wieR } : {}) })).post])[0], prv);
+        } catch (e) { throw new Error(fout(e)); }
+      }
+    };
   }
 
   /* ---------- in het gewone profiel ---------- */
@@ -361,5 +391,5 @@ export function createFeed(X) {
   }
 
   const naamWijzig = (u) => { document.querySelectorAll(`[data-fn="${CSS.escape(u)}"]`).forEach((e) => { e.textContent = nm(u); }); if (pane) { const ch = av(u, 20).dataset.ch; document.querySelectorAll(`.fd .avatar[data-gid="${CSS.escape(u)}"], .fd-post .avatar[data-gid="${CSS.escape(u)}"]`).forEach((e) => { e.dataset.ch = ch; }); } if (hier() && wie() === u && st.gekozen) teken(); };
-  return { begin, start: haal, haal, stop, zij, teken, buildAdmin, profKnop, naamWijzig, vers: () => { vers(); if (hier()) teken(); }, aan: () => st.aan, badge: () => (st.aan ? st.vraag : 0), meld: () => st.meld, klik: () => ga(blad()), melding, binnen, icoon, instel };
+  return { begin, start: haal, haal, stop, zij, teken, buildAdmin, profKnop, naamWijzig, vers: () => { vers(); if (hier()) teken(); }, aan: () => st.aan, badge: () => (st.aan ? st.vraag : 0), meld: () => st.meld, klik: () => ga(blad()), melding, binnen, icoon, instel, doel, nieuw: (files) => maker(null, files) };
 }

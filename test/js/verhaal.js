@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.47';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.17';
+import { _t, _x } from './i18n.js?v=1.0.48';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.18';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -105,15 +105,16 @@ export function createVerhaal(X) {
     catch (e) { toast(fout(e)); return false; }
   }
 
-  /* ---------- de rij bovenaan Streakr ---------- */
-  function rij() {
-    const box = $('#vhRij'); if (!box) return; box.hidden = !on || !ST.ok; box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return;
+  /* ---------- de rij bovenaan Streakr en de Feed ---------- */
+  function rij() { document.querySelectorAll('.vh-rij').forEach(rijIn); }
+  function rijIn(box) {   // op Streakr en boven de Feed (data-feed: daar zonder je oude verhalen, en alleen als er iets te doen is)
+    const feed = 'feed' in box.dataset; box.hidden = !on || !ST.ok || (feed && !ST.can && !items(me()).length && ![...ST.by.keys()].some((u) => items(u).length)); if (!feed) box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return;
     const mijn = items(me()), lijst = [...ST.by.keys()].filter((u) => items(u).length).sort((a, b) => (state(a) === 'new' ? 0 : 1) - (state(b) === 'new' ? 0 : 1) || items(b).at(-1).at - items(a).at(-1).at);
     const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can, ST.oud]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
     const tile = (uid, label, go, aria) => { const a = X.avatar(uid, nameOf(uid), 60, true, true); ring(a, uid); return h('button', { class: 'vh-t', type: 'button', 'aria-label': aria, onclick: go }, a, h('span', { text: label })); };
     const eigen = h('div', { class: 'vh-ik' }, tile(me(), _t('Jouw verhaal'), () => (items(me()).length ? open(me()) : maak()), mijn.length ? _t('Je verhaal bekijken') : _t('Verhaal plaatsen')),
       h('button', { class: 'vh-plus', type: 'button', html: IC.plus, title: _t('Verhaal plaatsen'), 'aria-label': _t('Verhaal plaatsen'), onclick: maak }));
-    const oudB = ST.oud ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
+    const oudB = ST.oud && !feed ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
     box.replaceChildren(eigen, ...oudB, ...lijst.map((u) => tile(u, nameOf(u), () => open(u, { queue: lijst.filter((x) => state(x) === state(u)) }), _t('Verhaal van {0} bekijken', nameOf(u)))),
       ...(lijst.length ? [] : [h('p', { class: 'vh-leeg', text: _t('Verhalen van je vrienden komen hier te staan. Ze zijn 24 uur te zien.') })]));
     box.querySelectorAll('.vh-t:not(.vh-oudb) > span').forEach((s, i) => { if (i) s.setAttribute('data-user-text', ''); });
@@ -371,12 +372,13 @@ export function createVerhaal(X) {
     const u = s.kind === 'text' ? await tekstFoto(s) : s.src === 'data' ? await pic(s) : X.safeMedia(s.img); if (!u) throw 0;
     if (!u.startsWith('data:')) { X.downloadImage(u); return; } const a = h('a', { href: u, download: 'verhaal.jpg' }); document.body.append(a); a.click(); a.remove();
   }
-  async function tekstFoto(s) {
+  const tekstFoto = async (s) => (await tekstDoek(s)).toDataURL('image/jpeg', .92);
+  async function tekstDoek(s) {   // de tekst op zijn kleur, als plaatje
     const W = 1080, H = 1920, c = document.createElement('canvas'), g = c.getContext('2d'), [b, kl] = bg(s), n = s.text.length, m = /^(\d+) ([\d.]+)em\/([\d.]+) (.+)$/.exec(FONT[s.font] || FONT[0]), px = W * (n < 25 ? .11 : n < 60 ? .086 : n < 120 ? .068 : .054) * m[2], ft = `${m[1]} ${px}px ${m[4].startsWith('var') ? getComputedStyle(document.documentElement).getPropertyValue('--font').trim() || 'sans-serif' : m[4]}`; c.width = W; c.height = H;
     const k = b.match(/#[0-9a-f]{6}/gi); if (k?.length > 1) { const v = g.createLinearGradient(W * .37, 0, W * .63, H); v.addColorStop(0, k[0]); v.addColorStop(1, k[1]); g.fillStyle = v; } else g.fillStyle = b; g.fillRect(0, 0, W, H);
     await document.fonts?.load(ft).catch(() => {}); g.font = ft; g.fillStyle = kl; g.textAlign = 'center'; g.textBaseline = 'middle'; const max = W * .82, uit = [];
     for (const r of s.text.split('\n')) { let nu = ''; for (let w of r.split(' ')) { const p = nu ? nu + ' ' + w : w; if (g.measureText(p).width <= max) { nu = p; continue; } if (nu) uit.push(nu); while (g.measureText(w).width > max && w.length > 1) { let q = w.length - 1; while (q > 1 && g.measureText(w.slice(0, q)).width > max) q--; uit.push(w.slice(0, q)); w = w.slice(q); } nu = w; } uit.push(nu); }
-    const lh = px * m[3]; uit.forEach((r, i) => g.fillText(r, W / 2, H / 2 + (i - (uit.length - 1) / 2) * lh)); return c.toDataURL('image/jpeg', .92);
+    const lh = px * m[3]; uit.forEach((r, i) => g.fillText(r, W / 2, H / 2 + (i - (uit.length - 1) / 2) * lh)); return c;
   }
   /* een melding (je bent getagd, of je verhaal is herplaatst) opent het verhaal */
   async function naar(id, uid) {
@@ -410,7 +412,7 @@ export function createVerhaal(X) {
   async function bewaar(id, body, pub, tg) {   // is er iets veranderd, dan is het voor je vrienden weer nieuw: de server wist wie er keek
     const v = () => ST.mine.find((y) => y.id === id)?.v || 0, was = v(); await api('edit', { id, ...body, ...pubBody(pub), ...tagBody(tg, pub) }); await load(); toast(v() > was ? _t('Je verhaal is aangepast. Je vrienden zien het weer als nieuw.') : _t('Je verhaal is opgeslagen.'));
   }
-  async function post(body, pub, tg) { const w = pubBody(pub); await api('post', { ...body, ...w, ...tagBody(tg, pub) }); toast(w.lijst?.length ? _t('Je verhaal staat erop. Zichtbaar voor: {0}.', pubTekst(pub)) : _t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
+  async function post(body, pub, tg, stil) { const w = pubBody(pub); await api('post', { ...body, ...w, ...tagBody(tg, pub) }); if (!stil) toast(w.lijst?.length ? _t('Je verhaal staat erop. Zichtbaar voor: {0}.', pubTekst(pub)) : _t('Je verhaal staat erop. Je vrienden kunnen het 24 uur zien.')); await load(); }
   function muziekTool(root, m, zet) {   // "Muziek" in de gereedschapsrij; zet(m) bij elke keuze
     const b = gereedschap(h, IC.music, _t('Muziek'), () => muziek(root, m, (n) => { m = n; teken(); zet(m); })), teken = () => { b.zet(m ? m.t : _t('Muziek'), !!m, !!m); b.title = m ? _t('Muziek of stukje aanpassen') : _t('Muziek erbij zetten'); }; teken(); return b;
   }
@@ -466,18 +468,21 @@ export function createVerhaal(X) {
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') dicht(); });
     root.append(el); if (nu) knip(nu, nu.s || 0); else zoekScherm();
   }
-  function maakTekst(terug, bron, nieuw) {   // een verhaal met alleen tekst; bron = een geplaatst verhaal dat je aanpast, of (nieuw) opnieuw plaatst
-    if (document.querySelector('.vh-view, .vh-maak')) return; const oud = nieuw ? null : bron, x = { text: bron?.text || '', bg: bron?.bg ?? 1, font: bron?.font || 0 }, doe = oud ? _t('Opslaan') : _t('Op je verhaal'); let music = bron?.music || null, bezig = false; const pub = publiek(oud), tg = taggen(oud);
+  // Een verhaal met alleen tekst. bron = een geplaatst verhaal dat je aanpast, of (nieuw) opnieuw plaatst.
+  // M = vanuit het maakscherm: M.klaar(x) gaat naar "Waar moet hij heen?"; met M.direct staat je verhaal al klaar en kan het ook meteen
+  function maakTekst(terug, bron, nieuw, M) {
+    if (document.querySelector('.vh-view, .vh-maak')) return; const oud = nieuw ? null : bron, x = { text: bron?.text || '', bg: bron?.bg ?? 1, font: bron?.font || 0 }, verder = M && !M.direct, doe = oud ? _t('Opslaan') : verder ? _t('Verder') : _t('Op je verhaal'); let music = bron?.music || null, bezig = false; const pub = M?.pub || publiek(oud), tg = M?.tg || taggen(oud), door = () => { x.text = ta.value.trim(); if (!x.text || bezig) return; sluit(); M.klaar({ ...x, music }); };
     const ta = h('textarea', { class: 'vh-ta', maxlength: 250, rows: 1, placeholder: _t('Typ iets…'), 'aria-label': _t('Tekst van je verhaal') }), kleur = h('div', { class: 'fbw-kl' }), vlak = h('div', { class: 'vh-tx maak', onclick: (e) => { if (!e.target.closest('button')) ta.focus(); } }, ta), err = h('p', { class: 'err' }); ta.value = x.text;
-    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b, pub, tg) : post(b, pub, tg)); sluit(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
+    const go = h('button', { class: 'glow', type: 'button', onclick: async () => { if (verder) { door(); return; } x.text = ta.value.trim(); if (!x.text || bezig) return; bezig = true; teken(); err.textContent = ''; try { const b = { kind: 'text', ...x, music }; await (oud ? bewaar(oud.id, b, pub, tg) : post(b, pub, tg)); sluit(); M?.dicht(); } catch (e) { err.textContent = fout(e); bezig = false; teken(); } } });
+    const elders = M?.direct && M.meer ? h('button', { class: 'fbw-stil', type: 'button', text: _t('Ook ergens anders'), onclick: door }) : null;
     const hoog = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
     const lt = gereedschap(h, '<b>Aa</b>', _t('Lettertype'), () => { x.font = (x.font + 1) % FONT.length; teken(); document.fonts?.ready.then(hoog); }); lt.classList.add('letter');
-    const teken = () => { stijl(vlak, x, ta.value.length); lt.style.setProperty('--ft', FONT[x.font]); [...kleur.children].forEach((b, k) => { b.classList.toggle('on', k === x.bg); b.setAttribute('aria-pressed', String(k === x.bg)); }); go.disabled = bezig || !ta.value.trim(); go.textContent = bezig ? (oud ? _t('Opslaan…') : _t('Plaatsen…')) : doe; hoog(); };
+    const teken = () => { stijl(vlak, x, ta.value.length); lt.style.setProperty('--ft', FONT[x.font]); [...kleur.children].forEach((b, k) => { b.classList.toggle('on', k === x.bg); b.setAttribute('aria-pressed', String(k === x.bg)); }); go.disabled = bezig || !ta.value.trim(); if (elders) elders.disabled = go.disabled; go.textContent = bezig ? (oud ? _t('Opslaan…') : _t('Plaatsen…')) : doe; hoog(); };
     kleur.append(...BG.map(([b], k) => h('button', { type: 'button', style: 'background:' + b, 'aria-label': _t('Kleur {0}', k + 1), onclick: () => { x.bg = k; teken(); } }))); kleur.addEventListener('pointerdown', (e) => e.preventDefault());
-    const onKey = (e) => { if (e.key === 'Escape' && !bezig && !root.querySelector('.vh-mu')) sluit(); }, vv = window.visualViewport, fit = () => { const typ = document.activeElement === ta; root.style.height = vv && typ && X.isMobile ? zp(vv.height) + 'px' : ''; root.style.bottom = root.style.height ? 'auto' : ''; hoog(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !bezig && !root.querySelector('.vh-mu')) { sluit(); M?.dicht(); } }, vv = window.visualViewport, fit = () => { const typ = document.activeElement === ta; root.style.height = vv && typ && X.isMobile ? zp(vv.height) + 'px' : ''; root.style.bottom = root.style.height ? 'auto' : ''; hoog(); };
     const sluit = () => { document.removeEventListener('keydown', onKey); vv?.removeEventListener('resize', fit); root.remove(); };
-    const root = h('div', { class: 'stk-cam vh-maak', role: 'dialog', 'aria-label': oud ? _t('Verhaal bewerken') : _t('Verhaal maken') });
-    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; }), tagTool(root, tg, pub)), voet: h('div', { class: 'fbw-voet' }, err, pub && publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, go)) });
+    const root = h('div', { class: 'stk-cam vh-maak', role: 'dialog', 'aria-label': oud ? _t('Verhaal bewerken') : verder ? _t('Tekst maken') : _t('Verhaal maken') });
+    kader(h, root, { kop: oud ? _t('Verhaal bewerken') : M?.kop || _t('Verhaal'), terug: () => { sluit(); terug?.(); }, terugX: !terug, beeld: h('div', { class: 'fbw-beeld tekst' }, vlak, h('div', { class: 'fbw-balk' }, kleur)), zij: h('div', { class: 'fbw-tools' }, lt, muziekTool(root, music, (m) => { music = m; }), verder ? null : tagTool(root, tg, pub)), voet: h('div', { class: 'fbw-voet' }, err, !verder && pub && publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, elders, go)) });
     ta.addEventListener('input', teken); ta.addEventListener('focus', () => setTimeout(fit, 60)); ta.addEventListener('blur', () => setTimeout(fit, 60)); vv?.addEventListener('resize', fit); document.addEventListener('keydown', onKey);
     document.body.append(root); teken(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -511,5 +516,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, tekstDoek, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }
