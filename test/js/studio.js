@@ -1,4 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.65';
+import { _t, _ta } from './i18n.js?v=1.0.66';
+import { zeker, vulIn } from './zeker.js?v=1.0.0';
 /* v2.0.0 pb125/pb126: de tekenstudio voor Sparks -> Maken (een soort Paint, op volledig scherm).
    Elk item in de editor kan een eigen tekening krijgen (zie ART_SLOT in app.js: de maat van het tekenvlak per plek).
 
@@ -1569,13 +1570,13 @@ export function createStudio(D) {
       sw();
       push({ bytes: 0, undo: sw, redo: sw }, dir > 0 ? _t('Naar voren') : _t('Naar achteren'));
     }
-    function mergeDown() {
+    async function mergeDown() {
       const l = layer(), i = P.layers.indexOf(l);
       if (i === 0) { toast(_t('Er ligt geen laag onder deze laag.')); return; }
       const below = P.layers[i - 1];
       if (below.locked || l.locked) { toast(VAST_T); return; }
       if (below.obj) { toast(_t('De laag eronder is een onderdeel. Zet die eerst om naar een tekening (bij Onderdeel).')); return; }
-      if (l.anim && l.anim !== 'geen' && !confirm(_t('Deze laag beweegt ({0}). Na samenvoegen beweegt hij niet meer apart. Doorgaan?', (ANIM_T[l.anim] || l.anim)))) return;
+      if (l.anim && l.anim !== 'geen' && !await zeker(_t('Deze laag beweegt ({0}). Na samenvoegen beweegt hij niet meer apart. Doorgaan?', (ANIM_T[l.anim] || l.anim)))) return;
       const before = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; }), cells = P.frames.map(f => f.cells.get(l.id));
       P.frames.forEach((f, fi) => { const c = f.cells.get(l.id); if (c && l.visible) { const x = cell(fi, below.id).getContext('2d'); x.globalAlpha = l.opacity; x.drawImage(c, 0, 0); x.globalAlpha = 1; } f.cells.delete(l.id); });
       const after = P.frames.map(f => { const c = f.cells.get(below.id); return c ? clone(c) : null; });
@@ -1914,7 +1915,7 @@ export function createStudio(D) {
         h('button', { class: 'icon-btn sm stu-lay-v' + (l.locked ? ' aan' : ''), type: 'button', html: l.locked ? IC.lock : IC.unlock, title: l.locked ? _t('Losmaken') : _t('Vastzetten'), 'aria-label': (l.locked ? _t('Maak los: ') : _t('Zet vast: ')) + l.name, 'aria-pressed': String(!!l.locked),
           onclick: (e) => { e.stopPropagation(); layLock([l], !l.locked); } }),
         thumb(st.fi, l.id),
-        h('span', { class: 'stu-lay-n', text: l.name, title: _t('Dubbelklik om te hernoemen'), ondblclick: (e) => { e.stopPropagation(); const n = prompt(_t('Naam van de laag'), l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
+        h('span', { class: 'stu-lay-n', text: l.name, title: _t('Dubbelklik om te hernoemen'), ondblclick: async (e) => { e.stopPropagation(); const n = await vulIn(_t('Naam van de laag'), l.name); if (n && n.trim()) { l.name = n.trim().slice(0, 30); l.auto = false; drawLayers(); } } }),
         l.obj ? h('span', { class: 'stu-lay-t', text: OBJ_T[l.obj.t] }) : null,
         l.anim && l.anim !== 'geen' ? h('span', { class: 'stu-lay-a', title: _t('Beweegt: {0}', (ANIM_T[l.anim] || l.anim)), html: IC.anim }) : null,
         P.layers.length > 1 ? h('i', { class: 'stu-lay-g', html: IC.grip, title: _t('Slepen om de volgorde te veranderen'), 'aria-hidden': 'true' }) : null));
@@ -2196,7 +2197,7 @@ export function createStudio(D) {
     const prevFocus = document.activeElement;
     async function close(keep) {
       if (closed) return;
-      if (!keep && !hosted && st.dirty && !confirm(_t('Je wijzigingen in de tekenstudio weggooien?'))) return;
+      if (!keep && !hosted && st.dirty && !await zeker(_t('Je wijzigingen in de tekenstudio weggooien?'), _t('Weggooien'))) return;
       if (keep) {
         done.disabled = true; done.textContent = _t('Even…');
         let art = null;

@@ -1,4 +1,5 @@
-import { _t } from './i18n.js?v=1.0.65';
+import { _t } from './i18n.js?v=1.0.66';
+import { zeker } from './zeker.js?v=1.0.0';
 /* =====================  Sparks -> Maken: samen ontwerpen (v2.2.307 pb352)  =====================
    Een ontwerp delen met vrienden en er tegelijk aan werken. De server (lib/samen352.js) bewaart het ontwerp in losse stukjes met een sleutel:
      m:naam (gegevens) · v:instelling · e:onderdeel · p:vlak (de tekening) · l:vlak:laag · a:vlak (een plaatje zonder lagen) · x:pv (klein voorbeeld voor de pagina Maken)
@@ -322,7 +323,7 @@ export function createSamen(D) {
         const nu = m.uid === ik ? { at: '' } : d.who.find(x => x.uid === m.uid);
         return h('li', { class: 'sam-r' + (nu ? ' nu' : ''), style: '--sam:' + kleur(d, m.uid) }, avatar(m.uid, m.name, 36, true, true),
           h('span', { class: 'sam-n' }, h('b', { text: m.uid === ik ? _t('Jij') : m.name }), h('small', { text: m.state === 'ask' ? _t('Gevraagd, nog geen antwoord') : nu && m.uid !== ik ? o.waar?.(nu.at) || _t('Is nu bezig') : m.state === 'owner' ? _t('Begon dit ontwerp') : _t('Doet mee') })),
-          d.mine && m.uid !== ik ? kn('icon-btn sm', '', () => { if (m.state === 'ask' || confirm(_t('{0} uit dit ontwerp halen? Jullie verdeling wordt dan weer gelijk.', m.name))) doe(() => call('kick', { id: d.id, uid: m.uid })); }, { html: I.x, title: _t('Eruit halen'), 'aria-label': _t('{0} eruit halen', m.name), disabled: bezig }) : null);
+          d.mine && m.uid !== ik ? kn('icon-btn sm', '', async () => { if (m.state === 'ask' || await zeker(_t('{0} uit dit ontwerp halen? Jullie verdeling wordt dan weer gelijk.', m.name), _t('Weghalen'))) doe(() => call('kick', { id: d.id, uid: m.uid })); }, { html: I.x, title: _t('Eruit halen'), 'aria-label': _t('{0} eruit halen', m.name), disabled: bezig }) : null);
       }));
     }
     function vragen() {
@@ -363,8 +364,8 @@ export function createSamen(D) {
       box.replaceChildren(...[h('p', { class: 'hint', text: d ? _t('Jullie zien elkaars wijzigingen binnen een paar tellen. Pas je allebei precies hetzelfde aan, dan telt wie het laatst was.') : _t('Vraag een vriend erbij, dan kunnen jullie tegelijk aan dit ontwerp werken. Het staat dan op de server in plaats van alleen bij jou.') }),
         mensen(), vragen(), verdeling(),
         d ? h('p', { class: 'hint', text: d.mine ? _t('Alleen jij kunt het insturen naar de shop.') : _t('Alleen {0} kan het insturen naar de shop.', wieIs(d, d.owner).name) }) : null,
-        d ? h('div', { class: 'sam-a eind' }, d.mine ? kn('ghost sm', _t('Stoppen met delen'), () => { if (confirm(_t('Stoppen met delen? Het ontwerp blijft bij jouw concepten; de anderen kunnen er niet meer bij.'))) o.stop(); }, { disabled: bezig })
-          : kn('ghost sm', _t('Eruit stappen'), () => { if (confirm(_t('Uit dit ontwerp stappen? Je kunt er dan niet meer bij.'))) o.stop(); }, { disabled: bezig })) : null].filter(Boolean));
+        d ? h('div', { class: 'sam-a eind' }, d.mine ? kn('ghost sm', _t('Stoppen met delen'), async () => { if (await zeker(_t('Stoppen met delen? Het ontwerp blijft bij jouw concepten; de anderen kunnen er niet meer bij.'), _t('Stoppen'))) o.stop(); }, { disabled: bezig })
+          : kn('ghost sm', _t('Eruit stappen'), async () => { if (await zeker(_t('Uit dit ontwerp stappen? Je kunt er dan niet meer bij.'), _t('Eruit stappen'))) o.stop(); }, { disabled: bezig })) : null].filter(Boolean));
       if (f) box.querySelector('button:not(:disabled)')?.focus();
     }
     teken();

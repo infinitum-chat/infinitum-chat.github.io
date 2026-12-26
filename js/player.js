@@ -1,4 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.65';
+import { _t, _ta } from './i18n.js?v=1.0.66';
+import { zeker } from './zeker.js?v=1.0.0';
 /* pb249: je muziekapp bedienen vanuit Infinitum (eerst alleen op de testsite).
    - Bediening (play/pauze, vorige, volgende, spoelen, shuffle, herhalen, volume): via de desktopapp (1.1.27), die Spotify of Apple Music
      zelf aanstuurt (Windows: mediabediening van Windows; Mac: AppleScript). Kan de desktopapp iets niet (bijv. het volume op Windows)
@@ -450,7 +451,7 @@ export function createPlayer(X) {
   /* pb257: je eigen wachtrij: verslepen (greepje, of pijltjestoetsen), bovenaan zetten, weghalen, klikken = nu afspelen */
   function iqView() {
     const list = h('div', { class: 'ply-qlist ply-iq' }), cnt = h('small', { class: 'ply-iqn' });
-    const clear = h('button', { class: 'mp-fsbtn ply-iqclr', type: 'button', text: _t('Wissen'), title: _t('Je wachtrij leegmaken'), onclick: (e) => { e.stopPropagation(); if (confirm(_t('Je wachtrij leegmaken?'))) { IQ.items = []; IQ.sent = null; iqSave(); } } });
+    const clear = h('button', { class: 'mp-fsbtn ply-iqclr', type: 'button', text: _t('Wissen'), title: _t('Je wachtrij leegmaken'), onclick: async (e) => { e.stopPropagation(); if (await zeker(_t('Je wachtrij leegmaken?'), _t('Leegmaken'))) { IQ.items = []; IQ.sent = null; iqSave(); } } });
     const el = h('div', { class: 'ply-iqbox' }, h('div', { class: 'ply-iqh' }, h('p', { class: 'mp-kind ply-qh', text: _t('Jouw wachtrij') }), cnt, clear), list);
     function row(x, i) {
       const sent = IQ.sent && IQ.sent.id === x.id;

@@ -1,4 +1,5 @@
-import { _t } from './i18n.js?v=1.0.65';
+import { _t } from './i18n.js?v=1.0.66';
+import { zeker } from './zeker.js?v=1.0.0';
 /* =====================  Support-tickets (v1.2)  =====================
    Een server kan een kanaal van de soort "tickets" hebben. Daarin opent een lid een ticket: een privé gesprek met het team van de server.
    - Het team: de eigenaar (bij de officiële server: de moderators) en iedereen met het recht Beheerder of Berichten beheren.
@@ -262,7 +263,7 @@ export function createTickets(D) {
     const mineT = t.opener === me();
     const close = h('button', { type: 'button', class: 'btn-no sm', text: mineT && !staff ? _t('Opgelost, sluiten') : _t('Afhandelen'), title: _t('Het ticket en het hele gesprek worden verwijderd'),
       onclick: async () => {
-        if (!confirm(_t('Ticket "{0}" afhandelen?\nHet gesprek wordt voor iedereen verwijderd.', t.subject))) return;
+        if (!await zeker(_t('Ticket "{0}" afhandelen?\nHet gesprek wordt voor iedereen verwijderd.', t.subject), _t('Afhandelen'))) return;
         close.disabled = true; v.closing = t.id;
         try { await call({ action: 'close', id: t.id }); toast(_t('Ticket afgehandeld en verwijderd.')); if (TK.view === v) { select(null); paint(); } } catch { close.disabled = false; }
       } });
@@ -270,7 +271,7 @@ export function createTickets(D) {
       onclick: () => call({ action: 'claim', id: t.id }).catch(() => {}) }) : null;
     const block = staff && t.visitor ? h('button', { type: 'button', class: 'ghost sm', text: _t('Blokkeren'), title: _t('Deze bezoeker kan 30 dagen geen ticket openen zonder account'),
       onclick: async () => {
-        if (!confirm(_t('{0} blokkeren?\nDeze bezoeker kan 30 dagen geen ticket openen zonder account. Dit ticket wordt gewist.', t.openerName))) return;
+        if (!await zeker(_t('{0} blokkeren?\nDeze bezoeker kan 30 dagen geen ticket openen zonder account. Dit ticket wordt gewist.', t.openerName), _t('Blokkeren'))) return;
         block.disabled = true; v.closing = t.id;
         try { await call({ action: 'block', id: t.id }); toast(_t('Bezoeker geblokkeerd, ticket gewist.')); if (TK.view === v) { select(null); paint(); } } catch { block.disabled = false; }
       } }) : null;

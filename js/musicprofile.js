@@ -1,4 +1,4 @@
-import { _t, _ta, _df } from './i18n.js?v=1.0.65';
+import { _t, _ta, _df } from './i18n.js?v=1.0.66';
 /* pb222: muziekprofiel (v1.1.0: grote zijbalk, elk onderdeel een eigen pagina, overzicht met klikbare blokken). Klik op iemands muziekkaartje (of Muziek-badge -> Meer) en je ziet:
    - wat die persoon nu luistert, met de songtekst van LRCLIB (lrclib.net): woord voor woord als dat kan, anders per regel, anders gewone tekst;
      instrumentaal of geen tekst staat er gewoon bij. Loopt mee met de positie als de bron die doorgeeft (desktopapp/extensie).
@@ -6,7 +6,8 @@ import { _t, _ta, _df } from './i18n.js?v=1.0.65';
      meest geluisterde artiesten (met procent van alle nummers), nummers, genres (MusicBrainz), luisterklok, recent geluisterd en de smaakmatch met jou.
    Wie de statistieken ziet bepaal je in Instellingen -> Privacy -> Muziekprofiel. Songteksten haalt je eigen browser op bij LRCLIB (alleen titel, artiest, album en duur). */
 
-import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.20';   // pb241: GUI-schaal (slepen van de venstertjes)
+import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.20';
+import { zeker } from './zeker.js?v=1.0.0';   // pb241: GUI-schaal (slepen van de venstertjes)
 
 const LRC = 'https://lrclib.net/api/';
 const PERIODS = [_ta(['7d', '7 dagen'], 1), _ta(['4w', '4 weken'], 1), _ta(['12m', '12 maanden'], 1), _ta(['all', 'Altijd'], 1)];
@@ -840,7 +841,7 @@ export function createMusicProfile(X) {
       me ? h('div', { class: 'mp-pl-own' },
         h('button', { class: 'ghost sm', type: 'button', text: MP.plBusy ? _t('Bezig…') : _t('Opnieuw ophalen'), disabled: !!MP.plBusy, title: _t('Nieuwe video’s in je afspeellijst ophalen (gebeurt ook vanzelf, twee keer per dag)'), onclick: () => plSet('', true) }),
         h('button', { class: 'ghost sm', type: 'button', text: _t('Andere afspeellijst'), onclick: () => { MP.plEdit = true; paint(); } }),
-        h('button', { class: 'ghost sm danger', type: 'button', text: _t('Weghalen'), disabled: !!MP.plBusy, onclick: () => { if (confirm(_t('Je afspeellijst van je muziekprofiel halen?'))) plSet(''); } })) : null);
+        h('button', { class: 'ghost sm danger', type: 'button', text: _t('Weghalen'), disabled: !!MP.plBusy, onclick: async () => { if (await zeker(_t('Je afspeellijst van je muziekprofiel halen?'), _t('Weghalen'))) plSet(''); } })) : null);
   }
 
   function ytSec(d) {
@@ -1974,7 +1975,7 @@ export function createMusicProfile(X) {
     }
   }
   async function clearMine() {
-    if (!confirm(_t('Al je muziekstatistieken per artiest, nummer en genre wissen, en je recent geluisterde nummers? Je totale luistertijd en aantal nummers (de Muziek-badge) blijven staan.'))) return;
+    if (!await zeker(_t('Al je muziekstatistieken per artiest, nummer en genre wissen, en je recent geluisterde nummers? Je totale luistertijd en aantal nummers (de Muziek-badge) blijven staan.'), _t('Wissen'))) return;
     try { await pbCall('/api/music-profile', { action: 'clear' }); toast(_t('Je muziekstatistieken zijn gewist.')); load(); } catch (e) { toast(e?.message || _t('Wissen lukte niet.')); }
   }
   async function load() {
