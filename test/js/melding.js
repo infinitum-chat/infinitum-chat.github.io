@@ -4,7 +4,7 @@
              o = { sleutel, kop, plek, tekst, uid, naam, icoon, open(), openT, antwoord(tekst), na(), knoppen: [{ t, run, hoofd }] }
    toast(t)  korte info van de app zelf ("Opgeslagen."): een klein balkje onderaan, boven het typvak. Met ga() erbij kun je erop tikken. */
 import { _t, _nl } from './i18n.js?v=1.0.66';
-const MAX = 3, PC = 12000, TEL = 8000;
+const MAX = 3, PC = 12000, TEL = 8000, OUD = 120000;
 export function createMeldingen(X) {
   const { h, I } = X, L = [], tel = () => matchMedia('(max-width: 800px)').matches, laag = h('div', { class: 'mld-kaarten', role: 'region', 'aria-label': _t('Meldingen'), 'aria-live': 'polite' }); let klok = 0, laatst = 0;
   laag.popover = 'manual'; for (const w of ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup', 'keypress', 'paste']) laag.addEventListener(w, (e) => e.stopPropagation(), { passive: true });
@@ -26,13 +26,14 @@ export function createMeldingen(X) {
   function weg(k, snel) { const i = L.indexOf(k); if (i < 0) return; L.splice(i, 1); k.el.inert = true; if (snel) k.el.remove(); else { k.el.classList.add('weg'); setTimeout(() => k.el.remove(), 200); } if (!L.length) { clearInterval(klok); klok = 0; setTimeout(() => { if (!L.length) { try { laag.hidePopover(); } catch { /* was al dicht */ } laag.remove(); } }, 220); } }
   const druk = (k) => !!k.veld && (k.veld === document.activeElement || !!k.veld.value.trim() || k.bezig);
   function tik() {
-    const nu = Date.now(), d = Math.min(1000, nu - laatst); laatst = nu; plaats();
+    const nu = Date.now(), d = Math.min(1000, nu - laatst); laatst = nu;
+    for (const k of [...L]) { if (nu - k.bij > OUD && !druk(k)) weg(k, true); else klein(k); } if (!L.length) return; plaats();   // na slapen of een ander tabblad: geen kaarten van toen meer
     if (document.hidden || (matchMedia('(hover: hover)').matches && laag.querySelector('.mld-kaart:hover'))) return;
     for (const k of [...L]) { if (druk(k)) { k.over = k.duur; k.lijn.style.scale = '1 1'; continue; } k.over -= d; k.lijn.style.scale = Math.max(0, k.over / k.duur).toFixed(3) + ' 1'; if (k.over <= 0) weg(k); }
   }
   function kaart(o) {
-    const oud = o.sleutel && L.find((k) => k.o.sleutel === o.sleutel); if (oud) { oud.n++; oud.regels = [...oud.regels, o.tekst].slice(-2); Object.assign(oud.o, { ...o, na: o.na || oud.o.na }); oud.over = oud.duur; verf(oud); plaats(); return oud; }
-    const k = { o: { ...o }, n: 1, regels: [o.tekst], duur: tel() ? TEL : PC, at: Date.now() }; k.over = k.duur; maak(k); L.unshift(k); laag.prepend(k.el);
+    const oud = o.sleutel && L.find((k) => k.o.sleutel === o.sleutel); if (oud) { oud.n++; oud.regels = [...oud.regels, o.tekst].slice(-2); Object.assign(oud.o, { ...o, na: o.na || oud.o.na }); oud.bij = Date.now(); oud.over = oud.duur; verf(oud); plaats(); return oud; }
+    const k = { o: { ...o }, n: 1, regels: [o.tekst], duur: tel() ? TEL : PC, at: Date.now(), bij: Date.now() }; k.over = k.duur; maak(k); L.unshift(k); laag.prepend(k.el);
     // te veel tegelijk: de oudste gaat weg, maar nooit een kaart waarin je zit te typen
     for (const x of [...L].reverse()) if (L.length > (tel() ? 1 : MAX) && x !== k && !druk(x)) weg(x, true);
     plaats(); if (!klok) { laatst = Date.now(); klok = setInterval(tik, 200); } return k;
@@ -44,7 +45,9 @@ export function createMeldingen(X) {
     k.el.querySelector('.mld-boven').addEventListener('click', (e) => { if (e.target.closest('button') || k.veeg || Date.now() - k.at < 400) return; doe(k.o.open); });   // net binnen: dan tikte je waarschijnlijk op iets wat eronder zat
     knoppen(k, doe); veeg(k); verf(k);
   }
-  function verf(k) { const { o } = k; k.kop.textContent = o.kop; k.klein.textContent = [o.plek, k.n > 1 ? _t('{0} berichten', k.n) : _t('nu')].filter(Boolean).join(' · '); k.tekst.replaceChildren(...k.regels.filter(Boolean).map((t) => h('span', { text: t }))); k.tekst.hidden = !k.regels.some(Boolean); }
+  const wanneer = (k) => { const nu = X.nu ? X.nu() : Date.now(), t = k.o.t || nu - (Date.now() - k.bij); return nu - t < 60000 ? _t('nu') : X.tijd(t); };   // 'nu' alleen als het echt net was
+  function klein(k) { const w = wanneer(k), t = [k.o.plek, k.n > 1 ? _t('{0} berichten', k.n) : '', k.n > 1 && w === _t('nu') ? '' : w].filter(Boolean).join(' · '); if (k.klein.textContent !== t) k.klein.textContent = t; }
+  function verf(k) { const { o } = k; k.kop.textContent = o.kop; klein(k); k.tekst.replaceChildren(...k.regels.filter(Boolean).map((t) => h('span', { text: t }))); k.tekst.hidden = !k.regels.some(Boolean); }
   function knoppen(k, doe) {
     const { o } = k, kn = (t, run, hoofd) => h('button', { class: (hoofd ? 'glow' : 'ghost') + ' sm', type: 'button', text: t, onclick: run });
     k.veld = null; k.onder.replaceChildren(...(o.knoppen || []).map((b) => kn(b.t, () => doe(b.run), b.hoofd)), ...(o.antwoord ? [kn(_t('Reageren'), () => typen(k, doe), true)] : []), ...(o.open ? [kn(o.openT || _t('Openen'), () => doe(k.o.open))] : [])); k.onder.hidden = !k.onder.childNodes.length;

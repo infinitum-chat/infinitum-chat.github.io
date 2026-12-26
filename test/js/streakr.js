@@ -139,7 +139,7 @@ export function createStreakr(X) {
           if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
           const s = ch.doc.data(); if (s.state !== 'new') continue;
           loadNames([s.from]);
-          X.notify('dm', s.name || _t('Streakr'), _t('heeft een streakr gestuurd'), () => X.setTab('streakr'), 'streakr', { uid: s.from, name: s.name || _t('Streakr') });
+          X.notify('dm', s.name || _t('Streakr'), _t('heeft een streakr gestuurd'), () => X.setTab('streakr'), 'streakr', { uid: s.from, name: s.name || _t('Streakr'), t: s.createdAt?.toMillis?.() });
         }
       }
       ST.firstIn = false;
