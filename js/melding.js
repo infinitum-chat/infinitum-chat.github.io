@@ -6,7 +6,7 @@
 import { _t, _nl } from './i18n.js?v=1.0.66';
 const MAX = 3, PC = 12000, TEL = 8000;
 export function createMeldingen(X) {
-  const { h, I } = X, L = [], tel = () => matchMedia('(max-width: 800px)').matches, laag = h('div', { class: 'mk-kaarten', role: 'region', 'aria-label': _t('Meldingen'), 'aria-live': 'polite' }); let klok = 0, laatst = 0;
+  const { h, I } = X, L = [], tel = () => matchMedia('(max-width: 800px)').matches, laag = h('div', { class: 'mld-kaarten', role: 'region', 'aria-label': _t('Meldingen'), 'aria-live': 'polite' }); let klok = 0, laatst = 0;
   laag.popover = 'manual'; for (const w of ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup', 'keypress', 'paste']) laag.addEventListener(w, (e) => e.stopPropagation(), { passive: true });
 
   /* ---------- plek op het scherm ---------- */
@@ -19,7 +19,7 @@ export function createMeldingen(X) {
     if (g !== document.body) {   // in een venster of volledig scherm: niet over de sluitknoppen bovenaan
       if (!tel()) top = 12; const x0 = tel() ? 0 : innerWidth - 400;
       for (const e of g.querySelectorAll(`[aria-label="${CSS.escape(_t('Sluiten'))}"], .fd-x`)) { const r = laag.contains(e) ? null : zicht(e); if (r && r.top < 110 && r.bottom < 200 && r.right > x0) top = Math.max(top, r.bottom); }
-    } laag.style.setProperty('--mk-top', Math.round(top + 8) + 'px');
+    } laag.style.setProperty('--mld-top', Math.round(top + 8) + 'px');
   }
 
   /* ---------- een kaart ---------- */
@@ -27,7 +27,7 @@ export function createMeldingen(X) {
   const druk = (k) => !!k.veld && (k.veld === document.activeElement || !!k.veld.value.trim() || k.bezig);
   function tik() {
     const nu = Date.now(), d = Math.min(1000, nu - laatst); laatst = nu; plaats();
-    if (document.hidden || (matchMedia('(hover: hover)').matches && laag.querySelector('.mk-kaart:hover'))) return;
+    if (document.hidden || (matchMedia('(hover: hover)').matches && laag.querySelector('.mld-kaart:hover'))) return;
     for (const k of [...L]) { if (druk(k)) { k.over = k.duur; k.lijn.style.scale = '1 1'; continue; } k.over -= d; k.lijn.style.scale = Math.max(0, k.over / k.duur).toFixed(3) + ' 1'; if (k.over <= 0) weg(k); }
   }
   function kaart(o) {
@@ -38,10 +38,10 @@ export function createMeldingen(X) {
     plaats(); if (!klok) { laatst = Date.now(); klok = setInterval(tik, 200); } return k;
   }
   function maak(k) {
-    k.lijn = h('i', { class: 'mk-lijn', 'aria-hidden': 'true' }); k.kop = h('b'); k.klein = h('small'); k.tekst = h('p'); k.onder = h('div', { class: 'mk-onder' });
+    k.lijn = h('i', { class: 'mld-lijn', 'aria-hidden': 'true' }); k.kop = h('b'); k.klein = h('small'); k.tekst = h('p'); k.onder = h('div', { class: 'mld-onder' });
     const { o } = k, doe = (f) => { weg(k); f?.(); };
-    k.el = h('div', { class: 'mk-kaart' }, h('div', { class: 'mk-boven' }, o.uid ? X.avatar(o.uid, o.naam || '', 42) : h('span', { class: 'mk-ic', html: o.icoon || I.bell }), h('div', { class: 'mk-wat' }, h('div', {}, k.kop, k.klein), k.tekst), h('button', { class: 'icon-btn mk-x', type: 'button', html: I.x, 'aria-label': _t('Melding sluiten'), onclick: () => weg(k) })), k.onder, k.lijn);
-    k.el.querySelector('.mk-boven').addEventListener('click', (e) => { if (e.target.closest('button') || k.veeg || Date.now() - k.at < 400) return; doe(k.o.open); });   // net binnen: dan tikte je waarschijnlijk op iets wat eronder zat
+    k.el = h('div', { class: 'mld-kaart' }, h('div', { class: 'mld-boven' }, o.uid ? X.avatar(o.uid, o.naam || '', 42) : h('span', { class: 'mld-ic', html: o.icoon || I.bell }), h('div', { class: 'mld-wat' }, h('div', {}, k.kop, k.klein), k.tekst), h('button', { class: 'icon-btn mld-x', type: 'button', html: I.x, 'aria-label': _t('Melding sluiten'), onclick: () => weg(k) })), k.onder, k.lijn);
+    k.el.querySelector('.mld-boven').addEventListener('click', (e) => { if (e.target.closest('button') || k.veeg || Date.now() - k.at < 400) return; doe(k.o.open); });   // net binnen: dan tikte je waarschijnlijk op iets wat eronder zat
     knoppen(k, doe); veeg(k); verf(k);
   }
   function verf(k) { const { o } = k; k.kop.textContent = o.kop; k.klein.textContent = [o.plek, k.n > 1 ? _t('{0} berichten', k.n) : _t('nu')].filter(Boolean).join(' · '); k.tekst.replaceChildren(...k.regels.filter(Boolean).map((t) => h('span', { text: t }))); k.tekst.hidden = !k.regels.some(Boolean); }
@@ -50,7 +50,7 @@ export function createMeldingen(X) {
     k.veld = null; k.onder.replaceChildren(...(o.knoppen || []).map((b) => kn(b.t, () => doe(b.run), b.hoofd)), ...(o.antwoord ? [kn(_t('Reageren'), () => typen(k, doe), true)] : []), ...(o.open ? [kn(o.openT || _t('Openen'), () => doe(k.o.open))] : [])); k.onder.hidden = !k.onder.childNodes.length;
   }
   function typen(k, doe) {
-    const t = k.veld = h('textarea', { class: 'inp', rows: 1, maxlength: 2000, enterkeyhint: 'send', placeholder: _t('Bericht aan {0}', k.o.naam || k.o.kop), 'aria-label': _t('Je antwoord') }), go = h('button', { class: 'glow mk-go', type: 'button', html: I.send, 'aria-label': _t('Versturen') });
+    const t = k.veld = h('textarea', { class: 'inp', rows: 1, maxlength: 2000, enterkeyhint: 'send', placeholder: _t('Bericht aan {0}', k.o.naam || k.o.kop), 'aria-label': _t('Je antwoord') }), go = h('button', { class: 'glow mld-go', type: 'button', html: I.send, 'aria-label': _t('Versturen') });
     const stuur = async () => { const s = t.value.trim(); if (!s || k.bezig) return; k.bezig = true; t.readOnly = go.disabled = true; try { await k.o.antwoord(s); k.bezig = false; weg(k); toast(_t('Verstuurd naar {0}.', k.o.naam || k.o.kop)); } catch (e) { k.bezig = false; t.readOnly = go.disabled = false; toast(X.fout(e)); t.focus(); } };
     t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = Math.min(110, t.scrollHeight + 2) + 'px'; }); go.onclick = stuur; go.onpointerdown = (e) => e.preventDefault();   // het toetsenbord blijft open als je op versturen tikt
     t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); stuur(); } else if (e.key === 'Escape') { e.preventDefault(); t.value = ''; knoppen(k, doe); } });
