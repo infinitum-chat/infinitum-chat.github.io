@@ -1,7 +1,7 @@
 /* Hulpjes en geluiden voor de grapjes (js/grapchat.js en js/grapapp.js; aan/uit in Admin -> Grapjes).
    Alle geluiden worden ter plekke uitgerekend: stemmen (miauw, spook, aap, luiaard) zijn een zoemtoon door een mond die van klank verandert. */
 import { bak, speel } from './sfx.js?v=2.4.4';
-import { boingGolf, fluitGolf } from './nietdoen.js?v=1.0.48';
+import { boingGolf, fluitGolf } from './nietdoen.js?v=1.0.49';
 
 export const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const slaap = (ms) => new Promise((r) => setTimeout(r, ms));

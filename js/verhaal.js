@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.64';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.24';
+import { _t, _x } from './i18n.js?v=1.0.65';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.25';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -424,18 +424,19 @@ export function createVerhaal(X) {
     })().catch(() => { golven.delete(pv); return null; }));
     return golven.get(pv);
   }
-  function muziek(root, nu, kies) {
+  // heel: bij een post op de Feed hoor je alle 30 seconden, dus dan valt er geen stukje te kiezen
+  function muziek(root, nu, kies, heel) {
     const snd = new Audio(); snd.volume = .7; let speelt = null, seq = 0, klok = 0, raf = 0;
     const uit = () => { cancelAnimationFrame(raf); snd.pause(); snd.onloadedmetadata = null; snd.removeAttribute('src'); if (speelt) { speelt.innerHTML = IC.play; speelt.setAttribute('aria-label', _t('Stukje luisteren')); } speelt = null; }, dicht = () => { uit(); clearTimeout(klok); seq++; el.remove(); };
     const inp = h('input', { class: 'vh-in', type: 'search', placeholder: _t('Zoek een nummer of artiest'), 'aria-label': _t('Zoek een nummer of artiest'), autocomplete: 'off', maxlength: 80 }), res = h('div', { class: 'vh-res' });
     snd.onended = () => { if (!knipt) uit(); }; let knipt = false;
     const hoes = (r) => (r.art ? h('img', { src: r.art, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'vh-geen', html: IC.music }));
-    const tijd = (n) => '0:' + String(Math.round(n)).padStart(2, '0'), klaar = (m) => { dicht(); kies({ t: m.t, a: m.a, pv: m.pv, art: m.art || '', s: m.s || 0 }); };
+    const tijd = (n) => '0:' + String(Math.round(n)).padStart(2, '0'), klaar = (m) => { dicht(); kies({ t: m.t, a: m.a, pv: m.pv, art: m.art || '', s: heel ? 0 : m.s || 0 }); };
     const ster = (r, s) => { const b = h('button', { class: 'vh-b vh-ster', type: 'button', html: IC.ster, onclick: async () => { const aan = !favVan(r); b.disabled = true; zet(aan); await zetFav(r, aan, s()); b.disabled = false; zet(); } }), zet = (aan = !!favVan(r)) => { b.classList.toggle('on', aan); b.setAttribute('aria-pressed', String(aan)); b.title = aan ? _t('Uit je favorieten halen') : _t('Bij je favorieten zetten'); b.setAttribute('aria-label', b.title); }; zet(); return b; };
     /* fav: een rij uit je favorieten. Een tik zet hem er meteen bij, met het stukje dat je de vorige keer koos */
-    const row = (r, fav) => { const p = h('button', { class: 'vh-b', type: 'button', html: IC.play, 'aria-label': _t('Stukje luisteren'), onclick: () => { const was = speelt === p; uit(); if (was) return; speelt = p; p.innerHTML = IC.stop; p.setAttribute('aria-label', _t('Stoppen')); vanaf(snd, r.pv, fav ? r.s || 0 : 0); snd.play().catch(uit); } });
-      return h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('button', { class: 'vh-kies', type: 'button', onclick: () => (fav ? klaar(r) : knip(r, favVan(r)?.s || 0)) }, h('b', { text: r.t }), h('small', { text: fav ? [r.a, tijd(r.s || 0) + ' – ' + tijd((r.s || 0) + STUK)].filter(Boolean).join(' · ') : r.a })), p, ster(r, () => r.s || 0)); };
-    const favLijst = () => { const l = favs(); res.replaceChildren(...(l.length ? [h('h4', { text: _t('Favorieten') }), ...l.map((r) => row(r, true))] : [h('p', { class: 'hint', text: _t('Er speelt een stukje van 15 seconden mee.') }), h('p', { class: 'hint', text: _t('Gebruik je een nummer vaker? Tik op de ster, dan staat het hier klaar.') })])); };
+    const row = (r, fav) => { const p = h('button', { class: 'vh-b', type: 'button', html: IC.play, 'aria-label': _t('Stukje luisteren'), onclick: () => { const was = speelt === p; uit(); if (was) return; speelt = p; p.innerHTML = IC.stop; p.setAttribute('aria-label', _t('Stoppen')); vanaf(snd, r.pv, fav && !heel ? r.s || 0 : 0); snd.play().catch(uit); } });
+      return h('div', { class: 'vh-nr', 'data-user-text': '' }, hoes(r), h('button', { class: 'vh-kies', type: 'button', onclick: () => (fav || heel ? klaar(r) : knip(r, favVan(r)?.s || 0)) }, h('b', { text: r.t }), h('small', { text: fav && !heel ? [r.a, tijd(r.s || 0) + ' – ' + tijd((r.s || 0) + STUK)].filter(Boolean).join(' · ') : r.a })), p, ster(r, () => r.s || 0)); };
+    const favLijst = () => { const l = favs(); res.replaceChildren(...(l.length ? [h('h4', { text: _t('Favorieten') }), ...l.map((r) => row(r, true))] : [h('p', { class: 'hint', text: heel ? _t('Er speelt een stukje van 30 seconden mee.') : _t('Er speelt een stukje van 15 seconden mee.') }), h('p', { class: 'hint', text: _t('Gebruik je een nummer vaker? Tik op de ster, dan staat het hier klaar.') })])); };
     const zoek = async () => { const q = inp.value.trim(), n = ++seq; clearTimeout(klok); if (!q) { uit(); favLijst(); return; } if (q.length < 2) return; uit(); res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken…') }));
       try { const l = await X.zoekMuziek(q); if (n !== seq) return; res.replaceChildren(...(l.length ? l.map((r) => row(r)) : [h('p', { class: 'hint', text: _t('Niets gevonden.') })])); } catch { if (n === seq) res.replaceChildren(h('p', { class: 'hint', text: _t('Zoeken lukt nu even niet. Probeer het zo nog eens.') })); } };
     inp.addEventListener('input', () => { clearTimeout(klok); klok = setTimeout(zoek, 600); }); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); zoek(); } });
@@ -466,7 +467,7 @@ export function createVerhaal(X) {
     }
     const vak = h('div', { class: 'vh-vak' }), el = h('div', { class: 'vh-mu', tabindex: '-1', role: 'dialog', 'aria-label': _t('Muziek kiezen') }, h('div', { class: 'vh-mu-in' }, h('div', { class: 'stk-cam-top' }, h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: dicht }), h('b', { text: _t('Muziek') }), h('span', { class: 'stk-cspace' })), vak));
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') dicht(); });
-    root.append(el); if (nu) knip(nu, nu.s || 0); else zoekScherm();
+    root.append(el); if (nu && !heel) knip(nu, nu.s || 0); else zoekScherm();
   }
   // Een verhaal met alleen tekst. bron = een geplaatst verhaal dat je aanpast, of (nieuw) opnieuw plaatst.
   // M = vanuit het maakscherm: M.klaar(x) gaat naar "Waar moet hij heen?"; met M.direct staat je verhaal al klaar en kan het ook meteen

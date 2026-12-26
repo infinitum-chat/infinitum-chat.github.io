@@ -1,4 +1,4 @@
-import { _t, lang } from './i18n.js?v=1.0.64';
+import { _t, lang } from './i18n.js?v=1.0.65';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -13,7 +13,7 @@ const IC = {
   links: P('<path d="M15 5l-7 7 7 7"/>'), door: P('<path d="M9 5l7 7-7 7"/>'), beheer: P('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), bel: P('<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>'), verhaal: P('<circle cx="12" cy="12" r="8.500" stroke-dasharray="4 3"/><path d="M12 8.500v7M8.500 12h7"/>'), link: P('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>')
 };
 export const PLUS_IC = IC, OFF = 'feedprofinfinitum000', isP = (u) => /^feedprof[a-z0-9]{12}$/.test(u || '');
-const HASH = /(^|[^\p{L}\p{N}_&#/])(#[\p{L}\p{N}_]{2,40})/gu, STUK = 15, PV = /^https:\/\/audio-ssl\.itunes\.apple\.com\//, KEUZES = 6;
+const HASH = /(^|[^\p{L}\p{N}_&#/])(#[\p{L}\p{N}_]{2,40})/gu, PV = /^https:\/\/audio-ssl\.itunes\.apple\.com\//, KEUZES = 6;
 // Nederlandse namen voor wat GeoNames in het Engels heeft
 const NLN = { 'The Hague': 'Den Haag', Brussels: 'Brussel', Antwerpen: 'Antwerpen', 'Liège': 'Luik', Namur: 'Namen', London: 'Londen', Paris: 'Parijs', Berlin: 'Berlijn', Vienna: 'Wenen', Rome: 'Rome', Milan: 'Milaan', Venice: 'Venetië', Florence: 'Florence', Naples: 'Napels', Turin: 'Turijn', Lisbon: 'Lissabon', Copenhagen: 'Kopenhagen', Prague: 'Praag', Warsaw: 'Warschau', Budapest: 'Boedapest', Bucharest: 'Boekarest', Athens: 'Athene', Moscow: 'Moskou', Munich: 'München', Köln: 'Keulen', Hamburg: 'Hamburg', Geneva: 'Genève', 'Zürich': 'Zürich', Strasbourg: 'Straatsburg', Lille: 'Rijsel', Beijing: 'Peking', Tokyo: 'Tokio', Singapore: 'Singapore', Jerusalem: 'Jeruzalem', Cairo: 'Caïro', Marrakesh: 'Marrakesh', 'Mexico City': 'Mexico-Stad', 'New York City': 'New York', 'Almere Stad': 'Almere' };
 const NLR = { 'North Holland': 'Noord-Holland', 'South Holland': 'Zuid-Holland', 'North Brabant': 'Noord-Brabant', Flanders: 'Vlaanderen', Wallonia: 'Wallonië', 'Brussels Capital': 'Brussel', Friesland: 'Friesland' };
@@ -128,7 +128,8 @@ export function createPlus(X, C) {
   function vanzelf(el, m) { if (el && PV.test(m.pv)) { bij.set(el, { m, t: Date.now() }); if (!mTik) mTik = setInterval(kiesM, 400); } return el; }
   // de browser wil soms eerst een tik voordat er geluid mag
   for (const w of ['click', 'touchend', 'keydown']) document.addEventListener(w, (e) => { if (!geblokt || e.target.closest?.('.fd-mz, .fd-krt.nummer')) return; geblokt = false; kiesM(); }, { capture: true, passive: true });
-  snd.addEventListener('timeupdate', () => { if (!speelt) return; if (!speelt.el.isConnected) { kiesM(); if (speelt && !speelt.el.isConnected) stopM(); return; } if (snd.currentTime >= speelt.s + STUK - .1) snd.currentTime = speelt.s; }); snd.addEventListener('ended', () => { if (speelt) { snd.currentTime = speelt.s; snd.play().catch(stopM); } }); document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) stopM(); }, true); addEventListener('visibilitychange', () => { if (document.hidden) stopM(); });
+  snd.addEventListener('timeupdate', () => { if (!speelt) return; if (!speelt.el.isConnected) { kiesM(); if (speelt && !speelt.el.isConnected) stopM(); return; } }); snd.addEventListener('ended', () => { if (speelt) { snd.currentTime = 0; snd.play().catch(stopM); } });   // je hoort het hele fragment van 30 seconden, en dan opnieuw
+  document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) stopM(); }, true); addEventListener('visibilitychange', () => { if (document.hidden) stopM(); });
   // el (met een <i> erin) wordt een knop die het stukje afspeelt
   function speler(el, m) {
     const zet = (uit) => { mUit = uit; try { localStorage.setItem(MZ, uit ? '0' : '1'); } catch { /* geen opslag */ } };
@@ -136,7 +137,7 @@ export function createPlus(X, C) {
   }
   const muziekK = (p) => { const m = p.mz; return vanzelf(speler(h('button', { class: 'fd-mz', type: 'button', title: m.t + (m.a ? ' · ' + m.a : '') }, h('i', { html: IC.play }), h('span', { 'data-user-text': '' }, h('b', { text: m.t }), m.a ? ' · ' + m.a : ''), h('u', { 'aria-hidden': 'true' }, h('s'), h('s'), h('s'))), m), m); };
   // het nummer kiezen gaat met het scherm van de verhalen
-  function kiesMuziek(nu, klaar) { const v = h('dialog', { class: 'fd-mkies', 'aria-label': _t('Muziek kiezen') }); document.body.append(v); v.showModal(); v.addEventListener('cancel', (e) => { e.preventDefault(); v.querySelector('.stk-cbtn')?.click(); }); v.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); }, true); const o = new MutationObserver(() => { if (!v.children.length) { o.disconnect(); if (v.open) v.close(); v.remove(); } }); X.verhalen().muziek(v, nu, klaar); o.observe(v, { childList: true }); }
+  function kiesMuziek(nu, klaar) { const v = h('dialog', { class: 'fd-mkies', 'aria-label': _t('Muziek kiezen') }); document.body.append(v); v.showModal(); v.addEventListener('cancel', (e) => { e.preventDefault(); v.querySelector('.stk-cbtn')?.click(); }); v.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); }, true); const o = new MutationObserver(() => { if (!v.children.length) { o.disconnect(); if (v.open) v.close(); v.remove(); } }); X.verhalen().muziek(v, nu, klaar, true); o.observe(v, { childList: true }); }
 
   /* ---------- plaatsen ---------- */
   let plaatsen = null; const land = (c) => { try { return new Intl.DisplayNames([nl() ? 'nl' : 'en'], { type: 'region' }).of(c); } catch { return c; } }, plekN = (p) => (nl() && NLN[p.n]) || p.n, plekKey = (p) => '@' + p.n.toLowerCase() + '|' + (p.c || '');
