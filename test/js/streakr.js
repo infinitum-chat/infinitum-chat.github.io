@@ -1,4 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.49';
+import { _t, _df } from './i18n.js?v=1.0.51';
+import { opnemen, isVideo, kanOpnemen } from './video.js?v=1.0.0';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -48,6 +49,7 @@ const IC = {
   flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg>',   // pb158: hetzelfde vlammetje als het Streakr-tabblad
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/>'),
   flip: svg('<path d="M20 7H8a5 5 0 0 0-5 5M4 17h12a5 5 0 0 0 5-5M17 4l3 3-3 3M7 20l-3-3 3-3"/>'),
+  film: svg('<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-2.7v8.4l-5-2.7z"/>'),
   pc: svg('<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>'),
   img: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
@@ -546,12 +548,13 @@ export function createStreakr(X) {
   // Eerst een klein menu bij de knop: wat wil je maken? Alleen de camera naast een vriend gaat op de telefoon meteen open.
   function begin(anker, uid, o = {}) {
     if (!magMaken(o)) return; if (uid && X.isMobile) { openCamera(uid, o); return; }
-    const VH = X.verhaal(), F = VH.on ? X.feed().doel(() => {}) : null, door = (x) => openCamera(uid, { ...o, ...x }), meer = !uid && !o.verhaal && !!F?.meer();
-    const op = (l) => { const a = l.filter((x) => /^image\//.test(x.type || '')); if (!a.length) X.toast(_t('Kies een afbeelding.')); else if (a.length > 1 && meer) X.feed().nieuw(a); else door({ bestand: a[0] }); };
-    const file = h('input', { type: 'file', accept: 'image/*', hidden: true }); file.multiple = meer; file.addEventListener('change', () => { file.remove(); if (file.files.length) op([...file.files]); }); file.addEventListener('cancel', () => file.remove());
+    const VH = X.verhaal(), F = VH.on ? X.feed().doel(() => {}) : null, door = (x) => openCamera(uid, { ...o, ...x }), meer = !uid && !o.verhaal && !!F?.meer(), film = meer ? X.feed().video() : null;   // film = je mag video's op de Feed zetten
+    const op = (l) => { const a = l.filter((x) => /^image\//.test(x.type || '') || (film && isVideo(x))); if (a.some((x) => film && isVideo(x))) X.feed().nieuw(a); else if (!a.length) X.toast(_t('Kies een afbeelding.')); else if (a.length > 1 && meer) X.feed().nieuw(a); else door({ bestand: a[0] }); };
+    const neem = async () => { const f = await opnemen({ h, toast: X.toast, isMobile: X.isMobile }, film); if (f) X.feed().nieuw([f]); };
+    const file = h('input', { type: 'file', accept: film ? 'image/*,video/*' : 'image/*', hidden: true }); file.multiple = meer; file.addEventListener('change', () => { file.remove(); if (file.files.length) op([...file.files]); }); file.addEventListener('cancel', () => file.remove());
     const scherm = async () => { const c = await pakScherm(); if (c) door({ foto: c }); };
-    maakMenu(h, anker, [{ ic: IC.cam, t: _t('Foto maken'), fn: () => door() }, !X.isMobile && navigator.mediaDevices?.getDisplayMedia ? { ic: IC.pc, t: _t('Scherm vastleggen'), fn: scherm } : null,
-      { ic: IC.img, t: X.isMobile ? _t('Kies uit je galerij') : _t('Afbeelding kiezen'), fn: () => { document.body.append(file); file.click(); } }, VH.on ? { ic: MIC.tekst, t: _t('Alleen tekst'), fn: () => (o.post && F ? X.feed().nieuw() : door({ tekst: true })) } : null].filter(Boolean),
+    maakMenu(h, anker, [{ ic: IC.cam, t: _t('Foto maken'), fn: () => door() }, film && kanOpnemen() ? { ic: IC.film, t: _t('Video opnemen'), fn: neem } : null, !X.isMobile && navigator.mediaDevices?.getDisplayMedia ? { ic: IC.pc, t: _t('Scherm vastleggen'), fn: scherm } : null,
+      { ic: IC.img, t: X.isMobile ? _t('Kies uit je galerij') : film ? _t('Foto of video kiezen') : _t('Afbeelding kiezen'), fn: () => { document.body.append(file); file.click(); } }, VH.on ? { ic: MIC.tekst, t: _t('Alleen tekst'), fn: () => (o.post && F ? X.feed().nieuw() : door({ tekst: true })) } : null].filter(Boolean),
     { op, hint: X.isMobile ? '' : _t('Of plak een afbeelding met {0}', /Mac/.test(navigator.platform || '') ? '⌘V' : 'Ctrl+V') });
   }
   async function pakScherm() {

@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.49';
+import { _t, _ta } from './i18n.js?v=1.0.51';
 /* v1.2 pb87: ideeënkanaal (kanaalsoort "forum"), zoals een forumkanaal in Discord.
    Leden plaatsen een post (titel + tekst): een idee, of waar het kanaal voor bedoeld is. Iedereen die het kanaal ziet kan duimpje omhoog of
    omlaag geven en eronder reageren (bijv. een vraag aan de maker). Het team (Berichten beheren of kanaalrecht "beheren") kan een status

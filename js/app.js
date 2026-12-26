@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.49';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.51';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -7487,6 +7487,7 @@ function renderSettings() {
       item('grootte interface schaal zoom gui scale kleiner groter tekst telefoon', true, scaleCard),
       IS_MOBILE ? null : item('zijbalk breedte breder smaller slepen sidebar chats servers sparks instellingen apart per onderdeel', true, sideWBox()),
       item('achtergrond eigen upload plus prime meer animaties stilzetten bewegen ' + BGS.map(b => b.name).join(' '), true, h('p', { class: 'set-lbl', text: _t('Achtergrond') }), bgGrid, bgNote, bgActs, bgStillTog()),
+      FEED.instelVideo() ? item('feed video vanzelf afspelen autoplay data', false, FEED.instelVideo()) : null,
       item('prestaties licht modus animaties trage apparaten snelheid performance batterij besparen minder beweging', true,
         h('p', { class: 'set-lbl', text: _t('Prestaties (lichte modus)') }),
         h('div', { class: 'opts' }, perfBtns),
@@ -19280,7 +19281,7 @@ const ADM_SECS = [
   { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand van een moderator kreeg, blijft altijd staan.' },
-  { id: 'feed', title: 'Feed', d: 'Wie hem ziet en wat er na te kijken is', ic: FEED_IC, sub: 'Het tabblad waar mensen foto’s en tekst plaatsen en elkaar volgen. Je kiest hier wie de Feed ziet en bekijkt posts en reacties die gemeld of tegengehouden zijn.' },
+  { id: 'feed', title: 'Feed', d: 'Wie hem ziet en wat er na te kijken is', ic: FEED_IC, sub: 'Het tabblad waar mensen foto’s, video’s en tekst plaatsen en elkaar volgen. Je kiest hier wie de Feed ziet en bekijkt posts en reacties die gemeld of tegengehouden zijn.' },
   { id: 'map', title: 'Kaart', d: 'Wie Kaart gebruikt, cijfers en limieten', ic: I.pin, sub: 'Wie het Kaart-tabblad ziet, wie Kaart gebruikt en hoe, en de limieten. Locatie is persoonsgegevens: je ziet hier nooit wáár iemand is.' },
   { id: 'intro', title: 'Video', d: 'Welkomstvideo voor nieuwe bezoekers', ic: I.image, sub: 'Een video of pagina die iedereen één keer ziet als hij voor het eerst op Infinitum komt. Zet hem aan of uit en pas de link aan: bij een nieuwe link zien mensen hem opnieuw.' },
   { id: 'site', title: 'Downloads', d: 'Downloadlinks voor de homepage', ic: I.download || I.image, sub: 'De knoppen voor Windows en macOS op de homepage. Plak hier de link naar het installatiebestand (bijv. een GitHub-release). Laat je een link leeg, dan staat daar “Binnenkort beschikbaar”. De webversie (/web) staat er altijd.' },

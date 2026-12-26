@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.49';
+import { _t } from './i18n.js?v=1.0.51';
 /* =====================  Instellingen: Spraak & geluid (v0.28)  =====================
    Het paneel bij Instellingen -> Spraak & geluid. Alle keuzes worden direct bewaard (in je account, behalve de gekozen microfoon die per toestel is) en gelden meteen in een lopend gesprek,
    op een paar na (zie `restartNote`). "Microfoon testen" opent je microfoon met precies deze instellingen en toont een meter, zodat je

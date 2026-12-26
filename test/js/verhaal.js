@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.49';
+import { _t, _x } from './i18n.js?v=1.0.51';
 import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.19';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
