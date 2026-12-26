@@ -103,7 +103,7 @@ export function createTickets(D) {
   function open(s, ch, opts = {}) {
     const keep = TK.view && TK.view.sid === s.id && TK.view.cid === ch.id ? TK.view : null;
     if (!keep) closeView();
-    TK.view = keep || { sid: s.id, cid: ch.id, sel: null, msgs: [], unsubMsgs: null, draft: {} };
+    TK.view = keep || { sid: s.id, cid: ch.id, sel: null, msgs: [], unsubMsgs: null, draft: D.concept?.('tk:' + s.id + ':' + ch.id) || {} };
     if (opts.ticket) select(opts.ticket);
     if (opts.compose) { select(null); TK.view.sel = 'new'; }
     start(); sync(s);
@@ -240,7 +240,7 @@ export function createTickets(D) {
         go.disabled = true;
         try {
           const r = await call({ action: 'open', server: v.sid, panel: v.cid, subject: subj.value, text: txt.value });
-          v.draft = {}; toast(_t('Je ticket is geopend. Het team krijgt een melding.'));
+          delete v.draft.subject; delete v.draft.text; toast(_t('Je ticket is geopend. Het team krijgt een melding.'));
           if (TK.view === v) { select(r.id); paint(); }
         } catch { go.disabled = false; }
       } },

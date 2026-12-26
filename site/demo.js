@@ -23,7 +23,7 @@ tabs.forEach((t, i) => {
 });
 
 /* ---------- chats ---------- */
-let met = 'Milan';
+let met = 'Milan', vorig = 'Milan'; const half = {};
 const bub = (wie, tekst, tijd, net) => { const b = el('div', 'bub' + (wie === JIJ ? ' mijn' : '') + (net ? ' net' : '')), s = el('small', '', wie + ' '); s.append(el('time', '', tijd)); b.append(s, el('p', '', tekst)); return b; };
 const rij = (n) => lijst.querySelector(`[data-n="${n}"]`), voorbeeld = (n, t) => { rij(n).querySelector('small').textContent = t; };
 const gelezen = (n) => { const u = rij(n).querySelector('u'); if (u) { u.remove(); teller.remove(); } };
@@ -31,7 +31,8 @@ GESPREK.Milan = [...msgs.children].map((b) => [b.classList.contains('mijn') ? JI
 function open(n) {
   met = n; for (const r of lijst.children) r.classList.toggle('on', r.dataset.n === n);
   kop.firstElementChild.replaceWith(rij(n).querySelector('.ring').cloneNode(true)); kop.querySelector('b').textContent = n;
-  const inp = typ.querySelector('input'); inp.placeholder = T('Bericht aan ', 'Message ') + n; inp.value = '';
+  const inp = typ.querySelector('input'); if (n !== vorig) { half[vorig] = inp.value; vorig = n; }   // half getypt? Dat blijft staan, net als in de app
+  inp.placeholder = T('Bericht aan ', 'Message ') + n; inp.value = half[n] || '';
   msgs.replaceChildren(...GESPREK[n].map((m) => bub(...m))); msgs.scrollTop = msgs.scrollHeight; gelezen(n);
 }
 function stuur(n, tekst) {

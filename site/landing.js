@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=57';
+import { CHANGELOG } from './changelog.js?v=58';
 
 const ENG = document.documentElement.lang === 'en', T = (nl, en) => (ENG ? en : nl);   // /en/ gebruikt hetzelfde script
 

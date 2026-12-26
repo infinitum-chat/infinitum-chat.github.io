@@ -32,8 +32,8 @@ import { createLeaderboard } from './lbpg.js?v=1.0.34';
 import { createInventory } from './invpg.js?v=1.0.34';
 import { createAiLog } from './ailog.js?v=1.0.32';
 import { createQuests } from './quests.js?v=1.0.38';
-import { createTickets } from './tickets.js?v=1.2.64';
-import { createForum } from './forum.js?v=1.3.62';
+import { createTickets } from './tickets.js?v=1.2.65';
+import { createForum } from './forum.js?v=1.3.63';
 import { createPolls } from './polls.js?v=1.2.76';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.74';
@@ -1025,7 +1025,27 @@ function syncChatMeta() {
   }
 }
 
-function unsubChat() { GRAP.stop.pizza?.(); GRAP.pizza = null; for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
+/* v3.4.1: wat je typt blijft in de chatbalk staan als je naar een ander gesprek of kanaal gaat (met het bericht waar je op reageert erbij).
+   Per account en per gesprek, alleen in dit tabblad (sessionStorage: ook na opnieuw laden); bij uitloggen is het weg. */
+const CONC = {
+  KEY: 'infinitum-concept', d: null, los: new Map(),
+  key: (c) => (S.me && c ? `${S.me.uid}|${c.type}:${c.id}${c.type === 'server' ? ':' + (c.cid || GENERAL) : ''}` : ''),
+  lees() { if (!this.d) { try { this.d = JSON.parse(sessionStorage.getItem(this.KEY) || '{}') || {}; } catch { this.d = {}; } } return this.d; },
+  zet(c, tekst, reply = null) {
+    const k = this.key(c); if (!k) return; const d = this.lees(), t = String(tekst || '');
+    if (!t.trim() && !reply && !d[k]) return;
+    const nu = S.chat; if (t.trim() && nu?.ta && nu !== c && nu.ta !== c.ta && !nu.ta.value && this.key(nu) === k) { nu.ta.value = t; groei(nu.ta); }   // versturen mislukt terwijl je weg en weer terug ging
+    if (t.trim() || reply) d[k] = { t, r: reply || null }; else delete d[k];
+    try { sessionStorage.setItem(this.KEY, JSON.stringify(d)); } catch { /* vol of uit: dan alleen in het geheugen */ }
+  },
+  bewaar(c = S.chat) { if (c?.ta) this.zet(c, c.editing ? c.voor : c.ta.value, c.replyTo); },
+  terug(c, ta) { const x = this.lees()[this.key(c)]; if (!x) return; ta.value = x.t || ''; c.replyTo = x.r || null; },
+  obj(k) { k = S.me?.uid + '|' + k; if (!this.los.has(k)) this.los.set(k, {}); return this.los.get(k); },   // ideeën en tickets: het concept-object van dat kanaal
+  wis() { this.d = {}; this.los.clear(); try { sessionStorage.removeItem(this.KEY); } catch {} }
+};
+addEventListener('pagehide', () => CONC.bewaar()); document.addEventListener('visibilitychange', () => { if (document.hidden) CONC.bewaar(); });
+const groei = (ta) => { ta.style.height = 'auto'; if (ta.value) ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; };
+function unsubChat() { CONC.bewaar(); GRAP.stop.pizza?.(); GRAP.pizza = null; for (const x of S.chat?.att || []) if (x.url) URL.revokeObjectURL(x.url); $('#app').dataset.chat = ''; S.chat?.pollUnsub?.(); clearTimeout(S.chat?.pollT); stopTypingWatch(); stopReadWatch(); clearTimeout(S.chat?.typeT); S.unsub.chat?.(); S.unsub.chat = null; S.chat = null; scheduleWatch(); }
 function teardown() {
   LUI.stop(); PRET?.stop(); SPRAAK.weg();
   LFM.stop(); GAMES.stop(); JAM.stop();
@@ -1033,7 +1053,7 @@ function teardown() {
   CALLS.stop();
   VOICE.stop();
   stopPresence();
-  unsubChat();
+  unsubChat(); CONC.wis();
   for (const k of ['blocks', 'rpt', 'rptdone', 'profile', 'friends', 'servers', 'channels', 'config', 'badges', 'features', 'plans', 'sub', 'mods', 'settings', 'subs', 'upg', 'inbox', 'mod', 'spam', 'modp', 'modlog', 'spamlog', 'spamlocks', 'dev', 'devs', 'sparksCfg', 'mapCfg', 'feedCfg', 'iddCfg', 'grapCfg', 'ownPres']) { S.unsub[k]?.(); S.unsub[k] = null; }
   P.own = null;
   clearInterval(CALLQ.timer); CALLQ.timer = 0; MELD.leeg();
@@ -1626,7 +1646,7 @@ function openChat(type, id) {
     placeholder: type === 'dm' ? _t('Bericht aan {0}', name) : _t('Bericht in {0}', chName),
     enterkeyhint: IS_MOBILE ? 'enter' : 'send'   // pb138: op een telefoon is Enter een nieuwe regel (versturen met de knop)
   });
-  ta.dataset.ph = ta.placeholder;
+  ta.dataset.ph = ta.placeholder; S.chat.ta = ta; CONC.terug(S.chat, ta);
   const emojiSug = attachEmojiSuggest(ta);   // :naam aanvullen en :naam: omzetten
   const emojiBtn = h('button', { class: 'icon-btn attach emoji-btn', type: 'button', title: _t('Emoji'), 'aria-label': _t('Emoji kiezen'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false', html: I.emoji,
     onmousedown: e => e.preventDefault(),   // het invoerveld houdt zijn cursor/selectie
@@ -1650,9 +1670,9 @@ function openChat(type, id) {
       return;
     }
     const reply = c.replyTo, noEmb = !!c.embOff;
-    ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
+    ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; if (S.chat === c) paintCompose(); else CONC.zet(c, '');
     try { await sendMessage(text, reply, false, c, null, noEmb); }
-    catch (e) { ta.value = text; if (S.chat === c) { c.replyTo = reply; c.embOff = noEmb; paintCompose(); } toast(fbErr(e)); }
+    catch (e) { ta.value = text; if (S.chat === c) { c.replyTo = reply; c.embOff = noEmb; paintCompose(); } else CONC.zet(c, text, reply); toast(fbErr(e)); }
   };
   ta.addEventListener('input', () => {
     ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
@@ -1693,6 +1713,7 @@ function openChat(type, id) {
       SPRAAK.knop(),   // staat de typbalk leeg, dan neemt deze knop met Prime de plek van de verstuurknop in
       emojiPicker.el));
   if (IS_MOBILE) mobileCompose(ta, $('#msgList'));
+  if (ta.value || S.chat.replyTo) { const ro = new ResizeObserver(() => { if (ta.clientWidth) { groei(ta); ro.disconnect(); } }); ro.observe(ta); paintCompose(); clearTimeout(embPreT); embPreT = setTimeout(paintEmbPre, 350); }   // je was hier nog aan het typen
   paintMic(); SPRAAK.open(S.chat);
 
   if (BACKEND === 'pocketbase') { SCHED.watch(); SCHED.paintBar(); }   // v1.2.2 pb101: ingeplande berichten in dit gesprek
@@ -3160,7 +3181,7 @@ async function sendAttachments(c, ta) {
   let text = ta.value.trim();
   if (text && hasShortcode(text)) { try { await loadEmoji(); text = replaceShortcodes(text); } catch { /* laat zo */ } }
   const reply = c.replyTo, noEmb = !!c.embOff;
-  ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; paintCompose();
+  ta.value = ''; ta.style.height = 'auto'; c.replyTo = null; if (S.chat === c) paintCompose(); else CONC.zet(c, '');
   let first = true;
   try {
     for (const a of [...c.att]) {
@@ -3185,7 +3206,7 @@ async function sendAttachments(c, ta) {
     }
   } catch (e) {
     for (const a of c.att || []) a.p = -1;
-    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; c.embOff = noEmb; paintCompose(); }   // er is nog niets verstuurd: tekst terug
+    if (first && S.chat === c) { if (!ta.value) ta.value = text; c.replyTo = reply; c.embOff = noEmb; paintCompose(); } else if (first) CONC.zet(c, text, reply);   // er is nog niets verstuurd: tekst terug
     if (S.chat === c) paintAtt();
     if (!e?.aborted) toast(e?.message || fbErr(e));
   } finally { c.attBusy = false; }
@@ -3348,13 +3369,13 @@ function paintEmbPre() {
 function cancelCompose() {
   const c = S.chat, ta = $('#msgInput');
   if (!c) return;
-  if (c.editing && ta) { ta.value = ''; ta.style.height = 'auto'; }
+  if (c.editing && ta) { ta.value = c.voor || ''; groei(ta); }   // terug naar wat je voor het bewerken aan het typen was
   c.editing = null; c.replyTo = null; paintCompose();
 }
 function startReply(m) {
   const c = S.chat, ta = $('#msgInput');
   if (!c || !m) return;
-  if (c.editing && ta) { ta.value = ''; ta.style.height = 'auto'; }
+  if (c.editing && ta) { ta.value = c.voor || ''; groei(ta); }   // terug naar wat je voor het bewerken aan het typen was
   c.editing = null;
   const name = m.uid === S.me.uid ? (S.profile?.username || m.name) : (PROF[m.uid]?.username || m.name);
   c.replyTo = { id: m.id, uid: m.uid, name: String(name || _t('Onbekend')).slice(0, 20), text: snippet(m.text) };
@@ -3363,6 +3384,7 @@ function startReply(m) {
 function startEdit(m) {
   const c = S.chat, ta = $('#msgInput');
   if (!c || !ta || !m || m.uid !== S.me.uid) return;
+  if (!c.editing) c.voor = ta.value;
   c.replyTo = null; c.editing = m.id;
   ta.value = m.text; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
   paintCompose(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -13556,7 +13578,7 @@ async function introCheck() {
 /* =====================  Support-tickets (v1.2)  ===================== */
 const FORUM = createForum({
   h, S, I, toast, fbErr, avatar, pushPing, pbCall: (p, b) => pbCall(p, b).then((r) => { if (b?.action === 'post') { duckCheck(b.title); duckCheck(b.text); } return r; }), db, collection, query, limit, onSnapshot, dayLabel, tf, miniComposer, rich: (t) => richText(t),
-  canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText,
+  canSend: (s, ch) => canSend(s, ch), canMod: (s, ch) => canMod(s, ch), isVisible, openCtx, copyText, concept: (k) => CONC.obj(k),
   rrOn, bindWho: (el, key, info) => bindWho(el, key, info, true), prepareImage, uploadMedia, thumbUrl: (u) => thumbUrl(u), safeMedia: (u) => safeMedia(u), openLightbox: (u) => openLightbox(u),
   // v1.2.2: zelfde menu en emoji-reacties als in de gewone chat
   openReact: (m, x, y, save) => openPicker(m, x, y, save), reactionsEl: (m, save) => reactionsEl(m, save),
@@ -13609,7 +13631,7 @@ const GIFS = createGifs({
 function repaintChat() { const c = S.chat; if (c?.type === 'server' && c.lastMsgs && $('#msgList')) renderMessages(c.lastMsgs); }
 const TICKETS = createTickets({
   h, S, I, toast, fbErr, avatar, pbCall, pushPing, db, collection, query, orderBy, onSnapshot, notify, dayLabel, tf,
-  hasPerm, serverInfo, chanById, isVisible, rrOn, miniComposer, rich: (t) => richText(t),
+  hasPerm, serverInfo, chanById, isVisible, rrOn, miniComposer, concept: (k) => CONC.obj(k), rich: (t) => richText(t),
   enabled: () => BACKEND === 'pocketbase',
   onChange: () => { renderUnread(); scheduleSidebar(); },
   goTo: (sid, cid, tid) => goTicket(sid, cid, tid),

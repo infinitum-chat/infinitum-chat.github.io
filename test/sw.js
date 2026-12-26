@@ -1,13 +1,13 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.355';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.356';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=5', 'site/landing.js?v=42', 'site/demo.js?v=1', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.235t', 'js/app.js?v=2.2.339t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.1', 'js/zeker.js?v=1.0.0', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.11',
+  './', 'site/landing.css?v=5', 'site/landing.js?v=42', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.236t', 'js/app.js?v=2.2.340t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.1', 'js/zeker.js?v=1.0.0', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.11',
   'js/feedvid.js?v=1.0.8', 'js/feedplus.js?v=1.0.5', 'js/feedzoek.js?v=1.0.5', 'js/feedsamen.js?v=1.0.5', 'js/video.js?v=1.0.7', 'js/jam.js?v=1.0.16', 'js/shoppg.js?v=1.0.35', 'js/lbpg.js?v=1.0.34', 'js/invpg.js?v=1.0.34',
   'js/ailog.js?v=1.0.32', 'js/quests.js?v=1.0.38', 'js/giveaways.js?v=1.0.37', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.66', 'js/langui.js?v=1.0.57', 'js/spraak.js?v=1.0.44',
   'js/legal.js?v=1.2.59', 'js/admin-tools.js?v=2.0.32', 'js/maakscherm.js?v=1.0.26', 'js/verhaal.js?v=1.0.30', 'js/streakr.js?v=2.3.67', 'js/lastfm.js?v=2.4.101', 'js/games.js?v=1.0.66', 'js/musicprofile.js?v=1.3.60',
   'js/player.js?v=1.0.71', 'js/call.js?v=2.4.63', 'js/camera.js?v=2.4.59', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.58', 'js/dock.js?v=2.0.65', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
-  'js/share-quality.js?v=2.4.57', 'js/voice.js?v=2.4.63', 'js/tickets.js?v=1.2.64', 'js/forum.js?v=1.3.62', 'js/polls.js?v=1.2.76', 'js/sched.js?v=1.2.74', 'js/gif.js?v=1.2.76', 'js/embed.js?v=2.4.62', 'js/zoom.js?v=1.2.20',
+  'js/share-quality.js?v=2.4.57', 'js/voice.js?v=2.4.63', 'js/tickets.js?v=1.2.65', 'js/forum.js?v=1.3.63', 'js/polls.js?v=1.2.76', 'js/sched.js?v=1.2.74', 'js/gif.js?v=1.2.76', 'js/embed.js?v=2.4.62', 'js/zoom.js?v=1.2.20',
   'js/volume.js?v=1.3.61', 'js/echo-guard.js?v=1.3.61', 'js/audio-fx.js?v=1.3.61', 'js/audio-settings.js?v=1.3.61', 'js/dj.js?v=2.0.60', 'js/emoji.js?v=1.2.74', 'manifest.webmanifest', 'manifest-xm.webmanifest',
   'js/pwa-icon.js?v=1.0.0', 'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg', 'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg',
   'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg', 'assets/hero-background.svg', 'assets/icons/icon-192.png'
