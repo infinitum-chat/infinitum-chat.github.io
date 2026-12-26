@@ -27,9 +27,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../site/landing.css?v=4">
+  <link rel="stylesheet" href="../site/landing.css?v=5">
   <link rel="stylesheet" href="../site/ticket.css?v=1">
-  <script type="module" src="../site/landing.js?v=54"></script>
+  <script type="module" src="../site/landing.js?v=55"></script>
+  <script type="module" src="../site/demo.js?v=1"></script>
   <script type="module" src="../site/lang.js?v=1"></script>
   <script type="module" src="../site/ticket.js?v=1"></script>
 </head>
@@ -40,11 +41,11 @@
     <div class="wrap nav-in">
       <a class="brand" href="./" aria-label="Infinitum, back to top"><img src="../assets/infinitum-logo.svg" alt="Infinitum"></a>
       <nav class="nav-links" id="navLinks" aria-label="Main menu">
-        <a href="#functies">Features</a>
-        <a href="#download">Download</a>
-        <a href="#changelog">Changelog</a>
-        <a href="#support">Support</a>
-        <a href="guide.html">Guide</a>
+        <a href="#functies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>Features</a>
+        <a href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg>Download</a>
+        <a href="#changelog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Changelog</a>
+        <a href="#support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/></svg>Support</a>
+        <a href="guide.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Guide</a>
       </nav>
       <a class="glow sm nav-cta" href="/web">Open Infinitum</a>
       <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
@@ -52,45 +53,141 @@
   </header>
 
   <main id="main">
-    <!-- ===== hero ===== -->
+    <!-- ===== begin ===== -->
     <section class="hero">
-      <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
       <div class="wrap hero-in">
-        <div class="hero-copy rise">
-          <span class="pill"><i></i> New: Infinitum 3.4.0</span>
-          <h1>Your place to <em>talk</em>, laugh and be <em>together</em>.</h1>
-          <p class="lead">Chat with friends, create your own servers with channels and roles, call and share your screen, and keep your streaks going. Free, in English (beta) and Dutch, and available everywhere.</p>
+        <h1>Your place to talk, laugh and be <span class="lijn">together</span>.</h1>
+        <div class="hero-copy">
+          <p class="lead">Chat with friends, create your own servers, call and share your screen, and keep your streaks going. Free, in English (beta) and Dutch.</p>
           <div class="hero-cta">
-            <a class="glow big" id="heroPrimary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span id="heroPrimaryT">Downloaden</span></a>
+            <a class="glow big" id="heroPrimary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span id="heroPrimaryT">Download</span></a>
             <a class="ghost big" href="/web">Open in your browser</a>
           </div>
           <p class="hero-note" id="heroNote">Available for Windows, macOS and as a web app.</p>
         </div>
+      </div>
 
-        <!-- nagebouwd app-venster -->
-        <div class="mock rise" aria-hidden="true">
-          <div class="mock-win panel">
-            <div class="mock-bar"><i></i><i></i><i></i><b>Infinitum</b></div>
-            <div class="mock-body">
-              <div class="m-side">
-                <div class="m-me"><span class="av a1">Y</span><b>you</b></div>
-                <div class="m-h">Direct messages</div>
-                <div class="m-row on"><span class="av a2">S</span>Sanne<em>2</em></div>
-                <div class="m-row"><span class="av a3">M</span>Milan</div>
-                <div class="m-row"><span class="av a4">L</span>Lotte</div>
-                <div class="m-row"><span class="av a5">B</span>Bram</div>
+      <!-- nagebouwde app: de tabbladen, chats en het antwoordkaartje werken echt (site/demo.js) -->
+      <div class="wrap">
+        <div class="ap" id="ap" role="group" aria-label="A preview of Infinitum, click around">
+          <div class="ap-top panel">
+            <div class="ap-tabs" role="tablist" aria-label="Preview screens">
+              <button type="button" role="tab" id="ap-t-dms" aria-controls="ap-dms" aria-selected="true" data-k="dms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>DMs</span><em class="tel" id="apTel">1</em></button>
+              <button type="button" role="tab" id="ap-t-srv" aria-controls="ap-srv" aria-selected="false" data-k="srv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>Servers</span></button>
+              <button type="button" role="tab" id="ap-t-stk" aria-controls="ap-stk" aria-selected="false" data-k="stk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg><span>Streakr</span></button>
+              <button type="button" role="tab" id="ap-t-map" aria-controls="ap-map" aria-selected="false" data-k="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Map</span></button>
+            </div>
+            <a class="glow ap-logo" href="/web" aria-label="Open Infinitum"><img src="../assets/logo-dark.svg" alt=""></a>
+          </div>
+
+          <div class="ap-pane" id="ap-dms" role="tabpanel" aria-labelledby="ap-t-dms">
+            <div class="ap-side panel">
+              <div class="ap-me"><span class="av a1 m">Y</span><span><b>you</b><small class="on">Online</small></span></div>
+              <i class="flow"></i>
+              <p class="ap-h">Direct messages</p>
+              <div class="ap-l" id="apList">
+                <button type="button" class="it on" data-n="Milan"><span class="ring vol"><span class="av a3">M</span><i class="st"></i></span><span class="it-t"><b>Milan</b><small>You: I’ll bring snacks</small></span><em class="stk">47<img src="../assets/streakr-flame.svg" alt="" width="10" height="13"></em></button>
+                <button type="button" class="it" data-n="Sanne"><span class="ring vol"><span class="av a2">S</span><i class="st"></i></span><span class="it-t"><b>Sanne</b><small>Are you getting on soon?</small></span><em class="stk">128<img src="../assets/streakr-flame.svg" alt="" width="10" height="13"></em><u>1</u></button>
+                <button type="button" class="it" data-n="Lotte"><span class="ring"><span class="av a4">L</span><i class="st"></i></span><span class="it-t"><b>Lotte</b><small>🎮 Minecraft</small></span><em class="stk">12<img src="../assets/streakr-flame.svg" alt="" width="10" height="13"></em></button>
+                <button type="button" class="it" data-n="Bram"><span class="ring"><span class="av a5">B</span><i class="st"></i></span><span class="it-t"><b>Bram</b><small>See you tomorrow!</small></span><em class="stk haast">6<img src="../assets/streakr-flame.svg" alt="" width="10" height="13"></em></button>
               </div>
-              <div class="m-chat">
-                <div class="m-msg"><span class="av a2">S</span><div><b>Sanne <small>14:02</small></b><p>Who's online tonight? 🎮</p></div></div>
-                <div class="m-msg"><span class="av a3">M</span><div><b>Milan <small>14:03</small></b><p>Me! I'm making a server <span class="men">@everyone</span></p></div></div>
-                <div class="m-msg"><span class="av a1">Y</span><div><b>you <small>14:04</small></b><p><strong>Deal</strong>, I'll call you all in a bit ✨</p><div class="m-react"><span>🔥 3</span><span>😂 2</span></div></div></div>
-                <div class="m-input">Send a message…</div>
+            </div>
+            <div class="ap-main panel">
+              <div class="ap-kop" id="apKop"><span class="ring vol"><span class="av a3">M</span><i class="st"></i></span><span class="it-t"><b>Milan</b><small>Online</small></span><i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></i><i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i></div>
+              <div class="ap-msgs" id="apMsgs" aria-live="polite">
+                <div class="bub"><small>Milan <time>19:02</time></small><p>Movie night at mine tonight?</p></div>
+                <div class="bub mijn"><small>you <time>19:03</time></small><p>Yes! What time?</p></div>
+                <div class="bub"><small>Milan <time>19:03</time></small><p>8 o’clock. Lotte and Bram are coming too 🍿</p></div>
+                <div class="bub mijn"><small>you <time>19:04</time></small><p>I’ll bring snacks</p></div>
+              </div>
+              <form class="ap-typ" id="apTyp"><input type="text" maxlength="200" autocomplete="off" aria-label="Type a message in the preview" placeholder="Message Milan"><button type="submit" class="glow" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 11.4 20.4 3.3c.9-.4 1.7.5 1.3 1.3L13.6 21.8c-.4.9-1.7.8-1.9-.2l-1.6-6.5L3.5 13.3c-1-.2-1.2-1.5-.3-1.9z" fill="currentColor"/></svg></button></form>
+            </div>
+          </div>
+
+          <div class="ap-pane" id="ap-srv" role="tabpanel" aria-labelledby="ap-t-srv" hidden>
+            <div class="ap-side panel">
+              <div class="ap-sv"><span class="av a5 on">G</span><span class="av a4">K</span><span class="av a2">B</span></div>
+              <p class="ap-svn"><b>Gaming with friends</b><small>24 members</small></p>
+              <div class="ap-l kan"><span># general</span><span># memes<u>3</u></span><span># news</span><span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg> voice</span></div>
+              <div class="ap-in"><span class="av a3 s">M</span><span class="av a4 s">L</span><span class="av a5 s">B</span></div>
+            </div>
+            <div class="ap-main panel">
+              <div class="ap-kop"><i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i><span class="it-t"><b>voice</b><small>4 people, Lotte is sharing a screen</small></span></div>
+              <div class="ap-bel">
+                <div class="tg deelt" style="background-image:url(../assets/bg-bergen.svg)"><small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> Lotte</small></div>
+                <div class="tg praat"><span class="av a3 xl">M</span><small>Milan</small></div>
+                <div class="tg"><span class="av a5 xl">B</span><small>Bram</small></div>
+                <div class="tg"><span class="av a1 xl">Y</span><small>you</small></div>
+              </div>
+              <div class="ap-bar"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></i><i class="r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></i></div>
+            </div>
+          </div>
+
+          <div class="ap-pane een" id="ap-stk" role="tabpanel" aria-labelledby="ap-t-stk" hidden>
+            <div class="ap-main panel ap-stk">
+              <h2 class="stk-kop"><img src="../assets/streakr-flame.svg" alt="" width="26" height="33">STREAKR</h2>
+              <div class="stk-cijf"><span><b>4</b>Active streaks</span><span><b>128</b>Longest streak</span><span class="g"><b>1</b>New Streakr</span></div>
+              <div class="stk-vh"><span><span class="ring"><span class="av a1 l">Y</span><i class="plus">+</i></span>Your story</span><span><span class="ring vol"><span class="av a2 l">S</span></span>Sanne</span><span><span class="ring vol"><span class="av a3 l">M</span></span>Milan</span><span><span class="ring oud"><span class="av a4 l">L</span></span>Lotte</span></div>
+              <p class="stk-h">Your streaks</p>
+              <div class="stk-l">
+                <span class="g"><span class="av a2">S</span><b>Sanne</b><strong>128</strong><img src="../assets/streakr-flame.svg" alt="" width="13" height="17"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i></span>
+                <span><span class="av a3">M</span><b>Milan</b><strong>47</strong><img src="../assets/streakr-flame.svg" alt="" width="13" height="17"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i></span>
+                <span><span class="av a4">L</span><b>Lotte</b><strong>12</strong><img src="../assets/streakr-flame.svg" alt="" width="13" height="17"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i></span>
+                <span><span class="av a5">B</span><b>Bram<small>Send one today</small></b><strong>6</strong><img src="../assets/streakr-flame.svg" alt="" width="13" height="17"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/></svg></i></span>
               </div>
             </div>
           </div>
-          <div class="float f1 panel"><span class="dot"></span> Sanne is talking in <b>#voice</b></div>
-          <div class="float f2 panel">🔥 <b>128</b> day streak</div>
-          <div class="float f3 panel">♪ <span>Listening now</span></div>
+
+          <div class="ap-pane een" id="ap-map" role="tabpanel" aria-labelledby="ap-t-map" hidden>
+            <div class="ap-main panel ap-map">
+              <svg class="krt" viewBox="0 0 1100 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="pk" d="M690 60h210l40 90-60 110H720l-60-70zM90 330l150-40 90 80-40 110H120z"/><path class="wa" d="M-20 210C160 150 250 260 430 230S680 330 820 330s200-60 320-20v80c-120-40-200 30-330 20S600 330 440 310 170 250-20 290z"/><g class="wg"><path d="M-20 120C200 90 380 130 560 90S900 20 1120 60M300-20C330 160 380 330 350 540M620-20C600 140 640 320 610 540M880-20C850 150 930 330 900 540M-20 430C250 400 480 450 700 430S980 470 1120 440"/></g><g class="wg s"><path d="M120-20l30 560M460-20l20 560M760-20l10 560M1010-20l-10 560M-20 30l1140-30M-20 360l1140 20M-20 500l1140-10"/></g></svg>
+              <span class="ps" style="left:24%;top:30%"><span class="av a2">S</span><small>Sanne<em>Home</em></small></span>
+              <span class="ps" style="left:58%;top:22%"><span class="av a3">M</span><small>Milan<em>now</em></small></span>
+              <span class="ps" style="left:76%;top:58%"><span class="av a4">L</span><small>Lotte<em>5 min ago</em></small></span>
+              <span class="ps ik" style="left:44%;top:70%"><span class="av a1">Y</span></span>
+              <p class="mp-n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span><b>Sanne</b> arrived at Home</span></p>
+            </div>
+          </div>
+
+          <div class="ap-kaart" id="apKaart" hidden>
+            <div class="kb"><span class="av a2">S</span><div><b>Sanne</b> <small>now</small><p>Are you getting on soon?</p></div><button type="button" class="kx" aria-label="Dismiss notification"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+            <form class="ko"><button type="button" class="glow sm ka">Reply</button><button type="button" class="ghost sm kq">Open</button><input type="text" maxlength="200" autocomplete="off" hidden aria-label="Your reply to Sanne" placeholder="Message Sanne"><button type="submit" class="glow ks" hidden aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 11.4 20.4 3.3c.9-.4 1.7.5 1.3 1.3L13.6 21.8c-.4.9-1.7.8-1.9-.2l-1.6-6.5L3.5 13.3c-1-.2-1.2-1.5-.3-1.9z" fill="currentColor"/></svg></button></form>
+            <i class="kl"></i>
+          </div>
+          <div class="ap-toast" id="apToast" role="status" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== nieuw ===== -->
+    <section id="nieuw" class="sec">
+      <div class="wrap">
+        <header class="sec-l"><h2>New in 3.4.1</h2><a href="#changelog">See all changes</a></header>
+        <div class="nw">
+          <article class="panel nw-a">
+            <div class="nw-t"><h3>Reply from the notification</h3><p>When a message comes in, a card appears. Type your reply right there and carry on with what you were doing.</p><p>On your PC, click a notification on the Notifications page to read it right beside the list.</p></div>
+            <div class="mv" aria-hidden="true">
+              <div class="mv-l"><span class="on"><span class="av a3 s">M</span><b>Milan</b></span><span><span class="av a4 s">L</span><b>Lotte</b></span><span><span class="av a5 s">B</span><b>Bram</b></span></div>
+              <div class="mv-r"><span class="av a3">M</span><b>Milan wants to be friends</b><small>2 mutual servers</small><div><span class="glow sm">Accept</span><span class="ghost sm">Decline</span></div></div>
+            </div>
+          </article>
+          <article class="panel nw-b">
+            <div class="nw-t"><h3>Pick a group for your story</h3><p>Under Who can see this? you can now tap a group. Only those friends will see your story.</p></div>
+            <div class="gr" id="grKies"><button type="button" aria-pressed="true" data-n="4"><span><span class="av a2 s">S</span><span class="av a3 s">M</span><span class="av a4 s">L</span></span>Best friends</button><button type="button" aria-pressed="false" data-n="12"><span><span class="av a5 s">B</span><span class="av a4 s">L</span></span>Class</button><button type="button" aria-pressed="false" data-n="7"><span><span class="av a3 s">M</span><span class="av a5 s">B</span></span>Football</button><p id="grT" role="status">4 friends will see this story</p></div>
+          </article>
+          <article class="panel nw-c">
+            <div class="nw-t"><h3>Search a conversation</h3><p>Search every message in a chat or channel and jump straight to it.</p></div>
+            <div class="zk" aria-hidden="true"><div class="zk-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>movie</div><span><span class="av a3 s">M</span><span><b>Milan</b><small><mark>Movie</mark> night at mine tonight?</small></span><time>19:02</time></span><span><span class="av a1 s">Y</span><span><b>you</b><small>Which <mark>movie</mark> are we watching?</small></span><time>Sat</time></span></div>
+          </article>
+          <article class="panel nw-d">
+            <h3>Also new</h3>
+            <ul>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg><span>On your phone, your own streaks are at the top of Streakr.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>On your phone, Servers opens your last server right away.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span>Opening the app for the first time downloads about 40% less.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>A clear window of our own when something can’t be undone.</span></li>
+            </ul>
+          </article>
         </div>
       </div>
     </section>
@@ -98,91 +195,35 @@
     <!-- ===== functies ===== -->
     <section id="functies" class="sec">
       <div class="wrap">
-        <header class="sec-h reveal"><h2>Everything you need to be together</h2><p>From a quick message to a whole community. Infinitum does it all in one place.</p></header>
-
-        <article class="feat reveal">
-          <div class="feat-t">
-            <span class="kick">Chat</span>
-            <h3>Conversations your way</h3>
-            <p>Send messages, photos in original quality and reactions. Style your text with <b>bold</b>, <i>italics</i>, <s>strikethrough</s>, code blocks and spoilers. Links are clickable right away.</p>
-            <ul class="ticks"><li>Direct messages and a friends list</li><li>Smart notifications: not on your phone while you're at your PC</li><li>In English (beta) and Dutch</li></ul>
-          </div>
-          <div class="feat-v"><div class="vis panel chatvis">
-            <div class="cv"><span class="av a3">M</span><div><b>Milan</b><p>Check out this photo 😍</p><div class="ph"></div></div></div>
-            <div class="cv"><span class="av a1">Y</span><div><b>you</b><p>Nice! <code>#vacation</code> <span class="spoil">spoiler</span></p></div></div>
-          </div></div>
-        </article>
-
-        <article class="feat rev reveal">
-          <div class="feat-t">
-            <span class="kick">Servers</span>
-            <h3>Build your own place</h3>
-            <p>Create a server for your friends, club or community. With channels, roles and per-channel permissions you decide exactly who can do what. Mention someone with <span class="men">@name</span>, a role or <span class="men">@everyone</span>.</p>
-            <ul class="ticks"><li>Text, news and voice channels</li><li>Roles with colors and their own permissions</li><li>Invite friends with a card in their DMs</li></ul>
-          </div>
-          <div class="feat-v"><div class="vis panel srvvis">
-            <div class="sv-h">Gaming with friends</div>
-            <div class="sv-c">TEXT</div>
-            <div class="sv-r on"># general</div><div class="sv-r"># memes <em>3</em></div><div class="sv-r"># news</div>
-            <div class="sv-c">VOICE</div>
-            <div class="sv-r">🔊 Lounge</div>
-            <div class="sv-roles"><span style="--c:#ff62d3">Admin</span><span style="--c:#38bdf8">Moderator</span><span style="--c:#ffc857">Vip</span></div>
-          </div></div>
-        </article>
-
-        <article class="feat reveal">
-          <div class="feat-t">
-            <span class="kick">Calls</span>
-            <h3>Call, share your screen and watch together</h3>
-            <p>Call one-on-one or hang out in a voice channel. Share your screen or a single window, set the volume per stream and switch sources without stopping. Whoever is talking lights up green.</p>
-            <ul class="ticks"><li>Screen sharing in voice channels</li><li>A pop-out window that always fits</li><li>Turn sound on or off per stream</li></ul>
-          </div>
-          <div class="feat-v"><div class="vis panel callvis">
-            <div class="cl"><span class="av big a2 talk">S</span><small>Sanne</small></div>
-            <div class="cl"><span class="av big a3">M</span><small>Milan</small></div>
-            <div class="cl"><span class="av big a1">Y</span><small>you</small></div>
-            <div class="cl-bar"><i></i><i class="r"></i><i></i><i></i></div>
-          </div></div>
-        </article>
-
-        <div class="grid3 reveal">
-          <div class="card panel"><div class="ic">🔥</div><h3>Streakr</h3><p>Send a friend a photo every day and build a streak together. Missed one? You can restore it for three days.</p></div>
-          <div class="card panel"><div class="ic">♪</div><h3>Music status</h3><p>Show friends what you're listening to, through the desktop app, with Spotify and Apple Music.</p></div>
-          <div class="card panel"><div class="ic">📍</div><h3>Map</h3><p>Share your location with friends, create your own places and get notified when a friend arrives. You choose who can see you.</p></div>
+        <header class="sec-l"><h2>Everything in one place</h2></header>
+        <div class="fn panel">
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><h3>Chat</h3><p>Messages, photos in original quality, reactions and spoilers. Busy on your PC? Your phone stays quiet.</p></article>
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><h3>Servers</h3><p>A place of your own for friends, a club or a community. With channels, roles and per-channel permissions you decide who can do what.</p></article>
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><h3>Calls</h3><p>Call one-on-one or meet in a voice channel. Share your screen or a single window and set the volume per stream.</p></article>
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg><h3>Streakr and stories</h3><p>Send a photo every day and build a streak together. Or put it on your story for 24 hours, with music.</p></article>
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><h3>Music</h3><p>Show friends what you’re listening to. Works with Spotify, Apple Music and YouTube, through the desktop app or the extension.</p></article>
+          <article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><h3>Map</h3><p>Share your location with friends and get notified when someone arrives. You choose who can see you.</p></article>
         </div>
 
-        <article class="feat rev reveal">
-          <div class="feat-t">
-            <span class="kick">Your style</span>
-            <h3>Make it all yours</h3>
-            <p>Pick a dark or light theme and a background that suits you. Infinitum+ and Prime give you extras: your own profile banner, special backgrounds and more.</p>
-            <ul class="ticks"><li>Cosmos, aurora, sunset, ocean and more</li><li>Badges on your profile</li><li>Buy Plus and Prime in the app with Sparks</li></ul>
-          </div>
-          <div class="feat-v"><div class="vis bgs">
-            <img src="../assets/bg-aurora.svg" alt="Aurora background" loading="lazy">
-            <img src="../assets/bg-sunset.svg" alt="Sunset background" loading="lazy">
-            <img src="../assets/bg-ocean.svg" alt="Ocean background" loading="lazy">
-            <img src="../assets/bg-aarde-static.svg" alt="Earth background" loading="lazy">
-          </div></div>
-        </article>
-
-        <article class="feat reveal">
-          <div class="feat-t">
-            <span class="kick">Safe</span>
-            <h3>A good place for everyone</h3>
-            <p>Moderators warn, time out or ban when needed, and users can report messages and people. You can view your devices, log out and delete your account yourself at any time.</p>
-            <ul class="ticks"><li>Clear <a href="legal.html#rules">community rules</a></li><li>A <a href="legal.html#privacy">privacy policy</a> in plain language</li><li>Report messages and people</li></ul>
-          </div>
-          <div class="feat-v"><div class="vis panel shield"><svg viewBox="0 0 24 24" fill="none" stroke="url(#gs)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7bff"/><stop offset=".6" stop-color="#ff62d3"/><stop offset="1" stop-color="#ffc857"/></linearGradient></defs><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.2-7.5 9.5-4.4-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div></div>
-        </article>
+        <div class="duo">
+          <article class="panel stijl">
+            <h3>Pick your background</h3><p>Just like in the app. Click one and this page changes with it. Infinitum+ and Prime add even more, plus your own profile banner.</p>
+            <div class="bgk" id="bgKies" role="group" aria-label="Background">
+              <button type="button" aria-pressed="true" data-bg="hero-background"><img src="../assets/hero-background.svg" alt="" loading="lazy">Cosmos</button><button type="button" aria-pressed="false" data-bg="bg-aurora"><img src="../assets/bg-aurora.svg" alt="" loading="lazy">Aurora</button><button type="button" aria-pressed="false" data-bg="bg-sunset"><img src="../assets/bg-sunset.svg" alt="" loading="lazy">Sunset</button><button type="button" aria-pressed="false" data-bg="bg-ocean"><img src="../assets/bg-ocean.svg" alt="" loading="lazy">Ocean</button>
+            </div>
+          </article>
+          <article class="panel veilig">
+            <h3>A good place for everyone</h3><p>Report messages and people, and moderators will look into it. You can view your devices, log out or delete your account yourself, whenever you like.</p>
+            <p class="lk"><a href="legal.html#rules">Community rules</a><a href="legal.html#privacy">Privacy policy</a></p>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- ===== downloaden ===== -->
     <section id="download" class="sec dl">
       <div class="wrap">
-        <header class="sec-h reveal"><h2>Download Infinitum</h2><p>Choose how you want to use Infinitum. Your account and friends are the same everywhere.</p></header>
-        <div class="dl-grid reveal">
+        <header class="sec-l"><h2>Download Infinitum</h2><p>Choose how you want to use Infinitum. Your account and friends are the same everywhere.</p></header>
+        <div class="dl-grid">
           <div class="dl-card panel" data-os="windows">
             <div class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.6l8-1.1v7H3zM12 4.4L21 3v8.5h-9zM3 12.5h8v7l-8-1.1zM12 12.5h9V21l-9-1.3z"/></svg></div>
             <h3>Windows</h3><p>For Windows 10 and 11.</p>
@@ -203,7 +244,7 @@
         </div>
         <p class="dl-ver" id="dlVer" hidden></p>
 
-        <div class="how reveal">
+        <div class="how">
           <h3>How to install Infinitum</h3>
           <div class="tabs" id="howTabs" role="tablist" aria-label="Choose your device"></div>
           <div class="how-body panel" id="howBody" role="tabpanel"></div>
@@ -214,17 +255,16 @@
     <!-- ===== changelog ===== -->
     <section id="changelog" class="sec">
       <div class="wrap narrow">
-        <header class="sec-h reveal"><h2>Changelog</h2><p>What's new in Infinitum?</p></header>
+        <header class="sec-l"><h2>Changelog</h2></header>
         <ol class="clog" id="clog"></ol>
         <button type="button" class="ghost more" id="clMore" hidden></button>
       </div>
     </section>
 
-    <!-- ===== support ===== -->
     <section id="support" class="sec">
       <div class="wrap narrow">
-        <header class="sec-h reveal"><h2>Need help?</h2><p>Here are the most common questions. If yours isn't listed, we're happy to help.</p></header>
-        <div class="faq reveal" id="faq">
+        <header class="sec-l"><h2>Need help?</h2><p>Here are the most common questions. If yours isn't listed, we're happy to help.</p></header>
+        <div class="faq" id="faq">
           <details><summary>How do I create an account?</summary><p>Open the <a href="/web">web app</a> or the desktop app, choose “Create account” and enter a username, email address and password. You can also continue with Google.</p></details>
           <details><summary>I forgot my password</summary><p>On the login screen, choose “Forgot your account or password?”. You'll get an email to set a new password. Check your spam folder too.</p></details>
           <details><summary>Does Infinitum work on my phone?</summary><p>Yes. Open <a href="/web">Infinitum</a> in Chrome (Android) or Safari (iPhone and iPad) and add the web app to your home screen. See “How to install Infinitum” above.</p></details>
@@ -232,19 +272,17 @@
           <details><summary>Does Infinitum cost money?</summary><p>You can use Infinitum for free. Infinitum+ and Prime give you extra features, like your own profile banner. You buy them in the app with Sparks, and you earn Sparks with quests.</p></details>
           <details><summary>I want to delete my account</summary><p>You can do that yourself: Settings, Account, Delete account. Deletion is permanent.</p></details>
         </div>
-        <div class="help panel reveal">
+        <div class="help panel">
           <div><h3>Still stuck?</h3><p>Open a support ticket, with or without an account. Only you and our team can see your ticket, and a moderator will help you.</p></div>
           <a class="glow sup-btn" href="/web#support" id="supportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v2M14 11v2M14 17v2"/></svg>Open a ticket</a>
         </div>
       </div>
     </section>
 
-    <!-- ===== slot ===== -->
     <section class="cta">
-      <div class="wrap cta-in reveal">
+      <div class="wrap cta-in panel">
         <h2>Ready to get started?</h2>
-        <p>Create an account and meet your friends on Infinitum.</p>
-        <div class="hero-cta c"><a class="glow big" href="/web">Open Infinitum</a><a class="ghost big" href="#download">All downloads</a></div>
+        <div class="hero-cta"><a class="glow big" href="/web">Open Infinitum</a><a class="ghost big" href="#download">All downloads</a></div>
       </div>
     </section>
   </main>
