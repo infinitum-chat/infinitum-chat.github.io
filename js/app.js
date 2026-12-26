@@ -14,8 +14,8 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.58';
 import { createVerhaal } from './verhaal.js?v=1.0.29';   // verhalen en de Streakr-score
-import { createFeed, FEED_IC } from './feed.js?v=1.0.9';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.64';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.10';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.65';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.31';
 import { createLastfm } from './lastfm.js?v=2.4.100';
 import { createMusicProfile } from './musicprofile.js?v=1.3.59';   // pb222
@@ -1262,6 +1262,7 @@ function showMain(pageView) {
   if (mainKey === before) $('#main').getAnimations({ subtree: true }).forEach(a => { if (ENTER_ANIMS.includes(a.animationName)) a.finish(); });
 }
 function showMainView(pageView) {
+  if (S.tab !== 'feed') FEED.rust();   // weg van de Feed: video's en muziek meteen stil
   unsubChat();
   lockTrack();   // pb206: chat verlaten = (na de gekozen tijd) weer op slot
   const keep = () => pageView || $('#app').dataset.view || 'main';   // pagina's: gevraagde weergave, anders de huidige laten staan
@@ -1274,7 +1275,7 @@ function showMainView(pageView) {
   $('#app').toggleAttribute('data-lock', S.tab === 'admin' && pinLockedNow());   // pb162: Admin vergrendeld: alleen de pincode, geen zijbalk
   if (S.tab === 'friends') { renderFriends(); setView('main'); return; }
   if (S.tab === 'streakr') { STK.render(); setView('main'); return; }
-  if (S.tab === 'feed') { FEED.teken(); setView('main'); return; }
+  if (S.tab === 'feed') { setView('main'); FEED.teken(); return; }   // eerst zichtbaar: een verborgen video start niet
   if (S.tab === 'settings') { renderSettings(); setView(keep()); return; }
   if (S.tab === 'admin') { renderAdmin(); setView(pinLockedNow() ? 'main' : keep()); return; }   // vergrendeld: ook op de telefoon meteen de pincode
   if (S.tab === 'inbox') { renderInbox(); setView(keep()); return; }
