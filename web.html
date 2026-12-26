@@ -42,13 +42,13 @@
     try { if (localStorage.getItem('infinitum-signed-in') === '1') document.documentElement.classList.add('booting'); } catch (e) {}
   </script>
   <script>/* taal: staat dit apparaat niet op Nederlands? Dan het woordenboek vast laden, zodat je geen Nederlands ziet flitsen */
-    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.45"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.23"><\/script>' : '')); } } catch (e) {}</script>
+    try { var tl = localStorage.getItem('infinitum-lang'); if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="js/lang/en.js?v=1.0.46"><\/script>' + (tl === 'eend' ? '<script src="js/lang/eends.js?v=1.0.24"><\/script>' : '')); } } catch (e) {}</script>
   <link rel="icon" id="favicon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2.2.201">
-  <script type="module" src="js/app.js?v=2.2.301"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.202">
+  <script type="module" src="js/app.js?v=2.2.302"></script>
 </head>
 <body>
   <!-- gedeelde gradient voor het verstuur-icoon -->
@@ -95,7 +95,7 @@
   </div>
 
   <script>/* app op Eends: bij het opstarten zwemt er een eendje om het logo (js/eendapp.js) */
-    try { if (localStorage.getItem('infinitum-lang') === 'eend' && document.documentElement.classList.contains('booting')) import('./js/eendapp.js?v=1.0.36').then(function (m) { var l = document.querySelector('.boot-logo'); if (l && document.documentElement.classList.contains('booting')) m.duizel(l); }).catch(function () {}); } catch (e) {}</script>
+    try { if (localStorage.getItem('infinitum-lang') === 'eend' && document.documentElement.classList.contains('booting')) import('./js/eendapp.js?v=1.0.37').then(function (m) { var l = document.querySelector('.boot-logo'); if (l && document.documentElement.classList.contains('booting')) m.duizel(l); }).catch(function () {}); } catch (e) {}</script>
 
   <!-- ===== inloggen ===== -->
   <section id="auth" class="auth">
@@ -140,6 +140,7 @@
         <button class="tab active" data-tab="dms" title="DM's"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></span><span class="tab-t">DM's</span><span class="unread" id="dmBadge" hidden></span></button>
         <button class="tab" data-tab="servers" title="Servers"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg></span><span class="tab-t">Servers</span><span class="unread" id="srvBadge" hidden></span></button>
         <button class="tab" data-tab="friends" title="Vrienden"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8"/></svg></span><span class="tab-t">Vrienden</span><span class="badge" id="reqBadge" hidden></span></button>
+        <button class="tab" data-tab="feed" title="Feed" hidden><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="12" rx="3"/><path d="M4 12.5l4-3.5 3.5 3 3-2.500 5.500 4.500M7 20.500h10"/></svg></span><span class="tab-t">Feed</span><span class="unread" id="feedBadge" hidden></span></button>
         <button class="tab" data-tab="streakr" title="Streakr"><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg></span><span class="tab-t">Streakr</span><span class="unread" id="stkBadge" hidden></span></button>
         <button class="tab" data-tab="map" title="Kaart" hidden><span class="tab-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="tab-t">Kaart</span></button>
         <button class="tab" data-tab="sparks" title="Sparks"><span class="tab-ic spark"><svg viewBox="0 0 24 24" fill="url(#gradSpark)" aria-hidden="true"><path class="spk-a" d="M10 6C10.7 10.3 13.7 13.3 18 14 13.7 14.7 10.7 17.7 10 22 9.3 17.7 6.3 14.7 2 14 6.3 13.3 9.3 10.3 10 6z"/><path class="spk-b" d="M18 2C18.35 4.2 19.8 5.65 22 6 19.8 6.35 18.35 7.8 18 10 17.65 7.8 16.2 6.35 14 6 16.2 5.65 17.65 4.2 18 2z"/><path class="spk-c" d="M5 2.8C5.2 4 6 4.8 7.2 5 6 5.2 5.2 6 5 7.2 4.8 6 4 5.2 2.8 5 4 4.8 4.8 4 5 2.8z"/></svg></span><span class="tab-t">Sparks</span></button>
