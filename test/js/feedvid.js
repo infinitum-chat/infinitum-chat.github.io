@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.64';
-import { klok } from './video.js?v=1.0.5';
+import { _t } from './i18n.js?v=1.0.65';
+import { klok } from './video.js?v=1.0.6';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt zonder geluid zodra hij goed in beeld is, één tegelijk. Tik = verder in het kopje Video's.
    - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)

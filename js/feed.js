@@ -1,9 +1,9 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.64';
-import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.5';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.5';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.3';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.3';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.3';
+import { _t, _x, _df } from './i18n.js?v=1.0.65';
+import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.6';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.6';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.4';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.4';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.4';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -179,7 +179,7 @@ export function createFeed(X) {
     const own = p.uid === me(), op = P7.ikOp(p) || p.mi, el = h('article', { class: 'fd-post', 'data-fp': p.id }, los ? null : doorR(p)), kop = h('button', { class: 'fd-wie', type: 'button', onclick: () => { if (p.mk?.length) { P7.wieMaakte(p); return; } if (los) X.closeDialog(); naar(p.uid, !!p.prv); } }, P7.gezicht(p), h('span', { class: 'item-text' }, P7.namen(p), h('small', {}, p.prv ? h('i', { class: 'fd-ps', html: IC.slot, title: _t('Staat op het privéprofiel. Alleen goedgekeurde volgers zien deze post.') }) : null, h('time', { text: ago(p.at), title: heel.format(new Date(p.at)) }), p.ed ? h('span', { text: ' · ' + _t('bewerkt'), title: heel.format(new Date(p.ed)) }) : null, p.hand ? h('span', { class: 'fd-hd' }, ' · ', _t('door') + ' ', naam(p.hand, 'span')) : null, p.pin && los ? ' · ' + _t('vastgezet') : null)));
     el.append(h('header', {}, kop, !own && !op && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null, h('button', { class: 'icon-btn', type: 'button', html: I.more, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => menu(e, p) })));
     if (p.hid && p.hw !== 'samen') el.append(h('p', { class: 'fd-hid' }, h('span', { html: p.hw === 'keur' && own ? IC.klok : IC.oog }), !own ? _t('Verborgen. Alleen de maker en moderators zien deze post.') : p.hw === 'keur' ? _t('Een moderator bekijkt deze post eerst. Daarna zien anderen hem.') : p.hw === 'meld' ? _t('Even verborgen, omdat mensen hem hebben gemeld. Een moderator kijkt ernaar.') : _t('Verborgen door een moderator. Alleen jij ziet deze post nog.')));
-    const bk = P7.balk(p); if (bk) el.append(bk); if (p.text) el.append(tekst(p, los)); if (p.foto.length) el.append(fotos(p, los)); const ond = [P5.regel(p), p.spk ? P7.kreeg(p) : null, p.poll ? P5.poll(p) : null, p.vraag ? P5.vraagK(p, los) : null, p.kaart ? P7.kaart(p) : null].filter(Boolean); if (ond.length) el.append(h('div', { class: 'fd-ond' }, ond)); if (p.hand) laadN([p.hand]); el.append(rij(p, los)); if (!los) { const v = voorproef(p); if (v) el.append(v); } return el;
+    const bk = P7.balk(p); if (bk) el.append(bk); if (p.text) el.append(tekst(p, los)); if (p.foto.length) el.append(fotos(p, los)); const groot_ = p.kaart && !p.foto.length, rg = P5.regel(p), ond = [groot_ ? null : rg, p.spk ? P7.kreeg(p) : null, p.poll ? P5.poll(p) : null, p.vraag ? P5.vraagK(p, los) : null, p.kaart ? P7.kaart(p) : null, groot_ ? rg : null].filter(Boolean); if (ond.length) el.append(h('div', { class: 'fd-ond' }, ond)); if (p.hand) laadN([p.hand]); el.append(rij(p, los)); if (!los) { const v = voorproef(p); if (v) el.append(v); } return el;
   }
   // "anna heeft dit herplaatst", met namen die later nog kunnen laden
   function doorR(p) {
@@ -292,7 +292,7 @@ export function createFeed(X) {
   // Een post groot, met de reacties erbij. o.praat = meteen naar de reacties, o.bij = deze reactie vooraan (vanuit een melding)
   let praatje = null;
   function open(p, o = {}) {
-    const praat = st.v > 1 ? reacties(p, o.bij) : null, el = h('div', { class: 'fd-los' + (p.foto.length ? ' met' : p.text && !p.poll && !p.vraag && !p.kaart ? ' kaal' : '') }, h('button', { class: 'icon-btn fd-x', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: X.closeDialog }), h('div', { class: 'fd-lp' }, kaart(p, true)), praat?.el);
+    const praat = st.v > 1 ? reacties(p, o.bij) : null, el = h('div', { class: 'fd-los' + (p.foto.length ? ' met' : p.kaart ? ' kk' : p.text && ((!p.poll && !p.vraag) || (p.text.length <= 90 && !p.text.includes('\n'))) ? ' kaal' : '') }, h('button', { class: 'icon-btn fd-x', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: X.closeDialog }), h('div', { class: 'fd-lp' }, kaart(p, true)), praat?.el);
     X.openDialog(el); X.dlgKlas(praat ? 'fd-dlg fd-dm' : 'fd-dlg'); praatje = praat && { id: p.id, her: praat.her, el }; X.bijSluiten(() => { if (praatje?.el === el) praatje = null; }); if (praat && o.praat) praat.naar(!o.bij);
   }
 

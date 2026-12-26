@@ -5,7 +5,7 @@
    Eends ('eend', geheim): elke bekende tekst wordt gekwek (js/lang/eends.js). Het Engelse woordenboek is daarbij de lijst met bekende teksten,
    zodat namen en berichten nooit meekwekken. Foutmeldingen en andere belangrijke teksten blijven leesbaar.
    Wat mensen zelf typen (berichten, namen, bio's) komt hier nooit langs. De keuze staat in localStorage en in je account (POST /api/lang, pb318). */
-const G = globalThis, KEY = 'infinitum-lang', CKEY = 'infinitum-clock', V = '1.0.64', VE = '1.0.42';
+const G = globalThis, KEY = 'infinitum-lang', CKEY = 'infinitum-clock', V = '1.0.65', VE = '1.0.43';
 const I = G.__inf18 || (G.__inf18 = { lang: 'nl', clock: '', out: new Map(), pat: null });
 const store = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 export const LANGS = [['nl', 'Nederlands'], ['en', 'English'], ['eend', 'Eends']];   // Eends staat pas in de lijst als je hem ontdekt hebt (js/langui.js)

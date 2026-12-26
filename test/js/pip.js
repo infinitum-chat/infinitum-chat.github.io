@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.64';
+import { _t } from './i18n.js?v=1.0.65';
 /* =====================  Pop-out venster (v0.23, v1.2.3, v1.2.3)  =====================
    Zet het gesprek (bellen: call.js, spraakkanalen: voice.js) in een los venster, in de grote weergave (zoals op de pagina).
    v1.2.3: alleen nog een gewoon venster (window.open), in de browser en in de desktopapp. Sleep je naar je 2e scherm,
