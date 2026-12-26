@@ -236,6 +236,7 @@ export function createForum(D) {
   /* ---------- openen en sluiten ---------- */
   function close() {
     const v = FO.view; if (!v) return;
+    if (v.edit) v.draft['c:' + v.edit.pid] = v.edit.keep || '';   // een half bewerkte reactie is geen concept
     v.unsub?.(); v.unsubC?.(); FO.view = null;
   }
   function open(s, ch, opts = {}) {
@@ -243,7 +244,7 @@ export function createForum(D) {
     const el = h('div', { class: 'fo' });
     bindMenus(el);
     let sort = 'new'; try { sort = localStorage.getItem('inf-fo-sort') || 'new'; } catch {}
-    const v = FO.view = { sid: s.id, cid: ch.id, s, ch, el, posts: new Map(), primed: false, err: '', sel: null, sort, q: '', draft: {}, comments: [], cPrimed: false };
+    const v = FO.view = { sid: s.id, cid: ch.id, s, ch, el, posts: new Map(), primed: false, err: '', sel: null, sort, q: '', draft: D.concept?.('fo:' + s.id + ':' + ch.id) || {}, comments: [], cPrimed: false };
     v.unsub = onSnapshot(query(collection(db, 'servers', s.id, 'channels', ch.id, 'posts'), limit(300)), snap => {
       if (FO.view !== v) return;
       for (const c of snap.docChanges()) {
@@ -396,7 +397,7 @@ export function createForum(D) {
       go.textContent = _t('Plaatsen…');
       try {
         const r = await call({ action: 'post', server: v.sid, panel: v.cid, title: title.value, text: text.value, images });
-        v.draft = {}; toast(_t('Je post staat erin.'));
+        delete v.draft.title; delete v.draft.text; delete v.draft.files; toast(_t('Je post staat erin.'));
         if (FO.view === v && r?.id) { select(r.id); paint(); }
       } catch { go.disabled = false; go.textContent = _t('Plaatsen'); }
     } },
