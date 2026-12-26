@@ -1,4 +1,4 @@
-import { _t, lang } from './i18n.js?v=1.0.63';
+import { _t, lang } from './i18n.js?v=1.0.64';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -104,14 +104,37 @@ export function createPlus(X, C) {
   }
 
   /* ---------- muziek bij een post ---------- */
-  const snd = new Audio(); snd.volume = .7; let speelt = null; const kijkt = new IntersectionObserver((l) => { for (const e of l) if (!e.isIntersecting && speelt?.el === e.target) stopM(); }, { threshold: .3 });
-  function stopM() { snd.pause(); if (!speelt) return; const { el } = speelt; speelt = null; kijkt.unobserve(el); el.classList.remove('speelt'); el.querySelector('i').innerHTML = IC.play; el.setAttribute('aria-label', _t('Muziek afspelen')); }
-  snd.addEventListener('timeupdate', () => { if (!speelt) return; if (!speelt.el.isConnected) { stopM(); return; } if (snd.currentTime >= speelt.s + STUK - .1) snd.currentTime = speelt.s; }); snd.addEventListener('ended', () => { if (speelt) { snd.currentTime = speelt.s; snd.play().catch(stopM); } }); document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) stopM(); }, true); addEventListener('visibilitychange', () => { if (document.hidden) stopM(); });
+  /* Muziek start vanzelf zodra een post in beeld is, één tegelijk. Zet je hem op pauze, dan blijft het op dit apparaat stil tot je weer op afspelen tikt. Niet tijdens een gesprek of een jam, en niet door een video met geluid heen. */
+  const MZ = 'infinitum-feed-muziek', bij = new Map(); let mUit = (() => { try { const v = localStorage.getItem(MZ); return v ? v === '0' : !!navigator.connection?.saveData; } catch { return false; } })(), mTik = 0, geblokt = false;   // bij: knop -> { m, p, t }
+  const snd = new Audio(); snd.volume = .7; let speelt = null, bron = ''; const kijkt = new IntersectionObserver((l) => { for (const e of l) if (!e.isIntersecting && speelt?.el === e.target && !bij.has(e.target)) stopM(); }, { threshold: .3 });
+  const mBeeld = (el, aan) => { el.classList.toggle('speelt', aan); el.querySelector('i').innerHTML = aan ? IC.pauze : IC.play; el.setAttribute('aria-label', aan ? _t('Muziek pauzeren') : _t('Muziek afspelen')); if (aan) kijkt.observe(el); else kijkt.unobserve(el); };
+  function stopM() { snd.pause(); if (!speelt) return; const { el } = speelt; speelt = null; mBeeld(el, false); }
+  function start(el, m, vanzelf) {
+    if (!PV.test(m.pv)) return; const s = +m.s || 0, k = m.pv + '#t=' + s; if (speelt && bron === k && !snd.paused) { mBeeld(speelt.el, false); speelt = { el, s }; mBeeld(el, true); return; }   // dezelfde post, nu in een venster: gewoon doorspelen
+    stopM(); speelt = { el, s }; if (bron !== k) { bron = k; snd.src = m.pv + (s ? '#t=' + s : ''); snd.onloadedmetadata = () => { if (Math.abs(snd.currentTime - s) > .4) snd.currentTime = s; }; } if (!vanzelf) mBeeld(el, true);
+    snd.play().then(() => { if (speelt?.el === el) mBeeld(el, true); }).catch((e) => { if (speelt?.el !== el || e?.name === 'AbortError') return; stopM(); if (!vanzelf) { bron = ''; toast(_t('Dit nummer kan nu niet worden afgespeeld.')); } else if (e?.name === 'NotAllowedError') geblokt = true; else { bron = ''; const o = bij.get(el); if (o) o.fout = true; } });
+  }
+  function kiesM() {
+    const nu_ = Date.now(), d = [...document.querySelectorAll('dialog[open]')].pop(), H = innerHeight; let best = null, ver = 1e9, blijf = false;
+    for (const [el, o] of bij) {
+      if (!el.isConnected) { if (o.was || nu_ - o.t > 3e4) bij.delete(el); continue; } o.was = true; if (o.fout || (d && !d.contains(el))) continue;
+      const r = (el.closest('.fd-post') || el).getBoundingClientRect(), z = Math.min(r.bottom, H) - Math.max(r.top, 0); if (!r.height || z < .55 * Math.min(r.height, H)) continue; if (speelt?.el === el) blijf = true; const v = Math.abs((r.top + r.bottom) / 2 - H / 2); if (v < ver) { ver = v; best = el; }
+    }
+    if (!bij.size) { clearInterval(mTik); mTik = 0; } if (speelt && speelt.el.isConnected && !bij.has(speelt.el)) return;   // zelf gestart, buiten een post (een gestuurde post in een chat)
+    if (d?.matches('.lbx') && speelt) return; if (mUit || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; else if (blijf) best = speelt.el;
+    if (!best) { if (speelt) stopM(); } else if (speelt?.el !== best && !geblokt) start(best, bij.get(best).m, true);
+  }
+  // deze knop hoort bij een post op de Feed: vanzelf laten spelen
+  function vanzelf(el, m) { if (el && PV.test(m.pv)) { bij.set(el, { m, t: Date.now() }); if (!mTik) mTik = setInterval(kiesM, 400); } return el; }
+  // de browser wil soms eerst een tik voordat er geluid mag
+  for (const w of ['click', 'touchend', 'keydown']) document.addEventListener(w, (e) => { if (!geblokt || e.target.closest?.('.fd-mz, .fd-krt.nummer')) return; geblokt = false; kiesM(); }, { capture: true, passive: true });
+  snd.addEventListener('timeupdate', () => { if (!speelt) return; if (!speelt.el.isConnected) { kiesM(); if (speelt && !speelt.el.isConnected) stopM(); return; } if (snd.currentTime >= speelt.s + STUK - .1) snd.currentTime = speelt.s; }); snd.addEventListener('ended', () => { if (speelt) { snd.currentTime = speelt.s; snd.play().catch(stopM); } }); document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) stopM(); }, true); addEventListener('visibilitychange', () => { if (document.hidden) stopM(); });
   // el (met een <i> erin) wordt een knop die het stukje afspeelt
   function speler(el, m) {
-    el.setAttribute('aria-label', _t('Muziek afspelen')); el.onclick = (e) => { e.stopPropagation(); if (speelt?.el === el) { stopM(); return; } stopM(); if (!PV.test(m.pv)) return; const s = +m.s || 0; speelt = { el, s }; el.classList.add('speelt'); el.querySelector('i').innerHTML = IC.pauze; el.setAttribute('aria-label', _t('Muziek pauzeren')); snd.src = m.pv + (s ? '#t=' + s : ''); snd.onloadedmetadata = () => { if (Math.abs(snd.currentTime - s) > .4) snd.currentTime = s; }; snd.play().catch(() => { if (speelt?.el === el) { stopM(); toast(_t('Dit nummer kan nu niet worden afgespeeld.')); } }); kijkt.observe(el); }; return el;
+    const zet = (uit) => { mUit = uit; try { localStorage.setItem(MZ, uit ? '0' : '1'); } catch { /* geen opslag */ } };
+    el.setAttribute('aria-label', _t('Muziek afspelen')); el.onclick = (e) => { e.stopPropagation(); geblokt = false; if (speelt?.el === el) { if (bij.has(el)) zet(true); stopM(); return; } if (bij.has(el)) zet(false); start(el, m); }; return el;
   }
-  const muziekK = (p) => { const m = p.mz; return speler(h('button', { class: 'fd-mz', type: 'button', title: m.t + (m.a ? ' · ' + m.a : '') }, h('i', { html: IC.play }), h('span', { 'data-user-text': '' }, h('b', { text: m.t }), m.a ? ' · ' + m.a : ''), h('u', { 'aria-hidden': 'true' }, h('s'), h('s'), h('s'))), m); };
+  const muziekK = (p) => { const m = p.mz; return vanzelf(speler(h('button', { class: 'fd-mz', type: 'button', title: m.t + (m.a ? ' · ' + m.a : '') }, h('i', { html: IC.play }), h('span', { 'data-user-text': '' }, h('b', { text: m.t }), m.a ? ' · ' + m.a : ''), h('u', { 'aria-hidden': 'true' }, h('s'), h('s'), h('s'))), m), m); };
   // het nummer kiezen gaat met het scherm van de verhalen
   function kiesMuziek(nu, klaar) { const v = h('dialog', { class: 'fd-mkies', 'aria-label': _t('Muziek kiezen') }); document.body.append(v); v.showModal(); v.addEventListener('cancel', (e) => { e.preventDefault(); v.querySelector('.stk-cbtn')?.click(); }); v.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); }, true); const o = new MutationObserver(() => { if (!v.children.length) { o.disconnect(); if (v.open) v.close(); v.remove(); } }); X.verhalen().muziek(v, nu, klaar); o.observe(v, { childList: true }); }
 
@@ -243,5 +266,5 @@ export function createPlus(X, C) {
   /* ---------- het blad van een onderwerp of plek ---------- */
   function kopK(k, o, extra) { const pl = k[0] === '@', [n, c] = k.slice(1).split('|'), vb = pl && o?.l.find((p) => p.plek && plekKey(p.plek).toLowerCase() === k.toLowerCase())?.plek; return h('header', { class: 'fd-kh' }, h('button', { class: 'icon-btn', type: 'button', html: IC.links, 'aria-label': _t('Terug'), title: _t('Terug'), onclick: () => C.terug() }), h('i', { html: pl ? IC.plek : '' , class: pl ? '' : 'h', text: pl ? undefined : '#' }), h('div', {}, h('h2', { 'data-user-text': '', text: pl ? (vb ? plekN(vb) : n.replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())) : n }), h('small', { text: plat([pl && c ? land(c) : '', o?.at ? (o.n === 1 ? _t('1 post') : _t('{0} posts', nr(o.n || 0))) : '']).join(' · ') })), extra || null); }
 
-  return { banVak, banKlaar, venster, speler, kiesMuziek, plekT: (x) => plekN({ n: x.naam || x.n }), kan, laadP, neem, meer, kies, beheer, wisselKnop, wisselK, maker, regel, hash, poll, vraagK, bewaarK, stuurK, stuur, bewaar, untag, chatKaart, kopK, stopM, mijnPag, vlijst };
+  return { banVak, banKlaar, venster, speler, vanzelf, kiesMuziek, plekT: (x) => plekN({ n: x.naam || x.n }), kan, laadP, neem, meer, kies, beheer, wisselKnop, wisselK, maker, regel, hash, poll, vraagK, bewaarK, stuurK, stuur, bewaar, untag, chatKaart, kopK, stopM, mijnPag, vlijst };
 }
