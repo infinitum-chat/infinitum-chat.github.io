@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.52';
-import { klok } from './video.js?v=1.0.1';
+import { _t } from './i18n.js?v=1.0.61';
+import { klok } from './video.js?v=1.0.2';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt zonder geluid zodra hij goed in beeld is, één tegelijk. Tik = verder in het kopje Video's.
    - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)
@@ -55,11 +55,11 @@ export function createKijk(C) {
     rond(); if (oud && oud.v.src) oud.v.currentTime = 0;
     x.wil = true; x.start(); V.o.bij?.(i, V.l.length, x.p);
   }
-  const naam = (p) => h('button', { class: 'fd-vn', type: 'button', onclick: () => C.naar(p) }, C.naam(p.uid));
+  const naam = (p) => h('button', { class: 'fd-vn', type: 'button', onclick: () => C.naar(p) }, C.namen(p));
   function dia(p, f) {
     const r = Math.min(2.4, Math.max(.4, f.w && f.h ? f.w / f.h : .5625)), v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none', class: r < .72 ? 'vol' : '' }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), g = h('button', { type: 'button' }), balk = h('input', { class: 'fd-vl', type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': _t('Plek in de video') });
     const t = p.text ? h('p', { class: 'fd-vt kort', onclick: () => t.classList.toggle('kort') }, C.rijk(p.text)) : null, act = h('div', { class: 'fd-va' }), vlak = h('div', { class: 'fd-vd' }, v, pl), x = { p, f, v, g, wil: false };
-    const onder = h('div', { class: 'fd-vo' }, C.door(p), h('div', { class: 'fd-vw' }, C.av(p.uid, 38), h('span', { class: 'item-text' }, naam(p), h('small', { text: C.ago(p.at) })), C.volg(p)), t); vlak.append(onder, balk);
+    const onder = h('div', { class: 'fd-vo' }, C.door(p), h('div', { class: 'fd-vw' }, C.gezicht(p, 38), h('span', { class: 'item-text' }, naam(p), h('small', { text: C.ago(p.at) })), C.volg(p)), t, ...(C.bij?.(p) || []).filter(Boolean)); vlak.append(onder, balk);
     const verf = () => { act.replaceChildren(...C.acties(p), h('button', { type: 'button', class: 'fd-vm', html: IC.meer, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => C.menu(e, p) }), g); knopG(g, luidV); };
     x.el = h('section', { class: 'fd-v', 'data-fp': p.id, style: `--r:${r.toFixed(4)}` }, vlak, act); x.el.x = x; x.el.verf = verf; verf();
     x.start = () => { vlak.classList.remove('stil'); speel(v, luidV, () => { luidV = false; V?.l.forEach((y) => knopG(y.g, false)); }); }; g.onclick = () => { luidV = !luidV || v.muted; v.muted = !luidV; V.l.forEach((y) => knopG(y.g, luidV)); };

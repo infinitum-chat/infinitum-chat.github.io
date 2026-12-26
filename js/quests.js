@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.52';
+import { _t, _x } from './i18n.js?v=1.0.61';
 /* =====================  Sparks -> Quests (v2.2.279)  =====================
    Elke quest is een kaart die volloopt met water. Wat het dichtst bij klaar is, staat vooraan en is breder.
    Klik op een kaart voor de uitleg. Voltooide quests staan ingeklapt onderaan.
@@ -15,7 +15,7 @@ export function createQuests(D) {
   const SOORT = {
     call_time: ['#2fc27a', I.callIc], streak: ['#ff8a3d', VLAM], music_time: ['#ff5fb0', I.music], new_artists: ['#d957f0', I.mic], tracks_listened: ['#ff6680', I.music], invites: ['#d9952a', I.userPlus],
     place_arrivals: ['#22b8cf', PLEK], places_created: ['#14b8a6', I.compass], messages_sent: ['#9a6bff', I.comment], streakrs_sent: ['#ff7043', I.image], reactions: ['#d99a1f', I.smile], reaction_emoji: ['#d99a1f', I.smile],
-    msg_char: ['#8b7bff', I.hash], game_time: ['#3d8bff', I.game], games_played: ['#2f9df4', I.game], game_together: ['#5b7cff', I.users], game_play: ['#3d8bff', I.game]
+    msg_char: ['#8b7bff', I.hash], game_time: ['#3d8bff', I.game], games_played: ['#2f9df4', I.game], game_together: ['#5b7cff', I.users], game_play: ['#3d8bff', I.game], feed_posts: ['#f0518f', I.image], feed_together: ['#c65bf0', I.users]
   };
   const soort = (q) => SOORT[q.type] || ['#7c5cff', I.quests];
   const sparks = (n) => '✦ ' + nlNum(n), stil = () => document.documentElement.dataset.perf === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;

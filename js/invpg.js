@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.52';
+import { _t } from './i18n.js?v=1.0.61';
 /* =====  Sparks -> Inventory (v2.2.284)  =====
    Bovenaan je eigen profielkaart met alles wat je aan hebt. Twee weergaven, met een knop om te wisselen (onthouden op dit apparaat):
    'lijst' (standaard): per soort een rij, een tik doet iets aan of uit; 'draai': per soort een band waar je doorheen draait, wat in het midden staat heb je aan.
