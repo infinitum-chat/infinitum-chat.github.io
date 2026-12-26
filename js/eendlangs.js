@@ -2,7 +2,7 @@
    - moeder: een moedereend zwemt voorbij met zes kuikens. De laatste raakt kwijt en die breng jij terug: slepen, of erop tikken. Doe je niets, dan vindt hij na een halve minuut zelf de weg
    - agent: scrol je veel te hard, dan schrijft Agent Eend je een bekeuring. De boete is één kwak; betaal je niet, dan blijft het bij een waarschuwing
    Alleen op jouw scherm. Geven een functie terug die alles meteen opruimt. */
-import { _t } from './i18n.js?v=1.0.55';
+import { _t } from './i18n.js?v=1.0.57';
 import { zrect, zp, zvw, zvh, ZM } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, kuiken, plons, ting } from './eendgeluid.js?v=1.0.1';

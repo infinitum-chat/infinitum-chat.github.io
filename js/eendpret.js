@@ -8,7 +8,7 @@
    - de dief: pikt een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
    Staat de app niet op Eends, dan kun je wel terugkwaken als een vriend naar jou kwaakt (pb338), en kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gaat alles gewoon door. */
-import { _t, _x, lang } from './i18n.js?v=1.0.55';
+import { _t, _x, lang } from './i18n.js?v=1.0.57';
 import { zrect, zvw, zvh, ZM } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, piep, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';

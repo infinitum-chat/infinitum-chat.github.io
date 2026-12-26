@@ -1,4 +1,4 @@
-import { _t, lang } from './i18n.js?v=1.0.55';
+import { _t, lang } from './i18n.js?v=1.0.57';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -222,7 +222,7 @@ export function createPlus(X, C) {
   }
 
   /* ---------- het blad van een onderwerp of plek ---------- */
-  function kopK(k, o) { const pl = k[0] === '@', [n, c] = k.slice(1).split('|'), vb = pl && o?.l.find((p) => p.plek && plekKey(p.plek).toLowerCase() === k.toLowerCase())?.plek; return h('header', { class: 'fd-kh' }, h('button', { class: 'icon-btn', type: 'button', html: IC.links, 'aria-label': _t('Terug'), title: _t('Terug'), onclick: () => C.terug() }), h('i', { html: pl ? IC.plek : '' , class: pl ? '' : 'h', text: pl ? undefined : '#' }), h('div', {}, h('h2', { 'data-user-text': '', text: pl ? (vb ? plekN(vb) : n.replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())) : n }), h('small', { text: plat([pl && c ? land(c) : '', o?.at ? (o.n === 1 ? _t('1 post') : _t('{0} posts', nr(o.n || 0))) : '']).join(' · ') }))); }
+  function kopK(k, o, extra) { const pl = k[0] === '@', [n, c] = k.slice(1).split('|'), vb = pl && o?.l.find((p) => p.plek && plekKey(p.plek).toLowerCase() === k.toLowerCase())?.plek; return h('header', { class: 'fd-kh' }, h('button', { class: 'icon-btn', type: 'button', html: IC.links, 'aria-label': _t('Terug'), title: _t('Terug'), onclick: () => C.terug() }), h('i', { html: pl ? IC.plek : '' , class: pl ? '' : 'h', text: pl ? undefined : '#' }), h('div', {}, h('h2', { 'data-user-text': '', text: pl ? (vb ? plekN(vb) : n.replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())) : n }), h('small', { text: plat([pl && c ? land(c) : '', o?.at ? (o.n === 1 ? _t('1 post') : _t('{0} posts', nr(o.n || 0))) : '']).join(' · ') })), extra || null); }
 
-  return { kan, laadP, neem, meer, kies, beheer, wisselKnop, wisselK, maker, regel, hash, poll, vraagK, bewaarK, stuurK, stuur, bewaar, untag, chatKaart, kopK, stopM, mijnPag, vlijst };
+  return { venster, plekT: (x) => plekN({ n: x.naam || x.n }), kan, laadP, neem, meer, kies, beheer, wisselKnop, wisselK, maker, regel, hash, poll, vraagK, bewaarK, stuurK, stuur, bewaar, untag, chatKaart, kopK, stopM, mijnPag, vlijst };
 }
