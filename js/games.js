@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.44';
+import { _t } from './i18n.js?v=1.0.45';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
@@ -225,5 +225,5 @@ export function createGames(X) {
   function stop() { const was = st.on && st.cur; if (was) api({ action: 'stop', dev: X.deviceId() }).catch(() => {}); clearInterval(st.timer); st.timer = 0; st.cur = null; try { if (st.started) D()?.stop(); } catch {} st.started = false; st.on = false; st.asked = 0; cache.clear(); want.clear(); artOff = false; document.querySelector('.gam-note')?.remove(); }
   setInterval(() => { if (st.on && !document.hidden) document.querySelectorAll('.pf-game[data-uid]').forEach(fillNow); }, 15000);
   setInterval(tick, 1000); document.addEventListener('visibilitychange', tick);
-  return { data, icon, clock, demoCard, start, stop, load, lineEl, nowOf, nowBlock, badges, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
+  return { icon, clock, demoCard, start, stop, load, lineEl, nowOf, nowBlock, badges, settingsBox, paintAll, on: () => st.on, byeId: () => (st.cur ? X.deviceId() : '') };
 }

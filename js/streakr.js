@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.44';
+import { _t, _df } from './i18n.js?v=1.0.45';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,7 +10,7 @@ import { _t, _df } from './i18n.js?v=1.0.44';
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.14';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.15';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -1168,16 +1168,5 @@ export function createStreakr(X) {
 
   function onUnfriend(id) { deleteDoc(doc(db, 'streaks', id)).catch(() => {}); }
 
-  // pb360: voor de beginpagina: nieuwe streakrs, wat er vandaag afloopt (nog niet allebei gestuurd) en je streaks
-  function overzicht() {
-    const uit = { vlam: FLAME, uur: hoursLeft(), herstel: restoresLeft(), nieuw: [], streaks: [] };
-    for (const f of X.accepted()) {
-      const uid = X.otherId(f), ins = unopenedFrom(uid), s = stateOf(f.id), o = lastOut(uid);
-      if (ins.length) uit.nieuw.push({ uid, n: ins.length, t: ins.at(-1).t, open: () => openSnap(ins[0]) });
-      if (s.kind === 'alive') uit.streaks.push({ fid: f.id, uid, n: s.count, gevaar: s.gap === 1, ik: !!o && dayStr(o.t) === dayStr(), stuur: () => openCamera(uid) });
-    }
-    uit.nieuw.sort((a, b) => b.t - a.t); return uit;
-  }
-
-  return { overzicht, count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
+  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
 }

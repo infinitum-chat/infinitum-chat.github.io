@@ -2,7 +2,7 @@
    Wie en welk woord staan op de server (config/idd, pb322); aan- en uitzetten kan in Admin -> Grapjes. Standaard zien alleen moderators het.
    De tekening is een eigen svg en de geluidjes worden ter plekke uitgerekend, dus er wordt niets gedownload. */
 import { bak, speel } from './sfx.js?v=2.4.4';
-import { _t } from './i18n.js?v=1.0.44';
+import { _t } from './i18n.js?v=1.0.45';
 
 const HUID = '#f6cdb8', SCHADUW = '#e6ac96', LIJN = '#8a5647', HAAR = '#cfa565', HAAR2 = '#b3864a', HAAR3 = '#ecd197', TRUI = '#5d7d92', TRUI2 = '#476478';
 const lijn = (d, k = LIJN, w = 3, extra = '') => `<path d="${d}" fill="none" stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
