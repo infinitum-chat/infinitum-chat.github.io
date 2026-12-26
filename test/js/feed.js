@@ -1,6 +1,6 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.51';
-import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.0';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.0';
+import { _t, _x, _df } from './i18n.js?v=1.0.52';
+import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.1';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.1';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -8,7 +8,9 @@ import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.0';
    - Video's (pb366, st.v >= 3): kijken in js/feedvid.js, opnemen en kleiner maken in js/video.js. Een video is een 'foto' met v = de video en d = seconden erbij.
    - Wie hem ziet, bepaalt de server (config/feed, Admin -> Feed; begint bij alleen admins). Kent de server /api/feed niet, dan bestaat het tabblad niet.
    - NAV.feed = 'jou' (nieuwste openbare posts), 'volg' (wie jij volgt), 'video' (één video per keer), 'mij' (je eigen Feed-profiel) of 'u:<uid>' (dat van een ander).
-   - Op een breed scherm staan de posts in twee (heel breed: drie) kolommen en rechts wie je kunt volgen; is het smal, dan staat dat blok tussen de posts. */
+   - Herplaatsen (pb367, st.v >= 4): p.h = hoe vaak, p.her = door jou, p.door = wie die jij volgt het deed (dan staat de post op dat moment in je lijst). st.w = welk blad van een profiel: '' of 'her'.
+   - Posts staan altijd onder elkaar. Op een breed scherm staat rechts wie je kunt volgen; is het smal, dan staat dat blok tussen de posts.
+   - Reacties: op de computer een paneel rechts (de post of video schuift naar links), op de telefoon een blad dat van onderen komt (praatLos). */
 const P = (d, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const HART = '<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/>';
 export const FEED_IC = P('<rect x="4" y="3.500" width="16" height="12" rx="3"/><path d="M4 12.500l4-3.500 3.500 3 3-2.500 5.500 4.500M7 20.500h10"/>');
@@ -17,14 +19,15 @@ const IC = {
   hart: P(HART), vol: P(HART, 'currentColor'), foto: P('<rect x="3.500" y="4.500" width="17" height="15" rx="3"/><circle cx="8.800" cy="9.800" r="1.600"/><path d="M4 17l4.800-4.300 3.400 3 3-2.700 5 4.300"/>'), lagen: P('<rect x="3.500" y="7.500" width="13" height="13" rx="2.500"/><path d="M8 4h10a2.500 2.500 0 0 1 2.500 2.500v10"/>'),
   slot: P('<rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>'), wereld: P('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5.500 5 11.500 0 17M12 3.500c-5 5.500-5 11.500 0 17"/>'), oog: P('<path d="M3 3l18 18M10.600 5.100A10 10 0 0 1 12 5c6.400 0 10 7 10 7a17 17 0 0 1-3.200 4M6.600 6.600C3.900 8.400 2 12 2 12s3.600 7 10 7a9.600 9.600 0 0 0 5.400-1.600"/>'),
   links: P('<path d="M15 5l-7 7 7 7"/>'), rechts: P('<path d="M9 5l7 7-7 7"/>'), plus: P('<path d="M12 5.500v13M5.500 12h13"/>'), vink: P('<path d="M5 12.500l4.500 4.500L19 7.500"/>'), praat: P('<path d="M20.500 11.700a8 8 0 0 1-11.700 7.100L4 20l1.300-4.400A8 8 0 1 1 20.500 11.700z"/>'), stuur: P('<path d="M12 19V5.500M6 11.500l6-6 6 6"/>'), klok: P('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'),
-  video: VID_IC, her: P('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500"/>')
+  her: P('<path d="M17 3l3.500 3.500L17 10M20 6.500H8.500a4.500 4.500 0 0 0-4.500 4.500v.5M7 21l-3.500-3.500L7 14M4 17.500h11.500a4.500 4.500 0 0 0 4.500-4.500v-.5"/>'), raster: P('<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>'),
+  video: VID_IC, weer: P('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500"/>')
 };
 const FOTOS = 10, TEKST = 2000, RTEKST = 500, OUD = 4 * 60000, PAD = /^\/api\/files\/feedMedia\/[A-Za-z0-9]{5,40}\/[A-Za-z0-9_.-]{1,250}$/;
 const datum = _df({ day: 'numeric', month: 'long' }), datumJ = _df({ day: 'numeric', month: 'long', year: 'numeric' }), heel = _df({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export function createFeed(X) {
   const { h, $, S, I, PROF, NAV, toast } = X;
-  const nieuw = () => ({ aan: false, ok: false, gekozen: false, open: false, dicht: false, kant: {}, vraag: 0, mode: '', testers: null, meld: 0, v: 1, uit: [], nieuw: 0, uid: '', at: 0, l: {}, p: new Map(), prof: new Map(), re: null, reAt: 0, vr: null, heeft: new Map(), rol: {}, skew: 0, video: null });
+  const nieuw = () => ({ aan: false, ok: false, gekozen: false, open: false, dicht: false, kant: {}, vraag: 0, mode: '', testers: null, meld: 0, v: 1, uit: [], nieuw: 0, uid: '', at: 0, l: {}, p: new Map(), prof: new Map(), re: null, reAt: 0, vr: null, heeft: new Map(), rol: {}, skew: 0, video: null, w: {} });
   let st = nieuw(), pane = null, ro = null;
   const api = (action, more) => X.pbCall('/api/feed', { action, ...more }), me = () => S.me?.uid, hier = () => S.started && S.tab === 'feed', blad = () => NAV.feed || 'jou';
   const url = (p, klein) => (typeof p === 'string' && PAD.test(p) ? X.base() + p + (klein ? '?thumb=480x480' : '') : ''), nr = (n) => Number(n || 0).toLocaleString('nl-NL');
@@ -50,22 +53,27 @@ export function createFeed(X) {
   const terug = () => { if (st.aan && Date.now() - st.at > 2 * 60000) haal(); }; addEventListener('focus', () => { if (S.started) terug(); }); setInterval(() => { if (S.started && st.mode && !document.hidden) haal(); }, 4 * 60000);   // een moderator ziet zo vanzelf dat er iets na te kijken is
 
   /* ---------- ophalen ---------- */
-  const zet = (l) => l.map((x) => { const o = st.p.get(x.id); if (o) { for (const k of ['ed', 'hart', 'hid', 'hw', 'pin', 'ik', 'tot', 'prv', 'r', 'top', 'kr', 'wie']) delete o[k]; return Object.assign(o, x); } st.p.set(x.id, x); return x; });
+  const zet = (l) => l.map((x) => { const o = st.p.get(x.id); if (o) { for (const k of ['ed', 'hart', 'hid', 'hw', 'pin', 'ik', 'tot', 'prv', 'r', 'top', 'kr', 'wie', 'h', 'her', 'door', 'dn']) delete o[k]; return Object.assign(o, x); } st.p.set(x.id, x); return x; });
   const laadN = (l) => X.loadProfiles(l.filter(Boolean));
   async function laad(meer) {
     const s = blad(), was = st.l[s]; if (was?.bezig) return; if (meer && !was?.meer) return;
     const o = was || (st.l[s] = { l: [], meer: false, at: 0 }), van = st; o.bezig = true; o.fout = '';
     try {
-      const r = await api('lijst', { soort: s, voor: meer ? o.l[o.l.length - 1]?.at || 0 : 0 }); if (st !== van) return; const l = zet(r.posts || []); laadN(l.flatMap((x) => [x.uid, x.top?.uid]));
-      const bij = meer || (s === 'video' && kijk.open()), erbij = bij ? l.filter((x) => !o.l.includes(x)) : l; o.l = bij ? o.l.concat(erbij) : l; o.meer = !!r.meer; if (!meer) o.at = Date.now(); o.bezig = false; if (hier() && blad() === s) { if (bij) plak(erbij); else teken(); }
+      const r = await api('lijst', { soort: s, her: true, voor: meer ? o.tot || o.l[o.l.length - 1]?.at || 0 : 0 }); if (st !== van) return; const l = zet(r.posts || []); o.tot = r.tot || 0; laadN(l.flatMap((x) => [x.uid, x.top?.uid, ...(x.door || [])]));
+      const bij = meer || (s === 'video' && kijk.open()), erbij = bij ? l.filter((x) => !o.l.includes(x)) : l; o.l = bij ? o.l.concat(erbij) : l; o.meer = !!r.meer; if (!meer) o.at = Date.now(); o.bezig = false; if (hier() && blad() === s) { if (bij) { plak(erbij); if (!erbij.length && o.meer) laad(true); } else teken(); }
     } catch (e) { if (st !== van) return; o.fout = fout(e); o.bezig = false; if (hier() && blad() === s) voet(); }
   }
   const kant = (u) => (u === me() ? (st.open && st.dicht ? !!st.kant[u] : !st.open) : st.kant[u]), sl = (u) => u + (kant(u) ? '~p' : ''), prof = (u) => st.prof.get(sl(u)), vergeetProf = (u) => { st.prof.delete(u); st.prof.delete(u + '~p'); };
   async function laadProfiel(uid, meer) {
     let k = sl(uid); const o = st.prof.get(k) || {}, van = st; if (o.bezig) return; o.bezig = true; st.prof.set(k, o);
-    try { const r = await api('profiel', { uid, prv: !!kant(uid), voor: meer ? o.posts?.[o.posts.length - 1]?.at || 0 : 0 }); if (st !== van) return; if (uid !== me() && !!r.prv !== !!kant(uid) && sl(uid) === k) { st.prof.delete(k); st.kant[uid] = !!r.prv; k = sl(uid); st.prof.set(k, o); } const l = zet(r.posts || []); if (meer) { o.posts = o.posts.concat(l.filter((x) => !o.posts.includes(x))); o.meer = r.meer; } else { const pin = r.pin ? zet([r.pin])[0] : null; Object.assign(o, { pin: null, posts: null, ik: '', hij: '', fout: '', nieuw: 0 }, r, { pin, posts: r.posts ? l : null }); } o.at = Date.now(); }
+    try { const r = await api('profiel', { uid, prv: !!kant(uid), voor: meer ? o.posts?.[o.posts.length - 1]?.at || 0 : 0 }); if (st !== van) return; if (uid !== me() && !!r.prv !== !!kant(uid) && sl(uid) === k) { st.prof.delete(k); st.kant[uid] = !!r.prv; k = sl(uid); st.prof.set(k, o); } const l = zet(r.posts || []); if (meer) { o.posts = o.posts.concat(l.filter((x) => !o.posts.includes(x))); o.meer = r.meer; } else { const pin = r.pin ? zet([r.pin])[0] : null; Object.assign(o, { her: null, pin: null, posts: null, ik: '', hij: '', fout: '', nieuw: 0 }, r, { pin, posts: r.posts ? l : null }); } o.at = Date.now(); }
     catch (e) { if (st !== van) return; if (meer) toast(fout(e)); else o.fout = fout(e); }
     o.bezig = false; if (hier() && wie() === uid && sl(uid) === k) teken();
+  }
+  async function laadHer(uid, meer) {   // wat iemand herplaatst heeft
+    const o = prof(uid); if (!o?.at || o.herB) return; o.herB = true; const van = st;
+    try { const r = await api('profiel', { uid, prv: !!kant(uid), wat: 'her', voor: meer ? o.herT || 0 : 0 }); if (st !== van) return; const l = zet(r.posts || []); laadN(l.map((x) => x.uid)); o.her = meer ? o.her.concat(l.filter((x) => !o.her.includes(x))) : l; o.herM = !!r.meer; o.herT = r.tot || 0; } catch (e) { if (st !== van) return; o.her ||= []; o.herM = false; toast(fout(e)); }
+    o.herB = false; if (hier() && wie() === uid && prof(uid) === o && st.w[uid]) teken();
   }
   async function laadRechts() { if (st.reAt && Date.now() - st.reAt < OUD) return; st.reAt = Date.now(); const van = st; try { const r = await api('rechts'); if (st !== van) return; neemRe(r); } catch { st.reAt = 0; } }
   function neemRe(r) { st.re = r; laadN([...(r.volgen || []), ...(r.vriend || [])].map((x) => x.uid)); tekenRe(); }
@@ -92,39 +100,37 @@ export function createFeed(X) {
   /* ---------- de pagina ---------- */
   function teken() {
     if (!hier()) return; const main = $('#main'); if (pane && pane.isConnected && pane.dataset.b) st.rol[pane.dataset.b] = pane.scrollTop; kijk.weg();
-    const zelfde = pane?.isConnected && pane.dataset.b === blad(), top = zelfde ? pane.scrollTop : st.rol[blad()] || 0; ro?.disconnect();
+    const zelfde = pane?.isConnected && pane.dataset.b === blad(), top = zelfde ? pane.scrollTop : st.rol[blad()] || 0; ro?.disconnect(); if (!zelfde) praatP?.dicht(true); const typt = praatP?.el?.contains(document.activeElement) ? document.activeElement : null;
     pane = h('div', { class: 'pane fd', 'data-b': blad(), tabindex: '-1' }); main.replaceChildren(pane);
+    pane.addEventListener('dragover', (e) => { if (st.gekozen && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }); pane.addEventListener('drop', (e) => { const l = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type) || isVideo(f)); if (!l.length || !st.gekozen) return; e.preventDefault(); nieuwMet(l); });   // een foto of video hierheen slepen
     if (!st.gekozen) { if (st.ok) pane.append(kiesPagina()); else { pane.append(h('div', { class: 'fd-laad' })); haal(); } return; }
     const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ...(st.v > 2 ? [['video', _t('Video’s')]] : []), ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id) }, t, id === 'mij' && st.vraag ? h('i', { class: 'unread', text: String(st.vraag) }) : null))));
     if (blad() === 'video') videos(); else pane.append(w); if (blad() === 'video') { /* staat er al */ } else if (uid) profiel(w, uid); else lijst(w);
     if (!uid || uid === me()) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Maken'), onclick: (e) => maakPost(e.currentTarget) }));
-    if (blad() === 'video') return; pane.scrollTop = top; pane.addEventListener('scroll', () => { if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
-    let b = 0; const mt = () => kols() * 2 + naast(); ro = new ResizeObserver(() => { const n = mt(); if (n !== b) { b = n; schik(); } }); ro.observe(pane); b = mt(); schik(); laadVr();
+    if (blad() === 'video') return; schik(); if (praatP) { praatP.mee(); typt?.focus({ preventScroll: true }); } pane.scrollTop = top; pane.addEventListener('scroll', () => { if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
+    let b = naast(); ro = new ResizeObserver(() => { const n = naast(); if (n !== b) { b = n; schik(); } }); ro.observe(pane); laadVr();
   }
-  const breed = () => pane?.clientWidth || 0, kols = () => (breed() >= 1960 ? 3 : breed() >= 1340 ? 2 : 1), naast = () => breed() >= 960;
-  const meer = () => { const u = wie(), o = u ? prof(u) : null; if (u) { if (o?.meer) laadProfiel(u, true); } else laad(true); };
+  const breed = () => pane?.clientWidth || 0, naast = () => breed() >= 960;
+  const meer = () => { const u = wie(), o = u ? prof(u) : null; if (u) { if (st.w[u]) { if (o?.herM) laadHer(u, true); } else if (o?.meer) laadProfiel(u, true); } else laad(true); };
   function videos() {
     let o = st.l.video; if (o && !o.eerst && !o.bezig && Date.now() - o.at > OUD) { delete st.l.video; o = null; } const van = vanaf;
-    kijk.bouw(pane, { begin: o?.i || 0, terug: van ? () => { vanaf = ''; ga(van); } : null, bij: (i, n) => { const q = st.l.video; if (q) { q.i = i; if (n - i < 4 && q.at) laad(true); } } });
+    kijk.bouw(pane, { begin: o?.i || 0, terug: van ? () => { vanaf = ''; ga(van); } : null, bij: (i, n, p) => { const q = st.l.video; if (q) { q.i = i; if (n - i < 4 && q.at) laad(true); } if (praatP && praatP.p !== p) praatLos(p, true); } });
     if (o) kijk.plak(o.l.filter((p) => !X.isBlocked(p.uid)), o.eerst); voet(); if (!o || !o.at) laad(); laadVr();
   }
   function lijst(w) {
-    const o = st.l[blad()]; w.append(h('div', { class: 'fd-mid' }, X.verhalen().on ? h('div', { class: 'vh-rij', 'data-feed': '', hidden: true }) : null, h('button', { class: 'fd-nieuw', type: 'button', onclick: () => maker() }, av(me(), 40), h('span', { text: _t('Wat wil je delen?') }), h('i', { html: IC.foto })), h('div', { class: 'fd-ks' }), h('div', { class: 'fd-voet' })), h('aside', { class: 'fd-re' }));
+    const o = st.l[blad()]; w.append(h('div', { class: 'fd-mid' }, X.verhalen().on ? h('div', { class: 'vh-rij', 'data-feed': '', hidden: true }) : null, h('div', { class: 'fd-ks' }), h('div', { class: 'fd-voet' })), h('aside', { class: 'fd-re' }));
     if (!o || Date.now() - o.at > OUD) laad(); laadRechts(); tekenRe(); X.verhalen().rij();
   }
-  // posts verdelen: steeds in de kortste kolom, zodat de nieuwste bovenaan blijven staan
-  const hoogte = (p) => 130 + Math.min(260, Math.ceil(p.text.length / 60) * 24) + (p.foto.length ? 620 * hoog(p.foto[0]) : 0);
-  let kh = [];
-  function schik() {
-    if (!pane?.isConnected) return; pane.toggleAttribute('data-naast', naast()); const ks = pane.querySelector('.fd-ks'); if (!ks) return; const n = kols(); kh = Array(n).fill(0); ks.style.setProperty('--n', n); ks.replaceChildren(...kh.map(() => h('div', { class: 'fd-k' })));
-    const re = pane.querySelector('.fd-re'), mid = pane.querySelector('.fd-mid'); if (naast()) mid.after(re); else ks.after(re); plak(st.l[blad()]?.l || []);
-  }
-  function plak(l) { if (blad() === 'video') { kijk.plak(l.filter((p) => !X.isBlocked(p.uid))); voet(); return; } const ks = pane?.querySelector('.fd-ks'); if (!ks) return; for (const p of l) { if (X.isBlocked(p.uid)) continue; const i = kh.indexOf(Math.min(...kh)); kh[i] += hoogte(p); ks.children[i].append(kaart(p)); } if (!naast()) { const k = ks.children[0], re = pane.querySelector('.fd-re'); if (k.children[2] && re.parentElement !== k) k.children[2].before(re); } voet(); }
+  // staat het blok met mensen ernaast of tussen de posts?
+  function schik() { if (!pane?.isConnected) return; pane.toggleAttribute('data-naast', naast()); const ks = pane.querySelector('.fd-ks'); if (!ks) return; pane.querySelector('.fd-mid').after(pane.querySelector('.fd-re')); if (!ks.children.length) plak(st.l[blad()]?.l || []); else tussen(ks); }
+  const tussen = (ks) => { const re = pane.querySelector('.fd-re'); if (naast() || re.parentElement === ks) return; const l = ks.querySelectorAll(':scope > .fd-post'); if (l[2]) l[2].before(re); else ks.after(re); };
+  function plak(l) { if (blad() === 'video') { kijk.plak(l.filter((p) => !X.isBlocked(p.uid))); voet(); return; } const ks = pane?.querySelector('.fd-ks'); if (!ks) return; for (const p of l) if (!X.isBlocked(p.uid)) ks.append(kaart(p)); tussen(ks); voet(); }
   function voet() {
     const v = pane?.querySelector('.fd-voet'), o = st.l[blad()]; if (!v || !o) return; const zie = o.l.some((p) => !X.isBlocked(p.uid));
-    v.replaceChildren(...(o.fout ? [h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { o.fout = ''; voet(); laad(!!o.l.length); }, IC.her)] : o.bezig || !o.at ? [h('span', { class: 'fd-draai' })] : !zie && !o.meer ? leeg() : o.meer ? [h('span', { class: 'fd-draai' })] : [h('p', { text: _t('Je bent helemaal bij.') })]));
-    v.hidden = blad() === 'video' && o.at && !o.fout && !o.meer && zie; if (blad() !== 'video' && o.meer && !o.bezig && !o.fout && pane.scrollHeight - pane.clientHeight < 300) laad(true);
+    v.replaceChildren(...(o.fout ? [h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { o.fout = ''; voet(); laad(!!o.l.length); }, IC.weer)] : o.bezig || !o.at ? [h('span', { class: 'fd-draai' })] : !zie && !o.meer ? leeg() : o.meer ? [h('span', { class: 'fd-draai' })] : einde()));
+    v.classList.toggle('eind', !!o.at && !o.fout && !o.bezig && !o.meer && zie); if (blad() === 'video') kijk.eind(v.classList.contains('eind')); else if ( o.meer && !o.bezig && !o.fout && pane.scrollHeight - pane.clientHeight < 300) laad(true);
   }
+  const einde = () => [h('span', { class: 'fd-klaar', html: IC.vink }), h('b', { text: _t('Dit was het voor nu') }), h('p', { text: blad() === 'video' ? _t('Je hebt alle video’s gezien. Kom later terug voor nieuwe.') : blad() === 'volg' ? _t('Je hebt alles gezien van de mensen die je volgt.') : _t('Je hebt alle posts gezien. Kom later terug voor nieuwe.') }), knop('ghost', _t('Naar boven'), () => (blad() === 'video' ? kijk.boven() : pane.scrollTo({ top: 0, behavior: 'smooth' })))];
   const leeg = () => (blad() === 'video' ? [h('b', { text: _t('Nog geen video’s') }), h('p', { text: _t('Maak de eerste. Hij komt dan hier en in de gewone lijst.') })] : blad() === 'volg' ? [h('b', { text: _t('Nog niets te zien') }), h('p', { text: _t('Hier komen de posts van mensen die je volgt.') }), knop('ghost', _t('Bekijk Voor jou'), () => ga('jou'))] : [h('b', { text: _t('Nog geen posts') }), h('p', { text: _t('Plaats de eerste en laat zien wat je doet.') }), knop('glow', _t('Nieuwe post'), () => maker())]);
 
   /* ---------- het blok rechts ---------- */
@@ -149,10 +155,15 @@ export function createFeed(X) {
   /* ---------- een post ---------- */
   const hoog = (f) => Math.min(1.25, Math.max(.52, f.w && f.h ? f.h / f.w : .75));
   function kaart(p, los) {
-    const own = p.uid === me(), el = h('article', { class: 'fd-post', 'data-fp': p.id }), kop = h('button', { class: 'fd-wie', type: 'button', onclick: () => { if (los) X.closeDialog(); naar(p.uid, !!p.prv); } }, av(p.uid, 42), h('span', { class: 'item-text' }, naam(p.uid), h('small', {}, p.prv ? h('i', { class: 'fd-ps', html: IC.slot, title: _t('Staat op het privéprofiel. Alleen goedgekeurde volgers zien deze post.') }) : null, h('time', { text: ago(p.at), title: heel.format(new Date(p.at)) }), p.ed ? h('span', { text: ' · ' + _t('bewerkt'), title: heel.format(new Date(p.ed)) }) : null, p.pin && los ? ' · ' + _t('vastgezet') : null)));
+    const own = p.uid === me(), el = h('article', { class: 'fd-post', 'data-fp': p.id }, los ? null : doorR(p)), kop = h('button', { class: 'fd-wie', type: 'button', onclick: () => { if (los) X.closeDialog(); naar(p.uid, !!p.prv); } }, av(p.uid, 42), h('span', { class: 'item-text' }, naam(p.uid), h('small', {}, p.prv ? h('i', { class: 'fd-ps', html: IC.slot, title: _t('Staat op het privéprofiel. Alleen goedgekeurde volgers zien deze post.') }) : null, h('time', { text: ago(p.at), title: heel.format(new Date(p.at)) }), p.ed ? h('span', { text: ' · ' + _t('bewerkt'), title: heel.format(new Date(p.ed)) }) : null, p.pin && los ? ' · ' + _t('vastgezet') : null)));
     el.append(h('header', {}, kop, !own && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null, h('button', { class: 'icon-btn', type: 'button', html: I.more, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => menu(e, p) })));
     if (p.hid) el.append(h('p', { class: 'fd-hid' }, h('span', { html: p.hw === 'keur' && own ? IC.klok : IC.oog }), !own ? _t('Verborgen. Alleen de maker en moderators zien deze post.') : p.hw === 'keur' ? _t('Een moderator bekijkt deze post eerst. Daarna zien anderen hem.') : p.hw === 'meld' ? _t('Even verborgen, omdat mensen hem hebben gemeld. Een moderator kijkt ernaar.') : _t('Verborgen door een moderator. Alleen jij ziet deze post nog.')));
     if (p.text) el.append(tekst(p, los)); if (p.foto.length) el.append(fotos(p, los)); el.append(rij(p, los)); if (!los) { const v = voorproef(p); if (v) el.append(v); } return el;
+  }
+  // "anna heeft dit herplaatst", met namen die later nog kunnen laden
+  function doorR(p) {
+    if (!p.door?.length) return null; const n = p.dn || p.door.length, z = n === 1 ? _t('{0} heeft dit herplaatst', '\u0001') : n === 2 ? _t('{0} en {1} hebben dit herplaatst', '\u0001', '\u0002') : _t('{0} en {1} anderen hebben dit herplaatst', '\u0001', n - 1);
+    return h('button', { class: 'fd-door', type: 'button', onclick: (e) => { e.stopPropagation(); if (n > 1) mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }); else naar(p.door[0]); } }, h('i', { html: IC.her }), h('span', {}, z.split(/([\u0001\u0002])/).map((s) => (s === '\u0001' ? naam(p.door[0]) : s === '\u0002' ? naam(p.door[1]) : s))));
   }
   function tekst(p, los) {
     const t = h('div', { class: 'fd-t' + (!p.foto.length && p.text.length <= 90 && !p.text.includes('\n') ? ' groot' : '') }, X.richText(p.text)), w = h('div', { class: 'fd-tw' }, t); if (los || (p.text.length < 420 && p.text.split('\n').length < 9)) return w;
@@ -168,17 +179,53 @@ export function createFeed(X) {
   }
   /* ---------- video's (js/feedvid.js) ---------- */
   const kijk = createKijk({
-    h, url, toast, naam, av, ago, menu: (e, p) => menu(e, p), naar: (p) => naar(p.uid, !!p.prv), rijk: (s) => X.richText(s), kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
+    h, url, toast, naam, av, ago, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => naar(p.uid, !!p.prv), rijk: (s) => X.richText(s), kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
     volg: (p) => (p.uid !== me() && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null),
-    acties: (p) => [h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => hart(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }), h('small', { text: p.n ? nr(p.n) : '' })), praatKnop(p) ? h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat }), h('small', { text: p.r ? nr(p.r) : '' })) : null].filter(Boolean)
+    acties: (p) => [h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => hart(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }), h('small', { text: p.n ? nr(p.n) : '' })), praatKnop(p) ? h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat }), h('small', { text: p.r ? nr(p.r) : '' })) : null, herKan(p) ? h('button', { class: 'fd-her' + (p.her ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), onclick: () => herplaats(p) }, h('i', { html: IC.her }), h('small', { text: p.h ? nr(p.h) : '' })) : null].filter(Boolean)
   });
-  // alleen de reacties, over de video heen
-  function praatLos(p) { const praat = reacties(p), el = h('div', { class: 'fd-los' }, h('button', { class: 'icon-btn fd-x', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: X.closeDialog }), praat.el); X.openDialog(el); X.dlgKlas('fd-dlg fd-dv'); praatje = { id: p.id, her: praat.her, el }; X.bijSluiten(() => { if (praatje?.el === el) praatje = null; }); }
+  /* De reacties los van de post. Op de computer een paneel rechts: de lijst of de video schuift naar links. Is er weinig plek (telefoon), dan een blad van onderen.
+     wissel = er kwam een andere video in beeld terwijl het paneel open stond: dan alleen de inhoud vervangen */
+  let praatP = null;
+  function praatLos(p, wissel) {
+    if (praatP?.p === p && !wissel) { praatP.dicht(); return; } const open_ = !!praatP; if (open_) praatP.dicht(true, true);
+    const zijk = hier() && !!pane?.isConnected && innerWidth > 800 && breed() >= 720 && !document.querySelector('dialog[open]'), praat = reacties(p), kop = praat.el.querySelector('h3'), x = h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: () => ik.dicht() }), ik = { p }; praatP = ik; praatje = { id: p.id, her: praat.her, el: praat.el };
+    const klaar = () => { if (praatP === ik) praatP = null; if (praatje?.el === praat.el) praatje = null; };
+    const zk = h('header', { class: 'fd-zk' }); kop.replaceWith(zk); zk.append(kop, x); if (zijk) zijPaneel(ik, praat, klaar, open_); else blad_(ik, praat, klaar);
+  }
+  function zijPaneel(ik, praat, klaar, stil) {
+    const el = h('aside', { class: 'fd-zp' + (stil ? ' stil' : '') }, praat.el), vid = blad() === 'video', post = vid ? null : pane.querySelector(`.fd-post[data-fp="${CSS.escape(ik.p.id)}"]`), top = post?.getBoundingClientRect().top, maat = () => { el.style.height = vid ? '' : van.clientHeight - 32 + 'px'; }, rz = new ResizeObserver(() => { if (!hier() || (van.clientWidth && van.clientWidth < 720)) ik.dicht(true); else maat(); }), zet_ = () => { van = pane; (vid ? van : van.querySelector('.fd-w')).append(el); van.toggleAttribute('data-praat', true); maat(); rz.observe(van); }; let weg = false, van = pane;
+    // de post blijft staan waar hij stond, ook al wordt de lijst smaller
+    const zelfdePlek = () => { const n = post?.isConnected ? post.getBoundingClientRect().top : top; if (post && Math.abs(n - top) > 1) van.scrollTop += (n - top) * van.offsetHeight / van.getBoundingClientRect().height; };
+    const toets = (e) => { if (!el.isConnected) { ik.dicht(true); return; } if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .stk-cam, .mk-laag, .ctx')) return; e.preventDefault(); ik.dicht(); }; document.addEventListener('keydown', toets, true);
+    ik.dicht = (nu, wissel) => { if (weg) return; weg = true; rz.disconnect(); document.removeEventListener('keydown', toets, true); klaar(); const eruit = () => el.remove(); if (!wissel) van.removeAttribute('data-praat'); if (nu || !vid) eruit(); else { el.classList.add('weg'); setTimeout(eruit, 260); } };
+    ik.el = el; ik.mee = () => { rz.disconnect(); el.classList.add('stil'); zet_(); }; zet_(); zelfdePlek();
+  }
+  function blad_(ik, praat, klaar) {
+    const greep = h('div', { class: 'fd-bg' }, h('i')), in_ = h('div', { class: 'fd-bl', tabindex: '-1', autofocus: true }, greep, praat.el), el = h('dialog', { class: 'fd-blad', 'aria-label': _t('Reacties') }, in_), rm = matchMedia('(prefers-reduced-motion: reduce)').matches; let weg = false, s = null, vol = false, vid = hier() && blad() === 'video' && pane; ik.el = el; ik.mee = () => { if (!vid) return; vid = pane; vid.toggleAttribute('data-blad', true); rz.observe(pane); maat(); };
+    // op het kopje Video's blijft de video te zien: hij krimpt tot boven het blad
+    const maat = () => { if (!vid || weg) return; const a = pane.getBoundingClientRect(), b = in_.offsetHeight / Math.max(1, el.offsetHeight) * el.getBoundingClientRect().height, onder = el.getBoundingClientRect().bottom - b; pane.style.setProperty('--bh', Math.min(82, Math.max(0, (a.bottom - onder) / a.height * 100)).toFixed(2) + '%'); }, rz = new ResizeObserver(() => { if (hier()) maat(); else ik.dicht(true); });   // naar een ander tabblad: blad weg
+    ik.dicht = (nu) => { if (weg) return; weg = true; rz.disconnect(); klaar(); if (vid) vid.removeAttribute('data-blad'); el.classList.add('weg'); const eruit = () => { if (el.open) el.close(); el.remove(); }; if (nu || rm) eruit(); else setTimeout(eruit, 230); };
+    el.addEventListener('cancel', (e) => { e.preventDefault(); ik.dicht(); }); el.addEventListener('close', () => ik.dicht(true)); el.addEventListener('click', (e) => { if (e.target === el) ik.dicht(); });
+    const kop = praat.el.querySelector('.fd-zk'); for (const g of [greep, kop]) {   // naar beneden slepen = dicht, naar boven = groter
+      g.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; s = { id: e.pointerId, y: e.clientY, t: e.timeStamp, d: 0 }; g.setPointerCapture?.(e.pointerId); in_.classList.add('sleept'); });
+      g.addEventListener('pointermove', (e) => { if (s?.id !== e.pointerId) return; s.d = e.clientY - s.y; in_.style.transform = `translateY(${Math.max(vol ? 0 : -14, s.d)}px)`; });
+      const los = (e) => { if (s?.id !== e.pointerId) return; const { d, t: t0 } = s, v = d / Math.max(1, e.timeStamp - t0); s = null; in_.classList.remove('sleept'); if (d > 110 || (d > 24 && v > .5)) { if (vol && d < 260 && v < 1) { vol = false; in_.classList.remove('vol'); in_.style.transform = ''; } else ik.dicht(); return; } in_.style.transform = ''; if (d < -24) { vol = true; in_.classList.add('vol'); } }; g.addEventListener('pointerup', los); g.addEventListener('pointercancel', los);
+    }
+    document.body.append(el); el.showModal(); in_.focus({ preventScroll: true }); if (pane) rz.observe(pane); if (vid) { el.classList.add('vid'); pane.toggleAttribute('data-blad', true); rz.observe(in_); rz.observe(el); maat(); }
+  }
+
+  /* ---------- herplaatsen ---------- */
+  const herKan = (p) => st.v > 3 && p.h != null && !p.prv && (p.uid !== me() || p.h > 0), herT = (p) => (p.uid === me() ? _t('Herplaatst door') : p.her ? _t('Niet meer herplaatsen') : _t('Herplaatsen'));
+  async function herplaats(p) {
+    if (p.uid === me()) { mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }); return; } if (p.herD) return; p.herD = true; const aan = !p.her, was = p.h, zetten = (v, n) => { p.her = v; p.h = Math.max(0, n); verfR(p); if (v) elk(p.id, (e) => e.querySelector('.fd-her')?.classList.add('net')); };
+    zetten(aan, was + (aan ? 1 : -1)); try { const r = await api('her', { id: p.id, aan }); ping(r.nid); if (r.h !== p.h) zetten(aan, r.h); vergeetProf(me()); if (aan) toast(st.open ? _t('Herplaatst. Je volgers zien deze post nu ook.') : _t('Herplaatst. Je goedgekeurde volgers zien deze post nu ook.')); } catch (e) { zetten(!aan, was); toast(fout(e)); } p.herD = false;
+  }
   const plof = (el) => { const i = h('span', { class: 'fd-plof', html: IC.vol }); el.append(i); setTimeout(() => i.remove(), 900); };
   // één reactie onder een post in de lijst: de vastgezette, en anders de nieuwste
-  const voorproef = (p) => (p.top && !X.isBlocked(p.top.uid) ? h('button', { class: 'fd-top', type: 'button', onclick: () => open(p, { praat: true }) }, naam(p.top.uid), ' ' + p.top.text) : null);
-  const praatKnop = (p) => (st.v < 2 || p.r == null || (p.kr === 'niemand' && !p.r) || (p.wie === 'niemand' && !p.r) ? null : h('button', { class: 'fd-hart fd-pr', type: 'button', html: IC.praat, 'aria-label': _t('Reacties'), title: _t('Reacties'), onclick: (e) => { const i = e.currentTarget.closest('.fd-los')?.querySelector('.fd-ri textarea'); if (i) i.focus(); else open(p, { praat: true }); } }));
-  const rij = (p, los) => h('footer', {}, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), html: p.hart ? IC.vol : IC.hart, onclick: () => hart(p) }), p.n ? h('button', { class: 'fd-n', type: 'button', text: nr(p.n), 'aria-label': _t('Wie vindt dit leuk?'), onclick: () => mensen(_t('Vinden dit leuk'), 'wie', { id: p.id }) }) : null, praatKnop(p), p.r && st.v > 1 ? h('button', { class: 'fd-n', type: 'button', text: nr(p.r), 'aria-label': _t('Reacties'), onclick: (e) => e.currentTarget.previousSibling.click() }) : null);
+  const voorproef = (p) => (p.top && !X.isBlocked(p.top.uid) ? h('button', { class: 'fd-top', type: 'button', onclick: () => praatLos(p) }, naam(p.top.uid), ' ' + p.top.text) : null);
+  const praatKnop = (p) => (st.v < 2 || p.r == null || (p.kr === 'niemand' && !p.r) || (p.wie === 'niemand' && !p.r) ? null : h('button', { class: 'fd-hart fd-pr', type: 'button', html: IC.praat, 'aria-label': _t('Reacties'), title: _t('Reacties'), onclick: (e) => { const i = e.currentTarget.closest('.fd-los')?.querySelector('.fd-ri textarea'); if (i) i.focus(); else praatLos(p); } }));
+  const rij = (p, los) => h('footer', {}, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), html: p.hart ? IC.vol : IC.hart, onclick: () => hart(p) }), p.n ? h('button', { class: 'fd-n', type: 'button', text: nr(p.n), 'aria-label': _t('Wie vindt dit leuk?'), onclick: () => mensen(_t('Vinden dit leuk'), 'wie', { id: p.id }) }) : null, praatKnop(p), p.r && st.v > 1 ? h('button', { class: 'fd-n', type: 'button', text: nr(p.r), 'aria-label': _t('Reacties'), onclick: (e) => e.currentTarget.previousSibling.click() }) : null,
+    herKan(p) ? h('button', { class: 'fd-hart fd-her' + (p.her ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), html: IC.her, onclick: () => herplaats(p) }) : null, herKan(p) && p.h ? h('button', { class: 'fd-n', type: 'button', text: nr(p.h), 'aria-label': _t('Herplaatst door'), onclick: () => mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }) }) : null);
   // aantal reacties of de voorproef is veranderd
   const verfR = (p) => elk(p.id, (e) => { if (e.verf) e.verf(); if (!e.matches('.fd-post')) return; const los = !!e.closest('.fd-los'); e.querySelector(':scope > footer')?.replaceWith(rij(p, los)); if (!los) { e.querySelector(':scope > .fd-top')?.remove(); const v = voorproef(p); if (v) e.append(v); } });
   const elk = (id, f) => document.querySelectorAll(`[data-fp="${CSS.escape(id)}"]`).forEach(f);
@@ -194,7 +241,7 @@ export function createFeed(X) {
   async function modDoe(p, doe) { try { const r = await api('mod', { id: p.id, doe }); st.meld = +r.meld || 0; if (doe === 'weg') vergeet(p); else if (doe !== 'ok') { p.hid = doe === 'verberg'; elk(p.id, (e) => { if (e.matches('.fd-post')) e.replaceWith(kaart(p, !!e.closest('dialog'))); }); } X.renderAdmin(); return true; } catch (e) { toast(fout(e)); return false; } }
   async function pin(p) { const aan = !p.pin; try { await api('pin', { id: p.id, aan }); for (const q of st.p.values()) if (q.uid === me() && !!q.prv === !!p.prv) delete q.pin; if (aan) p.pin = true; toast(aan ? _t('Deze post staat nu bovenaan je Feed-profiel.') : _t('De post staat niet meer vast.')); vergeetProf(me()); if (wie() === me()) teken(); } catch (e) { toast(fout(e)); } }
   async function verplaats(p) { try { zet([(await api('verplaats', { id: p.id, prv: !p.prv })).post]); vergeetProf(me()); toast(p.prv ? _t('De post staat nu op je privéprofiel.') : _t('De post staat nu op je openbare profiel.')); if (hier()) teken(); } catch (e) { toast(fout(e)); } }
-  function vergeet(p) { st.p.delete(p.id); for (const o of Object.values(st.l)) o.l = o.l.filter((x) => x !== p); for (const o of st.prof.values()) { if (o.posts) o.posts = o.posts.filter((x) => x !== p); if (o.pin === p) o.pin = null; } elk(p.id, (e) => e.remove()); }
+  function vergeet(p) { st.p.delete(p.id); for (const o of Object.values(st.l)) o.l = o.l.filter((x) => x !== p); for (const o of st.prof.values()) { if (o.her) o.her = o.her.filter((x) => x !== p); if (o.posts) o.posts = o.posts.filter((x) => x !== p); if (o.pin === p) o.pin = null; } elk(p.id, (e) => e.remove()); if (praatP?.p === p) praatP.dicht(true); }
   async function weg(p) { try { await api('weg', { id: p.id }); vergeet(p); const o = st.prof.get(me() + (p.prv ? '~p' : '')); if (o?.n) o.n--; toast(_t('Post verwijderd.')); teken(); } catch (e) { toast(fout(e)); } }
   // Een post groot, met de reacties erbij. o.praat = meteen naar de reacties, o.bij = deze reactie vooraan (vanuit een melding)
   let praatje = null;
@@ -210,12 +257,12 @@ export function createFeed(X) {
     const wie_ = (x) => x.flatMap((c) => [c.uid, c.aan, ...(c.a || []).flatMap((a) => [a.uid, a.aan])]), tel = (r) => { if (r != null && r !== p.r) { p.r = r; verfR(p); } }, zie = (c) => !X.isBlocked(c.uid), top = () => { const c = l.find((x) => x.pin && zie(x) && !x.hid) || l.filter((x) => zie(x) && !x.hid).sort((a, b) => b.at - a.at)[0], w = p.top?.id + p.top?.text; if (c) p.top = { id: c.id, uid: c.uid, text: c.text.replace(/\s+/g, ' ').slice(0, 140) }; else delete p.top; if (p.top?.id + p.top?.text !== w) verfR(p); };
     async function laad_(meer) {
       if (bezig) return; bezig = true; try { const r = await api('reacties', { id: p.id, voor: meer ? meerV : 0, bij: meer ? '' : bij || '' }); if (st !== van || !el.isConnected) return; laadN(wie_(r.l)); l = meer ? l.concat(r.l.filter((c) => !l.some((x) => x.id === c.id))) : r.l; meerV = r.meer ? r.voor : 0; at = 1; p.kr = r.kr || ''; if (!p.kr) delete p.kr; verf(); if (!meer) { invoer(); top(); } tel(r.r); if (bij && !meer) { const e = lijst_.querySelector(`[data-rc="${CSS.escape(bij)}"]`); if (e) { e.classList.add('net'); e.scrollIntoView({ block: 'center' }); } bij = ''; } }
-      catch (e) { if (el.isConnected) lijst_.replaceChildren(h('p', { class: 'hint', text: fout(e) }), knop('ghost sm', _t('Opnieuw proberen'), () => laad_(), IC.her)); } bezig = false;
+      catch (e) { if (el.isConnected) lijst_.replaceChildren(h('p', { class: 'hint', text: fout(e) }), knop('ghost sm', _t('Opnieuw proberen'), () => laad_(), IC.weer)); } bezig = false;
     }
     const zoek = (id) => { for (const c of l) { if (c.id === id) return [c, null]; const a = (c.a || []).find((x) => x.id === id); if (a) return [a, c]; } return [null, null]; };
     function verf() { const z = l.filter(zie); lijst_.replaceChildren(...(z.length ? z.map((c) => h('div', { class: 'fd-tak' }, rijR(c), (c.a || []).filter(zie).map((a) => rijR(a, c)), c.an > (c.a || []).length ? h('button', { class: 'fd-an', type: 'button', text: c.an - c.a.length === 1 ? _t('Nog 1 antwoord') : _t('Nog {0} antwoorden', c.an - c.a.length), onclick: async (e) => { e.currentTarget.disabled = true; try { const r = (await api('antwoorden', { id: c.id })).reactie; laadN(wie_([r])); Object.assign(c, r); verf(); } catch (er) { toast(fout(er)); verf(); } } }) : null)) : at ? [h('p', { class: 'fd-rn', text: p.kr === 'niemand' || p.wie === 'niemand' ? _t('Reageren staat uit.') : _t('Nog geen reacties.') })] : []), ...(meerV ? [knop('ghost sm', _t('Meer reacties'), (e) => { e.currentTarget.disabled = true; laad_(true); })] : [])); }
     function rijR(c, ouder) {
-      const n = c.n || 0, mijn = c.uid === me(), ga_ = () => { X.closeDialog(); naar(c.uid); };
+      const n = c.n || 0, mijn = c.uid === me(), ga_ = () => { X.closeDialog(); praatP?.dicht(true); naar(c.uid); };
       return h('div', { class: 'fd-rc' + (ouder ? ' in' : '') + (c.hid ? ' dof' : ''), 'data-rc': c.id }, h('button', { class: 'fd-ra', type: 'button', 'aria-label': nm(c.uid), onclick: ga_ }, av(c.uid, ouder ? 28 : 36)),
         h('div', { class: 'fd-rb' }, h('p', {}, h('button', { class: 'fd-rnm', type: 'button', onclick: ga_ }, naam(c.uid)), c.pin ? h('i', { class: 'fd-rp', html: I.pin, title: _t('Vastgezet door de maker') }) : null, ' ', c.aan ? h('span', { class: 'fd-ran' }, '@', naam(c.aan, 'span'), ' ') : null, h('span', {}, X.richText(c.text))),
           c.hid ? h('small', { class: 'fd-rh', text: c.hw === 'keur' ? _t('Een moderator bekijkt je reactie eerst.') : _t('Verborgen. Alleen jij ziet deze reactie nog.') }) : null,
@@ -225,9 +272,9 @@ export function createFeed(X) {
     async function hartR(c) { if (c.druk) return; c.druk = true; const aan = !c.hart; c.hart = aan; c.n = Math.max(0, (c.n || 0) + (aan ? 1 : -1)); verf(); try { c.n = (await api('rhart', { id: c.id, aan })).n; } catch (e) { c.hart = !aan; c.n = Math.max(0, c.n + (aan ? -1 : 1)); toast(fout(e)); } c.druk = false; verf(); }
     const eruit = (c, ouder) => { if (ouder) { ouder.a = ouder.a.filter((x) => x !== c); ouder.an--; } else l = l.filter((x) => x !== c); verf(); top(); };
     function menuR(e, c, ouder) {
-      e.stopPropagation(); const q = X.rect(e.currentTarget), mijn = c.uid === me(), n = nm(c.uid), weg_ = async (a, b) => { try { const r = await api(a, b); if (a === 'rmod') { st.meld = +r.meld || 0; X.renderAdmin(); laad_(); } else { eruit(c, ouder); tel(r.r); } } catch (er) { toast(fout(er)); } };
+      e.stopPropagation(); const q = X.rect(e.currentTarget), inDlg = !!el.closest('#dlg'), mijn = c.uid === me(), n = nm(c.uid), weg_ = async (a, b) => { try { const r = await api(a, b); if (a === 'rmod') { st.meld = +r.meld || 0; X.renderAdmin(); laad_(); } else { eruit(c, ouder); tel(r.r); } } catch (er) { toast(fout(er)); } };
       X.openCtx(q.right - 200, q.bottom + 6, [mijn ? { icon: I.pencil, label: _t('Bewerken'), run: () => { op = null; ed = c; invoer(); } } : null, own && !ouder && !c.hid ? { icon: I.pin, label: c.pin ? _t('Niet meer vastzetten') : _t('Bovenaan vastzetten'), run: async () => { const aan = !c.pin; try { await api('rpin', { id: c.id, aan }); for (const x of l) delete x.pin; if (aan) { c.pin = true; l = [c, ...l.filter((x) => x !== c)]; } verf(); top(); } catch (er) { toast(fout(er)); } } } : null,
-        mijn ? null : { icon: I.flag, label: _t('Reactie melden'), danger: true, run: () => { X.report(c.uid, n, (reasons, note) => api('rmeld', { id: c.id, reasons, note }), _t('Reactie van {0} melden', n)); X.bijSluiten(() => setTimeout(() => { if (st === van && !document.querySelector('#dlg[open]')) open(p, { praat: true }); }, 60)); } },
+        mijn ? null : { icon: I.flag, label: _t('Reactie melden'), danger: true, run: () => { X.report(c.uid, n, (reasons, note) => api('rmeld', { id: c.id, reasons, note }), _t('Reactie van {0} melden', n)); if (inDlg) X.bijSluiten(() => setTimeout(() => { if (st === van && !document.querySelector('#dlg[open]')) open(p, { praat: true }); }, 60)); } },
         !mijn && X.isMod() ? { icon: IC.oog, label: 'Verbergen (moderator)', run: () => weg_('rmod', { id: c.id, doe: 'verberg' }) } : null, mijn || own ? { icon: I.trash, label: _t('Verwijderen'), danger: true, run: () => { if (confirm(c.an ? _t('Deze reactie en de antwoorden verwijderen?') : _t('Deze reactie verwijderen?'))) weg_('rweg', { id: c.id }); } } : null]);
     }
     let concept = '';
@@ -251,23 +298,23 @@ export function createFeed(X) {
 
   /* ---------- meldingen (het meldingencentrum) ---------- */
   const deel = (o) => { const [, k, id, c] = String(o || '').split(':'); return { k, id: id && id !== '-' ? id : '', c: c || '' }; };
-  const icoon = (o) => ({ h: IC.vol, k: IC.vol, r: IC.praat, a: IC.praat, v: IC.volg, q: IC.volg, g: IC.vink, m: I.shield })[deel(o).k] || FEED_IC;
+  const icoon = (o) => ({ h: IC.vol, k: IC.vol, d: IC.her, r: IC.praat, a: IC.praat, v: IC.volg, q: IC.volg, g: IC.vink, m: I.shield })[deel(o).k] || FEED_IC;
   async function melding(o) {   // een tik op een melding
     const { k, id, c } = deel(o); if (!st.aan) { toast(_t('De Feed is nog niet voor iedereen.')); return; } if (k === 'v') { st.kant[me()] = !st.open; vergeetProf(me()); ga('mij'); mensen(_t('Volgers'), 'mensen', { uid: me(), prv: !st.open, wat: 'volgers' }); return; }
     if (k === 'q') { st.vr = null; st.kant[me()] = true; vergeetProf(me()); await haal(); if (blad() !== 'mij' || !hier()) ga('mij'); else teken(); return; } if (k === 'g') { vergeetProf(id); naar(id, true); return; } if (!id) return;
-    try { const [p] = zet([(await api('post', { id })).post]); laadN([p.uid]); open(p, { praat: k !== 'h' && k !== 'm', bij: c }); } catch (e) { toast(fout(e)); }
+    try { const [p] = zet([(await api('post', { id })).post]); laadN([p.uid]); open(p, { praat: !'hmd'.includes(k), bij: c }); } catch (e) { toast(fout(e)); }
   }
   // Er kwam een melding binnen. Geeft true als je er al naar kijkt.
   function binnen(o) { const { k, id } = deel(o); if (k === 'q' || k === 'v') { st.vr = null; vergeetProf(me()); haal(); } if (k === 'm' || k === 'g') vers(); if (!praatje || praatje.id !== id || document.hidden || !'rak'.includes(k)) return false; praatje.her(); return true; }
   function instel() {   // Instellingen -> Meldingen
     if (!st.aan || st.v < 2) return null; const rij_ = (k, t, d) => { const cb = h('input', { type: 'checkbox' }); cb.checked = !st.uit.includes(k); cb.addEventListener('change', async () => { const uit = st.uit.filter((x) => x !== k).concat(cb.checked ? [] : [k]); try { st.uit = (await api('soorten', { uit })).uit; } catch (e) { toast(fout(e)); } cb.checked = !st.uit.includes(k); }); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: t }), h('small', { text: d })), cb, h('i')); };
-    return [rij_('reactie', _t('Feed: reacties'), _t('Een melding als iemand op je post of reactie reageert.')), rij_('hart', _t('Feed: hartjes'), _t('Hartjes op dezelfde post komen samen in één melding.')), rij_('volg', _t('Feed: volgers'), _t('Een melding als iemand je volgt of wil volgen.'))];
+    return [rij_('reactie', _t('Feed: reacties'), _t('Een melding als iemand op je post of reactie reageert.')), rij_('hart', _t('Feed: hartjes'), st.v > 3 ? _t('Ook als iemand je post herplaatst. Op dezelfde post komen ze samen.') : _t('Hartjes op dezelfde post komen samen in één melding.')), rij_('volg', _t('Feed: volgers'), _t('Een melding als iemand je volgt of wil volgen.'))];
   }
 
   async function mensen(titel, action, o) {
     const l = h('div', { class: 'fd-ml-l' }, h('span', { class: 'fd-draai' })); X.openDialog(h('h3', { text: titel }), l, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: _t('Sluiten') })));
     try {
-      const r = await api(action, o), eigen = o.wat === 'volgers' && o.uid === me(); laadN(r.mensen.map((m) => m.uid)); l.replaceChildren(...(r.mensen.length ? r.mensen.map((m) => { const e = h('div', { class: 'fd-m' }, h('button', { class: 'fd-ml', type: 'button', disabled: m.ik === 'geen', onclick: () => { X.closeDialog(); naar(m.uid); } }, av(m.uid, 40), h('span', { class: 'item-text' }, naam(m.uid))), m.ik === 'zelf' || m.ik === 'geen' ? null : volgKnop(m.uid, m.ik, null, { prv: m.prv }), eigen ? h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Volger weghalen'), 'aria-label': _t('Volger weghalen'), onclick: async () => { try { await api('volgerweg', { uid: m.uid, prv: !!o.prv }); e.remove(); vergeetProf(me()); if (wie() === me()) laadProfiel(me()); } catch (er) { toast(fout(er)); } } }) : null); return e; }) : [h('p', { class: 'hint', text: _t('Nog niemand.') })]));
+      const r = await api(action, o), eigen = o.wat === 'volgers' && o.uid === me(); laadN(r.mensen.map((m) => m.uid)); l.replaceChildren(...(r.mensen.length ? r.mensen.map((m) => { const e = h('div', { class: 'fd-m' }, h('button', { class: 'fd-ml', type: 'button', disabled: m.ik === 'geen', onclick: () => { X.closeDialog(); praatP?.dicht(true); naar(m.uid); } }, av(m.uid, 40), h('span', { class: 'item-text' }, naam(m.uid))), m.ik === 'zelf' || m.ik === 'geen' ? null : volgKnop(m.uid, m.ik, null, { prv: m.prv }), eigen ? h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Volger weghalen'), 'aria-label': _t('Volger weghalen'), onclick: async () => { try { await api('volgerweg', { uid: m.uid, prv: !!o.prv }); e.remove(); vergeetProf(me()); if (wie() === me()) laadProfiel(me()); } catch (er) { toast(fout(er)); } } }) : null); return e; }) : [h('p', { class: 'hint', text: _t('Nog niemand.') })]));
     } catch (e) { l.replaceChildren(h('p', { class: 'hint', text: fout(e) })); }
   }
 
@@ -275,21 +322,23 @@ export function createFeed(X) {
   function profiel(w, uid) {
     const o = prof(uid), prv = !!kant(uid), d = uid === me() ? S.profile || {} : PROF[uid] || {}, own = uid === me(); laadN([uid]); if (!o || !o.at || Date.now() - o.at > OUD) laadProfiel(uid);
     const terug_ = own ? null : knop('ghost sm fd-terug', _t('Terug'), () => ga(vorige), IC.links);
-    if (o?.fout && !o.ok) { w.append(terug_ || '', h('div', { class: 'fd-voet' }, h('b', { text: nm(uid) }), h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { vergeetProf(uid); teken(); }, IC.her))); return; }
+    if (o?.fout && !o.ok) { w.append(terug_ || '', h('div', { class: 'fd-voet' }, h('b', { text: nm(uid) }), h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { vergeetProf(uid); teken(); }, IC.weer))); return; }
     const av_ = h('span', { class: 'avatar big', style: '--s:96px' }); X.paintBig(av_, d.avatar, uid, nm(uid), X.gifAv(uid, d)); const tel = (n, t, f) => h('button', { class: 'fd-c', type: 'button', disabled: !f, onclick: f }, h('b', { text: o?.n == null ? '–' : nr(n) }), h('span', { text: t })), kan = own || o?.kan;
     w.append(terug_ || '', h('div', { class: 'fd-ph' }, h('div', { class: 'fd-ban', style: 'background:' + X.banner(uid, d) }), h('div', { class: 'fd-pk' }, av_, h('div', { class: 'fd-pt' }, h('h2', {}, naam(uid, 'span'), (own || o?.at) && prv ? h('span', { class: 'fd-slot', html: IC.slot, title: _t('Privéprofiel') }) : null), o?.hij === 'ja' ? h('small', { class: 'fd-hij', text: _t('Volgt jou') }) : null, d.bio ? h('p', { text: d.bio }) : null),
       h('div', { class: 'fd-cs' }, tel(o?.n, o?.n === 1 ? _t('post') : _t('posts')), tel(o?.volgers, o?.volgers === 1 ? _t('volger') : _t('volgers'), kan && (() => mensen(_t('Volgers'), 'mensen', { uid, prv, wat: 'volgers' }))), tel(o?.volgend, _t('volgend'), kan && (() => mensen(_t('Volgend'), 'mensen', { uid, prv, wat: 'volgend' })))),
-      h('div', { class: 'fd-pa' }, own ? [knop('glow sm fd-np', _t('Nieuwe post'), () => maker()), knop('ghost sm', _t('Profielen'), zicht, st.open && st.dicht ? null : prv ? IC.slot : IC.wereld)] : o?.at ? [volgKnop(uid, o.ik || 'nee', () => laadProfiel(uid), { groot: 1, hij: o.hij === 'ja' && !(prv && o.open), prv }), knop('ghost', _t('Profiel'), () => X.openProfile(uid))] : null))));
+      h('div', { class: 'fd-pa' }, own ? [knop('ghost sm', _t('Profielen'), zicht, st.open && st.dicht ? null : prv ? IC.slot : IC.wereld)] : o?.at ? [volgKnop(uid, o.ik || 'nee', () => laadProfiel(uid), { groot: 1, hij: o.hij === 'ja' && !(prv && o.open), prv }), knop('ghost', _t('Profiel'), () => X.openProfile(uid))] : null))));
     if (own ? st.open && st.dicht : o?.open && o?.dicht) w.append(h('div', { class: 'seg fd-kant', role: 'tablist' }, [[false, _t('Openbaar'), IC.wereld], [true, _t('Privé'), IC.slot]].map(([v, t, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(prv === v), class: prv === v ? 'active' : '', onclick: () => { if (prv !== v) naar(uid, v); } }, h('span', { class: 'fd-i', html: ic }), t))));
     if (own && st.vraag) { const re = h('aside', { class: 'fd-re fd-vrg' }); w.append(re); tekenRe(); re.querySelectorAll('section:nth-child(n+2)').forEach((x) => x.remove()); }
     if (own && !prv && st.nieuw > Date.now() - st.skew) w.append(h('p', { class: 'fd-hid fd-nw' }, h('span', { html: IC.klok }), _t('Je account is nieuw. Tot {0} zien alleen je vrienden je openbare posts.', heel.format(new Date(st.nieuw)))));
+    const her = !!o?.at && kan && st.v > 3 && (own || o.nh > 0), wat = her && st.w[uid] ? 'her' : ''; if (her) w.append(h('div', { class: 'fd-tb', role: 'tablist' }, [['', _t('Posts'), IC.raster], ['her', _t('Herplaatst'), IC.her]].map(([v, t, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(wat === v), class: wat === v ? 'aan' : '', onclick: () => { if (wat === v) return; st.w[uid] = v; teken(); } }, h('i', { html: ic }), t))));
+    if (wat) { if (!o.her) laadHer(uid); const hl = (o.her || []).filter((p) => !X.isBlocked(p.uid)); if (hl.length) w.append(h('div', { class: 'fd-rs' }, hl.map((p) => tegel(p, false, true)))); w.append(h('div', { class: 'fd-voet' }, !o.her || o.herM ? h('span', { class: 'fd-draai' }) : hl.length ? null : [h('b', { text: _t('Nog niets herplaatst') }), h('p', { text: own ? _t('Tik op de twee pijltjes bij een post. Hij komt dan hier, en bij de mensen die jou volgen.') : _t('{0} heeft nog niets herplaatst.', nm(uid)) })])); if (o.herM && pane.scrollHeight - pane.clientHeight < 300) laadHer(uid, true); return; }
     const l = o?.posts ? [...(o.pin ? [o.pin] : []), ...o.posts.filter((p) => p !== o.pin)] : null;
     if (!o?.at) w.append(h('div', { class: 'fd-voet' }, h('span', { class: 'fd-draai' }))); else if (!kan) w.append(h('div', { class: 'fd-voet fd-dicht' }, h('span', { html: o.nieuw ? IC.klok : IC.slot }), h('b', { text: o.nieuw ? _t('Dit account is nieuw') : _t('Dit is een privéprofiel') }), h('p', { text: o.nieuw ? _t('De eerste dagen zien alleen vrienden de posts. Volgen kan al wel.') : o.ik === 'vraag' ? _t('{0} moet je verzoek nog goedkeuren. Daarna zie je hier de posts.', nm(uid)) : _t('Volg dit profiel om de posts te zien. {0} keurt je eerst goed.', nm(uid)) })));
     else if (!l?.length) w.append(h('div', { class: 'fd-voet' }, h('b', { text: _t('Nog geen posts') }), h('p', { text: own ? (prv ? _t('Wat je hier plaatst, zien alleen de volgers die je goedkeurt.') : _t('Wat je plaatst, staat straks hier bij elkaar.')) : _t('{0} heeft nog niets geplaatst.', nm(uid)) })));
     else w.append(h('div', { class: 'fd-rs' }, l.map((p) => tegel(p, p === o.pin))), h('div', { class: 'fd-voet' }, o.meer ? h('span', { class: 'fd-draai' }) : null));
   }
-  function tegel(p, vast) {
-    const f = p.foto[0]; return h('button', { class: 'fd-tg' + (f ? '' : ' fd-tt') + (p.hid ? ' dof' : ''), type: 'button', 'data-fp': p.id, 'aria-label': p.text.slice(0, 80) || _t('Post met foto'), onclick: () => open(p) }, f ? h('img', { src: url(f.p, true), alt: '', loading: 'lazy', decoding: 'async', onerror: (e) => { if (e.target.src !== url(f.p)) e.target.src = url(f.p); } }) : h('p', { text: p.text }),
+  function tegel(p, vast, van) {
+    const f = p.foto[0]; return h('button', { class: 'fd-tg' + (f ? '' : ' fd-tt') + (p.hid ? ' dof' : ''), type: 'button', 'data-fp': p.id, 'aria-label': p.text.slice(0, 80) || _t('Post met foto'), onclick: () => open(p) }, f ? h('img', { src: url(f.p, true), alt: '', loading: 'lazy', decoding: 'async', onerror: (e) => { if (e.target.src !== url(f.p)) e.target.src = url(f.p); } }) : h('p', { text: p.text }), van ? h('span', { class: 'fd-tv', title: nm(p.uid) }, av(p.uid, 28)) : null,
       h('span', { class: 'fd-ti' }, vast ? h('i', { html: I.pin, title: _t('Vastgezet') }) : null, p.hid ? h('i', { html: IC.oog }) : null, p.foto.length > 1 ? h('i', { html: IC.lagen }) : f?.v ? h('i', { html: IC.video, title: _t('Video') }) : null), h('span', { class: 'fd-tn' }, h('i', { html: IC.vol }), h('span', { text: nr(p.n) })));
   }
 
@@ -313,20 +362,21 @@ export function createFeed(X) {
   }
   // de ronde plus: eerst een menu met wat je wilt maken, met de post al klaar
   const maakPost = (anker) => (X.verhalen().on ? X.camera({ post: true }, anker) : maker());
-  function maker(p, files) {
+  // start = waar je al mee bezig was in het maakscherm: { text, prv, wie }
+  function maker(p, files, start) {
     if (!st.gekozen) { ga('jou'); return; } const vast = !!p && Date.now() - st.skew > (p.tot || 0), fs = (p?.foto || []).map((f) => ({ id: f.id, src: url(f.p), v: 1, d: f.v ? f.d : 0 })), was = fs.map((f) => f.id).join();
     const t = h('textarea', { class: 'inp fd-inv', maxlength: TEKST, rows: 4, placeholder: _t('Wat wil je delen?'), 'aria-label': _t('Tekst van je post') }), rj = h('div', { class: 'fd-fs' }), err = h('p', { class: 'err', role: 'alert' }), tl = h('span', { class: 'fd-tel' }), filmpjes = () => (st.video && !st.video.uit ? st.video : null), inp = h('input', { type: 'file', accept: filmpjes() ? 'image/*,video/*' : 'image/*', multiple: true, hidden: true }), go = h('button', { class: 'glow', type: 'button' });
-    t.value = p ? p.text : st.concept || ''; let wieR = p?.wie || ''; let prv = p ? !!p.prv : wie() === me() && hier() ? !!kant(me()) : !st.open; let klaar = false, stuurt = false, sleept = null;
+    t.value = p ? p.text : start?.text || st.concept || ''; let wieR = p?.wie || start?.wie || ''; let prv = p ? !!p.prv : start?.prv !== undefined ? start.prv : wie() === me() && hier() ? !!kant(me()) : !st.open; let klaar = false, stuurt = false, sleept = null;
     const groei = () => { t.style.height = 'auto'; t.style.height = Math.min(320, t.scrollHeight + 4) + 'px'; }, staat = () => { const b = fs.some((f) => f.v < 1 && !f.err), n = t.value.length; tl.textContent = n > TEKST - 200 ? n + '/' + TEKST : ''; go.disabled = stuurt || b || fs.some((f) => f.err) || (!t.value.trim() && !fs.length); go.textContent = stuurt ? _t('Bezig…') : b ? _t('Uploaden…') : p ? _t('Opslaan') : _t('Post plaatsen'); };
     const verf = () => { rj.replaceChildren(...fs.map((f, i) => { const e = h('div', { class: 'fd-f' + (f.err ? ' mis' : ''), draggable: String(!vast && fs.length > 1) }, h('img', { src: f.src, alt: f.d ? _t('Video') : _t('Foto {0}', i + 1), draggable: 'false' }), f.d ? h('em', { text: klok(f.d) }) : null, f.v < 1 && !f.err ? h('i', { class: 'fd-bar', style: `--v:${f.v}` }) : null, f.err ? h('small', { text: f.err }) : null, vast ? null : h('button', { class: 'fd-fx', type: 'button', html: I.x, 'aria-label': _t('Weghalen'), onclick: () => { f.stop?.(); f.weg = true; fs.splice(fs.indexOf(f), 1); verf(); } }), !vast && i ? h('button', { class: 'fd-fl', type: 'button', html: IC.links, 'aria-label': _t('Naar voren'), title: _t('Naar voren'), onclick: () => { const j = fs.indexOf(f); fs.splice(j, 1); fs.splice(j - 1, 0, f); verf(); } }) : null); f.el = e;
       e.addEventListener('dragstart', (ev) => { sleept = f; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', ''); }); e.addEventListener('dragover', (ev) => { if (!sleept || sleept === f) return; ev.preventDefault(); const a = fs.indexOf(sleept), b = fs.indexOf(f); fs.splice(a, 1); fs.splice(b, 0, sleept); verf(); }); e.addEventListener('dragend', () => { sleept = null; }); return e; }), ...(!vast && fs.length < FOTOS ? [h('button', { class: 'fd-erbij', type: 'button', onclick: () => inp.click() }, h('span', { html: IC.foto }), fs.length ? null : h('b', { text: filmpjes() ? _t('Foto’s of video’s toevoegen') : _t('Foto’s toevoegen') }))] : [])); rj.classList.toggle('leeg', !fs.length); rj.hidden = vast && !fs.length; staat(); };
     const erbij = async (l) => {
-      err.textContent = ''; const vs = [...l].filter((f) => f.omslag || isVideo(f)), a = [...l].filter((f) => !vs.includes(f) && (/^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)));
-      for (const x of vs) {   // een video: eerst inkorten, dan op de achtergrond kleiner maken en uploaden terwijl je verder typt
-        const m = filmpjes(), n = fs.filter((f) => f.d).length; if (!m) { err.textContent = _t('Video’s plaatsen kan nu even niet.'); break; } if (!m.nog && !n && !p?.foto.some((f) => f.v)) { err.textContent = _t('Je hebt vandaag al genoeg posts met video geplaatst. Morgen kan het weer.'); break; } if (n >= m.post) { err.textContent = _t('Er passen {0} video’s in één post.', m.post); break; } if (fs.length >= FOTOS) break;
+      err.textContent = ''; for (const x of l) {
+        if (!x.omslag && !isVideo(x)) { if (!/^image\//.test(x.type) && !/\.(heic|heif)$/i.test(x.name)) continue; if (fs.length >= FOTOS) { err.textContent = _t('Er passen {0} foto’s in één post.', FOTOS); break; } const f = { src: URL.createObjectURL(x), v: 0 }; fs.push(f); stuur(f, x); verf(); continue; }
+        // een video: eerst inkorten, dan op de achtergrond kleiner maken en uploaden terwijl je verder typt
+        const m = filmpjes(), n = fs.filter((f) => f.d).length; if (!m) { err.textContent = _t('Video’s plaatsen kan nu even niet.'); continue; } if (!m.nog && !n && !p?.foto.some((f) => f.v)) { err.textContent = _t('Je hebt vandaag al genoeg posts met video geplaatst. Morgen kan het weer.'); continue; } if (n >= m.post) { err.textContent = _t('Er passen {0} video’s in één post.', m.post); continue; } if (fs.length >= FOTOS) break;
         const q = x.omslag ? x : await inkorten({ h }, x, { max: m.max }); if (!doos.isConnected || klaar) return; if (!q) continue; const f = { src: q.src, v: 0, d: q.d }; fs.push(f); stuurV(f, q); verf();
       }
-      if (!a.length) return; if (a.length > FOTOS - fs.length) err.textContent = _t('Er passen {0} foto’s in één post.', FOTOS); for (const file of a.slice(0, FOTOS - fs.length)) { const f = { src: URL.createObjectURL(file), v: 0 }; fs.push(f); stuur(f, file); } verf();
     };
     async function stuurV(f, q) {
       const bar = (v) => { f.v = Math.min(.98, v); f.el?.querySelector('.fd-bar')?.style.setProperty('--v', f.v); };
@@ -353,8 +403,8 @@ export function createFeed(X) {
 
   const reageren = (nu, zet) => (st.v > 1 ? h('label', { class: 'fd-wr', title: _t('Wie mag reageren?') }, h('span', { html: IC.praat }), h('b', { text: _t('Wie mag reageren?') }), h('select', { class: 'inp', 'aria-label': _t('Wie mag reageren?'), onchange: (e) => zet(e.target.value) }, [['', _t('Iedereen')], ['volgers', _t('Volgers')], ['vrienden', _t('Vrienden')], ['niemand', _t('Niemand')]].map(([v, s]) => { const o = h('option', { value: v, text: s }); o.selected = v === nu; return o; }))) : null);
   // vanuit het menu: eerst de video's inkorten, dan pas het postvenster
-  async function nieuwMet(files) {
-    if (!files || !st.gekozen) return maker(null, files); const uit = []; let n = 0; for (const f of files) if (!isVideo(f) || !st.video) uit.push(f); else if (n++ < st.video.post) { const q = await inkorten({ h }, f, { max: st.video.max }); if (q) uit.push(q); } if (uit.length) maker(null, uit);
+  async function nieuwMet(files, start) {
+    if (!files || !st.gekozen) return maker(null, files, start); const uit = []; let n = 0; for (const f of files) if (!isVideo(f) || !st.video) uit.push(f); else if (n++ < st.video.post) { const q = await inkorten({ h }, f, { max: st.video.max }); if (q) uit.push(q); } if (uit.length) maker(null, uit, start);
   }
   // een nieuwe post staat meteen bovenaan; geeft terug wat er gemeld moet worden
   function erop(q, prv) {
@@ -371,7 +421,7 @@ export function createFeed(X) {
       else if (st.open && st.dicht) { seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', _t('Op welk profiel?')); seg.replaceChildren(...[[false, _t('Openbaar'), IC.wereld], [true, _t('Privé'), IC.slot]].map(([v, s, ic]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(prv === v), class: prv === v ? 'aan' : '', onclick: () => { prv = v; teken_(); anders(); } }, h('span', { html: ic }), s))); } else seg.hidden = true;
     }; teken_();
     return {
-      el: h('div', { class: 'mk-post' }, t, seg, reageren('', (v) => { wieR = v; })), toon: (aan) => { t.hidden = !aan; }, meer: () => st.gekozen, kan: () => st.gekozen || n.open || n.dicht,
+      nu: () => ({ text: t.value, prv, wie: wieR }), el: h('div', { class: 'mk-post' }, t, seg, reageren('', (v) => { wieR = v; })), toon: (aan) => { t.hidden = !aan; }, meer: () => st.gekozen, kan: () => st.gekozen || n.open || n.dicht,
       sub: () => (!st.gekozen && !n.open && !n.dicht ? _t('Blijft op je Feed-profiel') : prv ? _t('Alleen je goedgekeurde volgers') : st.nieuw > Date.now() - st.skew ? _t('Eerst alleen je vrienden, want je account is nieuw') : _t('Iedereen op de Feed')),
       async plaats({ foto, text }) {
         try {

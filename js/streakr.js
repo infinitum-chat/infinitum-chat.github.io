@@ -1,5 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.51';
-import { opnemen, isVideo, kanOpnemen } from './video.js?v=1.0.0';
+import { _t, _df } from './i18n.js?v=1.0.52';
+import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.1';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,9 +10,9 @@ import { opnemen, isVideo, kanOpnemen } from './video.js?v=1.0.0';
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.3';
+import { FEED_IC } from './feed.js?v=1.0.4';
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.19';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.20';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -50,7 +50,7 @@ const IC = {
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/>'),
   flip: svg('<path d="M20 7H8a5 5 0 0 0-5 5M4 17h12a5 5 0 0 0 5-5M17 4l3 3-3 3M7 20l-3-3 3-3"/>'),
   film: svg('<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-2.7v8.4l-5-2.7z"/>'),
-  pc: svg('<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>'),
+  pc: svg('<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>'), pcf: svg('<rect x="3" y="4" width="18" height="12.500" rx="2"/><path d="M8.500 20.500h7M12 16.500v4"/><circle cx="12" cy="10.250" r="2.600" fill="currentColor" stroke="none"/>'),
   img: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
@@ -550,12 +550,13 @@ export function createStreakr(X) {
     if (!magMaken(o)) return; if (uid && X.isMobile) { openCamera(uid, o); return; }
     const VH = X.verhaal(), F = VH.on ? X.feed().doel(() => {}) : null, door = (x) => openCamera(uid, { ...o, ...x }), meer = !uid && !o.verhaal && !!F?.meer(), film = meer ? X.feed().video() : null;   // film = je mag video's op de Feed zetten
     const op = (l) => { const a = l.filter((x) => /^image\//.test(x.type || '') || (film && isVideo(x))); if (a.some((x) => film && isVideo(x))) X.feed().nieuw(a); else if (!a.length) X.toast(_t('Kies een afbeelding.')); else if (a.length > 1 && meer) X.feed().nieuw(a); else door({ bestand: a[0] }); };
+    const PLAK = /Mac/.test(navigator.platform || '') ? '⌘V' : 'Ctrl+V';
     const neem = async () => { const f = await opnemen({ h, toast: X.toast, isMobile: X.isMobile }, film); if (f) X.feed().nieuw([f]); };
     const file = h('input', { type: 'file', accept: film ? 'image/*,video/*' : 'image/*', hidden: true }); file.multiple = meer; file.addEventListener('change', () => { file.remove(); if (file.files.length) op([...file.files]); }); file.addEventListener('cancel', () => file.remove());
-    const scherm = async () => { const c = await pakScherm(); if (c) door({ foto: c }); };
-    maakMenu(h, anker, [{ ic: IC.cam, t: _t('Foto maken'), fn: () => door() }, film && kanOpnemen() ? { ic: IC.film, t: _t('Video opnemen'), fn: neem } : null, !X.isMobile && navigator.mediaDevices?.getDisplayMedia ? { ic: IC.pc, t: _t('Scherm vastleggen'), fn: scherm } : null,
-      { ic: IC.img, t: X.isMobile ? _t('Kies uit je galerij') : film ? _t('Foto of video kiezen') : _t('Afbeelding kiezen'), fn: () => { document.body.append(file); file.click(); } }, VH.on ? { ic: MIC.tekst, t: _t('Alleen tekst'), fn: () => (o.post && F ? X.feed().nieuw() : door({ tekst: true })) } : null].filter(Boolean),
-    { op, hint: X.isMobile ? '' : _t('Of plak een afbeelding met {0}', /Mac/.test(navigator.platform || '') ? '⌘V' : 'Ctrl+V') });
+    const scherm = async () => { const c = await pakScherm(); if (c) door({ foto: c }); }, neemScherm = async () => { const f = await schermOpnemen({ h, toast: X.toast, openDialog: X.openDialog, closeDialog: X.closeDialog, bijSluiten: X.bijSluiten }); if (f) X.feed().nieuw([f]); };
+    maakMenu(h, anker, [{ ic: IC.cam, t: _t('Foto maken'), fn: () => door() }, film && kanOpnemen() ? { ic: IC.film, t: _t('Video opnemen'), fn: neem } : null, !X.isMobile && film && kanScherm() ? { ic: IC.pcf, t: _t('Scherm opnemen'), fn: neemScherm } : null, !X.isMobile && navigator.mediaDevices?.getDisplayMedia ? { ic: IC.pc, t: _t('Schermfoto maken'), fn: scherm } : null,
+      { ic: IC.img, t: X.isMobile ? _t('Kies uit je galerij') : film ? _t('Foto of video uploaden') : _t('Afbeelding kiezen'), fn: () => { document.body.append(file); file.click(); } }, VH.on ? { ic: MIC.tekst, t: _t('Alleen tekst'), fn: () => (o.post && F ? X.feed().nieuw() : door({ tekst: true })) } : null].filter(Boolean),
+    { op, hint: X.isMobile ? '' : film ? _t('Slepen of plakken met {0} kan ook', PLAK) : _t('Of plak een afbeelding met {0}', PLAK) });
   }
   async function pakScherm() {
     let st = null; try {
@@ -574,7 +575,7 @@ export function createStreakr(X) {
       VH.maakTekst(eerder, tekst, true, { kop: kop(), direct: vh, pub, tg, meer: !!(friends.length || F), dicht: close, klaar: async (x) => { tekst = x; muziek = x.music || null; base = await VH.tekstDoek(x); lagen = []; if (alive) nieuwSend(); } });
     };
     const eerder = () => (metCam ? stepCamera() : close()), meerFotos = () => !preUid && !vh && !!F?.meer();
-    const bestanden = (l) => { const a = [...(l || [])].filter((x) => /^image\//.test(x.type || '')); if (a.length > 1 && meerFotos()) { close(); X.feed().nieuw(a); } else if (l?.[0]) fromFile(a[0] || l[0]); };   // meer foto's tegelijk kan alleen in een post
+    const metVideo = () => meerFotos() && !!X.feed().video(); const bestanden = (l) => { const a = [...(l || [])].filter((x) => /^image\//.test(x.type || '') || (metVideo() && isVideo(x))); if (a.some((x) => metVideo() && isVideo(x))) { close(); X.feed().nieuw(a); return; } if (a.length > 1 && meerFotos()) { close(); X.feed().nieuw(a); } else if (l?.[0]) fromFile(a[0] || l[0]); };   // meer foto's tegelijk kan alleen in een post
     onthoud(); document.body.append(root);
     let stream = null, facing = X.isMobile ? 'environment' : 'user', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
     const picked = new Set(preUid ? [preUid] : []), naar = !vh && preUid && friends.find(f => X.otherId(f) === preUid);
@@ -602,7 +603,7 @@ export function createStreakr(X) {
       const video = h('video', { class: 'stk-video', autoplay: true, playsinline: true });
       video.muted = true;
       const msg = h('p', { class: 'stk-cam-msg' });
-      const file = h('input', { type: 'file', accept: 'image/*', hidden: true }); file.multiple = meerFotos();
+      const file = h('input', { type: 'file', accept: metVideo() ? 'image/*,video/*' : 'image/*', hidden: true }); file.multiple = meerFotos();
       file.addEventListener('change', () => bestanden(file.files));
       const shutter = h('button', { class: 'stk-shutter', type: 'button', 'aria-label': _t('Foto maken') });
       const flip = h('button', { class: 'stk-cbtn lg', type: 'button', html: IC.flip, title: _t('Camera wisselen'), 'aria-label': _t('Camera wisselen') });
@@ -734,7 +735,8 @@ export function createStreakr(X) {
       const naam = new Intl.Collator('nl'), kl = [...friends].sort((a, b) => aliveCount(b.id) - aliveCount(a.id) || naam.compare(X.otherName(a), X.otherName(b))), streak = kl.filter((f) => aliveCount(f.id)), rest = kl.filter((f) => !aliveCount(f.id));
       const rij = (id, av, titel, sub, extra, aan, zet) => { const cb = h('input', { type: 'checkbox' }); cb.checked = aan; cb.addEventListener('change', () => { zet(cb.checked, cb); teken(); }); const r = h('label', { class: 'fbw-vr' }, cb, av, h('span', { class: 'fbw-vn' }, h('b', { text: titel, ...(id ? { 'data-user-text': '' } : {}) }), sub ? h('small', { text: sub, class: extra?.nu ? 'nu' : '' }) : null), extra?.n ? h('span', { class: 'stk-count sm' }, String(extra.n), h('img', { src: FLAME, alt: '' })) : null, h('i', { class: 'fbw-vink', html: MIC.ok })); if (id) rijen.set(id, { r, cb, naam: titel.toLowerCase() }); return r; };
       const vriend = (f) => { const uid = X.otherId(f), n = aliveCount(f.id), al = stateOf(f.id).d?.sent?.[me] === vandaag; return rij(uid, X.avatar(uid, X.otherName(f), 44, true, true), X.otherName(f), n ? (al ? _t('Vandaag al gestuurd') : _t('Vandaag nog sturen')) : '', { n, nu: n && !al }, picked.has(uid), (v) => { v ? picked.add(uid) : picked.delete(uid); }); };
-      const postRij = F ? rij('', h('span', { class: 'mk-ic', html: FEED_IC }), _t('Post op de Feed'), F.sub(), null, opPost, (v) => { opPost = v; }) : null, postOpt = F ? h('div', { class: 'mk-opt', hidden: true }, F.el, h('p', { class: 'mk-let', text: _t('De muziek gaat niet mee op een post.'), hidden: !muziek })) : null; postRij?.classList.add('verhaal', 'post'); F?.toon(!tekst);
+      const postRij = F ? rij('', h('span', { class: 'mk-ic', html: FEED_IC }), _t('Post op de Feed'), F.sub(), null, opPost, (v) => { opPost = v; }) : null, erBij = F?.meer() ? h('input', { type: 'file', accept: X.feed().video() ? 'image/*,video/*' : 'image/*', multiple: true, hidden: true, onchange: async () => { const l = [...erBij.files]; if (!l.length || sending) return; const nu = F.nu(), eerst = tekst ? [] : [new File([await toBlob(plat(base, lagen), .92)], 'foto.jpg', { type: 'image/jpeg' })]; close(); X.feed().nieuw([...eerst, ...l], { ...nu, text: tekst ? tekst.text : nu.text }); } }) : null;
+      const postOpt = F ? h('div', { class: 'mk-opt', hidden: true }, F.el, erBij ? h('button', { class: 'mk-bij', type: 'button', onclick: () => erBij.click() }, h('span', { html: IC.img, style: 'display:grid' }), X.feed().video() ? _t('Nog foto’s of video’s erbij') : _t('Nog foto’s erbij')) : null, erBij, h('p', { class: 'mk-let', text: _t('De muziek gaat niet mee op een post.'), hidden: !muziek })) : null; postRij?.classList.add('verhaal', 'post'); F?.toon(!tekst);
       pub ||= VH.publiek(); tg ||= VH.taggen(); const wieRij = pub && VH.ok() ? h('div', { class: 'fbw-wie', hidden: true }, VH.publiekKnop(root, pub), VH.tagKnop(root, tg, pub)) : null; let zoekt = false;
       const vhRij = VH.ok() ? rij('', X.avatar(me, S.profile?.username || '', 44, true, true), _t('Jouw verhaal'), VH.can() ? (pub ? _t('24 uur te zien') : _t('Al je vrienden, 24 uur lang')) : _t('Vanaf Infinitum+'), null, opVh, (v, cb) => { if (v && !VH.mag()) v = cb.checked = false; opVh = v; }) : null; vhRij?.classList.add('verhaal');
       const grRij = VH.groepRij(root, picked, (l, aan) => { if (sending) return; for (const u of l) { const x = rijen.get(u); if (!x) continue; aan ? picked.add(u) : picked.delete(u); x.cb.checked = aan; } teken(); });
