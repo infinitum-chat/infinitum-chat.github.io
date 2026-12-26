@@ -1,5 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.63';
-import { dockSet } from './dock.js?v=2.0.62';
+import { _t, _ta } from './i18n.js?v=1.0.64';
+import { dockSet } from './dock.js?v=2.0.63';
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.20';
 /* =====================  Samen luisteren (v2.2.316 pb359)  =====================
    Meeluisteren met een vriend, of een jam met één wachtrij voor iedereen. De server (lib/jam359.js) weet welk nummer er speelt en waar het is; deze app vraagt dat elke paar tellen.
@@ -229,5 +229,5 @@ export function createJam(X) {
   function melding(open) { const id = String(open || '').split(':')[1] || ''; T.nee.delete(id); return ververs(); }   // een nieuwe melding, of je klikt erop
   addEventListener('visibilitychange', () => { if (document.hidden || !me()) return; if (T.jam) vraag('sync', {}, true); else if (Date.now() - T.laatst > 60000) { T.laatst = Date.now(); ververs(); } });
   const stop = () => { clearTimeout(T.timer); clearInterval(T.tik); T.tik = 0; stopVideo(); T.jam = null; T.asks = []; T.aan = false; T.dok = false; T.el?.remove(); T.el = null; dockSet('jam', null); document.querySelector('.jam-ask')?.remove(); };
-  return { ververs, melding, knop, hubKnop, open, stop, get aan() { return T.aan; }, get uit() { return T.off; }, zetUit: (off) => vraag('pref', { off }) };
+  return { ververs, melding, knop, hubKnop, open, stop, get aan() { return T.aan; }, get bezig() { return !!T.jam; }, get uit() { return T.off; }, zetUit: (off) => vraag('pref', { off }) };
 }

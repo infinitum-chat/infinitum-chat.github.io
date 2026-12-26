@@ -1,5 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.63';
-import { isP, PLUS_IC } from './feedplus.js?v=1.0.2';
+import { _t, _df } from './i18n.js?v=1.0.64';
+import { isP, PLUS_IC } from './feedplus.js?v=1.0.3';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.
    - Samen posten: p.mk = wie er ook op staat, p.mw = wie nog moet antwoorden, p.mi = jij bent gevraagd, p.sw = hij staat er pas op als iedereen akkoord is, p.mn = wie nee zei (alleen voor de maker).
    - st.sam = vragen die op jouw antwoord wachten, st.mijl = streaks waar je nu samen een post van kunt maken (50, 100 of 365 dagen).
@@ -78,7 +78,7 @@ export function createSamen(X, C) {
     if (k.s === 'badge') return h('div', { class: 'fd-krt badge2', style: /^#[0-9a-f]{6}$/i.test(k.c || '') ? '--c:' + k.c : null }, badgeI(k), h('div', {}, h('small', { text: _t('Badge') }), h('b', { text: X.badgeT(k.n) }), k.d ? h('p', { text: X.badgeT(k.d) }) : null));
     if (k.s === 'streak') { const [a, b] = k.u; return h('div', { class: 'fd-krt streak' }, h('div', { class: 'fd-kst' }, av(a, 62), h('img', { src: X.vlam, alt: '' }), av(b, 62)), h('b', { text: _t('{0} dagen op rij', nr(k.n)) }), h('p', {}, namenZ([a, b], 'span'))); } return null;
   }
-  const kaart = (p) => (p.kaart ? teken(p.kaart) : null);
+  const kaart = (p) => (!p.kaart ? null : p.kaart.s === 'nummer' ? P5.vanzelf(teken(p.kaart), p.kaart.mz) : teken(p.kaart));
   // klein, op een profiel
   function tegel(k) { return h('div', { class: 'fd-ktg ' + (k.s === 'badge' ? 'badge2' : k.s) }, k.s === 'game' ? X.gameIc(k.n) : k.s === 'nummer' ? (/^https:\/\//.test(k.mz.art || '') ? h('img', { src: k.mz.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(h('i', { html: PLUS_IC.noot })) }) : h('i', { html: PLUS_IC.noot })) : k.s === 'ontwerp' ? (k.weg ? null : X.shopArt(k)) : k.s === 'badge' ? badgeI(k) : h('img', { class: 'vlam', src: X.vlam, alt: '' }), h('span', { text: k.s === 'badge' ? X.badgeT(k.n) : k.s === 'game' ? tijdT(k.ms) + ' ' + k.n : woord(k).split(' · ')[0] })); }
   const icoonK = (k) => ({ game: IC.game, nummer: PLUS_IC.noot, ontwerp: IC.kwast, badge: IC.ster, streak: IC.vlam })[k.s] || IC.kaart;

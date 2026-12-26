@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.63';
+import { _t } from './i18n.js?v=1.0.64';
 import { zp, zsrect, zrect, zvw, zvh } from './zoom.js?v=1.2.20';
 /* Het bewerkscherm voor een foto (Streakr of verhaal): tekst, tekenen en emoji's rechtstreeks op de foto.
    Een laag staat los van de foto, in delen van de foto (x en y 0 tot 1, maten x de kortste kant), dus hij klopt op elk formaat:
