@@ -1,4 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.48';
+import { _t, _df } from './i18n.js?v=1.0.51';
+import { opnemen, isVideo, kanOpnemen } from './video.js?v=1.0.0';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -9,9 +10,9 @@ import { _t, _df } from './i18n.js?v=1.0.48';
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.2';
+import { FEED_IC } from './feed.js?v=1.0.3';
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat } from './maakscherm.js?v=1.0.18';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.19';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -48,6 +49,8 @@ const IC = {
   flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg>',   // pb158: hetzelfde vlammetje als het Streakr-tabblad
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.7"/>'),
   flip: svg('<path d="M20 7H8a5 5 0 0 0-5 5M4 17h12a5 5 0 0 0 5-5M17 4l3 3-3 3M7 20l-3-3 3-3"/>'),
+  film: svg('<rect x="3" y="5.5" width="13" height="13" rx="3"/><path d="M16 10.5l5-2.7v8.4l-5-2.7z"/>'),
+  pc: svg('<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>'),
   img: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 9"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
@@ -464,7 +467,7 @@ export function createStreakr(X) {
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape') end(); });
       inp.addEventListener('focus', () => { clearTimeout(timer); gel.uit(); bar.classList.add('typing'); root.classList.add('paused'); });   // tijdens het typen blijft de foto staan
       send.addEventListener('click', go);
-      cam.addEventListener('click', () => { const uid = s.from; end(); openCamera(uid); });
+      cam.addEventListener('click', () => { const uid = s.from; end(); begin(null, uid); });
       bar.addEventListener('click', (e) => e.stopPropagation());
       return bar;
     }
@@ -536,40 +539,56 @@ export function createStreakr(X) {
   /* ---------------- camera + versturen ---------------- */
   // Eén scherm voor alles wat je maakt: foto of tekst, bewerken, en dan kiezen waar hij heen gaat (post, verhaal, Streakr).
   // preUid = die vriend staat al klaar; o.verhaal of o.post = die plek staat al klaar; o.bewerk = een verhaal aanpassen (dan alleen je verhaal)
+  // o.foto, o.bestand of o.tekst = al gekozen in het menu (begin hieronder); anders gaat de camera aan
+  function magMaken(o) {
+    if (!S.me) return false; const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return false; }
+    const VH = X.verhaal(); if (!X.accepted().length && !(VH.on && (o.verhaal || (!o.bewerk && X.feed().doel(() => {}))))) { X.toast(_t('Je hebt nog geen vrienden om een streakr naar te sturen.')); return false; }
+    return !document.querySelector('.stk-cam') && !document.querySelector('.stk-view');
+  }
+  // Eerst een klein menu bij de knop: wat wil je maken? Alleen de camera naast een vriend gaat op de telefoon meteen open.
+  function begin(anker, uid, o = {}) {
+    if (!magMaken(o)) return; if (uid && X.isMobile) { openCamera(uid, o); return; }
+    const VH = X.verhaal(), F = VH.on ? X.feed().doel(() => {}) : null, door = (x) => openCamera(uid, { ...o, ...x }), meer = !uid && !o.verhaal && !!F?.meer(), film = meer ? X.feed().video() : null;   // film = je mag video's op de Feed zetten
+    const op = (l) => { const a = l.filter((x) => /^image\//.test(x.type || '') || (film && isVideo(x))); if (a.some((x) => film && isVideo(x))) X.feed().nieuw(a); else if (!a.length) X.toast(_t('Kies een afbeelding.')); else if (a.length > 1 && meer) X.feed().nieuw(a); else door({ bestand: a[0] }); };
+    const neem = async () => { const f = await opnemen({ h, toast: X.toast, isMobile: X.isMobile }, film); if (f) X.feed().nieuw([f]); };
+    const file = h('input', { type: 'file', accept: film ? 'image/*,video/*' : 'image/*', hidden: true }); file.multiple = meer; file.addEventListener('change', () => { file.remove(); if (file.files.length) op([...file.files]); }); file.addEventListener('cancel', () => file.remove());
+    const scherm = async () => { const c = await pakScherm(); if (c) door({ foto: c }); };
+    maakMenu(h, anker, [{ ic: IC.cam, t: _t('Foto maken'), fn: () => door() }, film && kanOpnemen() ? { ic: IC.film, t: _t('Video opnemen'), fn: neem } : null, !X.isMobile && navigator.mediaDevices?.getDisplayMedia ? { ic: IC.pc, t: _t('Scherm vastleggen'), fn: scherm } : null,
+      { ic: IC.img, t: X.isMobile ? _t('Kies uit je galerij') : film ? _t('Foto of video kiezen') : _t('Afbeelding kiezen'), fn: () => { document.body.append(file); file.click(); } }, VH.on ? { ic: MIC.tekst, t: _t('Alleen tekst'), fn: () => (o.post && F ? X.feed().nieuw() : door({ tekst: true })) } : null].filter(Boolean),
+    { op, hint: X.isMobile ? '' : _t('Of plak een afbeelding met {0}', /Mac/.test(navigator.platform || '') ? '⌘V' : 'Ctrl+V') });
+  }
+  async function pakScherm() {
+    let st = null; try {
+      st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); const v = document.createElement('video'); v.muted = true; v.srcObject = st; await v.play(); await new Promise((r) => setTimeout(r, 400));
+      const vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, BASE_MAX / Math.max(vw, vh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(vw * sc)); c.height = Math.max(1, Math.round(vh * sc)); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
+    } catch (e) { if (st || e?.name !== 'NotAllowedError') X.toast(_t('Je scherm vastleggen lukte niet. Plak een screenshot of kies een afbeelding.')); return null; } finally { st?.getTracks().forEach((t) => t.stop()); }
+  }
   function openCamera(preUid, o = {}) {
     const VH = X.verhaal(), vh = VH.on && !!o.verhaal, bw = vh && o.bewerk, F = VH.on && !bw ? X.feed().doel(() => tekenNaar?.()) : null; let tekenNaar = null, tekst = null, opPost = !!(F && o.post); let muziek = bw?.muziek || null, opVh = vh && !bw, secsVoor = 5, lagen = bw?.lagen || [], scherm = null, stappen = [], pub = vh ? VH.publiek(bw?.nieuw ? null : bw?.verhaal) : null, tg = vh ? VH.taggen(bw?.nieuw ? null : bw?.verhaal) : null;   // pub = wie je verhaal ziet; tg = wie je tagt; o.bewerk: een geplaatst verhaal aanpassen, of (nieuw) een oud verhaal opnieuw plaatsen
-    if (!S.me) return;
-    const lock = X.modStatus(); if (lock) { X.toast(X.modLockText(lock)); return; }
-    const friends = X.accepted();
-    if (!friends.length && !vh && !F) { X.toast(_t('Je hebt nog geen vrienden om een streakr naar te sturen.')); return; }
-    if (document.querySelector('.stk-cam') || document.querySelector('.stk-view')) return;
+    if (!magMaken(o)) return; const friends = X.accepted(), metCam = !bw && !o.foto && !o.bestand && !o.tekst;
     const root = h('div', { class: 'stk-cam', role: 'dialog', 'aria-label': bw && !bw.nieuw ? _t('Verhaal bewerken') : vh ? _t('Verhaal maken') : preUid || !VH.on ? _t('Streakr maken') : _t('Maken') });
     const kop = () => (vh ? _t('Verhaal') : preUid || !VH.on ? _t('Streakr') : o.post ? _t('Nieuwe post') : _t('Maken'));
     // alleen tekst: op een kleur (verhaal en Streakr) en als gewone tekst in een post. Begin je bij een post, dan meteen het postvenster: daar past meer in
     const stepTekst = () => {
       if (o.post && F) { close(); X.feed().nieuw(); return; } stopStream();
-      VH.maakTekst(stepCamera, tekst, true, { kop: kop(), direct: vh, pub, tg, meer: !!(friends.length || F), dicht: close, klaar: async (x) => { tekst = x; muziek = x.music || null; base = await VH.tekstDoek(x); lagen = []; if (alive) nieuwSend(); } });
+      VH.maakTekst(eerder, tekst, true, { kop: kop(), direct: vh, pub, tg, meer: !!(friends.length || F), dicht: close, klaar: async (x) => { tekst = x; muziek = x.music || null; base = await VH.tekstDoek(x); lagen = []; if (alive) nieuwSend(); } });
     };
-    const tekstKnop = (cls) => VH.on ? h('button', { class: cls, type: 'button', text: _t('Alleen tekst'), onclick: stepTekst }) : null, meerFotos = () => !preUid && !vh && !!F?.meer();
+    const eerder = () => (metCam ? stepCamera() : close()), meerFotos = () => !preUid && !vh && !!F?.meer();
     const bestanden = (l) => { const a = [...(l || [])].filter((x) => /^image\//.test(x.type || '')); if (a.length > 1 && meerFotos()) { close(); X.feed().nieuw(a); } else if (l?.[0]) fromFile(a[0] || l[0]); };   // meer foto's tegelijk kan alleen in een post
     onthoud(); document.body.append(root);
-    let stream = null, facing = 'environment', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
-    let pcCam = false;   // v2.1.4: op de pc gekozen voor de camera (webcam) in plaats van een screenshot
+    let stream = null, facing = X.isMobile ? 'environment' : 'user', base = null, secs = 5, cap = '', capPos = { x: .5, y: .7 }, alive = true, sending = false;   // standaard de achtercamera
     const picked = new Set(preUid ? [preUid] : []), naar = !vh && preUid && friends.find(f => X.otherId(f) === preUid);
     const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
-    const close = () => { alive = false; stopStream(); scherm?.stop(); document.removeEventListener('keydown', onKey); document.removeEventListener('paste', onPaste); root.remove(); terugNaar(); };
+    const close = () => { alive = false; stopStream(); scherm?.stop(); document.removeEventListener('keydown', onKey); root.remove(); terugNaar(); };
     const onKey = (e) => { if (e.key === 'Escape' && !sending && !document.querySelector('.vh-maak')) close(); };
     document.addEventListener('keydown', onKey);
-    // pc: plak een screenshot (Ctrl+V) of sleep een afbeelding erin
-    const onPaste = (e) => { if (base || document.querySelector('.vh-maak')) return; const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); const f = it?.getAsFile(); if (f) { e.preventDefault(); fromFile(f); } };
-    if (!X.isMobile) { document.addEventListener('paste', onPaste); root.addEventListener('dragover', e => e.preventDefault()); root.addEventListener('drop', e => { e.preventDefault(); if (!base) bestanden(e.dataTransfer?.files); }); }
     const topBar = (title, onBack) => h('div', { class: 'stk-cam-top' },
       h('button', { class: 'stk-cbtn', type: 'button', html: onBack ? IC.back : IC.x, 'aria-label': onBack ? _t('Terug') : _t('Sluiten'), onclick: onBack || close }),
       h('b', { text: title }), h('span', { class: 'stk-cspace' }));
 
     async function fromFile(file) {
-      if (!/^image\//.test(file.type || '')) { X.toast(_t('Kies een afbeelding.')); return; }
-      let bmp; try { bmp = await createImageBitmap(file); } catch { X.toast(_t('Dit bestand kan ik niet als afbeelding lezen.')); return; }
+      const nee = (t) => { X.toast(t); if (!metCam && !base) close(); }; if (!/^image\//.test(file.type || '')) { nee(_t('Kies een afbeelding.')); return; }
+      let bmp; try { bmp = await createImageBitmap(file); } catch { nee(_t('Dit bestand kan ik niet als afbeelding lezen.')); return; } if (!alive) return;
       const sc = Math.min(1, BASE_MAX / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
@@ -577,35 +596,9 @@ export function createStreakr(X) {
     }
 
     /* stap 1: camera */
-    function stepScreen() {
-      stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; stappen = []; pcCam = false;
-      const msg = h('p', { text: _t('Plak een screenshot met Ctrl+V, sleep een afbeelding hierheen, leg je scherm vast of maak een foto met je camera.') });
-      const file = h('input', { type: 'file', accept: 'image/*', hidden: true }); file.multiple = meerFotos();
-      file.addEventListener('change', () => bestanden(file.files));
-      const grab = h('button', { class: 'glow', type: 'button', text: _t('Scherm vastleggen') });
-      grab.onclick = async () => {
-        if (!navigator.mediaDevices?.getDisplayMedia) { msg.textContent = _t('Je browser kan het scherm niet vastleggen. Plak een screenshot met Ctrl+V of kies een bestand.'); return; }
-        try {
-          const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-          const v = document.createElement('video'); v.muted = true; v.srcObject = st; await v.play();
-          await new Promise(r => setTimeout(r, 400));
-          const vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, BASE_MAX / Math.max(vw, vh));
-          const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(vw * sc)); c.height = Math.max(1, Math.round(vh * sc));
-          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-          st.getTracks().forEach(t => t.stop());
-          tekst = null; base = c; stepEdit();
-        } catch { msg.textContent = _t('Scherm vastleggen is geannuleerd of geweigerd. Plak een screenshot met Ctrl+V of kies een bestand.'); }
-      };
-      root.replaceChildren(topBar(kop()),
-        h('div', { class: 'stk-desk' }, h('div', { class: 'stk-drop' }, h('h3', { text: vh ? _t('Foto op je verhaal') : !VH.on ? _t('Screenshot sturen') : naar ? _t('Streakr voor {0}', X.otherName(naar)) : _t('Wat wil je maken?') }), msg,
-          h('div', { class: 'stk-drop-btns' + (VH.on ? ' vier' : '') }, grab,
-            h('button', { class: 'ghost', type: 'button', text: _t('Camera'), onclick: () => { pcCam = true; facing = 'user'; stepCamera(); } }),   // v2.1.4: ook met de webcam
-            h('button', { class: 'ghost', type: 'button', text: _t('Afbeelding kiezen'), onclick: () => file.click() }), tekstKnop('ghost')))), file);
-    }
     function stepCamera() {
-      if (!X.isMobile && !pcCam) { stepScreen(); return; }
       stopStream(); scherm?.stop(); scherm = null; root.classList.remove('fbw'); base = null; lagen = []; stappen = [];
-      const gallery = X.isMobile ? _t('Kies een foto uit je galerij.') : _t('Kies een afbeelding of ga terug voor een screenshot.');
+      const gallery = X.isMobile ? _t('Kies een foto uit je galerij.') : _t('Kies een afbeelding.');
       const video = h('video', { class: 'stk-video', autoplay: true, playsinline: true });
       video.muted = true;
       const msg = h('p', { class: 'stk-cam-msg' });
@@ -670,7 +663,7 @@ export function createStreakr(X) {
         stopStream(); tekst = null; base = c; stepEdit();
       };
       if (!X.isMobile) flip.style.visibility = 'hidden';   // v2.1.4: een webcam heeft geen achterkant
-      root.replaceChildren(topBar(kop(), X.isMobile ? null : stepScreen), stage, msg, X.isMobile && VH.on ? h('div', { class: 'mk-soort' }, h('button', { type: 'button', text: _t('Tekst'), onclick: stepTekst }), h('button', { class: 'aan', type: 'button', 'aria-current': 'true', text: _t('Foto') })) : '', h('div', { class: 'stk-cam-bottom' }, gal, shutter, flip), file);
+      root.replaceChildren(topBar(kop()), stage, msg, h('div', { class: 'stk-cam-bottom' }, gal, shutter, flip), file);
       startCam();
     }
 
@@ -699,7 +692,7 @@ export function createStreakr(X) {
       capIn.addEventListener('input', () => { cap = capIn.value; paint(); });
       const secBtns = [3, 5, 10].map(n => h('button', { class: 'stk-sec' + (n === secs ? ' on' : ''), type: 'button', 'data-n': n, text: n + ' s', onclick: () => { secs = n; secBtns.forEach(b => b.classList.toggle('on', +b.dataset.n === n)); } }));
       root.replaceChildren(
-        topBar(_t('Bewerken'), stepCamera),
+        topBar(_t('Bewerken'), eerder),
         h('div', { class: 'stk-edit' }, view),
         h('div', { class: 'stk-edit-tools' },
           capIn,
@@ -724,7 +717,7 @@ export function createStreakr(X) {
         if (naar) { knoppen.push(t); const b = glow(_t('Stuur naar {0}', X.otherName(naar))); b.onclick = bezig(b, err, _t('Versturen…'), async () => { scherm.klaar(); await sendSnaps([naar], await maakFoto()); close(); X.toast(_t('Streakr verstuurd!')); }); voet = [elders, b]; }
         else { const b = glow(_t('Verder')); b.onclick = kies; voet = [b]; }   // de tijd kies je dan pas bij Streakr
       }
-      scherm = fotoScherm(h, root, { base, lagen, oud: stappen, kop: bw && !bw.nieuw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : stepCamera, terugX: !!bw, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, vh && pub && VH.publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, voet)) });
+      scherm = fotoScherm(h, root, { base, lagen, oud: stappen, kop: bw && !bw.nieuw ? _t('Verhaal bewerken') : kop(), terug: bw ? close : eerder, terugX: !metCam, tel: X.isMobile, knoppen, voet: h('div', { class: 'fbw-voet' }, err, vh && pub && VH.publiekKnop(root, pub), h('div', { class: 'fbw-knop' }, voet)) });
     }
     // bij een verhaal bewaren we de foto en wat erop staat ook los: dan kun je het later nog aanpassen
     async function verhaalFoto() {
@@ -829,7 +822,7 @@ export function createStreakr(X) {
       return ok;
     }
 
-    if (bw) { base = bw.base; stepEdit(); } else stepCamera();
+    if (bw || o.foto) { base = bw ? bw.base : o.foto; stepEdit(); } else if (o.bestand) fromFile(o.bestand); else if (o.tekst) stepTekst(); else stepCamera();
   }
 
   /* ---------------- de Streakr-pagina ---------------- */
@@ -874,7 +867,7 @@ export function createStreakr(X) {
     if (ins.length) acts.append(h('button', { class: 'stk-open', type: 'button', text: ins.length > 1 ? _t('Open ({0})', ins.length) : _t('Open'), onclick: (e) => { e.stopPropagation(); openSnap(ins[0]); } }));
     else if (rep) acts.append(h('button', { class: 'stk-replay', type: 'button', text: _t('Opnieuw ({0}x)', maxViews() - rep.views), onclick: (e) => { e.stopPropagation(); openSnap(rep); } }));
     acts.append(
-      h('button', { class: 'stk-cbtn cam', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen naar {0}', name), onclick: (e) => { e.stopPropagation(); openCamera(uid); } }));
+      h('button', { class: 'stk-cbtn cam', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen naar {0}', name), onclick: (e) => { e.stopPropagation(); begin(e.currentTarget, uid); } }));
     return h('div', {
       class: 'stk-row' + (ins.length ? ' new' : ''), tabindex: 0,
       onclick: (e) => { if (e.target.closest('.avatar') || !ins.length) return; openSnap(ins[0]); }
@@ -897,8 +890,8 @@ export function createStreakr(X) {
     const tools = $('#stkTools');
     if (tools) {
       // v2.3.0: alleen de knop voor een nieuwe streakr; je herstellers (pb136) staan nu als teller onder de uitleg
-      // met verhalen: Maken staat bovenin (pc) of is de ronde plus rechtsonder (telefoon)
-      if (!X.verhaal().on) tools.replaceChildren(h('button', { class: 'glow sm', type: 'button', onclick: () => openCamera(), html: _t('{0}Nieuwe streakr', IC.cam) }));
+      // met verhalen: de ronde plus rechtsonder
+      if (!X.verhaal().on) tools.replaceChildren(h('button', { class: 'glow sm', type: 'button', onclick: (e) => begin(e.currentTarget), html: _t('{0}Nieuwe streakr', IC.cam) }));
     }
     fillStats(friends);
     X.verhaal().rij(); $('#vhScore')?.replaceChildren(...[X.verhaal().on && badge(myUid())].filter(Boolean));
@@ -1173,7 +1166,7 @@ export function createStreakr(X) {
   }
 
   // kleine camera-knop voor in de kop van een DM
-  const cameraBtn = (uid) => h('button', { class: 'icon-btn', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen'), onclick: () => openCamera(uid) });
+  const cameraBtn = (uid) => h('button', { class: 'icon-btn', type: 'button', html: IC.cam, title: _t('Streakr sturen'), 'aria-label': _t('Streakr sturen'), onclick: (e) => begin(e.currentTarget, uid) });
 
   // streak-teller + nieuw-streakr-blokje naast een vriend in de DM-lijst
   function chip(friendId, friendUid) {
@@ -1187,5 +1180,5 @@ export function createStreakr(X) {
 
   function onUnfriend(id) { deleteDoc(doc(db, 'streaks', id)).catch(() => {}); }
 
-  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
+  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, begin, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
 }

@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.48';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.18';
+import { _t, _x } from './i18n.js?v=1.0.51';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.19';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -112,8 +112,8 @@ export function createVerhaal(X) {
     const mijn = items(me()), lijst = [...ST.by.keys()].filter((u) => items(u).length).sort((a, b) => (state(a) === 'new' ? 0 : 1) - (state(b) === 'new' ? 0 : 1) || items(b).at(-1).at - items(a).at(-1).at);
     const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can, ST.oud]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
     const tile = (uid, label, go, aria) => { const a = X.avatar(uid, nameOf(uid), 60, true, true); ring(a, uid); return h('button', { class: 'vh-t', type: 'button', 'aria-label': aria, onclick: go }, a, h('span', { text: label })); };
-    const eigen = h('div', { class: 'vh-ik' }, tile(me(), _t('Jouw verhaal'), () => (items(me()).length ? open(me()) : maak()), mijn.length ? _t('Je verhaal bekijken') : _t('Verhaal plaatsen')),
-      h('button', { class: 'vh-plus', type: 'button', html: IC.plus, title: _t('Verhaal plaatsen'), 'aria-label': _t('Verhaal plaatsen'), onclick: maak }));
+    const eigen = h('div', { class: 'vh-ik' }, tile(me(), _t('Jouw verhaal'), () => (items(me()).length ? open(me()) : maak(box.querySelector('.vh-plus'))), mijn.length ? _t('Je verhaal bekijken') : _t('Verhaal plaatsen')),
+      h('button', { class: 'vh-plus', type: 'button', html: IC.plus, title: _t('Verhaal plaatsen'), 'aria-label': _t('Verhaal plaatsen'), onclick: (e) => maak(e.currentTarget) }));
     const oudB = ST.oud && !feed ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
     box.replaceChildren(eigen, ...oudB, ...lijst.map((u) => tile(u, nameOf(u), () => open(u, { queue: lijst.filter((x) => state(x) === state(u)) }), _t('Verhaal van {0} bekijken', nameOf(u)))),
       ...(lijst.length ? [] : [h('p', { class: 'vh-leeg', text: _t('Verhalen van je vrienden komen hier te staan. Ze zijn 24 uur te zien.') })]));
@@ -280,7 +280,7 @@ export function createVerhaal(X) {
     if (!ST.left) { toast(_t('Je hebt de afgelopen 24 uur al {0} verhalen geplaatst.', ST.max)); return false; }
     return true;
   }
-  function maak() { if (mag()) X.camera(); }
+  function maak(anker) { if (mag()) X.camera(null, anker); }
   /* een geplaatst verhaal aanpassen: een tekst gaat terug naar het tekstscherm, een foto naar het bewerkscherm met de lagen er weer los op */
   async function bewerk(s, dicht, nieuw) {   // nieuw: een oud verhaal opnieuw plaatsen (het oude blijft staan)
     const lock = X.modStatus(); if (lock) { toast(X.modLockText(lock)); return; }
