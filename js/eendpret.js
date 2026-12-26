@@ -8,7 +8,7 @@
    - de dief: pikt een berichtje en brengt het netjes terug. Alleen op jouw scherm; het bericht zelf verandert niet
    - verstopte eendjes: tien per ronde, te vinden zolang de app op Eends staat. Alle tien gevonden: het eendenfeest (js/eendfeest.js)
    Staat de app niet op Eends, dan kun je wel terugkwaken als een vriend naar jou kwaakt (pb338), en kun je de eerste twee uitzetten met 'Extra dingen' (js/langui.js). Tijdens een gesprek gaat alles gewoon door. */
-import { _t, _x, lang } from './i18n.js?v=1.0.52';
+import { _t, _x, lang } from './i18n.js?v=1.0.55';
 import { zrect, zvw, zvh, ZM } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, piep, ting, waai, dreun, druppel } from './eendgeluid.js?v=1.0.1';
@@ -70,13 +70,13 @@ export function maakPret(X) {
   let EI = null, eiLaadt = false;
   async function eieren() {
     if (EI) { EI.start(); return; } if (eiLaadt) return; eiLaadt = true;
-    try { const m = await import('./eendei.js?v=1.0.40'); EI = m.maakEi({ ...X, mag, eends: speelt, rustig, snd, kan: (uid) => links?.[uid] !== undefined }); if (aan) EI.start(); } catch { /* geen internet: bij de volgende keer */ } eiLaadt = false;
+    try { const m = await import('./eendei.js?v=1.0.41'); EI = m.maakEi({ ...X, mag, eends: speelt, rustig, snd, kan: (uid) => links?.[uid] !== undefined }); if (aan) EI.start(); } catch { /* geen internet: bij de volgende keer */ } eiLaadt = false;
   }
   /* de hete eend en de race: alleen als de server het kan. Ze gaan voor op de eend die net langskomt */
   let SP = null, spLaadt = false;
   async function spelletjes() {
     if (SP) { SP.start(); return; } if (spLaadt) return; spLaadt = true;
-    try { const m = await import('./eendspel.js?v=1.0.39'); SP = m.maakSpel({ ...X, mag, eends: speelt, rustig, snd, kan: (uid) => links?.[uid] !== undefined, vrij: () => !bezig() && !toont && !zingt, voor: () => { ruim?.(); ruim = null; dief?.schrik(); } }); if (aan) SP.start(); } catch { /* geen internet: bij de volgende keer */ } spLaadt = false;
+    try { const m = await import('./eendspel.js?v=1.0.40'); SP = m.maakSpel({ ...X, mag, eends: speelt, rustig, snd, kan: (uid) => links?.[uid] !== undefined, vrij: () => !bezig() && !toont && !zingt, voor: () => { ruim?.(); ruim = null; dief?.schrik(); } }); if (aan) SP.start(); } catch { /* geen internet: bij de volgende keer */ } spLaadt = false;
   }
   const kanTypen = () => speelt() && S.chat?.type === 'dm' && !S.chat.editing && links?.[X.dm()?.uid] !== undefined;
   const TY = maakTyp({ h, S, opties: () => (kanTypen() ? [...(EI ? [EI.optie()] : []), ...(SP ? SP.opties() : [])] : []), tip: (v) => EI?.tip(v) || null });
@@ -85,7 +85,7 @@ export function maakPret(X) {
   async function koor(uid) {
     if (zingt || !aan) return; zingt = true; const t = Date.now();
     try {
-      const [m, naam, ik] = await Promise.all([import('./eendkoor.js?v=1.0.40'), X.naam(uid).catch(() => ''), X.naam(S.me.uid).catch(() => '')]); while ((toont || SP?.bezig()) && Date.now() - t < 7000) await slaap(120);
+      const [m, naam, ik] = await Promise.all([import('./eendkoor.js?v=1.0.41'), X.naam(uid).catch(() => ''), X.naam(S.me.uid).catch(() => '')]); while ((toont || SP?.bezig()) && Date.now() - t < 7000) await slaap(120);
       if (aan && mag() && !bezig() && !SP?.bezig() && Date.now() - t < 12000) { toont = true; ruim?.(); ruim = null; dief?.schrik(); try { await m.koor({ h, geluid: X.geluid, stil: rustig(), klaar: (f) => { koorStop = f; }, namen: [[S.me.uid, ik], [uid, naam]].map(([u, n]) => h('span', { class: 'kw-van' }, X.gezicht(u, n), h('span', { 'data-user-text': '', text: n }))) }); } finally { toont = false; koorStop = null; } }
     } catch { /* geen internet: dan geen koor */ } zingt = false; if (aan) toon();
   }
@@ -125,7 +125,7 @@ export function maakPret(X) {
     beurt = ''; later(); if (wie === 'agent') { post = true; wie = 'zwem'; } if (wie === 'dief' && await steel()) return;   // geen berichtje om te pikken: dan het zwemmende eendje
     try {
       if (wie === 'ninja' || wie === 'goud') { const m = await import('./eendninja.js?v=1.0.1'); if (!magLangs()) return; ruim = m[wie]({ geluid: X.geluid }); if (ruim) return; }   // geen chat open voor de ninja: dan het zwemmende eendje
-      if (wie === 'moeder') { const m = await import('./eendlangs.js?v=1.0.41'); if (magLangs()) ruim = m.moeder({ geluid: X.geluid }); } else { const m = await import('./eend.js?v=1.0.52'); if (magLangs()) ruim = m.zwem({ geluid: X.geluid }); } } catch { /* geen internet: volgende keer */ }
+      if (wie === 'moeder') { const m = await import('./eendlangs.js?v=1.0.42'); if (magLangs()) ruim = m.moeder({ geluid: X.geluid }); } else { const m = await import('./eend.js?v=1.0.53'); if (magLangs()) ruim = m.zwem({ geluid: X.geluid }); } } catch { /* geen internet: volgende keer */ }
   }
   /* te hard scrollen: alleen wat je zelf doet telt (wiel, vinger, toets of schuifbalk), niet een sprong van de app */
   const G = { el: null, y: 0, t: 0, l: [], hand: 0 }, hand = () => { G.hand = Date.now(); }, HAND = ['wheel', 'touchmove', 'touchend', 'pointerdown', 'keydown'];
@@ -133,7 +133,7 @@ export function maakPret(X) {
     if (!post) return; const el = e.target === document ? document.scrollingElement : e.target, nu = Date.now(), y = el?.scrollTop, hg = el?.clientHeight; if (!(hg > 200)) return; if (el !== G.el || nu - G.t > 400 || nu - G.hand > 1500) G.l = []; else G.l.push([nu, Math.min(Math.abs(y - G.y), hg * .9)]);
     G.el = el; G.y = y; G.t = nu; G.l = G.l.filter((q) => nu - q[0] < 500); const som = G.l.reduce((a, q) => a + q[1], 0); if (som > Math.max(1400, Math.min(2400, hg * 2.4)) && magLangs()) bekeur(som * 2);
   }
-  async function bekeur(v) { post = false; G.l = []; later(); try { const m = await import('./eendlangs.js?v=1.0.41'); if (magLangs()) ruim = m.agent({ geluid: X.geluid, h }, v); else post = true; } catch { /* volgende keer */ } }
+  async function bekeur(v) { post = false; G.l = []; later(); try { const m = await import('./eendlangs.js?v=1.0.42'); if (magLangs()) ruim = m.agent({ geluid: X.geluid, h }, v); else post = true; } catch { /* volgende keer */ } }
   const later = () => put(DIEF, String(Date.now() + (8 + Math.random() * 4) * 60000));
   async function steel() {
     const q = buit(); if (!q || dief) return false; later(); const { L, v, b } = q, r = zrect(b), rechts = !!b.closest('.msg.mine'), kant = rechts ? 1 : -1, M = r.left + r.width / 2, naast = M - kant * (r.width / 2 + 36), uitX = rechts ? v.right + 60 : v.left - 60, verte = rechts ? v.right - r.left + 30 : -(r.right - v.left + 30), T = 34;

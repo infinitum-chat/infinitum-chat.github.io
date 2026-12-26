@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.52';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.20';
+import { _t, _x } from './i18n.js?v=1.0.55';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.21';
 import { zp } from './zoom.js?v=1.2.20';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
@@ -195,7 +195,7 @@ export function createVerhaal(X) {
       else if (i > 0) { i--; toon(); } else if (!(qi > 0 && persoon(qi - 1, true))) toon();
     }
     const naam1 = (t) => h('button', { type: 'button', text: '@' + t.name, 'data-user-text': '', 'aria-label': _t('Profiel van {0}', t.name), onclick: (e) => { e.stopPropagation(); o.back = null; end(); X.openProfile(t.uid); } });
-    const tagRij = (s) => { const l = (s.tags || []).filter((t) => t.uid !== me()); return l.length ? [h('div', { class: 'vh-tags' }, l.map(naam1))] : []; };
+    const tagRij = (s) => { const l = (s.tags || []).filter((t) => t.uid !== me()); return [...(l.length ? [h('div', { class: 'vh-tags' }, l.map(naam1))] : []), ...(s.post && X.feedPost ? [h('button', { class: 'vh-fp', type: 'button', onclick: (e) => { e.stopPropagation(); o.back = null; end(); X.feedPost(s.post); } }, _t('Bekijk post'))] : [])]; };
     const knopZeker = (b, l, was, fn) => { if (!b.classList.contains('ask')) { b.classList.add('ask'); l.textContent = _t('Zeker weten?'); houd('weg', true); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('ask'); l.textContent = was; houd('weg', false); } }, 3500); return; } b.disabled = true; fn().catch((e) => { b.disabled = false; toast(fout(e)); }); };
     /* jij staat op dit verhaal: op je eigen verhaal zetten, of je tag eraf halen */
     function getagd(s, f) {
@@ -516,5 +516,5 @@ export function createVerhaal(X) {
     return el;
   }
 
-  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, tekstDoek, muziekTool, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
+  return { on, start, stop, load, ring, klik, profiel, menu, open, rij, maak, mag, maakTekst, tekstDoek, muziekTool, muziek, post, bewaar, publiek, publiekKnop, taggen, tagTool, tagKnop, naar, groepRij, snapGeluid, muziekVan: van, snapMuziek: () => on && ST.sm, quote, isQuote, loadScore, badge, ok: () => ST.ok, can: () => ST.can };
 }

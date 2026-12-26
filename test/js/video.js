@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.52';
+import { _t } from './i18n.js?v=1.0.55';
 import { zsrect } from './zoom.js?v=1.2.20';
 /* Video's voor de Feed (pb366): opnemen, inkorten met een omslag, en kleiner maken. Alles gebeurt in de browser; de server krijgt een kant-en-klare mp4.
      opnemen(X, { max })          -> Promise<File|null>    camera met geluid, stopt vanzelf bij max seconden
