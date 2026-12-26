@@ -15,7 +15,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.59';
 import { createVerhaal } from './verhaal.js?v=1.0.30';   // verhalen en de Streakr-score
 import { createFeed, FEED_IC } from './feed.js?v=1.0.11';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.66';
+import { createStreakr } from './streakr.js?v=2.3.67';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.32';
 import { createLastfm } from './lastfm.js?v=2.4.101';
 import { createMusicProfile } from './musicprofile.js?v=1.3.60';   // pb222
@@ -50,7 +50,7 @@ import { maakSpraak } from './spraak.js?v=1.0.44';   // spraakberichten (Prime)
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.61';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.74';
 import { zeker, vulIn } from './zeker.js?v=1.0.0';
-import { createMeldingen } from './melding.js?v=1.0.0';
+import { createMeldingen } from './melding.js?v=1.0.1';
 
 const APP_VERSION = 'v3.4.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
