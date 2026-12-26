@@ -63,8 +63,8 @@ export function createTickets(D) {
         if (!TK.primed || t.lastUid === me() || !(t.lastAt > (old?.lastAt || 0))) continue;
         if (viewing(id)) { SEEN[id] = t.lastAt; saveSeen(); continue; }
         const s = D.serverInfo(t.server), where = s ? s.name : _t('een server');
-        if (!old) notify('mention', t.visitor ? _t('Nieuw ticket van bezoeker {0}', t.openerName || _t('iemand')) : _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), t.visitor ? null : { uid: t.opener, name: t.openerName });
-        else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), lastOf(t), () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), null);
+        if (!old) notify('mention', t.visitor ? _t('Nieuw ticket van bezoeker {0}', t.openerName || _t('iemand')) : _t('Nieuw ticket van {0} in {1}', t.openerName || _t('iemand'), where), t.subject || '', () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { ...(t.visitor ? {} : { uid: t.opener, name: t.openerName }), t: t.lastAt });
+        else notify('mention', _t('Antwoord op je ticket "{0}"', t.subject || '').slice(0, 90), lastOf(t), () => D.goTo(t.server, t.panel, id), _t('ticket:{0}:{1}:{2}', t.server, t.panel, id), { t: t.lastAt });
       }
       TK.primed = true;
       D.onChange();

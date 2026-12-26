@@ -15,7 +15,7 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.59';
 import { createVerhaal } from './verhaal.js?v=1.0.30';   // verhalen en de Streakr-score
 import { createFeed, FEED_IC } from './feed.js?v=1.0.11';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.67';
+import { createStreakr } from './streakr.js?v=2.3.68';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.32';
 import { createLastfm } from './lastfm.js?v=2.4.101';
 import { createMusicProfile } from './musicprofile.js?v=1.3.60';   // pb222
@@ -32,7 +32,7 @@ import { createLeaderboard } from './lbpg.js?v=1.0.34';
 import { createInventory } from './invpg.js?v=1.0.34';
 import { createAiLog } from './ailog.js?v=1.0.32';
 import { createQuests } from './quests.js?v=1.0.38';
-import { createTickets } from './tickets.js?v=1.2.65';
+import { createTickets } from './tickets.js?v=1.2.66';
 import { createForum } from './forum.js?v=1.3.63';
 import { createPolls } from './polls.js?v=1.2.76';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
@@ -50,7 +50,7 @@ import { maakSpraak } from './spraak.js?v=1.0.44';   // spraakberichten (Prime)
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.61';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.74';
 import { zeker, vulIn } from './zeker.js?v=1.0.0';
-import { createMeldingen } from './melding.js?v=1.0.1';
+import { createMeldingen } from './melding.js?v=1.0.2';
 
 const APP_VERSION = 'v3.4.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -401,7 +401,7 @@ function lui(naam, haal, A) {
   return LUI_P.get(naam);
 }
 // js/melding.js: korte info onderaan (toast) en kaarten van andere mensen waar je meteen op kunt antwoorden
-const MELD = createMeldingen({ h, I, avatar: (uid, name, size) => avatar(uid, name, size, true), fout: (e) => fbErr(e), boven: (tb) => toastsOnTop(tb) });
+const MELD = createMeldingen({ h, I, avatar: (uid, name, size) => avatar(uid, name, size, true), fout: (e) => fbErr(e), boven: (tb) => toastsOnTop(tb), tijd: (t) => tf.format(new Date(t)), nu: () => Date.now() - SKEW.v });
 function toast(text, ga) { MELD.toast(text, ga); }
 
 // onSnapshot met automatisch opnieuw proberen. Een tijdelijke fout (vlak na inloggen, even geen verbinding, regels die net
@@ -1016,7 +1016,7 @@ function syncChatMeta() {
           const f = accepted().find(x => x.id === id);
           notify('dm', f ? otherName(f) : _t('Nieuw bericht'), stdText(cur.lastText), () => {
             S.activeDm = id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain();
-          }, 'dm:' + id, f ? { uid: otherId(f), name: otherName(f) } : null);
+          }, 'dm:' + id, { ...(f ? { uid: otherId(f), name: otherName(f) } : {}), t: now });
         }
       }
       S.metaSeen[id] = true;
@@ -1737,8 +1737,8 @@ function openChat(type, id) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
         const at = _t('server:{0}:{1}', id, c0.cid || GENERAL);
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id });
-        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id });
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id, t: m.createdAt?.toMillis?.() });
+        else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id, t: m.createdAt?.toMillis?.() });
       }
     }
     const was = primed; primed = true;
@@ -6960,7 +6960,7 @@ function ntSync() {   // bij elke verandering in ongelezen: is een chat met een 
 }
 // een melding terwijl je kijkt: een kaart waar je meteen op kunt antwoorden (chat, kanaal of vriendschapsverzoek)
 function meldKaart(title, text, go, open, from) {
-  const [soort, id, cid0] = String(open || '').split(':'), cid = cid0 && cid0 !== 'undefined' ? cid0 : GENERAL, o = { sleutel: open || '', kop: title, tekst: text, uid: from?.uid, naam: from?.name, open: go };
+  const [soort, id, cid0] = String(open || '').split(':'), cid = cid0 && cid0 !== 'undefined' ? cid0 : GENERAL, o = { sleutel: open || '', kop: title, tekst: text, uid: from?.uid, naam: from?.name, open: go, t: from?.t };
   if (soort === 'dm' && dmInfo(id) && !lockHidesNotif(id)) o.antwoord = async (t) => { await sendMessage(await metEmoji(t), null, false, { type: 'dm', id, cid: null, col: collection(db, 'chats', id, 'messages') }); markSeen(id); };
   else if (soort === 'server' && from?.mid) {
     const s = serverInfo(id), ch = s && chanById(s, cid);
@@ -6971,9 +6971,12 @@ function meldKaart(title, text, go, open, from) {
   } else if (soort === 'ticket') o.icoon = I.ticket;
   MELD.kaart(o);
 }
+/* v3.4.1: was je pc in slaap of de verbinding even weg, dan haalt de app bij het terugkomen alles op wat er intussen gebeurde. Dat is geen nieuws meer:
+   ouder dan 10 minuten geeft geen kaart, geluid of bureaubladmelding. De tellers en de pagina Meldingen laten het wel zien. */
+const laat = (t) => !!t && Date.now() - SKEW.v - t > 6e5;
 const metEmoji = async (t) => { if (hasShortcode(t)) { try { await loadEmoji(); return replaceShortcodes(t); } catch { /* dan blijft het zoals getypt */ } } return t; };
 function notify(kind, title, body, go, open = '', from = null) {
-  if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet()) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
+  if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet() || (laat(from?.t) && !from.gemist)) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview && !(String(open).startsWith('dm:') && lockHidesNotif(String(open).slice(3))) ? body : _t('Nieuw bericht');   // pb206: vergrendelde chat zonder tekst
   if (isVisible() && document.hasFocus()) { meldKaart(title, text, go, open, from); return; }
@@ -6991,7 +6994,7 @@ function checkNewRequests() {
   if (!S.me) return;
   const inc = incoming();
   if (S.reqSeen) {
-    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), _t('wil vrienden worden'), () => setTab('friends'), 'requests', { uid: otherId(f), name: otherName(f) });
+    for (const f of inc) if (!S.reqSeen.has(f.id)) notify('requests', otherName(f), _t('wil vrienden worden'), () => setTab('friends'), 'requests', { uid: otherId(f), name: otherName(f), t: f.createdAt?.toMillis?.() });
   }
   S.reqSeen = new Set(inc.map(f => f.id));
 }
@@ -8571,11 +8574,11 @@ function announceMissed() {
   list.sort((a, b) => b.t - a.t);
   const x = list[0], open = _t('server:{0}:{1}', x.sid, x.cid), go = () => applyOpen(open);
   if (list.length === 1) {
-    notify('mention', _t('{0} noemde je in {1} #{2} terwijl je weg was', x.name || _t('Iemand'), x.srv, x.ch), x.text || '', go, open, { uid: x.uid, name: x.name, mid: x.id });
+    notify('mention', _t('{0} noemde je in {1} #{2} terwijl je weg was', x.name || _t('Iemand'), x.srv, x.ch), x.text || '', go, open, { uid: x.uid, name: x.name, mid: x.id, t: x.t, gemist: true });
   } else {
     const who = [...new Set(list.map(y => y.name || _t('Iemand')))];
     const names = who.length <= 3 ? who.join(', ') : _t('{0} en {1} anderen', who.slice(0, 2).join(', '), who.length - 2);
-    notify('mention', _t('Je bent {0} keer genoemd terwijl je weg was', list.length), _t('Door {0}. Laatste in {1} #{2}: {3}', names, x.srv, x.ch, x.text || ''), go, open, { uid: x.uid, name: x.name });
+    notify('mention', _t('Je bent {0} keer genoemd terwijl je weg was', list.length), _t('Door {0}. Laatste in {1} #{2}: {3}', names, x.srv, x.ch, x.text || ''), go, open, { uid: x.uid, name: x.name, t: x.t, gemist: true });
   }
 }
 
@@ -8622,8 +8625,8 @@ function syncSrvMsgs() {
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
         if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
-          if (mention) notify(alert ? 'channel' : 'mention', _t('{0} noemde je in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id });
-          else notify('channel', _t('{0} in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id });
+          if (mention) notify(alert ? 'channel' : 'mention', _t('{0} noemde je in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id, t });
+          else notify('channel', _t('{0} in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id, t });
         }
       }
       primed = true;
@@ -8683,7 +8686,7 @@ function renderPremiumBadge() {
 function inform(title, text, go = openPlans, van = null) {
   if (manualState() === 'dnd') return;
   if (isVisible() && document.hasFocus()) {
-    if (van) MELD.kaart({ sleutel: van.sleutel || '', kop: title, tekst: text, uid: van.uid, naam: van.name, icoon: van.icoon, open: go, openT: _t('Bekijken'), antwoord: van.antwoord }); else toast(text ? `${title}: ${text}` : title, go);
+    if (van) MELD.kaart({ t: van.t, sleutel: van.sleutel || '', kop: title, tekst: text, uid: van.uid, naam: van.name, icoon: van.icoon, open: go, openT: _t('Bekijken'), antwoord: van.antwoord }); else toast(text ? `${title}: ${text}` : title, go);
     return;
   }
   notify('requests', title, text, go);
@@ -9004,15 +9007,16 @@ function startInbox(uid) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
         if (gemeld.has(ch.doc.id)) continue; gemeld.add(ch.doc.id); if ((d.createdAt?.toMillis?.() || Date.now()) < sinds - 60000) continue;   // al gemeld, of van voor deze keer openen
+        const t = d.createdAt?.toMillis?.(), meld = (kop, tekst, go, van) => { if (d.read || laat(t)) return; inform(kop, tekst, go, van && { ...van, t }); };   // al gelezen (ook op een ander apparaat) of oud nieuws: alleen op de pagina Meldingen
         if (ntVisitor(d)) continue;   // de tickets melden dit zelf
-        if (ntIsStory(d)) { if (VH.on) { VH.load(); inform(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); } continue; }   // pb353
-        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); continue; }   // pb365
-        if (d.type === 'jam') { JAM.melding(d.open).then(() => { if (!d.open || !isVisible()) inform(d.title || _t('Samen luisteren'), d.text || '', () => JAM.melding(d.open), ntVan(d, ch.doc.id)); }); continue; }   // pb359
+        if (ntIsStory(d)) { if (VH.on) { VH.load(); meld(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); } continue; }   // pb353
+        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else meld(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); continue; }   // pb365
+        if (d.type === 'jam') { JAM.melding(d.open).then(() => { if (!d.open || !isVisible()) meld(d.title || _t('Samen luisteren'), d.text || '', () => JAM.melding(d.open), ntVan(d, ch.doc.id)); }); continue; }   // pb359
         if (d.type === 'game_start') continue;   // bestaat niet meer (een oudere server kan hem nog sturen): meteen weer weg, zie hierboven
-        if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || _t('Nieuwe reactie'), d.text || '', () => applyOpen(d.open), ntVan(d, ch.doc.id)); continue; }
-        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); inform(d.title || _t('Server'), d.text || '', () => srvNoteOpen(d), ntVan(d, ch.doc.id)); continue; }   // pb211
+        if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) meld(d.title || _t('Nieuwe reactie'), d.text || '', () => applyOpen(d.open), ntVan(d, ch.doc.id)); continue; }
+        if (String(d.type).startsWith('srv_')) { const sid = String(d.open || '').split(':')[1]; if (d.type === 'srv_mod' && SRV_GONE_RE.test(d.text || '')) refreshServers(true); if (d.type === 'srv_event' && sid) evLoad(sid, true); if (d.type === 'srv_join_req' && sid) delete SREQ[sid]; if (String(d.open || '').startsWith('adm:')) slaCount(true); meld(d.title || _t('Server'), d.text || '', () => srvNoteOpen(d), ntVan(d, ch.doc.id)); continue; }   // pb211
         if (d.type === 'quest_done' && S.tab === 'sparks' && NAV.sparks === 'quests') continue;   // pb187: op de Quests-pagina zie je het al (melding "Quest voltooid")
-        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || _t('Melding'), d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')), ntVan(d, ch.doc.id));
+        if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') meld(d.title || _t('Melding'), d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')), ntVan(d, ch.doc.id));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
     } else for (const d of snap.docs) { gemeld.add(d.id); sinds = Math.max(sinds, d.data().createdAt?.toMillis?.() || 0); }
@@ -13420,7 +13424,7 @@ function syncRptWatch() {
       RPT.open = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
       if (primed) for (const ch of snap.docChanges()) {
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
-        const d = ch.doc.data();
+        const d = ch.doc.data(); if (laat(d.createdAt?.toMillis?.())) continue;
         inform(_t('Nieuwe melding'), _t('{0} meldde {1} {2} — bekijk het bij Admin.', d.reporterName || _t('Iemand'), d.type === 'message' ? 'een bericht van' : '', d.targetName || 'een gebruiker'), () => { MODV.tab = 'reports'; RPT.view = 'open'; goPage('admin', 'mod'); });
       }
       primed = true;
