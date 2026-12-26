@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.46';
+import { _t } from './i18n.js?v=1.0.47';
 /* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
    Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
    nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
@@ -13,16 +13,16 @@ import { _t } from './i18n.js?v=1.0.46';
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.20';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.48';
-import { dockSet } from './dock.js?v=2.0.55';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.47';
+import { createPip } from './pip.js?v=2.4.49';
+import { dockSet } from './dock.js?v=2.0.56';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.48';
 import { isFs, toggleFs, exitFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.51';
-import { guardShare } from './echo-guard.js?v=1.3.51';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.51';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.52';
+import { guardShare } from './echo-guard.js?v=1.3.52';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.52';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.2';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.49';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.50';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.33';

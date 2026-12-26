@@ -1,8 +1,8 @@
 /* Grapje: bij 'ik kom zo' zakt er heel langzaam een luiaard aan een touw naar beneden.
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
-import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.39';
+import { ding, boedel, klink, lijn, rnd, rustig, LIJN } from './graphulp.js?v=1.0.40';
 import { zvw, zvh } from './zoom.js?v=1.2.20';
-import { _t } from './i18n.js?v=1.0.46';
+import { _t } from './i18n.js?v=1.0.47';
 
 const PELS = '#9b8468', PELS2 = '#7d6850', SNUIT = '#ecdcbf';
 export const LUIAARD = `<svg viewBox="0 0 170 210" aria-hidden="true"><path d="M85-10v216" stroke="#7d5f3a" stroke-width="9"/><path d="M85-10v216" stroke="#c79a5f" stroke-width="5" stroke-dasharray="7 4"/>

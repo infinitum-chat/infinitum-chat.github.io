@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.46';
+import { _t, _x } from './i18n.js?v=1.0.47';
 /* =====================  Sparks -> Quests (v2.2.279)  =====================
    Elke quest is een kaart die volloopt met water. Wat het dichtst bij klaar is, staat vooraan en is breder.
    Klik op een kaart voor de uitleg. Voltooide quests staan ingeklapt onderaan.
