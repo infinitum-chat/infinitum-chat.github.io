@@ -1,6 +1,6 @@
 /* Eends ontdekken en het zwemmende eendje. De app laadt dit bestand pas als het nodig is.
    ontdek(X): een ei rolt in beeld, barst open en er komt een kuiken uit. zwem(X): er zwemt een eendje voorbij (js/eendpret.js bepaalt wanneer). */
-import { _t } from './i18n.js?v=1.0.47';
+import { _t } from './i18n.js?v=1.0.48';
 import { plons, piep, EI as KLINK } from './eendgeluid.js?v=1.0.1';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.20';
 import { kuikenSvg } from './eendteken.js?v=1.0.1';
