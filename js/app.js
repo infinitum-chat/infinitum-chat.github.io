@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.57';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.61';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -5602,7 +5602,8 @@ const ssTabs = (s) => [
   spaSrv() && !srvSimple(s) && hasPerm(s, 'manageServer') && ['automod', _t('Woordfilter'), I.wordf],   // pb215 (pb217: niet in een simpele server)
   // pb211: zoeken & adverteren en aanvragen (alleen met PocketBase, niet bij de officiële server)
   spaSrv() && !s.official && !srvSimple(s) && hasPerm(s, 'manageServer') && ['listing', _t('Zoeken & adverteren'), I.compass],
-  spaSrv() && !s.official && !srvSimple(s) && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', _t('Aanvragen{0}', (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : '')), I.userPlus]
+  spaSrv() && !s.official && !srvSimple(s) && (hasPerm(s, 'kick') || hasPerm(s, 'manageServer')) && ['requests', _t('Aanvragen{0}', (SREQ[s.id]?.items?.length ? ' (' + SREQ[s.id].items.length + ')' : '')), I.userPlus],
+  spaSrv() && !s.official && FEED.srvKan() && hasPerm(s, 'manageServer') && ['feed', _t('Feed-pagina'), FEED_IC]   // pb370
 ].filter(Boolean);
 // concept (draft) van wat je aan het wijzigen bent: `base` is hoe het was, zodat we zien of er iets veranderd is
 const ssSnap = (d) => JSON.stringify(d, (k, v) => (k === 'key' || k === 'base' || k === 'pend') ? undefined : v);
@@ -5638,7 +5639,7 @@ function renderSS() {
   if (chanMode && !ch) { ssView.sub = null; ssView.draft = null; renderSS(); return; }   // het kanaal is intussen verwijderd
   ssView.bar = null;   // een editor zet hier { key, save, reset } als er iets op te slaan valt
   const body = sub ? (sub.kind === 'chan' ? ssChannelEditor(s, sub.id) : sub.kind === 'role' ? ssRoleEditor(s, sub.id) : ssMemberRoles(s, sub.id))
-    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests, bans: ssBans, automod: ssAutomod }[ssView.tab](s);
+    : { overview: ssOverview, channels: ssChannels, roles: ssRoles, members: ssMembers, listing: ssListing, requests: ssRequests, bans: ssBans, automod: ssAutomod, feed: ssFeed }[ssView.tab](s);
   const old = dlg.querySelector('.ssf-main'), scroll = old ? old.scrollTop : 0;
   const viewKey = ssView.tab + '|' + (sub ? sub.kind + ':' + sub.id + ':' + ssView.ctab : ''), sameView = ssView.key === viewKey; ssView.key = viewKey;
   const navBtn = (label, icon, on, run, danger) => h('button', { class: 'ssf-tab' + (on ? ' on' : '') + (danger ? ' danger' : ''), type: 'button', 'aria-current': on ? 'page' : null, onclick: () => ssGo(run) },
@@ -5683,6 +5684,8 @@ function renderSS() {
 }
 const upd = async (s, data, ok) => { try { await updateDoc(doc(db, 'servers', s.id), data); if (ok) toast(ok); return true; } catch (e) { toast(fbErr(e)); return false; } };
 
+// pb370: de pagina van de server op de Feed (js/feedsamen.js)
+const ssFeed = (s) => FEED.srvBlad(s, { concept: ssDraft, teken: () => renderSS(), balk: (o) => { ssView.bar = o; }, kijk: ssBarCheck, leeg: () => { ssView.draft = null; renderSS(); } }) || h('p', { class: 'hint', text: _t('Dat lukte niet.') });
 function ssOverview(s) {
   const st = ssDraft('ov', () => ({ name: s.name, icon: s.icon || '' }));
   const name = h('input', { class: 'inp', maxlength: 30, value: st.name, oninput: () => { st.name = name.value; } });
@@ -9423,7 +9426,7 @@ function startInbox(uid) {
         const d = ch.doc.data();
         if (ntVisitor(d)) continue;   // de tickets melden dit zelf
         if (ntIsStory(d)) { if (VH.on) { VH.load(); inform(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d })); } continue; }   // pb353
-        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), /^feed:m/.test(d.open || '') ? _x(d.text || '') : d.text || '', () => ntGo({ id: ch.doc.id, ...d })); continue; }   // pb365
+        if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d })); continue; }   // pb365
         if (d.type === 'jam') { JAM.melding(d.open).then(() => { if (!d.open || !isVisible()) inform(d.title || _t('Samen luisteren'), d.text || '', () => JAM.melding(d.open)); }); continue; }   // pb359
         if (d.type === 'game_start') continue;   // bestaat niet meer (een oudere server kan hem nog sturen): meteen weer weg, zie hierboven
         if (d.type === 'forum') { const [, sid, cid, pid] = String(d.open || '').split(':'); if (!FORUM.viewing(sid, cid, pid)) inform(d.title || _t('Nieuwe reactie'), d.text || '', () => applyOpen(d.open)); continue; }
@@ -9520,7 +9523,7 @@ function inboxRender() {
       h('span', { class: 'nt-ic t-' + n.type, html: n.type === 'feed' ? FEED.icoon(n.open) : NT_ICON[n.type] || I.bell }),
       h('div', { class: 'nt-text' },
         h('b', { text: _x(n.title) || _t('Melding') }),
-        n.text ? h('p', { text: n.type === 'feed' && n.byName ? n.text : _x(n.text) }) : null,
+        n.text ? h('p', { text: n.type === 'feed' && n.byName ? FEED.meldT(n.open, n.text) : _x(n.text) }) : null,
         h('small', { text: `${from} · ${tf.format(d)}` }),
         n.type === 'place_ask' ? mapAskActs(n)   // pb262: Deel nu of Afwijzen (of wat je al antwoordde)
         : ntIsMap(n) && n.type !== 'place_ask_no' ? h('div', { class: 'nt-acts' }, h('button', { class: 'ghost sm', type: 'button', text: _t('Bekijken'),
@@ -11474,6 +11477,7 @@ const QST_TYPES = {
   messages_sent: _ta({ label: 'Berichten', unit: 'berichten' }, 'label', 'unit'), streakrs_sent: _ta({ label: 'Streakrs', unit: 'Streakrs' }, 'label', 'unit'), reactions: _ta({ label: 'Reacties', unit: 'reacties' }, 'label', 'unit'),
   // pb306: games (desktop-app); de server telt in minuten
   game_time: _ta({ label: 'Gamen', unit: 'spelen', mins: true }, 'unit', 'label'), games_played: _ta({ label: 'Games', unit: 'verschillende games' }, 'unit', 'label'), game_together: _ta({ label: 'Samen gamen', unit: 'samen met een vriend', mins: true }, 'unit', 'label'), game_play: _ta({ label: 'Bepaalde game', unit: 'spelen', param: 'Game', mins: true }, 'unit', 'label', 'param'),
+  feed_posts: _ta({ label: 'Feed: posts', unit: 'posts op de Feed' }, 'unit', 'label'), feed_together: _ta({ label: 'Feed: samen', unit: 'posts samen gemaakt' }, 'unit', 'label'),   // pb370
   reaction_emoji: _ta({ label: 'Emoji-reactie', unit: 'reacties met', param: 'Emoji' }, 'unit', 'label', 'param'), msg_char: _ta({ label: 'Berichten met teken', unit: 'berichten met', param: 'Teken' }, 'unit', 'label', 'param')
 };
 // pb208: de eenheid achter het getal, met de emoji of het teken erbij ("reacties met 🔥", "berichten met “!”")
@@ -11582,7 +11586,7 @@ const SPA = { data: null, err: '', busy: false, loading: false, paint: null, pai
 // v1.0.42: alle Sparks-onderdelen staan op één adminpagina; elk onderdeel meldt zijn tekenfunctie aan, en nieuwe gegevens tekenen ze allemaal opnieuw
 const spaReg = (paint) => { SPA.paints.push(paint); SPA.paint = () => SPA.paints.forEach(f => f()); };
 const SPA_UNITS = _ta({ call_time: 'minuten', streak: 'dagen', music_time: 'minuten', new_artists: 'aantal', tracks_listened: 'aantal', invites: 'aantal', place_arrivals: 'aantal', places_created: 'aantal',
-  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal', game_time: 'minuten', games_played: 'aantal', game_together: 'minuten', game_play: 'minuten' }, 'call_time', 'streak', 'music_time', 'new_artists', 'tracks_listened', 'invites', 'place_arrivals', 'places_created', 'messages_sent', 'streakrs_sent', 'reactions', 'reaction_emoji', 'msg_char', 'game_time', 'games_played', 'game_together', 'game_play');   // pb208, pb306
+  messages_sent: 'aantal', streakrs_sent: 'aantal', reactions: 'aantal', reaction_emoji: 'aantal', msg_char: 'aantal', game_time: 'minuten', games_played: 'aantal', game_together: 'minuten', game_play: 'minuten', feed_posts: 'aantal', feed_together: 'aantal' }, 'feed_posts', 'feed_together', 'call_time', 'streak', 'music_time', 'new_artists', 'tracks_listened', 'invites', 'place_arrivals', 'places_created', 'messages_sent', 'streakrs_sent', 'reactions', 'reaction_emoji', 'msg_char', 'game_time', 'games_played', 'game_together', 'game_play');   // pb208, pb306
 /* pb208: het veld voor de emoji (reaction_emoji) of het teken (msg_char); alleen zichtbaar bij die twee typen. Geeft { el, get, sync }. */
 function spaParamField(type, value) {
   const dl = h('datalist', { id: 'spa-games-' + Math.random().toString(36).slice(2, 8) }, [...new Set(['Minecraft', 'Fortnite', 'Roblox', 'VALORANT', 'Rocket League', 'League of Legends', 'Counter-Strike 2', 'Grand Theft Auto V', ...(SPA.data?.games || [])])].map(n => h('option', { value: n })));   // pb306
@@ -20043,6 +20047,9 @@ const FEED = createFeed({
   renderTabs, renderSidebar: () => renderSidebar(), showMain: () => showMain(), setTab, openProfile: (u) => openProfile(u), openPhoto: (u) => openLightbox(u), banner: (u, d) => imgBg(d.banner, u + 'b', tierKey(d)),
   report: (uid, name, stuur, titel) => openReportDialog({ type: 'user', uid, name: String(name).slice(0, 20), stuur, titel: titel || _t('Post van {0} melden', name) }), push: (nid) => pushPing({ type: 'inbox', nid }), renderAdmin: () => renderPremiumBadge(), mensen: () => SUBS.list,
   profNieuw: (u) => onProfChange(u), pickFile, openCropper, askUpgrade, accepted, otherId, otherName,   // pb368: extra profielen, sturen en op je verhaal
+  // pb370: kaarten bij een post, Sparks voor een maker, een Streakr terug
+  playTime, gameIc: (n) => GAMES.icon(n, 'big'), badgeIc: BADGE_ICONS, badgeT: (t) => _x(t), shopArt: (it, groot) => shopArt(it, groot), shopSoort: (c) => shopCat(c).t, shopOpen: (k) => (!sparksVisible() || !spaPb() ? null : async () => { if (!SHOP.data) await shopLoad(); const it = SHOP.data?.items?.find((x) => x.id === k.id); if (it) openShopPreview(it); else toast(_t('Dit ontwerp staat nu niet in de shop.')); }), vlam: 'assets/streakr-flame.svg', saldo: (n) => { if (QST.data) QST.data.balance = n; if (SHOP.data) SHOP.data.balance = n; },
+  streakr: (uid, anker, o) => STK.begin(anker, uid, o),
   stuurDoor: (o) => openForward({ text: o.text }, o), opVerhaal: (foto, id) => STK.openCamera(null, { foto, verhaal: true, vanPost: id })
 });
 const STK = createStreakr({

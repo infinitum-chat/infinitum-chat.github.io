@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.57';
+import { _t } from './i18n.js?v=1.0.61';
 /* De Feed, deel 6 (pb369, server: lib/feedzoek369.js): zoeken, waar veel over gepraat wordt, mensen om te volgen, en Voor jou op maat.
    - Voor jou en Video's komen op volgorde van de server (lijst met slim: true): de eerste twaalf posts en daarna een rij ids. js/feed.js haalt die per twaalf op.
    - Wat je al zag, zakt de volgende keer. Dat lijstje (gezien) blijft op dit apparaat en gaat alleen mee als vraag; de server bewaart het niet. Ook 'Laatst gezocht' staat alleen hier.
@@ -47,7 +47,7 @@ export function createZoek(X, C) {
   const wieL = (r) => { const v = r.volgen || [], o = r.ook || []; return [...v.slice(0, Math.max(5, 8 - o.length)), ...o].slice(0, 8); };
   // de regel onder een naam: waarom raden we diegene aan? Namen kunnen later nog laden
   function redenK(m) {
-    if (!m.via?.length) return h('small', { text: m.k ? (m.k[0] === '#' ? _t('Plaatst over {0}', m.k) : volgersT(m.nv)) : volgersT(m.nv) }); const n = m.vn, z = n === 1 ? _t('Gevolgd door {0}', '\u0001') : n === 2 ? _t('Gevolgd door {0} en {1}', '\u0001', '\u0002') : _t('Gevolgd door {0} en {1} anderen', '\u0001', n - 1);
+    if (m.srv) return h('small', { text: _t('Van de server {0}', m.srv) }); if (!m.via?.length) return h('small', { text: m.k ? (m.k[0] === '#' ? _t('Plaatst over {0}', m.k) : volgersT(m.nv)) : volgersT(m.nv) }); const n = m.vn, z = n === 1 ? _t('Gevolgd door {0}', '\u0001') : n === 2 ? _t('Gevolgd door {0} en {1}', '\u0001', '\u0002') : _t('Gevolgd door {0} en {1} anderen', '\u0001', n - 1);
     return h('small', {}, z.split(/([\u0001\u0002])/).map((s) => (s === '\u0001' ? naam(m.via[0], 'span') : s === '\u0002' ? naam(m.via[1], 'span') : s)));
   }
   const onderwerpK = (x, sub) => h('button', { class: 'fd-ml', type: 'button', onclick: () => { bewaar(); C.ga('k:' + x.k); } }, x.k[0] === '#' ? h('i', { class: 'fd-pi', text: '#' }) : h('i', { class: 'fd-pi', html: C.PLUS_IC.plek }), h('span', { class: 'item-text' }, h('b', { 'data-user-text': '', text: x.k[0] === '#' ? x.k.slice(1) : C.plekT(x) }), h('small', { text: sub })));

@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.57';
+import { _t, _df } from './i18n.js?v=1.0.61';
 import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.2';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
@@ -448,7 +448,8 @@ export function createStreakr(X) {
         h('div', { class: 'stk-timer' }, bar),
         h('div', { class: 'stk-view-who' }, X.avatar(s.from, s.name, 34, true, true), mz ? h('span', { class: 'stk-my-who' }, h('b', { text: s.name || _t('Streakr') }), gel.regel) : h('b', { text: s.name || _t('Streakr') }),
           h('small', { class: mz ? 'kort' : '', text: left > 0 ? _t('nog {0}x te bekijken', left) : _t('laatste keer') }), gel.knop,
-          h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: () => end() }))),
+          h('button', { class: 'stk-cbtn', type: 'button', html: IC.x, 'aria-label': _t('Sluiten'), onclick: () => end() })),
+        s.post && X.feed().aan() ? h('button', { class: 'stk-op', type: 'button', text: _t('Reactie op je post'), onclick: (e) => { e.stopPropagation(); end(); X.feed().openPost(s.post); } }) : null),
       fr ? replyBar() : h('p', { class: 'stk-view-hint', text: _t('Tik om te sluiten') }));
     let done = false, timer = 0;
     // reageren: een berichtje terug in de chat, of meteen een streakr terugsturen met de camera
@@ -814,7 +815,7 @@ export function createStreakr(X) {
       for (const f of targets) {
         const ref = doc(collection(db, 'snaps'));
         const b = writeBatch(db);
-        b.set(ref, { from: myUid(), to: X.otherId(f), pair: f.id, name: S.profile?.username || _t('Onbekend'), createdAt: serverTimestamp(), src, img, w, h: hh, secs, views: 0, state: 'new', ...(music && (!VH.on || VH.snapMuziek()) ? { music: JSON.stringify(music) } : {}) });
+        b.set(ref, { from: myUid(), to: X.otherId(f), pair: f.id, name: S.profile?.username || _t('Onbekend'), createdAt: serverTimestamp(), src, img, w, h: hh, secs, views: 0, state: 'new', ...(music && (!VH.on || VH.snapMuziek()) ? { music: JSON.stringify(music) } : {}), ...(o.bijPost && X.otherId(f) === preUid ? { post: o.bijPost } : {}) });   // bijPost = een reactie op een post van diegene op de Feed
         await b.commit();
         ok++; gelukt?.(f);
         registerSend(f).catch(e => console.warn('Streak bijwerken mislukt:', e));

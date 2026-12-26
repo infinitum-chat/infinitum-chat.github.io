@@ -1,7 +1,7 @@
 /* Het kwakkoor: kwaakt een vriend binnen tien seconden terug, dan zingt er bij jullie allebei een eendenkoor (js/eendpret.js start het, de server beslist: pb325).
    Zes zangers en een dirigent zingen het liedje uit js/eendmuziek.js, driestemmig en alleen met kwaken. Tik erop en ze duiken weg.
    koor(X) geeft een belofte terug die klaar is als het koor weg is; X.klaar(stop) krijgt de functie om het eerder te stoppen. */
-import { _t } from './i18n.js?v=1.0.57';
+import { _t } from './i18n.js?v=1.0.61';
 import { bak, speel } from './sfx.js?v=2.4.4';
 import { kwakGolf, SR, plons, ting, waai } from './eendgeluid.js?v=1.0.1';
 import { KUIKEN, SNAVEL, pad, poot } from './eendteken.js?v=1.0.1';

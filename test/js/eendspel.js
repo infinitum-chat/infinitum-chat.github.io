@@ -2,7 +2,7 @@
    - hete eend: een tikkende eend die je heen en weer gooit. Bij wie hij ontploft, die verliest. Alleen als je vriend online is
    - race: kies allebei een eend; tikken laat hem harder zwemmen
    De server beslist wanneer de eend ontploft en wie er wint. js/eendpret.js laadt dit bestand als de server het kan. */
-import { _t, _x } from './i18n.js?v=1.0.57';
+import { _t, _x } from './i18n.js?v=1.0.61';
 import { zrect, zvw } from './zoom.js?v=1.2.20';
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak, plons, ting, waai, dreun, piep, druppel } from './eendgeluid.js?v=1.0.1';

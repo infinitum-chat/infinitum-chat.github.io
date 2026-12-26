@@ -3,7 +3,7 @@
    Geeft een functie terug die het meteen opruimt. Aan/uit: Admin -> Grapjes. */
 import { ding, boedel, klink, lijn, kl, rustig, LIJN } from './graphulp.js?v=1.0.44';
 import { zrect, zvw } from './zoom.js?v=1.2.20';
-import { _t } from './i18n.js?v=1.0.57';
+import { _t } from './i18n.js?v=1.0.61';
 
 const BLIK = (n) => `<svg viewBox="0 0 120 50" class="lg-ogen"><g class="lg-o"><ellipse cx="36" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle cx="40" cy="31" r="6" fill="#231a18"/><ellipse cx="84" cy="28" rx="15" ry="16" fill="#fff" stroke="${LIJN}" stroke-width="3"/><circle cx="80" cy="31" r="6" fill="#231a18"/></g>${n ? `<path d="M14 6l38 14M106 6L68 20" stroke="${LIJN}" stroke-width="8" stroke-linecap="round"/>` : ''}</svg>`;
 const BENEN = `<svg viewBox="0 0 120 44" class="lg-benen"><g class="lg-b1">${lijn('M38 0v28', LIJN, 8)}<path d="M28 28h20c5 0 5 12 0 12H28c-9 0-9-12 0-12z" fill="#e5484d" stroke="${LIJN}" stroke-width="3"/></g><g class="lg-b2">${lijn('M82 0v28', LIJN, 8)}<path d="M72 28h20c5 0 5 12 0 12H72c-9 0-9-12 0-12z" fill="#e5484d" stroke="${LIJN}" stroke-width="3"/></g></svg>`;
