@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.61';
+import { _t } from './i18n.js?v=1.0.62';
 /* =====================  Support-tickets (v1.2)  =====================
    Een server kan een kanaal van de soort "tickets" hebben. Daarin opent een lid een ticket: een privé gesprek met het team van de server.
    - Het team: de eigenaar (bij de officiële server: de moderators) en iedereen met het recht Beheerder of Berichten beheren.

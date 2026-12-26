@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.61';
+import { _t } from './i18n.js?v=1.0.62';
 /* De Feed, deel 6 (pb369, server: lib/feedzoek369.js): zoeken, waar veel over gepraat wordt, mensen om te volgen, en Voor jou op maat.
    - Voor jou en Video's komen op volgorde van de server (lijst met slim: true): de eerste twaalf posts en daarna een rij ids. js/feed.js haalt die per twaalf op.
    - Wat je al zag, zakt de volgende keer. Dat lijstje (gezien) blijft op dit apparaat en gaat alleen mee als vraag; de server bewaart het niet. Ook 'Laatst gezocht' staat alleen hier.
