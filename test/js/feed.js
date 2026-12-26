@@ -1,4 +1,4 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.48';
+import { _t, _x, _df } from './i18n.js?v=1.0.49';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -92,7 +92,7 @@ export function createFeed(X) {
     if (!st.gekozen) { if (st.ok) pane.append(kiesPagina()); else { pane.append(h('div', { class: 'fd-laad' })); haal(); } return; }
     const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id) }, t, id === 'mij' && st.vraag ? h('i', { class: 'unread', text: String(st.vraag) }) : null))), w);
     if (uid) profiel(w, uid); else lijst(w);
-    if (!uid || uid === me()) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Nieuwe post'), onclick: maakPost }));
+    if (!uid || uid === me()) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Maken'), onclick: (e) => maakPost(e.currentTarget) }));
     pane.scrollTop = top; pane.addEventListener('scroll', () => { if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
     let b = 0; const mt = () => kols() * 2 + naast(); ro = new ResizeObserver(() => { const n = mt(); if (n !== b) { b = n; schik(); } }); ro.observe(pane); b = mt(); schik(); laadVr();
   }
@@ -115,7 +115,7 @@ export function createFeed(X) {
     v.replaceChildren(...(o.fout ? [h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { o.fout = ''; voet(); laad(!!o.l.length); }, IC.her)] : o.bezig || !o.at ? [h('span', { class: 'fd-draai' })] : !zie && !o.meer ? leeg() : o.meer ? [h('span', { class: 'fd-draai' })] : [h('p', { text: _t('Je bent helemaal bij.') })]));
     if (o.meer && !o.bezig && !o.fout && pane.scrollHeight - pane.clientHeight < 300) laad(true);
   }
-  const leeg = () => (blad() === 'volg' ? [h('b', { text: _t('Nog niets te zien') }), h('p', { text: _t('Hier komen de posts van mensen die je volgt.') }), knop('ghost', _t('Bekijk Voor jou'), () => ga('jou'))] : [h('b', { text: _t('Nog geen posts') }), h('p', { text: _t('Plaats de eerste en laat zien wat je doet.') }), knop('glow', _t('Nieuwe post'), maakPost)]);
+  const leeg = () => (blad() === 'volg' ? [h('b', { text: _t('Nog niets te zien') }), h('p', { text: _t('Hier komen de posts van mensen die je volgt.') }), knop('ghost', _t('Bekijk Voor jou'), () => ga('jou'))] : [h('b', { text: _t('Nog geen posts') }), h('p', { text: _t('Plaats de eerste en laat zien wat je doet.') }), knop('glow', _t('Nieuwe post'), () => maker())]);
 
   /* ---------- het blok rechts ---------- */
   function tekenRe() {
@@ -293,8 +293,8 @@ export function createFeed(X) {
     for (const [max, q] of [[2048, .87], [1600, .8]]) { const k = Math.min(1, max / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), hh = Math.max(1, Math.round(b.height * k)), c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, hh); g.drawImage(b, 0, 0, w, hh); const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q)); if (blob && blob.size < 3.9 * 1048576) { b.close?.(); return { blob, w, h: hh }; } }
     b.close?.(); throw new Error(_t('Deze foto is te groot.'));
   }
-  // de ronde plus: op de telefoon het maakscherm (camera eerst), met de post al klaar; op de pc het postvenster
-  const maakPost = () => (X.isMobile && X.verhalen().on ? X.camera({ post: true }) : maker());
+  // de ronde plus: eerst een menu met wat je wilt maken, met de post al klaar
+  const maakPost = (anker) => (X.verhalen().on ? X.camera({ post: true }, anker) : maker());
   function maker(p, files) {
     if (!st.gekozen) { ga('jou'); return; } const vast = !!p && Date.now() - st.skew > (p.tot || 0), fs = (p?.foto || []).map((f) => ({ id: f.id, src: url(f.p), v: 1 })), was = fs.map((f) => f.id).join();
     const t = h('textarea', { class: 'inp fd-inv', maxlength: TEKST, rows: 4, placeholder: _t('Wat wil je delen?'), 'aria-label': _t('Tekst van je post') }), rj = h('div', { class: 'fd-fs' }), err = h('p', { class: 'err', role: 'alert' }), tl = h('span', { class: 'fd-tel' }), inp = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true }), go = h('button', { class: 'glow', type: 'button' });

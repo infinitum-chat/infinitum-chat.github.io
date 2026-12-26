@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.48';
-import { zp, zsrect } from './zoom.js?v=1.2.20';
+import { _t } from './i18n.js?v=1.0.49';
+import { zp, zsrect, zrect, zvw, zvh } from './zoom.js?v=1.2.20';
 /* Het bewerkscherm voor een foto (Streakr of verhaal): tekst, tekenen en emoji's rechtstreeks op de foto.
    Een laag staat los van de foto, in delen van de foto (x en y 0 tot 1, maten x de kortste kant), dus hij klopt op elk formaat:
      { t: 'tekst', s, x, y, k, r, f, c, b, w }   k = lettergrootte, r = draaiing, f = lettertype, c = kleur, b = 0 los / 1 gevuld vlak / 2 donker vlak, w = regelbreedte in em
@@ -194,4 +194,23 @@ export function fotoScherm(h, root, o) {
 export function kader(h, root, { kop, terug, terugX, rechts, beeld, zij, voet, cls }) {
   root.classList.add('fbw'); root.replaceChildren(h('div', { class: 'fbw-top' }, h('button', { class: 'fbw-r', type: 'button', html: terugX ? MIC.x : MIC.back, title: terugX ? _t('Sluiten') : _t('Terug'), 'aria-label': terugX ? _t('Sluiten') : _t('Terug'), onclick: terug }), h('b', { text: kop }), h('span', { class: 'fbw-rechts' }, rechts || null)),
     h('div', { class: 'fbw-vak' + (cls ? ' ' + cls : '') }, beeld || null, h('div', { class: 'fbw-zij' }, zij, voet || null)));
+}
+
+/* Het menu van het plusje (en van de camera bij een vriend, en het plusje bij je verhaal): eerst kiezen wat je maakt, dan pas een groot scherm.
+   anker = de knop waar het uit klapt (null = midden in beeld); items = [{ ic, t, fn }]; o = { hint, op(files) = geplakt of hierheen gesleept } */
+export function maakMenu(h, anker, items, o = {}) {
+  if (document.querySelector('.mk-laag')) return; const el = h('div', { class: 'mk-menu', role: 'menu', 'aria-label': _t('Maken') }), laag = h('div', { class: 'mk-laag' }, el); let weg = false;
+  const knop = items.map((x, i) => h('button', { type: 'button', role: 'menuitem', style: '--i:' + i, onclick: () => { dicht(true); x.fn(); } }, h('span', { class: 'mk-mi', html: x.ic }), h('b', { text: x.t }))); el.append(...knop); if (o.hint) el.append(h('p', { text: o.hint }));
+  const dicht = (stil) => { if (weg) return; weg = true; document.removeEventListener('keydown', toets, true); document.removeEventListener('paste', plak); removeEventListener('resize', nu); anker?.classList.remove('mk-op'); anker?.setAttribute('aria-expanded', 'false'); laag.classList.add('weg'); setTimeout(() => laag.remove(), 170); if (!stil) anker?.focus?.({ preventScroll: true }); };
+  const nu = () => dicht(true), beeld = (l) => [...(l || [])].filter((x) => /^(image|video)\//.test(x.type || '')), bestand = (l) => { const a = beeld(l); if (a.length && o.op) { dicht(true); o.op(a); return true; } return false; };
+  const plak = (e) => { if (bestand([...(e.clipboardData?.items || [])].map((i) => i.kind === 'file' && i.getAsFile()).filter(Boolean))) e.preventDefault(); };
+  const toets = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); dicht(); return; } if (e.key === 'Tab') { e.preventDefault(); return; }
+    const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n || e.key === 'Home' || e.key === 'End') { e.preventDefault(); const i = knop.indexOf(document.activeElement); knop[e.key === 'Home' ? 0 : e.key === 'End' ? knop.length - 1 : (i + n + knop.length) % knop.length].focus(); }
+  };
+  laag.addEventListener('click', (e) => { if (e.target === laag) dicht(); }); laag.addEventListener('contextmenu', (e) => e.preventDefault()); laag.addEventListener('dragover', (e) => e.preventDefault()); laag.addEventListener('drop', (e) => { e.preventDefault(); bestand(e.dataTransfer?.files); });
+  document.addEventListener('keydown', toets, true); document.addEventListener('paste', plak); addEventListener('resize', nu); document.body.append(laag);
+  const a = anker?.isConnected ? zrect(anker) : null, B = el.offsetWidth, H = el.offsetHeight, vw = zvw(), vh = zvh(), x = a ? (a.left + a.width / 2 > vw / 2 ? a.right - B : a.left) : (vw - B) / 2, op = a && a.top - H - 12 > 8 && a.top + a.height / 2 > vh / 2, y = a ? (op ? a.top - H - 12 : a.bottom + 10) : (vh - H) / 2;
+  const L = Math.max(10, Math.min(vw - B - 10, x)), T = Math.max(10, Math.min(vh - H - 10, y)); el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transformOrigin = a ? `${a.left + a.width / 2 - L}px ${op ? H + 30 : -20}px` : '50% 50%'; el.classList.toggle('op', !!op);
+  anker?.classList.add('mk-op'); anker?.setAttribute('aria-haspopup', 'menu'); anker?.setAttribute('aria-expanded', 'true'); requestAnimationFrame(() => laag.classList.add('aan')); if (matchMedia('(hover: hover)').matches) knop[0]?.focus({ preventScroll: true }); else { el.tabIndex = -1; el.focus({ preventScroll: true }); }
 }
