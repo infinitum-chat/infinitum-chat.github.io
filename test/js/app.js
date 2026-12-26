@@ -52,7 +52,7 @@ import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, r
 import { zeker, vulIn } from './zeker.js?v=1.0.0';
 import { createMeldingen } from './melding.js?v=1.0.1';
 
-const APP_VERSION = 'v3.4.0';
+const APP_VERSION = 'v3.4.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 // Een Android-tablet (Samsung, Chrome) doet zich vaak voor als "Linux-computer", soms zelfs met een muisaanwijzer (S Pen). Eraan te herkennen: een
 // aanraakscherm, én iets dat een echte Linux-pc niet heeft: window.orientation, een ARM-chip of je vinger als hoofdaanwijzer.
@@ -8759,7 +8759,7 @@ const NT_ICON = { sub_request: I.star, sub_progress: I.check, sub_approved: I.ch
 const ntVisitor = (n) => /^visitor_/.test(String(n.by || ''));   // pb321: ticket van een bezoeker zonder account
 const ntIsStory = (n) => /^story_/.test(String(n.type || ''));   // pb353: getagd in een verhaal, of jouw verhaal is herplaatst (alleen waar verhalen aan staan)
 // van wie een melding komt (null = van de app zelf of van een moderator: die blijven anoniem)
-const ntVan = (n, mid = '') => (n.by && n.byName && n.by !== S.me?.uid && !['sparks', 'moderation', 'server', 'system'].includes(n.by) && (/^(feed|jam|forum|sparks_gift|plan_gift|srv_join_req|srv_invite)$/.test(n.type) || ntIsStory(n) || ntIsMap(n)) ? { uid: n.by, name: n.byName, sleutel: mid, antwoord: n.type === 'feed' ? FEED.antwoord(n.open, () => (mid ? updateDoc(doc(db, 'notifications', mid), { read: true }) : null)) : null } : null);
+const ntVan = (n, mid = '') => (n.by && n.byName && n.by !== S.me?.uid && !['sparks', 'moderation', 'server', 'system'].includes(n.by) && (/^(feed|jam|forum|sparks_gift|plan_gift|srv_join_req|srv_invite)$/.test(n.type) || ntIsStory(n) || ntIsMap(n)) ? { uid: n.by, name: n.byName, sleutel: n.type === 'forum' ? n.open : mid, antwoord: n.type === 'feed' ? FEED.antwoord(n.open, () => (mid ? updateDoc(doc(db, 'notifications', mid), { read: true }) : null)) : null } : null);
 const ntStory = (n) => { if (!n.read) updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); applyOpen(n.open); };
 const ntIsMap = (n) => /^place(_|$)/.test(String(n.type || ''));   // stap 7: aankomst, vertrek en verzoeken van Kaart
 const NT_SPARKS = ['quest_done', 'season_level', 'giveaway', 'invite_reward', 'shop_removed', 'shop_sub', 'mod_sparks', 'sparks_gift'];   // pb264: sparks_gift = een vriend gaf je Sparks
@@ -8960,8 +8960,8 @@ function spamDialog(hit) {
 }
 
 function startInbox(uid) {
-  let primed = false;
-  S.unsub.inbox = onSnapshot(query(collection(db, 'notifications'), where('uid', '==', uid), limit(200)), snap => {
+  let primed = false, sinds = 0; const gemeld = new Set();   // elke melding één keer: met meer dan 200 schoven oude meldingen steeds weer het lijstje in en kwamen ze opnieuw in beeld
+  S.unsub.inbox = onSnapshot(query(collection(db, 'notifications'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(200)), snap => {
     // Vermeldingen staan niet meer in het meldingencentrum: die krijgen een teller bij Servers → server → kanaal (zie syncSrvMsgs).
     // Oude vermeldingsmeldingen (en die van een oudere Worker) ruimen we stilletjes op.
     // v1.2: meldingen van tickets (type 'ticket') zijn alleen voor de pushmelding; die hebben hun eigen tellers. Na 3 minuten (de Worker heeft ze dan gelezen) weg. pb321: die van een bezoeker zonder account hebben het soort srv_event (zie ntVisitor).
@@ -8981,6 +8981,7 @@ function startInbox(uid) {
         if (ch.type === 'modified' && ch.doc.data().type === 'feed' && !ch.doc.data().read && !ch.doc.metadata.hasPendingWrites) { if (FEED.binnen(ch.doc.data().open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); continue; }   // pb365: er kwam iemand bij in een melding die er al was
         if (ch.type !== 'added' || ch.doc.metadata.hasPendingWrites) continue;
         const d = ch.doc.data();
+        if (gemeld.has(ch.doc.id)) continue; gemeld.add(ch.doc.id); if ((d.createdAt?.toMillis?.() || Date.now()) < sinds - 60000) continue;   // al gemeld, of van voor deze keer openen
         if (ntVisitor(d)) continue;   // de tickets melden dit zelf
         if (ntIsStory(d)) { if (VH.on) { VH.load(); inform(d.title || _t('Melding'), d.text || '', () => ntStory({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); } continue; }   // pb353
         if (d.type === 'feed') { if (FEED.binnen(d.open)) updateDoc(ch.doc.ref, { read: true }).catch(() => {}); else inform(_x(d.title), FEED.meldT(d.open, d.text || ''), () => ntGo({ id: ch.doc.id, ...d }), ntVan(d, ch.doc.id)); continue; }   // pb365
@@ -8992,7 +8993,7 @@ function startInbox(uid) {
         if (d.type !== 'sub_request' && d.type !== 'mention' && d.type !== 'ticket') inform(d.title || _t('Melding'), d.text || '', () => (ntIsMap(d) ? mapOpenNotif(Object.assign({ id: ch.doc.id }, d)) : d.type === 'report_takeover' ? (MODV.tab = 'reports', RPT.view = 'open', goPage('admin', 'mod')) : goPage('inbox')), ntVan(d, ch.doc.id));
         if (ntIsMap(d) && S.tab === 'map') mapOvLoad();   // Kaart staat open: het paneel Meldingen meteen bijwerken
       }
-    }
+    } else for (const d of snap.docs) { gemeld.add(d.id); sinds = Math.max(sinds, d.data().createdAt?.toMillis?.() || 0); }
     primed = true;
     renderPremiumBadge();
     if (S.tab === 'inbox') inboxRender();

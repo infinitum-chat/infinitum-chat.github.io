@@ -1,6 +1,20 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v3.4.1', title: 'Infinitum 3.4.1', items: [
+    { tag: 'nieuw', t: "Meldingen zijn nu kaartjes. Je leest het bericht en typt meteen je antwoord, zonder je chat te verlaten. Ook een vriendschapsverzoek accepteer je er direct op.", en: "Notifications are now cards. Read the message and type your reply right away, without leaving your chat. You can accept friend requests there too." },
+    { tag: 'nieuw', t: "Zoek in alle berichten van een chat of kanaal en spring meteen naar het bericht.", en: "Search every message in a chat or channel and jump straight to it." },
+    { tag: 'nieuw', t: "Bij Wie ziet dit? van een verhaal kies je nu ook een groepje, zoals Klas of Beste vrienden.", en: "Under Who can see this? on a story, you can now also pick a group, such as Class or Best friends." },
+    { tag: 'verbeterd', t: "Op je pc klik je op de pagina Meldingen een melding aan en lees je hem er rechts naast.", en: "On your PC, click a notification on the Notifications page to read it to the right of the list." },
+    { tag: 'verbeterd', t: "Komt er een melding bij, dan brengt een knop je er meteen naartoe.", en: "When a new notification comes in, a button takes you straight to it." },
+    { tag: 'verbeterd', t: "Korte info zoals ‘Opgeslagen’ staat nu in een klein balkje onderaan.", en: "Short messages such as ‘Saved’ now appear in a small bar at the bottom." },
+    { tag: 'verbeterd', t: "Op je telefoon staan je eigen streaks bovenaan bij Streakr.", en: "On your phone, your own streaks are now at the top of Streakr." },
+    { tag: 'verbeterd', t: "Op je telefoon opent Servers meteen je laatste server.", en: "On your phone, Servers now opens your last server right away." },
+    { tag: 'verbeterd', t: "De app haalt bij de eerste keer openen ongeveer 40% minder binnen.", en: "The app downloads about 40% less the first time you open it." },
+    { tag: 'verbeterd', t: "Een eigen ‘Weet je het zeker?’-venster, met duidelijk erin wat er gebeurt.", en: "A new ‘Are you sure?’ window of our own that clearly says what will happen." },
+    { tag: 'verbeterd', t: "Het profielvenster heeft altijd dezelfde maat.", en: "The profile window is now always the same size." },
+    { tag: 'fix', t: "Een post in een ideeënkanaal gaf soms twee meldingen tegelijk. Dat is er nu één.", en: "A post in an ideas channel sometimes gave two notifications at once. Now it’s just one." },
+  ] },
   { v: 'v3.4.0', title: 'Infinitum 3.4.0', items: [
     { tag: 'nieuw', t: "Verhalen: plaats een foto of tekst, met muziek erbij als je wilt. Je vrienden zien het 24 uur via het rondje om je profielfoto en kunnen reageren met een emoji of een bericht. Plaatsen kan vanaf Infinitum+, kijken kan iedereen.", en: "Stories: post a photo or text, with music if you like. Your friends can see it for 24 hours through the ring around your profile photo and can reply with an emoji or a message. Posting is available from Infinitum+, everyone can watch." },
     { tag: 'nieuw', t: "Kies per verhaal wie het ziet: al je vrienden, iedereen behalve een paar, of alleen bepaalde vrienden. Je ziet ook wie er gekeken heeft.", en: "Choose who can see each story: all your friends, everyone except a few, or only certain friends. You can also see who viewed it." },
@@ -8,7 +22,7 @@ export const CHANGELOG = [
     { tag: 'nieuw', t: "Bij Oude verhalen kijk je je eigen verhalen tot 2 weken na het plaatsen terug. Je kunt ze opslaan of opnieuw plaatsen.", en: "Under Old stories you can look back at your own stories for up to 2 weeks after posting. Save them or post them again." },
     { tag: 'nieuw', t: "Een Streakr-score met een eigen badge op je profiel.", en: "A Streakr score with its own badge on your profile." },
     { tag: 'nieuw', t: "Zet muziek bij een Streakr of verhaal en kies zelf welke 15 seconden je hoort.", en: "Add music to a Streakr or story and pick which 15 seconds are played." },
-    { tag: 'nieuw', t: "Maak groepjes met een eigen naam voor je Streakrs en verhalen. Met één tik kies je iedereen erin.", en: "Create named groups for your Streakrs and stories. One tap selects everyone in it." },
+    { tag: 'nieuw', t: "Maak groepjes met een eigen naam bij het versturen van een Streakr. Met één tik kies je iedereen erin.", en: "Create named groups when sending a Streakr. One tap selects everyone in it." },
     { tag: 'nieuw', t: "Samen ontwerpen bij Sparks → Maken: deel een ontwerp met vrienden en werk er tegelijk live aan. Gratis met 1 vriend, met Infinitum+ met 3 en met Prime met 5.", en: "Design together in Sparks → Create: share a design with friends and work on it live at the same time. Free with 1 friend, with 3 on Infinitum+ and 5 on Prime." },
     { tag: 'verbeterd', t: "Een nieuw bewerkscherm voor Streakrs: zet tekst, tekeningen en emoji’s rechtstreeks op je foto, en gum weg wat niet goed is.", en: "A new editing screen for Streakrs: put text, drawings and emoji directly on your photo, and erase what isn't right." },
     { tag: 'verbeterd', t: "Het verzendmenu van Streakrs is vernieuwd: je streaks staan bovenaan en je kunt vrienden zoeken.", en: "The Streakr send menu has been redesigned: your streaks are at the top and you can search for friends." },

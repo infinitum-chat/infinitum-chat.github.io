@@ -1,5 +1,5 @@
 /* Infinitum homepage: downloadlinks (uit Admin -> Downloads), OS-herkenning, installatiestappen, changelog. */
-import { CHANGELOG } from './changelog.js?v=56';
+import { CHANGELOG } from './changelog.js?v=57';
 
 const ENG = document.documentElement.lang === 'en', T = (nl, en) => (ENG ? en : nl);   // /en/ gebruikt hetzelfde script
 
@@ -110,6 +110,8 @@ function applyConfig(c) {
   else if (mine) { p.href = mine; pt.textContent = LABEL[OS]; p.onclick = () => rememberApp(OS); note.textContent = T('Of gebruik Infinitum in je browser, op je telefoon of op een Chromebook.', 'Or use Infinitum in your browser, on your phone or on a Chromebook.'); }
   else if (OS === 'windows' || OS === 'mac') { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = T('De desktopapp komt binnenkort. Tot dan kun je Infinitum gewoon in je browser gebruiken.', 'The desktop app is coming soon. Until then, you can use Infinitum in your browser.'); }
   else { p.href = '/web'; pt.textContent = 'Open Infinitum'; note.textContent = T('Werkt direct in je browser. Zet hem op je beginscherm voor het app-gevoel.', 'Works right in your browser. Add it to your home screen to use it like an app.'); }
+  // gaat de grote knop al naar de webapp, dan wijst de tweede naar de downloads
+  const twee = p.nextElementSibling, web = p.getAttribute('href') === '/web'; twee.href = web ? '#download' : '/web'; twee.textContent = web ? T('Alle downloads', 'All downloads') : T('Open in je browser', 'Open in your browser');
   const mark = { windows: 'windows', mac: 'mac' }[OS] || 'web';
   document.querySelector('.dl-card[data-os="' + mark + '"]')?.classList.add('hl');
 }
@@ -148,9 +150,9 @@ for (const x of HOW) {
 showHow(OS === 'other' ? 'windows' : OS);
 
 /* ---------- changelog ---------- */
-const clog = $('clog'), CL_SHOW = ENG ? CHANGELOG.filter((r) => r.items.every((it) => it.en)).length : 3, TAG = { nieuw: 'new', verbeterd: 'improved', fix: 'fix' };   // in het Engels: de vertaalde versies
+const clog = $('clog'), CL_SHOW = 2, TAG = { nieuw: 'new', verbeterd: 'improved', fix: 'fix' };
 CHANGELOG.forEach((r, i) => {
-  const li = document.createElement('li'); li.className = 'panel reveal';
+  const li = document.createElement('li'); li.className = 'panel';
   const h = document.createElement('h3'); const v = document.createElement('span'); v.className = 'ver'; v.textContent = r.v; h.append(v, r.title);
   const oud = ENG && !r.items.every((it) => it.en); if (oud) { li.lang = 'nl'; const s = document.createElement('span'); s.className = 'oud'; s.lang = 'en'; s.textContent = 'In Dutch'; h.append(s); }
   const ul = document.createElement('ul');
@@ -161,11 +163,11 @@ CHANGELOG.forEach((r, i) => {
   li.append(h, ul); clog.append(li);
   if (i >= CL_SHOW) li.hidden = true;   // oudere versies pas na "Meer bekijken"
 });
-// alleen de nieuwste 3 versies; "Meer bekijken" toont de rest (en "Minder tonen" klapt weer in)
+// alleen de nieuwste 2 versies; "Meer bekijken" toont de rest (en "Minder tonen" klapt weer in)
 const clMore = $('clMore'), clOld = CHANGELOG.length - CL_SHOW;
 if (clOld > 0) {
   let open = false;
-  const label = () => { clMore.textContent = open ? T('Minder tonen', 'Show less') : T(`Meer bekijken (${clOld} oudere ${clOld === 1 ? 'versie' : 'versies'})`, `Show more (${clOld} older ${clOld === 1 ? 'version' : 'versions'}, in Dutch)`); clMore.setAttribute('aria-expanded', String(open)); };
+  const label = () => { clMore.textContent = open ? T('Minder tonen', 'Show less') : T(`Meer bekijken (${clOld} oudere ${clOld === 1 ? 'versie' : 'versies'})`, `Show more (${clOld} older ${clOld === 1 ? 'version' : 'versions'})`); clMore.setAttribute('aria-expanded', String(open)); };
   clMore.hidden = false; label();
   clMore.addEventListener('click', () => {
     open = !open;
@@ -175,16 +177,13 @@ if (clOld > 0) {
   });
 }
 
-/* ---------- menu, navbalk, onthullen ---------- */
-const nav = $('nav'), burger = $('burger'), links = $('navLinks');
-const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
-addEventListener('scroll', onScroll, { passive: true }); onScroll();
+/* ---------- menu en navbalk ---------- */
+const burger = $('burger'), links = $('navLinks');
 burger.addEventListener('click', () => { const o = links.classList.toggle('open'); burger.setAttribute('aria-expanded', String(o)); });
 links.addEventListener('click', (e) => { if (e.target.closest('a')) { links.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); } });
 $('yr').textContent = new Date().getFullYear();
 
-const els = document.querySelectorAll('.reveal');
-if ('IntersectionObserver' in window) {
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12, rootMargin: '0px 0px -40px 0px' });
-  els.forEach((e) => io.observe(e));
-} else els.forEach((e) => e.classList.add('in'));
+// de bewegende lijn in de bovenbalk staat onder het stuk waar je bent
+const stuk = [...links.querySelectorAll('a[href^="#"]')].map((a) => [a, document.querySelector(a.getAttribute('href'))]).filter((x) => x[1]);
+const waar = () => { const y = innerHeight * .4; let nu = null; for (const [a, s] of stuk) if (s.getBoundingClientRect().top <= y) nu = a; for (const [a] of stuk) a.classList.toggle('on', a === nu); };
+addEventListener('scroll', waar, { passive: true }); addEventListener('resize', waar); waar();
