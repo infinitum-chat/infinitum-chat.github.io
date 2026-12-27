@@ -110,7 +110,7 @@ export function createKijk(C) {
     telt(v, p, f); v.addEventListener('waiting', () => vlak.classList.add('laadt')); v.addEventListener('playing', () => vlak.classList.remove('laadt')); v.addEventListener('error', () => { if (v.src && V?.nu === x) { vlak.classList.remove('laadt'); vlak.classList.add('stil'); C.toast(_t('Deze video wil niet afspelen.')); } }); return x;
   }
   document.addEventListener('keydown', (e) => {
-    if (!V?.pane.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .stk-cam, .mk-laag') || (e.target.closest?.('input, textarea, select, [contenteditable="true"]') && !e.target.matches('.fd-vl'))) return; const k = e.key;
+    if (!V?.pane.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .stk-cam, .mk-laag, .fd-plaag') || (e.target.closest?.('input, textarea, select, [contenteditable="true"]') && !e.target.matches('.fd-vl'))) return; const k = e.key;
     if (k === 'ArrowDown' || k === 'PageDown') stap(1); else if (k === 'ArrowUp' || k === 'PageUp') stap(-1); else if (k === ' ' && !e.target.closest?.('button')) V.nu?.wissel(); else if (k === 'm' || k === 'M') V.nu?.g.click(); else return; e.preventDefault();
   }, true);
   return { film, bouw, plak, eind, boven: () => V?.vb.scrollTo({ top: 0, behavior: V.l.length > 6 ? 'auto' : 'smooth' }), weg: () => { if (!V) return; V.io.disconnect(); for (const x of V.l) { x.wil = false; x.v.pause(); } V = null; }, open: () => !!V?.pane.isConnected };
