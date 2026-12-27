@@ -71,6 +71,7 @@ let late = 0;
 export function zset(z) {
   ZM.z = z > 0 ? z : 1;
   document.documentElement.style.zoom = ZM.z === 1 ? '' : String(ZM.z);
+  document.documentElement.style.setProperty('--ui-z', String(ZM.z));   // voor een vak met een eigen pagina (iframe), zie .gm-fr
   zmeasure();
   // iOS geeft de veilige randen (notch, home-balk) bij het opstarten soms pas iets later door: nog twee keer meten
   if (ZM.z !== 1 && !late) { late = 1; setTimeout(zmeasure, 400); setTimeout(zmeasure, 1500); }

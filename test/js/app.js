@@ -13,19 +13,19 @@ import {
 } from './db.js?v=1.0.33';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.69';
-import { createVerhaal } from './verhaal.js?v=1.0.41';   // verhalen en de Streakr-score
+import { createVerhaal } from './verhaal.js?v=1.0.42';   // verhalen en de Streakr-score
 import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.1';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.25';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.82';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.26';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.83';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.42';
-import { createLastfm } from './lastfm.js?v=2.4.111';
-import { createMusicProfile } from './musicprofile.js?v=1.3.70';   // pb222
+import { createLastfm } from './lastfm.js?v=2.4.112';
+import { createMusicProfile } from './musicprofile.js?v=1.3.71';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.76';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.26';   // pb359: samen luisteren
+import { createJam, JAM_IC } from './jam.js?v=1.0.27';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.81';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.73';
-import { createVoice, VIC } from './voice.js?v=2.4.73';
+import { createCalls } from './call.js?v=2.4.74';
+import { createVoice, VIC } from './voice.js?v=2.4.74';
 import { dockRefresh } from './dock.js?v=2.0.75';
 import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.47';
 import { createShop } from './shoppg.js?v=1.0.45';
@@ -35,20 +35,20 @@ import { createAiLog } from './ailog.js?v=1.0.42';
 import { createQuests } from './quests.js?v=1.0.48';
 import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.10';
 import { createTickets } from './tickets.js?v=1.2.76';
-import { createForum } from './forum.js?v=1.3.73';
-import { createPolls } from './polls.js?v=1.2.86';
+import { createForum } from './forum.js?v=1.3.74';
+import { createPolls } from './polls.js?v=1.2.87';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
 import { createSched } from './sched.js?v=1.2.84';
-import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.20';
+import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.21';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
 import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.86';
 import { createLangUI } from './langui.js?v=1.0.67';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.72';
+import { createEmbeds } from './embed.js?v=2.4.73';
 import { buildVoiceSettings } from './audio-settings.js?v=1.3.71';
-import { buildCamSettings } from './camera.js?v=2.4.69';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.54';   // spraakberichten (Prime)
+import { buildCamSettings } from './camera.js?v=2.4.70';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.55';   // spraakberichten (Prime)
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.71';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.84';
 import { zeker, vulIn } from './zeker.js?v=1.0.10';
@@ -3043,7 +3043,7 @@ async function viewHtmlFile(f) {
       h('b', { text: name, title: name }),
       h('button', { class: 'ghost sm', type: 'button', text: _t('Downloaden'), onclick: () => downloadChatFile(f) }),
       h('button', { class: 'icon-btn', type: 'button', html: I.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: () => close() })),
-    frame(document));
+    h('div', { class: 'hv-fr' }, frame(document)));
   const key = (e) => { if (e.key === 'Escape') close(); };
   const close = () => { box.remove(); document.removeEventListener('keydown', key); };
   document.addEventListener('keydown', key);
@@ -6735,7 +6735,7 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.68')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.69')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
@@ -6743,7 +6743,7 @@ let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
   import('./eendapp.js?v=1.0.57').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
-  import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.1').then((m) => { EPOST = m; }).catch(() => {});
+  import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.2').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
 const IDD = { mode: 'off', user: '', word: '', re: null, done: new Set(), subs: new Set() };
@@ -6761,23 +6761,23 @@ const iddShow = () => import('./nietdoen.js?v=1.0.60').then((m) => m.nietdoen({ 
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.60').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.61').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.62')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.63')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.60').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.61').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.60').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.61').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.60').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.61').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.60').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.61').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.60').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.61').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.60').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.61').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.59').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.60').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6840,7 +6840,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.65');
+      const m = await import('./eendpret.js?v=1.0.66');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,

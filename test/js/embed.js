@@ -11,7 +11,7 @@ import { _t } from './i18n.js?v=1.0.76';
    - Een link naar een plaatje (png, jpg, gif, webp) toont dat plaatje.
    Alles wordt als DOM-knopen opgebouwd (nooit als HTML): wat een website als titel opgeeft kan geen script bevatten. */
 
-import { zrect } from './zoom.js?v=1.2.20';
+import { zrect } from './zoom.js?v=1.2.21';
 
 const MAX_LINKS = 3;
 const CACHE = new Map(), CACHE_MAX = 400;
