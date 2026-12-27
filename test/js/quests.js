@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.66';
+import { _t, _x } from './i18n.js?v=1.0.67';
 /* =====================  Sparks -> Quests (v2.2.279)  =====================
    Elke quest is een kaart die volloopt met water. Wat het dichtst bij klaar is, staat vooraan en is breder.
    Klik op een kaart voor de uitleg. Voltooide quests staan ingeklapt onderaan.
@@ -55,7 +55,7 @@ export function createQuests(D) {
       zet(k.chip, [wat, kort].filter(Boolean).join(' · ')); k.chip.hidden = !k.chip.textContent; k.chip.classList.toggle('ev', !!q.event);
       k.loon.replaceChildren(...[q.baseReward ? h('s', { text: nlNum(q.baseReward) }) : null, sparks(q.reward)].filter(Boolean)); k.loon.title = q.baseReward ? _t('Dubbel door het event (normaal {0})', nlNum(q.baseReward)) : _t('Beloning');
       zet(k.pct, p + '%'); zet(k.tit, _x(q.title)); zet(k.tel, _t('{0} van {1} {2}', qstAmt(q, q.done ? q.target : Math.min(q.progress, q.target)), qstAmt(q, q.target), qstUnit(q)));
-      k.uit.replaceChildren(h('span', { text: q.description ? _x(q.description) : t.label }), over > 0 && !q.done ? h('small', { text: (q.event ? namen(q.event) + ' · ' : '') + _t('nog {0}', qstLeft(over)) }) : '');
+      k.uit.replaceChildren(h('span', { text: q.description ? _x(q.description) : t.label }), over > 0 && !q.done ? h('small', { text: (q.event ? namen(q.event) + ' · ' : '') + _t('nog {0}', qstLeft(over)) }) : '', q.door ? h('small', { text: _t('Bedacht door {0}', q.door) }) : '');
       k.water.style.setProperty('--v', p >= 100 ? 112 : p ? 5 + p * .8 : 0);
     }
 

@@ -12,7 +12,7 @@ export default function (A) {
     qstUnit, nlNum, spaWhen, spaPb, spaSparks, RARITY, rarName, SHOP_TIERS, tierTag, tierPicker, SHOP_CATS, catsFrom, shopCat, SHOP, shopArt, rarTag, shopPrice, fxTry, SRH, 
     LB, SSN, ssnReward, ssnIcon, ssnPart, ssnShut, ssnDay, GVA_KIND, gvaReward, PLN_P, plnDate, SIA_ICON, SIA, siaLoad, siaOpen, FX_TEMPLATES, FX_WHAT, FX_PREVIEW, CR, RV, 
     crCat, crRange, crArt, aiLog, RPT_TAKEOVER_MS, RPT, rptNotes, stopRptPanel, ADM_TABLE, ADM_SECS, fmtWhen, pinLockedNow, introUrlOk, openIntro, ADMT, VOICE, CALLS, FEED, 
-    STK
+    STK, IDEE
   } = A;
 // v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
 const FIREBASE_OVERVIEW = 'https://console.firebase.google.com/u/0/project/chat-a5794/authentication/users';
@@ -869,19 +869,20 @@ function spaWhenFields(month, monthly, week) {
 
 // formulier voor een nieuwe (q = null) of bestaande quest; evId = het event waar een nieuwe extra quest bij hoort ('' = gewone quest)
 function spaQuestForm(q, evId) {
-  const title = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Zeven dagen op rij', autocomplete: 'off', 'aria-label': 'Titel' }); title.value = q?.title || '';
-  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = q?.description || '';
+  const van = !q && !evId ? SPA.vanIdee : null, v = q || van;   // pb374: van een idee een quest maken
+  const title = h('input', { class: 'inp', maxlength: 60, placeholder: 'Bijv. Zeven dagen op rij', autocomplete: 'off', 'aria-label': 'Titel' }); title.value = v?.title || '';
+  const desc = h('textarea', { class: 'inp', maxlength: 240, rows: 2, placeholder: 'Omschrijving (mag leeg)', 'aria-label': 'Omschrijving' }); desc.value = v?.description || '';
   const type = h('select', { class: 'inp', 'aria-label': 'Type' }, ...Object.keys(QST_TYPES).map(k => h('option', { value: k, text: QST_TYPES[k].label })));
-  type.value = q?.type || 'streak';
-  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = q ? String(q.target) : '';
-  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = q ? String(q.reward) : '';
+  type.value = v?.type || 'streak';
+  const target = h('input', { class: 'inp', type: 'number', min: 1, step: 1, inputmode: 'numeric', 'aria-label': 'Doel' }); target.value = v?.target ? String(v.target) : '';
+  const reward = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Beloning in Sparks' }); reward.value = v ? String(v.reward) : '';
   const tl = h('small'), onType = () => { tl.textContent = 'Doel (in ' + SPA_UNITS[type.value] + ')'; };
   type.addEventListener('change', onType); onType();
-  const prm = spaParamField(type, q?.param);   // pb208
+  const prm = spaParamField(type, v?.param);   // pb208
   const on = h('input', { type: 'checkbox' }); on.checked = q ? !!q.active : !!SPA.newMonth;
   const when = (q?.event || evId) ? null : spaWhenFields(q ? q.month : SPA.newMonth, q?.monthly, q ? q.week : SPA.newWeek);   // pb185 (extra quests van een event lopen met het event mee)
   const go = h('button', { class: 'glow sm', type: 'button', text: q ? 'Opslaan' : 'Quest aanmaken' });
-  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.paint?.(); } });
+  const cancel = h('button', { class: 'ghost sm', type: 'button', text: 'Annuleren', onclick: () => { SPA.vanIdee = null; SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.paint?.(); } });
   go.onclick = async () => {
     const t = title.value.trim(), n = Number(target.value), r = Number(reward.value);
     if (!t) { toast('Geef de quest een titel.'); return; }
@@ -889,11 +890,12 @@ function spaQuestForm(q, evId) {
     if (reward.value === '' || !Number.isInteger(r) || r < 0) { toast('De beloning is een geheel getal vanaf 0.'); return; }
     if (!prm.check()) return;
     go.disabled = cancel.disabled = true;
-    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, active: on.checked, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
-      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; });
+    const ok = await spaSave({ action: 'quest-save', id: q?.id, title: t, description: desc.value.trim(), type: type.value, param: prm.get(), target: n, reward: r, active: on.checked, idee: van?.idee, event: q ? undefined : (evId || undefined), ...(when ? when.get() : {}) },
+      q ? 'Quest opgeslagen.' : 'Quest aangemaakt.', () => { SPA.edit = null; SPA.newMonth = ''; SPA.newWeek = 0; SPA.vanIdee = null; if (van) ideeKlaar(van); });
     if (!ok) go.disabled = cancel.disabled = false;
   };
   return h('div', { class: 'panel spa-form' },
+    van ? h('p', { class: 'hint', text: 'Van het idee van ' + van.wie + '. Hun naam komt bij de quest te staan.' }) : null,
     spaField('Titel', title), spaField('Omschrijving', desc),
     h('div', { class: 'spa-row' }, spaField('Type', type), h('label', { class: 'intro-lbl' }, tl, target), spaField('Beloning (Sparks)', reward)),
     prm.el,
@@ -1580,6 +1582,54 @@ function buildGiveawaysAdmin() {
   return box;
 }
 
+/* pb374: Sparks -> Ideeën beheren (POST /api/ideas, lib/ideeen374.js) */
+const IDA = { d: null, err: '', f: 'open' };
+async function idaDoe(body, ok) { try { IDA.d = await pbCall('/api/ideas', body); IDA.err = ''; if (ok) toast(ok); IDA.paint?.(); IDEE.laad(); return true; } catch (e) { if (body.action === 'mod') { IDA.err = e?.status === 404 ? 'Ideeën staan nog niet op de server (pb374).' : e?.message || 'Laden mislukt.'; IDA.paint?.(); } else toast(e?.message || 'Dat lukte niet.'); return false; } }
+const idaWie = (x) => x.wie.map((w) => w.naam || 'verwijderd account').join(' & ');
+// een status geven; bij "Zit erin" ook de Sparks
+function idaStatus(x, naar) {
+  const st = h('select', { class: 'inp', 'aria-label': 'Status' }, ...[['', 'Open'], ['bezig', 'Mee bezig'], ['klaar', 'Zit erin'], ['nee', 'Doen we niet']].map(([v, t]) => h('option', { value: v, text: t }))); st.value = naar ?? x.status;
+  const antw = h('textarea', { class: 'inp', rows: 3, maxlength: 400, 'aria-label': 'Antwoord van het team' }); antw.value = x.antw || '';
+  const sp = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': 'Sparks voor de maker' }); sp.value = String(IDA.d?.cfg.sparks ?? 100); const spV = spaField(x.wie.length > 1 ? 'Sparks (elke maker krijgt dit)' : 'Sparks voor de maker', sp), al = h('p', { class: 'hint', text: 'De Sparks voor dit idee zijn al gegeven.' }), lbl = h('small'), zie = () => { const kl = st.value === 'klaar'; spV.hidden = !kl || !!x.klaarAt; al.hidden = !kl || !x.klaarAt; lbl.textContent = st.value === 'nee' ? 'Waarom niet? (alleen de maker ziet dit)' : 'Antwoord van het team (iedereen ziet dit, mag leeg)'; }; st.onchange = zie; zie();
+  const go = h('button', { class: 'glow', type: 'button', text: 'Opslaan', onclick: async () => { if (st.value === 'nee' && !antw.value.trim()) { toast('Zet erbij waarom het niet doorgaat.'); return; } go.disabled = true; if (await idaDoe({ action: 'status', id: x.id, status: st.value, antw: antw.value.trim(), ...(st.value === 'klaar' && !x.klaarAt ? { sparks: Number(sp.value) || 0 } : {}) }, 'Opgeslagen.')) closeDialog(); else go.disabled = false; } });
+  openDialog(h('h3', { text: x.titel }), h('p', { class: 'cl-d', text: 'Van ' + idaWie(x) + '. De maker krijgt een melding als de status verandert.' }), spaField('Status', st), h('label', { class: 'intro-lbl' }, lbl, antw), spV, al, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), go));
+}
+// de quest van een idee staat klaar: meteen "Zit erin" voorstellen
+function ideeKlaar(van) { const x = IDA.d?.ideas.find((y) => y.id === van.idee); if (x && x.status !== 'klaar') idaStatus(x, 'klaar'); }
+function idaQuest(x) {
+  const d = x.d || {}; SPA.vanIdee = { idee: x.id, wie: idaWie(x), title: x.titel.slice(0, 60), description: (IDEE.zin(d) || x.text || '').slice(0, 240), type: d.type, target: d.target, param: d.param, reward: { 1: 40, 2: 80, 3: 150 }[d.mo] || 80 };
+  SPA.qView = 'all'; SPA.edit = 'new'; SPA.newMonth = ''; SPA.paints.forEach((f) => f()); SPA.show?.('quests'); requestAnimationFrame(() => document.querySelector('#spa-quests .spa-form')?.scrollIntoView({ block: 'center' }));
+}
+function idaSamen(x) {
+  const l = IDA.d.ideas.filter((y) => y.id !== x.id && y.soort === x.soort && !['klaar', 'nee'].includes(y.status)).sort((a, b) => b.n - a.n), kies = h('select', { class: 'inp', 'aria-label': 'Samenvoegen met' }, ...l.map((y) => h('option', { value: y.id, text: y.titel + ' (' + idaWie(y) + ', ' + y.n + ')' })));
+  if (!l.length) { toast('Er is geen ander open idee van deze soort.'); return; }
+  openDialog(h('h3', { text: 'Samenvoegen' }), h('p', { class: 'cl-d', text: '“' + x.titel + '” gaat op in het idee dat je kiest. De stemmen tellen op, niemand telt dubbel, en beide makers staan erbij.' }), spaField('Dit idee blijft', kies), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), h('button', { class: 'glow', type: 'button', text: 'Samenvoegen', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; if (await idaDoe({ action: 'samen', id: x.id, naar: kies.value }, 'Samengevoegd.')) closeDialog(); else b.disabled = false; } })));
+}
+function idaDicht(x) {
+  const dg = h('select', { class: 'inp', 'aria-label': 'Hoe lang' }, ...[[1, '1 dag'], [7, '1 week'], [30, '1 maand'], [365, '1 jaar']].map(([v, t]) => h('option', { value: v, text: t }))); dg.value = '7'; const wie = h('select', { class: 'inp', 'aria-label': 'Wie' }, ...x.wie.map((w) => h('option', { value: w.uid, text: w.naam || 'verwijderd account' })));
+  openDialog(h('h3', { text: 'Insturen blokkeren' }), h('p', { class: 'cl-d', text: 'Deze persoon kan dan even geen ideeën insturen of aanpassen. Stemmen kan nog wel.' }), x.wie.length > 1 ? spaField('Wie', wie) : null, spaField('Hoe lang', dg), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', text: 'Annuleren', onclick: closeDialog }), h('button', { class: 'btn-no', type: 'button', text: 'Blokkeren', onclick: async () => { if (await idaDoe({ action: 'dicht', uid: wie.value, dagen: Number(dg.value) }, 'Geblokkeerd.')) closeDialog(); } })));
+}
+function idaKaart(x) {
+  const S2 = { '': x.vol ? ['Vol', 'ok'] : ['Open', ''], bezig: ['Mee bezig', ''], klaar: ['Zit erin', 'ok'], nee: ['Doen we niet', ''] }[x.status], u = x.img && safeMedia(x.img.url), d = x.d || {}, regel = [IDEE.SOORT[x.soort]?.t, x.soort === 'shop' ? shopCat(d.cat).t : IDEE.zin(d) || d.wat, d.mo ? IDEE.MO[d.mo] : ''].filter(Boolean).join(' · ');
+  const menu = cardMenu(x.titel, [!['klaar', 'nee'].includes(x.status) ? { icon: I.users, label: 'Samenvoegen met een ander idee', run: () => idaSamen(x) } : null, { icon: I.lock, label: 'Insturen blokkeren', run: () => idaDicht(x) }, { icon: I.trash, label: 'Weghalen', danger: true, run: () => spaConfirm('Idee weghalen?', '“' + x.titel + '” verdwijnt helemaal, ook de stemmen.', 'Weghalen', () => idaDoe({ action: 'modweg', id: x.id }, 'Weggehaald.')) }].filter(Boolean));
+  return h('div', { class: 'panel spa-ev id-adm', style: '--c:' + (x.kleur?.a || '#6d4be0') }, h('div', { class: 'qst-top' }, h('b', { class: 'qst-t', text: x.titel }), h('span', { class: 'card-top-r' }, x.rap ? h('span', { class: 'lg-chip bad', text: x.rap === 1 ? '1 melding' : x.rap + ' meldingen' }) : null, h('span', { class: 'lg-chip ' + S2[1], text: S2[0] }), menu)),
+    h('p', { class: 'cl-d', text: regel }), x.text ? h('p', { class: 'id-adm-t', text: x.text }) : null, u ? h('img', { class: 'id-adm-i', src: thumbUrl(u), alt: 'Plaatje bij het idee', loading: 'lazy' }) : null, x.antw ? h('p', { class: 'hint', text: 'Antwoord: ' + x.antw }) : null, h('p', { class: 'cl-d', text: x.n + (x.n === 1 ? ' stem' : ' stemmen') + ' · ' + idaWie(x) + ' · ' + spaWhen(x.at) + (x.loon ? ' · ✦ ' + nlNum(x.loon) + ' gegeven' : '') }),
+    h('div', { class: 'spa-acts' }, h('button', { class: 'ghost sm', type: 'button', text: 'Status en antwoord', onclick: () => idaStatus(x) }), x.soort === 'quest' && !['klaar', 'nee'].includes(x.status) ? h('button', { class: 'glow sm', type: 'button', text: 'Meteen een quest maken', onclick: () => idaQuest(x) }) : null, x.rap ? h('button', { class: 'ghost sm', type: 'button', text: 'Melding klopt niet', onclick: () => idaDoe({ action: 'oke', id: x.id }, 'De meldingen zijn weg.') }) : null));
+}
+function buildIdeeenAdmin() {
+  const box = h('div', { class: 'spa' });
+  const paint = IDA.paint = () => {
+    const d = IDA.d; if (!d) return box.replaceChildren(h('p', { class: 'hint', text: IDA.err || 'Laden…' }));
+    const F = { open: ['Open', (x) => !x.status || x.status === 'bezig'], vol: ['Vol', (x) => x.vol && !x.status], rap: ['Gemeld', (x) => x.rap], klaar: ['Zit erin', (x) => x.status === 'klaar'], nee: ['Doen we niet', (x) => x.status === 'nee'] }, l = d.ideas.filter(F[IDA.f][1]).sort((a, b) => b.rap - a.rap || b.n - a.n || b.at - a.at);
+    const vk = Object.fromEntries(Object.keys(IDEE.SOORT).map((s) => { const i = h('input', { type: 'checkbox' }); i.checked = d.cfg.soorten.includes(s); return [s, i]; })), num = (v, naam) => { const i = h('input', { class: 'inp', type: 'number', min: 0, step: 1, inputmode: 'numeric', 'aria-label': naam }); i.value = String(v); return i; }, vol = num(d.cfg.vol, 'Vol bij zoveel stemmen'), dag = num(d.cfg.perDag, 'Ideeën per persoon per dag'), sp = num(d.cfg.sparks, 'Sparks voor de maker');
+    const inst = h('details', { class: 'panel id-adm-inst', open: !!IDA.inst, ontoggle: (e) => { IDA.inst = e.target.open; } }, h('summary', { text: 'Instellingen' }), h('div', { class: 'spa-row' }, spaField('Vol bij (stemmen)', vol), spaField('Per persoon per dag', dag), spaField('Sparks als het erin zit', sp)), h('p', { class: 'hint', text: 'Hiervoor kunnen mensen iets insturen. Zet je iets uit, dan blijven de ideeën die er al zijn gewoon staan.' }), h('div', { class: 'id-adm-s' }, ...Object.entries(vk).map(([s, i]) => h('label', { class: 'up-check rs-opt' }, i, h('span', { class: 'item-text' }, h('b', { text: IDEE.SOORT[s].m }))))),
+      h('div', { class: 'spa-acts' }, h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', onclick: () => idaDoe({ action: 'config', soorten: Object.keys(vk).filter((s) => vk[s].checked), vol: Number(vol.value), perDag: Number(dag.value), sparks: Number(sp.value) }, 'Instellingen opgeslagen.') })));
+    box.replaceChildren(...[inst, d.dicht.length ? h('div', { class: 'panel id-adm-d' }, h('b', { text: 'Kunnen nu niets insturen' }), ...d.dicht.map((m) => h('div', { class: 'spa-acts' }, h('span', { text: m.naam + ', tot ' + spaWhen(m.tot) }), h('button', { class: 'ghost sm', type: 'button', text: 'Weer toestaan', onclick: () => idaDoe({ action: 'dicht', uid: m.uid, dagen: 0 }, 'Mag weer insturen.') })))) : null,
+      h('div', { class: 'mod-seg spa-qseg', role: 'tablist' }, ...Object.entries(F).map(([k, [t, f]]) => { const n = d.ideas.filter(f).length; return h('button', { class: 'mod-seg-b' + (IDA.f === k ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(IDA.f === k), text: t + (n ? ' (' + n + ')' : ''), onclick: () => { IDA.f = k; paint(); } }); })), l.length ? h('div', { class: 'spa-evs' }, ...l.map(idaKaart)) : h('p', { class: 'hint', text: 'Hier staat niets.' })].filter(Boolean));
+  };
+  paint(); idaDoe({ action: 'mod' }); return box;
+}
+
 function buildSparksAllAdmin() {
   SPA.paints = []; SPA.paint = null; SHPA.paints = []; SHPA.paint = null; SSA.paints = []; GWA.paints = [];
   // pb157: overzichtelijker: één onderdeel tegelijk, met tabbladen bovenaan (alles wordt wel meteen gebouwd, zodat het blijft laden en bijwerken)
@@ -1589,6 +1639,7 @@ function buildSparksAllAdmin() {
     ['events', 'Events', I.calendar, 'Tijdelijke acties met een start, een einde en een bonus.', buildSparksEventsAdmin],
     ['seasons', 'Seasons', I.season, 'De season pass: periodes met niveaus en beloningen, en of er genoeg quests zijn.', buildSeasonsAdmin],   // pb190
     ['giveaways', 'Giveaways', I.gift, 'Giveaways met cosmetics, Sparks of Plus en Prime: wie mee mag doen, wanneer je ziet wat het is en wie er wint.', buildGiveawaysAdmin],   // pb271
+    ['ideeen', 'Ideeën', I.bulb, 'Wat mensen insturen: status geven, beantwoorden, samenvoegen, weghalen en de getallen instellen.', buildIdeeenAdmin],   // pb374
     ['uitnodigen', 'Uitnodigen', I.user, 'Hoeveel Sparks je krijgt voor een uitgenodigde vriend.', buildSparksInviteAdmin],
     ['inactiviteit', 'Inactiviteit', I.moon, 'Wat er afgaat als iemand een week niet online komt.', buildSparksDecayAdmin],
     ['shop', 'Shop', I.shop, 'De items die nu in de shop staan, de streak-hersteller en de prijzen.', buildSparksShopAdmin],
@@ -1605,7 +1656,7 @@ function buildSparksAllAdmin() {
     requestAnimationFrame(() => { const t = bar.querySelector('.on'); if (t) bar.scrollLeft = t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2; });   // telefoon: het gekozen tabblad in beeld
   };
   bar.append(...PARTS.map(([id, title, ic]) => h('button', { class: 'spa-tab', type: 'button', role: 'tab', 'data-part': id, onclick: () => { show(id); bar.closest('.panel, main')?.scrollTo?.({ top: 0 }); } }, h('span', { html: ic }), title)));
-  show(SPA.part);
+  SPA.show = show; show(SPA.part);
   return h('div', { class: 'spa-all' }, bar, ...secs);
 }
 

@@ -1,14 +1,14 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.357';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.358';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=5', 'site/landing.js?v=42', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.237t', 'js/app.js?v=2.2.341t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.2', 'js/zeker.js?v=1.0.0', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.11',
-  'js/feedvid.js?v=1.0.8', 'js/feedplus.js?v=1.0.5', 'js/feedzoek.js?v=1.0.5', 'js/feedsamen.js?v=1.0.5', 'js/video.js?v=1.0.7', 'js/jam.js?v=1.0.16', 'js/shoppg.js?v=1.0.35', 'js/lbpg.js?v=1.0.34', 'js/invpg.js?v=1.0.34',
-  'js/ailog.js?v=1.0.32', 'js/quests.js?v=1.0.38', 'js/giveaways.js?v=1.0.37', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.66', 'js/langui.js?v=1.0.57', 'js/spraak.js?v=1.0.44',
-  'js/legal.js?v=1.2.59', 'js/admin-tools.js?v=2.0.32', 'js/maakscherm.js?v=1.0.26', 'js/verhaal.js?v=1.0.30', 'js/streakr.js?v=2.3.68', 'js/lastfm.js?v=2.4.101', 'js/games.js?v=1.0.66', 'js/musicprofile.js?v=1.3.60',
-  'js/player.js?v=1.0.71', 'js/call.js?v=2.4.63', 'js/camera.js?v=2.4.59', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.58', 'js/dock.js?v=2.0.65', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
-  'js/share-quality.js?v=2.4.57', 'js/voice.js?v=2.4.63', 'js/tickets.js?v=1.2.66', 'js/forum.js?v=1.3.63', 'js/polls.js?v=1.2.76', 'js/sched.js?v=1.2.74', 'js/gif.js?v=1.2.76', 'js/embed.js?v=2.4.62', 'js/zoom.js?v=1.2.20',
-  'js/volume.js?v=1.3.61', 'js/echo-guard.js?v=1.3.61', 'js/audio-fx.js?v=1.3.61', 'js/audio-settings.js?v=1.3.61', 'js/dj.js?v=2.0.60', 'js/emoji.js?v=1.2.74', 'manifest.webmanifest', 'manifest-xm.webmanifest',
+  './', 'site/landing.css?v=5', 'site/landing.js?v=42', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.238t', 'js/app.js?v=2.2.342t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.3', 'js/zeker.js?v=1.0.1', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.12',
+  'js/feedvid.js?v=1.0.9', 'js/feedplus.js?v=1.0.6', 'js/feedzoek.js?v=1.0.6', 'js/feedsamen.js?v=1.0.6', 'js/video.js?v=1.0.8', 'js/jam.js?v=1.0.17', 'js/shoppg.js?v=1.0.36', 'js/lbpg.js?v=1.0.35', 'js/invpg.js?v=1.0.35',
+  'js/ailog.js?v=1.0.33', 'js/quests.js?v=1.0.39', 'js/ideeen.js?v=1.0.0', 'js/giveaways.js?v=1.0.38', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.67', 'js/langui.js?v=1.0.58', 'js/spraak.js?v=1.0.45',
+  'js/legal.js?v=1.2.60', 'js/admin-tools.js?v=2.0.33', 'js/maakscherm.js?v=1.0.27', 'js/verhaal.js?v=1.0.31', 'js/streakr.js?v=2.3.69', 'js/lastfm.js?v=2.4.102', 'js/games.js?v=1.0.67', 'js/musicprofile.js?v=1.3.61',
+  'js/player.js?v=1.0.72', 'js/call.js?v=2.4.64', 'js/camera.js?v=2.4.60', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.59', 'js/dock.js?v=2.0.66', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
+  'js/share-quality.js?v=2.4.58', 'js/voice.js?v=2.4.64', 'js/tickets.js?v=1.2.67', 'js/forum.js?v=1.3.64', 'js/polls.js?v=1.2.77', 'js/sched.js?v=1.2.75', 'js/gif.js?v=1.2.77', 'js/embed.js?v=2.4.63', 'js/zoom.js?v=1.2.20',
+  'js/volume.js?v=1.3.62', 'js/echo-guard.js?v=1.3.62', 'js/audio-fx.js?v=1.3.62', 'js/audio-settings.js?v=1.3.62', 'js/dj.js?v=2.0.61', 'js/emoji.js?v=1.2.75', 'manifest.webmanifest', 'manifest-xm.webmanifest',
   'js/pwa-icon.js?v=1.0.0', 'assets/favicon.svg', 'assets/favicon-plus.svg', 'assets/favicon-prime.svg', 'assets/streakr-flame.svg', 'assets/infinitum-logo.svg', 'assets/infinitum-logo-plus.svg',
   'assets/infinitum-logo-prime.svg', 'assets/logo-dark.svg', 'assets/hero-background.svg', 'assets/icons/icon-192.png'
 ];
@@ -65,7 +65,7 @@ const VAST = {   // teksten die alleen in een pushmelding voorkomen
   'Infinitum testpush': 'Infinitum test push', 'Werkt! Zo komen echte meldingen binnen.': 'It works! This is what real notifications look like.', 'Je hebt nog 1 ongelezen bericht open staan.': 'You still have 1 unread message.',
   'vraagt Infinitum Prime aan': 'is requesting Infinitum Prime', 'vraagt Infinitum+ aan': 'is requesting Infinitum+'
 };
-try { importScripts('js/lang/eends.js?v=1.0.44'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
+try { importScripts('js/lang/eends.js?v=1.0.45'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
 async function vertaal(p) {
   const hit = await caches.open('infinitum-taal').then((c) => c.match('/taal.json')); if (!hit) return;
   const eig = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined), W = await hit.json(), D = W.d || {}, tag = String(p.tag || ''), K = W.l === 'eend' ? self.__INF_KWEK && self.__INF_KWEK.kwek : null; if (W.l === 'eend' && !K) return;
