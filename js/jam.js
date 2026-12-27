@@ -186,7 +186,7 @@ export function createJam(X) {
       if (c?.d) { const b = h('input', { type: 'range', min: 0, max: c.d, value: Math.round(pos()), disabled: !jam, 'aria-label': _t('Plek in het nummer') });
         b.addEventListener('input', () => { b._vast = true; b.style.setProperty('--v', b.value / c.d * 100 + '%'); }); b.addEventListener('change', () => { b._vast = false; meteen((x) => { x.p = +b.value; }, 'seek', { v: +b.value }); }); b.style.setProperty('--v', pos() / c.d * 100 + '%');
         const oud = inn.querySelector('.jam-bar input'); kids.push(h('div', { class: 'jam-bar' }, h('small', { class: 'jam-nu', text: mmss(pos()) }), oud?._vast ? oud : b, h('small', { text: mmss(c.d) }))); }
-      kids.push(mensen(j, jam)); if (jam) kids.push(...rij(j, baas));
+      X.laad?.(j.members.map((m) => m.uid)); kids.push(mensen(j, jam)); if (jam) kids.push(...rij(j, baas));
       if (!gast && T.sp) kids.push(kn('jam-via', { text: j.me.via === 'sp' ? _t('Liever via YouTube luisteren') : _t('Liever via Spotify luisteren'), onclick: wissel(j.me.via === 'sp' ? 'yt' : 'sp') }));
     }
     T.d?.verf(); // de plek in de lijst houden terwijl er ververst wordt
@@ -195,7 +195,7 @@ export function createJam(X) {
     inn.replaceChildren(...kids.filter(Boolean)); const l = inn.querySelector('.jam-lijst'); if (l) l.scrollTop = sc; inn.scrollTop = sc2; past();
   }
   const mensen = (j, jam) => h('div', { class: 'jam-wie' },
-    kn('jam-avs', { title: _t('Wie luistert er mee?'), 'aria-label': _t('Wie luistert er mee?'), onclick: wieVenster }, ...j.members.slice(0, 6).map((m) => h('span', { class: m.on ? '' : 'weg' }, avatar(m.uid, m.name, 30))), h('small', { text: j.members.length > 6 ? '+' + (j.members.length - 6) + ' ›' : '›' })),
+    kn('jam-avs', { title: _t('Wie luistert er mee?'), 'aria-label': _t('Wie luistert er mee?'), onclick: wieVenster }, ...j.members.slice(0, 6).map((m) => h('span', { class: m.on ? '' : 'weg' }, avatar(m.uid, m.name, 30, true, true))), h('small', { text: j.members.length > 6 ? '+' + (j.members.length - 6) + ' ›' : '›' })),
     jam ? kn('ghost sm', { text: _t('Uitnodigen'), onclick: uitnodigVenster }) : null);
   const rij = (j, baas) => [h('div', { class: 'jam-rk' }, h('b', { text: _t('Wachtrij') }), j.queue.length ? h('small', { text: String(j.queue.length) }) : null, kn('ghost sm', { onclick: zoekVenster }, h('span', { class: 'jam-pl', html: IC.plus }), _t('Nummer toevoegen'))),
     h('ul', { class: 'jam-lijst', 'aria-label': _t('Wachtrij') }, j.queue.length ? j.queue.map((c) => rijtje(c, h('small', { class: 'jam-d', text: mmss(c.d) }), c.by === me() || baas ? ikonknop(IC.x, _t('Uit de wachtrij halen'), doe('del', { q: c.q })) : null)) : h('li', { class: 'hint', text: _t('De wachtrij is leeg. Iedereen in de jam kan nummers toevoegen.') }))];
