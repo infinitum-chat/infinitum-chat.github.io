@@ -2876,6 +2876,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Infinitum mag nog geen lijsten maken in je Spotify. Koppel één keer opnieuw en geef toestemming.":"Infinitum can't create lists in your Spotify yet. Link once more and give permission.",
 "Infinitum microfoon-diagnose":"Infinitum microphone diagnosis",
 "Infinitum steunen en helpen verbeteren":"Support Infinitum and help improve it",
+"Infinitum was vastgelopen en is opnieuw gestart. Foutcode: {0}":"Infinitum crashed and has restarted. Error code: {0}",
 "Infinitum zag automatisch dat je mogelijk spamt, dus je kunt even geen berichten sturen. Zo blijft het gesprek prettig voor iedereen.":"Infinitum automatically noticed you might be spamming, so you can't send messages for a bit. That keeps the conversation nice for everyone.",
 "Infinitum · Muziek":"Infinitum · Music",
 "Infinitum+ of Prime":"Infinitum+ or Prime",

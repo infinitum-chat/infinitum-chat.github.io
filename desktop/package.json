@@ -1,7 +1,7 @@
 {
   "name": "infinitum-desktop",
   "productName": "Infinitum",
-  "version": "1.1.35",
+  "version": "1.1.36",
   "description": "Infinitum",
   "main": "main.js",
   "author": "Infinitum",
@@ -39,6 +39,7 @@
       "media.js",
       "device-kind.js",
       "games.js",
+      "crash.js",
       "shim.js",
       "updates.js",
       "mac-location.js",

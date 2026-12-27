@@ -12,6 +12,7 @@ const djTapLib = require('./dj-tap.js');
 const macWindow = require('./mac-window.js');
 const deviceKind = require('./device-kind.js');
 const gamesLib = require('./games.js');
+const crashLib = require('./crash.js');
 
 const START_URL = process.env.INFINITUM_URL || cfg.startUrl;
 const APP_ORIGIN = new URL(START_URL).origin;
@@ -196,10 +197,19 @@ function createWindow() {
     if (djTap) djTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
     try { if (process.platform === 'darwin') app.dock?.setBadge(''); else if (process.platform === 'win32') win.setOverlayIcon(null, ''); } catch {}   // 1.1.17: de pagina zet het getal zelf weer
   });
-  win.webContents.on('render-process-gone', () => { if (djTap) djTap.stop(); });
+  // 1.1.36: de pagina is gecrasht: opnieuw laden in plaats van een leeg blauw venster (zie crash.js)
+  win.webContents.on('render-process-gone', (_e, d) => {
+    if (djTap) djTap.stop();
+    const doe = quitting ? 'niets' : crash().weg(d); if (doe === 'niets') return;
+    if (pipWin && !pipWin.isDestroyed()) pipWin.destroy(); pipWin = null;   // het gespreksvenster hoorde bij de gecrashte pagina
+    setTimeout(() => { if (!win || win.isDestroyed()) return; if (doe === 'stop') win.loadFile(path.join(__dirname, 'offline.html'), { hash: 'crash' }); else win.loadURL(START_URL); }, 700);
+  });
   win.loadURL(START_URL);
 }
 
+let crash_ = null; const crash = () => (crash_ ||= crashLib.maak({ file: path.join(app.getPath('userData'), 'crashes.log'), versie: app.getVersion() }));
+ipcMain.handle('last-crash', () => crash().laatste());
+app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') crash().schrijf(String(d.type || '?').replace(/\s+/g, '-'), d); });   // videokaart, geluid, netwerk: alleen opschrijven, die starten vanzelf opnieuw
 ipcMain.on('retry-load', () => { win?.loadURL(START_URL); });
 let pipWin = null;
 ipcMain.on('pip-fullscreen', (_e, on) => { if (pipWin && !pipWin.isDestroyed()) pipWin.setFullScreen(!!on); });
