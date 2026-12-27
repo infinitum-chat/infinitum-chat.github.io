@@ -107,14 +107,14 @@ export function createVerhaal(X) {
 
   /* ---------- de rij bovenaan Streakr en de Feed ---------- */
   function rij() { document.querySelectorAll('.vh-rij').forEach(rijIn); }
-  function rijIn(box) {   // op Streakr en boven de Feed (data-feed: daar zonder je oude verhalen, en alleen als er iets te doen is)
+  function rijIn(box) {   // op Streakr en boven de Feed (data-feed: daar alleen als er iets te doen is)
     const feed = 'feed' in box.dataset; box.hidden = !on || !ST.ok || (feed && !ST.can && !items(me()).length && ![...ST.by.keys()].some((u) => items(u).length)); if (!feed) box.parentElement.classList.toggle('met-vh', !box.hidden); if (box.hidden) return;
     const mijn = items(me()), lijst = [...ST.by.keys()].filter((u) => items(u).length).sort((a, b) => (state(a) === 'new' ? 0 : 1) - (state(b) === 'new' ? 0 : 1) || items(b).at(-1).at - items(a).at(-1).at);
     const key = JSON.stringify([mijn.length, lijst.map((u) => [u, state(u), nameOf(u)]), ST.can, ST.oud]); if (box.dataset.k === key && box.firstChild) return; box.dataset.k = key;
     const tile = (uid, label, go, aria) => { const a = X.avatar(uid, nameOf(uid), 60, true, true); ring(a, uid); return h('button', { class: 'vh-t', type: 'button', 'aria-label': aria, onclick: go }, a, h('span', { text: label })); };
     const eigen = h('div', { class: 'vh-ik' }, tile(me(), _t('Jouw verhaal'), () => (items(me()).length ? open(me()) : maak(box.querySelector('.vh-plus'))), mijn.length ? _t('Je verhaal bekijken') : _t('Verhaal plaatsen')),
       h('button', { class: 'vh-plus', type: 'button', html: IC.plus, title: _t('Verhaal plaatsen'), 'aria-label': _t('Verhaal plaatsen'), onclick: (e) => maak(e.currentTarget) }));
-    const oudB = ST.oud && !feed ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
+    const oudB = ST.oud ? [h('button', { class: 'vh-t vh-oudb', type: 'button', onclick: () => oudScherm() }, h('i', { html: IC.oud, 'aria-hidden': 'true' }), h('span', { text: _t('Oude verhalen') }))] : [];
     box.replaceChildren(eigen, ...oudB, ...lijst.map((u) => tile(u, nameOf(u), () => open(u, { queue: lijst.filter((x) => state(x) === state(u)) }), _t('Verhaal van {0} bekijken', nameOf(u)))),
       ...(lijst.length ? [] : [h('p', { class: 'vh-leeg', text: _t('Verhalen van je vrienden komen hier te staan. Ze zijn 24 uur te zien.') })]));
     box.querySelectorAll('.vh-t:not(.vh-oudb) > span').forEach((s, i) => { if (i) s.setAttribute('data-user-text', ''); });

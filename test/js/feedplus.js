@@ -1,4 +1,4 @@
-import { GEL } from './feedvid.js?v=1.0.12';
+import { GEL } from './feedvid.js?v=1.0.13';
 import { _t, lang } from './i18n.js?v=1.0.69';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
@@ -121,8 +121,8 @@ export function createPlus(X, C) {
       if (!el.isConnected) { if (o.was || nu_ - o.t > 3e4) bij.delete(el); continue; } o.was = true; if (o.fout || (d && !d.contains(el))) continue;
       const r = (el.closest('.fd-post') || el).getBoundingClientRect(), z = Math.min(r.bottom, H) - Math.max(r.top, 0); if (!r.height || z < .55 * Math.min(r.height, H)) continue; if (speelt?.el === el) blijf = true; const v = Math.abs((r.top + r.bottom) / 2 - H / 2); if (v < ver) { ver = v; best = el; }
     }
-    if (!bij.size) { clearInterval(mTik); mTik = 0; GEL.zetKan(false); } if (speelt && speelt.el.isConnected && !bij.has(speelt.el)) return;   // zelf gestart, buiten een post (een gestuurde post in een chat)
-    if (d?.matches('.lbx') && speelt) return; if (!GEL.aan || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; GEL.zetKan(!!best); if (!GEL.mz) best = null; else if (best && blijf) best = speelt.el;
+    if (!bij.size) { clearInterval(mTik); mTik = 0; } if (speelt && speelt.el.isConnected && !bij.has(speelt.el)) return;   // zelf gestart, buiten een post (een gestuurde post in een chat)
+    if (d?.matches('.lbx') && speelt) return; if (!GEL.aan || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; if (!GEL.mz) best = null; else if (best && blijf) best = speelt.el;
     if (!best) { if (speelt) stopM(); } else if (speelt?.el !== best && !geblokt) start(best, bij.get(best).m, true);
   }
   // deze knop hoort bij een post op de Feed: vanzelf laten spelen

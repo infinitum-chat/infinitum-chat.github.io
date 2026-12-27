@@ -13,9 +13,9 @@ import {
 } from './db.js?v=1.0.33';
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.62';
-import { createVerhaal } from './verhaal.js?v=1.0.33';   // verhalen en de Streakr-score
-import { createFeed, FEED_IC } from './feed.js?v=1.0.15';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.72';
+import { createVerhaal } from './verhaal.js?v=1.0.34';   // verhalen en de Streakr-score
+import { createFeed, FEED_IC } from './feed.js?v=1.0.16';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.73';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.35';
 import { createLastfm } from './lastfm.js?v=2.4.104';
 import { createMusicProfile } from './musicprofile.js?v=1.3.63';   // pb222
@@ -1808,29 +1808,33 @@ function syncReadWatch() {
 // pb258: ligt er iets boven de chat (ook iets kleins: een menu, popup, venster, mini-speler), dan zie je de chat niet echt.
 // Dat telt dan niet als lezen, en nieuwe berichten geven gewoon een melding.
 // Menu's, popups en vensters tellen altijd (ook als ze naast de berichten staan, zoals het muzieknootje).
-const COVER_ALWAYS = 'dialog[open], :popover-open, [role="menu"], .ctx, .rpick, .who, .cm-pop, .em-pop, .em-sug, .mn-pop, .shq-back, .cookie-wrap, .ban-screen, '
+// v3.4.1: een meldingskaartje telt nooit, en iets zwevends (samen luisteren, mini-speler, emoji's) alleen als het de helft van de chat of het nieuwste bericht bedekt.
+const COVER_ALWAYS = 'dialog[open], :popover-open, [role="menu"], .ctx, .rpick, .who, .cm-pop, .shq-back, .cookie-wrap, .ban-screen, '
   + '.intro-wrap, .html-view, .stu, .crs, .stk-cam, .stk-view, .drop-ov, .mp-lyr.fs, .pfs';
-// Zwevende dingen (mini-speler, songtekst, belkaart, ledenlijst als lade) tellen als ze over de berichten heen liggen.
-const COVER_OVER = '[role="dialog"], [role="listbox"], .ytp, .emb-float, .lfm-card, .cm-stage, .call-card, .app.mem-drawer .members-pane';
+// Zwevende dingen (samen luisteren, mini-speler, songtekst, belkaart, ledenlijst als lade): zie hierboven.
+const COVER_OVER = '[role="dialog"], [role="listbox"], .em-pop, .em-sug, .mn-pop, .jam, .ytp, .emb-float, .lfm-card, .cm-stage, .call-card, .app.mem-drawer .members-pane';
 function chatCovered() {
   const list = document.getElementById('msgList') || document.getElementById('main');
   if (!list) return false;
   const r = list.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return true;
   const tb = document.getElementById('toasts');
-  const shown = (el) => { if (el === tb || el.contains(list) || tb?.contains(el)) return null; const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 ? b : null; };
+  const mag = (el) => el === tb || tb?.contains(el) || !!el.closest('.mld-kaarten');   // meldingen zelf
+  const shown = (el) => { if (mag(el) || el.contains(list)) return null; const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 ? b : null; };
   for (const el of document.querySelectorAll(COVER_ALWAYS)) if (shown(el)) return true;
+  const lb = [...list.querySelectorAll('.msg .bubble')].pop()?.getBoundingClientRect(), x = lb && lb.left + lb.width / 2, y = lb && lb.top + lb.height / 2, inBeeld = !!lb && lb.width > 0 && y > r.top && y < r.bottom;
   for (const el of document.querySelectorAll(COVER_OVER)) {
-    const b = shown(el);
-    if (b && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) return true;
+    const b = shown(el); if (!b) continue;
+    const w = Math.min(b.right, r.right) - Math.max(b.left, r.left), hh = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top);
+    if (w > 0 && hh > 0 && (w * hh > r.width * r.height / 2 || (inBeeld && x > b.left && x < b.right && y > b.top && y < b.bottom))) return true;
   }
   // vangnet voor iets zonder bekende class: een paar punten over de berichten
-  const pane = document.getElementById('main') || list;
+  const pane = document.getElementById('main') || list; let n = 0;
   for (let i = 1; i < 4; i++) for (let j = 1; j < 4; j++) {
     const top = document.elementFromPoint(r.left + r.width * i / 4, r.top + r.height * j / 4);
-    if (top && !pane.contains(top) && !top.contains(pane) && !tb?.contains(top)) return true;
+    if (top && !pane.contains(top) && !top.contains(pane) && !mag(top)) n++;
   }
-  return false;
+  return n > 4;
 }
 // Kijkt of de chat open in beeld is: als iets weggaat wat erboven lag, worden de berichten alsnog gelezen.
 let COVER_WAS = false;
@@ -8398,7 +8402,7 @@ function markSeen(id) {
   if (had) renderUnread();
   if (NT.has('infinitum-dm:' + id)) ntClose('infinitum-dm:' + id);   // pb128
 }
-function seenOpenDm() { const c = S.chat; if (c?.type === 'dm' && isOpenDm(c.id)) markSeen(c.id); }
+function seenOpenDm() { const c = S.chat; if (c?.type === 'dm' && isOpenDm(c.id)) { markSeen(c.id); MELD.wegBij('dm:' + c.id); } }
 window.addEventListener('focus', seenOpenDm);
 document.addEventListener('visibilitychange', seenOpenDm);
 
