@@ -1,5 +1,5 @@
-import { GEL } from './feedvid.js?v=1.0.14';
-import { _t, lang } from './i18n.js?v=1.0.70';
+import { GEL } from './feedvid.js?v=1.0.15';
+import { _t, lang } from './i18n.js?v=1.0.71';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -106,24 +106,35 @@ export function createPlus(X, C) {
 
   /* ---------- muziek bij een post ---------- */
   /* Muziek start vanzelf zodra een post in beeld is, één tegelijk. Zet je hem op pauze, dan blijft de muziek op dit apparaat uit (GEL.mz in js/feedvid.js) tot je weer op afspelen tikt. Niet tijdens een gesprek of een jam, en niet door een video met geluid heen. */
-  const bij = new Map(); let mTik = 0, geblokt = false;   // bij: knop -> { m, p, t }
+  const bij = new Map(); let mTik = 0, geblokt = false, stilT = 0, stilN = 0, plekT = 0, plekS = -1;   // bij: knop -> { m, p, t }
+  /* Stopt het geluid zonder dat jij of de app dat deed (het toestel, een haperende verbinding), dan gaat het vanzelf verder. Lukt dat drie keer kort na elkaar niet, dan wacht hij op een tik. */
+  function hapert(el) {
+    const n = Date.now(), o = bij.get(el); if (snd.error) { mis(o); stopM(); return; }
+    if (snd.paused) { if (snd.ended || n - speelt.t < 1500) return; if (n - stilT > 15000) stilN = 0; stilT = n; if (++stilN > 3) { stilN = 0; stopM(); geblokt = true; return; } const s = speelt; s.t = n; snd.play().then(() => { if (speelt === s) mBeeld(el, true); }).catch((e) => { if (speelt !== s || e?.name === 'AbortError') return; stopM(); if (e?.name === 'NotAllowedError') geblokt = true; else mis(o); }); return; }
+    if (snd.currentTime !== plekS) { plekS = snd.currentTime; plekT = n; } else if (n - plekT > 9000 && n - speelt.t > 9000) { mis(o); stopM(); }
+  }
+  // laden lukte niet: straks nog eens, steeds iets later
+  function mis(o) { bron = ''; if (o) { o.n = (o.n || 0) + 1; o.fout = Date.now() + Math.min(60, 3 * 2 ** o.n) * 1000; } }
+  addEventListener('online', () => { for (const o of bij.values()) o.fout = 0; });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (speelt && snd.paused && bij.has(speelt.el)) { stopM(); geblokt = true; } });   // koptelefoon eruit: niet opeens door de luidspreker verder
   const snd = new Audio(); snd.volume = .7 * GEL.v; GEL.bij(() => { snd.volume = .7 * GEL.v; if (!GEL.aan || !GEL.mz) { if (speelt && bij.has(speelt.el)) stopM(); } else geblokt = false; if (bij.size) kiesM(); }); let speelt = null, bron = ''; const kijkt = new IntersectionObserver((l) => { for (const e of l) if (!e.isIntersecting && speelt?.el === e.target && !bij.has(e.target)) stopM(); }, { threshold: .3 });
   const mBeeld = (el, aan) => { el.classList.toggle('speelt', aan); el.querySelector('i').innerHTML = aan ? IC.pauze : IC.play; el.setAttribute('aria-label', aan ? _t('Muziek pauzeren') : _t('Muziek afspelen')); if (aan) kijkt.observe(el); else kijkt.unobserve(el); };
   function stopM() { snd.pause(); if (!speelt) return; const { el } = speelt; speelt = null; mBeeld(el, false); }
   function start(el, m, vanzelf) {
-    if (!PV.test(m.pv)) return; const s = +m.s || 0, k = m.pv + '#t=' + s; if (speelt && bron === k && !snd.paused) { mBeeld(speelt.el, false); speelt = { el, s }; mBeeld(el, true); return; }   // dezelfde post, nu in een venster: gewoon doorspelen
-    stopM(); speelt = { el, s }; if (bron !== k) { bron = k; snd.src = m.pv + (s ? '#t=' + s : ''); snd.onloadedmetadata = () => { if (Math.abs(snd.currentTime - s) > .4) snd.currentTime = s; }; } if (!vanzelf) mBeeld(el, true);
-    snd.play().then(() => { if (speelt?.el === el) mBeeld(el, true); }).catch((e) => { if (speelt?.el !== el || e?.name === 'AbortError') return; stopM(); if (!vanzelf) { bron = ''; toast(_t('Dit nummer kan nu niet worden afgespeeld.')); } else if (e?.name === 'NotAllowedError') geblokt = true; else { bron = ''; const o = bij.get(el); if (o) o.fout = true; } });
+    if (!PV.test(m.pv)) return; const s = +m.s || 0, k = m.pv + '#t=' + s; if (speelt && bron === k && !snd.paused) { mBeeld(speelt.el, false); speelt = { el, s, t: speelt.t }; mBeeld(el, true); return; }   // dezelfde post, nu in een venster: gewoon doorspelen
+    stopM(); speelt = { el, s, t: Date.now() }; plekS = -1; plekT = Date.now(); if (bron !== k) { bron = k; snd.src = m.pv + (s ? '#t=' + s : ''); snd.onloadedmetadata = () => { if (Math.abs(snd.currentTime - s) > .4) snd.currentTime = s; }; } if (!vanzelf) mBeeld(el, true);
+    snd.play().then(() => { if (speelt?.el === el) mBeeld(el, true); }).catch((e) => { if (speelt?.el !== el || e?.name === 'AbortError') return; stopM(); if (!vanzelf) { bron = ''; toast(_t('Dit nummer kan nu niet worden afgespeeld.')); } else if (e?.name === 'NotAllowedError') geblokt = true; else mis(bij.get(el)); });
   }
   function kiesM() {
-    const nu_ = Date.now(), d = [...document.querySelectorAll('dialog[open]')].pop(), H = innerHeight; let best = null, ver = 1e9, blijf = false;
+    const nu_ = Date.now(), d = [...document.querySelectorAll('dialog[open]')].pop(), H = innerHeight; let best = null, ver = 1e9, blijf = false, rest = null;
     for (const [el, o] of bij) {
-      if (!el.isConnected) { if (o.was || nu_ - o.t > 3e4) bij.delete(el); continue; } o.was = true; if (o.fout || (d && !d.contains(el))) continue;
-      const r = (el.closest('.fd-post') || el).getBoundingClientRect(), z = Math.min(r.bottom, H) - Math.max(r.top, 0); if (!r.height || z < .55 * Math.min(r.height, H)) continue; if (speelt?.el === el) blijf = true; const v = Math.abs((r.top + r.bottom) / 2 - H / 2); if (v < ver) { ver = v; best = el; }
+      if (!el.isConnected) { if (o.was || nu_ - o.t > 3e4) bij.delete(el); continue; } o.was = true; if (o.fout > nu_ || (d && !d.contains(el))) continue;
+      const r = (el.closest('.fd-post') || el).getBoundingClientRect(), z = Math.min(r.bottom, H) - Math.max(r.top, 0); const dit = speelt?.el === el; if (!r.height || z < (dit ? .3 : .55) * Math.min(r.height, H)) continue; if (dit) { blijf = z >= .55 * Math.min(r.height, H); if (!blijf) { rest = el; continue; } } const v = Math.abs((r.top + r.bottom) / 2 - H / 2); if (v < ver) { ver = v; best = el; }
     }
+    best ||= rest;   // half uit beeld gescrold en niets anders in beeld: gewoon doorspelen
     if (!bij.size) { clearInterval(mTik); mTik = 0; } if (speelt && speelt.el.isConnected && !bij.has(speelt.el)) return;   // zelf gestart, buiten een post (een gestuurde post in een chat)
     if (d?.matches('.lbx') && speelt) return; if (!GEL.aan || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; if (!GEL.mz) best = null; else if (best && blijf) best = speelt.el;
-    if (!best) { if (speelt) stopM(); } else if (speelt?.el !== best && !geblokt) start(best, bij.get(best).m, true);
+    if (!best) { if (speelt) stopM(); } else if (speelt?.el !== best) { if (!geblokt) start(best, bij.get(best).m, true); } else hapert(best);
   }
   // deze knop hoort bij een post op de Feed: vanzelf laten spelen
   function vanzelf(el, m) { if (el && PV.test(m.pv)) { bij.set(el, { m, t: Date.now() }); if (!mTik) mTik = setInterval(kiesM, 400); } return el; }

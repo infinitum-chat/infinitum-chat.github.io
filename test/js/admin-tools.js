@@ -6,7 +6,7 @@
    Het wissen en het gebruik lezen gaat via de Cloudflare Worker (POST /admin): alleen de Worker heeft de rechten om een
    inlogaccount te verwijderen en om overal in Firestore te zoeken. Zie worker.js en README (v0.37). */
 import { BACKEND, PB_ADDR } from './db.js?v=1.0.33';
-import { zeker } from './zeker.js?v=1.0.4';
+import { zeker } from './zeker.js?v=1.0.5';
 const PBMODE = () => BACKEND === 'pocketbase';   // stap 10: de Worker moet weten welke database je gebruikt
 
 const ico = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -460,6 +460,7 @@ export function createAdminTools(D) {
       if (bezig) return; const my = ++seq; let r;
       try { r = await rest('list'); } catch (e) { if (my === seq) box.replaceChildren(...(e?.status === 404 || !PBMODE() ? [] : [h('h4', { class: 'adm-h', text: 'Niet goed verwijderd' }), h('p', { class: 'hint', text: 'Laden lukte niet: ' + (e.message || e) })])); return; }
       if (my !== seq || !Array.isArray(r?.items)) return;
+      r.items = r.items.filter(x => !/^feedprof[a-z0-9]{12}$/.test(x.uid));   // een Feed-profiel is geen verwijderd account
       restIds = new Set(r.items.map(x => x.uid)); stgPaint?.();
       const all = h('button', { class: 'btn-danger sm', type: 'button', text: `Alles opruimen (${r.items.length})` }); all.onclick = () => alles(r.items, all);
       box.replaceChildren(h('h4', { class: 'adm-h', text: 'Niet goed verwijderd' + (r.items.length ? ` (${r.items.length}${r.more ? '+' : ''})` : '') }),
