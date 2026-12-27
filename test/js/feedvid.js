@@ -15,15 +15,15 @@ export const zetZelf = (aan) => { try { localStorage.setItem(K, aan ? '1' : '0')
 /* Eén geluidsknop voor de hele Feed: muziek bij posts, video's in posts en het kopje Video's. Onthouden op dit apparaat. Op een iPhone of iPad mag een site het volume niet regelen: daar alleen aan en uit. */
 const GK = 'infinitum-feed-geluid', volKan = (() => { if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return false; const a = document.createElement('video'); a.volume = .5; return a.volume === .5; })();
 export const GEL = (() => {
-  let aan = true, v = 1, mz = !navigator.connection?.saveData, kan = false; const l = new Set(); try { const o = JSON.parse(localStorage.getItem(GK) || 'null'), m = localStorage.getItem('infinitum-feed-muziek'); if (o) { aan = !!o.aan; v = Math.min(1, Math.max(.05, +o.v || 1)); if (o.mz !== undefined) mz = !!o.mz; } else if (m) mz = m !== '0'; } catch { /* geen opslag */ }
+  let aan = true, v = 1, mz = !navigator.connection?.saveData; const l = new Set(); try { const o = JSON.parse(localStorage.getItem(GK) || 'null'), m = localStorage.getItem('infinitum-feed-muziek'); if (o) { aan = !!o.aan; v = Math.min(1, Math.max(.05, +o.v || 1)); if (o.mz !== undefined) mz = !!o.mz; } else if (m) mz = m !== '0'; } catch { /* geen opslag */ }
   const bewaar = (zelf_) => { try { localStorage.setItem(GK, JSON.stringify({ aan, v, mz })); } catch { /* geen opslag */ } for (const f of l) f(!!zelf_); };
-  // mz = muziek bij posts aan (los van de video's); kan = er is nu een post met muziek in beeld
-  return { get aan() { return aan; }, get v() { return v; }, get mz() { return mz; }, get kan() { return kan; }, bij: (f) => l.add(f), zet(a, n, zelf_) { aan = !!a; if (n) v = Math.min(1, Math.max(.05, n)); bewaar(zelf_); }, zetMz(a) { mz = !!a; if (mz) aan = true; bewaar(); }, zetKan(k) { if (kan === k) return; kan = k; verfGel(); } };
+  // mz = muziek bij posts aan (los van de video's)
+  return { get aan() { return aan; }, get v() { return v; }, get mz() { return mz; }, bij: (f) => l.add(f), zet(a, n, zelf_) { aan = !!a; if (n) v = Math.min(1, Math.max(.05, n)); bewaar(zelf_); }, zetMz(a) { mz = !!a; if (mz) aan = true; bewaar(); } };
 })();
 const verfGel = () => { for (const el of document.querySelectorAll('.fd-gl, .fd-gt, .fd-gz')) el.verf?.(); }; GEL.bij(verfGel);
-// een muzieknootje, alleen te zien als er een post met muziek in beeld is: muziek uit of weer aan, de video's houden hun geluid
+// een muzieknootje: muziek bij posts uit of weer aan, de video's houden hun geluid
 export function muziekKnop(h) {
-  const b = h('button', { class: 'fd-gz', type: 'button', onclick: () => GEL.zetMz(!GEL.mz) }); b.verf = () => { b.classList.toggle('weg', !GEL.kan); b.classList.toggle('uit', !GEL.mz); b.innerHTML = GEL.mz ? IC.noot : IC.nootUit; b.title = GEL.mz ? _t('Muziek uitzetten') : _t('Muziek aanzetten'); b.setAttribute('aria-label', b.title); }; b.verf(); return b;
+  const b = h('button', { class: 'fd-gz', type: 'button', onclick: () => GEL.zetMz(!(GEL.mz && GEL.aan)) }); b.verf = () => { const aan = GEL.mz && GEL.aan; b.classList.toggle('uit', !aan); b.innerHTML = aan ? IC.noot : IC.nootUit; b.title = aan ? _t('Muziek uitzetten') : _t('Muziek aanzetten'); b.setAttribute('aria-label', b.title); }; b.verf(); return b;
 }
 // luidspreker met een schuif ernaast
 export function geluidVak(h) {
