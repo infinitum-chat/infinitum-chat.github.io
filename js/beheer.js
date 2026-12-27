@@ -11,7 +11,7 @@ export default function (A) {
     featureRows, NAV, modStatus, modWhen, isModUid, MODV, SPAM_MIN, SPAM_RULES, pageHead, MAP, mapAgo, MAP_MIN_EVERY, MAPA, mapCfgLim, mapHours, mapMins, SPK, QST, QST_TYPES, 
     qstUnit, nlNum, spaWhen, spaPb, spaSparks, RARITY, rarName, SHOP_TIERS, tierTag, tierPicker, SHOP_CATS, catsFrom, shopCat, SHOP, shopArt, rarTag, shopPrice, fxTry, SRH, 
     LB, SSN, ssnReward, ssnIcon, ssnPart, ssnShut, ssnDay, GVA_KIND, gvaReward, PLN_P, plnDate, SIA_ICON, SIA, siaLoad, siaOpen, FX_TEMPLATES, FX_WHAT, FX_PREVIEW, CR, RV, 
-    crCat, crRange, crArt, aiLog, RPT_TAKEOVER_MS, RPT, rptNotes, stopRptPanel, ADM_TABLE, ADM_SECS, fmtWhen, pinLockedNow, introUrlOk, openIntro, ADMT, VOICE, CALLS, FEED, 
+    crCat, crRange, crArt, aiLog, RPT_TAKEOVER_MS, RPT, rptNotes, stopRptPanel, ADM_TABLE, ADM_SECS, fmtWhen, pinLockedNow, introUrlOk, openIntro, ADMT, VOICE, CALLS, FEED, SPEL, 
     STK, IDEE
   } = A;
 // v1.0 pb51: de knop in Admin -> Mensen opent alleen nog Firebase Authentication (inlogaccounts); de rest van de data staat in PocketBase
@@ -3120,6 +3120,7 @@ function renderAdmin() {
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
   else if (sec.id === 'map') body.append(buildMapAdmin());
   else if (sec.id === 'feed') body.append(FEED.buildAdmin());
+  else if (sec.id === 'games') body.append(SPEL.buildAdmin());
   else if (sec.id === 'intro') body.append(buildIntroAdmin());
   else if (sec.id === 'plans') body.append(buildPlansAdmin());
   else if (sec.id === 'files') body.append(buildFilesAdmin());   // v2.1.0 pb174

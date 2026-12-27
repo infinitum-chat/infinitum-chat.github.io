@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="nl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#050816">
+  <meta name="color-scheme" content="dark light">
+  <title>Quiz · Infinitum</title>
+  <meta name="description" content="Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.">
+  <meta property="og:title" content="Quiz · Infinitum">
+  <meta property="og:description" content="Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.">
+  <meta property="og:type" content="website">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+  <script>
+    /* thema en taal zoals in de app, meteen goed */
+    try {
+      var s = JSON.parse(localStorage.getItem('infinitum-settings') || '{}'), t = s.theme || 'dark';
+      document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t === 'light' ? 'light' : 'dark';
+      var tl = localStorage.getItem('infinitum-lang'); if (!tl && !/^nl/i.test(navigator.language || 'nl')) { tl = 'en'; localStorage.setItem('infinitum-lang', 'en'); }
+      if (tl === 'en' || tl === 'eend') { document.documentElement.lang = tl === 'en' ? 'en' : 'x-eend'; document.write('<script src="../../js/lang/en.js?v=1.0.75"><\/script>' + (tl === 'eend' ? '<script src="../../js/lang/eends.js?v=1.0.53"><\/script>' : '')); }
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="quiz.css?v=1.0.0">
+  <script type="module" src="../../js/quiz.js?v=1.0.0"></script>
+</head>
+<body>
+  <div id="quiz"></div>
+  <noscript>Zet JavaScript aan om de quiz te spelen.</noscript>
+</body>
+</html>
