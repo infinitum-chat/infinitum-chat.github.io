@@ -10,7 +10,7 @@ import { _t, _ta } from './i18n.js?v=1.0.76';
    v1.2.1: reacties op een post die je maakte of waarop je reageerde komen als melding (notifications, type forum). Die tellen mee bij Servers
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
-import { zsrect } from './zoom.js?v=1.2.20';
+import { zsrect } from './zoom.js?v=1.2.21';
 import { zeker } from './zeker.js?v=1.0.10';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {

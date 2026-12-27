@@ -1,5 +1,5 @@
 import { _t } from './i18n.js?v=1.0.76';
-import { zrect, zvw, zvh } from './zoom.js?v=1.2.20';
+import { zrect, zvw, zvh } from './zoom.js?v=1.2.21';
 import { zeker } from './zeker.js?v=1.0.10';
 
 /* Twee kleine dingen voor de Feed (js/feed.js):

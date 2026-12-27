@@ -1,6 +1,6 @@
 import { _t, _x } from './i18n.js?v=1.0.76';
-import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.36';
-import { zp } from './zoom.js?v=1.2.20';
+import { MIC, gereedschap, kader, leesLagen } from './maakscherm.js?v=1.0.37';
+import { zp } from './zoom.js?v=1.2.21';
 /* Verhalen en de Streakr-score (pb347, server: lib/verhaal347.js, POST /api/stories).
    - Een verhaal is een foto (met bijschrift) of een tekst op een kleur, met of zonder muziek. Je vrienden kunnen het 24 uur zien. Plaatsen kan vanaf Infinitum+.
    - Een ring om een profielfoto = er is een verhaal: gekleurd als je het nog niet zag, grijs als je het al bekeek. De ring ligt om de Sparks-rand heen.
