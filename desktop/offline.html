@@ -14,5 +14,6 @@
   <p>Infinitum kon niet laden. Controleer je internetverbinding en probeer het opnieuw.</p>
   <button id="r" type="button">Opnieuw proberen</button>
 </main>
-<script>const retry = () => window.infinitumDesktop.retry(); document.getElementById("r").onclick = retry; addEventListener("online", retry);</script>
+<script>if (location.hash === "#crash") { document.querySelector("h1").textContent = "Infinitum loopt steeds vast"; document.querySelector("p").textContent = "Het ging een paar keer achter elkaar mis. Sluit zware programma's af en probeer het opnieuw. Helpt dat niet, start dan je computer opnieuw op."; }
+const retry = () => window.infinitumDesktop.retry(); document.getElementById("r").onclick = retry; if (location.hash !== "#crash") addEventListener("online", retry);</script>
 </body></html>

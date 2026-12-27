@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
   platform: process.platform,
   retry: () => ipcRenderer.send('retry-load'),
   focus: () => ipcRenderer.send('focus-window'),
+  lastCrash: () => ipcRenderer.invoke('last-crash'),   // 1.1.36: { reden, code } als de pagina net was gecrasht, anders null
   // 1.1.22: 'laptop', 'desktop' of '' (weet het niet)
   deviceKind: () => ipcRenderer.invoke('device-kind'),
   // 1.1.17: getal op het Dock-icoon (Mac) of de taakbalk (Windows); 0 = weg
