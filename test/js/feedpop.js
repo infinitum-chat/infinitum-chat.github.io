@@ -1,6 +1,6 @@
-import { _t } from './i18n.js?v=1.0.75';
+import { _t } from './i18n.js?v=1.0.76';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.20';
-import { zeker } from './zeker.js?v=1.0.9';
+import { zeker } from './zeker.js?v=1.0.10';
 
 /* Twee kleine dingen voor de Feed (js/feed.js):
    1. popup      het kleine venstertje bij een knop: wie iets herplaatste of leuk vindt, volgers en volgend. Zelfde soort popup als bij het plusje.
