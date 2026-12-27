@@ -21,7 +21,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.44';
 import { createLastfm } from './lastfm.js?v=2.4.114';
 import { createMusicProfile } from './musicprofile.js?v=1.3.73';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.78';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.29';   // pb359: samen luisteren
+import { createJam, JAM_IC } from './jam.js?v=1.0.30';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.83';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.76';
@@ -13762,7 +13762,7 @@ const LFM = createLastfm({
 const JAM = createJam({
   h, toast, avatar, pbCall: BACKEND === 'pocketbase' ? pbCall : () => Promise.reject(new Error(_t('Geen server.'))), me: () => S.me?.uid || '', nameOf: (u) => PROF[u]?.username || _t('Iemand'),
   friends: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f) })) : []), zoek: (q) => LFM.zoekNummers(q), ownVideo: (v) => LFM.ownVideo(v), closeAll: () => { LFM.closeMenu?.(); if (dlg.open) closeDialog(); },
-  openDialog, closeDialog, dotted, tel: IS_MOBILE, geleden: (ms) => ivAgo(ms), vrienden: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f), at: S.meta[f.id]?.lastAt?.toMillis?.() || 0 })) : [])
+  openDialog, closeDialog, dotted, laad: loadProfiles, tel: IS_MOBILE, geleden: (ms) => ivAgo(ms), vrienden: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f), at: S.meta[f.id]?.lastAt?.toMillis?.() || 0 })) : [])
 });
 /* pb306: games (js/games.js). `presence` = het pc-record van iemand die nu echt online is; de server haalt `game` weg voor wie het niet mag zien. */
 const GAMES = createGames({
