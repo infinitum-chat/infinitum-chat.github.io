@@ -6798,6 +6798,8 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Winteravond":"Winter Evening",
 "Wis":"Delete",
 "Wis mijn positie":"Delete my position",
+"Wissel eerst naar je eigen profiel.":"Switch to your own profile first.",
+"Wissel eerst naar je eigen profiel. Openbaar of privé kies je alleen daar.":"Switch to your own profile first. You can only choose public or private there.",
 "Wisselen":"Switch",
 "Wissen":"Clear",
 "Wissen (Delete)":"Clear (Delete)",
