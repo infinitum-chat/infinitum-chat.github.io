@@ -14,8 +14,8 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.61';
 import { createVerhaal } from './verhaal.js?v=1.0.32';   // verhalen en de Streakr-score
-import { createFeed, FEED_IC } from './feed.js?v=1.0.13';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.70';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.14';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.71';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.34';
 import { createLastfm } from './lastfm.js?v=2.4.103';
 import { createMusicProfile } from './musicprofile.js?v=1.3.62';   // pb222

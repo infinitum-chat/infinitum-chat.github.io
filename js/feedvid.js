@@ -70,7 +70,7 @@ export function createKijk(C) {
   GEL.bij((zelf_) => { if (zelf_ && GEL.aan) luid = luidV = true; nu?.geluid?.(); if (V) { if (V.nu) { V.nu.v.volume = GEL.v; V.nu.v.muted = !(luidV && GEL.aan); } V.l.forEach((y) => knopG(y.g, luidV && GEL.aan)); } });
   function bouw(pane, o) {
     const vb = h('div', { class: 'fd-vb', tabindex: '-1' }), op = h('button', { type: 'button', html: IC.op, title: _t('Vorige video'), 'aria-label': _t('Vorige video'), onclick: () => stap(-1) }), neer = h('button', { type: 'button', html: IC.neer, title: _t('Volgende video'), 'aria-label': _t('Volgende video'), onclick: () => stap(1) });
-    const terug = o.terug ? h('button', { class: 'fd-vterug', type: 'button', html: IC.terug, 'aria-label': _t('Terug'), onclick: o.terug }) : null; pane.append(vb, h('div', { class: 'fd-vpij' }, op, neer), terug || ''); pane.toggleAttribute('data-terug', !!terug);
+    const terug = o.terug ? h('button', { class: 'fd-vterug', type: 'button', html: IC.terug, 'aria-label': _t('Terug'), onclick: o.terug }) : null; pane.append(vb, h('div', { class: 'fd-vpij' }, op, neer), terug || '', terug ? h('div', { class: 'fd-vgel' }, geluidKnop(h)) : ''); pane.toggleAttribute('data-terug', !!terug);   // zonder kopjes: het geluid rechtsboven
     V = { pane, vb, l: [], nu: null, op, neer, o, voet: h('div', { class: 'fd-voet' }) }; vb.append(V.voet); V.io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting && e.intersectionRatio > .6) { if (e.target.x) actief(e.target.x); else if (V?.klaar) opEind(true); } }, { root: vb, threshold: [.61] });
     new ResizeObserver(() => { const i = V?.l.indexOf(V.nu); if (V?.vb === vb && i > 0 && !V.eind && vb.clientHeight && Math.abs(vb.scrollTop - V.nu.el.offsetTop) > 4 && Date.now() - (V.rol || 0) > 400) vb.scrollTop = V.nu.el.offsetTop; }).observe(vb); vb.addEventListener('scroll', () => { V && (V.rol = Date.now()); }, { passive: true });
   }
@@ -88,11 +88,13 @@ export function createKijk(C) {
     x.wil = true; x.start(); V.o.bij?.(i, V.l.length, x.p);
   }
   const naam = (p) => h('button', { class: 'fd-vn', type: 'button', onclick: () => C.naar(p) }, C.namen(p));
+  // mocht een video van de browser nog geen geluid maken, dan komt dat er bij de eerste tik vanzelf bij
+  for (const w of ['click', 'touchend', 'keydown']) document.addEventListener(w, (e) => { if (luidV || !GEL.aan || !V?.nu || e.target.closest?.('.fd-gl, .fd-gt') || e.key === 'm') return; luidV = true; const { v } = V.nu; v.volume = GEL.v; v.muted = false; if (v.paused && V.nu.wil) V.nu.start(); }, { capture: true, passive: true });
   function dia(p, f) {
     const r = Math.min(2.4, Math.max(.4, f.w && f.h ? f.w / f.h : .5625)), v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none', class: r < .72 ? 'vol' : '' }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), g = h('button', { type: 'button' }), balk = h('input', { class: 'fd-vl', type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': _t('Plek in de video') });
     const t = p.text ? h('p', { class: 'fd-vt kort', onclick: () => t.classList.toggle('kort') }, C.rijk(p.text)) : null, act = h('div', { class: 'fd-va' }), vlak = h('div', { class: 'fd-vd' }, v, pl), x = { p, f, v, g, wil: false };
     const onder = h('div', { class: 'fd-vo' }, C.door(p), h('div', { class: 'fd-vw' }, C.gezicht(p, 38), h('span', { class: 'item-text' }, naam(p), h('small', { text: C.ago(p.at) })), C.volg(p)), t, ...(C.bij?.(p) || []).filter(Boolean)); vlak.append(onder, balk);
-    const verf = () => { act.replaceChildren(...C.acties(p), h('button', { type: 'button', class: 'fd-vm', html: IC.meer, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => C.menu(e, p) }), g); knopG(g, luidV && GEL.aan); };
+    const verf = () => { act.replaceChildren(...C.acties(p), h('button', { type: 'button', class: 'fd-vm', html: IC.meer, 'aria-label': _t('Meer opties'), 'aria-haspopup': 'menu', onclick: (e) => C.menu(e, p) })); knopG(g, luidV && GEL.aan); };
     x.el = h('section', { class: 'fd-v', 'data-fp': p.id, style: `--r:${r.toFixed(4)}` }, vlak, act); x.el.x = x; x.el.verf = verf; verf();
     x.start = () => { vlak.classList.remove('stil'); speel(v, luidV, () => { luidV = false; V?.l.forEach((y) => knopG(y.g, false)); }); }; g.onclick = () => { if (v.muted) luidV = true; GEL.zet(v.muted); };
     x.wissel = () => { if (v.paused) { x.wil = true; x.start(); } else { x.wil = false; v.pause(); vlak.classList.add('stil'); } }; let tk = 0; vlak.addEventListener('click', (e) => { if (e.target.closest('.fd-vo, .fd-vl')) return; if (tk) { clearTimeout(tk); tk = 0; C.dubbel(p, vlak); return; } tk = setTimeout(() => { tk = 0; x.wissel(); }, 240); });
