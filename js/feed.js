@@ -1,10 +1,10 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.67';
-import { createKijk, zelf, zetZelf, VID_IC } from './feedvid.js?v=1.0.9';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.8';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.6';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.6';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.6';
-import { zeker } from './zeker.js?v=1.0.1';
+import { _t, _x, _df } from './i18n.js?v=1.0.68';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop } from './feedvid.js?v=1.0.10';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.9';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.7';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.7';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.7';
+import { zeker } from './zeker.js?v=1.0.2';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -76,15 +76,15 @@ export function createFeed(X) {
     try {
       const voor = meer ? o.tot || o.l[o.l.length - 1]?.at || 0 : 0, slim = P6.kan() && (s === 'jou' || s === 'video'), rij_ = slim && meer && o.rij?.length ? o.rij.slice(0, 12) : null, r = await (s.startsWith('k:') ? api('onder', { k: s.slice(2), voor }) : rij_ ? api('lijst', { slim: true, rij: rij_ }) : slim && !meer ? api('lijst', { soort: s, slim: true, gz: P6.lijstGz() }) : api('lijst', { soort: s, her: true, voor })); if (st !== van) return; const l = zet(r.posts || []); if (r.n != null) o.n = r.n; if (r.vt != null) o.vt = r.vt; vanP(l);
       if (r.rij) { o.rij = r.rij; o.tot = r.oud || 0; o.wm = Object.fromEntries(r.rij.map((id, i) => [id, r.wm?.[i]])); } else if (rij_) { o.rij = o.rij.slice(12); for (const p of l) if (o.wm?.[p.id]) p.wm = o.wm[p.id]; r.meer = o.rij.length > 0 || o.tot > 0; } else { o.tot = r.tot || 0; o.rij = null; }
-      const bij = meer || (s === 'video' && kijk.open()), erbij = bij ? l.filter((x) => !o.l.includes(x)) : l; o.l = bij ? o.l.concat(erbij) : l; o.meer = !!r.meer; if (!meer) o.at = Date.now(); o.bezig = false; if (hier() && blad() === s) { if (bij) { plak(erbij); if (!erbij.length && o.meer) laad(true); } else teken(); }
+      const bij = meer || (s === 'video' && kijk.open()), erbij = bij ? l.filter((x) => !o.l.includes(x)) : l; o.l = bij ? o.l.concat(erbij) : l; o.meer = !!r.meer; if (!meer) o.at = Date.now(); o.bezig = false; if (hier() && blad() === s) { if (bij) { plak(erbij); if (!erbij.length && o.meer) laad(true); else herstel(); } else teken(); }
     } catch (e) { if (st !== van) return; o.fout = fout(e); o.bezig = false; if (hier() && blad() === s) voet(); }
   }
   const kant = (u) => (u === me() ? (st.open && st.dicht ? !!st.kant[u] : !st.open) : st.kant[u]), sl = (u) => u + (kant(u) ? '~p' : ''), prof = (u) => st.prof.get(sl(u)), vergeetProf = (u) => { st.prof.delete(u); st.prof.delete(u + '~p'); };
   async function laadProfiel(uid, meer) {
     let k = sl(uid); const o = st.prof.get(k) || {}, van = st; if (o.bezig) return; o.bezig = true; st.prof.set(k, o);
-    try { const r = await api('profiel', { uid, prv: !!kant(uid), voor: meer ? o.posts?.[o.posts.length - 1]?.at || 0 : 0 }); if (st !== van) return; if (uid !== me() && !!r.prv !== !!kant(uid) && sl(uid) === k) { st.prof.delete(k); st.kant[uid] = !!r.prv; k = sl(uid); st.prof.set(k, o); } const l = zet(r.posts || []); if (meer) { o.posts = o.posts.concat(l.filter((x) => !o.posts.includes(x))); o.meer = r.meer; } else { const pin = r.pin ? zet([r.pin])[0] : null; Object.assign(o, { her: null, pin: null, posts: null, ik: '', hij: '', fout: '', nieuw: 0 }, r, { pin, posts: r.posts ? l : null }); } o.at = Date.now(); }
+    try { const r = await api('profiel', { uid, prv: !!kant(uid), voor: meer ? o.posts?.[o.posts.length - 1]?.at || 0 : 0 }); if (st !== van) return; if (uid !== me() && !!r.prv !== !!kant(uid) && sl(uid) === k) { st.prof.delete(k); st.kant[uid] = !!r.prv; k = sl(uid); st.prof.set(k, o); } const l = zet(r.posts || []); if (meer) { o.posts = o.posts.concat(l.filter((x) => !o.posts.includes(x))); o.meer = r.meer; } else { const pin = r.pin ? zet([r.pin])[0] : null, her = st.w[uid] === 'her' ? o.her : null, eind = l[l.length - 1]?.at, rest = r.posts && r.meer && o.posts?.length > l.length && o.posts.some((x) => l.includes(x) && x !== pin) ? o.posts.filter((x) => x.at < eind && !l.includes(x)) : [], m = rest.length ? o.meer : r.meer; Object.assign(o, { pin: null, posts: null, ik: '', hij: '', fout: '', nieuw: 0 }, r, { her, pin, posts: r.posts ? l.concat(rest) : null, meer: m }); o.at = Date.now(); if (her) laadHer(uid); } o.at = Date.now(); }
     catch (e) { if (st !== van) return; if (meer) toast(fout(e)); else o.fout = fout(e); }
-    o.bezig = false; if (hier() && wie() === uid && sl(uid) === k) teken();
+    o.bezig = o.oud = false; if (hier() && wie() === uid && sl(uid) === k) teken();
   }
   async function laadHer(uid, meer) {   // wat iemand herplaatst heeft
     const o = prof(uid); if (!o?.at || o.herB) return; o.herB = true; const van = st;
@@ -105,8 +105,8 @@ export function createFeed(X) {
   const wie = () => (blad() === 'mij' ? me() : blad().startsWith('u:') ? blad().slice(2) : '');
   const pad = [], diep = (b) => /^[uk]:/.test(b), terugB = () => { const b = pad.pop() || 'jou'; ga(b, true); }; let vanaf = '';   // vanaf = waar je op een video tikte; daar brengt de pijl je terug
   function ga(b, terug_) {
-    if (b === 'u:' + me()) b = 'mij'; if (!terug_ && b !== blad()) { if (diep(b)) pad.push(blad()); else pad.length = 0; if (pad.length > 30) pad.shift(); } P5.stopM(); if (b === blad() && hier()) { const o = st.l[b]; if (b === 'video') { vanaf = ''; delete st.l.video; teken(); return; } if (pane && pane.scrollTop > 40) { pane.scrollTo({ top: 0, behavior: 'smooth' }); return; } if (o) { o.l = []; o.at = 0; } vergeetProf(wie()); st.reAt = 0; teken(); return; }
-    if (b !== 'video') vanaf = ''; else if (st.l.video?.eerst) delete st.l.video; NAV.feed = b; onthoud(); const o = b.startsWith('u:') || b === 'mij' ? prof(wie()) : null; if (o) o.at = 0; if (S.tab !== 'feed') X.setTab('feed'); else { X.renderSidebar(); X.showMain(); }
+    if (b === 'u:' + me()) b = 'mij'; if (!terug_ && b !== blad()) { if (diep(b)) pad.push(blad()); else pad.length = 0; if (pad.length > 30) pad.shift(); } P5.stopM(); if (b === blad() && hier()) { const o = st.l[b]; if (b === 'video') { if (vanaf || !o || (!o.i && Date.now() - o.at > OUD)) { vanaf = ''; delete st.l.video; teken(); } return; } if (pane && pane.scrollTop > 40) return; st.reAt = 0; if (wie()) laadProfiel(wie()); else if (b !== 'zoek') { if (o) o.at = 0; laad(); voet(); laadRechts(); } return; }   // je bent er al: niets beweegt. Bovenaan komt stil het nieuwste erbij
+    if (b !== 'video') vanaf = ''; else if (st.l.video?.eerst) delete st.l.video; NAV.feed = b; onthoud(); const o = b.startsWith('u:') || b === 'mij' ? prof(wie()) : null; if (o) o.oud = true; if (S.tab !== 'feed') X.setTab('feed'); else { X.renderSidebar(); X.showMain(); }
   }
   // naar het Feed-profiel van iemand; prv = meteen naar het privéprofiel (true) of het openbare (false)
   function naar(u, prv) { const zelfde = hier() && wie() === u, was = !!kant(u); if (prv !== undefined) st.kant[u] = !!prv; if (zelfde && was !== !!kant(u)) teken(); else ga('u:' + u); }
@@ -116,22 +116,30 @@ export function createFeed(X) {
   function zij(list) {
     $('#sideTitle').textContent = _t('Feed'); const it = (id, t, d, ic, n) => h('button', { class: 'item set-nav' + (blad() === id ? ' active' : ''), type: 'button', onclick: () => ga(id) }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })), n ? h('span', { class: 'unread', text: n > 99 ? '99+' : String(n) }) : null);
     if (P5.kan() && st.ok) list.append(P5.wisselKnop());
+    if (st.gekozen) list.append(geluidVak(h));
     list.append(...(P6.kan() ? [it('zoek', _t('Zoeken'), _t('Mensen, posts en onderwerpen'), ZOEK_IC.zoek)] : []), it('jou', _t('Voor jou'), P6.kan() ? _t('Posts die bij je passen') : _t('Nieuwe openbare posts'), IC.jou), it('volg', _t('Volgend'), _t('Van mensen die jij volgt'), IC.volg), ...(st.v > 2 ? [it('video', _t('Video’s'), _t('Eén voor één kijken'), IC.video)] : []), it('mij', st.als ? _t('Dit profiel') : _t('Mijn Feed-profiel'), PROFT(), IC.mij, st.vraag + st.sam.length));
   }
 
   /* ---------- de pagina ---------- */
   function teken() {
     if (!hier()) return; const main = $('#main'); if (pane && pane.isConnected && pane.dataset.b) st.rol[pane.dataset.b] = pane.scrollTop; kijk.weg();
-    const zelfde = pane?.isConnected && pane.dataset.b === blad(), top = zelfde ? pane.scrollTop : st.rol[blad()] || 0; ro?.disconnect(); if (!zelfde) praatP?.dicht(true); const typt = praatP?.el?.contains(document.activeElement) ? document.activeElement : null;
+    const zelfde = pane?.isConnected && pane.dataset.b === blad(), top = zelfde ? pane.scrollTop : st.rol[blad()] || 0; wil = null; ro?.disconnect(); if (!zelfde) praatP?.dicht(true); const typt = praatP?.el?.contains(document.activeElement) ? document.activeElement : null;
     pane = h('div', { class: 'pane fd', 'data-b': blad(), tabindex: '-1' }); main.replaceChildren(pane);
     pane.addEventListener('dragover', (e) => { if (st.gekozen && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }); pane.addEventListener('drop', (e) => { const l = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type) || isVideo(f)); if (!l.length || !st.gekozen) return; e.preventDefault(); nieuwMet(l); });   // een foto of video hierheen slepen
     if (!st.gekozen) { if (st.ok) pane.append(kiesPagina()); else { pane.append(h('div', { class: 'fd-laad' })); haal(); } return; }
-    if (blad() !== 'zoek') P6.weg(); const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : blad() === 'zoek' ? ' fd-z' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ...(st.v > 2 ? [['video', _t('Video’s')]] : []), ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id), ...(id === 'mij' && st.als ? { 'aria-label': _t('Profiel') + ': ' + nm(me()) } : {}) }, id === 'mij' && st.als ? [h('span', { text: t }), av(me(), 24)] : t, id === 'mij' && st.vraag + st.uitn.length + st.sam.length ? h('i', { class: 'unread', text: String(st.vraag + st.uitn.length + st.sam.length) }) : null)), P6.kan() ? h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === 'zoek'), class: 'fd-zi' + (blad() === 'zoek' ? ' aan' : ''), html: ZOEK_IC.zoek, title: _t('Zoeken'), 'aria-label': _t('Zoeken'), onclick: () => ga('zoek') }) : null));
+    if (blad() !== 'zoek') P6.weg(); const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : blad() === 'zoek' ? ' fd-z' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ...(st.v > 2 ? [['video', _t('Video’s')]] : []), ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id), ...(id === 'mij' && st.als ? { 'aria-label': _t('Profiel') + ': ' + nm(me()) } : {}) }, id === 'mij' && st.als ? [h('span', { text: t }), av(me(), 24)] : t, id === 'mij' && st.vraag + st.uitn.length + st.sam.length ? h('i', { class: 'unread', text: String(st.vraag + st.uitn.length + st.sam.length) }) : null)), P6.kan() ? h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === 'zoek'), class: 'fd-zi' + (blad() === 'zoek' ? ' aan' : ''), html: ZOEK_IC.zoek, title: _t('Zoeken'), 'aria-label': _t('Zoeken'), onclick: () => ga('zoek') }) : null, geluidKnop(h)));
     if (blad() === 'video') videos(); else pane.append(w); if (blad() === 'video') { /* staat er al */ } else if (uid) profiel(w, uid); else if (blad() === 'zoek') { laadRechts(); P6.pagina(w); } else lijst(w);
     if ((!uid || uid === me()) && mag('post')) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Maken'), onclick: (e) => maakPost(e.currentTarget) }));
-    if (blad() === 'video') return; schik(); if (praatP) { praatP.mee(); typt?.focus({ preventScroll: true }); } pane.scrollTop = top; pane.addEventListener('scroll', () => { if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
+    if (blad() === 'video') return; schik(); if (praatP) { praatP.mee(); typt?.focus({ preventScroll: true }); } wil = { b: blad(), top, n: 0 }; herstel(); const dit = pane; pane.addEventListener('scroll', () => { if (pane !== dit) return; st.rol[blad()] = pane.scrollTop; if (wil) wil.top = pane.scrollTop; if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
     let b = naast(); ro = new ResizeObserver(() => { const n = naast(); if (n !== b) { b = n; schik(); } }); ro.observe(pane); laadVr();
   }
+  /* Op dezelfde hoogte blijven, ook als de posts nog binnen moeten komen (ander profiel, openbaar of privé): de pagina houdt zo lang zijn lengte. Zijn er echt minder posts, dan kom je onderaan uit. */
+  let wil = null;
+  function herstel() {
+    const w = pane?.querySelector(':scope > .fd-w'); if (!wil || !w || wil.b !== blad()) return; const { top } = wil; w.style.minHeight = ''; pane.scrollTop = top; if (Math.abs(pane.scrollTop - top) < 2 || !komtNog() || wil.n > 12) { wil = null; return; }
+    w.style.minHeight = top + pane.clientHeight + 'px'; pane.scrollTop = top; wil.n++; setTimeout(() => { if (wil && pane?.isConnected) meer(); }, 0);
+  }
+  const komtNog = () => { const u = wie(), o = u ? prof(u) : st.l[blad()]; if (blad() === 'zoek' || o?.fout) return false; if (!o?.at) return true; if (u && st.w[u] === 'bw') return !st.bew?.l || st.bew.meer; if (u && st.w[u]) return !o.her || o.herM; return !!o.meer; };
   const breed = () => pane?.clientWidth || 0, naast = () => breed() >= 960;
   const meer = () => { const u = wie(), o = u ? prof(u) : null; if (u) { if (st.w[u] === 'bw') { if (st.bew?.meer) laadBew(true); } else if (st.w[u]) { if (o?.herM) laadHer(u, true); } else if (o?.meer) laadProfiel(u, true); } else if (blad() === 'zoek') P6.meer(); else laad(true); };
   function videos() {
@@ -380,7 +388,7 @@ export function createFeed(X) {
 
   /* ---------- Feed-profiel ---------- */
   function profiel(w, uid) {
-    const o = prof(uid), prv = !!kant(uid), d = uid === echt() ? S.profile || {} : PROF[uid] || {}, own = uid === me(), pg = isP(uid), mp = own && pg && P5.mijnPag(uid); laadN([uid]); if (!o || !o.at || Date.now() - o.at > OUD) laadProfiel(uid);
+    const o = prof(uid), prv = !!kant(uid), d = uid === echt() ? S.profile || {} : PROF[uid] || {}, own = uid === me(), pg = isP(uid), mp = own && pg && P5.mijnPag(uid); laadN([uid]); if (!o || !o.at || o.oud || Date.now() - o.at > OUD) laadProfiel(uid);
     const terug_ = own ? null : knop('ghost sm fd-terug', _t('Terug'), terugB, IC.links);
     if (o?.fout && !o.ok) { w.append(terug_ || '', h('div', { class: 'fd-voet' }, h('b', { text: nm(uid) }), h('p', { text: o.fout }), knop('ghost', _t('Opnieuw proberen'), () => { vergeetProf(uid); teken(); }, IC.weer))); return; }
     const av_ = h('span', { class: 'avatar big', style: '--s:96px' }); X.paintBig(av_, d.avatar, uid, nm(uid), X.gifAv(uid, d)); const tel = (n, t, f) => h('button', { class: 'fd-c', type: 'button', disabled: !f, onclick: f }, h('b', { text: o?.n == null ? '–' : nr(n) }), h('span', { text: t })), kan = own || o?.kan;

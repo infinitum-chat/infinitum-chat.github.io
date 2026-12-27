@@ -1,4 +1,5 @@
-import { _t, lang } from './i18n.js?v=1.0.67';
+import { GEL } from './feedvid.js?v=1.0.10';
+import { _t, lang } from './i18n.js?v=1.0.68';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
@@ -104,9 +105,9 @@ export function createPlus(X, C) {
   }
 
   /* ---------- muziek bij een post ---------- */
-  /* Muziek start vanzelf zodra een post in beeld is, één tegelijk. Zet je hem op pauze, dan blijft het op dit apparaat stil tot je weer op afspelen tikt. Niet tijdens een gesprek of een jam, en niet door een video met geluid heen. */
-  const MZ = 'infinitum-feed-muziek', bij = new Map(); let mUit = (() => { try { const v = localStorage.getItem(MZ); return v ? v === '0' : !!navigator.connection?.saveData; } catch { return false; } })(), mTik = 0, geblokt = false;   // bij: knop -> { m, p, t }
-  const snd = new Audio(); snd.volume = .7; let speelt = null, bron = ''; const kijkt = new IntersectionObserver((l) => { for (const e of l) if (!e.isIntersecting && speelt?.el === e.target && !bij.has(e.target)) stopM(); }, { threshold: .3 });
+  /* Muziek start vanzelf zodra een post in beeld is, één tegelijk. Zet je hem op pauze, dan gaat het geluid van de Feed uit (GEL in js/feedvid.js) tot je weer op afspelen tikt. Niet tijdens een gesprek of een jam, en niet door een video met geluid heen. */
+  const bij = new Map(); let mTik = 0, geblokt = false;   // bij: knop -> { m, p, t }
+  const snd = new Audio(); snd.volume = .7 * GEL.v; GEL.bij(() => { snd.volume = .7 * GEL.v; if (!GEL.aan) { if (speelt && bij.has(speelt.el)) stopM(); } else if (bij.size) { geblokt = false; kiesM(); } }); let speelt = null, bron = ''; const kijkt = new IntersectionObserver((l) => { for (const e of l) if (!e.isIntersecting && speelt?.el === e.target && !bij.has(e.target)) stopM(); }, { threshold: .3 });
   const mBeeld = (el, aan) => { el.classList.toggle('speelt', aan); el.querySelector('i').innerHTML = aan ? IC.pauze : IC.play; el.setAttribute('aria-label', aan ? _t('Muziek pauzeren') : _t('Muziek afspelen')); if (aan) kijkt.observe(el); else kijkt.unobserve(el); };
   function stopM() { snd.pause(); if (!speelt) return; const { el } = speelt; speelt = null; mBeeld(el, false); }
   function start(el, m, vanzelf) {
@@ -121,7 +122,7 @@ export function createPlus(X, C) {
       const r = (el.closest('.fd-post') || el).getBoundingClientRect(), z = Math.min(r.bottom, H) - Math.max(r.top, 0); if (!r.height || z < .55 * Math.min(r.height, H)) continue; if (speelt?.el === el) blijf = true; const v = Math.abs((r.top + r.bottom) / 2 - H / 2); if (v < ver) { ver = v; best = el; }
     }
     if (!bij.size) { clearInterval(mTik); mTik = 0; } if (speelt && speelt.el.isConnected && !bij.has(speelt.el)) return;   // zelf gestart, buiten een post (een gestuurde post in een chat)
-    if (d?.matches('.lbx') && speelt) return; if (mUit || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; else if (blijf) best = speelt.el;
+    if (d?.matches('.lbx') && speelt) return; if (!GEL.aan || document.hidden || X.geluidBezig?.() || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted)) best = null; else if (blijf) best = speelt.el;
     if (!best) { if (speelt) stopM(); } else if (speelt?.el !== best && !geblokt) start(best, bij.get(best).m, true);
   }
   // deze knop hoort bij een post op de Feed: vanzelf laten spelen
@@ -132,8 +133,7 @@ export function createPlus(X, C) {
   document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) stopM(); }, true); addEventListener('visibilitychange', () => { if (document.hidden) stopM(); });
   // el (met een <i> erin) wordt een knop die het stukje afspeelt
   function speler(el, m) {
-    const zet = (uit) => { mUit = uit; try { localStorage.setItem(MZ, uit ? '0' : '1'); } catch { /* geen opslag */ } };
-    el.setAttribute('aria-label', _t('Muziek afspelen')); el.onclick = (e) => { e.stopPropagation(); geblokt = false; if (speelt?.el === el) { if (bij.has(el)) zet(true); stopM(); return; } if (bij.has(el)) zet(false); start(el, m); }; return el;
+    el.setAttribute('aria-label', _t('Muziek afspelen')); el.onclick = (e) => { e.stopPropagation(); geblokt = false; if (speelt?.el === el) { if (bij.has(el)) GEL.zet(false); stopM(); return; } start(el, m); if (bij.has(el) && !GEL.aan) GEL.zet(true); }; return el;
   }
   const muziekK = (p) => { const m = p.mz; return vanzelf(speler(h('button', { class: 'fd-mz', type: 'button', title: m.t + (m.a ? ' · ' + m.a : '') }, h('i', { html: IC.play }), h('span', { 'data-user-text': '' }, h('b', { text: m.t }), m.a ? ' · ' + m.a : ''), h('u', { 'aria-hidden': 'true' }, h('s'), h('s'), h('s'))), m), m); };
   // het nummer kiezen gaat met het scherm van de verhalen
