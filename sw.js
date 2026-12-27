@@ -1,11 +1,11 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.352';
+const VERSION = 'infinitum-v2.2.353';
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=5', 'site/landing.js?v=56', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.230', 'js/app.js?v=2.2.320', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.4', 'js/zeker.js?v=1.0.2', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.13',
-  'js/feedvid.js?v=1.0.10', 'js/feedplus.js?v=1.0.7', 'js/feedzoek.js?v=1.0.7', 'js/feedsamen.js?v=1.0.7', 'js/video.js?v=1.0.9', 'js/jam.js?v=1.0.18', 'js/shoppg.js?v=1.0.37', 'js/lbpg.js?v=1.0.36', 'js/invpg.js?v=1.0.36',
+  './', 'site/landing.css?v=5', 'site/landing.js?v=56', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.231', 'js/app.js?v=2.2.321', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.4', 'js/zeker.js?v=1.0.2', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.14',
+  'js/feedvid.js?v=1.0.11', 'js/feedplus.js?v=1.0.8', 'js/feedzoek.js?v=1.0.7', 'js/feedsamen.js?v=1.0.8', 'js/video.js?v=1.0.9', 'js/jam.js?v=1.0.18', 'js/shoppg.js?v=1.0.37', 'js/lbpg.js?v=1.0.36', 'js/invpg.js?v=1.0.36',
   'js/ailog.js?v=1.0.34', 'js/quests.js?v=1.0.40', 'js/ideeen.js?v=1.0.2', 'js/giveaways.js?v=1.0.39', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.68', 'js/langui.js?v=1.0.59', 'js/spraak.js?v=1.0.46',
-  'js/legal.js?v=1.2.61', 'js/admin-tools.js?v=2.0.34', 'js/maakscherm.js?v=1.0.28', 'js/verhaal.js?v=1.0.32', 'js/streakr.js?v=2.3.70', 'js/lastfm.js?v=2.4.103', 'js/games.js?v=1.0.68', 'js/musicprofile.js?v=1.3.62',
+  'js/legal.js?v=1.2.61', 'js/admin-tools.js?v=2.0.34', 'js/maakscherm.js?v=1.0.28', 'js/verhaal.js?v=1.0.32', 'js/streakr.js?v=2.3.71', 'js/lastfm.js?v=2.4.103', 'js/games.js?v=1.0.68', 'js/musicprofile.js?v=1.3.62',
   'js/player.js?v=1.0.73', 'js/call.js?v=2.4.65', 'js/camera.js?v=2.4.61', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.2', 'js/pip.js?v=2.4.60', 'js/dock.js?v=2.0.67', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
   'js/share-quality.js?v=2.4.59', 'js/voice.js?v=2.4.65', 'js/tickets.js?v=1.2.68', 'js/forum.js?v=1.3.65', 'js/polls.js?v=1.2.78', 'js/sched.js?v=1.2.76', 'js/gif.js?v=1.2.78', 'js/embed.js?v=2.4.64', 'js/zoom.js?v=1.2.20',
   'js/volume.js?v=1.3.63', 'js/echo-guard.js?v=1.3.63', 'js/audio-fx.js?v=1.3.63', 'js/audio-settings.js?v=1.3.63', 'js/dj.js?v=2.0.62', 'js/emoji.js?v=1.2.76', 'manifest.webmanifest', 'manifest-xm.webmanifest',
