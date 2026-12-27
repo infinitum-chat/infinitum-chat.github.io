@@ -1,10 +1,10 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.68';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop } from './feedvid.js?v=1.0.11';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.9';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.8';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.7';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.8';
-import { zeker } from './zeker.js?v=1.0.2';
+import { _t, _x, _df } from './i18n.js?v=1.0.69';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.12';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.10';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.9';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.8';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.9';
+import { zeker } from './zeker.js?v=1.0.3';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -116,7 +116,7 @@ export function createFeed(X) {
   function zij(list) {
     $('#sideTitle').textContent = _t('Feed'); const it = (id, t, d, ic, n) => h('button', { class: 'item set-nav' + (blad() === id ? ' active' : ''), type: 'button', onclick: () => ga(id) }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), h('small', { text: d })), n ? h('span', { class: 'unread', text: n > 99 ? '99+' : String(n) }) : null);
     if (P5.kan() && st.ok) list.append(P5.wisselKnop());
-    if (st.gekozen) list.append(geluidVak(h));
+    if (st.gekozen) { const g = geluidVak(h); g.append(muziekKnop(h)); list.append(g); }
     list.append(...(P6.kan() ? [it('zoek', _t('Zoeken'), _t('Mensen, posts en onderwerpen'), ZOEK_IC.zoek)] : []), it('jou', _t('Voor jou'), P6.kan() ? _t('Posts die bij je passen') : _t('Nieuwe openbare posts'), IC.jou), it('volg', _t('Volgend'), _t('Van mensen die jij volgt'), IC.volg), ...(st.v > 2 ? [it('video', _t('Video’s'), _t('Eén voor één kijken'), IC.video)] : []), it('mij', st.als ? _t('Dit profiel') : _t('Mijn Feed-profiel'), PROFT(), IC.mij, st.vraag + st.sam.length));
   }
 
@@ -127,7 +127,7 @@ export function createFeed(X) {
     pane = h('div', { class: 'pane fd', 'data-b': blad(), tabindex: '-1' }); main.replaceChildren(pane);
     pane.addEventListener('dragover', (e) => { if (st.gekozen && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }); pane.addEventListener('drop', (e) => { const l = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type) || isVideo(f)); if (!l.length || !st.gekozen) return; e.preventDefault(); nieuwMet(l); });   // een foto of video hierheen slepen
     if (!st.gekozen) { if (st.ok) pane.append(kiesPagina()); else { pane.append(h('div', { class: 'fd-laad' })); haal(); } return; }
-    if (blad() !== 'zoek') P6.weg(); const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : blad() === 'zoek' ? ' fd-z' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ...(st.v > 2 ? [['video', _t('Video’s')]] : []), ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id), ...(id === 'mij' ? { title: t, 'aria-label': st.als ? t + ': ' + nm(me()) : t } : {}) }, id !== 'mij' ? t : st.als ? av(me(), 24) : h('span', { class: 'fd-pi2', html: IC.mij }), id === 'mij' && st.vraag + st.uitn.length + st.sam.length ? h('i', { class: 'unread', text: String(st.vraag + st.uitn.length + st.sam.length) }) : null)), P6.kan() ? h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === 'zoek'), class: 'fd-zi' + (blad() === 'zoek' ? ' aan' : ''), html: ZOEK_IC.zoek, title: _t('Zoeken'), 'aria-label': _t('Zoeken'), onclick: () => ga('zoek') }) : null, geluidKnop(h)));
+    if (blad() !== 'zoek') P6.weg(); const uid = wie(), w = h('div', { class: 'fd-w' + (uid ? ' fd-p' : blad() === 'zoek' ? ' fd-z' : '') }); pane.append(h('div', { class: 'fd-tabs', role: 'tablist' }, [['jou', _t('Voor jou')], ['volg', _t('Volgend')], ...(st.v > 2 ? [['video', _t('Video’s')]] : []), ['mij', _t('Profiel')]].map(([id, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === id), class: blad() === id ? 'aan' : '', onclick: () => ga(id), ...(id === 'mij' ? { title: t, 'aria-label': st.als ? t + ': ' + nm(me()) : t } : {}) }, id !== 'mij' ? t : st.als ? av(me(), 24) : h('span', { class: 'fd-pi2', html: IC.mij }), id === 'mij' && st.vraag + st.uitn.length + st.sam.length ? h('i', { class: 'unread', text: String(st.vraag + st.uitn.length + st.sam.length) }) : null)), P6.kan() ? h('button', { type: 'button', role: 'tab', 'aria-selected': String(blad() === 'zoek'), class: 'fd-zi' + (blad() === 'zoek' ? ' aan' : ''), html: ZOEK_IC.zoek, title: _t('Zoeken'), 'aria-label': _t('Zoeken'), onclick: () => ga('zoek') }) : null, geluidKnop(h), muziekKnop(h)));
     if (blad() === 'video') videos(); else pane.append(w); if (blad() === 'video') { /* staat er al */ } else if (uid) profiel(w, uid); else if (blad() === 'zoek') { laadRechts(); P6.pagina(w); } else lijst(w);
     if ((!uid || uid === me()) && mag('post')) pane.append(h('button', { class: 'fd-fab', type: 'button', html: IC.plus, 'aria-label': _t('Maken'), onclick: (e) => maakPost(e.currentTarget) }));
     if (blad() === 'video') return; schik(); if (praatP) { praatP.mee(); typt?.focus({ preventScroll: true }); } wil = { b: blad(), top, n: 0 }; herstel(); const dit = pane; pane.addEventListener('scroll', () => { if (pane !== dit) return; st.rol[blad()] = pane.scrollTop; if (wil) wil.top = pane.scrollTop; if (pane.scrollHeight - pane.scrollTop - pane.clientHeight < 900) meer(); }, { passive: true });
