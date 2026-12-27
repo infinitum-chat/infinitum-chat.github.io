@@ -1,9 +1,9 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.364';
+const VERSION = 'infinitum-v2.2.365';
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=5', 'site/landing.js?v=56', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.242', 'js/app.js?v=2.2.331', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.11', 'js/zeker.js?v=1.0.9', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.24',
-  'js/speltab.js?v=1.0.0', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.0', 'js/quiz.js?v=1.0.0', 'js/quizui.js?v=1.0.0', 'js/quiznet.js?v=1.0.0', 'js/quizmaak.js?v=1.0.0', 'js/quizspel.js?v=1.0.0', 'js/quizgeluid.js?v=1.0.0', 'js/quizqr.js?v=1.0.0',
+  './', 'site/landing.css?v=5', 'site/landing.js?v=56', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.243', 'js/app.js?v=2.2.331', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.11', 'js/zeker.js?v=1.0.9', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.24',
+  'js/speltab.js?v=1.0.0', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.1', 'js/quiz.js?v=1.0.0', 'js/quizui.js?v=1.0.0', 'js/quiznet.js?v=1.0.0', 'js/quizmaak.js?v=1.0.0', 'js/quizspel.js?v=1.0.0', 'js/quizgeluid.js?v=1.0.0', 'js/quizqr.js?v=1.0.0',
   'js/feedvid.js?v=1.0.20', 'js/feedplus.js?v=1.0.17', 'js/feedzoek.js?v=1.0.14', 'js/feedsamen.js?v=1.0.17', 'js/feedpop.js?v=1.0.3', 'js/video.js?v=1.0.16', 'js/jam.js?v=1.0.25', 'js/shoppg.js?v=1.0.44', 'js/lbpg.js?v=1.0.43', 'js/invpg.js?v=1.0.43',
   'js/ailog.js?v=1.0.41', 'js/quests.js?v=1.0.47', 'js/ideeen.js?v=1.0.9', 'js/giveaways.js?v=1.0.46', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.75', 'js/langui.js?v=1.0.66', 'js/spraak.js?v=1.0.53',
   'js/legal.js?v=1.2.68', 'js/admin-tools.js?v=2.0.41', 'js/maakscherm.js?v=1.0.35', 'js/verhaal.js?v=1.0.40', 'js/streakr.js?v=2.3.81', 'js/lastfm.js?v=2.4.110', 'js/games.js?v=1.0.75', 'js/musicprofile.js?v=1.3.69',
