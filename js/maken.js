@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.76';
-import { zeker } from './zeker.js?v=1.0.10';
+import { _t } from './i18n.js?v=1.0.77';
+import { zeker } from './zeker.js?v=1.0.11';
 /* =====================  Sparks -> Maken (v2.2.278 pb332)  =====================
    De pagina met alles wat je zelf ontworpen hebt. Van boven naar beneden:
    - de banner: Nieuw ontwerp, en je laatste concept om verder te gaan (de kleuren gaan mee met je thema of kleurenschema)

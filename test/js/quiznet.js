@@ -1,8 +1,8 @@
 /* Quiz: praten met de server (POST /api/quiz, pb377).
    In de app staat de quiz in een eigen vak; dan gaat alles via de app (globalThis.__infQuiz), die al ingelogd is.
    Los geopend: ben je in deze browser ingelogd bij Infinitum, dan gebruiken we dat; anders ben je gast. */
-import { _t, _x } from './i18n.js?v=1.0.76';
-import { hier, id } from './quizui.js?v=1.0.1';
+import { _t, _x } from './i18n.js?v=1.0.77';
+import { hier, id } from './quizui.js?v=1.0.2';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js (die laden we hier niet: gasten hebben de rest van de app niet nodig)
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, open: true, v: 377 };   // v: wat de server kent (378: poppetjes, reacties, meer stijlen)
@@ -40,7 +40,8 @@ export const fotoEl = (k, cls) => { const i = new Image(); i.className = cls || 
 export async function klein(f) {   // foto verkleinen tot hooguit ongeveer 190 kB
   const b = await createImageBitmap(f).catch(() => null); if (!b) throw new Error(_t('Deze foto kan niet worden geopend.')); for (const [m, q] of [[1280, .8], [1100, .7], [900, .62], [700, .55], [520, .5]]) { const s = Math.min(1, m / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.width * s)); c.height = Math.max(1, Math.round(b.height * s)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); let d = c.toDataURL('image/webp', q); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', q); if (d.length < 260000) return d; } throw new Error(_t('Deze foto is te groot.'));
 }
-export async function bewaarFoto(d, account) { const k = account ? (await api('fotoop', { d })).k : id(); if (!account) await hier.zet('foto', k, d); bron.set(k, Promise.resolve(d)); return k; }
+/* account: true = in je eigen account; een object = bij een quiz die je samen maakt, of bij een snelle quiz */
+export async function bewaarFoto(d, account) { const k = account ? (await api('fotoop', { ...(typeof account === 'object' ? account : {}), d })).k : id(); if (!account) await hier.zet('foto', k, d); bron.set(k, Promise.resolve(d)); return k; }
 export const fotos = (q) => [...new Set(q.r.flatMap((r) => r.v.map((v) => v.foto)).filter(Boolean))];
 /* foto's van een quiz ergens anders neerzetten (van browser naar account, of andersom); geeft een kopie van de quiz */
 export async function verhuis(q, account) { const n = structuredClone(q), m = {}; for (const k of fotos(q)) { const d = await fotoVan(k); if (d) m[k] = await bewaarFoto(d, account); } for (const r of n.r) for (const v of r.v) if (v.foto) { if (m[v.foto]) v.foto = m[v.foto]; else delete v.foto; } return n; }

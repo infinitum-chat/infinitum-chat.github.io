@@ -1,9 +1,9 @@
-import { _t, _x } from './i18n.js?v=1.0.76';
+import { _t, _x } from './i18n.js?v=1.0.77';
 /* Het tabblad Games (pb377). Voor nu één spel: Quiz. De quiz is een eigen pagina (games/quiz/, js/quiz*.js); in de app staat hij in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */
 export const SPEL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="7" width="19" height="11.500" rx="5"/><path d="M8 10.500v4M6 12.500h4"/><circle cx="15" cy="13.800" r=".6" fill="currentColor"/><circle cx="17.600" cy="11.300" r=".6" fill="currentColor"/></svg>';
-const LINK = /https?:\/\/[^\s<>]+?\/games\/quiz\/?\?((?:code=\d{6}(?:&g=[a-z0-9]{6})?)|(?:q=[A-Za-z0-9]{12}))(?![A-Za-z0-9])/;
+const LINK = /https?:\/\/[^\s<>]+?\/games\/quiz\/?\?((?:code=\d{6}(?:&g=[a-z0-9]{6})?)|(?:[qm]=[A-Za-z0-9]{12}))(?![A-Za-z0-9])/;
 export const quizLink = (t) => { const m = typeof t === 'string' && t.length < 600 ? t.match(LINK) : null; return m ? m[1] : ''; };
 export const quizRest = (t) => t.replace(LINK, '').trim();
 export function createSpel(X) {
@@ -21,12 +21,12 @@ export function createSpel(X) {
     frame = h('iframe', { class: 'gm-fr', title: _t('Quiz'), allow: 'autoplay; encrypted-media; clipboard-write; screen-wake-lock; web-share', src: 'games/quiz/' + (plek ? '?' + plek : '') }); m.replaceChildren(h('div', { class: 'pane gm vol' }, frame));
   }
   // weg van het tabblad: onthouden waar je was, zodat je daar verder gaat (het spel zelf loopt door op de server)
-  function rust() { if (!frame) return; try { const s = frame.contentWindow.location.search; plek = /^\?(code=\d{6}|q=\w{12})/.test(s) ? s.slice(1) : ''; } catch { plek = ''; } frame = null; }
+  function rust() { if (!frame) return; try { const s = frame.contentWindow.location.search; plek = /^\?(code=\d{6}|[qm]=\w{12}|maak=[a-z0-9]{15})/.test(s) ? s.slice(1) : ''; } catch { plek = ''; } frame = null; }
   const klik = () => { if (open && !plekNu()) { open = false; teken(); } }, plekNu = () => { try { return /code=\d/.test(frame?.contentWindow.location.search || ''); } catch { return false; } };
   const naar = (p) => { rust(); open = true; plek = p; X.closeDialog(); if (S.tab === 'games') teken(); else X.setTab('games'); };
   /* ---------- het kaartje in de chat ---------- */
   function kaart(p) {
-    const t = h('b', { text: _t('Quiz') }), s = h('small', { text: p.startsWith('q=') ? _t('Een gedeelde quiz') : _t('Laden…') }), k = h('button', { class: 'glow sm', type: 'button', text: p.startsWith('q=') ? _t('Bekijken') : _t('Meedoen'), onclick: () => naar(p) }), el = h('div', { class: 'gm-kt' }, h('span', { class: 'gm-bl klein', 'aria-hidden': 'true' }, ...['A', 'B', 'C', 'D'].map((l) => h('i', { text: l }))), h('span', { class: 'gm-tx' }, t, s), k), o = Object.fromEntries(new URLSearchParams(p)); if (o.q) return el;
+    const t = h('b', { text: _t('Quiz') }), s = h('small', { text: p.startsWith('q=') ? _t('Een gedeelde quiz') : p.startsWith('m=') ? _t('Maak mee aan deze quiz') : _t('Laden…') }), k = h('button', { class: 'glow sm', type: 'button', text: p.startsWith('q=') ? _t('Bekijken') : p.startsWith('m=') ? _t('Meemaken') : _t('Meedoen'), onclick: () => naar(p) }), el = h('div', { class: 'gm-kt' }, h('span', { class: 'gm-bl klein', 'aria-hidden': 'true' }, ...['A', 'B', 'C', 'D'].map((l) => h('i', { text: l }))), h('span', { class: 'gm-tx' }, t, s), k), o = Object.fromEntries(new URLSearchParams(p)); if (o.q || o.m) return el;
     const zet = (r) => { if (r.t) t.textContent = r.t; const uit = r.weg || r.fase === 'eind'; k.hidden = uit || (r.fase !== 'lobby' && !r.laat && !r.host); s.textContent = uit ? _t('Afgelopen') : [r.door ? _t('van {0}', r.door) : '', r.fase === 'lobby' ? (r.n === 1 ? _t('1 speler wacht') : r.n ? _t('{0} spelers wachten', r.n) : _t('Begint zo')) : _t('Is al bezig')].filter(Boolean).join(' · '); };
     const c = cache.get(p), nu = Date.now(); if (c && (c.r.weg || nu - c.at < 25000)) { zet(c.r); return el; } if (c) zet(c.r);
     api('zoek', o).then((r) => { cache.set(p, { r, at: Date.now() }); zet(r); }, (e) => { if (e?.status === 404 && o.g === undefined) { cache.set(p, { r: { weg: true }, at: Date.now() }); zet({ weg: true }); } else if (!c) s.textContent = e?.status === 403 ? _x(e.message) : _t('Tik om mee te doen'); }); return el;
