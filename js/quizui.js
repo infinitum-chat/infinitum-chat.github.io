@@ -1,5 +1,5 @@
 /* Quiz (/games/quiz): kleine bouwstenen voor de pagina, los van de app zodat hij ook zonder account snel laadt. */
-import { _t } from './i18n.js?v=1.0.75';
+import { _t } from './i18n.js?v=1.0.76';
 export function h(t, p, ...k) {
   const e = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (v === null || v === undefined || v === false) { if (a in e && typeof e[a] === 'boolean') e[a] = false; continue; } if (a === 'text') e.textContent = v; else if (a === 'html') e.innerHTML = v; else if (a === 'class') e.className = v; else if (a.startsWith('on')) e.addEventListener(a.slice(2), v); else if (a in e && a !== 'list' && a !== 'style' && !a.includes('-')) e[a] = v; else e.setAttribute(a, v); }
   e.append(...k.flat(3).filter((x) => x !== null && x !== undefined && x !== false)); return e;
@@ -53,6 +53,15 @@ export const hier = {
 export const id = (n = 20) => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((x) => a[x % 36]).join(''); };
 export const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privévenster */ } } };
 
-/* korte tonen, lokaal gemaakt */
-let ac = null; export const stil = () => ls.get('infinitum-quiz-stil', false);
-export function toon(...n) { if (stil()) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}); n.forEach(([f, t, d = .14, v = .12]) => { const o = ac.createOscillator(), g = ac.createGain(), s0 = ac.currentTime + t; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, s0); g.gain.exponentialRampToValueAtTime(v, s0 + .015); g.gain.exponentialRampToValueAtTime(.0001, s0 + d); o.connect(g).connect(ac.destination); o.start(s0); o.stop(s0 + d + .02); }); } catch { /* dan zonder geluid */ } }
+/* geluidjes uit? (de geluiden zelf: js/quizklank.js) */
+export const stil = () => ls.get('infinitum-quiz-stil', false);
+/* rustig aan, als iemand weinig beweging wil */
+export const kalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* een getal laten oplopen; stap(deel) voor een geluidje onderweg */
+export function telOp(e, van, naar, ms = 800, stap, vorm = nr) { if (!e) return; if (kalm() || van === naar || document.hidden) { e.textContent = vorm(naar); return; } const t0 = performance.now(); let l = 0; const f = (t) => { const d = Math.min(1, Math.max(0, (t - t0) / ms)), z = 1 - (1 - d) ** 3; e.textContent = vorm(Math.round(van + (naar - van) * z)); if (stap && d < 1 && t - l > 65) { l = t; stap(d); } if (d < 1 && e.isConnected) requestAnimationFrame(f); else e.textContent = vorm(naar); }; e.textContent = vorm(van); requestAnimationFrame(f); }
+/* confetti over het hele scherm; ruimt zichzelf op */
+export function confetti(n = 120, o = {}) {
+  if (kalm() || document.hidden) return; const c = h('canvas', { class: 'q-conf', 'aria-hidden': 'true' }), r = Math.min(2, devicePixelRatio || 1), B = innerWidth, H = innerHeight, x = c.getContext('2d'), kl = ['#ff5a5f', '#ffc629', '#2fbf71', '#38a5ff', '#a184ff', '#ff85c8', '#fff']; c.width = B * r; c.height = H * r; document.body.append(c); x.scale(r, r);
+  const l = Array.from({ length: n }, (_, i) => { const z = i % 2; return { x: o.midden ? B / 2 : z ? B + 10 : -10, y: o.midden ? H * .45 : H * .72, vx: (o.midden ? (Math.random() - .5) * 15 : (z ? -1 : 1) * (3 + Math.random() * Math.min(13, B / 75))), vy: -(o.midden ? 5 : 9) - Math.random() * 9, w: 6 + Math.random() * 7, h: 5 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - .5) * .35, k: kl[i % kl.length], s: Math.random() * 6 }; }); const t0 = performance.now(); let was = t0;
+  const f = (t) => { const d = Math.min(3, (t - was) / 16.7); was = t; x.clearRect(0, 0, B, H); let nog = false; for (const p of l) { p.vy += .3 * d; p.vx *= .985 ** d; if (p.vy > 4) p.vy = 4; p.x += (p.vx + Math.sin(t / 260 + p.s) * .8) * d; p.y += p.vy * d; p.a += p.va * d; if (p.y > H + 20) continue; nog = true; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.scale(1, Math.cos(t / 170 + p.s)); x.fillStyle = p.k; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); } if (nog && t - t0 < 7000 && c.isConnected) requestAnimationFrame(f); else c.remove(); }; requestAnimationFrame(f);
+}

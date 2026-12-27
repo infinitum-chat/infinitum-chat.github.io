@@ -15,7 +15,7 @@ const OS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && 
   : /Android/.test(ua) ? 'android' : /CrOS/.test(ua) ? 'chromeos' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : 'other';
 
 /* ---------- downloadlinks ---------- */
-const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40) });
+const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40), games: Array.isArray(c && c.games) ? c.games.filter((g) => g === 'quiz') : [] });
 async function loadConfig() {
   const get = async (url, ms) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -30,7 +30,7 @@ async function loadConfig() {
   let fb = clean({});
   if (!c || !c.windowsUrl || !c.macUrl) { try { fb = await get(new URL('site.json', import.meta.url).href, 4000); } catch {} }
   c = c || clean({});
-  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version };
+  return { windowsUrl: c.windowsUrl || fb.windowsUrl, macUrl: c.macUrl || fb.macUrl, version: c.version || fb.version, games: c.games };
 }
 
 const LABEL = { windows: T('Download voor Windows', 'Download for Windows'), mac: T('Download voor macOS', 'Download for macOS') };
@@ -92,7 +92,7 @@ function setDesk(os, a, alt, url) {
   }
 }
 function applyConfig(c) {
-  CFG = c;
+  CFG = c; const ng = $('navGames'); if (ng) { ng.hidden = !c.games.length; for (const a of ng.querySelectorAll('[data-game]')) a.hidden = !c.games.includes(a.dataset.game); }   // Admin -> Games -> op de homepage
   setDesk('windows', $('dlWin'), $('altWin'), c.windowsUrl);
   setDesk('mac', $('dlMac'), $('altMac'), c.macUrl);
   const ver = $('dlVer');
@@ -180,6 +180,9 @@ if (clOld > 0) {
 /* ---------- menu en navbalk ---------- */
 const burger = $('burger'), links = $('navLinks');
 burger.addEventListener('click', () => { const o = links.classList.toggle('open'); burger.setAttribute('aria-expanded', String(o)); });
+/* Games: klapt uit onder de knop, je blijft op de pagina */
+const gB = $('gamesBtn'), gV = $('navGames'), gZet = (o) => { gV.classList.toggle('open', o); gB.setAttribute('aria-expanded', String(o)); $('gamesVak').inert = !o; };
+if (gB) { gZet(false); gB.addEventListener('click', () => gZet(!gV.classList.contains('open'))); document.addEventListener('pointerdown', (e) => { if (!gV.contains(e.target) && getComputedStyle($('gamesVak')).position === 'absolute') gZet(false); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gV.classList.contains('open')) { gZet(false); gB.focus(); } }); }
 links.addEventListener('click', (e) => { if (e.target.closest('a')) { links.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); } });
 $('yr').textContent = new Date().getFullYear();
 
