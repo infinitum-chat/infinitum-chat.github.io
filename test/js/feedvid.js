@@ -1,12 +1,12 @@
-import { _t } from './i18n.js?v=1.0.68';
-import { klok } from './video.js?v=1.0.9';
+import { _t } from './i18n.js?v=1.0.69';
+import { klok } from './video.js?v=1.0.10';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt zonder geluid zodra hij goed in beeld is, één tegelijk. Tik = verder in het kopje Video's.
    - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)
    - bouw(pane) / plak(l)  het kopje Video's: één video per keer, vegen, scrollen of pijltjes voor de volgende. Alleen die in beeld en die erna zijn geladen.
    Of video's vanzelf spelen, onthoudt dit apparaat (Instellingen -> Weergave). Bij databesparing of minder beweging doen ze dat niet. */
 const svg = (p, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const IC = { speel: svg('<path d="M8 5.500l11 6.500-11 6.500z"/>', 'currentColor'), geluid: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), stil: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), op: svg('<path d="M5 15l7-7 7 7"/>'), neer: svg('<path d="M5 9l7 7 7-7"/>'), terug: svg('<path d="M15 5l-7 7 7 7"/>'), meer: svg('<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>', 'currentColor') };
+const NOOT = '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>', IC = { noot: svg(NOOT), nootUit: svg(NOOT + '<path d="M3.500 3.500l17 17"/>'), speel: svg('<path d="M8 5.500l11 6.500-11 6.500z"/>', 'currentColor'), geluid: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), stil: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'), op: svg('<path d="M5 15l7-7 7 7"/>'), neer: svg('<path d="M5 9l7 7 7-7"/>'), terug: svg('<path d="M15 5l-7 7 7 7"/>'), meer: svg('<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>', 'currentColor') };
 const K = 'inf-video-zelf';
 export const VID_IC = svg('<rect x="3" y="5.500" width="13" height="13" rx="3"/><path d="M16 10.500l5-2.700v8.400l-5-2.700z"/>');
 export const zelf = () => { let v = null; try { v = localStorage.getItem(K); } catch { /* geen opslag */ } return v ? v === '1' : !(navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches); };
@@ -15,10 +15,16 @@ export const zetZelf = (aan) => { try { localStorage.setItem(K, aan ? '1' : '0')
 /* Eén geluidsknop voor de hele Feed: muziek bij posts, video's in posts en het kopje Video's. Onthouden op dit apparaat. Op een iPhone of iPad mag een site het volume niet regelen: daar alleen aan en uit. */
 const GK = 'infinitum-feed-geluid', volKan = (() => { if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return false; const a = document.createElement('video'); a.volume = .5; return a.volume === .5; })();
 export const GEL = (() => {
-  let aan = !navigator.connection?.saveData, v = 1; const l = new Set(); try { const o = JSON.parse(localStorage.getItem(GK) || 'null'), m = localStorage.getItem('infinitum-feed-muziek'); if (o) { aan = !!o.aan; v = Math.min(1, Math.max(.05, +o.v || 1)); } else if (m) aan = m !== '0'; } catch { /* geen opslag */ }
-  return { get aan() { return aan; }, get v() { return v; }, bij: (f) => l.add(f), zet(a, n, zelf_) { aan = !!a; if (n) v = Math.min(1, Math.max(.05, n)); try { localStorage.setItem(GK, JSON.stringify({ aan, v })); } catch { /* geen opslag */ } for (const f of l) f(!!zelf_); } };
+  let aan = true, v = 1, mz = !navigator.connection?.saveData, kan = false; const l = new Set(); try { const o = JSON.parse(localStorage.getItem(GK) || 'null'), m = localStorage.getItem('infinitum-feed-muziek'); if (o) { aan = !!o.aan; v = Math.min(1, Math.max(.05, +o.v || 1)); if (o.mz !== undefined) mz = !!o.mz; } else if (m) mz = m !== '0'; } catch { /* geen opslag */ }
+  const bewaar = (zelf_) => { try { localStorage.setItem(GK, JSON.stringify({ aan, v, mz })); } catch { /* geen opslag */ } for (const f of l) f(!!zelf_); };
+  // mz = muziek bij posts aan (los van de video's); kan = er is nu een post met muziek in beeld
+  return { get aan() { return aan; }, get v() { return v; }, get mz() { return mz; }, get kan() { return kan; }, bij: (f) => l.add(f), zet(a, n, zelf_) { aan = !!a; if (n) v = Math.min(1, Math.max(.05, n)); bewaar(zelf_); }, zetMz(a) { mz = !!a; if (mz) aan = true; bewaar(); }, zetKan(k) { if (kan === k) return; kan = k; verfGel(); } };
 })();
-const verfGel = () => { for (const el of document.querySelectorAll('.fd-gl, .fd-gt')) el.verf?.(); }; GEL.bij(verfGel);
+const verfGel = () => { for (const el of document.querySelectorAll('.fd-gl, .fd-gt, .fd-gz')) el.verf?.(); }; GEL.bij(verfGel);
+// een muzieknootje, alleen te zien als er een post met muziek in beeld is: muziek uit of weer aan, de video's houden hun geluid
+export function muziekKnop(h) {
+  const b = h('button', { class: 'fd-gz', type: 'button', onclick: () => GEL.zetMz(!GEL.mz) }); b.verf = () => { b.classList.toggle('weg', !GEL.kan); b.classList.toggle('uit', !GEL.mz); b.innerHTML = GEL.mz ? IC.noot : IC.nootUit; b.title = GEL.mz ? _t('Muziek uitzetten') : _t('Muziek aanzetten'); b.setAttribute('aria-label', b.title); }; b.verf(); return b;
+}
 // luidspreker met een schuif ernaast
 export function geluidVak(h) {
   const k = h('button', { type: 'button', onclick: () => GEL.zet(!GEL.aan, 0, true) }), s = volKan ? h('input', { type: 'range', min: 0, max: 100, step: 1, 'aria-label': _t('Volume'), oninput: () => GEL.zet(+s.value > 0, +s.value / 100, +s.value > 0 && !GEL.aan) }) : null, t = s ? null : h('span'), el = h('div', { class: 'fd-gl' }, k, s || t);
@@ -89,7 +95,7 @@ export function createKijk(C) {
   }
   const naam = (p) => h('button', { class: 'fd-vn', type: 'button', onclick: () => C.naar(p) }, C.namen(p));
   // mocht een video van de browser nog geen geluid maken, dan komt dat er bij de eerste tik vanzelf bij
-  for (const w of ['click', 'touchend', 'keydown']) document.addEventListener(w, (e) => { if (luidV || !GEL.aan || !V?.nu || e.target.closest?.('.fd-gl, .fd-gt') || e.key === 'm') return; luidV = true; const { v } = V.nu; v.volume = GEL.v; v.muted = false; if (v.paused && V.nu.wil) V.nu.start(); }, { capture: true, passive: true });
+  for (const w of ['click', 'touchend', 'keydown']) document.addEventListener(w, (e) => { if (luidV || !GEL.aan || !V?.nu || e.target.closest?.('.fd-gl, .fd-gt, .fd-gz') || e.key === 'm') return; luidV = true; const { v } = V.nu; v.volume = GEL.v; v.muted = false; if (v.paused && V.nu.wil) V.nu.start(); }, { capture: true, passive: true });
   function dia(p, f) {
     const r = Math.min(2.4, Math.max(.4, f.w && f.h ? f.w / f.h : .5625)), v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none', class: r < .72 ? 'vol' : '' }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), g = h('button', { type: 'button' }), balk = h('input', { class: 'fd-vl', type: 'range', min: 0, max: 1000, value: 0, step: 1, 'aria-label': _t('Plek in de video') });
     const t = p.text ? h('p', { class: 'fd-vt kort', onclick: () => t.classList.toggle('kort') }, C.rijk(p.text)) : null, act = h('div', { class: 'fd-va' }), vlak = h('div', { class: 'fd-vd' }, v, pl), x = { p, f, v, g, wil: false };
