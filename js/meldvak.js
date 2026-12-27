@@ -1,6 +1,6 @@
 /* Rechts op de pagina Meldingen (alleen op een breed scherm): de melding die je aanklikt met alles erbij, zodat je daar meteen kunt reageren.
    Heb je niets aangeklikt, dan staat er wat op je wacht: vriendschapsverzoeken, berichten, de Feed en beloningen. */
-import { _t } from './i18n.js?v=1.0.69';
+import { _t } from './i18n.js?v=1.0.70';
 export function createMeldVak(X) {
   const { h, I, FEED } = X; let nu = null, vorige = null;
   const kn = (t, run, soort = 'ghost') => h('button', { class: soort + ' sm', type: 'button', text: t, onclick: run });
