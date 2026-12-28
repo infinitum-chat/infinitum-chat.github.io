@@ -1,12 +1,12 @@
 import { _t, _x, _df } from './i18n.js?v=1.0.90';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.35';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.36';
 import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.30';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.33';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.34';
 import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.27';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.33';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.34';
 import { zeker } from './zeker.js?v=1.0.22';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.8';
-import { popup, createUp } from './feedpop.js?v=1.0.17';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.9';
+import { popup, createUp, emojiK } from './feedpop.js?v=1.0.18';
 import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.2';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
@@ -263,7 +263,7 @@ export function createFeed(X) {
   }
   function zijPaneel(ik, praat, klaar, stil) {
     const el = h('aside', { class: 'fd-zp' + (stil ? ' stil' : '') }, praat.el), rz = new ResizeObserver(() => { if (!hier() || (van.clientWidth && van.clientWidth < 720)) ik.dicht(true); }), zet_ = () => { van = pane; van.append(el); van.toggleAttribute('data-praat', true); rz.observe(van); }; let weg = false, van = pane;
-    const toets = (e) => { if (!el.isConnected) { ik.dicht(true); return; } if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .stk-cam, .mk-laag, .ctx')) return; e.preventDefault(); ik.dicht(); }; document.addEventListener('keydown', toets, true);
+    const toets = (e) => { if (!el.isConnected) { ik.dicht(true); return; } if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .stk-cam, .mk-laag, .ctx, .em-pop:not([hidden])')) return; e.preventDefault(); ik.dicht(); }; document.addEventListener('keydown', toets, true);
     ik.dicht = (nu, wissel) => { if (weg) return; weg = true; rz.disconnect(); document.removeEventListener('keydown', toets, true); klaar(); const eruit = () => el.remove(); if (!wissel) van.removeAttribute('data-praat'); if (nu) eruit(); else { el.classList.add('weg'); setTimeout(eruit, 260); } };
     ik.el = el; ik.mee = () => { rz.disconnect(); el.classList.add('stil'); zet_(); }; zet_();
   }
@@ -374,7 +374,7 @@ export function createFeed(X) {
     let concept = '';
     function invoer() {
       if (!p.kr && !mag('reageer')) { onder.replaceChildren(h('p', { class: 'hint', text: _t('Met {0} kun je nu niet reageren.', nm(me())) })); return; } if (p.kr) { onder.replaceChildren(h('p', { class: 'hint', text: KR(p) || '' })); return; } const oud = onder.querySelector('textarea'); if (oud && !oud.dataset.ed) concept = oud.value;
-      const t = h('textarea', { class: 'inp', rows: 1, maxlength: RTEKST, placeholder: op ? _t('Antwoord aan {0}…', nm(op.uid)) : _t('Schrijf een reactie…'), 'aria-label': _t('Schrijf een reactie…') }), go = h('button', { class: 'glow', type: 'button', html: ed ? IC.vink : IC.stuur, 'aria-label': ed ? _t('Opslaan') : _t('Plaatsen'), title: ed ? _t('Opslaan') : _t('Plaatsen') }), cam = ed || op ? null : P7.streakrK(p); t.value = ed ? ed.text : concept; if (ed) t.dataset.ed = '1';
+      const t = h('textarea', { class: 'inp', rows: 1, maxlength: RTEKST, placeholder: op ? _t('Antwoord aan {0}…', nm(op.uid)) : _t('Schrijf een reactie…'), 'aria-label': _t('Schrijf een reactie…') }), go = h('button', { class: 'glow', type: 'button', html: ed ? IC.vink : IC.stuur, 'aria-label': ed ? _t('Opslaan') : _t('Plaatsen'), title: ed ? _t('Opslaan') : _t('Plaatsen') }), cam = ed || op ? null : P7.streakrK(p), em = emojiK(h, t, X.isMobile); t.value = ed ? ed.text : concept; if (ed) t.dataset.ed = '1';
       const groei = () => { t.style.height = 'auto'; t.style.height = Math.min(130, t.scrollHeight + 2) + 'px'; go.disabled = !t.value.trim(); if (cam) cam.hidden = !go.disabled; }, los = () => { op = null; ed = null; invoer(); }; let druk = false;
       const stuur_ = async () => {
         if (druk || !t.value.trim()) return; druk = true; go.disabled = true; t.readOnly = true; const doel = ed, r_ = op;
@@ -384,8 +384,8 @@ export function createFeed(X) {
           concept = ''; t.value = ''; op = null; ed = null; at = 1; verf(); tel(r.r); top(); invoer(); lijst_.querySelector(`[data-rc="${CSS.escape(c.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (!X.isMobile) onder.querySelector('textarea')?.focus();
         } catch (e) { druk = false; t.readOnly = false; groei(); toast(fout(e)); }
       };
-      go.onclick = stuur_; t.addEventListener('input', groei); t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !X.isMobile && !e.isComposing) { e.preventDefault(); stuur_(); } else if (e.key === 'Escape' && (op || ed)) { e.preventDefault(); e.stopPropagation(); los(); } });
-      onder.replaceChildren(...(op || ed ? [h('div', { class: 'fd-ro' }, h('span', { text: ed ? _t('Reactie bewerken') : _t('Antwoord aan {0}', nm(op.uid)) }), h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': _t('Annuleren'), onclick: los }))] : []), h('div', { class: 'fd-rv' }, av(me(), 34), t, cam, go)); groei(); if (op || ed) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+      go.onclick = stuur_; t.addEventListener('input', groei); t.addEventListener('keydown', (e) => { if (e.key === 'Escape' && em.dicht()) { e.preventDefault(); e.stopPropagation(); } else if (e.key === 'Enter' && !e.shiftKey && !X.isMobile && !e.isComposing) { e.preventDefault(); stuur_(); } else if (e.key === 'Escape' && (op || ed)) { e.preventDefault(); e.stopPropagation(); los(); } });
+      onder.replaceChildren(...(op || ed ? [h('div', { class: 'fd-ro' }, h('span', { text: ed ? _t('Reactie bewerken') : _t('Antwoord aan {0}', nm(op.uid)) }), h('button', { class: 'icon-btn', type: 'button', html: I.x, 'aria-label': _t('Annuleren'), onclick: los }))] : []), h('div', { class: 'fd-rv' }, av(me(), 34), h('div', { class: 'fd-rt' }, t, em.knop), cam, go)); groei(); if (op || ed) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
     }
     invoer(); setTimeout(() => laad_(), 0); return { el, her: () => laad_(), naar: (typen) => { if (!matchMedia('(min-width: 1000px)').matches || !p.foto.length) setTimeout(() => el.scrollIntoView({ block: 'start' }), 30); if (typen && !X.isMobile) onder.querySelector('textarea')?.focus(); } };
   }
