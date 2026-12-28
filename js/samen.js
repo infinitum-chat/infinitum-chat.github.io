@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.79';
-import { zeker } from './zeker.js?v=1.0.13';
+import { _t } from './i18n.js?v=1.0.80';
+import { zeker } from './zeker.js?v=1.0.14';
 /* =====================  Sparks -> Maken: samen ontwerpen (v2.2.307 pb352)  =====================
    Een ontwerp delen met vrienden en er tegelijk aan werken. De server (lib/samen352.js) bewaart het ontwerp in losse stukjes met een sleutel:
      m:naam (gegevens) · v:instelling · e:onderdeel · p:vlak (de tekening) · l:vlak:laag · a:vlak (een plaatje zonder lagen) · x:pv (klein voorbeeld voor de pagina Maken)
