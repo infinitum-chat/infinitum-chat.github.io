@@ -1,11 +1,11 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.78';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.24';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.20';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.21';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.17';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.21';
-import { zeker } from './zeker.js?v=1.0.12';
-import { popup, createUp } from './feedpop.js?v=1.0.7';
+import { _t, _x, _df } from './i18n.js?v=1.0.79';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.25';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.21';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.22';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.18';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.22';
+import { zeker } from './zeker.js?v=1.0.13';
+import { popup, createUp } from './feedpop.js?v=1.0.8';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
