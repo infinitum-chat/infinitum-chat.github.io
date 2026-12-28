@@ -1,9 +1,9 @@
 import { _t, _x, _df } from './i18n.js?v=1.0.92';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.40';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.41';
 import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.33';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.38';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.39';
 import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.29';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.38';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.39';
 import { zeker } from './zeker.js?v=1.0.24';
 import { createHype, HYPE_IC } from './feedhype.js?v=1.0.11';
 import { popup, createUp, emojiK } from './feedpop.js?v=1.0.20';
