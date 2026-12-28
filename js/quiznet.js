@@ -1,8 +1,8 @@
 /* Quiz: praten met de server (POST /api/quiz, pb377).
    In de app staat de quiz in een eigen vak; dan gaat alles via de app (globalThis.__infQuiz), die al ingelogd is.
    Los geopend: ben je in deze browser ingelogd bij Infinitum, dan gebruiken we dat; anders ben je gast. */
-import { _t, _x } from './i18n.js?v=1.0.81';
-import { hier, id } from './quizui.js?v=1.0.6';
+import { _t, _x } from './i18n.js?v=1.0.82';
+import { hier, id } from './quizui.js?v=1.0.7';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js (die laden we hier niet: gasten hebben de rest van de app niet nodig)
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, open: true, v: 377 };   // v: wat de server kent (378: poppetjes, reacties, meer stijlen)
@@ -13,8 +13,9 @@ async function post(pad, body, opnieuw) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(_x(j.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: r.status }); return j;
 }
 const aanmeld = async (vers) => { token = ''; token = (await post('/api/fb-login', { idToken: await user.getIdToken(!!vers) })).token || ''; };
+/* ap: deze app weet dat één apparaat de host is (pb385), en niet elk apparaat met hetzelfde account */
 export async function api(action, o = {}) {
-  const t0 = Date.now(), b = { action, ...o }; let r; if (brug) { try { r = await brug.api(b); } catch (e) { throw Object.assign(new Error(_x(e?.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: e?.status || 0 }); } } else r = await post('/api/quiz', b);
+  const t0 = Date.now(), b = { action, ap: 1, ...o }; let r; if (brug) { try { r = await brug.api(b); } catch (e) { throw Object.assign(new Error(_x(e?.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: e?.status || 0 }); } } else r = await post('/api/quiz', b);
   if (r.now) { const t1 = Date.now(), d = t1 - t0; if (d <= best * 1.5) { best = Math.min(best, d); off = r.now - (t0 + t1) / 2; } } return r;
 }
 /* moderators hebben een melding gekregen: vraag er pushmeldingen bij aan, voor wie de app niet open heeft */
