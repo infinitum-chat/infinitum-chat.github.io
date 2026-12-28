@@ -1,5 +1,5 @@
 import { _t, _ta } from './i18n.js?v=1.0.85';
-import { dockSet } from './dock.js?v=2.0.83';
+import { dockSet } from './dock.js?v=2.0.84';
 import { zeker as vraagZeker } from './zeker.js?v=1.0.18';
 import { zp, zvw, zvh, zrect } from './zoom.js?v=1.2.21';
 /* =====================  Samen luisteren (v2.2.316 pb359)  =====================
