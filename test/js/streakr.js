@@ -10,7 +10,7 @@ import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.36';
+import { FEED_IC } from './feed.js?v=1.0.37';
 import { db } from './firebase.js?v=1.0.19';
 import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.45';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal

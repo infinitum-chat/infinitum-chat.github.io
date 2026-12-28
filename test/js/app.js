@@ -15,8 +15,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.77';
 import { createVerhaal } from './verhaal.js?v=1.0.50';   // verhalen en de Streakr-score
 import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.9';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.36';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.93';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.37';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.94';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.50';
 import { createLastfm } from './lastfm.js?v=2.4.120';
 import { createMusicProfile } from './musicprofile.js?v=1.3.79';   // pb222

@@ -9730,3 +9730,22 @@ dialog.zk { width: min(420px, calc(92 * var(--vw1, 1vw))); } .zk-in { padding: 2
 .gm-bl { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .gm-bl i { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; font: 800 17px/1 var(--font); color: #fff; background: #e5484d; } .gm-bl i:nth-child(2) { background: #2f7de1; } .gm-bl i:nth-child(3) { background: #d99a00; } .gm-bl i:nth-child(4) { background: #1f9d55; } .gm-bl.klein { gap: 3px; } .gm-bl.klein i { width: 21px; height: 21px; border-radius: 6px; font-size: 11px; }
 .gm-kt { display: flex; align-items: center; gap: 12px; width: min(100%, 360px); box-sizing: border-box; margin: 4px 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 16px; background: rgb(127 127 160 / .12); isolation: isolate; } .gm-kt .glow { flex: none; } @media (max-width: 480px) { .gm-kt:has(.glow:not([hidden])) { flex-wrap: wrap; } .gm-kt .gm-tx { flex: 1 1 130px; } .gm-kt .glow { flex: 1 1 100%; } }
 .gm-rij { display: grid; gap: 8px; } .gm-bz { display: flex; align-items: center; gap: 10px; } .gm-bz small { margin-left: auto; color: var(--muted); } .gm-an { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgb(127 127 160 / .2); color: var(--muted); } .gm-an svg { width: 16px; height: 16px; } .gm-qr { display: grid; gap: 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 14px; } .gm-qr .gm-tx { flex: 1 1 200px; } .gm-qr .fd-gk { flex-wrap: wrap; } .gm-nee { display: flex; gap: 8px; } .gm-nee .inp { flex: 1; min-width: 0; } .gm-vak { display: grid; gap: 9px; } .gm-vak:empty { display: none; } .gm-vak h4 { margin: 8px 0 0; } .gm-vr { display: grid; gap: 1px; } .gm-vr small { color: var(--muted); overflow-wrap: anywhere; } .gm-vr img { max-width: 220px; border-radius: 10px; margin-top: 4px; }
+
+/* ---------- kleine telefoons met een laag scherm ---------- */
+@media (max-width: 800px) {
+  /* video's: de knoppen verdelen de hoogte tussen de kopjes en de plusknop, met de getallen ernaast (data-kort en data-krap komen uit js/feedvid.js) */
+  .fd[data-kort] .fd-va { align-self: stretch; top: 58px; bottom: 62px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0; }
+  .fd[data-kort] .fd-va > * { position: relative; flex: 0 1 46px; min-height: 0; width: 50px; } .fd[data-kort] .fd-va > .fd-vtel { display: block; }
+  .fd[data-kort] .fd-va .fd-vtel > button:first-child { width: 100%; height: 100%; min-height: 0 !important; } .fd[data-kort] .fd-va svg { width: 25px; height: 25px; }
+  .fd[data-kort] .fd-va .fd-vc { position: absolute; right: calc(50% + 13px); top: 0; height: 100%; width: auto; min-width: 0; min-height: 0; padding: 0 5px; } .fd[data-kort] .fd-va > button > small { position: absolute; right: calc(50% + 18px); top: 50%; translate: 0 -50%; }
+  .fd[data-kort][data-b="video"] > .fd-fab { width: 44px; height: 44px; bottom: 12px; border-radius: 15px; } .fd[data-kort] .fd-vo { padding: 44px 84px 18px 14px; gap: 6px; } .fd[data-kort] .fd-vt { max-height: 30cqh; }
+  .fd[data-krap] .fd-va > :is(.fd-vst, .fd-bw) { display: none; }
+}
+@media (max-width: 800px) and (max-height: 600px) {
+  .app { gap: 6px; padding-top: calc(5px + var(--sat, env(safe-area-inset-top, 0px))); padding-bottom: calc(5px + var(--sab, env(safe-area-inset-bottom, 0px))); }
+  .top-actions { padding: 5px 8px; } .tab { padding-top: 12px; padding-bottom: 9px; } .tab .unread, .tab .badge { top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  .me { padding: 8px 12px 8px 14px; } .side-title { margin: 9px 18px 3px; } .side-foot { gap: 8px; padding: 4px 14px 8px; } .sidebar .app-ver { display: none; }
+  .chat-head { min-height: 52px; padding: 6px 10px; } .pane { padding-top: 12px; } .dlg-in { padding: 15px 16px; }
+  :is(.fd-fab, .mk-fab) { width: 50px; height: 50px; border-radius: 17px; }
+}
+@media (max-width: 350px) { .premium img { height: 18px; } .premium { padding: 7px 8px; } .top-actions { gap: 6px; } .tab.active .tab-t { font-size: 12px; } }
