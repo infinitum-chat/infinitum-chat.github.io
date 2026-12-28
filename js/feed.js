@@ -1,13 +1,13 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.90';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.36';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.30';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.34';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.27';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.34';
-import { zeker } from './zeker.js?v=1.0.22';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.9';
-import { popup, createUp, emojiK } from './feedpop.js?v=1.0.18';
-import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.2';
+import { _t, _x, _df } from './i18n.js?v=1.0.91';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.37';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.31';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.35';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.28';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.35';
+import { zeker } from './zeker.js?v=1.0.23';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.10';
+import { popup, createUp, emojiK } from './feedpop.js?v=1.0.19';
+import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.3';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -340,7 +340,7 @@ export function createFeed(X) {
   // Een post groot, met de reacties erbij. o.praat = meteen naar de reacties, o.bij = deze reactie vooraan (vanuit een melding)
   let praatje = null;
   function open(p, o = {}) {
-    const praat = st.v > 1 ? reacties(p, o.bij) : null, el = h('div', { class: 'fd-los' + (p.foto.length ? ' met' : p.kaart ? ' kk' : p.text && ((!p.poll && !p.vraag) || (p.text.length <= 90 && !p.text.includes('\n'))) ? ' kaal' : '') }, h('button', { class: 'icon-btn fd-x', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: X.closeDialog }), h('div', { class: 'fd-lp' }, kaart(p, true)), praat?.el);
+    const praat = st.v > 1 ? reacties(p, o.bij) : null, el = h('div', { class: 'fd-los' + (p.foto.length ? ' met' : p.kaart ? (p.kaart.s === 'game' ? ' kaal' : ' kk') : p.text && ((!p.poll && !p.vraag) || (p.text.length <= 90 && !p.text.includes('\n'))) ? ' kaal' : '') }, h('button', { class: 'icon-btn fd-x', type: 'button', html: I.x, 'aria-label': _t('Sluiten'), onclick: X.closeDialog }), h('div', { class: 'fd-lp' }, kaart(p, true)), praat?.el);
     X.openDialog(el); X.dlgKlas(praat ? 'fd-dlg fd-dm' : 'fd-dlg'); praatje = praat && { id: p.id, her: praat.her, el }; X.bijSluiten(() => { if (praatje?.el === el) praatje = null; }); if (praat && o.praat) praat.naar(!o.bij);
   }
 

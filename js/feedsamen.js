@@ -1,6 +1,6 @@
-import { _t, _df } from './i18n.js?v=1.0.90';
-import { isP, PLUS_IC } from './feedplus.js?v=1.0.34';
-import { zeker } from './zeker.js?v=1.0.22';
+import { _t } from './i18n.js?v=1.0.91';
+import { isP, PLUS_IC } from './feedplus.js?v=1.0.35';
+import { zeker } from './zeker.js?v=1.0.23';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.
    - Samen posten: p.mk = wie er ook op staat, p.mw = wie nog moet antwoorden, p.mi = jij bent gevraagd, p.sw = hij staat er pas op als iedereen akkoord is, p.mn = wie nee zei (alleen voor de maker).
    - st.sam = vragen die op jouw antwoord wachten, st.mijl = streaks waar je nu samen een post van kunt maken (50, 100 of 365 dagen).
@@ -15,7 +15,7 @@ export const SAMEN_IC = {
   cam: P('<path d="M4 8.500h3l1.500-2.500h7L17 8.500h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.300"/>'), game: P('<path d="M7.500 8h9a4.500 4.500 0 0 1 4.400 3.600l.8 4a2.600 2.600 0 0 1-4.600 2.100L15.500 16h-7l-1.600 1.700a2.600 2.600 0 0 1-4.600-2.100l.8-4A4.500 4.500 0 0 1 7.500 8zM8 11v3M6.500 12.500h3M16 12v.1M17.500 13.500v.1"/>'),
   ster: P('<path d="M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8z"/>'), kwast: P('<path d="M14.500 4.500l5 5L11 18l-5.500.5L6 13zM4 21h16"/>'), server: P('<rect x="4" y="4.500" width="16" height="6.500" rx="2"/><rect x="4" y="13.500" width="16" height="6.500" rx="2"/><path d="M7.500 7.800v.1M7.500 16.800v.1"/>')
 };
-const IC = SAMEN_IC, MEDE = 4, maandN = _df({ month: 'long' }), maandJ = _df({ month: 'long', year: 'numeric' });
+const IC = SAMEN_IC, MEDE = 4;
 
 export function createSamen(X, C) {
   const { h, I, PROF, toast } = X, { api, st, me, ik, nm, naam, av, knop, vraag, fout, nr, ga, naar, P5 } = C;
@@ -68,12 +68,11 @@ export function createSamen(X, C) {
   async function mijlOpen(paar, n) { await C.haal(true); const m = st().mijl.find((x) => x.k === paar + '|' + n); if (!C.hier()) ga('jou'); if (m) mijlPost(m); else toast(_t('Deze samen-post kan nu niet meer.')); }
 
   /* ---------- kaarten ---------- */
-  const tijdT = (ms) => X.playTime(ms), wanneer = (k) => { if (k.per !== 'maand' || !/^\d{4}-\d\d$/.test(k.mnd || '')) return _t('in totaal'); const d = new Date(+k.mnd.slice(0, 4), +k.mnd.slice(5) - 1, 15); return _t('in {0}', (d.getFullYear() === new Date().getFullYear() ? maandN : maandJ).format(d)); };
   const badgeI = (b, cls) => h('span', { class: 'fd-kbi ' + (cls || ''), style: /^#[0-9a-f]{6}$/i.test(b.c || '') ? '--c:' + b.c : null }, X.badgeIc.includes(b.ic) ? h('i', { html: I[b.ic] }) : h('i', { text: String(b.ic || '★').slice(0, 4) }));
   // in een paar woorden wat er op een kaart staat: voor een tegel, een gestuurde post en een schermlezer
-  function woord(k) { return !k ? '' : k.s === 'game' ? _t('{0} gespeeld', k.n) + ' · ' + tijdT(k.ms) : k.s === 'nummer' ? k.mz.t + (k.mz.a ? ' · ' + k.mz.a : '') : k.s === 'ontwerp' ? (k.weg ? _t('Sparks-ontwerp') : k.name) : k.s === 'badge' ? k.n : k.s === 'streak' ? _t('{0} dagen op rij', k.n) : ''; }
+  function woord(k) { return !k ? '' : k.s === 'game' ? k.n : k.s === 'nummer' ? k.mz.t + (k.mz.a ? ' · ' + k.mz.a : '') : k.s === 'ontwerp' ? (k.weg ? _t('Sparks-ontwerp') : k.name) : k.s === 'badge' ? k.n : k.s === 'streak' ? _t('{0} dagen op rij', k.n) : ''; }
   function teken(k, los) {
-    if (k.s === 'game') return h('div', { class: 'fd-krt game' }, X.gameIc(k.n), h('div', {}, h('b', { text: tijdT(k.ms) }), h('p', {}, h('span', { 'data-user-text': '', text: k.n }), ' · ' + wanneer(k))));
+    if (k.s === 'game') return h('div', { class: 'fd-krt game' }, X.gameIc(k.n), h('b', { 'data-user-text': '', text: k.n }));   // klein: alleen plaatje en naam, geen speeltijd
     if (k.s === 'nummer') { const a = /^https:\/\//.test(k.mz.art || '') ? k.mz.art : '', i = a ? h('img', { src: a, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null; return P5.speler(h('button', { class: 'fd-krt nummer', type: 'button', title: k.mz.t, style: a ? `--art:url("${a.replace(/["\\\s]/g, '')}")` : null }, h('span', { class: 'fd-khs' }, h('em', { html: PLUS_IC.noot }), i, h('i', { html: PLUS_IC.play })), h('div', { 'data-user-text': '' }, h('b', { text: k.mz.t }), h('p', { text: k.mz.a || '' }), k.n > 1 ? h('small', { text: _t('{0} keer geluisterd', nr(k.n)) }) : null), h('u', { 'aria-hidden': 'true' }, h('s'), h('s'), h('s'))), k.mz); }
     if (k.s === 'ontwerp') { if (k.weg) return h('div', { class: 'fd-krt weg' }, h('p', { text: _t('Dit ontwerp is er niet meer.') })); const op = k.active && !los && X.shopOpen(k); return h(op ? 'button' : 'div', { class: 'fd-krt ontwerp', ...(op ? { type: 'button', onclick: op, title: _t('Bekijken in de shop') } : {}) }, X.shopArt(k, true), h('div', {}, h('small', { text: X.shopSoort(k.category) }), h('b', { 'data-user-text': '', text: k.name }), k.creatorName ? h('p', { text: _t('door {0}', k.creatorName) }) : null)); }
     if (k.s === 'badge') return h('div', { class: 'fd-krt badge2', style: /^#[0-9a-f]{6}$/i.test(k.c || '') ? '--c:' + k.c : null }, badgeI(k), h('div', {}, h('small', { text: _t('Badge') }), h('b', { text: X.badgeT(k.n) }), k.d ? h('p', { text: X.badgeT(k.d) }) : null));
@@ -81,20 +80,20 @@ export function createSamen(X, C) {
   }
   const kaart = (p) => (!p.kaart ? null : p.kaart.s === 'nummer' ? P5.vanzelf(teken(p.kaart), p.kaart.mz) : teken(p.kaart));
   // klein, op een profiel
-  function tegel(k) { return h('div', { class: 'fd-ktg ' + (k.s === 'badge' ? 'badge2' : k.s) }, k.s === 'game' ? X.gameIc(k.n) : k.s === 'nummer' ? (/^https:\/\//.test(k.mz.art || '') ? h('img', { src: k.mz.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(h('i', { html: PLUS_IC.noot })) }) : h('i', { html: PLUS_IC.noot })) : k.s === 'ontwerp' ? (k.weg ? null : X.shopArt(k)) : k.s === 'badge' ? badgeI(k) : h('img', { class: 'vlam', src: X.vlam, alt: '' }), h('span', { text: k.s === 'badge' ? X.badgeT(k.n) : k.s === 'game' ? tijdT(k.ms) + ' ' + k.n : woord(k).split(' · ')[0] })); }
+  function tegel(k) { return h('div', { class: 'fd-ktg ' + (k.s === 'badge' ? 'badge2' : k.s) }, k.s === 'game' ? X.gameIc(k.n) : k.s === 'nummer' ? (/^https:\/\//.test(k.mz.art || '') ? h('img', { src: k.mz.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(h('i', { html: PLUS_IC.noot })) }) : h('i', { html: PLUS_IC.noot })) : k.s === 'ontwerp' ? (k.weg ? null : X.shopArt(k)) : k.s === 'badge' ? badgeI(k) : h('img', { class: 'vlam', src: X.vlam, alt: '' }), h('span', { text: k.s === 'badge' ? X.badgeT(k.n) : woord(k).split(' · ')[0] })); }
   const icoonK = (k) => ({ game: IC.game, nummer: PLUS_IC.noot, ontwerp: IC.kwast, badge: IC.ster, streak: IC.vlam })[k.s] || IC.kaart;
 
   /* Een kaart kiezen. klaar({ v: wat naar de server gaat, t: hoe hij eruitziet }) */
   function kies(klaar) {
-    const el = h('div', { class: 'fd-kk7' }, h('span', { class: 'fd-draai' })), v = P5.venster(_t('Wat wil je laten zien?'), 'fd-kv7', el), kop = v.kop.querySelector('h3'), pijl = h('button', { class: 'icon-btn', type: 'button', html: PLUS_IC.links, 'aria-label': _t('Terug'), hidden: true, onclick: () => begin() }); v.kop.prepend(pijl); let d = null, per = 'maand';
+    const el = h('div', { class: 'fd-kk7' }, h('span', { class: 'fd-draai' })), v = P5.venster(_t('Wat wil je laten zien?'), 'fd-kv7', el), kop = v.kop.querySelector('h3'), pijl = h('button', { class: 'icon-btn', type: 'button', html: PLUS_IC.links, 'aria-label': _t('Terug'), hidden: true, onclick: () => begin() }); v.kop.prepend(pijl); let d = null;
     const af = (w, t) => { v.dicht(); klaar({ v: w, t }); }, blad = (t, ...k) => { kop.textContent = t; pijl.hidden = false; el.replaceChildren(...k.filter(Boolean)); el.scrollTop = 0; }, rij = (ic, t, s, f, i2) => h('button', { class: 'fd-ml', type: 'button', disabled: !f, onclick: f || null }, i2 || h('i', { class: 'fd-pi', html: ic }), h('span', { class: 'item-text' }, h('b', { text: t }), s ? h('small', { text: s }) : null));
     function begin() {
-      kop.textContent = _t('Wat wil je laten zien?'); pijl.hidden = true; el.replaceChildren(h('div', { class: 'fd-ld' }, rij(IC.game, _t('Een game'), d.games.length ? _t('Hoelang je hem speelde') : _t('Je hebt nog geen speeltijd in Infinitum.'), d.games.length && games), X.verhalen().muziek ? rij(PLUS_IC.noot, _t('Een nummer'), _t('Met hoe vaak je het luisterde'), () => P5.kiesMuziek(null, (m) => { if (m) af({ s: 'nummer', mz: m }, { s: 'nummer', mz: m }); })) : null,
+      kop.textContent = _t('Wat wil je laten zien?'); pijl.hidden = true; el.replaceChildren(h('div', { class: 'fd-ld' }, rij(IC.game, _t('Een game'), d.games.some((x) => x.ms >= 600000) ? _t('Een game die je speelde') : _t('Speel eerst minstens 10 minuten een game.'), d.games.some((x) => x.ms >= 600000) && games), X.verhalen().muziek ? rij(PLUS_IC.noot, _t('Een nummer'), _t('Met hoe vaak je het luisterde'), () => P5.kiesMuziek(null, (m) => { if (m) af({ s: 'nummer', mz: m }, { s: 'nummer', mz: m }); })) : null,
         rij(IC.kwast, _t('Een Sparks-ontwerp'), d.ontwerpen.length ? _t('Iets wat je maakte of hebt') : _t('Je hebt er nog geen.'), d.ontwerpen.length && ontwerpen), rij(IC.ster, _t('Een badge'), d.badges.length ? _t('Een badge die je hebt') : _t('Je hebt er nog geen.'), d.badges.length && badges)));
     }
     function games() {
-      const l = h('div', { class: 'fd-ld' }), seg = h('div', { class: 'seg', role: 'radiogroup' }), verf = () => { seg.replaceChildren(...[['maand', _t('Deze maand')], ['alles', _t('In totaal')]].map(([k, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(per === k), class: per === k ? 'active' : '', text: t, onclick: () => { per = k; verf(); } }))); const g = d.games.filter((x) => (per === 'maand' ? x.m : x.ms) >= 600000).sort((a, b) => (per === 'maand' ? b.m - a.m : b.ms - a.ms)); l.replaceChildren(...(g.length ? g.map((x) => { const ms = per === 'maand' ? x.m : x.ms; return rij('', x.n, tijdT(ms), () => af({ s: 'game', k: x.k, per }, { s: 'game', n: x.n, ms, per, mnd: per === 'maand' ? new Date().toLocaleDateString('sv-SE').slice(0, 7) : '' }), X.gameIc(x.n)); }) : [h('p', { class: 'hint', text: _t('Deze maand speelde je nog geen 10 minuten.') })])); };
-      if (!d.games.some((x) => x.m >= 600000)) per = 'alles'; verf(); blad(_t('Welke game?'), seg, l);
+      const g = d.games.filter((x) => x.ms >= 600000).sort((a, b) => b.ms - a.ms);   // de server wil minstens 10 minuten
+      blad(_t('Welke game?'), h('div', { class: 'fd-ld' }, g.map((x) => rij('', x.n, '', () => af({ s: 'game', k: x.k, per: 'alles' }, { s: 'game', n: x.n }), X.gameIc(x.n)))));
     }
     const ontwerpen = () => blad(_t('Welk ontwerp?'), h('div', { class: 'fd-kog' }, d.ontwerpen.map((o) => h('button', { type: 'button', title: o.name, onclick: () => af({ s: 'ontwerp', id: o.id }, o) }, X.shopArt(o), h('b', { 'data-user-text': '', text: o.name }), h('small', { text: X.shopSoort(o.category) })))));
     const badges = () => blad(_t('Welke badge?'), h('div', { class: 'fd-ld' }, d.badges.map((b) => rij('', X.badgeT(b.n), b.d ? X.badgeT(b.d) : '', () => af({ s: 'badge', id: b.id }, { s: 'badge', ...b }), badgeI(b, 'kl')))));
