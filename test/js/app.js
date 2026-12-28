@@ -9883,7 +9883,7 @@ function mapSlippy() {
     if (pinch && tz !== vorigNiv && vorigNiv >= 0) wachtTot = Math.max(wachtTot, performance.now() + 150);   // knijpen: pas laden als je even op een niveau blijft
     vorigNiv = tz;
     const want = (L, xa, xb, ya, yb, set, base, grof, cx, cy) => {   // cx, cy = het midden van het beeld, in tegels
-      const nL = 2 ** L;
+      const nL = 2 ** L; if ((xb - xa + 1) * (yb - ya + 1) > 600) return;   // noodrem: zoveel plaatjes passen nooit op een scherm
       for (let y = Math.max(0, ya); y <= Math.min(nL - 1, yb); y++) for (let x = xa; x <= xb; x++) {
         const tk = { z: L, x: ((x % nL) + nL) % nL, y };
         for (const [k2, url, ov] of [[`${L}/${x}/${y}`, src.tile, false], src.over && base ? [`${L}/${x}/${y}+`, src.over, true] : null].filter(Boolean)) {   // Satelliet: plaatsnamen erover
@@ -9901,12 +9901,17 @@ function mapSlippy() {
       }
     };
     if (tz === doel) want(tz, x0, x1, y0, y1, need, true, null, c.x / T, c.y / T); else allOk = false;
+    // het midden waar de beweging op uitkomt, op niveau L
+    const heen = (L) => (fly ? { x: fly.b.x * 2 ** L, y: fly.b.y * 2 ** L } : proj(lat, lng, L));
     if (fly) {   // onderweg ergens heen: het eindbeeld alvast laden
-      const ce = { x: fly.b.x * 2 ** doel, y: fly.b.y * 2 ** doel };
+      const ce = heen(doel);
       want(doel, Math.floor((ce.x - w / 2) / T), Math.floor((ce.x + w / 2) / T), Math.floor((ce.y - ht / 2) / T), Math.floor((ce.y + ht / 2) / T), need, true, null, ce.x / T, ce.y / T);
+      if (doel - tz > 3) { const L = Math.max(MINZ, doel - 5), q = heen(L), a = Math.floor(q.x / T), b = Math.floor(q.y / T); want(L, a - 1, a + 1, b - 1, b + 1, back, false, { x: 2, y: 2 }, q.x / T, q.y / T); }   // ver inzoomen: een paar grove plaatjes voor onderweg
     }
-    if (doel > MINZ) {   // twee niveaus lager, twee keer zo ruim, als achtergrond: een paar plaatjes die meteen het hele scherm vullen (wazig), ook bij uitzoomen
-      const pz = Math.max(MINZ, doel - 2), sp = 2 ** (z - pz), cp = proj(lat, lng, pz);
+    /* Twee niveaus lager, twee keer zo ruim, als achtergrond: een paar plaatjes die meteen het hele scherm vullen (wazig), ook bij uitzoomen.
+       De maat hoort bij het EINDniveau. Reken hier nooit met een z die nog ver onder doel zit: dan passen er honderdduizenden plaatjes in beeld en loopt alles vast. */
+    if (doel > MINZ) {
+      const pz = Math.max(MINZ, doel - 2), sp = 2 ** (Math.max(z, doel) - pz), cp = heen(pz);
       want(pz, Math.floor((cp.x - w / sp) / T), Math.floor((cp.x + w / sp) / T), Math.floor((cp.y - ht / sp) / T), Math.floor((cp.y + ht / sp) / T), back, false, { x: w / 2 / sp / T + .5, y: ht / 2 / sp / T + .5 }, cp.x / T, cp.y / T);
     }
     const cs = {};
