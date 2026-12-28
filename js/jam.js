@@ -26,7 +26,7 @@ const PLEK = 'inf-jam-plek', HIER = 'inf-jam-hier', DOK = 'inf-jam-dok', VIA = '
 export function createJam(X) {
   const { h, toast, avatar } = X;
   const T = { aan: false, jam: null, asks: [], off: false, sp: false, op: 0, el: null, klein: false, dok: false, na: 0, over: null, auto: '', bezig: false, seq: 0, mis: 0, bad: [], d: null, nee: new Set(), timer: 0, tik: 0, laatst: 0 };
-  const V = { f: null, id: '', t: -1, at: 0, st: -9, ad: 0, sinds: 0, cmd: 0, zelf: false, hoor: false, meld: 0 };   // de video
+  const V = { f: null, id: '', t: -1, at: 0, st: -9, ad: 0, sinds: 0, cmd: 0, zelf: false, hoor: false, meld: 0, sk: 0, mis: 0, an: 0, duur: 0 };   // de video
   const me = () => X.me();
   const kn = (cls, o, ...kids) => h('button', { class: cls, type: 'button', ...o }, ...kids);
   const ls = { get: (s, k) => { try { return s.getItem(k); } catch { return null; } }, set: (s, k, v) => { try { if (v === null) s.removeItem(k); else s.setItem(k, v); } catch { /* privévenster */ } } };
@@ -52,9 +52,10 @@ export function createJam(X) {
   const pauze = () => meteen((j, p) => { j.p = p; j.pl = false; }, 'pause'), verder = () => meteen((j, p) => { j.p = p; j.pl = true; }, 'play');
   function schuif(j) { const c = j.queue[0] || null; j.queue = j.queue.slice(1); j.cur = c ? { ...c, yt: c && j.volgt?.q === c.q ? j.volgt.yt : '' } : null; j.volgt = null; j.p = 0; j.pl = !!c; }
   const volgende = () => { const q = T.jam?.cur?.q; return q ? meteen(schuif, 'next', { q }) : null; };
+  const beantwoord = (id) => X.gelezen(null, 0, id);   // op Nee of Meedoen getikt: de melding is meteen gelezen
   const doe = (action, x) => async () => { if (T.bezig) return; T.bezig = true; try { return await vraag(action, x); } finally { T.bezig = false; } };
   function neem(r) {
-    const was = T.jam, j = r.jam || null; T.jam = j; T.op = performance.now(); T.off = !!r.off; T.sp = !!r.sp; T.asks = r.asks || [];
+    const was = T.jam, j = r.jam || null; T.jam = j; T.op = performance.now(); T.off = !!r.off; T.sp = !!r.sp; T.asks = r.asks || []; T.vers = Date.now(); X.gelezen(T.asks.map((a) => a.id), T.vers - 10000);
     if (was?.id !== j?.id) { T.bad = []; if (!j) dicht(); V.zelf = false; if (was && !j) { stopVideo(); ls.set(sessionStorage, HIER, null); T.dok = false; ls.set(sessionStorage, DOK, null); if (!T.weg) toast(was.kind === 'jam' ? _t('De jam is gestopt.') : _t('Het meeluisteren is gestopt.')); } }
     T.weg = false; if (was?.cur?.q !== j?.cur?.q) V.zelf = false;
     // kan je Spotify dit niet (geen Premium, of niet meer goed gekoppeld)? Dan vanzelf via YouTube
@@ -75,12 +76,12 @@ export function createJam(X) {
 
   /* ---------- de YouTube-speler ---------- */
   const zeg = (func, ...args) => { V.cmd = Date.now(); try { V.f?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com'); } catch { /* nog niet klaar */ } };
-  function stopVideo() { if (V.f) { V.f.remove(); X.ownVideo(null); } Object.assign(V, { f: null, id: '', t: -1, st: -9, ad: 0, zelf: false, hoor: false, meld: 0 }); }
+  function stopVideo() { if (V.f) { V.f.remove(); X.ownVideo(null); } Object.assign(V, { f: null, id: '', t: -1, st: -9, ad: 0, zelf: false, hoor: false, meld: 0, sk: 0, mis: 0, an: 0, duur: 0 }); }
   function video() {
     const c = T.jam?.cur, id = perYt() && hier() && c?.yt ? c.yt : '';
     if (!id) { if (V.f && (!perYt() || !hier() || !T.jam)) stopVideo(); else if (V.f && V.id) { zeg('stopVideo'); V.id = ''; X.ownVideo(null); } return; }
     if (V.id === id && V.q === c.q) return;
-    const s = Math.floor(pos() / 1000); Object.assign(V, { id, q: c.q, t: -1, st: -9, ad: 0, sinds: Date.now(), meld: 0 });
+    const s = Math.floor(pos() / 1000); Object.assign(V, { id, q: c.q, t: -1, st: -9, ad: 0, sinds: Date.now(), meld: 0, sk: 0, mis: 0, an: 0, duur: 0 });
     if (V.f) { zeg('loadVideoById', id, s); if (!T.jam.pl) zeg('pauseVideo'); return; }
     V.hoor = false;
     V.f = h('iframe', { class: 'jam-yt', title: _t('YouTube-video'), allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin',
@@ -94,21 +95,25 @@ export function createJam(X) {
     if (j.event === 'onError') { if (V.id && !T.bad.includes(V.id)) { T.bad.push(V.id); V.id = ''; vraag('sync', {}, true); } return; }   // mag niet buiten YouTube, of bestaat niet meer: een andere video
     const i = j.info; if (!i || typeof i !== 'object') return;
     const vid = i.videoData?.video_id; if (vid && vid !== V.id) { V.ad = Date.now(); return; }   // een advertentie
-    if (Number.isFinite(Number(i.currentTime)) && i.currentTime !== null) { V.t = Number(i.currentTime) * 1000; V.at = Date.now(); }
+    if (Number.isFinite(Number(i.currentTime)) && i.currentTime !== null) { V.t = Number(i.currentTime) * 1000; V.at = Date.now(); } else if (Number(i.playerState) === 1 && V.st !== 1) V.at = Date.now();   // het laden telt niet mee als afspelen
     if (i.playerState !== undefined && i.playerState !== null) {
       const was = V.st; V.st = Number(i.playerState); if (was === V.st) return;
       if (V.st === 2 && T.jam?.pl && Date.now() - V.cmd > 1500 && Date.now() - V.sinds > 3000) V.zelf = true;   // zelf op pauze gedrukt in de video: alleen jij staat stil
       else if (V.st === 0 && T.jam?.kind === 'jam' && T.jam.pl && Date.now() - V.sinds > 10000 && pos() > T.jam.cur.d - 60000 && T.jam.members.every((m) => m.via === 'yt')) volgende();   // de video is iets korter dan het nummer: niet in stilte wachten
-      else if (V.st === 1) { V.zelf = false; V.cmd = 0; bij(true); }
+      else if (V.st === 1) { V.zelf = false; V.cmd = 0; if (V.sk || was < 1 || was === 3) V.duur = Math.min(6000, Date.now() - (V.sk || V.sinds)); bij(); }
       teken();
     }
   });
-  // de video gelijk houden met de rest
+  /* de video gelijk houden met de rest. Spoelen kost op een trage verbinding zelf ook tijd: begon hij dan meteen weer te spoelen, dan hoorde je steeds dezelfde
+     paar seconden. Daarom zit er tijd tussen (elke keer langer) en spoelen we alvast zo ver vooruit als het laden de vorige keer duurde. */
   function bij(nu) {
-    if (!V.f || !V.id || V.zelf || !T.jam) return; const pl = T.jam.pl, p = pos(), t = V.t < 0 ? -1 : V.t + (V.st === 1 ? Date.now() - V.at : 0);
+    if (!V.f || !V.id || V.zelf || !T.jam) return; const pl = T.jam.pl, p = pos(), an = performance.now() - p, t = V.t < 0 ? -1 : V.t + (V.st === 1 ? Date.now() - V.at : 0);
     if (!pl) { if (V.st === 1 || V.st === 3) zeg('pauseVideo'); return; }
+    if (Math.abs(an - V.an) > 3000) { V.mis = 0; V.sk = 0; } V.an = an;   // er is echt gespoeld of een ander nummer: meteen mee
     if (V.st === 2 && Date.now() - V.cmd > 1500) zeg('playVideo');
-    if (V.st === 1 && t >= 0 && Date.now() - V.ad > 2500 && Math.abs(t - p) > 2000 && (nu || Date.now() - V.cmd > 4000)) zeg('seekTo', p / 1000, true);
+    if (V.st === 1 && t >= 0 && Date.now() - V.ad > 2500 && Math.abs(t - p) > 2000 && (nu || Date.now() - V.sk > Math.min(60000, 4000 * 2 ** V.mis))) {
+      const d = T.jam.cur?.d || 864e5; V.sk = Date.now(); V.t = -1; zeg('seekTo', Math.min(d - 1000, p + (V.mis ? V.duur : 0)) / 1000, true); V.mis = Math.min(5, V.mis + 1);
+    } else if (V.st === 1 && t >= 0 && Math.abs(t - p) <= 2000 && Date.now() - V.sk > 10000) V.mis = 0;
   }
   function tik() {
     if (!T.jam) return; bij(); const p = pos(), j = T.jam;
@@ -151,7 +156,7 @@ export function createJam(X) {
     const a = T.asks.find((x) => !T.nee.has(x.id)); let el = document.querySelector('.jam-ask'); if (!a) { el?.remove(); return; } if (el?.dataset.id === a.id) return; el?.remove();
     el = h('div', { class: 'jam-ask', role: 'alertdialog', 'aria-label': _t('Samen luisteren'), 'data-id': a.id }, avatar(a.by, a.name, 42, true, true),
       h('div', { class: 'jam-tt' }, h('b', { text: _t('{0} vraagt of je meedoet', a.name) }), h('small', { text: a.n === 1 ? _t('Samen luisteren met één wachtrij') : _t('Samen luisteren, er zitten al {0} mensen in', a.n) })),
-      h('div', { class: 'jam-ask-k' }, kn('ghost sm', { text: _t('Nee'), onclick: () => { T.nee.add(a.id); el.remove(); vraag('answer', { id: a.id, yes: false }, true); } }), kn('btn-ok', { text: _t('Meedoen'), onclick: () => { el.remove(); T.nee.add(a.id); start('answer', { id: a.id, yes: true }).then((r) => { if (!r) T.nee.delete(a.id); }); } })));
+      h('div', { class: 'jam-ask-k' }, kn('ghost sm', { text: _t('Nee'), onclick: () => { T.nee.add(a.id); el.remove(); beantwoord(a.id); vraag('answer', { id: a.id, yes: false }, true); } }), kn('btn-ok', { text: _t('Meedoen'), onclick: () => { el.remove(); T.nee.add(a.id); start('answer', { id: a.id, yes: true }).then((r) => { if (!r) T.nee.delete(a.id); else beantwoord(a.id); }); } })));
     document.body.append(el);
   }
   const wissel = (via) => () => { ls.set(localStorage, VIA, via === 'yt' ? 'yt' : null); return doe('via', { via })(); };   // je keuze geldt ook de volgende keer
@@ -255,9 +260,10 @@ export function createJam(X) {
   }
   const ververs = () => { T.dok = ls.get(sessionStorage, DOK) === '1'; return vraag('state', {}, true); };
   // de regel midden in jullie DM (pb380)
-  const antwoord = async (id, ja) => { T.nee.add(id); document.querySelector('.jam-ask[data-id="' + id + '"]')?.remove(); if (!ja) return vraag('answer', { id, yes: false }); const r = await start('answer', { id, yes: true }); if (!r) T.nee.delete(id); return r; };
+  const antwoord = async (id, ja) => { T.nee.add(id); document.querySelector('.jam-ask[data-id="' + id + '"]')?.remove(); if (!ja) { beantwoord(id); return vraag('answer', { id, yes: false }); } const r = await start('answer', { id, yes: true }); if (!r) T.nee.delete(id); else beantwoord(id); return r; };
   function melding(open) { const id = String(open || '').split(':')[1] || ''; T.nee.delete(id); return ververs(); }   // een nieuwe melding, of je klikt erop
   addEventListener('visibilitychange', () => { if (document.hidden || !me()) return; if (T.jam) vraag('sync', {}, true); else if (Date.now() - T.laatst > 60000) { T.laatst = Date.now(); ververs(); } });
   const stop = () => { clearTimeout(T.timer); clearInterval(T.tik); T.tik = 0; stopVideo(); T.jam = null; dicht(); T.asks = []; T.aan = false; T.dok = false; T.el?.remove(); T.el = null; dockSet('jam', null); document.querySelector('.jam-ask')?.remove(); };
-  return { ververs, melding, antwoord, knop, hubKnop, open, stop, get aan() { return T.aan; }, get bezig() { return !!T.jam; }, get uit() { return T.off; }, zetUit: (off) => vraag('pref', { off }) };
+  const opruim = () => { if (T.aan && T.vers) X.gelezen(T.asks.map((a) => a.id), T.vers - 10000); };   // de meldingen zijn net binnen
+  return { ververs, melding, opruim, antwoord, knop, hubKnop, open, stop, get aan() { return T.aan; }, get bezig() { return !!T.jam; }, get uit() { return T.off; }, zetUit: (off) => vraag('pref', { off }) };
 }
