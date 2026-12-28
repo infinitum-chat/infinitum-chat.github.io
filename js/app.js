@@ -21,7 +21,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.50';
 import { createLastfm } from './lastfm.js?v=2.4.120';
 import { createMusicProfile } from './musicprofile.js?v=1.3.79';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.84';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.36';   // pb359: samen luisteren
+import { createJam, JAM_IC } from './jam.js?v=1.0.37';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.89';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
 import { createCalls } from './call.js?v=2.4.82';
@@ -9064,7 +9064,7 @@ function startInbox(uid) {
     renderUnread(); scheduleSidebar();
     INBOX.list = snap.docs.filter(d => !['mention', 'ticket', 'forum', 'game_start'].includes(d.data().type) && !ntVisitor(d.data()) && (VH.on || !ntIsStory(d.data()))).map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
       .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-    INBOX.ready = true;
+    if (!INBOX.ready) { INBOX.ready = true; JAM.opruim(); }
     if (primed) {
       if (snap.docChanges().some((ch) => ch.type !== 'removed' && ch.doc.data().type === 'quiz' && String(ch.doc.data().open || '').startsWith('adm:'))) SPEL.straks();   // pb378: er wacht een quiz, of een andere moderator heeft hem al gedaan: het cijfertje bij Admin meteen goed
       for (const ch of snap.docChanges()) {
@@ -13818,6 +13818,11 @@ const LFM = createLastfm({
 const JAM = createJam({
   h, toast, avatar, pbCall: BACKEND === 'pocketbase' ? pbCall : () => Promise.reject(new Error(_t('Geen server.'))), me: () => S.me?.uid || '', nameOf: (u) => PROF[u]?.username || _t('Iemand'),
   friends: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f) })) : []), zoek: (q) => LFM.zoekNummers(q), ownVideo: (v) => LFM.ownVideo(v), closeAll: () => { LFM.closeMenu?.(); if (dlg.open) closeDialog(); },
+  /* Een uitnodiging voor een jam die je hebt beantwoord (ook op een ander apparaat) of die niet meer kan, is gelezen. `open`: de uitnodigingen die nog wachten, `voor`: alleen meldingen van vóór dat moment. */
+  gelezen: (open, voor, id) => {
+    const l = INBOX.list.filter((n) => { if (n.type !== 'jam' || n.read || !String(n.open || '').startsWith('jam:')) return false; const j = n.open.slice(4); return id ? j === id : !open.includes(j) && (n.createdAt?.toMillis?.() || Infinity) < voor - SKEW.v; });
+    if (!l.length) return; l.forEach((n) => { n.read = true; ntClose('infinitum-' + n.open); updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(() => {}); });
+  },
   openDialog, closeDialog, dotted, laad: loadProfiles, tel: IS_MOBILE, geleden: (ms) => ivAgo(ms), vrienden: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f), at: S.meta[f.id]?.lastAt?.toMillis?.() || 0 })) : [])
 });
 /* pb306: games (js/games.js). `presence` = het pc-record van iemand die nu echt online is; de server haalt `game` weg voor wie het niet mag zien. */
