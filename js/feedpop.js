@@ -1,10 +1,12 @@
 import { _t } from './i18n.js?v=1.0.90';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.21';
+import { createEmojiPicker, ICON as EM_IC } from './emoji.js?v=1.2.96';
 import { zeker } from './zeker.js?v=1.0.22';
 
-/* Twee kleine dingen voor de Feed (js/feed.js):
+/* Drie kleine dingen voor de Feed (js/feed.js):
    1. popup      het kleine venstertje bij een knop: wie iets herplaatste of leuk vindt, volgers en volgend. Zelfde soort popup als bij het plusje.
-   2. createUp   een post die nog aan het uploaden is terwijl je verdergaat, met een balk in de bovenbalk. */
+   2. createUp   een post die nog aan het uploaden is terwijl je verdergaat, met een balk in de bovenbalk.
+   3. emojiK     de emoji-knop in de typbalk bij reacties, met dezelfde kiezer als in een chat. */
 
 /* anker = de knop waar hij uit klapt (zonder knop: midden in beeld). Geeft { lijst, zet(rijen), dicht }.
    De popup zit in het bovenste open venster, want alles daarbuiten kun je dan niet aanklikken. */
@@ -24,6 +26,22 @@ export function popup(h, anker, titel) {
   if (a) { el.style[op ? 'bottom' : 'top'] = (op ? vh - a.top + 10 : a.bottom + 10) + 'px'; el.style.maxHeight = Math.min(400, op ? a.top - 20 : onder) + 'px'; el.style.transformOrigin = `${a.left + a.width / 2 - L}px ${op ? 'calc(100% + 20px)' : '-20px'}`; } else { el.style.top = '50%'; el.style.translate = '0 -50%'; el.style.maxHeight = Math.min(400, vh - 40) + 'px'; }
   anker?.setAttribute('aria-expanded', 'true'); requestAnimationFrame(() => laag.classList.add('aan')); el.focus({ preventScroll: true });
   return { lijst, dicht, zet: (l, leeg) => { tel.textContent = l.length > 1 ? String(l.length) : ''; l.forEach((e, i) => e.style.setProperty('--i', Math.min(i, 8))); lijst.replaceChildren(...(l.length ? l : [h('p', { class: 'hint', text: leeg })])); } };
+}
+
+/* t = het tekstvak, touch = telefoon. Geeft { knop, dicht() }: dicht() geeft true als de kiezer open stond.
+   De kiezer zit naast de knop in de typbalk, maar ligt als popover boven alles: zo knipt geen venster of zijpaneel hem af. Gaat de typbalk weg, dan gaat hij mee. */
+export function emojiK(h, t, touch) {
+  let k = null, was = '';
+  const plek = () => {
+    if (!k?.isOpen() || !knop.isConnected) return; const a = zrect(t), r = zrect(knop), key = [a.top, r.right, innerWidth, innerHeight].join();
+    if (key !== was) { was = key; const vw = zvw(), top = 10 + (visualViewport?.offsetTop || 0) * vw / innerWidth, B = Math.min(360, vw - 20), H = Math.min(400, Math.max(230, a.top - 8 - top)); Object.assign(k.el.style, { width: B + 'px', height: H + 'px', left: Math.max(10, Math.min(r.right - B, vw - B - 10)) + 'px', top: Math.max(top, a.top - 8 - H) + 'px' }); }
+    requestAnimationFrame(plek);   // het toetsenbord gaat dicht of het blad schuift: hij schuift mee
+  };
+  const knop = h('button', { class: 'icon-btn fd-em', type: 'button', html: EM_IC.emoji, title: _t('Emoji'), 'aria-label': _t('Emoji kiezen'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onmousedown: (e) => e.preventDefault(), onclick: () => {
+    if (t.readOnly) return; if (!k) { k = createEmojiPicker({ ta: t, button: knop, touch }); k.el.classList.add('fd-empop'); if (k.el.showPopover) k.el.popover = 'manual'; knop.after(k.el); }
+    k.toggle(); if (!k.isOpen()) return; try { k.el.showPopover?.(); } catch { /* staat al open */ } was = ''; plek();
+  } });
+  return { knop, dicht: () => { if (!k?.isOpen()) return false; k.close(); return true; } };
 }
 
 /* Een post waarvan de foto's en video's nog onderweg zijn. start({ fs, plaats, bekijk, weg })
