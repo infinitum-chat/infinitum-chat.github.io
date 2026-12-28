@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.87';
+import { _t, _x } from './i18n.js?v=1.0.88';
 import { EIGEN, createPagina } from './spellen.js?v=1.0.1';
 /* Het tabblad Games (pb377). Voor nu één spel: Quiz. De quiz is een eigen pagina (games/quiz/, js/quiz*.js); in de app staat hij in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.

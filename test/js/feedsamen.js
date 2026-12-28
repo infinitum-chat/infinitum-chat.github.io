@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.87';
+import { _t, _df } from './i18n.js?v=1.0.88';
 import { isP, PLUS_IC } from './feedplus.js?v=1.0.31';
 import { zeker } from './zeker.js?v=1.0.20';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.

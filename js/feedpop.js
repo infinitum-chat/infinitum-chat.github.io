@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.87';
+import { _t } from './i18n.js?v=1.0.88';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.21';
 import { zeker } from './zeker.js?v=1.0.20';
 
