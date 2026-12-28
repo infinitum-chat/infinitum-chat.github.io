@@ -1,14 +1,15 @@
 /* Games -> Quiz: de pagina /games/quiz. Los te openen (ook zonder account) of in een vak in de app.
      ?code=123456  meedoen of verder waar je was      ?q=...  een gedeelde quiz bekijken      ?m=...  uitnodiging om mee te maken      ?maak=...  een quiz die je samen maakt
    Zonder account staan je quizzen alleen in deze browser (js/quizui.js, hier); met een account op de server. */
-import { _t } from './i18n.js?v=1.0.82';
-import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.7';
-import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.7';
-import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.7';
-import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels } from './quizsamen.js?v=1.0.5';
-import { speel } from './quizspel.js?v=1.0.7';
-import { mijnPop, popKies, zetStijl, STIJL } from './quizpop.js?v=1.0.6';
-import { ontgrendel } from './quizgeluid.js?v=1.0.7';
+import { _t } from './i18n.js?v=1.0.83';
+import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.8';
+import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.8';
+import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.8';
+import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels } from './quizsamen.js?v=1.0.6';
+import { speel } from './quizspel.js?v=1.0.8';
+import { mijnPop, popKies, zetStijl, STIJL } from './quizpop.js?v=1.0.7';
+import { volumeV } from './quizvolume.js?v=1.0.0';
+import { ontgrendel } from './quizgeluid.js?v=1.0.8';
 const root = $('#quiz'), SPK = 'infinitum-quiz-spel', url = new URL(location.href); let nu = null, tab = 'mijn';
 const pagina = (cls, stijl = 'quiz') => { nu?.(); nu = null; const e = h('main', { class: cls || '' }); root.replaceChildren(e); zetStijl(stijl); return e; }, zetUrl = (o) => { const u = new URL(location.href); u.search = new URLSearchParams(o).toString(); history.replaceState(null, '', u); };
 const spellen = () => { const l = ls.get(SPK, []); return Array.isArray(l) ? l.filter((x) => x && x.at > Date.now() - 5 * 36e5) : []; }, onthoud = (s) => ls.set(SPK, [{ ...s, at: Date.now() }, ...spellen().filter((x) => x.game !== s.game)].slice(0, 6)), vergeet = (g) => ls.set(SPK, spellen().filter((x) => x.game !== g));
@@ -88,7 +89,7 @@ function startV(q, x, dicht) {
 /* het venster waarin de host kiest hoe het gaat. snel: instellingen van een snelle quiz (snelV); extra: velden bovenaan */
 function startW({ q, x, dicht, muz, rondes, snel, extra, titel }) {
   const P = ls.get('infinitum-quiz-host', {}); let geluid = P.geluid === 'alle' ? 'alle' : 'host', zelf = !!P.zelf; const naam = h('input', { class: 'inp', maxLength: 20, value: IK.naam || ls.get('infinitum-quiz-naam', ''), placeholder: _t('Je naam') }), lot = q.opt.namen === 'lot', T = q.opt.teams && q.opt.tk === 'zelf'; let team = 1; const nv = h('div', { class: 'q-nv', hidden: !zelf }, IK.v >= 378 ? popKies() : null, lot ? null : veld(_t('Je naam'), naam), T ? veld(_t('Je team'), kies(Array.from({ length: q.opt.teams }, (_, i) => [i + 1, q.opt.tn?.[i] || _t('Team {0}', i + 1)]), 1, (t) => { team = t; })) : null);
-  venster(titel || _t('{0} starten', q.t || _t('Quiz')), [extra, schuif(_t('Ik speel zelf mee'), zelf, (v) => { zelf = v; nv.hidden = !v; }, _t('Uit: dit apparaat is alleen de host, bijvoorbeeld een tv. Meespelen kan dan nog op je telefoon, met de code.')), nv, muz ? veld(_t('Waar hoor je de muziek?'), seg([['host', _t('Alleen op dit scherm')], ['alle', _t('Bij iedereen')]], geluid, (g) => { geluid = g; }), _t('Zit je niet bij elkaar? Kies dan bij iedereen.')) : null], [[_t('Annuleren')], [_t('Starten'), async () => {
+  venster(titel || _t('{0} starten', q.t || _t('Quiz')), [extra, schuif(_t('Ik speel zelf mee'), zelf, (v) => { zelf = v; nv.hidden = !v; }, _t('Uit: dit apparaat is alleen de host, bijvoorbeeld een tv. Meespelen kan dan nog op je telefoon, met de code.')), nv, muz ? veld(_t('Waar hoor je de muziek?'), seg([['host', _t('Alleen op dit scherm')], ['alle', _t('Bij iedereen')]], geluid, (g) => { geluid = g; }), _t('Zit je niet bij elkaar? Kies dan bij iedereen.')) : null, veld(_t('Geluid'), h('button', { type: 'button', class: 'kn stil klein', text: _t('Afstellen'), onclick: () => volumeV({ achter: true, muz, yt: rondes || q.r.some((r) => r.v.some((v) => v.mz?.b === 'yt')) }) }), _t('Test hoe hard alles staat voordat je begint.'))], [[_t('Annuleren')], [_t('Starten'), async () => {
     ontgrendel(); if (zelf && !lot && !naam.value.trim()) { naam.focus(); return false; } ls.set('infinitum-quiz-host', { geluid, zelf }); const sn = snel?.(); if (snel && !sn) return false; const b = { geluid, ...(sn ? { q: netjes(q), snel: sn } : x?.ref ? x.ref : x?.acc ? { id: x.id } : { q: netjes(q) }) }; let g = await api('start', b); if (g.niet) { if (!(await zeker(_t('Nog niet iedereen is klaar'), g.niet.length === 1 ? _t('{0} is nog niet klaar. Beginnen zonder die vragen?', g.niet[0]) : _t('{0} zijn nog niet klaar. Beginnen zonder hun vragen?', g.niet.join(', ')), _t('Beginnen'), 'hoofd'))) return false; g = await api('start', { ...b, zonder: true }); } if (b.q && !sn) for (const k of fotos(q)) { const d = await fotoVan(k); if (d) await api('fotoop', { game: g.game, hk: g.hk, k, d }).catch((e) => toast(e.message)); }
     let n = 0; const s = { game: g.game, code: g.code, hk: g.hk, t: q.t, muziek: g.muz ?? muz, ...(rondes || sn ? {} : { rondes: q.r.map((r) => (n += r.v.length) - 1) }), bron: sn ? { snel: true } : x?.acc ? { acc: true, id: x.id, ...(x.samen ? { samen: x.samen } : {}) } : x?.ref ? { ref: x.ref } : { id: x?.id } }; if (zelf) { try { Object.assign(s, pak(await api('mee', { code: g.code, naam: naam.value.trim(), pop: mijnPop(), team, hk: g.hk, mk: makerSleutels(), l: document.documentElement.lang }))); } catch (e) { toast(e.message); } } onthoud(s); dicht?.(); spel(s); }, 'hoofd']]);
 }
