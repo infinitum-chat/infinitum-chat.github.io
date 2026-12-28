@@ -1,7 +1,7 @@
-import { _t } from './i18n.js?v=1.0.86';
+import { _t } from './i18n.js?v=1.0.87';
 /* De Feed, deel 6 (pb369, server: lib/feedzoek369.js): zoeken, waar veel over gepraat wordt, mensen om te volgen, en Voor jou op maat.
    - Voor jou en Video's komen op volgorde van de server (lijst met slim: true): de eerste twaalf posts en daarna een rij ids. js/feed.js haalt die per twaalf op.
-   - Wat je al zag, zakt de volgende keer. Dat lijstje (gezien) blijft op dit apparaat en gaat alleen mee als vraag; de server bewaart het niet. Ook 'Laatst gezocht' staat alleen hier.
+   - Wat je al zag, zakt de volgende keer. Dat lijstje (gezien) gaat mee als vraag; daar komt bij wat je op een ander apparaat zag (dat weet de server van de weergaven). Ook 'Laatst gezocht' staat alleen hier.
    - 'Minder hiervan' in het menu van een post: minder van die persoon of van een onderwerp, en meteen waarom je de post ziet. Daar haal je het ook weer weg.
    - Kent de server dit niet (st.v < 6), dan ontbreken deze knoppen en werkt de rest als eerst. */
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

@@ -1,5 +1,5 @@
-import { _t } from './i18n.js?v=1.0.86';
-import { klok } from './video.js?v=1.0.27';
+import { _t } from './i18n.js?v=1.0.87';
+import { klok } from './video.js?v=1.0.28';
 /* Video's kijken op de Feed (pb366). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - film(p, f, los)  een video in een post: speelt zonder geluid zodra hij goed in beeld is, één tegelijk. Tik = verder in het kopje Video's.
    - eind(aan)  er is niets meer: de laatste bladzijde zegt dat (js/feed.js vult hem)
@@ -65,14 +65,19 @@ export function createKijk(C) {
     if (best !== nu) { nu?.stop(); nu = best; if (best && (zelf() || best.tik)) best.start(); } if (deel.size && !tik) tik = setInterval(kies, 700); else if (!deel.size && tik) { clearInterval(tik); tik = 0; }   // de teller merkt ook dat er een venster over de lijst heen openging
   }
   document.addEventListener('visibilitychange', () => { if (deel.size) kies(); if (V) { if (document.hidden) V.nu?.v.pause(); else if (V.nu?.wil) V.nu.start(); } });
-  // na drie tellen (of het grootste deel van een korte video) telt het als bekeken
-  const telt = (v, p, f) => v.addEventListener('timeupdate', () => { if (v.currentTime > Math.min(3, (f.d || 3) * .6)) C.gekeken?.(p); });
+  /* Na drie tellen (of het grootste deel van een korte video) telt het als bekeken, bij elke ronde opnieuw. C.gekeken(p, 1) = weer een keer, C.gekeken(p, 0, pc) = zoveel procent gezien.
+     kop = in het kopje Video's: daar zegt snel doorvegen ook iets, dus dan gaat het percentage altijd mee. Vooruitspoelen telt niet als kijken. */
+  const telt = (v, p, f, kop) => {
+    const d = f.d || 3, min = Math.min(3, d * .6); let t = 0, s = 0, best = 0, raak = false;
+    v.addEventListener('timeupdate', () => { const n = v.currentTime, e = n - t; if (e < 0 && (v.paused || t > d - 1.6 || n < .4)) { s = n < 1.6 ? n : 0; raak = false; } else if (e > 0 && e < 1.6) s += e; t = n; best = Math.max(best, s); if (!raak && s > min) { raak = true; C.gekeken?.(p, 1); } });
+    v.addEventListener('pause', () => { if (best > .25 && (raak || kop)) C.gekeken?.(p, 0, Math.min(100, best / d * 100)); });
+  };
   function film(p, f, los) {
     const v = h('video', { poster: C.url(f.p), playsinline: true, loop: true, preload: 'none' }), duur = h('em', { class: 'fd-vk-d', text: klok(f.d) }), g = h('button', { class: 'fd-vg', type: 'button', hidden: true }), pl = h('span', { class: 'fd-vpl', html: IC.speel }), el = h('div', { class: 'fd-vs' }, v, pl, duur, g); v.muted = true;
     v.solo = p.mz?.solo; const verfG = () => knopG(g, luid && GEL.aan); verfG(); el.start = () => { if (!v.src) v.src = C.url(f.v); if (g.hidden) verfG(); speel(v, luid, () => { luid = false; luidW = true; verfG(); }); }; el.stop = () => v.pause(); v.addEventListener('playing', () => { el.classList.add('loopt'); g.hidden = !!v.solo; verfG(); }); v.addEventListener('pause', () => el.classList.remove('loopt')); v.addEventListener('timeupdate', () => { if (v.currentTime) duur.textContent = klok(Math.max(0, f.d - v.currentTime)); });
     g.onclick = (e) => { e.stopPropagation(); luidW = false; luid = v.muted; if (luid && !GEL.aan) GEL.zet(true); demp(v, luid); verfG(); }; el.geluid = () => { v.volume = GEL.v; demp(v, luid); verfG(); }; let t = 0;
     el.onclick = () => { if (t) { clearTimeout(t); t = 0; C.dubbel(p, el); return; } t = setTimeout(() => { t = 0; if (los) { el.uit = !v.paused; el.tik = v.paused; if (v.paused) { nu = el; el.start(); } else v.pause(); } else C.kijk(p, f); }, 260); };
-    telt(v, p, f); io?.observe(el); return el;
+    telt(v, p, f, false); io?.observe(el); return el;
   }
 
   /* ---------- het kopje Video's ---------- */
@@ -111,7 +116,7 @@ export function createKijk(C) {
     x.start = () => { vlak.classList.remove('stil'); speel(v, luidV, () => { luidV = false; V?.l.forEach((y) => knopG(y.g, false)); }); }; g.onclick = () => { const uit = !(luidV && GEL.aan); if (uit) luidV = true; GEL.zet(uit); };
     x.wissel = () => { if (v.paused) { x.wil = true; x.start(); } else { x.wil = false; v.pause(); vlak.classList.add('stil'); } }; let tk = 0; vlak.addEventListener('click', (e) => { if (e.target.closest('.fd-vo, .fd-vl')) return; if (tk) { clearTimeout(tk); tk = 0; C.dubbel(p, vlak); return; } tk = setTimeout(() => { tk = 0; x.wissel(); }, 240); });
     let sl = false; v.addEventListener('timeupdate', () => { if (!sl) { balk.value = v.duration ? v.currentTime / v.duration * 1000 : 0; balk.style.setProperty('--v', balk.value / 10 + '%'); } }); balk.addEventListener('input', () => { sl = true; balk.style.setProperty('--v', balk.value / 10 + '%'); if (v.duration) v.currentTime = balk.value / 1000 * v.duration; }); balk.addEventListener('change', () => { sl = false; });
-    telt(v, p, f); v.addEventListener('waiting', () => vlak.classList.add('laadt')); v.addEventListener('playing', () => vlak.classList.remove('laadt')); v.addEventListener('error', () => { if (v.src && V?.nu === x) { vlak.classList.remove('laadt'); vlak.classList.add('stil'); C.toast(_t('Deze video wil niet afspelen.')); } }); return x;
+    telt(v, p, f, true); v.addEventListener('waiting', () => vlak.classList.add('laadt')); v.addEventListener('playing', () => vlak.classList.remove('laadt')); v.addEventListener('error', () => { if (v.src && V?.nu === x) { vlak.classList.remove('laadt'); vlak.classList.add('stil'); C.toast(_t('Deze video wil niet afspelen.')); } }); return x;
   }
   document.addEventListener('keydown', (e) => {
     if (!V?.pane.isConnected || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .stk-cam, .mk-laag, .fd-plaag') || (e.target.closest?.('input, textarea, select, [contenteditable="true"]') && !e.target.matches('.fd-vl'))) return; const k = e.key;

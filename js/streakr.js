@@ -1,5 +1,5 @@
-import { _t, _df } from './i18n.js?v=1.0.86';
-import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.27';
+import { _t, _df } from './i18n.js?v=1.0.87';
+import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.28';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)
    en je streak groeit. Dit bestand bevat alles: de Streakr-pagina, de camera, de viewer, de top 10, herstellen
@@ -10,9 +10,9 @@ import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.38';
+import { FEED_IC } from './feed.js?v=1.0.39';
 import { db } from './firebase.js?v=1.0.19';
-import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.46';   // het bewerkscherm
+import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.47';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import {
   collection, doc, getDocs, onSnapshot, query, where, orderBy, limit,
@@ -751,7 +751,7 @@ export function createStreakr(X) {
         const n = picked.size, wie = n === 1 ? _t('vriend') : _t('vrienden'); if (wieRij) wieRij.hidden = !opVh; grRij?.teken(); klok.textContent = _t('{0} te zien', sec());
         if (F) { postOpt.hidden = !opPost; const s = postRij.querySelector('small'); s.textContent = F.sub(); }
         btn.disabled = sending || (!n && !opVh && !opPost) || (opPost && !F.kan());
-        btn.textContent = sending ? _t('Bezig…') : n ? (opPost && opVh ? _t('Alles plaatsen en naar {0} {1}', n, wie) : opPost ? _t('Post plaatsen en naar {0} {1}', n, wie) : opVh ? _t('Op je verhaal en naar {0} {1}', n, wie) : _t('Versturen naar {0} {1}', n, wie)) : opPost && opVh ? _t('Post en verhaal plaatsen') : opPost ? _t('Post plaatsen') : opVh ? _t('Op je verhaal') : _t('Kies waar hij heen gaat');
+        btn.textContent = sending ? _t('Bezig…') : n ? (opPost && opVh ? _t('Alles plaatsen en naar {0} {1}', n, wie) : opPost ? _t('Post plaatsen en naar {0} {1}', n, wie) : opVh ? _t('Op je verhaal en naar {0} {1}', n, wie) : _t('Versturen naar {0} {1}', n, wie)) : opPost && opVh ? _t('Post en verhaal plaatsen') : opPost ? (F.later?.() ? _t('Inplannen') : _t('Post plaatsen')) : opVh ? _t('Op je verhaal') : _t('Kies waar hij heen gaat');
         alles.textContent = streak.every((f) => picked.has(X.otherId(f))) ? _t('Niemand') : _t('Allemaal');
         gek.replaceChildren(...[...picked].map((u) => rijen.get(u) && h('button', { type: 'button', title: _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), 'aria-label': _t('{0} weghalen', X.otherName(friends.find((f) => X.otherId(f) === u))), onclick: () => { if (sending) return; picked.delete(u); rijen.get(u).cb.checked = false; teken(); } }, X.avatar(u, X.otherName(friends.find((f) => X.otherId(f) === u)), 34, true, true), h('i', { html: MIC.x }))).filter(Boolean)); gek.hidden = !n;
       }
