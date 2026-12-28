@@ -1,25 +1,27 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar, overnemen })
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.85';
-import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.9';
-import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.9';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.8';
-import { volumeV } from './quizvolume.js?v=1.0.1';
-import { pop, zetStijl } from './quizpop.js?v=1.0.9';
-import { speler } from './quizgeluid.js?v=1.0.9';
-import { snelMaak } from './quizsnel.js?v=1.0.8';
-const L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
+import { _t } from './i18n.js?v=1.0.86';
+import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.10';
+import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.10';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.9';
+import { volumeV } from './quizvolume.js?v=1.0.2';
+import { pop, zetStijl } from './quizpop.js?v=1.0.10';
+import { speler } from './quizgeluid.js?v=1.0.10';
+import { snelMaak } from './quizsnel.js?v=1.0.9';
+const DEV = 'q' + Math.random().toString(36).slice(2, 10), L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 export function speel(P) {
   let z = null, key = '', weg = false, stopVolg = null, live = '', t1 = 0, raf = 0, bezig = false, nog = false, laatst = 0, muz = '', aantal = -1, gekozen = null, qrSvg = '', span = 0, vorig = new Map(), gezien = null, lv = 0, reNr = 0, reOp = 0, klaarN = 0; const na = new Set(), leidt = () => !!z?.host, straks = (f, ms) => { const t = setTimeout(() => { na.delete(t); if (!weg) f(); }, kalm() ? 0 : ms); na.add(t); }, wisNa = () => { for (const t of na) clearTimeout(t); na.clear(); span = 0; }; const sp = speler(), el = P.el, wie = { game: P.game, ...(P.hk ? { hk: P.hk } : {}), ...(P.pid ? { pid: P.pid, k: P.k } : {}) };
   let vol = null, sn = null, snLaat = 0; const snWeg = () => { if (sn) { sn.stop(); sn = null; } clearTimeout(snLaat); };   // de makkelijke editor van een snelle quiz
-  const einde = (t) => { stop(); P.klaar(t); }, stop = () => { if (weg) return; weg = true; stopVolg?.(); clearTimeout(t1); cancelAnimationFrame(raf); wisNa(); snWeg(); wachtMuziek.uit(); sp.weg(); removeEventListener('keydown', toets); delete document.body.dataset.spel; slot?.release?.().catch?.(() => {}); };
+  const einde = (t) => { stop(); P.klaar(t); }, stop = () => { if (weg) return; meld(true); weg = true; clearInterval(meldT); stopVolg?.(); clearTimeout(t1); cancelAnimationFrame(raf); wisNa(); snWeg(); wachtMuziek.uit(); sp.weg(); removeEventListener('keydown', toets); delete document.body.dataset.spel; slot?.release?.().catch?.(() => {}); };
+  /* gamestatus (pb390): elke minuut melden dat je in deze quiz zit. In de app doet de app dat, die merkt het ook als je weggaat */
+  let meldt = false, meldT = 0; const meld = (uit) => { if (!IK.uid || IK.v < 390 || weg) return; uit = uit || !z || z.fase === 'eind'; if (uit && !meldt) return; meldt = !uit; if (brug) brug.speelt?.(uit ? null : wie); else api('speelt', { dev: DEV, ...(uit ? { uit: true } : wie) }).catch(() => {}); }; meldT = setInterval(() => meld(), 60000);
   let slot = null; const wakker = () => { if (!weg && !document.hidden) navigator.wakeLock?.request?.('screen').then((s) => { slot = s; }, () => {}); }; wakker(); document.addEventListener('visibilitychange', wakker);
   /* ---------- verbinding ---------- */
   async function haal() { if (weg) return; if (bezig) { nog = true; return; } bezig = true; try { neem(await api('sync', wie)); fouten = 0; } catch (e) { if (weg) return; if (e.status === 404 || e.status === 403) einde(e.message); else if (++fouten === 3) toast(_t('Geen verbinding. We proberen het opnieuw.')); } bezig = false; if (nog) { nog = false; setTimeout(haal, 60); } }
   let fouten = 0; const host = async (doe, o = {}) => { try { neem(await api('host', { ...wie, doe, ...o })); return true; } catch (e) { if (e.status === 404) einde(''); else toast(e.message); return false; } };
   function neem(n) {
-    if (weg || !n) return; if (n.weg) { einde(''); return; } if (n.now < laatst) return; laatst = n.now; z = n; if (n.live && n.live !== live) { stopVolg?.(); live = n.live; stopVolg = volg(live, tik); }
+    if (weg || !n) return; if (n.weg) { einde(''); return; } if (n.now < laatst) return; laatst = n.now; z = n; if (meldt === (n.fase === 'eind')) meld(); if (n.live && n.live !== live) { stopVolg?.(); live = n.live; stopVolg = volg(live, tik); }
     clearTimeout(t1); clearTimeout(snLaat); if (!n.pauze && n.fase === 'maak' && n.tot) { t1 = setTimeout(haal, Math.max(0, n.tot - nu()) + 2550 + Math.random() * 300); snLaat = setTimeout(() => sn?.laatste(), Math.max(0, n.tot - nu())); } if (!n.pauze && (n.fase === 'klaar' || n.fase === 'vraag')) t1 = setTimeout(haal, Math.max(0, n.tot - nu()) + (n.fase === 'vraag' ? 850 : 40) + Math.random() * 180); teken();
   }
   /* het tellertje veranderde: is het alleen een reactie, dan hoeven we de stand niet opnieuw te vragen */

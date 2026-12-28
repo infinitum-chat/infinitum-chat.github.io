@@ -1,4 +1,5 @@
-import { _t } from './i18n.js?v=1.0.85';
+import { _t } from './i18n.js?v=1.0.86';
+import { eigenVan, eigenIc, isEigen } from './spellen.js?v=1.0.0';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server
      (POST /api/games). De server telt de tijd en zet `game` op je aanwezigheid; wie dat ziet regelt de server (Instellingen -> Privacy, standaard je vrienden).
@@ -55,7 +56,8 @@ export function createGames(X) {
     im.onload = () => el.classList.add('art'); im.onerror = () => { bad.add(u); im.remove(); el.classList.remove('art'); };
     im.src = u; el.append(im);
   }
-  const icon = (n, cls = '', loose) => { const el = h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', html: VRAAG }); if (!loose) { el.dataset.g = n; putArt(el); } return el; };
+  // n = de naam, of wat nowOf geeft: een game van Infinitum zelf (pb390) heeft een eigen icoon
+  const icon = (n, cls = '', loose) => { if (n?.n) { const x = eigenVan(n.k); if (x) return eigenIc(h, x, cls); n = n.n; } const el = h('span', { class: 'gam-ic ' + cls, style: `--gh:${hue(slug(n) || n)}`, 'aria-hidden': 'true', html: VRAAG }); if (!loose) { el.dataset.g = n; putArt(el); } return el; };
 
   /* ---------- wat speelt iemand nu ---------- */
   function nowOf(uid) {
@@ -65,6 +67,7 @@ export function createGames(X) {
     const p = me ? X.own?.() : X.presence(uid); if (!p?.game) return null;
     let g = p.game; if (typeof g === 'string') { try { g = JSON.parse(g); } catch { return null; } }
     if (me && g && g.k === st.left && Date.now() - st.leftAt < 8000) return null;   // hier net gestopt: de server haalt het zo weg
+    if (g && isEigen(g.k)) { const x = eigenVan(g.k); return x && X.eigen() ? { n: x.naam(), k: g.k, s: Number(g.s) || 0 } : null; }   // alleen voor wie Games ziet (de server haalt het ook al weg)
     return g && typeof g.n === 'string' && g.n ? { n: g.n.slice(0, 60), k: String(g.k || ''), s: Number(g.s) || 0 } : null;
   }
   // hoe lang al, als klokje dat meeloopt: 4:07 of 1:50:13
@@ -89,7 +92,7 @@ export function createGames(X) {
     if (box.dataset.k !== k) {
       box.dataset.k = k; box.hidden = !g;
       if (!g) box.replaceChildren();
-      else box.replaceChildren(kop(), h('div', { class: 'gam-card' }, icon(g.n, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: _t('Jullie spelen nu hetzelfde') }) : null), h('span', { class: 'gam-pad', html: IC })));
+      else box.replaceChildren(kop(), h('div', { class: 'gam-card' }, icon(g, 'big'), h('div', { class: 'gam-t' }, h('b', { text: g.n }), g.s ? h('small', { class: 'gam-since' }, clock(g.s)) : null, both ? h('small', { class: 'gam-both', text: _t('Jullie spelen nu hetzelfde') }) : null), h('span', { class: 'gam-pad', html: IC })));
       const c = box.querySelector('.gam-card'); if (c) X.skin?.(c, box.dataset.uid);   // pb312: gamestatus-skin
     }
   }

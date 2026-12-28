@@ -1,0 +1,45 @@
+import { _t } from './i18n.js?v=1.0.86';
+/* Games: de lijst met games van Infinitum zelf en de pagina erbij (pb390).
+   Een nieuwe game: hier een regel in EIGEN (naam, tekst, klasse met de kleuren in styles.css, tekening) en op de server een regel in lib/spellen390.js.
+   Bovenaan staan hooguit drie games: gekozen in Admin, het meest gespeeld door iedereen, en wat je zelf het laatst speelde. Is dat dezelfde game, dan staat hij er één keer.
+   Zolang er maar één game is, zie je alleen die, zonder labels en zonder lijst eronder. */
+const blokken = (l) => l.map((x) => ({ t: x }));
+export const EIGEN = {
+  quiz: { naam: () => _t('Quiz'), tekst: () => _t('Maak een quiz en speel hem samen. Meedoen kan met een code, ook zonder account.'), kl: 'gm-quiz', art: blokken(['A', 'B', 'C', 'D', '?', '♪']), ic: ['A', 'B', 'C', 'D'] }
+};
+const isEigen = (k) => typeof k === 'string' && k.startsWith('inf:');
+export const eigenVan = (k) => (isEigen(k) && Object.prototype.hasOwnProperty.call(EIGEN, k.slice(4)) ? EIGEN[k.slice(4)] : null);
+export { isEigen };
+/* het kleine icoon, voor een status of een rijtje */
+export const eigenIc = (h, x, cls = '') => h('span', { class: 'gam-ic eigen ' + cls, 'aria-hidden': 'true' }, h('span', { class: 'gm-ei ' + x.kl }, ...x.ic.map((t) => h('i', { text: t }))));
+
+export function createPagina(X) {
+  const { h } = X; let el = null, sig = '', licht = {}, loopt = [], zij = null;
+  function kaart(id, groot, labels = []) {
+    const x = EIGEN[id], b = h('button', { class: 'gm-tg ' + x.kl + (groot ? ' groot' : ''), type: 'button', onclick: () => X.speel(id) },
+      h('span', { class: 'gm-art', 'aria-hidden': 'true' }, ...x.art.map((a) => h('i', { text: a.t }))),
+      h('span', { class: 'gm-tx' }, labels.length ? h('span', { class: 'gm-lb' }, ...labels.map((t) => h('i', { text: t }))) : null, h('b', { text: x.naam() }), h('small', { text: x.tekst() })), h('span', { class: 'gm-go', text: _t('Spelen') }));
+    // de tekening schuift een klein stukje mee met de muis
+    b.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(2)); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 2 - 1).toFixed(2)); });
+    b.addEventListener('pointerleave', () => { b.style.removeProperty('--mx'); b.style.removeProperty('--my'); }); return b;
+  }
+  function uitgelicht() {
+    const ids = Object.keys(EIGEN), m = new Map(), zet = (id, t) => { if (ids.includes(id)) m.set(id, [...(m.get(id) || []), t]); };
+    zet(licht.kies, _t('Uitgelicht')); zet(licht.top, _t('Meest gespeeld')); zet(licht.mijn, _t('Laatst gespeeld')); if (!m.size) m.set(ids[0], []); return [...m];
+  }
+  function verder() {
+    return loopt.map((g) => { const x = EIGEN[g.spel]; if (!x) return null; return h('div', { class: 'gm-ve' }, eigenIc(h, x), h('span', { class: 'gm-tx' }, h('b', { text: g.t || x.naam() }), h('small', { text: g.host ? _t('Loopt nog, jij bent de host') : _t('Loopt nog, je doet mee') })), h('button', { class: 'glow sm', type: 'button', text: _t('Verder spelen'), onclick: () => X.verder(g) })); }).filter(Boolean);
+  }
+  function vrienden() {
+    if (!zij?.isConnected) return; const l = X.bezig(), k = l.map((x) => [x.u, x.n, x.g.k, x.g.n, x.g.s].join('~')).join('|'); if (zij.dataset.k === k) return; zij.dataset.k = k; zij.hidden = !l.length;
+    zij.replaceChildren(h('h2', { text: _t('Vrienden spelen nu') }), ...l.slice(0, 8).map((x) => h('button', { class: 'frp-now', type: 'button', title: _t('Profiel van {0}', x.n), onclick: () => X.openProfile(x.u) }, h('span', { class: 'frp-now-h' }, X.dotted(x.u, x.n, 30), h('b', { text: x.n })), h('div', { class: 'frp-do' }, X.games().icon(x.g), h('span', { class: 'item-text' }, h('b', { text: x.g.n }), h('small', {}, x.g.s ? X.games().clock(x.g.s) : _t('Speelt nu')))))));
+  }
+  function vul() {
+    const k = JSON.stringify([licht, loopt]); if (!el || k === sig) return; sig = k; const top = uitgelicht(), ids = Object.keys(EIGEN), meer = ids.length > 1, v = verder();
+    el.replaceChildren(h('h1', { text: _t('Games') }), ...v, h('div', { class: 'gm-top n' + top.length }, ...top.map(([id, l]) => kaart(id, true, meer ? l : []))), ...(meer ? [h('h2', { text: _t('Alle games') }), h('div', { class: 'gm-l' }, ...ids.map((id) => kaart(id)))] : []));
+  }
+  return {
+    maak(l, lp) { licht = l || {}; loopt = lp || []; sig = ''; el = h('div', { class: 'gm-hf' }); zij = h('aside', { class: 'gm-zij', hidden: true }); vul(); const p = h('div', { class: 'pane gm' }, h('div', { class: 'gm-in' }, el, zij)); queueMicrotask(vrienden); return p; },
+    nieuw(l, lp) { if (l) licht = l; if (lp) loopt = lp; if (el?.isConnected) vul(); }, vrienden, staat: () => !!el?.isConnected
+  };
+}
