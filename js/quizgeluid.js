@@ -1,8 +1,11 @@
 /* Quiz: muziek. Een fragment van 30 seconden (Apple) of een YouTube-video waar een vlak over ligt, zodat niemand de titel ziet.
    speler(): één per scherm. klaar(mz) zet hem vast klaar, start(mz, sec) speelt vanaf sec na het begin van het fragment, stop(). el = het vlak voor op het scherm */
-import { _t } from './i18n.js?v=1.0.82';
-import { h } from './quizui.js?v=1.0.7';
+import { _t } from './i18n.js?v=1.0.83';
+import { h, volume, bijVolume } from './quizui.js?v=1.0.8';
 const STIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', audio = new Audio(); audio.preload = 'auto'; let los = false;
+/* zo hard als ingesteld. Een iPhone of iPad laat een pagina het volume niet kiezen (vasteStand). */
+const hard = () => (volume('muziek') / 100) ** 1.5; audio.volume = hard(); bijVolume(() => { audio.volume = hard(); });
+export const vasteStand = () => { const x = new Audio(); x.volume = .5; return x.volume !== .5; };
 /* telefoons spelen pas geluid nadat je iets hebt aangeraakt: bij de eerste tik zetten we de speler vast open */
 export function ontgrendel() { if (los || !audio.paused) return; audio.src = STIL; audio.play().then(() => { los = true; }, () => {}); }
 addEventListener('pointerdown', ontgrendel, { passive: true }); addEventListener('keydown', ontgrendel);
@@ -24,8 +27,8 @@ export function speler(o = {}) {
     if (!fr || e.source !== fr.contentWindow || !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return; let d; try { d = JSON.parse(e.data); } catch { return; }
     if (d.event === 'onReady' || d.event === 'initialDelivery') { klaarYt = true; if (wil !== null) { const w = wil; wil = null; ytGa(w); } } const i = d.info; if (i?.videoData?.title) o.info?.(i.videoData.title, i.videoData.author || '', i.duration || 0);
     const st = d.event === 'onStateChange' ? d.info : i?.playerState; if (st === 1 && nu) { if (!speelt) { bezig(); const m = (Date.now() - nu.t0) / 1000; if (nu.na) stuur('seekTo', [nu.mz.van + m, true]); } } if (d.event === 'onError') fout(_t('YouTube laat deze video hier niet afspelen.'));
-  }; addEventListener('message', bericht);
-  const ytGa = (sec) => { stuur('unMute'); stuur('setVolume', [100]); stuur('seekTo', [sec, true]); stuur('playVideo'); };
+  }; addEventListener('message', bericht); const los1 = bijVolume(() => stuur('setVolume', [Math.round(hard() * 100)]));
+  const ytGa = (sec) => { stuur('unMute'); stuur('setVolume', [Math.round(hard() * 100)]); stuur('seekTo', [sec, true]); stuur('playVideo'); };
   function klaar(mz) { if (!mz || mz.b === 'stil') return; el.hidden = false; el.classList.toggle('vid', mz.b === 'yt'); tekst.textContent = _t('Zo komt er muziek'); knop.hidden = true; zeg('klaar'); if (mz.b === 'yt') ytMaak(mz); else if (audio.src !== mz.u) { audio.src = mz.u; audio.load(); } }
   function start(mz, sec = 0) {
     los_(); if (!mz || mz.b === 'stil') return; klaar(mz); const rest = mz.duur - sec; if (rest <= .3) { stop(true); return; } speelt = false; nu = { mz, t0: Date.now() - sec * 1000, na: sec > 1 }; tekst.textContent = _t('Luister goed'); t = setTimeout(() => stop(true), rest * 1000);
@@ -33,8 +36,8 @@ export function speler(o = {}) {
     if (audio.src !== mz.u) audio.src = mz.u; const ga = () => { if (nu?.mz !== mz) return; try { audio.currentTime = mz.van + (Date.now() - nu.t0) / 1000; } catch { /* nog niet geladen */ } audio.play().then(() => { los = true; if (nu?.mz === mz) bezig(); else audio.pause(); }, (e) => { if (nu?.mz === mz) { if (e.name === 'NotAllowedError') dicht(); else if (e.name !== 'AbortError') fout(_t('Dit fragment kan niet worden afgespeeld.')); } }); };
     if (audio.readyState >= 1) ga(); else { audio.addEventListener('loadedmetadata', ga, { once: true }); audio.onerror = () => { if (nu?.mz === mz) fout(_t('Dit fragment kan niet worden afgespeeld.')); }; } try { navigator.mediaSession.metadata = new MediaMetadata({ title: _t('Quiz'), artist: '' }); } catch { /* niet overal */ }
   }
-  function stop(blijf) { los_(); nu = null; wil = null; speelt = false; audio.pause(); stuur('pauseVideo'); dek.classList.remove('door'); knop.hidden = true; if (blijf) { tekst.textContent = _t('Dat was het fragment'); zeg('uit'); } else { el.hidden = true; fr?.remove(); fr = null; frId = ''; zeg('weg'); } }
-  return { el, klaar, start, stop, weg: () => { stop(); removeEventListener('message', bericht); } };
+  function stop(blijf) { los_(); if (nu) audio.pause(); nu = null; wil = null; speelt = false;   /* alleen wat hij zelf speelt: het audio-element is van iedereen */ stuur('pauseVideo'); dek.classList.remove('door'); knop.hidden = true; if (blijf) { tekst.textContent = _t('Dat was het fragment'); zeg('uit'); } else { el.hidden = true; fr?.remove(); fr = null; frId = ''; zeg('weg'); } }
+  return { el, klaar, start, stop, weg: () => { stop(); los1(); removeEventListener('message', bericht); } };
 }
 /* zoeken bij Apple: nummers met een fragment */
 let ctl = null; export async function zoek(q) {

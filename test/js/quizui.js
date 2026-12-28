@@ -1,5 +1,5 @@
 /* Quiz (/games/quiz): kleine bouwstenen voor de pagina, los van de app zodat hij ook zonder account snel laadt. */
-import { _t } from './i18n.js?v=1.0.82';
+import { _t } from './i18n.js?v=1.0.83';
 export function h(t, p, ...k) {
   const e = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (v === null || v === undefined || v === false) { if (a in e && typeof e[a] === 'boolean') e[a] = false; continue; } if (a === 'text') e.textContent = v; else if (a === 'html') e.innerHTML = v; else if (a === 'class') e.className = v; else if (a.startsWith('on')) e.addEventListener(a.slice(2), v); else if (a in e && a !== 'list' && a !== 'style' && !a.includes('-')) e[a] = v; else e.setAttribute(a, v); }
   e.append(...k.flat(3).filter((x) => x !== null && x !== undefined && x !== false)); return e;
@@ -55,6 +55,8 @@ export const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getIte
 
 /* geluidjes uit? (de geluiden zelf: js/quizklank.js) */
 export const stil = () => ls.get('infinitum-quiz-stil', false);
+/* hoe hard staat wat op dit apparaat: achter (wachtkamer), geluid (geluidjes) en muziek (bij de vragen), van 0 tot 100. Instellen: js/quizvolume.js */
+const VOL = 'infinitum-quiz-volume', volL = new Set(); export const volume = (k) => { const n = Number(ls.get(VOL, {})?.[k] ?? 60); return n >= 0 && n <= 100 ? n : 60; }, zetVolume = (k, n) => { ls.set(VOL, { ...ls.get(VOL, {}), [k]: n }); for (const f of volL) f(); }, bijVolume = (f) => { volL.add(f); return () => volL.delete(f); };
 /* rustig aan, als iemand weinig beweging wil */
 export const kalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* een getal laten oplopen; stap(deel) voor een geluidje onderweg */

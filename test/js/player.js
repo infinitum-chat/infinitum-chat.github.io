@@ -1,5 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.82';
-import { zeker } from './zeker.js?v=1.0.16';
+import { _t, _ta } from './i18n.js?v=1.0.83';
+import { zeker } from './zeker.js?v=1.0.17';
 /* pb249: je muziekapp bedienen vanuit Infinitum (eerst alleen op de testsite).
    - Bediening (play/pauze, vorige, volgende, spoelen, shuffle, herhalen, volume): via de desktopapp (1.1.27), die Spotify of Apple Music
      zelf aanstuurt (Windows: mediabediening van Windows; Mac: AppleScript). Kan de desktopapp iets niet (bijv. het volume op Windows)
