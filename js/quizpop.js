@@ -1,7 +1,7 @@
 /* Quiz: poppetjes en stijlen. Een poppetje is "<vorm>.<kleur>" (13 vormen, 8 kleuren); de server bewaart alleen die code. Alles is zelf getekend. */
-import { _t } from './i18n.js?v=1.0.91';
-import { h, IC, ls } from './quizui.js?v=1.0.14';
-import { IK } from './quiznet.js?v=1.0.14';
+import { _t } from './i18n.js?v=1.0.92';
+import { h, IC, ls } from './quizui.js?v=1.0.15';
+import { IK } from './quiznet.js?v=1.0.15';
 const KL = ['#ff6f6f', '#ffb938', '#7ed957', '#33c9b5', '#4facff', '#a184ff', '#ff85c8', '#b4bfd6'], D = '#1b1f45', W = '#fff';
 const oog = (x, y, r = 6) => `<g class="o"><circle cx="${x}" cy="${y}" r="${r}" fill="${D}" stroke="none"/><circle cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .34}" fill="${W}" stroke="none"/></g>`, ogen = (y = 50, d = 14, r) => oog(50 - d, y, r) + oog(50 + d, y, r), mond = (y = 62, b = 7) => `<path d="M${50 - b} ${y}q${b} ${b * 1.1} ${b * 2} 0" fill="none"/>`, wang = (y = 60, d = 23) => `<g fill="${D}" stroke="none" opacity=".16"><circle cx="${50 - d}" cy="${y}" r="4.500"/><circle cx="${50 + d}" cy="${y}" r="4.500"/></g>`;
 const voet = '<path d="M34 88v5M66 88v5" stroke-width="9"/>', lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 29-33 29S17 80 17 60c0-21 11-36 33-36z"/>';
