@@ -1,7 +1,7 @@
 /* Quiz: muziek. Een fragment van 30 seconden (Apple) of een YouTube-video waar een vlak over ligt, zodat niemand de titel ziet.
    speler(): één per scherm. klaar(mz) zet hem vast klaar, start(mz, sec) speelt vanaf sec na het begin van het fragment, stop(). el = het vlak voor op het scherm */
-import { _t } from './i18n.js?v=1.0.88';
-import { h, volume, bijVolume } from './quizui.js?v=1.0.11';
+import { _t } from './i18n.js?v=1.0.89';
+import { h, volume, bijVolume } from './quizui.js?v=1.0.12';
 const STIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', audio = new Audio(); audio.preload = 'auto'; let los = false;
 /* zo hard als ingesteld. Een iPhone of iPad laat een pagina het volume niet kiezen (vasteStand). */
 const hard = () => (volume('muziek') / 100) ** 1.5; audio.volume = hard(); bijVolume(() => { audio.volume = hard(); });
