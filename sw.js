@@ -1,9 +1,9 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.396';
+const VERSION = 'infinitum-v2.2.397';
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=7', 'site/landing.js?v=57', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.274', 'js/app.js?v=2.2.351', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.20', 'js/zeker.js?v=1.0.18', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.37',
-  'js/speltab.js?v=1.0.9', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.6', 'js/quiz.js?v=1.0.10', 'js/quizui.js?v=1.0.9', 'js/quiznet.js?v=1.0.9', 'js/quizmaak.js?v=1.0.10', 'js/quizspel.js?v=1.0.10', 'js/quizpop.js?v=1.0.9', 'js/quizsamen.js?v=1.0.7', 'js/quizsnel.js?v=1.0.8', 'js/quizklank.js?v=1.0.8', 'js/quizvolume.js?v=1.0.1', 'js/quizgeluid.js?v=1.0.9', 'js/quizqr.js?v=1.0.0',
+  './', 'site/landing.css?v=7', 'site/landing.js?v=57', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.275', 'js/app.js?v=2.2.351', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.20', 'js/zeker.js?v=1.0.18', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.37',
+  'js/speltab.js?v=1.0.9', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.6', 'js/quiz.js?v=1.0.11', 'js/quizui.js?v=1.0.9', 'js/quiznet.js?v=1.0.9', 'js/quizmaak.js?v=1.0.10', 'js/quizspel.js?v=1.0.11', 'js/quizpop.js?v=1.0.9', 'js/quizsamen.js?v=1.0.7', 'js/quizsnel.js?v=1.0.8', 'js/quizklank.js?v=1.0.8', 'js/quizvolume.js?v=1.0.1', 'js/quizgeluid.js?v=1.0.9', 'js/quizqr.js?v=1.0.0',
   'js/feedvid.js?v=1.0.31', 'js/feedplus.js?v=1.0.29', 'js/feedzoek.js?v=1.0.23', 'js/feedsamen.js?v=1.0.29', 'js/feedpop.js?v=1.0.13', 'js/feedhype.js?v=1.0.4', 'js/video.js?v=1.0.26', 'js/jam.js?v=1.0.39', 'js/shoppg.js?v=1.0.53', 'js/lbpg.js?v=1.0.52', 'js/invpg.js?v=1.0.52',
   'js/ailog.js?v=1.0.50', 'js/quests.js?v=1.0.56', 'js/ideeen.js?v=1.0.18', 'js/giveaways.js?v=1.0.55', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.85', 'js/langui.js?v=1.0.75', 'js/spraak.js?v=1.0.63',
   'js/legal.js?v=1.2.77', 'js/admin-tools.js?v=2.0.50', 'js/maakscherm.js?v=1.0.45', 'js/verhaal.js?v=1.0.50', 'js/streakr.js?v=2.3.94', 'js/lastfm.js?v=2.4.120', 'js/games.js?v=1.0.84', 'js/musicprofile.js?v=1.3.79',
