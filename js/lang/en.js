@@ -4795,6 +4795,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Met een knop op je iPhone (app Opdrachten). Je zet een kant-en-klare opdracht neer en plakt er je eigen link in.":"With a button on your iPhone (Shortcuts app). You add a ready-made shortcut and paste your own link in it.",
 "Met een nieuwe uitnodiging kan diegene terugkomen.":"They can come back with a new invite.",
 "Met een week komt de quest pas vanaf die week in de maand erbij en loopt hij tot het eind van de maand. Alleen met een maand of elke maand.":"With a week, the quest is only added from that week of the month and runs until the end of the month. Only with a month or every month.",
+"Met geluid, zodra ze in beeld komen. Uit scheelt data.":"With sound, as soon as they’re on screen. Turning this off saves data.",
 "Met hoe vaak je het luisterde":"With how often you listened to it",
 "Met je gedeeld":"Shared with you",
 "Met je microfoon.":"With your microphone.",
