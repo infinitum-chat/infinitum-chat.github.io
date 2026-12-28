@@ -21,12 +21,12 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.50';
 import { createLastfm } from './lastfm.js?v=2.4.120';
 import { createMusicProfile } from './musicprofile.js?v=1.3.79';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.84';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.38';   // pb359: samen luisteren
+import { createJam, JAM_IC } from './jam.js?v=1.0.39';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.89';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.83';
-import { createVoice, VIC } from './voice.js?v=2.4.83';
-import { dockRefresh } from './dock.js?v=2.0.84';
+import { createCalls } from './call.js?v=2.4.84';
+import { createVoice, VIC } from './voice.js?v=2.4.84';
+import { dockRefresh, laag } from './dock.js?v=2.0.85';
 import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.55';
 import { createShop } from './shoppg.js?v=1.0.53';
 import { createLeaderboard } from './lbpg.js?v=1.0.52';
@@ -7714,6 +7714,8 @@ function goSection(id) {
   pane.scrollTo({ top: pane.scrollTop + zrect(x).top - zrect(pane).top - 12, behavior: 'smooth' });
 }
 
+// klein telefoontje met een laag scherm: de knop onder de lijst schuift mee onderaan de lijst, anders zie je er bijna niets meer van
+function voetMee(list, foot) { if (laag.matches && foot.firstChild) list.append(...foot.childNodes); }
 function buildSettingsNav(list, foot) {
   const search = h('input', { class: 'inp set-search', type: 'search', placeholder: _t('Zoeken in instellingen…'), autocomplete: 'off', 'aria-label': _t('Zoeken in instellingen') });
   search.value = SET_UI.q;
@@ -7722,7 +7724,7 @@ function buildSettingsNav(list, foot) {
     h('span', { class: 'set-ic', html: c.ic }),
     h('span', { class: 'item-text' }, h('b', { text: c.title }), h('small', { text: c.d })))));
   foot.replaceChildren(h('button', { class: 'ghost set-credits', type: 'button', 'data-sec': 'credits', text: _t('Credits'), onclick: () => goSection('credits') }));
-  markNav();
+  voetMee(list, foot); markNav();
 }
 
 // credits: de moderators (= admins), live uit de badges
@@ -9122,6 +9124,7 @@ function buildPageNav(list, foot) {
   const onTest = /\/test(\/|$)/.test(location.pathname);
   foot.replaceChildren(...(admin ? [h('a', { class: 'ghost set-credits adm-test', href: new URL(onTest ? '../web.html' : 'test/web.html', location.href).href,
     title: onTest ? _t('Terug naar de echte site') : _t('Open de testsite: daar staan nieuwe dingen die nog getest worden'), text: onTest ? _t('\u2190 Naar de echte site') : _t('Naar de testsite \u2192') })] : []));
+  voetMee(list, foot);
 }
 
 const pageHead = (title, sub) => h('div', { class: 'set-head' },

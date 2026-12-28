@@ -9751,3 +9751,10 @@ dialog.zk { width: min(420px, calc(92 * var(--vw1, 1vw))); } .zk-in { padding: 2
 }
 @media (max-width: 350px) { .premium img { height: 18px; } .premium { padding: 7px 8px; } .top-actions { gap: 6px; } .tab.active .tab-t { font-size: 12px; } }
 @media (max-width: 800px) and (max-height: 400px) { .lock-card > :not(h2, .lock-pin, .lock-err, .lock-acts) { display: none; } .lock-card h2 { margin: 0; font-size: 18px; } }   /* toetsenbord open op een klein scherm: de pincode blijft in beeld */
+#sideList > .set-credits { margin: 8px 0 6px; }
+/* heel laag (klein telefoontje met de adresbalk in beeld): zo veel mogelijk ruimte voor de lijst; welke muziek je luistert staat ook op je profiel */
+@media (max-width: 800px) and (max-height: 480px) and (max-device-height: 700px) {
+  .sidebar > .me { padding: 5px 12px 6px 14px; } .sidebar > .me > .me-act { display: none; } .sidebar > .me .status-pill { margin-top: 3px; padding-top: 2px; padding-bottom: 2px; }
+  .side-title { margin-top: 6px; } #sideList .set-search { padding-top: 7px; padding-bottom: 7px; margin-bottom: 6px; }
+  .side-dock { margin-bottom: 7px; } .side-dock .sd-jam { padding-top: 4px; padding-bottom: 4px; }
+}

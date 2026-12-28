@@ -7,7 +7,7 @@ import { _t } from './i18n.js?v=1.0.85';
 const items = new Map();
 let side = null, top = null;
 // een klein telefoontje met een laag scherm: daar staat een jam alleen in de zijbalk (een gesprek wel bovenaan, want ophangen moet altijd kunnen). Het hele scherm telt mee, anders zou het balkje bij het typen verspringen.
-const laag = matchMedia('(max-width: 800px) and (max-height: 600px) and (max-device-height: 700px)'); laag.addEventListener?.('change', () => dockRefresh());
+export const laag = matchMedia('(max-width: 800px) and (max-height: 600px) and (max-device-height: 700px)'); laag.addEventListener?.('change', () => dockRefresh());
 
 function mk(tag, cls, attrs = {}) {
   const n = document.createElement(tag);
