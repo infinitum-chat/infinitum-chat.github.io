@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.88';
+import { _t, _df } from './i18n.js?v=1.0.89';
 /* De Feed: weergaven, cijfers voor de maker, een profiel op soort en geplande posts (pb391, st.v >= 15; server: lib/feedkijk391.js). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - video(p, v, pc)   js/feedvid.js telt: v = weer een keer bekeken, pc = zoveel procent gezien. Alles gaat om de paar tellen in één keer naar de server.
    - volg(el, p)       een post met tekst of foto's telt zodra hij een tel goed in beeld is. Blijft hij staan of kom je er meteen weer langs, dan telt dat niet nog eens.

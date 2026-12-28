@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.88';
+import { _t, _ta } from './i18n.js?v=1.0.89';
 /* v1.2 pb87: ideeënkanaal (kanaalsoort "forum"), zoals een forumkanaal in Discord.
    Leden plaatsen een post (titel + tekst): een idee, of waar het kanaal voor bedoeld is. Iedereen die het kanaal ziet kan duimpje omhoog of
    omlaag geven en eronder reageren (bijv. een vraag aan de maker). Het team (Berichten beheren of kanaalrecht "beheren") kan een status
@@ -11,7 +11,7 @@ import { _t, _ta } from './i18n.js?v=1.0.88';
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
 import { zsrect } from './zoom.js?v=1.2.21';
-import { zeker } from './zeker.js?v=1.0.20';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zeker } from './zeker.js?v=1.0.21';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;

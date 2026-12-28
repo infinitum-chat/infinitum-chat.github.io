@@ -1,13 +1,13 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.88';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.33';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.28';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.31';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.25';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.31';
-import { zeker } from './zeker.js?v=1.0.20';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.6';
-import { popup, createUp } from './feedpop.js?v=1.0.15';
-import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.0';
+import { _t, _x, _df } from './i18n.js?v=1.0.89';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.34';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.29';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.32';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.26';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.32';
+import { zeker } from './zeker.js?v=1.0.21';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.7';
+import { popup, createUp } from './feedpop.js?v=1.0.16';
+import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.1';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -641,7 +641,7 @@ export function createFeed(X) {
   const opnieuw = (p) => elk(p.id, (e) => { if (e.matches('.fd-post')) e.replaceWith(kaart(p, !!e.closest('.fd-los'))); });
   const P5 = createPlus(X, { api, st: () => st, me, ik: echt, nm, naam, av, knop, vraag, fout, nr, elk, ga, naar, url, IC, zet, open, opnieuw, ping, ago, teken, terug: terugB, wissel, tab: () => { X.renderTabs(); if (S.tab === 'feed') X.renderSidebar(); }, vers: () => { vers(); if (hier()) teken(); }, dichtP: () => praatP?.dicht(true), herMag, herplaats, bewaard: () => { st.bew = null; }, P7: () => P7, SAMEN_IC });
   /* ---------- deel 6: zoeken, Voor jou op maat (js/feedzoek.js) ---------- */
-  const P8 = createHype(X, { api, st: () => st, nr, fout, ping, nm, naam, url, zet, vanP, haal: () => haal(true), film: (p, f, l) => naarVideo(p, f, l), zoekVers: () => P6.verf(), verf: (p, net) => { verfR(p); if (net) elk(p.id, (e) => { e.querySelector('.fd-hype')?.classList.add('net'); }); } });
+  const P8 = createHype(X, { telK, mensen, api, st: () => st, nr, fout, ping, nm, naam, url, zet, vanP, haal: () => haal(true), film: (p, f, l) => naarVideo(p, f, l), zoekVers: () => P6.verf(), verf: (p, net) => { verfR(p); if (net) elk(p.id, (e) => { e.querySelector('.fd-hype')?.classList.add('net'); }); } });
   const P9 = createCijfers(X, { api, st: () => st, me, ik: echt, nr, fout, knop, url, ago, zet, vraag, maker, erop, IC, PLUS_IC, P7: () => P7, mijnPag: (u) => P5.mijnPag(u), kant: () => !!kant(me()), versProf: versProf_ });
   const P6 = createZoek(X, { strook: () => P8.strook(), api, st: () => st, me, ik: echt, nm, naam, av, knop, fout, nr, ga, naar, zet, vanP, laadN, kaart, volgKnop, blad, venster: P5.venster, plekT: P5.plekT, IC, PLUS_IC, OFF, eruit: (p) => { for (const k of ['jou', 'video']) { const o = st.l[k]; if (o) o.l = o.l.filter((x) => x !== p); } if (praatP?.p === p) praatP.dicht(true); if (blad() === 'jou') pane?.querySelector(`.fd-ks > .fd-post[data-fp="${CSS.escape(p.id)}"]`)?.remove(); } });
 

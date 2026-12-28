@@ -1,17 +1,18 @@
-import { _t } from './i18n.js?v=1.0.88';
-import { popup } from './feedpop.js?v=1.0.15';
+import { _t } from './i18n.js?v=1.0.89';
+import { popup } from './feedpop.js?v=1.0.16';
 /* De Feed: een video hypen (pb383, server: lib/hype383.js), zodat meer mensen hem zien in Voor jou en Video's.
    - p.y = hoe vaak gehypet (alleen bij een openbare video), p.yk = door jou, p.ye = van jezelf. st.hype = { max, over, weer, vanaf } voor jou als mens, ook als je een extra profiel gebruikt.
    - Video's van het officiële profiel (pb384): gebruikt een moderator het profiel Infinitum, dan hebben ze p.yo = { n, tot } en kan die ze extra hypen. Dat telt alleen voor de volgorde, niet in het aantal of de top 10.
    - Terugdraaien kan niet, daarom komt er eerst een klein venstertje met wat je nog over hebt.
    - Bovenaan Zoeken: de meest gehypete video's van deze week (strook).
+   - Wie een video hypete, zie je door op het aantal te tikken (pb392, st.v > 15).
    - Kent de server dit niet (st.v < 13), dan is er geen knop en geen strook. */
 const P = (d, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const LIJF = '<path d="M8.500 15.500c-.8-6 2.200-10.500 10.500-11.500.2 0 .9.700.9.900-1 8.300-5.400 11.400-11.400 10.600z"/>', VIN = '<path d="M9.200 9.700H6L3.700 13l4.700.6M14.300 14.800V18L11 20.300l-.6-4.700"/><path d="M6.300 16.200c-1.600.7-2.300 2.700-2.300 3.800 1.100 0 3.100-.7 3.800-2.300"/>';
 export const HYPE_IC = { uit: P(LIJF + VIN + '<circle cx="14.700" cy="9.300" r="1.500"/>'), aan: P(VIN).replace('</svg>', '<g fill="currentColor">' + LIJF + '</g></svg>') };
 
 export function createHype(X, C) {
-  const { h, toast } = X, { api, st, nr, fout } = C, kan = () => st().v >= 13, toon = (p) => kan() && p.y != null && !p.hid, loopt = (p) => (p.yo?.tot || 0) > Date.now() - (st().skew || 0), aan = (p) => (p.yo ? loopt(p) : p.yk);
+  const { h, toast } = X, { api, st, nr, fout } = C, kan = () => st().v >= 13, open = () => st().v > 15, toon = (p) => kan() && p.y != null && !p.hid, loopt = (p) => (p.yo?.tot || 0) > Date.now() - (st().skew || 0), aan = (p) => (p.yo ? loopt(p) : p.yk);
   const dag = (t) => new Intl.DateTimeFormat(document.documentElement.lang || 'nl', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Amsterdam' }).format(new Date(t));
   const naamK = (p) => (p.yk ? _t('Je hebt deze video gehypet') : _t('Video hypen')), overT = (n) => (n === 1 ? _t('Je hebt deze week nog 1 hype.') : _t('Je hebt deze week nog {0} hypes.', n));
 
@@ -21,7 +22,7 @@ export function createHype(X, C) {
   }
   function zelf(p, pop) {
     const s = st().hype || { max: 3, over: 0 }; if (s.vanaf > Date.now() - (st().skew || 0)) return h('p', { text: _t('Je account is nog nieuw. Vanaf {0} kun je video’s hypen.', dag(s.vanaf)) }); if (s.over < 1) return h('p', { text: _t('Je hypes zijn op. Op {0} krijg je er weer {1}.', dag(s.weer), s.max) });
-    return [h('p', { text: _t('Meer mensen zien deze video dan, twee dagen lang. Terugdraaien kan niet.') }), h('div', { class: 'fd-hyn', role: 'img', 'aria-label': overT(s.over) }, Array.from({ length: s.max }, (_, i) => h('i', { class: i < s.over ? '' : 'op', html: HYPE_IC.aan }))), h('small', { text: overT(s.over) }), h('button', { class: 'glow', type: 'button', onclick: () => { pop.dicht(); doe(p); } }, h('span', { class: 'fd-i', html: HYPE_IC.uit }), _t('Hypen'))];
+    return [h('p', { text: _t('Meer mensen zien deze video dan, twee dagen lang. Terugdraaien kan niet.') + (open() ? ' ' + _t('Iedereen kan zien dat jij hem hypete.') : '') }), h('div', { class: 'fd-hyn', role: 'img', 'aria-label': overT(s.over) }, Array.from({ length: s.max }, (_, i) => h('i', { class: i < s.over ? '' : 'op', html: HYPE_IC.aan }))), h('small', { text: overT(s.over) }), h('button', { class: 'glow', type: 'button', onclick: () => { pop.dicht(); doe(p); } }, h('span', { class: 'fd-i', html: HYPE_IC.uit }), _t('Hypen'))];
   }
   // alleen als je het profiel Infinitum gebruikt, bij de video's daarvan
   function extra(p, pop) {
@@ -34,10 +35,11 @@ export function createHype(X, C) {
     try { const r = await api('hype', { id: p.id }); st().hype = r.hype; C.ping(r.nids); top = null; if (r.y !== p.y) { p.y = r.y; C.verf(p); } toast(_t('Gehypet!') + ' ' + (r.hype.over ? overT(r.hype.over) : _t('Dat was je laatste van deze week.'))); } catch (e) { p.yk = false; p.y = was; C.verf(p); toast(fout(e)); C.haal(); } p.yD = false;
   }
   const attr = (p) => ({ type: 'button', 'aria-pressed': String(!!p.yk), 'aria-label': naamK(p), title: naamK(p), onclick: (e) => { e.stopPropagation(); tik(p, e.currentTarget); } }), telT = (n) => (n === 1 ? _t('1 keer gehypet') : _t('{0} keer gehypet', nr(n)));
+  const wie = (p, el) => C.mensen(_t('Gehypet door'), 'wie', { id: p.id, hype: true }, el);
   // onder een post: de knop met het aantal ernaast
-  const rij = (p) => (toon(p) ? [h('button', { class: 'fd-hart fd-hype' + (aan(p) ? ' aan' : ''), html: aan(p) ? HYPE_IC.aan : HYPE_IC.uit, ...attr(p) }), p.y ? h('span', { class: 'fd-n', text: nr(p.y), title: telT(p.y) }) : null] : []);
+  const rij = (p) => (toon(p) ? [h('button', { class: 'fd-hart fd-hype' + (aan(p) ? ' aan' : ''), html: aan(p) ? HYPE_IC.aan : HYPE_IC.uit, ...attr(p) }), p.y ? (open() ? h('button', { class: 'fd-n', type: 'button', text: nr(p.y), title: telT(p.y), 'aria-label': _t('Gehypet door'), onclick: (e) => { e.stopPropagation(); wie(p, e.currentTarget); } }) : h('span', { class: 'fd-n', text: nr(p.y), title: telT(p.y) })) : null] : []);
   // naast een video: het aantal eronder
-  const zij = (p) => (toon(p) ? h('button', { class: 'fd-hype' + (aan(p) ? ' aan' : ''), ...attr(p) }, h('i', { html: aan(p) ? HYPE_IC.aan : HYPE_IC.uit }), h('small', { text: p.y ? nr(p.y) : '' })) : null);
+  const zij = (p) => (!toon(p) ? null : open() ? C.telK(h('button', { class: 'fd-hype' + (aan(p) ? ' aan' : ''), ...attr(p) }, h('i', { html: aan(p) ? HYPE_IC.aan : HYPE_IC.uit })), p.y, _t('Gehypet door'), (e) => wie(p, e)) : h('button', { class: 'fd-hype' + (aan(p) ? ' aan' : ''), ...attr(p) }, h('i', { html: aan(p) ? HYPE_IC.aan : HYPE_IC.uit }), h('small', { text: p.y ? nr(p.y) : '' })));
 
   /* ---------- de tien van deze week, bovenaan Zoeken ---------- */
   let top = null, bezig = false;
