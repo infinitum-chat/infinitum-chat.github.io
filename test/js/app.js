@@ -3213,6 +3213,7 @@ function dropAtt(c, id) {
   if (S.chat === c) paintAtt();
 }
 function paintAtt() {
+  paintMic();
   const tray = $('#attTray'), c = S.chat;
   if (!tray || !c) return;
   const list = c.att || [];
@@ -3383,7 +3384,7 @@ async function deleteMessage(id) {
 function stdText(t) { if (fpShareId(t)) return _t('Een post van de Feed'); if (ideeId(t)) return _t('Een idee voor Sparks'); return /^(🔊 Uitnodiging spraakkanaal|✉️ Serveruitnodiging|📎|📷|🎁|📞|📊|🎧|🎤)/u.test(t || '') ? _x(t) : t || ''; }
 const snippet = (t, n = 100) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
 
-function paintMic() { const c = $('#main > .composer'); if (c) c.classList.toggle('met-mic', magSpraak() && !S.chat?.editing); }
+function paintMic() { const c = $('#main > .composer'); if (c) c.classList.toggle('met-mic', magSpraak() && !S.chat?.editing && !S.chat?.att?.length); }   // staat er een foto of bestand klaar: de verstuurknop, ook zonder tekst
 function paintCompose() {
   paintMic();
   const bar = $('#cbar'), c = S.chat;
