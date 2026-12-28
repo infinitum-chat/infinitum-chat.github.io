@@ -1,13 +1,13 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.89';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.34';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.29';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.32';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.26';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.32';
-import { zeker } from './zeker.js?v=1.0.21';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.7';
-import { popup, createUp } from './feedpop.js?v=1.0.16';
-import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.1';
+import { _t, _x, _df } from './i18n.js?v=1.0.90';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.35';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.30';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.33';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.27';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.33';
+import { zeker } from './zeker.js?v=1.0.22';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.8';
+import { popup, createUp } from './feedpop.js?v=1.0.17';
+import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.2';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -248,7 +248,7 @@ export function createFeed(X) {
   // Video's: het icoon met het cijfer eronder. Het cijfer is een eigen knop: wie vindt dit leuk, wie herplaatste dit
   const telK = (b, n, label, f) => h('span', { class: 'fd-vtel' }, b, n ? h('button', { class: 'fd-vc', type: 'button', 'aria-label': label, title: label, onclick: (e) => { e.stopPropagation(); f(e.currentTarget); } }, h('small', { text: nr(n) })) : null);
   const kijk = createKijk({
-    h, url, toast, naam, av, ago, gekeken, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => (p.mk?.length ? P7.wieMaakte(p) : vanaf === 'u:' + p.uid && kant(p.uid) === !!p.prv ? ga(vanaf, true) : naar(p.uid, !!p.prv)), gezicht: (p, s) => P7.gezicht(p, s), namen: (p) => P7.namen(p), rijk: (s) => P5.hash(h('span', {}, X.richText(s))), bij: (p) => [P5.regel(p), p.poll || p.vraag ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: p.poll ? PLUS_IC.poll : PLUS_IC.vraag }), p.poll ? _t('Stem mee') : p.vraag.t) : p.kaart ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: P7.icoonK(p.kaart) }), P7.woord(p.kaart)) : null, hand(p) ? h('small', { class: 'fd-hd' }, _t('door') + ' ', naam(p.hand, 'span')) : null], kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
+    bezig: () => !!X.geluidBezig?.(), h, url, toast, naam, av, ago, gekeken, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => (p.mk?.length ? P7.wieMaakte(p) : vanaf === 'u:' + p.uid && kant(p.uid) === !!p.prv ? ga(vanaf, true) : naar(p.uid, !!p.prv)), gezicht: (p, s) => P7.gezicht(p, s), namen: (p) => P7.namen(p), rijk: (s) => P5.hash(h('span', {}, X.richText(s))), bij: (p) => [P5.regel(p), p.poll || p.vraag ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: p.poll ? PLUS_IC.poll : PLUS_IC.vraag }), p.poll ? _t('Stem mee') : p.vraag.t) : p.kaart ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: P7.icoonK(p.kaart) }), P7.woord(p.kaart)) : null, hand(p) ? h('small', { class: 'fd-hd' }, _t('door') + ' ', naam(p.hand, 'span')) : null], kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
     volg: (p) => (p.uid !== me() && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null),
     acties: (p) => [telK(houd(p, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => tikH(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }))), p.n, _t('Wie vindt dit leuk?'), (e) => mensen(_t('Vinden dit leuk'), 'wie', { id: p.id }, e)), praatKnop(p) ? telK(h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat })), p.r, _t('Reacties'), () => praatLos(p)) : null, herKan(p) ? telK(h('button', { class: 'fd-her' + (p.her ? ' aan' : herU(p) ? ' uit' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), onclick: (e) => { e.stopPropagation(); herplaats(p, e.currentTarget); } }, h('i', { html: IC.her })), p.h, _t('Herplaatst door'), (e) => mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }, e)) : null, P8.zij(p), P5.kan() && !p.hid ? h('button', { class: 'fd-vst', type: 'button', 'aria-label': _t('Sturen'), title: _t('Sturen'), onclick: () => P5.stuur(p) }, h('i', { html: PLUS_IC.stuur })) : null, P5.kan() && !p.hid ? P5.bewaarK(p) : null].filter(Boolean)
   });
@@ -573,7 +573,7 @@ export function createFeed(X) {
   }
 
   // Instellingen -> Weergave
-  function instelVideo() { if (!st.aan || st.v < 3) return null; const cb = h('input', { type: 'checkbox' }); cb.checked = zelf(); cb.addEventListener('change', () => zetZelf(cb.checked)); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Video’s op de Feed vanzelf afspelen') }), h('small', { text: _t('Zonder geluid, zodra ze in beeld komen. Uit scheelt data.') })), cb, h('i')); }
+  function instelVideo() { if (!st.aan || st.v < 3) return null; const cb = h('input', { type: 'checkbox' }); cb.checked = zelf(); cb.addEventListener('change', () => zetZelf(cb.checked)); return h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: _t('Video’s op de Feed vanzelf afspelen') }), h('small', { text: _t('Met geluid, zodra ze in beeld komen. Uit scheelt data.') })), cb, h('i')); }
 
   /* ---------- in het gewone profiel ---------- */
   function profKnop(uid) {
