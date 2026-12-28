@@ -3877,6 +3877,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Je ziet deze post omdat jullie vrienden zijn.":"You’re seeing this post because you’re friends.",
 "Je ziet deze post omdat veel mensen hem leuk vinden.":"You’re seeing this post because a lot of people like it.",
 "Je ziet deze post omdat {0} hem leuk vindt.":"You’re seeing this post because {0} likes it.",
+"Je ziet deze video omdat Infinitum hem uitlicht.":"You’re seeing this video because Infinitum is featuring it.",
 "Je ziet deze video omdat anderen hem hypen.":"You’re seeing this video because others are hyping it.",
 "Je ziet hier nu minder van in Voor jou.":"You’ll see less of this in For you.",
 "Je ziet pas bij de uitslag wat het is.":"You only find out what it is when the winners are drawn.",

@@ -1,7 +1,7 @@
 /* Quiz: muziek. Een fragment van 30 seconden (Apple) of een YouTube-video waar een vlak over ligt, zodat niemand de titel ziet.
    speler(): één per scherm. klaar(mz) zet hem vast klaar, start(mz, sec) speelt vanaf sec na het begin van het fragment, stop(). el = het vlak voor op het scherm */
-import { _t } from './i18n.js?v=1.0.80';
-import { h } from './quizui.js?v=1.0.5';
+import { _t } from './i18n.js?v=1.0.81';
+import { h } from './quizui.js?v=1.0.6';
 const STIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', audio = new Audio(); audio.preload = 'auto'; let los = false;
 /* telefoons spelen pas geluid nadat je iets hebt aangeraakt: bij de eerste tik zetten we de speler vast open */
 export function ontgrendel() { if (los || !audio.paused) return; audio.src = STIL; audio.play().then(() => { los = true; }, () => {}); }

@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.80';
+import { _t } from './i18n.js?v=1.0.81';
 /* De Feed, deel 6 (pb369, server: lib/feedzoek369.js): zoeken, waar veel over gepraat wordt, mensen om te volgen, en Voor jou op maat.
    - Voor jou en Video's komen op volgorde van de server (lijst met slim: true): de eerste twaalf posts en daarna een rij ids. js/feed.js haalt die per twaalf op.
    - Wat je al zag, zakt de volgende keer. Dat lijstje (gezien) blijft op dit apparaat en gaat alleen mee als vraag; de server bewaart het niet. Ook 'Laatst gezocht' staat alleen hier.
@@ -22,7 +22,7 @@ export function createZoek(X, C) {
   const tags = (t) => { const l = []; for (const m of String(t || '').matchAll(/(^|[^\p{L}\p{N}_&#/])#([\p{L}\p{N}_]{2,40})/gu)) { const k = '#' + m[2].toLowerCase(); if (!/^#[0-9_]+$/.test(k) && !l.includes(k)) l.push(k); } return l.slice(0, 4); };
   function waarom(p) {
     const w = p.wm, n = nm(p.uid); if (!w) return ''; if (w.w === 'leuk') C.laadN([w.u]);
-    return { volg: () => _t('Je ziet deze post omdat je {0} volgt.', n), vr: () => _t('Je ziet deze post omdat jullie vrienden zijn.'), maker: () => _t('Je ziet deze post omdat je vaker iets van {0} leuk vindt.', n), door: () => _t('Je ziet deze post omdat iemand die je volgt hem herplaatste.'), ondv: () => _t('Je ziet deze post omdat je {0} volgt.', w.k), ond: () => (w.k[0] === '@' ? _t('Je ziet deze post omdat je vaker posts met deze plek leuk vindt.') : _t('Je ziet deze post omdat je vaker posts over {0} leuk vindt.', w.k)), leuk: () => _t('Je ziet deze post omdat {0} hem leuk vindt.', nm(w.u)), veel: () => _t('Je ziet deze post omdat veel mensen hem leuk vinden.'), hype: () => _t('Je ziet deze video omdat anderen hem hypen.'), nieuw: () => _t('Je ziet deze post omdat hij nieuw is.') }[w.w]?.() || '';
+    return { volg: () => _t('Je ziet deze post omdat je {0} volgt.', n), vr: () => _t('Je ziet deze post omdat jullie vrienden zijn.'), maker: () => _t('Je ziet deze post omdat je vaker iets van {0} leuk vindt.', n), door: () => _t('Je ziet deze post omdat iemand die je volgt hem herplaatste.'), ondv: () => _t('Je ziet deze post omdat je {0} volgt.', w.k), ond: () => (w.k[0] === '@' ? _t('Je ziet deze post omdat je vaker posts met deze plek leuk vindt.') : _t('Je ziet deze post omdat je vaker posts over {0} leuk vindt.', w.k)), leuk: () => _t('Je ziet deze post omdat {0} hem leuk vindt.', nm(w.u)), veel: () => _t('Je ziet deze post omdat veel mensen hem leuk vinden.'), uitl: () => _t('Je ziet deze video omdat Infinitum hem uitlicht.'), hype: () => _t('Je ziet deze video omdat anderen hem hypen.'), nieuw: () => _t('Je ziet deze post omdat hij nieuw is.') }[w.w]?.() || '';
   }
   const kT = (k) => (k[0] === '#' ? k : nm(k.slice(2)));
   function minder(p) {
