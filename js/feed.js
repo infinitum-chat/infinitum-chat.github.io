@@ -1,9 +1,9 @@
 import { _t, _x, _df } from './i18n.js?v=1.0.85';
 import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.30';
 import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.26';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.27';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.28';
 import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.23';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.27';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.28';
 import { zeker } from './zeker.js?v=1.0.18';
 import { createHype, HYPE_IC } from './feedhype.js?v=1.0.4';
 import { popup, createUp } from './feedpop.js?v=1.0.13';
@@ -592,7 +592,14 @@ export function createFeed(X) {
           h('p', { class: 'hint', text: !q.gb ? 'Niemand kan nu een video plaatsen. Wat er al staat, blijft te zien.' : 'Een video komt eerst op je eigen server' + (T ? ', en als die vol is op Tigris' : '') + '. Is alles vol, dan gaan oude video’s weg die bijna niemand bekijkt. De maker hoort dat een week van tevoren. Vastgezette posts en posts van de laatste 30 dagen blijven staan.' }),
           T ? h('div', { class: 'fd-gk' }, h('button', { class: 'ghost sm', type: 'button', text: 'Tigris testen', onclick: (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Testen…'; laadR({ test: true }); } })) : null,
           q.weg?.length ? h('div', { class: 'fd-rw' }, h('h4', { text: q.weg.length === 1 ? 'Deze video gaat weg' : 'Deze video’s gaan weg' }), q.weg.map((x) => h('div', {}, h('button', { class: 'fd-rwo', type: 'button', 'aria-label': 'Post bekijken', onclick: () => melding('feed:p:' + x.post) }, h('img', { src: url(x.p), alt: '', loading: 'lazy' })), h('span', { class: 'item-text' }, naam(x.uid), h('small', { text: `${x.k === 1 ? '1 keer' : nr(x.k) + ' keer'} bekeken · ${gbt(x.size)} · weg op ${new Intl.DateTimeFormat('nl', { day: 'numeric', month: 'long' }).format(new Date(x.weg))}` })), h('button', { class: 'ghost sm', type: 'button', text: 'Laten staan', onclick: (e) => { e.currentTarget.disabled = true; laadR({ red: x.id }); } })))) : null];
-        rm.hidden = false; rm.replaceChildren(...[h('div', { class: 'fd-gh' }, h('h3', { text: 'Ruimte voor video’s' }), s), ...(N ? nw() : oud())].filter(Boolean)); if (N && q.weg?.length) laadN(q.weg.map((x) => x.uid)); if (o?.gb !== undefined) { toast('Opgeslagen.'); haal(); } if (q.test) toast(q.test.ok ? 'Tigris werkt.' : 'Tigris werkt niet: ' + q.test.fout); if (o?.red) toast('Deze video blijft staan.'); }
+        // pb388: hoeveel posts met video iemand per dag mag plaatsen (0 = geen limiet)
+        const dagV = () => {
+          if (q.dag === undefined) return null; const n = h('input', { class: 'inp', type: 'number', min: 1, max: 500, step: 1, inputmode: 'numeric', value: q.dag || 5, 'aria-label': 'Aantal per dag' }), aan = h('input', { type: 'checkbox' }), go = h('button', { class: 'glow sm', type: 'button', text: 'Opslaan', hidden: true }), vak = h('span', { class: 'fd-rdn' }, n, 'per dag'), tip = h('p', { class: 'hint', text: `Dit telt posts met een video. Elke dag om ${new Date(new Date().setUTCHours(0, 0, 0, 0)).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })} begint het opnieuw.` }); aan.checked = !q.dag;
+          const goed = () => /^\d+$/.test(n.value) && +n.value >= 1 && +n.value <= 500, nu_ = () => (aan.checked ? 0 : +n.value), verf_ = () => { vak.hidden = tip.hidden = aan.checked; go.hidden = nu_() === q.dag; go.disabled = !aan.checked && !goed(); }; n.addEventListener('input', verf_); aan.addEventListener('input', verf_); n.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.hidden && !go.disabled) go.click(); });
+          go.onclick = () => { go.disabled = true; laadR({ dag: nu_() }).then(() => { if (go.isConnected) verf_(); }); }; verf_();
+          return h('div', { class: 'fd-rd' }, h('div', { class: 'fd-rk' }, h('b', { text: 'Video’s per persoon' }), vak), h('label', { class: 'tog' }, h('span', { class: 'tog-text' }, h('b', { text: 'Geen limiet' }), h('small', { text: 'Iedereen mag zoveel video’s plaatsen als er ruimte is.' })), aan, h('i')), tip, go);
+        };
+        rm.hidden = false; rm.replaceChildren(...[h('div', { class: 'fd-gh' }, h('h3', { text: 'Ruimte voor video’s' }), s), ...(N ? nw() : oud()), dagV()].filter(Boolean)); if (N && q.weg?.length) laadN(q.weg.map((x) => x.uid)); if (o?.gb !== undefined || o?.dag !== undefined) { toast('Opgeslagen.'); haal(); } if (q.test) toast(q.test.ok ? 'Tigris werkt.' : 'Tigris werkt niet: ' + q.test.fout); if (o?.red) toast('Deze video blijft staan.'); }
       catch (e) { toast(e?.message || 'Laden mislukt.'); }
     };
     zoek.addEventListener('input', zoekN); el.append(h('div', { class: 'adm-card' }, h('h3', { text: 'Wie ziet de Feed?' }), seg, uitleg, test), h('div', { class: 'adm-card' }, h('div', { class: 'fd-gh' }, h('h3', { text: 'Na te kijken' }), wis), h('p', { class: 'hint', text: 'De maker krijgt een melding van wat je doet. Je naam staat er niet bij.' }), ml), rm, net); verf(); haal().then(() => { verf(); laadM(); laadNet(); laadR(); }); return el;

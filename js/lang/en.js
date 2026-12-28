@@ -8535,6 +8535,8 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "🔊 Uitnodiging spraakkanaal":"🔊 Voice channel invite"
 });
 globalThis.__INF_EN_PAT = [
+["Je kunt {0} post met video per dag plaatsen. Probeer het morgen opnieuw.", "You can post {0} video a day. Try again tomorrow."],
+["Je kunt {0} posts met video per dag plaatsen. Probeer het morgen opnieuw.", "You can post {0} videos a day. Try again tomorrow."],
 ["🎧 {0} vraagt of {1} meedoet met een jam", "🎧 {0} is asking {1} to join a jam"],
 ["Dat past niet: een quiz heeft hooguit {0} rondes en {1} vragen. Kies minder vragen of rondes.", "That doesn't fit: a quiz can have at most {0} rounds and {1} questions. Choose fewer questions or rounds."],
 ["Er staan al {0} rondes in deze quiz. Maak een nieuwe quiz voor eigen rondes, of kies meer rondes per persoon.", "This quiz already has {0} rounds. Make a new quiz for separate rounds, or choose more rounds per person."],
