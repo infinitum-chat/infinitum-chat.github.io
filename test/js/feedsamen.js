@@ -1,5 +1,5 @@
 import { _t } from './i18n.js?v=1.0.92';
-import { isP, PLUS_IC } from './feedplus.js?v=1.0.38';
+import { isP, PLUS_IC } from './feedplus.js?v=1.0.39';
 import { zeker } from './zeker.js?v=1.0.24';
 /* De Feed, deel 7 (pb370, st.v >= 7; server: lib/feedsamen370.js en lib/feedsrv370.js). Hoort bij js/feed.js.
    - Samen posten: p.mk = wie er ook op staat, p.mw = wie nog moet antwoorden, p.mi = jij bent gevraagd, p.sw = hij staat er pas op als iedereen akkoord is, p.mn = wie nee zei (alleen voor de maker).
