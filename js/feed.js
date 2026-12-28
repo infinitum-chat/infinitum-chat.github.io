@@ -1,13 +1,14 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.91';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.39';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.32';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.37';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.28';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.37';
-import { zeker } from './zeker.js?v=1.0.23';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.10';
-import { popup, createUp, emojiK } from './feedpop.js?v=1.0.19';
-import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.3';
+import { _t, _x, _df } from './i18n.js?v=1.0.92';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.40';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.33';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.38';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.29';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.38';
+import { zeker } from './zeker.js?v=1.0.24';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.11';
+import { popup, createUp, emojiK } from './feedpop.js?v=1.0.20';
+import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.4';
+import { createLeeg } from './feedleeg.js?v=1.0.0';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
@@ -20,6 +21,7 @@ import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.3';
    - Samen posten, kaarten, Sparks voor een maker en de pagina van een server (pb370, st.v >= 7): js/feedsamen.js.
    - Een video hypen (pb383, st.v >= 13): js/feedhype.js.
    - Weergaven (p.kw), cijfers, een profiel op soort (st.fl) en geplande posts (p.plan = wanneer) (pb391, st.v >= 15): js/feedcijfers.js.
+   - Een profiel uitzetten en kiezen wat er met de posts gebeurt (pb393, st.v >= 17): js/feedleeg.js.
    - Posts staan altijd onder elkaar. Op een breed scherm staat rechts wie je kunt volgen; is het smal, dan staat dat blok tussen de posts.
    - Reacties: op de computer een paneel rechts (de post of video schuift naar links), op de telefoon een blad dat van onderen komt (praatLos). */
 const P = (d, f) => `<svg viewBox="0 0 24 24" fill="${f || 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -470,13 +472,15 @@ export function createFeed(X) {
   const SOORT = () => [['open', _t('Openbaar profiel'), _t('Iedereen op de Feed ziet deze posts en kan je volgen.'), IC.wereld], ['dicht', _t('Privéprofiel'), _t('Je keurt elke volger eerst goed. Alleen zij zien deze posts.'), IC.slot]];
   // Eén of allebei aanzetten. nu = { open, dicht }
   function keuze(nu, f) {
-    const el = h('div', { class: 'fd-kz', role: 'group' }), tip = h('p', { class: 'hint fd-kt' }), verf = () => { el.replaceChildren(...SOORT().map(([k, t, d, ic]) => h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(!!nu[k]), class: nu[k] ? 'aan' : '', onclick: () => { nu[k] = !nu[k]; verf(); el.children[k === 'open' ? 0 : 1].focus(); f(); } }, h('span', { html: ic }), h('b', { text: t }), h('small', { text: d }), h('i', { class: 'fd-vink', html: IC.vink })))); tip.textContent = nu.open && nu.dicht ? _t('Per post kies je op welk profiel hij komt. Elk profiel heeft zijn eigen volgers.') : st.gekozen && ((st.open && !nu.open) || (st.dicht && !nu.dicht)) && (nu.open || nu.dicht) ? _t('De posts op het profiel dat je uitzet, ziet dan niemand meer. Zet je het weer aan, dan staan ze er weer.') : !nu.open && !nu.dicht && st.gekozen ? _t('Er moet minstens één profiel aan staan.') : ''; };
+    const el = h('div', { class: 'fd-kz', role: 'group' }), tip = h('p', { class: 'hint fd-kt' }), verf = () => { el.replaceChildren(...SOORT().map(([k, t, d, ic]) => h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(!!nu[k]), class: nu[k] ? 'aan' : '', onclick: () => { nu[k] = !nu[k]; verf(); el.children[k === 'open' ? 0 : 1].focus(); f(); } }, h('span', { html: ic }), h('b', { text: t }), h('small', { text: d }), h('i', { class: 'fd-vink', html: IC.vink })))); tip.textContent = nu.open && nu.dicht ? _t('Per post kies je op welk profiel hij komt. Elk profiel heeft zijn eigen volgers.') : st.gekozen && ((st.open && !nu.open) || (st.dicht && !nu.dicht)) && (nu.open || nu.dicht) ? P10.kan() ? _t('Staan er posts op het profiel dat je uitzet? Dan kies je zo wat ermee gebeurt.') : _t('De posts op het profiel dat je uitzet, ziet dan niemand meer. Zet je het weer aan, dan staan ze er weer.') : !nu.open && !nu.dicht && st.gekozen ? _t('Er moet minstens één profiel aan staan.') : ''; };
     verf(); return [el, tip];
   }
   // eerst = de keuze van iemand die nog niets koos. Is er toch al gekozen, dan blijft dat zo staan.
   async function zetProf(v, eerst) { if (st.als) throw new Error(_t('Wissel eerst naar je eigen profiel.')); if (eerst) { await haal(true); if (st.gekozen) { st.vr = null; vers(); teken(); return; } } const r = await api('profielen', eerst ? { ...v, eerst: true } : v); neem(r); st.vr = null; vers(); X.renderTabs(); X.renderSidebar(); teken(); }
   function kiesPagina() { const v = { open: false, dicht: false }, b = h('button', { class: 'glow', type: 'button', disabled: true, text: _t('Beginnen'), onclick: async () => { b.disabled = true; try { await zetProf(v, true); } catch (e) { toast(fout(e)); b.disabled = false; } } }); return h('div', { class: 'fd-start' }, h('h2', { text: _t('Wie mag jouw posts zien?') }), h('p', { class: 'sub', text: _t('Kies een openbaar profiel, een privéprofiel of allebei. Je kunt het later altijd veranderen op je Feed-profiel.') }), keuze(v, () => { b.disabled = !v.open && !v.dicht; }), b); }
-  async function zicht() { if (st.als) return; await haal(true); if (st.als || !st.ok) return; const v = { open: st.open, dicht: st.dicht }, b = h('button', { class: 'glow', type: 'button', text: _t('Opslaan'), onclick: async () => { if (v.open === st.open && v.dicht === st.dicht) { X.closeDialog(); return; } b.disabled = true; try { await zetProf(v); X.closeDialog(); } catch (e) { toast(fout(e)); b.disabled = false; } } }); X.openDialog(h('h3', { text: _t('Jouw Feed-profielen') }), keuze(v, () => { b.disabled = !v.open && !v.dicht; }), h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: _t('Annuleren') }), b)); X.dlgKlas('fd-mkd'); }
+  async function zicht() {
+    if (st.als) return; await haal(true); if (st.als || !st.ok) return; const v = { open: st.open, dicht: st.dicht }; let rest = null; if (P10.kan() && st.gekozen && st.open !== st.dicht) { try { const q = await P10.telt(st.open); if (P10.iets(q)) rest = q; } catch { /* dan zonder de regel eronder */ } }
+    const b = h('button', { class: 'glow', type: 'button', text: _t('Opslaan'), onclick: async () => { if (v.open === st.open && v.dicht === st.dicht) { X.closeDialog(); return; } b.disabled = true; try { const prv = st.dicht && !v.dicht; if (P10.kan() && (prv || (st.open && !v.open))) { const q = await P10.telt(prv); if (P10.iets(q)) { if (b.isConnected) P10.vraag(prv, q, v); return; } } await zetProf(v); X.closeDialog(); } catch (e) { toast(fout(e)); b.disabled = false; } } }); X.openDialog(h('h3', { text: _t('Jouw Feed-profielen') }), keuze(v, () => { b.disabled = !v.open && !v.dicht; }), rest ? h('div', { class: 'fd-lrs' }, h('span', { text: st.open ? _t('Van je privéprofiel nog verborgen bewaard: {0}', P10.wat(rest)) : _t('Van je openbare profiel nog verborgen bewaard: {0}', P10.wat(rest)) }), h('button', { class: 'ghost sm', type: 'button', text: _t('Opruimen'), onclick: () => P10.vraag(st.open, rest) })) : null, h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: X.closeDialog, text: _t('Annuleren') }), b)); X.dlgKlas('fd-mkd'); }
 
   /* ---------- een post maken of aanpassen ---------- */
   // Elke foto wordt kleiner gemaakt en opnieuw opgeslagen: zo gaat ook de plek waar hij gemaakt is eruit.
@@ -643,6 +647,7 @@ export function createFeed(X) {
   /* ---------- deel 6: zoeken, Voor jou op maat (js/feedzoek.js) ---------- */
   const P8 = createHype(X, { telK, mensen, api, st: () => st, nr, fout, ping, nm, naam, url, zet, vanP, haal: () => haal(true), film: (p, f, l) => naarVideo(p, f, l), zoekVers: () => P6.verf(), verf: (p, net) => { verfR(p); if (net) elk(p.id, (e) => { e.querySelector('.fd-hype')?.classList.add('net'); }); } });
   const P9 = createCijfers(X, { api, st: () => st, me, ik: echt, nr, fout, knop, url, ago, zet, vraag, maker, erop, IC, PLUS_IC, P7: () => P7, mijnPag: (u) => P5.mijnPag(u), kant: () => !!kant(me()), versProf: versProf_ });
+  const P10 = createLeeg(X, { api, st: () => st, me, nr, fout, zet, tegel, vergeet, vers, teken, hier, zetProf, IC });
   const P6 = createZoek(X, { strook: () => P8.strook(), api, st: () => st, me, ik: echt, nm, naam, av, knop, fout, nr, ga, naar, zet, vanP, laadN, kaart, volgKnop, blad, venster: P5.venster, plekT: P5.plekT, IC, PLUS_IC, OFF, eruit: (p) => { for (const k of ['jou', 'video']) { const o = st.l[k]; if (o) o.l = o.l.filter((x) => x !== p); } if (praatP?.p === p) praatP.dicht(true); if (blad() === 'jou') pane?.querySelector(`.fd-ks > .fd-post[data-fp="${CSS.escape(p.id)}"]`)?.remove(); } });
 
   /* ---------- deel 7: samen posten, kaarten, Sparks, Streakr terug, serverpagina's (js/feedsamen.js) ---------- */
