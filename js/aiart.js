@@ -643,7 +643,7 @@ let KE = null; const KERST = ['kerstbal', 'kerstballen', 'kerstspar', 'zuurstok'
 let VUUR = null, VO = null, PLK = null;
 export async function ready(p) {
   if (p.brand && !VUUR) VUUR = await import('./aivuur.js?v=1.0.0');   // pb317
-  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.4.1'); if (!VO) VO = await import('./aivorm.js?v=1.4.1'); return; }
+  if (p.id === 'plek') { if (!PLK) PLK = await import('./aiplek.js?v=1.4.2'); if (!VO) VO = await import('./aivorm.js?v=1.4.2'); return; }
   if (['stof', 'patroon', 'licht', 'sier'].includes(p.id) || (p.id === 'krans' && SIER.includes(p.kind))) { if (!VL) VL = await import('./aivlak.js?v=1.0.0'); return; }
   if (['kerstslinger', 'kerstgrond', 'bokeh'].includes(p.id) || isKerst(p.kind) || (p.id === 'krans' && p.kind === 'kerst')) { if (!KE) KE = await import('./aikerst.js?v=1.0.1'); return; }
   if (p.id === 'djpaneel' || (p.id === 'ding' && isGear(p.kind))) { if (!DJ) DJ = await import('./aidj.js?v=1.1.0'); return; }
@@ -658,7 +658,7 @@ export async function ready(p) {
     p.kind = k; return;
   }
   if (isPlane(p.kind)) { if (!PL) PL = await import('./aiplanes.js?v=1.0.0').catch(() => null); return; }
-  if (PLANES[p.kind]) return; if (!VO) VO = await import('./aivorm.js?v=1.4.1'); if (VO.vorm(p.kind) || FIGS.has(p.kind)) return;
+  if (PLANES[p.kind]) return; if (!VO) VO = await import('./aivorm.js?v=1.4.2'); if (VO.vorm(p.kind) || FIGS.has(p.kind)) return;
   const F = (await import('./aifig.js?v=1.0.0')).default; if (!Object.prototype.hasOwnProperty.call(F, p.kind)) return;
   const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="640" height="640">${F[p.kind]}</svg>`); await im.decode(); FIGS.set(p.kind, im);
 }
@@ -686,7 +686,7 @@ function relief(kind, n, c1, c2, kl) {
 }
 /* pb339: strakke donkere vormen (js/aivorm.js), net als de wolf voor de maan. Op een badge of een rand om de foto is er geen lucht achter: daar is de vorm zelf licht */
 function strak(x, kind, X, Y, s, c1, c2, grond, kl, m, vol, spiegel) {
-  const warm = mix(mix(c2, [255, 214, 130], .55), WHITE, .25), wit = c1[0] * .3 + c1[1] * .59 + c1[2] * .11 > 165 && !kl, los = BAAR && !LOS, a = wit && !los ? c1 : los ? kl && (kl[0] * .3 + kl[1] * .59 + kl[2] * .11) > 70 ? kl : mix(kl || c2, WHITE, kl ? .35 : 0) : kl ? vol ? mix(kl, c1, .22) : donker(mix(kl, BLACK, .35)) : vol ? c1 : donker(c1), K = los ? [css(a), css(mix(a, [255, 176, 60], .8)), css(mix(a, donker(c1), .42))] : wit ? [css(a), css(mix(a, [255, 176, 60], .7)), css(mix(a, donker(c2), .42))] : [css(a), css(warm), css(mix(a, c2, .4))];
+  const warm = mix(mix(c2, [255, 214, 130], .55), WHITE, .25), wit = c1[0] * .3 + c1[1] * .59 + c1[2] * .11 > 165 && !kl, los = BAAR && !LOS, a = wit && !los ? c1 : los ? kl && (kl[0] * .3 + kl[1] * .59 + kl[2] * .11) > 70 ? kl : mix(kl || c2, WHITE, kl ? .35 : 0) : kl ? vol ? mix(kl, c1, .22) : donker(mix(kl, BLACK, .35)) : vol ? c1 : donker(c1), K = los ? [css(a), css(mix(a, [255, 176, 60], .8)), css(mix(a, donker(c1), .42))] : wit ? [css(a), css(mix(a, [255, 176, 60], .7)), css(mix(a, donker(c2), .42))] : [css(a), css(warm), css(mix(a, c2, .4))]; if (KKL) K.splice(0, 3, ...KKL, 1);   // pb381: in kleur of licht (kk: vorm, licht, halve toon, huid)
   const zet = (p, q, u, om) => { if (los) { x.save(); x.shadowColor = css(donker(c1), .75); x.shadowBlur = u * .045; } VO.silhouet(x, kind, p, grond ? q + s * .48 : q, u, K, grond ? 'grond' : los ? 'los' : 'midden', !om !== !spiegel); if (los) x.restore(); };
   if (m > 2) zet(X + s * .62, Y - (grond ? 0 : s * .26), s * .5, true); if (m > 1) zet(X - s * .66, Y + (grond ? 0 : s * .2), s * .64); zet(X, Y, s);
 }
@@ -700,7 +700,7 @@ function figure(x, kind, X, Y, s, c1, c2, grond, kl, m, demp, vol, om) {
   if (m > 2) zet(X + s * .47, Y - (grond ? 0 : s * .26), s * .5); if (m > 1) zet(X - s * .5, Y + (grond ? 0 : s * .2), s * .6); zet(X, Y, s);
 }
 // pb299: "zwevend kasteel": geen heuvel tot onderaan, maar een losse rots in de lucht met brokstukken en wolkenflarden
-let ZWEEF = false, LOS = false;
+let ZWEEF = false, LOS = false, KKL = null;
 function rock(x, X, y, size, c1, c2, N, R) {
   const r = size * .62, dep = size * .66, n = 64, top = (t) => y + size * .012 + Math.pow(Math.abs(t * 2 - 1), 3) * size * .07 + (N.l(t * 7 + 2, 3) - .5) * size * .035 * Math.min(1, Math.abs(t * 2 - 1) * 2), st = mix(c1, c2, .3);
   const low = []; for (let i = 0; i <= n; i++) { const t = i / n, q = Math.abs(t * 2 - 1.06); low.push([X - r + t * r * 2, top(t) + size * .035 + Math.pow(Math.max(0, 1 - Math.pow(q, 1.25)), 1.15) * dep * (.62 + N.ridge(t * 6 + 5, 4) * .55)]); }
@@ -749,7 +749,7 @@ export function drawDecor(W, H, p) {
   const c = mk(W, H), x = c.getContext('2d', { willReadFrequently: true }), m = Math.min(W, H * 1.5), seed = (Number(p.seed) || 1) * 7919 + p.id.length * 131, num = (v, d) => typeof v === 'number' && isFinite(v) ? v : d;
   const vrij = (a, b, s) => [p.vx && a - s * .6 < p.vx ? p.vx + s * .6 + (Math.abs(a * 7.13) % 1) * Math.max(0, W - p.vx - s) : a, p.vy ? Math.min(b, p.vy - s * .6) : b];   // kleine exemplaren blijven uit de tekst
   const teken = (x, bare) => f({ q: p, vrij, bare, fog: p.fog ? hex(p.fog) : null, x, W, H, X: num(p.x, W * .7), y: num(p.y, H * .6), size: Math.max(8, num(p.size, m * .3)), n: clamp(num(p.n, .5)), c1: hex(p.c1 || '#ffffff'), c2: hex(p.c2 || p.c1 || '#8899bb'), kl: p.kl ? hex(p.kl) : null, m: clamp(num(p.m, 1), 1, 3), kind: p.kind || '', R: rng(seed), N: noise(seed), u: Math.max(.35, m / 720) * (p.dicht && p.id !== 'vormen' ? 2 : 1) });
-  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; teken(x, !!p.bare);
+  ZWEEF = !!p.zw; BAAR = !!p.bare; DICHT = p.dicht ? 3 : 1; KKL = Array.isArray(p.kk) && p.kk.length === 4 && p.kk.every(k => /^#[0-9a-f]{6}$/i.test(k)) ? p.kk : null; teken(x, !!p.bare); KKL = null;
   if (p.brand && VUUR) {   // pb317: het ding staat in brand. Nog een keer tekenen zonder heuvel geeft de vorm waar het vuur aan vastzit
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; if ('filter' in x) x.filter = 'none';
     const g = mk(W, H); LOS = true; try { teken(g.getContext('2d', { willReadFrequently: true }), !!p.bare); } finally { LOS = false; }
