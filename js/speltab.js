@@ -1,4 +1,4 @@
-import { _t, _x } from './i18n.js?v=1.0.83';
+import { _t, _x } from './i18n.js?v=1.0.85';
 /* Het tabblad Games (pb377). Voor nu één spel: Quiz. De quiz is een eigen pagina (games/quiz/, js/quiz*.js); in de app staat hij in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */

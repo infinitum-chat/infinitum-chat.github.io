@@ -2978,7 +2978,7 @@ html[data-bgstill="1"][data-bg="maan"] body, html[data-bgstill="1"][data-bg="maa
 /* pb119: vloeiende kaart. Tegels schalen vanuit hun linkerbovenhoek en faden in; de tegellaag is een eigen laag, zodat plaatsen en markers er altijd boven staan */
 .smap-tiles { z-index: 0; overflow: hidden; }
 .smap-tile { transform-origin: 0 0; opacity: 0; transition: opacity .22s ease; will-change: transform; }
-.smap-tile.ok { opacity: 1; }
+.smap-tile.ok { opacity: 1; } .smap-tile.nu { transition: none; }
 .smap-places { z-index: 1; } .smap-marks { z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .smap-tile { transition: none; } }
 .smap-mk { position: absolute; left: 0; top: 0; will-change: transform; }
