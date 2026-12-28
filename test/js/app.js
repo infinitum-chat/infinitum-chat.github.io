@@ -2422,12 +2422,16 @@ function emojiOnlyCount(text) {
   return n;
 }
 // v1.3.4: linkvoorbeelden onder een bericht (zoals Discord), zie js/embed.js. Blijft de chat onderaan staan als hij daar al stond.
+// Een link van Infinitum die zelf al een kaartje wordt (quiz, post, idee, afspeellijst, maandoverzicht, zie msgContent) krijgt daaronder geen voorbeeld. Andere links in hetzelfde bericht wel.
+function zonderKaart(t) {
+  if ((plShareId(t) && mpPlayer()) || (mwShareId(t) && mwOn())) return ''; if (BACKEND !== 'pocketbase' || typeof t !== 'string') return t;
+  for (const [is, rest] of [[fpShareId, (x) => x.replace(FP_RE, '')], [ideeId, ideeRest], [quizLink, quizRest]]) for (let i = 0; i < 9 && is(t); i++) t = rest(t);
+  return t;
+}
 function msgEmbeds(m) {
-  if (plShareId(m.text) && mpPlayer()) return null;   // pb263: een gedeelde afspeellijst heeft zijn eigen kaartje
-  if (mwShareId(m.text) && mwOn()) return null;   // pb278: maandoverzicht ook
-  if (BACKEND === 'pocketbase' && (fpShareId(m.text) || ideeId(m.text))) return null;   // pb368: een post van de Feed ook
   if (m.noEmbed || m.invite || !m.text || !/https?:\/\/|www\./i.test(m.text) || (m.image && isMediaText(m.text))) return null;
-  const el = EMB.block(m.text, richText(m.text), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
+  const t = m.file || m.image ? m.text : zonderKaart(m.text); if (!/https?:\/\/|www\./i.test(t)) return null;
+  const el = EMB.block(t, richText(t), () => { const c = S.chat, list = $('#msgList'); if (c?.stick && list && el && list.contains(el)) list.scrollTop = list.scrollHeight; });
   return el;
 }
 /* pb263: een gedeelde afspeellijst is een bericht met de link …web.html#pl=ID (zie js/player.js en openPlShare). Met het muziekprofiel
@@ -3403,7 +3407,7 @@ function paintEmbPre() {
   clearTimeout(embPreT);
   const box = $('#embPre'), ta = $('#msgInput'), c = S.chat;
   if (!box || !ta || !c) return;
-  const text = ta.value.trim();
+  const text = zonderKaart(ta.value.trim());
   const links = BACKEND === 'pocketbase' && !c.editing && text && /https?:\/\/|www\./i.test(text) ? EMB.linksOf(text, richText(text)) : [];
   if (!links.length) c.embOff = false;
   if (!links.length || c.embOff) { box.hidden = true; box.replaceChildren(); box._key = ''; return; }

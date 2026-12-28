@@ -1,8 +1,8 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-test-v2.2.384';   // testversie (/test): eigen cachenaam
+const VERSION = 'infinitum-test-v2.2.385';   // testversie (/test): eigen cachenaam
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=7', 'site/landing.js?v=42', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.264t', 'js/app.js?v=2.2.368t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.17', 'js/zeker.js?v=1.0.15', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.31',
+  './', 'site/landing.css?v=7', 'site/landing.js?v=42', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.265t', 'js/app.js?v=2.2.369t', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.17', 'js/zeker.js?v=1.0.15', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.31',
   'js/speltab.js?v=1.0.6', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.4', 'js/quiz.js?v=1.0.6', 'js/quizui.js?v=1.0.6', 'js/quiznet.js?v=1.0.6', 'js/quizmaak.js?v=1.0.6', 'js/quizspel.js?v=1.0.6', 'js/quizpop.js?v=1.0.5', 'js/quizsamen.js?v=1.0.4', 'js/quizsnel.js?v=1.0.4', 'js/quizklank.js?v=1.0.5', 'js/quizgeluid.js?v=1.0.6', 'js/quizqr.js?v=1.0.0',
   'js/feedvid.js?v=1.0.27', 'js/feedplus.js?v=1.0.24', 'js/feedzoek.js?v=1.0.20', 'js/feedsamen.js?v=1.0.24', 'js/feedpop.js?v=1.0.10', 'js/feedhype.js?v=1.0.1', 'js/video.js?v=1.0.23', 'js/jam.js?v=1.0.33', 'js/shoppg.js?v=1.0.50', 'js/lbpg.js?v=1.0.49', 'js/invpg.js?v=1.0.49',
   'js/ailog.js?v=1.0.47', 'js/quests.js?v=1.0.53', 'js/ideeen.js?v=1.0.15', 'js/giveaways.js?v=1.0.52', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.81', 'js/langui.js?v=1.0.72', 'js/spraak.js?v=1.0.60',
