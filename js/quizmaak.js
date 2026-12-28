@@ -3,7 +3,7 @@
 import { _t } from './i18n.js?v=1.0.83';
 import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.8';
 import { kort } from './quizsamen.js?v=1.0.6';
-import { STIJL, mini } from './quizpop.js?v=1.0.7';
+import { STIJL, mini } from './quizpop.js?v=1.0.8';
 import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.8';
 import { speler, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.8';
 export const SOORT = () => ({ meer: _t('Meerkeuze'), waar: _t('Waar of niet waar'), invul: _t('Zelf invullen'), beide: _t('Titel en artiest'), getal: _t('Getal schatten'), volg: _t('Op volgorde zetten') });

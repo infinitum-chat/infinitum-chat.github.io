@@ -3,7 +3,7 @@
 import { _t } from './i18n.js?v=1.0.83';
 import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.8';
 import { fotoEl, klein, bewaarFoto } from './quiznet.js?v=1.0.8';
-import { leeg, mist } from './quizmaak.js?v=1.0.8';
+import { leeg, mist } from './quizmaak.js?v=1.0.9';
 import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.8';
 
 /* ideeën: [soort, vraag, antwoorden?]. '*' = de namen van de spelers */
