@@ -5,9 +5,9 @@ import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klo
 import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.8';
 import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.7';
 import { volumeV } from './quizvolume.js?v=1.0.0';
-import { pop, zetStijl } from './quizpop.js?v=1.0.7';
+import { pop, zetStijl } from './quizpop.js?v=1.0.8';
 import { speler } from './quizgeluid.js?v=1.0.8';
-import { snelMaak } from './quizsnel.js?v=1.0.6';
+import { snelMaak } from './quizsnel.js?v=1.0.7';
 const L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 export function speel(P) {

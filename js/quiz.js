@@ -4,10 +4,10 @@
 import { _t } from './i18n.js?v=1.0.83';
 import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.8';
 import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.8';
-import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.8';
+import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.9';
 import { openen, koppel, mensenV, regelsV, plek, plekken, onthoudPlek, vergeetPlek, makerSleutels } from './quizsamen.js?v=1.0.6';
-import { speel } from './quizspel.js?v=1.0.8';
-import { mijnPop, popKies, zetStijl, STIJL } from './quizpop.js?v=1.0.7';
+import { speel } from './quizspel.js?v=1.0.9';
+import { mijnPop, popKies, zetStijl, STIJL } from './quizpop.js?v=1.0.8';
 import { volumeV } from './quizvolume.js?v=1.0.0';
 import { ontgrendel } from './quizgeluid.js?v=1.0.8';
 const root = $('#quiz'), SPK = 'infinitum-quiz-spel', url = new URL(location.href); let nu = null, tab = 'mijn';
