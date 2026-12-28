@@ -15,8 +15,8 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.77';
 import { createVerhaal } from './verhaal.js?v=1.0.50';   // verhalen en de Streakr-score
 import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.9';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.35';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.92';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.36';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.93';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.50';
 import { createLastfm } from './lastfm.js?v=2.4.120';
 import { createMusicProfile } from './musicprofile.js?v=1.3.79';   // pb222
@@ -3507,7 +3507,16 @@ function placeFixed(el, x, y) {
   el.style.left = L - r.left + 'px';
   el.style.top = T - r.top + 'px';
 }
-function openCtx(x, y, items) {
+// Een menu bij een knop: 'naast' = links ervan op dezelfde hoogte (de knoppen naast een video), 'onder' = eronder met de rechterkanten gelijk, 'boven' = erboven met de linkerkanten gelijk.
+// Eerst meten hoe groot het menu echt is: hoe breed het wordt hangt af van de tekst, de taal en het toestel.
+function bijKnop(el, knop, kant) {
+  el.style.animation = 'none'; const m = zsrect(el), k = zsrect(knop), onder = k.bottom + 6, boven = k.top - m.height - 6; el.style.animation = '';
+  if (kant === 'naast') return [k.left - m.width - 8, (k.top + k.bottom - m.height) / 2];
+  if (kant === 'boven') return [k.left, boven >= 8 ? boven : onder];
+  return [k.right - m.width, onder + m.height <= innerHeight - 8 || boven < 8 ? onder : boven];
+}
+// bij = { el, kant }: het menu hoort bij een knop, dan tellen x en y niet
+function openCtx(x, y, items, bij) {
   closeCtx();
   // pb210: null wordt overgeslagen, { sep: true } is een scheidingslijn (nooit bovenaan, onderaan of twee achter elkaar), disabled = grijs
   const list = items.filter(Boolean).filter((it, i, a) => !it.sep || (i > 0 && i < a.length - 1 && !a[i + 1]?.sep));
@@ -3521,6 +3530,7 @@ function openCtx(x, y, items) {
   (top || document.body).append(ctxEl);
   if (top && ctxEl.showPopover) { try { ctxEl.popover = 'manual'; ctxEl.showPopover(); } catch {} }
   // x, y zijn schermcoördinaten (clientX/Y); v1.2.3: omrekenen naar app-pixels, anders staat het menu bij een andere GUI-schaal ernaast
+  if (bij) [x, y] = bijKnop(ctxEl, bij.el, bij.kant);
   placeFixed(ctxEl, x, y);
   // pb138: typ je op een telefoon, dan houdt het invoerveld de focus (anders gaat het toetsenbord dicht)
   if (!(IS_MOBILE && document.activeElement?.id === 'msgInput')) ctxEl.querySelector('button')?.focus();
