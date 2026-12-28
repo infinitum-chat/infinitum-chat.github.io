@@ -4037,7 +4037,9 @@ html[data-perf="1"] .avatar.av-bd-glow::before { display: none; }
    De kleur en de leesbare tekstkleur zet de app op het wolkje zelf (paintBubble). Hier alleen: alles ín het wolkje volgt die tekstkleur. */
 .bubble.cbg a, .bubble.cbg .quote b, .bubble.cbg .edited, .bubble.cbg .fwd { color: inherit; }
 .bubble.cbg .quote { background: rgb(0 0 0 / .14); }
-.bubble.cbg { border-color: transparent; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
+.bubble.cbg { border-color: transparent !important; box-shadow: 0 10px 26px -14px rgb(0 0 0 / .55); }
+/* het verloop loopt door onder het doorzichtige randje: begon het erbinnen, dan herhaalde het zich daar en zag je rechts en onderaan een lijntje in de beginkleur. Een tekening bedekt het randje ook. */
+.bubble.cbg, .mine .bubble, .sch-msg.mine span { background-origin: border-box !important; } .bubble.cbg > .fx-art:not(.over) { inset: -1px; }
 
 /* voorbeeld in de shop */
 .cb-mini { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-radius: 10px; background: var(--soft); text-align: left; }
