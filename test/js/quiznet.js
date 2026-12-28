@@ -1,8 +1,8 @@
 /* Quiz: praten met de server (POST /api/quiz, pb377).
    In de app staat de quiz in een eigen vak; dan gaat alles via de app (globalThis.__infQuiz), die al ingelogd is.
    Los geopend: ben je in deze browser ingelogd bij Infinitum, dan gebruiken we dat; anders ben je gast. */
-import { _t, _x } from './i18n.js?v=1.0.78';
-import { hier, id } from './quizui.js?v=1.0.3';
+import { _t, _x } from './i18n.js?v=1.0.79';
+import { hier, id } from './quizui.js?v=1.0.4';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js (die laden we hier niet: gasten hebben de rest van de app niet nodig)
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, open: true, v: 377 };   // v: wat de server kent (378: poppetjes, reacties, meer stijlen)

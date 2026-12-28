@@ -1,6 +1,6 @@
 /* Zoeken in één gesprek (dm of kanaal): driepuntjesmenu -> Zoeken in deze chat. De server zoekt en geeft alleen berichten die je al mag lezen.
    Tik je op een resultaat, dan springt de chat naar dat bericht. */
-import { _t, _df } from './i18n.js?v=1.0.78';
+import { _t, _df } from './i18n.js?v=1.0.79';
 const PER = 30, q = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/"/g, '\\"') + '"';
 const dag = _df({ day: 'numeric', month: 'short', year: 'numeric' }), uur = _df({ hour: '2-digit', minute: '2-digit' });
 export function chatZoek(X, { soort, id, cid, waar }) {

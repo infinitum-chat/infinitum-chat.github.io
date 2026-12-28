@@ -1,12 +1,12 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar })
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.78';
-import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.3';
-import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.3';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.2';
-import { pop, zetStijl } from './quizpop.js?v=1.0.2';
-import { speler } from './quizgeluid.js?v=1.0.3';
-import { snelMaak } from './quizsnel.js?v=1.0.1';
+import { _t } from './i18n.js?v=1.0.79';
+import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.4';
+import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.4';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.3';
+import { pop, zetStijl } from './quizpop.js?v=1.0.3';
+import { speler } from './quizgeluid.js?v=1.0.4';
+import { snelMaak } from './quizsnel.js?v=1.0.2';
 const L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 export function speel(P) {
