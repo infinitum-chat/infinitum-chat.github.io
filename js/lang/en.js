@@ -5365,6 +5365,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Op deze plek zit geen beloning.":"There's no reward in this spot.",
 "Op dit apparaat kun je vergrendelde chats ook openen met {0}. Dit geldt alleen voor dit apparaat.":"On this device you can also open locked chats with {0}. This only applies to this device.",
 "Op dit apparaat regel je dit met de volumeknoppen.":"On this device, use the volume buttons for this.",
+"Op dit apparaat staan ook de kaartplaatjes die je bekeek en ongeveer het gebied waar de kaart de vorige keer opende. Zo laadt de kaart sneller. Dat gaat weg als je uitlogt of Stop gebruikt.":"This device also keeps the map images you viewed and roughly the area where the map last opened. That makes the map load faster. It is removed when you log out or use Stop.",
 "Op dit idee kun je niet meer stemmen.":"You can't vote on this idea any more.",
 "Op dit moment deelt geen van je vrienden een positie met jou.":"None of your friends are sharing a position with you right now.",
 "Op dit moment ziet niemand je positie.":"Nobody can see your position right now.",
