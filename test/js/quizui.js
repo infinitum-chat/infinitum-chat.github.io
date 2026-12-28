@@ -1,5 +1,5 @@
 /* Quiz (/games/quiz): kleine bouwstenen voor de pagina, los van de app zodat hij ook zonder account snel laadt. */
-import { _t } from './i18n.js?v=1.0.85';
+import { _t } from './i18n.js?v=1.0.86';
 export function h(t, p, ...k) {
   const e = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (v === null || v === undefined || v === false) { if (a in e && typeof e[a] === 'boolean') e[a] = false; continue; } if (a === 'text') e.textContent = v; else if (a === 'html') e.innerHTML = v; else if (a === 'class') e.className = v; else if (a.startsWith('on')) e.addEventListener(a.slice(2), v); else if (a in e && a !== 'list' && a !== 'style' && !a.includes('-')) e[a] = v; else e.setAttribute(a, v); }
   e.append(...k.flat(3).filter((x) => x !== null && x !== undefined && x !== false)); return e;
