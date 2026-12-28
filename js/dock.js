@@ -6,6 +6,8 @@ import { _t } from './i18n.js?v=1.0.85';
    info = { kind: 'voice' | 'call' | 'jam' (v2.2.320: samen luisteren, met een pauzeknop via muteLabel + onMute), title, sub, icon, hangIcon, hangLabel, onOpen, onHang, muted, micIcon, micOffIcon, onMute, here() } */
 const items = new Map();
 let side = null, top = null;
+// een klein telefoontje met een laag scherm: daar staat een jam alleen in de zijbalk (een gesprek wel bovenaan, want ophangen moet altijd kunnen). Het hele scherm telt mee, anders zou het balkje bij het typen verspringen.
+const laag = matchMedia('(max-width: 800px) and (max-height: 600px) and (max-device-height: 700px)'); laag.addEventListener?.('change', () => dockRefresh());
 
 function mk(tag, cls, attrs = {}) {
   const n = document.createElement(tag);
@@ -72,7 +74,7 @@ function paint() {
   hosts();
   const all = [...items.entries()];
   if (side) sync(side, all);
-  if (top) sync(top, all.filter(([, it]) => { try { return !it.here?.(); } catch { return true; } }));
+  if (top) sync(top, all.filter(([, it]) => { if (it.kind === 'jam' && laag.matches) return false; try { return !it.here?.(); } catch { return true; } }));
 }
 export function dockSet(key, info) {
   if (info) items.set(key, info); else if (!items.delete(key)) return;
