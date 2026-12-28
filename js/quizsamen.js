@@ -2,7 +2,7 @@
      samen    iedereen ziet en verandert alles; we sturen alleen wat er veranderde (verschil), zodat niemand het werk van een ander overschrijft
      rondes   iedereen maakt eigen rondes en ziet die van een ander niet
    Hier staan: het samenvoegen, het venster Samen maken, en wie-je-bent voor wie zonder account meemaakt (alleen in deze browser). */
-import { _t } from './i18n.js?v=1.0.84';
+import { _t } from './i18n.js?v=1.0.85';
 import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, ls, id as nieuwId } from './quizui.js?v=1.0.9';
 import { api, brug, push, volg, IK, fotoEl } from './quiznet.js?v=1.0.9';
 

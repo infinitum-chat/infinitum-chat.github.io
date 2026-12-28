@@ -3011,6 +3011,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "Iedereen tegelijk":"Everyone at once",
 "Iedereen ziet alle vragen en kan alles aanpassen.":"Everyone sees all the questions and can change anything.",
 "Iedereen ziet alleen het vlak. Bij het antwoord komen de titel en de artiest in beeld zoals ze hierboven staan. Op sommige apparaten staat de titel wel in de mediabediening van het systeem.":"Everyone only sees the cover. With the answer, the title and artist appear as written above. On some devices the title does show in the system's media controls.",
+"Iedereen ziet dan je naam bij wat jij als dit profiel plaatst. Staat dit uit, dan ziet niemand dat. Alleen bij een melding kunnen moderators het nakijken.":"Everyone then sees your name on what you post as this profile. If this is off, nobody sees it. Only when something is reported can moderators check.",
 "Iedereen ziet dan je naam bij wat jij als dit profiel plaatst. Wie erop mag, ziet dat altijd.":"Everyone then sees your name on what you post as this profile. Members always see it.",
 "Iedereen ziet het event dan als kaartje boven de kanalen (hooguit 3).":"Everyone then sees the event as a card above the channels (up to 3).",
 "Iedereen ziet meteen de eindstand.":"Everyone sees the final standings right away.",

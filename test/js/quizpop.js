@@ -1,5 +1,5 @@
 /* Quiz: poppetjes en stijlen. Een poppetje is "<vorm>.<kleur>" (13 vormen, 8 kleuren); de server bewaart alleen die code. Alles is zelf getekend. */
-import { _t } from './i18n.js?v=1.0.84';
+import { _t } from './i18n.js?v=1.0.85';
 import { h, IC, ls } from './quizui.js?v=1.0.9';
 import { IK } from './quiznet.js?v=1.0.9';
 const KL = ['#ff6f6f', '#ffb938', '#7ed957', '#33c9b5', '#4facff', '#a184ff', '#ff85c8', '#b4bfd6'], D = '#1b1f45', W = '#fff';

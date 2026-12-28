@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.84';
+import { _t } from './i18n.js?v=1.0.85';
 import { zeker } from './zeker.js?v=1.0.18';
 /* =====================  Support-tickets (v1.2)  =====================
    Een server kan een kanaal van de soort "tickets" hebben. Daarin opent een lid een ticket: een privé gesprek met het team van de server.
