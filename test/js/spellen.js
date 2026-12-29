@@ -38,8 +38,8 @@ export function createPagina(X) {
     zij.replaceChildren(h('h2', { text: _t('Vrienden spelen nu') }), ...l.slice(0, 8).map((x) => h('button', { class: 'frp-now', type: 'button', title: _t('Profiel van {0}', x.n), onclick: () => X.openProfile(x.u) }, h('span', { class: 'frp-now-h' }, X.dotted(x.u, x.n, 30), h('b', { text: x.n })), h('div', { class: 'frp-do' }, X.games().icon(x.g), h('span', { class: 'item-text' }, h('b', { text: x.g.n }), h('small', {}, x.g.s ? X.games().clock(x.g.s) : _t('Speelt nu')))))));
   }
   function vul() {
-    const k = JSON.stringify([licht, loopt, mag]); if (!el || k === sig) return; sig = k; const top = uitgelicht(), ids = lijst(), meer = ids.length > 1, v = verder();
-    el.replaceChildren(h('h1', { text: _t('Games') }), ...v, h('div', { class: 'gm-top n' + top.length }, ...top.map(([id, l]) => kaart(id, true, meer ? l : []))), ...(ids.length > top.length ? [h('h2', { text: _t('Alle games') }), h('div', { class: 'gm-l' }, ...ids.map((id) => kaart(id)))] : []));
+    const k = JSON.stringify([licht, loopt, mag]); if (!el || k === sig) return; sig = k; const [[groot, gl], ...rest] = uitgelicht(), ids = lijst(), meer = ids.length > 1, v = verder(), lb = Object.fromEntries(rest);   // altijd één grote bovenaan, met alle games eronder
+    el.replaceChildren(h('h1', { text: _t('Games') }), ...v, h('div', { class: 'gm-top' }, kaart(groot, true, meer ? gl : [])), ...(meer ? [h('h2', { text: _t('Alle games') }), h('div', { class: 'gm-l' }, ...ids.map((id) => kaart(id, false, lb[id])))] : []));
   }
   return {
     maak(l, lp) { licht = l || {}; loopt = lp || []; sig = ''; el = h('div', { class: 'gm-hf' }); zij = h('aside', { class: 'gm-zij', hidden: true }); vul(); const p = h('div', { class: 'pane gm' }, h('div', { class: 'gm-in' }, h('div', { class: 'gm-r' }, el, zij))); queueMicrotask(vrienden); return p; },
