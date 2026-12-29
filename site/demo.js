@@ -62,8 +62,18 @@ kaart.querySelector('form').addEventListener('submit', (e) => { e.preventDefault
 if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(toon, 1400); } }, { threshold: .3 }); io.observe(ap); } else toon();
 
 /* ---------- groepje kiezen ---------- */
-const gr = $('grKies');
-gr?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of gr.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); $('grT').textContent = b.dataset.n + T(' vrienden zien dit verhaal', ' friends will see this story'); });
+const jm = $('jmDemo');
+if (jm) {   // overslaan: het volgende nummer schuift door, het oude gaat achteraan
+  const N = [[T('Nachtfiets', 'Night Ride'), 'Milan'], [T('Dakterras', 'Rooftop'), 'Lotte'], [T('Halte 12', 'Stop 12'), T('jou', 'you')]].map((x, i) => [...x, 'jm-hoes h' + (i + 1)]), rij = [jm.querySelector('.jm-nu'), ...jm.querySelectorAll('li')], balk = jm.querySelector('.jm-balk > i'), noot = jm.querySelector('svg');
+  jm.querySelector('button').addEventListener('click', () => {
+    N.push(N.shift()); rij.forEach((r, i) => { r.querySelector('b').textContent = N[i][0]; r.querySelector('small').textContent = T('gekozen door ', 'picked by ') + N[i][1]; r.querySelector('.jm-hoes').className = N[i][2]; });
+    rij[0].querySelector('.jm-hoes').append(noot); balk.style.animation = 'none'; void balk.offsetWidth; balk.style.animation = '';
+  });
+}
+const sw = $('swKies');
+sw?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of sw.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); $('swT').textContent = b.dataset.u === '0' ? T('Dit wolkje blijft staan tot je het weghaalt', 'This bubble stays until you remove it') : T('Dit wolkje verdwijnt na ', 'This bubble disappears after ') + b.textContent; });
+const ik = $('ikDemo');
+ik?.querySelector('button').addEventListener('click', (e) => { const b = e.currentTarget, aan = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(aan)); b.querySelector('span').textContent = aan ? T('Gestemd', 'Voted') : T('Stem', 'Vote'); b.querySelector('b').textContent = aan ? '42' : '41'; ik.style.setProperty('--v', aan ? '74%' : '62%'); });
 
 /* ---------- achtergrond ---------- */
 const bg = $('bgKies'), MAP = new URL('../assets/', import.meta.url).href;

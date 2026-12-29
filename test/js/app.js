@@ -56,7 +56,7 @@ import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, r
 import { zeker, vulIn } from './zeker.js?v=1.0.30';
 import { createMeldingen } from './melding.js?v=1.0.32';
 
-const APP_VERSION = 'v3.4.1';
+const APP_VERSION = 'v3.5.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
 // Een Android-tablet (Samsung, Chrome) doet zich vaak voor als "Linux-computer", soms zelfs met een muisaanwijzer (S Pen). Eraan te herkennen: een
 // aanraakscherm, én iets dat een echte Linux-pc niet heeft: window.orientation, een ARM-chip of je vinger als hoofdaanwijzer.

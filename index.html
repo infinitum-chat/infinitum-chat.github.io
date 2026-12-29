@@ -28,10 +28,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Syne:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="site/landing.css?v=8">
+  <link rel="stylesheet" href="site/landing.css?v=9">
   <link rel="stylesheet" href="site/ticket.css?v=1">
-  <script type="module" src="site/landing.js?v=59"></script>
-  <script type="module" src="site/demo.js?v=2"></script>
+  <script type="module" src="site/landing.js?v=60"></script>
+  <script type="module" src="site/demo.js?v=3"></script>
   <script type="module" src="site/lang.js?v=1"></script>
   <script type="module" src="site/ticket.js?v=1"></script>
 </head>
@@ -170,31 +170,33 @@
     <!-- ===== nieuw ===== -->
     <section id="nieuw" class="sec">
       <div class="wrap">
-        <header class="sec-l"><h2>Nieuw in 3.4.1</h2><a href="#changelog">Bekijk alle wijzigingen</a></header>
+        <header class="sec-l"><h2>Nieuw in 3.5.0</h2><a href="#changelog">Bekijk alle wijzigingen</a></header>
         <div class="nw">
           <article class="panel nw-a">
-            <div class="nw-t"><h3>Antwoord vanuit de melding</h3><p>Komt er een bericht binnen, dan verschijnt er een kaartje. Typ je antwoord erin en ga verder waar je was.</p><p>Op je pc klik je op de pagina Meldingen een melding aan en lees je hem er meteen naast.</p></div>
-            <div class="mv" aria-hidden="true">
-              <div class="mv-l"><span class="on"><span class="av a3 s">M</span><b>Milan</b></span><span><span class="av a4 s">L</span><b>Lotte</b></span><span><span class="av a5 s">B</span><b>Bram</b></span></div>
-              <div class="mv-r"><span class="av a3">M</span><b>Milan wil vrienden worden</b><small>2 gezamenlijke servers</small><div><span class="glow sm">Accepteren</span><span class="ghost sm">Weigeren</span></div></div>
+            <div class="nw-t"><h3>Luister samen naar muziek</h3><p>Start een jam en nodig je vrienden uit. Iedereen zet nummers in dezelfde wachtrij, en jullie horen alles tegelijk.</p><p>Of luister mee met één vriend. Je hoort het via je eigen Spotify Premium of via YouTube.</p></div>
+            <div class="jm" id="jmDemo">
+              <div class="jm-nu"><span class="jm-hoes h1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Nachtfiets</b><small>gekozen door Milan</small></span><button type="button" class="ghost sm">Overslaan</button></div>
+              <i class="jm-balk" aria-hidden="true"><i></i></i>
+              <ol aria-label="Wachtrij"><li><span class="jm-hoes h2"></span><span><b>Dakterras</b><small>gekozen door Lotte</small></span></li><li><span class="jm-hoes h3"></span><span><b>Halte 12</b><small>gekozen door jou</small></span></li></ol>
+              <p aria-hidden="true"><span class="av a3 s">M</span><span class="av a4 s">L</span><span class="av a1 s">J</span><small>3 luisteren mee</small></p>
             </div>
           </article>
           <article class="panel nw-b">
-            <div class="nw-t"><h3>Kies een groepje voor je verhaal</h3><p>Bij Wie ziet dit? tik je nu ook een groepje aan. Alleen die vrienden zien je verhaal.</p></div>
-            <div class="gr" id="grKies"><button type="button" aria-pressed="true" data-n="4"><span><span class="av a2 s">S</span><span class="av a3 s">M</span><span class="av a4 s">L</span></span>Beste vrienden</button><button type="button" aria-pressed="false" data-n="12"><span><span class="av a5 s">B</span><span class="av a4 s">L</span></span>Klas</button><button type="button" aria-pressed="false" data-n="7"><span><span class="av a3 s">M</span><span class="av a5 s">B</span></span>Voetbal</button><p id="grT" role="status">4 vrienden zien dit verhaal</p></div>
+            <div class="nw-t"><h3>Je status als wolkje</h3><p>Tik op je profiel op het wolkje, typ waar je aan denkt en kies wanneer het weggaat.</p></div>
+            <div class="sw" id="swKies"><div class="sw-p" aria-hidden="true"><span class="av a2 m">S</span><span class="sw-w">Nog 3 dagen, dan is het vakantie 🏖️</span></div><div class="sw-d" role="group" aria-label="Wanneer vervalt je status?"><button type="button" aria-pressed="false" data-u="1">1 uur</button><button type="button" aria-pressed="false" data-u="8">8 uur</button><button type="button" aria-pressed="true" data-u="24">24 uur</button><button type="button" aria-pressed="false" data-u="168">1 week</button><button type="button" aria-pressed="false" data-u="0">Nooit</button></div><p id="swT" role="status">Dit wolkje verdwijnt na 24 uur</p></div>
           </article>
           <article class="panel nw-c">
-            <div class="nw-t"><h3>Zoek in een gesprek</h3><p>Doorzoek alle berichten van een chat of kanaal en spring er meteen naartoe.</p></div>
-            <div class="zk" aria-hidden="true"><div class="zk-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>film</div><span><span class="av a3 s">M</span><span><b>Milan</b><small><mark>Film</mark>avond vanavond bij mij?</small></span><time>19:02</time></span><span><span class="av a1 s">J</span><span><b>jij</b><small>Welke <mark>film</mark> kijken we?</small></span><time>za</time></span></div>
+            <div class="nw-t"><h3>Bedenk mee</h3><p>Heb je een idee voor een quest, shop-item of badge? Zet het bij Sparks onder Ideeën en stem op dat van anderen.</p></div>
+            <div class="ik" id="ikDemo" style="--v:62%"><span><small>Quest, van Bram</small><b>Bel een kwartier met twee vrienden</b></span><button type="button" class="ghost sm" aria-pressed="false"><span>Stem</span><b>41</b></button></div>
           </article>
           <article class="panel nw-d">
             <h3>En verder</h3>
             <ul>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg><span>Half getypt? Je bericht staat er nog als je terugkomt in de chat.</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.2.8 2 1.6 2.4C10.3 8.6 10.6 5.8 12 3z"/></svg><span>Op je telefoon staan je eigen streaks bovenaan bij Streakr.</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>Servers opent op je telefoon meteen je laatste server.</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></svg><span>De eerste keer openen haalt ongeveer 40% minder binnen.</span></li>
-              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Een duidelijk eigen venster als iets niet terug te draaien is.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg><span>Spring naar een beantwoord bericht en je ziet het meteen, met een duidelijke rand.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg><span>Staat er een foto of bestand klaar? Dan zie je meteen de verstuurknop.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>De kaart laadt sneller en opent op de plek van de vorige keer.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.500h2"/></svg><span>Op kleine telefoons past alles beter op je scherm.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Je pc uit de slaapstand? Oude meldingen komen niet meer als nieuw in beeld.</span></li>
             </ul>
           </article>
         </div>
