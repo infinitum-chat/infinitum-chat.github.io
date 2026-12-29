@@ -8234,8 +8234,7 @@ function pfNodes(uid, d, o = {}) {
   const pt = ptOf(d);
   return [
     (() => { const own = safeBanner(d.banner), b = h('div', { class: 'pf-banner view' + (/^data:/.test(own) && !pt ? ' eig' : ''), style: 'background:' + (pt?.banner && !own ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d), banF(d.bannerFile))) }); if (pt?.art2 && !own) artSet(b, 'ban', pt.art2); return b; })(),   // pb125: getekende banner (alleen zonder eigen banner)
-    h('div', { class: 'pf-row' }, av, pt?.ty?.el?.status?.uit && !mine ? null : STATUS.wolk(d, mine && !o.demo),   // pb402
-      mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: _t('Profiel bewerken'), 'aria-label': _t('Profiel bewerken'), onclick: () => openProfileEditor() }) : null),   // v0.36
+    h('div', { class: 'pf-row' }, av, pt?.ty?.el?.status?.uit && !mine ? null : STATUS.wolk(d, mine && !o.demo)),   // pb402
     h('h3', { text: d.username }),
     (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
@@ -8261,6 +8260,7 @@ function pfNodes(uid, d, o = {}) {
           f ? { icon: I.x, label: _t('Vriend verwijderen'), run: () => removeFriend(f) } : null,
           isBlocked(uid) ? { icon: I.check, label: _t('Deblokkeren'), run: () => { unblockUser(uid); closeDialog(); } } : { icon: I.ban, label: _t('Blokkeren'), danger: true, run: () => confirmBlock(uid, d.username) },
           { icon: I.flag, label: _t('Melden'), danger: true, run: () => openReportUser(uid, d.username) }]); } }),
+      mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: _t('Profiel bewerken'), 'aria-label': _t('Profiel bewerken'), onclick: () => openProfileEditor() }) : null,   // bij elk thema naast het kruisje
       h('button', { class: 'icon-btn pf-x', type: 'button', html: I.x, title: _t('Sluiten'), 'aria-label': _t('Sluiten'), onclick: closeDialog }))];
 }
 /* Een kort profiel, zodat je (bijna) niet hoeft te scrollen: lage kaartjes bij Nu bezig, een lange bio en veel badges ingeklapt (.pf-kort in styles.css).
@@ -12020,7 +12020,6 @@ const EL_KIND = {
   rtxt: ['kl', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'fs', 'ta'],
   bar: ['uit', 'kl', 'br', 'ho', 'hk', 'fx', 'fc', 'fs', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as']   // pb181: één streepje (Kleur = de kleur van het streepje)
 };
-const EL_ABS = new Set(['potlood']);   // pb279: onderdelen die zelf al los staan (position absolute): voor/achter zonder position: relative
 const EL_DEF = {
   profile_theme: [_ta(['kaart', 'Kaart', 'root', ['']], 1), _ta(['banner', 'Banner', 'box', ['.pf-banner', '.pt-mini-ban']], 1), _ta(['avatar', 'Avatar', 'box', ['.pf-row > .avatar', '.pt-mini-av']], 1),
     _ta(['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], 1), _ta(['status', 'Status', 'stxt', ['.pf-wolk > span', '.pt-mini-txt > small']], 1), _ta(['bio', 'Bio', 'txt', ['.pf-bio']], 1),
@@ -12029,7 +12028,7 @@ const EL_DEF = {
     // pb166: alles los te slepen. Deze staan ná kopjes/knoppen: wat je hier instelt wint (en bij aanklikken in Alles krijg je deze, de kleinste)
     _ta(['links', 'Links', 'box', ['.pf-links .chips > *']], 1), _ta(['kopbadges', 'Kopje Badges', 'txt', ['.pf-badges h4']], 1), _ta(['kopmuziek', 'Kopje Muziek', 'txt', ['.pf-music h4']], 1), _ta(['koplinks', 'Kopje Links', 'txt', ['.pf-links h4']], 1),
     _ta(['vakmuziek', 'Vak Muziek', 'box', ['.pf-music']], 1), _ta(['vakbadges', 'Vak Badges', 'box', ['.pf-badges']], 1), _ta(['vaklinks', 'Vak Links', 'box', ['.pf-links']], 1),   // pb167: het hele blok (met het vak erachter)
-    _ta(['potlood', 'Potlood (bewerken)', 'box', ['.pf-edit']], 1), _ta(['uitleg', 'Uitlegtekst', 'txt', ['.pf-hint']], 1),
+    _ta(['uitleg', 'Uitlegtekst', 'txt', ['.pf-hint']], 1),
     _ta(['bericht', 'Knop Bericht', 'both', ['.dlg-actions .pf-msg']], 1), _ta(['vriend', 'Knop Vriend', 'both', ['.dlg-actions .pf-friend']], 1), _ta(['sluiten', 'Knop Sluiten', 'both', ['.dlg-actions .pf-close']], 1)],
   site_theme: [_ta(['zijbalk', 'Zijbalk', 'box', ['.sidebar'], ['.sch-side']], 1), _ta(['kopbalk', 'Kopbalk', 'both', ['.topbar', '.chat-head'], ['.sch-top']], 1),
     _ta(['mijn', 'Jouw berichten', 'both', ['.msg.mine .bubble'], ['.sch-msg.mine > span']], 1), _ta(['ander', 'Berichten van anderen', 'both', ['.msg:not(.mine) .bubble'], ['.sch-msg:not(.mine) > span']], 1),
@@ -12165,7 +12164,7 @@ function elCss(cls, cat, el, html) {
     const list = html || !mini ? live : mini;
     if (!list.length) continue;
     const d = elDecl(kind, s, EL_PAD(cat, id));
-    if (s.zi !== undefined && !s.uit && !EL_ABS.has(id) && kind !== 'root') d.push('position:relative');
+    if (s.zi !== undefined && !s.uit && kind !== 'root') d.push('position:relative');
     if (d.length) out.push(list.map(x => sel(root, x)).join(', ') + ' { ' + d.map(x => x + ' !important').join('; ') + ' }');
     if (s.hv && !s.uit) { const hd = elHover(s, s.fc || s.kl || '#ffffff'); if (hd.length) out.push(list.map(x => sel(root, x) + ':hover').join(', ') + ' { ' + hd.map(x => x + ' !important').join('; ') + ' }'); }
     const an = [];
@@ -13824,7 +13823,7 @@ const JAM = createJam({
 const STATUS = createStatus({
   h, $, I, S, touch: IS_MOBILE, picker: createEmojiPicker, suggest: attachEmojiSuggest, openDialog, closeDialog, toast, fout: (e) => e?.message || fbErr(e), now: () => Date.now() - SKEW.v,
   short: async (t) => { if (!hasShortcode(t)) return t; try { await loadEmoji(); return replaceShortcodes(t); } catch { return t; } },   // :sob: -> 😭
-  bewaar: (u) => updateDoc(doc(db, 'users', S.me.uid), u), profiel: () => openProfile(S.me.uid), foto: () => avatar(S.me.uid, S.profile?.username || '?', 56)
+  bewaar: (u) => updateDoc(doc(db, 'users', S.me.uid), u), profiel: () => openProfile(S.me.uid), foto: () => avatar(S.me.uid, S.profile?.username || '?', 56, true, true)
 });
 const GAMES = createGames({
   h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
