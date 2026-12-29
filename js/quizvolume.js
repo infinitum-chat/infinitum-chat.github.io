@@ -1,10 +1,10 @@
 /* Quiz: hoe hard staat wat? Eén schuif per soort geluid, met een test erbij. De standen gelden voor dit apparaat (volume in js/quizui.js).
    volumeV({ achter, muz, yt, dicht }): achter = het muziekje in de wachtkamer hoort erbij, muz = er zijn muziekvragen, yt = ook van YouTube. Geeft { bezet(ja) }: tijdens een vraag kun je de muziek niet testen.
    De test laat nooit een nummer uit de quiz horen, want de spelers zitten er misschien al bij. */
-import { _t } from './i18n.js?v=1.0.97';
-import { h, venster, toast, volume, zetVolume, ls, stil } from './quizui.js?v=1.0.18';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.17';
-import { speler, zoek, ontgrendel, vasteStand } from './quizgeluid.js?v=1.0.18';
+import { _t } from './i18n.js?v=1.0.98';
+import { h, venster, toast, volume, zetVolume, ls, stil } from './quizui.js?v=1.0.19';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.18';
+import { speler, zoek, ontgrendel, vasteStand } from './quizgeluid.js?v=1.0.19';
 const YT = { b: 'yt', i: 'dQw4w9WgXcQ', van: 43, duur: 25 }; let pv = null;   // hetzelfde nummer van Apple en van YouTube: zo hoor je het verschil
 const voorbeeld = () => (pv ||= zoek('Rick Astley Never Gonna Give You Up').then((l) => { if (!l.length) throw new Error(_t('Het voorbeeld kan nu niet worden geladen.')); return { b: 'pv', u: l[0].u, van: 0, duur: 28 }; }).catch((e) => { pv = null; throw e; }));
 export function volumeV({ achter, muz, yt, dicht } = {}) {

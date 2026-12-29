@@ -1,5 +1,5 @@
-import { _t, _x } from './i18n.js?v=1.0.97';
-import { EIGEN, createPagina } from './spellen.js?v=1.0.9';
+import { _t, _x } from './i18n.js?v=1.0.98';
+import { EIGEN, createPagina } from './spellen.js?v=1.0.10';
 /* Het tabblad Games (pb377): Quiz en Tag (pb394). Elk spel is een eigen pagina (games/quiz/ en games/tag/); in de app staat die in een vak, zodat bellen
    en meldingen gewoon doorlopen. Dat vak praat met de server via __infQuiz hieronder, want de app is al ingelogd.
    Wie het tabblad ziet, staat in Admin -> Games. Kent de server /api/quiz nog niet, dan is er niets van te zien. */

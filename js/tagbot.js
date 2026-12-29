@@ -1,5 +1,5 @@
 /* Tag: computerspelers. Ze gebruiken dezelfde knoppen als jij: van elke plek op de baan is uitgeprobeerd waar je met welke sprong uitkomt, en daarmee zoeken ze hun weg. */
-import { stap, nieuwP, T, KOL, RIJ, HO, L, R, OP, NEER, SPRING, SPRINT } from './tagbaan.js?v=1.0.1';
+import { stap, nieuwP, T, KOL, RIJ, HO, L, R, OP, NEER, SPRING, SPRINT } from './tagbaan.js?v=1.0.2';
 const DT = 1 / 60, netten = {};
 const MAC = []; for (const d of [-1, 0, 1]) { MAC.push([d, 0, 0, 0]); if (d) { MAC.push([d, 0, .34, 0], [d, 0, .55, 0], [d, .3, .4, 0], [d, 0, 0, .18], [d, 0, .75, 0]); } else MAC.push([0, 0, .4, 0]); }
 /* wat een sprong indrukt op tijd t: richting d, vanaf wanneer, tweede sprong op, en hooguit zo lang de richting */
@@ -21,24 +21,27 @@ export function net(M, ms = 5) { const o = netten[M.id] ||= { g: maak(M), af: nu
 function wegen(N, van) { const d = new Float32Array(N.k.length).fill(1e6), uit = new Array(N.k.length), rij = []; for (const v of van) { d[v] = 0; rij.push(v); } const in_ = new Uint8Array(N.k.length); while (rij.length) { let b = 0; for (let i = 1; i < rij.length; i++) if (d[rij[i]] < d[rij[b]]) b = i; const n = rij[b]; rij[b] = rij[rij.length - 1]; rij.pop(); if (in_[n]) continue; in_[n] = 1; for (const e of N.k[n].u) { const c = d[n] + e.c; if (c < d[e.to]) { d[e.to] = c; uit[e.to] = [n, e]; rij.push(e.to); } } } return { d, uit }; }
 const dichtbij = (N, x, y) => { const k = Math.max(0, Math.min(KOL - 1, Math.floor(x / T))); for (let r = Math.max(0, Math.round(y / T)); r <= RIJ; r++) for (const kk of [k, k - 1, k + 1]) { const n = N.bij.get(r * 100 + kk); if (n !== undefined) return n; } let b = 0, bd = 1e9; N.k.forEach((q, i) => { const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; b = i; } }); return b; };
 export class Bot {
-  constructor(id, niv) { this.id = id; this.n = niv; this.t = 0; this.pad = []; this.m = null; this.doel = -1; this.rust = 0; this.kr = 0; this.vastT = 0; this.vx = 0; this.vy = 0; }
+  constructor(id, niv) { this.id = id; this.n = niv; this.t = 0; this.pad = []; this.m = null; this.doel = -1; this.rust = 0; this.kr = 0; this.vastT = 0; this.vx = 0; this.vy = 0; this.nep = {}; }
+  /* waar hij denkt dat iemand is: soms trapt hij in een nep-poppetje */
+  plek(spel, x) { for (const q of spel.S.nep) if (q.a === x && spel.np[q.id] && (this.nep[q.id] ??= Math.random() < [.9, .6, .35][this.n])) return spel.np[q.id].p; return spel.pos[x]; }
   /* geeft wat hij indrukt */
   denk(p, spel, M) {
     const S = spel.S, ik = S.ps[this.id], T0 = spel.T, N = net(M, 3); if (!ik || S.fase !== 'spel' || ik.af || ik.kijk) { this.pad = []; this.m = null; return 0; }
-    if (ik.fx.vast > T0) { this.m = null; this.pad = []; this.t = 0; return 0; } let i = 0; const leef = spel.leef().filter((x) => x !== this.id && spel.pos[x]), prooi = leef.filter((x) => !S.ps[x].tik && !S.ps[x].vs), ijs = ik.tik ? [] : leef.filter((x) => S.ps[x].vs), jager = leef.filter((x) => S.ps[x].tik), afst = (x) => { const q = spel.pos[x]; return Math.hypot(q.x - p.x, q.y - p.y); }, dichtst = (l) => l.slice().sort((a, b) => afst(a) - afst(b))[0], wie = dichtst(ik.tik ? prooi.filter((x) => !(S.ps[x].fx.weg > T0)) : jager);
+    if (ik.fx.vast > T0) { this.m = null; this.pad = []; this.t = 0; return 0; } let i = 0; const leef = spel.leef().filter((x) => x !== this.id && spel.pos[x]), prooi = leef.filter((x) => !S.ps[x].tik && !S.ps[x].vs), ijs = ik.tik ? [] : leef.filter((x) => S.ps[x].vs), jager = leef.filter((x) => S.ps[x].tik), waar = (x) => this.plek(spel, x), afst = (x) => { const q = waar(x); return Math.hypot(q.x - p.x, q.y - p.y); }, dichtst = (l) => l.slice().sort((a, b) => afst(a) - afst(b))[0], wie = dichtst(ik.tik ? prooi.filter((x) => !(S.ps[x].fx.weg > T0)) : jager);
     // een kracht gebruiken: als hij van pas komt, of na een tijdje gewoon
     if (ik.it && ik.ia < T0) { this.kr ||= T0 + 700 + Math.random() * 2500; if (T0 > this.kr && ((wie && afst(wie) < 280) || T0 > this.kr + 4000)) { this.kr = 0; spel.gebruik(this.id); } } else this.kr = 0;
-    if (!N) return this.simpel(p, wie && spel.pos[wie], ik.tik);
+    if (ik.fx.inkt > T0 && Math.floor(T0 / 350) % 2) { this.m = null; this.pad = []; return 0; }   // hij ziet even niks
+    if (!N) return this.simpel(p, wie && waar(wie), ik.tik);
     if (Math.hypot(p.x - this.vx, p.y - this.vy) > 14) { this.vx = p.x; this.vy = p.y; this.vastT = T0; } else if (T0 - this.vastT > 1800 && !this.m && ik.tik) { this.vastT = T0; this.pad = []; this.t = 0; this.m = { e: MAC[Math.floor(Math.random() * MAC.length)], t: 0 }; }
     // vlakbij: recht erop af
-    if (ik.tik && wie && !this.m) { const q = spel.pos[wie], dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dy) < 46 && Math.abs(dx) < 190) { i = dx < 0 ? L : R; if (p.gr && dy < -14 && Math.random() < .12) i |= SPRING; if (this.n && Math.abs(dx) > 70 && p.dc <= 0 && Math.random() < (this.n > 1 ? .12 : .03)) i |= SPRINT; this.pad = []; return i; } }
+    if (ik.tik && wie && !this.m) { const q = waar(wie), dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dy) < 46 && Math.abs(dx) < 190) { i = dx < 0 ? L : R; if (p.gr && dy < -14 && Math.random() < .12) i |= SPRING; if (this.n && Math.abs(dx) > 70 && p.dc <= 0 && Math.random() < (this.n > 1 ? .12 : .03)) i |= SPRINT; this.pad = []; return i; } }
     // teams: een bevroren teamgenoot vlakbij, en geen tikker in de buurt
     if (ijs.length && !this.m && p.gr) { const q = spel.pos[dichtst(ijs)], dx = q.x - p.x; if (Math.abs(q.y - p.y) < 40 && Math.abs(dx) < 130 && Math.abs(dx) > 12 && (!wie || afst(wie) > 150)) { this.pad = []; return dx < 0 ? L : R; } }
     if (this.m) { i = this.doe(p); if (i >= 0) return i; }
     if (!p.gr) { const d = this.pad.length ? N.k[this.pad[0].e.to] : null; if (d && Math.abs(d.x - p.x) > 8) return d.x < p.x ? L : R; return p.vy > 60 && p.dub && !d && Math.random() < .03 ? SPRING : 0; }
     if (T0 >= this.t || (!this.pad.length && T0 >= this.rust)) {
       this.t = T0 + [900, 480, 260][this.n] * (.8 + Math.random() * .4); const hier = dichtbij(N, p.x, p.y), z = wegen(N, [hier]); let doel = -1;
-      if (ik.tik) { if (prooi.length) { let best = 1e9; for (const x of prooi) { if (S.ps[x].fx.weg > T0 && Math.random() < .8) continue; const q = spel.pos[x], n = dichtbij(N, q.x + q.vx * .25, q.y), c = z.d[n] + (S.ps[x].b > T0 ? 2 : 0) + (x === this.wie ? -.6 : 0); if (c < best) { best = c; doel = n; this.w2 = x; } } this.wie = this.w2; } }
+      if (ik.tik) { if (prooi.length) { let best = 1e9; for (const x of prooi) { if (S.ps[x].fx.weg > T0 && Math.random() < .8) continue; const q = waar(x), n = dichtbij(N, q.x + q.vx * .25, q.y), c = z.d[n] + (S.ps[x].b > T0 ? 2 : 0) + (x === this.wie ? -.6 : 0); if (c < best) { best = c; doel = n; this.w2 = x; } } this.wie = this.w2; } }
       else {
         const j = jager.length ? wegen(N, jager.map((x) => dichtbij(N, spel.pos[x].x, spel.pos[x].y))) : null, eng = j ? j.d[hier] : 99, grens = [1.3, 2.1, 2.6][this.n];
         for (const x of ijs) { const n = dichtbij(N, spel.pos[x].x, spel.pos[x].y), c = z.d[n]; if (c < 1e5 && (!j || c < j.d[n] - [.9, .5, .3][this.n]) && eng > grens * .55 && (doel < 0 || c < z.d[doel])) doel = n; }
