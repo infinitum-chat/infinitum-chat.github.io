@@ -2331,6 +2331,7 @@ function mobileCompose(ta, list) {
   list._atBottom = true;
   list.addEventListener('scroll', () => { list._atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 48; }, { passive: true });
   try { new ResizeObserver(() => { if (list._atBottom) bottom(); }).observe(list); } catch {}
+  try { let b = 0; new ResizeObserver(() => { const n = ta.clientWidth; if (b && n !== b) groei(ta); b = n; }).observe(ta); } catch {}   // de + klapt weg of komt terug: de hoogte past weer bij de nieuwe breedte
   ta.addEventListener('focus', () => {
     const c = S.chat; if (c) c.stick = true;
     list._atBottom = true; bottom();

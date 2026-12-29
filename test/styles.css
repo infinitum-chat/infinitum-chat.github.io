@@ -3569,6 +3569,11 @@ dialog.legal-dlg { width: min(760px, calc(96 * var(--vw1, 1vw))); max-height: ca
 .composer .add-btn svg { transition: transform .2s ease; }
 .composer .add-btn.on { background: rgb(var(--p-rgb) / .25); border-color: rgb(var(--p-rgb) / .6); }
 .composer .add-btn.on svg { transform: rotate(45deg); }
+/* telefoon: zodra er iets in de typbalk staat, gaat de + opzij en krijgt je tekst die ruimte. Balk leeg: hij komt terug. */
+@media (max-width: 800px) {
+  .composer > .add-btn { transition: width .16s ease, margin .16s ease, opacity .12s ease, visibility .16s; }
+  .composer:has(textarea:not(:placeholder-shown)) > .add-btn:not(.on) { width: 0; min-width: 0; margin-right: -8px; padding: 0; border-width: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+}
 .ctx.add-menu { min-width: 190px; }
 .ctx.add-menu .ctx-ic svg { width: 18px; height: 18px; }
 /* ideeënkanaal: emoji-reacties op de post, en de antwoord/bewerk-balk boven de typbalk */
