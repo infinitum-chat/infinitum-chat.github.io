@@ -1,12 +1,12 @@
 /* Tag: één potje op het scherm. Je eigen poppetje beweegt hier meteen; de host beslist wie wie tikt en stuurt de stand rond. Valt de host weg, dan gaat een ander verder met de laatste stand. */
-import { _t } from './i18n.js?v=1.0.94';
-import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.17';
+import { _t } from './i18n.js?v=1.0.95';
+import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.18';
 import { baan, stap, nieuwP, L, R, OP, NEER, SPRING, SPRINT, E, H, W } from './tagbaan.js?v=1.0.1';
 import { Spel, krachtVan, MAX } from './tagspel.js?v=1.0.1';
 import { Bot, net } from './tagbot.js?v=1.0.1';
-import { Beeld, kic } from './tagteken.js?v=1.0.1';
-import { pop, lees, VRIJ } from './tagpop.js?v=1.0.1';
-import { klank, muziek, volume, zetVolume } from './tagklank.js?v=1.0.1';
+import { Beeld, kic } from './tagteken.js?v=1.0.2';
+import { pop, lees, VRIJ } from './tagpop.js?v=1.0.2';
+import { klank, muziek, volume, zetVolume } from './tagklank.js?v=1.0.2';
 export const WNAAM = () => ({ gewoon: _t('Gewoon'), besmetting: _t('Besmetting'), bom: _t('Bom'), teams: _t('Teams') }), WUITLEG = () => ({ gewoon: _t('Wie getikt wordt, is de tikker. Wie het kortst tikker was, wint.'), besmetting: _t('Wie getikt wordt, tikt mee. De laatste die overblijft wint.'), bom: _t('De tikker heeft een bom. Geef hem door voor hij afgaat, want dan lig je eruit.'), teams: _t('Rood tegen blauw. Wie getikt wordt, staat stil tot een teamgenoot die aantikt. Halverwege wissel je om.') }), TNAAM = () => [_t('Rood'), _t('Blauw')];
 export const BNAAM = () => ({ speeltuin: _t('Speeltuin'), daken: _t('Daken van de stad'), kasteel: _t('Kasteel'), ruimte: _t('Ruimte'), strand: _t('Strand'), fabriek: _t('Fabriek') }), KNAAM = () => ({ snel: _t('Sneller'), hoog: _t('Hoger springen'), weg: _t('Onzichtbaar'), vries: _t('Bevriezen'), schild: _t('Schild'), wissel: _t('Van plek wisselen') });
 const BOTN = ['Pip', 'Moos', 'Bobbie', 'Koos', 'Saar', 'Teun', 'Loes'], lot = (l) => l[Math.floor(Math.random() * l.length)], botPop = () => VRIJ.map((l) => Math.floor(Math.random() * l.length)).join('.'), DT = 1 / 60;

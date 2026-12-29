@@ -1,6 +1,6 @@
-import { GEL } from './feedvid.js?v=1.0.44';
-import { popup } from './feedpop.js?v=1.0.22';
-import { _t, lang } from './i18n.js?v=1.0.94';
+import { GEL } from './feedvid.js?v=1.0.45';
+import { popup } from './feedpop.js?v=1.0.23';
+import { _t, lang } from './i18n.js?v=1.0.95';
 /* De Feed, deel 5 (pb368, st.v >= 5; server: lib/feedplus368.js en lib/feedpag368.js). Hoort bij js/feed.js.
    - Bij een post: muziek (p.mz), een poll (p.poll), een vraag (p.vraag), mensen (p.tags), een plek (p.plek) en #onderwerpen in de tekst. deel(p) tekent ze, maker(p) is het deel in het postvenster.
    - Een onderwerp of plek is een eigen blad op de Feed: 'k:#kat' of 'k:@utrecht|NL'.
