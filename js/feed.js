@@ -1,4 +1,4 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.96';
+import { _t, _x, _df } from './i18n.js?v=1.0.97';
 import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.45';
 import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.36';
 import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.43';

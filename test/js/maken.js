@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.96';
+import { _t } from './i18n.js?v=1.0.97';
 import { zeker } from './zeker.js?v=1.0.27';
 /* =====================  Sparks -> Maken (v2.2.278 pb332)  =====================
    De pagina met alles wat je zelf ontworpen hebt. Van boven naar beneden:

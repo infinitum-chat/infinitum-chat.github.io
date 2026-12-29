@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.96';
+import { _t } from './i18n.js?v=1.0.97';
 import { eigenVan, eigenIc, isEigen } from './spellen.js?v=1.0.9';
 /* Games (pb306): wat je speelt, je speeltijd en de Games-badge.
    - Herkennen doet de desktopapp (desktop/games.js, vanaf 1.1.32); die geeft alleen de naam van de game. Dit bestand meldt dat elke minuut aan de server

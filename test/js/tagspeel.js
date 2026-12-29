@@ -1,5 +1,5 @@
 /* Tag: één potje op het scherm. Je eigen poppetje beweegt hier meteen; de host beslist wie wie tikt en stuurt de stand rond. Valt de host weg, dan gaat een ander verder met de laatste stand. */
-import { _t } from './i18n.js?v=1.0.96';
+import { _t } from './i18n.js?v=1.0.97';
 import { h, IC, venster, vraag, toast, klok } from './quizui.js?v=1.0.18';
 import { baan, stap, nieuwP, L, R, OP, NEER, SPRING, SPRINT, E, H, W } from './tagbaan.js?v=1.0.1';
 import { Spel, krachtVan, MAX } from './tagspel.js?v=1.0.1';

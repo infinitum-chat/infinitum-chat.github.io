@@ -1,12 +1,12 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.421';
+const VERSION = 'infinitum-v2.2.422';
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=8', 'site/landing.js?v=59', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.299', 'js/app.js?v=2.2.370', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.29', 'js/zeker.js?v=1.0.27', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.53',
+  './', 'site/landing.css?v=8', 'site/landing.js?v=59', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.300', 'js/app.js?v=2.2.370', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.29', 'js/zeker.js?v=1.0.27', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.53',
   'games/tag/', 'games/tag/tag.css?v=1.0.2', 'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.4', 'js/tagnet.js?v=1.0.2', 'js/tagspeel.js?v=1.0.3', 'js/tagspel.js?v=1.0.1', 'js/tagbaan.js?v=1.0.1', 'js/tagbot.js?v=1.0.1', 'js/tagteken.js?v=1.0.2', 'js/tagpop.js?v=1.0.2', 'js/tagklank.js?v=1.0.2',
   'js/speltab.js?v=1.0.21', 'js/spellen.js?v=1.0.9', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.7', 'js/quiz.js?v=1.0.20', 'js/quizui.js?v=1.0.18', 'js/quiznet.js?v=1.0.18', 'js/quizmaak.js?v=1.0.19', 'js/quizspel.js?v=1.0.20', 'js/quizpop.js?v=1.0.18', 'js/quizsamen.js?v=1.0.16', 'js/quizsnel.js?v=1.0.17', 'js/quizklank.js?v=1.0.17', 'js/quizvolume.js?v=1.0.10', 'js/quizgeluid.js?v=1.0.18', 'js/quizqr.js?v=1.0.0',
   'js/feedvid.js?v=1.0.45', 'js/feedplus.js?v=1.0.43', 'js/feedzoek.js?v=1.0.32', 'js/feedsamen.js?v=1.0.43', 'js/feedpop.js?v=1.0.23', 'js/feedhype.js?v=1.0.14','js/feedcijfers.js?v=1.0.7', 'js/feedleeg.js?v=1.0.3', 'js/video.js?v=1.0.36', 'js/jam.js?v=1.0.48', 'js/shoppg.js?v=1.0.62', 'js/lbpg.js?v=1.0.61', 'js/invpg.js?v=1.0.61',
-  'js/ailog.js?v=1.0.59', 'js/quests.js?v=1.0.65', 'js/ideeen.js?v=1.0.27', 'js/giveaways.js?v=1.0.64', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.96', 'js/langui.js?v=1.0.84', 'js/spraak.js?v=1.0.72',
+  'js/ailog.js?v=1.0.59', 'js/quests.js?v=1.0.65', 'js/ideeen.js?v=1.0.27', 'js/giveaways.js?v=1.0.64', 'js/firebase.js?v=1.0.19', 'js/db.js?v=1.0.33', 'js/pb.js?v=2.2.11', 'js/i18n.js?v=1.0.97', 'js/langui.js?v=1.0.84', 'js/spraak.js?v=1.0.72',
   'js/legal.js?v=1.2.86', 'js/admin-tools.js?v=2.0.60', 'js/maakscherm.js?v=1.0.54', 'js/verhaal.js?v=1.0.59', 'js/streakr.js?v=2.3.110', 'js/lastfm.js?v=2.4.129', 'js/games.js?v=1.0.94', 'js/musicprofile.js?v=1.3.88',
   'js/player.js?v=1.0.98', 'js/call.js?v=2.4.93', 'js/camera.js?v=2.4.87', 'js/sfx.js?v=2.4.4', 'js/arrow-menu.js?v=2.4.3', 'js/pip.js?v=2.4.85', 'js/dock.js?v=2.0.94', 'js/fs-idle.js?v=2.4.1', 'js/fs.js?v=2.4.1',
   'js/share-quality.js?v=2.4.84', 'js/voice.js?v=2.4.93', 'js/tickets.js?v=1.2.93', 'js/forum.js?v=1.3.91', 'js/polls.js?v=1.2.104', 'js/sched.js?v=1.2.101', 'js/gif.js?v=1.2.103', 'js/embed.js?v=2.4.90', 'js/zoom.js?v=1.2.21',
@@ -90,7 +90,7 @@ const VAST = {   // teksten die alleen in een pushmelding voorkomen
   'Infinitum testpush': 'Infinitum test push', 'Werkt! Zo komen echte meldingen binnen.': 'It works! This is what real notifications look like.', 'Je hebt nog 1 ongelezen bericht open staan.': 'You still have 1 unread message.',
   'vraagt Infinitum Prime aan': 'is requesting Infinitum Prime', 'vraagt Infinitum+ aan': 'is requesting Infinitum+'
 };
-try { importScripts('js/lang/eends.js?v=1.0.74'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
+try { importScripts('js/lang/eends.js?v=1.0.75'); } catch { /* dan blijven meldingen in het Eends gewoon Nederlands */ }
 async function vertaal(p) {
   const hit = await caches.open('infinitum-taal').then((c) => c.match('/taal.json')); if (!hit) return;
   const eig = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined), W = await hit.json(), D = W.d || {}, tag = String(p.tag || ''), K = W.l === 'eend' ? self.__INF_KWEK && self.__INF_KWEK.kwek : null; if (W.l === 'eend' && !K) return;

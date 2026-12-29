@@ -1,7 +1,7 @@
 /* Games -> Quiz: de pagina /games/quiz. Los te openen (ook zonder account) of in een vak in de app.
      ?code=123456  meedoen of verder waar je was      ?q=...  een gedeelde quiz bekijken      ?m=...  uitnodiging om mee te maken      ?maak=...  een quiz die je samen maakt
    Zonder account staan je quizzen alleen in deze browser (js/quizui.js, hier); met een account op de server. */
-import { _t } from './i18n.js?v=1.0.96';
+import { _t } from './i18n.js?v=1.0.97';
 import { h, $, IC, toast, menu, venster, vraag as zeker, seg, schuif, veld, kies, hier, id as nieuwId, ls, winkel, nr } from './quizui.js?v=1.0.18';
 import { api, begin, brug, push, IK, verhuis, fotos, fotoVan, bewaarFoto } from './quiznet.js?v=1.0.18';
 import { maker, nieuweQuiz, netjes, mist, sec, TIJD } from './quizmaak.js?v=1.0.19';

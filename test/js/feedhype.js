@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.96';
+import { _t } from './i18n.js?v=1.0.97';
 import { popup } from './feedpop.js?v=1.0.23';
 /* De Feed: een video hypen (pb383, server: lib/hype383.js), zodat meer mensen hem zien in Voor jou en Video's.
    - p.y = hoe vaak gehypet (alleen bij een openbare video), p.yk = door jou, p.ye = van jezelf. st.hype = { max, over, weer, vanaf } voor jou als mens, ook als je een extra profiel gebruikt.
