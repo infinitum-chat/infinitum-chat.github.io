@@ -249,25 +249,70 @@ if pickL == nil || pickR == nil || pickL!.stream != pickR!.stream {
   pickR = chans.count > 1 && chans[1].stream == chans[0].stream ? chans[1] : chans.first
 }
 
+// system: heeft het gekozen geluidsapparaat meer dan twee kanalen (DJ-controller, studiokaart), dan mengt macOS die zelf terug
+// naar stereo en deelt het geluid door het aantal: bij 16 kanalen acht keer te zacht. Dan luisteren we per kanaal mee op dat
+// apparaat en nemen we de twee kanalen waar de Mac zijn stereogeluid op zet. Anders gewoon al het geluid, van elk apparaat.
+var sysL = 0, sysR = 1
+func systemTap(_ skip: [AudioObjectID]) -> CATapDescription? {
+  guard let d = ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first, d != kAudioObjectUnknown,
+        let uid = str(d, kAudioDevicePropertyDeviceUID), !uid.isEmpty else { return nil }
+  let per = ids(d, kAudioDevicePropertyStreams, scopeOutput).map { Int(asbd($0, kAudioStreamPropertyVirtualFormat)?.mChannelsPerFrame ?? 0) }
+  guard per.reduce(0, +) > 2 else { return nil }
+  var pair: [UInt32] = [1, 2]
+  var a = addr(kAudioDevicePropertyPreferredChannelsForStereo, scopeOutput)
+  var size = UInt32(MemoryLayout<UInt32>.size * 2)
+  if AudioObjectGetPropertyData(d, &a, 0, nil, &size, &pair) != noErr { pair = [1, 2] }
+  var first = 1   // kanaalnummers tellen door over de streams heen, vanaf 1
+  for (si, n) in per.enumerated() {
+    let l = Int(pair[0]) - first, r = Int(pair[1]) - first
+    if l >= 0 && l < n {
+      sysL = l
+      sysR = r >= 0 && r < n ? r : l
+      return CATapDescription(excludingProcesses: skip, deviceUID: uid, stream: .init(si))
+    }
+    first += n
+  }
+  return nil
+}
+func makeSystemTap() -> OSStatus {
+  ownNow = own()
+  let perChannel = systemTap(ownNow)
+  for d in [perChannel, CATapDescription(stereoGlobalTapButExcludeProcesses: ownNow)].compactMap({ $0 }) {
+    if d !== perChannel { sysL = 0; sysR = 1 }
+    d.uuid = UUID()
+    d.name = "Infinitum"
+    d.isPrivate = true
+    d.muteBehavior = .unmuted
+    tapDesc = d
+    let e = AudioHardwareCreateProcessTap(d, &st.tap)
+    if e == noErr || d !== perChannel { return e }
+  }
+  return kAudioHardwareUnspecifiedError
+}
+
 // De tap: alleen het geluid van dit programma naar dit apparaat, per kanaal (geen stereomix, dan zat je cue erin).
 var mode = "stream"
 let procIDs: [AudioObjectID] = mine.map { $0.id }
-var tapDesc: CATapDescription
-var ownNow: [AudioObjectID] = system ? own() : []
+var tapDesc = CATapDescription()
+var ownNow: [AudioObjectID] = []
 if system {
   mode = "system"
-  tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: ownNow)
 } else if let l = pickL, !devUID.isEmpty {
   tapDesc = CATapDescription(processes: procIDs, deviceUID: devUID, stream: .init(l.stream))
 } else {
   mode = "mixdown"
   tapDesc = CATapDescription(stereoMixdownOfProcesses: procIDs)
 }
-tapDesc.uuid = UUID()
-tapDesc.name = system ? "Infinitum" : "Infinitum DJ"
-tapDesc.isPrivate = system
-tapDesc.muteBehavior = .unmuted
-var err = AudioHardwareCreateProcessTap(tapDesc, &st.tap)
+var err = noErr
+if system {
+  err = makeSystemTap()
+} else {
+  tapDesc.uuid = UUID()
+  tapDesc.name = "Infinitum DJ"
+  tapDesc.isPrivate = false
+  tapDesc.muteBehavior = .unmuted
+  err = AudioHardwareCreateProcessTap(tapDesc, &st.tap)
+}
 if err != noErr && mode == "stream" {
   // lukt de tap per apparaat niet, dan de stereomix (let op: dan zit de cue er wel in)
   mode = "mixdown"
@@ -280,12 +325,12 @@ if err != noErr && mode == "stream" {
 guard err == noErr else { fail("tap-failed", "AudioHardwareCreateProcessTap \(err)") }
 
 guard var fmt = asbd(st.tap, kAudioTapPropertyFormat) else { quit(3) }
-let tapCh = max(1, Int(fmt.mChannelsPerFrame))
+var tapCh = max(1, Int(fmt.mChannelsPerFrame))
 guard fmt.mFormatFlags & kAudioFormatFlagIsFloat != 0, fmt.mBitsPerChannel == 32 else {
   say(["error": "format", "message": "geen Float32 (\(fmt.mFormatFlags), \(fmt.mBitsPerChannel) bit)"]); quit(3)
 }
-let lIdx = mode == "stream" ? min(pickL?.idx ?? 0, tapCh - 1) : 0
-let rIdx = mode == "stream" ? min(pickR?.idx ?? 1, tapCh - 1) : min(1, tapCh - 1)
+var lIdx = mode == "stream" ? min(pickL?.idx ?? 0, tapCh - 1) : min(sysL, tapCh - 1)
+var rIdx = mode == "stream" ? min(pickR?.idx ?? 1, tapCh - 1) : min(sysR, tapCh - 1)
 
 func writeAll(_ p: UnsafeRawPointer, _ n: Int) -> Bool {
   var off = 0
@@ -387,14 +432,11 @@ for s in [SIGTERM, SIGINT, SIGHUP] {
 func rebuild() {
   teardownAggregate()
   if st.tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(st.tap); st.tap = AudioObjectID(kAudioObjectUnknown) }
-  ownNow = own()
-  tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: ownNow)
-  tapDesc.uuid = UUID()
-  tapDesc.name = "Infinitum"
-  tapDesc.isPrivate = true
-  tapDesc.muteBehavior = .unmuted
-  guard AudioHardwareCreateProcessTap(tapDesc, &st.tap) == noErr else { say(["error": "tap-failed"]); quit(3) }
+  guard makeSystemTap() == noErr else { say(["error": "tap-failed"]); quit(3) }
   if let f = asbd(st.tap, kAudioTapPropertyFormat) { if f.mSampleRate != fmt.mSampleRate { say(["rate": f.mSampleRate]) }; fmt = f }
+  tapCh = max(1, Int(fmt.mChannelsPerFrame))
+  lIdx = min(sysL, tapCh - 1)
+  rIdx = min(sysR, tapCh - 1)
   if !start(withClock: clock) { clock.toggle(); if !start(withClock: clock) { say(["error": "aggregate-failed"]); quit(3) } }
 }
 var outNow = ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first
@@ -408,7 +450,7 @@ func systemTick() {
   }
   let out = ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first
   if out != outNow { outNow = out; rebuild(); return }
-  if let f = asbd(st.tap, kAudioTapPropertyFormat), f.mSampleRate != fmt.mSampleRate { rebuild(); return }
+  if let f = asbd(st.tap, kAudioTapPropertyFormat), f.mSampleRate != fmt.mSampleRate || f.mChannelsPerFrame != fmt.mChannelsPerFrame { rebuild(); return }
   if own() != ownNow { rebuild() }
 }
 
