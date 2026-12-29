@@ -131,16 +131,16 @@ export const nieuwP = (x, y, k = 1) => ({ x, y, vx: 0, vy: 0, k, vi: 0, gr: fals
 export const BAND = 125; const LOOP = 300, SPR = 640, DUB = 560, VAL = 1560, MAXV = 900;
 const tegel = (M, k, r) => (k < 0 || k >= KOL ? '#' : r < 0 || r >= RIJ ? '.' : M.v[r][k]);
 const dichtOp = (M, x0, x1, y0, y1) => { for (let r = Math.floor(y0 / T); r <= Math.floor((y1 - .01) / T); r++) for (let k = Math.floor(x0 / T); k <= Math.floor((x1 - .01) / T); k++) if (tegel(M, k, r) === '#') return true; return false; };
-/* Eén stapje. p: het poppetje, i: wat er ingedrukt is, t: tijd in de ronde, e: { snel, hoog, vast } (krachten van dit moment) */
+/* Eén stapje. p: het poppetje, i: wat er ingedrukt is, t: tijd in de ronde, e: { snel, hoog, vast, traag, zweef, om } (krachten van dit moment) */
 export function stap(M, p, i, dt, t, e = {}) {
-  p.ev = 0; if (e.vast) i = 0; const nw = i & ~p.vi; p.vi = i; const w2 = BR / 2, ri = (i & R ? 1 : 0) - (i & L ? 1 : 0), max = LOOP * (e.snel ? 1.42 : 1);
+  p.ev = 0; if (e.vast) i = 0; if (e.om) i = (i & ~(L | R)) | (i & L ? R : 0) | (i & R ? L : 0); const nw = i & ~p.vi; p.vi = i; const w2 = BR / 2, ri = (i & R ? 1 : 0) - (i & L ? 1 : 0), max = LOOP * (e.snel ? 1.42 : 1) * (e.traag ? .45 : 1);
   p.coy = p.gr ? .09 : p.coy - dt; p.buf -= dt; p.dc -= dt; p.dr -= dt; p.ml -= dt; p.pc -= dt; if (ri && p.ml <= 0) p.k = ri;
   const lv = (y) => tegel(M, Math.floor(p.x / T), Math.floor(y / T)) === 'H', opL = lv(p.y - HO / 2) || lv(p.y - 4), kop = lv(p.y + 2) && !lv(p.y - 4);
   if (nw & SPRING && !(i & OP && opL)) p.buf = .11;
   // plank waar je op staat: mee met de beweging
   if (p.pl >= 0) { const a = plank(M.bew[p.pl], t - dt), b = plank(M.bew[p.pl], t); p.x += b.x - a.x; p.y = b.y; }
   // sprint: kort heel hard, in de richting waar je heen kijkt
-  if (nw & SPRINT && p.dc <= 0 && !e.vast) { p.ds = .15; p.dc = 1.5; p.lad = false; p.ev |= E.sprint; }
+  if (nw & SPRINT && p.dc <= 0 && !e.vast && !e.traag) { p.ds = .15; p.dc = 1.5; p.lad = false; p.ev |= E.sprint; }
   if (!p.lad && p.ds <= 0 && ((i & OP && opL) || (i & NEER && (kop || (opL && !p.gr))))) { p.lad = true; p.vy = 0; if (kop && i & NEER) p.y += 6; }
   if (p.lad && !opL) p.lad = false;
   if (p.ds > 0) { p.ds -= dt; p.vx = p.k * 800; p.vy = 0; if (p.ds <= 0) p.vx = p.k * max; }
@@ -149,10 +149,10 @@ export function stap(M, p, i, dt, t, e = {}) {
     if (p.buf > 0) { p.lad = false; p.buf = 0; p.vy = -SPR * .85; p.vx = ri * max; p.hou = true; p.ev |= E.spring; } else if (i & OP && !lv(p.y - 10) && !lv(p.y - HO / 2)) { p.lad = false; p.vy = -170; }
   } else {
     if (p.ml <= 0) { const d = ri * max, a = (p.gr ? (ri ? 3400 : 3000) : ri ? 2300 : 650) * dt; p.vx += Math.max(-a, Math.min(a, d - p.vx)); }
-    const g = VAL * M.zw * (e.hoog ? .8 : 1); p.vy = Math.min(MAXV * (M.zw < 1 ? .7 : 1), p.vy + g * dt);
+    const g = VAL * M.zw * (e.hoog ? .8 : 1); p.vy = Math.min(MAXV * (M.zw < 1 ? .7 : 1), p.vy + g * dt); if (e.zweef && p.vy > 80 && !(i & NEER)) p.vy += (80 - p.vy) * Math.min(1, dt * 12);
     if (p.mu && !p.gr && ri === p.mu && p.vy > 150) p.vy = 150;   // langs de muur glijden
     if (p.buf > 0) {
-      const s = SPR * (e.hoog ? 1.12 : 1) * (M.zw < 1 ? .84 : 1);
+      const s = SPR * (e.hoog ? 1.12 : 1) * (e.traag ? .8 : 1) * (M.zw < 1 ? .84 : 1);
       if (p.coy > 0) { p.vy = -s; p.coy = 0; p.gr = false; p.pl = -1; p.buf = 0; p.hou = true; p.dub = true; p.ev |= E.spring; }
       else if (p.mu) { p.vy = -s * .92; p.vx = -p.mu * 340; p.k = -p.mu; p.ml = .15; p.buf = 0; p.hou = true; p.dub = true; p.ev |= E.muur; }
       else if (p.dub) { p.vy = -DUB * (e.hoog ? 1.12 : 1) * (M.zw < 1 ? .84 : 1); p.dub = false; p.buf = 0; p.hou = true; p.ev |= E.dubbel; }
@@ -184,3 +184,13 @@ export function stap(M, p, i, dt, t, e = {}) {
   for (const d of M.deur) if (Math.abs(p.x - d.x) < 17 && p.y > d.y - 52 && p.y - HO < d.y) { if (p.pc <= 0 && d.naar !== undefined) { const n = M.deur[d.naar]; p.y = n.y - (d.y - p.y); p.x = n.x; p.pc = .9; p.pl = -1; p.lad = false; p.ev |= E.door; } else p.pc = Math.max(p.pc, .25); break; }
   return p;
 }
+/* een duw van een ander (windstoot, magneet): even geen eigen sturing */
+export const duw = (p, vx, vy) => { p.vx = vx; p.vy = vy; p.ml = .35; p.ds = 0; p.coy = 0; p.pl = -1; p.lad = p.gr = p.hou = false; };
+/* muurtjes die spelers neerzetten (mu: [{ k, r }], twee vakjes hoog, r is het onderste) gelden als vaste vakjes. Zit je er al in als hij verschijnt, dan loop je er nog gewoon uit. */
+const MU = new Map(), inMuur = (m, p) => p.x + BR / 2 > m.k * T && p.x - BR / 2 < (m.k + 1) * T && p.y > (m.r - 1) * T && p.y - HO < (m.r + 1) * T;
+export function metMuur(M, mu, p) {
+  if (!mu?.length) return M; const l = mu.filter((m) => !inMuur(m, p)); if (!l.length) return M; const key = M.id + l.map((m) => m.k + ',' + m.r).join(';'); let q = MU.get(key); if (q) return q;
+  const v = M.v.map((r) => [...r]); for (const m of l) for (const r of [m.r, m.r - 1]) if (v[r]) v[r][m.k] = '#'; if (MU.size > 24) MU.clear(); MU.set(key, q = { ...M, v }); return q;
+}
+/* de grond recht onder iemand (de hoogte), of null als er niets onder zit */
+export function grond(M, x, y) { const k = Math.floor(x / T); if (k < 0 || k >= KOL) return null; for (let r = Math.max(0, Math.floor((y + 6) / T)); r < RIJ; r++) { const c = M.v[r][k]; if (c === '#' || c === '=' || (c === 'H' && M.v[r - 1]?.[k] !== 'H')) return r * T; } return null; }
