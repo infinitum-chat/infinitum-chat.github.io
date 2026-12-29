@@ -1,7 +1,7 @@
 /* Tag: de poppetjes. Een poppetje is "<vorm>.<kleur>.<gezicht>.<hoed>". Alles is zelf getekend, in dezelfde stijl als de poppetjes van de quiz.
    Wat je nog moet vrijspelen staat in VRIJ; op de server staat dezelfde lijst (lib/tag394.js), want die kijkt of je het echt hebt. */
-import { _t } from './i18n.js?v=1.0.98';
-import { h, IC } from './quizui.js?v=1.0.19';
+import { _t } from './i18n.js?v=1.0.99';
+import { h, IC } from './quizui.js?v=1.0.20';
 export const D = '#1b1f45', KL = ['#7ed957', '#ff6f6f', '#ffb938', '#4facff', '#ff85c8', '#a184ff', '#33c9b5', '#b4bfd6', '#ff8a3d', '#ffd84d']; const Wt = '#fff';
 const lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 30-33 30S17 80 17 60c0-21 11-36 33-36z"/>', wit = (d) => `<path d="${d}" fill="${Wt}"/>`;
 /* a = achter het lijf, l = lijf en wat erop zit, o = [midden, hoogte, afstand] van de ogen, m = hoogte van de mond, h = [x, y, schaal] van de hoed */
@@ -19,7 +19,7 @@ const V = [
   { n: () => _t('Haai'), a: '<path d="M20 70C6 68 2 56 6 48c7 2 14 8 17 15z"/>', l: '<path d="M38 28C36 14 44 6 54 5c-2 8 1 16 7 22z"/>' + lijf + wit('M80 60c0 18-10 29-27 29-15 0-26-6-31-17 14 2 22-10 34-11 9-1 16 2 24-1z') + `<path d="M44 68c9 7 24 6 33-3" fill="none"/><path d="M50 71l3 7 5-6zM60 72l4 6 4-7z" fill="#fff" stroke-width="2.600"/>`, o: [57, 47, 13], m: 0, h: [44, 27, .9] },
   { n: () => _t('Ruimtewezen'), l: '<path d="M34 28L27 10M66 28l8-18" fill="none"/><circle cx="26" cy="9" r="5.500"/><circle cx="75" cy="9" r="5.500"/><path d="M50 20c26 0 38 14 36 32-2 21-17 38-36 38S16 73 14 52c-2-18 10-32 36-32z"/>', o: [54, 48, 15, 10], m: 70, b: 6, h: [50, 21, .95] }
 ];
-const oog = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${D}" stroke="none"/><circle cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .34}" fill="${Wt}" stroke="none"/>`;
+const oog = (x, y, r) => `<g class="o"><circle cx="${x}" cy="${y}" r="${r}" fill="${D}" stroke="none"/><circle cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .34}" fill="${Wt}" stroke="none"/></g>`;
 /* gezichten: (midden x, hoogte y, afstand d, straal r, mond m, breedte b) */
 const glim = (x, m, b) => (m ? `<path d="M${x - b} ${m}q${b} ${b * 1.1} ${b * 2} 0" fill="none"/>` : ''), streep = (x, y, r) => `<path d="M${x - r} ${y}q${r} ${r * .9} ${r * 2} 0" fill="none"/>`;
 const G = [
@@ -55,18 +55,21 @@ export const SOORT = [V, KL, G, Hd];
 export const heeft = (st, s, i) => { const v = VRIJ[s][i]; return !v || (st?.[v[0]] || 0) >= v[1]; };
 export const lees = (p) => { const m = String(p || '').split('.').map(Number); return VRIJ.map((l, i) => (Number.isInteger(m[i]) && m[i] >= 0 && m[i] < l.length ? m[i] : 0)); };
 /* alles behalve de voeten; kijkt naar rechts */
-export const binnen = (code) => { const [v, k, g, hd] = lees(code), x = V[v], [ox, oy, od, or = 6] = x.o, w = x.w ? 5 : 0; return `<g fill="${KL[k]}" stroke="${D}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${x.a || ''}${x.l}<g fill="${D}" stroke="none" opacity=".16"><circle cx="${ox - od - 9 + w}" cy="${oy + 12}" r="4.500"/><circle cx="${ox + od + 9 - w}" cy="${oy + 12}" r="4.500"/></g>${G[g].t(ox, oy, od, or, x.m, x.b || 7)}${hd ? `<g transform="translate(${x.h[0]} ${x.h[1] + 3}) rotate(-5) scale(${x.h[2]})">${Hd[hd].t}</g>` : ''}</g>`; };
+export const binnen = (code) => { const [v, ...r] = lees(code); return teken(V[v], ...r); };
+/* x = een vorm zoals hierboven (de quiz heeft er zelf ook een paar, js/quizpop.js); z = zonder wangen */
+export const teken = (x, k, g, hd) => { const [ox, oy, od, or = 6] = x.o, w = x.w ? 5 : 0; return `<g fill="${KL[k]}" color="${KL[k]}" stroke="${D}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${x.a || ''}${x.l}${x.z ? '' : `<g fill="${D}" stroke="none" opacity=".16"><circle cx="${ox - od - 9 + w}" cy="${oy + 12}" r="4.500"/><circle cx="${ox + od + 9 - w}" cy="${oy + 12}" r="4.500"/></g>`}${G[g].t(ox, oy, od, or, x.m, x.b || 7)}${hd ? `<g transform="translate(${x.h[0]} ${x.h[1] + 3}) rotate(-5) scale(${x.h[2]})">${Hd[hd].t}</g>` : ''}</g>`; };
 export const svg = (code, voet = true) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -26 112 124" width="224" height="248">${voet ? `<path d="M38 88v5M63 88v5" stroke="${D}" stroke-width="13" stroke-linecap="round"/>` : ''}${binnen(code)}</svg>`;
 export const pop = (code, cls = '') => h('span', { class: 'tp ' + cls, 'aria-hidden': 'true', html: svg(code) });
 /* als plaatje voor het speelveld */
 const pl = new Map(); export function plaatje(code) { let o = pl.get(code); if (!o) { o = new Image(); o.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg(code, false)); pl.set(code, o); } return o.complete && o.naturalWidth ? o : null; }
 export const NODIG = () => ({ rondes: (n) => _t('Speel {0} rondes', n), tiks: (n) => _t('Tik {0} keer iemand', n), wins: (n) => _t('Win {0} rondes', n), blok: (n) => _t('Pak {0} blokjes', n) });
-/* je poppetje kiezen: vier rijtjes. st = wat je al deed, kies(code) bij elke keuze */
-export function popKies(code, st, kies) {
-  let p = lees(code), s = 0; const zie = h('div', { class: 'tk-z' }), tabs = h('div', { class: 'seg', role: 'tablist' }), rij = h('div', { class: 'tk-r' }), zin = h('p', { class: 'tk-n' }), TT = [_t('Poppetje'), _t('Kleur'), _t('Gezicht'), _t('Hoed')];
+/* je poppetje kiezen: vier rijtjes. st = wat je al deed, kies(code) bij elke keuze. W = de spullen van een ander spel (de quiz): zie TAG */
+const TAG = { soort: SOORT, lees, pop, heeft, eis: (st, s, i) => { const v = VRIJ[s][i]; return v ? { wat: NODIG()[v[0]](v[1]), nu: st?.[v[0]] || 0 } : null; } };
+export function popKies(code, st, kies, W = TAG) {
+  const { soort: SOORT, lees, pop, heeft } = W; let p = lees(code), s = 0; const zie = h('div', { class: 'tk-z' }), tabs = h('div', { class: 'seg', role: 'tablist' }), rij = h('div', { class: 'tk-r' }), zin = h('p', { class: 'tk-n' }), TT = [_t('Poppetje'), _t('Kleur'), _t('Gezicht'), _t('Hoed')];
   const teken = (d) => {
-    zie.replaceChildren(pop(p.join('.'), d ? 'wip' : '')); tabs.replaceChildren(...TT.map((t, i) => h('button', { type: 'button', role: 'tab', class: i === s ? 'aan' : '', 'aria-selected': String(i === s), text: t, onclick: () => { s = i; zin.textContent = ''; teken(); } })));
-    rij.replaceChildren(...SOORT[s].map((x, i) => { const ok = heeft(st, s, i), q = p.slice(); q[s] = i; const v = VRIJ[s][i], nm = s === 1 ? _t('Kleur {0}', i + 1) : x.n(), wat = v ? NODIG()[v[0]](v[1]) : ''; return h('button', { type: 'button', class: 'tk-k' + (p[s] === i ? ' aan' : '') + (ok ? '' : ' slot'), 'aria-pressed': String(p[s] === i), 'aria-label': nm + (ok ? '' : ', ' + wat), title: nm, onclick: () => { if (!ok) { zin.textContent = _t('{0}: {1} om deze te krijgen. Je hebt er nu {2}.', nm, wat, st?.[v[0]] || 0); return; } p = q; zin.textContent = ''; kies(p.join('.')); teken(1); rij.children[i]?.focus({ preventScroll: true }); } }, s === 1 ? h('i', { style: 'background:' + x }) : pop(q.join('.')), ok ? null : h('span', { class: 'tk-s', html: SLOT })); }));
+    zie.replaceChildren(pop(p.join('.'), d ? 'wip' : '')); tabs.replaceChildren(...TT.map((t, i) => (SOORT[i].length < 2 ? '' : h('button', { type: 'button', role: 'tab', class: i === s ? 'aan' : '', 'aria-selected': String(i === s), text: t, onclick: () => { s = i; zin.textContent = ''; teken(); } }))));
+    rij.replaceChildren(...SOORT[s].map((x, i) => { const ok = heeft(st, s, i), q = p.slice(); q[s] = i; const v = ok ? null : W.eis(st, s, i), nm = s === 1 ? _t('Kleur {0}', i + 1) : x.n(), wat = v?.wat || ''; return h('button', { type: 'button', class: 'tk-k' + (p[s] === i ? ' aan' : '') + (ok ? '' : ' slot'), 'aria-pressed': String(p[s] === i), 'aria-label': nm + (ok ? '' : ', ' + wat), title: nm, onclick: () => { if (!ok) { zin.textContent = _t('{0}: {1} om deze te krijgen. Je hebt er nu {2}.', nm, wat, v.nu) + (W.erbij ? ' ' + W.erbij : ''); return; } p = q; zin.textContent = ''; kies(p.join('.')); teken(1); rij.children[i]?.focus({ preventScroll: true }); } }, s === 1 ? h('i', { style: 'background:' + x }) : pop(q.join('.')), ok ? null : h('span', { class: 'tk-s', html: SLOT })); }));
   }; teken(); return h('div', { class: 'tk' }, h('div', { class: 'tk-l' }, zie), h('div', { class: 'tk-v' }, tabs, rij, zin));
 }
 const SLOT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.500" y="11" width="13" height="9" rx="2.500" fill="currentColor"/><path d="M8.500 11V8a3.500 3.500 0 017 0v3"/></svg>';

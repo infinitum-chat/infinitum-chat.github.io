@@ -1,13 +1,13 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar, overnemen })
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.98';
-import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.19';
-import { api, nu, volg, fotoEl, fotoVan, brug, IK } from './quiznet.js?v=1.0.19';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.18';
-import { volumeV } from './quizvolume.js?v=1.0.11';
-import { pop, zetStijl } from './quizpop.js?v=1.0.19';
-import { speler } from './quizgeluid.js?v=1.0.19';
-import { snelMaak } from './quizsnel.js?v=1.0.18';
+import { _t } from './i18n.js?v=1.0.99';
+import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.20';
+import { api, nu, volg, fotoEl, fotoVan, brug, IK } from './quiznet.js?v=1.0.20';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.19';
+import { volumeV } from './quizvolume.js?v=1.0.12';
+import { pop, popV, vrij, vrijV, zetStijl } from './quizpop.js?v=1.0.20';
+import { speler } from './quizgeluid.js?v=1.0.20';
+import { snelMaak } from './quizsnel.js?v=1.0.19';
 const DEV = 'q' + Math.random().toString(36).slice(2, 10), L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 export function speel(P) {
@@ -37,7 +37,7 @@ export function speel(P) {
   const scherm = h('div', { class: 'sp-s' }), balk = h('footer', { class: 'sp-h', hidden: true }), kop = h('header', { class: 'sp-k' }); el.className = 'q-sp'; el.replaceChildren(kop, sp.el, scherm, balk, lucht);   // de muziek heeft een vaste plek: een iframe die verhuist, begint opnieuw
   function teken() {
     zetStijl(z.stijl); document.body.dataset.spel = el.dataset.fase = z.pauze ? 'pauze' : z.fase; el.dataset.rol = z.host ? (z.ik ? 'beide' : 'host') : 'speler'; if (sn && (z.fase !== 'maak' || !z.snel.ik || sn.nr !== z.nr)) snWeg();
-    const k = [z.fase, z.i, z.nr, !!z.host, !!z.leid, z.leider?.p, !!z.pauze, z.ik?.an !== undefined && z.fase === 'vraag', z.fase === 'onthul' && z.ik ? [z.ik.pt, z.ik.f, z.uit?.goed] : '', z.uit?.tw?.length, z.uit?.goed, z.fase === 'lobby' ? [z.spelers?.map((p) => p.p + p.t), z.opt.geluid] : '', z.fase === 'eind' || z.fase === 'stand' ? z.stand?.length : '', z.fase === 'maak' && !z.snel.ik ? z.spelers?.map((p) => p.p) : ''].join('|');
+    const k = [z.fase, z.i, z.nr, !!z.host, !!z.leid, z.leider?.p, !!z.pauze, z.ik?.an !== undefined && z.fase === 'vraag', z.fase === 'onthul' && z.ik ? [z.ik.pt, z.ik.f, z.uit?.goed] : '', z.uit?.tw?.length, z.uit?.goed, z.fase === 'lobby' ? [z.spelers?.map((p) => p.p + p.t + p.v), z.opt.geluid] : '', z.fase === 'eind' || z.fase === 'stand' ? z.stand?.length : '', z.fase === 'maak' && !z.snel.ik ? z.spelers?.map((p) => p.p) : ''].join('|');
     if (k !== key) { const was = key.split('|'); key = k; const nieuw = was[0] !== z.fase || was[1] !== String(z.i) || was[2] !== String(z.nr) || was[6] !== String(!!z.pauze); if (nieuw) wisNa(); bouw(nieuw, was[0]); } if (wacht() && !z.pauze) { if (!vol) wachtMuziek.aan(); } else wachtMuziek.uit(); kopT(); hostBalk(); muziek(); tel(); lopen(); sn?.zet(z);
   }
   /* de show bij een nieuw scherm: eerst even spanning, dan pas laten zien wat goed was. Kwam je er net in (geen vorig scherm), dan staat alles er meteen */
@@ -87,12 +87,13 @@ export function speel(P) {
 
   function bouw(nieuw, was) {
     if (nieuw) gekozen = null; const f = z.pauze ? pauze : { lobby, ronde, klaar, vraag, onthul, stand, eind, maak }[z.fase]; const n = h('div', { class: 'sp-in s-' + (z.pauze ? 'pauze' : z.fase) + (nieuw ? ' in' : '') }); n.append(...[].concat(f()).flat(3).filter(Boolean)); const y = scherm.scrollTop; scherm.replaceChildren(n); scherm.scrollTop = nieuw ? 0 : y; if (nieuw && !z.pauze) show(n, was); if (nieuw && z.fase === 'vraag' && !z.pauze && z.ik && matchMedia('(pointer: fine)').matches) n.querySelector('input')?.focus(); if (nieuw && z.fase === 'maak' && z.snel.w === 'beurt' && z.snel.ik && !z.pauze) klank('go');
+    if (nieuw && z.fase === 'eind' && z.ik && IK.uid && IK.v >= 401) straks(() => vrij().then((l) => { if (l.length && n.isConnected) { n.querySelector('.sp-lb')?.before(vrijV(l)); klank('plek', 3); } }, () => {}), was && !kalm() ? 5600 : 900);
   }
   function lobby() {
     const link = adres(z.code, P.game), url = adres(z.code), ps = z.spelers || [], T = z.opt.teams;
     const chip = (p) => h(z.host ? 'button' : 'span', { ...(z.host ? { type: 'button', title: _t('Eruit halen'), onclick: async () => { if (await zeker(_t('{0} eruit halen?', p.n), _t('Deze speler kan daarna niet meer meedoen.'), _t('Eruit halen'))) host('eruit', { speler: p.p }); } } : {}), class: 'sp-chip' + (p.p === z.ik?.p ? ' ik' : '') + (p.v ? ' met' : '') + (gezien && !gezien.has(p.p) ? ' nieuw' : ''), style: `--w:-${Math.round((performance.now() + [...p.p].reduce((s, c) => s + c.charCodeAt(0) * 37, 0)) % 2400)}ms` }, p.v ? pop(p.v) : null, h('b', { text: p.n }));
     const wieL = T.length ? h('div', { class: 'sp-teams' }, T.map((t, i) => h('div', { class: 't' + i }, h('h3', { text: t }), h('div', { class: 'sp-chips' }, ps.filter((p) => p.t === i + 1).map(chip))))) : h('div', { class: 'sp-chips' }, ps.map(chip));
-    straks(() => { gezien = new Set(ps.map((p) => p.p)); }, 0); if (!z.host) return [z.ik.v ? pop(z.ik.v, 'groot') : null, h('h1', { text: z.t }), h('p', { class: 'groot', text: _t('Je doet mee als {0}', z.ik.n) }), h('p', { class: 'hint', text: snelT() || _t('Wacht tot de host begint.') }), h('p', { class: 'sp-n', text: ps.length === 1 ? _t('1 speler') : _t('{0} spelers', ps.length) }), wieL];
+    straks(() => { gezien = new Set(ps.map((p) => p.p)); }, 0); if (!z.host) return [!z.ik.v ? null : IK.v >= 401 ? h('button', { type: 'button', class: 'sp-pop', title: _t('Poppetje aanpassen'), 'aria-label': _t('Poppetje aanpassen'), onclick: () => popV(null, { game: P.game, pid: P.pid, k: P.k }) }, pop(z.ik.v, 'groot'), h('span', { text: _t('Aanpassen') })) : pop(z.ik.v, 'groot'), h('h1', { text: z.t }), h('p', { class: 'groot', text: _t('Je doet mee als {0}', z.ik.n) }), h('p', { class: 'hint', text: snelT() || _t('Wacht tot de host begint.') }), h('p', { class: 'sp-n', text: ps.length === 1 ? _t('1 speler') : _t('{0} spelers', ps.length) }), wieL];
     const qrE = h('div', { class: 'sp-qr' }); if (qrSvg) qrE.innerHTML = qrSvg; else import('./quizqr.js?v=1.0.0').then(({ qr }) => { qrE.innerHTML = qrSvg = qr(url); }, () => qrE.remove());
     return [h('div', { class: 'sp-lk' }, h('div', { class: 'sp-lc' }, h('p', { text: _t('Ga naar') }), h('b', { class: 'sp-url', text: url.replace(/^https?:\/\//, '').replace(/\/\?.*$/, '') }), h('p', { text: _t('en vul deze code in') }), h('strong', { class: 'sp-cijf', text: z.code.slice(0, 3) + ' ' + z.code.slice(3) }), h('div', { class: 'sp-lb' }, h('button', { type: 'button', class: 'kn stil', text: _t('Link kopiëren'), onclick: () => navigator.clipboard.writeText(link).then(() => toast(_t('Link gekopieerd.')), () => venster(_t('Link'), h('input', { class: 'inp', readOnly: true, value: link }))) }), brug ? h('button', { type: 'button', class: 'kn stil', text: _t('In een chat sturen'), onclick: () => brug.deel({ text: _t('Doe mee met mijn quiz: {0}', z.t) + '\n' + link }) }) : navigator.share && matchMedia('(pointer: coarse)').matches ? h('button', { type: 'button', class: 'kn stil', text: _t('Delen'), onclick: () => navigator.share({ title: z.t, text: _t('Doe mee met mijn quiz: {0}', z.t), url: link }).catch(() => {}) }) : null)), qrE),
       h('div', { class: 'sp-wie' }, h('p', { class: 'sp-n', text: !ps.length ? _t('Nog niemand') : ps.length === 1 ? _t('1 speler') : _t('{0} spelers', ps.length) }), wieL), h('div', { class: 'sp-go' }, z.snel ? h('p', { class: 'hint', text: z.snel.leeg ? _t('Niemand had een vraag af. Probeer het nog eens.') : ps.length < 2 ? _t('Er moeten minstens twee mensen meedoen.') : snelT() }) : null, h('button', { type: 'button', class: 'kn hoofd groot', text: _t('Beginnen'), disabled: ps.length < (z.snel ? 2 : 1), onclick: verder }))];
