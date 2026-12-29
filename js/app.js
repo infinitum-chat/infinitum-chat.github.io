@@ -15,9 +15,9 @@ import {
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.83';
 import { createVerhaal } from './verhaal.js?v=1.0.56';   // verhalen en de Streakr-score
 import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.15';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.48';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.105';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.56';
+import { createFeed, FEED_IC } from './feed.js?v=1.0.49';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.106';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.57';
 import { createLastfm } from './lastfm.js?v=2.4.126';
 import { createMusicProfile } from './musicprofile.js?v=1.3.85';   // pb222
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.90';   // pb306: wat je speelt
@@ -13573,10 +13573,10 @@ const ADM_SECS = [
   { id: 'people', title: 'Mensen', d: 'User-ID’s, beheren en resetten', ic: I.user, sub: 'Alle Infinitum-gebruikers met hun user-ID. Via ⋮ wijzig je het abonnement (Plus/Prime), reset je een profiel, modereer je of wis je een account met alle data.' },
   { id: 'mod', title: 'Moderatie', d: 'Rapporten, straffen, logboek en spam', ic: I.shield, sub: 'Alles over moderatie op één plek: wat er openstaat, iemand direct modereren, wie nu een straf heeft, en daaronder Rapporten, Mensen, Logboek en Spam.' },
   { id: 'legal', title: 'Voorwaarden', d: 'Voorwaarden, privacy en huisregels', ic: I.lock, sub: 'Pas de teksten aan die gebruikers zien bij het inloggen en in de instellingen. De datum bovenaan wordt bij het opslaan automatisch bijgewerkt.' },
-  { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Hoe groot PocketBase is, wat er in de database staat, wat Cloudinary gebruikt, en opruimen met één klik. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
-  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden en opslag', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen. Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
+  { id: 'storage', title: 'Opslag', d: 'Gebruik, opruimen en beheer', ic: ADM_IC.db, sub: BACKEND === 'pocketbase' ? 'Alles over opslag bij elkaar: de server, video’s van de Feed, bestanden uit de chat, foto’s, de database en opruimen. Accounts wis je bij Mensen.' : 'Wat Firebase en Cloudinary gebruiken, wat er in de database staat, en opruimen met één klik. Accounts wis je bij Mensen.' },
+  { id: 'files', title: 'Bestanden', d: 'Geüploade bestanden', ic: FILE_ICON, sub: 'Alle bestanden die mensen in de chat sturen. Bekijk, speel af, bewaar langer of verwijder. Bestanden uit DM’s zie je alleen met naam en grootte.' },
   { id: 'servers', title: 'Servers', d: 'Servers inspecteren op de regels', ic: SIA_ICON, sub: 'Alle servers op Infinitum. Inspecteer een server om te controleren of de veiligheidsregels worden nageleefd: je ziet dan 1 uur lang alle kanalen (ook verborgen kanalen) en berichten, en kunt berichten verwijderen. Per server 1 keer per week; de maker krijgt een melding.' },
-  { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen en foto’s', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen, en hoe streakr-foto’s worden opgeslagen.' },
+  { id: 'streakr', title: 'Streakr', d: 'Streaks aanpassen', ic: ADM_FLAME, sub: 'Streaks van iemand aanpassen of herstellen.' },
   { id: 'sparks', title: 'Sparks', d: 'Zichtbaarheid, quests, events, shop en editor', ic: ADM_IC.spark, sub: 'Kies bovenaan een onderdeel. Alles is cosmetisch: Sparks geven geen voordeel in de app.' },
   { id: 'plans', title: 'Abonnementen', d: 'Plus en Prime met Sparks', ic: I.star, sub: 'Prijzen, acties, proefperiode, codes en lotingen voor Plus en Prime met Sparks. Wat iemand van een moderator kreeg, blijft altijd staan.' },
   { id: 'feed', title: 'Feed', d: 'Wie hem ziet en wat er na te kijken is', ic: FEED_IC, sub: 'Het tabblad waar mensen foto’s, video’s en tekst plaatsen en elkaar volgen. Je kiest hier wie de Feed ziet en bekijkt posts en reacties die gemeld of tegengehouden zijn.' },
@@ -13609,7 +13609,7 @@ const BEHEER_A = () => ({
     STK, IDEE,
   vulIn, get adminView() { return adminView; }, set adminView(v) { adminView = v; }, get bioAvail() { return bioAvail; }, set bioAvail(v) { bioAvail = v; }
 });
-function renderAdmin() { const m = LUI_M.get('beheer.js?v=1.0.2'); if (m) return m.renderAdmin(); $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, h('p', { class: 'hint', text: _t('Laden…') }))); lui('beheer.js?v=1.0.2', () => import('./beheer.js?v=1.0.2'), BEHEER_A).then((x) => { if (x && S.tab === 'admin') renderAdmin(); }); }
+function renderAdmin() { const m = LUI_M.get('beheer.js?v=1.0.3'); if (m) return m.renderAdmin(); $('#main').replaceChildren(h('div', { class: 'pane adminpg' }, h('p', { class: 'hint', text: _t('Laden…') }))); lui('beheer.js?v=1.0.3', () => import('./beheer.js?v=1.0.3'), BEHEER_A).then((x) => { if (x && S.tab === 'admin') renderAdmin(); }); }
 
 $('#adminBtn').addEventListener('click', () => togglePage('admin'));
 $('#inboxBtn').innerHTML = _t('{0}<span class="bell-t">Meldingen</span><span class="unread" id="inboxBadge" hidden></span>', I.bell);
@@ -13774,6 +13774,7 @@ const ADMT = createAdminTools({
   openDialog, closeDialog, dlg,
   workerUrl: () => (PUSH_URL ? PUSH_URL.replace(/\/$/, '') : ''),
   pbCall,
+  naarAdmin: (id) => { NAV.admin = id; renderSidebar(); showMain('main'); }, feedRuimte: () => FEED.ruimteBlok(), streakrFotos: () => STK.fotoOpslag(),   // blokken in Admin -> Opslag
   afterWipe: (uid) => { delete PROF[uid]; adminView?.render(); }
 });
 
@@ -13872,6 +13873,7 @@ const VH = createVerhaal({
 if (VH.on) VHR.f = VH.ring;
 // pb364: de Feed (js/feed.js)
 const FEED = createFeed({
+  opslagWijs: (t, blok) => ADMT.verwijs(t, blok),
   verhalen: () => VH, camera: (o, anker) => STK.begin(anker, null, o), h, $, S, I, PROF, NAV, toast, avatar, loadProfiles, openCtx, closeDialog, paintBig, gifAv, addFriend, isBlocked, confirmBlock, isMod, pbUpload, isMobile: IS_MOBILE,
   pb: BACKEND === 'pocketbase', pbCall, base: () => String(PB_BASE || '').replace(/\/$/, ''), rect: zsrect, richText: (t) => richText(t), openDialog, dlgKlas: (c) => dlg.classList.add('wide', ...c.split(' ')), bijSluiten: (f) => dlg.addEventListener('close', f, { once: true }),
   renderTabs, renderSidebar: () => renderSidebar(), showMain: () => showMain(), setTab, openProfile: (u) => openProfile(u), openPhoto: (u) => openLightbox(u), banner: (u, d) => (d.pagina ? (banF(d.ban) ? `center / cover no-repeat url("${banF(d.ban)}")` : gradFor(u + 'b')) : imgBg(d.banner, u + 'b', tierKey(d), banF(d.bannerFile))), BAN,
@@ -13884,6 +13886,7 @@ const FEED = createFeed({
 });
 const SPEL = createSpel({ h, $, S, I, toast, avatar, pb: BACKEND === 'pocketbase', pbCall, closeDialog, setTab, renderTabs: () => { renderTabs(); GAMES.paintAll(); }, deviceId: () => deviceId(), dotted, openProfile: (u) => openProfile(u), games: () => GAMES, bezig: () => accepted().map((f) => { const u = otherId(f); return { u, n: otherName(f), g: GAMES.nowOf(u) }; }).filter((x) => x.g), renderAdmin: () => renderPremiumBadge(), mensen: () => SUBS.list, stuurDoor: (o) => openForward({ text: o.text }, o), push: mapPushIds });   // pb377: Games
 const STK = createStreakr({
+  opslagWijs: (t, blok) => ADMT.verwijs(t, blok),
   verhaal: () => VH, feed: () => FEED, maakKnop: () => h('button', { class: 'mk-fab', type: 'button', html: I.plus, 'aria-label': _t('Maken'), onclick: (e) => STK.begin(e.currentTarget) }),
   h, $, S, PROF, avatar, dotted, toast, loadProfiles, watch, fbErr, notify, pushPing,
   accepted, otherId, otherName, tierAtLeast, askUpgrade, openDialog, closeDialog, bijSluiten: (f) => dlg.addEventListener('close', f, { once: true }),

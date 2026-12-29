@@ -1821,8 +1821,7 @@ function buildFilesAdmin() {
     sel(FLA.f.kind, FLA_KINDS, 'Soort', (v) => { FLA.f.kind = v; reload(); }),
     sel(FLA.f.where, [['all', 'DM’s en servers'], ['chan', 'Alleen servers'], ['dm', 'Alleen DM’s']], 'Waar', (v) => { FLA.f.where = v; reload(); }),
     sel(FLA.f.sort, [['new', 'Nieuwste eerst'], ['big', 'Grootste eerst'], ['exp', 'Verloopt het eerst']], 'Sorteren', (v) => { FLA.f.sort = v; reload(); }));
-  const statsBox = h('div'), riskTabs = h('div', { class: 'fla-tabs' }), listBox = h('div', { class: 'fla-list' }), pager = h('div', { class: 'fla-pager' });
-  const tile = (n, t, s, tone) => h('div', { class: 'ov-tile ' + (tone || '') }, h('b', { text: n }), h('span', { text: t }), h('small', { text: s }));
+  const riskTabs = h('div', { class: 'fla-tabs' }), listBox = h('div', { class: 'fla-list' }), pager = h('div', { class: 'fla-pager' });
   const row = (it) => {
     const icon = it.risky ? FILE_WARN : FILE_ICON, ext = (it.name.match(/\.([A-Za-z0-9]{1,6})$/) || [])[1] || '';
     const left = it.forever ? 'voor altijd bewaard' : it.kept ? 'langer bewaard · ' + fileLeft(it) : fileLeft(it);
@@ -1857,13 +1856,6 @@ function buildFilesAdmin() {
     const d = FLA.d;
     if (!d) return box.replaceChildren(h('p', { class: 'hint', text: FLA.err || 'Laden…' }));
     const st = d.stats;
-    statsBox.replaceChildren(h('div', { class: 'ov-tiles' },
-      tile(nlNum(st.count), 'Bestanden', 'staan nu op de server'), tile(fmtBytes(st.bytes), 'Opslag', 'samen', st.bytes > 5 * 1024 ** 3 ? 'warn' : ''),
-      tile(nlNum(st.chan.count), 'In servers', fmtBytes(st.chan.bytes)), tile(nlNum(st.dm.count), 'In DM’s', fmtBytes(st.dm.bytes)),
-      tile(nlNum(st.risky), 'Gevaarlijk', 'krijgen een waarschuwing', st.risky ? 'warn' : 'ok'), tile(nlNum(st.kept), 'Langer bewaard', 'door een moderator')),
-      st.top.length ? h('div', { class: 'fla-top' }, h('b', { text: 'Gebruikt de meeste opslag' }),
-        ...st.top.map((u, i) => h('button', { class: 'fla-top-u', type: 'button', title: 'Alleen bestanden van @' + u.uname, onclick: () => { uIn.value = u.uname; FLA.f.user = u.uname; reload(); } },
-          h('span', { text: (i + 1) + '. @' + u.uname }), h('small', { text: u.count + ' · ' + fmtBytes(u.bytes) })))) : null);
     riskTabs.replaceChildren(
       h('button', { class: 'fla-tab' + (FLA.f.risky ? '' : ' on'), type: 'button', text: 'Alle bestanden', onclick: () => { FLA.f.risky = false; reload(); } }),
       h('button', { class: 'fla-tab warn' + (FLA.f.risky ? ' on' : ''), type: 'button', text: 'Gevaarlijke bestanden' + (st.risky ? ' (' + st.risky + ')' : ''), onclick: () => { FLA.f.risky = true; reload(); } }));
@@ -1873,14 +1865,30 @@ function buildFilesAdmin() {
       h('small', { text: 'Pagina ' + d.page + ' van ' + d.pages + ' · ' + nlNum(d.total) + ' bestanden' }),
       h('button', { class: 'ghost sm', type: 'button', disabled: d.page >= d.pages || FLA.busy, text: 'Volgende →', onclick: () => { FLA.f.page = d.page + 1; flaCall({ action: 'list' }); } })] : [h('small', { text: nlNum(d.total) + ' bestand' + (d.total === 1 ? '' : 'en') })]));
     if (!box.childNodes.length || box.firstChild?.classList?.contains('hint')) box.replaceChildren(
-      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Overzicht' }), h('small', { text: 'Bestanden verlopen na 3 dagen en spraakberichten na 30, tenzij een moderator ze langer bewaart.' }))), statsBox),
-      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.search || FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Bestanden' }), h('small', { text: 'Zoek, filter en beheer.' }))), riskTabs, filters, listBox, pager));
+      ADMT.verwijs('Hoeveel ruimte bestanden innemen, staat bij Opslag.', 'bestanden'),
+      h('div', { class: 'adm-card' }, h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: I.search || FILE_ICON }), h('span', { class: 'item-text' }, h('b', { text: 'Bestanden' }), h('small', { text: 'Bestanden verlopen na 3 dagen en spraakberichten na 30, tenzij een moderator ze langer bewaart.' }))), riskTabs, filters, listBox, pager));
     box.classList.toggle('busy', FLA.busy);
   };
   FLA.paint = paint;
   paint();
   flaCall({ action: 'list' });
   return box;
+}
+// Admin -> Opslag: hoeveel ruimte de bestanden uit de chat innemen
+function buildFilesOpslag() {
+  const box = h('div', { class: 'panel stg-card' }, h('p', { class: 'hint', text: 'Laden…' }));
+  const g = (l, s) => h('div', { class: 'gauge' }, h('div', { class: 'gauge-h' }, h('span', { text: l }), h('b', { text: fmtBytes(s.bytes) })), h('small', { text: s.count === 1 ? '1 bestand' : nlNum(s.count) + ' bestanden' }));
+  const open = (user) => { Object.assign(FLA.f, { q: '', user, kind: 'all', where: 'all', risky: false, sort: user ? 'big' : 'new', page: 1 }); FLA.d = null; NAV.admin = 'files'; renderSidebar(); showMain('main'); };
+  box.laad = async () => {
+    try {
+      const st = (await pbCall('/api/files-admin', { action: 'list', q: '', user: '', kind: 'all', where: 'all', risky: false, sort: 'new', page: 1 })).stats;
+      box.replaceChildren(h('div', { class: 'gauges' }, g('Samen', st), g('In servers', st.chan), g('In DM’s', st.dm)),
+        ...(st.top.length ? [h('div', { class: 'fla-top' }, h('b', { text: 'Gebruikt de meeste opslag' }),
+          ...st.top.map((u, i) => h('button', { class: 'fla-top-u', type: 'button', title: 'Alleen bestanden van @' + u.uname, onclick: () => open(u.uname) }, h('span', { text: (i + 1) + '. @' + u.uname }), h('small', { text: u.count + ' · ' + fmtBytes(u.bytes) }))))] : []),
+        h('button', { class: 'ghost sm', type: 'button', text: 'Alle bestanden', onclick: () => open('') }));
+    } catch (e) { box.replaceChildren(h('p', { class: 'hint', text: e?.message || 'Laden lukte niet.' })); }
+  };
+  box.laad(); return box;
 }
 const siaLeft = (until) => { const m = Math.max(0, Math.ceil((until - Date.now()) / 60000)); return m + ' min'; };
 const siaWhen = (ms) => { const d = new Date(ms); return `${dayLabel(d)} ${tf.format(d)}`; };
@@ -3114,7 +3122,7 @@ function renderAdmin() {
   if (sec.id === 'people') body.append(fbBar, search, count, list);
   else if (sec.id === 'legal') body.append(ADMT.buildLegalEditor());
   else if (sec.id === 'overview') body.append(ADMT.buildOverview((id) => { if (id === 'reports') { MODV.tab = 'reports'; id = 'mod'; } NAV.admin = id; renderSidebar(); showMain('main'); }));
-  else if (sec.id === 'storage') body.append(ADMT.buildStorage());
+  else if (sec.id === 'storage') body.append(ADMT.buildStorage({ bestanden: buildFilesOpslag }));
   else if (sec.id === 'mod') body.append(buildModPanel());
   else if (sec.id === 'streakr') body.append(STK.buildAdmin());
   else if (sec.id === 'sparks') body.append(buildSparksAllAdmin());
