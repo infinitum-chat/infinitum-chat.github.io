@@ -42,7 +42,7 @@ export function createPagina(X) {
     el.replaceChildren(h('h1', { text: _t('Games') }), ...v, h('div', { class: 'gm-top n' + top.length }, ...top.map(([id, l]) => kaart(id, true, meer ? l : []))), ...(ids.length > top.length ? [h('h2', { text: _t('Alle games') }), h('div', { class: 'gm-l' }, ...ids.map((id) => kaart(id)))] : []));
   }
   return {
-    maak(l, lp) { licht = l || {}; loopt = lp || []; sig = ''; el = h('div', { class: 'gm-hf' }); zij = h('aside', { class: 'gm-zij', hidden: true }); vul(); const p = h('div', { class: 'pane gm' }, h('div', { class: 'gm-in' }, el, zij)); queueMicrotask(vrienden); return p; },
+    maak(l, lp) { licht = l || {}; loopt = lp || []; sig = ''; el = h('div', { class: 'gm-hf' }); zij = h('aside', { class: 'gm-zij', hidden: true }); vul(); const p = h('div', { class: 'pane gm' }, h('div', { class: 'gm-in' }, h('div', { class: 'gm-r' }, el, zij))); queueMicrotask(vrienden); return p; },
     spellen(l) { mag = Array.isArray(l) ? l : ['quiz']; if (el?.isConnected) vul(); }, nieuw(l, lp) { if (l) licht = l; if (lp) loopt = lp; if (el?.isConnected) vul(); }, vrienden, staat: () => !!el?.isConnected
   };
 }
