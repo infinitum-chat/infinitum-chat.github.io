@@ -32,29 +32,35 @@ export function createMeldingen(X) {
     for (const k of [...L]) { if (druk(k)) { k.over = k.duur; k.lijn.style.scale = '1 1'; continue; } k.over -= d; k.lijn.style.scale = Math.max(0, k.over / k.duur).toFixed(3) + ' 1'; if (k.over <= 0) weg(k); }
   }
   function kaart(o) {
-    const oud = o.sleutel && L.find((k) => k.o.sleutel === o.sleutel); if (oud) { oud.n++; oud.regels = [...oud.regels, o.tekst].slice(-2); Object.assign(oud.o, { ...o, na: o.na || oud.o.na }); oud.bij = Date.now(); oud.over = oud.duur; verf(oud); plaats(); return oud; }
-    const k = { o: { ...o }, n: 1, regels: [o.tekst], duur: tel() ? TEL : PC, at: Date.now(), bij: Date.now() }; k.over = k.duur; maak(k); L.unshift(k); laag.prepend(k.el);
+    const oud = o.sleutel && L.find((k) => k.o.sleutel === o.sleutel); if (oud) { oud.n++; oud.regels = [...oud.regels, { t: o.tekst, wie: o.naam || '' }].slice(-2); Object.assign(oud.o, { ...o, na: o.na || oud.o.na }); oud.bij = Date.now(); oud.over = oud.duur; verf(oud); plaats(); return oud; }
+    const k = { o: { ...o }, n: 1, regels: [{ t: o.tekst, wie: o.naam || '' }], duur: tel() ? TEL : PC, at: Date.now(), bij: Date.now() }; k.over = k.duur; maak(k); L.unshift(k); laag.prepend(k.el);
     // te veel tegelijk: de oudste gaat weg, maar nooit een kaart waarin je zit te typen
     for (const x of [...L].reverse()) if (L.length > (tel() ? 1 : MAX) && x !== k && !druk(x)) weg(x, true);
     plaats(); if (!klok) { laatst = Date.now(); klok = setInterval(tik, 200); } return k;
   }
+  const foto = (o) => (o.uid ? X.avatar(o.uid, o.naam || '', 42) : h('span', { class: 'mld-ic', html: o.icoon || I.bell }));
   function maak(k) {
+    k.van = k.o.uid;
     k.lijn = h('i', { class: 'mld-lijn', 'aria-hidden': 'true' }); k.kop = h('b'); k.klein = h('small'); k.tekst = h('p'); k.onder = h('div', { class: 'mld-onder' });
     const { o } = k, doe = (f) => { weg(k); f?.(); };
-    k.el = h('div', { class: 'mld-kaart' }, h('div', { class: 'mld-boven' }, o.uid ? X.avatar(o.uid, o.naam || '', 42) : h('span', { class: 'mld-ic', html: o.icoon || I.bell }), h('div', { class: 'mld-wat' }, h('div', {}, k.kop, k.klein), k.tekst), h('button', { class: 'icon-btn mld-x', type: 'button', html: I.x, 'aria-label': _t('Melding sluiten'), onclick: () => weg(k) })), k.onder, k.lijn);
+    k.el = h('div', { class: 'mld-kaart' }, h('div', { class: 'mld-boven' }, k.av = foto(o), h('div', { class: 'mld-wat' }, h('div', {}, k.kop, k.klein), k.tekst), h('button', { class: 'icon-btn mld-x', type: 'button', html: I.x, 'aria-label': _t('Melding sluiten'), onclick: () => weg(k) })), k.onder, k.lijn);
     k.el.querySelector('.mld-boven').addEventListener('click', (e) => { if (e.target.closest('button') || k.veeg || Date.now() - k.at < 400) return; doe(k.o.open); });   // net binnen: dan tikte je waarschijnlijk op iets wat eronder zat
     knoppen(k, doe); veeg(k); verf(k);
   }
   const wanneer = (k) => { const nu = X.nu ? X.nu() : Date.now(), t = k.o.t || nu - (Date.now() - k.bij); return nu - t < 60000 ? _t('nu') : X.tijd(t); };   // 'nu' alleen als het echt net was
   function klein(k) { const w = wanneer(k), t = [k.o.plek, k.n > 1 ? _t('{0} berichten', k.n) : '', k.n > 1 && w === _t('nu') ? '' : w].filter(Boolean).join(' · '); if (k.klein.textContent !== t) k.klein.textContent = t; }
-  function verf(k) { const { o } = k; k.kop.textContent = o.kop; klein(k); k.tekst.replaceChildren(...k.regels.filter(Boolean).map((t) => h('span', { text: t }))); k.tekst.hidden = !k.regels.some(Boolean); }
+  function verf(k) {   // berichten van verschillende mensen in één kaart: de naam staat voor elk bericht, en de foto is van de laatste
+    const { o } = k, r = k.regels.filter((x) => x.t), meer = new Set(r.map((x) => x.wie)).size > 1; if (k.van !== o.uid) { k.van = o.uid; const n = foto(o); k.av.replaceWith(n); k.av = n; }
+    k.kop.textContent = meer && o.groep ? o.groep : o.kop; klein(k); k.tekst.replaceChildren(...r.map((x) => h('span', {}, meer && x.wie ? h('strong', { text: x.wie + ': ' }) : null, x.t))); k.tekst.hidden = !r.length;
+  }
   function knoppen(k, doe) {
     const { o } = k, kn = (t, run, hoofd) => h('button', { class: (hoofd ? 'glow' : 'ghost') + ' sm', type: 'button', text: t, onclick: run });
     k.veld = null; k.onder.replaceChildren(...(o.knoppen || []).map((b) => kn(b.t, () => doe(b.run), b.hoofd)), ...(o.antwoord ? [kn(_t('Reageren'), () => typen(k, doe), true)] : []), ...(o.open ? [kn(o.openT || _t('Openen'), () => doe(k.o.open))] : [])); k.onder.hidden = !k.onder.childNodes.length;
   }
   function typen(k, doe) {
+    const { antwoord, naam, kop } = k.o;   // je antwoord blijft bij het bericht waar je op reageerde, ook als er intussen iemand anders iets stuurt
     const t = k.veld = h('textarea', { class: 'inp', rows: 1, maxlength: 2000, enterkeyhint: 'send', placeholder: _t('Bericht aan {0}', k.o.naam || k.o.kop), 'aria-label': _t('Je antwoord') }), go = h('button', { class: 'glow mld-go', type: 'button', html: I.send, 'aria-label': _t('Versturen') });
-    const stuur = async () => { const s = t.value.trim(); if (!s || k.bezig) return; k.bezig = true; t.readOnly = go.disabled = true; try { await k.o.antwoord(s); k.bezig = false; weg(k); toast(_t('Verstuurd naar {0}.', k.o.naam || k.o.kop)); } catch (e) { k.bezig = false; t.readOnly = go.disabled = false; toast(X.fout(e)); t.focus(); } };
+    const stuur = async () => { const s = t.value.trim(); if (!s || k.bezig) return; k.bezig = true; t.readOnly = go.disabled = true; try { await antwoord(s); k.bezig = false; weg(k); toast(_t('Verstuurd naar {0}.', naam || kop)); } catch (e) { k.bezig = false; t.readOnly = go.disabled = false; toast(X.fout(e)); t.focus(); } };
     t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = Math.min(110, t.scrollHeight + 2) + 'px'; }); go.onclick = stuur; go.onpointerdown = (e) => e.preventDefault();   // het toetsenbord blijft open als je op versturen tikt
     t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); stuur(); } else if (e.key === 'Escape') { e.preventDefault(); t.value = ''; knoppen(k, doe); } });
     k.onder.replaceChildren(t, go); t.focus({ preventScroll: true });
