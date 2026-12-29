@@ -4,14 +4,16 @@
    Hier gaat het schermgeluid eerst door een filter (fx/echo-worklet.js) dat precies het geluid van Infinitum eruit haalt; de game,
    muziek of video blijft gewoon staan. Daarna pas wordt het verstuurd.
    Niet nodig (en dus overgeslagen) als je één tabblad deelt, of als de browser het geluid van Infinitum zelf al weglaat. */
-import { playbackTap } from './volume.js?v=1.3.87';
+import { metMacGeluid } from './macgeluid.js?v=1.0.0';
+import { playbackTap } from './volume.js?v=1.3.88';
 
 const V = (() => { try { return new URL(import.meta.url).search || ''; } catch { return ''; } })();
 const WURL = new URL('./fx/echo-worklet.js', import.meta.url).href.split('?')[0] + V;
 const loaded = new WeakMap();   // per AudioContext: het filter geladen?
 
 /** geeft een MediaStream terug met hetzelfde beeld en (waar nodig) het gefilterde geluid. Stop je de tracks, dan stopt alles. */
-export async function guardShare(ms) {
+export async function guardShare(ms, X) {
+  ms = await metMacGeluid(ms, X); if (ms?.echoGuard) return ms;   // desktopapp op de Mac: geluid erbij, al zonder Infinitum
   const at = ms?.getAudioTracks?.()[0]; if (!at) return ms;
   const vt = ms.getVideoTracks()[0];
   let st = {}, ds = '';

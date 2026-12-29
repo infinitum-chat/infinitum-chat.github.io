@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.94';
+import { _t } from './i18n.js?v=1.0.97';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -19,20 +19,20 @@ import { _t } from './i18n.js?v=1.0.94';
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
 import { BACKEND } from './db.js?v=1.0.33';
-import { createPip } from './pip.js?v=2.4.84';
-import { dockSet } from './dock.js?v=2.0.93';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.83';
+import { createPip } from './pip.js?v=2.4.85';
+import { dockSet } from './dock.js?v=2.0.94';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.84';
 import { fsElement, isFs as isFsEl, toggleFs, exitAnyFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.87';
-import { guardShare } from './echo-guard.js?v=1.3.87';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.87';
+import { attachVolume, volumeSlider, useOutput } from './volume.js?v=1.3.88';
+import { guardShare } from './echo-guard.js?v=1.3.88';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.88';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
-import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.86';
+import { djSupport, rekordboxOpen, djAppName, askDjStart, captureDjWindow, openDjSource, stereoSdp, tuneDjSender } from './dj.js?v=2.0.87';
 import {
   collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, query, where, serverTimestamp
 } from './db.js?v=1.0.33';
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.86';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.87';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 
 const STALE_MS = 100000;       // geen hartslag zo lang = weg
 const BEAT_MS = 25000;         // hartslag (pb154: was 40 s; de server haalt je pas na 110 s zonder hartslag weg)
@@ -778,7 +778,7 @@ export function createVoice(X) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
     }
-    ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
+    ms = await guardShare(ms, X);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
     if (state.cur !== c) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     try { tr.contentHint = profile(mode).hint; } catch {}
@@ -842,7 +842,7 @@ export function createVoice(X) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
     catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Andere bron kiezen is niet gelukt.')); return; }
-    ms = await guardShare(ms);
+    ms = await guardShare(ms, X);
     if (state.cur !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
     try { tr.contentHint = profile(mode).hint; } catch {}

@@ -1,9 +1,9 @@
 name: Desktopapp testen
 
-# Herkent de desktopapp op een echte Mac of een game nog open is? Draait alleen als dat deel verandert.
+# Herkent de desktopapp op een echte Mac of een game nog open is, en vangt hij het geluid van de Mac op? Draait alleen als dat deel verandert.
 on:
   pull_request:
-    paths: ['desktop/games.js', 'desktop/test/**', '.github/workflows/desktop-test.yml']
+    paths: ['desktop/games.js', 'desktop/dj-tap.js', 'desktop/native/infinitum-tap/**', 'desktop/test/**', '.github/workflows/desktop-test.yml']
 
 permissions:
   contents: read
@@ -20,3 +20,40 @@ jobs:
           swiftc desktop/test/venster.swift -o "$RUNNER_TEMP/Roblox.app/Contents/MacOS/RobloxPlayer"
       - name: Vensters testen
         run: node desktop/test/mac-venster.js "$RUNNER_TEMP"
+
+  geluid:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hulpje bouwen (zoals in desktop-build.yml)
+        run: |
+          mkdir -p desktop/native/bin
+          swiftc -O -target arm64-apple-macos14.2 desktop/native/infinitum-tap/main.swift -o desktop/native/bin/infinitum-tap
+          swiftc -O -target x86_64-apple-macos14.2 desktop/native/infinitum-tap/main.swift -o "$RUNNER_TEMP/x64"
+          codesign --force --sign - desktop/native/bin/infinitum-tap
+      - name: Geluidsapparaat zonder luidspreker, en twee tonen
+        run: |
+          sw_vers
+          brew install --quiet blackhole-2ch blackhole-16ch switchaudio-osx || true
+          sudo killall coreaudiod || true
+          sleep 4
+          SwitchAudioSource -a -t output
+          SwitchAudioSource -s "BlackHole 2ch"
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import math, struct, sys, wave
+          for f in (440, 1000):
+              w = wave.open(f"{sys.argv[1]}/{f}.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000)
+              w.writeframes(b"".join(struct.pack("<hh", *[int(9000 * math.sin(2 * math.pi * f * i / 48000))] * 2) for i in range(48000 * 90))); w.close()
+          PY
+      - name: Toestemming geven (alleen op deze testmachine)
+        run: |
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            echo "== $db"; sudo sqlite3 "$db" "select service, client, client_type, auth_value from access where service in ('kTCCServiceMicrophone','kTCCServiceAudioCapture','kTCCServiceScreenCapture')" || true
+            sudo sqlite3 "$db" "create temp table n as select * from access where service='kTCCServiceMicrophone'; update n set service='kTCCServiceAudioCapture', auth_value=2; insert or replace into access select * from n;" || true
+          done
+          sudo killall tccd || true
+      - name: Geluid testen
+        run: |
+          afplay "$RUNNER_TEMP/440.wav" &
+          node desktop/test/mac-geluid.js "$RUNNER_TEMP/1000.wav" "BlackHole 16ch"

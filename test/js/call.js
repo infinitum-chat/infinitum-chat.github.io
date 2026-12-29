@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.94';
+import { _t } from './i18n.js?v=1.0.97';
 /* =====================  Bellen (v0.19, alleen Infinitum Prime kan bellen)  =====================
    Spraakoproepen in DM's met WebRTC. Het geluid gaat rechtstreeks van het ene toestel naar het andere (peer-to-peer) en wordt
    nergens opgeslagen. Lukt een directe verbinding niet (streng netwerk, mobiel internet), dan gaat het versleutelde geluid via de gratis
@@ -13,16 +13,16 @@ import { _t } from './i18n.js?v=1.0.94';
    Cloudflare Worker (worker.js): POST /turn geeft tijdelijke TURN-gegevens, en een pushmelding 'call' laat een gesloten app overgaan. */
 import { db } from './firebase.js?v=1.0.19';
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
-import { createPip } from './pip.js?v=2.4.84';
-import { dockSet } from './dock.js?v=2.0.93';
-import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.83';
+import { createPip } from './pip.js?v=2.4.85';
+import { dockSet } from './dock.js?v=2.0.94';
+import { askShareMode, profile, tuneSender, retuneLive, describeSource, captureScreen, readActiveMode, applyModeBadge, noAudioNote, setMode, MODE_TEXT, MODE_SUB } from './share-quality.js?v=2.4.84';
 import { isFs, toggleFs, exitFs } from './fs.js?v=2.4.1';
-import { attachVolume, volumeSlider } from './volume.js?v=1.3.87';
-import { guardShare } from './echo-guard.js?v=1.3.87';
-import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.87';
+import { attachVolume, volumeSlider } from './volume.js?v=1.3.88';
+import { guardShare } from './echo-guard.js?v=1.3.88';
+import { openMic, micHelp, listMics, loadFx, saveFx } from './audio-fx.js?v=1.3.88';
 import { withArrow, closeArrowMenu } from './arrow-menu.js?v=2.4.3';   // v2.4.0: pijltjes naast microfoon, camera en stream
 import { sfx } from './sfx.js?v=2.4.4';   // v2.2.1: dezelfde geluidjes als in spraakkanalen
-import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.86';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
+import { CAM_IC, canCam, openCam, tuneCam, camVideo, showCam, camFsBtn, cornerBox, fillCorner, camMenuRows } from './camera.js?v=2.4.87';   // v2.3.1: camera (v2.3.2: groot, volledig scherm, hoekje)
 import {
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, BACKEND, pbCall
 } from './db.js?v=1.0.33';
@@ -536,7 +536,7 @@ export function createCalls(X) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
     }
-    ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
+    ms = await guardShare(ms, X);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
     if (state.c !== c) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     try { tr.contentHint = profile(mode).hint; } catch {}
@@ -576,7 +576,7 @@ export function createCalls(X) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
     catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Andere bron kiezen is niet gelukt.')); return; }
-    ms = await guardShare(ms);
+    ms = await guardShare(ms, X);
     if (state.c !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
     try { tr.contentHint = profile(mode).hint; } catch {}
