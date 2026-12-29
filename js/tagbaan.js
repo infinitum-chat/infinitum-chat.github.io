@@ -1,5 +1,5 @@
-/* Tag: de vier banen en hoe je erin beweegt. Geen scherm en geen netwerk, zodat het ook los te testen is (en de computerspelers precies hetzelfde kunnen als jij).
-   Een baan is 32 bij 18 vakjes van 40: # vast, = plank (je springt er van onderen doorheen), H ladder, T trampoline, A/B/C doorgang (twee keer dezelfde letter hoort bij elkaar), ? blokje, S begin. */
+/* Tag: de banen en hoe je erin beweegt. Geen scherm en geen netwerk, zodat het ook los te testen is (en de computerspelers precies hetzelfde kunnen als jij).
+   Een baan is 32 bij 18 vakjes van 40: # vast, = plank (je springt er van onderen doorheen), H ladder, T trampoline, A/B/C doorgang (twee keer dezelfde letter hoort bij elkaar), ? blokje, S begin, < en > een lopende band naar links of rechts (telt verder als #). */
 export const W = 1280, H = 720, T = 40, KOL = 32, RIJ = 18, BR = 32, HO = 42;
 export const L = 1, R = 2, OP = 4, NEER = 8, SPRING = 16, SPRINT = 32;   // wat je indrukt
 export const E = { spring: 1, dubbel: 2, muur: 4, sprint: 8, land: 16, tramp: 32, door: 64, rond: 128 };   // wat er gebeurde (voor geluid en stofjes)
@@ -79,18 +79,56 @@ const B = {
     '...............??...............',
     '.B.....S................S.....A.',
     '......####............####......',
-    '####........................####'], bew: [{ b: 3, x0: 380, y0: 320, x1: 780, y1: 320, p: 8, f: 0 }, { b: 3, x0: 460, y0: 620, x1: 700, y1: 620, p: 6, f: .3 }] }
+    '####........................####'], bew: [{ b: 3, x0: 380, y0: 320, x1: 780, y1: 320, p: 8, f: 0 }, { b: 3, x0: 460, y0: 620, x1: 700, y1: 620, p: 6, f: .3 }] },
+  strand: { zw: 1, vast: 1, k: [
+    '................................',
+    '................................',
+    '.......?................?.......',
+    '..............S..S..............',
+    '.....=====...======...=====.....',
+    '................................',
+    '.A............................A.',
+    '====........................====',
+    '..........====....====..........',
+    '................................',
+    '...?........................?...',
+    '..=====..................=====..',
+    '................................',
+    '..S..........#.??.#..........S..',
+    '####.........######.........####',
+    '#####........######........#####',
+    '######S..T...######...T..S######',
+    '################################'], bew: [] },
+  fabriek: { zw: 1, vast: 1, k: [
+    '................................',
+    '................................',
+    '.....?....................?.....',
+    '.............S....S.............',
+    '..>>>>>>>....==..==....<<<<<<<..',
+    '................................',
+    '.A.........?........?.........A.',
+    '####H......................H####',
+    '....H....<<<<<<..>>>>>>....H....',
+    '....H......................H....',
+    '....H..?................?..H....',
+    '....H......................H....',
+    '..>>>>>>>>............<<<<<<<<..',
+    '................................',
+    '............===..===............',
+    '................................',
+    '.BS..S....S..........S....S..SB.',
+    '####>>>>>>>>>>####<<<<<<<<<<####'], bew: [{ b: 2, x0: 600, y0: 650, x1: 600, y1: 200, p: 9, f: 0 }] }
 };
 export const BANEN = Object.keys(B), cache = {};
 export function baan(id) {
-  if (cache[id]) return cache[id]; const b = B[id] || B.speeltuin, v = [], start = [], blok = [], deur = [], bij = {};
-  for (let r = 0; r < RIJ; r++) { v.push([]); for (let k = 0; k < KOL; k++) { const c = b.k[r][k] || '.', x = k * T + T / 2, y = (r + 1) * T; if (c === 'S') start.push({ x, y }); else if (c === '?') blok.push({ x, y: y - T / 2 }); else if (/[ABC]/.test(c)) { const d = { x, y, c, n: deur.length }; deur.push(d); if (bij[c]) { d.naar = bij[c].n; bij[c].naar = d.n; } else bij[c] = d; } v[r].push(/[#=HT]/.test(c) ? c : '.'); } }
-  return (cache[id] = { id: B[id] ? id : 'speeltuin', zw: b.zw, dicht: !!b.vast, v, start, blok, deur, bew: b.bew });
+  if (cache[id]) return cache[id]; const b = B[id] || B.speeltuin, v = [], band = [], start = [], blok = [], deur = [], bij = {};
+  for (let r = 0; r < RIJ; r++) { v.push([]); band.push([]); for (let k = 0; k < KOL; k++) { const c = b.k[r][k] || '.', x = k * T + T / 2, y = (r + 1) * T; if (c === 'S') start.push({ x, y }); else if (c === '?') blok.push({ x, y: y - T / 2 }); else if (/[ABC]/.test(c)) { const d = { x, y, c, n: deur.length }; deur.push(d); if (bij[c]) { d.naar = bij[c].n; bij[c].naar = d.n; } else bij[c] = d; } v[r].push(/[<>]/.test(c) ? '#' : /[#=HT]/.test(c) ? c : '.'); band[r].push(c === '<' ? -1 : c === '>' ? 1 : 0); } }
+  return (cache[id] = { id: B[id] ? id : 'speeltuin', zw: b.zw, dicht: !!b.vast, v, band, start, blok, deur, bew: b.bew });
 }
 /* waar een bewegende plank is op tijd t (in seconden sinds het begin van de ronde): voor iedereen hetzelfde */
 export const plank = (b, t) => { const s = (1 - Math.cos((t / b.p + b.f) * Math.PI * 2)) / 2; return { x: b.x0 + (b.x1 - b.x0) * s, y: b.y0 + (b.y1 - b.y0) * s, b: b.b * T }; };
-export const nieuwP = (x, y, k = 1) => ({ x, y, vx: 0, vy: 0, k, vi: 0, gr: false, lad: false, coy: 0, buf: 0, dub: true, ds: 0, dc: 0, dr: 0, mu: 0, ml: 0, pc: 0, hou: false, ev: 0, pl: -1 });
-const LOOP = 300, SPR = 640, DUB = 560, VAL = 1560, MAXV = 900;
+export const nieuwP = (x, y, k = 1) => ({ x, y, vx: 0, vy: 0, k, vi: 0, gr: false, lad: false, coy: 0, buf: 0, dub: true, ds: 0, dc: 0, dr: 0, mu: 0, ml: 0, pc: 0, hou: false, ev: 0, pl: -1, bn: 0 });
+export const BAND = 125; const LOOP = 300, SPR = 640, DUB = 560, VAL = 1560, MAXV = 900;
 const tegel = (M, k, r) => (k < 0 || k >= KOL ? '#' : r < 0 || r >= RIJ ? '.' : M.v[r][k]);
 const dichtOp = (M, x0, x1, y0, y1) => { for (let r = Math.floor(y0 / T); r <= Math.floor((y1 - .01) / T); r++) for (let k = Math.floor(x0 / T); k <= Math.floor((x1 - .01) / T); k++) if (tegel(M, k, r) === '#') return true; return false; };
 /* Eén stapje. p: het poppetje, i: wat er ingedrukt is, t: tijd in de ronde, e: { snel, hoog, vast } (krachten van dit moment) */
@@ -123,8 +161,8 @@ export function stap(M, p, i, dt, t, e = {}) {
   }
   if (nw & NEER) p.dr = .2;
   // opzij
-  let nx = Math.max(w2, Math.min(W - w2, p.x + p.vx * dt)); const y0 = p.y - HO + 2, y1 = p.y - 2;
-  if (dichtOp(M, nx - w2, nx + w2, y0, y1)) { const s = Math.sign(p.vx) || Math.sign(nx - p.x) || 1, k = s > 0 ? Math.floor((nx + w2 - .01) / T) : Math.floor((nx - w2) / T); nx = s > 0 ? k * T - w2 : (k + 1) * T + w2; if (dichtOp(M, nx - w2, nx + w2, y0, y1)) nx = p.x; p.vx = 0; p.ds = 0; } p.x = nx;
+  let nx = Math.max(w2, Math.min(W - w2, p.x + (p.vx + p.bn * BAND) * dt)); const y0 = p.y - HO + 2, y1 = p.y - 2;
+  if (dichtOp(M, nx - w2, nx + w2, y0, y1)) { const s = Math.sign(nx - p.x) || Math.sign(p.vx) || 1, k = s > 0 ? Math.floor((nx + w2 - .01) / T) : Math.floor((nx - w2) / T); nx = s > 0 ? k * T - w2 : (k + 1) * T + w2; if (dichtOp(M, nx - w2, nx + w2, y0, y1)) nx = p.x; if (!p.bn || p.vx * s > 0) { p.vx = 0; p.ds = 0; } } p.x = nx; p.bn = 0;
   p.mu = dichtOp(M, p.x + w2, p.x + w2 + 3, y0 + 4, y1 - 4) || p.x >= W - w2 - 1 ? 1 : dichtOp(M, p.x - w2 - 3, p.x - w2, y0 + 4, y1 - 4) || p.x <= w2 + 1 ? -1 : 0;
   // omhoog en omlaag
   const oud = p.y, was = p.gr, vv = p.vy; let ny = p.y + p.vy * dt; p.gr = false; const oudPl = p.pl; p.pl = -1; const xl = p.x - w2 + 3, xr = p.x + w2 - 3;
@@ -139,6 +177,7 @@ export function stap(M, p, i, dt, t, e = {}) {
     }
     if (!p.gr && !(p.ev & E.tramp) && p.dr <= 0 && !p.lad) for (let n = 0; n < M.bew.length; n++) { const q = plank(M.bew[n], t), o = plank(M.bew[n], t - dt); if (xr > q.x && xl < q.x + q.b && ((oud <= o.y + 3 && ny >= q.y - 1) || (oudPl === n && Math.abs(ny - q.y) < 12))) { ny = q.y; p.gr = true; p.vy = 0; p.pl = n; break; } }
   }
+  if (p.gr && p.pl < 0) p.bn = M.band[Math.round(ny / T)]?.[Math.floor(p.x / T)] || 0;   // op een lopende band schuif je mee
   p.y = ny; if (p.gr) { p.dub = true; p.lad = false; if (!was && vv > 260) p.ev |= E.land; }
   if (p.y > H + HO + 20) { p.y = -4; p.vy = Math.min(p.vy, 420); p.ev |= E.rond; }   // eronder uit is er bovenaan weer in
   // doorgangen
