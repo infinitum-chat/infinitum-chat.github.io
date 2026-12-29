@@ -194,12 +194,12 @@ function createWindow() {
     if (isAppPage(url) || url === START_URL) win?.loadFile(path.join(__dirname, 'offline.html'));
   });
   win.webContents.on('did-navigate', () => {
-    if (djTap) djTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
+    if (djTap) djTap.stop(); if (sysTap) sysTap.stop();   // 1.1.14: pagina opnieuw geladen: DJ-geluid stoppen
     try { if (process.platform === 'darwin') app.dock?.setBadge(''); else if (process.platform === 'win32') win.setOverlayIcon(null, ''); } catch {}   // 1.1.17: de pagina zet het getal zelf weer
   });
   // 1.1.36: de pagina is gecrasht: opnieuw laden in plaats van een leeg blauw venster (zie crash.js)
   win.webContents.on('render-process-gone', (_e, d) => {
-    if (djTap) djTap.stop();
+    if (djTap) djTap.stop(); if (sysTap) sysTap.stop();
     const doe = quitting ? 'niets' : crash().weg(d); if (doe === 'niets') return;
     if (pipWin && !pipWin.isDestroyed()) pipWin.destroy(); pipWin = null;   // het gespreksvenster hoorde bij de gecrashte pagina
     setTimeout(() => { if (!win || win.isDestroyed()) return; if (doe === 'stop') win.loadFile(path.join(__dirname, 'offline.html'), { hash: 'crash' }); else win.loadURL(START_URL); }, 700);
@@ -265,13 +265,20 @@ const djCtl = () => (djTap || (djTap = djTapLib.create({ send: djSend })));
 ipcMain.handle('djtap-list', (e) => (mediaOk(e) ? djCtl().list() : { ok: false, error: 'denied' }));
 ipcMain.on('djtap-start', (e, opts) => { if (mediaOk(e)) djCtl().start(opts && typeof opts === 'object' ? { bundle: String(opts.bundle || ''), channels: Array.isArray(opts.channels) ? opts.channels.slice(0, 2) : null } : {}); });
 ipcMain.on('djtap-stop', (e) => { if (mediaOk(e) && djTap) djTap.stop(); });
+// 1.1.37: het geluid van de Mac bij schermdelen. Het keuzevenster van macOS geeft via Electron alleen beeld door, nooit geluid
+// (Electron vraagt daar geen geluid bij aan). Het hulpje vangt het geluid nu zelf op, zonder dat van Infinitum, en de site voegt het toe.
+let sysTap = null;
+const sysCtl = () => (sysTap || (sysTap = djTapLib.create({ send: (ch, m) => djSend(ch.replace('djtap', 'systap'), m) })));
+ipcMain.on('systap-start', (e) => { if (process.platform === 'darwin' && mediaOk(e)) sysCtl().start({ system: true }); });
+ipcMain.on('systap-stop', (e) => { if (mediaOk(e) && sysTap) sysTap.stop(); });
+ipcMain.on('systap-settings', (e) => { if (process.platform === 'darwin' && mediaOk(e)) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {}); });
 ipcMain.on('djtap-arm-window', (e, bundle) => {
   if (!mediaOk(e)) return;
   djArmApp = /serato/i.test(String(bundle || '')) ? /serato/i : /rekordbox/i;   // 1.1.18: ook Serato DJ (Lite/Pro)
   djArmUntil = Date.now() + 15000; installDisplayHandler();
   clearTimeout(djArmT); djArmT = setTimeout(() => { if (djArmUntil) { djArmUntil = 0; installDisplayHandler(); } }, 15500);
 });
-app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (gamesCtl) gamesCtl.stop(); if (djTap) djTap.stop(); });
+app.on('before-quit', () => { quitting = true; if (mediaCtl) mediaCtl.stop(); if (gamesCtl) gamesCtl.stop(); if (djTap) djTap.stop(); if (sysTap) sysTap.stop(); });
 ipcMain.on('focus-window', () => { if (win) focusWin(); });
 
 // ---- 1.1.17: kijk je echt naar Infinitum? ----
@@ -322,9 +329,8 @@ function setupPermissions() {
   ses.setPermissionCheckHandler((wc, perm, origin) => (OK.has(perm) && isAppPage(origin || wc?.getURL())) || fsOk(perm, wc));
 
   // schermdelen: eigen keuzevenster (zonder dit opent Electron niets). Op Windows kan het geluid van het scherm mee.
-  // 1.1.12: op de Mac (macOS 15 of nieuwer) het keuzevenster van macOS zelf: alleen daarmee kan het geluid van je Mac mee
-  // (Electron kan op de Mac geen 'loopback'-geluid met een eigen keuzevenster, zie electron/electron#52738). macOS vraagt dan zelf
-  // om toestemming ("Alleen systeemaudio opnemen"). Op een oudere macOS wordt onderstaande functie gewoon gebruikt (zonder geluid).
+  // 1.1.12: op de Mac (macOS 15 of nieuwer) het keuzevenster van macOS zelf, anders het eigen keuzevenster. Beide geven alleen beeld;
+  // 1.1.37: het geluid van de Mac komt van infinitum-tap (zie 'systap-start').
   installDisplayHandler();
 }
 // 1.1.15: bij een DJ-set vraagt de site eerst 'djtap-arm-window'; het eerstvolgende schermdelen kiest dan zelf het venster van rekordbox

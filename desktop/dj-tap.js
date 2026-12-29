@@ -1,6 +1,7 @@
 // 1.1.14: DJ-set op de Mac. Start het hulpje "infinitum-tap" (native/infinitum-tap/main.swift) dat het geluid van één programma
 // (standaard rekordbox) opvangt via Core Audio (macOS 14.2+), alleen de MASTER-kanalen, zonder je cue. Geen BlackHole of Loopback nodig.
 // Het geluid (Float32 stereo) gaat in kleine stukjes naar de site; die maakt er een audiospoor van voor het spraakkanaal.
+// 1.1.37: { system: true } = al het geluid van de Mac behalve Infinitum zelf, voor het geluid bij schermdelen (alleen Mac).
 // 1.1.18: ook op Windows (10 versie 2004 of nieuwer), met infinitum-tap.exe (native/infinitum-tap-win/main.cpp, WASAPI). Zelfde afspraken.
 const { spawn, execFile } = require('child_process');
 const path = require('path');
@@ -48,8 +49,8 @@ function create({ send }) {
     const exe = helperPath();
     if (!osOk()) { send('djtap-msg', { error: osErr() }); return; }
     if (!exe) { send('djtap-msg', { error: 'no-helper' }); return; }
-    const args = ['tap', '--bundle', String((opts && opts.bundle) || 'rekordbox').slice(0, 200)];
-    if (opts && Array.isArray(opts.channels) && opts.channels.length === 2) args.push('--channels', opts.channels.map((n) => Math.max(1, Math.min(64, n | 0))).join(','));
+    const args = opts && opts.system ? ['system'] : ['tap', '--bundle', String((opts && opts.bundle) || 'rekordbox').slice(0, 200)];
+    if (opts && Array.isArray(opts.channels) && opts.channels.length === 2 && !opts.system) args.push('--channels', opts.channels.map((n) => Math.max(1, Math.min(64, n | 0))).join(','));
     let c;
     try { c = spawn(exe, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch (e) { send('djtap-msg', { error: 'spawn', message: String(e && e.message) }); return; }
     child = c;

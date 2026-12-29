@@ -52,6 +52,14 @@ contextBridge.exposeInMainWorld('infinitumDesktop', {
     onPcm: (cb) => { const f = (_e, d) => { try { cb(d); } catch (e) {} }; ipcRenderer.on('djtap-pcm', f); return () => ipcRenderer.removeListener('djtap-pcm', f); },
     onMessage: (cb) => { const f = (_e, m) => { try { cb(m); } catch (e) {} }; ipcRenderer.on('djtap-msg', f); return () => ipcRenderer.removeListener('djtap-msg', f); }
   } : undefined,
+  // 1.1.37: het geluid van de Mac bij schermdelen (macOS 14.2+), zonder het geluid van Infinitum zelf
+  sysAudio: (() => { try { if (process.platform !== 'darwin') return false; const [a, b] = String(process.getSystemVersion()).split('.').map((x) => parseInt(x, 10) || 0); return a > 14 || (a === 14 && b >= 2); } catch (e) { return false; } })() ? {
+    start: () => ipcRenderer.send('systap-start'),
+    stop: () => ipcRenderer.send('systap-stop'),
+    settings: () => ipcRenderer.send('systap-settings'),
+    onPcm: (cb) => { const f = (_e, d) => { try { cb(d); } catch (e) {} }; ipcRenderer.on('systap-pcm', f); return () => ipcRenderer.removeListener('systap-pcm', f); },
+    onMessage: (cb) => { const f = (_e, m) => { try { cb(m); } catch (e) {} }; ipcRenderer.on('systap-msg', f); return () => ipcRenderer.removeListener('systap-msg', f); }
+  } : undefined,
   // 1.1.32: welke game speel je? Pas als de site start() aanroept kijkt de app naar de programma's die draaien; alleen de naam van de game komt hier terug.
   games: process.platform === 'win32' || process.platform === 'darwin' ? {
     start: (cfg) => ipcRenderer.send('games-start', cfg || {}),   // { own: [{ x: programma, n: naam }], hide: [naam] }

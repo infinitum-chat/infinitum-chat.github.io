@@ -10,6 +10,9 @@
 //   infinitum-tap tap [--bundle rekordbox] [--channels 1,2]
 //       stdout: ruwe Float32 stereo (L,R,L,R,...) op de samplerate uit het eerste statusbericht
 //       stderr: één JSON-bericht per regel ({"ok":true,...}, {"level":0.4}, {"warn":"silent"}, {"error":"..."})
+//   infinitum-tap system
+//       (1.1.37) al het geluid van de Mac, behalve dat van Infinitum zelf: voor het geluid bij schermdelen. Zelfde uitvoer als tap;
+//       erbij: {"perm":"ask|granted|denied"} (de toestemming "Systeemaudio-opname") en {"rate":44100} als de samplerate verandert.
 //   Stopt als stdin dichtgaat (de app is weg) of bij SIGTERM.
 import Foundation
 import CoreAudio
@@ -118,9 +121,44 @@ if args.first == "list" {
   exit(0)
 }
 
-guard args.first == "tap" else {
-  _ = rawWrite(2, Data("gebruik: infinitum-tap list | tap [--bundle rekordbox] [--channels 1,2]\n".utf8))
+let system = args.first == "system"
+guard system || args.first == "tap" else {
+  _ = rawWrite(2, Data("gebruik: infinitum-tap list | system | tap [--bundle rekordbox] [--channels 1,2]\n".utf8))
   exit(64)
+}
+
+// ---------- system: wie is Infinitum zelf, en mag het van macOS? ----------
+let appPid = getppid()   // de app start dit hulpje
+func parentOf(_ p: pid_t) -> pid_t {
+  var i = proc_bsdshortinfo()
+  let n = Int32(MemoryLayout<proc_bsdshortinfo>.size)
+  return proc_pidinfo(p, PROC_PIDT_SHORTBSDINFO, 0, &i, n) == n ? pid_t(bitPattern: i.pbsi_ppid) : 0
+}
+// Infinitum speelt zijn geluid af in een eigen hulpproces; dat kan er later bij komen of opnieuw starten
+func own() -> [AudioObjectID] {
+  processes().filter { p in
+    p.bundle.lowercased().hasPrefix("nl.infinitum") || p.pid == appPid || (p.pid > 0 && appPid > 1 && (parentOf(p.pid) == appPid || parentOf(parentOf(p.pid)) == appPid))
+  }.map { $0.id }.sorted()
+}
+// macOS heeft geen openbare manier om te vragen of dit mag. TCC zelf kan het wel; is dat er niet, dan proberen we het gewoon (macOS vraagt het dan zelf).
+let tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
+let tccService = "kTCCServiceAudioCapture" as CFString
+func permission() -> String {
+  guard let h = tcc, let s = dlsym(h, "TCCAccessPreflight") else { return "unknown" }
+  typealias F = @convention(c) (CFString, CFDictionary?) -> Int
+  switch unsafeBitCast(s, to: F.self)(tccService, nil) { case 0: return "granted"; case 1: return "denied"; default: return "ask" }
+}
+func askPermission() {
+  guard let h = tcc, let s = dlsym(h, "TCCAccessRequest") else { return }
+  typealias F = @convention(c) (CFString, CFDictionary?, @escaping @convention(block) (Bool) -> Void) -> Void
+  let done = DispatchSemaphore(value: 0)
+  unsafeBitCast(s, to: F.self)(tccService, nil) { _ in done.signal() }
+  while done.wait(timeout: .now() + 0.5) == .timedOut { if getppid() != appPid { exit(0) } }   // de app is weg terwijl macOS het nog vraagt
+}
+var perm = system ? permission() : "granted"
+if system {
+  if perm == "ask" { say(["perm": "ask"]); askPermission(); perm = permission() }
+  say(["perm": perm])
 }
 
 // ---------- tap ----------
@@ -155,8 +193,8 @@ let want = (arg("--bundle") ?? "rekordbox").lowercased()
 let chArg: [Int] = (arg("--channels") ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
 
 func findProcs() -> [Proc] { processes().filter { $0.bundle.lowercased().contains(want) } }
-var mine = findProcs()
-guard !mine.isEmpty else { fail("no-app", want) }
+var mine = system ? [] : findProcs()
+guard system || !mine.isEmpty else { fail("no-app", want) }
 
 // Op welk apparaat speelt het programma af? (bv. de DDJ-FLX4, of "rekordbox Aggregate Device")
 func outDevice(_ ps: [Proc]) -> AudioObjectID? {
@@ -167,7 +205,7 @@ func outDevice(_ ps: [Proc]) -> AudioObjectID? {
   return nil
 }
 var dev = outDevice(mine)
-if dev == nil {
+if dev == nil && !system {
   say(["status": "waiting"])   // het programma speelt nog niets af: even wachten (max 15 s)
   for _ in 0..<30 {
     Thread.sleep(forTimeInterval: 0.5)
@@ -215,14 +253,19 @@ if pickL == nil || pickR == nil || pickL!.stream != pickR!.stream {
 var mode = "stream"
 let procIDs: [AudioObjectID] = mine.map { $0.id }
 var tapDesc: CATapDescription
-if let l = pickL, !devUID.isEmpty {
+var ownNow: [AudioObjectID] = system ? own() : []
+if system {
+  mode = "system"
+  tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: ownNow)
+} else if let l = pickL, !devUID.isEmpty {
   tapDesc = CATapDescription(processes: procIDs, deviceUID: devUID, stream: .init(l.stream))
 } else {
   mode = "mixdown"
   tapDesc = CATapDescription(stereoMixdownOfProcesses: procIDs)
 }
 tapDesc.uuid = UUID()
-tapDesc.name = "Infinitum DJ"
+tapDesc.name = system ? "Infinitum" : "Infinitum DJ"
+tapDesc.isPrivate = system
 tapDesc.muteBehavior = .unmuted
 var err = AudioHardwareCreateProcessTap(tapDesc, &st.tap)
 if err != noErr && mode == "stream" {
@@ -236,7 +279,7 @@ if err != noErr && mode == "stream" {
 }
 guard err == noErr else { fail("tap-failed", "AudioHardwareCreateProcessTap \(err)") }
 
-guard let fmt = asbd(st.tap, kAudioTapPropertyFormat) else { quit(3) }
+guard var fmt = asbd(st.tap, kAudioTapPropertyFormat) else { quit(3) }
 let tapCh = max(1, Int(fmt.mChannelsPerFrame))
 guard fmt.mFormatFlags & kAudioFormatFlagIsFloat != 0, fmt.mBitsPerChannel == 32 else {
   say(["error": "format", "message": "geen Float32 (\(fmt.mFormatFlags), \(fmt.mBitsPerChannel) bit)"]); quit(3)
@@ -265,12 +308,13 @@ func start(withClock: Bool) -> Bool {
     kAudioAggregateDeviceUIDKey: "nl.infinitum.tap." + UUID().uuidString,
     kAudioAggregateDeviceIsPrivateKey: true,
     kAudioAggregateDeviceIsStackedKey: false,
-    kAudioAggregateDeviceTapAutoStartKey: true,
+    kAudioAggregateDeviceTapAutoStartKey: !system,
     kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: tapDesc.uuid.uuidString] as [String: Any]]
   ]
-  if withClock && !devUID.isEmpty {
-    desc[kAudioAggregateDeviceMainSubDeviceKey] = devUID
-    desc[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: devUID] as [String: Any]]
+  let clockUID = system ? (ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first.flatMap { str($0, kAudioDevicePropertyDeviceUID) } ?? devUID) : devUID
+  if withClock && !clockUID.isEmpty {
+    desc[kAudioAggregateDeviceMainSubDeviceKey] = clockUID
+    desc[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: clockUID] as [String: Any]]
   } else {
     desc[kAudioAggregateDeviceSubDeviceListKey] = [] as [[String: Any]]
   }
@@ -339,6 +383,35 @@ for s in [SIGTERM, SIGINT, SIGHUP] {
   sigSources.append(src)
 }
 
+// ---------- system: alles opnieuw opzetten, bijv. na toestemming of met een ander geluidsapparaat ----------
+func rebuild() {
+  teardownAggregate()
+  if st.tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(st.tap); st.tap = AudioObjectID(kAudioObjectUnknown) }
+  ownNow = own()
+  tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: ownNow)
+  tapDesc.uuid = UUID()
+  tapDesc.name = "Infinitum"
+  tapDesc.isPrivate = true
+  tapDesc.muteBehavior = .unmuted
+  guard AudioHardwareCreateProcessTap(tapDesc, &st.tap) == noErr else { say(["error": "tap-failed"]); quit(3) }
+  if let f = asbd(st.tap, kAudioTapPropertyFormat) { if f.mSampleRate != fmt.mSampleRate { say(["rate": f.mSampleRate]) }; fmt = f }
+  if !start(withClock: clock) { clock.toggle(); if !start(withClock: clock) { say(["error": "aggregate-failed"]); quit(3) } }
+}
+var outNow = ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first
+var tries = 0
+func systemTick() {
+  if perm != "granted" && ticks % 2 == 0 {
+    let p = permission()
+    if p != perm { perm = p; say(["perm": p]); if p == "granted" { rebuild(); return } }
+    // geen antwoord van TCC te krijgen: na het akkoord in het venster van macOS begint het geluid pas met een nieuwe tap
+    if p == "unknown" && st.loudSince == nil && ticks % 10 == 0 && tries < 12 { tries += 1; rebuild(); return }
+  }
+  let out = ids(systemObject, kAudioHardwarePropertyDefaultOutputDevice).first
+  if out != outNow { outNow = out; rebuild(); return }
+  if let f = asbd(st.tap, kAudioTapPropertyFormat), f.mSampleRate != fmt.mSampleRate { rebuild(); return }
+  if own() != ownNow { rebuild() }
+}
+
 // Elke halve seconde: niveau doorgeven, en kijken of er wel geluid komt.
 var ticks = 0
 let timer = DispatchSource.makeTimerSource(queue: .main)
@@ -356,6 +429,7 @@ timer.setEventHandler {
   st.peak = 0
   say(["level": Double(pk)])
   if pk > 0.0001 { st.loudSince = Date() }
+  if system { systemTick(); return }
   // speelt het programma wel af, maar komt er al 6 s alleen stilte binnen? Dan ontbreekt waarschijnlijk de toestemming.
   if ticks % 12 == 0 {
     let playing = findProcs().contains { $0.playing }
