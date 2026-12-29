@@ -10,7 +10,7 @@ import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.
    - snaps/{id}          { from, to, pair, name, createdAt, src 'cld'|'data', img, w, h, secs, views, state 'new'|'opened'|'gone', openedAt }
    - streakUsers/{uid}   { used }  = hoeveel herstellers je (Prime) al gebruikte; pb136: { bought } = hoeveel gekochte (Sparks) je nog hebt
    Een "dag" is een kalenderdag in Nederlandse tijd (Europe/Amsterdam). */
-import { FEED_IC } from './feed.js?v=1.0.48';
+import { FEED_IC } from './feed.js?v=1.0.49';
 import { db } from './firebase.js?v=1.0.19';
 import { MIC, fotoScherm, gereedschap, kader, plat , maakMenu } from './maakscherm.js?v=1.0.51';   // het bewerkscherm
 import { ZM, zp, zvw, zvh, zrect, zsrect } from './zoom.js?v=1.2.21';   // v1.2.3: GUI-schaal
@@ -1130,10 +1130,11 @@ export function createStreakr(X) {
   // pb158: kop van een kaart in Admin -> Streakr (icoon, titel, uitleg)
   const admHead = (ic, title, d) => h('div', { class: 'adm-card-h' }, h('span', { class: 'set-ic', html: ic }), h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: d })));
   function buildAdmin() {
-    return h('div', { class: 'adm-cards' }, buildStreakEditor(), buildStorageAdmin());
+    return h('div', { class: 'adm-cards' }, buildStreakEditor(), X.opslagWijs('Hoe foto’s van Streakrs worden opgeslagen, staat bij Opslag.', 'streakr'));
   }
+  // staat in Admin -> Opslag
   function buildStorageAdmin() {
-    const box = h('section', { class: 'adm-card stk-ad' });
+    const box = h('section', { class: 'panel stg-card stk-ad' });
     const note = h('p', { class: 'stk-ad-note' });
     let saving = false;
     const DBN = BACKEND === 'pocketbase' ? _t('PocketBase') : _t('Firestore');   // pb20: de waarde in de database blijft 'firestore' (oude keuzes blijven werken), alleen de tekst past zich aan
@@ -1162,7 +1163,7 @@ export function createStreakr(X) {
           h('span', { class: 'item-text' }, h('b', { text: title }), h('small', { text: off ? _t('Nog niet ingesteld: vul CLOUDINARY_CLOUD en CLOUDINARY_PRESET in js/firebase.js in.') : desc })), h('i', { 'aria-hidden': 'true' }));
       });
       note.textContent = ST.cfg.storage ? _t('Dit geldt voor iedereen, voor alle streakrs die vanaf nu worden verstuurd. Eerder verstuurde streakrs blijven zoals ze zijn.') : _t('Er is nog niets gekozen: standaard gaat het via {0}', (X.cloudOn ? _t('Cloudinary.') : _t('{0} (Cloudinary is niet ingesteld).', DBN)));
-      box.replaceChildren(admHead(IC.img, _t('Foto’s van streakrs'), _t('Kies hoe streakr-foto’s van iedereen worden opgeslagen en hoe scherp ze zijn.')), h('div', { class: 'stk-ad-opts', role: 'radiogroup', 'aria-label': _t('Opslag van streakr-foto’s') }, ...rows), note);
+      box.replaceChildren(h('p', { class: 'stk-ad-note', text: _t('Kies hoe streakr-foto’s van iedereen worden opgeslagen en hoe scherp ze zijn.') }), h('div', { class: 'stk-ad-opts', role: 'radiogroup', 'aria-label': _t('Opslag van streakr-foto’s') }, ...rows), note);
     };
     ST.cfgSubs.add(paint);
     paint();
@@ -1184,5 +1185,5 @@ export function createStreakr(X) {
 
   function onUnfriend(id) { deleteDoc(doc(db, 'streaks', id)).catch(() => {}); }
 
-  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, openCamera, begin, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
+  return { count: (id) => { const s = stateOf(id); return s.kind === 'alive' ? s.count : 0; }, start, stop, render, fill, decorateChat, jumpToSnap, buildAdmin, fotoOpslag: buildStorageAdmin, openCamera, begin, openSnap, loadTop, rankOf, badge, chip, cameraBtn, onUnfriend, paintBadge, unopenedCount: () => unopened().length };
 }

@@ -451,8 +451,9 @@ export function createAdminTools(D) {
         h('span', { class: 'rest-k' },
           h('button', { class: 'btn-danger sm', type: 'button', text: 'Opruimen…', onclick: () => openDeleteUser({ uid: it.uid, username: it.name }) }),
           it.vast ? h('button', { class: 'ghost sm', type: 'button', text: 'Uit de lijst', title: 'Alleen uit deze lijst halen, er wordt niets verwijderd', onclick: async (ev) => {
+            const k = ev.currentTarget;
             if (!await zeker(`${naam} uit deze lijst halen? Er wordt niets verwijderd. Staan er nog gegevens, dan komt het account vanzelf terug.`, 'Weghalen')) return;
-            ev.currentTarget.disabled = true; try { await rest('weg', { uid: it.uid }); } catch (e) { toast(fbErr(e)); } load();
+            k.disabled = true; try { await rest('weg', { uid: it.uid }); } catch (e) { toast(fbErr(e)); } load();
           } }) : null));
     };
     let seq = 0;
@@ -473,7 +474,20 @@ export function createAdminTools(D) {
   }
   let restIds = new Set();   // staan al in "Niet goed verwijderd", dus niet nog een keer bij de inlogaccounts zonder profiel
 
-  function buildStorage() {
+  // op de oude plekken in Admin: een regel met een knop naar het goede blok in Opslag
+  let doel = '';
+  const verwijs = (tekst, blok) => h('div', { class: 'adm-wijs' }, h('span', { class: 'set-ic', html: ADM_IC.db }), h('span', { text: tekst }),
+    h('button', { class: 'ghost sm', type: 'button', text: 'Bekijken', onclick: () => { doel = blok; D.naarAdmin('storage'); } }));
+  // naar een blok springen; de blokken erboven laden nog, dus blijf erbij tot je zelf scrolt
+  function spring(root, id) {
+    const el = root.querySelector(`[data-blok="${id}"]`); if (!el) return;
+    const ev = ['wheel', 'touchstart', 'pointerdown', 'keydown'], ro = new ResizeObserver(() => el.scrollIntoView({ block: 'start' }));
+    const stop = () => { ro.disconnect(); for (const e of ev) removeEventListener(e, stop, true); };
+    for (const e of ev) addEventListener(e, stop, { capture: true, passive: true });
+    ro.observe(root); setTimeout(stop, 3000); el.classList.add('hier'); setTimeout(() => el.classList.remove('hier'), 3200);
+  }
+
+  function buildStorage(delen = {}) {
     const root = h('div', { class: 'stg' });
     const PB = PBMODE(), COLL_SET = PB ? PB_COLLS : COLLS;   // v1.0 pb20
     const st = { counts: {}, ext: null, loading: false, err: '', size: undefined, sizes: null, sizesKind: '', at: 0 };
@@ -483,7 +497,7 @@ export function createAdminTools(D) {
     const saveCache = () => { try { localStorage.setItem(CK, JSON.stringify({ t: st.at, counts: st.counts, ext: st.ext, size: st.size, sizes: st.sizes, sizesKind: st.sizesKind })); } catch { /* vol of niet toegestaan: dan gewoon elke keer tellen */ } };
     const stampText = () => { const d = new Date(st.at), same = d.toDateString() === new Date().toDateString();
       return 'Bijgewerkt ' + (same ? 'om ' : 'op ' + d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) + ' om ') + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ' · wordt elke 24 uur vanzelf vernieuwd'; };
-    const kpis = h('div', { class: 'stg-kpis' }), usage = h('div'), colls = h('div'), cld = h('div'), clean = h('div'), orphans = h('div'), links = h('div', { class: 'stg-links' });
+    const kpis = h('div', { class: 'stg-kpis' }), usage = h('div', { class: 'stg-blok' }), colls = h('div', { class: 'stg-blok' }), cld = h('div', { class: 'stg-blok' }), clean = h('div'), orphans = h('div'), links = h('div', { class: 'stg-links' });
     const refreshBtn = h('button', { class: 'ghost sm', type: 'button', html: ADM_IC.refresh + '<span>Vernieuwen</span>' });
     const stamp = h('small', { class: 'stg-stamp' });
 
@@ -518,7 +532,7 @@ export function createAdminTools(D) {
           st.size === undefined ? h('p', { class: 'hint', text: 'Laden…' })
             : sz && (sz.db != null || sz.files != null)
               ? h('div', { class: 'panel stg-card' }, h('div', { class: 'gauges' }, gz('Database', sz.db), gz('Geüploade bestanden', sz.files), gz('Samen', dbBytes)),
-                  h('p', { class: 'stg-note', text: 'Dit is de echte grootte op de schijf van je PocketBase-server. Er is geen limiet van een gratis plan; de grens is de schijf van die server. Foto’s staan bij Cloudinary en tellen hier niet mee.' }))
+                  h('p', { class: 'stg-note', text: 'Dit is de echte grootte op de schijf van je PocketBase-server. Er is geen limiet van een gratis plan; de grens is de schijf van die server. De Feed, en bestanden en spraakberichten uit de chat, tellen hierin mee. Foto’s bij Cloudinary niet.' }))
               : h('div', { class: 'panel stg-card' }, h('div', { class: 'du-warn info' }, h('span', { html: ADM_IC.alert }), h('div', {},
                   h('b', { text: 'De grootte op de server is niet uit te lezen' }),
                   h('p', { text: sz === null ? 'PocketBase gaf de grootte niet door (de server mag het bestand niet lezen). De aantallen per onderdeel hieronder werken wel.' : 'Kopieer de nieuwe pb_hooks/lib/admin10b.js naar je PocketBase en herstart hem, dan staat hier de echte grootte. De aantallen per onderdeel hieronder werken al.' }))))
@@ -637,17 +651,23 @@ export function createAdminTools(D) {
         st.err = e.message; kpis.replaceChildren(h('div', { class: 'du-warn bad wide' }, h('span', { html: ADM_IC.alert }), h('div', {}, h('b', { text: 'Opslag laden lukte niet' }), h('p', { text: e.message }))));
       } finally { st.loading = false; refreshBtn.disabled = false; if (!st.err) paint(); }
     }
-    refreshBtn.onclick = () => { refresh(false); restPaint?.(); };
+    // blokken van andere onderdelen: wat ze tonen, regelen ze zelf
+    const extra = [['feed', 'Video’s van de Feed', PB && D.feedRuimte], ['bestanden', 'Bestanden uit de chat', PB && delen.bestanden], ['streakr', 'Foto’s van Streakrs', D.streakrFotos]]
+      .filter((x) => x[2]).map(([id, t, maak]) => { const el = maak(); return { id, el, sec: h('section', { class: 'stg-blok', 'data-blok': id }, h('h4', { class: 'adm-h', text: t }), el) }; }), blok = (id) => extra.find((x) => x.id === id)?.sec;
+    refreshBtn.onclick = () => { refresh(false); restPaint?.(); for (const x of extra) x.el.laad?.(); };
     buildClean();
     const cached = loadCache();
     if (cached && Date.now() - cached.t < DAY) {
       Object.assign(st, { counts: cached.counts, ext: cached.ext || null, size: cached.size === undefined ? false : cached.size, sizes: cached.sizes || null, sizesKind: cached.sizesKind || '', at: cached.t });
       stamp.textContent = stampText(); paint();
     } else { paint(); refresh(false); }
-    root.append(h('div', { class: 'stg-top' }, stamp, refreshBtn), kpis, buildRest(), usage, colls, cld, clean, orphans, h('h4', { class: 'adm-h', text: 'Snel naar' }), links);
+    root.append(h('div', { class: 'stg-top' }, stamp, refreshBtn), kpis,
+      h('div', { class: 'stg-kol' }, h('div', {}, ...[usage, blok('feed'), blok('bestanden'), cld, blok('streakr')].filter(Boolean)), h('div', {}, colls, buildRest())),
+      clean, orphans, h('h4', { class: 'adm-h', text: 'Snel naar' }), links);
     stgPaint = paint;
+    if (doel) { const id = doel; doel = ''; setTimeout(() => spring(root, id)); }
     return root;
   }
 
-  return { buildOverview, paintOverview: () => ovPaint?.(), paintStorage: () => stgPaint?.(), buildLegalEditor, buildStorage, openDeleteUser };
+  return { buildOverview, paintOverview: () => ovPaint?.(), paintStorage: () => stgPaint?.(), buildLegalEditor, buildStorage, verwijs, openDeleteUser };
 }
