@@ -2,7 +2,7 @@
 import { _t } from './i18n.js?v=1.0.93';
 import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.16';
 import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.0';
-import { Potje, demo, geluidRij, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.0';
+import { Potje, demo, geluidRij, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.1';
 import { netjes, STD, MAX } from './tagspel.js?v=1.0.0';
 import { baan, BANEN } from './tagbaan.js?v=1.0.0';
 import { mini } from './tagteken.js?v=1.0.0';
