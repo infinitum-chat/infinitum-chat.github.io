@@ -1,13 +1,13 @@
 /* Quiz: het spel zelf, voor de host en voor de spelers. speel({ game, hk, pid, k, el, klaar, nogEens, bewaar, overnemen })
    De server bepaalt alles (lib/quiz377.js); wij tekenen de stand en sturen antwoorden. Een nieuw scherm komt er alleen als er echt iets anders is. */
-import { _t } from './i18n.js?v=1.0.92';
-import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.15';
-import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.15';
-import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.14';
-import { volumeV } from './quizvolume.js?v=1.0.7';
-import { pop, zetStijl } from './quizpop.js?v=1.0.15';
-import { speler } from './quizgeluid.js?v=1.0.15';
-import { snelMaak } from './quizsnel.js?v=1.0.14';
+import { _t } from './i18n.js?v=1.0.93';
+import { h, IC, toast, menu, venster, vraag as zeker, sorteer, stil, ls, nr, klok, kalm, telOp, confetti } from './quizui.js?v=1.0.16';
+import { api, nu, volg, fotoEl, brug, IK } from './quiznet.js?v=1.0.16';
+import { klank, wachtMuziek, muziekUit } from './quizklank.js?v=1.0.15';
+import { volumeV } from './quizvolume.js?v=1.0.8';
+import { pop, zetStijl } from './quizpop.js?v=1.0.16';
+import { speler } from './quizgeluid.js?v=1.0.16';
+import { snelMaak } from './quizsnel.js?v=1.0.15';
 const DEV = 'q' + Math.random().toString(36).slice(2, 10), L = 'ABCDEF', EMO = ['👏', '😂', '😮', '😍', '😭', '🔥'], SPAN = 1300, getalT = (n) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 6, useGrouping: Math.abs(n) >= 10000 });
 export const adres = (code, game) => `${location.origin}${location.pathname.replace(/\/?(index\.html)?$/, '/')}?code=${code}${game ? '&g=' + game.slice(0, 6) : ''}`;
 export function speel(P) {
