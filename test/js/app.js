@@ -21,7 +21,7 @@ import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.63';
 import { createLastfm } from './lastfm.js?v=2.4.132';
 import { createMusicProfile } from './musicprofile.js?v=1.3.91';   // pb222
 import { flits } from './flits.js?v=1.0.0';
-import { createStatus } from './status.js?v=1.0.0';   // pb402: je status als wolkje
+import { createStatus } from './status.js?v=1.0.1';   // pb402: je status als wolkje
 import { createGames, GAME_IC, playTime } from './games.js?v=1.0.98';   // pb306: wat je speelt
 import { createJam, JAM_IC } from './jam.js?v=1.0.51';   // pb359: samen luisteren
 import { createPlayer } from './player.js?v=1.0.101';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
@@ -8129,6 +8129,7 @@ function openProfileEditor() {
   const cnt = h('small', { class: 'count' });
   const upd = () => { cnt.textContent = `${ta.value.length}/200`; };
   ta.addEventListener('input', upd); upd();
+  const stat = STATUS.velden(false);   // je status, ook hier aan te passen
 
   const chips = h('div', { class: 'chips' });
   const renderLinks = () => chips.replaceChildren(...d.links.map((l, i) => linkChip(l, () => { d.links.splice(i, 1); renderLinks(); })));
@@ -8157,7 +8158,7 @@ function openProfileEditor() {
     save.disabled = true;
     try {
       const batch = writeBatch(db);
-      const upd = { bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
+      const upd = { bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links }, st = await stat.klaar(); if (st) Object.assign(upd, st);
       if (BACKEND === 'pocketbase' && myBadges.length) {   // pb191: volgorde en verborgen badges (oude, al bewaarde sleutels van badges die je nu niet hebt blijven achteraan staan)
         const keys = myBadges.map(x => x.key), old = badgePrefsOf(p);
         upd.badgePrefs = { order: [...keys, ...old.order.filter(k => !keys.includes(k))].slice(0, 80), hidden: [...bdHidden, ...old.hidden.filter(k => !keys.includes(k))].slice(0, 80) };
@@ -8172,7 +8173,7 @@ function openProfileEditor() {
         Object.assign(upd, { username: newName, usernameLower: lower, usernameChangedAt: serverTimestamp() });
       }
       batch.update(doc(db, 'users', uid), upd);
-      await batch.commit();
+      await batch.commit(); if (st) stat.onthoud(st.status);
       if (d.gif) {   // na het opslaan: een andere foto haalt op de server de oude gif weg
         const fd = new FormData(); fd.append('file', d.gif.blob, 'foto.gif');
         try { await pbUpload('/api/avatar-gif', fd).promise; URL.revokeObjectURL(d.gif.url); }
@@ -8189,7 +8190,7 @@ function openProfileEditor() {
   };
 
   // naar de inventory: wat je hier al veranderde gaat anders ongemerkt verloren
-  const stand = () => JSON.stringify([d.avatar, d.gif?.url, d.banner, d.links, nameInp.value, ta.value, myBadges.filter(x => !x.wacht && x.key !== 'sparks').map(x => x.key), [...bdHidden]]), begin = stand();
+  const stand = () => JSON.stringify([d.avatar, d.gif?.url, d.banner, d.links, nameInp.value, ta.value, stat.stand(), myBadges.filter(x => !x.wacht && x.key !== 'sparks').map(x => x.key), [...bdHidden]]), begin = stand();
   const naarInv = async () => { if (stand() !== begin && !await zeker(_t('Je hebt nog niet opgeslagen. Ga je naar je inventory, dan ben je deze wijzigingen kwijt. Doorgaan?'))) return; geenGif(); goSparks('inventory'); };
 
   openDialog(
@@ -8211,6 +8212,7 @@ function openProfileEditor() {
       BACKEND === 'pocketbase' ? bdList : h('div', { class: 'chips' }, myBadges.map(x => x.el))) : null,
     LFM.profileBlock(uid, p, true),   // pb279: live
     h('label', { class: 'lbl', text: _t('Gebruikersnaam') }), nameInp, nameNote,
+    h('label', { class: 'lbl', text: _t('Status') }), stat.el,
     h('label', { class: 'lbl', text: _t('Bio') }), ta, cnt,
     h('div', { class: 'pf-links' },
       h('h4', { text: _t('Links') }),
@@ -8219,7 +8221,7 @@ function openProfileEditor() {
       note, chips),
     err,
     h('div', { class: 'dlg-actions' }, h('button', { class: 'ghost', type: 'button', onclick: closeDialog, text: _t('Annuleren') }), save));
-  dlg.classList.add('wide');
+  dlg.classList.add('wide'); stat.meet();
   paint(); renderLinks();
 }
 
