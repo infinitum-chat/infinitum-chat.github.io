@@ -1,9 +1,9 @@
 import { _t, _x, _df } from './i18n.js?v=1.0.92';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.41';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.42';
 import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.33';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.39';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.40';
 import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.29';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.39';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.40';
 import { zeker } from './zeker.js?v=1.0.24';
 import { createHype, HYPE_IC } from './feedhype.js?v=1.0.11';
 import { popup, createUp, emojiK } from './feedpop.js?v=1.0.20';
@@ -234,7 +234,7 @@ export function createFeed(X) {
   }
   function fotos(p, los) {
     const n = p.foto.length, baan = h('div', { class: 'fd-baan', style: `--v:${(1 / hoog(p.foto[0])).toFixed(4)}` }), el = h('div', { class: 'fd-foto' }, baan); let tik = 0;
-    p.foto.forEach((f, i) => baan.append(f.v ? kijk.film(p, f, los) : f.op ? h('div', { class: 'fd-vs fd-verl' }, h('img', { src: url(f.p), alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }), h('p', {}, h('i', { html: IC.video }), _t('Deze video is verlopen'))) : h('img', { src: url(f.p), alt: _t('Foto {0} van {1}', i + 1, n), loading: 'lazy', decoding: 'async', draggable: 'false', onclick: () => { if (tik) { clearTimeout(tik); tik = 0; if (!p.hart) hart(p); plof(el); return; } tik = setTimeout(() => { tik = 0; X.openPhoto(url(f.p)); }, 260); } })));
+    p.foto.forEach((f, i) => baan.append(f.v ? kijk.film(p, f, los) : f.op ? h('div', { class: 'fd-vs fd-verl' }, h('img', { src: url(f.p), alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }), h('p', {}, h('i', { html: IC.video }), _t('Deze video is verlopen'))) : h('img', { src: url(f.p), alt: _t('Foto {0} van {1}', i + 1, n), loading: 'lazy', decoding: 'async', draggable: 'false', onclick: (e) => { if (tik) { clearTimeout(tik); tik = 0; if (!p.hart) hart(p); plof(el, e); return; } tik = setTimeout(() => { tik = 0; X.openPhoto(url(f.p)); }, 260); } })));
     if (n > 1) {
       const t = h('em', { text: '1/' + n }), st_ = h('div', { class: 'fd-st' }, p.foto.map((_, i) => h('i', { class: i ? '' : 'aan' }))), nu = () => Math.round(baan.scrollLeft / Math.max(1, baan.clientWidth)), pijl = (d, ic, l) => h('button', { class: 'fd-pijl ' + (d < 0 ? 'l' : 'r'), type: 'button', html: ic, 'aria-label': l, onclick: () => baan.scrollTo({ left: (nu() + d) * baan.clientWidth, behavior: 'smooth' }) }), a = pijl(-1, IC.links, _t('Vorige')), b = pijl(1, IC.rechts, _t('Volgende'));
       const verf = () => { const i = Math.min(n - 1, nu()); t.textContent = i + 1 + '/' + n; [...st_.children].forEach((x, j) => x.classList.toggle('aan', i === j)); a.hidden = !i; b.hidden = i === n - 1; }; baan.addEventListener('scroll', verf, { passive: true }); a.hidden = true; el.append(t, a, b, st_);
@@ -250,7 +250,7 @@ export function createFeed(X) {
   // Video's: het icoon met het cijfer eronder. Het cijfer is een eigen knop: wie vindt dit leuk, wie herplaatste dit
   const telK = (b, n, label, f) => h('span', { class: 'fd-vtel' }, b, n ? h('button', { class: 'fd-vc', type: 'button', 'aria-label': label, title: label, onclick: (e) => { e.stopPropagation(); f(e.currentTarget); } }, h('small', { text: nr(n) })) : null);
   const kijk = createKijk({
-    bezig: () => !!X.geluidBezig?.(), h, url, toast, naam, av, ago, gekeken, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => (p.mk?.length ? P7.wieMaakte(p) : vanaf === 'u:' + p.uid && kant(p.uid) === !!p.prv ? ga(vanaf, true) : naar(p.uid, !!p.prv)), gezicht: (p, s) => P7.gezicht(p, s), namen: (p) => P7.namen(p), rijk: (s) => P5.hash(h('span', {}, X.richText(s))), bij: (p) => [P5.regel(p), p.poll || p.vraag ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: p.poll ? PLUS_IC.poll : PLUS_IC.vraag }), p.poll ? _t('Stem mee') : p.vraag.t) : p.kaart ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: P7.icoonK(p.kaart) }), P7.woord(p.kaart)) : null, hand(p) ? h('small', { class: 'fd-hd' }, _t('door') + ' ', naam(p.hand, 'span')) : null], kijk: naarVideo, dubbel: (p, el) => { if (!p.hart) hart(p); plof(el); },
+    bezig: () => !!X.geluidBezig?.(), h, url, toast, naam, av, ago, gekeken, menu: (e, p) => menu(e, p), door: doorR, naar: (p) => (p.mk?.length ? P7.wieMaakte(p) : vanaf === 'u:' + p.uid && kant(p.uid) === !!p.prv ? ga(vanaf, true) : naar(p.uid, !!p.prv)), gezicht: (p, s) => P7.gezicht(p, s), namen: (p) => P7.namen(p), rijk: (s) => P5.hash(h('span', {}, X.richText(s))), bij: (p) => [P5.regel(p), p.poll || p.vraag ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: p.poll ? PLUS_IC.poll : PLUS_IC.vraag }), p.poll ? _t('Stem mee') : p.vraag.t) : p.kaart ? h('button', { class: 'fd-vq', type: 'button', onclick: (e) => { e.stopPropagation(); open(p); } }, h('i', { html: P7.icoonK(p.kaart) }), P7.woord(p.kaart)) : null, hand(p) ? h('small', { class: 'fd-hd' }, _t('door') + ' ', naam(p.hand, 'span')) : null], kijk: naarVideo, dubbel: (p, el, e) => { if (!p.hart) hart(p); plof(el, e); },
     volg: (p) => (p.uid !== me() && p.ik === 'nee' ? volgKnop(p.uid, 'nee', null, { prv: p.prv }) : null),
     acties: (p) => [telK(houd(p, h('button', { class: 'fd-hart' + (p.hart ? ' aan' : ''), type: 'button', 'aria-pressed': String(!!p.hart), 'aria-label': p.hart ? _t('Hartje weghalen') : _t('Hartje geven'), onclick: () => tikH(p) }, h('i', { html: p.hart ? IC.vol : IC.hart }))), p.n, _t('Wie vindt dit leuk?'), (e) => mensen(_t('Vinden dit leuk'), 'wie', { id: p.id }, e)), praatKnop(p) ? telK(h('button', { type: 'button', 'aria-label': _t('Reacties'), onclick: () => praatLos(p) }, h('i', { html: IC.praat })), p.r, _t('Reacties'), () => praatLos(p)) : null, herKan(p) ? telK(h('button', { class: 'fd-her' + (p.her ? ' aan' : herU(p) ? ' uit' : ''), type: 'button', 'aria-pressed': String(!!p.her), 'aria-label': herT(p), title: herT(p), onclick: (e) => { e.stopPropagation(); herplaats(p, e.currentTarget); } }, h('i', { html: IC.her })), p.h, _t('Herplaatst door'), (e) => mensen(_t('Herplaatst door'), 'wie', { id: p.id, her: true }, e)) : null, P8.zij(p), P5.kan() && !p.hid ? h('button', { class: 'fd-vst', type: 'button', 'aria-label': _t('Sturen'), title: _t('Sturen'), onclick: () => P5.stuur(p) }, h('i', { html: PLUS_IC.stuur })) : null, P5.kan() && !p.hid ? P5.bewaarK(p) : null].filter(Boolean)
   });
@@ -316,7 +316,7 @@ export function createFeed(X) {
     });
     return b;
   }
-  const plof = (el) => { const i = h('span', { class: 'fd-plof', html: IC.vol }); el.append(i); setTimeout(() => i.remove(), 900); };
+  const plof = (el, e) => { const r = el.getBoundingClientRect(), i = h('span', { class: 'fd-plof', html: IC.vol, style: `left:${(e.clientX - r.left) / r.width * 100}%;top:${(e.clientY - r.top) / r.height * 100}%` }); el.append(i); setTimeout(() => i.remove(), 900); };   // het hartje komt waar je tikt
   // één reactie onder een post in de lijst: de vastgezette, en anders de nieuwste
   const voorproef = (p) => (p.top && !X.isBlocked(p.top.uid) ? h('button', { class: 'fd-top', type: 'button', onclick: () => praatLos(p) }, naam(p.top.uid), ' ' + p.top.text) : null);
   const praatKnop = (p) => (st.v < 2 || p.r == null || (p.kr === 'niemand' && !p.r) || (p.wie === 'niemand' && !p.r) ? null : h('button', { class: 'fd-hart fd-pr', type: 'button', html: IC.praat, 'aria-label': _t('Reacties'), title: _t('Reacties'), onclick: (e) => { const i = e.currentTarget.closest('.fd-los')?.querySelector('.fd-ri textarea'); if (i) i.focus(); else praatLos(p); } }));
