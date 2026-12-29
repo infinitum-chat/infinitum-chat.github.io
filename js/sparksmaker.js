@@ -134,7 +134,7 @@ function crSceneProfile(cat, data, v = {}) {
       const el = b ? h('button', { class: 'badge sb-badge', type: 'button' }, h('span', { class: 'bd-ic', text: '✦' }), h('b', { text: _t('Sparks') }), h('small', { text: '1.250 · #12' })) : null;
       if (el) sbStyle(el, b);
       if (old) { if (el) old.replaceWith(el); else old.remove(); }
-      else if (el) { const chips = din.querySelector('.pf-badges .chips'); if (chips) chips.append(el); else din.querySelector('.pf-bio, .pf-state')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: _t('Badges') }), h('div', { class: 'chips' }, el))); }
+      else if (el) { const chips = din.querySelector('.pf-badges .chips'); if (chips) chips.append(el); else din.querySelector(':scope > .pf-bio, .pf-dev')?.after(h('div', { class: 'pf-sec pf-badges' }, h('h4', { text: _t('Badges') }), h('div', { class: 'chips' }, el))); }
     }
     return h('dialog', { id: 'dlg', class: 'wide cr-scene-dlg', open: '' }, din);
   } finally { if (had) PROF[me] = old; else delete PROF[me]; } })();
@@ -459,7 +459,7 @@ const AI_DECOR = _ta({ lucht: 'Lucht', vloeiend: 'Kleurverloop', zijde: 'Zijde',
   palmen: 'Palmen', bloemenveld: 'Bloemenveld', gras: 'Gras', vulkaan: 'Vulkaan', cactussen: 'Cactussen', rif: 'Koraalrif', ijsbergen: 'IJsbergen', rotsen: 'Rotsen', tribune: 'Publiek', equalizer: 'Equalizer', ding: 'Onderwerp', figuur: 'Onderwerp', plek: 'Achtergrond', djpaneel: 'Mengpaneel', vormen: 'Vormpjes', zeegang: 'Golven', zeevis: 'Vissen', bij: 'Onderwerp', kerstslinger: 'Kersttakken', kerstgrond: 'Sneeuw', bokeh: 'Lampjes', stof: 'Materiaal', patroon: 'Patroon', licht: 'Licht', sier: 'Versierde rand' }, 'lucht', 'vloeiend', 'zijde', 'kristal', 'sterren', 'stralen', 'gloed', 'noorderlicht', 'wolken', 'mist', 'maan', 'zon', 'planeet', 'kwal', 'vuurwerk', 'bliksem', 'harten', 'tak', 'vogels', 'bergen', 'heuvels', 'bos', 'stad', 'zee', 'golven', 'raster', 'vlammen', 'vonken', 'regen', 'sneeuw', 'bloesem', 'bubbels', 'bokeh', 'lijnen', 'korrel', 'krans', 'nevel', 'marmer', 'inkt', 'papier', 'waaiers', 'printplaat', 'meteoren', 'vuurvliegjes', 'confetti', 'regenboog', 'waterdruppels', 'halftoon', 'stelsel', 'verduistering', 'lampionnen', 'ballonnen', 'vlinders', 'vissen', 'bloem', 'eiland', 'zeilschip', 'dier', 'boom', 'kasteel', 'paddenstoelen', 'palmen', 'bloemenveld', 'gras', 'vulkaan', 'cactussen', 'rif', 'rotsen', 'tribune', 'equalizer', 'ding', 'figuur', 'djpaneel', 'vormen', 'zeegang', 'zeevis', 'bij', 'kerstslinger', 'kerstgrond', 'bokeh', 'stof', 'patroon', 'licht', 'sier');
 const AI_SOFT = ['lucht', 'mist', 'wolken', 'gloed', 'stralen', 'noorderlicht', 'regenboog', 'nevel', 'vloeiend', 'zijde', 'inkt', 'marmer', 'stof', 'patroon', 'licht'];   // zonder duidelijke rand: geen schaduw bij de stijl papier
 const aiVerderLoad = () => import('./aiverder.js?v=1.0.0').then(m => m.createVerder({ studio, CR_SLOTS, crSlots, crData, crFrom, crTplProj, aiTpl, aiPrep }));   // pb345: verder met het ontwerp in de editor
-const aiMaakLoad = () => import('./aimaak.js?v=1.1.59');   // pb338: de kleine vraagjes en het meekijken
+const aiMaakLoad = () => import('./aimaak.js?v=1.1.60');   // pb338: de kleine vraagjes en het meekijken
 const aiArtLoad = () => A.AIART_P || (A.AIART_P = import('./aiart.js?v=1.19.2').catch(() => new Promise(r => setTimeout(r, 900)).then(() => import('./aiart.js?v=1.19.2&r=' + Date.now()))).catch(e => { A.AIART_P = null; throw e; }));   // pb292: laadt pas als de AI iets ontworpen heeft
 // pb292: op een smal onderdeel (wolkje, muziekkaartje, chat in de lijst) loopt een geschilderde scène zacht weg naar de kant van de tekst: [van, tot] in breedtes
 const aiSide = (cat, d) => cat === 'music_skin' || cat === 'game_skin' ? (d?.plek === 'rechts' ? [.72, .36] : [.28, .64]) : cat === 'chat_bubble' ? [.35, .8] : cat === 'sidebar_anim' ? [.5, .82] : null;
@@ -1625,7 +1625,7 @@ function crStudio(E0, paint, opt) {
   }
   const selIds = () => { const l = (E.sel || []).filter(id => EL_DEF[E.cat].some(d => d[0] === id)); return l.length ? l : E.elSel ? [E.elSel] : []; };
   // pb280f: bij tekst telt alleen de tekst zelf (niet de lege ruimte ernaast); x, y = het punt op het scherm
-  const isTxt = (id) => elKind(id) === 'txt';
+  const isTxt = (id) => ['txt', 'stxt'].includes(elKind(id));
   function txtRect(n) { const rg = n.ownerDocument.createRange(); rg.selectNodeContents(n); const q = rg.getBoundingClientRect(); return q.width || q.height ? rg : null; }
   function allHit(t, x, y, pick) {
     if (!t || !allSc) return null;
@@ -2105,7 +2105,7 @@ function crStudio(E0, paint, opt) {
           syncs.push(() => { const v = !!cur()[key]; chip.classList.toggle('on', v); chip.setAttribute('aria-pressed', String(v)); });
           kids.push(chip);
         } else if (t === 'color') {
-          const txt = def[2] === 'txt' || def[2] === 'rtxt' || def[2] === 'both', name = key === 'bg' ? _t('Achtergrond') : txt ? _t('Tekstkleur') : _t('Kleur');
+          const txt = def[2] === 'txt' || def[2] === 'stxt' || def[2] === 'rtxt' || def[2] === 'both', name = key === 'bg' ? _t('Achtergrond') : txt ? _t('Tekstkleur') : _t('Kleur');
           const dflt = () => key === 'bg' ? (E.v.accent || E.v.kleur || '#7c5cff') : txt ? (E.v.tekst || '#ffffff') : (E.v.accent || E.v.kleur || '#7c5cff');
           const ci = crColor(dflt(), (c) => setEl(key, c), { label: name, sm: true, palette: () => crPalOf(E.v) });   // pb279: eigen kleurkiezer
           syncs.push(() => { ci.set(cur()[key] || dflt()); });

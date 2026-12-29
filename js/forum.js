@@ -1,4 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.99';
+import { flits } from './flits.js?v=1.0.0';
+import { _t, _ta } from './i18n.js?v=1.0.100';
 /* v1.2 pb87: ideeënkanaal (kanaalsoort "forum"), zoals een forumkanaal in Discord.
    Leden plaatsen een post (titel + tekst): een idee, of waar het kanaal voor bedoeld is. Iedereen die het kanaal ziet kan duimpje omhoog of
    omlaag geven en eronder reageren (bijv. een vraag aan de maker). Het team (Berichten beheren of kanaalrecht "beheren") kan een status
@@ -11,7 +12,7 @@ import { _t, _ta } from './i18n.js?v=1.0.99';
    (setNotes/unread, zoals @vermeldingen) en verdwijnen zodra je de post open hebt. Verwijderen, vastzetten e.d. zitten in het
    rechtermuisknopmenu (ook dubbelklikken en lang drukken), net als in de gewone chat. */
 import { zsrect } from './zoom.js?v=1.2.21';
-import { zeker } from './zeker.js?v=1.0.29';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zeker } from './zeker.js?v=1.0.30';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createForum(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, limit, onSnapshot } = D;
@@ -196,7 +197,7 @@ export function createForum(D) {
     const el = v.el.querySelector(`.fo-thread .msg[data-fcid="${CSS.escape(String(id))}"]`);
     if (!el) { toast(_t('Dat bericht bestaat niet meer.')); return; }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    flits(el);
   }
   const copy = (t) => { if (D.copyText) D.copyText(t); else navigator.clipboard?.writeText(String(t || '')); toast(_t('Gekopieerd.')); };
   async function delPost(v, p) {

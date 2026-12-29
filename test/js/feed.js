@@ -1,14 +1,14 @@
-import { _t, _x, _df } from './i18n.js?v=1.0.99';
-import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.47';
-import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.38';
-import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.45';
-import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.34';
-import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.45';
-import { zeker } from './zeker.js?v=1.0.29';
-import { createHype, HYPE_IC } from './feedhype.js?v=1.0.16';
-import { popup, createUp, emojiK } from './feedpop.js?v=1.0.25';
-import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.9';
-import { createLeeg } from './feedleeg.js?v=1.0.5';
+import { _t, _x, _df } from './i18n.js?v=1.0.100';
+import { createKijk, zelf, zetZelf, VID_IC, geluidVak, geluidKnop, muziekKnop } from './feedvid.js?v=1.0.48';
+import { inkorten, verwerk, isVideo, klok } from './video.js?v=1.0.39';
+import { createPlus, OFF, isP, PLUS_IC } from './feedplus.js?v=1.0.46';
+import { createZoek, ZOEK_IC } from './feedzoek.js?v=1.0.35';
+import { createSamen, SAMEN_IC } from './feedsamen.js?v=1.0.46';
+import { zeker } from './zeker.js?v=1.0.30';
+import { createHype, HYPE_IC } from './feedhype.js?v=1.0.17';
+import { popup, createUp, emojiK } from './feedpop.js?v=1.0.26';
+import { createCijfers, CIJFER_IC } from './feedcijfers.js?v=1.0.10';
+import { createLeeg } from './feedleeg.js?v=1.0.6';
 /* De Feed (pb364 en pb365, server: lib/feed364.js en lib/feed365.js, POST /api/feed en /api/feed-foto).
    Posts met tekst en foto's (tot 10), hartjes, volgen, een Feed-profiel, melden, reacties met antwoorden, en meldingen in het meldingencentrum.
    - Reacties en meldingen kunnen pas als de server ze kent (st.v >= 2, pb365); anders laat de app ze weg.
