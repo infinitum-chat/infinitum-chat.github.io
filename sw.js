@@ -1,8 +1,8 @@
 /* Infinitum service worker: offline-start, cache en pushmeldingen (werkt ook als de app dicht is) */
-const VERSION = 'infinitum-v2.2.416';
+const VERSION = 'infinitum-v2.2.417';
 // alleen wat je nodig hebt om te starten; de rest (editor, beheer, talen, achtergronden, grapjes) komt erbij zodra je het gebruikt
 const SHELL = [
-  './', 'site/landing.css?v=8', 'site/landing.js?v=57', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.294', 'js/app.js?v=2.2.367', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.27', 'js/zeker.js?v=1.0.25', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.51',
+  './', 'site/landing.css?v=8', 'site/landing.js?v=58', 'site/demo.js?v=2', 'site/lang.js?v=1', 'js/eendgeluid.js?v=1.0.1', 'index.html', 'web.html', 'upgrade.html', 'styles.css?v=2.2.295', 'js/app.js?v=2.2.367', 'js/gifav.js?v=1.0.0', 'js/melding.js?v=1.0.27', 'js/zeker.js?v=1.0.25', 'js/tekstmaat.js?v=1.0.0', 'js/feed.js?v=1.0.51',
   'games/tag/', 'games/tag/tag.css?v=1.0.1', 'games/tag/pop1.svg?v=1', 'games/tag/pop2.svg?v=1', 'games/tag/pop3.svg?v=1', 'js/tag.js?v=1.0.2', 'js/tagnet.js?v=1.0.0', 'js/tagspeel.js?v=1.0.1', 'js/tagspel.js?v=1.0.0', 'js/tagbaan.js?v=1.0.0', 'js/tagbot.js?v=1.0.0', 'js/tagteken.js?v=1.0.0', 'js/tagpop.js?v=1.0.0', 'js/tagklank.js?v=1.0.0',
   'js/speltab.js?v=1.0.18', 'js/spellen.js?v=1.0.7', 'games/quiz/', 'games/quiz/quiz.css?v=1.0.6', 'js/quiz.js?v=1.0.18', 'js/quizui.js?v=1.0.16', 'js/quiznet.js?v=1.0.16', 'js/quizmaak.js?v=1.0.17', 'js/quizspel.js?v=1.0.18', 'js/quizpop.js?v=1.0.16', 'js/quizsamen.js?v=1.0.14', 'js/quizsnel.js?v=1.0.15', 'js/quizklank.js?v=1.0.15', 'js/quizvolume.js?v=1.0.8', 'js/quizgeluid.js?v=1.0.16', 'js/quizqr.js?v=1.0.0',
   'js/feedvid.js?v=1.0.43', 'js/feedplus.js?v=1.0.41', 'js/feedzoek.js?v=1.0.30', 'js/feedsamen.js?v=1.0.41', 'js/feedpop.js?v=1.0.21', 'js/feedhype.js?v=1.0.12','js/feedcijfers.js?v=1.0.5', 'js/feedleeg.js?v=1.0.1', 'js/video.js?v=1.0.34', 'js/jam.js?v=1.0.46', 'js/shoppg.js?v=1.0.60', 'js/lbpg.js?v=1.0.59', 'js/invpg.js?v=1.0.59',
