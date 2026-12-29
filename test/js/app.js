@@ -14,7 +14,7 @@ import {
 
 import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.84';
 import { createVerhaal } from './verhaal.js?v=1.0.57';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.18';   // pb377: Games (quiz)
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.19';   // pb377: Games (quiz)
 import { createFeed, FEED_IC } from './feed.js?v=1.0.51';   // pb364: de Feed
 import { createStreakr } from './streakr.js?v=2.3.108';
 import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.58';
