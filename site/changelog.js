@@ -1,6 +1,23 @@
 /* Changelog van de homepage. Nieuwste bovenaan. Voeg een blok toe bovenaan de lijst om een nieuwe versie te tonen.
    tag: 'nieuw' | 'verbeterd' | 'fix'. Geef elke nieuwe regel ook `en` (Engels): die komt op /en/. Oudere versies zonder `en` blijven Nederlands. */
 export const CHANGELOG = [
+  { v: 'v3.5.0', title: 'Infinitum 3.5.0', items: [
+    { tag: 'nieuw', t: "Samen luisteren: luister mee met een vriend, of start een jam met één wachtrij waar iedereen nummers in zet. Je hoort het via je eigen Spotify Premium of via YouTube.", en: "Listen together: listen along with a friend, or start a jam with one queue that everyone adds songs to. You hear it through your own Spotify Premium or through YouTube." },
+    { tag: 'nieuw', t: "Je status is nu een wolkje naast je profielfoto, in je vriendenlijst en boven aan je dm. Er passen 128 tekens in, ook emoji. Je kiest zelf wanneer hij vervalt: na 1, 8 of 24 uur, na 1 week of nooit.", en: "Your status is now a bubble next to your profile photo, in your friends list and at the top of your DM. It fits 128 characters, emoji included. You choose when it expires: after 1, 8 or 24 hours, after 1 week or never." },
+    { tag: 'nieuw', t: "Tik op je eigen wolkje om je status aan te passen. Dat hoeft niet meer via je hele profiel, maar kan daar ook nog.", en: "Tap your own bubble to edit your status. You no longer need to edit your whole profile, but you still can." },
+    { tag: 'nieuw', t: "Sparks heeft een tabblad Ideeën. Bedenk een quest, shop-item, season, giveaway of badge en stem op ideeën van anderen.", en: "Sparks has an Ideas tab. Come up with a quest, shop item, season, giveaway or badge and vote on other people’s ideas." },
+    { tag: 'verbeterd', t: "Spring je naar een beantwoord bericht, dan krijgt dat even een duidelijke rand. Je ziet hem bij elk berichtthema.", en: "When you jump to a replied message, it briefly gets a clear outline that stands out on every message theme." },
+    { tag: 'verbeterd', t: "Staat er een foto of bestand klaar, dan zie je de verstuurknop in plaats van de microfoon.", en: "When a photo or file is ready to send, you see the send button instead of the microphone." },
+    { tag: 'verbeterd', t: "De kaart laadt sneller en opent op de plek van de vorige keer.", en: "The map loads faster and opens where you left it." },
+    { tag: 'verbeterd', t: "Op kleine telefoons passen samen luisteren, het pincodescherm en de instellingen beter op je scherm.", en: "On small phones, listening together, the PIN screen and settings fit your screen better." },
+    { tag: 'verbeterd', t: "Bewerken staat op je profiel altijd naast het kruisje, bij elk thema.", en: "On your profile, Edit is always next to the close button, with every theme." },
+    { tag: 'verbeterd', t: "Loopt de desktop-app vast, dan start de pagina vanzelf opnieuw.", en: "If the desktop app crashes, the page restarts by itself." },
+    { tag: 'fix', t: "Na de slaapstand of een weggevallen verbinding kwamen oude meldingen in beeld alsof ze nieuw waren.", en: "After sleep mode or a lost connection, old notifications popped up as if they were new." },
+    { tag: 'fix', t: "Staat een kanaal zo ingesteld dat je van elk bericht een melding krijgt, dan zag je hetzelfde bericht vaak twee keer in de melding.", en: "In channels that notify you about every message, the same message often showed up twice in the notification." },
+    { tag: 'fix', t: "Soms kreeg je een melding van een chat die je al aan het lezen was.", en: "You sometimes got a notification for a chat you were already reading." },
+    { tag: 'fix', t: "Muziek in de desktop-app stopte soms vanzelf.", en: "Music in the desktop app sometimes stopped by itself." },
+    { tag: 'fix', t: "Om chatwolken zat soms een dun wit lijntje.", en: "Message bubbles sometimes had a thin white line around them." },
+  ] },
   { v: 'v3.4.1', title: 'Infinitum 3.4.1', items: [
     { tag: 'nieuw', t: "Meldingen zijn nu kaartjes. Je leest het bericht en typt meteen je antwoord, zonder je chat te verlaten. Ook een vriendschapsverzoek accepteer je er direct op.", en: "Notifications are now cards. Read the message and type your reply right away, without leaving your chat. You can accept friend requests there too." },
     { tag: 'nieuw', t: "Zoek in alle berichten van een chat of kanaal en spring meteen naar het bericht.", en: "Search every message in a chat or channel and jump straight to it." },
