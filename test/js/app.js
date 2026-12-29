@@ -54,7 +54,7 @@ import { maakSpraak } from './spraak.js?v=1.0.75';   // spraakberichten (Prime)
 import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.91';
 import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.104';
 import { zeker, vulIn } from './zeker.js?v=1.0.30';
-import { createMeldingen } from './melding.js?v=1.0.32';
+import { createMeldingen } from './melding.js?v=1.0.33';
 
 const APP_VERSION = 'v3.5.0';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -1017,7 +1017,7 @@ function syncChatMeta() {
       // nieuw bericht van de ander (niet bij het eerste laden, niet als je dat gesprek open hebt)
       if (S.metaSeen[id] && cur && !s.metadata.hasPendingWrites && cur.lastUid && cur.lastUid !== S.me?.uid) {
         const before = prev?.lastAt?.toMillis?.() || 0, now = cur.lastAt?.toMillis?.() || 0;
-        const open = isOpenDm(id);   // pb128: ook de chat die openstaat geeft een melding als je niet meekijkt (de desktopapp is altijd "zichtbaar")
+        const open = isOpenDm(id, chatBij);   // pb128: ook de chat die openstaat geeft een melding als je niet meekijkt (de desktopapp is altijd "zichtbaar")
         if (now > before && !open) {
           const f = accepted().find(x => x.id === id);
           notify('dm', f ? otherName(f) : _t('Nieuw bericht'), stdText(cur.lastText), () => {
@@ -1746,7 +1746,7 @@ function openChat(type, id) {
   const onMsgs = snap => {
     if (S.chat !== c0) return;
     // servermeldingen: alleen voor de server die open staat terwijl je tabblad op de achtergrond is
-    if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !chatSeen()) {
+    if (primed && type === 'server' && !snap.metadata.hasPendingWrites && !chatBij()) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
         const at = _t('server:{0}:{1}', id, c0.cid || GENERAL);
@@ -1821,13 +1821,15 @@ const COVER_ALWAYS = 'dialog[open], :popover-open, [role="menu"], .ctx, .rpick, 
   + '.intro-wrap, .html-view, .stu, .crs, .stk-cam, .stk-view, .drop-ov, .mp-lyr.fs, .pfs';
 // Zwevende dingen (samen luisteren, mini-speler, songtekst, belkaart, ledenlijst als lade): zie hierboven.
 const COVER_OVER = '[role="dialog"], [role="listbox"], .em-pop, .em-sug, .mn-pop, .jam, .ytp, .emb-float, .lfm-card, .cm-stage, .call-card, .app.mem-drawer .members-pane';
-function chatCovered() {
+// Hoort bij het schrijven in de chat zelf (emoji's, gifjes, vermeldingen, het menu van een bericht). Dat telt nog niet als gelezen, maar je zit wel in de chat: geen melding.
+const COVER_EIGEN = '.em-pop, .em-sug, .mn-pop, .rpick, .ctx, .who, .cm-pop';
+function chatCovered(eigen = false) {
   const list = document.getElementById('msgList') || document.getElementById('main');
   if (!list) return false;
   const r = list.getBoundingClientRect();
-  if (r.width < 2 || r.height < 2) return true;
+  if (r.width < 2 || (r.height < 2 && !(eigen && document.querySelector('#main .em-pop:not([hidden])')))) return true;   // laag scherm: het gifmenu met het toetsenbord neemt soms alle ruimte in
   const tb = document.getElementById('toasts');
-  const mag = (el) => el === tb || tb?.contains(el) || !!el.closest('.mld-kaarten');   // meldingen zelf
+  const mag = (el) => el === tb || tb?.contains(el) || !!el.closest('.mld-kaarten') || (eigen && !!el.closest(COVER_EIGEN));   // meldingen zelf
   const shown = (el) => { if (mag(el) || el.contains(list)) return null; const b = el.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 ? b : null; };
   for (const el of document.querySelectorAll(COVER_ALWAYS)) if (shown(el)) return true;
   const lb = [...list.querySelectorAll('.msg .bubble')].pop()?.getBoundingClientRect(), x = lb && lb.left + lb.width / 2, y = lb && lb.top + lb.height / 2, inBeeld = !!lb && lb.width > 0 && y > r.top && y < r.bottom;
@@ -1853,6 +1855,7 @@ setInterval(() => {
   COVER_WAS = now;
 }, 700);
 const chatSeen = () => isVisible() && document.hasFocus() && !chatCovered();
+const chatBij = () => isVisible() && document.hasFocus() && !chatCovered(true);   // je zit in de chat (ook met het gifmenu open): dan geen meldingen ervan
 
 function markRead() {
   const c = S.chat;
@@ -7020,7 +7023,7 @@ function meldKaart(title, text, go, open, from) {
   const [soort, id, cid0] = String(open || '').split(':'), cid = cid0 && cid0 !== 'undefined' ? cid0 : GENERAL, o = { sleutel: open || '', kop: title, tekst: text, uid: from?.uid, naam: from?.name, open: go, t: from?.t };
   if (soort === 'dm' && dmInfo(id) && !lockHidesNotif(id)) o.antwoord = async (t) => { await sendMessage(await metEmoji(t), null, false, { type: 'dm', id, cid: null, col: collection(db, 'chats', id, 'messages') }); markSeen(id); };
   else if (soort === 'server' && from?.mid) {
-    const s = serverInfo(id), ch = s && chanById(s, cid);
+    const s = serverInfo(id), ch = s && chanById(s, cid); if (s && ch) o.groep = `${s.name} #${ch.name}`;
     if (ch && !['voice', 'tickets', 'forum'].includes(ch.type) && canSend(s, ch)) o.antwoord = async (t) => { await sendMessage(await metEmoji(t), { id: from.mid, uid: from.uid, name: from.name || '', text: text || '' }, false, { type: 'server', id, cid, col: chanMsgCol(id, cid) }); markSeenChan(id, cid); };
   } else if (soort === 'requests' && from) {
     const vr = () => incoming().find((f) => otherId(f) === from.uid); o.sleutel += from.uid; o.open = null;
@@ -8439,7 +8442,7 @@ function renderUnread() {
   ntSync();
   scheduleSidebar();
 }
-const isOpenDm = (id) => S.tab === 'dms' && S.activeDm === id && S.chat?.type === 'dm' && S.chat.id === id && chatSeen();
+const isOpenDm = (id, bij = chatSeen) => S.tab === 'dms' && S.activeDm === id && S.chat?.type === 'dm' && S.chat.id === id && bij();
 function markSeen(id) {
   const m = UNREAD.ids[id];
   const t = Math.max(S.chat?.id === id ? (S.chat.lastMillis || 0) : 0, ...(m ? [...m.values()] : [0]));
@@ -8542,9 +8545,9 @@ function totalMentions() {
   for (const [k, m] of Object.entries(SU.ids)) if (suLive(k)) for (const x of m.values()) if (x.m) n++;
   return n;
 }
-const isOpenChan = (sid, cid) => {
+const isOpenChan = (sid, cid, bij = chatSeen) => {
   const c = S.chat;
-  return S.tab === 'servers' && S.activeServer === sid && c?.type === 'server' && c.id === sid && chKey(sid, c.cid) === chKey(sid, cid) && chatSeen();
+  return S.tab === 'servers' && S.activeServer === sid && c?.type === 'server' && c.id === sid && chKey(sid, c.cid) === chKey(sid, cid) && bij();
 };
 function markSeenChan(sid, cid) {
   const key = chKey(sid, cid), m = SU.ids[key], c = S.chat;
@@ -8681,7 +8684,7 @@ function syncSrvMsgs() {
         }
         if (primed && isNew && mention) mentMark([ch.doc.id]);   // live gemeld: niet nog een keer bij de volgende start
         // een nieuwe vermelding terwijl je dat kanaal niet open hebt: toast / bureaubladmelding (niet bij het eerste laden)
-        if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid)) {
+        if (primed && isNew && ch.type === 'added' && (mention || alert) && !isOpenChan(sid, cid, chatBij)) {
           const chName = (SU.ch[sid]?.find(x => x.id === cid)?.name) || 'algemeen';
           if (mention) notify(alert ? 'channel' : 'mention', _t('{0} noemde je in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id, t });
           else notify('channel', _t('{0} in {1} #{2}', d.name || _t('Iemand'), s?.name || _t('een server'), chName), d.text || '', () => applyOpen(_t('server:{0}:{1}', sid, cid)), _t('server:{0}:{1}', sid, cid), { uid: d.uid, name: d.name, mid: ch.doc.id, t });
