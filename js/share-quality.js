@@ -1,4 +1,5 @@
-import { _t, _ta } from './i18n.js?v=1.0.95';
+import { _t, _ta } from './i18n.js?v=1.0.96';
+import { kanMacGeluid, wilMacGeluid, zetMacGeluid } from './macgeluid.js?v=1.0.0';
 /* =====================  Kwaliteit bij scherm delen (v0.32)  =====================
    Voor je deelt kies je: "Scherp" (minder beelden per seconde, tekst blijft goed leesbaar; dat was het tot nu toe) of
    "Vloeiend" (meer beelden per seconde, wat minder scherp; beter voor games en video). De keuze wordt op dit toestel onthouden.
@@ -116,10 +117,12 @@ export function askShareMode(doc = document, live = null) {
       const sw = el('button', 'ghost sm shq-sw', _t('Andere bron kiezen…')); sw.type = 'button'; sw.onclick = () => done('source');
       srcBox.append(el('small', '', _t('Je deelt nu')), el('b', '', now.text), sw);
     }
-    box.append(el('h3', '', live ? _t('Je stream beheren') : _t('Hoe wil je je scherm delen?')), ...(srcBox ? [srcBox] : []),
+    // desktopapp op de Mac: het keuzevenster van macOS heeft geen vinkje voor geluid, dus kies je het hier
+    const mac = !live && kanMacGeluid(), macRij = el('label', 'tog'); if (mac) { const c = el('input'), t = el('span', 'tog-text'); c.type = 'checkbox'; c.checked = wilMacGeluid(); c.onchange = () => zetMacGeluid(c.checked); t.append(el('b', '', _t('Geluid van je Mac meesturen')), el('small', '', _t('De anderen horen dan alles wat je Mac afspeelt, behalve Infinitum zelf. macOS vraagt de eerste keer of dat mag.'))); macRij.append(t, c, el('i')); }
+    box.append(el('h3', '', live ? _t('Je stream beheren') : _t('Hoe wil je je scherm delen?')), ...(srcBox ? [srcBox] : []), ...(mac ? [macRij] : []),
       opt('sharp', _t('Scherp'), _t('Minder beelden per seconde, maar tekst en details blijven goed leesbaar. Goed voor presentaties, websites en werk.')),
       opt('smooth', _t('Vloeiend'), _t('Meer beelden per seconde (tot 60), wat minder scherp. Goed voor games en video.')),
-      el('small', 'shq-note', live ? _t('Je stream blijft gewoon doorlopen: kijkers houden hun verbinding en zien geen zwart of laadscherm. De browser toont zelf het overzicht van beschikbare schermen, vensters en tabbladen.') : _t('Het geluid van je scherm (of tabblad) wordt met iedereen in het gesprek gedeeld als je het aanvinkt in het venster van je browser.')), cancel);
+      ...(mac ? [] : [el('small', 'shq-note', live ? _t('Je stream blijft gewoon doorlopen: kijkers houden hun verbinding en zien geen zwart of laadscherm. De browser toont zelf het overzicht van beschikbare schermen, vensters en tabbladen.') : _t('Het geluid van je scherm (of tabblad) wordt met iedereen in het gesprek gedeeld als je het aanvinkt in het venster van je browser.'))]), cancel);
     back.append(box); back.addEventListener('click', (e) => { if (e.target === back) done(null); });
     d.addEventListener('keydown', onKey, true);
     (inFs ? fsEl : d.body).append(back);
@@ -135,9 +138,8 @@ export function noAudioNote() {
   const D = window.infinitumDesktop;
   const mac = /Mac/i.test(navigator.platform || '') || D?.platform === 'darwin';
   if (D && D.platform === 'darwin') {
-    if (D.shareAudio === false) return _t('Je deelt zonder geluid. Het geluid van je Mac meesturen kan vanaf macOS 15 (Sequoia).');
-    if (D.shareAudio) return _t('Je deelt zonder geluid. Sta Infinitum toe bij Systeeminstellingen \u2192 Privacy en beveiliging \u2192 Scherm- en systeemaudio-opname, en deel opnieuw.');
-    return _t('Je deelt zonder geluid. Werk de desktopapp bij: vanaf versie 1.1.12 kan het geluid van je Mac mee (macOS 15 of nieuwer).');
+    if (kanMacGeluid()) return wilMacGeluid() ? _t('Het geluid van je Mac meesturen lukt nu niet. Je beeld wordt wel gedeeld.') : _t('Je deelt zonder geluid.');
+    return _t('Je deelt zonder geluid. Het geluid van je Mac kan mee vanaf versie 1.1.37 van de desktopapp (en macOS 14.2 of nieuwer).');
   }
   if (D) return _t('Je deelt zonder geluid. Wil je geluid meesturen, zet dan "Geluid van je computer delen" aan in het keuzevenster.');
   if (mac) return _t('Je deelt zonder geluid. Vink in het keuzevenster "geluid delen" aan. Lukt dat niet bij een venster of je hele scherm, kies dan een tabblad of gebruik de desktopapp.');

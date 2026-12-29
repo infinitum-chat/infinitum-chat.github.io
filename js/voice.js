@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.95';
+import { _t } from './i18n.js?v=1.0.96';
 /* =====================  Spraakkanalen (v0.20)  =====================
    Meerdere mensen praten tegelijk in een spraakkanaal van een server. Het geluid gaat rechtstreeks tussen de toestellen
    (WebRTC, "mesh": iedereen heeft een verbinding met iedereen; daarom maximaal 8 deelnemers). Er wordt niets opgenomen of opgeslagen.
@@ -778,7 +778,7 @@ export function createVoice(X) {
       if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Scherm delen is niet gelukt.'));
       return;
     }
-    ms = await guardShare(ms);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
+    ms = await guardShare(ms, X);   // v1.3.0: het geluid van Infinitum zelf eruit, zodat niemand zichzelf terughoort
     if (state.cur !== c) { ms.getTracks().forEach(t => t.stop()); return; }
     const tr = ms.getVideoTracks()[0];
     try { tr.contentHint = profile(mode).hint; } catch {}
@@ -842,7 +842,7 @@ export function createVoice(X) {
     let ms;
     try { ms = await captureScreen(c.shareMode || 'sharp'); }
     catch (e) { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') X.toast(_t('Andere bron kiezen is niet gelukt.')); return; }
-    ms = await guardShare(ms);
+    ms = await guardShare(ms, X);
     if (state.cur !== c || !c.sharing || !c.screen) { ms.getTracks().forEach(t => t.stop()); return; }
     const old = c.screen, tr = ms.getVideoTracks()[0], at = ms.getAudioTracks()[0], mode = c.shareMode || 'sharp';
     try { tr.contentHint = profile(mode).hint; } catch {}

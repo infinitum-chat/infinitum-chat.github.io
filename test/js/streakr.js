@@ -1,4 +1,4 @@
-import { _t, _df } from './i18n.js?v=1.0.95';
+import { _t, _df } from './i18n.js?v=1.0.96';
 import { opnemen, isVideo, kanOpnemen, schermOpnemen, kanScherm } from './video.js?v=1.0.36';
 /* =====================  Streakr (v0.16)  =====================
    Streaks zoals op Snapchat: stuur elke dag allebei minstens één streakr (een foto die je maar 1x kunt bekijken)

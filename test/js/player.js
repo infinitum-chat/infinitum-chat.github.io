@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.95';
+import { _t, _ta } from './i18n.js?v=1.0.96';
 import { zeker } from './zeker.js?v=1.0.27';
 /* pb249: je muziekapp bedienen vanuit Infinitum (eerst alleen op de testsite).
    - Bediening (play/pauze, vorige, volgende, spoelen, shuffle, herhalen, volume): via de desktopapp (1.1.27), die Spotify of Apple Music

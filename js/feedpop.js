@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.95';
+import { _t } from './i18n.js?v=1.0.96';
 import { zrect, zvw, zvh } from './zoom.js?v=1.2.21';
 import { createEmojiPicker, ICON as EM_IC } from './emoji.js?v=1.2.101';
 import { zeker } from './zeker.js?v=1.0.27';

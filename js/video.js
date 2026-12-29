@@ -1,5 +1,6 @@
-import { _t } from './i18n.js?v=1.0.95';
+import { _t } from './i18n.js?v=1.0.96';
 import { zsrect } from './zoom.js?v=1.2.21';
+import { metMacGeluid } from './macgeluid.js?v=1.0.0';
 /* Video's voor de Feed (pb366): opnemen, inkorten met een omslag, en kleiner maken. Alles gebeurt in de browser; de server krijgt een kant-en-klare mp4.
      opnemen(X, { max })          -> Promise<File|null>    camera met geluid, stopt vanzelf bij max seconden
      schermOpnemen(X)             -> Promise<File|null>    je scherm (computer), met geluid en als je wilt je microfoon. Mag langer dan een post: daarna kort je hem in
@@ -54,7 +55,7 @@ export function schermOpnemen(X) {
       go.disabled = true; err.textContent = ''; let s = null, m = null, ac = null; const vid = { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } }; try { localStorage.setItem('inf-scherm-mic', mic.checked ? '1' : '0'); } catch { /* geen opslag */ }
       try { try { s = await navigator.mediaDevices.getDisplayMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'include' }); } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') throw e; s = await navigator.mediaDevices.getDisplayMedia({ video: vid }); } }
       catch (e) { go.disabled = false; if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') err.textContent = _t('Je scherm opnemen lukt niet in deze browser.'); return; }
-      const uit = () => { for (const x of [s, m]) x?.getTracks().forEach((t) => t.stop()); ac?.close().catch(() => {}); };
+      s = await metMacGeluid(s, X); const uit = () => { for (const x of [s, m]) x?.getTracks().forEach((t) => t.stop()); ac?.close().catch(() => {}); };
       if (!go.isConnected) { uit(); return; } if (mic.checked) try { m = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { X.toast(_t('Ik kan je microfoon niet gebruiken. Je stem komt er niet bij.')); }
       const beeld = s.getVideoTracks()[0], gl = [...s.getAudioTracks(), ...(m?.getAudioTracks() || [])]; let spoor = gl[0] || null;
       if (gl.length > 1) try { ac = new AudioContext(); const d = ac.createMediaStreamDestination(); for (const t of gl) ac.createMediaStreamSource(new MediaStream([t])).connect(d); ac.resume().catch(() => {}); spoor = d.stream.getAudioTracks()[0]; } catch { spoor = gl[0]; }
