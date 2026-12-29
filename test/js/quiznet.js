@@ -1,11 +1,11 @@
 /* Quiz: praten met de server (POST /api/quiz, pb377).
    In de app staat de quiz in een eigen vak; dan gaat alles via de app (globalThis.__infQuiz), die al ingelogd is.
    Los geopend: ben je in deze browser ingelogd bij Infinitum, dan gebruiken we dat; anders ben je gast. */
-import { _t, _x } from './i18n.js?v=1.0.98';
-import { hier, id } from './quizui.js?v=1.0.19';
+import { _t, _x } from './i18n.js?v=1.0.99';
+import { hier, id } from './quizui.js?v=1.0.20';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net';   // zelfde adres als in js/db.js (die laden we hier niet: gasten hebben de rest van de app niet nodig)
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz ? window.parent.__infQuiz : null; } catch { return null; } })();
-export const IK = { uid: '', naam: '', mod: false, open: true, v: 377 };   // v: wat de server kent (378: poppetjes, reacties, meer stijlen)
+export const IK = { uid: '', naam: '', mod: false, open: true, v: 377, pop: '', st: null };   // pop en st: je poppetje en wat je al deed (pb401).   v: wat de server kent (378: poppetjes, reacties, meer stijlen)
 let token = '', user = null, off = 0, best = 1e9; export const nu = () => Date.now() + off;
 async function post(pad, body, opnieuw) {
   let r; try { r = await fetch(PB + pad, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) }, body: JSON.stringify(body) }); } catch { throw Object.assign(new Error(_t('Geen verbinding. Kijk of je internet het doet.')), { status: 0 }); }
@@ -26,7 +26,7 @@ export async function push(nids) {
 /* wie ben je? geeft de stand van zaken: { open, gast, tab, mode } */
 export async function begin(ref) {
   if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.19'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[quiz] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
-  const r = await api('hallo', { log: true, ...ref }); IK.naam = r.naam || (IK.uid && brug?.naam?.()) || ''; IK.mod = !!r.mod; IK.open = r.open; IK.v = r.v || 377; return r;
+  const r = await api('hallo', { log: true, ...ref }); IK.naam = r.naam || (IK.uid && brug?.naam?.()) || ''; IK.mod = !!r.mod; IK.open = r.open; IK.v = r.v || 377; IK.pop = r.pop || ''; IK.st = r.st || null; return r;
 }
 /* Een tellertje op de server volgen: roept wat() aan bij elke verandering. Lukt dat niet, dan vragen we het gewoon om de paar seconden. */
 export function volg(live, wat) {

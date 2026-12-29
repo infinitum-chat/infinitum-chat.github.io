@@ -14,6 +14,6 @@ const sterkte = (f) => { const b = Buffer.concat(pcm), n = Math.floor(b.length /
   t.start({ system: true }); await W(5000); let m = await meet(3000);
   ok('het hulpje draait', log.some((x) => x.ok) && !log.some((x) => x.error || x.ended), log); ok('het geluid komt aaneengesloten binnen', Math.abs(m.bytes / 8 / rate - 3) < .5, m); ok('geluid van een ander programma', m.ander > .05, m); ok('niet dat van Infinitum zelf', m.wij < m.ander / 50, m);
   const later = spawn('/usr/bin/afplay', [process.argv[2]], { stdio: 'inherit' }); await W(2500); m = await meet(2000); ok('ook niet als Infinitum pas later geluid maakt', m.ander > .05 && m.wij < m.ander / 50, m); later.kill();
-  if (process.argv[3]) { execFileSync('SwitchAudioSource', ['-s', process.argv[3]]); await W(4000); m = await meet(2000); ok('ander geluidsapparaat: het geluid loopt door', m.ander > .05 && m.wij < m.ander / 50, m); }
+  if (process.argv[3]) { execFileSync('SwitchAudioSource', ['-s', process.argv[3]]); await W(4000); m = await meet(2000); ok('ander geluidsapparaat (16 kanalen): het geluid loopt door en is even hard', m.ander > .2 && m.wij < m.ander / 50, m); }
   t.stop(); wij.kill(); await W(500); process.exit(fout ? 1 : 0);
 })();

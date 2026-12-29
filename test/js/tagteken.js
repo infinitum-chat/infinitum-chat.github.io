@@ -1,6 +1,6 @@
 /* Tag: alles wat je op het speelveld ziet. De baan zelf wordt één keer getekend (vast()), daarna alleen nog wat beweegt. Alles is zelf getekend. */
 import { W, H, T, KOL, RIJ, plank, BR, HO, BAND } from './tagbaan.js?v=1.0.2';
-import { plaatje, D } from './tagpop.js?v=1.0.3';
+import { plaatje, D } from './tagpop.js?v=1.0.4';
 const TAU = Math.PI * 2, rr = (c, x, y, b, h, r) => { c.beginPath(); c.roundRect(x, y, b, h, r); }, vorm = (c, f, s = D, l = 3) => { if (f) { c.fillStyle = f; c.fill(); } if (s) { c.strokeStyle = s; c.lineWidth = l; c.stroke(); } };
 const toeval = (n) => { let a = n * 9301 + 49297; return () => ((a = (a * 9301 + 49297) % 233280) / 233280); };
 const grad = (c, k) => { const g = c.createLinearGradient(0, 0, 0, H); k.forEach((x, i) => g.addColorStop(i / (k.length - 1), x)); return g; };

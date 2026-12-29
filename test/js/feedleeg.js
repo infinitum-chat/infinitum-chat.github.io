@@ -1,4 +1,4 @@
-import { _t } from './i18n.js?v=1.0.98';
+import { _t } from './i18n.js?v=1.0.99';
 /* De Feed: je openbare of privéprofiel uitzetten en dan kiezen wat er met de posts gebeurt (pb393, st.v >= 17; server: lib/feedleeg393.js). Hoort bij js/feed.js, dat alles geeft wat hier nodig is (C).
    - telt(prv)          wat er op dat profiel staat: { n, nh, np, vast }
    - vraag(prv, q, v)   het venster met de keuzes. v = zo worden je profielen bij het bevestigen, zonder v staat het profiel al uit en ruim je op wat er nog staat
