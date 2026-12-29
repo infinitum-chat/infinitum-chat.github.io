@@ -2,7 +2,8 @@
    Een ander programma speelt 440 Hz (gestart buiten dit script om), wij spelen zelf 1000 Hz. Alleen 440 mag binnenkomen.
    Gebruik: node desktop/test/mac-geluid.js <1000hz.wav> [ander geluidsapparaat] */
 'use strict';
-const { spawn, execFileSync } = require('child_process'), lib = require('../dj-tap.js');
+const { spawn, execFileSync } = require('child_process'); if (!process.getSystemVersion) process.getSystemVersion = () => execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim();   // in de app doet Electron dit
+const lib = require('../dj-tap.js');
 const W = (ms) => new Promise((r) => setTimeout(r, ms)); let fout = 0, pcm = [], rate = 48000; const log = [];
 const ok = (n, v, x) => { if (!v) fout++; console.log(`::${v ? 'notice' : 'error'} title=${v ? 'OK' : 'FOUT'} ${n}::${JSON.stringify(x)}`); };
 const sterkte = (f) => { const b = Buffer.concat(pcm), n = Math.floor(b.length / 8), k = 2 * Math.cos(2 * Math.PI * f / rate); let a = 0, c = 0; for (let i = 0; i < n; i++) { const s = b.readFloatLE(i * 8) + k * a - c; c = a; a = s; } return n ? Math.sqrt(Math.max(0, a * a + c * c - k * a * c)) * 2 / n : 0; };
