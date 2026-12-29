@@ -1,13 +1,13 @@
 /* Tag (/games/tag): de begin- en lobbypagina's. In de app staat dit in een vak op het tabblad Games, los geopend is het een eigen pagina. Het spel zelf: js/tagspeel.js. */
-import { _t } from './i18n.js?v=1.0.93';
-import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.16';
-import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.0';
-import { Potje, demo, geluidRij, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.1';
-import { netjes, STD, MAX } from './tagspel.js?v=1.0.0';
-import { baan, BANEN } from './tagbaan.js?v=1.0.0';
-import { mini } from './tagteken.js?v=1.0.0';
-import { pop, popKies, gratis, heeft, SOORT, VRIJ, lees } from './tagpop.js?v=1.0.0';
-import { klank, muziek } from './tagklank.js?v=1.0.0';
+import { _t } from './i18n.js?v=1.0.94';
+import { h, IC, toast, venster, vraag, menu, seg, schuif, kies, veld, ls } from './quizui.js?v=1.0.17';
+import { api, begin, brug, IK, Lijn, push } from './tagnet.js?v=1.0.1';
+import { Potje, demo, geluidRij, WNAAM, WUITLEG, BNAAM } from './tagspeel.js?v=1.0.2';
+import { netjes, STD, MAX } from './tagspel.js?v=1.0.1';
+import { baan, BANEN } from './tagbaan.js?v=1.0.1';
+import { mini } from './tagteken.js?v=1.0.1';
+import { pop, popKies, gratis, heeft, SOORT, VRIJ, lees } from './tagpop.js?v=1.0.1';
+import { klank, muziek } from './tagklank.js?v=1.0.1';
 const wortel = document.getElementById('tag'), POP = 'infinitum-tag-pop', NM = 'infinitum-tag-naam', OPT = 'infinitum-tag-opties'; let lijn = null, l = null, potje = null, stopDemo = null, chatL = [], scherm = '', start_ = false, lobbyEl = null, binnen = 0;
 const mijn = () => { const p = IK.pop || ls.get(POP, ''); if (p) return lees(p).map((v, i) => (heeft(IK.st, i, v) ? v : 0)).join('.'); const n = gratis(); ls.set(POP, n); return n; }, opties = () => netjes(l?.o || ls.get(OPT, STD));
 const S_ = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, BEKER = S_('<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 14v4M8.500 20h7"/>'), KROON = S_('<path d="M4 18L3 8l5 4 4-7 4 7 5-4-1 10z" fill="currentColor"/>'), STUUR = S_('<path d="M5 12h13M12 5.500l6.500 6.500-6.500 6.500"/>');
@@ -58,11 +58,12 @@ function lobby() {
   const key = JSON.stringify([host, l.o, l.pub]); if (E.key !== key && !(host && E.zelf === key)) { E.inst.replaceChildren(...(host ? instel(o) : kort(o))); E.key = key; }
 }
 const kort = (o) => [h('h2', { text: _t('Dit spelen jullie') }), h('div', { class: 'tg-kort' }, o.baan === 'mix' ? null : mini(baan(o.baan), 150), h('div', {}, h('b', { text: WNAAM()[o.m] }), h('p', { text: WUITLEG()[o.m] }), h('p', { class: 'uitleg', text: [o.baan === 'mix' ? _t('Elke ronde een andere baan') : BNAAM()[o.baan], o.r === 1 ? _t('1 ronde') : _t('{0} rondes', o.r), o.t === 1 ? _t('1 minuut') : _t('{0} minuten', o.t), o.k ? _t('met blokjes') : _t('zonder blokjes')].join(' · ') })))];
+const BN = () => BANEN.filter((b) => IK.v >= 397 || !['strand', 'fabriek'].includes(b));   // een oudere server kent de nieuwe banen en teams nog niet
 function instel(o) {
   let t = 0; const zet = (k, v) => { o[k] = v; ls.set(OPT, o); l.o = { ...o }; lobbyEl.zelf = lobbyEl.key = JSON.stringify([true, l.o, l.pub]); clearTimeout(t); t = setTimeout(() => { if (lijn) api('zet', { ...lijn.z, o }).catch((e) => toast(e.message)); }, 250); if (k === 'bots') { niv.hidden = !v; lobby(); } }, uit = h('p', { class: 'uitleg', text: WUITLEG()[o.m] }), sec = (n) => _t('{0} tellen', n);
   const niv = veld(_t('Hoe goed zijn de computers?'), seg([[0, _t('Makkelijk')], [1, _t('Gewoon')], [2, _t('Moeilijk')]], o.niv, (v) => zet('niv', v), _t('Niveau'))); niv.hidden = !o.bots; const banen = h('div', { class: 'tg-banen', role: 'radiogroup', 'aria-label': _t('Baan') }), verf = () => { for (const b of banen.children) { b.classList.toggle('aan', b.dataset.b === o.baan); b.setAttribute('aria-checked', b.dataset.b === o.baan); } };
-  banen.append(...['mix', ...BANEN].map((b) => h('button', { type: 'button', role: 'radio', 'data-b': b, onclick: () => { zet('baan', b); verf(); } }, b === 'mix' ? h('span', { class: 'tg-mix' }, ...BANEN.map((x) => mini(baan(x), 70))) : mini(baan(b), 140), h('b', { text: b === 'mix' ? _t('Elke ronde anders') : BNAAM()[b] })))); verf();
-  return [h('h2', { text: _t('Wat spelen jullie?') }), seg(Object.entries(WNAAM()), o.m, (v) => { zet('m', v); uit.textContent = WUITLEG()[v]; }, _t('Soort spel')), uit, banen, veld(_t('Hoe lang duurt een ronde?'), seg([[1, _t('1 minuut')], [2, _t('2 minuten')], [3, _t('3 minuten')]], o.t, (v) => zet('t', v), _t('Tijd'))), veld(_t('Hoeveel rondes?'), kies(Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), o.r, (v) => zet('r', v), _t('Rondes'))),
+  banen.append(...['mix', ...BN()].map((b) => h('button', { type: 'button', role: 'radio', 'data-b': b, onclick: () => { zet('baan', b); verf(); } }, b === 'mix' ? h('span', { class: 'tg-mix' }, ...BN().map((x) => mini(baan(x), 70))) : mini(baan(b), 140), h('b', { text: b === 'mix' ? _t('Elke ronde anders') : BNAAM()[b] })))); verf();
+  return [h('h2', { text: _t('Wat spelen jullie?') }), seg(Object.entries(WNAAM()).filter(([k]) => IK.v >= 397 || k !== 'teams'), o.m, (v) => { zet('m', v); uit.textContent = WUITLEG()[v]; }, _t('Soort spel')), uit, banen, veld(_t('Hoe lang duurt een ronde?'), seg([[1, _t('1 minuut')], [2, _t('2 minuten')], [3, _t('3 minuten')]], o.t, (v) => zet('t', v), _t('Tijd'))), veld(_t('Hoeveel rondes?'), kies(Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), o.r, (v) => zet('r', v), _t('Rondes'))),
     veld(_t('Computerspelers'), kies(Array.from({ length: 8 }, (_, i) => [i, i ? String(i) : _t('Geen')]), o.bots, (v) => zet('bots', v), _t('Computerspelers')), _t('Ze vullen de vrije plekken op.')), niv, veld(_t('Schild na het tikken'), kies([0, 1, 2, 3, 4, 5].map((n) => [n, n === 0 ? _t('Geen') : n === 1 ? _t('1 tel') : sec(n)]), o.b, (v) => zet('b', v), _t('Schild')), _t('Zo lang kan iemand niet meteen terugtikken.')), schuif(_t('Blokjes met krachten'), o.k, (v) => zet('k', v), _t('Sneller, onzichtbaar, bevriezen en meer.')),
     IK.uid ? schuif(_t('Openbare lobby'), l.pub, async (v) => { l.pub = v; lobbyEl.zelf = lobbyEl.key = JSON.stringify([true, l.o, v]); await api('zet', { ...lijn.z, pub: v }).catch((e) => toast(e.message)); }, _t('Iedereen met een account kan meedoen. Uit: alleen met de code.')) : null].filter(Boolean);
 }

@@ -1,8 +1,8 @@
 /* Tag: praten met de server en met elkaar (POST /api/tag, pb394).
    Eén speler is de host; iedereen heeft een lijn met de host. Die loopt rechtstreeks (WebRTC). In een openbare lobby gaat hij via TURN, zodat niemand het internetadres van een ander kan zien.
    Lukt rechtstreeks niet (of is TURN er niet), dan geeft de server de berichten door. Alles begint via de server, dus je hoeft nergens op te wachten. */
-import { _t, _x } from './i18n.js?v=1.0.93';
-import { ls, id } from './quizui.js?v=1.0.16';
+import { _t, _x } from './i18n.js?v=1.0.94';
+import { ls, id } from './quizui.js?v=1.0.17';
 const PB = 'https://infinitum-db.tail15ab2e.ts.net', WORKER = 'https://infinitum-push.someoeneheilig.workers.dev', STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 export const brug = (() => { try { return window.parent !== window && window.parent.__infQuiz?.tag ? window.parent.__infQuiz : null; } catch { return null; } })();
 export const IK = { uid: '', naam: '', mod: false, mag: false, open: true, st: {}, pop: '' }; let token = '', user = null;
@@ -16,7 +16,7 @@ const aanmeld = async (vers) => { token = ''; token = (await post('/api/fb-login
 export async function api(action, o = {}) { const b = { action, dev: DEV, ...o }; if (brug) { try { return await brug.tag(b); } catch (e) { throw Object.assign(new Error(_x(e?.message || '') || _t('Er ging iets mis. Probeer het opnieuw.')), { status: e?.status || 0 }); } } return post('/api/tag', b); }
 export async function begin() {
   if (!brug) { let was = false; try { was = localStorage.getItem('infinitum-signed-in') === '1'; } catch { /* privévenster */ } if (was) { try { const { auth } = await import('./firebase.js?v=1.0.19'); await auth.authStateReady?.(); user = auth.currentUser; if (user) await aanmeld(false); } catch (e) { console.warn('[tag] niet ingelogd:', e); user = null; token = ''; } } IK.uid = user?.uid && token ? user.uid : ''; } else IK.uid = brug.uid();
-  const r = await api('hallo'); Object.assign(IK, { naam: r.naam || '', mod: !!r.mod, mag: !!r.mag, open: !!r.open, st: r.st || {}, pop: r.pop || '' }); return r;
+  const r = await api('hallo'); Object.assign(IK, { v: r.v || 394, naam: r.naam || '', mod: !!r.mod, mag: !!r.mag, open: !!r.open, st: r.st || {}, pop: r.pop || '' }); return r;
 }
 export async function push(nids) {   // moderators kregen een melding: vraag er pushmeldingen bij aan
   if (!Array.isArray(nids) || !nids.length) return; if (brug) { brug.push?.(nids); return; } if (!user) return;
