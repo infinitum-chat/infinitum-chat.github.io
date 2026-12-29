@@ -1859,8 +1859,9 @@ dialog.lbx { width: min(calc(94 * var(--vw1, 1vw)), 1100px); max-width: calc(96 
 .em-oc { flex: none; width: 28px; text-align: center; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 22px; line-height: 1.2; }
 .em-on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 800px) {
-  .composer { gap: 8px; }
-  .composer .attach { width: 42px; height: 42px; }
+  .composer { gap: 6px; }
+  .composer .attach { width: 46px; height: 46px; }   /* even hoog als de typbalk en de verstuurknop */
+  .composer .box { padding-top: .8px; padding-bottom: .8px; }
   .composer .attach svg { width: 21px; height: 21px; }
   .em-pop { left: 10px; right: 10px; width: auto; max-width: none; height: min(380px, calc(52 * var(--vh1, 1vh))); height: clamp(250px, calc(48 * var(--vh1, 1dvh)), 380px); }
 }
@@ -3572,7 +3573,7 @@ dialog.legal-dlg { width: min(760px, calc(96 * var(--vw1, 1vw))); max-height: ca
 /* telefoon: zodra er iets in de typbalk staat, gaat de + opzij en krijgt je tekst die ruimte. Balk leeg: hij komt terug. */
 @media (max-width: 800px) {
   .composer > .add-btn { transition: width .16s ease, margin .16s ease, opacity .12s ease, visibility .16s; }
-  .composer:has(textarea:not(:placeholder-shown)) > .add-btn:not(.on) { width: 0; min-width: 0; margin-right: -8px; padding: 0; border-width: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+  .composer:has(textarea:not(:placeholder-shown)) > .add-btn:not(.on) { width: 0; min-width: 0; margin-right: -6px; padding: 0; border-width: 0; opacity: 0; visibility: hidden; overflow: hidden; }
 }
 .ctx.add-menu { min-width: 190px; }
 .ctx.add-menu .ctx-ic svg { width: 18px; height: 18px; }
@@ -8725,6 +8726,7 @@ html[data-theme="light"] .gr-ren .rn-lijf { background: #fff; box-shadow: 0 8px 
   html[data-mob] .app { position: fixed; inset: 0; width: auto; height: auto;
     padding: max(12px, calc(6px + var(--sat, env(safe-area-inset-top, 0px)))) max(12px, var(--sar, env(safe-area-inset-right, 0px))) max(12px, var(--sab, env(safe-area-inset-bottom, 0px))) max(12px, var(--sal, env(safe-area-inset-left, 0px))); }
   :where(html[data-mob]) :is(input, textarea, select, .inp), :where(html[data-mob]) .box textarea { font-size: 16px; }   /* kleiner: dan zoomt een iPad vanzelf in bij het typen */
+  html[data-mob] .composer:not(.st-wolk) .box { padding-top: 2.8px; padding-bottom: 2.8px; }   /* even hoog als de knoppen ernaast */
 
   /* toetsenbord open: de app vult precies wat er nog zichtbaar is, met een lagere bovenbalk */
   html[data-mob][data-kb="1"] .app { bottom: auto; top: var(--app-top, 0px); height: var(--app-h); grid-template-rows: 52px minmax(0, 1fr); gap: 8px; padding-top: max(8px, var(--sat, env(safe-area-inset-top, 0px))); padding-bottom: 8px; }
