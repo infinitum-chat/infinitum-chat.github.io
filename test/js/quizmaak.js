@@ -1,11 +1,11 @@
 /* Quiz: maken en aanpassen. maker({ q, acc, el, terug, bewaar, start, samen, S }) tekent zich in el en bewaart vanzelf (S: samen maken, zie js/quizsamen.js):
    met een account op de server, anders in deze browser. De vorm van een quiz staat bovenaan lib/quizregels377.js op de server. */
-import { _t } from './i18n.js?v=1.0.99';
-import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.20';
-import { kort } from './quizsamen.js?v=1.0.18';
-import { STIJL, mini } from './quizpop.js?v=1.0.20';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.20';
-import { speler, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.20';
+import { _t } from './i18n.js?v=1.0.100';
+import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.21';
+import { kort } from './quizsamen.js?v=1.0.19';
+import { STIJL, mini } from './quizpop.js?v=1.0.21';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.21';
+import { speler, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.21';
 export const SOORT = () => ({ meer: _t('Meerkeuze'), waar: _t('Waar of niet waar'), invul: _t('Zelf invullen'), beide: _t('Titel en artiest'), getal: _t('Getal schatten'), volg: _t('Op volgorde zetten'), beeld: _t('Wat zie je?') });
 export const OPT = { basis: 1000, snel: true, min: 50, reeks: true, rp: 100, rm: 500, fout: 0, tijd: 20, namen: 'zelf', laat: true, twijfel: true, mix: false, teams: 0, tn: [], tk: 'zelf' };
 const vid = () => nieuwId(8); export const leeg = (s) => ({ id: vid(), s, v: '', tijd: 0, f: 1, ...(s === 'meer' ? { o: [1, 2, 3, 4].map(() => ({ t: '', g: false })), alle: false } : s === 'waar' ? { g: true } : s === 'invul' || s === 'beide' || s === 'beeld' ? { g: [], ...(s === 'beide' ? { g2: [] } : {}), hl: false, ac: false, le: false, typ: s === 'beeld', ...(s === 'beeld' ? { v: _t('Wat zie je?') } : {}) } : s === 'getal' ? { g: '', m: 0, d: true, e: '' } : { o: ['', '', '', ''], deels: true }) });
@@ -124,7 +124,7 @@ export function maker(M) {
   /* eigen ronde: zeggen dat hij af is */
   const klaarK = h('button', { type: 'button', class: 'kn hoofd', onclick: async () => { for (const [r, x] of q.r.entries()) { for (const [i, v] of x.v.entries()) { const m = mist(v); if (m) { ga('v', r, i); toast(m + '.'); return; } } if (x.v.length !== S.z.n) { ga('r', r); toast(x.v.length > S.z.n ? _t('{0} heeft te veel vragen: het moeten er {1} zijn.', x.n || _t('Ronde {0}', r + 1), S.z.n) : _t('{0} heeft nog niet genoeg vragen: het moeten er {1} zijn.', x.n || _t('Ronde {0}', r + 1), S.z.n)); return; } } klaarK.disabled = true; if (await bewaar()) { try { await M.klaar(); toast(_t('Je ronde is klaar. Pas je nog iets aan, dan zeg je daarna opnieuw dat je klaar bent.')); } catch (e) { toast(e.message); } } klaarT(); } }), klaarT = () => { if (!eigen || baas) return; const k = S.z.kl && !nog; klaarK.disabled = k; klaarK.textContent = k ? _t('Klaar') : _t('Ik ben klaar'); }; klaarT();
   const start = async () => { if (eigen) { if (!q.t.trim()) { titel.focus(); toast(_t('Geef je quiz een naam.')); return; } if (await bewaar()) { sp.stop(); M.start(q, () => sluit()); } return; } for (const [r, x] of q.r.entries()) { if (!x.v.length && q.r.length > 1) { ga('r', r); toast(_t('{0} heeft nog geen vragen.', x.n || _t('Ronde {0}', r + 1))); return; } for (const [i, v] of x.v.entries()) { const m = mist(v); if (m) { ga('v', r, i); toast(m + '.'); return; } } } if (!q.r.some((r) => r.v.length)) { toast(_t('Voeg eerst een vraag toe.')); return; } if (!q.t.trim()) { titel.focus(); toast(_t('Geef je quiz een naam.')); return; } if (await bewaar()) { sp.stop(); M.start(q, () => sluit()); } };
-  M.el.className = 'q-mk'; M.el.replaceChildren(h('header', { class: 'mk-k' }, h('button', { type: 'button', class: 'ic', html: IC.terug, 'aria-label': _t('Terug'), onclick: () => verlaat(M.terug) }), titel, st, M.samen ? samenK : null, ...(eigen && !baas ? [klaarK] : [stijlK, h('button', { type: 'button', class: 'ic', html: IC.instel, 'aria-label': _t('Instellingen van de quiz'), title: _t('Instellingen van de quiz'), onclick: instel }), baas ? h('button', { type: 'button', class: 'kn hoofd', text: _t('Starten'), onclick: start }) : null])), h('div', { class: 'mk-b' }, lijst, form));
+  M.el.className = 'q-mk'; M.el.replaceChildren(h('header', { class: 'mk-k' }, h('button', { type: 'button', class: 'ic', html: IC.terug, 'aria-label': _t('Terug'), onclick: () => verlaat(M.terug) }), titel, st, M.samen ? samenK : null, ...(eigen && !baas ? [klaarK] : [stijlK, h('button', { type: 'button', class: 'ic', html: IC.instel, 'aria-label': _t('Instellingen van de quiz'), title: _t('Instellingen van de quiz'), onclick: instel }), baas || IK.v >= 402 ? h('button', { type: 'button', class: 'kn hoofd', text: _t('Starten'), onclick: start }) : null])), h('div', { class: 'mk-b' }, lijst, form));
   const lt = new MutationObserver(() => sp.el._lt?.()); lt.observe(sp.el, { attributes: true }); ga(q.r[0].v.length && innerWidth > 760 ? 'v' : ''); if (!q.t && !titel.readOnly) titel.focus(); return { sluit, ververs, bewaar };
 }
 /* wat erbij gemaakt is voor het maken (_o, _mz) hoort niet in de quiz zelf */

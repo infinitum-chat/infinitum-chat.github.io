@@ -1,5 +1,5 @@
 /* Tag: geluidjes en muziek. Alles wordt hier gemaakt met Web Audio, er zijn geen bestanden bij. Muziek en geluidjes hebben elk hun eigen volume (0 tot 100). */
-import { ls } from './quizui.js?v=1.0.20';
+import { ls } from './quizui.js?v=1.0.21';
 const K_ = 'infinitum-tag-volume'; let ac = null, uit = null, kn = null, ma = null, ruis = null; export const volume = (k) => { const n = Number(ls.get(K_, {})?.[k] ?? (k === 'muziek' ? 45 : 65)); return n >= 0 && n <= 100 ? n : 60; };
 const stand = (k) => (volume(k) / 60) ** 1.5; export const zetVolume = (k, n) => { ls.set(K_, { ...ls.get(K_, {}), [k]: n }); if (ac) (k === 'muziek' ? ma : kn).gain.setTargetAtTime(stand(k), ac.currentTime, .03); };
 function aan() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); uit = ac.createDynamicsCompressor(); uit.connect(ac.destination); kn = ac.createGain(); kn.gain.value = stand('geluid'); kn.connect(uit); ma = ac.createGain(); ma.gain.value = stand('muziek'); ma.connect(uit); ruis = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = ruis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; } catch { return null; } }

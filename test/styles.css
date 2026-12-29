@@ -515,7 +515,25 @@ textarea.inp { resize: vertical; min-height: 78px; line-height: 1.4; }
 .pf-links .addrow { max-width: none; margin-bottom: 4px; padding-bottom: 0; gap: 10px; }
 .pf-links .note { min-height: 0; }
 .pf-bio { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pf-state { display: flex; align-items: center; gap: 7px; margin: 2px 0 0; color: var(--muted); }
+/* pb402: je status als wolkje. Op een profiel naast de foto, elders klein naast of onder de naam */
+.pf-wolk, .st-wolk, .wolkje { --wk: color-mix(in srgb, var(--ring) 86%, var(--text)); --wl: color-mix(in srgb, var(--ring) 70%, var(--text)); position: relative; color: var(--text); background: var(--wk); border: 1px solid var(--wl); }
+.pf-row:has(> .pf-wolk) { align-items: flex-start; }
+.pf-wolk { z-index: 2; flex: 0 1 auto; min-width: 0; max-width: 330px; margin: 2px 16px 0 10px; padding: 9px 14px; border-radius: 19px; font: inherit; font-size: 14.500px; line-height: 1.32; text-align: left; cursor: pointer; box-shadow: 0 6px 18px -8px rgb(0 0 0 / .5); }
+.pf-wolk > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; } .pf-wolk.open > span { display: block; } .pf-row > .pf-wolk.mijn > span { display: -webkit-box !important; }
+.pf-wolk::before, .pf-wolk::after, .st-wolk::before, .st-wolk::after { content: ""; position: absolute; border-radius: 50%; background: var(--wk); border: 1px solid var(--wl); }
+.pf-wolk::before { left: -7px; top: 27px; width: 12px; height: 12px; } .pf-wolk::after { left: -15px; top: 39px; width: 7px; height: 7px; }
+.pf-wolk:hover { --wk: color-mix(in srgb, var(--ring) 80%, var(--text)); } .pf-wolk:focus-visible { outline: 2px solid var(--p2, #a99bff); outline-offset: 2px; } .pf-wolk.leeg > span { color: var(--muted); }
+.pt-av-rechts .pf-wolk { margin: 2px 10px 0 16px; } .pt-av-rechts .pf-wolk::before { left: auto; right: -7px; } .pt-av-rechts .pf-wolk::after { left: auto; right: -15px; }
+.pt-av-midden .pf-row:has(> .pf-wolk) { position: relative; } .pt-av-midden .pf-wolk { position: absolute; left: calc(50% + 54px); top: 0; max-width: calc(50% - 60px); margin: 2px 0 0; } .pt-av-midden .pf-wolk > span { -webkit-line-clamp: 2; }
+.wolkje { --wk: color-mix(in srgb, var(--ring) 88%, var(--text)); display: inline-block; max-width: 100%; margin-left: 11px; padding: 1px 10px 2px; border-radius: 12px; font-size: 13px; line-height: 1.45; vertical-align: top; } .wolkje > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wolkje::before, .wolkje::after { content: ""; position: absolute; border-radius: 50%; background: var(--wk); border: 1px solid var(--wl); } .wolkje::before { left: -6px; top: 4px; width: 7px; height: 7px; } .wolkje::after { left: -11px; top: 1px; width: 4px; height: 4px; }
+#peerStatus { min-width: 0; margin-top: 2px; line-height: 0; } #peerStatus[hidden] { display: none; } .frp-st.wolk { display: block; overflow: visible; margin-top: 2px; line-height: 0; }
+/* het venster om je status te zetten */
+.st-vak { display: flex; align-items: flex-start; gap: 22px; margin: 16px 0 4px; } .st-vak > .avatar { flex: none; margin-top: 4px; } .st-wolk.composer.mini { flex: 1; min-width: 0; gap: 2px; align-items: flex-start; margin: 0; padding: 6px 12px 6px 6px; border-radius: 22px; } .st-wolk::before { left: -8px; top: 26px; width: 13px; height: 13px; } .st-wolk::after { left: -17px; top: 39px; width: 8px; height: 8px; }
+.st-wolk.composer .box { flex: 1; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; } .st-wolk textarea { display: block; width: 100%; min-height: 48px; padding: 8px 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1.35; resize: none; outline: none; } .st-wolk.composer .attach { width: 40px; height: 40px; border: 0; background: none; }
+.st-wolk:focus-within { border-color: var(--p); } .st-tel { display: block; text-align: right; color: var(--muted); } .st-v { margin-top: 10px; } .st-v > b { display: block; margin-bottom: 8px; } .st-duur { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-d { flex: 1 1 auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); color: var(--text); font: inherit; font-size: 14.500px; font-weight: 600; cursor: pointer; } .st-d:hover { background: var(--soft-h); } .st-d.aan { background: var(--p); border-color: var(--p); color: #fff; } .st-d:focus-visible { outline: 2px solid var(--p2, #a99bff); outline-offset: 2px; }
+#dlg.st-dlg .st-wis { margin-right: auto; } #dlg.st-dlg .em-pop:not([hidden]) { position: static; width: 100%; max-width: none; height: min(300px, 40vh); margin: 10px 0 4px; animation: none; transform: none; }
 /* v2.3.0: op welk apparaat en besturingssysteem iemand zit (onder de status) */
 .pf-dev { display: flex; align-items: center; gap: 7px; margin: 3px 0 0; color: var(--muted); font-size: 13px; }
 .pf-dev[hidden] { display: none; }
@@ -819,8 +837,10 @@ dialog.plans { width: min(780px, calc(96 * var(--vw1, 1vw))); }
 :root[data-theme="light"] .quote b { color: #5b3fd6; }
 :root[data-theme="light"] .mine .quote { background: rgba(0, 0, 0, .2); }
 :root[data-theme="light"] .mine .quote b { color: #fff; }
-@keyframes flash { 0%, 60% { box-shadow: 0 0 0 3px rgb(var(--p-rgb) / .85); } 100% { box-shadow: 0 0 0 0 transparent; } }
-.msg.flash .bubble { animation: flash 1.3s ease both; }
+/* pb402: het bericht waar je naartoe springt (js/flits.js) */
+.flits { position: absolute; z-index: 30; pointer-events: none; box-shadow: 0 0 0 2px #0b0e27, 0 0 0 6px #ffd23f, 0 0 0 8px #0b0e27, 0 0 24px 8px rgb(255 210 63 / .45); animation: flits 2.8s ease both; }
+.msg:has(> .flits) { z-index: 3; }
+@keyframes flits { 0% { opacity: 0; scale: 1.06; } 8% { opacity: 1; scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 .cbar { display: flex; align-items: center; gap: 10px; margin: 0 16px; padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--soft); animation: rise .2s ease both; }
 .cbar[hidden] { display: none; }

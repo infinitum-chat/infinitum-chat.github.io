@@ -1,4 +1,4 @@
-import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.99';
+import { _t, _ta, _df, _x, _nl, userText, lang } from './i18n.js?v=1.0.100';
 import { app as fbApp, auth, db, googleProvider, VAPID_KEY, PUSH_URL, CLOUDINARY_CLOUD, CLOUDINARY_PRESET, getMessaging, getToken, deleteToken, pushSupported } from './firebase.js?v=1.0.19';
 import { BACKEND, PB_ADDR as PB_BASE, pbLogin, pbLogout, pbDeleteAccount, pbCall, pbBeacon, pbUpload } from './db.js?v=1.0.33';
 import {
@@ -12,47 +12,49 @@ import {
   limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField, Timestamp, runTransaction
 } from './db.js?v=1.0.33';
 
-import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.88';
-import { createVerhaal } from './verhaal.js?v=1.0.61';   // verhalen en de Streakr-score
-import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.24';   // pb377: Games (quiz)
-import { createFeed, FEED_IC } from './feed.js?v=1.0.55';   // pb364: de Feed
-import { createStreakr } from './streakr.js?v=2.3.112';
-import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.62';
-import { createLastfm } from './lastfm.js?v=2.4.131';
-import { createMusicProfile } from './musicprofile.js?v=1.3.90';   // pb222
-import { createGames, GAME_IC, playTime } from './games.js?v=1.0.97';   // pb306: wat je speelt
-import { createJam, JAM_IC } from './jam.js?v=1.0.50';   // pb359: samen luisteren
-import { createPlayer } from './player.js?v=1.0.100';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
+import { LEGAL_DOCS, LEGAL_DEFAULT, loadLegal, openLegal, renderLegalText, initCookies } from './legal.js?v=1.2.89';
+import { createVerhaal } from './verhaal.js?v=1.0.62';   // verhalen en de Streakr-score
+import { createSpel, SPEL_IC, quizLink, quizRest } from './speltab.js?v=1.0.25';   // pb377: Games (quiz)
+import { createFeed, FEED_IC } from './feed.js?v=1.0.56';   // pb364: de Feed
+import { createStreakr } from './streakr.js?v=2.3.113';
+import { createAdminTools, ADM_IC } from './admin-tools.js?v=2.0.63';
+import { createLastfm } from './lastfm.js?v=2.4.132';
+import { createMusicProfile } from './musicprofile.js?v=1.3.91';   // pb222
+import { flits } from './flits.js?v=1.0.0';
+import { createStatus } from './status.js?v=1.0.0';   // pb402: je status als wolkje
+import { createGames, GAME_IC, playTime } from './games.js?v=1.0.98';   // pb306: wat je speelt
+import { createJam, JAM_IC } from './jam.js?v=1.0.51';   // pb359: samen luisteren
+import { createPlayer } from './player.js?v=1.0.101';   // pb249: je muziekapp bedienen + afspeellijsten (testsite)
 import './fs-idle.js?v=2.4.1';
-import { createCalls } from './call.js?v=2.4.95';
-import { createVoice, VIC } from './voice.js?v=2.4.95';
-import { dockRefresh, laag } from './dock.js?v=2.0.96';
-import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.66';
-import { createShop } from './shoppg.js?v=1.0.64';
-import { createLeaderboard } from './lbpg.js?v=1.0.63';
-import { createInventory } from './invpg.js?v=1.0.63';
-import { createAiLog } from './ailog.js?v=1.0.61';
-import { createQuests } from './quests.js?v=1.0.67';
-import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.29';
-import { createTickets } from './tickets.js?v=1.2.95';
-import { createForum } from './forum.js?v=1.3.93';
-import { createPolls } from './polls.js?v=1.2.106';
+import { createCalls } from './call.js?v=2.4.96';
+import { createVoice, VIC } from './voice.js?v=2.4.96';
+import { dockRefresh, laag } from './dock.js?v=2.0.97';
+import { createGiveaways, CADEAU } from './giveaways.js?v=1.0.67';
+import { createShop } from './shoppg.js?v=1.0.65';
+import { createLeaderboard } from './lbpg.js?v=1.0.64';
+import { createInventory } from './invpg.js?v=1.0.64';
+import { createAiLog } from './ailog.js?v=1.0.62';
+import { createQuests } from './quests.js?v=1.0.68';
+import { createIdeeen, ideeId, ideeRest, LAMP_IC } from './ideeen.js?v=1.0.30';
+import { createTickets } from './tickets.js?v=1.2.96';
+import { createForum } from './forum.js?v=1.3.94';
+import { createPolls } from './polls.js?v=1.2.107';
 // v2.0.0 pb125: de tekenstudio (Sparks -> Maken); pb151: zit nu in de editor zelf. v2.2.2: wordt pas geladen als je Maken opent (studioLoad)
-import { createSched } from './sched.js?v=1.2.103';
+import { createSched } from './sched.js?v=1.2.104';
 import { ZM, zp, zvw, zvh, zrect, zsrect, zset, zmeasure } from './zoom.js?v=1.2.21';
 import { tekstMaat } from './tekstmaat.js?v=1.0.0';   // tekst op iPad en iPhone laten meeschalen
-import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.105';
-import { createLangUI } from './langui.js?v=1.0.86';   // taal kiezen (Nederlands / Engels / Eends)
+import { createGifs, GIF_TEXT, isGifUrl, gifUrl } from './gif.js?v=1.2.106';
+import { createLangUI } from './langui.js?v=1.0.87';   // taal kiezen (Nederlands / Engels / Eends)
 import { wek } from './sfx.js?v=2.4.4';
 import { kwak } from './eendgeluid.js?v=1.0.1';
-import { createEmbeds } from './embed.js?v=2.4.92';
-import { buildVoiceSettings } from './audio-settings.js?v=1.3.90';
-import { buildCamSettings } from './camera.js?v=2.4.89';   // v2.3.2: camera-instellingen
-import { maakSpraak } from './spraak.js?v=1.0.74';   // spraakberichten (Prime)
-import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.90';
-import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.103';
-import { zeker, vulIn } from './zeker.js?v=1.0.29';
-import { createMeldingen } from './melding.js?v=1.0.31';
+import { createEmbeds } from './embed.js?v=2.4.93';
+import { buildVoiceSettings } from './audio-settings.js?v=1.3.91';
+import { buildCamSettings } from './camera.js?v=2.4.90';   // v2.3.2: camera-instellingen
+import { maakSpraak } from './spraak.js?v=1.0.75';   // spraakberichten (Prime)
+import { onFx, loadFx, syncFx, fxIsDefault, fxHasLocal, applyRemoteFx } from './audio-fx.js?v=1.3.91';
+import { ICON as EMOJI_ICON, loadEmoji, createEmojiPicker, attachEmojiSuggest, replaceShortcodes, hasShortcode } from './emoji.js?v=1.2.104';
+import { zeker, vulIn } from './zeker.js?v=1.0.30';
+import { createMeldingen } from './melding.js?v=1.0.32';
 
 const APP_VERSION = 'v3.4.1';
 // telefoon of tablet? Niet alleen op de aanwijzer vertrouwen: sommige Samsung-telefoons (en geïnstalleerde apps) melden hover/fine pointer
@@ -1535,10 +1537,10 @@ function buildHead(type, id) {
 
   if (type === 'dm') {
     const i = dmInfo(id);
-    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('small', { id: 'peerStatus' }), actsOf(i.uid, 'head-act')), duckPlek('kwak-plek', i.uid), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
+    head.append(dotted(i.uid, i.name, 42), h('div', { class: 'grow' }, h('h2', { text: i.name }), h('div', { id: 'peerStatus', hidden: true }), actsOf(i.uid, 'head-act')), duckPlek('kwak-plek', i.uid), CALLS.button(i.uid, i.name, id), STK.cameraBtn(i.uid),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: _t('Meer'), 'aria-label': _t('Meer opties'), onclick: ev => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, i.uid, i.name, id); } }));
     getDoc(doc(db, 'users', i.uid)).then(s => {
-      const el = $('#peerStatus'); if (el && s.exists()) { el.dataset.st = s.data().status || ''; renderPresence(); }
+      const el = $('#peerStatus'); if (el && s.exists()) { el._d = s.data(); renderPresence(); }
     }).catch(() => {});
   } else {
     const s = serverInfo(id), ch = chanById(s, S.activeChannel) || { name: 'algemeen', type: 'text' };
@@ -3477,7 +3479,7 @@ async function jumpTo(id, na) {
   if (!el && !na && await laadTot(id)) { if (msgEl(id)) jumpTo(id, true); return; }
   if (!el) { toast(_t('Dat bericht staat te ver terug om te tonen.')); return; }
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  flits(el);
 }
 
 // Een open menu sluit alleen als je ZELF scrolt (muiswiel, vegen, toetsen, schuifbalk). Scrolt de app zelf (de live songtekst, een nieuw bericht,
@@ -3889,7 +3891,7 @@ const FRP = { tab: 'all', q: '', sig: '', t: 0 };
 const frOpen = (f) => { S.activeDm = f.id; S.tab = 'dms'; renderTabs(); renderSidebar(); showMain(); };
 const frOn = (u) => presState(u) !== 'offline';
 function frStatus(uid) {
-  const own = String(PROF[uid]?.status || '').trim(); if (own) return own;
+  const own = STATUS.van(PROF[uid]); if (own) return own;
   if (frOn(uid)) return LABEL[presState(uid)];
   const p = presSrc(uid).p, last = p && !p.hideLast ? lastMs(p) : 0;
   return last ? _t('Laatst online {0}', lastWhen(last)) : LABEL.offline;
@@ -3944,7 +3946,7 @@ function renderFriendList() {
   const row = (f) => {
     const u = otherId(f), n = otherName(f), w = h('div', { class: 'frp-row' + (frOn(u) ? '' : ' off'), 'data-uid': u },
       h('button', { class: 'frp-who', type: 'button', title: _t('Profiel van {0}', n), onclick: () => openProfile(u) }, dotted(u, n, 44),
-        h('span', { class: 'item-text' }, h('b', { text: n }), actsOf(u), h('small', { class: 'frp-st', text: frStatus(u) }))),
+        h('span', { class: 'item-text' }, h('b', { text: n }), actsOf(u), STATUS.van(PROF[u]) ? h('small', { class: 'frp-st wolk' }, STATUS.mini(STATUS.van(PROF[u]))) : h('small', { class: 'frp-st', text: frStatus(u) }))),
       STK.chip(f.id, u),
       h('button', { class: 'icon-btn frp-msg', type: 'button', html: I.comment, title: _t('Bericht'), 'aria-label': _t('Bericht aan {0}', n), onclick: () => frOpen(f) }),
       h('button', { class: 'icon-btn', type: 'button', html: I.more, title: _t('Meer'), 'aria-label': _t('Meer opties voor {0}', n), onclick: (ev) => { ev.stopPropagation(); const r = zsrect(ev.currentTarget); openUserMenu(r.right - 190 * ZM.z, r.bottom + 6, u, n, f.id); } }));
@@ -6285,14 +6287,6 @@ function lastWhen(ms) {
   if (diff < 7) return _t('op {0} om {1}', d.toLocaleDateString('nl-NL', { weekday: 'long' }), t);
   return _t('op {0} om {1}', d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }), t);
 }
-// v1.3.4: op het profiel staat niet meer "Op telefoon" of "Op pc" als tekst: alleen je eigen status, met het bolletje (of telefoon-icoontje) ervoor
-function paintPfState(el) {
-  const uid = el.dataset.uid, st = presState(uid), txt = el.dataset.st || '';
-  // v2.3.1: staat het apparaat-icoontje (in de statuskleur) al op de regel eronder (paintPfDev), dan hier geen bolletje: anders staat de status er dubbel
-  const dot = st !== 'offline' && !presDevice(uid);
-  el.replaceChildren(...(dot ? [sIcon(st)] : []), txt);
-  el.hidden = !txt;
-}
 function setDot(d) {
   const uid = d.dataset.uid, st = presState(uid);
   d.className = 'dot s-' + st;
@@ -6324,14 +6318,13 @@ function renderPresence() {
   if (c?.type === 'dm') {
     const el = $('#peerStatus'), i = dmInfo(c.id);
     if (el && i) {
-      const st = presState(i.uid);
-      el.textContent = el.dataset.st || '';   // v1.3.3: alleen de eigen status; online/inactief/niet storen/offline zie je aan het bolletje bij de foto
+      const t = STATUS.van(PROF[i.uid] || el._d);   // v1.3.3: alleen de eigen status; online/inactief/niet storen/offline zie je aan het bolletje bij de foto
+      if (el.dataset.t !== t) { el.dataset.t = t; el.replaceChildren(...(t ? [STATUS.mini(t)] : [])); } el.hidden = !t;
     }
   } else if (c?.type === 'server') {
     const el = $('#srvMeta'), s = serverInfo(c.id);
     if (el && s) el.textContent = srvMetaText(s);
   }
-  document.querySelectorAll('.pf-state[data-uid]').forEach(paintPfState);
   document.querySelectorAll('.pf-dev[data-uid]').forEach(paintPfDev);
   membersView?.render();
   memPaneSoon();   // pb210: online/offline kan veranderen
@@ -6780,14 +6773,14 @@ const duckBusy = () => CALLS.inCall() || VOICE.active(), duckSound = () => local
 const DUCK_RE = /^(kwak[\s!?.,~]*)+$/i;
 async function duckFound() {
   if (!S.me || !LUI.found()) return;
-  try { (await import('./eend.js?v=1.0.88')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
+  try { (await import('./eend.js?v=1.0.89')).ontdek({ h, geluid: duckSound, probeer: () => { closeDialog(); LUI.choose('eend'); } }); } catch { toast(_t('Je hebt Eends ontdekt!')); }
 }
 const duckWek = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) wek(); };   // het ei klinkt pas na het versturen, maar geluid moet meteen bij de tik beginnen (iPhone)
 const duckCheck = (t) => { if (typeof t === 'string' && !LUI.known() && DUCK_RE.test(t.trim())) duckFound(); };
 let EAPP = null, EDANS = null, EPOST = null;
 function duckApp() {   // de laad-eend, de typ-eend, de dansende eend en de postbode-eend: horen bij het uiterlijk van Eends
   const aan = lang() === 'eend'; if (!aan) { EAPP?.eendApp(false); return; }
-  import('./eendapp.js?v=1.0.76').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
+  import('./eendapp.js?v=1.0.77').then((m) => { EAPP = m; m.eendApp(lang() === 'eend'); }).catch(() => {});
   import('./eenddans.js?v=1.0.0').then((m) => { EDANS = m; }).catch(() => {}); import('./eendpost.js?v=1.0.2').then((m) => { EPOST = m; }).catch(() => {});
 }
 /* grapje 'niet doen': stuurt één bepaald iemand één bepaald woord in het gesprek dat open staat, dan springt er een ventje in beeld (js/nietdoen.js) */
@@ -6800,29 +6793,29 @@ const iddOn = () => !!IDD.re && !!IDD.user && (IDD.mode === 'all' || (IDD.mode =
 function iddCheck(l) {
   for (const m of l) if (typeof m.text === 'string' && IDD.re.test(m.text) && !IDD.done.has(m.id) && Date.now() - m.createdAt.toMillis() < 3e5 && String(PROF[m.uid]?.username || m.name || '').toLowerCase() === IDD.user) { IDD.done.add(m.id); iddShow(); }
 }
-const iddShow = () => import('./nietdoen.js?v=1.0.79').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
+const iddShow = () => import('./nietdoen.js?v=1.0.80').then((m) => m.nietdoen({ h, geluid: duckSound() })).catch(() => {});
 
 /* de andere grapjes (Admin -> Grapjes): config/grap { <grapje>: off | mods | all } van de server (pb323). Elk grapje is een eigen bestand dat pas laadt als het nodig is */
 const GRAP = { mode: {}, stop: {}, subs: new Set(), gehad: new Set(), pizza: null, logo: null };
 const GRAPJES = {
   kat: { titel: 'De kat op je typvak', uitleg: 'Typ “miauw” in een chat en er komt een kat op je typvak liggen. Hij kijkt je muis na, valt in slaap, mept af en toe een letter weg en spint als je hem aait. Aai je te lang, dan krijg je een tik.',
-    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.80').then(m => m.kat(grapX())) },
+    woord: /^((m+i+a+u+w+|m+e+o+w+)[\s!?.~,]*)+$/i, cls: '.gr-kat', laad: () => import('./grapkat.js?v=1.0.81').then(m => m.kat(grapX())) },
   zwaar: { titel: 'Zwaartekracht kapot', uitleg: 'Verstuur een bericht met “oeps” erin (ook midden in een zin) en alles op je scherm valt naar beneden. Je kunt ermee gooien tot je zelf de bouwvakker belt; die zet alles weer terug.', groot: true,
-    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.82')).zwaar(grapX()); } },
+    woord: /(^|[^\p{L}\p{N}/.@#_-])(o+e+ps(ie)?|oo+ps|whoops)(?![\p{L}\p{N}_-])/iu, cls: '.gr-val, .gr-bouw', laad: async () => { await (await import('./taalshow.js?v=1.0.5')).toetsenbordWeg().catch(() => {}); return (await import('./grapzwaar.js?v=1.0.83')).zwaar(grapX()); } },
   luiaard: { titel: 'De luiaard', uitleg: 'Zegt iemand “ik kom zo” in een chat die open staat, dan zakt er heel langzaam een luiaard aan een touw naar beneden. Hij zwaait in slow motion en is na een halve minuut weer weg.', samen: true, rust: 60000,
-    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.80').then(m => m.luiaard(grapX())) },
+    woord: /(^|[^\p{L}])(ik kom (er )?zo|be right back|brb)(?![\p{L}])/iu, cls: '.gr-lui', laad: () => import('./grapluiaard.js?v=1.0.81').then(m => m.luiaard(grapX())) },
   pizza: { titel: 'Pizza', uitleg: 'Zegt iemand “honger” in een chat die open staat, dan brengt een scooter een pizza. In een server mag iedereen één punt pakken, in een DM ieder een halve. Wie eet, zet 🍕 bij het bericht.', samen: true, rust: 20000,
-    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.80').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
+    woord: /(^|[^\p{L}])(honger|hungry)(?![\p{L}])/iu, cls: '.gr-pizza', laad: (m) => import('./grappizza.js?v=1.0.81').then(q => { const z = q.pizza(grapX(), { dm: !!m && S.chat?.type === 'dm', ik: S.me.uid, los: !m, pak: () => pizzaPak(m.id) }); if (m) { GRAP.pizza = { id: m.id, bij: z.bij }; pizzaBij(S.chat?.lastMsgs); } return z.stop; }) },
   spook: { titel: 'Het spook', uitleg: 'Verstuur je rond middernacht (tussen half 12 en 1 uur) “boe”, dan gaat het licht uit. Je muis is een zaklamp: vang het spook drie keer.', groot: true, tijd: () => { const d = new Date(), t = d.getHours() * 60 + d.getMinutes(); return t >= 1410 || t < 60; },
-    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.80').then(m => m.spook(grapX())) },
+    woord: /^bo+(e+h?)?[\s!?.…]*$/i, cls: '.gr-nacht', laad: () => import('./grapspook.js?v=1.0.81').then(m => m.spook(grapX())) },
   logo: { titel: 'Het boze logo', uitleg: 'Tik 10 keer achter elkaar op het Infinitum-logo. Het wordt steeds bozer, loopt weg en komt terug met een koffertje.', groot: true,
-    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.80').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
+    cls: '.gr-logo', laad: (n) => import('./graplogo.js?v=1.0.81').then(m => { const l = m.logo(grapX()); if (!l) return null; GRAP.logo = l; if (n) l.tik(n); else l.loop(); return l.stop; }) },
   aap: { titel: 'De aap bij de schakelaar', uitleg: 'Zet je in Instellingen dezelfde schakelaar 5 keer snel achter elkaar om, dan komt er een aap die hem steeds terugzet. Je instelling zelf blijft wat hij was.', groot: true,
-    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.80').then(m => m.aap(grapX(), zoek || aapProef())) },
+    cls: '.gr-aap', laad: (zoek) => import('./grapaap.js?v=1.0.81').then(m => m.aap(grapX(), zoek || aapProef())) },
   ufo: { titel: 'De ufo', uitleg: 'Raak je de app 3 minuten niet aan terwijl hij wel open staat, dan straalt een ufo je profielfoto omhoog. Beweeg je muis en hij laat hem vallen. Hooguit één keer per half uur.', groot: true,
-    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.80').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
+    cls: '.gr-ufo', laad: (echt) => import('./grapufo.js?v=1.0.81').then(m => m.ufo(grapX(), $('#meAvatar > *'), echt ? 0 : 5500)) },
   ren: { titel: 'De wegspringende knop', uitleg: 'Wil je op een DM of op je instellingen klikken, dan krijgt die soms (1 op de 8 keer, hooguit eens per 3 minuten) beentjes en springt weg. Ga er met je muis achteraan: na een paar sprongen is hij moe en kun je klikken. Doe je niets, dan loopt hij vanzelf terug.', groot: true, pb: 324,
-    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.79').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
+    cls: '.gr-ren', laad: (zoek) => import('./grapren.js?v=1.0.80').then(m => m.ren(grapX(), { zoek: zoek || (() => renZie('#settingsBtn') || renZie('[data-grap="ren"] .intro-acts button')), muis: RENM, raak: (t) => { if (zoek) t?.click(); } })) }
 };
 /* de wegspringende knop: met de muis zodra je er even op blijft (dan wil je klikken), op een telefoon bij het tikken zelf. Met het toetsenbord werkt alles gewoon */
 const RENM = { x: 0, y: 0, kan: false }, renZie = (q) => [...document.querySelectorAll(q)].find(t => t.offsetWidth) || null;
@@ -6885,7 +6878,7 @@ async function duckPret() {
   if (!PRET) {
     if (pretBezig) return; pretBezig = true;
     try {
-      const m = await import('./eendpret.js?v=1.0.85');
+      const m = await import('./eendpret.js?v=1.0.86');
       PRET = m.maakPret({ h, S, toast, geluid: duckSound, api: (p, b) => (BACKEND === 'pocketbase' ? pbCall(p, b) : Promise.reject(new Error('geen'))), naam: nameOf, gezicht: (uid, n) => avatar(uid, n, 26, true, true), open: (...a) => openDialog(...a), sluit: () => closeDialog(),
         luister: (cb) => onSnapshot(query(collection(db, 'kwaks'), where('toUid', '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}),
         spellen: (veld, cb) => onSnapshot(query(collection(db, 'duckGames'), where(veld, '==', S.me.uid)), (sn) => cb(sn.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}), online: (uid) => presState(uid) === 'online', nu: () => Date.now() - SKEW.v,
@@ -8029,7 +8022,7 @@ function badgeItems(uid, prof) {
 function openProfileEditor() {
   const p = S.profile || {}, uid = S.me.uid, name = p.username || '?';
   const d = {
-    avatar: safeImg(p.avatar), gif: null, banner: safeBanner(p.banner), bio: p.bio || '', status: p.status || '',
+    avatar: safeImg(p.avatar), gif: null, banner: safeBanner(p.banner), bio: p.bio || '',
     links: (p.links || []).filter(l => parseLink(l))
   };
   const myBadges = badgeChips(uid, p, true);   // pb191: alle badges, ook verborgen, in jouw volgorde
@@ -8131,9 +8124,6 @@ function openProfileEditor() {
     class: 'count left',
     text: locked ? _t('Je kunt je naam weer wijzigen vanaf {0}.', df.format(new Date(lockedUntil))) : _t('Je kunt je gebruikersnaam één keer per week wijzigen.')
   });
-  const statusInp = h('input', { class: 'inp', maxlength: 40, autocomplete: 'off', placeholder: _t('Wat ben je aan het doen?') });
-  statusInp.value = d.status;
-
   const ta = h('textarea', { class: 'inp', rows: 3, maxlength: 200, placeholder: _t('Vertel iets over jezelf…') });
   ta.value = d.bio;
   const cnt = h('small', { class: 'count' });
@@ -8167,7 +8157,7 @@ function openProfileEditor() {
     save.disabled = true;
     try {
       const batch = writeBatch(db);
-      const upd = { status: statusInp.value.trim().slice(0, 40), bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
+      const upd = { bio: ta.value.trim().slice(0, 200), avatar: d.avatar, banner: d.banner, links: d.links };
       if (BACKEND === 'pocketbase' && myBadges.length) {   // pb191: volgorde en verborgen badges (oude, al bewaarde sleutels van badges die je nu niet hebt blijven achteraan staan)
         const keys = myBadges.map(x => x.key), old = badgePrefsOf(p);
         upd.badgePrefs = { order: [...keys, ...old.order.filter(k => !keys.includes(k))].slice(0, 80), hidden: [...bdHidden, ...old.hidden.filter(k => !keys.includes(k))].slice(0, 80) };
@@ -8199,7 +8189,7 @@ function openProfileEditor() {
   };
 
   // naar de inventory: wat je hier al veranderde gaat anders ongemerkt verloren
-  const stand = () => JSON.stringify([d.avatar, d.gif?.url, d.banner, d.links, nameInp.value, statusInp.value, ta.value, myBadges.filter(x => !x.wacht && x.key !== 'sparks').map(x => x.key), [...bdHidden]]), begin = stand();
+  const stand = () => JSON.stringify([d.avatar, d.gif?.url, d.banner, d.links, nameInp.value, ta.value, myBadges.filter(x => !x.wacht && x.key !== 'sparks').map(x => x.key), [...bdHidden]]), begin = stand();
   const naarInv = async () => { if (stand() !== begin && !await zeker(_t('Je hebt nog niet opgeslagen. Ga je naar je inventory, dan ben je deze wijzigingen kwijt. Doorgaan?'))) return; geenGif(); goSparks('inventory'); };
 
   openDialog(
@@ -8221,7 +8211,6 @@ function openProfileEditor() {
       BACKEND === 'pocketbase' ? bdList : h('div', { class: 'chips' }, myBadges.map(x => x.el))) : null,
     LFM.profileBlock(uid, p, true),   // pb279: live
     h('label', { class: 'lbl', text: _t('Gebruikersnaam') }), nameInp, nameNote,
-    h('label', { class: 'lbl', text: _t('Status') }), statusInp,
     h('label', { class: 'lbl', text: _t('Bio') }), ta, cnt,
     h('div', { class: 'pf-links' },
       h('h4', { text: _t('Links') }),
@@ -8245,10 +8234,9 @@ function pfNodes(uid, d, o = {}) {
   const pt = ptOf(d);
   return [
     (() => { const own = safeBanner(d.banner), b = h('div', { class: 'pf-banner view' + (/^data:/.test(own) && !pt ? ' eig' : ''), style: 'background:' + (pt?.banner && !own ? pt.banner : imgBg(d.banner, uid + 'b', tierKey(d), banF(d.bannerFile))) }); if (pt?.art2 && !own) artSet(b, 'ban', pt.art2); return b; })(),   // pb125: getekende banner (alleen zonder eigen banner)
-    h('div', { class: 'pf-row' }, av,
+    h('div', { class: 'pf-row' }, av, pt?.ty?.el?.status?.uit && !mine ? null : STATUS.wolk(d, mine && !o.demo),   // pb402
       mine ? h('button', { class: 'icon-btn pf-edit', type: 'button', html: I.pencil, title: _t('Profiel bewerken'), 'aria-label': _t('Profiel bewerken'), onclick: () => openProfileEditor() }) : null),   // v0.36
     h('h3', { text: d.username }),
-    (() => { const el = h('p', { class: 'pf-state', 'data-uid': uid, 'data-st': d.status || '' }); paintPfState(el); return el; })(),   // v1.3.3: ook op welk apparaat
     (() => { const el = h('p', { class: 'pf-dev', 'data-uid': uid }); paintPfDev(el); return el; })(),   // v2.3.0: apparaat en besturingssysteem
     d.bio ? h('p', { class: 'pf-bio', text: d.bio }) : null,
     o.demo || o.game ? null : LUI.profileBlock(uid),   // pb318: talen die iemand spreekt
@@ -9140,7 +9128,7 @@ const MVAK = { id: '', mod: null };
 function meldVak() {   // rechts op de pagina Meldingen: de melding die je aanklikte, of wat er op je wacht (js/meldvak.js)
   const el = $('#ntVak'); if (!el || !ntBreed()) return; if (MVAK.id && !INBOX.list.some((n) => n.id === MVAK.id)) MVAK.id = '';
   if (MVAK.mod) { MVAK.mod.teken(el, INBOX.list.find((n) => n.id === MVAK.id)); return; }
-  import('./meldvak.js?v=1.0.29').then((m) => { MVAK.mod ||= m.createMeldVak({
+  import('./meldvak.js?v=1.0.30').then((m) => { MVAK.mod ||= m.createMeldVak({
     h, I, avatar: (u, n, s) => avatar(u, n, s, true), incoming, otherId, otherName, loadProfiles, accept: async (f) => { try { await acceptFriend(f, otherName(f)); } catch (e) { toast(fbErr(e)); } }, weiger: async (f) => { try { await deleteDoc(doc(db, 'friendships', f.id)); } catch (e) { toast(fbErr(e)); } },
     chats: () => accepted().map((f) => ({ id: f.id, uid: otherId(f), naam: otherName(f), n: unreadOf(f.id), tekst: lockHidesNotif(f.id) ? _t('Nieuw bericht') : stdText(S.meta[f.id]?.lastText || '') })).filter((x) => x.n > 0), naarChat: (id) => applyOpen('dm:' + id), prijzen: () => (sparksVisible() ? ssnNow()?.ready || 0 : 0), naarSeason: () => { NAV.sparks = 'season'; setTab('sparks'); }, FEED, naarFeed: () => setTab('feed'),
     titel: (n) => _x(n.title) || _t('Melding'), tekst: (n) => (n.type === 'feed' && (n.byName || /^feed:[bp]:/.test(n.open || '')) ? FEED.meldT(n.open, n.text) : _x(n.text)), van: ntAfz, mens: (n) => ntVan(n), icoon: (n) => (n.type === 'feed' ? FEED.icoon(n.open) : NT_ICON[n.type] || I.bell), tijd: (n) => { const d = n.createdAt?.toDate?.() || new Date(); return dayLabel(d) + ' ' + tf.format(d); },
@@ -12024,6 +12012,7 @@ const EL_P = {
   vl: _ta(['grad', 'Verloop'], 1), pt: _ta(['enum', 'Deeltjes', EL_PT], 1), pk: _ta(['color', 'Kleur van de deeltjes'], 1), pg: _ta(['num', 'Grootte van de deeltjes', 50, 200, 10, '%'], 1)   // pb279
 };
 const EL_KIND = {
+  stxt: ['uit', 'kl', 'kl2', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'fs', 'ta', 'op', 'an', 'as'],   // pb402: tekst in een wolkje dat vastzit aan de foto: niet te verslepen, draaien of vergroten
   txt: ['uit', 'kl', 'kl2', 'lt', 'dk', 'sc', 'la', 'fx', 'fc', 'fs', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
   box: ['uit', 'bg', 'bg2', 'vl', 'kl', 'hk', 'rd', 'rk', 'fx', 'fc', 'fs', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
   both: ['uit', 'bg', 'bg2', 'vl', 'kl', 'lt', 'dk', 'sc', 'la', 'hk', 'rd', 'rk', 'fx', 'fc', 'fs', 'ta', 'op', 'gr', 'x', 'y', 'dr', 'zi', 'an', 'as', 'hv'],
@@ -12034,7 +12023,7 @@ const EL_KIND = {
 const EL_ABS = new Set(['potlood']);   // pb279: onderdelen die zelf al los staan (position absolute): voor/achter zonder position: relative
 const EL_DEF = {
   profile_theme: [_ta(['kaart', 'Kaart', 'root', ['']], 1), _ta(['banner', 'Banner', 'box', ['.pf-banner', '.pt-mini-ban']], 1), _ta(['avatar', 'Avatar', 'box', ['.pf-row > .avatar', '.pt-mini-av']], 1),
-    _ta(['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], 1), _ta(['status', 'Status', 'txt', ['.pf-state', '.pt-mini-txt > small']], 1), _ta(['bio', 'Bio', 'txt', ['.pf-bio']], 1),
+    _ta(['naam', 'Naam', 'txt', ['> h3', '.pt-mini-txt > b']], 1), _ta(['status', 'Status', 'stxt', ['.pf-wolk > span', '.pt-mini-txt > small']], 1), _ta(['bio', 'Bio', 'txt', ['.pf-bio']], 1),
     _ta(['muziek', 'Muziek', 'box', ['.pf-track', '.pt-mini-chip:first-child']], 1), _ta(['kopjes', 'Kopjes', 'txt', ['.pf-sec h4']], 1), _ta(['badges', 'Badges', 'box', ['.pf-badges .chips > *', '.pt-mini-chip + .pt-mini-chip']], 1),
     _ta(['knoppen', 'Knoppen', 'both', ['.dlg-actions button']], 1),
     // pb166: alles los te slepen. Deze staan ná kopjes/knoppen: wat je hier instelt wint (en bij aanklikken in Alles krijg je deze, de kleinste)
@@ -12115,7 +12104,7 @@ function elClean(cat, raw) {
 // de CSS-regels voor één onderdeel (s is al schoon)
 function elDecl(kind, s, pad) {
   if (s.uit) return ['display:none'];
-  const d = [], txt = kind === 'txt' || kind === 'rtxt' || kind === 'both', boxy = kind !== 'txt' && kind !== 'rtxt', c = s.fc || s.kl || '#ffffff';
+  const d = [], txt = kind === 'txt' || kind === 'stxt' || kind === 'rtxt' || kind === 'both', boxy = kind !== 'txt' && kind !== 'stxt' && kind !== 'rtxt', c = s.fc || s.kl || '#ffffff';
   if (s.vl) d.push('background:' + elGrad(s.vl));
   else if (s.bg) d.push('background:' + (s.bg2 ? _t('linear-gradient(135deg, {0}, {1})', s.bg, s.bg2) : s.bg));
   // pb155: de tekening als border-image: achter de tekst, over de achtergrond, en `pad` px rondom buiten het onderdeel (wordt niet afgeknipt door het
@@ -12282,7 +12271,7 @@ function ptMini(data, big) {
   const card = h('div', { class: 'pt-mini' + (big ? ' big' : '') },
     ban,
     h('div', { class: 'pt-mini-av' }, avatar(who.uid, name, big ? 52 : 30, true, true)),
-    h('div', { class: 'pt-mini-txt' }, h('b', { text: name }), h('small', { text: (!who.demo && S.profile?.status) || _t('Online') })),
+    h('div', { class: 'pt-mini-txt' }, h('b', { text: name }), h('small', { text: (!who.demo && STATUS.van(S.profile)) || _t('Online') })),
     h('div', { class: 'pt-mini-chips' }, h('span', { class: 'pt-mini-chip', text: _t('♪ Muziek') }), big ? h('span', { class: 'pt-mini-chip', text: _t('Badge') }) : null));
   if (!t) card.append(h('small', { class: 'pt-mini-bad', text: _t('Geen geldige thema-data') }));
   return applyProfileTheme(card, t);
@@ -12801,7 +12790,7 @@ const CR_SLOTS = { profile_theme: [['art', 'pt'], ['art2', 'ban']], site_theme: 
 let STU = null;
 // v2.2.2: js/studio.js (~140 kB) laadt pas als je Sparks -> Maken opent; buildCreate wacht daarop, en alles wat studio() gebruikt zit daarachter
 let STU_P = null;
-const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.100')
+const studioLoad = () => STU_P || (STU_P = import('./studio.js?v=2.2.101')
   .then(m => (STU = m.createStudio({ h, toast, ANIM: ART_ANIM, ANIM_T: ART_ANIM_T })))
   .catch(e => { STU_P = null; throw e; }));
 const studio = () => { if (!STU) throw new Error(_t('De tekenstudio is nog niet geladen.')); return STU; };
@@ -12908,11 +12897,11 @@ async function draftCloudList() {
 }
 /* v2.2.278: hoe de pagina eruitziet staat in js/maken.js; hier alleen het laden en de concepten */
 let MAKEN = null, MAKEN_P = null;
-const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.68').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
+const makenLoad = () => MAKEN_P || (MAKEN_P = import('./maken.js?v=1.0.69').then(m => { MAKEN = m.createMaken({ h, I, CR, S, toast, pbCall, openDialog, closeDialog, setView, crCat, crArt, crData, crFrom, crStudio, crAct, shopPrice, spaSparks, nlNum, rarTag, tierTag, fxTry, FX_PREVIEW, SHOP_CATS, DRAFT_MAX, draftDel, draftOpen, draftCopy, draftFromCloud, samen: () => SAM }); }, (e) => { MAKEN_P = null; throw e; }));
 /* v2.2.307: samen ontwerpen (js/samen.js, server pb352). CR.samen = de gedeelde ontwerpen en uitnodigingen; { off: true } = de server kan het nog niet, dan zie je er niets van */
 let SAM = null, SAM_P = null;
 const samWaar = (cat, at) => { const [k, id] = String(at || '').split(':'), s = crSlots(cat).find(x => x[0] === k)?.[1]; return k === '*' ? (id && EL_DEF[cat].some(d => d[0] === id) ? _t('Opmaken: {0}', EL_DEF[cat].find(d => d[0] === id)[1]) : _t('Is aan het opmaken')) : s ? _t('Tekent op: {0}', ART_SLOT[s].t) : _t('Is nu bezig'); };
-const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.50').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
+const samLoad = () => SAM_P || (SAM_P = import('./samen.js?v=1.0.51').then(m => { SAM = m.createSamen({ h, I, CR, S, toast, soft: crToastSoft, pbCall, studio, avatar, accepted, otherId, otherName, crCat, crFrom, crData, crSlots, elClean, ANIM: ART_ANIM, ART_URL, waar: samWaar }); }, (e) => { SAM_P = null; throw e; }));
 // een concept kopiëren (in deze browser; de kopie staat pas in je account als je hem opent)
 async function draftCopy(dr, name) {
   await draftTx('readwrite', s => s.put({ ...dr, uid: S.me.uid, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), cloud: '', name }));
@@ -13065,7 +13054,7 @@ const MAKER_A = () => ({
     TPL_DIR, crcHsv, crcClose, crcOpen, crToastSoft, aiLog,
   vulIn, get CR_ANON() { return CR_ANON; }, set CR_ANON(v) { CR_ANON = v; }, get SAM() { return SAM; }, get AIART_P() { return AIART_P; }, set AIART_P(v) { AIART_P = v; }, get FOTO_P() { return FOTO_P; }, set FOTO_P(v) { FOTO_P = v; }, get AITPL_P() { return AITPL_P; }, set AITPL_P(v) { AITPL_P = v; }, get TPLMINI_P() { return TPLMINI_P; }, set TPLMINI_P(v) { TPLMINI_P = v; }, get CRC_POP() { return CRC_POP; }, get CR_EL_MORE() { return CR_EL_MORE; }, set CR_EL_MORE(v) { CR_EL_MORE = v; }, get CRM() { return CRM; }, set CRM(v) { CRM = v; }, get CR_EMO() { return CR_EMO; }, set CR_EMO(v) { CR_EMO = v; }, get CRT() { return CRT; }, set CRT(v) { CRT = v; }
 });
-async function crStudio(...a) { const m = await lui('sparksmaker.js?v=1.0.30', () => import('./sparksmaker.js?v=1.0.30'), MAKER_A); return m ? m.crStudio(...a) : undefined; }
+async function crStudio(...a) { const m = await lui('sparksmaker.js?v=1.0.31', () => import('./sparksmaker.js?v=1.0.31'), MAKER_A); return m ? m.crStudio(...a) : undefined; }
 // pb336: voorwaarden, duimpjes en het overzicht van de AI-ontwerper (js/ailog.js)
 let AILOG = null; const aiLog = () => (AILOG ||= createAiLog({ h, toast, pbCall, openDialog: (...a) => { openDialog(...a); return dlg; }, closeDialog, dayLabel, shopCat, uid: () => S.me?.uid || '' }));
 
@@ -13399,7 +13388,7 @@ async function chatFilesLoad(col) {
 // zoeken in een gesprek (driepuntjesmenu); het venster staat in js/chatzoek.js en wordt pas geladen als je het opent
 async function openChatZoek(type, id, cid, waar) {
   try {
-    const { chatZoek } = await import('./chatzoek.js?v=1.0.29');
+    const { chatZoek } = await import('./chatzoek.js?v=1.0.30');
     chatZoek({ h, I, avatar: (u, n, s) => avatar(u, n, s, true), openDialog, closeDialog, klas: (...k) => dlg.classList.add(...k), naam: (m) => (m.uid === S.me.uid ? _t('Jij') : PROF[m.uid]?.username || m.name || _t('Onbekend')), profielen: loadProfiles, blok: isBlocked, naar: (m) => setTimeout(() => jumpTo(m.id), 60), fout: fbErr, api: (path) => globalThis.__infPB.api('GET', path) }, { soort: type, id, cid: cid || GENERAL, waar });
   } catch (e) { toast(_t('Het zoekvenster laden is niet gelukt. Probeer het nog eens.')); }
 }
@@ -13832,6 +13821,11 @@ const JAM = createJam({
   openDialog, closeDialog, dotted, laad: loadProfiles, tel: IS_MOBILE, geleden: (ms) => ivAgo(ms), vrienden: () => (S.me ? accepted().map(f => ({ uid: otherId(f), name: otherName(f), at: S.meta[f.id]?.lastAt?.toMillis?.() || 0 })) : [])
 });
 /* pb306: games (js/games.js). `presence` = het pc-record van iemand die nu echt online is; de server haalt `game` weg voor wie het niet mag zien. */
+const STATUS = createStatus({
+  h, $, I, S, touch: IS_MOBILE, picker: createEmojiPicker, suggest: attachEmojiSuggest, openDialog, closeDialog, toast, fout: (e) => e?.message || fbErr(e), now: () => Date.now() - SKEW.v,
+  short: async (t) => { if (!hasShortcode(t)) return t; try { await loadEmoji(); return replaceShortcodes(t); } catch { return t; } },   // :sob: -> 😭
+  bewaar: (u) => updateDoc(doc(db, 'users', S.me.uid), u), profiel: () => openProfile(S.me.uid), foto: () => avatar(S.me.uid, S.profile?.username || '?', 56)
+});
 const GAMES = createGames({
   h, S, CFG, toast, pbCall, openDialog, closeDialog, avatar, fbErr, icons: I, pb: BACKEND === 'pocketbase',
   presence: (u) => (docState(P.data[u]) !== 'offline' ? P.data[u] : null), own: () => P.own, now: () => Date.now() - SKEW.v, deviceId: () => deviceId(), eigen: () => SPEL.kan(),
