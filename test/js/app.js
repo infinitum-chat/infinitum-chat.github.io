@@ -1750,7 +1750,7 @@ function openChat(type, id) {
       for (const ch of snap.docChanges()) {
         const m = ch.type === 'added' ? ch.doc.data({ serverTimestamps: 'estimate' }) : null;
         const at = _t('server:{0}:{1}', id, c0.cid || GENERAL);
-        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id, t: m.createdAt?.toMillis?.() });
+        if (m && m.uid !== S.me.uid && chanAlert(id, S.activeChannel)) { if (!SU.msgUnsub[chKey(id, c0.cid)]) notify('channel', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id, t: m.createdAt?.toMillis?.() }); }   // syncSrvMsgs volgt dit kanaal ook en meldt het al
         else if (m && m.uid !== S.me.uid && !mentionsMe(serverInfo(id), m) && !serverInfo(id)?.official) notify('server', `${m.name || _t('Onbekend')} in ${name} ${chName}`, m.text, () => applyOpen(at), at, { uid: m.uid, name: m.name, mid: ch.doc.id, t: m.createdAt?.toMillis?.() });
       }
     }
@@ -7032,7 +7032,9 @@ function meldKaart(title, text, go, open, from) {
    ouder dan 10 minuten geeft geen kaart, geluid of bureaubladmelding. De tellers en de pagina Meldingen laten het wel zien. */
 const laat = (t) => !!t && Date.now() - SKEW.v - t > 6e5;
 const metEmoji = async (t) => { if (hasShortcode(t)) { try { await loadEmoji(); return replaceShortcodes(t); } catch { /* dan blijft het zoals getypt */ } } return t; };
+const NT_AL = new Set();   // berichten die al gemeld zijn: hetzelfde bericht nooit twee keer (twee luisteraars op één kanaal, of een bericht dat na een hapering opnieuw binnenkomt)
 function notify(kind, title, body, go, open = '', from = null) {
+  if (from?.mid) { if (NT_AL.has(from.mid)) return; NT_AL.add(from.mid); if (NT_AL.size > 500) NT_AL.delete(NT_AL.values().next().value); }
   if ((kind !== 'channel' && !CFG.notif[kind]) || manualState() === 'dnd' || phoneQuiet() || (laat(from?.t) && !from.gemist)) return;   // 'channel' (kanaalmeldingen van admins) staat altijd aan
   if (CFG.notif.sound) beep();
   const text = CFG.notif.preview && !(String(open).startsWith('dm:') && lockHidesNotif(String(open).slice(3))) ? body : _t('Nieuw bericht');   // pb206: vergrendelde chat zonder tekst

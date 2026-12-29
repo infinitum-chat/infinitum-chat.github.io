@@ -13,6 +13,7 @@ export const CHANGELOG = [
     { tag: 'verbeterd', t: "Bewerken staat op je profiel altijd naast het kruisje, bij elk thema.", en: "On your profile, Edit is always next to the close button, with every theme." },
     { tag: 'verbeterd', t: "Loopt de desktop-app vast, dan start de pagina vanzelf opnieuw.", en: "If the desktop app crashes, the page restarts by itself." },
     { tag: 'fix', t: "Na de slaapstand of een weggevallen verbinding kwamen oude meldingen in beeld alsof ze nieuw waren.", en: "After sleep mode or a lost connection, old notifications popped up as if they were new." },
+    { tag: 'fix', t: "Staat een kanaal zo ingesteld dat je van elk bericht een melding krijgt, dan zag je hetzelfde bericht vaak twee keer in de melding.", en: "In channels that notify you about every message, the same message often showed up twice in the notification." },
     { tag: 'fix', t: "Soms kreeg je een melding van een chat die je al aan het lezen was.", en: "You sometimes got a notification for a chat you were already reading." },
     { tag: 'fix', t: "Muziek in de desktop-app stopte soms vanzelf.", en: "Music in the desktop app sometimes stopped by itself." },
     { tag: 'fix', t: "Om chatwolken zat soms een dun wit lijntje.", en: "Message bubbles sometimes had a thin white line around them." },
