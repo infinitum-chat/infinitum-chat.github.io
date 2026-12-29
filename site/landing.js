@@ -15,7 +15,7 @@ const OS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && 
   : /Android/.test(ua) ? 'android' : /CrOS/.test(ua) ? 'chromeos' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : 'other';
 
 /* ---------- downloadlinks ---------- */
-const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40), games: Array.isArray(c && c.games) ? c.games.filter((g) => g === 'quiz' || g === 'tag') : [] });
+const clean = (c) => ({ windowsUrl: urlOk(c && c.windowsUrl) ? c.windowsUrl : '', macUrl: urlOk(c && c.macUrl) ? c.macUrl : '', version: String((c && c.version) || '').slice(0, 40), games: Array.isArray(c && c.games) ? c.games.filter((g) => typeof g === 'string' && /^[a-z0-9]{1,20}$/.test(g)) : [] });
 async function loadConfig() {
   const get = async (url, ms) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
