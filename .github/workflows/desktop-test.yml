@@ -49,11 +49,19 @@ jobs:
       - name: Toestemming geven (alleen op deze testmachine)
         run: |
           for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
-            echo "== $db"; sudo sqlite3 "$db" "select service, client, client_type, auth_value from access where service in ('kTCCServiceMicrophone','kTCCServiceAudioCapture','kTCCServiceScreenCapture')" || true
-            sudo sqlite3 "$db" "create temp table n as select * from access where service='kTCCServiceMicrophone'; update n set service='kTCCServiceAudioCapture', auth_value=2; insert or replace into access select * from n;" || true
+            echo "== $db"
+            sudo sqlite3 "$db" "create temp table n as select * from access where service in ('kTCCServiceMicrophone','kTCCServiceScreenCapture') and client_type=1; update n set service='kTCCServiceAudioCapture', auth_value=2; insert or replace into access select * from n;" || true
+            for c in /bin/bash /bin/zsh /bin/sh "$(which node)" "$(realpath "$(which node)")" "$PWD/desktop/native/bin/infinitum-tap"; do
+              sudo sqlite3 "$db" "create temp table n as select * from access where service='kTCCServiceMicrophone' and client_type=1 limit 1; update n set service='kTCCServiceAudioCapture', client='$c', csreq=NULL, auth_value=2; insert or replace into access select * from n;" || true
+            done
+            sudo sqlite3 "$db" "select service, client, client_type, auth_value from access where service='kTCCServiceAudioCapture'" || true
           done
           sudo killall tccd || true
+          sleep 2
       - name: Geluid testen
         run: |
           afplay "$RUNNER_TEMP/440.wav" &
-          node desktop/test/mac-geluid.js "$RUNNER_TEMP/1000.wav" "BlackHole 16ch"
+          node desktop/test/mac-geluid.js "$RUNNER_TEMP/1000.wav" "BlackHole 16ch" || {
+            echo "== wat macOS erover zegt"; sudo log show --last 1m --style compact --info --debug --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "AudioCapture"' | cut -c1-700 | head -40
+            exit 1
+          }
