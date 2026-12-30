@@ -1,4 +1,4 @@
-import { _t, _ta, lang } from './i18n.js?v=1.0.110';
+import { _t, _ta, lang } from './i18n.js?v=1.0.111';
 /* Infinitum: muziekstatus via de desktopapp (Spotify en Apple Music, Windows en Mac). pb62.
    Voorlopig is dit de ENIGE bron. Last.fm, Discord (Lanyard) en ListenBrainz zijn verwijderd.
    Hoe het werkt:

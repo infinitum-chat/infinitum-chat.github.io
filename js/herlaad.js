@@ -7,7 +7,7 @@
    Crashte alleen de pagina en startte de app die zelf opnieuw, dan ga je vanzelf terug, net als bij herladen: BEZIG staat in sessionStorage en overleeft
    dat wel, maar een uitgevallen pc niet. Lukt dat een paar keer kort na elkaar niet, dan komt toch de knop (anders blijf je rondjes draaien).
    Een browser laat een pagina nooit uit zichzelf je scherm delen: daar komt een knop. In de desktopapp (1.1.37) gaat dat vanzelf. */
-import { _t } from './i18n.js?v=1.0.110';
+import { _t } from './i18n.js?v=1.0.111';
 const KEY = 'infinitum-gesprek', MAX = 2 * 60000, NETJES = 'infinitum-gesprek-netjes', KORT = 20 * 60000, BEZIG = 'infinitum-gesprek-bezig', KEREN = 'infinitum-gesprek-keren';
 export const NAAM = 'infinitum-win';
 
