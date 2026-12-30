@@ -1974,14 +1974,14 @@ function buildServersAdmin() {
   };
   const msgRow = (m) => {
     const when = m.createdAt ? siaWhen(m.createdAt) : '';
-    const img = m.image?.url ? safeImg(m.image.url) : '';
+    const imgs = [m.image, ...(Array.isArray(m.image?.meer) ? m.image.meer : [])].map(f => (f?.url ? safeImg(f.url) : '')).filter(Boolean);
     return h('div', { class: 'sia-msg' },
       avatar(m.uid, m.name, 34, true),
       h('div', { class: 'sia-mb' },
         h('div', { class: 'sia-mh' }, h('b', { text: m.name || 'Onbekend' }), h('small', { text: when + (m.editedAt ? ' · bewerkt' : '') })),
         m.replyTo?.name ? h('small', { class: 'sia-reply', text: '↪ antwoord op @' + m.replyTo.name + (m.replyTo.text ? ': ' + String(m.replyTo.text).slice(0, 80) : '') }) : null,
         m.text ? h('p', { class: 'sia-txt', text: m.text }) : null,
-        img ? h('a', { href: img, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: img, alt: 'Afbeelding', loading: 'lazy' })) : null,
+        ...imgs.map(img => h('a', { href: img, target: '_blank', rel: 'noopener noreferrer' }, h('img', { class: 'sia-img', src: img, alt: 'Afbeelding', loading: 'lazy' }))),
         m.file?.name ? h('small', { class: 'sia-file' }, h('span', { html: FILE_ICON }), ' ' + m.file.name + (m.file.removed ? ' (verwijderd)' : '')) : null),
       h('button', { class: 'icon-btn sia-del', type: 'button', html: I.trash, title: 'Verwijderen', 'aria-label': 'Bericht verwijderen', onclick: () => siaDelete(m) }));
   };
@@ -2588,7 +2588,7 @@ function rptEvidence(r, compact) {
       ...(open && before.length > 3 ? [h('small', { class: 'rpt-sep', text: `${before.length} berichten ervoor` })] : []),
       ...shown.map(b => line(b, 'rpt-before')),
       h('p', { class: 'rpt-hit' }, h('b', { text: (r.targetName || '?') + ': ' }), c.img && isMediaText(c.text) ? c.text : String(c.text || '')),
-      ...(c.img && safeMedia(c.img) ? [h('img', { class: 'rpt-img', src: thumbUrl(safeMedia(c.img)), alt: 'Gemelde foto', loading: 'lazy' })] : []),
+      ...[c.img, ...(Array.isArray(c.imgs) ? c.imgs : [])].map(u => safeMedia(u)).filter(Boolean).map(u => h('img', { class: 'rpt-img', src: thumbUrl(u), alt: 'Gemelde foto', loading: 'lazy' })),
       ...(open && after.length ? [h('small', { class: 'rpt-sep', text: 'Daarna' }), ...after.map(b => line(b, 'rpt-before rpt-after'))] : []),
       ...(before.length > 3 || after.length ? [h('button', { class: 'linkish rpt-more', type: 'button', text: open ? 'Minder bekijken' : `Meer bekijken (${hidden} bericht${hidden === 1 ? '' : 'en'})`,
         onclick: () => { if (open) RPT.ctxOpen.delete(r.id); else RPT.ctxOpen.add(r.id); paint(); } })] : []),

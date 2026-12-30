@@ -8962,6 +8962,7 @@ globalThis.__INF_EN = Object.assign(Object.create(null), {
 "{0} eruit halen":"Remove {0}",
 "{0} eruit halen?":"Remove {0}?",
 "{0} fans op Deezer":"{0} fans on Deezer",
+"{0} foto’s doorsturen":"Forward {0} photos",
 "{0} frames gemaakt. Druk op afspelen om het te zien.":"{0} frames created. Press play to see it.",
 "{0} gaat open op {1}":"{0} opens on {1}",
 "{0} gaat verder":"{0} continues",
