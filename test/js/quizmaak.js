@@ -1,10 +1,11 @@
 /* Quiz: maken en aanpassen. maker({ q, acc, el, terug, bewaar, start, samen, S }) tekent zich in el en bewaart vanzelf (S: samen maken, zie js/quizsamen.js):
    met een account op de server, anders in deze browser. De vorm van een quiz staat bovenaan lib/quizregels377.js op de server. */
-import { _t } from './i18n.js?v=1.0.108';
-import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.28';
-import { kort } from './quizsamen.js?v=1.0.26';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.28';
-import { speler, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.28';
+import { _t } from './i18n.js?v=1.0.109';
+import { h, IC, toast, menu, venster, vraag as zeker, seg, schuif, kies, veld, sorteer, id as nieuwId, klok } from './quizui.js?v=1.0.29';
+import { kort } from './quizsamen.js?v=1.0.27';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.29';
+import { fotoZoek } from './quizfoto.js?v=1.0.0';
+import { speler, zoek, schoon, wieAlles, YT_RE, ytSec } from './quizgeluid.js?v=1.0.29';
 export const SOORT = () => ({ meer: _t('Meerkeuze'), waar: _t('Waar of niet waar'), invul: _t('Zelf invullen'), beide: _t('Titel en artiest'), getal: _t('Getal schatten'), volg: _t('Op volgorde zetten'), beeld: _t('Wat zie je?') });
 export const OPT = { basis: 1000, snel: true, min: 50, reeks: true, rp: 100, rm: 500, fout: 0, tijd: 20, namen: 'zelf', laat: true, twijfel: true, mix: false, teams: 0, tn: [], tk: 'zelf' };
 const vid = () => nieuwId(8); export const leeg = (s) => ({ id: vid(), s, v: '', tijd: 0, f: 1, ...(s === 'meer' ? { o: [1, 2, 3, 4].map(() => ({ t: '', g: false })), alle: false } : s === 'waar' ? { g: true } : s === 'invul' || s === 'beide' || s === 'beeld' ? { g: [], ...(s === 'beide' ? { g2: [] } : {}), hl: false, ac: false, le: false, typ: s === 'beeld', ...(s === 'beeld' ? { v: _t('Wat zie je?') } : {}) } : s === 'getal' ? { g: '', m: 0, d: true, e: '' } : { o: ['', '', '', ''], deels: true }) });
@@ -69,8 +70,9 @@ export function maker(M) {
   /* foto en muziek */
   function media(v, opnieuw) {
     const kiesF = () => { const i = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = i.files[0]; if (!f) return; try { toast(_t('Foto toevoegen…')); v.foto = await bewaarFoto(await klein(f), M.acc); toast(_t('Foto toegevoegd.')); opnieuw(); } catch (e) { toast(e.message); } } }); i.click(); };
-    const bl = v.s === 'beeld'; return h('div', { class: 'mk-med' }, bl ? h('p', { class: 'hint', text: _t('De foto begint wazig en wordt steeds scherper. Hoe eerder iemand het weet, hoe meer punten.') }) : null, v.foto ? h('div', { class: 'mk-foto' }, fotoEl(v.foto), h('div', {}, h('button', { type: 'button', class: 'kn stil klein', text: _t('Andere foto'), onclick: kiesF }), h('button', { type: 'button', class: 'kn stil klein', text: _t('Weghalen'), onclick: () => { delete v.foto; opnieuw(); } }))) : null, v.mz || v._mz ? muziek(v, opnieuw) : null,
-      (v.foto && (v.mz || v._mz || bl)) ? null : h('div', { class: 'mk-mk' }, v.foto ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: kiesF }, h('i', { html: IC.foto }), bl ? _t('Foto kiezen') : _t('Foto')), v.mz || v._mz || bl ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: () => { v._mz = true; opnieuw(); } }, h('i', { html: IC.muziek }), _t('Muziek'))));
+    const zoekF = () => fotoZoek({ begin: v.s === 'beeld' ? v.g[0] || '' : '', kies: async ({ d, w }) => { v.foto = await bewaarFoto(d, M.acc); if (v.s === 'beeld' && !v.g.length) v.g = [w]; toast(_t('Foto toegevoegd.')); opnieuw(); } }), zoekK = () => h('button', { type: 'button', class: 'kn stil klein', onclick: zoekF }, h('i', { html: IC.zoek }), _t('Foto zoeken'));
+    const bl = v.s === 'beeld'; return h('div', { class: 'mk-med' }, bl ? h('p', { class: 'hint', text: _t('De foto begint wazig en wordt steeds scherper. Hoe eerder iemand het weet, hoe meer punten.') }) : null, v.foto ? h('div', { class: 'mk-foto' }, fotoEl(v.foto), h('div', {}, h('button', { type: 'button', class: 'kn stil klein', text: _t('Andere foto'), onclick: (e) => menu(e.currentTarget, [[_t('Foto zoeken'), zoekF], [_t('Foto kiezen'), kiesF]]) }), h('button', { type: 'button', class: 'kn stil klein', text: _t('Weghalen'), onclick: () => { delete v.foto; opnieuw(); } }))) : null, v.mz || v._mz ? muziek(v, opnieuw) : null,
+      (v.foto && (v.mz || v._mz || bl)) ? null : h('div', { class: 'mk-mk' }, v.foto ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: kiesF }, h('i', { html: IC.foto }), bl ? _t('Foto kiezen') : _t('Foto')), v.foto ? null : zoekK(), v.mz || v._mz || bl ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: () => { v._mz = true; opnieuw(); } }, h('i', { html: IC.muziek }), _t('Muziek'))));
   }
   function muziek(v, opnieuw) {
     const weg = h('button', { type: 'button', class: 'ic', html: IC.x, 'aria-label': _t('Muziek weghalen'), onclick: () => { sp.stop(); delete v.mz; delete v._mz; if (v.s === 'beide') { v.s = 'invul'; delete v.g2; } opnieuw(); } }), vak = h('div', { class: 'mk-muz' });

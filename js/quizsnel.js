@@ -1,10 +1,11 @@
 /* Quiz: de makkelijke editor voor een snelle quiz (server pb379, lib/quizsnel379.js). Iedereen maakt op het eigen scherm een paar vragen en daarna speel je ze meteen.
    snelMaak({ z, foto, zet, klaar }) geeft { el, zet(z), stop }; wat je typt gaat vanzelf naar de server, dus als de tijd om is telt wat af is gewoon mee. */
-import { _t } from './i18n.js?v=1.0.108';
-import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.28';
-import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.28';
-import { leeg, mist } from './quizmaak.js?v=1.0.29';
-import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.28';
+import { _t } from './i18n.js?v=1.0.109';
+import { h, IC, toast, menu, seg, veld } from './quizui.js?v=1.0.29';
+import { fotoEl, klein, bewaarFoto, IK } from './quiznet.js?v=1.0.29';
+import { fotoZoek } from './quizfoto.js?v=1.0.0';
+import { leeg, mist } from './quizmaak.js?v=1.0.30';
+import { speler, zoek, schoon, wieAlles } from './quizgeluid.js?v=1.0.29';
 
 /* ideeën: [soort, vraag, antwoorden?]. '*' = de namen van de spelers */
 const IDEE = () => [
@@ -28,8 +29,9 @@ export function snelMaak(o) {
   function teken() {
     stipT(); const v = l[i], her = () => wijzig(), tekst = h('textarea', { class: 'inp groot', rows: 2, maxLength: 240, value: v.v, placeholder: v._mz || v.mz ? _t('Hoe heet dit nummer?') : v.s === 'waar' ? _t('Typ iets dat waar is, of juist niet') : _t('Typ je vraag'), 'aria-label': _t('Vraag'), oninput: () => { v.v = tekst.value; her(); } }), muz = !!(v._mz || v.mz);
     const kiesF = () => { const f0 = h('input', { type: 'file', accept: 'image/*', onchange: async () => { const f = f0.files[0]; if (!f) return; try { toast(_t('Foto toevoegen…')); v.foto = await bewaarFoto(await klein(f), o.foto); her(); if (l[i] === v) teken(); toast(_t('Foto toegevoegd.')); } catch (e) { toast(e.message); } } }); f0.click(); };
+    const zoekF = () => fotoZoek({ begin: v.s === 'beeld' ? v.g[0] || '' : '', kies: async ({ d, w }) => { v.foto = await bewaarFoto(d, o.foto); if (v.s === 'beeld' && !v.g.length) v.g = [w]; her(); if (l[i] === v) teken(); toast(_t('Foto toegevoegd.')); } });
     basis.replaceChildren(...[h('div', { class: 'sn-r' }, seg([['meer', _t('Meerkeuze')], ['waar', _t('Waar of niet')], ['getal', _t('Schatten')], ['mz', _t('Muziek')], ...(IK.v >= 397 ? [['beeld', _t('Foto')]] : [])], muz ? 'mz' : v.s, (s) => soort(s === 'mz' ? 'invul' : s, s === 'mz'), _t('Soort vraag'))), tekst, v.s === 'beeld' ? h('p', { class: 'hint', text: _t('De foto begint wazig en wordt steeds scherper.') }) : null, v.foto ? h('div', { class: 'mk-foto' }, fotoEl(v.foto), h('button', { type: 'button', class: 'kn stil klein', text: _t('Weghalen'), onclick: () => { delete v.foto; her(); teken(); } })) : null, ...antw(v, her, muz),
-      h('div', { class: 'sn-e' }, v.s === 'beeld' ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: (e) => menu(e.currentTarget, IDEE().map((g) => [g[0], () => geef(g)])), text: _t('Geef me een idee') }), v.foto || muz ? null : h('button', { type: 'button', class: 'kn ' + (v.s === 'beeld' ? '' : 'stil klein'), onclick: kiesF }, h('i', { html: IC.foto }), v.s === 'beeld' ? _t('Foto kiezen') : _t('Foto'))),
+      h('div', { class: 'sn-e' }, v.s === 'beeld' ? null : h('button', { type: 'button', class: 'kn stil klein', onclick: (e) => menu(e.currentTarget, IDEE().map((g) => [g[0], () => geef(g)])), text: _t('Geef me een idee') }), v.foto || muz ? null : h('button', { type: 'button', class: 'kn ' + (v.s === 'beeld' ? '' : 'stil klein'), onclick: kiesF }, h('i', { html: IC.foto }), v.s === 'beeld' ? _t('Foto kiezen') : _t('Foto')), v.foto || muz ? null : h('button', { type: 'button', class: 'kn stil' + (v.s === 'beeld' ? '' : ' klein'), onclick: zoekF }, h('i', { html: IC.zoek }), _t('Foto zoeken'))),
       h('button', { type: 'button', class: 'kn hoofd groot sn-g', text: i + 1 < max() && l.some((x, k) => k !== i && goed(x)) || l.length < max() ? _t('Volgende vraag') : _t('Klaar'), onclick: verder }), goed(v) && l.some((x, k) => k !== i && !goed(x)) ? h('button', { type: 'button', class: 'kn stil', text: _t('Ik heb genoeg vragen'), onclick: () => af() }) : null].filter(Boolean));
   }
   function verder() { const m = goed(l[i]); if (m) { toast(m + '.'); return; } const k = l.findIndex((x) => goed(x)); if (k >= 0) { ga(k); return; } if (l.length < max()) { ga(l.length); basis.querySelector('textarea')?.focus(); return; } af(); }

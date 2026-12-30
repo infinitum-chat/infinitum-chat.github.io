@@ -1,8 +1,8 @@
 /* Quiz: poppetjes, je profiel en stijlen. De server bewaart van een poppetje alleen een code. Alles is zelf getekend; het tekenen zelf en het kiezen gebeurt in js/tagpop.js. */
-import { _t } from './i18n.js?v=1.0.108';
-import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.28';
-import { IK, api } from './quiznet.js?v=1.0.28';
-import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.12';
+import { _t } from './i18n.js?v=1.0.109';
+import { h, ls, nr, toast, venster } from './quizui.js?v=1.0.29';
+import { IK, api } from './quiznet.js?v=1.0.29';
+import { D, KL, SOORT, VRIJ, teken, popKies } from './tagpop.js?v=1.0.13';
 /* de dertien van de quiz zelf, in de vorm die js/tagpop.js tekent (l = lijf, o = ogen, m en b = mond, h = hoed, z = zonder wangen). Daarna komen die van Tag */
 const W = '#fff', voet = '<path d="M34 88v5M66 88v5" stroke-width="9"/>', lijf = '<path d="M50 24c22 0 33 15 33 36 0 20-12 29-33 29S17 80 17 60c0-21 11-36 33-36z"/>', lijn = (d, w = 2.6) => `<path d="${d}" fill="none" stroke-width="${w}"/>`;
 const Q = [

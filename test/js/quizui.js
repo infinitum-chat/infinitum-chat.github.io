@@ -1,5 +1,5 @@
 /* Quiz (/games/quiz): kleine bouwstenen voor de pagina, los van de app zodat hij ook zonder account snel laadt. */
-import { _t } from './i18n.js?v=1.0.108';
+import { _t } from './i18n.js?v=1.0.109';
 export function h(t, p, ...k) {
   const e = document.createElement(t); for (const [a, v] of Object.entries(p || {})) { if (v === null || v === undefined || v === false) { if (a in e && typeof e[a] === 'boolean') e[a] = false; continue; } if (a === 'text') e.textContent = v; else if (a === 'html') e.innerHTML = v; else if (a === 'class') e.className = v; else if (a.startsWith('on')) e.addEventListener(a.slice(2), v); else if (a in e && a !== 'list' && a !== 'style' && !a.includes('-')) e[a] = v; else e.setAttribute(a, v); }
   e.append(...k.flat(3).filter((x) => x !== null && x !== undefined && x !== false)); return e;
@@ -17,7 +17,7 @@ let tt = 0; export function toast(t) { let e = $('.q-toast'); if (!e) document.b
 export function venster(titel, inhoud, knoppen = [], o = {}) {
   const d = h('dialog', { class: 'q-ven' + (o.breed ? ' breed' : ''), 'aria-label': titel }), dicht = () => { if (d.isConnected) { d.close(); d.remove(); o.dicht?.(); } };
   const kn = knoppen.map(([t, f, c]) => h('button', { type: 'button', class: 'kn ' + (c || ''), text: t, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; let r; try { r = await f?.(); } catch (x) { toast(x.message); r = false; } b.disabled = false; if (r !== false) dicht(); } }));
-  d.append(h('div', { class: 'q-vk' }, h('h2', { text: titel }), h('button', { type: 'button', class: 'ic', html: IC.x, 'aria-label': _t('Sluiten'), onclick: dicht })), h('div', { class: 'q-vi' }, inhoud), kn.length ? h('div', { class: 'q-vb' }, kn) : null);
+  d.append(h('div', { class: 'q-vk' }, h('h2', { text: titel }), h('button', { type: 'button', class: 'ic', html: IC.x, 'aria-label': _t('Sluiten'), onclick: dicht })), h('div', { class: 'q-vi' }, inhoud), kn.length ? h('div', { class: 'q-vb' }, kn) : '');
   d.addEventListener('cancel', (e) => { e.preventDefault(); dicht(); }); d.addEventListener('pointerdown', (e) => { if (e.target === d) dicht(); }); document.body.append(d); d.showModal(); return { el: d, dicht, kn };
 }
 export const vraag = (titel, tekst, ja, soort = 'rood') => new Promise((ok) => { let r = false; venster(titel, h('p', { text: tekst }), [[_t('Annuleren')], [ja, () => { r = true; }, soort]], { dicht: () => ok(r) }); });

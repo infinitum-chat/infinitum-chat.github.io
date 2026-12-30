@@ -1,4 +1,4 @@
-import { _t, _ta } from './i18n.js?v=1.0.108';
+import { _t, _ta } from './i18n.js?v=1.0.109';
 /* v1.2.2 pb97: polls in serverkanalen.
    Iemand die in een kanaal mag schrijven maakt een poll (knop naast de fotoknop in de typbalk): een vraag met 2 tot 10 opties.
    Iedereen die het kanaal ziet kan stemmen; de uitslag werkt live bij. Per poll kies je:
@@ -11,7 +11,7 @@ import { _t, _ta } from './i18n.js?v=1.0.108';
    Lezen: servers/<sid>/channels/<cid>/polls via pb.js (collectie polls, zelfde leesregel als kanaalberichten), en je eigen stemmen
    (collectie pollVotes, alleen je eigen records zijn leesbaar). Schrijven: alleen POST /api/poll (pb_hooks/lib/polls25.js). */
 import { zsrect } from './zoom.js?v=1.2.21';
-import { zeker } from './zeker.js?v=1.0.37';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
+import { zeker } from './zeker.js?v=1.0.38';   // v1.2.3: GUI-schaal (menu's krijgen schermcoördinaten)
 
 export function createPolls(D) {
   const { h, S, I, toast, fbErr, avatar, pbCall, db, collection, query, where, orderBy, limit, onSnapshot } = D;
